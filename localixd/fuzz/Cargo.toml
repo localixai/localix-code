@@ -67,13 +67,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "files_tail"
-path = "fuzz_targets/files_tail.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "files_paths"
 path = "fuzz_targets/files_paths.rs"
 test = false
@@ -254,13 +247,6 @@ bench = false
 [[bin]]
 name = "account_stored"
 path = "fuzz_targets/account_stored.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "turn_marks"
-path = "fuzz_targets/turn_marks.rs"
 test = false
 doc = false
 bench = false

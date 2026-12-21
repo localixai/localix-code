@@ -25,10 +25,9 @@ pub enum ReadCall {
     /// Which file is at a path now and how it ends ([`Print`]): a harness's session file,
     /// compared with the print the sessions kept to tell whether it changed.
     Print(String),
-    /// A session file's new lines since the last read (`lines.rs`).
-    Lines(super::LinesAsk),
-    /// Last activity timestamps from the tails of a harness's session files (`lines.rs`).
-    SessionTimes(super::SessionTimesAsk),
+    /// A session's file looked for by its harness's id under its harness's folder, and its print
+    /// (`find.rs`).
+    Find(super::FindAsk),
     /// A call on a folder's files (`_ai.localix/files/*`): a read, or a change the shell makes
     /// atomically (`FilesOp`).
     Files(Box<FilesCall>),
@@ -71,8 +70,7 @@ impl ReadCall {
             Self::Folder(_) => ReadAnswer::Folder(FolderRead::Missing),
             Self::Project(_) => ReadAnswer::Project(ProjectRead::Missing),
             Self::Print(_) => ReadAnswer::Print(None),
-            Self::Lines(_) => ReadAnswer::Lines(None),
-            Self::SessionTimes(_) => ReadAnswer::SessionTimes(std::collections::BTreeMap::new()),
+            Self::Find(_) => ReadAnswer::Found(None),
             Self::Files(_) => ReadAnswer::Files(Err(FilesFailure::Failed(why))),
             Self::Machine => ReadAnswer::Machine(None),
             Self::Daemon => ReadAnswer::Daemon(Err(why)),
@@ -96,10 +94,9 @@ pub enum ReadAnswer {
     /// What the file of a [`ReadCall::Print`] is now; `None` when no regular file is there, or
     /// the machine would not say (either is a file not known unchanged).
     Print(Option<Print>),
-    /// What a [`ReadCall::Lines`] read; `None` when no regular file is there or it cannot be read.
-    Lines(Option<super::Lines>),
-    /// Last activity timestamp per harness session id found by [`ReadCall::SessionTimes`].
-    SessionTimes(std::collections::BTreeMap<String, String>),
+    /// What a [`ReadCall::Find`] found; `None` when no file holds the id, or the folder could not
+    /// be read.
+    Found(Option<super::Found>),
     /// What a [`ReadCall::Files`] did, or why not.
     Files(Result<FilesDone, FilesFailure>),
     /// What a [`ReadCall::Machine`] found, or `None` if no facts could be assembled (D3).

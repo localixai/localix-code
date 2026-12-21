@@ -64,6 +64,7 @@ impl Sessions {
         let ended = kind == Kind::State && update.update["state"] == "idle";
         if let Some(live) = self.live.get_mut(&id) {
             live.spoke_at = Some(world.now());
+            self.settle_later(world, &id);
         }
         let retitled = kind == Kind::Info && self.titled(world, &id, &update.update);
         let subagent = self
@@ -133,10 +134,10 @@ impl Sessions {
             .live
             .get(id)
             .and_then(|live| live.replay.filter(|_| !live.replay_joined));
-        if let Some(Replay { to, tail }) = replay {
+        if let Some(Replay { to, tail, page }) = replay {
             let Some(to) = to else { return };
             if kind == Kind::ReplayComplete {
-                self.end_replay(world, id, to, tail);
+                self.end_replay(world, id, to, tail, page);
                 return;
             }
             self.touch_open(world, id);
@@ -275,7 +276,10 @@ impl Sessions {
             .watching
             .get(&to)
             .is_some_and(|sessions| sessions.contains_key(id));
-        if let (Some(placed), true) = (placed, watching) {
+        if let Some(placed) = placed
+            && !self.add_to_page(id, to, &placed)
+            && watching
+        {
             world.notify(to, super::feed::UPDATE, placed);
         }
         true

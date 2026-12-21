@@ -2,8 +2,7 @@
 //! was asked for, every write done.
 
 use localixd_contracts::ids::SessionId;
-use localixd_contracts::store::SessionRecord;
-use localixd_core::{SessionKey, StoreAnswer, StoreCall};
+use localixd_core::{StoreAnswer, StoreCall};
 
 /// The store's answer to `call`.
 pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
@@ -18,12 +17,12 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
+        | StoreCall::Mark { .. }
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
         | StoreCall::SetPref { .. }
         | StoreCall::SetProjects(_)
         | StoreCall::SaveWork(_) => StoreAnswer::Done,
-        StoreCall::Records(keys) => StoreAnswer::Records(keys.into_iter().map(record).collect()),
     }
 }
 
@@ -35,17 +34,4 @@ fn id_of(harness_session: &str) -> SessionId {
         .parse::<u64>()
         .map_or_else(|_| number.to_owned(), |n| n.to_string());
     SessionId::new(format!("s-{number}"))
-}
-
-/// The record the store keeps of a harness session.
-fn record(key: SessionKey) -> SessionRecord {
-    SessionRecord {
-        id: id_of(&key.harness_session),
-        harness: key.harness,
-        harness_session: key.harness_session,
-        cwd: key.cwd,
-        title: None,
-        kept: true,
-        origin: localixd_contracts::meta::SessionOrigin::Found,
-    }
 }

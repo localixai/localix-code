@@ -6,7 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use localixd_contracts::frame::AskId;
-use localixd_core::{FilesFailure, FolderRead, Input, Print, ProjectRead, ReadAnswer, ReadCall};
+use localixd_core::{
+    FilesFailure, FolderRead, Found, Input, Print, ProjectRead, ReadAnswer, ReadCall,
+};
 use localixd_files::bounded::READ_DEADLINE;
 
 use crate::adapters::Mailbox;
@@ -57,27 +59,24 @@ pub async fn read(
             .await;
             // A file that cannot be read now, or late, is not known unchanged: no print, so the
             // core replays the session from its harness rather than serve what it kept.
-            ReadAnswer::Print(read.ok().flatten().map(|print| Print {
-                dev: print.identity.dev,
-                ino: print.identity.ino,
-                size: print.identity.size,
-                tail: print.tail,
-            }))
+            ReadAnswer::Print(read.ok().flatten().map(core_print))
         }
-        ReadCall::Lines(ask) => {
+        ReadCall::Find(ask) => {
             let read = localixd_fs::bounded(READ_DEADLINE, move || {
-                crate::session_lines::read(Path::new(&ask.path), ask.from)
+                let Some(path) = localixd_fs::session::find(Path::new(&ask.root), &ask.name)?
+                else {
+                    return Ok(None);
+                };
+                let print = localixd_fs::session::print(&path)?;
+                Ok(print.map(|print| Found {
+                    path: path.to_string_lossy().into_owned(),
+                    print: core_print(print),
+                }))
             })
             .await;
-            // A file that cannot be read now, or late, says nothing of a turn.
-            ReadAnswer::Lines(read.ok().flatten())
-        }
-        ReadCall::SessionTimes(ask) => {
-            let read = localixd_fs::bounded(crate::session_times::DEADLINE, move || {
-                Ok::<_, localixd_fs::Error>(crate::session_times::read(&ask))
-            })
-            .await;
-            ReadAnswer::SessionTimes(read.unwrap_or_default())
+            // A folder that cannot be read now, or late, finds nothing: the session is then used
+            // as it is, with nothing to compare.
+            ReadAnswer::Found(read.ok().flatten())
         }
         ReadCall::Files(call) => ReadAnswer::Files(match &files {
             Some(files) => crate::files::carry(files, *call).await,
@@ -125,5 +124,15 @@ fn folder(path: &Path) -> FolderRead {
         ),
         Ok(_) => FolderRead::NotAFolder,
         Err(_) => FolderRead::Missing,
+    }
+}
+
+/// The core's print of a session file, from the file system adapter's.
+fn core_print(print: localixd_fs::session::Print) -> Print {
+    Print {
+        dev: print.identity.dev,
+        ino: print.identity.ino,
+        size: print.identity.size,
+        tail: print.tail,
     }
 }

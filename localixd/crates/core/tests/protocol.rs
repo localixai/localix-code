@@ -34,6 +34,7 @@ fn answered(said: u32) -> (Value, Value) {
         learn_in: None,
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
+        listed: Vec::new(),
     });
     let conn = ConnId::new(1);
     let opened = Input::Client(conn, ClientEvent::Opened(Box::new(DeviceGrant::owner())));

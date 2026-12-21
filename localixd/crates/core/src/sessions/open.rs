@@ -13,7 +13,9 @@
 use localixd_contracts::acp::{Error, ReplayFrom, ResumeSessionRequest};
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::store::SessionRecord;
-use localixd_contracts::stream::{REPLAY_AFTER, REPLAY_TAIL, ReplayAfter, ReplayTail};
+use localixd_contracts::stream::{
+    REPLAY_AFTER, REPLAY_PAGE, REPLAY_TAIL, ReplayAfter, ReplayPage, ReplayTail,
+};
 use serde_json::{Map, Value, json};
 
 use super::book::Bounds;
@@ -24,13 +26,14 @@ use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 use crate::{ConnId, World};
 
-/// Where a resume starts, from its `replayFrom`; any other type is refused, as ACP asks.
-fn how_of(replay: Option<&ReplayFrom>) -> Result<How, Error> {
+/// Where a resume starts, from its `replayFrom`, and whether its history comes in the answer
+/// (`page.rs`); any other type is refused, as ACP asks.
+fn how_of(replay: Option<&ReplayFrom>) -> Result<(How, bool), Error> {
     let Some(replay) = replay else {
-        return Ok(How::Now);
+        return Ok((How::Now, false));
     };
     let other = match replay {
-        ReplayFrom::Start(_) => return Ok(How::Start(None)),
+        ReplayFrom::Start(_) => return Ok((How::Start(None), false)),
         ReplayFrom::Other(other) => other,
         _ => return Err(refused("an unknown replayFrom")),
     };
@@ -39,10 +42,19 @@ fn how_of(replay: Option<&ReplayFrom>) -> Result<How, Error> {
     let fields = Value::Object(fields);
     match other.type_.as_str() {
         REPLAY_TAIL => serde_json::from_value::<ReplayTail>(fields)
-            .map(|tail| How::Start(Some(Bounds::of(tail.bounds))))
+            .map(|tail| (How::Start(Some(Bounds::of(tail.bounds))), false))
             .map_err(|_bad| refused(&other.type_)),
         REPLAY_AFTER => serde_json::from_value::<ReplayAfter>(fields)
-            .map(|after| How::After(after.cursor, after.tail.map(Bounds::of)))
+            .map(|after| (How::After(after.cursor, after.tail.map(Bounds::of)), false))
+            .map_err(|_bad| refused(&other.type_)),
+        REPLAY_PAGE => serde_json::from_value::<ReplayPage>(fields)
+            .map(|page| {
+                let bounds = Some(Bounds::of(page.bounds));
+                let how = page
+                    .after
+                    .map_or(How::Start(bounds), |cursor| How::After(cursor, bounds));
+                (how, true)
+            })
             .map_err(|_bad| refused(&other.type_)),
         _ => Err(refused(&other.type_)),
     }
@@ -60,7 +72,7 @@ impl Sessions {
         from: Caller,
         request: &ResumeSessionRequest,
     ) {
-        let how = match how_of(request.replay_from.as_ref()) {
+        let (how, page) = match how_of(request.replay_from.as_ref()) {
             Ok(how) => how,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };
@@ -88,6 +100,7 @@ impl Sessions {
             how,
             cwd,
             mcp,
+            page,
         };
         self.attach(world, id, work);
     }
@@ -145,14 +158,24 @@ impl Sessions {
         }
     }
 
-    /// Brings a client into the session as it asked, or opens it in its harness first.
+    /// Brings a client into the session as it asked, or opens it in its harness first. An open,
+    /// idle session's file is compared first (`outside.rs`): the work waits at the queue's head.
     fn bring(&mut self, world: &mut World, id: &SessionId, work: Work) {
+        if let Some(path) = self.to_check(world, id) {
+            if let Some(live) = self.live.get_mut(id) {
+                live.queue.push_front(work);
+            }
+            return self.check(world, id, path);
+        }
         self.ensure_stream(world, id);
         let (open, running, turn_from) = match self.live.get(id) {
             Some(live) => (live.open, live.running, live.turn_from),
             None => return,
         };
-        let Work::Open { from, how, .. } = &work else {
+        let Work::Open {
+            from, how, page, ..
+        } = &work
+        else {
             if open {
                 self.put_ready(world, id, work);
             } else {
@@ -160,7 +183,7 @@ impl Sessions {
             }
             return;
         };
-        let (from, how) = (*from, how.clone());
+        let (from, how, page) = (*from, how.clone(), *page);
         let resumed = match &how {
             How::After(cursor, _) => self.streams.get(id).map(|stream| stream.resume(cursor)),
             How::Now | How::Start(_) => None,
@@ -170,6 +193,10 @@ impl Sessions {
             How::Now => None,
         };
         match resumed {
+            Some(Ok(seq)) if open && page => {
+                let after = self.page_after(world, id, from.conn, seq);
+                self.answer_page(world, id, from, after);
+            }
             Some(Ok(seq)) if open => {
                 self.join(
                     world,
@@ -184,8 +211,11 @@ impl Sessions {
                 self.answer_state(world, id, from);
             }
             Some(Ok(_)) => self.reopen(world, id, work, false),
+            // A page says itself that it takes the place of what the client held.
             Some(Err(reason)) => {
-                Self::tell_gap(world, from.conn, id, reason);
+                if !page {
+                    Self::tell_gap(world, from.conn, id, reason);
+                }
                 self.with_history(world, id, work, tail);
             }
             None if how == How::Now && open => {
@@ -227,10 +257,9 @@ impl Sessions {
         if !kept {
             return self.reopen(world, id, work, true);
         }
-        // An idle session's file is printed again first, when a print of it is kept.
-        let running = self.live.get(id).is_some_and(|live| live.running);
-        if !running && self.unchanged(world, id, work, tail).is_none() {
-            return;
+        if let (Work::Open { page: true, .. }, Some(bounds)) = (&work, tail) {
+            let newest = self.cut_page(world, id, from.conn, bounds);
+            return self.answer_page(world, id, from, newest);
         }
         self.join_book(world, id, from.conn, tail);
         self.answer_state(world, id, from);

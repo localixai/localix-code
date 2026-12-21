@@ -52,8 +52,6 @@ pub mod remote;
 pub mod restart;
 pub mod rules;
 pub mod serve;
-pub mod session_lines;
-pub mod session_times;
 pub mod shell;
 pub mod shell_marks;
 pub mod stop;

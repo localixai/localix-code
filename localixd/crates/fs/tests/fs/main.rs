@@ -19,14 +19,15 @@ mod archive;
 mod bounded;
 #[cfg(unix)]
 mod copy;
+mod find;
 mod guard;
 mod hub;
 mod list;
 mod looks;
+mod names;
 mod print;
 mod read;
 mod search;
-mod sessions;
 mod shell;
 mod watch;
 

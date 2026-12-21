@@ -142,6 +142,7 @@ impl Rig {
             learn_in: None,
             limits,
             rules,
+            listed: Vec::new(),
         };
         Self {
             core: Core::new(boot),
@@ -203,8 +204,8 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     then.push(Input::Read(ask, ReadAnswer::Print(None)));
                 }
-                Effect::Read(ask, ReadCall::Lines(_)) => {
-                    then.push(Input::Read(ask, ReadAnswer::Lines(None)));
+                Effect::Read(ask, ReadCall::Find(_)) => {
+                    then.push(Input::Read(ask, ReadAnswer::Found(None)));
                 }
                 Effect::Read(ask, ReadCall::Ask(call)) => self.asks.push((ask, *call)),
                 Effect::Log(log) => self.logs.push(log),
@@ -242,11 +243,11 @@ impl Rig {
             StoreCall::Get(_) => StoreAnswer::Record(None),
             StoreCall::Find { .. } => StoreAnswer::Found(None),
             StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
-            StoreCall::Records(_) => StoreAnswer::Records(Vec::new()),
             StoreCall::Rebind { .. }
             | StoreCall::Remove(_)
             | StoreCall::Rename { .. }
             | StoreCall::Keep(_)
+            | StoreCall::Mark { .. }
             | StoreCall::SaveFacts { .. }
             | StoreCall::SetFavorites(_)
             | StoreCall::SetPref { .. }

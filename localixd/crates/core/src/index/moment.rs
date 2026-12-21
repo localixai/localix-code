@@ -3,8 +3,6 @@
 //! the daemon's single millisecond UTC form, so sessions from harnesses that format timestamps
 //! differently sort strictly by time (P1: pure, sans I/O).
 
-use localixd_contracts::time::Timestamp;
-
 /// Milliseconds after the Unix epoch of an ISO 8601 date-time (`YYYY-MM-DDTHH:MM:SS`, optional
 /// `.fraction`, and `Z`, `z`, or `±HH:MM`); `None` for any other text or a moment before 1970.
 #[must_use]
@@ -38,15 +36,6 @@ pub(crate) fn unix_millis(raw: &str) -> Option<u64> {
 #[must_use]
 pub fn valid_timestamp(raw: &str) -> bool {
     unix_millis(raw).is_some()
-}
-
-/// `raw` written in canonical UTC milliseconds (`YYYY-MM-DDTHH:MM:SS.sssZ`) when it parses as a
-/// real moment; otherwise kept as given.
-#[must_use]
-pub(crate) fn normalize(raw: &str) -> String {
-    unix_millis(raw)
-        .and_then(Timestamp::from_unix_millis)
-        .map_or_else(|| raw.to_owned(), String::from)
 }
 
 fn parse_date(date: &[u8]) -> Option<(u64, u64, u64)> {
@@ -126,30 +115,6 @@ fn days_from_civil(year: u64, month: u64, day: u64) -> Option<u64> {
 #[allow(clippy::unwrap_used, reason = "test code")]
 mod tests {
     use super::*;
-
-    #[test]
-    fn normalizes_whole_seconds_nanoseconds_and_offsets_to_utc_millis() {
-        assert_eq!(
-            normalize("2026-12-18T09:05:20Z"),
-            "2026-12-18T09:05:20.000Z"
-        );
-        assert_eq!(
-            normalize("2026-12-18T09:05:20.5Z"),
-            "2026-12-18T09:05:20.500Z"
-        );
-        assert_eq!(
-            normalize("2026-12-06T18:58:01.944246941Z"),
-            "2026-12-06T18:58:01.944Z"
-        );
-        assert_eq!(
-            normalize("2026-12-18T11:05:20+02:00"),
-            "2026-12-18T09:05:20.000Z"
-        );
-        assert_eq!(
-            normalize("2026-12-18T04:05:20.123-05:00"),
-            "2026-12-18T09:05:20.123Z"
-        );
-    }
 
     #[test]
     fn rejects_invalid_timestamps() {

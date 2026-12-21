@@ -8,9 +8,6 @@ use localixd_contracts::wire::{Base64, Count, NonNegative, WireError};
 /// How much of a file is looked at to tell text from binary: a NUL byte in it means binary.
 pub const SNIFF_BYTES: usize = 8000;
 
-/// The bytes an anchor hashes, ending at its offset.
-pub const ANCHOR_BYTES: u64 = 4096;
-
 /// Whether `head` (a file's first bytes) is text: no NUL in its first [`SNIFF_BYTES`].
 #[must_use]
 pub fn is_text(head: &[u8]) -> bool {
@@ -22,34 +19,6 @@ pub fn is_text(head: &[u8]) -> bool {
 #[must_use]
 pub const fn read_whole(size: u64) -> bool {
     size <= FILE_READ_BYTES
-}
-
-/// A span of a file: `len` bytes from `start`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Span {
-    /// The first byte.
-    pub start: u64,
-    /// How many bytes.
-    pub len: u64,
-}
-
-impl Span {
-    /// The byte after its last.
-    #[must_use]
-    pub const fn end(self) -> u64 {
-        self.start.saturating_add(self.len)
-    }
-}
-
-/// The span an anchor at `at` hashes: the [`ANCHOR_BYTES`] ending there, fewer near the start.
-/// The read is refused (no anchor) when the file, as opened, ends before `at`.
-#[must_use]
-pub const fn anchor_span(at: u64) -> Span {
-    let start = at.saturating_sub(ANCHOR_BYTES);
-    Span {
-        start,
-        len: at.saturating_sub(start),
-    }
 }
 
 /// A file as the adapter read it for `files/read`.

@@ -1,7 +1,8 @@
 //! What the sessions' rig reads of its machine, answered at once: a folder is a folder and a
-//! project's root by the path it was named by, a print as the rig holds it.
+//! project's root by the path it was named by, a print as the rig holds it, and a session's file
+//! found by the id its name holds under the root asked.
 
-use localixd_core::{FolderRead, ProjectRead, ReadAnswer, ReadCall, RootKind};
+use localixd_core::{FolderRead, Found, ProjectRead, ReadAnswer, ReadCall, RootKind};
 
 use super::Rig;
 
@@ -21,9 +22,25 @@ impl Rig {
                 self.printed.push(path);
                 Some(ReadAnswer::Print(print))
             }
+            ReadCall::Find(asked) => {
+                let found = self
+                    .prints
+                    .iter()
+                    .find(|(path, _)| {
+                        std::path::Path::new(path.as_str()).starts_with(&asked.root)
+                            && path
+                                .rsplit(['/', '\\'])
+                                .next()
+                                .is_some_and(|name| name.contains(&asked.name))
+                    })
+                    .map(|(path, print)| Found {
+                        path: path.clone(),
+                        print: *print,
+                    });
+                self.found.push(asked.root);
+                Some(ReadAnswer::Found(found))
+            }
             ReadCall::Files(_)
-            | ReadCall::Lines(_)
-            | ReadCall::SessionTimes(_)
             | ReadCall::Machine
             | ReadCall::Daemon
             | ReadCall::Log(_)

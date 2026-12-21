@@ -64,6 +64,7 @@ impl Rig {
             title: None,
             kept: false,
             origin: localixd_contracts::meta::SessionOrigin::Made,
+            listed: localixd_contracts::store::Listed::default(),
         };
         self.records.insert(id.as_str().to_owned(), record);
         id
@@ -83,22 +84,6 @@ impl Rig {
                 self.records.remove(id.as_str());
                 StoreAnswer::Done
             }
-            // As the store makes them: an id made on first sight, kept (the harness listed it).
-            StoreCall::Records(keys) => StoreAnswer::Records(
-                keys.into_iter()
-                    .map(|key| {
-                        let known = (self.records.values())
-                            .any(|record| record.harness_session == key.harness_session);
-                        let id = self.id_for(key.harness, key.harness_session, key.cwd);
-                        let record = self.records.get_mut(id.as_str()).unwrap();
-                        record.kept = true;
-                        if !known {
-                            record.origin = localixd_contracts::meta::SessionOrigin::Found;
-                        }
-                        record.clone()
-                    })
-                    .collect(),
-            ),
             StoreCall::Rebind {
                 id,
                 harness,
@@ -130,7 +115,8 @@ impl Rig {
             StoreCall::SetFavorites(_)
             | StoreCall::SetPref { .. }
             | StoreCall::SetProjects(_)
-            | StoreCall::SaveWork(_) => StoreAnswer::Done,
+            | StoreCall::SaveWork(_)
+            | StoreCall::Mark { .. } => StoreAnswer::Done,
             StoreCall::Keep(id) => {
                 if let Some(record) = self.records.get_mut(id.as_str()) {
                     record.kept = true;

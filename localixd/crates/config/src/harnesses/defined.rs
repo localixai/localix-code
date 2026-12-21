@@ -29,7 +29,6 @@ const ORDER: &[&str] = &[
     "requires",
     "covers",
     "subagents",
-    "turns",
     "limits",
     "signIn",
     "unguardedModes",

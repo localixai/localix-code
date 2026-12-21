@@ -40,6 +40,8 @@ pub(crate) enum Work {
         cwd: String,
         /// The MCP servers it asked with.
         mcp: Value,
+        /// It takes the history in the answer (`_ai.localix/page`, `page.rs`).
+        page: bool,
     },
     /// A prompt from a client not watching it yet: opened from now on, then put.
     Prompt {
@@ -60,12 +62,13 @@ impl Work {
     }
 }
 
-/// A replay of the history the harness is giving: to whom (none: given up on, dropped) and,
-/// for a tail, the bounds its end is cut to.
+/// A replay of the history the harness is giving: to whom (none: given up on, dropped), for a
+/// tail the bounds its end is cut to, and whether its client takes it as a page (`page.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Replay {
     pub(crate) to: Option<ConnId>,
     pub(crate) tail: Option<Bounds>,
+    pub(crate) page: bool,
 }
 
 /// A session served now.
@@ -97,6 +100,9 @@ pub(crate) struct Live {
     pub(crate) replay_joined: bool,
     /// The peer the harness last replayed to, while history may trail that replay's end.
     pub(crate) trailing: Option<ConnId>,
+    /// The page cut at a replay's end for the client opening the session, until the harness
+    /// answers the opening (`page.rs`).
+    pub(crate) page: Option<super::page::Page>,
     pub(crate) options: Vec<Value>,
     pub(crate) commands: Option<Value>,
     /// The number of the running turn's first update, for a client joining mid-turn.
@@ -143,6 +149,7 @@ impl Live {
             replay: None,
             replay_joined: false,
             trailing: None,
+            page: None,
             options: Vec::new(),
             commands: None,
             turn_from: None,

@@ -11,5 +11,4 @@ pub mod limits;
 pub mod rules;
 pub mod sign_in;
 pub mod text;
-pub mod turns;
 pub mod url;

@@ -4,7 +4,7 @@
 
 use localixd_contracts::acp::Error;
 
-use super::wait::{CheckedWait, InitialWait, MadeWait, SparedWait};
+use super::wait::{InitialWait, MadeWait, SparedWait};
 use super::{Sessions, Wait};
 use crate::World;
 use crate::effect::{Level, Log};
@@ -29,7 +29,6 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Folder { from, .. } => Some(*from),
         Wait::Initial(initial) => Some(initial.making.0),
         Wait::Found { work, .. } => Some(work.from()),
-        Wait::Checked(checked) => Some(checked.work.from()),
         Wait::Closed { from } => *from,
         Wait::Resumed { .. }
         | Wait::Remade { .. }
@@ -39,8 +38,8 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Spared(_)
         | Wait::Answer { .. }
         | Wait::Tied { .. }
-        | Wait::Noted { .. }
-        | Wait::Judged { .. }
+        | Wait::Settled { .. }
+        | Wait::Checked { .. }
         | Wait::Mcp { .. } => None,
     }
 }
@@ -54,8 +53,7 @@ fn kind(reply: &Reply) -> &'static str {
         Reply::Store(_) => "store",
         Reply::Read(ReadAnswer::Folder(_)) => "folder",
         Reply::Read(ReadAnswer::Print(_)) => "print",
-        Reply::Read(ReadAnswer::Lines(_)) => "lines",
-        Reply::Read(ReadAnswer::SessionTimes(_)) => "session-times",
+        Reply::Read(ReadAnswer::Found(_)) => "found",
         Reply::Read(ReadAnswer::Files(_)) => "files",
         Reply::Read(ReadAnswer::Machine(_)) => "machine",
         Reply::Read(ReadAnswer::Daemon(_)) => "daemon",
@@ -121,14 +119,14 @@ impl Sessions {
             (Wait::Folder { from, then }, Reply::Read(ReadAnswer::Folder(read))) => {
                 self.foldered(world, from, *then, read);
             }
-            (Wait::Noted { id, path }, Reply::Read(ReadAnswer::Print(print))) => {
-                self.noted(&id, &path, print);
+            (Wait::Settled { id }, Reply::Read(ReadAnswer::Print(print))) => {
+                self.printed(&id, None, print);
             }
-            (Wait::Judged { id, path }, Reply::Read(ReadAnswer::Print(print))) => {
-                self.judged(world, &id, &path, print);
+            (Wait::Settled { id }, Reply::Read(ReadAnswer::Found(found))) => {
+                self.found_file(&id, found);
             }
-            (wait @ Wait::Checked(_), Reply::Read(ReadAnswer::Print(print))) => {
-                self.checked(world, wait, print);
+            (Wait::Checked { id }, Reply::Read(ReadAnswer::Print(print))) => {
+                self.checked(world, &id, print);
             }
             (wait, Reply::Rpc(Err(error))) => self.fail_wait(world, wait, error),
             (wait, reply) => {
@@ -143,13 +141,9 @@ impl Sessions {
     fn fail_wait(&mut self, world: &mut World, wait: Wait, error: Error) {
         if let Wait::Found { id, work } = wait {
             self.fail_work(world, &id, &work, error);
-        } else if let Wait::Checked(checked) = wait {
-            let CheckedWait { id, work, .. } = *checked;
-            if let Some(live) = self.live.get_mut(&id) {
-                live.opening = false;
-            }
-            self.fail_work(world, &id, &work, error);
-            self.pump(world, &id);
+        } else if let Wait::Checked { id } = wait {
+            // A file that could not be printed is not known unchanged.
+            self.checked(world, &id, None);
         } else if let Some(from) = caller(&wait) {
             world.answer(from.conn, from.req, Err(error));
         }

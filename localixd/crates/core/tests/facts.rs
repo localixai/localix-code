@@ -99,7 +99,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             }
             // No session file on this machine.
             Effect::Read(ask, ReadCall::Print(_)) => Input::Read(ask, ReadAnswer::Print(None)),
-            Effect::Read(ask, ReadCall::Lines(_)) => Input::Read(ask, ReadAnswer::Lines(None)),
+            Effect::Read(ask, ReadCall::Find(_)) => Input::Read(ask, ReadAnswer::Found(None)),
             Effect::Client(..)
             | Effect::CloseClient(_)
             | Effect::Spawn(_)
@@ -108,7 +108,6 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             | Effect::Read(
                 _,
                 ReadCall::Files(_)
-                | ReadCall::SessionTimes(_)
                 | ReadCall::Machine
                 | ReadCall::Daemon
                 | ReadCall::Log(_)
@@ -149,6 +148,7 @@ fn the_picker_offers_a_harness_by_what_an_earlier_run_learned() {
         learn_in: None,
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
+        listed: Vec::new(),
     });
     let conn = ConnId::new(1);
     let mut answers = Vec::new();

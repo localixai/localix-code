@@ -205,6 +205,21 @@ pub(crate) const STEPS: &[Step] = &[
   alter table sessions add column origin text check (origin in ('made', 'found'));
 ",
     },
+    Step {
+        version: 13,
+        kind: Kind::Plain,
+        sql: "
+  -- What the list shows of a session the daemon made, now that the store is the list (LXD-051):
+  -- its own title (its harness's, else its first prompt's first line), when it was made, when the
+  -- person last wrote in it (the list's order: a row moves only when the person writes) and when
+  -- its last message came (the time shown), each in Unix milliseconds. Null for every row before
+  -- this step: nothing is made up for them (M8).
+  alter table sessions add column auto_title text;
+  alter table sessions add column created_at integer;
+  alter table sessions add column prompted_at integer;
+  alter table sessions add column message_at integer;
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

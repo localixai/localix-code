@@ -44,8 +44,6 @@ pub struct Rules {
     pub unguarded: BTreeSet<String>,
     /// How it marks its subagents' work; none when it does not.
     pub subagents: Option<Subagents>,
-    /// How its own session files mark a turn's beginning and end; none when they do not.
-    pub turns: Option<crate::index::TurnMarks>,
 }
 
 impl super::Sessions {

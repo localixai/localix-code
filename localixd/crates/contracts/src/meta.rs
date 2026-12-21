@@ -5,6 +5,7 @@
 
 mod origin;
 mod outdated;
+mod times;
 mod turn;
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,7 @@ use crate::wire::{Count, False, Meta, True, Whole, present};
 
 pub use origin::{OriginMeta, SessionOrigin};
 pub use outdated::{OutdatedIdle, OutdatedMeta};
+pub use times::TimesMeta;
 pub use turn::{TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState, TurnStop, WaitingFor};
 
 /// Raised by any change a client must follow. A value added to an open enum or tagged union of
@@ -88,6 +90,8 @@ pub enum MetaKey {
     Prompt,
     /// [`crate::stream::HistoryMeta`] on the `replay_complete` of a tail.
     History,
+    /// [`crate::stream::PageMeta`] on the answer to a `session/resume` that asked for a page.
+    Page,
     /// [`PlaceMeta`] in every session update the daemon sends.
     Place,
     /// [`ListMeta`] on a `session/list` result.
@@ -102,11 +106,13 @@ pub enum MetaKey {
     Origin,
     /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
     Caller,
+    /// [`TimesMeta`] on each `session/list` entry.
+    Times,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -118,6 +124,7 @@ impl MetaKey {
         Self::Turn,
         Self::Prompt,
         Self::History,
+        Self::Page,
         Self::Place,
         Self::List,
         Self::Terminals,
@@ -125,6 +132,7 @@ impl MetaKey {
         Self::Outdated,
         Self::Origin,
         Self::Caller,
+        Self::Times,
     ];
 
     /// The key as `_meta` holds it.
@@ -142,6 +150,7 @@ impl MetaKey {
             Self::Turn => "ai.localix/turn",
             Self::Prompt => "ai.localix/prompt",
             Self::History => "ai.localix/history",
+            Self::Page => "ai.localix/page",
             Self::Place => "ai.localix/place",
             Self::List => "ai.localix/list",
             Self::Terminals => "ai.localix/terminals",
@@ -149,6 +158,7 @@ impl MetaKey {
             Self::Outdated => "ai.localix/outdated",
             Self::Origin => "ai.localix/origin",
             Self::Caller => "ai.localix/caller",
+            Self::Times => "ai.localix/times",
         }
     }
 }

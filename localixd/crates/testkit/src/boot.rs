@@ -31,7 +31,7 @@ pub fn boot(seed: u64) -> Boot {
         harnesses: vec![HarnessEntry {
             summary,
             launch: Some(launch),
-            sessions_dir: Some("/sessions/fake".to_owned()),
+            sessions_dir: Some(crate::fake::SESSIONS.to_owned()),
             checked: localixd_core::Checked::default(),
         }],
         default_harness: Some(id),
@@ -43,6 +43,7 @@ pub fn boot(seed: u64) -> Boot {
         learn_in: None,
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
+        listed: Vec::new(),
     }
 }
 

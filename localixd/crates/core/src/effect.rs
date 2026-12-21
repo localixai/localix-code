@@ -132,9 +132,16 @@ pub enum StoreCall {
     /// The record of each harness session, the daemon's id made on first sight (the port's
     /// `records`: one transaction for them all): the session index's read of a harness's list
     /// page.
-    Records(Vec<SessionKey>),
+
     /// Marks an id as kept by its harness: its first turn (D5).
     Keep(SessionId),
+    /// Keeps one thing the list shows of a session the daemon made (D5, LXD-051).
+    Mark {
+        /// The session.
+        id: SessionId,
+        /// What was learned of it.
+        mark: localixd_contracts::store::Mark,
+    },
     /// Keeps the models the person starred, the whole list in its order.
     SetFavorites(Vec<ModelValue>),
     /// Keeps the projects the person opened, the whole list.

@@ -8,7 +8,7 @@ use localixd_contracts::wire::{Meta, True};
 use serde::Serialize;
 
 use super::listing::{LIST_PAGE, decode, page_of, under_folder};
-use super::tell::{listed, may_list};
+use super::tell::may_list;
 use super::{Index, changes::Where};
 use crate::World;
 use crate::machine::Caller;
@@ -41,28 +41,21 @@ impl Index {
             Some(Ok(key)) => Some(key),
             None => None,
         };
-        let harnesses = listed(world, &grant);
-        for harness in self.readable(world, &grant) {
-            self.need(world, &harness);
-        }
         let cwd = asked
             .cwd
             .as_ref()
             .map(|cwd| cwd.0.to_string_lossy().into_owned());
         let rows = self.rows.after(after.as_ref()).filter(|(_, row)| {
-            harnesses.contains(&row.harness)
-                && cwd
-                    .as_deref()
-                    .is_none_or(|cwd| under_folder(&row.cwd, cwd, world.paths))
+            cwd.as_deref()
+                .is_none_or(|cwd| under_folder(&row.cwd, cwd, world.paths))
                 && may_list(&grant, Some(&row.cwd), &row.harness)
         });
         let (page, next_cursor) = page_of(rows, LIST_PAGE);
         let sessions = page.into_iter().map(|row| self.entry(world, row)).collect();
-        let pending = self.pending_of(world, &grant);
         let list = ListMeta {
             cursor: self.changes(world).cursor(),
-            partial: (!pending.is_empty()).then_some(True),
-            pending: (!pending.is_empty()).then_some(pending),
+            partial: None,
+            pending: None,
         };
         let answer = world.serialized(&list).map(|list| Listed {
             sessions,
@@ -86,17 +79,13 @@ impl Index {
         else {
             return;
         };
-        for harness in self.readable(world, &grant) {
-            self.need(world, &harness);
-        }
-        let pending = self.pending_of(world, &grant);
         let may = |at: &Where| may_list(&grant, Some(&at.folder), &at.harness);
         let since = self.changes(world).since(&asked.cursor, may);
         let result = SessionsSinceResult {
             changes: since.changes,
             cursor: since.cursor,
             reset: since.reset.then_some(True),
-            pending: (!pending.is_empty()).then_some(pending),
+            pending: None,
             ended: (!since.ended.is_empty()).then_some(since.ended),
             meta: None,
         };

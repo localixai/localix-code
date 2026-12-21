@@ -16,14 +16,15 @@ use serde_json::{Value, json};
 use crate::fake_agent::FakeSessions;
 use crate::{Log, Rng};
 
+/// The folder the fake harness keeps its sessions in (`sessionsAt`).
+pub(crate) const SESSIONS: &str = "/sessions/fake";
+
 /// The adapters as the simulation has them.
 #[derive(Debug, Default)]
 pub struct FakeWorld {
     pending: Vec<Input>,
     running: BTreeSet<HarnessConn>,
     agent: FakeSessions,
-    /// Each followed harness's sessions folder.
-    followed: BTreeMap<HarnessId, String>,
     /// The roots whose files are followed.
     files_followed: BTreeSet<String>,
     /// The install folders followed.
@@ -129,7 +130,7 @@ impl FakeWorld {
             Effect::Store(ask, call) => self.store(ask, call),
             Effect::Read(ask, call) => {
                 let prints = &self.prints;
-                let answer = crate::fake_machine::read(ask, call, |path| prints.get(path).copied());
+                let answer = crate::fake_machine::read(ask, call, prints);
                 self.pending.extend(answer);
             }
             Effect::Git(ask, _) => self.pending.push(crate::fake_machine::git(ask)),
@@ -146,9 +147,6 @@ impl FakeWorld {
                     "this daemon keeps no sign-in: run localixd serve".to_owned(),
                 );
                 self.pending.push(Input::Account(ask, none));
-            }
-            Effect::Watch(WatchCall::Follow { harness, root }) => {
-                self.followed.insert(harness, root);
             }
             Effect::Watch(WatchCall::FollowFiles { root }) => {
                 self.files_followed.insert(root);
@@ -253,15 +251,13 @@ impl FakeWorld {
         &mut self.prints
     }
 
-    /// Something done in the harness outside the daemon, as the seed picks; what the watch of
-    /// its folder says of it, when the core follows that folder. Each file written prints anew.
-    pub fn outside(&mut self, rng: &mut Rng, harness: &HarnessId) -> Option<Input> {
-        let names = self.agent.outside(rng);
-        let root = self.followed.get(harness)?;
-        for name in &names {
+    /// Something done in the fake harness outside the daemon, as the seed picks: its files in
+    /// [`SESSIONS`] written, each printing anew. Nothing tells the core: it compares at use.
+    pub fn outside(&mut self, rng: &mut Rng) {
+        for name in self.agent.outside(rng) {
             let print = self
                 .prints
-                .entry(format!("{root}/{name}"))
+                .entry(format!("{SESSIONS}/{name}"))
                 .or_insert(Print {
                     dev: 1,
                     ino: 0,
@@ -271,10 +267,6 @@ impl FakeWorld {
             print.size += 1;
             print.tail = [u8::try_from(print.size % 256).unwrap_or(0); 32];
         }
-        Some(Input::Watch(WatchEvent::Names {
-            harness: harness.clone(),
-            names: Some(names),
-        }))
     }
 
     /// A harness upgraded in one of the install folders followed, as the seed picks; none while
@@ -285,12 +277,6 @@ impl FakeWorld {
         Some(Input::Watch(WatchEvent::Install {
             place: (*place).clone(),
         }))
-    }
-
-    /// Whether the core follows `harness`'s sessions folder.
-    #[must_use]
-    pub fn follows(&self, harness: &HarnessId) -> bool {
-        self.followed.contains_key(harness)
     }
 
     /// Takes one outcome still to come, the one the seed picks: the interleaving.

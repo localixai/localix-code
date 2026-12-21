@@ -4,12 +4,14 @@
 //! `_ai.localix/sessions/pending`, to each device that may list it.
 
 use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
-use localixd_contracts::ext::notifications::{Notify, SessionsChangedNote, SessionsPendingNote};
-use localixd_contracts::ext::sessions::{SessionEntry, SessionOp, SessionsPending};
+use localixd_contracts::ext::notifications::{Notify, SessionsChangedNote};
+use localixd_contracts::ext::sessions::{SessionEntry, SessionOp};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::{
-    HARNESS, HarnessMeta, MetaKey, TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState,
+    HARNESS, HarnessMeta, MetaKey, TimesMeta, TurnConfidence, TurnEnded, TurnMeta, TurnSource,
+    TurnState,
 };
+use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::Meta;
 
 use super::Index;
@@ -32,23 +34,6 @@ pub(crate) fn may_list(grant: &DeviceGrant, folder: Option<&str>, harness: &Harn
     grant.decide(Capability::SessionsRead, &target) != Decision::Deny
 }
 
-/// The harnesses that can run whose sessions a device may list: what its `session/list` covers.
-pub(crate) fn listed(world: &World, grant: &DeviceGrant) -> Vec<HarnessId> {
-    world
-        .pool()
-        .entries()
-        .iter()
-        .filter(|entry| entry.launch.is_some())
-        .map(|entry| entry.summary.id.clone())
-        .filter(|id| {
-            grant
-                .harnesses
-                .as_ref()
-                .is_none_or(|only| only.contains(id))
-        })
-        .collect()
-}
-
 /// Select recipients before serializing. Both list notifications require the extension.
 /// Only connection IDs survive the borrow, even for devices with large grants.
 fn listeners(world: &World, folder: Option<&str>, harness: &HarnessId) -> Vec<ConnId> {
@@ -61,23 +46,9 @@ fn listeners(world: &World, folder: Option<&str>, harness: &HarnessId) -> Vec<Co
 }
 
 impl Index {
-    /// Of the harnesses a device may list and a read may ask, those whose whole list is not read
-    /// yet and whose last first read did not fail.
-    pub(crate) fn pending_of(&self, world: &World, grant: &DeviceGrant) -> Vec<HarnessId> {
-        self.readable(world, grant)
-            .into_iter()
-            .filter(|harness| {
-                !self.built(harness)
-                    && self
-                        .reads
-                        .get(harness)
-                        .is_none_or(|reading| reading.failure.is_none())
-            })
-            .collect()
-    }
-
     /// `ai.localix/turn` of a session, as a list shows it now: a turn the daemon runs as its
-    /// harness or the daemon said it; one seen outside running, as its files showed (inferred).
+    /// harness or the daemon said it; any other is idle: what a harness does outside the daemon
+    /// is not followed (LXD-051).
     pub(crate) fn turn_of(&self, id: &SessionId) -> TurnMeta {
         if let Some(turn) = self.turns.get(id) {
             let shown = &turn.shown;
@@ -91,25 +62,14 @@ impl Index {
                 stop_reason: shown.stop.map(Into::into),
             };
         }
-        let Some(outside) = self.outside.get(id) else {
-            return TurnMeta {
-                state: TurnState::Idle.into(),
-                since: None,
-                turn_id: None,
-                source: None,
-                confidence: None,
-                waiting_for: None,
-                stop_reason: None,
-            };
-        };
         TurnMeta {
-            state: outside.state.into(),
-            since: outside.since.clone(),
-            turn_id: outside.turn.clone(),
-            source: Some(TurnSource::Observation.into()),
-            confidence: Some(confidence(TurnSource::Observation).into()),
+            state: TurnState::Idle.into(),
+            since: None,
+            turn_id: None,
+            source: None,
+            confidence: None,
             waiting_for: None,
-            stop_reason: outside.stop.map(Into::into),
+            stop_reason: None,
         }
     }
 
@@ -119,7 +79,7 @@ impl Index {
         world: &mut World,
         session: &SessionId,
         shown: &crate::sessions::Shown,
-        at: Option<localixd_contracts::time::Timestamp>,
+        at: Option<Timestamp>,
     ) {
         let (Some(turn_id), Some(at)) = (shown.turn.clone(), at) else {
             return;
@@ -166,6 +126,16 @@ impl Index {
         if let Ok(origin) = serde_json::to_value(row.origin) {
             meta.insert(MetaKey::Origin.as_str().to_owned(), origin);
         }
+        if let Ok(prompted_at) = Timestamp::try_from(row.order_at.clone()) {
+            let created_at = (row.created_at.clone()).and_then(|at| Timestamp::try_from(at).ok());
+            let times = TimesMeta {
+                created_at,
+                prompted_at,
+            };
+            if let Ok(times) = serde_json::to_value(times) {
+                meta.insert(MetaKey::Times.as_str().to_owned(), times);
+            }
+        }
         SessionEntry {
             session_id: row.id.clone(),
             cwd: row.cwd.clone(),
@@ -210,28 +180,6 @@ impl Index {
             world.notify(conn, SessionsChangedNote::NAME, params.clone());
         }
         world.notify(*last, SessionsChangedNote::NAME, params);
-    }
-
-    /// The harness's first read ended, whole (after every change it told) or failed: each
-    /// listener whose device may list it hears what of its list is still read, and which first
-    /// reads failed.
-    pub(crate) fn tell_pending(&mut self, world: &mut World, harness: &HarnessId) {
-        let cursor = self.changes(world).cursor();
-        for conn in listeners(world, None, harness) {
-            let Some(peer) = world.peers().get(conn) else {
-                continue;
-            };
-            let grant = peer.grant();
-            let failed = self.failed_of(grant);
-            let pending = SessionsPending {
-                cursor: cursor.clone(),
-                pending: self.pending_of(world, grant),
-                failed: (!failed.is_empty()).then_some(failed),
-            };
-            if let Ok(params) = world.serialized(&pending) {
-                world.notify(conn, SessionsPendingNote::NAME, params);
-            }
-        }
     }
 }
 

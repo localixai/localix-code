@@ -87,9 +87,10 @@ fn the_runs_reach_what_they_are_meant_to() {
 
 #[test]
 fn the_runs_reach_the_list_and_the_outside() {
-    // The session list's steps reach what they are meant to: lists answered, writes outside heard
-    // by the watch, and changes told; the cursor order is `Log::check`'s.
-    let (mut lists, mut heard, mut told) = (0, 0, 0);
+    // The session list's steps reach what they are meant to: lists answered, session files looked
+    // up and printed once the daemon's own work went quiet (nothing follows their folder), and
+    // changes told; the cursor order is `Log::check`'s.
+    let (mut lists, mut found, mut printed, mut told) = (0, 0, 0, 0);
     for seed in 0..SEEDS {
         let run = simulate(seed, STEPS);
         let log = run.log();
@@ -103,15 +104,25 @@ fn the_runs_reach_the_list_and_the_outside() {
                     .is_ok_and(|result| result["_meta"].get("ai.localix/list").is_some())
             })
             .count();
-        heard += log
+        found += log
             .trace
             .iter()
-            .filter(|line| line.contains("Watch(Names"))
+            .filter(|line| line.contains("Find(FindAsk"))
             .count();
+        printed += log
+            .trace
+            .iter()
+            .filter(|line| line.contains("Print(\"/sessions/fake"))
+            .count();
+        assert!(
+            !log.trace.iter().any(|line| line.contains("Watch(Follow {")),
+            "no harness's folder is followed"
+        );
         told += log.list_cursors.values().map(Vec::len).sum::<usize>();
     }
     assert!(lists > 100, "lists answered: {lists}");
-    assert!(heard > 20, "outside writes heard: {heard}");
+    assert!(found > 20, "session files looked up: {found}");
+    assert!(printed > 0, "session files printed again at use: {printed}");
     assert!(told > 100, "changes told: {told}");
 }
 
@@ -177,23 +188,18 @@ fn the_runs_stop_idle_harnesses_crash_them_and_start_them_again() {
 
 #[test]
 fn a_harness_installed_while_nobody_listened_is_found_when_a_client_comes() {
-    use localixd_contracts::ids::HarnessId;
     use localixd_testkit::Op;
     let mut run = Run::new(1);
-    let found = HarnessId::try_from("found".to_owned()).unwrap();
     run.apply(Op::Open);
-    assert!(!run.world().follows(&found));
-    // The first client to listen checks the machine: what was installed meanwhile is found and
-    // its sessions folder followed, with no refresh and no restart.
+    // The first client to listen checks the machine: what was installed meanwhile is found, with
+    // no refresh and no restart.
     run.apply(Op::Initialize(0));
     run.settle_in_order();
-    assert!(run.world().follows(&found), "no refresh needed");
     // A refresh checks again, and so does a change in an install folder; neither changes more.
     run.apply(Op::Refresh(0));
     run.settle_in_order();
     run.apply(Op::Install);
     run.settle_in_order();
-    assert!(run.world().follows(&found));
     let checks = run
         .log()
         .trace

@@ -50,8 +50,7 @@ impl Index {
             | StoreAnswer::Found(_)
             | StoreAnswer::Facts(_)
             | StoreAnswer::Done
-            | StoreAnswer::Failed(_)
-            | StoreAnswer::Records(_)) => Self::store_failed(world, from, &other),
+            | StoreAnswer::Failed(_)) => Self::store_failed(world, from, &other),
         }
     }
 

@@ -27,6 +27,7 @@ mod prefs;
 mod projects;
 mod schema;
 mod sessions;
+mod sessions_listed;
 mod steps;
 mod work;
 

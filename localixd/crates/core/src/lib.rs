@@ -63,7 +63,7 @@ pub use io::{
     GitFailure, GitMaking, GitOp, GitPaths, ListingCall, MachineFacts, Print, ProjectRead,
     ReadAnswer, ReadCall, ReadSlice, RootKind, WatchCall, WatchEvent,
 };
-pub use io::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace, SessionTimesAsk};
+pub use io::{FindAsk, Found};
 pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};
@@ -157,4 +157,8 @@ pub struct Boot {
     /// its `subagents` (made into the core's own [`sessions::Rules`] by the composition root);
     /// a harness not named has neither.
     pub rules: BTreeMap<HarnessId, sessions::Rules>,
+    /// The list as the store keeps it (`Store::listed`, D5, LXD-051): every session the daemon
+    /// made that its harness keeps. The list is these and the sessions made from now on; no
+    /// harness's own list is read.
+    pub listed: Vec<localixd_contracts::store::SessionRecord>,
 }

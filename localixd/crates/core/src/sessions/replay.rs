@@ -4,13 +4,14 @@
 
 use localixd_contracts::acp::{Error, ErrorCode};
 use localixd_contracts::ids::SessionId;
+use localixd_contracts::stream::TailBounds;
 use serde_json::{Value, json};
 
 use super::book::Bounds;
 use super::feed::JoinFrom;
 use super::live::{How, Replay, Work};
 use super::{Sessions, Wait, Waiting};
-use crate::machine;
+use crate::machine::{self, Caller};
 use crate::{ConnId, World};
 
 impl Sessions {
@@ -49,6 +50,7 @@ impl Sessions {
             live.replay = Some(Replay {
                 to: Some(work.from().conn),
                 tail,
+                page: matches!(work, Work::Open { page: true, .. }),
             });
             live.replay_joined = false;
             self.streams
@@ -105,6 +107,7 @@ impl Sessions {
             return;
         };
         live.opening = false;
+        live.page = None;
         let work = live.queue.pop_front();
         if replay {
             live.replay = None;
@@ -151,6 +154,7 @@ impl Sessions {
         let (harness, joined, cwd) = (live.harness.clone(), live.replay_joined, live.cwd.clone());
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
+        self.settle_later(world, id);
         let closed_mid_open =
             work.is_some_and(|work| self.opened(world, id, work, replay && !joined));
         let had_queued = self.live.get(id).is_some_and(|live| !live.queue.is_empty());
@@ -171,16 +175,22 @@ impl Sessions {
     /// `true` when an opening caller had already called `session/close` while opening so the
     /// session may be released once nothing else is queued.
     fn opened(&mut self, world: &mut World, id: &SessionId, work: Work, unjoined: bool) -> bool {
-        let Work::Open { from, how, .. } = &work else {
+        let Work::Open {
+            from, how, page, ..
+        } = &work
+        else {
             self.put_ready(world, id, work);
             return false;
         };
-        let from = *from;
+        let (from, page) = (*from, *page);
         if self
             .closed
             .get(&from.conn)
             .is_some_and(|closed| closed.contains(id))
         {
+            if let Some(live) = self.live.get_mut(id) {
+                live.page = None;
+            }
             self.answer_state(world, id, from);
             return true;
         }
@@ -189,8 +199,13 @@ impl Sessions {
                 How::Start(tail) | How::After(_, tail) => *tail,
                 How::Now => None,
             };
-            self.end_replay(world, id, from.conn, tail);
-        } else if !matches!(how, How::Start(_)) && !self.replayed_to(id, from.conn) {
+            self.end_replay(world, id, from.conn, tail, page);
+        }
+        if page {
+            self.answer_opened_page(world, id, from, how);
+            return false;
+        }
+        if !unjoined && !matches!(how, How::Start(_)) && !self.replayed_to(id, from.conn) {
             let after = match how {
                 How::After(cursor, _) => self
                     .streams
@@ -222,14 +237,48 @@ impl Sessions {
             .is_some_and(|sessions| sessions.contains_key(id))
     }
 
+    /// The opening of a client that takes its history as a page is answered: with the page cut
+    /// at the replay's end, or, with no replay, what came after its cursor or the book's newest
+    /// part.
+    fn answer_opened_page(&mut self, world: &mut World, id: &SessionId, from: Caller, how: &How) {
+        let waiting = self
+            .live
+            .get_mut(id)
+            .and_then(|live| live.page.take())
+            .filter(|page| page.conn == from.conn);
+        let resumed = match how {
+            How::After(cursor, _) => self
+                .streams
+                .get(id)
+                .and_then(|stream| stream.resume(cursor).ok()),
+            How::Now | How::Start(_) => None,
+        };
+        let page = match (waiting, resumed) {
+            (Some(page), _) => page,
+            (None, Some(seq)) => self.page_after(world, id, from.conn, seq),
+            (None, None) => {
+                let bounds = match how {
+                    How::Start(Some(bounds)) | How::After(_, Some(bounds)) => *bounds,
+                    How::Now | How::Start(None) | How::After(_, None) => {
+                        Bounds::of(TailBounds::default())
+                    }
+                };
+                self.cut_page(world, id, from.conn, bounds)
+            }
+        };
+        self.answer_page(world, id, from, page);
+    }
+
     /// A replay ended: it becomes the book, and its client joins the stream where it is now (a
-    /// tail's client is sent the book's newest part first).
+    /// tail's client is sent the book's newest part first). A client that takes a page joins
+    /// when it is answered: its page is cut now and waits for the harness's answer.
     pub(super) fn end_replay(
         &mut self,
         world: &mut World,
         id: &SessionId,
         conn: ConnId,
         tail: Option<Bounds>,
+        page: bool,
     ) {
         self.flush(world, id);
         let book = self
@@ -239,6 +288,18 @@ impl Sessions {
         if let Some(live) = self.live.get_mut(id) {
             live.trailing = if live.busy() { None } else { Some(conn) };
             live.replay_joined = true;
+        }
+        if page {
+            let cut = self.cut_page(
+                world,
+                id,
+                conn,
+                tail.unwrap_or(Bounds::of(TailBounds::default())),
+            );
+            if let Some(live) = self.live.get_mut(id) {
+                live.page = Some(cut);
+            }
+            return;
         }
         if let (Some(bounds), Some(_)) = (tail, book) {
             self.join_book(world, id, conn, Some(bounds));

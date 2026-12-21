@@ -104,9 +104,7 @@ fn settle(
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     (ask, Reply::Read(ReadAnswer::Print(None)))
                 }
-                Effect::Read(ask, ReadCall::Lines(_)) => {
-                    (ask, Reply::Read(ReadAnswer::Lines(None)))
-                }
+                Effect::Read(ask, ReadCall::Find(_)) => (ask, Reply::Read(ReadAnswer::Found(None))),
                 Effect::Harness(..)
                 | Effect::Client(..)
                 | Effect::CloseClient(_)
@@ -123,8 +121,7 @@ fn settle(
                     | ReadCall::RegistryAgents
                     | ReadCall::Ask(_)
                     | ReadCall::Lineage(_)
-                    | ReadCall::Project(_)
-                    | ReadCall::SessionTimes(_),
+                    | ReadCall::Project(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)

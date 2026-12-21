@@ -28,6 +28,7 @@ fn one_stable_id_per_harness_session(store: &mut impl FullStore) {
         title: None,
         kept: false,
         origin: SessionOrigin::Made,
+        listed: localixd_contracts::store::Listed::default(),
     };
     assert_eq!(store.get(&id).unwrap(), Some(record));
 }
@@ -37,8 +38,8 @@ fn origin(store: &impl FullStore, id: &SessionId) -> SessionOrigin {
 }
 
 /// A session says where it came from: made through the daemon (`id_for`, `session/new`'s), or
-/// found in its harness's list (`records`). A later sight never rewrites it, but for the one
-/// race that can: a list that names a session before `session/new` has its id, which is made.
+/// found in its harness's list (`records`). A later sight never rewrites it (LXD-051): a session
+/// found, then asked for by a client, stays found and so is never listed.
 fn each_session_says_where_it_came_from(store: &mut impl FullStore) {
     let codex = harness("codex");
     let made = store.id_for(&codex, "made", "/p").unwrap();
@@ -61,12 +62,12 @@ fn each_session_says_where_it_came_from(store: &mut impl FullStore) {
         .rebind(&made, &harness("claude-code"), "made-again")
         .unwrap();
     assert_eq!(origin(store, &made), SessionOrigin::Made);
-    // The list read before `session/new`'s answer was stored: the session is still made here.
+    // A found session a client asks an id for stays found.
     let raced = store.records(&[key("codex", "raced", "/p")]).unwrap()[0]
         .id
         .clone();
     assert_eq!(store.id_for(&codex, "raced", "/p").unwrap(), raced);
-    assert_eq!(origin(store, &raced), SessionOrigin::Made);
+    assert_eq!(origin(store, &raced), SessionOrigin::Found);
 }
 
 /// A session made by `id_for` is not kept by its harness until `keep`; one a page of the

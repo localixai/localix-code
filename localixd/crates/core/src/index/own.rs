@@ -2,30 +2,24 @@
 //! edges (an edge that leaves the state as it was is never told: the sessions raise edges only), a
 //! title the harness gave, deleted. A making and a turn's edges stamp the session's moment; a
 //! title is told only when it is new and moves nothing (a harness says it again at every
-//! opening). Their writes to the harness's files read nothing while a turn runs and for
-//! [`OWN_WRITES_MS`] after it ends.
+//! opening).
 //!
 //! A session made enters the list at its first turn, not at its making (a product rule of the
 //! list, D5: the harness keeps nothing of a session never prompted). Until then it is held apart,
 //! changed quietly, and a deletion of it is told to nobody; its first turn lists it and tells
 //! `created` with that moment. One already listed stays listed when it moves to another harness.
 
-use std::time::Duration;
-
 use localixd_contracts::ext::sessions::SessionOp;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::{SessionOrigin, TurnState};
-use localixd_contracts::time::Now;
+
+use localixd_contracts::store::Mark;
 
 use super::changes::Where;
 use super::rows::Row;
 use super::{Event, Index, Turn, stamp};
+use crate::effect::StoreCall;
 use crate::{World, machine, sessions};
-
-/// How long after the daemon's turn in a session ended a change to that session's file is taken
-/// as its own: the harness's last writes of a turn are said by the watch at most a second after
-/// they happen, with room to spare.
-pub const OWN_WRITES_MS: u64 = 3_000;
 
 impl Index {
     /// What the sessions raised.
@@ -42,18 +36,8 @@ impl Index {
                 self.made(world, session, (harness, harness_session, cwd), *making);
                 world.emit(machine::Event::Index(Event::Listed(session.clone())));
             }
-            sessions::Event::Turned { session, shown, at } => {
+            sessions::Event::Turned { session, shown, .. } => {
                 let state = shown.state;
-                let own_until = match state {
-                    TurnState::Idle => Some(at.after(Duration::from_millis(OWN_WRITES_MS))),
-                    TurnState::Running | TurnState::Waiting | TurnState::Unknown => None,
-                };
-                self.own.insert(session.clone(), own_until);
-                if state != TurnState::Idle {
-                    // Its file is the daemon's own to write now: what was read of it outside
-                    // no longer follows (`observed.rs`).
-                    self.unobserve(session);
-                }
                 let since = world.wall();
                 let ended = self.turns.get(session).is_some_and(|was| {
                     was.shown.state != TurnState::Idle && was.shown.turn == shown.turn
@@ -68,11 +52,15 @@ impl Index {
                 {
                     return self.first_turn(world, row);
                 }
-                // Its moment moves when a turn begins or ends, never when a session is only
-                // opened (a load says idle of one already idle): opening is not an update, and a
-                // list ordered by it would move the opened row to its top.
-                if state != TurnState::Idle || ended {
+                // A turn begins when the person writes: the row moves to the top then and only
+                // then. A turn's end changes the time shown and moves nothing, and opening a
+                // session (a load says idle of one already idle) changes neither (LXD-051).
+                if state != TurnState::Idle && !ended {
+                    mark(world, session, Mark::Prompted(world.wall_millis()));
                     self.restamp(world, session, |_| {});
+                } else if ended {
+                    mark(world, session, Mark::Messaged(world.wall_millis()));
+                    self.reshow(world, session);
                 }
                 if state == TurnState::Idle && ended {
                     self.turn_ended(world, session, shown, since);
@@ -86,9 +74,9 @@ impl Index {
             sessions::Event::Deleted {
                 session,
                 harness,
-                harness_session,
                 cwd,
-            } => self.deleted(world, session, harness, harness_session, cwd),
+                ..
+            } => self.deleted(world, session, harness, cwd),
         }
     }
 
@@ -107,13 +95,6 @@ impl Index {
             .get(session)
             .or_else(|| self.unturned.get(session))
             .cloned();
-        // Moved to another harness: a read under way must not bring the one it left back.
-        if let Some(before) = &before
-            && let Some(left) = &before.harness_session
-            && (&before.harness, left.as_str()) != (harness, harness_session)
-        {
-            self.tombstone(&before.harness, left);
-        }
         let same = before.as_ref().filter(|before| &before.harness == harness);
         let added = match same {
             Some(before) => before.added,
@@ -124,6 +105,10 @@ impl Index {
             (sessions::Making::Again, Some(before)) => before.origin,
             (sessions::Making::New | sessions::Making::Again, _) => SessionOrigin::Made,
         };
+        let now = stamp(world);
+        if before.is_none() && making == sessions::Making::New {
+            mark(world, session, Mark::Made(world.wall_millis()));
+        }
         let row = Row {
             id: session.clone(),
             harness: harness.clone(),
@@ -131,8 +116,15 @@ impl Index {
             cwd: cwd.to_owned(),
             title: same.and_then(|before| before.title.clone()),
             person_title: same.and_then(|before| before.person_title.clone()),
-            updated_at: stamp(world),
-            heard: same.and_then(|before| before.heard.clone()),
+            updated_at: before
+                .as_ref()
+                .map_or_else(|| now.clone(), |before| before.updated_at.clone()),
+            order_at: before
+                .as_ref()
+                .map_or_else(|| now.clone(), |before| before.order_at.clone()),
+            created_at: before
+                .as_ref()
+                .map_or_else(|| Some(now.clone()), |before| before.created_at.clone()),
             added,
             origin,
         };
@@ -151,7 +143,9 @@ impl Index {
         if self.rows.get(&id).is_some() {
             return self.restamp(world, &id, |_| {});
         }
+        mark(world, &id, Mark::Prompted(world.wall_millis()));
         row.updated_at = stamp(world);
+        row.order_at.clone_from(&row.updated_at);
         row.added = self.changes(world).seq().saturating_add(1);
         self.rows.put(row);
         self.tell_row(world, &id, SessionOp::Created);
@@ -161,6 +155,7 @@ impl Index {
     /// session's moment. A harness says a session's title again each time it is opened, so a
     /// title is no activity; a turn's edges are what move a session in the list.
     fn titled(&mut self, world: &mut World, session: &SessionId, title: &str) {
+        mark(world, session, Mark::Titled(title.to_owned()));
         if let Some(row) = self.unturned.get_mut(session) {
             row.title = Some(title.to_owned());
             return;
@@ -177,7 +172,22 @@ impl Index {
         self.tell_row(world, session, SessionOp::Updated);
     }
 
-    /// Something a list shows of a session the index holds changed: its moment is now.
+    /// A turn of a session the index holds ended: the time shown is now, its place stays.
+    fn reshow(&mut self, world: &mut World, session: &SessionId) {
+        let now = stamp(world);
+        if let Some(row) = self.unturned.get_mut(session) {
+            row.updated_at = now;
+            return;
+        }
+        if self.rows.get(session).is_none() {
+            return;
+        }
+        self.rows.update(session, |row| row.updated_at = now);
+        self.tell_row(world, session, SessionOp::Updated);
+    }
+
+    /// The person wrote in a session the index holds: what it shows changed, and its moment and
+    /// place are now.
     pub(super) fn restamp(
         &mut self,
         world: &mut World,
@@ -187,7 +197,8 @@ impl Index {
         let now = stamp(world);
         if let Some(row) = self.unturned.get_mut(session) {
             change(row);
-            row.updated_at = now;
+            row.updated_at.clone_from(&now);
+            row.order_at = now;
             return;
         }
         if self.rows.get(session).is_none() {
@@ -195,27 +206,18 @@ impl Index {
         }
         self.rows.update(session, |row| {
             change(row);
-            row.updated_at = now;
+            row.updated_at.clone_from(&now);
+            row.order_at = now;
         });
         self.tell_row(world, session, SessionOp::Updated);
     }
 
     /// The session is gone; a read under way must not bring it back. One never listed (made, no
     /// turn) is told to nobody: no client heard of it.
-    fn deleted(
-        &mut self,
-        world: &mut World,
-        session: &SessionId,
-        harness: &HarnessId,
-        harness_session: &str,
-        cwd: &str,
-    ) {
+    fn deleted(&mut self, world: &mut World, session: &SessionId, harness: &HarnessId, cwd: &str) {
         let unheard = self.unturned.remove(session).is_some() && self.rows.get(session).is_none();
         self.live.remove(session);
-        self.own.remove(session);
         self.turns.remove(session);
-        self.outside.remove(session);
-        self.tombstone(harness, harness_session);
         self.rows.remove(session);
         if unheard {
             return;
@@ -226,12 +228,13 @@ impl Index {
         };
         self.tell(world, at, SessionOp::Deleted, session.clone(), None);
     }
+}
 
-    /// Whether something of the daemon's own runs in the session, or ran a moment ago: a change
-    /// to its files now is the daemon's own, which it tells itself at the turn's edges.
-    pub(crate) fn own_now(&self, now: Now, id: &SessionId) -> bool {
-        self.own
-            .get(id)
-            .is_some_and(|until| until.is_none_or(|until| now <= until))
-    }
+/// Keeps what the list shows of a session in the store (D5, LXD-051); nothing waits on it.
+fn mark(world: &mut World, session: &SessionId, mark: Mark) {
+    let call = StoreCall::Mark {
+        id: session.clone(),
+        mark,
+    };
+    world.store(call, machine::Waiting::Index(super::Waiting::Marked));
 }

@@ -67,8 +67,7 @@ impl Core {
     /// A core with nothing open.
     #[must_use]
     pub fn new(boot: Boot) -> Self {
-        let index = Index::hiding(boot.learn_in.as_ref().map(|learn| learn.folder.clone()))
-            .marking(&boot.rules);
+        let index = Index::default().seeded(&boot.listed);
         let sessions = Sessions::remembering(&boot.facts)
             .learning_in(boot.learn_in)
             .following(&boot.harnesses)
@@ -182,10 +181,6 @@ impl Core {
             Input::Started { path } => self.host.started(path),
             Input::Path { path } => self.host.path_read(path),
             Input::Preparing(preparing) => self.host.preparing(&mut self.world, preparing),
-            Input::Watch(event) => {
-                self.sessions.watched(&mut self.world, &event);
-                self.index.watched(&mut self.world, event);
-            }
             Input::Grants(grants) => self.regranted(&grants),
             Input::Terminal(id, event) => self.terminals.heard(&mut self.world, &id, event),
             Input::Computer(event) => self.computer.heard(&mut self.world, event),

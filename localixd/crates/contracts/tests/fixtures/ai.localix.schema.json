@@ -867,6 +867,15 @@
         "in": ["UpdateSessionNotification"]
       }
     ],
+    "ai.localix/page": [
+      {
+        "on": "the session/resume result when its replayFrom was _ai.localix/page: the history in the answer (the newest part, or what came after the client's cursor), the cursor every update after it follows, and where older history is read with _ai.localix/session/history",
+        "schema": {
+          "$ref": "#/$defs/PageMeta"
+        },
+        "in": ["ResumeSessionResponse"]
+      }
+    ],
     "ai.localix/approvals": [
       {
         "on": "a value of a config option of category mode under which the agent acts without asking",
@@ -917,6 +926,15 @@
         "on": "each session/list entry and the session of _ai.localix/sessions/changed: where the session came from",
         "schema": {
           "$ref": "#/$defs/OriginMeta"
+        },
+        "in": ["SessionInfo", "SessionEntry"]
+      }
+    ],
+    "ai.localix/times": [
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed: when it was made and when the person last wrote in it, the list's order (a row moves only when the person writes); the entry's updatedAt is when its last message came, the time to show",
+        "schema": {
+          "$ref": "#/$defs/TimesMeta"
         },
         "in": ["SessionInfo", "SessionEntry"]
       }
@@ -4401,14 +4419,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "harness",
-        "state",
-        "windows",
-        "checkedAt",
-        "ageMs",
-        "stale"
-      ]
+      "required": ["harness", "state", "windows", "checkedAt", "ageMs", "stale"]
     },
     "HistoryMeta": {
       "type": "object",
@@ -4422,6 +4433,50 @@
         }
       },
       "required": ["complete"]
+    },
+    "PageMeta": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Any other value is read as newest: the updates take the place of what the client held.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "newest"
+            },
+            {
+              "type": "string",
+              "const": "after"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "older": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": ["from", "updates", "cursor", "complete"]
     },
     "ListMeta": {
       "type": "object",
@@ -4521,16 +4576,7 @@
           "additionalProperties": {}
         }
       },
-      "required": [
-        "os",
-        "kernel",
-        "arch",
-        "name",
-        "hostname",
-        "cpus",
-        "memory",
-        "daemon"
-      ],
+      "required": ["os", "kernel", "arch", "name", "hostname", "cpus", "memory", "daemon"],
       "x-side": "agent",
       "x-method": "_ai.localix/machine/info"
     },
@@ -4961,6 +5007,21 @@
         "type": "string"
       },
       "additionalProperties": {}
+    },
+    "TimesMeta": {
+      "description": "A listed session's moments: when it was made (none for one made before the daemon kept it) and when the person last wrote in it, else when it was made. A client orders its list by promptedAt, so no row moves on an answer, a turn's end or a title.",
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "promptedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["promptedAt"]
     },
     "OriginMeta": {
       "description": "Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.",
@@ -6307,16 +6368,7 @@
           "description": "How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited)."
         }
       },
-      "required": [
-        "terminalId",
-        "cols",
-        "rows",
-        "full",
-        "lines",
-        "styles",
-        "alternate",
-        "scroll"
-      ],
+      "required": ["terminalId", "cols", "rows", "full", "lines", "styles", "alternate", "scroll"],
       "x-side": "client",
       "x-method": "_ai.localix/terminals/frame"
     },
@@ -8038,15 +8090,7 @@
           "additionalProperties": {}
         }
       },
-      "required": [
-        "daemon",
-        "protocol",
-        "pid",
-        "folder",
-        "store",
-        "program",
-        "restartable"
-      ],
+      "required": ["daemon", "protocol", "pid", "folder", "store", "program", "restartable"],
       "x-side": "agent",
       "x-method": "_ai.localix/daemon/info"
     },

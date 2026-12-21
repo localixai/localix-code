@@ -112,7 +112,11 @@ begin;
     primary key (work, place)
   );
   alter table sessions add column origin text check (origin in ('made', 'found'));
-  pragma user_version = 12;
+  alter table sessions add column auto_title text;
+  alter table sessions add column created_at integer;
+  alter table sessions add column prompted_at integer;
+  alter table sessions add column message_at integer;
+  pragma user_version = 13;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept, origin) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1, 'found');
@@ -121,6 +125,10 @@ insert into sessions (id, harness, harness_session, cwd, kept) values ('c6b7d407
 insert into sessions (id, harness, harness_session, cwd, kept, origin) values ('033f6766-ef2a-4a5c-bc88-023b5d82d32b', 'claude-code', 'before', '/home/p/app', 1, 'made');
 update sessions set harness = 'codex', harness_session = 'after', kept = 0 where id = '033f6766-ef2a-4a5c-bc88-023b5d82d32b';
 delete from sessions where id = 'c6b7d407-4368-4d36-af1c-43a0c239362d';
+-- Step 13: a session made here and kept, with everything the list shows; one made and kept with a
+-- moment damaged by hand (negative), read as unknown.
+insert into sessions (id, harness, harness_session, cwd, kept, origin, auto_title, created_at, prompted_at, message_at) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'claude-code', 'listed', '/home/p/app', 1, 'made', 'Fix the cart totals', 1797000000000, 1797000300000, 1797000420000);
+insert into sessions (id, harness, harness_session, cwd, kept, origin, created_at) values ('8a3f1e6b-2c4d-4b7e-8f90-1a2b3c4d5e6f', 'codex', 'damaged', '/home/p/app', 1, 'made', -5);
 insert into harness_facts (harness, facts) values ('codex', '{"options":[{"configId":"model","name":"Model","type":"select","currentValue":"gpt-5","options":[{"value":"gpt-5","name":"GPT-5"},{"value":"gpt-5-mini","name":"GPT-5 mini","description":"Faster"}]},{"configId":"fast","name":"Fast mode","type":"boolean","currentValue":false}],"optionsAt":"0.40.0"}');
 update harness_facts set facts = '{"options":[{"configId":"model","name":"Model","type":"select","currentValue":"gpt-5","options":[{"value":"gpt-5","name":"GPT-5"},{"value":"gpt-5-mini","name":"GPT-5 mini","description":"Faster"}]},{"configId":"fast","name":"Fast mode","type":"boolean","currentValue":false}],"optionsAt":"0.40.0","authMethods":[{"type":"agent","methodId":"chatgpt","name":"Sign in with ChatGPT"}]}' where harness = 'codex';
 insert into harness_facts (harness, facts) values ('claude-code', '{"authMethods":[{"type":"terminal","methodId":"login","name":"Log in","args":["/login"]}]}');

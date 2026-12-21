@@ -3,19 +3,22 @@
 //! (every request it is sent waits in `asked` until the test says), the store is a map. Every
 //! effect lands where a test can look at it.
 
+#[path = "rig_harness.rs"]
+mod harness;
 #[path = "reads.rs"]
 mod reads;
+
+use harness::entry;
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::DeviceGrant;
-use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToHarness};
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Launch, Print,
+    Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Print,
 };
 use serde_json::{Value, json};
 
@@ -54,6 +57,8 @@ pub(crate) struct Rig {
     /// The machine's session files by path, as a print read finds them; the paths read, in order.
     pub(crate) prints: BTreeMap<String, Print>,
     pub(crate) printed: Vec<String>,
+    /// The roots a session's file was looked for under.
+    pub(crate) found: Vec<String>,
     next_req: u64,
     pub(crate) conns: u64,
     pub(crate) store_ids: u64,
@@ -84,35 +89,6 @@ pub(crate) struct Rig {
 }
 
 pub(crate) const CWD: &str = "/work";
-
-fn harness_id(id: &str) -> HarnessId {
-    HarnessId::try_from(id.to_owned()).unwrap()
-}
-
-/// A harness that can run here, named as its id with a capital first letter.
-fn entry(id: &str, sessions_dir: Option<&str>) -> HarnessEntry {
-    let mut name = id.to_owned();
-    if let Some(first) = name.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
-    let summary = HarnessSummary {
-        id: harness_id(id),
-        name,
-        description: None,
-        icon: None,
-        state: HarnessStateKind::Ready.into(),
-        source: Some(HarnessSource::Config.into()),
-    };
-    HarnessEntry {
-        summary,
-        launch: Some(Launch {
-            argv: vec![id.into()],
-            env: BTreeMap::new(),
-        }),
-        sessions_dir: sessions_dir.map(str::to_owned),
-        checked: localixd_core::Checked::default(),
-    }
-}
 
 impl Rig {
     pub(crate) fn new() -> Self {
@@ -151,6 +127,7 @@ impl Rig {
             learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
+            listed: Vec::new(),
         };
         Self {
             core: Core::new(boot),
@@ -163,6 +140,7 @@ impl Rig {
             records: BTreeMap::new(),
             prints: BTreeMap::new(),
             printed: Vec::new(),
+            found: Vec::new(),
             next_req: 0,
             conns: 0,
             store_ids: 0,

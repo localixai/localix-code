@@ -19,7 +19,7 @@ pub(crate) struct FakeStore {
 impl FakeStore {
     /// The id of a harness session, made on first sight with `kept` as said: made through the
     /// daemon when not kept (`id_for`), found in its harness's list when kept (`records`). A
-    /// session `id_for` names is made here, whoever saw it first.
+    /// session seen before keeps its origin (LXD-051).
     fn found_or_made(
         &mut self,
         harness: &HarnessId,
@@ -28,9 +28,6 @@ impl FakeStore {
         kept: bool,
     ) -> SessionId {
         if let Some(id) = self.by_pair(harness, session).cloned() {
-            if !kept && let Some(record) = self.sessions.get_mut(&id) {
-                record.origin = SessionOrigin::Made;
-            }
             return id;
         }
         self.made += 1;
@@ -47,6 +44,7 @@ impl FakeStore {
             } else {
                 SessionOrigin::Made
             },
+            listed: localixd_contracts::store::Listed::default(),
         };
         self.sessions.insert(id.clone(), record);
         id

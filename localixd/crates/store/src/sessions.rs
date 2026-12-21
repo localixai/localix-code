@@ -4,7 +4,7 @@
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionOrigin;
-use localixd_contracts::store::{SessionKey, SessionRecord};
+use localixd_contracts::store::{Listed, SessionKey, SessionRecord};
 use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
 };
@@ -18,7 +18,6 @@ const BY_ID: &str =
     "select harness, harness_session, cwd, title, kept, origin from sessions where id = ?1";
 const INSERT: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin) \
      values (?1, ?2, ?3, ?4, ?5, ?6)";
-const MADE_HERE: &str = "update sessions set origin = 'made' where id = ?1";
 const RANDOM: &str = "select randomblob(16)";
 const REBIND: &str =
     "update sessions set harness = ?1, harness_session = ?2, kept = 0 where id = ?3";
@@ -28,8 +27,8 @@ const REMOVE: &str = "delete from sessions where id = ?1";
 
 impl SqliteStore {
     /// Our id for a harness session a client made through the daemon (`session/new`), made on
-    /// first sight (not kept by its harness yet, origin `made`) and stable after. One a list of
-    /// its harness named first (a read that raced the making) is made here all the same.
+    /// first sight (not kept by its harness yet, origin `made`) and stable after. One kept before
+    /// keeps the origin it had (LXD-051).
     ///
     /// # Errors
     /// [`Error::Sqlite`] when SQLite refuses the read or the write.
@@ -110,7 +109,7 @@ impl SqliteStore {
                     .optional()
             })
             .map_err(Error::sqlite("read a session"))?;
-        Ok(row.and_then(
+        let record = row.and_then(
             |(harness, harness_session, cwd, title, kept, origin): Row| {
                 Some(SessionRecord {
                     id: id.clone(),
@@ -120,9 +119,15 @@ impl SqliteStore {
                     title,
                     kept,
                     origin: origin_of(origin.as_deref()),
+                    listed: Listed::default(),
                 })
             },
-        ))
+        );
+        let Some(mut record) = record else {
+            return Ok(None);
+        };
+        record.listed = Self::listed_of(&self.conn, id.as_str())?;
+        Ok(Some(record))
     }
 
     /// Points our id at another harness session, not kept by its harness yet (a move before the
@@ -250,8 +255,8 @@ fn all_seen(conn: &Connection, keys: &[SessionKey]) -> Result<Option<Vec<Session
 
 /// The record of a harness session under the write lock: the one stored, read again as another
 /// connection may have made it since, or a new id drawn and inserted, `kept` as said. One not
-/// kept is a client's (`id_for`): made through the daemon, even when a list named it first; one
-/// kept is a list's, found there.
+/// kept is a client's (`id_for`): made through the daemon; one kept is a list's, found there. A
+/// session stored already keeps its origin.
 fn found_or_made(
     tx: &Transaction<'_>,
     (harness, harness_session, cwd): (&HarnessId, &str, &str),
@@ -262,13 +267,9 @@ fn found_or_made(
     } else {
         SessionOrigin::Made
     };
-    if let Some(mut record) = by_pair(tx, harness, harness_session)? {
-        if origin == SessionOrigin::Made && record.origin != origin {
-            tx.prepare_cached(MADE_HERE)
-                .and_then(|mut made| made.execute([record.id.as_str()]))
-                .map_err(Error::sqlite("mark a session made"))?;
-            record.origin = origin;
-        }
+    // A session kept before keeps where it came from: one an agent had of its own, or one kept
+    // before the store said, is never made the daemon's by a later sight (LXD-051).
+    if let Some(record) = by_pair(tx, harness, harness_session)? {
         return Ok(record);
     }
     let random: [u8; 16] = tx
@@ -297,6 +298,7 @@ fn found_or_made(
         title: None,
         kept,
         origin,
+        listed: Listed::default(),
     })
 }
 
@@ -329,6 +331,7 @@ fn by_pair(
                 title,
                 kept,
                 origin: origin_of(origin.as_deref()),
+                listed: Listed::default(),
             })
         })
         .map_err(Error::sqlite("find a session"))

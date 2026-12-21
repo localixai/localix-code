@@ -1,10 +1,7 @@
-//! The files harnesses keep their sessions in, read as `SessionFilesPort` reads them: which file
-//! a path is now (a new device and number under the same path means
-//! it was replaced), bytes read at an offset of one open file (no seek, nothing kept
-//! between calls), a hash of the bytes before an offset (an anchor), and a file's print (which
-//! file it is and the hash of its last bytes). Blocking calls: each
-//! runs under [`crate::bounded`]. Framing the bytes into lines is `localixd-files`'s `TailRead`,
-//! driven over one [`Opened`] file.
+//! The files harnesses keep their sessions in, as the daemon compares them at use: one found by
+//! the harness's id under its folder (`find.rs`), and a file's print (which file it is and the
+//! hash of its last bytes; a new device and number under the same path means it was replaced).
+//! Blocking calls: each runs under [`crate::bounded`].
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -14,6 +11,10 @@ use localixd_os::{FileId, Native, PrivateFiles as _};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
+
+mod find;
+
+pub use find::{FIND_DEPTH, FIND_ENTRIES, find};
 
 /// Which file a path is (the system's [`localixd_os::FileId`]), and how long it was when looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -40,23 +41,6 @@ fn absent(error: &std::io::Error) -> bool {
         error.kind(),
         std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
     )
-}
-
-/// The regular file at `path` now (links followed); `None` when there is none.
-///
-/// # Errors
-/// [`Error::Io`] when the machine refuses to say.
-pub fn stat(path: &Path) -> Result<Option<Identity>, Error> {
-    match fs::metadata(path) {
-        Ok(meta) if meta.is_file() => match Native::file_id(path) {
-            Ok(id) => Ok(Some(identity(id, &meta))),
-            Err(error) if absent(&error) => Ok(None),
-            Err(error) => Err(Error::io("stat", path)(error)),
-        },
-        Ok(_) => Ok(None),
-        Err(error) if absent(&error) => Ok(None),
-        Err(error) => Err(Error::io("stat", path)(error)),
-    }
 }
 
 /// How many of a file's last bytes its [`Print`] hashes: the last 4 KiB.
@@ -92,10 +76,10 @@ pub fn print(path: &Path) -> Result<Option<Print>, Error> {
     }))
 }
 
-/// A session file opened for reading, with what it was when opened: every read of one tail or
-/// anchor is of this one file, whatever is renamed over its path meanwhile.
+/// A session file opened for reading, with what it was when opened: its print is of this one
+/// file, whatever is renamed over its path meanwhile.
 #[derive(Debug)]
-pub struct Opened {
+struct Opened {
     file: File,
     path: PathBuf,
     identity: Identity,
@@ -107,7 +91,7 @@ impl Opened {
     ///
     /// # Errors
     /// [`Error::Io`] when the machine refuses to open or describe it.
-    pub fn open(path: &Path) -> Result<Option<Self>, Error> {
+    fn open(path: &Path) -> Result<Option<Self>, Error> {
         let file = match Native::open_to_read(path) {
             Ok(file) => file,
             Err(error) if absent(&error) => return Ok(None),
@@ -125,17 +109,11 @@ impl Opened {
         }))
     }
 
-    /// What the file was when opened.
-    #[must_use]
-    pub const fn identity(&self) -> Identity {
-        self.identity
-    }
-
     /// Bytes from `offset` into `into`, as many as fit unless the file ends first: how many.
     ///
     /// # Errors
     /// [`Error::Io`] when the read fails.
-    pub fn read_at(&self, offset: u64, into: &mut [u8]) -> Result<usize, Error> {
+    fn read_at(&self, offset: u64, into: &mut [u8]) -> Result<usize, Error> {
         let mut filled = 0_usize;
         while let Some(rest) = into.get_mut(filled..).filter(|rest| !rest.is_empty()) {
             let at = offset.saturating_add(u64::try_from(filled).unwrap_or(u64::MAX));
@@ -147,22 +125,5 @@ impl Opened {
             }
         }
         Ok(filled)
-    }
-
-    /// SHA-256, hex, of the bytes from `start` to `end`; `None` when the file, as opened, ends
-    /// before `end`, or ends while it is read.
-    ///
-    /// # Errors
-    /// [`Error::Io`] when the read fails.
-    pub fn hash_span(&self, start: u64, end: u64) -> Result<Option<String>, Error> {
-        if end > self.identity.size || start > end {
-            return Ok(None);
-        }
-        let len = usize::try_from(end - start).unwrap_or(usize::MAX);
-        let mut bytes = vec![0_u8; len];
-        if self.read_at(start, &mut bytes)? < len {
-            return Ok(None);
-        }
-        Ok(Some(crate::hex(&Sha256::digest(&bytes))))
     }
 }

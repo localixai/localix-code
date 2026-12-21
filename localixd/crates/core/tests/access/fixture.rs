@@ -55,6 +55,7 @@ impl Daemon {
             learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
+            listed: Vec::new(),
         });
         Self {
             core,
@@ -297,6 +298,7 @@ impl Daemon {
             title: None,
             kept: true,
             origin: localixd_contracts::meta::SessionOrigin::Found,
+            listed: localixd_contracts::store::Listed::default(),
         };
         self.feed(Input::Store(ask, StoreAnswer::Record(Some(record))));
     }

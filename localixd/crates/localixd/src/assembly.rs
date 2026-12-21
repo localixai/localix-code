@@ -93,6 +93,18 @@ pub(crate) async fn core(
         .on_machine(machine(home))
 }
 
+/// The list as the store keeps it (`Store::listed`, D5, LXD-051); a store that cannot be read
+/// gives an empty list, said in the log, and the sessions made from now on fill it.
+pub(crate) fn listed(
+    store: &SqliteStore,
+    log: Logger,
+) -> Vec<localixd_contracts::store::SessionRecord> {
+    Store::listed(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.list_unread").with("error", error));
+        Vec::new()
+    })
+}
+
 /// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be
 /// read starts with none, said in the log.
 pub(crate) fn remembered(

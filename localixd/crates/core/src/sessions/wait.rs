@@ -5,7 +5,6 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
 use super::Waiting;
-use super::book::Bounds;
 use super::folder::Then;
 use super::live::Work;
 use crate::ConnId;
@@ -102,14 +101,6 @@ pub(super) struct SparedWait {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct CheckedWait {
-    pub(super) id: SessionId,
-    pub(super) work: Work,
-    pub(super) tail: Option<Bounds>,
-    pub(super) path: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub(super) enum Wait {
     /// The harness's answer to `session/new`; `initial` the client's initial option values,
     /// applied once it answers (`initial.rs`).
@@ -178,13 +169,12 @@ pub(super) enum Wait {
     Answer { ask: u64, conn: ConnId },
     /// A client's answer to a question tied to a request made for it (`tied.rs`).
     Tied { number: u64 },
-    /// A session file's print after a change of the daemon's own (`outside.rs`).
-    Noted { id: SessionId, path: String },
-    /// A session file's print after a change the watch could not name.
-    Judged { id: SessionId, path: String },
+    /// A session file's print, or the file found, once the daemon's own work in it went quiet
+    /// (`outside.rs`).
+    Settled { id: SessionId },
     /// The client's answer to a call relayed to its MCP server: a harness's, or a browser call
     /// (`bridge_calls.rs`).
     Mcp { call: super::bridge_calls::Relay },
-    /// A session file's print at use: the opening `work` waits for it.
-    Checked(Box<CheckedWait>),
+    /// A session file's print at use: what is queued for the session waits for it.
+    Checked { id: SessionId },
 }

@@ -71,6 +71,7 @@ impl Rig {
             learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
+            listed: Vec::new(),
         };
         Self {
             core: Core::new(boot).with_projects(kept.clone()),
@@ -116,9 +117,7 @@ impl Rig {
         match call {
             WatchCall::FollowFiles { root } => assert!(self.followed.insert(root), "one watch"),
             WatchCall::UnfollowFiles { root } => assert!(self.followed.remove(&root)),
-            WatchCall::Follow { .. }
-            | WatchCall::FollowInstall { .. }
-            | WatchCall::UnfollowInstall { .. } => {}
+            WatchCall::FollowInstall { .. } | WatchCall::UnfollowInstall { .. } => {}
         }
     }
 

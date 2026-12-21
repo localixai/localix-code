@@ -127,21 +127,34 @@ pub(crate) fn registry(ask: AskId) -> Input {
     Input::Read(ask, ReadAnswer::RegistryAgents(Err(why)))
 }
 
-/// A read of the fake machine, answered as the simulation's machine would; `printed` is a session
-/// file's print where the simulation wrote one. None only when the machine's facts cannot be made
+/// A read of the fake machine, answered as the simulation's machine would; `prints` are the
+/// session files the simulation wrote, by path. None only when the machine's facts cannot be made
 /// (they can).
 pub(crate) fn read(
     ask: AskId,
     call: ReadCall,
-    printed: impl Fn(&str) -> Option<Print>,
+    prints: &std::collections::BTreeMap<String, Print>,
 ) -> Option<Input> {
     let answer = match call {
         // Every folder of the fake machine is one, by the path it was named by.
         ReadCall::Folder(path) => ReadAnswer::Folder(FolderRead::Real(path)),
-        ReadCall::Print(path) => ReadAnswer::Print(printed(&path)),
-        // The fake machine's harnesses write no session files: nothing to read.
-        ReadCall::Lines(_) => ReadAnswer::Lines(None),
-        ReadCall::SessionTimes(_) => ReadAnswer::SessionTimes(std::collections::BTreeMap::new()),
+        ReadCall::Print(path) => ReadAnswer::Print(prints.get(&path).copied()),
+        // The first file under the root whose name holds the id, as the machine's walk finds it.
+        ReadCall::Find(asked) => ReadAnswer::Found(
+            prints
+                .iter()
+                .find(|(path, _)| {
+                    path.starts_with(&format!("{}/", asked.root))
+                        && path
+                            .rsplit('/')
+                            .next()
+                            .is_some_and(|name| name.contains(&asked.name))
+                })
+                .map(|(path, print)| localixd_core::Found {
+                    path: path.clone(),
+                    print: *print,
+                }),
+        ),
         // A project is the folder named, with no repository, never the home.
         ReadCall::Project(path) => ReadAnswer::Project(ProjectRead::Root {
             path,

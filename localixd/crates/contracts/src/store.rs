@@ -55,6 +55,39 @@ pub struct SessionRecord {
     /// Where it came from: made through the daemon ([`Store::id_for`]), found in its harness's
     /// list ([`Store::records`]), or kept before the store said (`unknown`).
     pub origin: SessionOrigin,
+    /// What the list shows of it (D5, LXD-051): nothing known for a row kept before step 13.
+    pub listed: Listed,
+}
+
+/// What the list shows of a session the daemon made, kept by the store now that the store is the
+/// list (D5, LXD-051). Moments are Unix milliseconds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Listed {
+    /// Its own title: its harness's (`session_info_update`), else its first prompt's first line;
+    /// one line of at most [`AUTO_TITLE_CHARS`] characters.
+    pub auto_title: Option<String>,
+    /// When it was made.
+    pub created_at: Option<u64>,
+    /// When the person last wrote in it: the list's order, so a row moves only when they write.
+    pub prompted_at: Option<u64>,
+    /// When its last message came, the person's or the agent's: the time the list shows.
+    pub message_at: Option<u64>,
+}
+
+/// The most characters a session's own title keeps.
+pub const AUTO_TITLE_CHARS: usize = 200;
+
+/// One thing learned of a session the daemon made, for [`Store::mark`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Mark {
+    /// Made at this moment: kept once, never moved.
+    Made(u64),
+    /// Its own title, from its harness or its first prompt.
+    Titled(String),
+    /// The person wrote in it at this moment (and so a message came).
+    Prompted(u64),
+    /// A message of the agent's came at this moment.
+    Messaged(u64),
 }
 
 /// A harness session as the store keys it, with the folder it was first seen in: what
@@ -235,6 +268,20 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write.
     fn remove(&mut self, id: &SessionId) -> Result<(), StoreError>;
+
+    /// Every session the daemon made that its harness keeps: the list, read once as the daemon
+    /// starts (D5, LXD-051). A row kept before the store said where it came from is not one.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn listed(&self) -> Result<Vec<SessionRecord>, StoreError>;
+
+    /// Keeps one thing learned of a session the daemon made. An unknown id is left alone; a
+    /// creation already kept is not moved.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write.
+    fn mark(&mut self, id: &SessionId, mark: &Mark) -> Result<(), StoreError>;
 
     /// Keeps the title a person gave a session. An unknown id is left alone.
     ///

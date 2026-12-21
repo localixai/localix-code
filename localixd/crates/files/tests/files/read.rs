@@ -3,9 +3,7 @@
 
 use localixd_contracts::ext::files::FILE_READ_BYTES;
 use localixd_contracts::wire::NonNegative;
-use localixd_files::read::{
-    ANCHOR_BYTES, ReadFile, SNIFF_BYTES, Span, anchor_span, answer, answer_slice, is_text,
-};
+use localixd_files::read::{ReadFile, SNIFF_BYTES, answer, answer_slice, is_text};
 
 fn read(size: u64, bytes: &[u8]) -> ReadFile {
     ReadFile {
@@ -69,19 +67,6 @@ fn only_the_first_bytes_tell_text_from_binary() {
     assert!(is_text(&late_nul));
     assert!(!is_text(b"\0"));
     assert!(is_text(b""));
-}
-
-#[test]
-fn an_anchor_hashes_the_bytes_before_it_fewer_near_the_start() {
-    assert_eq!(anchor_span(10), Span { start: 0, len: 10 });
-    assert_eq!(
-        anchor_span(ANCHOR_BYTES + 5),
-        Span {
-            start: 5,
-            len: ANCHOR_BYTES
-        }
-    );
-    assert_eq!(anchor_span(0).len, 0);
 }
 
 #[test]

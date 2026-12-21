@@ -52,9 +52,6 @@ pub struct Adapter {
     /// How it marks its subagents' work, when it runs them in its session.
     #[serde(default)]
     pub subagents: Option<SubagentRules>,
-    /// How its own session files mark a turn's beginning and end, when they do.
-    #[serde(default)]
-    pub turns: Option<localixd_harness::turns::TurnMarks>,
     /// Where its own session files sit on disk, when known.
     #[serde(default, rename = "sessionsAt")]
     pub sessions_at: Option<SessionsAt>,
@@ -91,9 +88,6 @@ pub fn ruled(
                 }
                 if definition.subagents.is_none() {
                     definition.subagents.clone_from(&adapter.subagents);
-                }
-                if definition.turns.is_none() {
-                    definition.turns.clone_from(&adapter.turns);
                 }
                 if definition.sessions_at.is_none() {
                     definition.sessions_at.clone_from(&adapter.sessions_at);

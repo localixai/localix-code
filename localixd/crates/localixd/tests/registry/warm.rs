@@ -167,7 +167,6 @@ fn adapter() -> Adapter {
         package: "@example/agent".to_owned(),
         limits: None,
         subagents: None,
-        turns: None,
         sessions_at: None,
         bind: None,
         own: None,

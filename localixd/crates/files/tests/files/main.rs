@@ -21,7 +21,6 @@ mod paths;
 mod rank;
 mod read;
 mod seeds;
-mod tail;
 mod watch;
 mod watch_model;
 

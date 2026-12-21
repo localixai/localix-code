@@ -24,16 +24,11 @@ tokio = { workspace = true, features = ["rt", "time", "sync"] }
 zip.workspace = true
 
 [dev-dependencies]
-localixd-bench = { path = "../../benches" }
-# The machines these reads feed, composed as the shell composes them (tests and benches only).
+# The machines these reads feed, composed as the shell composes them (tests only).
 localixd-files = { path = "../files" }
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "time", "sync", "macros", "test-util"] }
-
-[[bench]]
-name = "fs"
-harness = false
 
 [lints]
 workspace = true

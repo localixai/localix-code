@@ -12,11 +12,11 @@ see a harness only as an id, a name and an icon
 
 ## Where harnesses come from
 
-| Source       | How it gets there                                                                                            | `source` in the list |
-| ------------ | ------------------------------------------------------------------------------------------------------------ | -------------------- |
-| the registry | `localixd harness add <id>`, recorded in `harnesses.installed.json`                                          | `installed`          |
+| Source       | How it gets there                                                                                                                                                                      | `source` in the list |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| the registry | `localixd harness add <id>`, recorded in `harnesses.installed.json`                                                                                                                    | `installed`          |
 | this machine | a registry agent already on PATH, found at start from `registry.cache.json`, with no download and no network; an adapter the daemon installed for an agent on PATH (below) is found so | `detected`           |
-| the person   | an entry of `harnesses.toml`                                                                                 | `config`             |
+| the person   | an entry of `harnesses.toml`                                                                                                                                                           | `config`             |
 
 The registry the daemon reads also holds a few entries of its own, in the registry's form
 (`crates/registry/data/extra.json`): agents submitted to the registry and not listed by it yet
@@ -204,28 +204,27 @@ disabled = true
 
 ### Every key
 
-| Key              | Takes                                                                                                     | What it does                                                                                    |
-| ---------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `id`             | lowercase letters, digits and dashes, starting with a letter                                              | the harness's id, opaque to clients                                                             |
-| `name`           | 1 to 80 characters                                                                                        | what a person reads                                                                             |
-| `description`    | at most 400 characters                                                                                    | a line about it                                                                                 |
-| `icon`           | a standalone SVG, at most 16 KiB                                                                          | drawn beside the name, in `currentColor` at 16x16                                               |
-| `argv`           | at least one argument; the first an absolute path or a bare name looked up on PATH, never a relative path | the literal command, never run through a shell                                                  |
-| `terminal`       | as `argv`                                                                                                 | its own interactive command, run in a terminal a client opens ([terminals](terminals.md))       |
-| `env`            | a table of `NAME = "value"`, names `[A-Z_][A-Z0-9_]*`                                                     | variables set for it                                                                            |
-| `passEnv`        | names, or prefixes ending in `*` (`MY_AGENT_*`)                                                           | variables of the daemon's environment it may see beyond the base set                            |
-| `bind`           | a table of `NAME = "command"`                                                                             | each variable gets the absolute path of that command as found on PATH                           |
+| Key              | Takes                                                                                                     | What it does                                                                                                                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | lowercase letters, digits and dashes, starting with a letter                                              | the harness's id, opaque to clients                                                                                                                                                                           |
+| `name`           | 1 to 80 characters                                                                                        | what a person reads                                                                                                                                                                                           |
+| `description`    | at most 400 characters                                                                                    | a line about it                                                                                                                                                                                               |
+| `icon`           | a standalone SVG, at most 16 KiB                                                                          | drawn beside the name, in `currentColor` at 16x16                                                                                                                                                             |
+| `argv`           | at least one argument; the first an absolute path or a bare name looked up on PATH, never a relative path | the literal command, never run through a shell                                                                                                                                                                |
+| `terminal`       | as `argv`                                                                                                 | its own interactive command, run in a terminal a client opens ([terminals](terminals.md))                                                                                                                     |
+| `env`            | a table of `NAME = "value"`, names `[A-Z_][A-Z0-9_]*`                                                     | variables set for it                                                                                                                                                                                          |
+| `passEnv`        | names, or prefixes ending in `*` (`MY_AGENT_*`)                                                           | variables of the daemon's environment it may see beyond the base set                                                                                                                                          |
+| `bind`           | a table of `NAME = "command"`                                                                             | each variable gets the absolute path of that command as found on PATH                                                                                                                                         |
 | `own`            | a list of strings                                                                                         | the arguments after `argv` that run the agent's program the harness carries: where a command `bind` names is not found it runs unbound, on that copy, and that is its terminal; without `own` it is `missing` |
-| `requires`       | a list of tables (below)                                                                                  | the commands it needs; decides `missing` and `outdated`                                         |
-| `covers`         | a list of registry ids                                                                                    | an agent found on PATH under one of them is this harness, not a second one                      |
-| `limits`         | a table (below)                                                                                           | where its plan usage sits: in the `_meta` it sends, or in its own program's answer              |
-| `subagents`      | a table (below)                                                                                           | how it marks its subagents' work                                                                |
-| `turns`          | a table (below)                                                                                           | how its own session files mark a turn's beginning and end                                       |
-| `signIn`         | 1 to 8 tables (below)                                                                                     | how its terminal sign-in methods sign in, and those it declares                                 |
-| `unguardedModes` | at most 50 values of its `mode` option                                                                    | the modes in which it runs every tool without asking                                            |
-| `sessionsAt`     | a table (below)                                                                                           | where it keeps its sessions on disk                                                             |
-| `extends`        | the id of any harness the person has: one added, one found on PATH, or another entry                      | makes the entry a change: each key it sets replaces the base's, `env` is merged over the base's |
-| `disabled`       | `true`                                                                                                    | with `id` alone: hides that harness                                                             |
+| `requires`       | a list of tables (below)                                                                                  | the commands it needs; decides `missing` and `outdated`                                                                                                                                                       |
+| `covers`         | a list of registry ids                                                                                    | an agent found on PATH under one of them is this harness, not a second one                                                                                                                                    |
+| `limits`         | a table (below)                                                                                           | where its plan usage sits: in the `_meta` it sends, or in its own program's answer                                                                                                                            |
+| `subagents`      | a table (below)                                                                                           | how it marks its subagents' work                                                                                                                                                                              |
+| `signIn`         | 1 to 8 tables (below)                                                                                     | how its terminal sign-in methods sign in, and those it declares                                                                                                                                               |
+| `unguardedModes` | at most 50 values of its `mode` option                                                                    | the modes in which it runs every tool without asking                                                                                                                                                          |
+| `sessionsAt`     | a table (below)                                                                                           | where it keeps its sessions on disk                                                                                                                                                                           |
+| `extends`        | the id of any harness the person has: one added, one found on PATH, or another entry                      | makes the entry a change: each key it sets replaces the base's, `env` is merged over the base's                                                                                                               |
+| `disabled`       | `true`                                                                                                    | with `id` alone: hides that harness                                                                                                                                                                           |
 
 Top level, `default` names the harness a session starts in when `session/new` names none.
 
@@ -283,17 +282,17 @@ answers while it works, or in the answer of its own program asked over stdio. Th
 credential, keychain, auth file or provider endpoint to learn it (S8). `limits` says where the
 harness's word on its plan windows sits:
 
-| Key        | What                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| `at`       | the path to that word: from the update, beginning with `_meta`; with `ask`, beginning with `result`    |
-| `window`   | inside it, the path to the one window's name (the word speaks of one window)                           |
+| Key        | What                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| `at`       | the path to that word: from the update, beginning with `_meta`; with `ask`, beginning with `result`      |
+| `window`   | inside it, the path to the one window's name (the word speaks of one window)                             |
 | `each`     | inside it, the path to an object keyed by window names, each value a window's word (instead of `window`) |
-| `used`     | inside a window's word, the path to how much is used                                                   |
-| `usedOf`   | `1` when `used` is a fraction, `100` when it is a percent                                              |
-| `resets`   | inside a window's word, the path to when the window resets (optional)                                  |
-| `resetsIn` | `seconds` or `milliseconds` since the epoch                                                            |
-| `windows`  | the harness's window names mapped to the daemon's: an `id` (`[a-z][a-z0-9_]*`) and a `label`           |
-| `ask`      | the harness's own program to ask (optional, below)                                                     |
+| `used`     | inside a window's word, the path to how much is used                                                     |
+| `usedOf`   | `1` when `used` is a fraction, `100` when it is a percent                                                |
+| `resets`   | inside a window's word, the path to when the window resets (optional)                                    |
+| `resetsIn` | `seconds` or `milliseconds` since the epoch                                                              |
+| `windows`  | the harness's window names mapped to the daemon's: an `id` (`[a-z][a-z0-9_]*`) and a `label`             |
+| `ask`      | the harness's own program to ask (optional, below)                                                       |
 
 Exactly one of `window` and `each` is given. A name not in `windows` is not read (an `each`
 object's other keys, such as credits, are passed over).
@@ -329,9 +328,9 @@ window `weekly`, 69 % used, resetting at that moment. A word that names its one 
 A harness whose adapter passes no figures on may have a program of its own that answers them over
 stdio, signed in as the person already is. `ask` names it and what to say:
 
-| Key       | What                                                                                                      |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `command` | its literal argv: an absolute path or a bare command looked up on PATH, never a shell                     |
+| Key       | What                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command` | its literal argv: an absolute path or a bare command looked up on PATH, never a shell                                                         |
 | `calls`   | 1 to 8 JSON-RPC messages, in order: a `method`, its `params` (a table), and `notification = true` for one not answered; the last is a request |
 
 The daemon starts the program in a process group of its own with the base environment alone, writes
@@ -399,53 +398,20 @@ Each update these rules match carries `ai.localix/subagent` in its own `_meta`
 ([protocol.md](protocol.md#meta-keys)); `unguardedModes` puts `ai.localix/approvals: false` on
 those values of the harness's `mode` option wherever the daemon presents a session's options.
 
-### `turns`
-
-How the harness's own session files (under `sessionsAt`, one JSON object a line) say that a turn
-run outside the daemon began and ended, so a session the person drives from the agent's own CLI
-shows `running` while it runs and `idle` with why it stopped, inferred
-([protocol.md](protocol.md#meta-keys), `ai.localix/turn`). `began` and `ended` are each 1 to 8
-marks: every field of `all` (1 to 6, `field` a path and the values `is` it takes; a key that is a
-number reads an array at that index, a `true` or a number matches its JSON text), none of `not`,
-and `turn`, where the line names its turn. An end also says why: `stop`, one of `end_turn`,
-`max_tokens`, `max_turn_requests`, `refusal`, `cancelled`, `error`. An end is looked for before a
-beginning, and a field matches only its whole value.
-
-```toml harnesses
-[[harness]]
-id = "my-agent"
-name = "My agent"
-argv = ["my-agent", "--acp"]
-
-[[harness.turns.began]]
-all = [{ field = ["type"], is = ["turn_started"] }]
-turn = ["turn", "id"]
-
-[[harness.turns.ended]]
-all = [{ field = ["type"], is = ["turn_done"] }]
-turn = ["turn", "id"]
-stop = "end_turn"
-```
-
-The daemon reads each file the folder's watch names from where it last stopped, a bounded window
-of whole lines at a time; a turn begins and ends only by a line, so a long silent turn stays
-`running`, and silence never ends one. The first read of a file (after the daemon starts, or of a
-file replaced) takes where it stands without telling an end it did not see happen. An optional
-`activity` field path (such as `activity = ["timestamp"]`) names the RFC 3339 timestamp field inside
-a session file's JSON lines: when set, the daemon reads the last timestamped line from each file's
-tail to establish the session's last activity time instead of relying on file modification time,
-which can move on metadata flushes. A harness without `turns` has a session written outside shown
-`unknown`.
-
 ### `sessionsAt`
 
 Where the harness keeps its sessions: the folder the variable `env` names when it is set, else
 `home` (`~` is the person's home), then `under` inside it. Built-in adapters in
-`crates/registry/data/adapters.json` declare their `sessionsAt` so their external sessions are
-watched out of the box. The daemon watches that folder, so a session the person continues in the
-agent's own CLI shows up in every client's list (`_ai.localix/sessions/changed`), and an idle
-session changed outside is closed in the harness so its next opening replays from the agent's files.
-A harness without `sessionsAt` is listed only by asking it (`session/list`).
+`crates/registry/data/adapters.json` declare theirs. The daemon never follows that folder and
+lists none of the sessions in it ([protocol.md](protocol.md#the-list)): it looks there only for
+the file of a session it made, by the harness's id in the file's name (at most six folders down),
+once its own work in that session has been quiet for three seconds, and keeps that file's print.
+Before such a session is used again (a client opens it, a prompt is put to it), the file is
+printed again: the same, and the daemon serves what it kept and the harness goes on from what it
+holds; changed (the person went on with it in the agent's own CLI), and the session is closed in
+the harness and opened again from its file, its history replayed. A harness without `sessionsAt`
+has each idle session opened again from its files, its history replayed, every time it is used
+after it was left.
 
 ### `signIn`: how a terminal sign-in ends
 

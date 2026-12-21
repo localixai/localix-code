@@ -8813,6 +8813,18 @@ export type HistoryMeta = {
   [key: string]: unknown;
 };
 
+export type PageMeta = {
+  /** Any other value is read as newest: the updates take the place of what the client held. */
+  from: "newest" | "after" | string;
+  updates: {
+    [key: string]: unknown;
+  }[];
+  cursor: Cursor;
+  older?: string;
+  complete: boolean;
+  [key: string]: unknown;
+};
+
 export type ListMeta = {
   cursor: Cursor;
   partial?: true;
@@ -9002,6 +9014,15 @@ export type SessionsSinceResult = {
 };
 
 export type StateMeta = {
+  [key: string]: unknown;
+};
+
+/**
+ * A listed session's moments: when it was made (none for one made before the daemon kept it) and when the person last wrote in it, else when it was made. A client orders its list by promptedAt, so no row moves on an answer, a turn's end or a title.
+ */
+export type TimesMeta = {
+  createdAt?: string;
+  promptedAt: string;
   [key: string]: unknown;
 };
 

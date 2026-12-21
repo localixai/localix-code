@@ -37,9 +37,9 @@ use crate::ext::work::{
 use crate::meta::{
     ApprovalsMeta, AtMeta, CallerMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey,
     OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta, StateMeta,
-    SubagentMeta, TerminalsMeta, TurnEnded, TurnMeta,
+    SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
 };
-use crate::stream::{Cursor, HistoryMeta};
+use crate::stream::{Cursor, HistoryMeta, PageMeta};
 use crate::wire::{Open, OpenKind};
 
 /// What a walk of the contract is shown, one call per piece.
@@ -139,12 +139,14 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<PromptMeta>(MetaKey::Prompt, "PromptMeta");
     visit.meta::<PlaceMeta>(MetaKey::Place, "PlaceMeta");
     visit.meta::<HistoryMeta>(MetaKey::History, "HistoryMeta");
+    visit.meta::<PageMeta>(MetaKey::Page, "PageMeta");
     visit.meta::<ApprovalsMeta>(MetaKey::Approvals, "ApprovalsMeta");
     visit.meta::<ProviderMeta>(MetaKey::Provider, "ProviderMeta");
     visit.meta::<TerminalsMeta>(MetaKey::Terminals, "TerminalsMeta");
     visit.meta::<StateMeta>(MetaKey::State, "StateMeta");
     visit.meta::<OutdatedMeta>(MetaKey::Outdated, "OutdatedMeta");
     visit.meta::<OriginMeta>(MetaKey::Origin, "OriginMeta");
+    visit.meta::<TimesMeta>(MetaKey::Times, "TimesMeta");
     visit.meta::<CallerMeta>(MetaKey::Caller, "CallerMeta");
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");

@@ -78,12 +78,36 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
         // Where it came from: as recorded, and `unknown` for a recording before step 12.
         let origin = recorded["origin"].as_str().unwrap_or("unknown");
         assert_eq!(serde_json::to_value(record.origin).unwrap(), origin);
+        // What the list shows (step 13): as recorded, and nothing known before it.
+        let moment = |key: &str| recorded[key].as_u64();
+        assert_eq!(
+            record.listed.auto_title.as_deref(),
+            recorded["autoTitle"].as_str()
+        );
+        assert_eq!(record.listed.created_at, moment("createdAt"));
+        assert_eq!(record.listed.prompted_at, moment("promptedAt"));
+        assert_eq!(record.listed.message_at, moment("messageAt"));
         // The id stays the harness session's: seen again, it is not made anew.
         let again = store
             .id_for(&record.harness, &record.harness_session, "/elsewhere")
             .unwrap();
         assert_eq!(again, id);
     }
+    // The list is the sessions made here and kept, as recorded (`listed`), in no order.
+    let mut listed: Vec<String> = store
+        .listed()
+        .unwrap()
+        .into_iter()
+        .map(|r| r.id.as_str().to_owned())
+        .collect();
+    listed.sort();
+    let mut want: Vec<String> = expected["listed"].as_array().map_or_else(Vec::new, |ids| {
+        ids.iter()
+            .map(|id| id.as_str().unwrap().to_owned())
+            .collect()
+    });
+    want.sort();
+    assert_eq!(listed, want);
     let removed = SessionId::new(text(expected, "removed").to_owned());
     assert_eq!(store.get(&removed).unwrap(), None);
 }

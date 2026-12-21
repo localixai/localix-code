@@ -1,22 +1,13 @@
-//! Watches the core opens, what they report, and the listings of the roots it keeps warm: the session index's outside changes. The shell
-//! opens a machine watch of the folder (`localixd-fs`), folds its events into the names changed
-//! (`localixd-files`'s `Watches::watch_names`, its quiet and its reopening after a failure are due
-//! moments there), and hands the core each burst as one [`WatchEvent::Names`].
+//! Watches the core opens, what they report, and the listings of the roots it keeps warm: a
+//! project's files a client follows and the folders harnesses are installed in. The folders
+//! harnesses keep their sessions in are never followed: a session's file is compared at use
+//! (`sessions/outside.rs`, LXD-051).
 
 use localixd_contracts::ext::files::FilesChanged;
-use localixd_contracts::ids::HarnessId;
 
 /// A watch the core asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WatchCall {
-    /// Follow the names of the files changed under `root`, the folder `harness` keeps its
-    /// sessions in, for as long as the daemon runs; asked once per harness.
-    Follow {
-        /// The harness.
-        harness: HarnessId,
-        /// Its sessions folder (`sessionsAt`), as boot resolved it.
-        root: String,
-    },
     /// Follow the files under `root` (a real path) for `_ai.localix/files/watch`, and the git
     /// folder of a repository the root is inside of: asked once per root however many connections
     /// follow it, until [`WatchCall::UnfollowFiles`].
@@ -67,14 +58,6 @@ pub enum ListingCall {
 /// What a watch reported.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WatchEvent {
-    /// Files changed under the folder `harness` keeps its sessions in.
-    Names {
-        /// The harness.
-        harness: HarnessId,
-        /// The names changed, relative to the folder, each once; `None`: something changed and
-        /// the machine cannot say what (a dropped event, a watch that failed): read it all.
-        names: Option<Vec<String>>,
-    },
     /// The files under a followed root changed, folded and settled (`localixd-files`'s
     /// `Watches`): the folders, whether the repository changed (`{ dirs: [], git: true }` for one
     /// whose git folder is above the root), or `dropped` when the root was let go to make room

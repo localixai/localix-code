@@ -1,22 +1,14 @@
 //! The session list: `session/list` answered from the daemon's memory, kept true by events, never
-//! by asking on a clock. Each harness's whole list is read once, the first time a client lists,
-//! without holding the answer (the harness is `pending` meanwhile, its sessions then told as
-//! `created`); from then on the daemon's own sessions are applied as they change (one it made
-//! enters the list at its first turn, `own.rs`), and what a
-//! harness does outside the daemon is heard from the folder it keeps its sessions in
-//! ([`WatchEvent`]): only the sessions those files name are read again, one read at a time. Every
-//! change is numbered and told to each client that may list it (`_ai.localix/sessions/changed`); a
-//! client that comes back asks `_ai.localix/sessions/since`.
+//! by asking on a clock. It holds only the sessions the daemon made (LXD-051): seeded from the
+//! store at boot, then applied as they change (one made enters the list at its first turn,
+//! `own.rs`). No harness's own list is read and no harness's folder is followed. Every change is
+//! numbered and told to each client that may list it (`_ai.localix/sessions/changed`); a client
+//! that comes back asks `_ai.localix/sessions/since`.
 
 mod changes;
-mod failed;
 mod listing;
-mod marks;
 mod moment;
-mod observed;
-mod outside;
 mod own;
-mod reads;
 mod rename;
 mod rows;
 mod serve;
@@ -34,29 +26,20 @@ pub(crate) use tell::may_list;
     reason = "test code: a broken fixture is the test's failure"
 )]
 mod tests;
-mod visit;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::acp::ListSessionsRequest;
 use localixd_contracts::ext::sessions::{SessionRenameParams, SessionsSinceParams};
-use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::time::{Now, Timestamp};
+use localixd_contracts::ids::SessionId;
+use localixd_contracts::time::Timestamp;
 use serde_json::Value;
 
-pub use marks::{Mark, Seen, TurnMarks};
 pub use moment::valid_timestamp;
-pub use observed::OBSERVED_MOST;
-pub use own::OWN_WRITES_MS;
 
 use self::changes::Changes;
-use self::failed::Failure;
-use self::outside::Outside;
-use self::reads::Reading;
 use self::rows::Rows;
 use crate::access::touches::{Touched, Touches};
-use crate::input::StoreAnswer;
-use crate::io::{ReadAnswer, WatchEvent};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, World, harnesses};
@@ -99,14 +82,9 @@ impl Family for Call {
 /// (one read at a time per harness, so the harness names the read); or the store, for a rename.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Waiting {
-    /// A session file's new lines (`observed.rs`): its harness and its name in the folder.
-    Lines(HarnessId, String),
-    /// A page of the harness's `session/list`.
-    Page(HarnessId),
-    /// The store's records of the page's sessions met for the first time.
-    Records(HarnessId),
-    /// The last activity timestamps of a page's sessions, read from their files' tails.
-    Times(HarnessId),
+    /// The store kept something the list shows of a session (`StoreCall::Mark`): nothing waits on
+    /// it, and a failure leaves the list as it is until the daemon starts again.
+    Marked,
     /// The record of a session to rename.
     Renaming {
         /// Who asked.
@@ -127,8 +105,7 @@ pub enum Waiting {
     },
 }
 
-/// What the list keeps due: nothing. No moment of quiet says an outside turn ended (E5); its
-/// harness's marks in its files do (`observed.rs`).
+/// What the list keeps due: nothing (E5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {}
 
@@ -157,31 +134,14 @@ pub enum Event {
 pub struct Index {
     rows: Rows,
     changes: Option<Changes>,
-    reads: BTreeMap<HarnessId, Reading>,
-    outside: BTreeMap<SessionId, Outside>,
-    /// Each harness's turn marks, from its definition (`Boot::rules`).
-    marks: BTreeMap<HarnessId, TurnMarks>,
-    /// The session files followed by those marks, by harness and name (`observed.rs`).
-    observed: BTreeMap<(HarnessId, String), observed::Observed>,
-    /// The harnesses whose sessions folder is followed.
-    followed: BTreeSet<HarnessId>,
     /// The sessions the daemon made or opened: a whole read never drops one.
     live: BTreeSet<SessionId>,
     /// Sessions the daemon made that have had no turn yet, kept out of the list: neither listed,
     /// told nor given by `since` until their first turn begins (`own.rs`). A harness keeps
     /// nothing of a session never prompted, so one made and left must not fill a person's list.
     unturned: BTreeMap<SessionId, rows::Row>,
-    /// Sessions whose files are the daemon's own to write now: while a turn runs (`None`), or
-    /// until a moment after it ended.
-    own: BTreeMap<SessionId, Option<Now>>,
     /// The turn of each of the daemon's own sessions, as its last edge said it.
     turns: BTreeMap<SessionId, Turn>,
-    /// The harnesses no read asks while they are launched the same way, and why: one that did
-    /// not start (until it runs), one that has no `session/list` (`failed.rs`).
-    stuck: BTreeMap<HarnessId, failed::Stuck>,
-    /// The folder harnesses learn in (`Boot::learn_in`): the daemon's own, nobody's (S2), so a
-    /// harness's session there is never listed.
-    learning: Option<String>,
 }
 
 /// A live session's turn as a list shows it, and since when.
@@ -199,20 +159,12 @@ fn stamp(world: &World) -> String {
 }
 
 impl Index {
-    /// An index that never lists a harness's session in `learning`, the folder harnesses learn
-    /// in (none: every folder is a person's).
-    pub(crate) fn hiding(learning: Option<String>) -> Self {
-        Self {
-            learning,
-            ..Self::default()
+    /// An index holding the list the store keeps (`Boot::listed`): each session shown at its last
+    /// message, ordered by when the person last wrote in it.
+    pub(crate) fn seeded(mut self, listed: &[localixd_contracts::store::SessionRecord]) -> Self {
+        for record in listed {
+            self.rows.put(rows::Row::of_record(record));
         }
-    }
-
-    /// An index that reads outside turns in the files of each harness whose `rules` give marks.
-    pub(crate) fn marking(mut self, rules: &BTreeMap<HarnessId, crate::sessions::Rules>) -> Self {
-        self.marks = (rules.iter())
-            .filter_map(|(harness, rules)| Some((harness.clone(), rules.turns.clone()?)))
-            .collect();
         self
     }
 
@@ -234,31 +186,6 @@ impl Index {
             let (high, low) = (world.random(), world.random());
             Changes::new(crate::sessions::epoch_of(high, low))
         })
-    }
-
-    /// What a watch of a harness's sessions folder reported (`Input::Watch`).
-    pub(crate) fn watched(&mut self, world: &mut World, event: WatchEvent) {
-        match event {
-            WatchEvent::Names { harness, names } => self.heard(world, &harness, names),
-            WatchEvent::Files(_) | WatchEvent::Install { .. } => {}
-        }
-    }
-
-    /// A client may now hear the list: each harness's sessions folder is followed from now on, and
-    /// what outside writes left to read of a harness read before is read now. Nothing is read for
-    /// this alone: a harness is first read when a client lists.
-    fn listening(&mut self, world: &mut World) {
-        let runnable: Vec<HarnessId> = world
-            .pool()
-            .entries()
-            .iter()
-            .filter(|entry| entry.launch.is_some())
-            .map(|entry| entry.summary.id.clone())
-            .collect();
-        for harness in &runnable {
-            self.follow(world, harness);
-        }
-        self.flush(world);
     }
 }
 
@@ -300,38 +227,7 @@ impl Machine for Index {
                     Err(localixd_contracts::acp::Error::internal_error()),
                 );
             }
-            (Waiting::Lines(harness, name), Reply::Read(ReadAnswer::Lines(lines))) => {
-                self.lines_read(world, (harness, name), lines);
-            }
-            (Waiting::Lines(harness, name), _) => self.lines_read(world, (harness, name), None),
-            (Waiting::Page(harness), Reply::Rpc(Ok(page))) => self.paged(world, &harness, page),
-            (Waiting::Records(harness), Reply::Store(StoreAnswer::Records(records))) => {
-                self.records_ready(world, &harness, records);
-            }
-            (Waiting::Times(harness), Reply::Read(ReadAnswer::SessionTimes(times))) => {
-                self.times_ready(world, &harness, &times);
-            }
-            (Waiting::Times(harness), _) => {
-                self.times_ready(world, &harness, &BTreeMap::new());
-            }
-            (Waiting::Page(harness) | Waiting::Records(harness), reply) => {
-                let failure = match reply {
-                    Reply::Rpc(Err(error)) => {
-                        if i32::from(error.code) == failed::METHOD_NOT_FOUND {
-                            self.no_list(world, &harness);
-                        }
-                        Failure::of_error(&harness, &error)
-                    }
-                    Reply::Store(StoreAnswer::Failed(why)) => {
-                        Failure::internal(&harness, "the store did not answer", why)
-                    }
-                    Reply::Rpc(Ok(_)) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {
-                        let why = "an answer of another kind".to_owned();
-                        Failure::internal(&harness, &why, why.clone())
-                    }
-                };
-                self.failed(world, &harness, failure);
-            }
+            (Waiting::Marked, _) => {}
         }
     }
 
@@ -342,20 +238,12 @@ impl Machine for Index {
     fn event(&mut self, world: &mut World, event: &machine::Event) {
         match event {
             machine::Event::Sessions(event) => self.own_event(world, event),
-            machine::Event::Peer(_) => self.listening(world),
-            // A harness found by a check has its sessions folder followed at once, while a
-            // client listens (else the next `initialize` follows it).
-            machine::Event::Pool(harnesses::Event::Checked) => {
-                if world.peers().iter().any(|(_, peer)| peer.initialized()) {
-                    self.listening(world);
-                }
-            }
-            machine::Event::Pool(harnesses::Event::NotStarted(harness)) => {
-                self.not_started(world, harness);
-            }
-            machine::Event::Pool(harnesses::Event::Ready(harness)) => self.started(harness),
-            machine::Event::Pool(
-                harnesses::Event::Ended(_)
+            machine::Event::Peer(_)
+            | machine::Event::Pool(
+                harnesses::Event::Checked
+                | harnesses::Event::NotStarted(_)
+                | harnesses::Event::Ready(_)
+                | harnesses::Event::Ended(_)
                 | harnesses::Event::Unsupported(_)
                 | harnesses::Event::SignIn(_)
                 | harnesses::Event::Removed(_),

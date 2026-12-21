@@ -6,12 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId};
-use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
 use localixd_core::{ClientEvent, ConnId, Core, Input};
 use serde_json::{Value, json};
 
-use crate::boot::unreachable_id;
 use crate::{FakeWorld, Log, Rng, boot};
 
 mod sessions;
@@ -216,13 +214,7 @@ impl Run {
                 }
             }
             Op::List(at) => self.request(at, "session/list", json!({})),
-            Op::Outside => {
-                let fake =
-                    HarnessId::try_from("fake".to_owned()).unwrap_or_else(|_| unreachable_id());
-                if let Some(input) = self.world.outside(&mut self.rng, &fake) {
-                    self.feed(input);
-                }
-            }
+            Op::Outside => self.world.outside(&mut self.rng),
             Op::Resume(at) => self.resume(at),
             Op::Prompt(at) => self.prompt(at),
             Op::Speak => self.speak(),

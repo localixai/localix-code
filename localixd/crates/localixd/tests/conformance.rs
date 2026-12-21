@@ -39,6 +39,8 @@ mod machine;
 mod models;
 #[path = "conformance/moves.rs"]
 mod moves;
+#[path = "conformance/page.rs"]
+mod page;
 #[path = "conformance/prefs.rs"]
 mod prefs;
 #[path = "conformance/projects.rs"]
@@ -100,6 +102,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
     // Every byte is compared but what the case names as noise or ids (`cases::shape`).
     let (noise, ids) = v1::shape(case)
         .or_else(|| tail::shape(case))
+        .or_else(|| page::shape(case))
         .or_else(|| reopen::shape(case))
         .or_else(|| machine::shape(case))
         .or_else(|| bytes::shape(case))
@@ -121,11 +124,29 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| terminal_room::shape(case))
         .or_else(|| acp::shape(case))
         .unwrap_or_else(|| cases::shape(case));
+    // A listed session's moments (`ai.localix/times`) are noise in every case, as its
+    // `updatedAt` is: they are the run's clock.
+    let noise: Vec<&str> = noise.iter().copied().chain(TIMES.iter().copied()).collect();
     let lines = daemon
         .trace()
-        .lines_unordered(noise, ids, cases::unordered(case));
+        .lines_unordered(&noise, ids, cases::unordered(case));
     localixd_conformance::golden::check(here(), case, &lines)
 }
+
+/// Where a listed session's moments (`ai.localix/times`) are: a told session, the first entries
+/// of a page and a catch-up's change.
+const TIMES: &[&str] = &[
+    "/params/session/_meta/ai.localix~1times/createdAt",
+    "/params/session/_meta/ai.localix~1times/promptedAt",
+    "/result/sessions/0/_meta/ai.localix~1times/createdAt",
+    "/result/sessions/0/_meta/ai.localix~1times/promptedAt",
+    "/result/sessions/1/_meta/ai.localix~1times/createdAt",
+    "/result/sessions/1/_meta/ai.localix~1times/promptedAt",
+    "/result/sessions/2/_meta/ai.localix~1times/createdAt",
+    "/result/sessions/2/_meta/ai.localix~1times/promptedAt",
+    "/result/changes/0/session/_meta/ai.localix~1times/createdAt",
+    "/result/changes/0/session/_meta/ai.localix~1times/promptedAt",
+];
 
 fn check(case: &str, body: fn(&mut Daemon) -> Outcome) {
     if let Err(Failure(why)) = run(case, body) {
@@ -168,6 +189,8 @@ cases!(
     elicitation_link_completed,
     session_renamed_told,
     session_open_from_tail,
+    session_open_as_page,
+    session_page_after_cursor,
     session_reopen_without_replay,
     files_write_list_read,
     files_made_moved_deleted,

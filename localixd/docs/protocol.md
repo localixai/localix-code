@@ -585,30 +585,29 @@ neither method, `-32601`. Each needs `sessions.cancel`.
 
 ### The list
 
-`session/list` is answered from the daemon's memory, newest first, for every harness the device
-may list; `cwd` filters by folder prefix. A session made here is in it from its first turn
-(see "Starting one"). Each entry's `_meta` names its harness and its turn's
-state. The answer's `_meta` `ai.localix/list` carries the list's cursor and, the first time a
-client lists, the harnesses still being read in the background:
+`session/list` is the sessions the daemon made for its clients (LXD-051): a session an agent has
+of its own (begun in a terminal, another editor or tool) is never listed, and no harness's own
+list is read, so the answer is whole at once, from the daemon's memory, for every session the
+device may list; `cwd` filters by folder prefix. A session made here is in it from its first turn
+(see "Starting one"), and the daemon keeps it across restarts with what the list shows: its own
+title (its harness's, else its first prompt's first line), when it was made, when the person last
+wrote in it and when its last message came.
+
+The list is ordered by when the person last wrote in a session, newest first: a session moves to
+the top when a prompt is sent in it, and never on an answer, a turn's end, a title or an opening.
+Each entry's `updatedAt` is when its last message came, the time to show; its `_meta` names its
+harness, its turn's state, `ai.localix/origin` (`made`) and `ai.localix/times`: `promptedAt` (the
+list's order) and `createdAt` (none for a session made before the daemon kept it). The answer's
+`_meta` `ai.localix/list` carries the list's cursor:
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":4,"method":"session/list","params":{"cwd":"/home/ana"}}
-{"jsonrpc":"2.0","id":4,"result":{"sessions":[{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","title":"list the files","updatedAt":"2026-11-29T12:00:02.400Z","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle","since":"2026-11-29T12:00:02.400Z"}}}],"_meta":{"ai.localix/list":{"cursor":"Lm2pQ7xR4vNa:12","partial":true,"pending":["codex-acp"]}}}}
-{"jsonrpc":"2.0","method":"_ai.localix/sessions/pending","params":{"cursor":"Lm2pQ7xR4vNa:14","pending":[]}}
+{"jsonrpc":"2.0","id":4,"result":{"sessions":[{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","title":"list the files","updatedAt":"2026-11-29T12:00:02.400Z","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle","since":"2026-11-29T12:00:02.400Z"},"ai.localix/origin":"made","ai.localix/times":{"createdAt":"2026-11-29T11:58:40.120Z","promptedAt":"2026-11-29T12:00:00.000Z"}}}],"_meta":{"ai.localix/list":{"cursor":"Lm2pQ7xR4vNa:12"}}}}
 ```
 
-When a harness's first read ends, each client hears `_ai.localix/sessions/pending` with what is
-still pending (the `created` changes of that read come first). A read that fails ends the wait
-too: the harness leaves `pending` and is named in `failed` with the error's code and message (a
-harness's own error, one that speaks an ACP version other than v1 and v2, one that did not start,
-an answer that is no session list, the daemon ending); it is read again by the next list or
-event, never on a clock. A harness that cannot run (missing, speaking neither ACP v1 nor v2,
-ending too often, or one that did not start, until it runs for a session or is launched
-otherwise) is never started for a read, never pending, and logs nothing on each list. Nor is one
-with no session list: a read answered `-32601` (a v1 harness that does not offer `session/list`)
-is not asked again while the harness is launched the same way. A client keeps its list current with
-`_ai.localix/sessions/changed`, and after a reconnect asks `_ai.localix/sessions/since` with the
-last cursor it had instead of reading the whole list. The list needs `sessions.read`.
+A client keeps its list current with `_ai.localix/sessions/changed`, ordering it by `promptedAt`
+so no row moves while a person looks, and after a reconnect asks `_ai.localix/sessions/since`
+with the last cursor it had instead of reading the whole list. The list needs `sessions.read`.
 
 ### Opening a session again
 
@@ -622,6 +621,7 @@ the session's live updates, and answers with the options.
 | `{"type": "start"}`                                         | the whole history, as the harness replays it                                                                                                             |
 | `{"type": "_ai.localix/tail", "turns": n, "bytes": b}`      | the newest `turns` turns (at most 1000) within `bytes` of updates (1 KiB to 16 MiB, 2 MiB when not said)                                                 |
 | `{"type": "_ai.localix/after", "cursor": c, "tail": {...}}` | the updates after cursor `c`; if the daemon cannot resume from it, `_ai.localix/session/gap` and then the history (its newest part when `tail` is given) |
+| `{"type": "_ai.localix/page", "turns": n, "bytes": b, "after": c}` | nothing: the history comes in the answer instead (below)                                                                                                 |
 
 A cold open that shows the latest turns first:
 
@@ -656,6 +656,23 @@ A client that comes back to a session it was following resumes after the last cu
     }
   }
 }
+```
+
+A client that draws the history as one step takes it in the answer, with `replayFrom`
+`_ai.localix/page`: `turns` and `bytes` bound it as a tail's do, and `after`, a cursor the client
+holds, asks only for what came since. No history update and no `replay_complete` is sent; the
+answer's `_meta` holds `ai.localix/page`, and every update after the page's `cursor` follows the
+answer as a watcher's, so nothing falls between the page and the live updates and nothing comes
+twice. `from` says whether the page takes the place of what the client held (`newest`: the
+newest turns, a running turn's updates so far included) or follows it (`after`: the cursor was
+resumed). A cursor the daemon cannot resume from is answered with the newest page, with no
+`_ai.localix/session/gap`. When the harness replays the session first, the answer waits for its
+answer. Older history is read with `_ai.localix/session/history`, `before` set to `older`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":7,"method":"session/resume","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","mcpServers":[],"replayFrom":{"type":"_ai.localix/page","turns":6,"bytes":393216}}}
+{"jsonrpc":"2.0","id":7,"result":{"configOptions":[],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/page":{"from":"newest","updates":[{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"user_message_chunk","messageId":"lxd1-m3","content":{"type":"text","text":"list the files"},"_meta":{"ai.localix/place":{"turn":"4"}}}}],"cursor":"Kq3vX9mT2bLw:9","older":"Kq3vX9mT2bLw.1.0","complete":true}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"state_update","state":"idle","_meta":{"ai.localix/place":{"turn":"4"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:10","ai.localix/at":1795953700000}}}
 ```
 
 A v1 client's `session/load` is a resume with `{"type": "start"}`.
@@ -951,7 +968,7 @@ a terminal, shows the person its screen, and asks `auth/status` once its program
 status 0:
 
 ```json localix HarnessAuthMethod
-{"id":"subscription","name":"Subscription","kind":"terminal"}
+{ "id": "subscription", "name": "Subscription", "kind": "terminal" }
 ```
 
 ```jsonl acp-v2
@@ -969,7 +986,12 @@ open, and a flow a client does not know is one it cannot carry out. A client nev
 flow changes in the program.
 
 ```json localix HarnessAuthMethod
-{"id":"copilot-login","name":"Log in with Copilot CLI","kind":"terminal","flows":["device","browser"]}
+{
+  "id": "copilot-login",
+  "name": "Log in with Copilot CLI",
+  "kind": "terminal",
+  "flows": ["device", "browser"]
+}
 ```
 
 `_ai.localix/terminals/open` with source `signIn` takes `flow`, one of the method's `flows`; a flow
@@ -1072,7 +1094,15 @@ bits zero) is refused with `-32602`, and its `data` says why.
 A write that gives both `text` and `data` is answered:
 
 ```json acp-v2 _ai.localix/files/write
-{"jsonrpc":"2.0","id":17,"error":{"code":-32602,"message":"Invalid params","data":"two contents: give `text` or `data`, not both"}}
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "error": {
+    "code": -32602,
+    "message": "Invalid params",
+    "data": "two contents: give `text` or `data`, not both"
+  }
+}
 ```
 
 ### `_ai.localix/files/mkdir`, `files/rename`, `files/copy`, `files/delete`
@@ -2048,8 +2078,20 @@ not use are left out.
   "method": "_ai.localix/harnesses/preparing",
   "params": {
     "steps": [
-      { "kind": "adapter", "harness": "claude-acp", "name": "Claude Code", "version": "0.13.0", "state": "done" },
-      { "kind": "adapter", "harness": "codex-acp", "name": "Codex", "version": "0.4.0", "state": "running" }
+      {
+        "kind": "adapter",
+        "harness": "claude-acp",
+        "name": "Claude Code",
+        "version": "0.13.0",
+        "state": "done"
+      },
+      {
+        "kind": "adapter",
+        "harness": "codex-acp",
+        "name": "Codex",
+        "version": "0.4.0",
+        "state": "running"
+      }
     ],
     "done": false
   }
@@ -2280,8 +2322,13 @@ as `_ai.localix/trust/state` gives it, to every client.
     "head": "7dd75034de97ce5ba3e97c5af39f8e3a2d735af96b2b855693af0429d049cd0c",
     "fingerprint": "4CYE-TXT4-4F3T-FY8J",
     "devices": [
-      { "device": "34750f98bd59fcfc946da45aaabe933b", "name": "mac", "platform": "macos",
-        "added": 1, "this": false }
+      {
+        "device": "34750f98bd59fcfc946da45aaabe933b",
+        "name": "mac",
+        "platform": "macos",
+        "added": 1,
+        "this": false
+      }
     ],
     "enrollKeys": [],
     "joining": { "rid": "CwsLCwsLCwsLCwsLCwsLCw", "code": "659 230" }
@@ -2370,12 +2417,13 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
-| `ai.localix/place`     | the update of every numbered `session/update`, live or as history; not the `replay_complete` the daemon makes itself                                        |
+| `ai.localix/place`     | the update of every numbered `session/update`, live or as history; not the `replay_complete` the daemon makes itself                                         |
 | `ai.localix/prompt`    | a live `user_message` or `user_message_chunk` for a prompt                                                                                                   |
 | `ai.localix/history`   | the `replay_complete` of a tail                                                                                                                              |
+| `ai.localix/page`      | the `session/resume` result when `replayFrom` was `_ai.localix/page`: the history in the answer                                                              |
 | `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
 | `ai.localix/approvals` | a mode value under which the agent acts without asking                                                                                                       |
-| `ai.localix/provider`  | a model of a harness that groups its own models: its group and its own name                                                                                   |
+| `ai.localix/provider`  | a model of a harness that groups its own models: its group and its own name                                                                                  |
 | `ai.localix/terminals` | `clientCapabilities._meta` of a v1 client's `initialize`: it takes a command's output                                                                        |
 | `ai.localix/state`     | `clientCapabilities._meta` of a v1 client's `initialize`: it takes each `state_update`                                                                       |
 
@@ -2393,12 +2441,11 @@ and `session/options` it is the id alone:
 `ai.localix/turn` is the turn's state (`idle`, `running`, `waiting` on the person, or `unknown`)
 and since when, the turn's id (`turnId`: made when it begins, never used again in the run, so its
 end names it), who says so (`source`: `harness`, its own report; `daemon`, a turn the daemon ended
-because its harness could not go on; `observation`, what was seen of a session run outside the
-daemon) and how sure that is (`confidence`: `authoritative` from the party that runs the turn,
-`inferred` from what it left behind). A session run outside the daemon is `running` or `idle` as
-its harness's own files mark its turns (`turns`, [harnesses.md](harnesses.md#turns)), with the
-turn's id the files give, and `unknown` once written when its harness gives no marks or its file
-can no longer be read. A waiting turn says what it waits for (`waitingFor`:
+because its harness could not go on; `observation` is no longer sent: what a harness does
+outside the daemon is not followed) and how sure that is (`confidence`: `authoritative` from the
+party that runs the turn, `inferred` from what it left behind). A session with no turn the daemon
+runs is `idle`; one its person went on with in the agent's own CLI is opened again from its files
+when it is next used ([harnesses.md](harnesses.md#sessionsat)). A waiting turn says what it waits for (`waitingFor`:
 `permission`, `input`, or `other` when the harness says only that it waits); an idle session says
 why its last turn ended (`stopReason`: `end_turn`, `max_tokens`, `max_turn_requests`, `refusal`,
 `cancelled`, `error`). `unknown` is the harness saying it lost sight of its work: the last state
@@ -2407,7 +2454,14 @@ connection, nor a turn waiting on a permission. Each value is open: one a client
 shown as it came.
 
 ```json localix ai.localix/turn
-{ "state": "waiting", "since": "2026-11-29T12:00:05Z", "turnId": "t-5f1c2a9e0b7d4c31", "source": "harness", "confidence": "authoritative", "waitingFor": "permission" }
+{
+  "state": "waiting",
+  "since": "2026-11-29T12:00:05Z",
+  "turnId": "t-5f1c2a9e0b7d4c31",
+  "source": "harness",
+  "confidence": "authoritative",
+  "waitingFor": "permission"
+}
 ```
 
 `ai.localix/origin` is where the session came from: `made`, a client made it through this daemon
@@ -2463,6 +2517,15 @@ keeps all of it. `older` is absent when nothing older is kept:
 
 ```json localix ai.localix/history
 { "older": "Kq3vX9mT2bLw.1.40", "complete": true }
+```
+
+`ai.localix/page`, on the answer of a `session/resume` with `replayFrom` `_ai.localix/page`, is
+the history in the answer: each update as the `session/update` params a watcher is sent, oldest
+first; the `cursor` the live updates follow; `older` and `complete` as `ai.localix/history` says
+them:
+
+```json localix ai.localix/page
+{ "from": "after", "updates": [], "cursor": "Kq3vX9mT2bLw:42", "complete": true }
 ```
 
 A subagent a harness runs in a session of its own is said by ACP's `subagent_update` in the

@@ -90,6 +90,7 @@ impl Rig {
             learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
+            listed: Vec::new(),
         });
         Self {
             core,
@@ -125,11 +126,8 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     Some(Input::Read(ask, ReadAnswer::Print(None)))
                 }
-                Effect::Read(ask, ReadCall::Lines(_)) => {
-                    Some(Input::Read(ask, ReadAnswer::Lines(None)))
-                }
-                Effect::Read(ask, ReadCall::SessionTimes(_)) => {
-                    Some(Input::Read(ask, ReadAnswer::SessionTimes(BTreeMap::new())))
+                Effect::Read(ask, ReadCall::Find(_)) => {
+                    Some(Input::Read(ask, ReadAnswer::Found(None)))
                 }
                 Effect::Client(conn, frame) => {
                     self.told.push((conn, frame));
@@ -224,11 +222,11 @@ fn stored(call: &StoreCall) -> StoreAnswer {
         StoreCall::Get(_) => StoreAnswer::Record(None),
         StoreCall::Find { .. } => StoreAnswer::Found(None),
         StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
-        StoreCall::Records(_) => StoreAnswer::Records(Vec::new()),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
+        | StoreCall::Mark { .. }
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
         | StoreCall::SetPref { .. }

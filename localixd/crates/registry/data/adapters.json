@@ -21,55 +21,6 @@
         "seven_day_sonnet": { "id": "weekly_sonnet", "label": "Weekly (Sonnet)" }
       }
     },
-    "turns": {
-      "activity": ["timestamp"],
-      "began": [
-        {
-          "all": [{ "field": ["type"], "is": ["user"] }, { "field": ["isSidechain"], "is": ["false"] }],
-          "not": [
-            { "field": ["message", "content", "0", "type"], "is": ["tool_result"] },
-            { "field": ["isMeta"], "is": ["true"] }
-          ]
-        }
-      ],
-      "ended": [
-        {
-          "all": [
-            { "field": ["type"], "is": ["user"] },
-            { "field": ["message", "content", "0", "type"], "is": ["text"] },
-            {
-              "field": ["message", "content", "0", "text"],
-              "is": ["[Request interrupted by user]", "[Request interrupted by user for tool use]"]
-            }
-          ],
-          "stop": "cancelled"
-        },
-        {
-          "all": [
-            { "field": ["type"], "is": ["assistant"] },
-            { "field": ["isSidechain"], "is": ["false"] },
-            { "field": ["message", "stop_reason"], "is": ["end_turn"] }
-          ],
-          "stop": "end_turn"
-        },
-        {
-          "all": [
-            { "field": ["type"], "is": ["assistant"] },
-            { "field": ["isSidechain"], "is": ["false"] },
-            { "field": ["message", "stop_reason"], "is": ["max_tokens"] }
-          ],
-          "stop": "max_tokens"
-        },
-        {
-          "all": [
-            { "field": ["type"], "is": ["assistant"] },
-            { "field": ["isSidechain"], "is": ["false"] },
-            { "field": ["message", "stop_reason"], "is": ["refusal"] }
-          ],
-          "stop": "refusal"
-        }
-      ]
-    },
     "subagents": {
       "parent": ["_meta", "claudeCode", "parentToolUseId"],
       "launch": {
@@ -87,26 +38,6 @@
     "own": ["cli"],
     "url": "https://learn.chatgpt.com/docs/codex/cli",
     "sessionsAt": { "env": "CODEX_HOME", "home": "~/.codex", "under": "sessions" },
-    "turns": {
-      "began": [
-        {
-          "all": [{ "field": ["type"], "is": ["event_msg"] }, { "field": ["payload", "type"], "is": ["task_started"] }],
-          "turn": ["payload", "turn_attribution", "turn_id"]
-        }
-      ],
-      "ended": [
-        {
-          "all": [{ "field": ["type"], "is": ["event_msg"] }, { "field": ["payload", "type"], "is": ["task_complete"] }],
-          "turn": ["payload", "turn_id"],
-          "stop": "end_turn"
-        },
-        {
-          "all": [{ "field": ["type"], "is": ["event_msg"] }, { "field": ["payload", "type"], "is": ["turn_aborted"] }],
-          "turn": ["payload", "turn_id"],
-          "stop": "cancelled"
-        }
-      ]
-    },
     "limits": {
       "at": ["result"],
       "each": ["rateLimits"],
@@ -131,5 +62,10 @@
       }
     }
   },
-  { "harness": "amp-acp", "command": "amp", "package": "amp-acp", "url": "https://ampcode.com/docs/cli" }
+  {
+    "harness": "amp-acp",
+    "command": "amp",
+    "package": "amp-acp",
+    "url": "https://ampcode.com/docs/cli"
+  }
 ]

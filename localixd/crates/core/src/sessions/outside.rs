@@ -1,56 +1,52 @@
-//! What is seen of each live session's file: the agent's own files are the truth of a session's
-//! history, and what the stream keeps of it (its book) is derived from the harness and dropped the
-//! moment the files say it may be wrong.
+//! A live session's file, compared at use: the agent's own files are the truth of a session's
+//! history, and what the daemon keeps of it (the stream's book, the harness's memory of an open
+//! session) is trusted only while the file is as the daemon's own work left it.
 //!
-//! The index follows the folder of every harness that names one (`index/outside.rs`); the same
-//! names reach here (`watched`). A change to a session's file while the daemon's own work runs in
-//! it ([`OWN_WRITES_MS`]) is noted: its print read and kept. Any other change, or a change the
-//! watch cannot name for a file not known unchanged, is a session continued outside: its book is
-//! forgotten and, when idle, it is closed in its harness, which would otherwise go on from what it
-//! had in memory, so its next opening replays from the file. At use, before an idle session's
-//! book is served (`unchanged`), its file is printed again and compared with what was kept.
-//! Nothing here is a timer (E5): "a moment ago" is a comparison of two moments.
+//! No harness's folder is followed (LXD-051). When the daemon's own work in a session goes quiet
+//! (its last update, a turn's end, an opening), the file's print is taken [`OWN_WRITES_MS`] later,
+//! one due moment per session (E5): the first time by looking the file up by the harness's id
+//! under its folder (`ReadCall::Find`), then by its path. Before an open, idle session is used
+//! again (a client joins it, a prompt is put to it), its file is printed and compared: the same
+//! goes on with nothing asked of the harness; another is a session continued outside, so what was
+//! kept of it is dropped and it is closed in its harness, whose next opening replays the file.
+//! Nothing known to compare (a harness whose folder is not known, a file not found) leaves the
+//! session as it is.
 
-use std::path::Path;
 use std::time::Duration;
 
-use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::time::Now;
 use serde_json::json;
 
-use super::book::Bounds;
-use super::live::{Live, Work};
-use super::wait::CheckedWait;
-use super::{Sessions, Wait, Waiting};
+use super::live::Live;
+use super::{Due, Sessions, Wait, Waiting};
 use crate::effect::{Level, Log};
 use crate::harnesses::HarnessEntry;
-use crate::io::{Print, ReadCall, WatchEvent};
+use crate::io::{FindAsk, Found, Print, ReadCall};
 use crate::{World, machine};
 
-/// How long after the daemon or its harness last did something in a session a change to its file is
-/// taken as their own: the watch says a write within a second (the session files' longest wait),
-/// with room to spare.
+/// How long after the daemon or its harness last did something in a session its file is still
+/// taken as theirs to write: a harness flushes a turn's last lines within a second, with room to
+/// spare.
 pub const OWN_WRITES_MS: u64 = 3_000;
 
-/// A live session's file as the daemon last knew it: the path a change named, and its print
-/// after a change of the daemon's own (none: nothing known to compare).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A live session's file as the daemon last knew it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Seen {
-    path: String,
+    /// Its path, once found.
+    path: Option<String>,
+    /// Its print once the daemon's own work in it went quiet; none while that work runs or
+    /// before the file was found.
     print: Option<Print>,
+    /// When its print is due: a moment after the daemon's own work in it went quiet.
+    settle_at: Option<Now>,
+    /// When it was last found unchanged at use: the work queued behind that check goes on in
+    /// the same step without printing it again.
+    checked: Option<Now>,
 }
 
-/// Whether a changed name is the session's file: the name's last part holds the harness's
-/// session id.
-fn is_file_of(name: &str, harness_session: &str) -> bool {
-    name.rsplit('/')
-        .next()
-        .is_some_and(|last| last.contains(harness_session))
-}
-
-/// Something of the daemon's own runs in the session, or ran a moment ago: a change to its file
-/// now is the daemon's own.
+/// Something of the daemon's own runs in the session, or ran a moment ago: its file is still
+/// being written by its harness for it.
 fn own_now(live: &Live, now: Now) -> bool {
     live.busy()
         || !live.asks.is_empty()
@@ -60,17 +56,17 @@ fn own_now(live: &Live, now: Now) -> bool {
 }
 
 impl Sessions {
-    /// Follows the files of every harness that can run here and names its sessions folder: the
-    /// folders the index watches from a client's first connection on. Their idle sessions are
-    /// held when left and served from the book while their files say nothing changed.
+    /// Compares the files of every harness that can run here and names its sessions folder:
+    /// their idle sessions are held open when left, and served from what was kept while their
+    /// files say nothing changed.
     #[must_use]
     pub fn following(mut self, harnesses: &[HarnessEntry]) -> Self {
         self.follow(harnesses);
         self
     }
 
-    /// Follows the files of every harness in `harnesses` that can run here and names its
-    /// sessions folder: at boot, and after each check of the harnesses (one found since).
+    /// The harnesses in `harnesses` that can run here and name their sessions folder: at boot,
+    /// and after each check of the harnesses (one found since).
     pub(super) fn follow(&mut self, harnesses: &[HarnessEntry]) {
         self.follows = harnesses
             .iter()
@@ -79,213 +75,167 @@ impl Sessions {
             .collect();
     }
 
-    /// Names changed under a followed harness's folder: each live session they name, judged; `None`
-    /// judges every one.
-    pub(crate) fn watched(&mut self, world: &mut World, event: &WatchEvent) {
-        let WatchEvent::Names { harness, names } = event else {
+    /// The daemon's own work in the session spoke now: its file is its own to write, and its
+    /// print is taken once that work has been quiet for [`OWN_WRITES_MS`].
+    pub(super) fn settle_later(&mut self, world: &mut World, id: &SessionId) {
+        let Some(live) = self.live.get(id) else {
             return;
         };
+        if !self.follows.contains(&live.harness) {
+            return;
+        }
+        let at = world.now().after(Duration::from_millis(OWN_WRITES_MS));
+        let seen = self.seen.entry(id.clone()).or_default();
+        seen.print = None;
+        seen.settle_at = Some(at);
+        self.arm_settle(world);
+    }
+
+    /// One timer for the nearest print due, or none.
+    fn arm_settle(&self, world: &mut World) {
+        let next = self.seen.values().filter_map(|seen| seen.settle_at).min();
+        let due = machine::Due::Sessions(Due::Settle);
+        match next {
+            Some(at) => world.arm(at, due),
+            None => {
+                world.disarm(&due);
+            }
+        }
+    }
+
+    /// The nearest print came due: each session's due by now is taken.
+    pub(super) fn settle_due(&mut self, world: &mut World) {
+        let now = world.now();
+        self.seen.retain(|id, _| self.live.get(id).is_some());
+        let due: Vec<SessionId> = (self.seen.iter())
+            .filter(|(_, seen)| seen.settle_at.is_some_and(|at| at <= now))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in due {
+            self.settle(world, &id);
+        }
+        self.arm_settle(world);
+    }
+
+    /// The moment to take the session's print came: taken now, unless its own work spoke again
+    /// (then a moment after that) or runs (then once it goes quiet).
+    fn settle(&mut self, world: &mut World, id: &SessionId) {
+        let now = world.now();
+        let (Some(live), Some(seen)) = (self.live.get(id), self.seen.get_mut(id)) else {
+            return;
+        };
+        if live.busy() || !live.asks.is_empty() {
+            seen.settle_at = None;
+            return;
+        }
+        if let Some(at) = live.spoke_at.filter(|_| own_now(live, now)) {
+            seen.settle_at = Some(at.after(Duration::from_millis(OWN_WRITES_MS + 1)));
+            return;
+        }
+        seen.settle_at = None;
         let root = world
             .pool()
-            .entry(harness)
+            .entry(&live.harness)
             .and_then(|entry| entry.sessions_dir.clone());
-        let Some(root) = root.filter(|_| self.follows.contains(harness)) else {
+        let name = live.harness_session.clone();
+        let path = seen.path.clone();
+        let call = match (path, root) {
+            (Some(path), _) => ReadCall::Print(path),
+            (None, Some(root)) => ReadCall::Find(FindAsk { root, name }),
+            (None, None) => return,
+        };
+        let wait = Wait::Settled { id: id.clone() };
+        world.read(call, machine::Waiting::Sessions(Waiting(wait)));
+    }
+
+    /// The file as the daemon's own work left it: kept to compare at use. A print that came
+    /// after the work spoke again is not kept: another is due.
+    pub(super) fn printed(&mut self, id: &SessionId, path: Option<String>, print: Option<Print>) {
+        let Some(seen) = self.seen.get_mut(id) else {
             return;
         };
-        let live = &self.live;
-        self.seen.retain(|id, _| live.get(id).is_some());
-        for id in self.live.in_harness(harness) {
-            let Some(own) = self.live.get(&id).map(|live| live.harness_session.clone()) else {
-                continue;
-            };
-            if let Some(names) = names {
-                let Some(name) = names.iter().find(|name| name.contains(own.as_str())) else {
-                    continue;
-                };
-                if is_file_of(name, &own) {
-                    let path = Path::new(&root).join(name).to_string_lossy().into_owned();
-                    if self.seen.get(&id).is_none_or(|seen| seen.path != path) {
-                        self.seen.insert(id.clone(), Seen { path, print: None });
-                    }
-                }
-            }
-            self.judge(world, &id, names.is_none());
+        // Work that spoke since the print was asked makes it stale: another is due then.
+        if seen.settle_at.is_some() || self.live.get(id).is_none_or(Live::busy) {
+            return;
         }
+        if path.is_some() {
+            seen.path = path;
+        }
+        seen.print = print;
     }
 
-    /// A change to the session's file: its own is noted; any other drops what is kept of it.
-    fn judge(&mut self, world: &mut World, id: &SessionId, unknown: bool) {
-        let own = self
-            .live
+    /// A [`ReadCall::Find`]'s answer: the path and the print, when a file holds the id.
+    pub(super) fn found_file(&mut self, id: &SessionId, found: Option<Found>) {
+        let (path, print) =
+            found.map_or((None, None), |found| (Some(found.path), Some(found.print)));
+        self.printed(id, path, print);
+    }
+
+    /// Whether the session's file must be compared before an open, idle session is used again:
+    /// its print is known, nothing of the daemon's own runs in it, and it was not just found
+    /// unchanged in this step.
+    pub(super) fn to_check(&self, world: &World, id: &SessionId) -> Option<String> {
+        let now = world.now();
+        self.live
             .get(id)
-            .is_some_and(|live| own_now(live, world.now()));
-        let seen = self.seen.get(id);
-        let path = seen.map(|seen| seen.path.clone());
-        let known = seen.is_some_and(|seen| seen.print.is_some());
-        match path {
-            Some(path) if own => {
-                let wait = Wait::Noted {
-                    id: id.clone(),
-                    path: path.clone(),
-                };
-                Self::print(world, path, wait);
-            }
-            None if own => {}
-            // What changed is not known: a file known as it was is kept once it prints the same.
-            Some(path) if unknown && known => {
-                let wait = Wait::Judged {
-                    id: id.clone(),
-                    path: path.clone(),
-                };
-                Self::print(world, path, wait);
-            }
-            Some(_) | None => self.changed_outside(world, id),
+            .filter(|live| live.open && !own_now(live, now))?;
+        let seen = self.seen.get(id)?;
+        if seen.settle_at.is_some() || seen.print.is_none() || seen.checked == Some(now) {
+            return None;
         }
+        seen.path.clone()
     }
 
-    /// Asks the file at `path` printed; the answer goes on as `wait` says.
-    fn print(world: &mut World, path: String, wait: Wait) {
+    /// Prints the session's file again before what waits for it is brought in; its queue holds
+    /// until the answer (`checked`).
+    pub(super) fn check(&mut self, world: &mut World, id: &SessionId, path: String) {
+        if let Some(live) = self.live.get_mut(id) {
+            live.opening = true;
+        }
+        let wait = Wait::Checked { id: id.clone() };
         world.read(
             ReadCall::Print(path),
             machine::Waiting::Sessions(Waiting(wait)),
         );
     }
 
-    /// The print of the file after a change of the daemon's own: kept, to compare at use.
-    pub(super) fn noted(&mut self, id: &SessionId, path: &str, print: Option<Print>) {
-        if let Some(seen) = self.seen.get_mut(id).filter(|seen| seen.path == path) {
-            seen.print = print;
-        }
-    }
-
-    /// The print after a change the watch could not name: the same keeps the book.
-    pub(super) fn judged(
-        &mut self,
-        world: &mut World,
-        id: &SessionId,
-        path: &str,
-        print: Option<Print>,
-    ) {
-        if !self.same(id, path, print) {
+    /// The file printed again at use: the same lets the queued work go on as it is; another
+    /// drops what was kept and closes the session in its harness, so that work reopens it from
+    /// the file.
+    pub(super) fn checked(&mut self, world: &mut World, id: &SessionId, print: Option<Print>) {
+        let now = world.now();
+        let Some(seen) = self.seen.get_mut(id) else {
+            return self.unhold(world, id);
+        };
+        if seen.print.is_some() && seen.print == print {
+            seen.checked = Some(now);
+        } else {
+            seen.print = None;
             self.changed_outside(world, id);
         }
+        self.unhold(world, id);
     }
 
-    /// Whether `print` is the one kept of the session's file at `path`.
-    fn same(&self, id: &SessionId, path: &str, print: Option<Print>) -> bool {
-        self.seen
-            .get(id)
-            .is_some_and(|seen| seen.path == path && seen.print.is_some() && seen.print == print)
-    }
-
-    /// At use, before an idle session's book is served: `work` back when it may be served now
-    /// (nothing known to compare, or the daemon's own change not yet said by the watch); else it
-    /// is held, the session's opening with it, until its file is printed again (`checked`).
-    pub(super) fn unchanged(
-        &mut self,
-        world: &mut World,
-        id: &SessionId,
-        work: Work,
-        tail: Option<Bounds>,
-    ) -> Option<Work> {
-        let now = world.now();
-        let path = match (self.live.get_mut(id), self.seen.get(id)) {
-            (Some(live), Some(seen)) if !own_now(live, now) && seen.print.is_some() => {
-                live.opening = true;
-                seen.path.clone()
-            }
-            _ => return Some(work),
-        };
-        let wait = Wait::Checked(Box::new(CheckedWait {
-            id: id.clone(),
-            work,
-            tail,
-            path: path.clone(),
-        }));
-        Self::print(world, path, wait);
-        None
-    }
-
-    /// The file printed again at use: the same serves the book with nothing asked of the
-    /// harness; another drops it, closes the session there and replays it.
-    pub(super) fn checked(&mut self, world: &mut World, wait: Wait, print: Option<Print>) {
-        let Wait::Checked(checked) = wait else {
-            return;
-        };
-        let CheckedWait {
-            id,
-            work,
-            tail,
-            path,
-        } = *checked;
-        if !self.same(&id, &path, print) {
-            self.forget_kept(world, &id);
-            self.close_idle(world, &id);
+    /// The check is over: what waits for the session goes on.
+    pub(super) fn unhold(&mut self, world: &mut World, id: &SessionId) {
+        if let Some(live) = self.live.get_mut(id) {
+            live.opening = false;
         }
-        let Some(live) = self.live.get_mut(&id) else {
-            let error = Error::session_not_found(id.as_str().to_owned());
-            return self.fail_work(world, &id, &work, error);
-        };
-        live.opening = false;
-        let open = live.open;
-        let whole = self
-            .streams
-            .get(&id)
-            .is_some_and(super::stream::Stream::whole);
-        if open && whole {
-            let from = work.from();
-            if !self
-                .closed
-                .get(&from.conn)
-                .is_some_and(|closed| closed.contains(&id))
-            {
-                self.join_book(world, &id, from.conn, tail);
-            }
-            self.answer_state(world, &id, from);
-        } else {
-            self.reopen(world, &id, work, true);
-        }
-        self.pump(world, &id);
+        self.pump(world, id);
     }
 
-    /// The session was continued outside: its book goes, and, when nothing of the daemon's own runs
-    /// in it and no opening is under way, it is closed in its harness.
+    /// The session was continued outside: what was kept of it goes, and it is closed in its
+    /// harness, which would otherwise go on from what it had in memory.
     fn changed_outside(&mut self, world: &mut World, id: &SessionId) {
-        self.forget_kept(world, id);
-        let Some(live) = self.live.get(id) else {
-            return;
-        };
-        if live.opening {
-            return;
-        }
-        if live.unneeded() {
-            return self.close_there(world, id, None);
-        }
-        self.close_idle(world, id);
-    }
-
-    fn forget_kept(&mut self, world: &mut World, id: &SessionId) {
         self.streams
             .counted(id, super::stream::Stream::forget_history);
-        if let Some(seen) = self.seen.get_mut(id) {
-            seen.print = None;
-        }
-        let harness = self
-            .live
-            .get(id)
-            .map(|live| live.harness.as_str().to_owned());
-        world.log(
-            Log::new(Level::Info, "session.changed_outside")
-                .with("harness", harness.unwrap_or_default()),
-        );
-    }
-
-    /// Closes an open, idle session in its harness and keeps serving it: its next opening
-    /// resumes it there from its file.
-    fn close_idle(&mut self, world: &mut World, id: &SessionId) {
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
+        world.log(
+            Log::new(Level::Info, "session.changed_outside")
+                .with("harness", live.harness.as_str().to_owned()),
+        );
         if !live.open || live.busy() || !live.asks.is_empty() {
             return;
         }

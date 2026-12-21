@@ -90,11 +90,12 @@ closes. A daemon left running from an older install is replaced by the first new
 reaches it while it runs nothing; while it holds a turn or a terminal it is kept, and the client
 is told (`ai.localix/outdated`) so the person can restart it. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
-session list at its first message. A chat left empty stays out of history. Each listed session
-says whether it was made through the daemon or found in its agent's own sessions (started in a
-terminal or another tool), so a client can keep the two apart. A reconnecting
-client can ask `_ai.localix/sessions/since` for the latest visible change per session since
-its cursor. If the cursor has expired, the client reads the list again.
+session list at its first message. A chat left empty stays out of history, after a restart too. The list holds only
+the chats the daemon made for its clients, never an agent's sessions begun elsewhere. A
+reconnecting client reads the list again (or asks `_ai.localix/sessions/since` for what changed
+since its cursor). A client opens a chat with its newest turns in the answer itself
+(`replayFrom` `_ai.localix/page`), or only what came after the cursor it holds, and every live
+update follows that answer, so nothing between the two is lost or sent twice.
 An agent's process starts as a client opens a new chat in it and stops after ten minutes nobody uses it
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
 update ends it once no turn is running, and the next client starts the new version, which

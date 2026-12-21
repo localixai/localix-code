@@ -17,6 +17,9 @@ use crate::wire::{Meta, Open, Variant, Whole, WireError, present, text};
 pub const REPLAY_AFTER: &str = "_ai.localix/after";
 /// The `replayFrom` type for a client that wants the newest part of a session's history first.
 pub const REPLAY_TAIL: &str = "_ai.localix/tail";
+/// The `replayFrom` type for a client that takes the history in the answer itself
+/// (`ai.localix/page`) and only what comes after it as updates.
+pub const REPLAY_PAGE: &str = "_ai.localix/page";
 /// The most turns a tail or a page holds, and what one holds when it does not say.
 pub const MOST_TAIL_TURNS: u64 = 1_000;
 /// The bytes of updates a tail or a page holds when it does not say.
@@ -293,4 +296,69 @@ pub struct ReplayTail {
     pub meta: Option<Meta>,
 }
 
-crate::wire::objects!(TailBounds, HistoryMeta, SessionGap, ReplayAfter, ReplayTail,);
+/// `session/resume`'s `replayFrom` for a client that takes the history in the answer
+/// ([`REPLAY_PAGE`]): the session's newest part within its bounds, or, with `after`, what came
+/// after that cursor when the daemon still keeps it, in `ai.localix/page` on the answer; no
+/// update of the history and no `replay_complete` is sent, and every update after the page's
+/// cursor follows the answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct ReplayPage {
+    /// How much of the history, when the newest part is given.
+    #[serde(flatten)]
+    pub bounds: TailBounds,
+    /// The last cursor the client folded: what came after it, when it can be resumed from.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub after: Option<Cursor>,
+    /// ACP's extension space (`.nullish()`: `null` is none).
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// What a page's updates are to the client that asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PageFrom {
+    /// The session's newest part: it takes the place of whatever the client held.
+    Newest,
+    /// What came after the client's cursor: added to what it held.
+    After,
+}
+
+impl Variant for PageFrom {}
+
+/// `ai.localix/page` on the answer to a `session/resume` asked with [`REPLAY_PAGE`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct PageMeta {
+    /// Whether the updates replace what the client held or follow it; another value reads as
+    /// [`PageFrom::Newest`].
+    pub from: Open<PageFrom>,
+    /// Each a `session/update`'s params as a watcher is sent them, oldest first.
+    pub updates: Vec<Meta>,
+    /// Where the updates after the page start: every one after this cursor follows the answer.
+    pub cursor: Cursor,
+    /// Where the history before the page can be read; absent when nothing older is kept.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub older: Option<HistoryMark>,
+    /// False when the daemon keeps only the newest part of the history.
+    pub complete: bool,
+}
+
+crate::wire::objects!(
+    TailBounds,
+    HistoryMeta,
+    SessionGap,
+    ReplayAfter,
+    ReplayTail,
+    ReplayPage,
+    PageMeta,
+);

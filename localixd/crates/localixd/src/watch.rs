@@ -1,9 +1,9 @@
-//! The watches of the harnesses' sessions folders (the session index's outside changes): a task
-//! of its own that composes the file system adapter's machine watches (`localixd-fs`, `FSEvents`
-//! or inotify) with `localixd-files`'s `Watches`, which folds their events into the names changed
-//! and keeps each watch up after a failure. Its waits are the due moments `Watches` names, one
-//! timer for the earliest (E5); each settled burst reaches the shell as one
-//! [`WatchEvent::Names`]. The same task follows the daemon's own folder ([`AccessFollow`]):
+//! The daemon's watches: a task of its own that composes the file system adapter's machine
+//! watches (`localixd-fs`, `FSEvents` or inotify) with `localixd-files`'s `Watches`, which folds
+//! their events into the names changed and keeps each watch up after a failure. Its waits are the
+//! due moments `Watches` names, one timer for the earliest (E5). The folders harnesses keep their
+//! sessions in are not followed: a session's file is compared at use (LXD-051). The task follows
+//! the daemon's own folder ([`AccessFollow`]):
 //! a settled change to `access.toml` or `devices.json` is read again and reaches the shell as
 //! [`Input::Grants`] (a file that does not read keeps the grants as they were, said in the log);
 //! a new connection's handshake reads them anew and never waits for it (S1); one to the link's files reaches the keeper. And it follows the roots of
@@ -19,7 +19,6 @@ use std::path::PathBuf;
 use localixd_os::{Native, Places as _};
 
 use localixd_contracts::ext::files::FilesChanged;
-use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
 use localixd_core::{Input, WatchCall, WatchEvent};
 use localixd_files::watch::{Effect, NamesKey, WatchId, Watches};
@@ -51,7 +50,6 @@ enum Order {
 
 /// Whose names a fold follows.
 enum Follower {
-    Harness(HarnessId),
     Access(AccessFollow),
     /// An install folder, by the path the core named it with.
     Install(String),
@@ -174,10 +172,6 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
 impl Task {
     async fn on_order(&mut self, order: Order, out: &mut Vec<Effect<Listener>>) {
         match order {
-            Order::Core(WatchCall::Follow { harness, root }) => {
-                let key = self.watches.watch_names(&real(root).await, out);
-                self.followers.insert(key, Follower::Harness(harness));
-            }
             Order::Core(WatchCall::FollowFiles { root }) => self.follow_files(root, out),
             Order::Core(WatchCall::UnfollowFiles { root }) => {
                 self.follows.unfollow(&root, &mut self.watches, out);
@@ -268,10 +262,6 @@ impl Task {
                 }
                 Effect::Names { key, names } => {
                     let input = match self.followers.get(&key) {
-                        Some(Follower::Harness(harness)) => {
-                            let harness = harness.clone();
-                            Input::Watch(WatchEvent::Names { harness, names })
-                        }
                         Some(Follower::Access(follow)) => {
                             follow.kept_changed(names.as_deref());
                             let Some(grants) = follow.changed(names.as_deref()).await else {

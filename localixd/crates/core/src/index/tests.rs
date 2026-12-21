@@ -14,6 +14,7 @@ use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 
 mod first_turn;
+mod order;
 mod replay;
 
 use super::listing::{Key, decode, encode, page_of};
@@ -31,9 +32,10 @@ fn row(id: u16, moment: u8) -> Row {
         title: None,
         person_title: None,
         updated_at: format!("2026-11-28T10:00:{:02}.000Z", moment % 60),
-        heard: None,
+        order_at: format!("2026-11-28T10:00:{:02}.000Z", moment % 60),
+        created_at: None,
         added: 0,
-        origin: localixd_contracts::meta::SessionOrigin::Found,
+        origin: localixd_contracts::meta::SessionOrigin::Made,
     }
 }
 
@@ -95,7 +97,7 @@ proptest! {
                 let id = ids[usize::from(pick) % ids.len()];
                 let top = row(id, 59);
                 moved.insert(top.id.clone());
-                rows.update(&top.id, |row| row.updated_at = "2026-11-28T11:00:00.000Z".to_owned());
+                rows.update(&top.id, |row| row.order_at = "2026-11-28T11:00:00.000Z".to_owned());
             }
         }
         let unique: BTreeSet<&SessionId> = seen.iter().collect();
@@ -167,41 +169,45 @@ proptest! {
     }
 }
 
+/// The list a daemon starts with is the store's (`Boot::listed`, LXD-051): ordered by when the
+/// person last wrote, else when each was made; one whose moments the store does not know is last.
 #[test]
-fn cyclic_session_list_cursor_fails_the_read_cleanly() {
-    let entry = HarnessEntry {
-        summary: HarnessSummary {
-            id: HarnessId::try_from("alpha".to_owned()).unwrap_or_else(|_| unreachable!()),
-            name: "Alpha".to_owned(),
-            description: None,
-            icon: None,
-            state: HarnessStateKind::Ready.into(),
-            source: Some(HarnessSource::Config.into()),
-        },
-        launch: Some(Launch {
-            argv: vec!["alpha".to_owned()],
-            env: BTreeMap::new(),
-        }),
-        sessions_dir: None,
-        checked: crate::Checked::default(),
+fn a_list_kept_by_the_store_is_seeded_in_its_order() {
+    use localixd_contracts::store::{Listed, SessionRecord};
+    let record = |id: &str, listed: Listed| SessionRecord {
+        id: SessionId::new(id.to_owned()),
+        harness: HarnessId::try_from("alpha".to_owned()).unwrap(),
+        harness_session: format!("h-{id}"),
+        cwd: "/work".to_owned(),
+        title: None,
+        kept: true,
+        origin: localixd_contracts::meta::SessionOrigin::Made,
+        listed,
     };
-    let harness = entry.summary.id.clone();
-    let pool = Pool::new(vec![entry], None);
-    let mut world = World::new("0".to_owned(), pool, 1, 0);
-    let mut index = Index::default();
-    index.need(&mut world, &harness);
-    let page = serde_json::json!({ "sessions": [], "nextCursor": "same-cursor" });
-    index.paged(&mut world, &harness, page.clone());
-    assert!(
-        index
-            .reads
-            .get(&harness)
-            .and_then(|r| r.read.as_ref())
-            .is_some()
+    let at = |created: u64, prompted: Option<u64>| Listed {
+        auto_title: Some("A title".to_owned()),
+        created_at: Some(created),
+        prompted_at: prompted,
+        message_at: prompted.map(|at| at + 5),
+    };
+    let index = Index::default().seeded(&[
+        record("made-late", at(3_000, None)),
+        record("unknown", Listed::default()),
+        record("written-in", at(1_000, Some(5_000))),
+    ]);
+    let order: Vec<String> = index
+        .rows
+        .after(None)
+        .map(|(_, row)| row.id.as_str().to_owned())
+        .collect();
+    assert_eq!(order, ["written-in", "made-late", "unknown"]);
+    let row = index
+        .rows
+        .get(&SessionId::new("written-in".to_owned()))
+        .unwrap();
+    assert_eq!(row.title.as_deref(), Some("A title"));
+    assert_eq!(
+        row.updated_at, "1970-01-01T00:00:05.005Z",
+        "shown at its last message"
     );
-    // Repeating the same cursor aborts the read with a recorded failure instead of looping forever.
-    index.paged(&mut world, &harness, page);
-    let reading = index.reads.get(&harness).unwrap_or_else(|| unreachable!());
-    assert!(reading.read.is_none());
-    assert!(reading.failure.is_some());
 }

@@ -89,7 +89,6 @@ pub(crate) fn v1_client_through_v2_harness(daemon: &mut Daemon) -> Outcome {
         "session/list",
         &params(&acp_v1::ListSessionsRequest::new())?,
     )?;
-    daemon.notified("_ai.localix/sessions/pending")?;
     let cwd = work(daemon);
     let made = daemon.request(
         "session/new",

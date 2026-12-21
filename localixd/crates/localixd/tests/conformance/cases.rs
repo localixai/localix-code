@@ -33,6 +33,7 @@ pub(crate) use crate::machine::{
 };
 pub(crate) use crate::models::models_starred_told_and_kept;
 pub(crate) use crate::moves::session_moved_by_a_plain_client;
+pub(crate) use crate::page::{session_open_as_page, session_page_after_cursor};
 pub(crate) use crate::prefs::prefs_set_told_and_kept;
 pub(crate) use crate::projects::projects_opened_pinned_and_kept;
 pub(crate) use crate::reopen::session_reopen_without_replay;
@@ -208,26 +209,19 @@ fn work(daemon: &Daemon) -> String {
         .to_string()
 }
 
-/// The first `session/list` of a daemon: the harness is read now and the page does not wait for
-/// it (`partial`, `pending: ["fake"]`); once its read ends the client hears
-/// `_ai.localix/sessions/pending` with nothing left, and the next page is whole (docs/protocol.md
-/// "The list").
+/// The first `session/list` of a daemon is whole at once: the list is the sessions the daemon
+/// made (LXD-051), so no harness's own list is read and nothing is `partial` or `pending`
+/// (docs/protocol.md "The list").
 pub(crate) fn session_list_partial_then_pending(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;
     let first = daemon.request("session/list", &json!({}))?;
     let list = &first["result"]["_meta"]["ai.localix/list"];
     ensure(
-        list["partial"] == true && list["pending"] == json!(["fake"]),
-        || format!("not pending: {first}"),
+        list.get("partial").is_none() && list.get("pending").is_none(),
+        || format!("not whole: {first}"),
     )?;
-    let pending = daemon.notified("_ai.localix/sessions/pending")?;
-    ensure(pending["pending"] == json!([]), || {
-        format!("pending: {pending}")
-    })?;
-    let next = daemon.request("session/list", &json!({}))?;
-    let list = &next["result"]["_meta"]["ai.localix/list"];
-    ensure(list.get("partial").is_none(), || {
-        format!("still partial: {next}")
+    ensure(first["result"]["sessions"] == json!([]), || {
+        format!("nothing made, yet listed: {first}")
     })
 }
 
@@ -239,8 +233,6 @@ pub(crate) fn session_list_from_memory(daemon: &mut Daemon) -> Outcome {
     let cwd = work(daemon);
     let made = daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
     crate::reopen::turn(daemon, &made["result"]["sessionId"], "hi")?;
-    daemon.request("session/list", &json!({}))?;
-    daemon.notified("_ai.localix/sessions/pending")?;
     let listed = daemon.request("session/list", &json!({}))?;
     let again = daemon.request("session/list", &json!({}))?;
     ensure(listed["result"] == again["result"], || {
@@ -275,8 +267,6 @@ pub(crate) fn session_list_cwd_filter(daemon: &mut Daemon) -> Outcome {
         let made = daemon.request("session/new", &json!({ "cwd": folder, "mcpServers": [] }))?;
         crate::reopen::turn(daemon, &made["result"]["sessionId"], "hi")?;
     }
-    daemon.request("session/list", &json!({}))?;
-    daemon.notified("_ai.localix/sessions/pending")?;
     let listed = daemon.request("session/list", &json!({ "cwd": project }))?;
     let sessions = listed["result"]["sessions"]
         .as_array()
@@ -299,7 +289,6 @@ pub(crate) fn sessions_since_reconnect(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;
     let first = daemon.request("session/list", &json!({}))?;
     let kept = first["result"]["_meta"]["ai.localix/list"]["cursor"].clone();
-    daemon.notified("_ai.localix/sessions/pending")?;
     let cwd = work(daemon);
     let made = daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
     let since = daemon.request("_ai.localix/sessions/since", &json!({ "cursor": kept }))?;

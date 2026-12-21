@@ -38,6 +38,7 @@ mod opening;
 mod options;
 mod options_of;
 mod outside;
+mod page;
 mod passed;
 mod picker;
 mod places;
@@ -117,6 +118,8 @@ pub enum Due {
     Mcp(Relay),
     /// A session opening waited longer than [`OPEN_MS`] without progress (`opening.rs`, S6).
     Open,
+    /// A session's file is to be printed: the daemon's own work in it went quiet (`outside.rs`).
+    Settle,
 }
 
 /// What the sessions tell the other machines.
@@ -190,7 +193,7 @@ pub struct Sessions {
     /// `session_info_update`s held until the list has their new title, so it is told first.
     retitling: BTreeMap<SessionId, Value>,
     asks: Asks,
-    /// The harnesses whose session files are followed: their sessions are held when left.
+    /// The harnesses whose session files are compared at use: their sessions are held when left.
     follows: BTreeSet<HarnessId>,
     /// What is seen of each live session's file (`outside.rs`).
     seen: BTreeMap<SessionId, outside::Seen>,
@@ -351,6 +354,7 @@ impl Machine for Sessions {
             Due::Learn => self.learn_due(world),
             Due::Mcp(call) => self.mcp_due(world, call),
             Due::Open => self.open_due(world),
+            Due::Settle => self.settle_due(world),
         }
     }
 

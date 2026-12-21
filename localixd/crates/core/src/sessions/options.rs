@@ -85,6 +85,7 @@ impl Sessions {
         live.spoke_at = Some(world.now());
         raw["sessionId"] = live.harness_session.clone().into();
         let harness = live.harness.clone();
+        self.settle_later(world, &id);
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Configured { from, id }));
         if let Err(error) = world.ask_harness(&harness, "session/set_config_option", raw, waiting) {
             world.answer(from.conn, from.req, Err(error));

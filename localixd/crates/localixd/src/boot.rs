@@ -130,6 +130,8 @@ pub async fn boot(
             ..localixd_core::access::Settings::default()
         },
         facts: BTreeMap::new(),
+        // The list as the store keeps it, filled in by `serve` once the store is open.
+        listed: Vec::new(),
         learn_in: None,
         // How each harness says its usage, from its definition's `limits`: in its `_meta`, or in
         // its program's answer, which runs with the base environment alone (S3).

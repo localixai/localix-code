@@ -1,6 +1,5 @@
 //! The shell's part, as far as watches go: `localixd-files`'s `Watches` driven by real machine
-//! watches, on real time. One bounded mailbox, one timer armed for the one next due moment, and
-//! the reads composed of an open file and `TailRead`.
+//! watches, on real time. One bounded mailbox and one timer armed for the one next due moment.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -8,10 +7,7 @@ use std::time::Duration;
 
 use localixd_contracts::ext::files::FilesChanged;
 use localixd_contracts::time::Now;
-use localixd_files::read::anchor_span;
-use localixd_files::tail::{Tail, TailRead};
 use localixd_files::watch::{Effect, NamesKey, WatchId, Watches};
-use localixd_fs::session::{Identity, Opened};
 use localixd_fs::watch::{Hub, Watch, Watched};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -146,27 +142,4 @@ impl Shell {
                 .is_some_and(|names| names.iter().any(|n| n == name))
         })
     }
-}
-
-/// One read of a session file from `from`, at most `max` bytes of lines: the lines, and the
-/// file they came from; `None` when there is no file.
-pub(crate) fn tail(path: &Path, from: u64, max: u64) -> Option<(Tail, Identity)> {
-    let opened = Opened::open(path).unwrap()?;
-    let identity = opened.identity();
-    let mut read = TailRead::new(from, max, identity.size);
-    let mut buffer = Vec::new();
-    while let Some(span) = read.next_read() {
-        buffer.resize(span.len, 0);
-        let got = opened.read_at(span.offset, &mut buffer).unwrap();
-        read.feed(&buffer[..got]);
-    }
-    Some((read.finish(), identity))
-}
-
-/// The anchor at `at`: a hash of the bytes before it; `None` when the file is gone or now
-/// ends before `at`.
-pub(crate) fn anchor(path: &Path, at: u64) -> Option<String> {
-    let opened = Opened::open(path).unwrap()?;
-    let span = anchor_span(at);
-    opened.hash_span(span.start, span.end()).unwrap()
 }

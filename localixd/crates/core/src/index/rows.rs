@@ -26,10 +26,14 @@ pub(crate) struct Row {
     pub(crate) title: Option<String>,
     /// The person's (`_ai.localix/session/rename`), kept by the store, over the harness's.
     pub(crate) person_title: Option<String>,
-    /// ISO 8601: the harness's, or when the daemon last told a change of it.
+    /// ISO 8601: when its last message came, the time the list shows.
     pub(crate) updated_at: String,
-    /// `title\nupdatedAt` as the harness last listed it; none until it did.
-    pub(crate) heard: Option<String>,
+    /// ISO 8601: when the person last wrote in it, else when it was made: the list's order, so a
+    /// row moves only when the person writes, never on an answer, a turn's end or a title
+    /// (LXD-051).
+    pub(crate) order_at: String,
+    /// ISO 8601: when it was made; none for one made before the store kept it.
+    pub(crate) created_at: Option<String>,
     /// The list's `seq` when the row was added: a whole read keeps rows added after it began.
     pub(crate) added: u64,
     /// Where it came from, as the store keeps it (`ai.localix/origin`).
@@ -38,21 +42,47 @@ pub(crate) struct Row {
 
 impl Row {
     pub(crate) fn key(&self) -> Key {
-        Key::new(self.updated_at.clone(), self.id.clone())
+        Key::new(self.order_at.clone(), self.id.clone())
+    }
+
+    /// A session the store keeps (`Boot::listed`), as the list holds it: ordered by when the
+    /// person last wrote, else when it was made; shown at its last message. A moment the store
+    /// does not know reads as the epoch, last in the list.
+    pub(crate) fn of_record(record: &localixd_contracts::store::SessionRecord) -> Self {
+        let iso = |at: Option<u64>| {
+            at.and_then(localixd_contracts::time::Timestamp::from_unix_millis)
+                .map(String::from)
+        };
+        let listed = &record.listed;
+        let created_at = iso(listed.created_at);
+        let order_at = iso(listed.prompted_at)
+            .or_else(|| created_at.clone())
+            .unwrap_or_else(|| EPOCH.to_owned());
+        let updated_at = iso(listed.message_at).unwrap_or_else(|| order_at.clone());
+        Self {
+            id: record.id.clone(),
+            harness: record.harness.clone(),
+            harness_session: Some(record.harness_session.clone()),
+            cwd: record.cwd.clone(),
+            title: listed.auto_title.clone(),
+            person_title: record.title.clone(),
+            updated_at,
+            order_at,
+            created_at,
+            added: 0,
+            origin: record.origin,
+        }
     }
 }
 
-/// The mark a harness's list entry leaves, to tell a moved entry from one read again.
-pub(crate) fn mark_of(title: Option<&str>, updated_at: Option<&str>) -> String {
-    format!("{}\n{}", title.unwrap_or(""), updated_at.unwrap_or(""))
-}
+/// The first moment, for a session whose moments the store does not know.
+const EPOCH: &str = "1970-01-01T00:00:00.000Z";
 
-/// The rows, by id, in list order, and by the harness's id for each.
+/// The rows, by id and in list order.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Rows {
     by_id: BTreeMap<SessionId, Row>,
     order: BTreeSet<Key>,
-    by_harness: BTreeMap<HarnessId, BTreeMap<String, SessionId>>,
 }
 
 impl Rows {
@@ -64,21 +94,10 @@ impl Rows {
         self.by_id.len()
     }
 
-    /// Our id of a harness session the index holds.
-    pub(crate) fn find(&self, harness: &HarnessId, harness_session: &str) -> Option<&SessionId> {
-        self.by_harness.get(harness)?.get(harness_session)
-    }
-
     /// Adds the row, or replaces the one of its id.
     pub(crate) fn put(&mut self, row: Row) {
         self.remove(&row.id);
         self.order.insert(row.key());
-        if let Some(harness_session) = &row.harness_session {
-            self.by_harness
-                .entry(row.harness.clone())
-                .or_default()
-                .insert(harness_session.clone(), row.id.clone());
-        }
         self.by_id.insert(row.id.clone(), row);
     }
 
@@ -93,24 +112,7 @@ impl Rows {
     pub(crate) fn remove(&mut self, id: &SessionId) -> Option<Row> {
         let row = self.by_id.remove(id)?;
         self.order.remove(&row.key());
-        if let Some(harness_session) = &row.harness_session
-            && let Some(entries) = self.by_harness.get_mut(&row.harness)
-        {
-            entries.remove(harness_session);
-            if entries.is_empty() {
-                self.by_harness.remove(&row.harness);
-            }
-        }
         Some(row)
-    }
-
-    /// The ids of every row of a harness.
-    pub(crate) fn in_harness(&self, harness: &HarnessId) -> Vec<SessionId> {
-        self.by_id
-            .values()
-            .filter(|row| &row.harness == harness)
-            .map(|row| row.id.clone())
-            .collect()
     }
 
     /// Every row after `after` (from the newest when none), newest first.

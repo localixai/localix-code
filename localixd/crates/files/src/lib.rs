@@ -9,9 +9,8 @@
 //! - [`entries`]: a folder's entries in the order `files/list` answers them.
 //! - [`git_dir`]: a root's git folder named by a worktree's `.git` file, and the changes of a
 //!   git folder that move the repository.
-//! - [`read`], [`tail`], [`bounded`]: what a bounded read reads and what its bytes mean; a
-//!   harness's session file followed by its offset, whole lines only; one read in flight per path
-//!   and every wait given up on at its due moment.
+//! - [`read`], [`bounded`]: what a bounded read reads and what its bytes mean; one read in
+//!   flight per path and every wait given up on at its due moment.
 //! - [`watch`]: the machine's watch events folded into changes, each said at a due moment, never
 //!   on a period (E5); the watch kept up after a failure.
 //!
@@ -26,7 +25,6 @@ pub mod listings;
 pub mod paths;
 pub mod rank;
 pub mod read;
-pub mod tail;
 pub mod watch;
 
 mod units;

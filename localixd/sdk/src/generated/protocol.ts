@@ -1073,6 +1073,10 @@ export interface MetaKeys {
    */
   "ai.localix/history": T.HistoryMeta;
   /**
+   * On the session/resume result when its replayFrom was _ai.localix/page: the history in the answer (the newest part, or what came after the client's cursor), the cursor every update after it follows, and where older history is read with _ai.localix/session/history.
+   */
+  "ai.localix/page": T.PageMeta;
+  /**
    * On a value of a config option of category mode under which the agent acts without asking.
    */
   "ai.localix/approvals": T.ApprovalsMeta;
@@ -1097,6 +1101,10 @@ export interface MetaKeys {
    */
   "ai.localix/origin": T.OriginMeta;
   /**
+   * On each session/list entry and the session of _ai.localix/sessions/changed: when it was made and when the person last wrote in it, the list's order (a row moves only when the person writes); the entry's updatedAt is when its last message came, the time to show.
+   */
+  "ai.localix/times": T.TimesMeta;
+  /**
    * On an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run.
    */
   "ai.localix/caller": T.CallerMeta;
@@ -1108,9 +1116,9 @@ export interface MetaCarriers {
   "AgentCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta };
   "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta };
   "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };
-  "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };
-  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta };
-  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta };
+  "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta };
+  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
+  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
   "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick };
   "SessionOptionsRequest": { "ai.localix/harness"?: T.HarnessPick };

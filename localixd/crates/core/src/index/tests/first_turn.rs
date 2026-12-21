@@ -30,7 +30,7 @@ fn harness(id: &str) -> HarnessId {
 }
 
 /// A world with harnesses `alpha` and `beta` and one client that may list everything.
-fn world() -> World {
+pub(super) fn world() -> World {
     let entry = |id: &str| HarnessEntry {
         summary: HarnessSummary {
             id: harness(id),
@@ -58,7 +58,7 @@ fn world() -> World {
 
 /// One step of the sessions, as they raise it.
 #[derive(Debug, Clone)]
-enum Step {
+pub(super) enum Step {
     Made(&'static str),
     Turned(TurnState),
     Titled,
@@ -66,7 +66,7 @@ enum Step {
 }
 
 /// Applies the event and returns what the client was told of the list: each change's op and id.
-fn apply(
+pub(super) fn apply(
     index: &mut Index,
     world: &mut World,
     event: &sessions::Event,
@@ -90,7 +90,7 @@ fn apply(
         .collect()
 }
 
-fn event(step: &Step, id: &SessionId, world: &World, at: &str) -> sessions::Event {
+pub(super) fn event(step: &Step, id: &SessionId, world: &World, at: &str) -> sessions::Event {
     let session = id.clone();
     match step {
         Step::Made(on) => sessions::Event::Created {

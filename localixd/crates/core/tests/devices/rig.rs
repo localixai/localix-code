@@ -120,6 +120,7 @@ impl Daemon {
             learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
+            listed: Vec::new(),
         });
         Self {
             core,

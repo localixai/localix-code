@@ -57,7 +57,7 @@ impl Sessions {
                 && !live.moving
                 && live.queue.is_empty()
                 && live.peers.contains(&from.conn)
-        });
+        }) && self.to_check(world, &id).is_none();
         if ready {
             self.put(world, &id, work);
         } else {
@@ -249,6 +249,7 @@ impl Sessions {
         self.flush(world, id);
         self.streams.counted(id, super::stream::Stream::fold);
         self.turned(world, id);
+        self.settle_later(world, id);
         self.settled(world, id);
     }
 

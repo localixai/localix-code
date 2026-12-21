@@ -20,7 +20,6 @@ fn adapter(harness: &str, command: &str) -> Adapter {
         package: format!("@example/{harness}"),
         limits: None,
         subagents: None,
-        turns: None,
         sessions_at: None,
         bind: None,
         own: None,

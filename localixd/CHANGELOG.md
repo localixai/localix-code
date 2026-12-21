@@ -6,9 +6,49 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Added
+
+- A session opens with its history in the answer: `session/resume` with `replayFrom`
+  `_ai.localix/page` (`turns`, `bytes`, and `after` a cursor the client holds) is answered with
+  `ai.localix/page`, the newest turns (a running turn's updates so far included) or what came
+  after the cursor, and the cursor every live update follows. No history update and no
+  `replay_complete` is sent, so a client draws a chat once, at its end, and nothing falls between
+  the history and the live updates. `_ai.localix/tail` and `_ai.localix/after` stay as they were.
+
+### Changed
+
+- The session list is the sessions the daemon made for its clients: a session an agent has of its
+  own (begun in a terminal, another editor or tool), or one kept before the daemon said where it
+  came from, is never listed, and no harness's own list is read. The list answers whole at once
+  (no `partial`, no `pending`), and an agent that is not signed in no longer holds it up.
+  A chat nobody wrote in (opened and left, or refused by an agent that is not signed in)
+  stays out of the list after a restart too, as it does while the daemon runs.
+- A listed session keeps, across restarts, its own title (its agent's, else its first prompt's
+  first line), when it was made and when its last message came (the store's format 13; an older
+  file is migrated in place, a copy beside it). The list is ordered by when the person last wrote
+  in a session, so a row moves only when a prompt is sent in it, never on an answer, a turn's end
+  or a title; `ai.localix/times` on each entry says `promptedAt` and `createdAt`.
+
+- No harness's sessions folder is followed any more. Once the daemon's own work in a session has
+  been quiet for three seconds, it finds that session's file by the harness's id under
+  `sessionsAt` and keeps its print; before an idle session is used again (opened by a client, or
+  prompted), the file is printed again, and one changed outside closes the session in its harness
+  and opens it again from the file, its history replayed. A prompt is no longer put to a harness
+  that remembers a session its person has since gone on with in the agent's own CLI.
+- `ai.localix/turn` no longer says `running` or `unknown` for a session run outside the daemon:
+  its source `observation` is no longer sent.
+
+### Removed
+
+- The `turns` key of a harness definition, and the reading of session files' lines it drove: a
+  `harnesses.toml` entry that still sets it is refused as one with an unknown key.
+
 ## [0.13.0] - 2026-12-20
 
 ### Added
+
 - Channels inside every end-to-end stream (`docs/channels.md`, `localix-channels/1`): a stream
   carries many channels, each a conversation with one service of the machine, with credit
   counted in bytes per channel and an interactive channel's data sent before a bulk one's, in
@@ -41,12 +81,14 @@ Every change a person who runs localixd would notice. The format is
   installing Localix Code or `localixd` and signing in.
 
 ### Changed
+
 - Updated MCP `2026-07-28` compliance in `localixd-mcp` and `code-mcp`: SEP-2549 `ttlMs`/`cacheScope`
   hints on resource lists and reads, SEP-2164 `-32602` (`data.uri`) resource-not-found errors in
   modern mode (keeping `-32002` in legacy mode), RFC 9110 OWS trimming and `Mcp-Name` validation
   for `resources/read`, and loopback `Host` header validation in `code-mcp` against DNS rebinding.
 
 ### Fixed
+
 - A client that sends many requests without waiting for the answers no longer stops the
   daemon: the store answers on a lane of its own that the shell always reads, so the shell, its
   mailbox and the store can no longer wait on one another (it stopped after about 1800 such
@@ -67,6 +109,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.12.0] - 2026-12-18
 
 ### Added
+
 - `localixd mcp [--machine <machine>] [--project <project>] [--cwd <path>] [--local-only] [--tools <core|full>]`:
   a Model Context Protocol server over stdio (supporting both the stateless `2026-07-28` revision
   and legacy revisions back to `2024-11-05`) that exposes this computer and every other computer of
@@ -78,6 +121,7 @@ Every change a person who runs localixd would notice. The format is
   machine's `access.toml`.
 
 ### Changed
+
 - Optimized hot paths, startup latency, memory footprint, and SQLite hygiene across all layers:
   `localixd mcp` reuses cached remote connections before querying the relay, preserves initial
   workspace flags on transient startup errors, and uses LRU eviction; `daemon.log` appends run on a
@@ -95,6 +139,7 @@ Every change a person who runs localixd would notice. The format is
   `foreign_key_check` errors, and delivers store replies through a single FIFO forwarder task.
 
 ### Fixed
+
 - Account sign-in and relay token refresh now read live UTC wall time on every tick instead of
   extrapolating from boot `wall_ms + Instant::elapsed()`, preventing `invalid_dpop_proof` failures
   and machines getting stuck offline after system sleep or hibernate; expired tokens refresh
@@ -154,6 +199,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.11.3] - 2026-12-18
 
 ### Changed
+
 - The deprecated Gemini CLI agent is ignored: it is left out of the registry, detection and the
   agents already added, by data (`ignored` in the built-in registry list). Antigravity ranks fourth
   and signs in in a terminal by a pasted code.
@@ -161,6 +207,7 @@ Every change a person who runs localixd would notice. The format is
   subagents, boolean options, notices, compaction) and its client info.
 
 ### Fixed
+
 - An agent added from the registry is upgraded to the registry's version as harnesses warm and at
   `localixd harness add`, checked against its SHA-256 or SHA-512, keeping the previous build so a
   running session never loses it.
@@ -168,6 +215,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.11.2] - 2026-12-17
 
 ### Security
+
 - Rejected Windows drive-prefix path traversal in relative/entry paths and enforced containment and
   byte limits on Windows symlink copies with RAII cleanup of partial files.
 - Bounded concurrent listener/MCP handshakes with semaphores, 10 s Slowloris timeouts, and accept
@@ -179,6 +227,7 @@ Every change a person who runs localixd would notice. The format is
   `password`, `secret`), and used constant-time comparisons for ticket and device token verification.
 
 ### Fixed & Improved
+
 - Eliminated shell/store/watch channel deadlocks, bounded slow harness writes, reaped finished
   `JoinSet` tasks, enforced `MAX_STREAMS` and handshake/close timeouts with priority revocation
   closes, and added SQLite `busy_timeout`, `foreign_keys`, and graceful store flush on shutdown.
@@ -189,6 +238,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.11.1] - 2026-12-17
 
 ### Fixed
+
 - Remote terminals scroll and type without wasted redraws: `scroll_to` no longer marks a terminal
   for full redraw on no-op or clamped scrolls (including every keystroke at the bottom of the
   screen), input and viewing commands flush only frames that changed instead of marking the
@@ -202,6 +252,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.11.0] - 2026-12-17
 
 ### Added
+
 - Signed in is connected. A machine admits every device signed in to its own Localix Account
   (`[relay] admission = "account"` in `daemon.toml`, the default): no code, no approval, no trust
   log written or joined at the sign-in. The relay vouches for each end's account; the stream is
@@ -232,6 +283,7 @@ Every change a person who runs localixd would notice. The format is
   daemon with it and says "running" only when it is.
 
 ### Changed
+
 - Upgrading: a computer that was reachable stays reachable, and now admits by account. A machine
   signed in and linked under 0.10 starts this version with remote access on (`remote.json` is
   written once, and said in the log), so it does not drop out of reach before its app, which has
@@ -257,6 +309,7 @@ Every change a person who runs localixd would notice. The format is
   list, is found and can run, and that folder is followed for later installs.
 
 ### Fixed
+
 - A terminal a client closes is told `exited` with `closed: true` and no code: a sign-in the
   person cancelled no longer reads as a program that failed ("Ended with code 129", the hang-up's
   echo). A program that ends of itself still says its code or signal.
@@ -285,6 +338,7 @@ Every change a person who runs localixd would notice. The format is
   in the same moment, and which of the two ended the stream was left to chance.
 
 ### Removed
+
 - `localixd pair` and its QR code (`localix://pair`): no client reads it. A phone or a browser
   pairs by a code from `localixd devices add`, on the network door or through the relay as
   before.
@@ -292,6 +346,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.10.0] - 2026-12-16
 
 ### Added
+
 - Roles given from a client. `_ai.localix/trust/approve` takes `grant` (`profile`, `folders`,
   `harnesses`): the new device's role on this machine, written in the same act once it is in the
   log; the answer names the `device` that joined and, when the role could not be written,
@@ -326,6 +381,7 @@ Every change a person who runs localixd would notice. The format is
   by the daemon, where it was refused `-32601`.
 
 ### Changed
+
 - `localixd devices approve <code>` gives the device that joins the role `work` on this machine
   when it names none, as the page's own dialog offers: a person who types the code the page shows
   lets it work. `--profile <name>` gives another, and `--no-role` none, which is what the bare
@@ -355,6 +411,7 @@ Every change a person who runs localixd would notice. The format is
   roles.
 
 ### Fixed
+
 - A machine no longer lists its own device of the account among its devices
   (`_ai.localix/devices/list`, `localixd devices list`), where it showed with no role, "Not allowed
   yet": it never connects to itself, and `local` stands for the person at it. It gets no grant
@@ -375,6 +432,7 @@ Every change a person who runs localixd would notice. The format is
   comes too late.
 
 ### Security
+
 - A device removed from the account's trust log is let in nowhere, whatever line
   `access.toml` still has for it. Its grant came from that line, so a removed device given a role
   here kept its open sessions until the relay closed its sockets; the machine now cuts them itself.
@@ -407,6 +465,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.9.0] - 2026-12-15
 
 ### Added
+
 - Each listed session says where it came from (`ai.localix/origin` on every `session/list` entry
   and the session of `_ai.localix/sessions/changed`): `made`, a client made it through this
   daemon; `found`, the daemon found it in its harness's own list (started elsewhere); `unknown`,
@@ -417,6 +476,7 @@ Every change a person who runs localixd would notice. The format is
   sessions read as `unknown`).
 
 ### Changed
+
 - `localixd acp` replaces an older `serve` only when it is idle. Ending one ended its running
   turns and its terminals' programs without a word. `acp` now asks it first (`session/list`'s
   `ai.localix/turn`, `_ai.localix/terminals/list`, one 5-second deadline) and ends it only when
@@ -431,6 +491,7 @@ Every change a person who runs localixd would notice. The format is
   (`docs/protocol.md`, "`_ai.localix/browser/serve` and `browser/call`").
 
 ### Fixed
+
 - A chat with an agent that takes only `stdio` MCP servers (Localix CLI) starts again; such an
   agent is not given the window's tools. A client's own (`acp`) servers were given to every agent
   as `http` servers of the daemon's MCP bridge, and an agent that advertised no `http` MCP servers
@@ -468,6 +529,7 @@ Every change a person who runs localixd would notice. The format is
 ## [0.8.0] - 2026-12-15
 
 ### Added
+
 - `install.sh` sets the computer up in the same run: it starts `localixd serve` in the background
   and signs in (the browser's page on a desktop, a code elsewhere, or at once with
   `--enroll-key=`/`LOCALIXD_ENROLL_KEY`); `--no-login` installs alone.
@@ -671,6 +733,7 @@ Every change a person who runs localixd would notice. The format is
   it was given, and says why (`until`, with `tookMs` for a command that finished).
 
 ### Changed
+
 - The person signs in to Localix ID: the issuer is `https://id.localix.ai` unless `daemon.toml`
   names another, and the relay's address is `https://code.localix.ai/relay` (`[relay] url`), Localix Code's.
   `platform.localix.ai` is served no more.
@@ -742,6 +805,7 @@ Every change a person who runs localixd would notice. The format is
   `daemon.toml` is refused; the relay links a signed-in machine instead (above).
 
 ### Fixed
+
 - `devices allow|ask|deny|set` take a device of the account's trust log that `access.toml` does
   not list yet (a browser signed in to the account): it starts from what it may already do, the
   account's devices' profile and its name in the log. Before, the command said "no device" for

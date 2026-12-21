@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b05b8d50aff2dd8bddbc03c73563e1a572bf948ca20f496af5d8c0cc36eeb5c8 # shrinks to seen = [], page = [SessionKey { harness: HarnessId("claude-code"), harness_session: "a", cwd: "/p" }]

@@ -81,6 +81,7 @@ fn core() -> Core {
         learn_in: None,
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
+        listed: Vec::new(),
     })
 }
 

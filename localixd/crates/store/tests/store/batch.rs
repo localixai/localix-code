@@ -68,7 +68,13 @@ proptest! {
         let again = reopened.records(&page).unwrap();
         let again_ids: Vec<SessionId> = again.iter().map(|r| r.id.clone()).collect();
         prop_assert_eq!(&again_ids, &ids);
-        // `id_for` named every one of them: each is made through the daemon now, kept so.
-        prop_assert!(again.iter().all(|r| r.origin == SessionOrigin::Made));
+        // A page's session `id_for` met first stays made; one the page made first stays found
+        // (LXD-051): a later sight never changes where a session came from.
+        let met_first: Vec<bool> = page.iter().map(|k| seen.contains(k)).collect();
+        for (record, first) in again.iter().zip(met_first) {
+            if first {
+                prop_assert_eq!(record.origin, SessionOrigin::Made);
+            }
+        }
     }
 }

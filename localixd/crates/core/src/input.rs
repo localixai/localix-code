@@ -242,6 +242,4 @@ pub enum StoreAnswer {
     Done,
     /// The store refused; what it said, for the log (S7: never what the call carried).
     Failed(String),
-    /// Each session's record, in the order asked (`Records`).
-    Records(Vec<SessionRecord>),
 }

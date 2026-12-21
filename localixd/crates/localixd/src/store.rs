@@ -158,8 +158,8 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
         StoreCall::SaveFacts { harness, change } => store
             .save_facts(&harness, &change)
             .map(|()| StoreAnswer::Done),
-        StoreCall::Records(keys) => store.records(&keys).map(StoreAnswer::Records),
         StoreCall::Keep(id) => store.keep(&id).map(|()| StoreAnswer::Done),
+        StoreCall::Mark { id, mark } => store.mark(&id, &mark).map(|()| StoreAnswer::Done),
         StoreCall::SetFavorites(favorites) => {
             let values: Vec<String> = favorites
                 .iter()
