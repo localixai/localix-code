@@ -46,3 +46,32 @@
   --fd-fg: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
+
+/* Under a finger a diagram's tools always show: they stand in a line of their own over the
+   drawing instead of on it, quiet glyphs with no frame, as the ui's other secondary actions. */
+@media (hover: none), (pointer: coarse) {
+  .lx-markdown.flowdown .fd-diagram-actions {
+    position: static;
+    width: max-content;
+    margin: 0 0 0 auto;
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+}
+
+/* A rolling figure's window is as tall as its digits' glyph boxes (flowdown's 1.15 is shorter than
+   the face's own box), so no neighbour digit reaches into it; the columns move by shares of their
+   height, so they stay aligned. */
+.lx-markdown.flowdown .fd-roll {
+  line-height: 1.25;
+}
+.lx-markdown.flowdown :is(.fd-roll-digit, .fd-roll-column > span) {
+  height: 1.25em;
+}
+
+/* A slider takes the keyboard's ring every control has: the text's colour around its rail. */
+.lx-markdown.flowdown .fd-ui-slider-rail:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: 2px;
+}

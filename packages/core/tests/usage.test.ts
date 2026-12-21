@@ -9,7 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import { promptKey } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { IDLE, REPLAY_COMPLETE, RESUME_RESULT, update, USAGE_RESULT } from './support/fixtures.ts'
+import { IDLE, pageResult, update, USAGE_RESULT } from './support/fixtures.ts'
 
 const STALE = {
   harness: 'gemini',
@@ -23,8 +23,7 @@ const STALE = {
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult([]))
   return driver
 }
 

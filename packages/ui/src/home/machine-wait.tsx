@@ -164,9 +164,16 @@ type Say = 'all' | 'title' | 'nothing'
 
 /** A place that waits on the computer: its skeleton (`children`) while an answer is on its way,
  *  else why there is nothing, quietly. Where the computer answers it draws its skeleton too: the
- *  place's own answer (its list read) is then what is on its way. */
-export function MachineWait(props: { readonly children: ReactNode; readonly say?: Say }) {
-  const waiting = useMachineWait()
+ *  place's own answer (its list read) is then what is on its way. A place of another computer
+ *  than the window's (its page in the sheet of where the person works) gives its own word, worked
+ *  out by `waitingOf` from that computer's connection (`of`). */
+export function MachineWait(props: {
+  readonly children: ReactNode
+  readonly say?: Say
+  readonly of?: Waiting | undefined
+}) {
+  const scoped = useMachineWait()
+  const waiting = props.of ?? scoped
   if (waiting.at !== 'quiet') return <>{props.children}</>
   const say = props.say ?? 'all'
   if (say === 'nothing') return null

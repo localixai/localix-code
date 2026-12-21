@@ -7,7 +7,7 @@
 import { expect, test } from 'bun:test'
 
 import { Driver, plain, SID } from './support/driver.ts'
-import { REPLAY_COMPLETE, RESUME_RESULT } from './support/fixtures.ts'
+import { pageResult } from './support/fixtures.ts'
 
 const CHILD = 'a642484ba0b2d4eda'
 const AGENT_SIDE = '1803ab05-5f95-4fe5-b3e1-78f738f7ec4e'
@@ -63,9 +63,7 @@ const AFTER = [
 test('a reopened chat shows its ended subagent session with its task and report, once', () => {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  for (const line of REPLAY) driver.line(line)
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult(REPLAY))
   for (const line of AFTER) driver.line(line)
   const session = driver.view.open[SID]
   expect(plain(session?.subagents)).toMatchObject([

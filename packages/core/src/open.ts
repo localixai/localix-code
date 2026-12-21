@@ -1,29 +1,27 @@
 /**
- * Opening sessions: `session/resume` with the newest turns first (`_ai.localix/tail`), or after
- * the last cursor folded when the daemon was restarted under an open session
- * (`_ai.localix/after`); older history page by page (`_ai.localix/session/history`); a gap in the
- * stream; and a session gone. Closing a page never closes a session (S22): nothing here cancels.
+ * Opening sessions: `session/resume` answered with the chat's history as one page (`page.ts`):
+ * its newest turns, or what came after the last cursor folded when it was open here before; older
+ * history page by page (`_ai.localix/session/history`); a gap in the stream; and a session gone.
+ * Closing a page never closes a session (S22): nothing here cancels.
  */
-import type { ReplayFrom, SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
+import type { SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
 import type { Item, OptionView, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
 import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
 import { refused, refusedOpen } from './errors.ts'
-import { flushReplay, foldInto } from './fold.ts'
+import { foldInto, onSessionUpdate } from './fold.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
+import { foldPage, pageFrom } from './page.ts'
 import { harnessOf } from './session-meta.ts'
 import { newLive, without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
-import { list, obj, sessionOf, str } from './wire.ts'
+import { list, metaOf, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
 import { dropSignInTerminal } from './sign-in-terminal.ts'
 
-/** How many turns and bytes a cold open shows first, so large sessions open fast. */
-const INITIAL_TAIL_TURNS = 6
-const INITIAL_TAIL_BYTES = 384 * 1024
-/** How many turns and bytes each page of older history loads when scrolling up. */
+/** How many turns and bytes each page of older history reads, as the person scrolls up. */
 const HISTORY_PAGE_TURNS = 12
 const HISTORY_PAGE_BYTES = 512 * 1024
 /** Maximum number of hot open sessions kept in memory before evicting oldest idle unpinned ones. */
@@ -85,24 +83,12 @@ export function freshView(id: SessionId, place: Place, open: SessionView['open']
   }
 }
 
+/** Asks for the chat with its history in the answer; what the chat shows stays until then. */
 function resume(tx: Tx, id: SessionId): void {
   const live = liveOf(tx, id)
   if (!live) return
-  const items = tx.state.view.open[id]?.items.length ?? 0
-  const replayFrom: ReplayFrom =
-    live.cursor && items > 0
-      ? {
-          type: '_ai.localix/after',
-          cursor: live.cursor,
-          tail: { turns: INITIAL_TAIL_TURNS, bytes: INITIAL_TAIL_BYTES },
-        }
-      : { type: '_ai.localix/tail', turns: INITIAL_TAIL_TURNS, bytes: INITIAL_TAIL_BYTES }
-  setLive(tx, id, () => ({
-    resumed: true,
-    replayBuffer: [],
-    replayChildren: [],
-    replayReset: false,
-  }))
+  const replayFrom = pageFrom(tx, id)
+  setLive(tx, id, () => ({ resumed: true }))
   meta(tx, id, { open: 'opening' })
   call(
     tx,
@@ -170,13 +156,14 @@ function restoreChosenMode(tx: Tx, id: SessionId, options: readonly OptionView[]
 }
 
 export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
-  const live = liveOf(tx, id)
-  if (live && (live.replayBuffer.length > 0 || live.replayReset)) flushReplay(tx, id, null)
   const answer = obj(result)
+  const page = metaOf('ResumeSessionResponse', answer, 'ai.localix/page')
+  if (page) foldPage(tx, id, page, onSessionUpdate)
   const harness = harnessOf('ResumeSessionResponse', answer)
   const options = optionsOf(list(answer, 'configOptions'))
+  const history = liveOf(tx, id)?.older ? 'more' : 'complete'
   meta(tx, id, {
-    open: 'live',
+    ...(page ? {} : { open: 'live' as const, history }),
     options,
     ...(answer && 'availableCommands' in answer
       ? { commands: commandsOf(list(answer, 'availableCommands')) }
@@ -190,17 +177,13 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
 const PERMANENT_RESUME: ReadonlySet<number> = new Set([-32601, -32002])
 
 export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
-  setLive(tx, id, () => ({
-    ...(PERMANENT_RESUME.has(error.code) ? {} : { resumed: false }),
-    replayBuffer: [],
-    replayChildren: [],
-    replayReset: false,
-  }))
+  if (!PERMANENT_RESUME.has(error.code)) setLive(tx, id, () => ({ resumed: false }))
   const history = liveOf(tx, id)?.older ? 'more' : 'complete'
   meta(tx, id, { open: 'live', history })
   refusedOpen(tx, id, error)
 }
 
+/** Reads the page of history older than the chat holds, once at a time. */
 export function requestOlder(tx: Tx, id: SessionId): void {
   const live = liveOf(tx, id)
   const view = tx.state.view.open[id]
@@ -247,13 +230,7 @@ export function closeLocal(tx: Tx, id: SessionId): void {
 /** The daemon's process ended: questions are gone, every session opens again on the next one. */
 export function detachAll(tx: Tx): void {
   for (const { id } of Object.values(tx.state.view.open)) {
-    setLive(tx, id, () => ({
-      resumed: false,
-      inFlight: false,
-      replayBuffer: [],
-      replayChildren: [],
-      replayReset: false,
-    }))
+    setLive(tx, id, () => ({ resumed: false, inFlight: false }))
     meta(tx, id, { open: 'opening', asks: [] })
   }
   tx.state = { ...tx.state, asks: {} }
@@ -281,30 +258,14 @@ export function detachAll(tx: Tx): void {
   }
 }
 
-/** `_ai.localix/session/gap`: after a restart or expiry the whole history follows again. */
+/**
+ * `_ai.localix/session/gap`: the stream skipped updates for this client (it fell behind, or the
+ * daemon no longer holds them): the chat is asked for again, and its page takes their place.
+ */
 export function onGap(tx: Tx, params: unknown): void {
   const body = obj(params)
   const id = sessionOf(body)
-  const reason = str(body, 'reason')
-  const view = id ? tx.state.view.open[id] : undefined
-  if (!id || !view) return
-  log(tx, 'info', `session ${id} skipped updates (${reason ?? '?'})`)
-  if (reason === 'behind') {
-    if (tx.state.conn.greeted) resume(tx, id)
-    return
-  }
-  const asks = Object.fromEntries(
-    Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== id),
-  ) as typeof tx.state.asks
-  tx.state = { ...tx.state, asks }
-  // Keep the visible transcript steady while the replacement history buffers; `flushReplay` swaps
-  // in the fresh copy atomically once `replay_complete` arrives.
-  meta(tx, id, { open: 'replaying', ...(view.asks.length > 0 ? { asks: [] } : {}) })
-  setLive(tx, id, (live) => ({
-    ...newLive(live.cwd),
-    resumed: true,
-    replayReset: true,
-    sent: live.sent,
-    chosenMode: live.chosenMode,
-  }))
+  if (!id || !tx.state.view.open[id]) return
+  log(tx, 'info', `session ${id} skipped updates (${str(body, 'reason') ?? '?'})`)
+  if (tx.state.conn.greeted) resume(tx, id)
 }

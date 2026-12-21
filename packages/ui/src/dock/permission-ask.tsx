@@ -4,7 +4,8 @@
  * or the files it would change (each opens the editor's diff view) stand under it. Then the
  * agent's options, in its order, as a list the keyboard runs (`answer-rows.tsx`): a number picks
  * one, ↑ ↓ move the mark, Enter picks the marked (allowing once, to begin with), Escape refuses
- * once.
+ * once. An option that quotes the command again (allow the commands that start with `…`) quotes
+ * only its start, since the command stands whole above it; its whole words stay its name.
  */
 import type { Ask, ItemId, SessionView, ToolItem } from '@localix-code/contracts'
 import { useState } from 'react'
@@ -43,6 +44,24 @@ function changedFiles(tool: ToolItem | null): readonly string[] {
 }
 
 const LONG_TITLE = 72
+
+/** A quoted command in an option's words longer than this is cut to its start. */
+const LONG_QUOTE = 32
+const QUOTE_START = 24
+
+/** The start of a long command, cut after its last whole word within `QUOTE_START`. */
+function quoteStart(code: string): string {
+  const head = code.slice(0, QUOTE_START)
+  const at = Math.max(...[' ', ',', ';', '|', '&'].map((mark) => head.lastIndexOf(mark)))
+  return `${(at > QUOTE_START / 3 ? head.slice(0, at) : head).trimEnd()}…`
+}
+
+/** An option's words with each long quoted command cut to its start. */
+function optionWords(name: string): string {
+  return name.replace(/`([^`]+)`/g, (whole, code: string) =>
+    code.length > LONG_QUOTE ? `\`${quoteStart(code)}\`` : whole,
+  )
+}
 
 /** Whether an ask title is a command or long payload rather than a short question. */
 function isPayloadTitle(title: string, detail: string, tool: ToolItem | null): boolean {
@@ -137,11 +156,15 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
         <AnswerRows
           label="Answers"
           role="button"
-          rows={ask.options.map((option) => ({
-            id: option.id,
-            label: option.name,
-            quiet: REFUSES[option.choice],
-          }))}
+          rows={ask.options.map((option) => {
+            const label = optionWords(option.name)
+            return {
+              id: option.id,
+              label,
+              name: label === option.name ? undefined : option.name,
+              quiet: REFUSES[option.choice],
+            }
+          })}
           picked={[]}
           marked={marked}
           setMarked={setMarked}

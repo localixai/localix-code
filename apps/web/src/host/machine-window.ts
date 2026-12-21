@@ -94,6 +94,10 @@ export interface MachineWindowDeps {
   /** The probe in the device's pages, which the agents' hands act through (the Mac's own
    *  window's); the pages themselves are the device's (`device-pages.ts`). */
   readonly probes?: PageProbes
+  /** A window read in the background (another computer's projects in the sheet of where the
+   *  person works): it follows neither the page's title nor its address and keeps no place, until
+   *  the pool turns the page to it (`WarmWindowPool.acquire`). */
+  readonly quiet?: true
 }
 
 /** What a host's window is drawn from and acts by. */
@@ -119,6 +123,7 @@ export interface MachineWindow {
 }
 
 const warn = (text: string) => consoleLog.warn(text)
+const noop = (): void => undefined
 
 /** A page as its probe adds to a message: the person's selection, and Agent access. */
 const pageReading = (probes: PageProbes): PageReading => ({
@@ -255,7 +260,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const live = liveDocsProxy(docs)
   const walk = { open: () => undefined as void }
   const releases: (() => void)[] = lens === null ? [live.stop] : [live.stop, lens.stop]
-  const stopTitle = followWindowTitle(store, folder, at.name)
+  const stopTitle = deps.quiet ? noop : followWindowTitle(store, folder, at.name)
   releases.push(stopTitle)
   const served = () => {
     const window = agentWindow(
@@ -281,8 +286,10 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   host.act({ type: 'ready' })
   lens?.tell()
   const layout = createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name))
-  keepWhere(storage, at, layout)
-  const stopRoute = openWindowRoute({ ...routeParts(deps), store, carried: routeOf(carry), kept })
+  if (!deps.quiet) keepWhere(storage, at, layout)
+  const stopRoute = deps.quiet
+    ? noop
+    : openWindowRoute({ ...routeParts(deps), store, carried: routeOf(carry), kept })
   releases.push(stopRoute)
   return {
     store,

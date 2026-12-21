@@ -57,7 +57,7 @@ test('text cut across or at its foot is caught; an ellipsis, a scroller and scre
   expect(found.fine).toEqual([])
 })
 
-test('two crossed controls are caught; one scrolled out of sight or in an overlay is not', async ({
+test('two crossed controls are caught; one scrolled out of sight, in an overlay or in a closed fold is not', async ({
   page,
 }) => {
   await withParts(
@@ -65,7 +65,8 @@ test('two crossed controls are caught; one scrolled out of sight or in an overla
     '<div style="position:relative;height:40px"><button class="probe-a" style="position:absolute;left:0;width:80px">A</button><button style="position:absolute;left:40px;width:80px">B</button></div>' +
       '<div style="height:20px;overflow:hidden"><div style="height:20px"></div><button class="fine-under" style="width:80px">under</button></div>' +
       '<button style="position:fixed;top:0;left:0;width:80px">Page</button>' +
-      '<div style="position:fixed;top:0;left:0;z-index:5"><button style="width:80px">Overlay</button></div>',
+      '<div style="position:fixed;top:0;left:0;z-index:5"><button style="width:80px">Overlay</button></div>' +
+      '<details style="height:20px"><summary>More</summary><button style="width:80px;height:40px">Folded</button></details><button style="width:80px">Below</button>',
   )
   const crossed = await page.evaluate(overlappingControls, '#root')
   expect(crossed).toHaveLength(1)

@@ -18,7 +18,7 @@ export const AgentText = memo(function AgentText({ item }: { readonly item: Text
       className="lx-agent"
       data-vscode-context={item.streaming ? undefined : messageContext(item.markdown)}
     >
-      <Markdown text={item.markdown} streaming={item.streaming} />
+      <Markdown text={item.markdown} streaming={item.streaming} reply={item.id} />
       {item.streaming ? null : (
         <div className="lx-agent-actions">
           <button

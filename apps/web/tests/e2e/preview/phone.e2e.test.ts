@@ -61,18 +61,26 @@ async function drag(page: Page, from: number, to: number, hold = false) {
   if (!hold) await touch(page, 'touchend', to)
 }
 
-/** How far the drawer stands out from the left, in pixels. */
+/** How far the chat is pushed aside by the drawer under it, in pixels. */
 const shown = (page: Page) =>
-  page.evaluate(() => document.querySelector('.lx-nav-drawer')?.getBoundingClientRect().right)
+  page.evaluate(
+    () => document.querySelector('.lx-work-row > .lx-nav-drawer ~ *')?.getBoundingClientRect().left,
+  )
+
+/** Where the drawer's left edge stands as it comes in under the chat. */
+const drawerLeft = (page: Page) =>
+  page.evaluate(() => document.querySelector('.lx-nav-drawer')?.getBoundingClientRect().left)
 
 test('the drawer follows a finger out and back, and Back shuts it', async ({ page }) => {
   test.setTimeout(60_000)
   const drawer = page.locator('.lx-nav-drawer')
   await page.goto('/')
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
-  // Held halfway, the drawer's edge is under the finger, one to one.
+  // Held partway, the chat's edge is under the finger, one to one, and the drawer comes in under
+  // it at a third of that pace.
   await drag(page, 60, 200, true)
   expect(Math.round((await shown(page)) ?? 0)).toBe(140)
+  expect(Math.round((await drawerLeft(page)) ?? 0)).toBe(Math.round((140 - 390) * 0.3))
   await page.waitForTimeout(150)
   await touch(page, 'touchend', 200)
   await expect(drawer).toHaveAttribute('data-open', 'true')
@@ -96,7 +104,7 @@ test('the drawer follows a finger out and back, and Back shuts it', async ({ pag
   await expect(drawer).toHaveAttribute('data-open', 'true')
   await page.goBack()
   await expect(drawer).not.toHaveAttribute('data-open')
-  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
 })
 
 /** The document's sheet, by its head. */
@@ -140,8 +148,13 @@ test('a phone has one line, a drawer and sheets over it', async ({ page }) => {
   await button('Add to the message').click()
   const sheet = page.locator('.lx-drawer[data-vaul-drawer]')
   await expect(sheet).toBeVisible()
-  const foot = await sheet.boundingBox()
-  expect(Math.round((foot?.y ?? 0) + (foot?.height ?? 0))).toBe(844)
+  // Measured once it has slid in: it rests on the screen's foot.
+  await expect
+    .poll(async () => {
+      const foot = await sheet.boundingBox()
+      return Math.round((foot?.y ?? 0) + (foot?.height ?? 0))
+    })
+    .toBe(844)
   expect(await page.evaluate(SMALL)).toEqual([])
   // A tap above it shuts it.
   await page.mouse.click(195, 200)

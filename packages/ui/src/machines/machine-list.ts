@@ -79,6 +79,10 @@ export interface MachinesSlot {
   readonly pick: (id: string) => void
   /** Adds a machine; none where the host cannot. */
   readonly add?: () => void
+  /** The host's ways to add a computer as a page inside a sheet (`SheetStack`): what the sheet of
+   *  where the person works opens over its computers with Back, rather than leaving for `add`'s
+   *  sheet of its own. None where adding is a sheet or a dialog alone. */
+  readonly adding?: ReactNode
   /** Reads the account's machines again (a computer just joined the account); resolves once the
    *  list is read. None where the host's list follows itself or cannot be read again. */
   readonly refresh?: () => Promise<void>

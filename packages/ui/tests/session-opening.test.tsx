@@ -1,7 +1,7 @@
 /**
  * Session opening skeleton: a cold-opening session (`open !== 'live'` with no items yet) shows the
- * calm opening skeleton until its atomic replay commits as `live`, while a reconnect on a session
- * already seen live keeps its existing rows steady on screen.
+ * calm opening skeleton until its page commits it `live`, while a session opening again after a
+ * reconnect keeps its rows on screen (the core keeps them until the page takes their place).
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -79,7 +79,7 @@ function stateWith(session: SessionView): ViewState {
   return { ...EMPTY_STATE, open: { [ID]: session } }
 }
 
-test('cold open shows the opening skeleton while buffering replay, then snaps to the transcript', async () => {
+test('cold open shows the opening skeleton until the page comes, then the transcript', async () => {
   const node = document.createElement('div')
   document.body.append(node)
   const root = createRoot(node)
@@ -98,9 +98,6 @@ test('cold open shows the opening skeleton while buffering replay, then snaps to
   await draw(sessionOf('opening', false))
   expect(node.querySelector('.lx-session-opening')?.getAttribute('aria-busy')).toBe('true')
   expect(node.querySelector('.lx-session-opening')?.getAttribute('aria-label')).toBe('Large chat')
-
-  await draw(sessionOf('replaying', false))
-  expect(node.querySelector('.lx-session-opening')).not.toBeNull()
 
   await draw(sessionOf('live', true))
   expect(node.querySelector('.lx-session-opening')).toBeNull()
@@ -126,7 +123,7 @@ test('a previously live session keeps its items steady while reconnecting instea
   await draw(sessionOf('live', true))
   expect(node.textContent).toContain('Hello')
 
-  await draw(sessionOf('replaying', false))
+  await draw(sessionOf('opening', true))
   expect(node.querySelector('.lx-session-opening')).toBeNull()
   expect(node.textContent).toContain('Hello')
 })

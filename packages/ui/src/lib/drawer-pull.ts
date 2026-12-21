@@ -1,7 +1,8 @@
 /**
  * The drawer pulled by a finger: once a swipe across the page is the drawer's (`swipe.ts`), the
- * drawer opens and its edge stays under the finger, one to one, by `transform` alone, with the
- * scrim (where it has one) following; past its full width it gives like a rubber band. As the
+ * drawer opens and the chat it lies under slides aside with the finger, one to one, by `transform`
+ * alone, while the drawer comes in under it at a third of that pace and clears (`UNDER`, as
+ * `styles/drawer.css` rests it); past its full width it gives like a rubber band. As the
  * finger lets go, its speed over the last moments (`fling.ts`) settles it open or shut, gliding
  * on from that speed by the one settling ease; under reduced motion it lands at once. The hand
  * feels the moment the drawer would stay, once each way.
@@ -19,7 +20,8 @@ import { type Point, shutOf, shuttable, swipeable, swipeOf } from './swipe.ts'
 
 export interface DrawerParts {
   readonly sheet: HTMLElement | null
-  readonly scrim: HTMLElement | null
+  /** What the drawer pushes aside as it opens: the chat's body and its top line. */
+  readonly pushed: readonly HTMLElement[]
 }
 
 export interface PullAt {
@@ -28,7 +30,7 @@ export interface PullAt {
   readonly show: () => void
   /** Where the drawer came to rest as the finger let go. */
   readonly settle: (open: boolean) => void
-  /** The drawer and its scrim, as they are in the page now. */
+  /** The drawer and what it pushes, as they are in the page now. */
   readonly parts: () => DrawerParts
   /** The drawer stays in the page while shut: it is swiped shut here too, its styles given back. */
   readonly kept: boolean
@@ -36,18 +38,40 @@ export interface PullAt {
 
 const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Puts the drawer `shown` pixels out, with no motion of its own. */
-function place({ sheet, scrim }: DrawerParts, shown: number, width: number): void {
-  if (sheet) {
-    sheet.style.animation = 'none'
-    sheet.style.transition = 'none'
-    sheet.style.visibility = 'visible'
-    sheet.style.transform = `translate3d(${shown - width}px, 0, 0)`
+/**
+ * How far left the shut drawer waits under the chat, as a share of its width, and how dim: it
+ * comes in at this share of the finger's pace and clears as it comes.
+ */
+export const UNDER = 0.3
+const UNDER_OPACITY = 0.5
+
+/** The drawer's and the chat's styles with `shown` pixels of `width` out. */
+export function placesAt(shown: number, width: number) {
+  const share = Math.min(1, Math.max(0, shown / width))
+  return {
+    sheet: `translate3d(${Math.round((shown - width) * UNDER)}px, 0, 0)`,
+    opacity: String(UNDER_OPACITY + (1 - UNDER_OPACITY) * share),
+    pushed: `translate3d(${Math.round(shown)}px, 0, 0)`,
   }
-  if (scrim) {
-    scrim.style.animation = 'none'
-    scrim.style.transition = 'none'
-    scrim.style.opacity = String(Math.min(1, Math.max(0, shown / width)))
+}
+
+const still = (element: HTMLElement): void => {
+  element.style.animation = 'none'
+  element.style.transition = 'none'
+}
+
+/** Puts the drawer `shown` pixels out, with no motion of its own. */
+function place({ sheet, pushed }: DrawerParts, shown: number, width: number): void {
+  const at = placesAt(shown, width)
+  if (sheet) {
+    still(sheet)
+    sheet.style.visibility = 'visible'
+    sheet.style.transform = at.sheet
+    sheet.style.opacity = at.opacity
+  }
+  for (const part of pushed) {
+    still(part)
+    part.style.transform = at.pushed
   }
 }
 
@@ -61,19 +85,22 @@ interface Release {
 
 /** Glides the drawer from where the finger left it to open or shut at its speed, then `done`. */
 function glide({ parts, drag, speed, open }: Release, done: () => void): number | null {
-  const { sheet, scrim } = parts
+  const { sheet, pushed } = parts
   const shown = Math.min(drag.width, drag.shown)
   const ms = glideMs((open ? drag.width : 0) - shown, speed, reduced())
   if (!sheet || ms === 0) {
     done()
     return null
   }
-  const motion = (property: string): string => `${property} ${ms}ms ${SETTLE_EASE}`
-  sheet.style.transition = motion('transform')
-  sheet.style.transform = `translate3d(${open ? 0 : -drag.width}px, 0, 0)`
-  if (scrim) {
-    scrim.style.transition = motion('opacity')
-    scrim.style.opacity = open ? '1' : '0'
+  const motion = (...properties: string[]): string =>
+    properties.map((property) => `${property} ${ms}ms ${SETTLE_EASE}`).join(', ')
+  const at = placesAt(open ? drag.width : 0, drag.width)
+  sheet.style.transition = motion('transform', 'opacity')
+  sheet.style.transform = at.sheet
+  sheet.style.opacity = at.opacity
+  for (const part of pushed) {
+    part.style.transition = motion('transform')
+    part.style.transform = at.pushed
   }
   return window.setTimeout(done, ms)
 }
@@ -82,8 +109,8 @@ function glide({ parts, drag, speed, open }: Release, done: () => void): number 
  * Gives the drawer back its own styles where the finger left it: with no motion of its own, so
  * nothing plays again from where its styles would start, and its animations ended at once.
  */
-function release({ sheet, scrim }: DrawerParts): void {
-  for (const element of [sheet, scrim]) {
+function release({ sheet, pushed }: DrawerParts): void {
+  for (const element of [sheet, ...pushed]) {
     if (!element) continue
     element.style.transition = 'none'
     for (const name of ['animation', 'transform', 'opacity', 'visibility'])
@@ -114,6 +141,11 @@ export function dragFrom(start: Point, base: number, width: number): Drag {
 }
 
 /** A drag that may become the drawer's, from a finger come down on `target`; null: none. */
+/** A page over the chat (Settings) takes a swipe to the right as its Back, never the drawer's
+ *  (`workspace/use-page-swipe.ts`): the drawer opens from the chat alone. */
+const onPage = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('.lx-layer-main') !== null
+
 function dragOf(event: TouchEvent, at: PullAt): Drag | null {
   const touch = event.touches[0]
   if (event.touches.length !== 1 || !touch) return null
@@ -121,7 +153,7 @@ function dragOf(event: TouchEvent, at: PullAt): Drag | null {
   const width = sheet?.offsetWidth || window.innerWidth
   const takes = at.open
     ? at.kept && sheet !== null && shuttable(event.target, sheet)
-    : swipeable(event.target)
+    : swipeable(event.target) && !onPage(event.target)
   if (!takes) return null
   return dragFrom({ x: touch.clientX, y: touch.clientY }, at.open ? width : 0, width)
 }

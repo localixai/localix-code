@@ -4,17 +4,20 @@
  * the one push button that starts or stops it, always in its place, with its install's line while
  * it is set up and where it stopped, why and Retry when it failed; and `ServerActs`, the rest in
  * the order a person needs it: rename and repair, its agents' keys, what it holds, and last and
- * red, alone, Remove (which asks first, with the room it frees).
+ * red, alone, Remove (which asks first, with the room it frees). Keys opens as the next page of the
+ * sheet it is in (`SheetStack`), else as the host's own sheet.
  */
 import type { PhonePhase, PhoneServer, PhoneServers } from '@localix-code/contracts'
 import { SettingsNotice } from '@localix-code/ui-kit'
 import { useState, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { useSheetStack } from '../controls/sheet-stack.tsx'
 import { Group, Row } from '../home/daemon-rows.tsx'
 import type { StatusLine } from '../machines/machine-list.ts'
 import { InstallLine } from './install-line.tsx'
 import { RemoveServer, RenameServer } from './server-asks.tsx'
+import { ServerKeysPage } from './server-keys.tsx'
 import type { AgentNames } from './server-versions.tsx'
 import { ServerVersions } from './server-versions.tsx'
 import { BUSY, POWER_SHOWN, STEPS_SHOWN, statusOf } from './server-words.ts'
@@ -114,13 +117,25 @@ export function ServerActs(props: {
   readonly servers: PhoneServers
   readonly server: PhoneServer
   readonly names: AgentNames
-  /** Opens the keys of its agents. */
-  readonly keys: (id: string) => void
+  /** Opens the keys of its agents where it is in no sheet's stack (Settings' page). */
+  readonly keys?: (id: string) => void
   /** After it was removed. */
   readonly removed: (id: string) => void
 }) {
   const { servers, server, names } = props
   const [asked, ask] = useState<Asked>(null)
+  const stack = useSheetStack()
+  const keys = () =>
+    stack
+      ? stack.push({
+          title: 'Keys',
+          body: (
+            <div className="lx-server-scroll">
+              <ServerKeysPage servers={servers} id={server.id} />
+            </div>
+          ),
+        })
+      : props.keys?.(server.id)
   return (
     <>
       <Group>
@@ -132,7 +147,7 @@ export function ServerActs(props: {
             open={() => act(servers.repair(server.id))}
           />
         )}
-        <Row name="Keys" detail="An API key or token instead" open={() => props.keys(server.id)} />
+        <Row name="Keys" detail="An API key or token instead" open={keys} />
       </Group>
       <ServerVersions servers={servers} server={server} names={names} />
       <Group>

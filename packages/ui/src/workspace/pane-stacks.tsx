@@ -5,6 +5,7 @@ import { EmptyWindow } from './empty-window.tsx'
 import { useMemo, useRef, useState } from 'react'
 import { ChatFindRow } from '../session/chat-find-row.tsx'
 import { cn } from '../kit/cn.ts'
+import { usePhone } from '../lib/screen.ts'
 import { Page, placeOf } from '../page/page.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { HostPlaces } from '../slots.tsx'
@@ -46,13 +47,20 @@ const usesOf = (front: Front, beside: boolean) => ({
   inChat: beside && !front.chatFront ? front.showChat : undefined,
 })
 
-/** The panes' row: hidden, all of it kept, while a layer of the side stands in its place. */
-const rowOf = (away: boolean | undefined, been: boolean) =>
-  cn(
+/**
+ * The panes' row: hidden, all of it kept, while a layer of the side stands in its place. On a
+ * phone the layer is a page laid over the chat instead (`phone.css`), so the chat stays drawn
+ * under it, out of reach, and shows the moment the page slides off: never a blank screen that
+ * fades in.
+ */
+const rowOf = (away: boolean | undefined, been: boolean, phone: boolean) => ({
+  className: cn(
     'relative min-h-0 min-w-0 flex-1',
-    away === true ? 'hidden' : 'flex',
-    been && away !== true && 'lx-panes-back',
-  )
+    away === true && !phone ? 'hidden' : 'flex',
+    been && away !== true && !phone && 'lx-panes-back',
+  ),
+  inert: away === true && phone,
+})
 
 /** Whether the panes have been away under a layer: back from it, they fade in where they stood. */
 function useBeenAway(away: boolean | undefined): boolean {
@@ -90,6 +98,7 @@ export function Panes(props: {
   readonly away?: boolean
 }) {
   const been = useBeenAway(props.away)
+  const phone = usePhone()
   const { store, work, front, merged } = props
   // A tab another window took is closed here on its word, where the page has other windows.
   useTakenAway(work, props.tabWays?.session !== undefined)
@@ -100,7 +109,7 @@ export function Panes(props: {
   const beside = hasDocs && !merged && chatOpen
   const { inDocs, inChat } = usesOf(front, beside)
   return (
-    <div className={rowOf(props.away, been)}>
+    <div {...rowOf(props.away, been, phone)}>
       {!props.project && !hasDocs ? <ProjectChoice store={store} /> : null}
       {props.project && !hasDocs && !chatOpen && <EmptyWindow acts={props.starts} />}
       <div

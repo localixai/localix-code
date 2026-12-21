@@ -5,6 +5,15 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.8] - 2026-12-21
+
+### Changed
+
+- Takes localixd 0.14.0 and its SDK: a chat opens with its newest turns in one answer and is
+  drawn once.
+- Shares the app's ui: what needs the Localix Account stays on screen, out of reach, with a line
+  saying why and Sign In… under it.
+
 ## [0.12.7] - 2026-12-20
 
 ### Changed

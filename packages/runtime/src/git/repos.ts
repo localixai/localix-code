@@ -62,9 +62,11 @@ export function projectGit(request: Request, root: string) {
     return made
   }
   const summary = async (folder: string): Promise<Repo> => {
-    const status = await request('_ai.localix/git/status', { root: joinRoot(root, folder) }).catch(
-      () => null,
-    )
+    // Asked as the repository's own read asks it, so the two at once are one call.
+    const status = await request('_ai.localix/git/status', {
+      root: joinRoot(root, folder),
+      counts: true,
+    }).catch(() => null)
     const name = nameOf(root, folder)
     return { folder, name, branch: status?.branch ?? null, changes: status?.files.length ?? 0 }
   }

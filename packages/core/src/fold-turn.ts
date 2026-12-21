@@ -8,7 +8,7 @@
  */
 import type { KnownStateUpdate } from '@localix-ai/localixd-sdk'
 import { isKnownStateUpdate } from '@localix-ai/localixd-sdk'
-import type { Item, SessionId, TurnState } from '@localix-code/contracts'
+import type { Item, ItemId, SessionId, TurnState } from '@localix-code/contracts'
 
 import { errorNotice } from './errors.ts'
 import type { Ctx, Folds } from './fold-types.ts'
@@ -17,7 +17,7 @@ import type { Tx } from './tx.ts'
 import { workOf } from './work.ts'
 import { liveOf, log, meta, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { knownTag, metaOf, num, obj, str } from './wire.ts'
+import { knownTag, num, obj, str } from './wire.ts'
 
 /** The item done streaming, or null when it was not streaming. */
 function stopped(item: Item, at: number | null): Item | null {
@@ -34,18 +34,35 @@ export function finalize(tx: Tx, session: SessionId, at: number | null): void {
   }
 }
 
-/** Thoughts finished: the agent (or the subagent) that had them has moved on. */
-export function finalizeThoughts(tx: Tx, ctx: Pick<Ctx, 'session' | 'at' | 'subagent'>): void {
+/** The items that are what the agent says or thinks: the ones its moving on finishes (S5). */
+const SAID: { readonly [K in Item['kind']]: boolean } = {
+  user: false,
+  text: true,
+  thought: true,
+  tool: false,
+  notice: false,
+  compaction: false,
+}
+
+/**
+ * The agent (or the subagent) moved on: to a tool call, another message or a thought. What it
+ * said and thought before is done streaming, so only `current`, the item being written now, keeps
+ * the caret; a subagent's moving on finishes only its own.
+ */
+export function movedOn(
+  tx: Tx,
+  ctx: Pick<Ctx, 'session' | 'at' | 'subagent'>,
+  current: ItemId | null,
+): void {
   const items = tx.state.view.open[ctx.session]?.items
   if (!items || items.length === 0) return
   for (let i = items.length - 1; i >= 0; i -= 1) {
     const item = items[i]
-    if (!item || item.subagent !== ctx.subagent) continue
-    if ('startedAt' in item && 'markdown' in item) {
-      const done = stopped(item, ctx.at)
-      if (done) put(tx, ctx.session, done)
-      else break
-    }
+    if (!item || item.subagent !== ctx.subagent || item.id === current) continue
+    if (!SAID[item.kind]) continue
+    const done = stopped(item, ctx.at)
+    if (done) put(tx, ctx.session, done)
+    else break
   }
 }
 
@@ -56,10 +73,18 @@ export const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
   waiting: true,
 }
 
+/**
+ * The turn as an update says it is. Going on under way keeps its start; an agent saying again that
+ * a turn that ended is idle (as one does when its chat is opened again) is no new end, so the time
+ * it ended stays as it was, unknown when its history came without one. A turn not known to have
+ * ended (no stop reason yet, as a chat's page starts) takes its end from the update.
+ */
 function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): void {
   const now = tx.state.view.open[ctx.session]?.turn
   const same = now !== undefined && UNDER_WAY[now.state] && UNDER_WAY[state]
-  const since = same ? (now.since ?? ctx.at) : ctx.at
+  const ended =
+    now !== undefined && !UNDER_WAY[now.state] && now.stopReason !== null && !UNDER_WAY[state]
+  const since = same ? (now.since ?? ctx.at) : ended ? now.since : ctx.at
   meta(tx, ctx.session, { turn: { state, since, stopReason } })
 }
 
@@ -143,14 +168,7 @@ export const FOLD_TURN: Folds<'state_update' | 'replay_complete'> = {
     if (!state) return log(tx, 'debug', `a turn state '${str(update, 'state')}' was skipped`)
     STATES[state](tx, ctx, update)
   },
-  replay_complete: (tx, ctx) => {
-    const history = metaOf('UpdateSessionNotification', ctx.params, 'ai.localix/history')
-    const current = liveOf(tx, ctx.session)
-    // An incremental `_ai.localix/after` replay omits `ai.localix/history`: keep what was known.
-    const older = history !== null ? (history.older ?? null) : (current?.older ?? null)
-    setLive(tx, ctx.session, (live) => ({ older, turnCursor: ctx.cursor ?? live.cursor }))
-    meta(tx, ctx.session, { open: 'live', history: older ? 'more' : 'complete' })
-    const currentTurn = tx.state.view.open[ctx.session]?.turn.state
-    if (currentTurn === 'idle') finalize(tx, ctx.session, ctx.at)
-  },
+  // A chat opens with its history in the answer (`page.ts`): the end of a replay, which the
+  // daemon sends only to clients that ask for one, says nothing here.
+  replay_complete: () => undefined,
 }

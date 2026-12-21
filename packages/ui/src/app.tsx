@@ -60,11 +60,6 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
     <>
       <View state={state} route={route} />
       {face === 'kept' ? <Down connection={state.connection} post={host.post} /> : null}
-      {face === 'mending' ? (
-        <p className="lx-mending" role="status">
-          {state.connection.problem?.title}
-        </p>
-      ) : null}
     </>
   )
 }

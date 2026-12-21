@@ -66,7 +66,8 @@ export function shuttable(target: EventTarget | null, drawer: Element): boolean 
   if (!(target instanceof Element) || !drawer.contains(target)) return false
   if (target.closest('input, textarea, [contenteditable]')) return false
   for (let element: Element | null = target; element; element = element.parentElement) {
-    if (moreToTheRight(element)) return false
+    // A row the app turns itself (the drawer's pages) says it has more to its right.
+    if (moreToTheRight(element) || element.hasAttribute('data-more-right')) return false
     if (element === drawer) break
   }
   return true

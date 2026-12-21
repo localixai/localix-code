@@ -32,3 +32,23 @@ export function sheetTakesDrag(deps: {
   }
   return true
 }
+
+/** How much a box must hide to count as cut short: less is a row's rounding, not a hidden row. */
+const CUT_PX = 16
+
+/** A box that scrolls along its height and holds more than it shows. */
+const cutShort = (element: Element): boolean => {
+  const view = element.ownerDocument.defaultView
+  const overflow = view ? view.getComputedStyle(element).overflowY : ''
+  const scrolls = overflow === 'auto' || overflow === 'scroll'
+  return scrolls && element.scrollHeight - element.clientHeight > CUT_PX
+}
+
+/**
+ * Whether a sheet that takes the height of what it holds shows less than it holds: a list inside
+ * it is cut short and scrolls. Such a sheet may rise to the whole screen; one that shows all it
+ * holds has nothing to rise for.
+ */
+export function holdsMore(sheet: Element): boolean {
+  return Array.from(sheet.querySelectorAll('*')).some(cutShort)
+}

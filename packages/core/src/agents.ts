@@ -123,8 +123,14 @@ function isSignInOf(tag: Tag, id: HarnessId): boolean {
 }
 const TOO_OLD = 'Update localixd to 0.3.0 or later to add agents here.'
 
+/** What a failure says where the daemon gave only the protocol's bare word for it. */
+const UNREAD = 'The ACP registry could not be read. An agent can still be added by its command.'
+/** JSON-RPC's own words for its errors, which tell a person nothing. */
+const BARE = new Set(['', 'internal error', 'server error', 'invalid params'])
+
 export function onCatalogFailed(tx: Tx, error: CallError): void {
-  const said = error.code === NOT_OFFERED ? TOO_OLD : error.message
+  const bare = BARE.has(error.message.trim().toLowerCase())
+  const said = error.code === NOT_OFFERED ? TOO_OLD : bare ? UNREAD : error.message
   put(tx, { catalog: 'failed', catalogError: said })
 }
 

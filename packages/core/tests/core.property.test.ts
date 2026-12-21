@@ -14,15 +14,14 @@ import * as fc from 'fast-check'
 import type { Command } from './support/commands.ts'
 import { command, run } from './support/commands.ts'
 import { Driver, must, plain, SID, VIEW } from './support/driver.ts'
-import { IDLE, REPLAY_COMPLETE, RESUME_RESULT } from './support/fixtures.ts'
+import { IDLE, pageResult } from './support/fixtures.ts'
 
 const START: readonly Command[] = [{ host: 'spawned' }, { answer: 0, fail: false }]
 
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult([]))
   return driver
 }
 

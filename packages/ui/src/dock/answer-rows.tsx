@@ -9,6 +9,8 @@ import { Key } from '../controls/button.tsx'
 interface AnswerRow {
   readonly id: string
   readonly label: string
+  /** The whole answer for assistive tools, where `label` shows it shortened. */
+  readonly name?: string | undefined
   readonly note?: string | null | undefined
   /** A refusal reads quieter than the rest. */
   readonly quiet?: boolean | undefined
@@ -39,6 +41,7 @@ export function AnswerRows(props: AnswerRowsProps) {
           data-marked={index === marked || undefined}
           data-many={role === 'checkbox' || undefined}
           data-quiet={row.quiet || undefined}
+          aria-label={row.name}
           className="lx-choice"
           onMouseEnter={() => setMarked(index)}
           onFocus={() => setMarked(index)}

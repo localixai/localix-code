@@ -61,7 +61,9 @@ const settle = (page: Page) => page.waitForTimeout(500)
 
 async function home(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible({
+    timeout: 20000,
+  })
 }
 
 async function drawer(page: Page) {

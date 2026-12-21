@@ -4,7 +4,6 @@
  * commands are the drawer's (Search, the terminals, the board, Settings).
  */
 import type { ReactNode } from 'react'
-import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { Menu } from '../controls/menu.tsx'
@@ -13,10 +12,11 @@ import { PlacesProvider, useSlots } from '../slots.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { Front, Terminals } from './front.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
-import type { PhoneTitle } from './phone-work.ts'
 import { WindowBar } from './window.tsx'
+import type { LinePage } from './title-line.tsx'
 import { TitleLine } from './title-line.tsx'
 import { popSide } from './side-stack.tsx'
+import { usePageSwipe } from './use-page-swipe.ts'
 import {
   PLACE_WORDS,
   putSectionOver,
@@ -104,8 +104,8 @@ interface TitleBarProps {
   readonly places: HostPlaces
   readonly toggle: () => void
   readonly visible: boolean
-  /** Laid out for a phone: one line instead of the strip. */
-  readonly phone: PhoneTitle | null
+  /** Laid out for a phone: one line instead of the strip, knowing whether the chat is a new one. */
+  readonly phone: { readonly fresh: boolean } | null
   /** A project is open: with none, nothing of a project's is offered (a chat, a terminal). */
   readonly project: boolean
   /** The app's page on top of the work (Settings), by its title; null with none. */
@@ -117,7 +117,7 @@ interface TitleBarProps {
 /** Settings on a phone's top line: a page inside a section (a machine, its Log) by its name over
  *  the section's, Back one step up; a section's name with Back to the list; else Settings with
  *  Back to the work. The page under it then draws no Back and no way down of its own. */
-function useSettingsLine() {
+function useSettingsLine(): LinePage {
   const over = useSectionOver()
   const { place } = useSettingsAt()
   const deep = useSectionPath().at(-1)
@@ -133,7 +133,7 @@ function useSettingsLine() {
 
 function PhoneBar(props: {
   readonly bar: TitleBarProps
-  readonly phone: PhoneTitle
+  readonly phone: { readonly fresh: boolean }
   readonly start: () => void
   readonly rawEvents: readonly WindowEvent[]
   readonly lead: (lead: EventLead) => void
@@ -142,21 +142,17 @@ function PhoneBar(props: {
 }) {
   const { bar, phone, start } = props
   useEventLeads(props.rawEvents, props.lead)
-  const { fresh, harness, ...title } = phone
   const settingsLine = useSettingsLine()
   const working = bar.layer === null
-  const phoneLead =
-    working && harness !== null ? (
-      <HarnessIcon svg={harness.icon} name={harness.name} size={14} />
-    ) : null
+  // A swipe to the right across the page is its Back, as the ‹ is (`use-page-swipe.ts`).
+  usePageSwipe(working ? null : settingsLine.back)
   return (
     <TitleLine
-      {...(working ? title : settingsLine)}
-      lead={phoneLead}
+      page={working ? null : settingsLine}
       drawer={{ open: bar.visible, toggle: bar.toggle }}
       finder={bar.find.finder}
       alert={props.alert}
-      start={working && bar.project && !fresh ? start : null}
+      start={working && bar.project && !phone.fresh ? start : null}
       events={props.events}
     />
   )

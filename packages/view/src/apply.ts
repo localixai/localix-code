@@ -23,7 +23,7 @@ type Handlers = {
   readonly [K in ViewOp['op']]: (state: ViewState, op: Extract<ViewOp, { op: K }>) => ViewState
 }
 
-const newestFirst = (a: SessionRow, b: SessionRow): number => b.updatedAt - a.updatedAt
+const newestFirst = (a: SessionRow, b: SessionRow): number => b.orderAt - a.orderAt
 
 function withSession(
   state: ViewState,
@@ -95,14 +95,14 @@ function upsertRow(rows: readonly SessionRow[], row: SessionRow): readonly Sessi
     const prev = rows[existing - 1]
     const next = rows[existing + 1]
     if (
-      (prev === undefined || prev.updatedAt >= row.updatedAt) &&
-      (next === undefined || row.updatedAt >= next.updatedAt)
+      (prev === undefined || prev.orderAt >= row.orderAt) &&
+      (next === undefined || row.orderAt >= next.orderAt)
     ) {
       return rows.with(existing, row)
     }
   }
   const without = existing === -1 ? rows : rows.filter((entry) => entry.id !== row.id)
-  const insertAt = without.findIndex((entry) => entry.updatedAt < row.updatedAt)
+  const insertAt = without.findIndex((entry) => entry.orderAt < row.orderAt)
   if (insertAt === -1) return [...without, row]
   return [...without.slice(0, insertAt), row, ...without.slice(insertAt)]
 }

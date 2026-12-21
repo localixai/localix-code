@@ -88,6 +88,33 @@ export class WarmWindowPool {
     return this.switchWarm(existing, { at, route, port, windowName })
   }
 
+  /**
+   * A window of `id` to read without turning the page to it (another computer's projects in the
+   * sheet of where the person works): the one held, or one `create` makes (a quiet window,
+   * `MachineWindowDeps.quiet`), held unbound until `acquire` turns to it. The window in use is
+   * never let go for it.
+   */
+  peek(
+    id: string,
+    hub: { readonly machines: Machines; readonly scope: Scope | null } | undefined,
+    create: () => MachineWindow,
+  ): MachineWindow {
+    const existing = this.machines.get(id)
+    if (existing) return existing.current
+    const base = create()
+    this.machines.set(id, {
+      base,
+      projects: new Map([['', { docs: base.docs, layout: base.layout, readers: base.readers }]]),
+      current: base,
+      activeFolder: null,
+      bound: false,
+      stopBinding: () => base.pause?.(),
+      hub,
+    })
+    this.evictOverflow(this.activeId ?? id, id)
+    return base
+  }
+
   private mountCold(
     at: WindowAt,
     hub: { readonly machines: Machines; readonly scope: Scope | null } | undefined,
@@ -211,10 +238,10 @@ export class WarmWindowPool {
     this.activeId = null
   }
 
-  private evictOverflow(keepId: string): void {
+  private evictOverflow(...keep: readonly string[]): void {
     while (this.machines.size > MAX_WARM_MACHINES) {
-      const oldestKey = this.machines.keys().next().value
-      if (oldestKey === undefined || oldestKey === keepId) break
+      const oldestKey = [...this.machines.keys()].find((key) => !keep.includes(key))
+      if (oldestKey === undefined) break
       const evicted = this.machines.get(oldestKey)
       this.machines.delete(oldestKey)
       if (evicted) {

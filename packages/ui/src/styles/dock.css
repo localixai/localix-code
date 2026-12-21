@@ -203,6 +203,15 @@
   outline: none;
 }
 
+/* On a phone the question is all the chat waits on, and a command is read line by line: the
+   frame takes more of the height before its body scrolls. */
+@media (pointer: coarse) {
+  .lx-ask {
+    max-height: min(60vh, 34rem);
+    max-height: min(60dvh, 34rem);
+  }
+}
+
 .lx-ask-head {
   display: flex;
   flex: none;

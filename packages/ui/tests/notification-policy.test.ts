@@ -31,7 +31,8 @@ function row(
     harness: null,
     turn,
     updatedAt: 1,
-    origin: 'made',
+    orderAt: 0,
+    createdAt: null,
   }
 }
 

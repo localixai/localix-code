@@ -43,7 +43,8 @@ const chat = (id: string, cwd: string): SessionRow => ({
   harness: null,
   turn: 'idle',
   updatedAt: 1,
-  origin: 'made',
+  orderAt: 0,
+  createdAt: null,
 })
 
 const PROJECTS = [project('/w/shop'), project('/w/shop/web'), project('/w/api')]

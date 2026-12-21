@@ -287,6 +287,29 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
   sheet or dialog of the ui opened over them, `phone-layers.ts`) are steps of `phone-back.ts`,
   which counts only the entries this load made: Back takes off the topmost first, as Escape
   does, and a sheet goes with the layer it was opened over.
+- **A phone's map of places and its one way back** (owner, 2026-12-20). Every place is one of
+  these, and Back (the ‹ in the top line, the system's key and gesture, a swipe) always leads to
+  where the person came from, never somewhere new:
+
+  | Place                                                                                      | Over                   | Back, and the swipe that is Back                                       |
+  | ------------------------------------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------------------- |
+  | The chat                                                                                   | nothing (the root)     | the app goes behind the others; a swipe to the right opens the drawer  |
+  | The drawer (Sessions, Files, Git, Terminals)                                               | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
+  | A sheet (a file, a change, a terminal, a choice, where to work)                            | the chat or the drawer | what it was opened over; a swipe down                                  |
+  | A sheet's own page (Open Folder, a computer's page)                                        | its sheet              | the sheet's page before it (its ‹)                                     |
+  | Settings' list                                                                             | the chat               | the chat; a swipe to the right                                         |
+  | A section opened from the list                                                             | the list               | the list; a swipe to the right uncovers it                             |
+  | A section opened from elsewhere (Plan Usage from the chat's ring, Computers from the foot) | the chat               | the chat, straight; a swipe to the right uncovers it                   |
+  | A section's own page (a computer's Log)                                                    | its section            | the section; a swipe gives way a quarter                               |
+  | A menu or a dialog                                                                         | anything               | shuts; no swipe of its own                                             |
+
+  A page lies over the chat (`phone.css`), the chat drawn under it, so a swipe or the system's
+  gesture slides the page off what Back leads to, one to one under the finger
+  (`lib/page-back.ts`, `workspace/use-page-swipe.ts`, `lib/back-follow.ts`); the drawer opens
+  from the chat alone, never from a page. A step asked for from a sheet as it shuts (Plan Usage
+  from the usage sheet, Settings from a menu) is taken once the sheet has given its own step back
+  (`window-router.ts` `goTo`, `phone-back.ts` `afterBack`), so it never lands under the sheet's.
+
 - **Outside input.** The fragment is read strictly: at most 640 characters, the known parts in
   their order, each id of letters, digits, `_` and `-`. Anything else is no place: the window
   opens where it would with none and the address is written anew. A section that does not exist

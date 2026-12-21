@@ -8,22 +8,13 @@ import { describe, expect, test } from 'bun:test'
 import { askId } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import {
-  LINK,
-  LINK_DONE,
-  PERMISSION,
-  REPLAY_COMPLETE,
-  RESUME_RESULT,
-  S,
-  update,
-} from './support/fixtures.ts'
+import { LINK, LINK_DONE, PERMISSION, pageResult, S, update } from './support/fixtures.ts'
 
 function opened(shown: boolean): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
   if (shown) driver.intent({ type: 'route', route: { kind: 'session', session: SID } })
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult([]))
   return driver
 }
 

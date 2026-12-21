@@ -1,24 +1,14 @@
 /**
- * What the phone drawer's two pages of places are drawn from (`places-page.tsx` a machine's
- * projects, `machines-over.tsx` the account's machines): the top line (‹ one step up, the page's
- * name, which leads to its own page where it has one, and the one + that adds what the page
- * lists), a group of rows under its name, a row (its name over a soft line, a check on the one
- * in use), and the cut of a list too long to draw whole.
+ * What the sheet of where the person works is drawn from (`where-sheet.tsx`): a group of rows, a
+ * row (its name over a soft line, the one in use marked), the field that finds one, and the cut
+ * of a list too long to draw whole.
  */
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
-import { backPlaces } from './places-over.ts'
 import { SearchField } from '../controls/fields.tsx'
-
-/** Escape on a page of places: one step back, as the phone's Back. */
-export function escapeBack(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  event.preventDefault()
-  backPlaces()
-}
 
 /** The rows a group shows before it says how many more there are. */
 export const PLACES_SHOWN = 30
@@ -125,48 +115,5 @@ export function PlacesFind(props: {
       label={props.label}
       className="lx-places-find"
     />
-  )
-}
-
-/** The page's top line. */
-export function PlacesHead(props: {
-  /** One step up, named for a reader by where it leads. */
-  readonly back: { readonly label: string; readonly run: () => void }
-  readonly title: string
-  /** A soft line under the title: the state of what the page is of. */
-  readonly under?: string | undefined
-  /** The title leads to the page of what it names. */
-  readonly open?: (() => void) | undefined
-  /** The one thing the page adds. */
-  readonly add?: { readonly label: string; readonly run: () => void } | undefined
-}) {
-  const words = (
-    <>
-      <span className="lx-places-title-line">
-        <span className="lx-places-title-name">{props.title}</span>
-        {props.open ? <Icon name="chevron-right" size={16} className="lx-places-end" /> : null}
-      </span>
-      {props.under ? <span className="lx-places-detail">{props.under}</span> : null}
-    </>
-  )
-  return (
-    <div className="lx-places-head">
-      <IconButton icon="chevron-left" label={props.back.label} onClick={props.back.run} />
-      {props.open ? (
-        <button
-          type="button"
-          className="lx-places-title"
-          aria-label={`${props.title}, details`}
-          onClick={props.open}
-        >
-          {words}
-        </button>
-      ) : (
-        <span className="lx-places-title">{words}</span>
-      )}
-      {props.add ? (
-        <IconButton icon="plus" label={props.add.label} onClick={props.add.run} />
-      ) : null}
-    </div>
   )
 }

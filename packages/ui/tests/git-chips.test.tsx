@@ -3,12 +3,14 @@
  * their lines, each drawn only where the host does what it opens, nothing where the workspace is
  * no repository; the branch asks the host's picker at its own place, the changes its Git view.
  * Where the chips stood for a folder, their place is kept at the next load until its Git is read,
- * so the composer under them does not move as they come.
+ * so the composer under them does not move as they come. Where a sheet of where to work answers,
+ * the project's pill leads the row and opens it.
  */
-import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
 
 import type { GitView, HostAbility, Intent, WorkspaceView } from '@localix-code/contracts'
 
@@ -17,6 +19,7 @@ import { GitChips } from '../src/dock/git-chips.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { gitChips } from '../src/lib/git-chips.ts'
+import { closeWhere, useWhereMount, whereShown } from '../src/workspace/where.ts'
 
 const page = new Window()
 
@@ -36,6 +39,21 @@ beforeAll(() => {
 afterAll(async () => {
   await page.happyDOM.close()
 })
+
+// Every root is unmounted after its test, so none is left listening once the page shuts.
+const roots: Root[] = []
+afterEach(async () => {
+  await act(async () => {
+    closeWhere()
+    for (const root of roots.splice(0)) root.unmount()
+  })
+})
+
+/** Stands for the window's sheet: while it is mounted, the pill has a sheet to open. */
+function Sheet() {
+  useWhereMount()
+  return null
+}
 
 const GIT: GitView = {
   branch: 'main',
@@ -70,15 +88,19 @@ async function draw(
   workspace: WorkspaceView,
   can: readonly HostAbility[],
   posted: Intent[] = [],
+  sheet = false,
 ): Promise<HTMLElement> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
+  const react = createRoot(root as unknown as Element)
+  roots.push(react)
   await act(async () => {
-    createRoot(root as unknown as Element).render(
+    react.render(
       <HostProvider value={recording(posted)}>
         <AbilitiesProvider
           value={{ intents: can, context: [], bindings: {}, dropHint: null, daemon: [] }}
         >
+          {sheet ? <Sheet /> : null}
           <GitChips workspace={workspace} />
         </AbilitiesProvider>
       </HostProvider>,
@@ -166,4 +188,16 @@ test('read as no repository, the place is given up, now and at the next load', a
   expect(
     (await draw(space(null, 0, { gitKnown: false }), can)).querySelector('.lx-git-chips'),
   ).toBeNull()
+})
+
+test('with a sheet to open, the project pill leads, even out of a repository', async () => {
+  const can: readonly HostAbility[] = ['branch.pick', 'changes.show']
+  const root = await draw(space(GIT, 5), can, [], true)
+  const pill = root.querySelector('button')
+  expect(pill?.getAttribute('aria-label')).toBe('Project shop, change')
+  expect(pill?.getAttribute('aria-haspopup')).toBe('dialog')
+  await act(async () => pill?.click())
+  expect(whereShown()).toBe(true)
+  const plain = await draw(space(null, 0), can, [], true)
+  expect([...plain.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['shop'])
 })

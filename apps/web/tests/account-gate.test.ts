@@ -4,6 +4,7 @@
  * that does not go stops with a sentence and waits for Try Again or Sign Out, or for the page to
  * be woken (the network back, the page shown again) where it was out of reach; a token the relay
  * refuses is asked anew, and a session the account no longer holds goes back to the ways in.
+ * Signed out and in again, what a connection waits for (`ready`, `joined`) is the new session's.
  * Each is run over both ways to the account (`PATHS`: a page that holds its tokens, and the Web
  * through its session service) but those of the bearer alone. Joining and the quiet sign-in are
  * `account-gate-join.test.ts`'s; the session service's own refusals `account-gate-service.test.ts`'s.
@@ -217,6 +218,26 @@ const SHARED: Readonly<Record<string, (made: Made) => Promise<void>>> = {
     await gate.start()
     expect(gate.view()).toEqual({ at: 'stopped', why: UNREACHABLE })
     expect(s.went).toEqual([])
+  },
+
+  'signed out and in again, the window is made with the new session, never the first': async (
+    made,
+  ) => {
+    const s = setUp(() => Promise.resolve([DESK]), 'joined', made)
+    await s.gate.start('github')
+    s.back()
+    await s.gate.open()
+    const first = await s.gate.ready
+    expect((await s.gate.joined).session).toBe(first.session)
+    await s.gate.signOut()
+    await s.gate.start('github')
+    s.back()
+    await s.gate.open()
+    expect(s.gate.view()).toEqual({ at: 'open' })
+    const again = await s.gate.ready
+    expect(again.session).not.toBe(first.session)
+    expect(again).toBe(s.gate.current() as typeof again)
+    expect((await s.gate.joined).session).toBe(again.session)
   },
 
   'with no way named the issuer offers its own choice': async (made) => {

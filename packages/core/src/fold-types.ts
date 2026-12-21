@@ -1,7 +1,6 @@
 /**
  * What every fold of a `session/update` is given: the session, when the daemon saw the update,
- * its cursor and the notification's params (whose `_meta` carries `ai.localix/history` on a
- * `replay_complete`), and the update kinds: every one the SDK knows (`KnownSessionUpdate`), the
+ * its cursor and the notification's params, and the update kinds: every one the SDK knows (`KnownSessionUpdate`), the
  * closed set the registry of folds is typed over.
  */
 import type { KnownSessionUpdate } from '@localix-ai/localixd-sdk'

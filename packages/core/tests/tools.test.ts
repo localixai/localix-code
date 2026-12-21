@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import { itemId } from '@localix-code/contracts'
 
 import { Driver, must, SID } from './support/driver.ts'
-import { REPLAY_COMPLETE, RESUME_RESULT, update } from './support/fixtures.ts'
+import { pageResult, update } from './support/fixtures.ts'
 
 const TOOL = must(itemId('call-1'))
 
@@ -21,8 +21,7 @@ const PATCH =
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult([]))
   return driver
 }
 

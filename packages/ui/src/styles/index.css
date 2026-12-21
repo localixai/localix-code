@@ -4,6 +4,9 @@
  * area's rules on those tokens.
  */
 @import '@localix-ai/flowdown/styles.css';
+@import '@localix-ai/flowdown/math.css';
+@import '@localix-ai/flowdown/quiz.css';
+@import '@localix-ai/flowdown/widgets.css';
 @import '@vscode/codicons/dist/codicon.css';
 @import '@localix-code/ui-kit/styles.css';
 @import './base.css';
@@ -13,7 +16,7 @@
 @import './window.css';
 @import './phone.css';
 @import './phone-dialog.css';
-@import './swipe-row.css';
+@import './hold-row.css';
 @import './drawer.css';
 @import './crumbs.css';
 @import './shut-side.css';
@@ -23,6 +26,7 @@
 @import './side-switch.css';
 @import './motion.css';
 @import './controls.css';
+@import './sheet-stack.css';
 @import './step-flow.css';
 @import './seal.css';
 @import './drag.css';
@@ -53,6 +57,7 @@
 @import './daemon.css';
 @import './activity.css';
 @import './subagents.css';
-@import './folder-walk.css';
+@import './folder-steps.css';
+@import './where.css';
 @import './downloads.css';
 @import './toast.css';

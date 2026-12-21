@@ -30,6 +30,7 @@ import type {
 import { ConnectError, connect, METHOD_PREFIX, PeerError } from '@localix-ai/localixd-sdk'
 
 import type { Request } from './daemon-files.ts'
+import { Arrival } from './link-arrival.ts'
 import type { HostNotes } from './host-notes.ts'
 import type { Log } from './log.ts'
 import type { Toolbox } from './mcp/protocol.ts'
@@ -92,6 +93,11 @@ interface Untyped {
  */
 const keyOf = (connection: number, id: RpcId): string => `${connection}:${typeof id}:${id}`
 
+/** How long a host's request waits for a connection being made again before it fails. */
+const ARRIVAL_MS = 15_000
+
+const notConnected = (): Error => new Error('localixd is not connected')
+
 export class DaemonLink {
   private conn: Connection | null = null
   /** The process's connection being made or made; an older one's results are let go. */
@@ -99,6 +105,8 @@ export class DaemonLink {
   private readonly waiting = new Map<string, Waiting>()
   /** Each of the core's requests not answered yet, by its number: how to give it up. */
   private readonly calls = new Map<number, AbortController>()
+  /** The host's requests made with no connection, waiting for the next one (`link-arrival.ts`). */
+  private readonly arrival = new Arrival<Connection>()
 
   constructor(private readonly deps: LinkDeps) {}
 
@@ -172,13 +180,17 @@ export class DaemonLink {
   /**
    * A request of the host's own to the daemon's extension, outside the core, typed by its
    * contract: what a host asks for its own parts (a file's text, a folder's entries, a
-   * repository's status). Rejects when there is no connection, or with the daemon's error.
+   * repository's status). With no connection it waits a while for the next one; rejects when
+   * none comes or the daemon refuses it, or with the daemon's error.
    */
   readonly request: Request = (method, ...args) => {
-    const api = this.conn?.localix
-    if (api === undefined) return Promise.reject(new Error('localixd is not connected'))
-    if (api === null) return Promise.reject(new Error('localixd does not speak the extension'))
-    return api.request(method, ...args)
+    const on = (conn: Connection) => {
+      const api = conn.localix
+      if (api === null) return Promise.reject(new Error('localixd does not speak the extension'))
+      return api.request(method, ...args)
+    }
+    const conn = this.conn
+    return conn === null ? this.arrival.wait(ARRIVAL_MS, notConnected).then(on) : on(conn)
   }
 
   reply(effect: Extract<Effect, { kind: 'reply' }>): void {
@@ -202,6 +214,7 @@ export class DaemonLink {
       this.conn = conn
       this.deps.feed({ kind: 'connected', answer: conn.agent })
       this.deps.notes?.connected()
+      this.arrival.arrive(conn)
     }
     return conn.ended.then(() => {
       if (this.conn === conn) this.conn = null
@@ -210,6 +223,7 @@ export class DaemonLink {
 
   private refused(mine: number, error: unknown): void {
     if (mine !== this.current) return
+    this.arrival.fail(error instanceof Error ? error : notConnected())
     if (error instanceof ConnectError) {
       this.deps.log.warn(error.message)
       return this.deps.feed({ kind: 'refused', failure: error.failure })

@@ -1,10 +1,10 @@
 /**
- * The lists a page follows (TERM-118 E6.2): a project's active or archived tasks, read page by
- * page (`_ai.localix/work/list`, 100 to a page) and then kept current by the changes the daemon
- * tells. Each list keeps the cursor its first page was read at; the machine's cursor is taken
- * from it only while the machine has none, since a list says nothing of the other projects. An
- * answer carries the generation it was asked in, so one read before a reset or for a list let go
- * is not taken.
+ * The lists a page follows (TERM-118 E6.2, TERM-161): a project's active or archived tasks, read
+ * page by page (`_ai.localix/work/list`, 100 to a page) on every connection and then kept current
+ * by the changes the daemon tells. The tasks shown stay while a list is read again; at its last
+ * page every task of it that neither its pages nor a note meanwhile named is gone (deleted while
+ * away). An answer carries the generation it was asked in, so one read before a reset or for a
+ * list let go is not taken.
  */
 import type { TaskShelf, TaskView } from '@localix-code/contracts'
 
@@ -47,13 +47,13 @@ function ask(tx: Tx, shelf: Shelf, page: string | null, number: number): void {
 
 /** Read a list again from its first page (followed anew, after a reset, after a drop). */
 export function relist(tx: Tx, shelf: Shelf): void {
-  setShelf(tx, shelfKey(shelf.shelf, shelf.root), { ...shelf, phase: 'loading', first: null })
+  setShelf(tx, shelfKey(shelf.shelf, shelf.root), { ...shelf, phase: 'loading', seen: [] })
   if (tx.state.conn.greeted) ask(tx, shelf, null, 0)
 }
 
 export function follow(tx: Tx, root: string, shelf: TaskShelf): void {
   if (tx.state.tasks.shelves[shelfKey(shelf, root)] !== undefined) return
-  relist(tx, { root, shelf, phase: 'loading', projectId: null, first: null })
+  relist(tx, { root, shelf, phase: 'loading', projectId: null, seen: [] })
   showStatus(tx)
 }
 
@@ -74,21 +74,40 @@ export function onListed(tx: Tx, tag: ListTag, result: unknown): void {
   const shelf = tx.state.tasks.shelves[tag.key]
   if (shelf === undefined || tag.generation !== tx.state.tasks.generation) return
   const answer = obj(result)
-  const cursor = str(answer, 'cursor')
   const projectId = str(answer, 'projectId') ?? shelf.projectId
-  const first = tag.page === 0 ? cursor : shelf.first
-  if (tag.page === 0 && tx.state.tasks.cursor === null && cursor !== null) {
-    setTasks(tx, { cursor })
-  }
+  const work = list(answer, 'work')
+  const seen = [...shelf.seen, ...work.flatMap((entry) => str(entry, 'workId') ?? [])]
   const doingLimit = num(answer, 'doingLimit')
   if (projectId !== null && doingLimit !== null) {
     takeProject(tx, { projectId, root: shelf.root, doingLimit }, false)
   }
   const next = str(answer, 'nextPage')
-  setShelf(tx, tag.key, { ...shelf, projectId, first, phase: next === null ? 'ready' : 'loading' })
-  for (const entry of list(answer, 'work')) takeEntry(tx, entry)
+  const phase = next === null ? 'ready' : 'loading'
+  setShelf(tx, tag.key, { ...shelf, projectId, seen: next === null ? [] : seen, phase })
+  for (const entry of work) takeEntry(tx, entry)
   if (next !== null) ask(tx, shelf, next, tag.page + 1)
+  else prune(tx, shelf, new Set(seen))
   showStatus(tx)
+}
+
+/** Whether a task held belongs to `shelf`: its project's root, and archived or not as it is. */
+const ofShelf = (shelf: Shelf, task: TaskView): boolean =>
+  task.root === shelf.root && (task.archivedAt !== null) === (shelf.shelf === 'archived')
+
+/** A list read to its end: the tasks of it that the read did not meet are gone. */
+function prune(tx: Tx, shelf: Shelf, seen: ReadonlySet<string>): void {
+  for (const task of Object.values(tx.state.view.tasks.byId)) {
+    if (ofShelf(shelf, task) && !seen.has(task.id)) emit(tx, { op: 'task.remove', id: task.id })
+  }
+}
+
+/** A task a note named while a list of its project is read: met by that read. */
+export function met(tx: Tx, task: TaskView): void {
+  for (const [key, shelf] of Object.entries(tx.state.tasks.shelves)) {
+    if (shelf.phase === 'loading' && shelf.root === task.root) {
+      setShelf(tx, key, { ...shelf, seen: [...shelf.seen, task.id] })
+    }
+  }
 }
 
 function takeEntry(tx: Tx, entry: Obj): void {

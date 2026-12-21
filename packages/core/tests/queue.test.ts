@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import { promptKey } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { IDLE, REPLAY_COMPLETE, REPLAYED_USER, RESUME_RESULT, RUNNING } from './support/fixtures.ts'
+import { IDLE, PAGE_RESULT, RUNNING } from './support/fixtures.ts'
 
 const text = (value: string) => [{ kind: 'text' as const, text: value }]
 const key = (raw: string) => must(promptKey(raw))
@@ -16,9 +16,7 @@ const key = (raw: string) => must(promptKey(raw))
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAYED_USER)
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', PAGE_RESULT)
   return driver
 }
 

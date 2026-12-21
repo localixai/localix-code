@@ -26,7 +26,7 @@ export interface Seen {
   taskStatus: {
     opened: { task: string; epoch: number; resource: { kind: string } | null } | null
     problem: string | null
-    catchingUp: boolean
+    listings: { phase: string }[]
   } | null
   sessions: Record<string, SessionSeen>
   shown: { at: string; id: string | null; text: string } | null

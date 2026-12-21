@@ -221,7 +221,14 @@ export function Menu(props: MenuProps) {
       })}
       {open ? (
         sheet ? (
-          <Drawer open={open} close={close} title={props.label} head={{}} fit>
+          <Drawer
+            open={open}
+            close={close}
+            title={props.label}
+            // A sheet of actions is its rows alone, as a phone's own; a picker keeps its name.
+            {...(role === 'menu' ? {} : { head: {} })}
+            fit
+          >
             <MenuPanel props={props} choose={choose} shut={shut} />
           </Drawer>
         ) : (

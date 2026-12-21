@@ -13,7 +13,7 @@
 import type { WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE, readRoute, writeRoute } from '@localix-code/contracts'
 
-import { phoneSteppingBack } from './phone-back.ts'
+import { afterBack, depthOf, phoneSteppingBack } from './phone-back.ts'
 
 /** The tab's address and history, as the router reads and writes them. */
 export interface RoutePort {
@@ -105,6 +105,14 @@ export function stopRoute(): void {
 
 /** Moves the window to `next`: a `step` the person can go Back from, or a change in `place`. */
 export function goTo(next: WindowRoute, how: 'step' | 'place'): void {
+  // A step asked for from a phone's sheet as it shuts (Plan Usage from the usage sheet, Settings
+  // from a menu) waits for the sheet to give its own step of the history back first: else the
+  // step lands under the sheet's, and Back from it leaves the page (`phone-back.ts`).
+  // Read where `afterBack` reads it, the page's own history, so the two never disagree.
+  if (how === 'step' && port !== null && depthOf(globalThis.history?.state) > 0) {
+    afterBack(() => goTo(next, how))
+    return
+  }
   if (port !== null) {
     const marks = marksOf(port.state())
     const address = writeRoute(next)

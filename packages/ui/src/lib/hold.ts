@@ -2,12 +2,12 @@
  * A long press on a touch screen, as a path of one finger: pure, so its timing and its turns are
  * tested without a screen (`use-hold.ts` reads the finger and acts on what this says).
  *
- * A finger held still for `HOLD_MS` holds the row: the hand feels it, and the row lifts. From
- * there the press ends one of two ways. Lifted where it was, the row's actions open (its sheet).
- * Moved on, a row that drags becomes a drag under the finger (`drag/touch-drag.ts`), and its
- * actions do not open. A row that does not drag opens its actions the moment it is held, since
- * nothing else can come of the press. A finger that moves before the hold is a scroll or a swipe,
- * and the press is let go.
+ * A finger held still for `HOLD_MS` holds the row: the hand feels it, the row lifts and its
+ * actions open (its sheet) with the finger still down, as a phone's own long press does. A row
+ * that drags may still go on: moved past the drift, its actions shut and it becomes a drag under
+ * the finger (`drag/touch-drag.ts`); lifted where it was, nothing more happens but the lift's
+ * click being swallowed. A row that does not drag is over at the hold. A finger that moves before
+ * the hold is a scroll or a swipe, and the press is let go.
  */
 
 export interface Spot {
@@ -31,7 +31,7 @@ export interface Press {
 }
 
 /** What a step of the press asks to be done. */
-export type HoldAct = 'none' | 'hold' | 'actions' | 'drag' | 'drop' | 'cancel'
+export type HoldAct = 'none' | 'hold' | 'actions' | 'lift' | 'drag' | 'drop' | 'cancel'
 
 export interface Stepped {
   readonly press: Press
@@ -49,8 +49,8 @@ const stay = (press: Press): Stepped => ({ press, act: 'none' })
 export const pressAt = (at: Spot): Press => ({ phase: 'waiting', start: at })
 
 /**
- * The finger stayed still for `HOLD_MS`: the row is held. A row that drags waits for the lift or
- * a move; one that does not opens its actions now.
+ * The finger stayed still for `HOLD_MS`: the row is held and its actions open. A row that drags
+ * waits for the lift or a move; one that does not is done.
  */
 export function held(press: Press, drags: boolean): Stepped {
   if (press.phase !== PHASES[0]) return stay(press)
@@ -68,7 +68,7 @@ const ON_MOVE: { readonly [P in Phase]: (press: Press, at: Spot) => Stepped } = 
 /** What the lift does in each phase. */
 const ON_LIFT: { readonly [P in Phase]: HoldAct } = {
   waiting: 'cancel',
-  held: 'actions',
+  held: 'lift',
   dragging: 'drop',
   over: 'none',
 }

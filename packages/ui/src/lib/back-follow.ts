@@ -2,15 +2,17 @@
  * The system's Back gesture, followed while the finger is still on the screen (Android 13 and
  * later, told by the host as the gesture goes): the layer it would shut gives way a little with
  * every pixel, so the person sees what letting go will do. The top sheet sinks toward the bottom
- * and its veil thins; the open drawer slides toward its edge and shows the chat beside it. Let go
+ * and its veil thins; the open drawer slides toward its edge and shows the chat beside it; a page
+ * over the chat slides to the right over what Back goes to (`page-back.ts`). Let go
  * past the system's point, the layer finishes leaving from where it stands (the host shuts it as
  * Back does); taken back, it returns to its place. Under Reduce Motion nothing follows: Back
- * only shuts. A menu, a dialog and a page do not follow: Back shuts them as it always has.
+ * only shuts. A menu and a dialog do not follow: Back shuts them as it always has.
  *
  * Only `transform` and `opacity` are written, and nothing is read from the page between them but
  * the layer's size, once, as the gesture starts.
  */
 import { SETTLE_EASE } from './fling.ts'
+import { pageParts, pageUnderNow } from './page-back.ts'
 
 /** What is open over the page and shuts on Back, newest last (`closeTop` in the host). */
 export const BACK_LAYERS =
@@ -26,10 +28,10 @@ export interface BackStep {
 }
 
 /** The layers that follow the gesture. */
-export type Follower = 'sheet' | 'drawer'
+export type Follower = 'sheet' | 'drawer' | 'page'
 
 /** How far a layer gives way at the gesture's end, as a share of its size. */
-export const GIVE: { readonly [F in Follower]: number } = { sheet: 0.2, drawer: 0.25 }
+export const GIVE: { readonly [F in Follower]: number } = { sheet: 0.2, drawer: 0.25, page: 0.25 }
 
 /** How long a layer takes to finish leaving, or to come back, once the finger lets go. */
 const SETTLE_MS = 220
@@ -38,6 +40,7 @@ const SETTLE_MS = 220
 const TOWARD: { readonly [F in Follower]: (by: number) => string } = {
   sheet: (by) => `translate3d(0, ${by}px, 0)`,
   drawer: (by) => `translate3d(${-by}px, 0, 0)`,
+  page: (by) => `translate3d(${by}px, 0, 0)`,
 }
 
 /** Where a follower stands `progress` of the way, on a layer `size` pixels tall or wide. */
@@ -56,6 +59,8 @@ interface Following {
   readonly layer: HTMLElement
   readonly veil: HTMLElement | null
   readonly size: number
+  /** Settings' frame whose list shows under a section giving way (`page-back.ts`). */
+  readonly peek?: HTMLElement | null
 }
 
 /** The layer the next Back would shut, when it is one that follows. */
@@ -67,7 +72,11 @@ function followingNow(): Following | null {
     return { follower: 'sheet', layer: top, veil, size: top.offsetHeight }
   }
   const drawer = document.querySelector<HTMLElement>('.lx-nav-drawer[data-open]')
-  return drawer ? { follower: 'drawer', layer: drawer, veil: null, size: drawer.offsetWidth } : null
+  if (drawer) return { follower: 'drawer', layer: drawer, veil: null, size: drawer.offsetWidth }
+  const page = pageParts(document, pageUnderNow())
+  return page
+    ? { follower: 'page', layer: page.moving, veil: null, size: innerWidth, peek: page.peek }
+    : null
 }
 
 const reduced = (): boolean =>
@@ -79,6 +88,7 @@ function put(at: Following, transform: string, veil: number, ms: number): void {
   const motion = ms > 0 ? `${ms}ms ${SETTLE_EASE}` : null
   at.layer.style.transition = motion ? `transform ${motion}` : 'none'
   at.layer.style.transform = transform
+  at.peek?.toggleAttribute('data-peek', true)
   if (at.veil) {
     at.veil.style.transition = motion ? `opacity ${motion}` : 'none'
     at.veil.style.opacity = String(veil)
@@ -87,6 +97,7 @@ function put(at: Following, transform: string, veil: number, ms: number): void {
 
 /** Gives the layer back its own styles, with no motion of its own from here. */
 function release(at: Following): void {
+  at.peek?.removeAttribute('data-peek')
   for (const element of [at.layer, at.veil]) {
     if (!element) continue
     element.style.transition = 'none'
@@ -132,6 +143,11 @@ const PHASE: { readonly [P in BackPhase]: (step: BackStep) => void } = {
 const FINISH: { readonly [F in Follower]: (at: Following) => void } = {
   drawer: (at) => {
     put(at, 'translate3d(-100%, 0, 0)', 0, SETTLE_MS)
+    setTimeout(() => release(at), SETTLE_MS)
+  },
+  // The page slides on off the screen as Back takes it away; what stays is given its styles back.
+  page: (at) => {
+    put(at, 'translate3d(100%, 0, 0)', 1, SETTLE_MS)
     setTimeout(() => release(at), SETTLE_MS)
   },
   sheet: (at) => {

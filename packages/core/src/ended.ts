@@ -95,11 +95,11 @@ function climbed(tx: Tx): number {
 }
 
 /** A connection to a machine through the relay ended, saying why. */
-function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
+function remoteEnded(tx: Tx, event: Exited, ended: Ended, doubted: boolean): void {
   const detail = event.stderr.slice(-STDERR_TAIL)
   log(tx, 'warn', `the machine's connection ended (${ended.kind})${detail ? `: ${detail}` : ''}`)
   const attempts = climbed(tx)
-  const asked = { attempts, ended, online: tx.state.conn.online, detail }
+  const asked = { attempts, ended, online: tx.state.conn.online, detail, doubted }
   const plan = remotePlan(asked)
   const down = {
     greeted: false,
@@ -111,6 +111,13 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
   } as const
   const waits: { readonly [K in Plan['kind']]: (plan: Extract<Plan, { kind: K }>) => void } = {
     after: ({ wait }) => {
+      if (wait <= 0) {
+        // Nothing to wait for: made again in this step, not a timer's turn later.
+        setConn(tx, { ...down, restarting: false, awaiting: null, attempts: attempts + 1 })
+        effect(tx, { kind: 'timer', at: null })
+        setConnection(tx, { phase: 'starting', problem: null })
+        return effect(tx, { kind: 'spawn' })
+      }
       setConn(tx, { ...down, restarting: true, awaiting: null, attempts: attempts + 1 })
       effect(tx, { kind: 'timer', at: tx.now + wait })
       setConnection(tx, {
@@ -166,7 +173,7 @@ export function onExited(tx: Tx, event: Exited): void {
   tasksLost(tx)
   detachAll(tx)
   setConnection(tx, { recovering: false })
-  if (tx.state.view.listing === 'loading') setConn(tx, { listCursor: null })
+  setConn(tx, { listStage: null })
   if (tx.state.conn.replacing) {
     setConn(tx, {
       greeted: false,
@@ -179,7 +186,7 @@ export function onExited(tx: Tx, event: Exited): void {
     if (hadDoubt) effect(tx, { kind: 'timer', at: null })
     return effect(tx, { kind: 'spawn' })
   }
-  if (event.ended) return remoteEnded(tx, event, event.ended)
+  if (event.ended) return remoteEnded(tx, event, event.ended, hadDoubt)
   if (handedOver(tx, event)) {
     if (hadDoubt) effect(tx, { kind: 'timer', at: null })
     return reconnect(tx)

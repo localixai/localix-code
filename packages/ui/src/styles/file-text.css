@@ -40,3 +40,16 @@
   font-size: var(--lx-text-sm);
   color: var(--lx-fg-faint);
 }
+
+/* An HTML page drawn (`files/page-view.tsx`): the whole pane, on the browser's own light canvas,
+   so a page that paints no ground of its own reads as it would in a browser, whatever the app's
+   theme. */
+.lx-file-page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  color-scheme: light;
+  background: Canvas;
+}

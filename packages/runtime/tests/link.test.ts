@@ -138,21 +138,44 @@ describe('the connection', () => {
     expect(events.map((event) => event.kind)).toEqual(['connected'])
   })
 
-  test('a request with no connection is refused at once', async () => {
-    const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
-    expect(link.request('_ai.localix/daemon/info', {})).rejects.toThrow('not connected')
-  })
-
   test('an answer and the notification right after it are fed in the order they came', async () => {
     const { events, written, link, say } = await connected()
     link.call({ kind: 'call', call: 0, method: 'session/list', params: {} })
     const asked = written.at(-1)
     say(
       { id: asked?.id, result: { sessions: [] } },
-      { method: '_ai.localix/sessions/pending', params: { cursor: 'Lm2pQ7xR4vNa:1', pending: [] } },
+      { method: '_ai.localix/projects/changed', params: { projects: [] } },
     )
     await turn()
     expect(events.slice(1).map((event) => event.kind)).toEqual(['result', 'notified'])
+  })
+})
+
+describe('a host’s request with no connection', () => {
+  test('a request made with no connection waits for the next one and goes out on it', async () => {
+    const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
+    const answered = link.request('_ai.localix/files/search', { root: '/w', query: 'cart' })
+    const { written, stdio, at } = memory()
+    void link.open(stdio)
+    const say = (each: object) => at.listener?.message(JSON.stringify({ jsonrpc: '2.0', ...each }))
+    say({ id: written[0]?.id, result: GREETING })
+    await turn()
+    const asked = written.at(-1)
+    expect(asked?.method).toBe('_ai.localix/files/search')
+    say({ id: asked?.id, result: { matches: [], truncated: false } })
+    expect(await answered).toEqual({ matches: [], truncated: false })
+  })
+
+  test('a request waiting for a connection fails when the daemon refuses it', async () => {
+    const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
+    const answered = link.request('_ai.localix/daemon/info', {})
+    const { written, stdio, at } = memory()
+    void link.open(stdio)
+    const hello = written[0]
+    at.listener?.message(
+      JSON.stringify({ jsonrpc: '2.0', id: hello?.id, error: { code: -32603, message: 'no' } }),
+    )
+    expect(answered).rejects.toThrow()
   })
 })
 
@@ -206,8 +229,8 @@ describe('the daemon’s questions, and the end', () => {
     at.listener?.value({ jsonrpc: '2.0', id: asked?.id, result: { sessions: [] } })
     at.listener?.value({
       jsonrpc: '2.0',
-      method: '_ai.localix/sessions/pending',
-      params: { cursor: 'Lm2pQ7xR4vNa:1', pending: [] },
+      method: '_ai.localix/projects/changed',
+      params: { projects: [] },
     })
     await turn()
     expect(events.slice(1).map((event) => event.kind)).toEqual(['result', 'notified'])

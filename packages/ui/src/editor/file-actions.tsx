@@ -1,7 +1,7 @@
 /**
  * A file's own actions, where its document is named: at the end of the centre's row of tabs for
- * the file in front, and in the head of a phone's sheet. A drawn file (Markdown, an svg) has the
- * turn between drawn and its text, one icon that says what it turns to. Save is ⌘S and the tab's
+ * the file in front, and in the head of a phone's sheet. A drawn file (Markdown, a page, an svg)
+ * has the turn between drawn and its text, one icon that says what it turns to. Save is ⌘S and the tab's
  * dot says what is not saved; where there are no keys (a phone, a tablet's touch) Save shows as
  * a word while the file holds typed text, and Saving… while it goes. Nothing at rest otherwise:
  * the editor keeps the whole height for the text.

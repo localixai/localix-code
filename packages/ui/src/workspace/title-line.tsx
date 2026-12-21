@@ -1,14 +1,15 @@
 /**
  * The window bar on a phone: one line under the screen's notch, on the page's own ground with no
- * edge of its own. On the chat: the drawer's button, the chat's name over "project · machine",
- * and at the end New Chat's pencil (none on a new chat already shown) with, while the Event
- * Center holds anything, its bell before it. Everything else the window bar spreads over its
- * buttons is in the drawer (Search, the terminals, the board, Settings), so the line has no menu
- * of its own. A document rises over it in a sheet that names it (`phone-sheet.tsx`). No crumbs,
- * no tabs: where the person is lives in the drawer, the branch and the changes in the chips over
- * the composer.
+ * edge of its own. On the chat: the drawer's button and, at the end, New Chat's pencil (none on a
+ * new chat already shown) with, while the Event Center holds anything, its bell before it; no name
+ * between them, since the person in a chat knows which it is and the drawer says where it runs.
+ * An app's page (Settings) names itself there, after Back. Everything else the window bar spreads
+ * over its buttons is in the drawer (Search, the terminals, the board, Settings), so the line has
+ * no menu of its own. A document rises over it in a sheet that names it (`phone-sheet.tsx`). No
+ * crumbs, no tabs: where the person is lives in the drawer, the branch and the changes in the
+ * chips over the composer.
  */
-import type { ReactNode, RefObject } from 'react'
+import type { RefObject } from 'react'
 
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
@@ -21,13 +22,22 @@ interface LineEvent {
   readonly run: () => void
 }
 
-export interface TitleLineProps {
-  /** The session's name, optional leading mark (agent icon once started), and "project · computer". */
+/** An app's page that is the screen (Settings, a section of it): its name, Back, its own act. */
+export interface LinePage {
   readonly title: string
+  /** What holds it, under its name ('' for none). */
   readonly place: string
-  readonly lead?: ReactNode | undefined
-  /** The drawer's button: always there, so where the person is, Settings and the account are
-   *  one press away even with no project open. */
+  /** Back in the drawer's place puts it away. */
+  readonly back: () => void
+  /** The page's own act at the line's end (Machines' Add Machine), as a phone's top bar has. */
+  readonly act?: { readonly label: string; readonly run: () => void } | undefined
+}
+
+export interface TitleLineProps {
+  /** The page over the chat, or null on the chat itself, which the line does not name. */
+  readonly page: LinePage | null
+  /** The drawer's button: always there on the chat, so where the person is, Settings and the
+   *  account are one press away even with no project open. */
   readonly drawer: { readonly open: boolean; readonly toggle: () => void }
   /** A new chat; null where one is already the screen, or there is no project to start it in. */
   readonly start: (() => void) | null
@@ -37,41 +47,25 @@ export interface TitleLineProps {
   readonly alert: boolean
   /** The search's anchor: the palette opens over the line, at its first button. */
   readonly finder: RefObject<HTMLButtonElement | null>
-  /** An app's page (Settings) is the screen: Back in the drawer's place puts it away. */
-  readonly back?: () => void
-  /** The page's own act at the line's end (Machines' Add Machine), as a phone's top bar has. */
-  readonly act?: { readonly label: string; readonly run: () => void } | undefined
 }
 
 /** The line's glyphs: 22px, the size a phone's own bars draw theirs at. */
 const GLYPH = 22
 
 function Lead(props: TitleLineProps) {
-  const { drawer, back, finder } = props
+  const { drawer, page, finder } = props
   const anchor = (node: HTMLButtonElement | null) => {
     finder.current = node
   }
-  const titleName = (
-    <span className="lx-line-name">
-      {props.lead ? (
-        <>
-          {props.lead}
-          <span>{props.title}</span>
-        </>
-      ) : (
-        props.title
-      )}
-    </span>
-  )
   return (
     <>
-      {back ? (
+      {page ? (
         <button
           ref={anchor}
           type="button"
           className="lx-line-button"
           aria-label="Back"
-          onClick={back}
+          onClick={page.back}
         >
           <Icon name="back" size={GLYPH} />
         </button>
@@ -87,9 +81,11 @@ function Lead(props: TitleLineProps) {
           <Icon name="menu" size={GLYPH} />
         </button>
       )}
+      {/* An app's page is named, since the line is all that says where the person is; a chat is
+          not: the person in it knows which it is, and the drawer says where it runs. */}
       <div className="lx-line-title">
-        {titleName}
-        {props.place === '' ? null : <span className="lx-line-place">{props.place}</span>}
+        {page ? <span className="lx-line-name">{page.title}</span> : null}
+        {page && page.place !== '' ? <span className="lx-line-place">{page.place}</span> : null}
       </div>
     </>
   )
@@ -138,12 +134,12 @@ export function TitleLine(props: TitleLineProps) {
           <Icon name="edit" size={GLYPH} />
         </button>
       ) : null}
-      {props.act ? (
+      {props.page?.act ? (
         <button
           type="button"
           className="lx-line-button"
-          aria-label={props.act.label}
-          onClick={props.act.run}
+          aria-label={props.page.act.label}
+          onClick={props.page.act.run}
         >
           <Icon name="plus" size={GLYPH} />
         </button>

@@ -25,7 +25,7 @@ test.afterEach(async () => {
 })
 
 type Held = Record<string, { title: string; revision: number }>
-type Status = { catchingUp: boolean; pending: unknown[]; problem: string | null }
+type Status = { listings: { phase: string }[]; pending: unknown[]; problem: string | null }
 type Web = {
   webOpen: (rig: unknown) => boolean
   webSeen: () => {
@@ -55,7 +55,11 @@ const holds = (page: Page, title: string, revision: number) =>
       const found = Object.values(seen?.tasks ?? {}).some(
         (task) => task.title === want && task.revision === at,
       )
-      return settled && found && seen?.taskStatus?.catchingUp === false
+      return (
+        settled &&
+        found &&
+        seen?.taskStatus?.listings.every((listing) => listing.phase === 'ready') === true
+      )
     },
     [title, revision] as const,
     { timeout: 60_000 },

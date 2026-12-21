@@ -6,7 +6,7 @@
 import { onElicitation, onElicitationComplete, onPermission, onWithdrawnAsk } from './asks.ts'
 import { onAccessAsk, onAccessWithdrawn } from './access-asks.ts'
 import { refused } from './errors.ts'
-import type { RpcId, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
+import type { RpcId } from '@localix-ai/localixd-sdk'
 
 import type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'
 import {
@@ -37,22 +37,13 @@ import {
   onTerminalStatus,
 } from './terminal-entries.ts'
 import { onTerminalBell, onTerminalNotice, onTerminalStep } from './terminal-told.ts'
-import {
-  endRecovery,
-  onAccess,
-  onChanged,
-  onHarnesses,
-  onList,
-  onPending,
-  onSince,
-  onSinceFailed,
-} from './list.ts'
+import { endRecovery, onAccess, onChanged, onHarnesses, onList } from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
 import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
 import { onOptionFailed, onOptionResult } from './options.ts'
 import { onPromptFailed, onPromptResult } from './prompts.ts'
 import { onDraftFailed, onDraftOptions, syncDraftFromRecent } from './draft.ts'
-import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
+import { onPeekFailed, onPeekResult } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
 import { onFavourites, onFavouritesFailed, onStarFailed } from './favourites.ts'
 import {
@@ -88,14 +79,6 @@ const ANSWERS: Answers = {
     fail: (tx, _tag, error) => {
       endRecovery(tx)
       refused(tx, 'The session list could not be read', null, error)
-    },
-  },
-  since: {
-    ok: (tx, _tag, result) => onSince(tx, result),
-    // A catch-up that failed is not retried from the same cursor: the list is read whole.
-    fail: (tx, _tag, error) => {
-      log(tx, 'warn', `the session list could not be caught up: ${error.message}`)
-      onSinceFailed(tx)
     },
   },
   favourites: {
@@ -219,7 +202,7 @@ const ANSWERS: Answers = {
     fail: (tx, tag, error) => onDraftFailed(tx, tag.fetch, error),
   },
   peek: {
-    ok: (tx, tag) => onPeekResult(tx, tag.chat),
+    ok: (tx, tag, result) => onPeekResult(tx, tag.chat, result),
     fail: (tx, tag, error) => onPeekFailed(tx, tag.chat, error),
   },
   unpeek: {
@@ -256,20 +239,14 @@ export function onError(tx: Tx, id: number, error: CallError): void {
   answerOf(tag).fail(tx, tag, error)
 }
 
-/** A session's update: a chat read apart for a prompt takes its own, an open one the rest. */
-function onUpdate(tx: Tx, params: UpdateSessionNotification): void {
-  if (!onPeekUpdate(tx, params)) onSessionUpdate(tx, params)
-}
-
 type Notes = {
   readonly [M in NoteMethod]: (tx: Tx, params: Extract<DaemonNote, { method: M }>['params']) => void
 }
 
 const NOTIFICATIONS: Notes = {
-  'session/update': onUpdate,
+  'session/update': onSessionUpdate,
   'elicitation/complete': onElicitationComplete,
   '_ai.localix/sessions/changed': onChanged,
-  '_ai.localix/sessions/pending': onPending,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
   '_ai.localix/models/favorites_changed': (tx, params) => onFavourites(tx, params),
   '_ai.localix/prefs/changed': (tx, params) => {

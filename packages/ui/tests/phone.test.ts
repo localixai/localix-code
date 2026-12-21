@@ -7,10 +7,9 @@ import { describe, expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { HarnessView, SessionRow, TerminalEntry } from '@localix-code/contracts'
-import { harnessId, UNTOLD } from '@localix-code/contracts'
+import type { TerminalEntry } from '@localix-code/contracts'
+import { UNTOLD } from '@localix-code/contracts'
 
-import { HarnessIcon } from '../src/controls/harness-icon.tsx'
 import { entersSend } from '../src/composer/composer-keys.ts'
 import { NO_DOCS, opened } from '../src/workspace/docs.ts'
 import { depthMark, depthOf, shutBy } from '../src/workspace/phone-back.ts'
@@ -18,15 +17,11 @@ import { scopeDrawerTerminals } from '../src/workspace/phone-drawer-lists.tsx'
 import {
   closePhoneSheet,
   pageDoc,
-  phoneTitleOf,
   staysOpenOnPhone,
   stepOf,
   treeOrder,
 } from '../src/workspace/phone-work.ts'
 import { TitleLine } from '../src/workspace/title-line.tsx'
-
-/** A chat's route, as the store keeps it. */
-const route = (session: string) => ({ kind: 'session', session }) as never
 
 const terminalEntry = (id: string): TerminalEntry => ({
   id,
@@ -81,65 +76,30 @@ describe('the page over the chat', () => {
     expect(pageDoc({ docs: [], front: null }, false)).toBeNull()
   })
 
-  test('the top line names the session, its agent mark once started, its project and its computer', () => {
-    const hid = harnessId('claude')
-    if (hid === null) throw new Error('invalid harness id')
-    const harnesses: readonly HarnessView[] = [
-      {
-        id: hid,
-        name: 'Claude Code',
-        state: 'ready',
-        icon: '<svg/>',
-        source: 'installed',
-        removable: true,
-        signIn: [],
-      },
-    ]
-    const sessions = [
-      { id: 's1', title: 'Fix login', cwd: '/w/shop', harness: { id: hid, name: 'Claude Code' } },
-    ] as unknown as readonly SessionRow[]
-    const at = {
-      view: { sessions, connection: { harnesses } },
-      folder: '/w/shop',
-      machine: 'Studio',
-    }
-    expect(phoneTitleOf({ ...at, route: route('s1') })).toEqual({
-      title: 'Fix login',
-      place: 'shop · Studio',
-      fresh: false,
-      harness: { name: 'Claude Code', icon: '<svg/>' },
-    })
-    // Before a chat starts, title is New Session with no agent harness mark.
-    expect(phoneTitleOf({ ...at, route: { kind: 'home' }, machine: undefined })).toEqual({
-      title: 'New Session',
-      place: 'shop',
-      fresh: true,
-      harness: null,
-    })
-
+  test('the top line on a chat names nothing; an app page names itself after Back', () => {
     const baseLine = {
-      place: 'shop · Studio',
       drawer: { open: false, toggle: () => undefined },
       start: () => undefined,
       events: [],
       alert: false,
       finder: { current: null },
     }
-    const startedHtml = renderToStaticMarkup(
+    const chat = renderToStaticMarkup(createElement(TitleLine, { ...baseLine, page: null }))
+    expect(chat).toContain('aria-label="Show the sidebar"')
+    expect(chat).toContain('aria-label="New Session"')
+    expect(chat).not.toContain('lx-line-name')
+    expect(chat).not.toContain('lx-line-place')
+    const settings = renderToStaticMarkup(
       createElement(TitleLine, {
         ...baseLine,
-        title: 'Fix login',
-        lead: createElement(HarnessIcon, { svg: null, name: 'Claude Code', size: 14 }),
+        start: null,
+        page: { title: 'Computers', place: 'Settings', back: () => undefined },
       }),
     )
-    expect(startedHtml).toContain('Fix login')
-    expect(startedHtml).toContain('lx-harness-icon')
-    expect(startedHtml).toContain('aria-label="New Session"')
-    const draftHtml = renderToStaticMarkup(
-      createElement(TitleLine, { ...baseLine, title: 'New Session', lead: null, start: null }),
-    )
-    expect(draftHtml).toContain('New Session')
-    expect(draftHtml).not.toContain('lx-harness-icon')
+    expect(settings).toContain('aria-label="Back"')
+    expect(settings).toContain('Computers')
+    expect(settings).toContain('Settings')
+    expect(settings).not.toContain('Show the sidebar')
   })
 })
 

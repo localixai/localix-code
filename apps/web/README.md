@@ -109,8 +109,12 @@ before it (`/auth/keep`, one due moment, never a period). Nothing of the session
 browser's storage but whether it signed in before, for the sign-in with nothing shown. The window
 shows the page's account, not the machine's (`src/host/account-view.ts`), its join requests kept.
 The app on the Mac and the phone signs in itself instead and holds its own tokens
-(`src/host/app-account.ts`, `src/host/session.ts`); the gate is written against one port both
-ways give (`src/host/account-port.ts`).
+(`src/host/app-account.ts`, `src/host/session.ts`), and keeps its sockets' deadline itself: a
+minute before the token a socket was opened with ends, it asks the relay's `POST /v1/renew` with
+a fresh one (`src/host/relay-renew.ts`, the same `Keeper`). A request of the host's own made while
+the machine's connection is being made again waits for it, up to 15 seconds, rather than failing
+at once (`packages/runtime/src/link-arrival.ts`). The gate is written against one port both ways
+give (`src/host/account-port.ts`).
 
 Once signed in, the account's computers (`GET /auth/computers`, or the relay's `/v1/computers`
 for the app: every machine of the account, on its link or away, TERM-150) join the crumbs' menu

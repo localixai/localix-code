@@ -10,18 +10,14 @@ import type { Tx } from '../tx.ts'
 import { follow, onListed, onListFailed, unfollow } from './list.ts'
 import { CHANGES, onChanged, onChangeFailed } from './mutations.ts'
 import { closeTask, openTask, openTaskChat, openTaskResource } from './open.ts'
-import { onProjectChanged, onSince, onSinceFailed, onWorkChanged, onWorkDeleted } from './sync.ts'
+import { onProjectChanged, onWorkChanged, onWorkDeleted } from './sync.ts'
 import { BOARD_ACTS } from './board.ts'
 
 export { NO_TASKS } from './state.ts'
 export { resetTasks, tasksConnected, tasksLost } from './sync.ts'
 
-export const TASK_ANSWERS: Pick<Answers, 'workList' | 'workSince' | 'workChange'> = {
+export const TASK_ANSWERS: Pick<Answers, 'workList' | 'workChange'> = {
   workList: { ok: onListed, fail: onListFailed },
-  workSince: {
-    ok: (tx, _tag, result) => onSince(tx, result),
-    fail: (tx, _tag, error) => onSinceFailed(tx, error),
-  },
   workChange: { ok: onChanged, fail: onChangeFailed },
 }
 

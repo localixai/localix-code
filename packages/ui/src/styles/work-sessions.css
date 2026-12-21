@@ -68,7 +68,7 @@
 
 /* A day's name starts where its rows' glyphs do: past the row's padding, the glyph centred in its
    28px tile. */
-/* A day's name, and Other Sessions' line, start where the rows' glyphs do. */
+/* A day's name starts where the rows' glyphs do. */
 .lx-sessions[data-look='work'] {
   --lx-glyph-inset: calc((var(--lx-space-7) + var(--lx-space-1) - 14px) / 2);
 }

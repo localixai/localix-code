@@ -5,17 +5,15 @@
  * spinner already say which agent is running), then the
  * folder; at the end a glyph in the warning tone when a question waits on the person, else the
  * time it last changed. No coloured dots (the lab's rule). Given `manage`, the row is renamed in
- * place (a double click on it) and has a menu (`session-manage.tsx`); in a phone's list (`swipe`)
- * its acts slide out from its end instead (`SwipeRow`, TERM-155): Stop while it works, Rename,
- * and Delete in the error tone.
+ * place (a double click on it) and has a menu (`session-manage.tsx`), its "…" where the row is
+ * pointed at and a long press under a finger: Stop while it works, Rename, and Delete in the
+ * error tone. A phone's list leaves the sideways swipe to its pages, so a row takes none.
  */
 import type { SessionRow as Row, TurnState } from '@localix-code/contracts'
 import { memo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
-import type { SwipeAct } from '../controls/swipe-row.tsx'
-import { SwipeRow } from '../controls/swipe-row.tsx'
 import { useOptionalHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { folderName } from '../lib/paths.ts'
@@ -79,27 +77,6 @@ export interface SessionRowProps {
   readonly manage?: SessionManage | undefined
   /** Drawn in a workspace's side (`session-work.tsx`): `on` when its chat is the one shown. */
   readonly work?: { readonly on: boolean } | undefined
-  /** In a phone's list: the acts slide out from the row's end in place of its menu. */
-  readonly swipe?: boolean | undefined
-}
-
-/** Whether a chat in this state may be stopped: only one at work. */
-const STOPS: { readonly [S in TurnState]: boolean } = {
-  running: true,
-  waiting: false,
-  idle: false,
-}
-
-/** A phone row's acts, in the order they slide out. */
-function swipeActs(row: Row, manage: SessionManage, rename: () => void): SwipeAct[] {
-  const stop: SwipeAct[] = STOPS[row.turn]
-    ? [{ label: 'Stop', icon: 'stop', run: () => manage.stop(row) }]
-    : []
-  return [
-    ...stop,
-    { label: 'Rename', icon: 'edit', run: rename },
-    { label: 'Delete', icon: 'trash', run: () => manage.remove(row), danger: true },
-  ]
 }
 
 function Meta(props: {
@@ -212,22 +189,14 @@ export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
       />
     )
   }
-  const swiped = manage !== undefined && props.swipe === true
-  const button = <RowButton {...props} rename={rename} menu={manage !== undefined && !swiped} />
   return (
     <li
       className="lx-session-row"
       data-managed={manage ? '' : undefined}
       data-on={work?.on || undefined}
     >
-      {manage && swiped ? (
-        <SwipeRow label={titleOf(row)} acts={swipeActs(row, manage, rename)}>
-          {button}
-        </SwipeRow>
-      ) : (
-        button
-      )}
-      {manage && !swiped ? <SessionMenu row={row} manage={manage} rename={rename} /> : null}
+      <RowButton {...props} rename={rename} menu={manage !== undefined} />
+      {manage ? <SessionMenu row={row} manage={manage} rename={rename} /> : null}
     </li>
   )
 })

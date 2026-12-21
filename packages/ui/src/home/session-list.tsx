@@ -19,8 +19,6 @@ import { useClock } from '../motion/use-clock.ts'
 import type { DraftChat } from './session-draft.tsx'
 import { DraftRow } from './session-draft.tsx'
 import { SessionGroups } from './session-groups.tsx'
-import { OtherSessions, splitOthers } from './other-sessions.tsx'
-import { openedHere, useOpenedHere } from './sessions-here.ts'
 import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { WorkBand } from './session-work.tsx'
@@ -52,8 +50,6 @@ export interface SessionListProps {
   readonly held?: boolean
   /** Rename and delete from each row; absent, rows only open their chats. */
   readonly manage?: SessionManage | undefined
-  /** A phone's list: each row's acts slide out from its end (`SwipeRow`). */
-  readonly swipe?: boolean | undefined
   /** The list's own search field, for a key that puts the keyboard in it. */
   readonly searchRef?: RefObject<HTMLInputElement | null> | undefined
   /** Drawn as a workspace's side draws its sessions (`session-work.tsx`). */
@@ -201,8 +197,7 @@ const emptyKind = (held: boolean | undefined, all: boolean): 'held' | 'all' | 'w
   held === true ? 'held' : all ? 'all' : 'workspace'
 
 /** The rows' groups by day, under their quiet headings, in a workspace's side as anywhere. */
-const groupsOf = (rows: readonly Row[], now: number) =>
-  groupByDay(rows, (row) => row.updatedAt, now)
+const groupsOf = (rows: readonly Row[], now: number) => groupByDay(rows, (row) => row.orderAt, now)
 
 /** The list's head: a workspace side's band, else its own search once it has chats. */
 function ListHead(props: {
@@ -238,25 +233,17 @@ export function SessionList(props: SessionListProps) {
     [scope.shown, query],
   )
   const work = props.work
-  const here = useOpenedHere()
-  const chosen = work?.chosen ?? null
-  const { own, others } = useMemo(() => splitOthers(found, here, chosen), [found, here, chosen])
-  const groups = useMemo(() => groupsOf(own.slice(0, limit), now), [own, limit, now])
-  const openHere = (row: Row) => {
-    openedHere(row.id)
-    open(row)
-  }
+  const groups = useMemo(() => groupsOf(found.slice(0, limit), now), [found, limit, now])
   const loading = listing === 'loading' && rows.length === 0
   const draft = draftShown(query, props.draft)
-  const emptyHere = isEmpty(query, own.length + others.length, listing, draft)
+  const emptyHere = isEmpty(query, found.length, listing, draft)
   const showFolder = scope.all || folders.length > 1
   const shared = {
     harnesses,
     now,
-    open: openHere,
+    open,
     showFolder,
     manage: props.manage,
-    swipe: props.swipe,
     work,
   }
   return (
@@ -282,16 +269,15 @@ export function SessionList(props: SessionListProps) {
         ) : null
       }
       <SessionGroups {...shared} groups={groups} />
-      {own.length > limit ? (
+      {found.length > limit ? (
         <button
           type="button"
           className="lx-link-button lx-show-more"
           onClick={() => setLimit(limit + PAGE * 2)}
         >
-          Show more ({own.length - limit})
+          Show more ({found.length - limit})
         </button>
       ) : null}
-      <OtherSessions {...shared} rows={others} query={query} />
       <ListNotes
         query={found.length === 0 ? query : ''}
         empty={emptyHere ? (work ? 'work' : emptyKind(props.held, scope.all)) : null}

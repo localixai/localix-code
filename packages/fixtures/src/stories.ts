@@ -10,6 +10,7 @@ import { EMPTY_STATE } from '@localix-code/view'
 
 import { AGENTS_STORIES } from './agents-stories.ts'
 import { LOG_STORIES } from './log-stories.ts'
+import { MARKDOWN_STORIES } from './markdown-story.ts'
 import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
 import {
@@ -63,6 +64,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...AGENTS_STORIES,
   ...LOG_STORIES,
   ...ASK_STORIES,
+  ...MARKDOWN_STORIES,
   list: (now) => ({ state: listState(now), route: { kind: 'home' }, beats: [] }),
   'list-empty': (now) => ({
     state: {
@@ -102,16 +104,6 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
     screen: 'history',
     keys: ['wait', '=zzzz'],
   }),
-  // Sessions localixd found in the agents' own lists (started in a terminal, another app) fold
-  // under Other Sessions at the list's foot (TERM-135); the running one stays with the rest.
-  'chats-others': (now) => {
-    const base = story('list', now)
-    const found = new Set(['s1', 's3', 's6', 's8'])
-    const sessions = base.state.sessions.map((row) =>
-      found.has(row.id) ? { ...row, origin: 'found' as const } : row,
-    )
-    return { ...base, state: { ...base.state, sessions }, screen: 'history' }
-  },
   starting: () => ({ state: BARE, route: { kind: 'home' }, beats: [] }),
   missing: () => ({
     state: { ...BARE, connection: { ...EMPTY_STATE.connection, phase: 'missing' } },

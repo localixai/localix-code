@@ -27,6 +27,7 @@ import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { startErrors } from '../src/host/page-errors.ts'
 import { browseOf, currentPlatform, startPlatform } from '../src/host/platform/index.ts'
+import { signInLater } from '../src/host/sign-in-later.ts'
 import { SignInFirst } from './account-steps.tsx'
 import { NoMachine, noneParts } from './no-machine.tsx'
 import { browserWindow } from './this-computer.tsx'
@@ -99,6 +100,11 @@ if (platform.thisMachine !== null) {
       <SignInFirst
         account={account}
         self="this Mac"
+        // Not Now: this Mac's own localixd needs no account (TERM-162).
+        later={{
+          kept: signInLater(localStorage),
+          window: () => thisComputerWindow(platform, { machine, machines }),
+        }}
         open={() => thisComputerWindow(platform, { machine, machines, signed: account })}
         // Its own localixd needs no relay: the window opens once the person is signed in.
         signedIn={() => thisComputerWindow(platform, { machine, machines, signed: account })}

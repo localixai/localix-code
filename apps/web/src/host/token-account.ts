@@ -6,11 +6,14 @@
  * gone.
  */
 import type { Computer } from '@localix-code/contracts'
+import type { Scope } from '@localix-code/transport-relay'
 
 import type { AccountWay, SignedIn, Watched } from './account-port.ts'
 import { ComputersError } from './account-computers.ts'
+import { Keeper } from './service-keep.ts'
 import type { SessionDeps } from './session.ts'
 import { AccountSession, forgetSession, keptProfile, signIn, signInUnderWay } from './session.ts'
+import { claimsOf } from './tokens.ts'
 
 /** What a page that holds its token asks the relay of the account's computers, with a bearer. */
 export interface ComputersOf {
@@ -23,6 +26,9 @@ export interface ComputersOf {
     signal: AbortSignal,
   ) => Promise<Watched>
   readonly forget: (relay: string, token: string, device: string) => Promise<'removed' | 'linked'>
+  /** Moves the deadline of this device's sockets in `scope` to `token`'s end (`relay-renew.ts`);
+   *  the new one, in unix seconds. */
+  readonly renew: (relay: string, token: string, scope: Scope) => Promise<number>
 }
 
 /** Whether the relay refused the token itself, rather than being out of reach. */
@@ -33,6 +39,16 @@ const refusedToken = (error: unknown): boolean =>
 function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): SignedIn {
   const { relay } = deps.config
   const ask = () => of.list(relay, session.token())
+  const keeper = new Keeper({
+    now: deps.now,
+    at: deps.at,
+    keep: async () => {
+      await session.refreshIfStale()
+      return of.renew(relay, session.token(), session.scope)
+    },
+    // A socket that ended at its deadline, or was closed for its token: a fresh one, once.
+    lapsed: () => void session.refresh(),
+  })
   return {
     scope: session.scope,
     relay,
@@ -62,18 +78,21 @@ function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): 
       return ask()
     },
     refresh: () => session.refresh(),
-    refreshIfStale: () => session.refreshIfStale(),
-    // Any authentication close or ticket refusal triggers a single-flight refresh so hosts
-    // waiting on a fresh token recover immediately without waiting for the next timer.
-    opened: () => {
-      let ended = false
-      return (how) => {
-        if (ended) return
-        ended = true
-        if (how === 'auth') void session.refresh()
-      }
+    refreshIfStale: () => {
+      keeper.wake()
+      return session.refreshIfStale()
     },
-    signOut: () => session.signOut(),
+    // A socket opened lives until the token it was asked with ends; that deadline is kept.
+    opened: () => {
+      const release = keeper.opened()
+      const exp = claimsOf(session.token())?.exp
+      if (exp !== undefined) keeper.told(exp)
+      return release
+    },
+    signOut: () => {
+      keeper.stop()
+      return session.signOut()
+    },
   }
 }
 

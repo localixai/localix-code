@@ -37,6 +37,7 @@ import {
   seenComputers,
 } from '../../src/host/account-computers.ts'
 import { computerReach } from '../../src/host/computer-reach.ts'
+import { ownDevice, renewSockets } from '../../src/host/relay-renew.ts'
 import { followNetwork } from '../../src/host/lifecycle.ts'
 import { machineLocation } from '../../src/host/machine-location.ts'
 import { machineWindow } from '../../src/host/machine-window.ts'
@@ -76,6 +77,7 @@ const gate = new AccountGate({
     list: (relay, token) => accountComputers(relay, token),
     watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
     forget: (relay, token, device) => forgetComputer(relay, token, device),
+    renew: async (relay, token, scope) => renewSockets(relay, token, await ownDevice(scope)),
   }),
   href: () => location.href,
   go: (address) => {

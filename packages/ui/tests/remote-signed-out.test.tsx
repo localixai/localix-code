@@ -1,8 +1,8 @@
 /**
  * Remote access on a computer whose host runs it but whose Localix Account is not signed in
  * (TERM-150, found in VS Code's panel on a clean Mac: nothing said it existed). The one model says
- * it needs the account: Settings › This Computer has the row Remote Access, what signing in gives
- * and Sign In… (the account's own sign-in, never a second path), "Signing in…" while it runs (the
+ * it needs the account: Settings › This Computer shows the Remote Access switch off and out of
+ * reach (`NeedsAccount`: shown, never hidden), what signing in gives and Sign In… (the account's own sign-in, never a second path), "Signing in…" while it runs (the
  * composer's agent options say Remote Access Is Off with Sign In to Turn On…:
  * `agent-options.test.tsx`); the turn's hint does not ask.
  */
@@ -76,6 +76,11 @@ const button = (
     (one) => one.textContent?.trim() === words,
   )
 
+/** Under a disabled fieldset, which a browser keeps from every press, key and focus (the test's
+ *  document does not carry it down to `:disabled`). */
+const outOfReach = (control: { readonly closest: (selector: string) => unknown } | null): boolean =>
+  (control?.closest('fieldset') as { readonly disabled: boolean } | null)?.disabled === true
+
 for (const state of ['signedOut', 'needsLogin'] as const)
   test(`This Computer, ${state}: Remote Access needs the account, and Sign In… signs in`, () => {
     const { element, posted, done } = draw(state, <ThisComputerSection />)
@@ -85,7 +90,10 @@ for (const state of ['signedOut', 'needsLogin'] as const)
     expect(element.textContent).toContain(
       'Sign in to your Localix Account to use this computer’s agents from your phone or another browser.',
     )
-    expect(element.querySelector('[role="switch"]')).toBeNull()
+    // The switch is still there, off and out of reach: what needs the account is shown, not hidden.
+    const toggle = element.querySelector('[role="switch"]')
+    expect(toggle?.getAttribute('aria-checked')).toBe('false')
+    expect(outOfReach(toggle)).toBe(true)
     act(() => button(element, 'Sign In…')?.click())
     expect(posted).toEqual([{ type: 'account.signin', how: 'browser' }])
     done()
@@ -95,7 +103,7 @@ test('This Computer while signing in says so, and offers nothing to press', () =
   const { element, done } = draw('signingIn', <ThisComputerSection />)
   expect(element.textContent).toContain('Signing in…')
   expect(button(element, 'Sign In…')).toBeUndefined()
-  expect(element.querySelector('[role="switch"]')).toBeNull()
+  expect(outOfReach(element.querySelector('[role="switch"]'))).toBe(true)
   done()
 })
 

@@ -62,8 +62,15 @@ Forbidden, and checked where the table under Checks says so (the rest is held by
 
 The core owns the client's state; the page holds only what `view` derives from the ops it is sent,
 so a page that opens gets a snapshot and the ops after it. The daemon owns the truth: sessions,
-work, terminals, questions. A client that comes back reads what it missed from the daemon's
-cursors (`sessions/since`, `work/since`, a stream's cursor) and never infers it.
+work, terminals, questions. Every list (sessions, projects, tasks) is a snapshot and its changes:
+read whole on each connection, the changes that come meanwhile applied to what is read and the
+list shown once, then kept current by the daemon's change notes; no list is caught up from a
+cursor. A chat opens with its history in the `session/resume` answer (`replayFrom`
+`_ai.localix/page`, `packages/core/src/page.ts`): its newest turns, or what came after the cursor
+the core folded last, folded in one pass and shown in one `session.open`; every live update
+follows that answer, so nothing falls between the two. Older history is read page by page as the
+person scrolls up. What the core holds is in memory only; it is never inferred, and a client that
+comes back asks the daemon again.
 
 ## Identity
 

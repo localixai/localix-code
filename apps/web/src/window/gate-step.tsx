@@ -13,11 +13,15 @@ type Of<A extends GateView['at']> = Extract<GateView, { at: A }>
 
 /** Each place the host's gate stands, as the step the screen draws; open draws none. */
 const STAGES: {
-  readonly [A in GateView['at']]: (view: Of<A>, gate: AccountGate) => GateStage | null
+  readonly [A in GateView['at']]: (
+    view: Of<A>,
+    gate: AccountGate,
+    later: (() => void) | undefined,
+  ) => GateStage | null
 } = {
-  sign_in: (view, gate) => ({
+  sign_in: (view, gate, later) => ({
     kind: 'sign-in',
-    signIn: { ways: view.ways, start: (way) => void gate.start(way) },
+    signIn: { ways: view.ways, start: (way) => void gate.start(way), later },
     refused: view.refused,
   }),
   // Waiting for the person's own browser, the page still here: it goes on by itself, or shows
@@ -38,8 +42,17 @@ const STAGES: {
   open: () => null,
 }
 
-export function GateStep(props: { readonly view: GateView; readonly gate: AccountGate }) {
-  const stageOf = STAGES[props.view.at] as (view: GateView, gate: AccountGate) => GateStage | null
-  const stage = stageOf(props.view, props.gate)
+export function GateStep(props: {
+  readonly view: GateView
+  readonly gate: AccountGate
+  /** Puts the sign-in off, where the host's window has machines of its own (TERM-162). */
+  readonly later?: (() => void) | undefined
+}) {
+  const stageOf = STAGES[props.view.at] as (
+    view: GateView,
+    gate: AccountGate,
+    later: (() => void) | undefined,
+  ) => GateStage | null
+  const stage = stageOf(props.view, props.gate, props.later)
   return stage === null ? null : <GateScreen stage={stage} />
 }

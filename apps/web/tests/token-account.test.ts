@@ -1,13 +1,16 @@
 /**
  * The token-holding account port (`token-account.ts`): an authentication socket end triggers a
  * single-flight token refresh and notifies hosts via `refreshed`, non-auth/quiet closes do not,
- * and `refreshIfStale` refreshes only when the token's scheduled refresh moment has passed.
+ * and `refreshIfStale` refreshes only when the token's scheduled refresh moment has passed. While
+ * a socket is open its deadline at the relay is kept: a minute before the token it was opened with
+ * ends, the relay is asked to move it, with a fresh token.
  */
 import { expect, test } from 'bun:test'
 
 import type { SignedIn } from '../src/host/account-port.ts'
 import type { ComputersOf } from '../src/host/token-account.ts'
 import { tokenWay } from '../src/host/token-account.ts'
+import { claimsOf } from '../src/host/tokens.ts'
 import { fakeIssuer, issuerDeps, memoryStore } from './support/issuer.ts'
 
 const ORIGIN = 'http://127.0.0.1:5312'
@@ -16,15 +19,16 @@ const computers: ComputersOf = {
   list: () => Promise.resolve([]),
   watch: () => Promise.resolve({ computers: [], revision: null }),
   forget: () => Promise.resolve('removed'),
+  renew: () => Promise.resolve(0),
 }
 
-async function signedIn() {
+async function signedIn(of: ComputersOf = computers) {
   const issuer = fakeIssuer()
   const store = memoryStore()
   const clock: { now: number; due: { at: number; run: () => void } | null } = { now: 0, due: null }
   const heard: string[] = []
   const deps = issuerDeps(issuer, store, clock, heard)
-  const way = tokenWay(deps, ORIGIN, computers)
+  const way = tokenWay(deps, ORIGIN, of)
   const address = new URL(await way.signIn({}))
   const state = address.searchParams.get('state') ?? ''
   const session = (await way.returned(`${ORIGIN}/?code=c1&state=${state}`)) as SignedIn
@@ -75,4 +79,27 @@ test('refreshIfStale skips fresh tokens and shares a single flight with auth clo
   await flush()
   expect(s.issuer.asked.length).toBe(before + 1)
   expect(s.heard).toEqual(['refreshed'])
+})
+
+test('an open socket’s deadline is moved with a fresh token a minute before it ends', async () => {
+  const renewed: string[] = []
+  const s = await signedIn({
+    ...computers,
+    renew: (_relay, token) => (renewed.push(token), Promise.resolve(20_000)),
+  })
+  const opened = s.session.reach()
+  const token = 'token' in opened ? opened.token : ''
+  const close = s.session.opened()
+  // The keep is due a minute before the token it was opened with ends.
+  const due = (claimsOf(token)?.exp ?? 0) * 1000 - 60_000
+  expect(s.clock.due?.at).toBe(due)
+  s.clock.now = due
+  s.clock.due?.run()
+  await flush()
+  await flush()
+  expect(renewed).toHaveLength(1)
+  expect(renewed[0]).not.toBe(token)
+  // The new deadline is the next due moment.
+  expect(s.clock.due?.at).toBe(20_000_000 - 60_000)
+  close()
 })

@@ -595,32 +595,3 @@ img.lx-file-icon {
   width: calc(var(--lx-space-7) + var(--lx-space-1));
   height: calc(var(--lx-space-7) + var(--lx-space-1));
 }
-
-/* A drop the client mends by itself: the chat stays as it was, under one quiet line at its top
-   that takes no room of its own, so nothing moves when it comes and goes. */
-.lx-mending {
-  position: absolute;
-  top: var(--lx-space-3);
-  left: 50%;
-  z-index: var(--lx-z-sticky);
-  max-width: calc(100% - var(--lx-space-8));
-  margin: 0;
-  padding: var(--lx-space-1) var(--lx-space-4);
-  overflow: hidden;
-  border-radius: var(--lx-radius-3);
-  background: var(--lx-popover-bg);
-  box-shadow: var(--lx-shadow-pop);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
-  pointer-events: none;
-}
-
-/* On a phone, sit below the floating title line so the reconnecting pill never overlaps it. */
-.lx-window[data-phone] .lx-mending {
-  top: calc(var(--lx-line-band) + env(safe-area-inset-top) + var(--lx-space-2));
-}

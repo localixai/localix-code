@@ -48,14 +48,20 @@ const failed = (title: string, detail: string, retry: boolean): Plan => ({
 
 /** What an end is answered with, given how far the retries climbed and whether the network is up. */
 interface Asked {
+  /** The end came while the connection was asked to prove it is alive (`alive.ts`): a person is
+   *  looking, so no wait is drawn; only what the relay asked for is kept. */
+  readonly doubted?: boolean
   readonly attempts: number
   readonly ended: Ended
   readonly online: boolean
   readonly detail: string
 }
 
-const retried = ({ attempts, ended, online }: Asked): Plan =>
-  online ? { kind: 'after', wait: remoteWait(attempts, ended) } : { kind: 'on_network' }
+const retried = ({ attempts, ended, online, doubted }: Asked): Plan => {
+  if (!online) return { kind: 'on_network' }
+  const wait = doubted ? (ended.retryAfter ?? 0) * 1000 : remoteWait(attempts, ended)
+  return { kind: 'after', wait }
+}
 
 /** Each end's plan, and what the person is told of one not tried again by itself. */
 const PLANS: { readonly [K in EndKind]: (asked: Asked) => Plan } = {

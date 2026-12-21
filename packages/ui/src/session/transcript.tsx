@@ -1,11 +1,12 @@
 /**
  * The conversation of one session: its rows in a scroller that follows the end while the agent
- * writes (`use-follow.ts`), "Load earlier messages" at the top while older history can be read
- * (and by itself when the top scrolls into view), "Jump to latest" when the person reads above,
+ * writes (`use-follow.ts`), older history read in by itself with no button or words while the rows
+ * do not fill the screen or the top comes near (`older-history.ts`), "Jump to latest" when the person reads above,
  * and the turn's line at the foot. Rows that arrive after the screen opened rise in; rows that
- * were there, or came with the history's replay, do not. A finished turn that changed files ends
- * with its summary (`turn-summary.tsx`), and the last one with its footer (`turn-footer.tsx`:
- * the harness, when it ended, its tokens). Only the newest rows are in the page
+ * were there, or came with the chat's page of history, do not. A finished turn that changed
+ * files ends with its summary (`turn-summary.tsx`), and the last one with its footer (`turn-footer.tsx`:
+ * the harness, when it ended, its tokens). The rows stand at the foot of the screen, over the
+ * composer, while they do not fill it, so older history read in above never moves the newest. Only the newest rows are in the page
  * (`row-window.ts`), more as the person reads up, and a streamed word builds again only the rows
  * from the one it falls in (`rows-memo.ts`), so a long session stays fast. A chain's line unfolds its
  * steps where it stands (`activity/`). Only the session's own items are here; an opened
@@ -37,9 +38,12 @@ import { TurnFooter } from './turn-footer.tsx'
 import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
 import { useFollow } from './use-follow.ts'
+import { fillsScreen, wantsOlder } from './older-history.ts'
 import { useRowWindow } from './row-window.ts'
+import { settleIds } from './settled-ids.ts'
 
-/** Ids present when the screen opened or committed by a replay: they do not rise in. */
+/** Ids present when the screen opened, come with the chat's page or read in above: they do not
+ *  rise in (`settled-ids.ts`). */
 function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
   const settled = useRef<{ id: string; open: OpenState; ids: Set<ItemId> } | null>(null)
   if (settled.current?.id !== session.id) {
@@ -49,8 +53,8 @@ function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
       ids: new Set(session.items.map((item) => item.id)),
     }
   }
-  const replaying = session.open !== 'live' || settled.current.open !== 'live'
-  if (replaying) for (const item of session.items) settled.current.ids.add(item.id)
+  const opening = session.open !== 'live' || settled.current.open !== 'live'
+  settleIds(settled.current.ids, session.items, opening)
   settled.current.open = session.open
   return settled.current.ids
 }
@@ -107,56 +111,48 @@ export function emptyFace(
   }
 }
 
-/** Minimum overflow (px) before scrolling up auto-prefetches older history. */
-const PREFETCH_OVERFLOW = 48
-
 function Older(props: {
   readonly session: SessionView
   readonly alone: boolean
   readonly scroller: RefObject<HTMLDivElement | null>
-  readonly pinned: boolean
   /** Older rows kept out of the page: shown first, before history is asked of the daemon. */
   readonly hidden: number
   readonly grow: () => void
+  /** How many rows are shown: a new count may leave the screen still not full. */
+  readonly count: number
 }) {
-  const { session, alone, scroller, pinned, hidden, grow } = props
+  const { session, alone, scroller, hidden, grow, count } = props
   const scope = useSessionScope()
   const sentinel = useRef<HTMLDivElement>(null)
   const local = hidden > 0
   const more = local || session.history === 'more'
   const latest = useRef(() => undefined as void)
   latest.current = local ? grow : () => scope.post({ type: 'history.older', session: scope.id })
+  // Rows that do not fill the screen: ask again after each answer until they do or none are left.
+  useEffect(() => {
+    const root = scroller.current
+    if (root && wantsOlder({ more, fills: fillsScreen(root), nearTop: false })) latest.current()
+  }, [more, hidden, count, scroller])
+  // A full screen: ask as the top comes within half a screen or so.
   useEffect(() => {
     const node = sentinel.current
     const root = scroller.current
-    if (!node || !root || !more || pinned) return undefined
+    if (!node || !root || !more) return undefined
     const observer = new IntersectionObserver(
       (entries) => {
-        if (
-          entries.some((entry) => entry.isIntersecting) &&
-          root.scrollHeight > root.clientHeight + PREFETCH_OVERFLOW
-        ) {
-          latest.current()
-        }
+        const nearTop = entries.some((entry) => entry.isIntersecting)
+        if (wantsOlder({ more, fills: fillsScreen(root), nearTop })) latest.current()
       },
       { root, rootMargin: '500px 0px 0px 0px' },
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [more, pinned, scroller, hidden])
+  }, [more, scroller, hidden])
   if (!local && session.history === 'complete') return null
-  const loading = <ShimmerText>Loading earlier messages</ShimmerText>
+  // Only an empty chat waits in words; above rows the older ones arrive with none.
   return (
     <div ref={sentinel} className="lx-older" data-alone={alone ? '' : undefined}>
-      {more ? (
-        <button type="button" className="lx-link-button" onClick={() => latest.current()}>
-          Load earlier messages
-        </button>
-      ) : alone ? (
-        loading
-      ) : (
-        <span className="lx-older-wait">{loading}</span>
-      )}
+      {alone ? <ShimmerText>Loading earlier messages</ShimmerText> : null}
     </div>
   )
 }
@@ -220,9 +216,9 @@ export function Transcript(props: {
               session={session}
               alone={face.alone}
               scroller={scroller}
-              pinned={follow.pinned}
               hidden={shown.hidden}
               grow={shown.grow}
+              count={rows.length}
             />
             {face.ask ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
             {rows.map((row) => (

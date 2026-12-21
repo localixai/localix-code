@@ -47,16 +47,16 @@ describe('before the hold', () => {
 const hold = () => held(pressAt(at), true)
 
 describe('a row that drags', () => {
-  test('held, it lifts and is felt; nothing opens yet', () => {
+  test('held, it lifts, is felt and its actions open, the finger still down', () => {
     expect(hold().act).toBe('hold')
     expect(keepsFinger(hold().press)).toBe(true)
   })
 
-  test('lifted where it was held, its actions open', () => {
-    expect(lifted(hold().press).act).toBe('actions')
+  test('lifted where it was held, nothing more opens: the lift is only swallowed', () => {
+    expect(lifted(hold().press).act).toBe('lift')
   })
 
-  test('moved on past the drift, it becomes a drag, and the lift drops it', () => {
+  test('moved on past the drift, its actions shut and it drags; the lift drops it', () => {
     const drag = moved(hold().press, away)
     expect(drag.act).toBe('drag')
     expect(keepsFinger(drag.press)).toBe(true)

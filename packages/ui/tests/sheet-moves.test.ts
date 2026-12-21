@@ -14,15 +14,23 @@ import {
   RISE_PX,
   risesPast,
   risingHeight,
+  screens,
   shutsAt,
   stopHeight,
 } from '../src/lib/sheet-moves.ts'
-import { sheetTakesDrag } from '../src/lib/sheet-owner.ts'
+import { holdsMore, sheetTakesDrag } from '../src/lib/sheet-owner.ts'
 
 describe('stops', () => {
   test('a half sheet stands at its share of the screen, a whole one at all of it', () => {
-    expect(stopHeight(0.55, false)).toBe('55dvh')
-    expect(stopHeight(0.55, true)).toBe('100dvh')
+    expect(stopHeight(screens(0.55), false)).toBe('55dvh')
+    expect(stopHeight(screens(0.55), true)).toBe('100dvh')
+    expect(screens(0.123_45)).toBe('12.35dvh')
+  })
+
+  test('a sheet with no stops stands at the height it was measured at, a whole one at all', () => {
+    expect(stopHeight('312px', false)).toBe('312px')
+    expect(stopHeight('312px', true)).toBe('100dvh')
+    expect(risingHeight('312px', 80)).toBe('min(100dvh, calc(312px + 80px))')
   })
 
   test('a swipe up past the rise makes it whole; a short one leaves it', () => {
@@ -38,8 +46,8 @@ describe('stops', () => {
   })
 
   test('a rising sheet follows the finger up, never down, to the top at most', () => {
-    expect(risingHeight(0.55, 120)).toBe('min(100dvh, calc(55dvh + 120px))')
-    expect(risingHeight(0.55, -40)).toBe('min(100dvh, calc(55dvh + 0px))')
+    expect(risingHeight('55dvh', 120)).toBe('min(100dvh, calc(55dvh + 120px))')
+    expect(risingHeight('55dvh', -40)).toBe('min(100dvh, calc(55dvh + 0px))')
     expect(risesPast(RISE_PX + 1)).toBe(true)
     expect(risesPast(RISE_PX)).toBe(false)
   })
@@ -77,7 +85,12 @@ const page = () => {
   document.body.innerHTML =
     '<div id="sheet" data-can-rise=""><div id="list"><p id="row">a</p></div><input id="field" data-vaul-no-drag=""></div>'
   const get = (id: string) => document.getElementById(id) as unknown as Element
-  return { sheet: get('sheet'), list: get('list'), row: get('row'), field: get('field') }
+  return {
+    sheet: get('sheet'),
+    list: get('list'),
+    row: get('row'),
+    field: get('field'),
+  }
 }
 
 describe('who owns a drag', () => {
@@ -103,5 +116,48 @@ describe('who owns a drag', () => {
     const { sheet, row, field } = page()
     expect(sheetTakesDrag({ target: row, sheet, dx: 30, dy: 10 })).toBe(false)
     expect(sheetTakesDrag({ target: field, sheet, dx: 0, dy: 30 })).toBe(false)
+  })
+})
+
+/** A sheet holding one list that scrolls (or not) and shows part of its height. */
+const sheetWith = (scrolls: { overflowY: string; scrollHeight: number; clientHeight: number }) => {
+  const document = new Window().document
+  const sheet = document.createElement('div')
+  const list = document.createElement('div')
+  list.style.overflowY = scrolls.overflowY
+  Object.defineProperty(list, 'scrollHeight', {
+    value: scrolls.scrollHeight,
+  })
+  Object.defineProperty(list, 'clientHeight', {
+    value: scrolls.clientHeight,
+  })
+  sheet.append(list)
+  document.body.append(sheet)
+  return sheet as unknown as Element
+}
+
+describe('a sheet that holds more than it shows', () => {
+  test('a list cut short inside it lets the sheet rise', () => {
+    expect(holdsMore(sheetWith({ overflowY: 'auto', scrollHeight: 900, clientHeight: 400 }))).toBe(
+      true,
+    )
+  })
+
+  test('a sheet that shows all it holds stays at its height', () => {
+    expect(holdsMore(sheetWith({ overflowY: 'auto', scrollHeight: 400, clientHeight: 400 }))).toBe(
+      false,
+    )
+    expect(
+      holdsMore(
+        sheetWith({
+          overflowY: 'visible',
+          scrollHeight: 900,
+          clientHeight: 400,
+        }),
+      ),
+    ).toBe(false)
+    expect(holdsMore(sheetWith({ overflowY: 'auto', scrollHeight: 404, clientHeight: 400 }))).toBe(
+      false,
+    )
   })
 })

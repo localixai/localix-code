@@ -138,10 +138,11 @@ describe('a watched project of several repositories, at a change', () => {
     fire(['api/src'])
     await readers()
     const statuses = asked.filter(([method]) => method === '_ai.localix/git/status')
-    // The repository the file is in and the project's own, each once for the plain status (the
-    // Git view asks its own, with counts, of the one it shows).
-    const plain = statuses.filter(([, params]) => params['counts'] !== true)
-    const roots = plain.map(([, params]) => String(params['root']))
+    // The repository the file is in and the project's own, each once: every reader asks the
+    // status alike (with its lines counted), so the Git view's read of the one it shows is the
+    // same call as the status bar's.
+    expect(statuses.every(([, params]) => params['counts'] === true)).toBe(true)
+    const roots = statuses.map(([, params]) => String(params['root']))
     expect(roots.toSorted((a, b) => a.localeCompare(b))).toEqual([ROOT, `${ROOT}/api`])
     expect(asked.filter(([method]) => method === '_ai.localix/git/repositories')).toEqual([])
     stop()

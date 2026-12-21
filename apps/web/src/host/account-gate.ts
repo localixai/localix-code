@@ -172,19 +172,39 @@ export class AccountGate {
   private inLog: (opened: Opened) => void = () => undefined
   /** Stops listening for the page's wake; set while stopped out of reach. */
   private asleep: (() => void) | null = null
-  /** Signed in and the machines listed: the window is made from this. */
-  readonly ready: Promise<Opened>
-  /** This device is in the account's log too, or no computer asks it: what a connection to a
-   *  computer that admits by the log waits for, since it talks only to the devices its log holds. */
-  readonly joined: Promise<Opened>
+  private waits: { readonly ready: Promise<Opened>; readonly joined: Promise<Opened> }
+  /** Whether this session's waits were answered: signing out then gives the next session new
+   *  ones, while waits nobody answered yet are kept for whoever already waits on them. */
+  private answered = false
 
   constructor(private readonly deps: GateDeps) {
-    this.ready = new Promise((done) => {
-      this.opened = done
+    this.waits = this.newWaits()
+  }
+
+  /** Signed in and the machines listed: the window is made from this. Signed out and in again,
+   *  the new session's, never the first. */
+  get ready(): Promise<Opened> {
+    return this.waits.ready
+  }
+
+  /** This device is in the account's log too, or no computer asks it: what a connection to a
+   *  computer that admits by the log waits for, since it talks only to the devices its log holds. */
+  get joined(): Promise<Opened> {
+    return this.waits.joined
+  }
+
+  /** Waits for the next session, answered by `opened` and `inLog`. */
+  private newWaits() {
+    const ready = new Promise<Opened>((done) => {
+      this.opened = (opened) => {
+        this.answered = true
+        done(opened)
+      }
     })
-    this.joined = new Promise((done) => {
+    const joined = new Promise<Opened>((done) => {
       this.inLog = done
     })
+    return { ready, joined }
   }
 
   /** Where the gate stands now. */
@@ -247,6 +267,10 @@ export class AccountGate {
   signedOut(why: string | null = null): void {
     this.session = null
     this.lastOpened = null
+    if (this.answered) {
+      this.answered = false
+      this.waits = this.newWaits()
+    }
     this.show({ at: 'sign_in', ways: this.deps.account.ways, refused: why })
   }
 

@@ -66,6 +66,7 @@ function bearerWay(machines: Machines): Way {
         // An old relay's answer: the list, with no revision to hold it at.
         watch: async () => ({ computers: await machines(), revision: null }),
         forget: () => Promise.resolve('removed'),
+        renew: () => Promise.resolve(0),
       }),
     back: (went) => `${ORIGIN}/?code=c1&state=${stateOf(went)}`,
     forged: `${ORIGIN}/?code=c1&state=not-this-one`,

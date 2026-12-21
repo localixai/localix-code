@@ -8,7 +8,8 @@
  * the join's dialog (`join-step.tsx`). A host whose window reaches its own machine with no relay
  * (the Mac, over its daemon's socket) is made as soon as the person is signed in (`signedIn`); its
  * joining is let in, as every device's is, by a person typing its code. Signing out brings the
- * ways in back.
+ * ways in back. A host whose window has machines of its own offers Not Now, and its window opens
+ * without the account until the person asks for it (`sign-in-later.tsx`, TERM-162).
  */
 import { admitsByLog } from '@localix-code/contracts'
 import { AccountGate as GateScreen, WindowSkeleton } from '@localix-code/ui'
@@ -19,6 +20,8 @@ import type { GateView, Opened } from '../src/host/account-gate.ts'
 import type { WindowPlace } from '../src/host/kept-place.ts'
 import { keptPlace } from '../src/host/kept-place.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
+import type { Later } from './sign-in-later.tsx'
+import { Awaited, usePutOff } from './sign-in-later.tsx'
 import { firstFrame, signedIn } from '../src/window/first-frame.ts'
 import { GateStep } from '../src/window/gate-step.tsx'
 import { JoinStep } from '../src/window/join-step.tsx'
@@ -78,8 +81,12 @@ export function SignInFirst(props: {
   readonly signedIn?: () => Promise<ReactNode>
   /** What this device is, in words: `this browser`, `this Mac`, `this phone`. */
   readonly self: string
+  /** Where the host's window has machines of its own (the Mac, the phone): the kept choice to put
+   *  the sign-in off, and that window without the account (TERM-162). */
+  readonly later?: Later
 }) {
   const { account } = props
+  const putOffNow = usePutOff(account, props.later)
   const view = useSyncExternalStore(account.subscribe, () => account.gate.view())
   const opened = useSyncExternalStore(account.subscribe, account.opened)
   const made = useMade(props, view, opened)
@@ -91,6 +98,8 @@ export function SignInFirst(props: {
   useEffect(() => {
     if (frame === 'ways') setWaysShown(true)
   }, [frame])
+  if (putOffNow.off && props.later)
+    return <Awaited make={props.later.window} failed={() => <WindowFailed account={account} />} />
   if (frame === 'skeleton') return <WindowSkeleton at={kept} {...sideOf(kept)} />
   if (frame === 'window' && made !== null && 'window' in made)
     return (
@@ -108,22 +117,33 @@ export function SignInFirst(props: {
         />
       </>
     )
+  if (frame === 'window') return <WindowFailed account={account} />
   return (
     <div className="lx-ground lx-viewport">
       <div data-window-drag="" aria-hidden="true" />
-      {frame === 'window' ? (
-        <GateScreen
-          stage={{
-            kind: 'stopped',
-            why: 'This window could not open. Try again.',
-            retry: () => location.reload(),
-            signOut: () => void account.signOut(),
-          }}
-        />
-      ) : (
-        // The ways in while the account is asked behind them, or the gate's own step.
-        <GateStep view={frame === 'ways' ? waysOf(view, account) : view} gate={account.gate} />
-      )}
+      {/* The ways in while the account is asked behind them, or the gate's own step. */}
+      <GateStep
+        view={frame === 'ways' ? waysOf(view, account) : view}
+        gate={account.gate}
+        later={putOffNow.choose}
+      />
+    </div>
+  )
+}
+
+/** The host's window could not be made: why, with Try Again and Sign Out. */
+function WindowFailed({ account }: { readonly account: PageAccount }) {
+  return (
+    <div className="lx-ground lx-viewport">
+      <div data-window-drag="" aria-hidden="true" />
+      <GateScreen
+        stage={{
+          kind: 'stopped',
+          why: 'This window could not open. Try again.',
+          retry: () => location.reload(),
+          signOut: () => void account.signOut(),
+        }}
+      />
     </div>
   )
 }

@@ -5,12 +5,14 @@
  * shows this chat: `69% context used` over `176K / 256K tokens`, the last turn and this chat's
  * totals, and `Compact Now` when the agent offers that command. Pressed, it opens the usage
  * panel, every agent's plan windows; drawn alone (no panels), a press keeps the card open.
+ * Under a finger a tap opens the card as the ui's bottom sheet, Plan Usage a row in it.
  * Escape or a press outside closes the card.
  */
 import type { UsageView } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'
 import { memo, useCallback, useRef, useState } from 'react'
 
+import { Drawer } from '../controls/drawer.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
 import { useCoarse } from '../lib/screen.ts'
@@ -112,9 +114,16 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
       >
         <Ring share={share ?? 0} />
       </button>
-      <Popover open={card.open} close={card.close} anchor={root} side="top" align="end">
-        <UsageCard usage={usage} share={share} compact={onCompact} openPlans={onPlans} />
-      </Popover>
+      {finger ? (
+        // Under a finger the card is the ui's one bottom sheet, its words the phone's roles.
+        <Drawer open={card.open} close={card.close} title="Usage" fit className="lx-usage-sheet">
+          <UsageCard usage={usage} share={share} compact={onCompact} openPlans={onPlans} />
+        </Drawer>
+      ) : (
+        <Popover open={card.open} close={card.close} anchor={root} side="top" align="end">
+          <UsageCard usage={usage} share={share} compact={onCompact} openPlans={onPlans} />
+        </Popover>
+      )}
     </div>
   )
 })

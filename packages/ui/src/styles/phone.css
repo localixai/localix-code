@@ -48,11 +48,6 @@
   color: var(--lx-fg);
 }
 
-.lx-line-button[aria-expanded='true'] {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
-}
-
 .lx-line-button:focus-visible {
   outline: var(--lx-space-0) solid var(--lx-focus);
   outline-offset: calc(-1 * var(--lx-space-0));
@@ -172,16 +167,18 @@ button.lx-line-title {
   inset: 0 0 calc(-1 * var(--lx-space-4)) 0;
   z-index: var(--lx-z-base);
   pointer-events: none;
+  /* Solid behind the buttons, so the chat's words never read through them, then a short fade. */
   background: linear-gradient(
     to bottom,
     var(--lx-ground) 0%,
-    color-mix(in srgb, var(--lx-ground) 84%, transparent) 58%,
+    var(--lx-ground) 72%,
+    color-mix(in srgb, var(--lx-ground) 70%, transparent) 86%,
     transparent 100%
   );
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(to bottom, var(--lx-fg) 68%, transparent 100%);
-  mask-image: linear-gradient(to bottom, var(--lx-fg) 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, var(--lx-fg) 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--lx-fg) 80%, transparent 100%);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -228,7 +225,7 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 
 /* The composer on a phone, as the phone's app drew it: its foot's controls a finger's 44px, their
    glyphs 18 (`--lx-glyph`; a chooser's chevron 12, Send's arrow its own), the chips' words the
-   small text and Send a round 40px button (the token sheet's `--lx-chip-*`, `--lx-send-*`). */
+   small text and Send a round 32 (the token sheet's `--lx-chip-*`, `--lx-send-*`). */
 .lx-window[data-phone] .lx-composer-foot {
   --lx-glyph: calc(var(--lx-space-5) + var(--lx-space-0));
   gap: var(--lx-space-1);
@@ -251,8 +248,17 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   --lx-glyph: var(--lx-space-4);
 }
 
+.lx-window[data-phone] .lx-composer-foot .lx-send {
+  /* Centred in a finger's 44 slot as the + is in its own, so the two ends of the foot mirror. */
+  margin-inline: calc((var(--lx-touch) - var(--lx-send-size)) / 2);
+}
+
 .lx-window[data-phone] .lx-composer-foot .lx-send .lx-icon {
-  --lx-glyph: initial;
+  --lx-glyph: var(--lx-send-glyph);
+}
+
+.lx-window[data-phone] .lx-composer-foot .lx-send-stop .lx-icon {
+  --lx-glyph: calc(var(--lx-send-glyph) - var(--lx-space-0));
 }
 
 .lx-window[data-phone] .lx-window-page {
@@ -323,7 +329,7 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 }
 
 .lx-drawer .lx-menu-panel {
-  max-height: 70dvh;
+  max-height: var(--lx-sheet-first, 70dvh);
   padding: var(--lx-space-2) var(--lx-space-3) calc(var(--lx-space-4) + env(safe-area-inset-bottom));
 }
 
@@ -371,8 +377,9 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 }
 
 .lx-drawer[data-vaul-drawer] .lx-list-divider {
-  margin: var(--lx-space-2) var(--lx-space-4);
-  background: var(--lx-line-soft);
+  /* A finger's sheet parts its groups by room, not a line (fewer borders, one level). */
+  margin: var(--lx-space-1) var(--lx-space-4);
+  background: transparent;
 }
 
 .lx-drawer[data-vaul-drawer]
@@ -457,8 +464,38 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   border-right: 0;
 }
 
+/* A page over the chat lies on it, the chat drawn under it, so a swipe or Back that slides the
+   page off shows the chat at once (`lib/page-back.ts`). */
+.lx-window[data-phone] .lx-work-row > .lx-layer-main {
+  position: absolute;
+  inset: 0;
+}
+
+/* A section stands on the list in one place, opaque: the list is kept drawn under it, out of
+   sight, and shows while a swipe slides the section off it (`data-peek`). */
+.lx-window[data-phone] .lx-settings > :is(.lx-settings-nav, .lx-settings-page) {
+  grid-area: 1 / 1;
+}
+
+.lx-window[data-phone] .lx-settings[data-open] > .lx-settings-page {
+  position: relative;
+  z-index: var(--lx-z-sticky);
+  background: var(--lx-ground);
+}
+
+.lx-window[data-phone] .lx-settings {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.lx-window[data-phone] .lx-settings[data-open] > .lx-settings-nav {
+  display: flex;
+}
+
+.lx-window[data-phone] .lx-settings[data-open]:not([data-peek]) > .lx-settings-nav {
+  visibility: hidden;
+}
+
 .lx-window[data-phone] .lx-settings:not([data-open]) .lx-settings-page,
-.lx-window[data-phone] .lx-settings[data-open] .lx-settings-nav,
 .lx-window[data-phone] .lx-settings .lx-settings-here {
   display: none;
 }

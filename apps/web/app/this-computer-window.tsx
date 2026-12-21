@@ -15,18 +15,15 @@
  */
 import type { PageClient } from '@localix-code/runtime'
 import type { AppSettings } from '@localix-code/ui'
-import type { Scope } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
-import type { Machines } from '../src/host/machines.ts'
-import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf } from '../src/host/platform/index.ts'
-import type { Platform, ThisMachine, Transport } from '../src/host/platform/port.ts'
-import type { Listed, MachineSource } from '../src/host/machine-list.ts'
+import type { Platform } from '../src/host/platform/port.ts'
+import type { Listed } from '../src/host/machine-list.ts'
 import { carriedOf, windowOf } from '../src/host/window-place.ts'
 import type { OwnedAppSettings } from './app-settings.ts'
 import { appSettings } from './app-settings.ts'
@@ -38,6 +35,10 @@ import {
 } from './this-computer-hooks.ts'
 import type { Own } from './this-computer-list.tsx'
 import { ThisComputerApp, daemonOthers, THIS } from './this-computer-list.tsx'
+import type { Named, ThisSide, WebSide } from './this-computer-side.ts'
+import { browseFor, connectOf, hubOf, pageDeps } from './this-computer-side.ts'
+
+export type { ThisSide, WebSide }
 
 /** What the app adds to Settings where the shell takes its updates; none where it takes none. */
 function shellSettings(platform: Platform): Promise<OwnedAppSettings | null> {
@@ -46,63 +47,7 @@ function shellSettings(platform: Platform): Promise<OwnedAppSettings | null> {
   return appSettings({ shell: updates, browse: browseOf(platform), haptics: false })
 }
 
-/** How the window names the computer: the app's `This Mac`, a browser's `This Computer`; and
- *  how a page that paired with it forgets it, where it can. */
-interface Named {
-  readonly name: string
-  readonly detail: string
-  readonly forget?: () => Promise<void>
-  /** What this device is called on the machine's devices list. */
-  readonly self: string
-}
-
 const MAC: Named = { name: 'This Mac', detail: 'localixd on this Mac', self: 'This Mac' }
-
-/**
- * What a browser adds (`this-computer.tsx`): its own Localix Account, the side's and Machines',
- * in place of the machine's; the account's machines listed after this computer; and the way to
- * each of them through the relay.
- */
-export interface WebSide {
-  readonly account: PageAccount
-  readonly others: MachineSource
-  /** A new connection to the account's machine `id` at each call. */
-  readonly reach: (id: string) => () => Promise<Transport>
-  /** Signed out on a machine of the account: the page leaves it. */
-  readonly left: () => void
-  /** The page's machines, which hear the network and, under `scope`, the account's tokens. */
-  readonly machines: Machines
-  readonly scope: Scope
-  /** Brings this browser's request to be let in back on screen (`MachinesSlot.join`). */
-  readonly join: () => void
-  /** Takes a computer off the account's list (`MachinesSlot.remove`). */
-  readonly remove: (id: string) => Promise<'removed' | 'linked'>
-}
-
-/** How the window reaches the machine it shows. */
-function connectOf(
-  machine: ThisMachine | null,
-  id: string,
-  web: WebSide | null,
-): () => Promise<Transport> {
-  if (machine !== null && id === THIS) return machine.connect
-  if (web !== null) return web.reach(id)
-  const other = machine?.other ?? null
-  if (machine === null || other === null) throw new Error('no way to this machine')
-  return () => other(id)
-}
-
-/** Which computer a window is of, and what its page adds. */
-export interface ThisSide {
-  /** This computer's own localixd; none where the page has not paired with it (a browser). */
-  readonly machine: ThisMachine | null
-  readonly named?: Named
-  readonly web?: WebSide
-  /** The account the app signed in to itself (the Mac's), whose account its localixd follows. */
-  readonly signed?: PageAccount
-  /** Desktop-host machines hub so local windows hear wake/network events like browser windows. */
-  readonly machines?: Machines
-}
 
 /** This computer first where it is here, then the account's other machines: a browser's as its
  *  account lists them, the Mac's as its localixd does. */
@@ -132,19 +77,6 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
 const probesOf = (platform: Platform) =>
   platform.pageProbes === null ? {} : { probes: platform.pageProbes }
 
-const pageDeps = (side: ThisSide) => {
-  if (side.web) {
-    return {
-      acts: side.web.account,
-      shown: side.web.account,
-      hub: { machines: side.web.machines, scope: side.web.scope },
-    }
-  }
-  return side.machines
-    ? { acts: null, hub: { machines: side.machines, scope: null } }
-    : { acts: null }
-}
-
 const webActs = (web: WebSide | undefined) => (web ? { join: web.join, remove: web.remove } : {})
 
 const enrollKeyOf = (request: PageClient['request']) => () =>
@@ -167,6 +99,7 @@ function buildComputerAppProps(args: {
   readonly built: ReturnType<typeof machineWindow>
   readonly over: ReactNode | null
   readonly refresh: (() => Promise<void>) | undefined
+  readonly browse: ReturnType<typeof browseFor>
 }) {
   const { platform, side, named, app, own, others, shown, folder, closed, built, over, refresh } =
     args
@@ -187,6 +120,7 @@ function buildComputerAppProps(args: {
     closeProject: () => args.openProject(''),
     request: host.request,
     openProject: args.openProject,
+    browse: args.browse,
     ...platformParts(platform, shown.id === THIS, app),
     ...(over === null ? {} : { over }),
   }
@@ -226,11 +160,7 @@ function acquireComputer(
     kept: located.kept,
     closed: located.closed,
   }
-  const hub = side.web
-    ? { machines: side.web.machines, scope: side.web.scope }
-    : side.machines
-      ? { machines: side.machines, scope: null }
-      : undefined
+  const hub = hubOf(side)
   return pool.acquire({
     at: where,
     route: located.route,
@@ -321,6 +251,7 @@ function LiveComputerWindow(props: {
     built,
     over,
     refresh,
+    browse: browseFor(pool, side, list, located.openOn),
   })
   return <ThisComputerApp parts={parts} own={mine} />
 }

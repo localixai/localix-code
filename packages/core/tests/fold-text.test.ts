@@ -6,12 +6,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import { Driver, SID } from './support/driver.ts'
-import { REPLAY_COMPLETE, update } from './support/fixtures.ts'
+import { pageResult, update } from './support/fixtures.ts'
 
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAY_COMPLETE)
+  driver.answer('session/resume', pageResult([]))
   return driver
 }
 
@@ -86,5 +86,34 @@ describe('fold text', () => {
     driver.line(chunk('agent_thought_chunk', 'm4', ' Late tail.'))
     const thought = driver.view.open[SID]?.items.find((item) => item.kind === 'thought')
     expect(thought && 'markdown' in thought ? thought.markdown : null).toBe('First thought.')
+  })
+})
+
+/** A message said with no content: a harness's replay says each so, its text in chunks after. */
+const announced = (kind: 'agent_message' | 'agent_thought', id: string) =>
+  update({ sessionUpdate: kind, messageId: id, content: [] })
+
+describe('a message announced empty', () => {
+  test('takes the chunks that follow it, live and in a page', () => {
+    const live = opened()
+    live.line(announced('agent_message', 'm5'))
+    live.line(chunk('agent_message_chunk', 'm5', 'Hel'))
+    live.line(chunk('agent_message_chunk', 'm5', 'lo.'))
+    expect(live.view.open[SID]?.items).toMatchObject([{ kind: 'text', markdown: 'Hello.' }])
+    const paged = new Driver().ready()
+    paged.intent({ type: 'session.open', id: SID })
+    paged.answer(
+      'session/resume',
+      pageResult([
+        announced('agent_thought', 'm6'),
+        chunk('agent_thought_chunk', 'm6', 'Looking.'),
+        announced('agent_message', 'm6'),
+        chunk('agent_message_chunk', 'm6', 'Done.'),
+      ]),
+    )
+    expect(paged.view.open[SID]?.items).toMatchObject([
+      { kind: 'thought', markdown: 'Looking.', streaming: false },
+      { kind: 'text', markdown: 'Done.', streaming: false },
+    ])
   })
 })

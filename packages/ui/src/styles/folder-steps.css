@@ -1,0 +1,40 @@
+/* The steps of a folder's path (`workspace/folder-steps.tsx`), one row that scrolls sideways in
+   every folder browser: Open Folder…'s dialog and the phone drawer's folders. The folder it
+   stands in is in the text's colour, the steps above it soft, each a press that climbs there. */
+.lx-walk-steps {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.lx-walk-step {
+  flex: none;
+  min-height: var(--lx-control-md);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: none;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-md);
+}
+.lx-walk-step:nth-child(n + 2):not([data-after-root])::before {
+  content: '/';
+  color: var(--lx-fg-faint);
+  margin-right: var(--lx-space-2);
+}
+.lx-walk-step[aria-current] {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+/* The row scrolls sideways, so it clips what stands outside a step: the keyboard's ring is drawn
+   inside the step, whole, never cut to two bars at its sides. */
+.lx-walk-step:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .lx-walk-step:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}

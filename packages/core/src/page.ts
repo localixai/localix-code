@@ -1,0 +1,130 @@
+/**
+ * A chat's history as one page in the `session/resume` answer (`replayFrom` `_ai.localix/page`,
+ * TERM-161): the newest turns, or what came after the cursor this core folded last. The page is
+ * folded in a copy of the chat, through the same handler as a live update, and the chat is shown
+ * from it in one `session.open`: it opens whole, at its end, and never fills in under the
+ * person's eyes. Every update after the page's cursor comes after the answer as a live one, so
+ * nothing falls between the two and nothing comes twice. A page that takes the place of what the
+ * chat held (`newest`) starts from a blank chat that keeps only what the person did here.
+ */
+import type { PageMeta, ReplayFrom, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
+import type { SessionId, SessionView } from '@localix-code/contracts'
+
+import { finalize, UNDER_WAY } from './fold-turn.ts'
+import type { CoreState, Live } from './state.ts'
+import { newLive } from './state.ts'
+import type { Tx } from './tx.ts'
+import { begin, emit, liveOf, meta } from './tx.ts'
+import { refreshWork } from './work.ts'
+
+/** How many turns and bytes a chat opens with, so a long one opens fast. */
+const PAGE_TURNS = 6
+const PAGE_BYTES = 384 * 1024
+
+/** The page to ask for: after the cursor when the chat holds rows up to it, else the newest. */
+export function pageFrom(tx: Tx, id: SessionId): ReplayFrom {
+  const live = liveOf(tx, id)
+  const held = (tx.state.view.open[id]?.items.length ?? 0) > 0
+  const after = held && live?.cursor ? { after: live.cursor } : {}
+  return { type: '_ai.localix/page', turns: PAGE_TURNS, bytes: PAGE_BYTES, ...after }
+}
+
+/** Whether a page follows what the chat holds; any other word takes its place. */
+const FOLLOWS: Readonly<Record<string, boolean>> = { after: true }
+
+/** A turn the page has not said yet: it takes its state and its end from the page. */
+const UNKNOWN_TURN: SessionView['turn'] = { state: 'idle', since: null, stopReason: null }
+
+/** A chat with none of its history: what the person did here is kept, the rest comes again. */
+function blank(view: SessionView, live: Live): { view: SessionView; live: Live } {
+  return {
+    view: {
+      ...view,
+      turn: UNKNOWN_TURN,
+      items: [],
+      asks: [],
+      plan: [],
+      subagents: [],
+      background: [],
+      suggestions: [],
+    },
+    live: {
+      ...newLive(live.cwd),
+      resumed: true,
+      sent: live.sent,
+      inFlight: live.inFlight,
+      cancelled: live.cancelled,
+      rushing: live.rushing,
+      held: live.held,
+      chosenMode: live.chosenMode,
+    },
+  }
+}
+
+/** The asks of every chat but `id`: a page that starts again puts its open questions again. */
+function asksBut(state: CoreState, id: SessionId): CoreState['asks'] {
+  return Object.fromEntries(
+    Object.entries(state.asks).filter(([, ask]) => ask.session !== id),
+  ) as CoreState['asks']
+}
+
+/**
+ * Folds `page` into the chat and shows it, live, in one `session.open`; `onUpdate` is how a live
+ * `session/update` is folded, a subagent's included (`fold.ts`).
+ */
+export function foldPage(
+  tx: Tx,
+  id: SessionId,
+  page: PageMeta,
+  onUpdate: (tx: Tx, params: UpdateSessionNotification) => void,
+): void {
+  const view = tx.state.view.open[id]
+  const live = liveOf(tx, id)
+  if (!view || !live) return
+  const follows = FOLLOWS[page.from] === true
+  const start = follows ? { view, live } : blank(view, live)
+  const state = tx.state
+  const scratch = begin(
+    {
+      ...state,
+      asks: follows ? state.asks : asksBut(state, id),
+      view: { ...state.view, open: { ...state.view.open, [id]: { ...start.view, open: 'live' } } },
+      live: { ...state.live, [id]: start.live },
+    },
+    tx.now,
+  )
+  for (const update of page.updates) onUpdate(scratch, update as UpdateSessionNotification)
+  const older = page.older ?? (follows ? live.older : null)
+  const ended = liveOf(scratch, id)
+  if (ended) {
+    const at = { cursor: page.cursor, turnCursor: page.cursor, older }
+    scratch.state = { ...scratch.state, live: { ...scratch.state.live, [id]: { ...ended, ...at } } }
+  }
+  const turn = scratch.state.view.open[id]?.turn
+  if (turn && !UNDER_WAY[turn.state]) {
+    finalize(scratch, id, null)
+    // A page that never said its turn's state holds an ended turn whose end is unknown: an agent
+    // saying it is idle after the answer is no new end (`fold-turn.ts`).
+    if (turn.stopReason === null) meta(scratch, id, { turn: { ...turn, stopReason: 'end_turn' } })
+  }
+  refreshWork(scratch)
+  commit(tx, scratch, id, older ? 'more' : 'complete')
+}
+
+/** The copy's state taken over, and the chat shown from it whole. */
+function commit(tx: Tx, scratch: Tx, id: SessionId, history: SessionView['history']): void {
+  const done = scratch.state
+  tx.state = {
+    ...tx.state,
+    live: done.live,
+    asks: done.asks,
+    calls: done.calls,
+    peeks: done.peeks,
+    seq: done.seq,
+  }
+  tx.effects.push(...scratch.effects)
+  if (done.view.agents !== tx.state.view.agents)
+    emit(tx, { op: 'agents', agents: done.view.agents })
+  const shown = done.view.open[id]
+  if (shown) emit(tx, { op: 'session.open', session: { ...shown, open: 'live', history } })
+}

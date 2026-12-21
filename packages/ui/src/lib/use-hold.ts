@@ -2,11 +2,10 @@
  * A long press on a touch screen, for what a right click does under a mouse (a row's actions),
  * and the start of a finger's drag: the one long press of every row (a session, an entry of the
  * Files tree, a change in Git). Its path is `hold.ts`'s: held still for half a second, the row is
- * felt (`threshold`, the point where letting go acts) and lifts (`data-held`); lifted there, its
- * actions open (`hold`, the row's sheet); moved on, a row that drags is dragged under the finger
- * through the page's one drag (`drag/touch-drag.ts`). A row that does not drag opens its actions
- * at the hold. The click the lifted finger then makes is swallowed, so the row does not also
- * open, and the system's own long press (its context menu, its text selection) never comes. From
+ * felt (`threshold`), lifts (`data-held`) and its actions open (`hold`, the row's sheet) with the
+ * finger still down; moved on, a row that drags shuts them and is dragged under the finger
+ * through the page's one drag (`drag/touch-drag.ts`). The click the lifted finger then makes is
+ * swallowed, so the row does not also open, and the system's own long press (its context menu, its text selection) never comes. From
  * the hold the page keeps the finger from scrolling, so the drag is the row's and not the list's.
  * A mouse and a pen are left to their own right click and drag.
  */
@@ -14,6 +13,7 @@ import type { MouseEvent, PointerEvent } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { setFingerPressing, startTouchDrag, type TouchDrag } from '../drag/touch-drag.ts'
+import { shutTopSurface } from '../controls/dialog-hooks.ts'
 import { feelTouch } from './feel.ts'
 import type { HoldAct, Press, Spot, Stepped } from './hold.ts'
 import { cancelled, held, HOLD_MS, keepsFinger, lifted, moved, pressAt } from './hold.ts'
@@ -154,19 +154,24 @@ const ACTS: {
   readonly [A in HoldAct]: (live: Live, at: Spot, hold: (from: Element) => void) => void
 } = {
   none: () => undefined,
-  hold: (live) => {
-    feelTouch('threshold')
+  hold: (live, at, hold) => {
     live.row?.setAttribute('data-held', '')
-    live.swallow = true
+    ACTS.actions(live, at, hold)
   },
   actions: (live, _at, hold) => {
+    feelTouch('threshold')
     live.swallow = true
     // The row's actions may open by a click of its own (its ⋯), made before the lift's click
     // is taken.
     if (live.from) hold(live.from)
     swallowNextClick()
   },
+  // The finger lifts where it held: its click, whenever it comes, lands on the sheet risen
+  // under it, so it is taken.
+  lift: () => swallowNextClick(),
   drag: (live, at) => {
+    // The actions opened at the hold give way to the drag.
+    shutTopSurface()
     live.drag = live.from ? startTouchDrag(live.from, at) : null
   },
   drop: (live, at) => {

@@ -31,11 +31,13 @@ import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
 import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
 import { listMachines } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
+import { machineBrowse } from '../src/host/machine-browse.ts'
 import { NO_NEWER, tooOldWay, updateLocalixd } from '../src/host/phone/too-old.ts'
 import { OPENS_AT } from '../src/host/account-place.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
+import type { Sheets } from './phone-sheets.tsx'
 import { ownParts, useSheets } from './phone-sheets.tsx'
 
 const none = () => () => undefined
@@ -101,7 +103,23 @@ export function LivePhoneMachine(props: {
       return made
     },
   })
-  const parts = { ...built, machine, location, chat: built.host }
+  const browse = machineBrowse({
+    list,
+    pool: poolRef.current,
+    hub,
+    window: (other, where) =>
+      machineWindow({
+        at: where,
+        connect: reachOf(other, reaches),
+        signOut: () =>
+          void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
+        acts: reaches.account,
+        hub,
+        quiet: true,
+      }),
+    openOn: location.openOn,
+  })
+  const parts = { ...built, machine, location, chat: built.host, browse }
   return <Machine reaches={reaches} parts={parts} app={app} cues={cues} notices={notices} />
 }
 
@@ -109,6 +127,7 @@ type Parts = ReturnType<typeof machineWindow> & {
   readonly machine: ListedMachine
   readonly location: ReturnType<typeof machineLocation<ListedMachine>>
   readonly chat: ReturnType<typeof machineWindow>['host']
+  readonly browse: ReturnType<typeof machineBrowse>
 }
 
 /** How each kind of the phone's machines is reached, as the machines screen says it. */
@@ -119,7 +138,7 @@ const WAYS: { readonly [K in MachineKind]: MachineWay } = { phone: 'phone', acco
 function machinesOf(
   list: readonly ListedMachine[],
   parts: Parts,
-  sheets: { readonly add: () => void; readonly manage: (id: string) => void },
+  sheets: Pick<Sheets, 'add' | 'adding' | 'manage'>,
   own: (id: string) => ReturnType<typeof ownParts>,
 ): MachinesSlot {
   return {
@@ -127,6 +146,7 @@ function machinesOf(
     current: parts.machine.id,
     pick: parts.location.select,
     add: () => sheets.add(),
+    adding: sheets.adding,
     manage: (id) => {
       const found = list.find((each) => each.id === id)
       return found?.kind === 'phone' ? () => sheets.manage(found.own) : null
@@ -205,6 +225,7 @@ function Machine(props: {
         app: props.app,
         machines: machinesOf(list, parts, sheets, (id) => ownParts(reaches, id, sheets.keys)),
         agentWindow: true,
+        browse: parts.browse,
         ...(machine.kind === 'phone'
           ? {
               agentsOffer: (

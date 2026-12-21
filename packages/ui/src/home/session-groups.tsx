@@ -19,14 +19,12 @@ export interface SessionGroupsProps {
   readonly showFolder: boolean
   /** Rename and delete from each row. */
   readonly manage?: SessionManage | undefined
-  /** A phone's list: each row's acts slide out from its end. */
-  readonly swipe?: boolean | undefined
   /** Drawn in a workspace's side: its rows plain, the one shown marked. */
   readonly work?: WorkSessions | undefined
 }
 
 export function SessionGroups(props: SessionGroupsProps) {
-  const { groups, harnesses, now, open, showFolder, manage, swipe, work } = props
+  const { groups, harnesses, now, open, showFolder, manage, work } = props
   const icons = useMemo(() => new Map(harnesses.map((h) => [h.id as string, h.icon])), [harnesses])
   return (
     <>
@@ -43,7 +41,6 @@ export function SessionGroups(props: SessionGroupsProps) {
                 open={open}
                 showFolder={showFolder}
                 manage={manage}
-                swipe={swipe}
                 work={work === undefined ? undefined : { on: work.chosen === row.id }}
               />
             ))}

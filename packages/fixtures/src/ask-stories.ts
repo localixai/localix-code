@@ -181,6 +181,44 @@ function multilineRunAsk(now: number): SessionView {
   })
 }
 
+const ONE_LINE = `python3 -c 'import json,urllib.request; token=open(".secrets/example").read().strip(); base="https://api.example.com/client/v4/accounts/0123456789abcdef/d1/database"; headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}; print(json.load(urllib.request.urlopen(urllib.request.Request(base, headers=headers))))'`
+
+/** A one-line command too long for a line, whose "don't ask again" option quotes it whole. */
+function longRunAsk(now: number): SessionView {
+  const call: Item = tool('r3', {
+    title: ONE_LINE,
+    tool: 'execute',
+    status: 'paused',
+    input: JSON.stringify({ command: ONE_LINE }),
+    startedAt: now - 1000,
+    endedAt: null,
+  })
+  return session('s1', [user('u1', 'Which users are these?', now - 20_000), call], {
+    turn: waiting(now),
+    asks: [
+      {
+        kind: 'permission',
+        id: must(askId('p4')),
+        title: 'Run command?',
+        tool: iid('r3'),
+        options: [
+          { id: 'yes', name: 'Yes, proceed', choice: 'allow_once' },
+          {
+            id: 'always',
+            name: `Yes, and don't ask again for commands that start with \`${ONE_LINE}\``,
+            choice: 'allow_always',
+          },
+          {
+            id: 'no',
+            name: 'No, and tell the agent what to do differently',
+            choice: 'reject_once',
+          },
+        ],
+      },
+    ],
+  })
+}
+
 export const ASK_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   questions: (now) =>
     story(
@@ -193,6 +231,7 @@ export const ASK_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   'subagent-ask': (now) => story(now, subagentAsks(now)),
   'run-ask': (now) => story(now, runAsk(now)),
   'multiline-run-ask': (now) => story(now, multilineRunAsk(now)),
+  'long-run-ask': (now) => story(now, longRunAsk(now)),
   'link-ask': (now) =>
     story(
       now,

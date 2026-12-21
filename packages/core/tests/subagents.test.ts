@@ -9,13 +9,12 @@ import { describe, expect, test } from 'bun:test'
 import { itemId } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { IDLE, PERMISSION, REPLAY_COMPLETE, RESUME_RESULT, update } from './support/fixtures.ts'
+import { IDLE, PERMISSION, pageResult, update } from './support/fixtures.ts'
 
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult([]))
   return driver
 }
 

@@ -15,7 +15,8 @@ import { useState } from 'react'
 import { Button } from '../controls/button.tsx'
 import { ProductPicture } from '../welcome/pictures.tsx'
 import type { Product } from '../welcome/products.ts'
-import { JoinLine } from './computer-setup.tsx'
+import type { AccountAsk } from '../home/needs-account.tsx'
+import { JoinPage } from './computer-setup.tsx'
 import { FirstInstall } from './first-install.tsx'
 import { StepHead, useFirstSteps } from './first-steps.tsx'
 import type { FirstStep } from './first-steps.tsx'
@@ -43,6 +44,12 @@ export interface FirstScreenProps {
   /** Opens the app with no machine; given only where the screen stands alone (a phone's first
    *  run), never inside a window. */
   readonly skip?: () => void
+  /** Where the Localix Account stands, which a computer joins, and its sign-in; none, signed in
+   *  (`AddPlacesProps.account`). */
+  readonly account?: AccountAsk | undefined
+  /** Opens a chosen place over the window (Add Computer's sheet on its page), where the screen
+   *  stands inside a window; none, the place's step takes the screen's place. */
+  readonly open?: (place: 'phone' | 'computer') => void
 }
 
 /**
@@ -76,7 +83,7 @@ export function FirstLook(props: {
 }
 
 function Start(props: {
-  readonly go: (to: FirstStep) => void
+  readonly go: (to: 'phone' | 'computer') => void
   readonly phone: boolean
   readonly skip: (() => void) | undefined
 }) {
@@ -106,7 +113,7 @@ export function FirstScreen(props: FirstScreenProps) {
     go('install')
   }
   const shown: { readonly [S in FirstStep]: () => ReactNode } = {
-    start: () => <Start go={go} phone={phone !== undefined} skip={skip} />,
+    start: () => <Start go={props.open ?? go} phone={phone !== undefined} skip={skip} />,
     phone: () =>
       phone ? (
         <>
@@ -117,7 +124,7 @@ export function FirstScreen(props: FirstScreenProps) {
     computer: () => (
       <>
         <StepHead title="On your computer" />
-        <JoinLine />
+        <JoinPage account={props.account} />
       </>
     ),
     install: () =>

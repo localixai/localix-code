@@ -14,6 +14,8 @@ import type { SettingsRoute } from '@localix-code/contracts'
 import { SETTINGS_SECTIONS } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
+import type { Under } from '../lib/page-back.ts'
+import { tellPageUnder } from '../lib/page-back.ts'
 import { isPhone } from '../lib/screen.ts'
 import { followRoute, goTo, goUp, routeNow } from '../workspace/window-router.ts'
 
@@ -261,3 +263,12 @@ export function useSectionPath(): readonly PanelHead[] {
     () => NO_PATH,
   )
 }
+
+/** What a phone's Back from the page Settings shows uncovers (`lib/page-back.ts`): one of the
+ *  section's own pages steps back inside it, a section opened from the list goes back to the list,
+ *  and the list, or a section opened straight from the chat, goes back to the chat. */
+function pageUnder(): Under {
+  if (over && path.length > 0) return 'page'
+  return over && !directSection ? 'list' : 'chat'
+}
+tellPageUnder(pageUnder)

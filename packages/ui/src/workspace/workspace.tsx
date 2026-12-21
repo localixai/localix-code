@@ -33,7 +33,7 @@ import { useLaidOut } from './layout-store.ts'
 import { splitWays } from './pane-acts.ts'
 import { Panes } from './pane-stacks.tsx'
 import { behindSheet, PhoneSheet } from './phone-sheet.tsx'
-import { phoneTitleOf, treeOrder, usePhoneWork } from './phone-work.ts'
+import { treeOrder, usePhoneWork } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { useGitStatus, useProjectTick } from './readers.ts'
 import { chatOf, sessionOf } from './route.ts'
@@ -86,8 +86,6 @@ export interface WorkspaceProps {
   readonly lead?: ReactNode
   /** The host's rail beside the window's body, given the side's toggle and whether it shows. */
   readonly rail?: (toggle: () => void, visible: boolean) => ReactNode
-  /** The machine the window is on, as a phone's title names it. */
-  readonly machine?: string
   /** Open Folder…: the host's way to make a folder of the machine the project. */
   readonly openFolder?: () => void
   /** Close Project: the window back to the choice of one. */
@@ -166,9 +164,12 @@ function useWindow(props: WorkspaceProps) {
     changed: pathsOf(git),
     layer: sideFold.top !== null,
   })
-  const phoneTitle = phoneTitleOf({ view: picked, route, folder, machine: props.machine })
+  // The phone's top line names no chat; it only knows whether the one shown is new.
+  const phoneTitle = { fresh: chatOf(route) === null }
   const terminal = useTerminals(store, work, folder, front)
-  useTellChat(store, folder, frontOf(work.docs), picked.terminals)
+  // On a phone nothing sits beside the chat: a sheet is in front of it or gone, so the composer
+  // is offered nothing of its own and what goes with a message is what the person attached.
+  useTellChat(store, folder, phone ? null : frontOf(work.docs), picked.terminals)
   const showSide = (next: SideView) => {
     sideFold.put(false)
     setSide(next)

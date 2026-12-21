@@ -110,7 +110,8 @@ test('a token the relay refused waits for a fresh one, then connects', async ({ 
   const before = (await seen(page))?.phases.length ?? 0
   await rig.ask({ dropAll: 4401 })
   await page.waitForFunction(
-    () => (globalThis as unknown as Web).webSeen()?.problems.at(-1)?.includes('sign in') === true,
+    () =>
+      (globalThis as unknown as Web).webSeen()?.problems.at(-1)?.startsWith('Refreshing') === true,
   )
   await page.waitForTimeout(2000)
   expect((await seen(page))?.phases.at(-1)).toBe('stopped')

@@ -15,9 +15,6 @@
   /* A pressed row's fill keeps 8px from the screen's edges; what is in it starts on the edge. */
   --lx-nav-inset: calc(var(--lx-nav-edge) - var(--lx-space-3));
   --lx-nav-pill: var(--lx-touch);
-  /* The ease a thing let go settles by, quick from the finger's speed and slow to land: the
-     drawer's slide and the glide a finger's release starts (`lib/fling.ts`). */
-  --lx-ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
   /* The ground itself, opaque: nothing of the chat under it shows through, so no control or word
      behind it reads as a ghost on the drawer (owner, 2026-12-15). */
   background: var(--lx-ground);
@@ -26,30 +23,83 @@
   box-shadow: none !important;
 }
 
-/* The workspace's drawer stays in the page while shut, off the screen to the left and out of
-   reach; it slides in and out by the one settling ease, or a finger moves it (`drawer-pull.ts`). */
+/* The workspace's drawer lies under the chat. As it opens the chat (its top line and its body)
+   slides right off the screen by the drawer's whole width while the drawer comes in under it from
+   a third of its width to the left, dimmed, at a third of that pace, and clears: the chat is pushed
+   aside rather than covered. Shutting plays it back, and shut the drawer rests off the screen and
+   out of reach, where the opaque chat over it hides the step. The chat moves by its transition,
+   the drawer by these two motions, both by the one settling ease; a finger moves both one to one
+   (`drawer-pull.ts`, `UNDER`). */
 .lx-nav-drawer {
   position: fixed;
   inset: 0;
-  z-index: var(--lx-z-overlay);
+  z-index: var(--lx-z-base);
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
   outline: none;
+  opacity: 0.5;
   transform: translate3d(-100%, 0, 0);
   visibility: hidden;
-  transition:
-    transform var(--lx-duration-page) var(--lx-ease-settle),
-    visibility 0s linear var(--lx-duration-page);
+  animation: lx-drawer-under-out var(--lx-duration-page) var(--lx-ease-settle);
 }
 
 .lx-nav-drawer[data-open] {
+  opacity: 1;
   transform: none;
   visibility: visible;
-  transition:
-    transform var(--lx-duration-page) var(--lx-ease-settle),
-    visibility 0s;
+  animation: lx-drawer-under-in var(--lx-duration-page) var(--lx-ease-settle);
+}
+
+@keyframes lx-drawer-under-in {
+  from {
+    opacity: 0.5;
+    transform: translate3d(-30%, 0, 0);
+  }
+}
+
+@keyframes lx-drawer-under-out {
+  from {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+
+  to {
+    opacity: 0.5;
+    transform: translate3d(-30%, 0, 0);
+    visibility: visible;
+  }
+}
+
+/* The chat the drawer pushes: its body over the drawer on the page's own ground, and its top line,
+   which floats over it. */
+.lx-work-row > .lx-nav-drawer ~ *,
+.lx-window:has(.lx-nav-drawer) > .lx-title-line {
+  transition: transform var(--lx-duration-page) var(--lx-ease-settle);
+}
+
+.lx-work-row > .lx-nav-drawer ~ * {
+  z-index: var(--lx-z-sticky);
+  background: var(--lx-ground);
+}
+
+/* What the drawer pushes out past the screen's edge is cut off, never a width to scroll to: a
+   focus or a sideways pan must not move the window under the drawer. */
+.lx-window:has(.lx-nav-drawer),
+.lx-work-row:has(> .lx-nav-drawer) {
+  overflow: clip;
+}
+
+/* The top line floats over the chat's body, which now stands over the drawer: it stays above both. */
+.lx-window:has(.lx-nav-drawer) > .lx-title-line {
+  z-index: var(--lx-z-overlay);
+}
+
+.lx-work-row > .lx-nav-drawer[data-open] ~ *,
+.lx-window:has(.lx-nav-drawer[data-open]) > .lx-title-line {
+  transform: translate3d(100%, 0, 0);
 }
 
 .lx-nav-body {
@@ -106,12 +156,6 @@
 
 .lx-nav-places > picture {
   display: none;
-}
-
-.lx-nav-places .lx-walk-anchor {
-  flex: none;
-  flex-direction: column;
-  align-items: stretch;
 }
 
 .lx-nav-rows > .lx-menu {
@@ -188,116 +232,11 @@
   color: var(--lx-fg-faint);
 }
 
-/* The two pages of places over the drawer's pages (`places-page.tsx` a machine's projects,
-   `machines-over.tsx` the account's machines): the drawer's ground, arriving from the right as a
-   page pushed on. The top line holds ‹ (one step up), the page's name (a machine's with its state
-   under it, leading to its own page) and the one + of what the page lists. Each row is 52px, its
-   words on the drawer's 24px edge, a hairline between rows of a group; a press dims it, one out
-   of reach is faint. What is under the page keeps its place and is out of reach. */
-.lx-nav-body[data-over] > :not(.lx-nav-head) {
-  visibility: hidden;
-}
-
-.lx-places-page {
-  position: absolute;
-  inset: 0;
-  z-index: var(--lx-z-sticky);
-  display: flex;
-  flex-direction: column;
-  background: var(--lx-ground);
-  animation: lx-places-arrive var(--lx-duration-item) var(--lx-ease-soft);
-}
-
-@keyframes lx-places-arrive {
-  from {
-    opacity: 0;
-    transform: translateX(var(--lx-space-7));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lx-places-page {
-    animation: none;
-  }
-}
-
-.lx-places-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--lx-space-1);
-  min-height: calc(var(--lx-touch) + var(--lx-space-4));
-  padding: var(--lx-space-3) var(--lx-space-3) 0;
-}
-
-.lx-places-head .lx-icon-button {
-  --lx-glyph: var(--lx-space-6);
-  display: grid;
-  place-items: center;
-  width: var(--lx-touch);
-  height: var(--lx-touch);
-  background: transparent;
-  color: var(--lx-fg);
-}
-
-.lx-places-head .lx-icon-button:is(:active, [aria-expanded='true']) {
-  background: transparent;
-  opacity: 0.55;
-  transform: none;
-}
-
-.lx-places-title {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--lx-fg);
-  text-align: left;
-}
-
-button.lx-places-title:active {
-  opacity: 0.55;
-}
-
-.lx-places-title-line {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-}
-
-.lx-places-title-name {
-  overflow: hidden;
-  font-size: var(--lx-type-place, var(--lx-text-lg));
-  font-weight: var(--lx-type-place-weight, 600);
-  letter-spacing: -0.018em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.lx-places-body > .lx-search {
-  flex: none;
-  margin: 0 var(--lx-nav-edge);
-}
-
+/* The rows of the sheet of where the person works (`where-sheet.tsx`): each 52px, its words on
+   the sheet's edge, a hairline between rows of a group; a press dims it, one out of reach is
+   faint. */
 .lx-places-row[data-faint] .lx-places-name {
   color: var(--lx-fg-soft);
-}
-
-/* The body runs to the screen's edges, so a row's actions slide out from the very edge; what is
-   in each row starts on the drawer's 24px edge. */
-.lx-places-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--lx-space-7);
-  min-height: 0;
-  padding: var(--lx-space-5) 0 calc(var(--lx-space-8) + env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .lx-places-group {
@@ -393,14 +332,14 @@ button.lx-places-title:active {
 /* A hairline between rows of a group, from the words' edge, as a phone's lists draw it; stepped
    aside where an inset selection pill already separates the chosen row. */
 .lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-swipe)
-  + :is(.lx-places-row, .lx-places-item, .lx-swipe) {
+  > :is(.lx-places-row, .lx-places-item, .lx-hold-row)
+  + :is(.lx-places-row, .lx-places-item, .lx-hold-row) {
   position: relative;
 }
 
 .lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-swipe)
-  + :is(.lx-places-row, .lx-places-item, .lx-swipe)::before {
+  > :is(.lx-places-row, .lx-places-item, .lx-hold-row)
+  + :is(.lx-places-row, .lx-places-item, .lx-hold-row)::before {
   position: absolute;
   top: 0;
   right: 0;
@@ -413,11 +352,11 @@ button.lx-places-title:active {
 }
 
 .lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-swipe):has([aria-current='true'])
-  + :is(.lx-places-row, .lx-places-item, .lx-swipe)::before,
+  > :is(.lx-places-row, .lx-places-item, .lx-hold-row):has([aria-current='true'])
+  + :is(.lx-places-row, .lx-places-item, .lx-hold-row)::before,
 .lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-swipe)
-  + :is(.lx-places-row, .lx-places-item, .lx-swipe):has([aria-current='true'])::before {
+  > :is(.lx-places-row, .lx-places-item, .lx-hold-row)
+  + :is(.lx-places-row, .lx-places-item, .lx-hold-row):has([aria-current='true'])::before {
   background: transparent;
 }
 
@@ -478,15 +417,14 @@ button.lx-places-title:active {
 }
 
 /* The pages' words on the left edge, the shown one in the text's colour, the others faint; one
-   line under them follows the pages as they scroll, and a hairline under all parts them from the
-   pages. */
+   line under the shown one follows the pages as they scroll. No hairline under all: the words and
+   the page stand on one level. */
 .lx-nav-tabs {
   position: relative;
   display: flex;
   flex: none;
   gap: var(--lx-space-6);
   margin: var(--lx-space-2) var(--lx-nav-edge) 0;
-  box-shadow: inset 0 -1px 0 var(--lx-line-soft);
 }
 
 /* A tab is as wide as its word, so the words stand 20px apart and the line under one is its
@@ -518,6 +456,11 @@ button.lx-places-title:active {
   color: var(--lx-fg);
 }
 
+/* A computer out of reach: its tab in the faint ink, chosen or not. */
+.lx-nav-tab[data-faint] {
+  color: var(--lx-fg-faint);
+}
+
 .lx-nav-tab-line {
   position: absolute;
   pointer-events: none;
@@ -530,26 +473,33 @@ button.lx-places-title:active {
   will-change: transform;
 }
 
-/* The pages side by side: the row scrolls sideways and snaps to a page, each page scrolls down
-   on its own, under the floating foot with its last row clear of it. */
+/* The pages' window and their track: the app moves the track sideways (`drawer/use-pager.ts`),
+   the browser only the lists up and down inside each page. */
 .lx-nav-pages {
   display: flex;
   flex: 1;
   min-height: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+  overflow: hidden;
+  touch-action: pan-y;
 }
 
-.lx-nav-pages::-webkit-scrollbar {
-  display: none;
+/* The pages lie on one another in the row's place: the page shown stands where it is with no
+   transform at all, the others hidden; while the row moves each page drawn is moved to its own
+   place beside it (`use-pager.ts`), and only then. */
+.lx-nav-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lx-nav-track > .lx-nav-page {
+  position: absolute;
+  inset: 0;
 }
 
 .lx-nav-page {
   display: flex;
-  flex: 0 0 100%;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -557,10 +507,16 @@ button.lx-places-title:active {
      the drawer's own padding). */
   padding: var(--lx-space-4) var(--lx-space-3)
     calc(var(--lx-nav-pill) + var(--lx-space-5) + var(--lx-space-3) + var(--lx-space-3));
-  overflow-y: auto;
+  /* Up and down only: a page never scrolls sideways under a swipe that turns the row, and paints
+     nothing past its own edges onto its neighbour's place. */
+  overflow: hidden auto;
   overscroll-behavior-y: contain;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
+  contain: paint;
+}
+
+/* A page the row neither shows nor passes over is not painted, its scroll kept (`use-pager.ts`). */
+.lx-nav-page[data-away] {
+  visibility: hidden;
 }
 
 /* The lists on the grid: the scope line, the day and each row's mark on the left edge, the
@@ -581,21 +537,15 @@ button.lx-places-title:active {
 }
 
 /* A day's name at the small text over its chats, each chat a row of 60px: its name at the body's
-   size over its agent, its time at the end. Other Sessions' line stands where a day's name does:
-   on the edge, in a day's name's type. */
+   size over its agent, its time at the end. */
 .lx-nav-glass .lx-group-label {
   margin-bottom: var(--lx-space-2);
 }
 
-.lx-nav-glass .lx-group-label,
-.lx-nav-glass .lx-other-sessions > .lx-fold-line {
+.lx-nav-glass .lx-group-label {
   color: var(--lx-type-section-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-section, var(--lx-text-sm));
   font-weight: var(--lx-type-section-weight, 500);
-}
-
-.lx-nav-glass .lx-other-sessions > .lx-fold-line {
-  padding-inline: var(--lx-nav-inset);
 }
 
 .lx-nav-glass .lx-session-group {
@@ -867,7 +817,6 @@ button.lx-places-title:active {
   align-items: center;
   height: var(--lx-nav-pill);
   padding: 0 calc((var(--lx-nav-pill) - var(--lx-touch)) / 2);
-  border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-round);
   background: color-mix(in srgb, var(--lx-ground) 82%, var(--lx-fg) 5%);
   -webkit-backdrop-filter: blur(var(--lx-space-3));
@@ -938,6 +887,11 @@ button.lx-places-title:active {
 @media (prefers-reduced-motion: reduce) {
   .lx-nav-drawer,
   .lx-nav-drawer[data-open] {
+    animation: none;
+  }
+
+  .lx-work-row > .lx-nav-drawer ~ *,
+  .lx-window:has(.lx-nav-drawer) > .lx-title-line {
     transition: none;
   }
 

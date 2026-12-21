@@ -94,7 +94,8 @@ export function workspaceOf(daemon: Request, root: string, project?: ProjectWatc
   const request = kept.request
   const git = projectGit(request, root)
   const statusAt = (folder: string): Promise<GitStatus> =>
-    request('_ai.localix/git/status', { root: joinRoot(root, folder) }).then(statusOf)
+    // Asked as every reader asks it (with its lines counted), so a read at once is one call.
+    request('_ai.localix/git/status', { root: joinRoot(root, folder), counts: true }).then(statusOf)
   /** The changes of `folder`'s repository, at their paths in the project. */
   const changesAt = (folder: string): Promise<readonly GitFile[]> =>
     statusAt(folder).then(({ files }) =>

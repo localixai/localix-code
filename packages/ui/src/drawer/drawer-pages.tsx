@@ -1,20 +1,29 @@
 /**
  * The phone drawer's pages (the chats, the files, Git, the terminals: what its host has) side by
- * side in one row the browser scrolls and snaps: a swipe moves between them with the finger, a tap
- * on a tab slides there. The line under the tabs follows the row as it scrolls, between the
+ * side on one track a finger turns (`use-pager.ts`, `lib/pager.ts`): a swipe moves between them
+ * with the finger, a tap on a tab glides there, and a page asked for from elsewhere (the drawer
+ * opened on the page it was left on) is there at once. The sheet of where the person works pages
+ * its computers the same way (`where-sheet.tsx`): its own name and ids (`label`, `name`), a tab
+ * faint for a computer out of reach, and its own controls after the tabs (`aside`), the tabs
+ * scrolling sideways when more than fit. The line under the tabs moves with the track, between the
  * words' widths, and the word of the page shown takes the text's colour. Past the last page a
- * swipe is the drawer's own: it follows the finger and closes (`lib/drawer-pull.ts`, the phone
- * app's sheet drag; a row keeps a swipe only while it can scroll on).
+ * swipe is the drawer's own: it follows the finger and closes (`lib/drawer-pull.ts`; the row says
+ * it has more to its right, `data-more-right`, until then).
  */
 import type { ReactNode, RefObject } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { feelTouch } from '../lib/feel.ts'
+import { SETTLE_EASE } from '../lib/fling.ts'
+import { useEdges } from '../lib/use-edges.ts'
+import { usePager } from './use-pager.ts'
 
 export interface DrawerPage {
   readonly id: string
   readonly label: string
   readonly body: ReactNode
+  /** Its tab in the faint ink: a computer out of reach. */
+  readonly faint?: boolean
 }
 
 /** Where the line under the tabs stands for a scroll of `at` pages: between two tabs' boxes. */
@@ -34,27 +43,20 @@ export function lineAt(
   }
 }
 
-function useLine(
-  row: RefObject<HTMLDivElement | null>,
-  tabs: RefObject<HTMLDivElement | null>,
-  count: number,
-) {
+/** The line under the tabs: drawn where the track stands, in pages, gliding as long as it does. */
+function useLine(tabs: RefObject<HTMLDivElement | null>, count: number, first: number) {
   const line = useRef<HTMLSpanElement>(null)
   const boxes = useRef<{ readonly left: number; readonly width: number }[]>([])
-  const raf = useRef<number | null>(null)
-  const [shown, setShown] = useState(0)
-  // Paint the indicator with a compositor-only transform so scrolling never forces layout or
-  // width repaints; tab offsets are cached and refreshed only on mount, tab change or resize.
-  const draw = useCallback(() => {
-    const scroller = row.current
+  const at = useRef(first)
+  // A compositor-only transform: the tabs' places are measured on mount and on a resize alone.
+  const draw = useCallback((pages: number, ms: number) => {
+    at.current = pages
     const indicator = line.current
-    if (!scroller || !indicator) return
-    const at = scroller.scrollLeft / Math.max(scroller.clientWidth, 1)
-    const { left, width } = lineAt(boxes.current, at)
+    if (!indicator) return
+    const { left, width } = lineAt(boxes.current, pages)
+    indicator.style.transition = ms > 0 ? `transform ${ms}ms ${SETTLE_EASE}` : 'none'
     indicator.style.transform = `translate3d(${left}px, 0, 0) scaleX(${width})`
-    const next = Math.round(at)
-    setShown((prev) => (prev === next ? prev : next))
-  }, [row])
+  }, [])
   const measure = useCallback(() => {
     const bar = tabs.current
     if (!bar) return
@@ -62,74 +64,93 @@ function useLine(
       left: tab.offsetLeft,
       width: tab.offsetWidth,
     }))
-    draw()
+    draw(at.current, 0)
   }, [tabs, draw])
-  const place = useCallback(() => {
-    if (raf.current !== null) return
-    raf.current = requestAnimationFrame(() => {
-      raf.current = null
-      draw()
-    })
-  }, [draw])
   useEffect(() => {
     measure()
     const bar = tabs.current
-    const scroller = row.current
-    if (!bar || !scroller || typeof ResizeObserver === 'undefined') return undefined
+    if (!bar || typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(measure)
     observer.observe(bar)
-    observer.observe(scroller)
-    return () => {
-      observer.disconnect()
-      if (raf.current !== null) {
-        cancelAnimationFrame(raf.current)
-        raf.current = null
-      }
-    }
-  }, [measure, row, tabs, count])
-  return { line, shown, place }
+    return () => observer.disconnect()
+  }, [measure, tabs, count])
+  return { line, draw }
 }
 
 /**
- * Keeps the row on the page its host chose (`chosen`, a page asked for from elsewhere) and tells
- * the host each page turned to (`choose`); with neither, the row keeps its own page. While a tab's
- * slide is on its way (`heading`), the pages it passes are not told: a host told one would draw
- * again under the slide, and the row would snap back to that page and stop there.
+ * Keeps the row on the page its host chose (`chosen`, a page asked for from elsewhere: there at
+ * once) and tells the host each page the row comes to by a finger or a tab (`choose`); the host's
+ * choice coming back is no ask to move.
  */
 function useChosen(
-  row: RefObject<HTMLDivElement | null>,
-  shown: number,
-  slide: { readonly heading: number | null; readonly stop: () => void },
+  index: number,
+  go: (index: number, now?: boolean) => void,
   at: { readonly chosen?: number; readonly choose?: (index: number) => void },
 ) {
   const { chosen, choose } = at
-  const { heading, stop } = slide
-  // The page the row last told the host: the host's choice coming back is no ask to move.
-  const told = useRef(chosen)
+  const told = useRef<number | undefined>(chosen)
   useEffect(() => {
-    const scroller = row.current
-    if (chosen === undefined || !scroller || chosen === told.current) return
+    if (chosen === undefined || chosen === told.current) return
     told.current = chosen
-    // The host's own choice ends a tab's slide: the row goes there at once.
-    stop()
-    scroller.scrollTo({ left: chosen * scroller.clientWidth, behavior: 'instant' })
-  }, [chosen, row])
+    go(chosen, true)
+  }, [chosen])
   useEffect(() => {
-    if (!choose || shown === told.current || (heading !== null && shown !== heading)) return
-    told.current = shown
-    choose(shown)
-    // The host hears the page the row came to rest on, not its own choice back.
-  }, [shown, heading])
+    if (!choose || index === told.current) return
+    told.current = index
+    choose(index)
+  }, [index])
 }
 
-/** A tab's slide: the page it goes to, until the row comes to it, a finger takes the row, or the
- *  page is gone from the row. */
-function useHeading(shown: number, count: number) {
-  const [heading, setHeading] = useState<number | null>(null)
-  useEffect(() => {
-    if (heading !== null && (shown === heading || heading >= count)) setHeading(null)
-  }, [shown, heading, count])
-  return { heading, setHeading, stop: () => setHeading(null) }
+/** The pages' tabs, the line under the one shown, and what the host sets after them. */
+function Tabs(props: {
+  readonly pages: readonly DrawerPage[]
+  readonly name: string
+  readonly label: string
+  readonly aside: ReactNode | undefined
+  readonly selected: number
+  readonly go: (index: number) => void
+  readonly refs: {
+    readonly tabs: RefObject<HTMLDivElement | null>
+    readonly line: RefObject<HTMLSpanElement | null>
+  }
+}) {
+  const { pages, name, aside } = props
+  const edges = useEdges(props.refs.tabs)
+  const list = (
+    <div
+      ref={props.refs.tabs}
+      role="tablist"
+      aria-label={props.label}
+      // Beside controls of their own the tabs scroll sideways when more than fit, edges faded.
+      className={aside === undefined ? 'lx-nav-tabs' : 'lx-nav-tabs lx-across'}
+      data-fade-start={edges.start ? '' : undefined}
+      data-fade-end={edges.end ? '' : undefined}
+    >
+      {pages.map((page, index) => (
+        <button
+          key={page.id}
+          type="button"
+          role="tab"
+          id={`${name}-tab-${page.id}`}
+          aria-controls={`${name}-page-${page.id}`}
+          aria-selected={props.selected === index}
+          className="lx-nav-tab"
+          data-faint={page.faint ? '' : undefined}
+          onClick={() => props.go(index)}
+        >
+          {page.label}
+        </button>
+      ))}
+      <span ref={props.refs.line} aria-hidden="true" className="lx-nav-tab-line" />
+    </div>
+  )
+  if (aside === undefined) return list
+  return (
+    <div className="lx-nav-tabs-row">
+      {list}
+      <div className="lx-nav-tabs-aside">{aside}</div>
+    </div>
+  )
 }
 
 export function DrawerPages(props: {
@@ -137,66 +158,57 @@ export function DrawerPages(props: {
   /** The page shown, by its place, when the host keeps it. */
   readonly chosen?: number
   readonly choose?: (index: number) => void
+  /** The tabs' name for assistive tools; Drawer by default. */
+  readonly label?: string
+  /** What the tabs' and pages' ids start with, apart for each row on the page; `lx-nav` by
+   *  default. */
+  readonly name?: string
+  /** Controls after the tabs, which stay put while the tabs scroll. */
+  readonly aside?: ReactNode
 }) {
-  const { pages } = props
-  const row = useRef<HTMLDivElement>(null)
+  const { pages, name = 'lx-nav' } = props
   const tabs = useRef<HTMLDivElement>(null)
-  const { line, shown, place } = useLine(row, tabs, pages.length)
-  const { heading, setHeading, stop } = useHeading(shown, pages.length)
-  useChosen(row, shown, { heading, stop }, props)
-  // The tab pressed is the one chosen at once, as a phone's own tabs are, while the row slides.
-  const selected = heading ?? shown
+  const first = props.chosen ?? 0
+  const { line, draw } = useLine(tabs, pages.length, first)
+  const pager = usePager(pages.length, first, draw)
+  const selected = pager.index
+  useChosen(selected, pager.go, props)
   // A page turned to, by a tab or a swipe, is a choice the hand feels; the first is none.
-  const first = useRef(true)
+  const shown = useRef(selected)
   useEffect(() => {
-    if (first.current) first.current = false
-    else feelTouch('choice')
+    if (shown.current !== selected) feelTouch('choice')
+    shown.current = selected
   }, [selected])
-  const go = (index: number): void => {
-    const scroller = row.current
-    if (!scroller) return
-    setHeading(index)
-    scroller.scrollTo({ left: index * scroller.clientWidth, behavior: 'smooth' })
-  }
   return (
     <>
-      <div ref={tabs} role="tablist" aria-label="Drawer" className="lx-nav-tabs">
-        {pages.map((page, index) => (
-          <button
-            key={page.id}
-            type="button"
-            role="tab"
-            id={`lx-nav-tab-${page.id}`}
-            aria-controls={`lx-nav-page-${page.id}`}
-            aria-selected={selected === index}
-            className="lx-nav-tab"
-            onClick={() => go(index)}
-          >
-            {page.label}
-          </button>
-        ))}
-        <span ref={line} aria-hidden="true" className="lx-nav-tab-line" />
-      </div>
+      <Tabs
+        pages={pages}
+        name={name}
+        label={props.label ?? 'Drawer'}
+        aside={props.aside}
+        selected={selected}
+        go={(index) => pager.go(index)}
+        refs={{ tabs, line }}
+      />
       <div
-        ref={row}
+        ref={pager.row}
         className="lx-nav-pages"
-        onScroll={place}
-        // A finger on the row, or a slide that came to rest short of its page, ends the tab's way.
-        onPointerDown={stop}
-        onScrollEnd={stop}
+        data-more-right={selected < pages.length - 1 ? '' : undefined}
       >
-        {pages.map((page, index) => (
-          <section
-            key={page.id}
-            id={`lx-nav-page-${page.id}`}
-            role="tabpanel"
-            aria-labelledby={`lx-nav-tab-${page.id}`}
-            inert={selected !== index}
-            className="lx-nav-page"
-          >
-            {page.body}
-          </section>
-        ))}
+        <div ref={pager.track} className="lx-nav-track">
+          {pages.map((page, index) => (
+            <section
+              key={page.id}
+              id={`${name}-page-${page.id}`}
+              role="tabpanel"
+              aria-labelledby={`${name}-tab-${page.id}`}
+              inert={selected !== index}
+              className="lx-nav-page"
+            >
+              {page.body}
+            </section>
+          ))}
+        </div>
       </div>
     </>
   )

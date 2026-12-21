@@ -82,6 +82,25 @@ test('the first sign-in says nothing went wrong', async () => {
   expect(host.querySelector('[role="status"]')).toBeNull()
 })
 
+test('a host with machines of its own offers Not Now under the ways; a browser offers none', async () => {
+  let later = 0
+  const app = await draw({
+    kind: 'sign-in',
+    signIn: { ways: ['github'], start: () => undefined, later: () => (later += 1) },
+    refused: null,
+  })
+  pressed(app, 'Not Now')
+  expect(later).toBe(1)
+  const browser = await draw({
+    kind: 'sign-in',
+    signIn: { ways: ['github'], start: () => undefined },
+    refused: null,
+  })
+  expect([...browser.querySelectorAll('button')].map((each) => each.textContent)).not.toContain(
+    'Not Now',
+  )
+})
+
 test('a stop says why and offers Try Again and Sign Out', async () => {
   const done: string[] = []
   const host = await draw({

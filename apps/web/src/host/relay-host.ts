@@ -104,6 +104,10 @@ const AUTH_END: Readonly<Record<string, boolean>> = { authentication: true }
 /** Post-exit callbacks run deterministically right after `daemonPort` feeds `exited` to core. */
 const afterExit = new WeakMap<Transport, (reason: unknown, disposed?: boolean) => void>()
 
+/** Tells a transport made by `told` that it ended, for `reason`, or was let go (`disposed`). */
+export const endTold = (transport: Transport, reason: unknown, disposed = false): void =>
+  afterExit.get(transport)?.(reason, disposed)
+
 const isAuthEnd = (reason: unknown): boolean => {
   if (typeof reason !== 'object' || reason === null || !('kind' in reason)) return false
   const value = (reason as { readonly kind: unknown }).kind
@@ -112,7 +116,7 @@ const isAuthEnd = (reason: unknown): boolean => {
 
 /** `transport`, the account told while it is open: from its first message to its end, and the
  *  host told of the end once `daemonPort` has delivered `exited` to the core. */
-function told(
+export function told(
   transport: Transport,
   opened: () => (how?: 'auth' | 'quiet') => void,
   ended: () => void,
@@ -124,6 +128,10 @@ function told(
     if (settled) return
     settled = true
     const how = disposed ? 'quiet' : isAuthEnd(reason) ? 'auth' : undefined
+    // Refused for its token before a word was sent (the ticket asked with a token the relay no
+    // longer takes): the account is still told, so it asks for a fresh token, and the connection
+    // that waits for one is made again; else it would wait for a token nobody asks for.
+    if (release === null && how === 'auth') release = opened()
     release?.(how)
     release = null
     if (!disposed) ended()
@@ -330,7 +338,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
   const onExited = (reason: unknown): void => {
     const ended = activeTransport
     activeTransport = null
-    if (ended !== null) afterExit.get(ended)?.(reason, false)
+    if (ended !== null) endTold(ended, reason)
   }
   // The client's requests, once it is made: a call comes only after it is.
   const forwarded = ((method: string, params: unknown) =>
@@ -366,7 +374,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
     close: async () => {
       const active = activeTransport
       activeTransport = null
-      if (active !== null) afterExit.get(active)?.(null, true)
+      if (active !== null) endTold(active, null, true)
       await client.close()
     },
   }

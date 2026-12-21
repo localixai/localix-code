@@ -3,8 +3,8 @@
  * where the app runs a server, no Skip inside a window with no machine), each place a step of the
  * page's history that Back leaves for the choice, a step opened from a new chat with the choice
  * still behind it, Set up taking the agents chosen to the install, which Back does not leave and
- * which opens the chat once its server runs, and the way to a computer, which takes a code alone
- * and says what the host answered.
+ * which opens the chat once its server runs, and the way to a computer: the app, and the command
+ * line under Without the App, as Add Your Computer offers them.
  */
 import type { PhoneCatalog, PhoneServer, PhoneServers } from '@localix-code/contracts'
 import { afterAll, expect, test } from 'bun:test'
@@ -139,7 +139,7 @@ test('inside a window with no machine: no Skip, and no phone card where the app 
   expect(text()).not.toContain('On this phone')
   await press('On your computerAdd your Mac or PC to your account.')
   expect(page.document.querySelector('.lx-first-head-title')?.textContent).toBe('On your computer')
-  expect(text()).toContain('Run this in a terminal on the computer.')
+  expect(text()).toContain('Install Localix Code on your computer')
   await popTo({ setup: 'start' })
   expect(text()).toContain('Where should your agents run?')
   await act(async () => root.unmount())
@@ -178,10 +178,12 @@ test('Set up takes the agents chosen to the install, which Back does not leave',
   expect(opened).toEqual(['s1'])
 })
 
-test('the way to a computer is how it joins the account, never a code to type', async () => {
+test('the way to a computer is the app, the command line under Without the App, never a code', async () => {
   await render({ first: 'computer' })
   expect(page.document.querySelectorAll('input').length).toBe(0)
-  expect(text()).toContain('Run this in a terminal on the computer.')
+  expect(text()).toContain('Install Localix Code on your computer and sign in with this account.')
+  expect(text()).toContain('Download for Mac')
+  expect(page.document.querySelector('details summary')?.textContent).toBe('Without the App')
   expect(text()).toContain('curl -fsSL https://dl.localix.ai/install.sh | sh')
   expect(text()).not.toContain('Connect')
 })

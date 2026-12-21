@@ -26,14 +26,14 @@ const CONDITIONS = {
   screenHas: (view: ViewState, word: string) => screenText(view).includes(word),
   screenLacks: (view: ViewState, word: string) => !screenText(view).includes(word),
   /**
-   * Back and caught up: ready, the tasks caught up, the terminal running again; `word` is a
+   * Back and caught up: ready, every task list read again, the terminal running again; `word` is a
    * task's title and what the terminal says, apart by a newline, each held.
    */
   recovered: (view: ViewState, word: string) => {
     const [title = '', said = ''] = word.split('\n')
     return (
       view.connection.phase === 'ready' &&
-      !view.tasks.status.catchingUp &&
+      view.tasks.status.listings.every((listing) => listing.phase === 'ready') &&
       titled(view, title) &&
       shownIn(view.terminals, MAIN_PANE)?.state.at === 'running' &&
       screenText(view).includes(said)

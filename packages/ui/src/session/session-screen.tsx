@@ -27,7 +27,6 @@ import { OpeningLog } from './opening-log.tsx'
 import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
 import { SubagentsProvider } from './subagents/subagents-context.tsx'
-import { steadyItems } from './steady-items.ts'
 import { Transcript } from './transcript.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 
@@ -44,16 +43,6 @@ function useOpenOnce(id: SessionId, open: boolean, listed: boolean) {
     asked.current = { id, listed }
     host.post({ type: 'session.open', id })
   }, [host, id, open, listed])
-}
-
-/** The session with the rows last seen live while its history is fetched again (`steady-items.ts`). */
-function useSteady(session: SessionView | undefined): SessionView | undefined {
-  const held = useRef<{ readonly id: SessionId; readonly items: SessionView['items'] } | null>(null)
-  if (!session) return session
-  if (held.current?.id !== session.id) held.current = null
-  if (session.open === 'live') held.current = { id: session.id, items: session.items }
-  const items = steadyItems(session.open, session.items, held.current?.items ?? null)
-  return items === session.items ? session : { ...session, items }
 }
 
 /** Fallback options while a cold session opens, only when they match the session's harness. */
@@ -103,7 +92,7 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
   const host = useHost()
   const slot = useComposerSlot()
   const row = state.sessions.find((entry) => entry.id === id)
-  const live = useSteady(state.open[id])
+  const live = state.open[id]
   useOpenOnce(id, live !== undefined, row !== undefined)
   const waiting = openingTitle(row, live)
   const arrives = useArrives(waiting !== null)

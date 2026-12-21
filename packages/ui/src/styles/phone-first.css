@@ -502,8 +502,11 @@
     margin-top: 0;
   }
 
+  /* In place, nothing scrolls under them: no ground of their own, which over the Mac's glass was a
+     black box round the buttons. */
   .lx-first-actions {
     position: static;
+    background: none;
   }
 
   /* A computer's screen reads at its own size, as the Desktop app's window does: the window's
@@ -588,4 +591,16 @@
   .lx-first-more[open] > :not(summary) {
     animation: none;
   }
+}
+
+/* On your computer on a page of its own (`computer-setup.tsx`, `JoinPage`): what to do, the
+   ways, and the sign-in line, a step apart. */
+.lx-join-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+}
+
+.lx-join-page > p {
+  margin: 0;
 }

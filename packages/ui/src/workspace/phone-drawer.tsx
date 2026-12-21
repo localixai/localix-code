@@ -8,8 +8,9 @@
  * and its name, the drawer's one primary action) and a capsule of Search, Settings and the
  * account's picture
  * (its menu a sheet, where the host has no place of its own for it); Search turns the foot into a field that narrows
- * the chats. A swipe to the right across the chat pulls it out under the finger, one to one, and
- * a swipe back pushes it away (`lib/drawer-pull.ts`); Back, Escape, going to a chat from it and
+ * the chats. It lies under the chat: a swipe to the right across the chat slides the chat aside
+ * under the finger, one to one, the drawer coming in beneath it, and a swipe back slides the chat
+ * over it again (`lib/drawer-pull.ts`); Back, Escape, going to a chat from it and
  * opening one of the app's pages (Settings, Machines: `side-fold.ts`) close it, while a file, a
  * change or a terminal rises over it in a sheet and leaves it as it was beneath (`phone-sheet.tsx`); and a row dragged to the screen's right edge steps it away for the chat under it
  * (`drag/drag-away.ts`). It is the workspace's side (`.lx-work-side`), so Files and Git read as they do beside the
@@ -29,7 +30,6 @@ import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import type { DocsStore } from './docs-store.ts'
 import { CloseDrawer, CrumbsInRows } from './crumbs-face.ts'
-import { putPlacesOver, usePlacesOver } from './places-over.ts'
 import { afterBack } from './phone-back.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
 import type { SideProps, SideView } from './side.tsx'
@@ -71,6 +71,14 @@ function pagesOf(
       body: <DrawerTerminals store={props.store} docs={props.docs} terminals={props.terminals} />,
     },
   ]
+}
+
+/** What the drawer pushes aside as it opens: the chat beside it and the window's top line. */
+function pushedBy(drawer: HTMLElement | null): readonly HTMLElement[] {
+  const line = drawer?.closest('.lx-window')?.querySelector(':scope > .lx-title-line')
+  return [drawer?.nextElementSibling, line].filter(
+    (part): part is HTMLElement => part instanceof HTMLElement,
+  )
 }
 
 /** Shut, the drawer keeps out of the keyboard's and the reader's way; open, it takes the focus. */
@@ -116,17 +124,14 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
     open,
     show: () => set(true),
     settle: set,
-    parts: () => ({ sheet: sheet.current, scrim: null }),
+    parts: () => ({ sheet: sheet.current, pushed: pushedBy(sheet.current) }),
     kept: true,
   })
   // A row dragged to the right edge carries on into the chat under the drawer.
   useDragAway(open, close)
-  // The Projects page stands over the pages while it is open; the drawer shut takes it off.
-  const over = usePlacesOver()
   useEffect(() => {
     if (open) return
     setQuery(null)
-    putPlacesOver(false)
   }, [open])
   const leave = (run: () => void) => {
     close()
@@ -151,8 +156,8 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
         if (event.key === 'Escape' && !event.defaultPrevented) close()
       }}
     >
-      <DrawerActs.Provider value={{ node: acts, page: over ? '' : (pages[chosen]?.id ?? '') }}>
-        <div className="lx-nav-body" data-over={over || undefined}>
+      <DrawerActs.Provider value={{ node: acts, page: pages[chosen]?.id ?? '' }}>
+        <div className="lx-nav-body">
           {query === null ? (
             <>
               <DrawerHead places={props.places} close={close} acts={setActs} />

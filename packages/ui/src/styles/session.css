@@ -79,9 +79,12 @@
   overscroll-behavior: contain;
 }
 
+/* The rows stand at the foot, over the composer, while they do not fill the screen, as a phone's
+   own chats do: older history read in above grows upward and never moves the newest rows. */
 .lx-log {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: var(--lx-space-4);
   max-width: var(--lx-measure);
   min-height: 100%;
@@ -110,23 +113,21 @@
 }
 
 .lx-older {
+  /* Above rows it is only the mark the reader nears; older rows arrive over it with no words. */
   display: flex;
-  /* Centred both ways: the button and its loading line stand on the same middle, no jump. */
   align-items: center;
   justify-content: center;
-  min-height: 24px;
+  height: 1px;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
 }
 
 .lx-older[data-alone] {
-  /* Nothing to read yet: the line stands in the middle of the chat, as every empty place does. */
+  /* Nothing to read yet: the waiting line stands in the middle of the chat, as every empty place
+     does. */
+  height: auto;
+  min-height: 24px;
   margin: auto 0;
-}
-
-/* Delays the loading line over an existing transcript so fast history pages never flash it. */
-.lx-older-wait {
-  animation: lx-fade var(--lx-t-fade) var(--lx-ease-standard) var(--lx-t-in) both;
 }
 
 .lx-empty-chat {

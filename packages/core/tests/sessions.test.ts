@@ -1,6 +1,6 @@
 /**
- * The session list and whole-session actions, scripted from the protocol page: changes and the
- * pending read, catching up after a restart (and reading again on `reset`), a new session in the
+ * The session list and whole-session actions, scripted from the protocol page: changes, the list
+ * read again whole after a restart, a new session in the
  * harness picked, routed to the page that asked, options set by their type, delete and rename,
  * and refusals the person is told of.
  */
@@ -9,19 +9,11 @@ import { describe, expect, test } from 'bun:test'
 import { harnessId } from '@localix-code/contracts'
 
 import { Driver, must, SID, VIEW } from './support/driver.ts'
-import {
-  CREATED,
-  DELETED,
-  initResult,
-  NEW_RESULT,
-  PENDING,
-  SINCE_RESULT,
-} from './support/fixtures.ts'
+import { CREATED, DELETED, ENTRY, initResult, NEW_RESULT } from './support/fixtures.ts'
 
 describe('the list', () => {
-  test('pending ends the partial read; a deletion removes the row', () => {
+  test('the list read is complete; a deletion removes the row', () => {
     const driver = new Driver().ready()
-    driver.line(PENDING)
     expect(driver.view.listing).toBe('complete')
     driver.line(DELETED)
     expect(driver.view.sessions).toEqual([])
@@ -31,25 +23,16 @@ describe('the list', () => {
     ])
   })
 
-  test('after a restart the list is caught up from its cursor, and read again on reset', () => {
+  test('after a restart the list is read again whole and takes the place of the old one', () => {
     const driver = new Driver().ready()
     driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
     driver.event({ kind: 'due' })
     driver.event({ kind: 'spawned' })
-    driver.answer('initialize', initResult())
-    driver.answer('_ai.localix/sessions/since', SINCE_RESULT)
-    expect(driver.view.sessions.map((row) => row.title)).toEqual(['renamed'])
-    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
-    driver.event({ kind: 'due' })
-    driver.event({ kind: 'spawned' })
-    driver.answer('initialize', initResult())
     const lists = driver.count('session/list')
-    driver.answer('_ai.localix/sessions/since', {
-      changes: [],
-      cursor: 'Lm2pQ7xR4vNa:20',
-      reset: true,
-    })
+    driver.answer('initialize', initResult())
     expect(driver.count('session/list')).toBe(lists + 1)
+    driver.answer('session/list', { sessions: [{ ...ENTRY, title: 'renamed' }] })
+    expect(driver.view.sessions.map((row) => row.title)).toEqual(['renamed'])
   })
 })
 

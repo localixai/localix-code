@@ -37,6 +37,7 @@ import {
   projectEntries,
 } from './place-entries.tsx'
 import { PlaceRows } from './place-rows.tsx'
+import { WhereSheet } from './where-sheet.tsx'
 
 export type { CrumbServer, CrumbsProps, CrumbWork } from './crumbs-props.ts'
 
@@ -291,6 +292,13 @@ function CrumbLine(props: CrumbsProps) {
   )
 }
 
+/** The crumbs in their face for the window, with the sheet of where the person works beside
+ *  them, which their switch and the project's pill over the composer open (`where-sheet.tsx`). */
 export function Crumbs(props: CrumbsProps) {
-  return useCrumbRows() ? <PlaceRows {...props} /> : <CrumbLine {...props} />
+  return (
+    <>
+      {useCrumbRows() ? <PlaceRows {...props} /> : <CrumbLine {...props} />}
+      <WhereSheet {...props} />
+    </>
+  )
 }

@@ -5,7 +5,7 @@
  * is the page's first frame before the account answers (`WindowSkeleton`), `skeleton-kept` the
  * same naming where the window last stood; `no-project` a window with no project open on a
  * machine that answered (its side: the recent projects and every project's chats under its
- * name, two found by localixd under Other Sessions), `no-project-connecting` the same while the machine is reached, `no-project-folded` with
+ * name), `no-project-connecting` the same while the machine is reached, `no-project-folded` with
  * its side put away into the rail (where it stands beside the panes; a phone's drawer is shut
  * already); `remote-off`, `offline`, `needs-update` and `not-let-in` the window while the
  * account's list says its computer cannot answer, each place saying why (TERM-150,
@@ -47,12 +47,7 @@ const project = (name: string, days: number, now: number): ProjectRow => ({
  *  phone's window shows it as a phone has it. */
 function stateOf(name: string, now: number, of: string | null): ViewState {
   const kept = of === null ? listState(now) : story(of, now).state
-  // Two of the chats localixd found in an agent's own list: they fold under Other Sessions.
-  const found = new Set(kept.sessions.slice(-2).map((row) => row.id))
-  const sessions = kept.sessions.map((row) =>
-    found.has(row.id) ? { ...row, origin: 'found' as const } : row,
-  )
-  const listed = { ...kept, sessions, ...remoteOf(name) }
+  const listed = { ...kept, ...remoteOf(name) }
   const projects = [project('atlas', 0, now), project('site', 1, now), project('infra', 12, now)]
   if (!(name === 'no-project-connecting' || name in AWAY)) return { ...listed, projects }
   return {
@@ -147,7 +142,6 @@ function NoProject({
       docs={docs}
       layout={layout}
       openProject={none}
-      machine={name}
       {...(machines ? { machines } : {})}
       {...(keeper ? { keeper } : {})}
       lead={

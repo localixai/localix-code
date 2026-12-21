@@ -8,13 +8,7 @@ import { LOCALIX_PROTOCOL, PeerError, RpcError } from '@localix-ai/localixd-sdk'
 import { describe, expect, test } from 'bun:test'
 
 import { Driver, SID } from './support/driver.ts'
-import {
-  ANSWER_CHUNK,
-  initResult,
-  LIST_RESULT,
-  REPLAY_COMPLETE,
-  RESUME_RESULT,
-} from './support/fixtures.ts'
+import { ANSWER_CHUNK, initResult, LIST_RESULT, pageResult } from './support/fixtures.ts'
 
 describe('connection', () => {
   test('init starts the daemon; spawned waits for the host to connect, sending nothing', () => {
@@ -92,7 +86,7 @@ describe('connection', () => {
     expect(driver.count('_ai.localix/usage/watch')).toBe(1)
     driver.answer('session/list', LIST_RESULT)
     expect(driver.view.sessions.map((row) => row.title)).toEqual(['list the files'])
-    expect(driver.view.listing).toBe('partial')
+    expect(driver.view.listing).toBe('complete')
   })
 
   test("Refresh reads every harness's usage again, its answer taken as a whole list", () => {
@@ -213,19 +207,18 @@ describe('restarts', () => {
   test('a new process resumes every open session after its last cursor', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })
-    driver.line(ANSWER_CHUNK)
-    driver.line(REPLAY_COMPLETE)
-    driver.answer('session/resume', RESUME_RESULT)
+    driver.answer('session/resume', pageResult([ANSWER_CHUNK]))
     driver.event({ kind: 'exited', code: null, signal: 'SIGKILL', stderr: '' })
     expect(driver.view.open[SID]?.open).toBe('opening')
     driver.event({ kind: 'due' })
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult())
-    expect(driver.last('_ai.localix/sessions/since')?.params).toEqual({ cursor: 'Lm2pQ7xR4vNa:12' })
+    expect(driver.last('session/list')?.params).toEqual({})
     expect(driver.last('session/resume')?.params?.['replayFrom']).toEqual({
-      type: '_ai.localix/after',
-      cursor: 'Kq3vX9mT2bLw:9',
-      tail: { turns: 6, bytes: 384 * 1024 },
+      type: '_ai.localix/page',
+      turns: 6,
+      bytes: 384 * 1024,
+      after: 'Kq3vX9mT2bLw:9',
     })
   })
 

@@ -57,7 +57,8 @@ const row = (raw: string, updatedAt: number): SessionRow => ({
   harness: null,
   turn: 'running',
   updatedAt,
-  origin: 'made',
+  orderAt: 0,
+  createdAt: null,
 })
 
 const live: SessionView = {

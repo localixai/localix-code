@@ -246,6 +246,9 @@
   /* A bar filling to a share (a plan's window, a flow's step, an install): quick out, long settle. */
   --lx-ease-fill: cubic-bezier(0.5, 1, 0.89, 1);
   --lx-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* The ease a thing let go settles by, quick from the finger's speed and slow to land: the phone
+     drawer's slide, the chat it pushes, and the glide a finger's release starts (`lib/fling.ts`). */
+  --lx-ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
   /* The window's motion (docs/ui.md "Motion"): an entrance's fade, an exit's, a cross-fade (and
      every move under Reduce Motion), a short move, and a layout's spring over its settling time.
      A view a layout moved glides by these (`@localix-code/ui` `motion/glide.ts`); none picks its
@@ -401,13 +404,15 @@
   --lx-composer-border: var(--lx-edge);
   --lx-composer-border-hover: var(--lx-edge-hover);
   --lx-composer-border-focus: var(--lx-edge-focus);
-  /* The window's sizes: chips and small controls 24 with Callout words (12/15), Send its
-     square push button (28, the 6 corner), menus Body (13/16) up to 380 wide. */
+  /* The window's sizes: chips and small controls 24 with Callout words (12/15), Send their
+     height too (a 24 square, the 6 corner, its arrow 14: no heavier than the chips beside it),
+     menus Body (13/16) up to 380 wide. */
   --lx-control-sm: 24px;
   --lx-chip-text: 12px;
   --lx-chip-line: 15px;
-  --lx-send-size: 28px;
+  --lx-send-size: var(--lx-control-sm);
   --lx-send-radius: var(--lx-radius-2);
+  --lx-send-glyph: calc(var(--lx-space-4) + var(--lx-space-0));
   --lx-menu-text: 13px;
   --lx-menu-line: 16px;
   --lx-menu-widest: 380px;
@@ -581,8 +586,9 @@
     --lx-first-small: var(--lx-text-sm);
     --lx-first-note: var(--lx-text-md);
     --lx-first-title: calc(var(--lx-text-xl) + var(--lx-space-1));
-    /* The composer's chips at the small text, and Send a round 40px button, as the phone's app
-       drew them. */
+    /* The composer's chips at the small text, and Send a round 32 with an 18 arrow: the foot's
+       other glyphs' size, so the disc reads as a button among them, not a blob beside them (its
+       press still reaches 44 round it). */
     --lx-chip-text: var(--lx-text-sm);
     --lx-chip-line: calc(var(--lx-text-sm) + var(--lx-space-3));
     --lx-menu-text: var(--lx-text-md);
@@ -608,8 +614,9 @@
     --lx-leading-row: 22px;
     --lx-leading-hint: 20px;
     --lx-menu-line: calc(var(--lx-text-md) + var(--lx-space-1));
-    --lx-send-size: calc(var(--lx-space-8) + var(--lx-space-3));
+    --lx-send-size: var(--lx-space-8);
     --lx-send-radius: var(--lx-radius-round);
+    --lx-send-glyph: calc(var(--lx-space-5) + var(--lx-space-0));
     /* A sheet under a finger is the page's own ground, opaque, its top corners 16; the page
        under it dims by a black veil, never a grey one. */
     --lx-sheet-bg: var(--lx-ground);

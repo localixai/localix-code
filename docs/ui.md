@@ -261,7 +261,7 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
 
 | Role    | Size / weight | Ink  | What it is                                                        |
 | ------- | ------------- | ---- | ----------------------------------------------------------------- |
-| Place   | 17 / 600      | fg   | the top line's name: the chat, Settings, a section, a machine     |
+| Place   | 17 / 600      | fg   | the top line's name: Settings, a section, a machine (not a chat)  |
 | Project | 20 / 600      | fg   | the drawer's project over its machine                             |
 | Section | 14 / 600      | fg   | a group's name: Settings' groups, a list's day, Git's Changes     |
 | Row     | 16 / 400      | fg   | a row's name: a chat, a file, a setting, a menu's row, a model    |
@@ -292,23 +292,78 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   command's glyph in a sheet's menu) is left out; a state (at work, waiting) stands at the row's
   end, and a chosen row in a picker, menu, or places list is shown by a minimalist soft surface
   highlight (`var(--lx-veil-2)`) and medium label weight rather than a checkmark icon. The drawer's
-  top is one line, the project over its machine (and tapping the chat top line's project · machine
-  opens the same switcher directly): it opens the places page with ‹ returning to the drawer, the
-  current computer's Switch Computer / Manage rows first, and its projects under them (+ opens a
-  folder). Choosing Switch Computer pushes forward onto the account's computers (this device's
-  first, each row with a visible Manage action and + / Add Computer… to add one); Back always
-  returns one step back. A list of thousands is cut to its first 30 with a field to find the rest.
+  top is one line, the project over its machine, and the project's pill at the head of the
+  composer's chips (beside the branch and the changes) is a second way to the same place: both
+  open one sheet of where to work. It opens at once at 80% of the screen (a swipe up takes the
+  rest) and keeps that height whatever it holds, so nothing in it makes it jump. Its top is the
+  account's computers as the drawer's own tabs (a press or a sideways swipe turns to one, the
+  line under the word follows; this device's first, the one in use shown first, one out of reach
+  faint), with + to add a computer and the gear after them; the gear opens the shown computer's
+  own page and is the only way from the sheet to Settings. Each computer's page is one list: a
+  field that finds a project, Open Folder under it, and its projects (the open one first). Open
+  Folder opens the sheet's next page (below, pages inside a sheet): the computer's folders as the
+  Files tree from its home, with the tree's glyphs and a field that narrows it; a folder opens in
+  place and is chosen, and the foot's one button names it (Open <folder>), standing there
+  disabled as Choose a Folder until one is; a file is shown, never chosen. Another
+  computer's page is read from its own connection while the window stays where it is; a project
+  opened there turns the window to that computer. A computer out of reach says so on its page.
+  A tall sheet like this one is opaque, never glass, so nothing under it shows through its foot.
+  A list of thousands is cut to its first 30 with the field to find the rest.
+- **A sheet opens to its kind's height, and every one rises.** A choice (a menu, a picker, Add)
+  is as tall as what it holds, up to 60% of the screen (`--lx-sheet-first`); a place to work in
+  (where to work, a computer, a page of the app) opens at 80%; a document (a file, a change, a
+  terminal) at all but a sliver (`SHEET_STOPS`, `lib/sheet-moves.ts`). A swipe up on any sheet
+  that shows less than it holds follows the finger and eases it to the whole screen, its list
+  then filling it; a short swipe down eases it back, a longer one shuts it. One that shows all it
+  holds (a row's actions) stays where it is, and one raised comes back down by itself when what
+  it shows changes and fits its first height again (Back to a short page): the person raises a
+  sheet, never the sheet itself. Raised whole, a sheet stops under the system's status bar and is
+  opaque, its own colour with nothing under it showing (owner, 2026-12-20).
+- **A sheet goes deeper in place.** A row that leads to a choice of its own (Open Folder, a
+  server's Keys, a place to add a computer) opens the sheet's next page (`SheetStack`) rather than
+  a second sheet or another screen: it comes in from the trailing side under the sheet's head with
+  Back before its name and no Close, while the page under it fades aside and keeps its scroll, its
+  field and its chosen tab. Back, the system's Back and Escape take one page away at a time and
+  only then shut the sheet; a swipe down shuts it from any page. The row that opens a page ends in
+  a chevron. A sheet with stops keeps its height across its pages; one that fits what it holds
+  takes its tallest page's. The page leaving fades at once and the one coming fades in after it,
+  so two pages' words never show over each other; under Reduce Motion they only fade. A page that
+  holds pages of its own (a computer's page and its Log) names its deepest in the sheet's head,
+  whose Back steps up one of them first (`home/panel-head.tsx`'s claim): a page never draws a second
+  head inside a sheet. The sheet of where the person works opens a computer's own page and the ways
+  to add one this way, so no place there hands the person to Settings.
   All that is done to a machine stands on its one page (Settings' Computers): its state, Start or
   Stop, its facts, then its acts, what removes it last and in the error tone. The line's end holds
   the shown tab's own acts instead of a band over the tab's list.
-- **A row's actions slide out from its end** (`SwipeRow`, scroll-snap; a project, a computer, and
-  a chat in the drawer's Sessions: Stop while it works, Rename, Delete): one row open at a time, a
-  press outside or Escape shuts it, a long press opens it too, and its buttons are real ones in
-  the row's order; the swipe never acts by itself. An action is a quiet glyph on the page's
-  ground (what removes in the error tone), never a filled block.
+- **A row's actions open on a long press** (`HoldRow`, and a chat's own menu): a project, a
+  computer, and a chat in the drawer's Sessions (Stop while it works, Rename, Delete…), a terminal
+  in its Terminals (Close Terminal, which ends its shell), as a file's row in Files does. They are
+  the ui's one menu, under a finger its bottom sheet, what removes last and in the error tone; a
+  keyboard and a reader reach them through the row's one out-of-sight button. They open at the
+  hold, with the finger still down and a tick of the haptics, never on the lift; a move after the
+  hold shuts them and drags the row instead. A sheet of actions has no title: its rows, each with
+  its glyph before the words, no lines between them and no edge over the sheet, in the sheet's
+  own colour. A phone's sideways swipe belongs to its pages (Sessions, Files, Git, Terminals, the
+  computers' tabs), so no row takes one (owner, 2026-12-20).
+- **A phone's surfaces stand on one level.** No hairline under a row of tabs (the shown one's
+  line alone), no frame round a search (a soft veil, the focus's line when typed in, the frame
+  back with more contrast), no outline round the drawer's capsule: space and the type roles part
+  things, never a line (owner, 2026-12-20).
+- **A phone's chat names nothing in its top line.** The line on a chat is the drawer's button and
+  New Chat (the bell while there are events): the person in a chat knows which it is, and the
+  drawer says where it runs. An app's page (Settings, a section) names itself there after Back
+  (owner, 2026-12-20).
+- **On a phone nothing goes with a message unasked.** The chat never sits beside a document
+  there (a sheet is in front of it or gone), so the composer offers no file, terminal or page of
+  its own; what a message carries is what the person attached (+, or a file dragged in).
 - **A question on a phone is a sheet** from the screen's foot on the page's ground (the dialog's
   `data-phone`): its title the Place role, its sentence the Second, the act over Cancel, each a
   thumb's full width.
+- **An agent's question stands in the composer's place** (`dock/ask-frame.tsx`): who asks, the
+  question, a body that scrolls on its own (a command whole, in the code face), and the answers
+  pinned under it. On a phone it takes up to 60% of the height, on a computer 45%. An answer that
+  quotes the command again ("don't ask again for commands that start with `…`") quotes only its
+  first words, as the body shows it whole; its whole words stay its accessible name.
 - A new kind of text is a row of this table first, never a size in a sheet. `phone-type.e2e.ts`
   walks the phone's screens and fails on a size outside the table or a class drawn two ways.
 
@@ -320,18 +375,18 @@ One kind of control has one size wherever it is drawn. The sizes as the product 
 (measured in the preview at 1440 wide with a pointer, and at 390 wide under a finger), each from
 the tokens, never a number in a sheet:
 
-| Control | With a pointer | Under a finger (phone) |
-| --- | --- | --- |
-| Line glyph (`Icon`) | 16, stroke 1.4, round ends; 12 for a chevron or a close in a chip | the same glyph; 20 to 24 on the top lines |
-| Icon button | 24 or 26 square, radius 6, no fill at rest | 44 or 48 square, no fill; pressed, it dims |
-| Push button (`Button`) | 24 tall, 12/400, radius 6 | 44 tall, 14/500; a screen's one act a full-width 48 |
-| Send | 28 square | a round 40 |
-| Switch | 28 × 16 | 46 × 28 |
-| Field (text, search, choice, stepper) | 28 tall, 13, one frame for all four: a hairline, radius 6, the line firmer when pointed at, the focus's colour in focus; a choice ends in the kit's chevron | 44 tall, 16 (no zoom on focus) |
-| Tab of the side or the drawer | 24 tall, 12; the chosen one a veil | 48 tall, 16/500; the chosen one by its ink and a line under it, never a filled block |
-| Row of a list | 36 (a session), 32 (a settings place), 24 (a tree, a menu) | 52 to 60; a settings row 56 and taller with its hint |
-| Chip (branch, changes, a file) | 22 tall, 12, radius 6 | 22 tall, 14, its press reaching 44 |
-| Check, chevron at a row's end | 16 in the faint ink | 16; the check of the one in use in the text's ink |
+| Control                               | With a pointer                                                                                                                                              | Under a finger (phone)                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Line glyph (`Icon`)                   | 16, stroke 1.4, round ends; 12 for a chevron or a close in a chip                                                                                           | the same glyph; 20 to 24 on the top lines                                            |
+| Icon button                           | 24 or 26 square, radius 6, no fill at rest                                                                                                                  | 44 or 48 square, no fill; pressed, it dims                                           |
+| Push button (`Button`)                | 24 tall, 12/400, radius 6                                                                                                                                   | 44 tall, 14/500; a screen's one act a full-width 48                                  |
+| Send                                  | 28 square                                                                                                                                                   | a round 40                                                                           |
+| Switch                                | 28 × 16                                                                                                                                                     | 46 × 28                                                                              |
+| Field (text, search, choice, stepper) | 28 tall, 13, one frame for all four: a hairline, radius 6, the line firmer when pointed at, the focus's colour in focus; a choice ends in the kit's chevron | 44 tall, 16 (no zoom on focus)                                                       |
+| Tab of the side or the drawer         | 24 tall, 12; the chosen one a veil                                                                                                                          | 48 tall, 16/500; the chosen one by its ink and a line under it, never a filled block |
+| Row of a list                         | 36 (a session), 32 (a settings place), 24 (a tree, a menu)                                                                                                  | 52 to 60; a settings row 56 and taller with its hint                                 |
+| Chip (branch, changes, a file)        | 22 tall, 12, radius 6                                                                                                                                       | 22 tall, 14, its press reaching 44                                                   |
+| Check, chevron at a row's end         | 16 in the faint ink                                                                                                                                         | 16; the check of the one in use in the text's ink                                    |
 
 A glyph is never circled or boxed to make it a button, a row carries no glyph of its kind, and
 weight goes no further than 500 on a control and 600 on a title.
@@ -388,8 +443,9 @@ weight goes no further than 500 on a control and 600 on a title.
   unasked, and one down chevron — falling back to `composer/agent-options.tsx` only when an agent
   exposes options without a model), then the usage ring and Send at the trailing end, and nothing
   else. Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
-  a bottom sheet under a finger): the model browser above and the agent's options tucked cleanly
-  underneath — Mode ›, Effort ›, each boolean a switch, each other choice ›, and Remote Access ›
+  a bottom sheet under a finger): the model browser above
+  and the agent's options tucked cleanly underneath (a provider's name a label in the list's flow,
+  never a band of its own that rows scroll under) — Mode ›, Effort ›, each boolean a switch, each other choice ›, and Remote Access ›
   where the window runs its computer (`composer/remote-page.tsx`); a choice drills into its values
   in place, each mode with its one-line description, and a pick applies at once. The row
   never wraps and nothing reaches under Send: where room runs out the model's name is cut at its
@@ -398,8 +454,9 @@ weight goes no further than 500 on a control and 600 on a title.
   placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat
   ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
   to queue…" while the agent works. A phone's window says no tip of its own over the composer.
-- **Send** is the composer's one accent (`.btn.go`, a 28 pt square; in a phone's window a 40 pt
-  circle). Empty and idle it is off;
+- **Send** is the composer's one accent (`.btn.go`, a 24 pt square, the chips' height; in a
+  phone's window a 32 pt circle with an 18 pt arrow, centred in a 44 pt slot as the + is, its
+  press reaching 44 round it): no heavier than the controls beside it. Empty and idle it is off;
   with words it sends (Return); while the agent works and the field is empty it is Stop
   (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
@@ -541,7 +598,10 @@ weight goes no further than 500 on a control and 600 on a title.
   the keyboard it shows this chat: the context (`69% · 176K / 256K tokens`), the last turn and
   this chat's totals, each a figure with a dim line under it, and Compact Now when the agent
   offers `/compact`. Pressed, it opens the usage panel with every agent's plan windows, each a
-  quiet row (its name and share, a thin bar, when it resets). The composer's row has no plan chip.
+  quiet row (its name and share, a thin bar, when it resets). Under a finger, with no pointing,
+  a tap opens the same lines as the ui's bottom sheet in the phone's type roles, Plan Usage a row
+  of it; Back from Plan Usage is the chat (docs/windows.md, "A phone's map of places"). The
+  composer's row has no plan chip.
 - **Near a plan limit** (a window at 80% or more), one line over the composer, its clock on "+"
   and its × on Send: the clock in `--orange` (`--red` from 95%), `Approaching weekly usage limit`
   (`Weekly usage limit reached` when full), dim `Resets Mon, Dec 7, 9:00 PM`, Details (opens the
@@ -937,6 +997,13 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   the picker and in Agents: "<Agent> is not installed on <computer>.", the daemon's install line to
   copy where it has one, How to Install <Agent> where the agent has a page, and Check Again;
   Reinstall only where a newer adapter may help.
+- **What needs the Localix Account, while it is not signed in** (TERM-162: the Mac and the phone
+  offer Not Now on their sign-in screen) is shown, never hidden: the thing as it is, stepped back
+  and out of reach (`NeedsAccount`, `home/needs-account.tsx`: a disabled fieldset), with one line
+  under it, "Sign in to your Localix Account …" and what signing in gives there, and the
+  account's own **Sign In…**; while a sign-in runs, "Signing in…" and nothing to press. Every
+  place that needs the account wraps its control in it, never a line of its own: Remote Access's
+  switch, the line that adds a computer.
 - **An agent's sign-in** is a step, never a terminal to read: where to continue ("Continue on
   github.com."), the code to type there on a line with its copy, the page opened by a button
   (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
@@ -956,7 +1023,10 @@ What waits is drawn at its final geometry first, and its content comes after, in
 - **A skeleton waits one entrance before it shows** (`--lx-t-in`, `lx-waiting`), so a thing that
   comes within a frame or two never flashes one; content here at the first paint is drawn at once.
 - **A skeleton stands only while an answer is on its way** (TERM-150): the connection starting,
-  or mending a drop by itself. Why a place that reads the computer has nothing yet has one owner,
+  or mending a drop by itself, where a place reads the computer. The chat already shown says
+  nothing of a drop the client mends by itself (the link connecting again, a token refreshed): no
+  line, no banner; only a drop that stops passing shows the connection's page over it (owner,
+  2026-12-20). Why a place that reads the computer has nothing yet has one owner,
   `home/machine-wait.tsx` (`MachineWait` around the place's skeleton, worked out once in the ui's
   scope from the connection and the host's word for the computer); `machine-wait-owner.test.ts`
   holds every file that draws a skeleton to it, or names what else it waits on. When the computer
@@ -973,6 +1043,14 @@ What waits is drawn at its final geometry first, and its content comes after, in
 - **The page's first frame is the window**, not a gate that waits (`apps/web` `first-frame.ts`):
   a device that signed in before draws the window's skeleton until the window takes its place,
   one that never did draws the ways in at once.
+- **A chat opens at its end and stands still** (TERM-160): its rows stand at the foot, over the
+  composer, while they do not fill the screen (`.lx-log`, `justify-content: flex-end`), so the
+  older history read in above grows upward and never moves the newest row; a row read in above
+  does not rise in (`session/settled-ids.ts`), only one the agent writes at the end does.
+  `phone-chat-open.e2e.test.ts` holds the newest row's place across every painted frame. Its
+  history comes whole in the answer that opens it (TERM-161), so it is drawn once: the quiet
+  placeholder until then, the chat after; a chat open again after a drop keeps its rows until
+  the new page takes their place.
 - **What may stay a shimmer**: words that more is coming into a list that already shows (Loading
   more sessions), and a flow's own status line the person watches (an agent's sign-in, an install's
   step), where a skeleton row would say less.
@@ -984,7 +1062,30 @@ wait.
 
 - **Only `transform` and `opacity` move.** Never animate width, height, position, margins,
   `box-shadow` or a blur radius. To change elevation, cross-fade a shadow layer. A part that
-  opens or folds away does it through `Collapse`, the one owner of a height that changes.
+  opens or folds away does it through `Collapse`, the one owner of a height that changes. The one
+  other height that eases is a touch sheet's between its first height and the whole screen
+  (`controls/sheet-stops.ts`): the list inside it is laid out at the height it comes to, so a
+  transform would only stretch it.
+- **A phone's drawer lies under the chat.** Opened by a finger, a press or Back, the chat (its top
+  line with it) slides right off the screen, under a finger one to one, while the drawer comes in
+  beneath it from a third of its width to the left, dimmed, at a third of that pace, and clears;
+  shutting plays it back (`lib/drawer-pull.ts`, `styles/drawer.css`; owner, 2026-12-20). The
+  chat is pushed aside, never covered, and no control on it marks the drawer open.
+- **A row of pages is turned by the app, never by the browser's snap** (`drawer/use-pager.ts`,
+  `lib/pager.ts`: the drawer's Sessions, Files, Git, Terminals; the computers in where to work).
+  A touch's axis is fixed after a few pixels; sideways, the row has it while it has a page that
+  way, one to one under the finger, and as the finger lets go a flick turns a page its way, else
+  past half a page, else back, gliding by the settling ease. Up and down is the lists' own
+  scroll. A page asked for (the drawer opened on the page it was left on) is there at once,
+  never slid to through the pages between; a touch from the screen's edges is the system's Back;
+  a part that scrolls sideways itself keeps its swipe while it can move; past the last page the
+  swipe shuts the drawer (owner, 2026-12-20). Only the page shown is painted, and while the row
+  moves the pages it passes over (`pagesDrawn`); at rest the pages lie on one another with no
+  transform at all, each moved beside the others only while the row moves, so no page is a layer
+  a phone's web view could leave black or stale after a pause; a page scrolls up and down alone, never
+  sideways, and paints nothing past its edges, so a phone never shows a page half drawn, twice,
+  or slid inside itself mid-turn. What the drawer pushes past the screen's edge is cut off
+  (`overflow: clip`), never a width the window could scroll to (owner, 2026-12-20).
 - **One motion for each kind of change, owned once, in every place** (from the lab's motion
   study, TERM-123):
   - a push button gives under a press (`scale(0.97)`), an icon button a little more (`0.92`);
@@ -1141,6 +1242,11 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   at length, not a row of the chrome), on the editor's ground and in the window's inks. Code
   takes the editor's own colours, a rule or a table's line the fills. Nothing is loaded from
   outside the page: a picture is its words, in the quiet ink.
+- **An HTML file opens as its page**, as a browser shows it: the whole pane, on the browser's
+  light canvas where the page paints no ground of its own, in a frame with an empty sandbox
+  (`files/page-view.tsx`). None of its scripts run, nothing in it submits or opens a window, a
+  pressed link leaves it in place, and what it names beside it on the disk (a stylesheet, a
+  picture) is not read: a page an agent wrote is read, never run. Its text is the same turn away.
 - **One button turns between the document and its text**: an icon alone in the pane's top
   right corner (a pencil over the document, an eye over the text), 28 pt, quiet until pointed
   at, in the margin both leave it so that it never lies over a line. Its key is ⇧⌘V. Each

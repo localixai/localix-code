@@ -56,6 +56,9 @@ export interface PageAccount {
   readonly expected: boolean
   /** Whether the person asked for the account in this run (the gate's steps are shown). */
   readonly asked: () => boolean
+  /** How many times the account was asked for in this run (Sign In, or an answer coming back):
+   *  a window opened with the sign-in put off gives way to the gate at the next (TERM-162). */
+  readonly asks: () => number
   /** The session and the account's machines, once the gate opened; null before. */
   readonly opened: () => Opened | null
   /** The account as the window shows it (`account-view.ts`). */
@@ -74,6 +77,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     for (const heard of listeners) heard()
   }
   let asked = false
+  let asks = 0
   let opened: Opened | null = null
   // The issuer's answer while the gate reads it; the page's own address carries none.
   let answer = globalThis.location.href
@@ -113,6 +117,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     answered = true
     answer = url
     asked = true
+    asks += 1
     tell()
     pass()
   })
@@ -123,6 +128,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     config: deps.config,
     expected,
     asked: () => asked,
+    asks: () => asks,
     opened: () => opened,
     view: () =>
       accountViewOf({
@@ -137,6 +143,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
       // A browser leaves for the issuer at once; should it not answer, the step says so.
       if (deps.direct && at === 'sign_in') void gate.start()
       asked = true
+      asks += 1
       tell()
     },
     signOut: () => gate.signOut(),

@@ -1,7 +1,8 @@
 /**
  * A permission ask keeps a short question in the title, places long or multiline commands in the
  * scrollable monospace body with newlines preserved, and pins the answer choices outside the body
- * so they remain reachable on small screens.
+ * so they remain reachable on small screens. An answer that quotes the whole command again (allow
+ * commands that start with `…`) quotes only its start: the body above shows it whole.
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import { MotionGlobalConfig } from 'motion/react'
@@ -189,4 +190,37 @@ describe('PermissionAskCard', () => {
       await view.unmount()
     }
   })
+})
+
+test('PermissionAskCard: an answer quoting a long command quotes only its start', async () => {
+  const cmd = `python3 -c 'import json,urllib.request; token=open(".secrets/x").read().strip(); print(token)'`
+  const ask = makeAsk('Run command?')
+  const always = `Yes, and don't ask again for commands that start with \`${cmd}\``
+  const view = await mount(
+    {
+      ...ask,
+      options: [
+        { id: 'allow', name: 'Yes, proceed', choice: 'allow_once' },
+        { id: 'always', name: always, choice: 'allow_always' },
+        { id: 'short', name: 'Always allow `ls -la`', choice: 'allow_always' },
+        { id: 'deny', name: 'No', choice: 'reject_once' },
+      ],
+    },
+    makeTool({ input: JSON.stringify({ command: cmd }) }),
+  )
+  try {
+    expect(view.el.querySelector('.lx-ask-subject')?.textContent).toBe(cmd)
+    const labels = [...view.el.querySelectorAll('.lx-choice-label')].map((one) => one.textContent)
+    expect(labels).toEqual([
+      'Yes, proceed',
+      "Yes, and don't ask again for commands that start with `python3 -c 'import json…`",
+      'Always allow `ls -la`',
+      'No',
+    ])
+    // The whole answer stays its name for assistive tools.
+    const button = view.el.querySelectorAll('.lx-choice')[1]
+    expect(button?.getAttribute('aria-label')).toBe(always)
+  } finally {
+    await view.unmount()
+  }
 })

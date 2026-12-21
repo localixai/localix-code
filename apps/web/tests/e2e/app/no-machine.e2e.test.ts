@@ -52,7 +52,8 @@ test.describe('a phone', () => {
 
   test('is the top line and the drawer, with Settings and Machines in reach', async ({ page }) => {
     await page.goto(NOWHERE)
-    await expect(page.locator('.lx-line-place')).toHaveText('No Machine')
+    // The line names no chat and no place: the screen under it says there is no machine.
+    await expect(page.locator('.lx-title-line .lx-line-place')).toHaveCount(0)
     await walkTheWays(page, false)
     await button(page, 'Show the sidebar').click()
     await expect(page.locator('.lx-nav-drawer')).toHaveAttribute('data-open', 'true')

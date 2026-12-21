@@ -95,7 +95,9 @@ export function overlappingControls(scope: string): string[] {
       box.right - box.left > 1 &&
       box.bottom - box.top > 1 &&
       style.visibility !== 'hidden' &&
-      style.pointerEvents !== 'none'
+      style.pointerEvents !== 'none' &&
+      // A control in a closed fold keeps a box of its own, but nobody sees or presses it.
+      node.checkVisibility()
     )
   })
   // An overlay (a dialog, a menu, a popover: anything fixed, or placed out of the flow and raised

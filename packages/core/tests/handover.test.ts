@@ -11,7 +11,7 @@ import { itemId, promptKey } from '@localix-code/contracts'
 
 import { TEXT_CAP, transcriptText } from '../src/transcript-text.ts'
 import { Driver, must, SID } from './support/driver.ts'
-import { IDLE, REPLAY_COMPLETE, REPLAYED_USER, RESUME_RESULT, update } from './support/fixtures.ts'
+import { IDLE, pageResult, REPLAYED_USER, update } from './support/fixtures.ts'
 
 const OTHER = 'chat-2'
 const id = (n: number) => must(itemId(`i${n}`))
@@ -19,16 +19,12 @@ const id = (n: number) => must(itemId(`i${n}`))
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAYED_USER)
-  driver.line(
-    update({
-      sessionUpdate: 'agent_message_chunk',
-      messageId: 'a1',
-      content: { type: 'text', text: 'a.ts' },
-    }),
-  )
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  const answer = update({
+    sessionUpdate: 'agent_message_chunk',
+    messageId: 'a1',
+    content: { type: 'text', text: 'a.ts' },
+  })
+  driver.answer('session/resume', pageResult([REPLAYED_USER, answer]))
   return driver
 }
 
@@ -114,30 +110,27 @@ function listed(driver: Driver, turn = 'idle'): void {
         sessionId: OTHER,
         cwd: '/w',
         updatedAt: '2026-11-29T12:00:00.000Z',
-        _meta: { 'ai.localix/turn': { state: turn } },
+        _meta: { 'ai.localix/turn': { state: turn }, 'ai.localix/origin': 'made' },
       },
       cursor: 'Lm2pQ7xR4vNa:13',
     },
   })
 }
 
-function replay(driver: Driver, running = false): void {
-  driver.line(
-    other({
-      sessionUpdate: 'user_message_chunk',
-      messageId: 'm1',
-      content: { type: 'text', text: 'old' },
-    }),
-  )
-  driver.line(
-    other({
-      sessionUpdate: 'agent_message_chunk',
-      messageId: 'a1',
-      content: { type: 'text', text: 'answer' },
-    }),
-  )
-  if (running) driver.line(other({ sessionUpdate: 'state_update', state: 'running' }))
-  driver.line(other({ sessionUpdate: 'replay_complete' }))
+/** The handed-over chat's answer, its newest turns in its page. */
+function read(driver: Driver, running = false): void {
+  const said = other({
+    sessionUpdate: 'user_message_chunk',
+    messageId: 'm1',
+    content: { type: 'text', text: 'old' },
+  })
+  const answer = other({
+    sessionUpdate: 'agent_message_chunk',
+    messageId: 'a1',
+    content: { type: 'text', text: 'answer' },
+  })
+  const turn = running ? [other({ sessionUpdate: 'state_update', state: 'running' })] : []
+  driver.answer('session/resume', pageResult([said, answer, ...turn]))
 }
 
 function sentText(driver: Driver): string | undefined {
@@ -158,14 +151,13 @@ describe('a chat read from the daemon', () => {
       sessionId: OTHER,
       cwd: '/w',
       mcpServers: [],
-      replayFrom: { type: '_ai.localix/tail', turns: 10 },
+      replayFrom: { type: '_ai.localix/page', turns: 10 },
     })
-    replay(driver)
+    read(driver)
     expect(driver.count('session/prompt')).toBe(1)
     expect(driver.last('session/prompt')?.params?.['idempotencyKey']).toBe('k1')
     expect(sentText(driver)).toBe('You: old\nAgent: answer')
     expect(Object.keys(driver.view.open)).toEqual([SID])
-    driver.answer('session/resume', { configOptions: [] })
     expect(driver.last('session/close')?.params).toEqual({ sessionId: OTHER })
     driver.line(IDLE())
     expect(driver.count('session/prompt')).toBe(2)
@@ -176,8 +168,7 @@ describe('a chat read from the daemon', () => {
     const driver = opened()
     listed(driver)
     prompt(driver, 'k1', [handover(OTHER)])
-    replay(driver, true)
-    driver.answer('session/resume', { configOptions: [] })
+    read(driver, true)
     expect(sentText(driver)).toBe('You: old\nAgent: answer')
     expect(driver.count('session/close')).toBe(0)
   })

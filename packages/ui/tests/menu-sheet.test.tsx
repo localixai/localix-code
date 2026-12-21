@@ -100,12 +100,12 @@ test('a menu sheet drawer shows its compact title header and closes via its Clos
   host.remove()
 })
 
-test('touch sheets wire a title header, keep leading icons visible, and elevate over the page ground', () => {
+test('a picker keeps its title on a touch sheet, a sheet of actions is its rows alone, both elevated', () => {
   const srcDir = join(import.meta.dir, '..', 'src')
   const menuTsx = readFileSync(join(srcDir, 'controls', 'menu.tsx'), 'utf8')
   const phoneCss = readFileSync(join(srcDir, 'styles', 'phone.css'), 'utf8')
   const controlsCss = readFileSync(join(srcDir, 'styles', 'controls.css'), 'utf8')
-  expect(menuTsx).toContain('<Drawer open={open} close={close} title={props.label} head={{}} fit>')
+  expect(menuTsx).toContain("{...(role === 'menu' ? {} : { head: {} })}")
   expect(phoneCss).not.toContain('.lx-list-lead:has(> .lx-icon)')
   expect(phoneCss).toContain('.lx-list-entry[data-selected]::after')
   expect(controlsCss).toContain('backdrop-filter: blur(')

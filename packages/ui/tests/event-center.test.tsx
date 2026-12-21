@@ -42,7 +42,8 @@ const events = eventsOf({
             harness: null,
             turn: 'waiting',
             updatedAt: 1,
-            origin: 'made',
+            orderAt: 0,
+            createdAt: null,
           },
         ],
   terminals: [

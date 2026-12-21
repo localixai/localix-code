@@ -44,3 +44,16 @@ test('a program is named by its title, with the folder it runs in under it', () 
     ['vim README.md', 'shop'],
   ])
 })
+
+test('given close, a long press on a row opens its actions; none without', () => {
+  const html = renderToStaticMarkup(
+    <TerminalList list={[entry({})]} open={() => {}} start={null} close={() => {}} />,
+  )
+  expect(html).toContain('lx-hold-row')
+  expect(html).toContain('aria-label="Actions for')
+  expect(html).not.toContain('lx-swipe')
+  const plain = renderToStaticMarkup(
+    <TerminalList list={[entry({})]} open={() => {}} start={null} />,
+  )
+  expect(plain).not.toContain('lx-hold-row')
+})

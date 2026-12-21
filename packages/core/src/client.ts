@@ -85,7 +85,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
       greeted: false,
       alive: false,
       replacing: false,
-      listCursor: null,
+      listStage: null,
       greetedAt: null,
       climbed: 0,
       awaiting: null,

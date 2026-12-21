@@ -22,7 +22,7 @@ function row(driver: Driver, turn: string, op = 'updated'): void {
         sessionId: S,
         cwd: '/w',
         updatedAt: '2026-11-29T12:00:00.000Z',
-        _meta: { 'ai.localix/turn': { state: turn } },
+        _meta: { 'ai.localix/turn': { state: turn }, 'ai.localix/origin': 'made' },
       },
       cursor: 'Lm2pQ7xR4vNa:13',
     },

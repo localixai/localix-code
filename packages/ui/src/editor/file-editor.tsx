@@ -3,7 +3,7 @@
  * whole height its own, and over it only the one question the disk asks: it changed under typed
  * text (Reload, Keep Mine), the file went (Save), a save failed (Try Again). ⌘S saves, the tab's
  * dot says what is not saved, and where there are no keys the file's actions say Save
- * (`file-actions.tsx`). A Markdown file opens drawn, its text a turn away (⇧⌘V, or the turn
+ * (`file-actions.tsx`). A Markdown file or an HTML page opens drawn, its text a turn away (⇧⌘V, or the turn
  * button); so does a picture written as text (an svg, drawn as an image), whose text Open as Text
  * asks for (`file-view.ts`). The file is read again each time the project tells a change.
  */
@@ -127,7 +127,7 @@ export function FileEditor(props: {
     <div
       className="absolute inset-0 flex flex-col"
       onKeyDownCapture={(event) => {
-        // ⇧⌘V turns a drawn file (Markdown, an svg) between drawn and its text.
+        // ⇧⌘V turns a drawn file (Markdown, a page, an svg) between drawn and its text.
         if (!drawn || !pressedIs(TURN_KEYS, event, onMac())) return
         event.preventDefault()
         turn(path)

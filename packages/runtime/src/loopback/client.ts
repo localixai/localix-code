@@ -21,6 +21,7 @@ import { effectHandlers } from '../handlers.ts'
 import { HostNotes } from '../host-notes.ts'
 import type { HostIntents } from '../intent-router.ts'
 import { hostAbilities, intentHandlers, routeIntent } from '../intent-router.ts'
+import { joinedReads } from '../joined-reads.ts'
 import { DaemonLink } from '../link.ts'
 import type { Log } from '../log.ts'
 import { describeError } from '../log.ts'
@@ -239,7 +240,8 @@ export function createPageClient(deps: PageClientDeps): PageClient {
   const notes = new HostNotes()
   const served = new Map<string, string>()
   const { link, daemon } = createLinkStack(deps, feed, notes, served)
-  const request = link.request
+  // Reads asked at once by readers that know nothing of each other go as one call.
+  const request = joinedReads(link.request, notes)
   const chosen = folderOf(deps.folder ?? null)
   const { roots } = chosen
   const project = new ProjectWatch(request, notes, roots, log)

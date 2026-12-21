@@ -82,7 +82,6 @@ export function DrawerChats(props: {
         held
         query={props.query}
         manage={manage}
-        swipe
         draft={phoneDraft(
           draftChat(
             {
@@ -121,5 +120,12 @@ export function DrawerTerminals(props: {
   }))
   const activeDocs = useSyncExternalStore(props.docs.subscribe, () => props.docs.get(session))
   const own = scopeDrawerTerminals(list, activeDocs)
-  return <TerminalList list={own} open={props.terminals.open} start={props.terminals.add} />
+  return (
+    <TerminalList
+      list={own}
+      open={props.terminals.open}
+      start={props.terminals.add}
+      close={(id) => props.store.host.post({ type: 'term.close', id })}
+    />
+  )
 }

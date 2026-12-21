@@ -1,0 +1,25 @@
+/*
+ * A row whose actions a long press opens (`controls/hold-row.tsx`): the row takes the whole width;
+ * the menu takes no room of it: its button is out of sight at the row's end, there for a keyboard and a reader, and the
+ * place a mouse's menu stands by.
+ */
+.lx-hold-row {
+  position: relative;
+  min-width: 0;
+}
+
+.lx-hold-row > .lx-hold-row-menu {
+  position: absolute;
+  top: 50%;
+  right: 0;
+}
+
+.lx-hold-row-acts {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  clip-path: inset(50%);
+}

@@ -16,6 +16,7 @@ import { blankTerminal, shownOf } from './tool-content.ts'
 import type { Tx } from './tx.ts'
 import { findItem, liveOf, put, setLive } from './tx.ts'
 import { subagentOf } from './subagents.ts'
+import { movedOn } from './fold-turn.ts'
 import type { Obj } from './wire.ts'
 import { child, list, num, pretty, str, within } from './wire.ts'
 
@@ -164,6 +165,8 @@ export function mergeTool(
 ): ItemId | null {
   const id = itemId(str(update, 'toolCallId') ?? '')
   if (!id) return null
+  // A tool call begun: what the agent said before it is done; a later update of it ends nothing.
+  if (!findItem(tx, ctx.session, id)) movedOn(tx, ctx, id)
   const prior = toolOf(tx, ctx.session, id, ctx.at)
   const next = merged(prior, update, ctx.at, ctx.subagent)
   const content = Array.isArray(update['content'])

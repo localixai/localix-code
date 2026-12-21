@@ -101,6 +101,15 @@ describe('the agents panel', () => {
     expect(driver.view.agents.catalog).toBe('failed')
     expect(driver.view.agents.catalogError).toBe('the registry could not be fetched')
   })
+
+  test('a failure with only the protocol’s bare word says what is true in plain words', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'agents.catalog' })
+    driver.fail('_ai.localix/harnesses/available', -32603, 'Internal error')
+    expect(driver.view.agents.catalogError).toBe(
+      'The ACP registry could not be read. An agent can still be added by its command.',
+    )
+  })
 })
 
 describe('the agents panel, adding', () => {

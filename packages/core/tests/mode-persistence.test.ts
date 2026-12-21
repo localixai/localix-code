@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { initResult, NEW_RESULT, REPLAY_COMPLETE } from './support/fixtures.ts'
+import { initResult, NEW_RESULT } from './support/fixtures.ts'
 
 const group = (id: string, values: readonly string[]) => ({
   groupId: id,
@@ -195,7 +195,6 @@ describe('re-applying chosen mode after resume', () => {
     driver.event({ kind: 'due' })
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult())
-    driver.line(REPLAY_COMPLETE)
     driver.answer('session/resume', {
       configOptions: optionsFor('claude-acp', 'claude-acp/fast', modeOption('ask', ['ask', 'code']))
         .configOptions,
@@ -222,7 +221,6 @@ describe('re-applying chosen mode after resume', () => {
     driver.event({ kind: 'due' })
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult())
-    driver.line(REPLAY_COMPLETE)
     driver.answer('session/resume', {
       configOptions: optionsFor(
         'claude-acp',
@@ -257,7 +255,6 @@ describe('chosen mode from newly created sessions', () => {
     driver.event({ kind: 'due' })
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult())
-    driver.line(REPLAY_COMPLETE)
     driver.answer('session/resume', {
       configOptions: optionsFor('claude-acp', 'claude-acp/fast', modeOption('ask', ['ask', 'code']))
         .configOptions,

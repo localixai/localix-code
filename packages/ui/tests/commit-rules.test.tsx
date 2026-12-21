@@ -4,6 +4,7 @@
  * that opens them in the ui's one dialog, whose Save sends what was typed and Cancel nothing.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
+import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
@@ -17,6 +18,9 @@ import { PHONE_QUERY } from '../src/lib/screen.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
+// The test's document plays no animation to its end: the dialog comes and goes at once, as the
+// ui's other dialog tests have it.
+MotionGlobalConfig.skipAnimations = true
 afterAll(async () => page.happyDOM.close())
 
 let root: Root | null = null

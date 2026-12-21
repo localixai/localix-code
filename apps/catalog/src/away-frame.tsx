@@ -69,7 +69,6 @@ export function AwayWindow(props: { readonly name: AwayName }) {
       docs={docs}
       layout={layout}
       openProject={none}
-      machine="Studio"
       machines={machines}
       lead={
         <Crumbs

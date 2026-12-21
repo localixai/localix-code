@@ -1,7 +1,7 @@
 /**
  * The keys a person may give the agents of a server on this phone instead of signing in (an API
- * key, a long-lived token), in a sheet of their own: each a field with Save, or Clear for one
- * given. The app's shell keeps them outside the server's files and outside the page's storage
+ * key, a long-lived token), as a page the server's sheet opens over itself, or a sheet of their own
+ * from Settings: each a field with Save, or Clear for one given. The app's shell keeps them outside the server's files and outside the page's storage
  * (0600); the page never reads one back, only which are given. Signing in itself is the ui's one
  * sign-in (the model picker, the agents panel).
  */
@@ -47,21 +47,17 @@ function KeyField(props: {
   )
 }
 
-export function ServerKeys(props: {
-  readonly servers: PhoneServers
-  readonly id: string | null
-  readonly close: () => void
-}) {
-  const { servers, id, close } = props
+/** The keys of server `id`: what the sheet of its own holds, and the page a server's sheet opens
+ *  over itself (`server-sheet.tsx`). */
+export function ServerKeysPage(props: { readonly servers: PhoneServers; readonly id: string }) {
+  const { servers, id } = props
   const [catalog, setCatalog] = useState<PhoneCatalog | null>(null)
   const [given, setGiven] = useState<readonly string[]>([])
   useEffect(() => {
-    if (id === null) return
     void servers.catalog().then(setCatalog)
     void servers.keys(id).then(setGiven)
   }, [servers, id])
   const save = async (name: string, value: string) => {
-    if (id === null) return
     try {
       await servers.setKey(id, name, value)
       feelTouch('success')
@@ -71,22 +67,31 @@ export function ServerKeys(props: {
     }
   }
   return (
-    <Drawer open={id !== null} close={close} title="Keys" fit>
-      <div className="lx-server-sheet lx-dpanel">
-        <Group
-          head="Keys"
-          note="A key reaches this server's agents only. The server starts again to take it."
-        >
-          {(catalog?.keys ?? []).map((key) => (
-            <KeyField
-              key={key.name}
-              label={key.label}
-              given={given.includes(key.name)}
-              save={(value) => save(key.name, value)}
-            />
-          ))}
-        </Group>
-      </div>
+    <div className="lx-server-sheet lx-dpanel">
+      <Group note="A key reaches this server's agents only. The server starts again to take it.">
+        {(catalog?.keys ?? []).map((key) => (
+          <KeyField
+            key={key.name}
+            label={key.label}
+            given={given.includes(key.name)}
+            save={(value) => save(key.name, value)}
+          />
+        ))}
+      </Group>
+    </div>
+  )
+}
+
+/** The keys in a sheet of their own, named in its head with Close (Settings' page of a server). */
+export function ServerKeys(props: {
+  readonly servers: PhoneServers
+  readonly id: string | null
+  readonly close: () => void
+}) {
+  const { servers, id, close } = props
+  return (
+    <Drawer open={id !== null} close={close} title="Keys" head={{}} fit>
+      {id === null ? null : <ServerKeysPage servers={servers} id={id} />}
     </Drawer>
   )
 }

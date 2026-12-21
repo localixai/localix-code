@@ -8,7 +8,7 @@ import { browserPlatform } from '../src/host/platform/browser.ts'
 import { capabilitiesOf } from '../src/host/platform/shell.ts'
 import { tauriPlatform } from '../src/host/platform/tauri.ts'
 import { onBack } from '../src/host/platform/tauri-back.ts'
-import { isLight } from '../src/host/platform/tauri-ground.ts'
+import { isLight, viewportOf } from '../src/host/platform/tauri-ground.ts'
 
 describe('what the platform has', () => {
   test('the shell says its capabilities; one the page does not know is no capability', () => {
@@ -162,5 +162,21 @@ describe('the shell allows what the page asks of it', () => {
       expect(phone.permissions).toContain(permission)
       expect(ios.permissions).toContain(permission)
     }
+  })
+})
+
+describe('the page’s height', () => {
+  test('under a finger follows the visual viewport, the keyboard taken off', () => {
+    expect(viewportOf({ height: 500, offsetTop: 0 }, 800, true)).toEqual({
+      height: 500,
+      keyboard: 300,
+    })
+  })
+
+  test('under a pointer is the window’s own, never a height that goes stale', () => {
+    expect(viewportOf({ height: 600, offsetTop: 0 }, 800, false)).toEqual({
+      height: null,
+      keyboard: 0,
+    })
   })
 })

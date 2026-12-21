@@ -20,13 +20,11 @@ import {
   LINK_DONE,
   LIST_RESULT,
   NEW_RESULT,
-  PENDING,
   PERMISSION,
   REPLAY_COMPLETE,
   REPLAYED_USER,
-  RESUME_RESULT,
+  PAGE_RESULT,
   RUNNING,
-  SINCE_RESULT,
   update,
   USAGE_RESULT,
 } from './fixtures.ts'
@@ -74,7 +72,6 @@ const LINES = [
   IDLE('cancelled'),
   LINK,
   LINK_DONE,
-  PENDING,
   PERMISSION,
   REPLAY_COMPLETE,
   REPLAYED_USER,
@@ -115,11 +112,10 @@ const LINES = [
 
 const RESULTS: Readonly<Record<string, unknown>> = {
   'session/list': LIST_RESULT,
-  'session/resume': RESUME_RESULT,
+  'session/resume': PAGE_RESULT,
   'session/new': NEW_RESULT,
   'session/prompt': { messageId: 'lxd1-u1' },
   '_ai.localix/session/history': HISTORY_RESULT,
-  '_ai.localix/sessions/since': SINCE_RESULT,
   '_ai.localix/usage/list': USAGE_RESULT,
 }
 

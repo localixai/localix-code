@@ -15,9 +15,7 @@ import {
   HISTORY_RESULT,
   IDLE,
   initResult,
-  REPLAY_COMPLETE,
-  REPLAYED_USER,
-  RESUME_RESULT,
+  PAGE_RESULT,
   RUNNING,
   update,
 } from './support/fixtures.ts'
@@ -28,44 +26,11 @@ const text = (value: string) => [{ kind: 'text' as const, text: value }]
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAYED_USER)
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', PAGE_RESULT)
   return driver
 }
 
 describe('opening', () => {
-  test('a cold open resumes from the lean initial tail and goes opening → replaying → live', () => {
-    const driver = new Driver().ready()
-    driver.intent({ type: 'session.open', id: SID })
-    expect(driver.last('session/resume')?.params).toEqual({
-      sessionId: SID,
-      cwd: '/home/ana/shop',
-      mcpServers: [],
-      replayFrom: { type: '_ai.localix/tail', turns: 6, bytes: 384 * 1024 },
-    })
-    expect(driver.view.open[SID]?.open).toBe('opening')
-    driver.line(REPLAYED_USER)
-    expect(driver.view.open[SID]?.open).toBe('replaying')
-    driver.line(REPLAY_COMPLETE)
-    driver.answer('session/resume', RESUME_RESULT)
-    const session = driver.view.open[SID]
-    expect(session?.open).toBe('live')
-    expect(session?.history).toBe('more')
-    expect(plain(session?.items)).toEqual([
-      {
-        kind: 'user',
-        id: 'lxd1-m3',
-        parts: text('list the files'),
-        at: null,
-        echo: 'confirmed',
-        subagent: null,
-      },
-    ])
-    expect(session?.options.map((option) => option.id)).toEqual(['model'])
-    expect(plain(session?.harness)).toEqual({ id: 'claude-acp', name: 'Claude Code' })
-  })
-
   test('older history is read before the mark and put first', () => {
     const driver = opened()
     driver.intent({ type: 'history.older', session: SID })

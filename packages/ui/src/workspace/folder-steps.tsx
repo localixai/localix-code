@@ -28,11 +28,13 @@ export function FolderSteps(props: {
   }, [at, focus])
   return (
     <nav ref={row} aria-label="Folder" className="lx-walk-steps lx-across">
-      {props.steps.map((step) => (
+      {props.steps.map((step, place) => (
         <button
           key={step.path}
           type="button"
           className="lx-walk-step"
+          // A step after the root (`/`, `C:/`) needs no slash of its own before it.
+          data-after-root={props.steps[place - 1]?.name.endsWith('/') ? '' : undefined}
           title={step.path}
           aria-current={step.path === at ? 'location' : undefined}
           onClick={() => props.climb(step.path)}

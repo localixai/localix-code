@@ -2,14 +2,14 @@
  * A prompt that hands another chat to the agent: a `context` part of source `session`, its `ref`
  * the chat's id, comes from the host with no text. The core fills it with that chat's transcript
  * as text: at once from its own state when the chat is open here, else by resuming it apart for
- * its newest turns (`handover-answer.ts` reads the replay), the prompt held meanwhile. A read
+ * its newest turns (`handover-answer.ts` reads the page in the answer), the prompt held meanwhile. A read
  * declares no server this client serves (`readServers`): the chat's tools stay with their client.
  */
 import type { ReplayFrom } from '@localix-ai/localixd-sdk'
 import type { ContextSource, PromptPart, SessionId } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 
-import type { Hole, Peek } from './state.ts'
+import type { Hole } from './state.ts'
 import { transcriptText } from './transcript-text.ts'
 import type { Tx } from './tx.ts'
 import { call, readServers } from './tx.ts'
@@ -60,20 +60,17 @@ export function filledNow(tx: Tx, part: PromptPart): PromptPart | null {
 
 /**
  * Read the chat a part hands over: it joins a read already under way, or the chat is resumed apart
- * with its newest turns replayed, into no view (`handover-answer.ts`).
+ * with its newest turns in the answer, into no view (`handover-answer.ts`).
  */
 export function askChat(tx: Tx, hole: Hole, part: PromptPart): void {
   const chat = chatOf(part)
   if (chat === null) return
   const peek = tx.state.peeks[chat]
   const holes = [...(peek?.holes ?? []), hole]
-  const next: Peek = peek
-    ? { ...peek, holes }
-    : { holes, updates: [], replayed: false, answered: false, busy: false }
-  tx.state = { ...tx.state, peeks: { ...tx.state.peeks, [chat]: next } }
+  tx.state = { ...tx.state, peeks: { ...tx.state.peeks, [chat]: { holes } } }
   if (peek) return
   const cwd = tx.state.view.sessions.find((entry) => entry.id === chat)?.cwd ?? ''
-  const replayFrom: ReplayFrom = { type: '_ai.localix/tail', turns: TURNS }
+  const replayFrom: ReplayFrom = { type: '_ai.localix/page', turns: TURNS }
   const params = { sessionId: chat, cwd, mcpServers: readServers(tx), replayFrom }
   call(tx, 'session/resume', params, { kind: 'peek', chat })
 }

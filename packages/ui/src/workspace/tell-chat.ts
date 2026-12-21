@@ -3,7 +3,8 @@
  * and the lines selected in it as the `editor` signal (as VS Code tells its focused editor), and a
  * terminal in front as the `sight` signal, named as its tab is (`terminalNames`), as VS Code tells
  * its terminal; a page of the in-app browser in front is the `sight` too (`usePageSight`). The composer reads both (`useImplicit`) and offers what they name as the message's
- * context, with nothing of the chat's own. A front that is neither tells nothing.
+ * context, with nothing of the chat's own. A front that is neither tells nothing, and a phone's
+ * workspace tells nothing at all: its chat never sits beside a document.
  */
 import type { ActiveEditor, ContextRef, TerminalEntry } from '@localix-code/contracts'
 import { terminalNames } from '@localix-code/view'

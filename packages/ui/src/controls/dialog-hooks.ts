@@ -5,7 +5,7 @@
  * to the previously active element when the surface unmounts.
  */
 import type { RefObject } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -64,6 +64,29 @@ export function useFirstFocus(
 /** LIFO stack of open modal Escape handlers so stacked surfaces close top-first and inner fields
  *  (`SearchField`) clear their query before the enclosing surface hears Escape. */
 const escapeStack: { close: () => void }[] = []
+
+/** Shuts the topmost modal surface, as Escape would: a long press's sheet giving way to a drag. */
+export function shutTopSurface(): void {
+  escapeStack.at(-1)?.close()
+}
+
+/**
+ * A surface whose Escape is its own (a touch sheet's comes from its library) stands in the stack
+ * while open, so it is the one `shutTopSurface` shuts and no surface under it takes the key.
+ */
+export function useOnTop(open: boolean, close: () => void): void {
+  const latest = useRef(close)
+  latest.current = close
+  useEffect(() => {
+    if (!open) return undefined
+    const entry = { close: () => latest.current() }
+    escapeStack.push(entry)
+    return () => {
+      const index = escapeStack.lastIndexOf(entry)
+      if (index !== -1) escapeStack.splice(index, 1)
+    }
+  }, [open])
+}
 
 /** Escape closes the topmost modal surface once inner controls let the key bubble up. */
 export function useEscape(close: () => void): void {

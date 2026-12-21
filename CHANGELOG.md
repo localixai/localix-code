@@ -2,6 +2,143 @@
 
 ## Unreleased
 
+## 0.16.0
+
+- Takes localixd 0.14.0: a chat opens with its newest turns in one answer and draws once,
+  instead of replaying its history update by update. A computer set up with the command line
+  updates localixd to 0.14.0 (run the same command again) before its chats open from this
+  version; the Mac app, VS Code and the phone's own server install it themselves.
+- Signing in can wait on the Mac and the phone. The sign-in screen has Not Now under the ways
+  in. The window then opens with this Mac's own engine or the phone's own servers, and stays
+  that way at the next start. Sign In from the window brings the sign-in back. The browser still
+  signs in first.
+- What needs the Localix Account stays on screen when you are not signed in. It shows out of
+  reach, with one line saying why and Sign In… under it, starting with Remote Access's switch.
+- On a phone, On your computer offers what Add Your Computer does: Download for Mac, and the
+  command line under Without the App. Before, it showed only a curl line. Signed out on the phone,
+  a line under them says to sign in here too, with Sign In….
+- On a phone with no machine, On this phone and On your computer open Add Computer's sheet on
+  that page over the window. They no longer replace the window.
+- A computer reached through the relay no longer stays on "Refreshing connection…" when the relay
+  refuses the token before the connection opens (seen after signing out and in again on a phone).
+  The app now asks for a fresh token and connects again.
+
+- The sign-in page on the Mac no longer draws its buttons in a black box over the window's glass.
+- In the model picker a provider's name is a plain label in the list: rows no longer scroll
+  under a band that showed them through the Mac's glass.
+- On the Mac the page always fills the window. It took its height from a viewport the web view
+  did not update when the window grew, leaving the window empty under the page.
+
+- Coming back to the app reconnects much sooner. A connection that went dead while the app was
+  away is given only as long to answer as it took to make (800 ms to 2 s, was always 2 s) before
+  a new one is made. A connection that closes as the app comes back is made again at once,
+  with no random wait (it was up to half a second). As a connection is made, the readers that each
+  asked a project's Git state share one call: it used to go two and three times, each with the
+  project's whole list of changed files.
+- Choosing where to work is one sheet that opens at most of the screen's height and stays
+  there: the computers are tabs across its top (tap or swipe between them), and each computer's
+  page lists its projects under a field to find one and Open Folder. Open Folder goes one page
+  deeper in the same sheet, with Back: the computer's folders as the Files tree with its icons, a
+  folder opening in place and Open at the foot opening it as the project. Another computer's tab
+  shows that computer's own projects without switching the window. The gear opens the computer's
+  own page (its state, its log, what is done to it) and + the ways to add a computer, each one
+  page deeper in the same sheet with Back, so nothing there drops you into Settings. On a phone the drawer's top line opens it, and everywhere the project's pill beside
+  the branch and the changes over the composer does.
+
+- On a phone a row's actions open on a long press, as a file's do, for a chat (Stop while it
+  works, Rename, Delete…), a project and a terminal; the sideways swipe is the pages' alone
+  (Sessions, Files, Git, Terminals), so turning a page over a row no longer slides its actions
+  out. And nothing goes with a message unasked there: a file or page you looked at and closed is
+  no longer attached to every message after. The actions open while the finger is still held,
+  as a sheet of rows with their glyphs and no title or lines; the drawer and the projects sheet
+  lost their hairlines and frames (under the tabs, round the search and the capsule).
+- On a phone every sheet can be swiped up to the whole screen when it holds more than it shows (a
+  picker's long list, an agent's options), smoothly, and a short swipe down brings it back. A
+  sheet opens to its kind's height: a choice as tall as what it holds up to 60% of the screen, a
+  place to work in (projects, a computer, a page of the app) at 80%, a document nearly whole. A
+  raised sheet stops under the status bar, is drawn whole at once (no black half until a touch),
+  and comes back down by itself when its page turns to a short one.
+- On a phone the drawer lies under the chat: a swipe or the menu button slides the chat aside
+  with the finger while the drawer comes in beneath it, a little slower, and clears; before, the
+  drawer slid over the chat. The chat's top line shows no name or place any more, only its
+  buttons; Settings and its pages still name themselves there. A dropped connection the app is
+  mending by itself no longer shows a line over the chat.
+- On a phone the drawer's pages (Sessions, Files, Git, Terminals) and the computers in the
+  projects sheet turn under the finger without jumps: the drawer opens on the page it was left
+  on at once instead of sliding there through the others, a page never stops half turned, and a
+  swipe from the screen's edge is the system's Back alone. The top line over the chat is solid
+  behind its buttons, so the chat's words no longer read through it.
+- On a phone a page turning no longer shows a page half drawn, drawn twice, or slid sideways
+  inside itself, and the window under the open drawer can no longer be scrolled sideways: only
+  the page shown and the ones the turn passes over are drawn, and a page scrolls up and down
+  only. Send is smaller in every window, a 24 square on the desktop and a 32 circle on a phone,
+  the size of the controls beside it.
+- On a phone Back always leads where you came from. Plan Usage opened from the chat goes back to
+  the chat, a section of Settings opened from its list goes back to the list, and a swipe to the
+  right across any of these pages is that Back: the page slides off under the finger and what it
+  leads to shows from under it. Before, the swipe opened the drawer over the page, and coming
+  back to the chat showed an empty screen for a moment. The usage ring opens its lines as a
+  bottom sheet in the phone's text sizes; a long press's actions give way to dragging the row; the
+  chosen model's name no longer turns bold; an unreadable agent registry says so in plain words.
+- On a phone the drawer's pages no longer turn black or show another page's picture when the
+  app comes back from the background: a page at rest is drawn as any other part of the screen,
+  and the pages are moved beside one another only while a swipe or a tab turns them.
+
+- A chat opens whole in one step: its newest turns come in the answer that opens it, so it is
+  drawn once, at its end, instead of filling in as its history streamed and then jumping. A chat
+  open again after a drop keeps what it shows and adds only what came since, and the session
+  list, the projects and the tasks are read again whole when the connection comes back, so
+  nothing is missed or left stale.
+  An agent's answer and thought read back from its history show their text: an agent that
+  says a message first with nothing in it and its text after no longer leaves an empty place.
+
+- A chat stands at its end, over the composer, from the moment it shows, as a phone's own chats
+  do: while its messages do not fill the screen they sit at the foot instead of the top, and the
+  older history read in above them never moves or fades what you are reading.
+
+- The app on a phone and on a Mac keeps its connection to a computer through the relay for as
+  long as you stay signed in: it renews the connection's deadline with each fresh token, as the
+  Web already did, instead of being cut off and connecting again whenever a token came to its
+  end.
+
+- A file, a folder or a change opened just as the connection comes back (the phone back from the
+  background) waits for it and shows, instead of saying "localixd is not connected"; the branch
+  and changes over the composer no longer blink out while it comes back.
+
+- A sheet goes deeper in place, with Back, instead of opening another sheet over it: a phone
+  server's Keys open inside the sheet they are pressed in, and Add Computer's two places each open their page with
+  Back to the choice. The phone's Back and Escape step back one page before they close the sheet.
+
+- An agent's request to run a long command fits on a phone again: an answer such as "don't ask
+  again for commands that start with …" quotes only the command's first words instead of the
+  whole command, so every answer stays in view, and on a phone the question takes more of the
+  height so the command above reads whole.
+
+- Replies draw formulas (`$…$`, `$$…$$`) and ```mermaid diagrams instead of their source, and
+  the HTML a model writes (a folded `<details>`, a `<br>` in a table) through the Markdown
+  renderer's allow-list, never a script, a style or a frame. On a phone a diagram's tools stand
+  over the drawing instead of covering it.
+
+- A reply can be worked in place: a checklist ticks and fills its bar, a quiz marks the answer and
+  explains it, flash cards turn, sliders and switches recount the figures beside them. A choice the
+  agent asks in a reply (```ask) and a form's Send go back to it as your next message.
+
+- An HTML file opens as its page, on the phone and on a computer, with its text one press away,
+  as a Markdown file does. The page is only shown: its scripts do not run and its links do not
+  leave it.
+
+- The session list shows only the chats made in Localix Code, on every computer and device: a
+  chat begun in an agent's own terminal no longer appears, and Other Sessions is gone. A chat
+  moves to the top only when you write in it, never while an answer comes or ends, so the list
+  holds still while you look; each row shows when its last message came.
+
+- On a phone a terminal in the drawer's Terminals slides out Close Terminal (a long press opens it
+  too), which ends its shell as closing its tab does on a computer; the sheet's × only hides it.
+
+- While an answer comes, only the text still being written ends in the caret: a message is done
+  the moment the agent moves on to a tool, another message or a thought, so it no longer keeps a
+  caret until the whole turn ends, and its copy and links work at once.
+
 ## 0.15.1
 
 - The phone's own server installs localixd 0.13.0, the release 0.15.0 takes; 0.15.0's
@@ -2672,7 +2809,7 @@
   they look at stay as they are; a side with no room left is refused with what to do instead.
   `show` takes `zoom` (true or false). `list` says of each pane which tab it is in, the pane a
   zoomed tab shows, and what lies on each side of it (`t1 (terminal) in tab 1, t2 below it:
-…`). An agent moves no divider and no keys between panes.
+  …`). An agent moves no divider and no keys between panes.
 
 - **New panes beside the one in use, and the keyboard on panes.** Split Right (⌘D) and Split
   Down (⇧⌘D) open a terminal beside the pane in use, in the folder its shell is in (beside a
@@ -2925,11 +3062,11 @@
   where it said "desk", the app's name before it was Localix Terminal; so do the plugin's
   descriptions in `/plugin`.
 - **Claude Code's line above the prompt follows the app's events.** The plugin ran `llxterm
-status` and listed the tabs every 3 seconds of every session; it now starts one `llxterm
-window --watch`, which prints a line as the app comes or goes, as a tab of the session's
+  status` and listed the tabs every 3 seconds of every session; it now starts one `llxterm
+  window --watch`, which prints a line as the app comes or goes, as a tab of the session's
   opens, changes or closes, as the board changes and as you comment. The app tells
   `tab/changed` and `board/changed` to its subscribers for it. A follower (`--watch`, `--said
---follow`) waits for the app's socket through the system's notices of its folder and ends
+  --follow`) waits for the app's socket through the system's notices of its folder and ends
   when the program that started it does, instead of looking every half second and every two.
 
 ### Removed
@@ -3178,7 +3315,7 @@ window --watch`, which prints a line as the app comes or goes, as a tab of the s
   runs outside the window (in another terminal app or an editor) and waits for you has
   **Continue Here**: its row's click, or its system notice's, opens a terminal of its project
   in the folder that agent works in and continues its last session there (`claude
---continue`, `codex resume --last`, and each other agent's own words); the line is done with
+  --continue`, `codex resume --last`, and each other agent's own words); the line is done with
   once that terminal opened. It is the last session of that folder that is continued, and one
   still open in the other app goes on there too. The agent is known from the program the call
   comes from, so this needs nothing of the agent or its plugin. What an event leads to is one kind of thing for every source (a tab, a

@@ -2,25 +2,28 @@
  * The ui's drawer under a finger (`drawer.tsx` picks it where the main pointer is a finger): the
  * same sheet from the bottom, moved by the hand. The whole sheet drags, not only its grip; a drag
  * down shuts it past a fifth of its height or on a flick, felt at the moment letting go would shut
- * it; with stops it opens at the lowest and a swipe up raises it to the whole screen, a swipe down
- * lowers it, then shuts it; a list inside scrolls until its top, and only then does the drag move
+ * it; it opens at its lowest stop or at what it holds, and a swipe up raises it to the whole screen
+ * (one that shows all it holds stays), a swipe down lowers it, then shuts it; a list inside scrolls until its top, and only then does the drag move
  * the sheet. A tap on the veil, Escape and the system's Back (`Slots.useLayer`) shut it too. Only
  * transforms move; under Reduce Motion it comes and goes at once and the gestures still work.
  */
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Root as Scope } from '@radix-ui/react-dialog'
 import { Drawer as Sheet } from 'vaul'
 
 import { CLOSE_SHARE } from '../lib/sheet-moves.ts'
+import type { StackTop } from './sheet-stack.tsx'
+import { StackDepth } from './sheet-stack.tsx'
 import {
   useDragOwner,
   useEscapeOverDialog,
   useFeelOpening,
   useLetGoOfSelection,
   useRelease,
-  useStops,
 } from './sheet-hooks.ts'
+import { useStops } from './sheet-stops.ts'
+import { useOnTop } from './dialog-hooks.ts'
 
 export interface TouchSheetProps {
   readonly open: boolean
@@ -38,12 +41,15 @@ export interface TouchSheetProps {
 export function TouchSheet(props: TouchSheetProps) {
   const { open, close, title, className, stops, fit, children } = props
   const [node, setNode] = useState<HTMLDivElement | null>(null)
-  const snaps = useStops(stops, open)
+  const snaps = useStops(stops, open, node)
   const release = useRelease(close)
   useDragOwner(node)
   useFeelOpening(open)
   useLetGoOfSelection(open, node)
   const overDialog = useEscapeOverDialog(open)
+  // A long press's sheet gives way to the drag that follows it (`use-hold.ts`).
+  useOnTop(open, close)
+  const depth = useRef<StackTop | null>(null)
   return (
     <Sheet.Root
       open={open}
@@ -81,9 +87,15 @@ export function TouchSheet(props: TouchSheetProps) {
             // went elsewhere: back from the browser (a sign-in) focus lands on the page's body, and
             // a dialog over the sheet is outside it.
             onInteractOutside={(event) => event.preventDefault()}
-            // Escape is a dialog's over the sheet when one is up: it shuts the dialog, not the sheet.
+            // Escape is a dialog's over the sheet when one is up: it shuts the dialog, not the sheet;
+            // with a page opened inside the sheet it takes that page away (`sheet-stack.tsx`).
             onEscapeKeyDown={(event) => {
+              const top = depth.current
               if (overDialog()) event.preventDefault()
+              else if (top !== null && top.depth > 0) {
+                event.preventDefault()
+                top.back()
+              }
             }}
             // Its content takes the focus it asks for itself; a field is not focused unasked, which
             // would raise the keyboard.
@@ -95,7 +107,7 @@ export function TouchSheet(props: TouchSheetProps) {
           >
             <Sheet.Title className="lx-sr">{title}</Sheet.Title>
             <div className="lx-drawer-grip" aria-hidden="true" />
-            {children}
+            <StackDepth.Provider value={depth}>{children}</StackDepth.Provider>
           </Sheet.Content>
         </Sheet.Portal>
       </Scope>

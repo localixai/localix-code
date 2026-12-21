@@ -141,7 +141,7 @@ export function MachineDetail(props: {
 
 /** Asks before a machine leaves the account's log, in the ui's one dialog; it is removed through
  *  the machine in use, whose engine writes the account's trust log. */
-export function RemoveMachine(props: {
+function RemoveMachine(props: {
   readonly row: MachineRow
   readonly open: boolean
   readonly close: () => void

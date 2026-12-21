@@ -2,11 +2,14 @@
  * Choosing a folder to open as a project (the phone's and the web's), over localixd's `files/list` of the folder itself (a
  * root is any absolute folder the device may read): its subfolders by name, with hidden folders
  * and the ones nobody opens as a project (dependencies, build output) left out, the crumbs from
- * the system's root down to it, the folder above, and the folders a server's chats were in.
+ * the system's root down to it (the home said as `~`), the folder above, and the folders a
+ * server's chats were in.
  */
 import type { SessionRow } from '@localix-code/contracts'
 import type { Request } from './daemon-files.ts'
 import { IGNORED_NAMES } from './mentions/mention-glob.ts'
+import type { FolderState } from './workspace.ts'
+import { folderOf } from './workspace.ts'
 
 export interface Folder {
   readonly name: string
@@ -89,6 +92,24 @@ export function subfolders(folder: string, answer: unknown): readonly Folder[] {
     .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
+/** Whether an entry of `files/list` is a folder, read from the daemon's kinds. */
+const FOLDER: Readonly<Record<string, boolean>> = { dir: true }
+const isFolder = (entry: { readonly kind: string }): boolean => FOLDER[entry.kind] === true
+
+/** What a folder browser's tree shows of a `files/list` answer: its folders and files by name,
+ *  folders first, with the hidden ones and the folders nobody opens as a project left out. */
+export function shownEntries(answer: unknown): FolderState {
+  const state = folderOf(answer)
+  const entries = (state.entries ?? [])
+    .filter((entry) => !entry.name.startsWith('.') && !(isFolder(entry) && IGNORED.has(entry.name)))
+    .toSorted(
+      (a, b) =>
+        Number(isFolder(b)) - Number(isFolder(a)) ||
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+    )
+  return { ...state, entries }
+}
+
 /** The crumbs from the root down to `path`, each with the folder it leads to. */
 export function folderCrumbs(path: string): readonly Folder[] {
   const root = rootPrefix(path)
@@ -115,19 +136,25 @@ export function chatFolders(current: string, rows: readonly SessionRow[]): reado
   return [...seen]
 }
 
-/** One path reader for the browser popover and the phone sheet. */
-export function folderBrowser(request: Request, collection?: string) {
+/**
+ * One path reader for every folder browser (the dialog, the sheet's tree): a folder's folders,
+ * what its tree shows of it (`list`), its name, and its steps, the real path from the root, with the machine's `home` and
+ * what is under it said from `~` as a shell says it.
+ */
+export function folderBrowser(request: Request, home?: string | null) {
+  const own = home ? trimmed(home) : null
   function steps(path: string) {
     const all = folderCrumbs(path)
-    if (!collection) return all
-    const start = all.findIndex((step) => step.path === collection)
-    return [{ name: 'Projects', path: collection }, ...(start < 0 ? [] : all.slice(start + 1))]
+    const at = own === null ? -1 : all.findIndex((step) => step.path === own)
+    if (at < 0) return all
+    return [{ name: '~', path: all[at]?.path ?? '/' }, ...all.slice(at + 1)]
   }
   return {
     steps,
-    collection,
     name: folderName,
     read: async (root: string) =>
       subfolders(root, await request('_ai.localix/files/list', { root, path: '' })),
+    list: async (root: string) =>
+      shownEntries(await request('_ai.localix/files/list', { root, path: '' })),
   }
 }

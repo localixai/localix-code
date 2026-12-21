@@ -7,7 +7,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { Driver, SID } from './support/driver.ts'
-import { REPLAY_COMPLETE, update } from './support/fixtures.ts'
+import { pageResult, update } from './support/fixtures.ts'
 
 const PAGE = 'localix-context:page?label=Docs'
 const LINES = 'file:///w/a.ts#L1-L2'
@@ -23,17 +23,15 @@ describe('chips read again', () => {
   test('a prompt given back as text chunks is its chips again', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })
-    for (const text of [
+    const chunks = [
       'look at ',
       `[@a.ts#L1-L2](${LINES})`,
       ' and ',
       PAGE,
       `\n<context ref="${LINES}">\nconst a = 1\n</context>`,
       `\n<context ref="${PAGE}">\nPage: Docs\n</context>`,
-    ]) {
-      driver.line(chunk(text))
-    }
-    driver.line(REPLAY_COMPLETE)
+    ]
+    driver.answer('session/resume', pageResult(chunks.map(chunk)))
     const said = driver.view.open[SID]?.items.find((item) => item.kind === 'user')
     expect(said && 'parts' in said ? said.parts : null).toEqual([
       { kind: 'text', text: 'look at ' },

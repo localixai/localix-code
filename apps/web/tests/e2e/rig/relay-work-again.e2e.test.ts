@@ -1,9 +1,9 @@
 /**
- * TERM-118 E5.4 in each engine, the transport's part of catching up: a page holds a task's
- * cursor from `work/list`, the relay drops every socket, the machine changes the task while the
- * page is away, and a new connection's `work/since` from that cursor brings the change once, with
- * a cursor after which nothing more comes. A change the page sent as the relay dropped is done
- * at most once: sent again under the same operation, the machine's receipt answers it.
+ * TERM-118 E5.4 and TERM-161 in each engine, the transport's part of coming back: a page reads a
+ * project's tasks, the relay drops every socket, the machine changes one and deletes another
+ * while the page is away, and the list read again on the new connection says both. A change the
+ * page sent as the relay dropped is done at most once: sent again under the same operation, the
+ * machine's receipt answers it.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -54,34 +54,40 @@ const endedNow = (page: Page) =>
     (globalThis as unknown as Rigged).relayHeld().then((held) => held.ended !== null),
   )
 
-test('work changed while the page was away comes once from its cursor', async ({ page }) => {
+test('work changed while the page was away is in the list read again', async ({ page }) => {
   await withRelay(page)
   await startEnrolment(page, rig)
   await rig.ask({ requests: {} })
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
   const root = ((await local({ openProject: 'alpha' }))['project'] as { path: string }).path
-  const made = (await local({ createWork: { root: 'alpha', title: 'Fix the login' } }))[
+  const kept = (await local({ createWork: { root: 'alpha', title: 'Fix the login' } }))[
+    'work'
+  ] as Work
+  const dropped = (await local({ createWork: { root: 'alpha', title: 'Old idea' } }))[
     'work'
   ] as Work
 
   expect(await open(page)).toBe(true)
-  const listed = (await ask(page, '_ai.localix/work/list', { root })).result
-  const cursor = listed?.['cursor']
-  expect(cursor).toBeDefined()
+  const before = (await ask(page, '_ai.localix/work/list', { root })).result
+  expect(before?.['work']).toHaveLength(2)
 
   await rig.ask({ dropAll: 1012 })
   await endedNow(page)
-  await local({ updateWork: { workId: made.workId, revision: 1, title: 'Fix the login page' } })
+  await local({ updateWork: { workId: kept.workId, revision: 1, title: 'Fix the login page' } })
+  await local({
+    call: {
+      method: '_ai.localix/work/delete',
+      params: { operationId: 'rig-delete', workId: dropped.workId, revision: 1 },
+    },
+  })
   await rig.ask({ waitLinked: {} })
 
   expect(await open(page)).toBe(true)
-  const since = (await ask(page, '_ai.localix/work/since', { cursor })).result
-  expect(since?.['work']).toEqual([
-    expect.objectContaining({ workId: made.workId, revision: 2, title: 'Fix the login page' }),
+  const after = (await ask(page, '_ai.localix/work/list', { root })).result
+  expect(after?.['work']).toEqual([
+    expect.objectContaining({ workId: kept.workId, revision: 2, title: 'Fix the login page' }),
   ])
-  const after = (await ask(page, '_ai.localix/work/since', { cursor: since?.['cursor'] })).result
-  expect(after?.['work']).toEqual([])
 })
 
 test('a change in flight as the relay drops is done once, even when sent again', async ({

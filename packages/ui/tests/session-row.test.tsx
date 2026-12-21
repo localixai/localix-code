@@ -44,7 +44,8 @@ const row = (turn: TurnState, title = 'Fix the cart'): Row => ({
   harness: { id: known(harnessId('claude')), name: 'Claude Code' },
   turn,
   updatedAt: 0,
-  origin: 'made',
+  orderAt: 0,
+  createdAt: null,
 })
 
 async function drawn(

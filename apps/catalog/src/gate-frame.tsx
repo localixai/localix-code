@@ -14,7 +14,7 @@ const none = () => undefined
 const STAGES: Readonly<Record<string, GateStage>> = {
   'sign-in': {
     kind: 'sign-in',
-    signIn: { ways: ['github', 'google'], start: none },
+    signIn: { ways: ['github', 'google'], start: none, later: none },
     refused: null,
   },
   waiting: { kind: 'waiting', away: true },

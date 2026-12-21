@@ -1,9 +1,9 @@
 /**
- * A chat's row in a phone's list (TERM-155): its acts slide out from its end, as a project's and a
- * computer's do (`SwipeRow`, a long press opens them too), so ending or deleting a chat is found
- * where the chat is, not only in the open chat's menu. A chat at work offers Stop first; every
- * chat offers Rename and Delete, the last in the error tone, and Delete asks first (the caller's
- * dialog). The row has no "…" of its own there.
+ * A chat's row in a list: its menu (the "…" a pointer finds, a long press under a finger, as a
+ * project's and a terminal's row do, `HoldRow`) holds what is done to it, so ending or deleting a
+ * chat is found where the chat is. A chat at work offers Stop first; every chat offers Rename and
+ * Delete…, the last in the error tone, and Delete asks first (the caller's dialog). A phone's list
+ * leaves the sideways swipe to its pages, so a row takes none.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -44,16 +44,29 @@ const row = (turn: TurnState): Row => ({
   harness: { id: known(harnessId('claude')), name: 'Claude Code' },
   turn,
   updatedAt: 0,
-  origin: 'made',
+  orderAt: 0,
+  createdAt: null,
 })
 
-async function swiped(turn: TurnState) {
+/** A click through React's act, as a finger's or a mouse's. */
+async function click(element: Element | null | undefined) {
+  await act(async () => {
+    element?.dispatchEvent(new page.MouseEvent('click', { bubbles: true }) as unknown as Event)
+  })
+}
+
+/** The open menu's entries. */
+const entries = () => [...document.querySelectorAll('[role="menuitem"]')]
+
+async function menuOf(turn: TurnState) {
   const done: string[] = []
   const manage: SessionManage = {
     rename: () => done.push('rename'),
     remove: () => done.push('remove'),
     stop: () => done.push('stop'),
   }
+  // Each case starts on a blank page: an earlier case's open menu is no entry of this one.
+  document.body.innerHTML = ''
   const node = document.createElement('ul')
   document.body.append(node)
   await act(async () => {
@@ -65,38 +78,32 @@ async function swiped(turn: TurnState) {
         open={() => undefined}
         showFolder={false}
         manage={manage}
-        swipe
       />,
     )
   })
-  const acts = [...node.querySelectorAll('.lx-swipe-acts button')]
+  await click(node.querySelector('[data-session-menu]'))
+  const labels = entries().map((each) => each.textContent?.trim())
   const press = async (label: string) => {
-    const button = acts.find((each) => each.getAttribute('aria-label') === label)
-    await act(async () => {
-      button?.dispatchEvent(new page.MouseEvent('click', { bubbles: true }) as unknown as Event)
-    })
+    await click(entries().find((each) => each.textContent?.trim().startsWith(label)))
   }
-  return { node, done, press, labels: acts.map((each) => each.getAttribute('aria-label')) }
+  return { node, done, press, labels }
 }
 
-test('an idle chat slides out Rename and Delete, Delete red; no "…" of its own', async () => {
-  const { node, labels } = await swiped('idle')
-  expect(labels).toEqual(['Rename', 'Delete'])
-  expect(node.querySelector('[aria-label="Delete"]')?.hasAttribute('data-danger')).toBe(true)
-  expect(node.querySelector('[data-session-menu]')).toBeNull()
+test('an idle chat offers Rename and Delete…, and no swipe of its own', async () => {
+  const { node, labels } = await menuOf('idle')
+  expect(labels).toEqual(['Rename', 'Delete…'])
+  expect(node.querySelector('.lx-swipe, .lx-swipe-acts')).toBeNull()
 })
 
 test('a chat at work offers Stop first, and Stop ends its turn', async () => {
-  const { labels, press, done } = await swiped('running')
-  expect(labels).toEqual(['Stop', 'Rename', 'Delete'])
+  const { labels, press, done } = await menuOf('running')
+  expect(labels).toEqual(['Stop', 'Rename', 'Delete…'])
   await press('Stop')
   expect(done).toEqual(['stop'])
 })
 
-test('Delete asks through the caller, and Rename types over the title in place', async () => {
-  const { node, press, done } = await swiped('waiting')
+test('Delete asks through the caller', async () => {
+  const { press, done } = await menuOf('waiting')
   await press('Delete')
   expect(done).toEqual(['remove'])
-  await press('Rename')
-  expect(node.querySelector('input')?.value).toBe('Fix the cart')
 })

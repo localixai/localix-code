@@ -21,8 +21,8 @@ test('a daemon that went away after it answered keeps the chat under its words, 
   expect(faceOf('missing', true)).toBe('kept')
 })
 
-test('a drop the client mends by itself keeps the chat as it was, with no page over it', () => {
-  expect(faceOf('stopped', true, true)).toBe('mending')
+test('a drop the client mends by itself is the chat as it was, with nothing over it', () => {
+  expect(faceOf('stopped', true, true)).toBe('chat')
   // Never reached, there is nothing to keep: the page tells what is wrong.
   expect(faceOf('stopped', false, true)).toBe('connection')
 })

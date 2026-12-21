@@ -85,25 +85,6 @@
   font-weight: 500;
 }
 
-/* Other Sessions (`home/other-sessions.tsx`): its line stands where a day's name does, in the day
-   names' quiet words, apart from the groups above it; what it opens is the list's own rows. */
-.lx-other-sessions {
-  margin-top: var(--lx-space-4);
-}
-
-.lx-other-sessions > .lx-fold-line {
-  width: 100%;
-  margin-inline: 0;
-  padding-inline: var(--lx-space-2);
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  font-weight: 500;
-}
-
-.lx-sessions[data-look='work'] .lx-other-sessions > .lx-fold-line {
-  padding-inline: calc(var(--lx-space-3) + var(--lx-glyph-inset));
-}
-
 .lx-session-rows {
   margin: 0;
   padding: 0;

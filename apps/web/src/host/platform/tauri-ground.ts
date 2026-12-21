@@ -45,19 +45,31 @@ let lastViewportHeight: number | null = null
 let lastKeyboardHeight: number | null = null
 let lastKeyboardOpen: boolean | null = null
 
+/** The page's height and the keyboard's, in px, from the visual viewport. With no keyboard on
+ *  screen to make room for (a pointer that is not a finger: the Mac), no height is set and the
+ *  page is the window's own (`100dvh`): a height read here goes stale when the window grows and
+ *  the web view tells no viewport resize, leaving the window empty under the page. */
+export function viewportOf(
+  viewport: { readonly height: number; readonly offsetTop: number },
+  innerHeight: number,
+  touch: boolean,
+): { readonly height: number | null; readonly keyboard: number } {
+  if (!touch) return { height: null, keyboard: 0 }
+  const keyboard = Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop))
+  return { height: Math.round(viewport.height), keyboard }
+}
+
 /** Syncs visual viewport height and virtual keyboard inset CSS vars only when metrics change. */
 function syncVisualViewport(): void {
   const viewport = window.visualViewport
   if (viewport === null || viewport === undefined) return
   const root = document.documentElement
-  const height = Math.round(viewport.height)
-  const keyboard = Math.max(
-    0,
-    Math.round(window.innerHeight - viewport.height - viewport.offsetTop),
-  )
+  const touch = matchMedia('(pointer: coarse)').matches
+  const { height, keyboard } = viewportOf(viewport, window.innerHeight, touch)
   if (height !== lastViewportHeight) {
     lastViewportHeight = height
-    root.style.setProperty('--viewport-height', `${height}px`)
+    if (height === null) root.style.removeProperty('--viewport-height')
+    else root.style.setProperty('--viewport-height', `${height}px`)
   }
   if (keyboard !== lastKeyboardHeight) {
     lastKeyboardHeight = keyboard
@@ -82,6 +94,8 @@ export function watchResume(): void {
   if (viewport !== null && viewport !== undefined) {
     syncVisualViewport()
     viewport.addEventListener('resize', syncVisualViewport)
+    // The window's own resize too: a web view may not tell the viewport's when the window grows.
+    window.addEventListener('resize', syncVisualViewport)
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') resume()

@@ -4,7 +4,8 @@
  * (a document's glyph), what goes beside it (a diff's steps), and Close at the end, a finger's
  * 44px. The sheet shuts by its gestures too (a swipe down, a tap above it, Back); Close is the way
  * a person sees, and the one an assistive tool names. A sheet with no head names itself for
- * assistive tools alone, as a menu's does.
+ * assistive tools alone, as a menu's does. A page opened inside a sheet (`sheet-stack.tsx`) takes
+ * the same head with Back before its name and no Close: the sheet's own gestures shut it.
  */
 import type { ReactNode } from 'react'
 
@@ -21,19 +22,29 @@ export interface SheetHead {
 export function SheetHeadRow(props: {
   readonly title: string
   readonly head: SheetHead
-  readonly close: () => void
+  /** Close at the end, for the sheet's own head. */
+  readonly close?: () => void
+  /** Back before the name, for a page opened inside the sheet. */
+  readonly back?: () => void
 }) {
-  const { title, head, close } = props
+  const { title, head, close, back } = props
   return (
-    <div className="lx-sheet-head">
-      <span className="lx-sheet-name" aria-hidden="true">
+    <div className="lx-sheet-head" data-back={back ? '' : undefined}>
+      {back ? (
+        <button type="button" className="lx-line-button" aria-label="Back" onClick={back}>
+          <Icon name="back" size={18} />
+        </button>
+      ) : null}
+      <span className="lx-sheet-name" aria-hidden={back ? undefined : 'true'}>
         {head.lead}
         <span>{title}</span>
       </span>
       {head.tools}
-      <button type="button" className="lx-line-button" aria-label="Close" onClick={close}>
-        <Icon name="cross" size={18} />
-      </button>
+      {close ? (
+        <button type="button" className="lx-line-button" aria-label="Close" onClick={close}>
+          <Icon name="cross" size={18} />
+        </button>
+      ) : null}
     </div>
   )
 }

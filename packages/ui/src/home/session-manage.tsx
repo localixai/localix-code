@@ -10,6 +10,7 @@ import { useRef, useState } from 'react'
 
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import type { PageStore } from '../page/store.ts'
 import type { ChatQuestion } from '../sessions/chat-questions.tsx'
 import { ChatQuestions } from '../sessions/chat-questions.tsx'
@@ -22,9 +23,29 @@ export interface SessionManage {
 }
 
 const MENU = [
-  { id: 'rename', label: 'Rename' },
-  { id: 'delete', label: 'Delete…', danger: true, divided: true },
+  { id: 'rename', label: 'Rename', icon: 'edit' },
+  { id: 'delete', label: 'Delete…', icon: 'trash', danger: true, divided: true },
 ] as const
+
+/** A chat at work offers Stop first. */
+const AT_WORK = [{ id: 'stop', label: 'Stop', icon: 'stop' }, ...MENU] as const
+
+/** The entries as a menu draws them: under a finger each with its glyph, as a phone's sheet. */
+const drawn = (entries: typeof AT_WORK | typeof MENU, coarse: boolean) =>
+  entries.map(({ icon, ...entry }) => (coarse ? { ...entry, lead: <Icon name={icon} /> } : entry))
+
+/** Whether a chat in this state may be stopped: only one at work. */
+const STOPS: { readonly [S in Row['turn']]: boolean } = {
+  running: true,
+  waiting: false,
+  idle: false,
+}
+
+const PICKED = {
+  stop: (row: Row, manage: SessionManage) => manage.stop(row),
+  rename: (_row: Row, _manage: SessionManage, rename: () => void) => rename(),
+  delete: (row: Row, manage: SessionManage) => manage.remove(row),
+} as const
 
 const titleOf = (row: Row): string => row.title.trim() || 'Untitled session'
 
@@ -36,11 +57,12 @@ export function SessionMenu(props: {
 }) {
   const { row, manage, rename } = props
   const label = `Actions for ${titleOf(row)}`
+  const coarse = useCoarse()
   return (
     <Menu
       label={label}
-      entries={MENU}
-      pick={(entry) => (entry.id === 'rename' ? rename() : manage.remove(row))}
+      entries={drawn(STOPS[row.turn] ? AT_WORK : MENU, coarse)}
+      pick={(entry) => PICKED[entry.id as keyof typeof PICKED]?.(row, manage, rename)}
       align="end"
       fixed
       className="lx-row-menu-slot"

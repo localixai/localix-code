@@ -13,6 +13,7 @@
  */
 import { useRef } from 'react'
 
+import { SHEET_STOPS } from '../lib/sheet-moves.ts'
 import { Drawer } from '../controls/drawer.tsx'
 import { FileActions } from '../editor/file-actions.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -29,12 +30,6 @@ import { useTabNames } from './tab-names.ts'
 
 /** The pane a document in the sheet is drawn in, apart from the centre's own. */
 const SHEET_PANE = 'phone-sheet'
-
-/** A document's heights, as shares of the screen: all but a sliver over it, so its corners show it
- *  is a sheet and a swipe down shuts it; then the whole of it. */
-const DOC_STOPS: readonly number[] = [0.98, 1]
-/** A page of the app's: half the screen, then the whole of it, as the phone's panels. */
-const PAGE_STOPS: readonly number[] = [0.55, 1]
 
 /** What a document's sheet is: a page of the app, a terminal or a web page (which keep their
  * drags), or text. */
@@ -109,7 +104,7 @@ export function PhoneSheet(props: PhoneSheetProps) {
       close={page?.back ?? noClose}
       title={labelOf(doc, programs)}
       className="lx-phone-sheet"
-      stops={kind === 'page' ? PAGE_STOPS : DOC_STOPS}
+      stops={kind === 'page' ? SHEET_STOPS.place : SHEET_STOPS.document}
       // A page of the app names itself at its top, as the phone's panels do: no head says it twice.
       {...(kind === 'page'
         ? {}

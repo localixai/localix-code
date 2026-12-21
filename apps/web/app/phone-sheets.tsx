@@ -1,11 +1,13 @@
 /**
  * The sheets of the phone app's machines, over its window: adding a machine (the two places, this
- * phone's server set up in the sheet, how a computer joins the account), and a
- * server's own sheet and its keys. A machine made opens at once, the page starting again on it.
+ * phone's server set up in the sheet, how a computer joins the account), also as a page another
+ * sheet opens (`adding`: the sheet of where the person works), and a server's own sheet and its
+ * keys. A machine made opens at once, the page starting again on it.
  */
 import type { PhoneAgent } from '@localix-code/contracts'
-import type { OnThisPhone, StatusLine } from '@localix-code/ui'
+import type { AccountAsk, AddPlace, OnThisPhone, StatusLine } from '@localix-code/ui'
 import {
+  AddPlaces,
   AddServer,
   ServerActs,
   ServerKeys,
@@ -21,6 +23,18 @@ import { machineKey } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { AGENT_NAMES } from '../src/host/phone/names.ts'
 import type { Reaches } from './phone-reach.ts'
+
+/** Where the page's Localix Account stands, which a computer joins: open, or not (the sign-in
+ *  put off, TERM-162), its Sign In then bringing the ways in back (`sign-in-later.tsx`). The
+ *  window is made again once it opens, so what it is now is all it needs. */
+export const accountNeed = (reaches: Reaches): AccountAsk | undefined => {
+  const { account } = reaches
+  if (account === null) return undefined
+  return {
+    need: account.opened() === null ? 'out' : 'in',
+    signIn: () => account.ask(),
+  }
+}
 
 /** Opens machine `key` (`kind:id`), its last project, the page starting again. */
 function openMachine(key: string): void {
@@ -83,7 +97,10 @@ export const ownParts = (reaches: Reaches, id: string, keys: (id: string) => voi
 })
 
 export interface Sheets {
-  readonly add: () => void
+  /** Opens Add Computer: on a place already chosen, its page at once; none, the choice. */
+  readonly add: (at?: AddPlace) => void
+  /** The places to add a machine, as a page of another sheet's stack. */
+  readonly adding: ReactNode
   readonly manage: (id: string) => void
   /** Opens the keys of a server's agents. */
   readonly keys: (id: string) => void
@@ -93,7 +110,8 @@ export interface Sheets {
 /** The sheets; `first` opens a server's own sheet at once (one being set up). */
 export function useSheets(reaches: Reaches, first: string | null): Sheets {
   const { servers } = reaches
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<{ readonly at: AddPlace | null } | null>(null)
+  const account = accountNeed(reaches)
   const [manage, setManage] = useState<string | null>(first)
   const [keys, setKeys] = useState<string | null>(null)
   const create = async (agents: readonly PhoneAgent[]) => {
@@ -104,11 +122,13 @@ export function useSheets(reaches: Reaches, first: string | null): Sheets {
   const sheets = (
     <>
       <AddServer
-        open={adding}
-        close={() => setAdding(false)}
+        open={adding !== null}
+        at={adding?.at ?? null}
+        close={() => setAdding(null)}
         servers={servers}
         marks={AGENT_MARKS}
         create={create}
+        account={account}
       />
       <ServerSheet
         servers={servers}
@@ -116,14 +136,19 @@ export function useSheets(reaches: Reaches, first: string | null): Sheets {
         close={() => setManage(null)}
         names={AGENT_NAMES}
         openAgents={null}
-        keys={(id) => {
-          setManage(null)
-          setKeys(id)
-        }}
         removed={() => location.assign(location.pathname)}
       />
       <ServerKeys servers={servers} id={keys} close={() => setKeys(null)} />
     </>
   )
-  return { add: () => setAdding(true), manage: setManage, keys: setKeys, sheets }
+  const places = (
+    <AddPlaces servers={servers} marks={AGENT_MARKS} create={create} account={account} />
+  )
+  return {
+    add: (at) => setAdding({ at: at ?? null }),
+    adding: places,
+    manage: setManage,
+    keys: setKeys,
+    sheets,
+  }
 }

@@ -14,6 +14,7 @@ import type {
   PromptPart,
   Route,
   SessionId,
+  SessionRow,
   ShellRule,
   SubagentPhase,
   ToolBody,
@@ -46,7 +47,6 @@ export interface Launch {
 /** What a request was sent for: its answer is handled by the entry for its kind. */
 export type Tag =
   | { readonly kind: 'list'; readonly page: number }
-  | { readonly kind: 'since' }
   | { readonly kind: 'usage' }
   /** The starred models asked or changed (`favourites.ts`). */
   | { readonly kind: 'favourites' }
@@ -81,7 +81,6 @@ export type Tag =
   | { readonly kind: 'account' }
   | { readonly kind: 'accountBegin' }
   | ListTag
-  | { readonly kind: 'workSince' }
   | ChangeTag
   | { readonly kind: 'accountAct'; readonly what: string }
   | { readonly kind: 'accountOut'; readonly what: string }
@@ -149,16 +148,6 @@ export type Tag =
 
 export type TerminalBody = Extract<ToolBody, { kind: 'terminal' }>
 
-/** One `session/update` held while a session replays, folded atomically when replay ends. */
-export interface BufferedUpdate {
-  readonly update: Readonly<Record<string, unknown>>
-  readonly at: number | null
-  readonly cursor: string | null
-  readonly params: Readonly<Record<string, unknown>> | null
-  /** Subagent session id when the update arrived on a child session; null for the chat itself. */
-  readonly subagent: string | null
-}
-
 /** A mode explicitly chosen by the person for a session, kept across reconnects. */
 interface ChosenMode {
   readonly option: string
@@ -170,7 +159,7 @@ export interface Live {
   readonly cwd: string
   /** The last `ai.localix/cursor` folded: a respawned daemon resumes after it. */
   readonly cursor: string | null
-  /** The cursor when the last turn ended or the replay completed: what is persisted. */
+  /** The cursor when the last turn ended or the chat's page was folded: what is persisted. */
   readonly turnCursor: string | null
   /** Where older history is read (`ai.localix/history` `older`). */
   readonly older: string | null
@@ -208,12 +197,6 @@ export interface Live {
   readonly held: Held | null
   /** The person's message coming in now, as the agent said it: its chips are read from it. */
   readonly said: { readonly id: ItemId; readonly parts: readonly PromptPart[] } | null
-  /** Updates buffered while `open !== 'live'`, folded in one pass when replay completes. */
-  readonly replayBuffer: readonly BufferedUpdate[]
-  /** Child subagent session ids announced inside `replayBuffer`, so their updates buffer too. */
-  readonly replayChildren: readonly string[]
-  /** When true, the next replay commit folds onto a fresh blank view instead of existing items. */
-  readonly replayReset: boolean
   /** Mode explicitly picked on this session, re-applied if a resume resets it. */
   readonly chosenMode: ChosenMode | null
 }
@@ -225,16 +208,9 @@ export interface Hole {
   readonly index: number
 }
 
-/** A chat resumed only to be read: who waits for it, its replay so far, what it is doing. */
-export interface Peek {
+/** A chat resumed only to be read: the parts that wait for its page (`handover-answer.ts`). */
+interface Peek {
   readonly holes: readonly Hole[]
-  readonly updates: readonly Readonly<Record<string, unknown>>[]
-  /** `replay_complete` came: the holes are filled. */
-  readonly replayed: boolean
-  /** `session/resume` answered: it can be closed. */
-  readonly answered: boolean
-  /** A turn runs or waits in it: it is left open. */
-  readonly busy: boolean
 }
 
 /** What the harness said of a subagent: its name, where it runs, who launched it, its report. */
@@ -293,8 +269,9 @@ export interface Conn {
   readonly alive: boolean
   /** The core killed it to start a new one: its end is expected, the new one starts at once. */
   readonly replacing: boolean
-  /** The session list's cursor, for `sessions/since` after a restart. */
-  readonly listCursor: string | null
+  /** The session list read so far on this connection, shown whole at its last page (`list.ts`);
+   *  null when no read is under way. */
+  readonly listStage: readonly SessionRow[] | null
   /** When `initialize` was last answered (ms), while it holds: a remote connection that held
    *  long enough starts its retries over (`recovery.ts`). */
   readonly greetedAt: number | null
@@ -428,9 +405,6 @@ export function newLive(cwd: string): Live {
     stoppable: {},
     held: null,
     said: null,
-    replayBuffer: [],
-    replayChildren: [],
-    replayReset: false,
     chosenMode: null,
   }
 }

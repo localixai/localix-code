@@ -118,6 +118,9 @@ function lastUsed(machines: readonly Machine[], storage: Here['storage']): strin
   return null
 }
 
+/** The prefix a machine's project, its addresses and its tabs are kept under. */
+export const keptOf = (machine: string): string => `${KEPT}.project.${machine}`
+
 function hasNamedPlace(inside: WindowRoute | null): boolean {
   if (inside === null) return false
   return inside.project !== null || inside.chat !== null || inside.settings !== null
@@ -136,17 +139,18 @@ export function machineLocation<T extends Machine>(
   const asked = machines.find((item) => item.id === named?.machine)
   const machine =
     asked ?? startOf(machines, first, storage.getItem(active) ?? lastUsed(machines, storage))
-  const kept = `${KEPT}.project.${machine.id}`
+  const kept = keptOf(machine.id)
   const pathKey = (id: string) => `${kept}.ref.${id}`
   const last = storage.getItem(pathKey(projectOf(named))) ?? storage.getItem(kept) ?? machine.root
-  /** Keeps `path` as the machine's project, and the key its address names it by. */
-  const remember = (path: string): string | null => {
-    storage.setItem(kept, path)
+  /** Keeps `path` as the project of the machine kept under `under`, and the key its address
+   *  names it by. */
+  const remember = (path: string, under = kept): string | null => {
+    storage.setItem(under, path)
     if (path === '') return null
-    const byPath = `${kept}.address.${path}`
+    const byPath = `${under}.address.${path}`
     const id = storage.getItem(byPath) ?? here.mint()
     storage.setItem(byPath, id)
-    storage.setItem(pathKey(id), path)
+    storage.setItem(`${under}.ref.${id}`, path)
     return id
   }
   const place = (route: WindowRoute) => {
@@ -166,6 +170,11 @@ export function machineLocation<T extends Machine>(
     const chat = chosen === undefined ? null : sessionId(chosen)
     here.go(place({ ...at, project: remember(path), chat }))
   }
+  /** Opens the project at `path` on the machine `id`, turning the window to it. */
+  function openOn(id: string, path: string) {
+    if (id === machine.id) return openProject(path)
+    here.go(place({ ...NO_PLACE, machine: id, project: remember(path, keptOf(id)) }))
+  }
   const route = { first: firstRoute, named: hasNamedPlace(inside) }
   return {
     machine,
@@ -175,5 +184,6 @@ export function machineLocation<T extends Machine>(
     route,
     select,
     openProject,
+    openOn,
   }
 }

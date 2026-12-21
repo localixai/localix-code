@@ -75,7 +75,8 @@ const row = (raw: string, turn: SessionRow['turn']): SessionRow => {
     harness: null,
     turn,
     updatedAt: 1,
-    origin: 'made',
+    orderAt: 0,
+    createdAt: null,
   }
 }
 

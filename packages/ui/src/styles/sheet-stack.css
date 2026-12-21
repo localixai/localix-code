@@ -1,0 +1,37 @@
+/* Pages one under another in a sheet (`controls/sheet-stack.tsx`): every page in the one cell of a
+   grid, so the stack is as tall as its tallest page and a page coming or going never resizes the
+   sheet; the page under the top stays drawn, moved aside and faded by its motion. A page opened
+   over another has the sheet's head with Back, its arrow on the sheet's edge, and under it what it
+   holds, filling the rest. */
+.lx-sheet-stack {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  overflow: clip;
+}
+
+.lx-sheet-stack-page {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.lx-sheet-stack-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Back leads the head: its 18px glyph stands where the sheet's words begin (16px in). */
+.lx-sheet-head[data-back] {
+  gap: var(--lx-space-0);
+  padding-left: calc(
+    var(--lx-space-5) -
+      (var(--lx-line-target, var(--lx-touch)) - var(--lx-space-5) - var(--lx-space-0)) / 2
+  );
+}

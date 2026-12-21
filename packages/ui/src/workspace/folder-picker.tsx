@@ -14,8 +14,20 @@ import { FileTree } from '../files/file-tree.tsx'
 import type { FolderState } from '../files/tree-rows.ts'
 import { homePath } from '../lib/paths.ts'
 import { FolderSteps } from './folder-steps.tsx'
-import type { FolderWalkProps } from './folder-walk.tsx'
+import type { WalkFolder } from './folder-steps.tsx'
 import { SearchField } from '../controls/fields.tsx'
+
+/** What the host gives a folder browser: where it starts, how a folder's folders are read, the
+ *  steps of a path and a folder's name, and what a chosen folder does. */
+export interface FolderWalkProps {
+  readonly start: string
+  readonly read: (path: string) => Promise<readonly WalkFolder[]>
+  readonly steps: (path: string) => readonly WalkFolder[]
+  readonly name: (path: string) => string
+  readonly choose: (path: string) => void
+  /** Said under the title, when its start is not the person's own (no home known). */
+  readonly note?: string | undefined
+}
 
 /** A folder under `root`, by its path in the tree ('' for the root itself). */
 const under = (root: string, dir: string): string =>

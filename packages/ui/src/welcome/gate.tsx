@@ -6,8 +6,10 @@
  * opens: this device joining the account is asked over it (`join-ask.tsx`), never a step here.
  * Waiting, only while the person's browser has the sign-in (an app's way, RFC 8252): where to
  * finish it; a wait with nothing to do is the host's window skeleton, never a step here. Stopped: why, with Try Again, and, where the host goes again by
- * itself, a quiet line saying when. No Skip: nothing goes on without the account, and Sign Out is
- * the quiet way back.
+ * itself, a quiet line saying when. A host whose window has machines of its own (the Mac, the
+ * phone) offers a quiet Not Now under the ways (TERM-162): its window opens without the account,
+ * and what needs the account says so in place (`home/needs-account.tsx`). A browser has nothing
+ * without the account, so it offers none. Sign Out is the quiet way back.
  */
 import type { FC } from 'react'
 import { useEffect, useRef } from 'react'
@@ -26,6 +28,9 @@ type SignInWay = (typeof SIGN_IN_WAYS)[number]
 interface SignIn {
   readonly ways: readonly SignInWay[]
   readonly start: (way: SignInWay) => void
+  /** Puts the sign-in off (TERM-162): the host's window opens with its own machines alone. None
+   *  where nothing goes on without the account (a browser). */
+  readonly later?: (() => void) | undefined
 }
 
 const WAY_NAMES: { readonly [W in SignInWay]: string } = {
@@ -130,6 +135,11 @@ function SignInStep({ stage }: { readonly stage: Of<'sign-in'> }) {
         <p className="lx-first-hint" role="status">
           {stage.refused}
         </p>
+      )}
+      {stage.signIn.later === undefined ? null : (
+        <Button look="quiet" block onClick={stage.signIn.later}>
+          Not Now
+        </Button>
       )}
     </FirstLook>
   )

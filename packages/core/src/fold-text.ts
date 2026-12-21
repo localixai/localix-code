@@ -9,7 +9,7 @@ import type { Item, ItemId, PromptPart, SessionId, StreamingKind } from '@locali
 import { itemId, promptKey } from '@localix-code/contracts'
 
 import { markdownOf, markdownOfAll, mergeParts, partOf } from './content.ts'
-import { finalizeThoughts } from './fold-turn.ts'
+import { movedOn } from './fold-turn.ts'
 import { revive } from './revive.ts'
 import type { Ctx, Folds } from './fold-types.ts'
 import type { Tx } from './tx.ts'
@@ -83,8 +83,11 @@ function stream(tx: Tx, ctx: Ctx, { kind, id, text }: Piece): void {
   put(tx, ctx.session, begin(kind, id, text, ctx))
 }
 
-/** A whole message: its item put with all its text, done streaming. */
-function whole(tx: Tx, ctx: Ctx, { kind, id, text: markdown }: Piece): void {
+/** A whole message: its item put with all its text, done streaming. One with no content only
+ *  announces the message (a harness's replay says it so, its text in the chunks after): it
+ *  begins the item as a stream, or leaves one already begun as it is. */
+function whole(tx: Tx, ctx: Ctx, { kind, id, text: markdown }: Piece, empty = false): void {
+  if (empty) return stream(tx, ctx, { kind, id, text: '' })
   const begun = begin(kind, id, markdown, ctx)
   const prior = findItem(tx, ctx.session, id)
   const startedAt = prior && prior.kind === kind && 'startedAt' in prior ? prior.startedAt : ctx.at
@@ -148,6 +151,14 @@ function user(tx: Tx, ctx: Ctx, update: Obj, chunk: boolean): void {
   })
 }
 
+/** A whole answer or thought, or the announcement of one (`whole`). */
+function wholeSaid(tx: Tx, ctx: Ctx, update: Obj, kind: 'text' | 'thought'): void {
+  const id = saidId(update, ctx, kind)
+  movedOn(tx, ctx, id)
+  const blocks = contentList(update)
+  if (id) whole(tx, ctx, { kind, id, text: markdownOfAll(blocks) }, blocks.length === 0)
+}
+
 export const FOLD_TEXT: Folds<
   | 'user_message_chunk'
   | 'user_message'
@@ -162,21 +173,19 @@ export const FOLD_TEXT: Folds<
   user_message: (tx, ctx, update) => user(tx, ctx, update, false),
   agent_message_chunk: (tx, ctx, update) => {
     const id = saidId(update, ctx, 'text')
-    finalizeThoughts(tx, ctx)
+    movedOn(tx, ctx, id)
     if (id) stream(tx, ctx, { kind: 'text', id, text: markdownOf(update['content']) })
   },
   agent_message: (tx, ctx, update) => {
-    const id = saidId(update, ctx, 'text')
-    finalizeThoughts(tx, ctx)
-    if (id) whole(tx, ctx, { kind: 'text', id, text: markdownOfAll(contentList(update)) })
+    wholeSaid(tx, ctx, update, 'text')
   },
   agent_thought_chunk: (tx, ctx, update) => {
     const id = saidId(update, ctx, 'thought')
+    movedOn(tx, ctx, id)
     if (id) stream(tx, ctx, { kind: 'thought', id, text: markdownOf(update['content']) })
   },
   agent_thought: (tx, ctx, update) => {
-    const id = saidId(update, ctx, 'thought')
-    if (id) whole(tx, ctx, { kind: 'thought', id, text: markdownOfAll(contentList(update)) })
+    wholeSaid(tx, ctx, update, 'thought')
   },
   compaction_update: (tx, ctx, update) => {
     const id = idOf(update, 'compactionId', 'compaction:')

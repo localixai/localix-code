@@ -7,10 +7,12 @@
 import type { Phase } from '@localix-code/contracts'
 
 /**
- * The chat alone, the connection page alone, the chat kept under the page, or the chat as it was
- * with one quiet line while the client mends a drop by itself (`Problem.passing`).
+ * The chat alone, the connection page alone, or the chat kept under the page. A drop the client
+ * mends by itself (`Problem.passing`: the link connecting again, a token refreshed) is the chat as
+ * it was with nothing over it: the person sees no drop, only, if it lasts, the drop that is not
+ * passing any more.
  */
-export type ConnectionFace = 'chat' | 'connection' | 'kept' | 'mending'
+export type ConnectionFace = 'chat' | 'connection' | 'kept'
 
 /** The phases in which the daemon cannot be talked to. */
 const DOWN: { readonly [P in Phase]: boolean } = {
@@ -26,5 +28,5 @@ const DOWN: { readonly [P in Phase]: boolean } = {
 export function faceOf(phase: Phase, reached: boolean, passing = false): ConnectionFace {
   if (!DOWN[phase]) return 'chat'
   if (!reached) return 'connection'
-  return passing ? 'mending' : 'kept'
+  return passing ? 'chat' : 'kept'
 }

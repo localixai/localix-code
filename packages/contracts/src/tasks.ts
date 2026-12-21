@@ -161,8 +161,6 @@ export interface CellSize {
 /** What a page knows of the tasks besides the tasks themselves. */
 export interface TasksStatus {
   readonly listings: readonly TaskListing[]
-  /** Back after a drop: what is shown may be behind until the catch-up is taken. */
-  readonly catchingUp: boolean
   readonly pending: readonly PendingTask[]
   /** What the last change could not do, in words for the person; null when nothing. */
   readonly problem: string | null
@@ -191,7 +189,6 @@ export const EMPTY_TASKS: TasksView = {
   byId: {},
   status: {
     listings: [],
-    catchingUp: false,
     pending: [],
     problem: null,
     refused: null,

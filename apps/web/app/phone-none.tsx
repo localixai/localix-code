@@ -1,7 +1,8 @@
 /**
  * The phone app's window with no machine, after Skip (`first-run.ts`, `none`): the window every
  * host shows with none (`no-machine.tsx`), its new chat the first screen's ways in its place
- * (this phone's server, how a computer joins the account), with no Skip; Add
+ * (this phone's server, how a computer joins the account), each opening Add Computer's sheet on
+ * its page over the window, never a screen in the window's place; Add
  * Machine in the machine's menu and Machines opens the sheet a machine's window adds one in.
  */
 import { FirstScreen } from '@localix-code/ui'
@@ -22,7 +23,8 @@ export function PhoneNoMachine(props: {
   return (
     <NoMachine
       parts={props.parts}
-      ways={<FirstScreen first="start" phone={onThisPhone(reaches, null)} />}
+      // The ways open the sheet that adds a machine, on the chosen place, over the window.
+      ways={<FirstScreen first="start" phone={onThisPhone(reaches, null)} open={sheets.add} />}
       add={sheets.add}
       over={sheets.sheets}
       app={props.app}

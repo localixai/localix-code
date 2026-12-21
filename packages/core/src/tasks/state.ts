@@ -1,7 +1,6 @@
 /**
- * What the core keeps of the tasks beyond the view (TERM-118 E6.1): the machine's one confirmed
- * cursor, each list followed (its first page's cursor, how far it is read, the generation its
- * answers must carry), the revisions tasks were deleted at, and the changes sent. The tasks
+ * What the core keeps of the tasks beyond the view (TERM-118 E6.1): each list followed (how far it
+ * is read, what its read met, the generation its answers must carry), the revisions tasks were deleted at, and the changes sent. The tasks
  * themselves are the view's (`view.tasks.byId`): a task is taken only at a revision past the one
  * held and past the one it was deleted at, so an answer that comes late never brings back what a
  * later change replaced or removed.
@@ -20,12 +19,10 @@ import { emit } from '../tx.ts'
 import type { Shelf, TasksCore, WorkCall } from './types.ts'
 
 export const NO_TASKS: TasksCore = {
-  cursor: null,
   generation: 0,
   shelves: {},
   gone: {},
   sent: {},
-  catchingUp: false,
   problem: null,
   refused: null,
   answered: [],
@@ -135,7 +132,6 @@ export function showStatus(tx: Tx): void {
   const tasks = tx.state.tasks
   const status: TasksStatus = {
     listings: Object.values(tasks.shelves).map(listingOf),
-    catchingUp: tasks.catchingUp,
     pending: Object.entries(tasks.sent).map(([operation, sent]) => ({
       operation,
       task: sent.task,

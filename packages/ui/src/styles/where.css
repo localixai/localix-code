@@ -1,0 +1,107 @@
+/* The sheet of where the person works (`workspace/where-sheet.tsx`): the drawer's grid (rows'
+   words on a 16px edge, a pressed row's fill 8px in), the computers as the drawer's own tabs with
+   + and the gear after them, and under them each computer's page: one list that scrolls (the
+   field with Open Folder, the projects). Open Folder's page (the sheet's stack) is the same list
+   of the folders' tree over a foot that holds Open <folder>. The sheet's height is its stops',
+   so a page fills what is left and never moves it. */
+.lx-where {
+  --lx-nav-edge: var(--lx-space-5);
+  --lx-nav-inset: calc(var(--lx-nav-edge) - var(--lx-space-3));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The tabs take the row's width and scroll inside it; + and the gear stand after them. */
+.lx-nav-tabs-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding-right: var(--lx-nav-inset);
+}
+.lx-nav-tabs-row > .lx-nav-tabs {
+  flex: 1;
+  margin: 0 0 0 var(--lx-nav-edge);
+  box-shadow: none;
+}
+.lx-nav-tabs-aside {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.lx-nav-tabs-aside .lx-icon-button {
+  --lx-glyph: var(--lx-space-5);
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+}
+
+/* A page holds its list and its foot; the page itself does not scroll. */
+.lx-where .lx-nav-page {
+  padding: 0;
+  overflow: hidden;
+}
+.lx-where-place {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.lx-where-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-5);
+  min-height: 0;
+  padding: var(--lx-space-4) 0 calc(var(--lx-space-5) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.lx-where-scroll .lx-places-find {
+  flex: none;
+  margin: 0 var(--lx-nav-edge);
+}
+
+/* The field and Open Folder are one block, finding a project or opening another: the row sits
+   under the field as a list's first row does, the projects a group's space below. */
+.lx-where-top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+/* A computer that cannot show its places: why, as every place says it, under the tabs. */
+.lx-where-away {
+  padding-top: var(--lx-space-6);
+}
+
+/* The folders' tree: its rows on the sheet's grid (a chosen row's fill 8px in, as a project's;
+   the row keeps 4px of its own), a folder in the text's colour (a choice), a file in the soft
+   ink (it is shown, never chosen). */
+.lx-where-tree [role='tree'] {
+  padding: 0 calc(var(--lx-nav-inset) - var(--lx-space-1));
+}
+.lx-where-tree [role='treeitem'][aria-expanded] {
+  color: var(--lx-fg);
+}
+
+.lx-places-wait {
+  padding: var(--lx-space-4) var(--lx-nav-edge);
+}
+.lx-places-foot {
+  flex: none;
+  padding: var(--lx-space-3) var(--lx-nav-edge)
+    calc(var(--lx-space-3) + env(safe-area-inset-bottom));
+  box-shadow: inset 0 1px 0 var(--lx-line-soft);
+}
+.lx-places-foot .lx-button {
+  max-width: 100%;
+}
+.lx-places-foot .lx-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

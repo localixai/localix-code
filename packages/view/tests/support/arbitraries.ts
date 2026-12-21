@@ -127,7 +127,16 @@ export const op: fc.Arbitrary<ViewOp> = fc.oneof(
     .map(({ s, items }): ViewOp => ({ op: 'items.prepend', session: s, items })),
   fc.record({ s: session, t: fc.nat({ max: 9 }) }).map(({ s, t }): ViewOp => ({
     op: 'row',
-    row: { id: s, title: '', cwd: '/', harness: null, turn: 'idle', updatedAt: t, origin: 'made' },
+    row: {
+      id: s,
+      title: '',
+      cwd: '/',
+      harness: null,
+      turn: 'idle',
+      updatedAt: t,
+      orderAt: t,
+      createdAt: null,
+    },
   })),
   session.map((sid): ViewOp => ({ op: 'row.remove', id: sid })),
   fc.boolean().map((loading): ViewOp => ({

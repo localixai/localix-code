@@ -687,6 +687,15 @@
   color: var(--lx-field-fg);
 }
 
+/* Under a finger a search is one soft surface with no frame, at the level of the rows around it;
+   in focus the focus's line still draws it, and more contrast brings the frame back. */
+@media (pointer: coarse) and (not (prefers-contrast: more)) {
+  .lx-search:not(:focus-within) {
+    border-color: transparent;
+    background-color: var(--lx-veil-1);
+  }
+}
+
 /* Its hint in the fields' own ink, as every other field's (the browser's grey read under AA). */
 .lx-input::placeholder {
   color: var(--lx-field-placeholder);
@@ -736,12 +745,12 @@ textarea.lx-input {
 }
 
 @media (hover: hover) {
-  button.lx-setting:hover {
+  button.lx-setting:enabled:hover {
     background: var(--lx-veil-2);
   }
 }
 
-button.lx-setting:active {
+button.lx-setting:enabled:active {
   background: var(--lx-veil-3);
 }
 
@@ -1642,10 +1651,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-drawer[data-vaul-drawer] {
   --lx-list-lead: var(--lx-glyph-lg);
+  /* How tall a choice's sheet (a menu, a picker, Add) stands at first: what it holds, up to this;
+     a swipe up raises one cut short to the whole screen (`sheet-stops.ts`). */
+  --lx-sheet-first: 60dvh;
   position: fixed;
   inset: auto 0 var(--keyboard-height, 0);
   z-index: var(--lx-z-dialog);
-  max-height: calc(var(--viewport-height, 100dvh) - var(--lx-space-4));
+  /* Raised whole, it stops under the system's status bar, never behind it. */
+  max-height: calc(
+    var(--viewport-height, 100dvh) - max(var(--lx-space-4), env(safe-area-inset-top))
+  );
   margin-inline: auto;
   overflow: clip;
   outline: none;
@@ -1658,19 +1673,29 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 /* Overlay touch drawers are the window's dark glass (docs/ui.md: a sheet is the page's ground):
    dark, the page's own black a little clear over a blur of the dimmed page, never a grey of its
-   own, so its foot meets the system's bar under it in one black; light, the raised white. A crisp
-   top hairline and a soft top shadow lift it; full-height document sheets keep their opaque
-   pane ground (TERM-155). */
+   own, so its foot meets the system's bar under it in one black; light, the raised white. A soft
+   top shadow lifts it, with no line of its own (a hairline comes back only for more contrast);
+   full-height document sheets keep their opaque pane ground (TERM-155). */
 .lx-drawer[data-vaul-drawer]:not(.lx-phone-sheet) {
   --lx-drawer-surface: light-dark(var(--lx-raised), var(--lx-ground));
   --lx-popover-bg: var(--lx-drawer-surface);
-  border-top: 1px solid var(--lx-line-soft);
+  border-top: 1px solid transparent;
   background: color-mix(in srgb, var(--lx-drawer-surface) 86%, transparent);
   -webkit-backdrop-filter: var(--lx-glass-blur, blur(30px) saturate(1.6));
   backdrop-filter: var(--lx-glass-blur, blur(30px) saturate(1.6));
   box-shadow:
     inset 0 1px 0 var(--lx-veil-1),
     0 -10px 28px var(--lx-shadow-color);
+}
+
+/* A sheet with stops (where to work, a server of the phone), and any sheet raised past what it
+   held, is a page over the window, not a pane beside it: the same surface opaque, so nothing under
+   it shows through its foot, and a phone's web view, which leaves a blurred layer it resized
+   undrawn until the next touch, draws all of it at once. */
+.lx-drawer[data-vaul-drawer]:is([data-stops], [data-grown]):not(.lx-phone-sheet) {
+  background: var(--lx-drawer-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -1701,15 +1726,29 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   cursor: grab;
 }
 
+/* A sheet raised to a height of its own: what it holds fills it, its list scrolling inside, with no
+   first height's cap left on it. */
+.lx-drawer[data-vaul-drawer][data-grown] > :not(.lx-drawer-grip, .lx-sheet-head, .lx-sr) {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
 .lx-drawer[data-stops]:not(.vaul-dragging):not([data-rising]) {
   transition:
     transform var(--lx-duration-section) var(--lx-ease-emphasized),
     height var(--lx-duration-section) var(--lx-ease-emphasized) !important;
 }
 
+/* A sheet that takes what it holds eases its height alone: its slide in and out stays the drag's
+   library's own. */
+.lx-drawer[data-grows]:not(.vaul-dragging):not([data-rising]) {
+  transition: height var(--lx-duration-section) var(--lx-ease-emphasized);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lx-drawer[data-vaul-drawer],
-  .lx-drawer[data-stops]:not(.vaul-dragging):not([data-rising]),
+  .lx-drawer:is([data-stops], [data-grows]):not(.vaul-dragging):not([data-rising]),
   .lx-drawer-veil[data-touch] {
     transition: none !important;
     animation-duration: 0s !important;
@@ -2116,4 +2155,43 @@ html.lx-resizing * {
     width: calc(var(--lx-space-8) + var(--lx-space-4));
     height: calc(var(--lx-space-8) + var(--lx-space-4));
   }
+}
+
+/* A thing that needs the Localix Account while it is not signed in (`home/needs-account.tsx`):
+   the thing as it is, stepped back and out of reach, then one line of why with Sign In…. */
+.lx-needs-account-what {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lx-needs-account-what:disabled {
+  opacity: var(--lx-disabled-opacity);
+}
+
+.lx-needs-account-what:disabled * {
+  cursor: default;
+}
+
+.lx-needs-account-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-1) 0;
+}
+
+/* Under a settings row the line starts where the row's words do. */
+.lx-needs-account:has(.lx-setting) .lx-needs-account-line {
+  padding-inline: var(--lx-space-2);
+}
+
+.lx-needs-account-why {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-md));
+  line-height: var(--lx-leading-hint);
+  text-wrap: pretty;
 }

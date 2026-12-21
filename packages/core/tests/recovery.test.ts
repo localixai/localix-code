@@ -2,8 +2,8 @@
  * A connection to a machine through the relay, ended for each reason (TERM-118 E5.4): drops tried
  * again after a jittered wait that doubles to 30 s and never undercuts Retry-After, a connection
  * that held long enough starting over, a wait for the network or a fresh token instead of a timer,
- * the ends that are never tried again by themselves, and the list caught up from its cursor while
- * the view says it is recovering.
+ * the ends that are never tried again by themselves, and the list read again whole while the view
+ * says it is recovering.
  */
 import type { EndKind } from '@localix-code/contracts'
 import { PeerError } from '@localix-ai/localixd-sdk'
@@ -124,14 +124,15 @@ describe('a remote connection that is not tried again by itself', () => {
   })
 })
 
-test('back after a drop, the view is recovering until the list caught up from its cursor', () => {
+test('back after a drop, the view is recovering until the list is read again whole', () => {
   const driver = new Driver().ready()
   expect(driver.view.connection.recovering ?? false).toBe(false)
   driver.event(ended('transient'))
   driver.event({ kind: 'due' })
   connectedAgain(driver)
   expect(driver.view.connection).toMatchObject({ phase: 'ready', recovering: true })
-  driver.answer('_ai.localix/sessions/since', { changes: [], cursor: 'Lm2pQ7xR4vNa:13' })
+  expect(driver.last('session/list')?.params).toEqual({})
+  driver.answer('session/list', { sessions: [] })
   expect(driver.view.connection.recovering).toBe(false)
 })
 
@@ -148,66 +149,85 @@ test('a connection that closed before it answered is not shown as a daemon that 
   expect(driver.view.connection.phase).toBe('stopped')
 })
 
-test('a catch-up that fails reads the list whole and ends the recovery', () => {
+test('a list that cannot be read ends the recovery with what is shown', () => {
   const driver = new Driver().ready()
   driver.event(ended('transient'))
   driver.event({ kind: 'due' })
   connectedAgain(driver)
   expect(driver.view.connection.recovering).toBe(true)
-  driver.fail('_ai.localix/sessions/since', -32603, 'Internal error')
-  expect(driver.last('session/list')).toBeDefined()
-  driver.answer('session/list', { sessions: [] })
+  driver.fail('session/list', -32603, 'Internal error')
   expect(driver.view.connection.recovering).toBe(false)
+  expect(driver.state.conn.listStage).toBeNull()
 })
 
-/** A live change of one session's title, at `cursor`. */
-const titled = (title: string, cursor: string) => ({
+/** A session as the list or a change says it, titled `title`. */
+const entry = (id: string, title: string) => ({
+  sessionId: id,
+  cwd: '/w',
+  title,
+  updatedAt: '2026-12-12T12:00:00.000Z',
+  _meta: { 'ai.localix/origin': 'made' },
+})
+
+/** A live change: `id` titled `title`, or deleted. */
+const changed = (id: string, title: string | null) => ({
   jsonrpc: '2.0',
   method: '_ai.localix/sessions/changed',
-  params: {
-    op: 'updated',
-    sessionId: 's-live',
-    session: { sessionId: 's-live', cwd: '/w', title, updatedAt: '2026-12-12T12:00:00.000Z' },
-    cursor,
-  },
+  params:
+    title === null
+      ? { op: 'deleted', sessionId: id }
+      : { op: 'updated', sessionId: id, session: entry(id, title) },
 })
 
-describe('a recovery that is interrupted or overtaken', () => {
-  test('a second drop while catching up starts the catch-up again from the same cursor', () => {
+describe('a list read again while it changes', () => {
+  test('a second drop while reading reads it again from the start', () => {
     const driver = new Driver().ready()
-    const cursor = driver.state.conn.listCursor
     driver.event(ended('transient', 0.5))
     driver.event({ kind: 'due' })
     connectedAgain(driver)
-    expect(driver.last('_ai.localix/sessions/since')?.params).toEqual({ cursor })
-    // Dropped again before the catch-up was answered: it is not counted as caught up.
+    const lists = driver.count('session/list')
+    // Dropped again before the list was answered: it is not counted as read.
     const second = timerOf(driver.event(ended('transient', 0.5)), driver.now)
     expect(driver.view.connection.recovering).toBe(false)
     expect(second).toBe(500)
     driver.event({ kind: 'due' })
     connectedAgain(driver)
     expect(driver.view.connection.recovering).toBe(true)
-    expect(driver.last('_ai.localix/sessions/since')?.params).toEqual({ cursor })
-    driver.answer('_ai.localix/sessions/since', { changes: [], cursor: 'Lm2pQ7xR4vNa:20' })
+    expect(driver.count('session/list')).toBe(lists + 1)
+    driver.answer('session/list', { sessions: [entry('a', 'one')] })
+    expect(driver.view.sessions.map((row) => row.title)).toEqual(['one'])
     expect(driver.view.connection.recovering).toBe(false)
-    expect(driver.state.conn.listCursor).toBe('Lm2pQ7xR4vNa:20')
   })
 
-  test('a live change that comes while catching up is kept, and the catch-up ends at its own cursor', () => {
+  test('the list is shown once, at its last page, with the changes that came meanwhile on it', () => {
     const driver = new Driver().ready()
     driver.event(ended('transient'))
     driver.event({ kind: 'due' })
     connectedAgain(driver)
-    driver.line(titled('renamed live', 'Lm2pQ7xR4vNa:30'))
-    expect(driver.view.sessions.find((row) => row.id === 's-live')?.title).toBe('renamed live')
-    // The catch-up was made after that change, so it says the session as it is now.
-    driver.answer('_ai.localix/sessions/since', {
-      changes: [],
-      cursor: 'Lm2pQ7xR4vNa:31',
+    driver.answer('session/list', {
+      sessions: [entry('a', 'one'), entry('b', 'two')],
+      nextCursor: 'p2',
     })
-    expect(driver.view.sessions.find((row) => row.id === 's-live')?.title).toBe('renamed live')
-    expect(driver.state.conn.listCursor).toBe('Lm2pQ7xR4vNa:31')
-    expect(driver.view.connection.recovering).toBe(false)
+    // Not shown yet: the view keeps what it had until the whole list is read.
+    expect(driver.view.sessions.some((row) => row.id === 'b')).toBe(false)
+    driver.line(changed('a', 'renamed'))
+    driver.line(changed('b', null))
+    driver.answer('session/list', { sessions: [entry('c', 'three')] })
+    expect(driver.view.sessions.map((row) => [row.id, row.title])).toEqual([
+      ['a', 'renamed'],
+      ['c', 'three'],
+    ])
+    expect(driver.state.conn.listStage).toBeNull()
+  })
+
+  test('a session gone from the daemon while away is gone from the list', () => {
+    const driver = new Driver().ready()
+    expect(driver.view.sessions).toHaveLength(1)
+    driver.event(ended('transient'))
+    driver.event({ kind: 'due' })
+    connectedAgain(driver)
+    driver.answer('session/list', { sessions: [entry('a', 'one')] })
+    expect(driver.view.sessions.map((row) => String(row.id))).toEqual(['a'])
   })
 })
 
@@ -219,7 +239,7 @@ test('a change sent before a drop is not sent again by itself once connected aga
   driver.event(ended('transient'))
   driver.event({ kind: 'due' })
   connectedAgain(driver)
-  driver.answer('_ai.localix/sessions/since', { changes: [], cursor: 'Lm2pQ7xR4vNa:40' })
+  driver.answer('session/list', { sessions: [] })
   // Whether it was done is the daemon's to say: the client neither repeats nor assumes it.
   expect(renames()).toHaveLength(1)
 })

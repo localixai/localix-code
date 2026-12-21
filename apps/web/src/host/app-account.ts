@@ -16,6 +16,7 @@ import { pageAccount } from './page-account.ts'
 import { pageSessionDeps } from './page-session.ts'
 import type { TabStore } from './session.ts'
 import { carriesAnswer } from './sign-in.ts'
+import { ownDevice, renewSockets } from './relay-renew.ts'
 import { tokenWay } from './token-account.ts'
 
 /** The app's own scheme: where the issuer sends the person back, `ai.localix.code:/`. */
@@ -65,6 +66,7 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
         list: (relay, token) => accountComputers(relay, token),
         watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
         forget: (relay, token, device) => forgetComputer(relay, token, device),
+        renew: async (relay, token, scope) => renewSockets(relay, token, await ownDevice(scope)),
       }),
     go: (address) =>
       void deps.browse(address).catch((error: unknown) => {

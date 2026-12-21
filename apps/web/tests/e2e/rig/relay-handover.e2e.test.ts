@@ -164,7 +164,9 @@ test('A away while B carries on catches up from its cursors when it is back', as
   await a.context.setOffline(false)
   await until(
     a.page,
-    (now) => now.phases.at(-1) === 'ready' && now.taskStatus?.catchingUp === false,
+    (now) =>
+      now.phases.at(-1) === 'ready' &&
+      now.taskStatus?.listings.every((listing) => listing.phase === 'ready') === true,
   )
   await seesItAll(a.page, work)
 })

@@ -49,7 +49,9 @@ async function middle(of: Locator): Promise<[number, number]> {
 /** The chat shown, the drawer shut. */
 async function chat(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible({
+    timeout: 20000,
+  })
 }
 
 /** The drawer open on its Files page, with the tree read. */
@@ -125,7 +127,7 @@ test('dragged to the right edge, the drawer steps away and the file drops into t
   await finger.move(from, edge, 12)
   await page.waitForTimeout(800)
   await expect(page.locator('.lx-nav-drawer[data-open]')).toHaveCount(0)
-  const message = await middle(page.getByRole('textbox', { name: 'Message' }))
+  const message = await middle(page.getByRole('textbox', { name: 'Message', exact: true }))
   await finger.move(edge, message, 12)
   await finger.up(...message)
   await expect(page.locator('.lx-drop-zone').getByText('README.md').first()).toBeVisible()
@@ -134,7 +136,7 @@ test('dragged to the right edge, the drawer steps away and the file drops into t
 test('a swipe down over the chat puts the keyboard away; the text stays', async ({ page }) => {
   test.setTimeout(60_000)
   await chat(page)
-  const field = page.getByRole('textbox', { name: 'Message' })
+  const field = page.getByRole('textbox', { name: 'Message', exact: true })
   await field.click()
   await field.pressSequentially('kept')
   await expect(field).toBeFocused()
@@ -146,7 +148,7 @@ test('a swipe down over the chat puts the keyboard away; the text stays', async 
   await finger.move(top, [top[0], top[1] + 120], 8)
   await finger.up(top[0], top[1] + 120)
   await expect(field).not.toBeFocused()
-  await expect(field).toContainText('kept')
+  await expect(field).toHaveValue('kept')
 })
 
 test('a changed file in Git: held and lifted, its actions open as the sheet', async ({ page }) => {

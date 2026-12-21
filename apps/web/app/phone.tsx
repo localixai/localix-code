@@ -16,6 +16,7 @@ import { useEffect } from 'react'
 
 import { appAccount } from '../src/host/app-account.ts'
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
+import type { PageAccount } from '../src/host/page-account.ts'
 import type { KeptShell } from '../src/host/phone/kept.ts'
 import { keptStore } from '../src/host/phone/kept.ts'
 import { firstRun, keepLater } from '../src/host/phone/first-run.ts'
@@ -32,12 +33,13 @@ import {
 import { phoneComputers } from '../src/host/phone/computers.ts'
 import { Machines } from '../src/host/machines.ts'
 import { appSettings } from './app-settings.ts'
+import { signInLater } from '../src/host/sign-in-later.ts'
 import { SignInFirst } from './account-steps.tsx'
 import { LivePhoneMachine, machinesNow } from './phone-machine.tsx'
 import { noneParts } from './no-machine.tsx'
 import { PhoneNoMachine } from './phone-none.tsx'
 import type { Reaches } from './phone-reach.ts'
-import { onThisPhone } from './phone-sheets.tsx'
+import { accountNeed, onThisPhone } from './phone-sheets.tsx'
 
 /** A finished install in the hand: done when the server runs, a warning when it failed. */
 function feelInstalls(host: PhoneHost): void {
@@ -59,6 +61,7 @@ function First(props: { readonly reaches: Reaches; readonly setting: string | nu
     <div className="lx-ground lx-viewport">
       <FirstScreen
         phone={onThisPhone(reaches, props.setting)}
+        account={accountNeed(reaches)}
         first="start"
         skip={() => {
           keepLater(localStorage)
@@ -238,9 +241,15 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
       )
     return <Owned dispose={dispose}>{node}</Owned>
   }
-  return account === null ? (
-    build()
-  ) : (
-    <SignInFirst account={account} self="this phone" open={build} />
-  )
+  return account === null ? build() : phoneSignIn(account, build)
 }
+
+/** Sign-in first, with Not Now: the phone's own servers need no account (TERM-162). */
+const phoneSignIn = (account: PageAccount, build: () => Promise<ReactNode>) => (
+  <SignInFirst
+    account={account}
+    self="this phone"
+    open={build}
+    later={{ kept: signInLater(localStorage), window: build }}
+  />
+)

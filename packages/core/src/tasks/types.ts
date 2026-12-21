@@ -24,8 +24,9 @@ export interface Shelf {
   readonly phase: ListingPhase
   /** Its project, once the daemon named it (a folder with no task yet has none). */
   readonly projectId: string | null
-  /** The cursor its first page was read at. */
-  readonly first: string | null
+  /** The tasks its read under way has met so far (its pages, and the notes that came meanwhile):
+   *  at its last page every task it held and did not meet is gone. */
+  readonly seen: readonly string[]
 }
 
 /** A change as it was sent: sent again, it is sent the same, with the same operation id. */
@@ -42,15 +43,12 @@ interface SentChange {
 }
 
 export interface TasksCore {
-  /** The machine's cursor: every change up to it is in the view. Null: none confirmed yet. */
-  readonly cursor: string | null
   /** Moved at every reset: an answer to a list read before it is let go. */
   readonly generation: number
   readonly shelves: Readonly<Record<string, Shelf>>
   /** Each task deleted, by id, with the revision it went at. */
   readonly gone: Readonly<Record<string, number>>
   readonly sent: Readonly<Record<string, SentChange>>
-  readonly catchingUp: boolean
   readonly problem: string | null
   /** The operation whose refusal `problem` says; null for a problem of no one change. */
   readonly refused: string | null

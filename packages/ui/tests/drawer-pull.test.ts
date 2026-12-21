@@ -6,7 +6,15 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 
 import type { PullAt } from '../src/lib/drawer-pull.ts'
-import { dragFrom, follow, liftedAt, restsAfterCancel, restsOpen } from '../src/lib/drawer-pull.ts'
+import {
+  dragFrom,
+  follow,
+  liftedAt,
+  placesAt,
+  restsAfterCancel,
+  restsOpen,
+  UNDER,
+} from '../src/lib/drawer-pull.ts'
 
 const WIDTH = 340
 
@@ -19,7 +27,7 @@ function drawer(): PullAt & { shown: number } {
       at.shown += 1
     },
     settle: () => undefined,
-    parts: () => ({ sheet: null, scrim: null }),
+    parts: () => ({ sheet: null, pushed: [] }),
     kept: true,
   }
   return at
@@ -86,5 +94,30 @@ describe('a touch the system takes (its Back from an edge cancels it)', () => {
   test('an open drawer pushed most of the way shut stays open', () => {
     const drag = dragFrom({ x: 300, y: 400 }, WIDTH, WIDTH)
     expect(restsAfterCancel(drag)).toBe(true)
+  })
+})
+
+describe('the drawer under the chat', () => {
+  test('shut, the chat is in place and the drawer waits a third to the left, dimmed', () => {
+    expect(placesAt(0, WIDTH)).toEqual({
+      sheet: `translate3d(${-Math.round(WIDTH * UNDER)}px, 0, 0)`,
+      opacity: '0.5',
+      pushed: 'translate3d(0px, 0, 0)',
+    })
+  })
+
+  test('the chat follows the finger one to one; the drawer comes at a third of its pace', () => {
+    const half = placesAt(WIDTH / 2, WIDTH)
+    expect(half.pushed).toBe(`translate3d(${WIDTH / 2}px, 0, 0)`)
+    expect(half.sheet).toBe(`translate3d(${Math.round((-WIDTH / 2) * UNDER)}px, 0, 0)`)
+    expect(half.opacity).toBe('0.75')
+  })
+
+  test('open, the chat is off the screen and the drawer in place and clear', () => {
+    expect(placesAt(WIDTH, WIDTH)).toEqual({
+      sheet: 'translate3d(0px, 0, 0)',
+      opacity: '1',
+      pushed: `translate3d(${WIDTH}px, 0, 0)`,
+    })
   })
 })

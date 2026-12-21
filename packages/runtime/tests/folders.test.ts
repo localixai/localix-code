@@ -14,6 +14,7 @@ import {
   folderCrumbs,
   folderName,
   parentFolder,
+  shownEntries,
   subfolders,
 } from '../src/folders.ts'
 
@@ -69,15 +70,23 @@ describe("a server's chats", () => {
   })
 })
 
-test('a project collection starts at its own root and has no steps above it', () => {
+test('the steps are the folder’s real path, the home folder said as ~', () => {
   const view = folderBrowser(async () => {
     throw Error('no I/O needed')
-  }, '/private/fixture')
-  expect(view.steps('/private/fixture/alpha/src')).toEqual([
-    { name: 'Projects', path: '/private/fixture' },
-    { name: 'alpha', path: '/private/fixture/alpha' },
-    { name: 'src', path: '/private/fixture/alpha/src' },
+  }, '/Users/me')
+  expect(view.steps('/Users/me/work/app')).toEqual([
+    { name: '~', path: '/Users/me' },
+    { name: 'work', path: '/Users/me/work' },
+    { name: 'app', path: '/Users/me/work/app' },
   ])
+  expect(view.steps('/Users/me')).toEqual([{ name: '~', path: '/Users/me' }])
+  // Outside the home, and with no home known, the whole path from the root.
+  expect(view.steps('/opt/tool')).toEqual(folderCrumbs('/opt/tool'))
+  expect(view.steps('/Users/meet')).toEqual(folderCrumbs('/Users/meet'))
+  const homeless = folderBrowser(async () => {
+    throw Error('no I/O needed')
+  })
+  expect(homeless.steps('/Users/me/work')).toEqual(folderCrumbs('/Users/me/work'))
 })
 
 test('the folder browser of a machine whose home is not known starts beside its projects', () => {
@@ -88,4 +97,28 @@ test('the folder browser of a machine whose home is not known starts beside its 
   )
   expect(commonFolder(['/Users/me/app', '/opt/tool'])).toBe('/')
   expect(commonFolder(['/Users/me/app', '/Users/me/apple'])).toBe('/Users/me')
+})
+
+test("a folder's tree: folders first, then files, each by name; hidden entries and dependencies left out", () => {
+  const answer = {
+    entries: [
+      { name: 'zeta', kind: 'dir' },
+      { name: 'notes.md', kind: 'file' },
+      { name: '.env', kind: 'file' },
+      { name: '.git', kind: 'dir' },
+      { name: 'node_modules', kind: 'dir' },
+      { name: 'Alpha', kind: 'dir' },
+      { name: 'README.md', kind: 'file' },
+    ],
+    truncated: true,
+  }
+  const shown = shownEntries(answer)
+  expect(shown.entries?.map((entry) => entry.name)).toEqual([
+    'Alpha',
+    'zeta',
+    'notes.md',
+    'README.md',
+  ])
+  expect(shown.truncated).toBe(true)
+  expect(shown.failed).toBe(false)
 })

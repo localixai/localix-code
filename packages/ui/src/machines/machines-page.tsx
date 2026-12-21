@@ -124,23 +124,56 @@ export function MachinesPage(props: { readonly state: ViewState }) {
       </div>
     )
   }
-  if (row.id !== slot.current) {
-    const ready = state.connection.phase === 'ready'
-    return (
-      <div className="lx-prefs">
-        <MachineDetail
-          row={row}
-          back={list}
-          open={row.entry ? () => slot.pick(row.id) : null}
-          manages={ready && !state.connection.denied.includes('devices.manage')}
-          {...(slot.remove ? { remove: slot.remove } : {})}
-        />
-      </div>
-    )
-  }
   return (
     <div className="lx-prefs">
-      <InUse state={state} slot={slot} row={row} back={list} />
+      <MachineOwnPage
+        state={state}
+        slot={slot}
+        row={row}
+        back={list}
+        open={() => slot.pick(row.id)}
+      />
     </div>
   )
+}
+
+/** A machine's own page: the one in use's with its host's parts, another's state and what to do
+ *  there. `open` turns the window to it. */
+function MachineOwnPage(props: {
+  readonly state: ViewState
+  readonly slot: MachinesSlot
+  readonly row: MachineRow
+  readonly back: () => void
+  readonly open: () => void
+}) {
+  const { state, slot, row, back } = props
+  if (row.id === slot.current) return <InUse state={state} slot={slot} row={row} back={back} />
+  const ready = state.connection.phase === 'ready'
+  return (
+    <MachineDetail
+      row={row}
+      back={back}
+      open={row.entry ? props.open : null}
+      manages={ready && !state.connection.denied.includes('devices.manage')}
+      {...(slot.remove ? { remove: slot.remove } : {})}
+    />
+  )
+}
+
+/** A machine's own page by its id, for a place that frames it itself (the sheet of where the
+ *  person works, its head taking the page's name and Back): drawn from the state as it changes,
+ *  nothing once the machine has left the list. */
+export function MachineOwn(props: {
+  readonly state: ViewState
+  readonly id: string
+  readonly back: () => void
+  /** Turns the window to it, where the place has its own way (it shuts first). */
+  readonly open: () => void
+}) {
+  const { state } = props
+  const slot = useSlots().machines ?? aloneOf(state)
+  const rows = machineRows(slot.list, state.account.devices, slot.current, Date.now())
+  const row = rows.find((each) => each.id === props.id)
+  if (row === undefined) return null
+  return <MachineOwnPage state={state} slot={slot} row={row} back={props.back} open={props.open} />
 }

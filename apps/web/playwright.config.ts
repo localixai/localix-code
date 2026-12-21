@@ -87,6 +87,7 @@ export default defineConfig({
         '**/preview/phone.e2e.test.ts',
         '**/preview/phone-sheet*.e2e.test.ts',
         '**/preview/phone-hold.e2e.test.ts',
+        '**/preview/phone-page-file.e2e.test.ts',
       ],
     },
     {

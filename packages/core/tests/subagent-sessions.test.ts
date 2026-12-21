@@ -8,7 +8,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { Driver, plain, SID } from './support/driver.ts'
-import { REPLAY_COMPLETE, RESUME_RESULT } from './support/fixtures.ts'
+import { pageResult } from './support/fixtures.ts'
 
 const CHILD = 'a642484ba0b2d4eda'
 /** The agent's own id for the chat, as it names the sender of a message (not the daemon's). */
@@ -59,8 +59,7 @@ const TASK = 'Reply with the single word "pong" and nothing else.'
 function opened(): Driver {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.open', id: SID })
-  driver.line(REPLAY_COMPLETE)
-  driver.answer('session/resume', RESUME_RESULT)
+  driver.answer('session/resume', pageResult([]))
   driver.line(on(SID, state('running')))
   return driver
 }

@@ -573,19 +573,14 @@
   text-overflow: ellipsis;
 }
 
-/* A provider's name stays at the top of the list while its models scroll under it. */
+/* A provider's name over its models, a label in the list's flow: no band of its own, so nothing
+   scrolls under it and shows through a glass panel. */
 .lx-model-group {
-  position: sticky;
-  top: 0;
-  z-index: var(--lx-z-sticky);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--lx-space-2);
   padding: var(--lx-space-3) var(--lx-space-2) var(--lx-space-1);
-  background: var(--lx-popover-bg);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-weight: 600;
@@ -674,6 +669,7 @@
   }
 
   .lx-model-drawer .lx-model-options {
+    border-top: 0;
     padding: var(--lx-space-2) var(--lx-space-3)
       calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
   }
@@ -683,6 +679,7 @@
   }
 
   .lx-model-drawer .lx-model-panel.lx-settings-panel {
+    max-height: var(--lx-sheet-first);
     padding: 0 var(--lx-space-2) calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
   }
 
@@ -752,6 +749,12 @@
     line-height: var(--lx-leading-row);
   }
 
+  /* The chosen model is marked by its row's veil; its name keeps the row's one weight, as every
+     row's name on a phone does (docs/ui.md, "A phone's type"). */
+  .lx-model-drawer .lx-model-row[data-selected] .lx-model-name {
+    font-weight: var(--lx-type-row-weight, 400);
+  }
+
   .lx-model-drawer .lx-model-desc,
   .lx-model-drawer .lx-model-suffix {
     flex: none;
@@ -771,7 +774,7 @@
   }
 
   .lx-drawer.lx-settings-pop .lx-settings-panel {
-    max-height: 75dvh;
+    max-height: var(--lx-sheet-first);
   }
 
   .lx-drawer.lx-settings-pop .lx-model-settings {

@@ -4,8 +4,8 @@
  * agents it may still take, the cover over a chat whose server stands stopped, and their words. A
  * host without them shows none.
  */
-export { AddServer } from './add-server.tsx'
-export type { AddServerProps } from './add-server.tsx'
+export { AddPlaces, AddServer } from './add-server.tsx'
+export type { AddPlace, AddServerProps } from './add-server.tsx'
 export type { AgentMarks } from './server-new.tsx'
 export { PhoneAgentsOffer } from './agents-offer.tsx'
 export { ServerKeys } from './server-keys.tsx'

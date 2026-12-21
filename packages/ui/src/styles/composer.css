@@ -241,7 +241,7 @@
 
 /* The send button: quiet until there is something to do, then ink. Round by default; a host may
    make it the window's square push button (`--lx-send-size`, `--lx-send-radius`), as the web's
-   window does. */
+   window does. Its glyph is sized with it (`--lx-send-glyph`), Stop's square a step smaller. */
 .lx-send {
   position: relative;
   display: grid;
@@ -284,8 +284,16 @@
   display: grid;
 }
 
+.lx-send .lx-icon {
+  --lx-glyph: var(--lx-send-glyph, 14px);
+}
+
 .lx-send-arrow .lx-icon {
   stroke-width: 2;
+}
+
+.lx-send-stop .lx-icon {
+  --lx-glyph: calc(var(--lx-send-glyph, 14px) - var(--lx-space-0));
 }
 
 .lx-send-stop {

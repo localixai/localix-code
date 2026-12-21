@@ -15,11 +15,8 @@ export interface HarnessRef {
   readonly name: string
 }
 
-/** One line of the session list. */
-/** Where a session came from, as localixd keeps it (`ai.localix/origin`): made by a client
- *  through it, found in its harness's own list (started elsewhere), or kept from before it said. */
-export const SESSION_ORIGINS = ['made', 'found', 'unknown'] as const
-export type SessionOrigin = (typeof SESSION_ORIGINS)[number]
+/** One line of the session list: a session made through Localix (localixd lists no other,
+ *  LXD-051). */
 
 export interface SessionRow {
   readonly id: SessionId
@@ -27,9 +24,13 @@ export interface SessionRow {
   readonly cwd: string
   readonly harness: HarnessRef | null
   readonly turn: TurnState
-  /** Milliseconds since the epoch. */
+  /** When its last message came, ms since the epoch: the time a row shows. */
   readonly updatedAt: number
-  readonly origin: SessionOrigin
+  /** When the person last wrote in it, else when it was made, ms since the epoch: the list's
+   *  order and its days, so a row moves only when the person writes (`ai.localix/times`). */
+  readonly orderAt: number
+  /** When it was made, ms since the epoch; null where localixd does not know. */
+  readonly createdAt: number | null
 }
 
 export interface TurnView {
@@ -187,7 +188,7 @@ export interface QueuedPrompt {
   readonly parts: readonly PromptPart[]
 }
 
-export const OPEN_STATES = ['opening', 'replaying', 'live'] as const
+export const OPEN_STATES = ['opening', 'live'] as const
 export type OpenState = (typeof OPEN_STATES)[number]
 
 export interface SessionView {

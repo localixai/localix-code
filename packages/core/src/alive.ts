@@ -13,10 +13,18 @@ import type { Answers } from './answers.ts'
 import type { Tx } from './tx.ts'
 import { call, effect, log, setConn } from './tx.ts'
 
-/** How long a doubted connection has to answer: a round trip through the relay on a poor network,
- *  and no longer, since a person is looking at the window while it runs. One answered late only
- *  costs a reconnect. */
+/** The longest a doubted connection has to answer: a round trip through the relay on a poor
+ *  network, and no longer, since a person is looking at the window while it runs. */
 export const ALIVE_MS = 2_000
+
+/** The shortest: a phone's radio waking with the app, and a page busy drawing as it is shown. */
+export const ALIVE_MIN_MS = 800
+
+/** How long a connection made in `made` ms (spawned to greeted; null, not known) has to answer.
+ *  Waiting longer than a new connection takes to make never pays: one answered late costs only
+ *  a reconnect, one dead costs the whole wait before the reconnect even starts. */
+export const aliveWait = (made: number | null): number =>
+  Math.min(ALIVE_MS, Math.max(ALIVE_MIN_MS, made ?? ALIVE_MS))
 
 /** How long a freshly spawned connection has to finish its handshake before a wake treats it as
  *  hung: long enough for TLS, OAuth and Noise over a slow mobile link after sleep. */
@@ -49,8 +57,10 @@ export function onWake(tx: Tx): void {
     return
   }
   if (conn.greeted) call(tx, '_ai.localix/daemon/info', {}, { kind: 'alive' })
+  const made =
+    conn.greetedAt !== null && conn.spawnedAt !== null ? conn.greetedAt - conn.spawnedAt : null
   const deadline = conn.greeted
-    ? tx.now + ALIVE_MS
+    ? tx.now + aliveWait(made)
     : Math.max(tx.now + ALIVE_MS, (conn.spawnedAt ?? tx.now) + HANDSHAKE_ALIVE_MS)
   setConn(tx, { doubted: deadline })
   effect(tx, { kind: 'timer', at: deadline })

@@ -80,7 +80,7 @@ describe('the host sets servers', () => {
           sessionId: OTHER,
           cwd: '/w',
           updatedAt: '2026-11-29T12:00:00.000Z',
-          _meta: { 'ai.localix/turn': { state: 'idle' } },
+          _meta: { 'ai.localix/turn': { state: 'idle' }, 'ai.localix/origin': 'made' },
         },
         cursor: 'Lm2pQ7xR4vNa:13',
       },

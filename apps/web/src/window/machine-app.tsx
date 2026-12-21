@@ -11,6 +11,7 @@ import { commonFolder, consoleLog, folderBrowser, parentFolder } from '@localix-
 import type {
   Carry,
   AppSettings,
+  CrumbWork,
   DocsStore,
   Keeper,
   MachinesSlot,
@@ -85,6 +86,9 @@ export interface MachineAppParts {
   readonly enrollKey?: () => Promise<string>
   /** Where the host's Open Folder… (a new chat's, with no project open) finds the window's own. */
   readonly walk?: { open: () => void }
+  /** Another machine's projects and folders for the sheet of where the person works, read
+   *  without turning the window to it (`CrumbsProps.browse`); none where the host holds one. */
+  readonly browse?: (machine: string) => CrumbWork | null
 }
 
 /** What the machine's window adds to the workspace where it has it; the machines screen's Add
@@ -102,11 +106,12 @@ const ownParts = (parts: MachineAppParts, add: () => void) => ({
 })
 
 /**
- * Where the folder browser starts, and the recent projects it lists there: beside the folder the
- * machine's window starts in, where the host knows it (the app's home); else (a browser) at the
- * home folder the machine says, then beside the projects it lists, the root only with neither.
+ * Where the folder browser starts: beside the project open; else beside the folder the machine's
+ * window starts in, where the host knows it (the app's home); else (a browser) at the home folder
+ * the machine says, then beside the projects it lists, the root only with neither. And the home,
+ * which the browser's steps say as `~`.
  */
-function useWalkStart(store: PageStore, root: string) {
+function useWalkStart(store: PageStore, root: string, open: string) {
   // The projects and the machine's home alone: the window around every chat is not drawn again by
   // a word streamed into one.
   const { projects, system } = usePageSelector(store, (snap) => ({
@@ -115,16 +120,16 @@ function useWalkStart(store: PageStore, root: string) {
   }))
   const home = system?.home ?? null
   return useMemo(() => {
-    const recent = projects.map((project) => ({ name: project.name, path: project.path }))
-    const beside = commonFolder(recent.map((project) => parentFolder(project.path) ?? '/'))
-    const collection = root === '' ? (home ?? beside ?? '/') : (parentFolder(root) ?? root)
+    const beside = commonFolder(projects.map((project) => parentFolder(project.path) ?? '/'))
+    const known = root === '' ? (home ?? beside ?? '/') : (parentFolder(root) ?? root)
+    const start = open === '' ? known : (parentFolder(open) ?? open)
     // Nothing better known than the machine's root: said, never started there silently.
     const note =
       root === '' && home === null && beside === null
         ? 'This machine has not said its home folder, so this starts at its root.'
         : undefined
-    return { collection, recent, note }
-  }, [projects, root, home])
+    return { start, home, note }
+  }, [projects, root, home, open])
 }
 
 /** Add Another Computer, hearing the account through the machine in use: the new computer is
@@ -155,18 +160,27 @@ function addServerOf(parts: MachineAppParts, openAdd: () => void): () => void {
   return openAdd
 }
 
+/** The project the crumbs are of: the one open, and how another is opened or this one shut. */
+function workOf(parts: MachineAppParts, folder: string, openFolder: () => void) {
+  const { store, openProject, closeProject } = parts
+  return { store, folder, openProject, openFolder, closeProject }
+}
+
 export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
   const { store, request, openProject } = parts
   const { closed, machine } = parts
   // No project open: the workspace stands with no folder, its side the machine's projects.
   const folder = closed ? '' : parts.folder
-  const { collection, recent, note } = useWalkStart(store, machine.root)
+  const { start, home, note } = useWalkStart(store, machine.root, folder)
   const [walking, setWalking] = useState(false)
   const [adding, setAdding] = useState(false)
   const addServer = addServerOf(parts, () => setAdding(true))
-  const browser = useMemo(() => folderBrowser(request, collection), [request, collection])
+  const browser = useMemo(() => folderBrowser(request, home), [request, home])
+  // The phone drawer walks the folders itself, where there is no system panel to ask.
+  const folders = parts.onDisk ? {} : { folders: { ...browser, start, note } }
   // Open Folder… is the system's own panel where the folders are this computer's (`onDisk`), else
-  // the one dialog in the middle of the window, from wherever it is asked.
+  // the one dialog in the middle of the window, from wherever it is asked; the phone drawer's
+  // walks the same folders as a page of its own (`folders`).
   const openFolder = openFolderWith(parts.onDisk, {
     project: openProject,
     walk: () => setWalking(true),
@@ -183,6 +197,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       pickServer={parts.select}
       addServer={addServer}
       {...(parts.manageServer ? { manageServer: parts.manageServer } : {})}
+      {...(parts.browse ? { browse: parts.browse } : {})}
       work={work}
     />
   )
@@ -190,8 +205,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
     <FolderPicker
       {...browser}
       open={walking}
-      start={collection}
-      recent={recent}
+      start={start}
       note={note}
       where={machine.name}
       choose={openProject}
@@ -203,7 +217,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
         // project open on one, the project's step says so and lists the machine's projects.
         machineCrumbs(
           parts.body === undefined && (folder !== '' || closed)
-            ? { store, folder, openProject, openFolder, closeProject: parts.closeProject }
+            ? { ...workOf(parts, folder, openFolder), ...folders }
             : null,
         )
       }
@@ -229,7 +243,6 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
             openProject={openProject}
             openFolder={openFolder}
             {...(closed ? {} : { closeProject: parts.closeProject })}
-            machine={machine.name}
             {...ownParts(parts, addServer)}
           />
         </WebPagesContext.Provider>

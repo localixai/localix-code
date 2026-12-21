@@ -1,86 +1,16 @@
 /**
- * The touch sheet's hands (`touch-sheet.tsx`): its stops followed by the finger, the release that
+ * The touch sheet's hands (`touch-sheet.tsx`; its heights are `sheet-stops.ts`): the release that
  * shuts it on a flick and is felt where letting go would shut it, and the gate that gives a drag
  * to the sheet or to the list under it. The rules are `lib/sheet-moves.ts` and
- * `lib/sheet-owner.ts`; these only read the finger and set the sheet's height.
+ * `lib/sheet-owner.ts`; these only read the finger.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { feelTouch } from '../lib/feel.ts'
 import type { Sample } from '../lib/fling.ts'
 import { track } from '../lib/fling.ts'
-import {
-  flicksShut,
-  fullAfter,
-  risesPast,
-  risingHeight,
-  shutsAt,
-  stopHeight,
-} from '../lib/sheet-moves.ts'
+import { flicksShut, shutsAt } from '../lib/sheet-moves.ts'
 import { DECIDE_PX, sheetTakesDrag } from '../lib/sheet-owner.ts'
-
-type Moved = { readonly clientY: number; readonly currentTarget: HTMLElement }
-
-/** Whether a finger came down on a part that keeps its own drags (`data-vaul-no-drag`). */
-const keepsDrags = (target: EventTarget): boolean =>
-  target instanceof Element && target.closest('[data-vaul-no-drag]') !== null
-
-/**
- * A sheet's stops: it opens at the lowest (`stops[0]`, a share of the screen) and rises to the
- * whole screen. The height is the sheet's own (`[data-stops]` eases it); vaul's snap points are not
- * used, since vaul, let go below its lowest point, springs back up to it before the sheet can shut.
- * While a higher stop is left the sheet carries `data-can-rise`, so a swipe up on its list raises
- * it before the list scrolls. No stops: the sheet keeps the height its look gives it.
- */
-export function useStops(stops: readonly number[] | undefined, open: boolean) {
-  const [full, setFull] = useState(false)
-  const start = useRef<number | null>(null)
-  const risen = useRef(false)
-  useEffect(() => {
-    if (open) setFull(false)
-  }, [open])
-  const lowest = stops?.[0]
-  if (lowest === undefined) return { content: {}, height: undefined }
-  const height = stopHeight(lowest, full)
-  const settle = (sheet: HTMLElement): void => {
-    delete sheet.dataset['rising']
-    sheet.style.height = height
-  }
-  return {
-    content: {
-      'data-stops': '',
-      ...(full ? {} : { 'data-can-rise': '' }),
-      onPointerDown: (event: { readonly clientY: number; readonly target: EventTarget }) => {
-        // A part that keeps its drags (a terminal's screen) never raises the sheet either.
-        start.current = keepsDrags(event.target) ? null : event.clientY
-        risen.current = false
-      },
-      // A half sheet follows the finger up as it rises, so it is the sheet that moves under the
-      // finger and not its list or the page behind.
-      onPointerMove: (event: Moved) => {
-        const from = start.current
-        if (from === null || full) return
-        const up = from - event.clientY
-        if (up > 0) event.currentTarget.dataset['rising'] = ''
-        event.currentTarget.style.height = risingHeight(lowest, up)
-        const past = risesPast(up)
-        if (past && !risen.current) feelTouch('threshold')
-        risen.current = past
-      },
-      onPointerCancel: (event: Moved) => {
-        start.current = null
-        settle(event.currentTarget)
-      },
-      onPointerUp: (event: Moved) => {
-        const from = start.current
-        start.current = null
-        settle(event.currentTarget)
-        if (from !== null) setFull(fullAfter(full, event.clientY - from))
-      },
-    },
-    height,
-  }
-}
 
 interface Dragged {
   readonly pageY: number

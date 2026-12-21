@@ -8,7 +8,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { Effect } from '../src/api.ts'
-import { ALIVE_MS, HANDSHAKE_ALIVE_MS } from '../src/alive.ts'
+import { ALIVE_MIN_MS, ALIVE_MS, HANDSHAKE_ALIVE_MS, aliveWait } from '../src/alive.ts'
 import { Driver } from './support/driver.ts'
 import { initResult } from './support/fixtures.ts'
 
@@ -28,12 +28,12 @@ describe('a connection doubted', () => {
   test('that never answers is closed and made again, the chats read anew', () => {
     const driver = new Driver().ready()
     const asked = driver.count(INFO)
-    const read = () => driver.count('session/list') + driver.count('_ai.localix/sessions/since')
+    const read = () => driver.count('session/list')
     const lists = read()
     const woke = driver.event({ kind: 'wake' })
     expect(driver.count(INFO)).toBe(asked + 1)
-    expect(timerAt(woke)).toBe(driver.now + ALIVE_MS)
-    driver.now += ALIVE_MS
+    expect(timerAt(woke)).toBe(driver.now + ALIVE_MIN_MS)
+    driver.now += ALIVE_MIN_MS
     const late = driver.event({ kind: 'due' })
     expect(has(late, 'kill')).toBe(true)
     expect(driver.view.connection.phase).toBe('starting')
@@ -92,6 +92,48 @@ describe('a connection doubted', () => {
     expect(has(woke, 'spawn')).toBe(true)
     expect(timerAt(woke)).toBeNull()
     expect(driver.view.connection.phase).toBe('starting')
+  })
+})
+
+describe('how long a doubt lasts', () => {
+  test('waits no longer than the connection took to make, within its floor and ceiling', () => {
+    // Waiting past what a new connection costs never pays: one made in 1.2 s is given 1.2 s.
+    const made = new Driver()
+    made.event({ kind: 'spawned' })
+    made.now += 1_200
+    made.answer('initialize', initResult())
+    expect(timerAt(made.event({ kind: 'wake' }))).toBe(made.now + 1_200)
+    expect(aliveWait(null)).toBe(ALIVE_MS)
+    expect(aliveWait(10)).toBe(ALIVE_MIN_MS)
+    expect(aliveWait(9_000)).toBe(ALIVE_MS)
+  })
+
+  test('that ends while doubted is made again at once, with no wait drawn', () => {
+    const driver = new Driver().ready()
+    driver.event({ kind: 'wake' })
+    const ended = driver.event({
+      kind: 'exited',
+      code: null,
+      signal: null,
+      stderr: '',
+      ended: { kind: 'transient', retryAfter: null, chance: 0.9 },
+    })
+    expect(has(ended, 'spawn')).toBe(true)
+    expect(driver.view.connection.phase).toBe('starting')
+  })
+
+  test('that ends while doubted still keeps a wait the relay asked for', () => {
+    const driver = new Driver().ready()
+    driver.event({ kind: 'wake' })
+    const ended = driver.event({
+      kind: 'exited',
+      code: null,
+      signal: null,
+      stderr: '',
+      ended: { kind: 'transient', retryAfter: 3, chance: 0.9 },
+    })
+    expect(has(ended, 'spawn')).toBe(false)
+    expect(timerAt(ended)).toBe(driver.now + 3_000)
   })
 })
 
