@@ -36,7 +36,7 @@ mkdir -p "$work/project" "$work/home" "$work/cache"
 {
   printf '{"private":true,"dependencies":{"localixd":"file:%s"},"overrides":{' "$launcher"
   sep=
-  for each in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+  for each in darwin-arm64 linux-arm64 linux-x64; do
     printf '%s"@localix-ai/localixd-%s":"file:%s/localix-ai-localixd-%s-%s.tgz"' \
       "$sep" "$each" "$tarballs" "$each" "$version"
     sep=,

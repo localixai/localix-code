@@ -29,7 +29,6 @@
   ],
   "optionalDependencies": {
     "@localix-ai/localixd-darwin-arm64": "@VERSION@",
-    "@localix-ai/localixd-darwin-x64": "@VERSION@",
     "@localix-ai/localixd-linux-arm64": "@VERSION@",
     "@localix-ai/localixd-linux-x64": "@VERSION@"
   },

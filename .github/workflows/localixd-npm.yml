@@ -113,7 +113,7 @@ jobs:
         run: |
           mkdir -p release
           for name in SHA256SUMS SHA256SUMS.sig THIRD_PARTY_NOTICES.txt \
-            "localixd-$VERSION-darwin-arm64.gz" "localixd-$VERSION-darwin-x64.gz" \
+            "localixd-$VERSION-darwin-arm64.gz" \
             "localixd-$VERSION-linux-arm64.gz" "localixd-$VERSION-linux-x64.gz"; do
             curl -fsSL --proto '=https' --proto-redir '=https' -o "release/$name" \
               "$DOWNLOADS/localixd/$VERSION/$name"
@@ -235,7 +235,7 @@ jobs:
               npm publish "./$1" --provenance --access public
             fi
           }
-          for system in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+          for system in darwin-arm64 linux-arm64 linux-x64; do
             publish "npm/localix-ai-localixd-$system-$VERSION.tgz" "@localix-ai/localixd-$system"
           done
           publish "npm/localixd-$VERSION.tgz" localixd

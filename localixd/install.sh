@@ -83,6 +83,7 @@ system() {
   if [ "$os" = darwin ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
     arch=arm64
   fi
+  [ "$os-$arch" != darwin-x64 ] || fail "an Intel Mac is not supported: Macs with Apple silicon are"
   echo "$os-$arch"
 }
 

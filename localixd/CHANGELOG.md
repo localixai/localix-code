@@ -6,6 +6,12 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Removed
+
+- The Intel macOS build (`darwin-x64`): a release is for Macs with Apple silicon, as the app is.
+  On an Intel Mac `install.sh` says so, and npm has no `@localix-ai/localixd-darwin-x64` from this
+  release on.
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

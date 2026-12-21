@@ -215,7 +215,7 @@ scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
 
 | File                                | What                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |
-| `localixd-<version>-<os>-<arch>.gz` | the executable, `gzip -n`, for `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` |
+| `localixd-<version>-<os>-<arch>.gz` | the executable, `gzip -n`, for `darwin-arm64`, `linux-arm64`, `linux-x64` |
 | `THIRD_PARTY_NOTICES.txt`           | the licence of every crate the executable links                                         |
 | `SHA256SUMS`, `SHA256SUMS.sig`      | every file's SHA-256, signed with the release key                                       |
 

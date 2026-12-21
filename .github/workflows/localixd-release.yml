@@ -10,9 +10,9 @@
 # Each build job builds from a clean checkout before any secret is on the machine and runs the
 # executable it can.
 #
-# macOS: both executables on one Apple silicon runner (x64 cross-compiles with Apple's own
-# toolchain), signed with the Developer ID (hardened runtime, a secure timestamp) and notarized
-# with notarytool. A bare executable cannot hold a stapled ticket; Gatekeeper finds it online.
+# macOS: Apple silicon alone (2026-12-21: no Intel build, as the app has none), signed with the
+# Developer ID (hardened runtime, a secure timestamp) and notarized with notarytool.
+# A bare executable cannot hold a stapled ticket; Gatekeeper finds it online.
 #
 # Linux: static against musl, cross-compiled with cargo-zigbuild (zig as the C compiler for
 # SQLite and ring, and for libghostty-vt): one file runs on any glibc or musl Linux, with no libc
@@ -67,6 +67,10 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
   CARGO_INCREMENTAL: "0"
+  # A release is compiled from its sources alone: the lab's runner image wraps rustc in sccache
+  # over a cache every job of every repository on those runners writes, and a signed executable
+  # must not take objects another job left there (cache poisoning). Empty: cargo runs rustc.
+  RUSTC_WRAPPER: ""
   # The oldest macOS each executable runs on, for Rust and for the C it compiles.
   MACOSX_DEPLOYMENT_TARGET: '11.0'
   # Where releases are kept and what a person downloads them from.
@@ -144,19 +148,16 @@ jobs:
       - name: Rust toolchain
         run: |
           rustup toolchain install --no-self-update
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup target add aarch64-apple-darwin
       - name: Build
         run: |
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked -p localixd --target "$target"
-          done
+          cargo build --release --locked -p localixd --target aarch64-apple-darwin
       - name: Run the arm64 executable
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           bin=target/aarch64-apple-darwin/release/localixd
           lipo -archs "$bin" | grep -qx arm64
-          lipo -archs target/x86_64-apple-darwin/release/localixd | grep -qx x86_64
           home="$(mktemp -d)"
           [ "$(LOCALIXD_HOME="$home" "$bin" --version)" = "$VERSION" ] ||
             { echo "the executable does not say $VERSION" >&2; exit 1; }
@@ -218,8 +219,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            bin="target/$target/release/localixd"
+          for bin in target/aarch64-apple-darwin/release/localixd; do
             codesign --force --options runtime --timestamp --identifier ai.localix.localixd \
               --sign "$APPLE_SIGNING_IDENTITY" "$bin"
             codesign --verify --strict --verbose=2 "$bin"
@@ -245,7 +245,6 @@ jobs:
           stage="$RUNNER_TEMP/notarize"
           mkdir -p "$stage"
           cp target/aarch64-apple-darwin/release/localixd "$stage/localixd-darwin-arm64"
-          cp target/x86_64-apple-darwin/release/localixd "$stage/localixd-darwin-x64"
           ditto -c -k "$stage" "$RUNNER_TEMP/localixd-notarize.zip"
           notary="$RUNNER_TEMP/notary.json"
           xcrun notarytool submit "$RUNNER_TEMP/localixd-notarize.zip" --key "$key" \
@@ -268,8 +267,6 @@ jobs:
           mkdir -p dist
           gzip -9 -n -c target/aarch64-apple-darwin/release/localixd \
             > "dist/localixd-$VERSION-darwin-arm64.gz"
-          gzip -9 -n -c target/x86_64-apple-darwin/release/localixd \
-            > "dist/localixd-$VERSION-darwin-x64.gz"
           ls -la dist
       - name: Remove the signing keychain
         if: always()
@@ -417,7 +414,7 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$LOCALIXD_RELEASE_KEY" ] || { echo "the secret LOCALIXD_RELEASE_KEY is not set" >&2; exit 1; }
-          for system in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+          for system in darwin-arm64 linux-arm64 linux-x64; do
             [ -f "dist/localixd-$VERSION-$system.gz" ] || { echo "no build for $system" >&2; exit 1; }
           done
           [ -f dist/THIRD_PARTY_NOTICES.txt ] || { echo "no THIRD_PARTY_NOTICES.txt" >&2; exit 1; }

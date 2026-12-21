@@ -11,7 +11,7 @@ const { spawn } = require('node:child_process')
 const path = require('node:path')
 
 // The systems a release builds, as Node names them (process.platform, process.arch).
-const BUILT = ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64']
+const BUILT = ['darwin-arm64', 'linux-arm64', 'linux-x64']
 // Signals sent to this process alone (kill <pid>, a supervisor) are passed on, so the daemon
 // stops as it would on its own. One from the terminal reaches both, and localixd takes a second
 // one as the first.
@@ -29,7 +29,7 @@ const platform = process.platform === 'android' ? 'linux' : process.platform
 const system = `${platform}-${process.arch}`
 if (!BUILT.includes(system)) {
   const named = `${process.platform}-${process.arch}`
-  fail(`${named} is not supported: macOS, Linux and Android on arm64 or x64 are`)
+  fail(`${named} is not supported: macOS on Apple silicon, and Linux and Android on arm64 or x64, are`)
 }
 
 const name = `@localix-ai/localixd-${system}`
