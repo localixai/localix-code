@@ -2,3 +2,5 @@
 # version of ghostty-vt-sys in Cargo.lock (`+` written `-`), and the SHA-256 of the file
 # localixd-ghostty.yml built and put at dl.localix.ai/ghostty-vt/<version>/libghostty-vt-<target>.a.
 # A target or a version with no line here is built from source by the release.
+aarch64-unknown-linux-musl 0.9.0-ghostty-vt.1.0.1 b0c8f6c0cf551812b7f006a23a538eb1dd37bdb06f8a4a198451da0f10b3adeb
+x86_64-unknown-linux-musl 0.9.0-ghostty-vt.1.0.1 8d21a7f17919712aa4ae86d668004602270f5237a61b65c8b753d6bc0c9f53a7
