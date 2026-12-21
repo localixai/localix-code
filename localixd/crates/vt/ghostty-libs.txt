@@ -1,0 +1,4 @@
+# The terminal library each Linux release target links (scripts/ghostty-lib): the target, the
+# version of ghostty-vt-sys in Cargo.lock (`+` written `-`), and the SHA-256 of the file
+# localixd-ghostty.yml built and put at dl.localix.ai/ghostty-vt/<version>/libghostty-vt-<target>.a.
+# A target or a version with no line here is built from source by the release.

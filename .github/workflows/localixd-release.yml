@@ -18,6 +18,8 @@
 # SQLite and ring, and for libghostty-vt): one file runs on any glibc or musl Linux, with no libc
 # version to match. One job per target, side by side: x64 on the lab's runner, arm64 on GitHub's
 # x64 one, each by the same zigbuild path (one after the other in one job took 29 minutes).
+# The terminal library is linked as localixd-ghostty.yml built it, by its pin
+# (crates/vt/ghostty-libs.txt), or built from source when none is for the target and version.
 #
 # Then one `SHA256SUMS` over every file, signed with the release key (`ssh-keygen -Y sign`,
 # namespace `localixd-release`, the key install.sh holds), and right after it localixd-npm.yml
@@ -326,6 +328,13 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-zigbuild@0.24.1
+      # The terminal library built once per crate version (localixd-ghostty.yml), checked
+      # against its pin: GHOSTTY_VT_LIB_DIR makes ghostty-vt-sys link it instead of five minutes
+      # of Zig. No pin for this target and Cargo.lock's version: built from source, as before.
+      - name: The terminal library, pinned
+        env:
+          TARGET: ${{ matrix.target }}
+        run: scripts/ghostty-lib fetch "$TARGET" "$RUNNER_TEMP/ghostty" >> "$GITHUB_ENV"
       - name: Build
         env:
           TARGET: ${{ matrix.target }}

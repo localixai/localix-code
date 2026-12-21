@@ -1,0 +1,90 @@
+#!/bin/sh
+# The terminal library (libghostty-vt, behind crates/vt) for a Linux release target, built once
+# per version of `ghostty-vt-sys` and taken by every release after it, so a release no longer
+# spends five minutes of Zig on it in each Linux build (map TERM-163).
+#
+#   scripts/ghostty-lib build <target> <dir>   builds it from the pinned source as a release does
+#                                              (`ghostty-vt-sys`'s own Zig build) and writes
+#                                              <dir>/libghostty-vt-<target>.a; prints its pin line
+#   scripts/ghostty-lib fetch <target> <dir>   the pinned file of crates/vt/ghostty-libs.txt from
+#                                              dl.localix.ai into <dir>, checked against its
+#                                              SHA-256; prints GHOSTTY_VT_LIB_DIR= and
+#                                              GHOSTTY_VT_LIB_SHA256= for $GITHUB_ENV
+#
+# `fetch` prints nothing (and a warning) when no pin is for this target and this version of the
+# crate in Cargo.lock: the build then compiles the library from source, as before. A file whose
+# SHA-256 is not the pin's fails it: the pin is the only word on what a release links.
+# The flags of the Zig build are the crate's own and fixed (ReleaseFast, CPU baseline, the
+# target), not cargo's profile: the file built here is the one a release would build.
+# Exit 0: done; 1: it failed; 2: a usage error.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+pins="$root/crates/vt/ghostty-libs.txt"
+downloads=${DOWNLOADS:-https://dl.localix.ai}
+
+usage() {
+  echo "usage: scripts/ghostty-lib build|fetch <target> <dir>" >&2
+  exit 2
+}
+
+fail() {
+  echo "ghostty-lib: $*" >&2
+  exit 1
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+# The version of ghostty-vt-sys that Cargo.lock builds, `+` made `-` for a path.
+locked() {
+  awk '/^name = "ghostty-vt-sys"$/ { getline; gsub(/^version = "|"$/, ""); print; exit }' \
+    "$root/Cargo.lock" | tr '+' '-'
+}
+
+[ $# -eq 3 ] || usage
+case "$1" in build | fetch) ;; *) usage ;; esac
+command=$1
+target=$2
+dir=$3
+case "$target" in
+  *-unknown-linux-musl) ;;
+  *) fail "$target is not a Linux release target (the Apple ones take the crate's own prebuilt)" ;;
+esac
+version=$(locked)
+[ -n "$version" ] || fail "Cargo.lock names no ghostty-vt-sys"
+
+case "$command" in
+  build)
+    cd "$root"
+    cargo zigbuild --release --locked -p localixd-vt --target "$target"
+    # The newest, should a target folder hold builds of another version beside it.
+    # shellcheck disable=SC2012 # names made by cargo: no newlines
+    built=$(find "target/$target/release/build" -path '*ghostty-vt-sys*/out/zig-out/lib/libghostty-vt.a' \
+      -exec ls -t {} + | head -n 1)
+    [ -n "$built" ] || fail "the build made no libghostty-vt.a"
+    mkdir -p "$dir"
+    out="$dir/libghostty-vt-$target.a"
+    cp "$built" "$out"
+    printf '%s %s %s\n' "$target" "$version" "$(sha256 "$out")"
+    ;;
+  fetch)
+    pin=$(awk -v t="$target" -v v="$version" '$1 == t && $2 == v { print $3 }' "$pins")
+    if [ -z "$pin" ]; then
+      echo "::warning::no prebuilt terminal library for $target and ghostty-vt-sys $version" \
+        "(crates/vt/ghostty-libs.txt): it is built from source" >&2
+      exit 0
+    fi
+    mkdir -p "$dir"
+    curl -fsSL --proto '=https' --proto-redir '=https' -o "$dir/libghostty-vt.a" \
+      "$downloads/ghostty-vt/$version/libghostty-vt-$target.a"
+    got=$(sha256 "$dir/libghostty-vt.a")
+    [ "$got" = "$pin" ] || fail "libghostty-vt-$target.a is $got, the pin says $pin"
+    printf 'GHOSTTY_VT_LIB_DIR=%s\nGHOSTTY_VT_LIB_SHA256=%s\n' "$dir" "$pin"
+    ;;
+esac

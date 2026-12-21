@@ -219,11 +219,16 @@ scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
 | `THIRD_PARTY_NOTICES.txt`           | the licence of every crate the executable links                                         |
 | `SHA256SUMS`, `SHA256SUMS.sig`      | every file's SHA-256, signed with the release key                                       |
 
-The macOS executables are built on Apple silicon (x64 cross-compiled), signed with the Developer
-ID with the hardened runtime, and notarized; a bare executable holds no stapled ticket, so
+The macOS executable is built for Apple silicon alone (no Intel build since 2026-12-21), signed
+with the Developer ID with the hardened runtime, and notarized; a bare executable holds no stapled ticket, so
 Gatekeeper checks the notarization online. The Linux ones are linked statically against musl,
 cross-compiled with cargo-zigbuild, so one file runs on any Linux, one job per target side by
-side (x64 on the lab's runner, arm64 on GitHub's x64 one). Each build job runs the executable its
+side (x64 on the lab's runner, arm64 on GitHub's x64 one). They link the terminal library
+(libghostty-vt) built once per version of `ghostty-vt-sys` by `localixd-ghostty.yml`, run by hand
+on main when Cargo.lock moves the crate: it puts the file at
+`dl.localix.ai/ghostty-vt/<version>/` and prints the lines `crates/vt/ghostty-libs.txt` pins, and
+`scripts/ghostty-lib fetch` takes it back checked against its SHA-256; with no pin for the
+target and the version, the build compiles the library from source. Each build job runs the executable its
 runner can before any secret is on the machine. `SHA256SUMS` is signed with
 `ssh-keygen -Y sign` (namespace `localixd-release`) only by the key whose public half is
 `install.sh`'s `RELEASE_KEY`, and verified before it is kept. `install.sh` then installs the
