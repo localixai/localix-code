@@ -16,6 +16,8 @@ import { LETTERS, basename, spoken, byKind, isFile, type Row } from '@localix-co
 import { actions, erased, spaced, type Action, type Ask } from './row-actions.ts'
 import { useRowSheet } from './row-sheet.tsx'
 import { useCoarse } from '../lib/screen.ts'
+import { treeMove } from '../lib/tree-move.ts'
+import { FileGlyph } from '../files/file-glyph.tsx'
 import { useDragSource } from '../drag/use-drag.ts'
 
 export type { Ask } from './row-actions.ts'
@@ -30,13 +32,7 @@ const Counts = ({ added, removed }: { added: number | null; removed: number | nu
     <span className="gr-count" aria-hidden="true">{`+${added ?? 0} −${removed ?? 0}`}</span>
   )
 
-export type Picture = (
-  name: string | null,
-  path: string,
-  folder: boolean,
-  open: boolean,
-) => ReactNode
-function rowParts(row: Row, picture: Picture, list: boolean) {
+function rowParts(row: Row, list: boolean) {
   return byKind<{
     icon: ReactNode
     label: string
@@ -54,11 +50,11 @@ function rowParts(row: Row, picture: Picture, list: boolean) {
       ),
     }),
     folder: (item) => ({
-      icon: picture(item.open ? 'folder-open' : 'folder', item.path, true, item.open),
+      icon: <FileGlyph name={item.path} folder open={item.open} />,
       label: item.label,
     }),
     file: ({ entry, folder }) => ({
-      icon: picture(entry.picture, entry.path, false, false),
+      icon: <FileGlyph name={entry.path} folder={false} open={false} />,
       label: basename(entry.path),
       gone: GONE.has(entry.status),
       count: <Counts added={entry.added} removed={entry.removed} />,
@@ -112,7 +108,6 @@ const TreeRow = memo(function TreeRow({
   picked,
   list,
   busy,
-  picture,
   finger,
   drags,
 }: {
@@ -121,12 +116,11 @@ const TreeRow = memo(function TreeRow({
   picked: boolean
   list: boolean
   busy: boolean
-  picture: Picture
   finger: boolean
   /** The tree knows the project's folder: a file's row drags as that file. */
   drags: boolean
 }) {
-  const { icon, label, gone, count, dir } = rowParts(row, picture, list)
+  const { icon, label, gone, count, dir } = rowParts(row, list)
   const own = actions(row)
   return (
     <div
@@ -177,7 +171,6 @@ interface TreeProps {
   list: boolean
   busy: boolean
   more: number
-  picture: Picture
   /** The project's folder, absolute: with it a file's row drags as that file. */
   root?: string | undefined
   /** The repository's folder in the project; none or '' for the project's own. */
@@ -200,7 +193,7 @@ function useRowDrag(rows: Row[], root: string | undefined, at: string | undefine
 }
 
 export function ChangeTree(props: TreeProps) {
-  const { rows, pick, setPick, ask, list, busy, more, picture } = props
+  const { rows, pick, setPick, ask, list, busy, more } = props
   const drag = useRowDrag(rows, props.root, props.at)
   const at = pick === null ? -1 : rows.findIndex((row) => row.key === pick)
   const finger = useCoarse()
@@ -224,7 +217,7 @@ export function ChangeTree(props: TreeProps) {
   }
   function keyed(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || (event.metaKey && event.key !== 'Backspace')) return
-    const dest = move(rows, at, event.key)
+    const dest = treeMove(rows, at, event.key)
     const row = rows[at]
     if (dest === null) {
       if (!row) return
@@ -266,7 +259,6 @@ export function ChangeTree(props: TreeProps) {
             picked={place === at}
             list={list}
             busy={busy}
-            picture={picture}
             finger={finger}
             drags={props.root !== undefined}
           />
@@ -280,19 +272,6 @@ export function ChangeTree(props: TreeProps) {
   )
 }
 
-function move(rows: Row[], at: number, key: string): number | null {
-  if (key === 'ArrowDown') return Math.min(rows.length - 1, at + 1)
-  if (key === 'ArrowUp') return Math.max(0, at - 1)
-  if (key === 'Home') return 0
-  if (key === 'End') return rows.length - 1
-  const row = rows[at]
-  if (!row) return null
-  if (key === 'ArrowRight' && !isFile(row) && row.open)
-    return (rows[at + 1]?.depth ?? -1) > row.depth ? at + 1 : at
-  if (key === 'ArrowLeft' && (isFile(row) || !row.open))
-    return rows.findLastIndex((one, i) => i < at && one.depth < row.depth)
-  return null
-}
 function actionOf(row: Row, key: string): Ask | null {
   if (key === 'Enter') return isFile(row) ? 'diff' : 'toggle'
   if ((key === 'ArrowRight' || key === 'ArrowLeft') && !isFile(row)) return 'toggle'

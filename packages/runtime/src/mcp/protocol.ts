@@ -6,21 +6,11 @@
  * `mcp/message`). The tools are a port (`Toolbox`), so the protocol is tested with no host, and a
  * tool that throws is a tool error the agent reads, not a protocol error that ends its turn.
  */
+import { isRecord } from '@localix-code/contracts'
+
+import { describeError } from '../log.ts'
 import type { WindowTool } from '../window/tool.ts'
-import type { ToolInfo } from './tool-info.ts'
-
-/** A picture a tool gives back: base64 with no `data:` prefix, and its type. */
-export interface ToolImage {
-  readonly data: string
-  readonly mimeType: string
-}
-
-/** What a tool call gives back: its text, whether the call failed, and any pictures. */
-export interface ToolOutput {
-  readonly text: string
-  readonly isError: boolean
-  readonly images?: readonly ToolImage[]
-}
+import type { ToolInfo, ToolOutput } from './tool-info.ts'
 
 export interface Toolbox {
   /** What these tools are for, as `initialize` tells the agent. */
@@ -42,9 +32,6 @@ const SERVER = { name: 'Localix Code', version: '1' }
 type Id = string | number | null
 
 type Fields = Readonly<Record<string, unknown>>
-
-const isFields = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const idOf = (value: unknown): Id =>
   typeof value === 'string' || typeof value === 'number' ? value : null
@@ -73,14 +60,14 @@ const contentOf = (out: ToolOutput): object[] => [
 async function call(box: Toolbox, params: Fields): Promise<McpReply> {
   const name = params['name']
   const input = params['arguments'] ?? {}
-  if (typeof name !== 'string' || !isFields(input)) {
+  if (typeof name !== 'string' || !isRecord(input)) {
     return fail(-32602, 'tools/call takes a tool name and an object of arguments')
   }
   try {
     const out = await box.call(name, input)
     return { result: { content: contentOf(out), isError: out.isError } }
   } catch (error) {
-    const text = error instanceof Error ? error.message : String(error)
+    const text = describeError(error)
     return { result: { content: [{ type: 'text', text }], isError: true } }
   }
 }
@@ -99,13 +86,13 @@ const METHODS: Readonly<Record<string, Method>> = {
 export async function respond(box: Toolbox, method: string, params: unknown): Promise<McpReply> {
   const answers = Object.hasOwn(METHODS, method) ? METHODS[method] : undefined
   if (answers === undefined) return fail(-32601, `${method} is not offered`)
-  return answers(box, isFields(params) ? params : {})
+  return answers(box, isRecord(params) ? params : {})
 }
 
 /** The answer to one message, or `null` when it is a notification (no id, nothing to answer). */
 export async function answer(box: Toolbox, message: unknown): Promise<object | null> {
-  if (!isFields(message) || message['jsonrpc'] !== '2.0' || typeof message['method'] !== 'string') {
-    const id = isFields(message) ? idOf(message['id']) : null
+  if (!isRecord(message) || message['jsonrpc'] !== '2.0' || typeof message['method'] !== 'string') {
+    const id = isRecord(message) ? idOf(message['id']) : null
     return { jsonrpc: '2.0', id, ...fail(-32600, 'not a JSON-RPC request') }
   }
   if (!('id' in message)) return null

@@ -9,10 +9,10 @@
  * apart. The agent chooses Chrome; a failure never falls back to another browser.
  */
 import type { GivenFile } from '@localix-code/contracts'
-import { CHROME_SCOPE_MAX, filesMeta, scopeMeta } from '@localix-code/contracts'
+import { CHROME_SCOPE_MAX, filesMeta, isRecord, scopeMeta } from '@localix-code/contracts'
 
 import type { Request } from '../daemon-files.ts'
-import type { ToolImage, ToolOutput } from '../mcp/protocol.ts'
+import type { ToolImage, ToolOutput } from '../mcp/tool-info.ts'
 
 /** The two settings that decide it, read at each call. */
 export interface ChromeAccess {
@@ -52,18 +52,15 @@ const NO_BROWSER =
 /** localixd's refusal when no connection serves the browser. */
 const NO_BROWSER_CODE = -32012
 
-const isFields = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** An MCP result as a tool's output; one that is none is an error for the agent to read. */
 function outputOf(result: unknown): ToolOutput {
-  if (!isFields(result) || !Array.isArray(result['content'])) {
+  if (!isRecord(result) || !Array.isArray(result['content'])) {
     return { text: 'Chrome answered with something that is no tool result.', isError: true }
   }
   const text: string[] = []
   const images: ToolImage[] = []
   for (const part of result['content'] as unknown[]) {
-    if (!isFields(part)) continue
+    if (!isRecord(part)) continue
     if (typeof part['text'] === 'string') text.push(part['text'])
     if (typeof part['data'] === 'string' && typeof part['mimeType'] === 'string') {
       images.push({ data: part['data'], mimeType: part['mimeType'] })

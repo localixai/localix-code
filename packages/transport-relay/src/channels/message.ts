@@ -5,6 +5,7 @@
  * smaller. A message is at most 32 MiB before compression.
  */
 import type { Crypto } from '../crypto/port.ts'
+import { joined } from '../protocol/bytes.ts'
 
 const MESSAGE_MOST = 32 * 1024 * 1024
 const DEFLATE_FROM = 1024
@@ -36,34 +37,59 @@ export async function writeMessage(
   return out
 }
 
-/** The whole messages of a channel's bytes as they come, in order. */
+/** Where the message `bytes` start with ends; null before the four bytes of its length are there. */
+function endOf(bytes: Uint8Array): number | null {
+  if (bytes.length < 4) return null
+  const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0)
+  if (length === 0) throw new MessageError('a message with no flags')
+  if (length > MESSAGE_MOST + 1) throw new MessageError('a message past 32 MiB')
+  return 4 + length
+}
+
+/**
+ * The whole messages of a channel's bytes as they come, in order. What makes no whole message yet
+ * is held as the pieces it came in and joined once, when the message is whole: a message of many
+ * frames is not copied again for each. A take that throws leaves what was held before it.
+ */
 export class MessageReader {
-  private held = new Uint8Array(0)
+  /** The start of a message not whole yet; no piece is empty. */
+  private pieces: Uint8Array[] = []
+  private size = 0
 
   constructor(private readonly crypto: Crypto) {}
 
-  /** Takes `bytes` and gives the bodies of the messages they complete. */
+  /** Takes `bytes`, the reader's to keep, and gives the bodies of the messages they complete. */
   async take(bytes: Uint8Array): Promise<Uint8Array[]> {
-    const joined = new Uint8Array(this.held.length + bytes.length)
-    joined.set(this.held)
-    joined.set(bytes, this.held.length)
+    const size = this.size + bytes.length
+    const first = this.firstEnd(bytes)
+    if (first === null || size < first) {
+      if (bytes.length > 0) this.pieces.push(bytes)
+      this.size = size
+      return []
+    }
+    const whole = joined([...this.pieces, bytes])
     const bodies: Uint8Array[] = []
     let at = 0
     for (;;) {
-      const rest = joined.subarray(at)
-      if (rest.length < 4) break
-      const length = new DataView(rest.buffer, rest.byteOffset).getUint32(0)
-      if (length === 0) throw new MessageError('a message with no flags')
-      if (length > MESSAGE_MOST + 1) throw new MessageError('a message past 32 MiB')
-      if (rest.length < 4 + length) break
+      const rest = whole.subarray(at)
+      const end = endOf(rest)
+      if (end === null || rest.length < end) break
       const flags = rest[4]
-      const body = rest.slice(5, 4 + length)
+      const body = rest.slice(5, end)
       if (flags === 0) bodies.push(body)
       else if (flags === DEFLATED) bodies.push(await this.crypto.inflateRaw(body, MESSAGE_MOST))
       else throw new MessageError('a message with an unknown flag')
-      at += 4 + length
+      at += end
     }
-    this.held = joined.slice(at)
+    const left = whole.slice(at)
+    this.pieces = left.length > 0 ? [left] : []
+    this.size = left.length
     return bodies
+  }
+
+  /** `endOf` what is held with `bytes` after it, read from its first four bytes alone. */
+  private firstEnd(bytes: Uint8Array): number | null {
+    const heads = [...this.pieces.slice(0, 4), bytes].map((piece) => piece.subarray(0, 4))
+    return endOf(joined(heads))
   }
 }

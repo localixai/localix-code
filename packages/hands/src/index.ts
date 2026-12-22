@@ -7,7 +7,7 @@
  * extension, and the window's own pages on the Mac (Android next).
  */
 export type { HandAction, HandsPorts, KeyedTab, Shot, Subject } from './acts.ts'
-export { HandActs } from './acts.ts'
+export { HandActs, Reads } from './acts.ts'
 export { answered } from './answer.ts'
 export type { PersonalTabs } from './dispatch.ts'
 export { doersOf, NOT_YOURS, TAB_ACTIONS } from './dispatch.ts'
@@ -32,7 +32,7 @@ export type {
 export { description, guide } from './guide.ts'
 export { runInteract } from './interact.ts'
 export type { ProbeOutcome, ProbeReply } from './probe-calls.ts'
-export { Notices, probeAnswer, unknownOutcome } from './probe-calls.ts'
+export { ANSWER_ROUNDS, Notices, probeAnswer, unknownOutcome } from './probe-calls.ts'
 export {
   readActed,
   readPageText,

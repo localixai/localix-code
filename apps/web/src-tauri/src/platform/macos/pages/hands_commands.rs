@@ -8,12 +8,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use localix_macos::pages::Frame;
 use serde_json::Value;
 
-use super::hands::{Called, Outcome, call_script, called_of, install_script, takes_probe};
-use super::shot::{Rect, Shooting, area_of, fitted, shot_of, width_for};
-use super::{Kept, main_thread, with_page};
+use super::hands::{
+    ACTS, ANSWERS, Called, Outcome, allowed, call_script, called_of, install_script, takes_probe,
+};
+use super::shot::{Shooting, area_of, fitted, shot_of, width_for};
+use super::{Kept, frame_of, main_thread, with_page};
+use crate::pages::geometry::Rect;
 
 thread_local! {
     /// The probe's source, as the page's build made it; none until the page sends it.
@@ -33,19 +35,26 @@ pub(crate) fn page_hands_install(source: String) -> Result<(), String> {
     })
 }
 
-/// The probe's call `name` with `args` in page `id`, under `ask`.
+/// The probe's call `name` with `args` in page `id`, under `ask`; or the wait for what its last act
+/// had the page ask its server for (`ANSWERS`), which no probe answers.
 #[tauri::command]
 pub(crate) fn page_hands(id: String, ask: u64, name: String, args: Value) -> Result<(), String> {
-    main_thread()?;
+    let main = main_thread()?;
+    if name == ANSWERS {
+        return with_page(&id, |kept| kept.teller.answers(main, ask))
+            .ok_or_else(|| format!("no page {id}"));
+    }
     // Refused before anything waits: no name but the probe's own calls.
-    call_script(ask, "", &name, &args)?;
+    allowed(&name)?;
     with_page(&id, |kept| {
+        if ACTS.contains(&name.as_str()) {
+            kept.teller.acting();
+        }
         let word = kept.teller.calling(ask);
-        let script = call_script(ask, word.as_deref().unwrap_or(""), &name, &args)?;
+        let script = call_script(ask, word.as_deref().unwrap_or(""), &name, &args);
         call(&id, kept, ask, script, true);
-        Ok(())
     })
-    .ok_or_else(|| format!("no page {id}"))?
+    .ok_or_else(|| format!("no page {id}"))
 }
 
 /// Runs a call's `script` in `kept`'s page; a document with no probe has one put in first, once.
@@ -110,15 +119,8 @@ pub(crate) fn page_shot(id: String, ask: u64, rect: Option<Rect>) -> Result<(), 
             Err(why) => return teller.shot(ask, Shooting::Error(why)),
         };
         let width = width_for(area, kept.page.scale());
-        let frame = Frame {
-            x: area.x,
-            y: area.y,
-            width: area.width,
-            height: area.height,
-        };
-        let whole = rect.is_none();
         kept.page
-            .shoot((!whole).then_some(frame), width, move |drawn| {
+            .shoot(rect.map(|_| frame_of(area)), width, move |drawn| {
                 let shooting = drawn.and_then(|snapshot| {
                     let jpeg = fitted(|quality| snapshot.jpeg(quality)).ok_or_else(|| {
                         "the page's picture could not be written as JPEG".to_owned()

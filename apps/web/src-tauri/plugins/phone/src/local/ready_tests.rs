@@ -5,7 +5,7 @@
 use std::time::{Duration, SystemTime};
 
 use super::*;
-use crate::local::plan::{Agent, Step, System, adding, whole};
+use crate::local::plan::{Agent, INSTALL_LLX, Step, System, whole};
 
 const REGISTRY: &str = r#"{"url":"x","fetchedAt":1,"entries":[
   {"id":"claude-acp","name":"Claude Agent","version":"0.115.0"},
@@ -45,10 +45,7 @@ fn the_adapter_is_pinned_at_the_registrys_version_as_localixd_keeps_it() {
         install_line(Agent::Codex, None),
         "npm install --global --no-audit --no-fund @openai/codex @agentclientprotocol/codex-acp"
     );
-    assert_eq!(
-        install_line(Agent::Llx, Some("1.0.0")),
-        Agent::Llx.install()
-    );
+    assert_eq!(install_line(Agent::Llx, Some("1.0.0")), INSTALL_LLX);
 }
 
 #[test]
@@ -92,10 +89,6 @@ fn every_plan_that_starts_checks_the_agents_just_before() {
             Step::Check,
             Step::Start
         ]
-    );
-    assert_eq!(
-        adding(&[Agent::Llx]),
-        vec![Step::Agent(Agent::Llx), Step::Check, Step::Start]
     );
     let update = vec![Step::UpdateAgent(Agent::Claude), Step::Start];
     assert_eq!(

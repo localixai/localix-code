@@ -67,7 +67,9 @@ function applyHunk(source: readonly string[], state: Applied, hunk: PatchHunk): 
   if (at === null) return null
   const end = at + want.length
   if (hunk.oldMissingNewline && end !== source.length) return null
-  state.out.push(...source.slice(state.pos, at), ...hunk.lines.filter(newSide).map(textOf))
+  // Line by line: a long file's lines are more than a call takes as its arguments.
+  for (let line = state.pos; line < at; line += 1) state.out.push(source[line] ?? '')
+  for (const line of hunk.lines) if (newSide(line)) state.out.push(textOf(line))
   return { out: state.out, pos: end, drift: at - start, atEnd: end === source.length ? hunk : null }
 }
 

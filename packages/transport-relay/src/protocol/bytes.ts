@@ -51,7 +51,8 @@ export function unbase64url(text: string): Uint8Array | null {
 
 export const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text)
 
-export function concat(...parts: readonly Uint8Array[]): Uint8Array {
+/** `parts` as one run of bytes; a list, as a message may come in more pieces than a call takes. */
+export function joined(parts: readonly Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
   let at = 0
   for (const part of parts) {
@@ -60,6 +61,21 @@ export function concat(...parts: readonly Uint8Array[]): Uint8Array {
   }
   return out
 }
+
+export const concat = (...parts: readonly Uint8Array[]): Uint8Array => joined(parts)
+
+export const same = (a: Uint8Array, b: Uint8Array): boolean =>
+  a.length === b.length && a.every((byte, at) => byte === b[at])
+
+/** Whether `value` is `bytes` bytes in lower-case hex. */
+export const isHex = (value: unknown, bytes: number): value is string =>
+  typeof value === 'string' && value.length === bytes * 2 && /^[0-9a-f]*$/.test(value)
+
+/** The same bytes under the type the platform's calls ask for, a view of memory that is not
+ *  shared: none here is. WebCrypto and a socket's `send` copy what they are given as they are
+ *  called, so no copy is made for them. */
+export const plain = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
+  bytes as Uint8Array<ArrayBuffer>
 
 /** `value` as `size` bytes big-endian (`size` 2 or 8). */
 export function bigEndian(value: bigint, size: 2 | 8): Uint8Array {

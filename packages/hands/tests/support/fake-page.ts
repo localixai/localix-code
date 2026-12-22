@@ -2,8 +2,7 @@
  * A page for the probe's checks, with no browser: a realm of its own (a page may change its
  * prototypes without touching the test's), the few DOM classes the probe keeps and calls, and the
  * probe installed first, as a host installs it: bundled here from its own source into one
- * plain script, the placeholders a host fills (`__TOKEN__`, `__CALL_KEY__`, `__HEADLESS__`) left
- * in.
+ * plain script, the placeholders a host fills (`__TOKEN__`, `__CALL_KEY__`) left in.
  */
 
 import { createContext, runInContext } from 'node:vm'
@@ -11,7 +10,6 @@ import { createContext, runInContext } from 'node:vm'
 const bundle = await Bun.build({
   entrypoints: [new URL('../../src/probe/probe.ts', import.meta.url).pathname],
   format: 'iife',
-  define: { __SCRIPT_MS__: '20000' },
 })
 const [first] = bundle.outputs
 if (first === undefined) throw new Error('the probe bundled nothing')
@@ -66,7 +64,6 @@ class Element extends Node {
   attachShadow(init) {
     const root = new ShadowRoot(this)
     if (init.mode === 'open') this.shadowRoot = root
-    push(roots, root)
     return root
   }
   remove() { if (this._parent) cut(this._parent.childNodes, place(this._parent.childNodes, this), 1); this._parent = null }
@@ -76,10 +73,7 @@ class Element extends Node {
   querySelectorAll() { return listOf([]) }
   getBoundingClientRect() { const r = this._rect; return { ...r, right: r.left + r.width, bottom: r.top + r.height } }
   getClientRects() { return this._hidden ? [] : [this.getBoundingClientRect()] }
-  scrollIntoView(how) { push(scrolled, [this, how]) }
 }
-// Text, and what find (find.ts) reads it with: a walker over the text under a root, ranges
-// in document order, the highlights it paints and the sheet it adopts.
 class CharacterData extends Node {
   constructor(data) { super(); this._data = String(data) }
   get data() { return this._data }
@@ -87,117 +81,45 @@ class CharacterData extends Node {
   get textContent() { return this._data }
 }
 class Text extends CharacterData { constructor(data) { super(data); this.nodeType = 3 } }
-const inOrder = (root) => { const all = []; const walk = (n) => { push(all, n); n.childNodes.forEach(walk) }; walk(root); return all }
-class TreeWalker {
-  constructor(root, what) { this._list = inOrder(root).filter((n) => (what & 4) && n.nodeType === 3); this._at = 0 }
-  nextNode() { return this._list[this._at++] || null }
-}
-// As WebKit has it: where a range starts is AbstractRange's, how it is set and measured Range's.
-class AbstractRange {
-  get startContainer() { return this._start[0] }
-  get startOffset() { return this._start[1] }
-}
-class Range extends AbstractRange {
-  setStart(node, offset) { this._start = [node, offset] }
-  setEnd(node, offset) { this._end = [node, offset] }
-  getBoundingClientRect() { const e = this.startContainer.parentElement; return e ? e.getBoundingClientRect() : { top: 0, bottom: 0, left: 0, right: 0 } }
-  compareBoundaryPoints(how, other) {
-    const all = inOrder(document)
-    const a = place(all, this.startContainer), b = place(all, other.startContainer)
-    return a === b ? Math.sign(this.startOffset - other.startOffset) : Math.sign(a - b)
-  }
-}
-Range.START_TO_START = 0
-class Highlight { constructor(...ranges) { this.ranges = ranges; this.priority = 0 } }
-class HighlightRegistry {
-  constructor() { this._m = new Map() }
-  set(name, lit) { this._m.set(name, lit); return this }
-  get(name) { return this._m.get(name) }
-  delete(name) { return this._m.delete(name) }
-}
-class CSSStyleSheet { replaceSync(text) { this.text = String(text) } }
-const scrolled = []
-class HTMLElement extends Element {
-  focus() { focused = this }
-  showPopover() {}
-  hidePopover() {}
-}
-class HTMLTextAreaElement extends HTMLElement {
-  get value() { return this._value || '' }
-  set value(v) { this._value = String(v) }
-}
+class HTMLElement extends Element {}
 class DocumentFragment extends Node {}
 class ShadowRoot extends DocumentFragment { constructor(host) { super(); this._host = host } get host() { return this._host } }
 class Document extends Node {
   constructor() { super(); this.readyState = 'complete'; this.visibilityState = 'visible' }
-  createElement(name) { return name === 'textarea' ? new HTMLTextAreaElement(name) : new HTMLElement(name) }
+  createElement(name) { return new HTMLElement(name) }
   createTextNode(data) { return new Text(data) }
-  createTreeWalker(root, what) { return new TreeWalker(root, what) }
-  createRange() { return new Range() }
-  get adoptedStyleSheets() { return this._adopted || [] }
-  set adoptedStyleSheets(sheets) { this._adopted = [...sheets] }
-  elementFromPoint() { return pointed }
   querySelectorAll() { return listOf([]) }
   querySelector() { return null }
 }
-class Event {
-  constructor(type, init = {}) { this.type = type; Object.assign(this, init); Object.defineProperty(this, 'isTrusted', { value: !!init.isTrusted }) }
-  composedPath() { return this._path || [] }
-  preventDefault() { this.defaultPrevented = true }
-  stopPropagation() {}
-  stopImmediatePropagation() {}
-}
-class KeyboardEvent extends Event { get key() { return this._key } get shiftKey() { return false } }
-class MouseEvent extends Event {}
 class MutationObserver { observe() {} }
-class XMLHttpRequest { open() {} send() {} }
-class HTMLCollection {}
-const roots = []
-let pointed = null
-let focused = null
 const posted = []
 var document = new Document()
 document.documentElement = document.appendChild(new HTMLElement('html'))
 document.body = document.documentElement.appendChild(new HTMLElement('body'))
-const listeners = new Map()
-function addEventListener(type, f) { (listeners.get(type) || listeners.set(type, []).get(type)).push(f) }
+function addEventListener() {}
 var webkit = { messageHandlers: { ipc: { postMessage(body) { posted.push(body) } } } }
 var performance = { timeOrigin: 1, now: () => 0 }
 var location = { href: 'https://shop.test/', hostname: 'shop.test', protocol: 'https:' }
-var history = { pushState() {}, replaceState() {} }
 var innerWidth = 1000, innerHeight = 800
-var CSS = { escape: (s) => s, highlights: new HighlightRegistry() }
 var getComputedStyle = () => ({ getPropertyValue: () => '', visibility: 'visible', display: 'block' })
-var requestAnimationFrame = (f) => setTimeout(f, 0)
-var fetch = () => Promise.resolve({})
 `
 
-/** What the probe posts: a reply to a call, the count find says back, or a person's comment. */
+/** What the probe posts: a reply to a call. */
 export interface Message {
   readonly id?: string
   readonly word?: string
   readonly ok?: unknown
   readonly err?: string
   readonly told?: unknown
-  readonly found?: {
-    readonly tab: number
-    readonly query: string
-    readonly at: number
-    readonly of: number
-  }
-  readonly fb?: { readonly note: string; readonly element?: { readonly selector: string } }
 }
 
-/** A page with the probe installed; what it posted, and how the person and the native side act on it. */
+/** A page with the probe installed; what it posted, and how the native side calls it. */
 export function page() {
   const sandbox: Record<string, unknown> = { setTimeout, clearTimeout, console }
   for (const name of ['window', 'top', 'self']) sandbox[name] = sandbox
   const realm = createContext(sandbox)
   runInContext(DOM, realm)
-  runInContext(
-    PROBE.replace('__TOKEN__', TOKEN).replace('__CALL_KEY__', KEY).replace('__HEADLESS__', 'false'),
-    realm,
-  )
+  runInContext(PROBE.replace('__TOKEN__', TOKEN).replace('__CALL_KEY__', KEY), realm)
   const run = (source: string) => runInContext(source, realm)
   let calls = 0
   return {
@@ -217,14 +139,6 @@ export function page() {
         `window.__dloop_call(${JSON.stringify(KEY)}, ${JSON.stringify(id)}, ${JSON.stringify(word)}, ${JSON.stringify(name)}, ${JSON.stringify(args)})`,
       )
       return { id, word }
-    },
-    /** A press of the person's (trusted) at `target`, from pointerdown to click. */
-    press(target: string) {
-      run(`pointed = ${target}
-        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-          const event = new MouseEvent(type, { isTrusted: true, clientX: 5, clientY: 5, _path: [pointed, document, window] })
-          for (const f of listeners.get(type) || []) f(event)
-        }`)
     },
   }
 }

@@ -21,7 +21,7 @@ afterEach(() => {
   if (current) dismissToast(current.id)
 })
 
-const stubFiles = (over: Partial<FilesPort> = {}): FilesPort => ({
+const stubFiles = <Own extends Partial<FilesPort>>(over: Own) => ({
   root: '/work/app',
   open: async () => ({ text: 'hi', hash: 'h1' }),
   save: async () => ({ hash: 'h2' }),
@@ -38,8 +38,8 @@ describe('downloadName and capability check', () => {
     expect(downloadName('/tmp/out/app.apk')).toBe('app.apk')
     expect(downloadName('README.md')).toBe('README.md')
     expect(downloadName('/')).toBe('download')
-    expect(canDownloadFiles(stubFiles())).toBe(false)
-    expect(canDownloadFiles(stubFiles({ bytes: async () => ({ gone: true }) }))).toBe(true)
+    expect(canDownloadFiles(stubFiles({}))).toBe(false)
+    expect(canDownloadFiles(stubFiles({ bytes: async () => ({ gone: true }) }))).toBe(false)
     expect(canDownloadFiles(stubFiles({ download: async () => ({ gone: true }) }))).toBe(true)
   })
 

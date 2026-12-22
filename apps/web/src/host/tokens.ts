@@ -5,6 +5,7 @@
  * payload (the relay checks its signature, the page only needs whose it is and when it ends);
  * and the moment to refresh, before the end. Pure.
  */
+import { obj, parsed } from './read.ts'
 
 /** A token answer the page can use. */
 interface TokenSet {
@@ -21,22 +22,9 @@ interface TokenSet {
  */
 export type TokenAnswer = { readonly tokens: TokenSet } | { readonly refused: string } | null
 
-const record = (value: unknown): Record<string, unknown> | null =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
-  }
-}
-
 /** The answer of a token request with `status` and body `text`. */
 export function readTokenAnswer(status: number, text: string): TokenAnswer {
-  const fields = record(parsed(text))
+  const fields = obj(parsed(text))
   if (fields === null) return null
   const error = fields['error']
   if (status !== 200)
@@ -74,7 +62,7 @@ export function claimsOf(jwt: string): Claims | null {
   } catch {
     return null
   }
-  const fields = record(parsed(text))
+  const fields = obj(parsed(text))
   const sub = fields?.['sub']
   const exp = fields?.['exp']
   return typeof sub === 'string' && sub !== '' && typeof exp === 'number' ? { sub, exp } : null

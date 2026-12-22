@@ -6,10 +6,12 @@
  * the machine's head held to the log (a page behind catches up; another history is a conflict,
  * kept); then one sealed frame per message each way. A machine that admits every device of its
  * account (`byAccount`, TERM-150) holds no log of its own: its key is the relay's row's, the
- * page opens alone (`payload.ts` `byAccount`) and nothing is held to a log. With a local address, this computer's own
- * port is tried first (`local.ts`), the same handshake run there with no ticket or admission;
- * the machine decides when to leave it for the relay. The machine owns the state; this file only
- * does what it says and tells it what came of it.
+ * page opens alone (`payload.ts` `byAccount`) and nothing is held to a log, but for this: where
+ * the page's own kept log holds that machine, the row may not say another key. The row is the
+ * relay's word alone, and it does not undo what the page has checked. With a local address, this
+ * computer's own port is tried first (`local.ts`), the same handshake run there with no ticket or
+ * admission; the machine decides when to leave it for the relay. The machine owns the state; this
+ * file only does what it says and tells it what came of it.
  */
 import type { EndKind } from '@localix-code/contracts'
 
@@ -17,24 +19,21 @@ import type { Connection, ConnectionEffect, ConnectionEvent } from '../core/conn
 import { DISCONNECTED, connectionDue, stepConnection } from '../core/connection.ts'
 import type { FailureKind } from '../core/failure.ts'
 import type { Route } from '../core/connection.ts'
-import { statusKind } from '../core/failure.ts'
 import type { Crypto } from '../crypto/port.ts'
 import { Opener, RECORD_OPTIONS, Sealer } from '../noise/frames.ts'
-import type { IkAwaiting } from '../noise/ik.ts'
-import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
-import { concat, unbase64url, utf8 } from '../protocol/bytes.ts'
+import { plain, unbase64url, utf8 } from '../protocol/bytes.ts'
 import type { Head, Log } from '../trust/log.ts'
-import { Conflict } from '../trust/log.ts'
 import { byAccount, byLog } from '../trust/payload.ts'
-import { Dialled, linesOf } from '../channels/dialled.ts'
+import type { Dialled } from '../channels/dialled.ts'
+import { linesOf } from '../channels/dialled.ts'
 import { holdsKeys } from '../trust/state.ts'
 import { AdmissionCarrier } from './admit.ts'
-import { StorageError } from './idb.ts'
+import { failureOf } from './failures.ts'
 import { Inbox } from './inbox.ts'
 import { KEY_MISMATCH, notHere, openLocal, worthTrying } from './local.ts'
-import { syncLog } from './log-sync.ts'
+import { keptAgainst, syncLog } from './log-sync.ts'
+import { openIk } from './open-ik.ts'
 import type { Frames, Reach } from './relay.ts'
-import { RelayError } from './relay.ts'
 import type { DeviceKeys, Scope } from './store.ts'
 import { deviceKeys, markConflict } from './store.ts'
 
@@ -47,7 +46,8 @@ export interface Target {
   /** This computer's own port to try before the relay (`LOCAL_ADDRESS`), or none. */
   readonly local: string | null
   /** The machine admits every device of its account (TERM-150): its Noise key (base64url) as
-   *  the relay's list of computers gives it, never the log's; none: it admits by the log. */
+   *  the relay's list of computers gives it; none: it admits by the log. A key that is not the
+   *  one the page's kept log holds for the machine is refused. */
   readonly byAccount?: { readonly noise: string }
   /** Told how many bytes of what was sent still wait to go, as each message joins them and each
    *  record leaves: a long message's progress, since the machine grants room as it takes it. */
@@ -56,7 +56,7 @@ export interface Target {
 
 /** How a connection through the relay ended, as its transport says it: the reason the SDK's
  *  `end` carries, which a host reads into the core's `exited` (`EndKind`, `contracts`). */
-export interface RelayEnd {
+interface RelayEnd {
   readonly kind: EndKind
   readonly detail: string
   readonly retryAfter: number | null
@@ -68,21 +68,12 @@ export interface Delivery {
   readonly end: (reason: RelayEnd) => void
 }
 
-function failureOf(error: unknown): { kind: FailureKind; detail: string } {
-  if (error instanceof Conflict)
-    return { kind: error.refused ? 'protocol' : 'trust', detail: error.message }
-  if (error instanceof RelayError) return { kind: statusKind(error.status), detail: error.message }
-  if (error instanceof StorageError) return { kind: 'storage', detail: error.message }
-  return { kind: 'transient', detail: String(error) }
-}
-
 /** One attempt's resources: nothing of an earlier attempt is reached from a later one. */
 interface Held {
   keys?: DeviceKeys
   log?: Log
   carrier?: AdmissionCarrier
   local?: Frames
-  awaiting?: IkAwaiting
   machineHead?: Head
   ciphers?: { sealer: Sealer; opener: Opener }
   /** The page's `acp` channel (localixd `docs/channels.md`). */
@@ -164,12 +155,18 @@ export class BrowserConnection {
   }
 
   private async checkTrust(attempt: number): Promise<void> {
+    const refuse = (failure: { kind: FailureKind; detail: string }) =>
+      this.tell({ kind: 'trust_checked', attempt, failure, local: false })
     try {
       const keys = await deviceKeys(this.crypto, this.target.scope)
-      // By the account, the machine's key is the relay's and no log is read: none decides.
-      const log = this.target.byAccount
-        ? null
-        : await syncLog(this.crypto, this.target.reach, this.target.scope)
+      const { byAccount: by, scope, machine } = this.target
+      // By the account, the key is the relay's word: only the page's own kept log speaks against it.
+      if (by && (await keptAgainst(this.crypto, scope, machine, by.noise)))
+        return refuse({
+          kind: 'trust',
+          detail: 'the checked log holds another key for the machine',
+        })
+      const log = by ? null : await syncLog(this.crypto, this.target.reach, this.target.scope)
       const known = log === null || (log.state?.devices.has(this.target.machine) ?? false)
       const ask = {
         path: `/v1/connect/${this.target.machine}`,
@@ -187,7 +184,7 @@ export class BrowserConnection {
         local: this.target.local !== null && worthTrying(this.target.machine),
       })
     } catch (error) {
-      this.tell({ kind: 'trust_checked', attempt, failure: failureOf(error), local: false })
+      refuse(failureOf(error))
     }
   }
 
@@ -213,7 +210,7 @@ export class BrowserConnection {
     const { log } = this.held
     const by = this.target.byAccount
     const noise = by ? unbase64url(by.noise) : null
-    if (by) return noise?.length === 32 ? { noise, ...byAccount(null) } : null
+    if (by) return noise?.length === 32 ? { noise, ...byAccount } : null
     const machine = log?.state?.devices.get(this.target.machine)
     if (!log || !machine) return null
     return { noise: machine.record.noise, ...byLog(log.head) }
@@ -236,15 +233,13 @@ export class BrowserConnection {
     if (!keys || !frames || !open)
       return this.tell({ kind: 'handshake_failed', attempt, detail: 'no attempt held', route })
     try {
-      const start = {
-        local: keys.agreement,
+      const { dialled, awaiting } = await openIk(this.crypto, {
+        frames,
+        own: keys.agreement,
         remote: open.noise,
-        ephemeral: await this.crypto.agreementKey(),
-        prologue: ikPrologue(),
-      }
-      const { dialled, payload } = await Dialled.open(this.crypto, open.params, utf8(this.initText))
-      const { first, awaiting } = await beginIk(this.crypto, start, payload)
-      frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
+        params: open.params,
+        first: this.initText,
+      })
       const reply = await frames.next()
       if (reply === null) {
         const code = frames.closed() ?? 0
@@ -266,7 +261,6 @@ export class BrowserConnection {
       if (this.superseded(attempt, route)) return
       this.held = {
         ...this.held,
-        awaiting,
         machineHead,
         ciphers: {
           sealer: new Sealer(this.crypto, finished.send, RECORD_OPTIONS),
@@ -330,7 +324,7 @@ export class BrowserConnection {
     this.sending = this.sending
       .then(async () => {
         for (let record = dialled.nextRecord(); record !== null; record = dialled.nextRecord()) {
-          frames.socket.send((await ciphers.sealer.seal(record)).slice())
+          frames.socket.send(plain(await ciphers.sealer.seal(record)))
           this.target.leaving?.(dialled.left())
         }
       })

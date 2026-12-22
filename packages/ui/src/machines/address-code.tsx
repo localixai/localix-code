@@ -11,6 +11,8 @@ import { encode } from 'uqr'
 
 /** The squares around the code a camera needs to find it, in modules. */
 const BORDER = 2
+/** The code's side as it is drawn, in CSS pixels. */
+const SIDE = 144
 
 /** One path of every dark module of the code of `text`, in module units. */
 function modulesOf(text: string): { readonly path: string; readonly size: number } {
@@ -27,19 +29,17 @@ function modulesOf(text: string): { readonly path: string; readonly size: number
 /** The address's words as a person reads them: no scheme. */
 const shownOf = (address: string): string => address.replace(/^https?:\/\//, '')
 
-/** `address` and its QR code, `side` CSS pixels square. */
-export function AddressCode(props: { readonly address: string; readonly side?: number }) {
-  const { address } = props
+/** `address` and its QR code. */
+export function AddressCode({ address }: { readonly address: string }) {
   const { path, size } = useMemo(() => modulesOf(address), [address])
-  const side = props.side ?? 144
   return (
     <figure className="lx-address-code">
       <svg
         role="img"
         aria-label={`QR code of ${address}`}
         viewBox={`0 0 ${size} ${size}`}
-        width={side}
-        height={side}
+        width={SIDE}
+        height={SIDE}
         shapeRendering="crispEdges"
       >
         <path d={path} fill="currentColor" />

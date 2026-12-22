@@ -54,12 +54,6 @@ export interface Crypto {
     info: Uint8Array,
     bytes: number,
   ) => Promise<Uint8Array>
-  readonly pbkdf2Sha256: (
-    password: Uint8Array,
-    salt: Uint8Array,
-    rounds: number,
-    bytes: number,
-  ) => Promise<Uint8Array>
   /** AES-256-GCM under `key` and a 12-byte `nonce`: the ciphertext and its 16-byte tag. */
   readonly seal: (
     key: Uint8Array,

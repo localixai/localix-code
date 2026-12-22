@@ -114,10 +114,11 @@ function picker(agents: AgentsView, harness: HarnessView = cli) {
   const posted: Intent[] = []
   const root = document.createElement('div')
   document.body.append(root)
+  const drawn = createRoot(root)
   const face = must(toolbarPlan([MODEL], { harnesses: [harness], own: null }).model)
   const draw = (now: AgentsView) =>
     act(() =>
-      createRoot(root).render(
+      drawn.render(
         <HostProvider value={recording(posted)}>
           <SlotsProvider value={{}}>
             <AgentsProvider agents={now} harnesses={[harness]} draftModel={null} favourites={[]}>
@@ -282,6 +283,21 @@ test('a program that stopped short says so above the ways, its lines under Detai
   expect(text()).toContain('Details')
   expect(text()).not.toContain('error: no browser')
   expect(text()).toContain('In a terminal')
+})
+
+test('a program tried again after it stopped short is not cancelled by the one before', () => {
+  const ended: SignInRunState = {
+    at: 'ended',
+    terminal: 't-1',
+    end: { code: 1, signal: null },
+    agent: 'none',
+  }
+  const { root, button, posted, draw } = shownWith(program(['error: no browser'], ended))
+  act(() => button('Sign in with In a terminal')?.click())
+  // The core puts the old run away and shows the new one in one step.
+  draw({ ...signedOut, terminal: program([], { at: 'opening' }) })
+  expect(root.querySelector('[role="alert"]')).toBeNull()
+  expect(posted.filter((intent) => intent.type === 'agent.signin.cancel')).toEqual([])
 })
 
 test('a program the daemon could not start says why above the ways', () => {

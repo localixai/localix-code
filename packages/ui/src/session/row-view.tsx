@@ -37,7 +37,7 @@ const ROWS: RowViews = {
     const View = LONE[row.item.kind] as FC<{ readonly item: LoneItem }>
     return <View item={row.item} />
   },
-  chain: ({ row }) => <ActivityLine id={row.id} steps={row.steps} />,
+  chain: ({ row }) => <ActivityLine steps={row.steps} />,
   subagent: SessionCard,
 }
 

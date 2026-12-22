@@ -3,16 +3,13 @@
  * Once it settles, a quiet Copy appears under it on hover or focus.
  */
 import type { TextItem } from '@localix-code/contracts'
-import { memo, useState } from 'react'
+import { memo } from 'react'
 
-import { Icon } from '../../icons/icon.tsx'
 import { messageContext } from '../../lib/vscode-context.ts'
-import { useSessionScope } from '../session-context.tsx'
+import { CopyText } from './copy-text.tsx'
 import { Markdown } from './markdown.tsx'
 
 export const AgentText = memo(function AgentText({ item }: { readonly item: TextItem }) {
-  const scope = useSessionScope()
-  const [copied, setCopied] = useState(false)
   return (
     <div
       className="lx-agent"
@@ -21,19 +18,7 @@ export const AgentText = memo(function AgentText({ item }: { readonly item: Text
       <Markdown text={item.markdown} streaming={item.streaming} reply={item.id} />
       {item.streaming ? null : (
         <div className="lx-agent-actions">
-          <button
-            type="button"
-            className="lx-ghost-button"
-            onClick={() => {
-              scope.post({ type: 'copy', text: item.markdown })
-              setCopied(true)
-            }}
-            onBlur={() => setCopied(false)}
-            onMouseLeave={() => setCopied(false)}
-          >
-            <Icon name={copied ? 'check' : 'copy'} size={12} />
-            {copied ? 'Copied' : 'Copy'}
-          </button>
+          <CopyText label="Copy" text={() => item.markdown} />
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@
  * What a person does to the project's files in its tree: an entry's menu (`entry-menu.ts`) from its
  * "…" button, a right click or a long press; a new file or folder named, or an entry named anew, in
  * a field in its row (Return or leaving the field keeps the name, Escape lets it go); F2 renames
- * and ⌘⌫ moves to the trash. A refusal is said in one line over the tree until the next act.
+ * and ⌘⌫ moves to the trash. A refusal is said as the page's toast.
  */
 import type { KeyboardEvent } from 'react'
 import { useRef, useState } from 'react'
@@ -16,10 +16,13 @@ import { ICON_BUTTON } from '../kit/classes.ts'
 import { Icon } from '../icons/icon.tsx'
 import { FileIcon } from '../controls/file-icon.tsx'
 import { askText } from '../editor/go-to.ts'
+import { joinPath, nameOf, parentOf } from '../lib/paths.ts'
+import { keyIn } from '../lib/project-key.ts'
 import { showToast } from '../toast/store.ts'
 import type { EntryAct, HostAct } from './entry-menu.ts'
 import { entryMenu, MENU_WORDS } from './entry-menu.ts'
 import type { FilesPort } from './files-port.ts'
+import { rowIndent } from './tree-row.tsx'
 import type { EditRow, TreeEdit } from './tree-rows.ts'
 
 /** What a host gives a tree it lets the person change. */
@@ -57,10 +60,6 @@ const WAYS: { readonly [A in HostAct]: keyof TreeWays } = {
 const hostActs = (ways: TreeWays | undefined): ReadonlySet<HostAct> =>
   new Set((Object.keys(WAYS) as HostAct[]).filter((act) => ways !== undefined && WAYS[act] in ways))
 
-const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
-const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
-const join = (dir: string, name: string): string => (dir === '' ? name : `${dir}/${name}`)
-
 /** The host's acts, each with the entry's absolute path; one the host does not give does nothing. */
 function hostWays(
   ways: TreeWays | undefined,
@@ -83,7 +82,7 @@ export interface TreeHands {
   readonly canGive: boolean
   readonly edit: TreeEdit | null
   readonly act: (act: EntryAct, path: string, folder: boolean) => void
-  /** The field's name kept (`keep`) or let go. */
+  /** The name written in the field, or null where it is let go. */
   readonly wrote: (name: string | null) => void
   /** The keys of an entry's row: F2 and ⌘⌫. */
   readonly keys: (event: KeyboardEvent, path: string, folder: boolean) => void
@@ -106,7 +105,7 @@ export function useTreeHands(
   }
   if (manage === undefined) return null
   const { files } = manage
-  const whole = (path: string) => join(files.root.replace(/\/$/, ''), path)
+  const whole = (path: string) => joinPath(files.root.replace(/\/$/, ''), path)
   // What did not happen is said as the page's toast, never a line in the tree.
   const after = (dir: string, why: string | null, then?: () => void) => {
     if (why !== null) return showToast(why, 'error')
@@ -117,7 +116,7 @@ export function useTreeHands(
     'new-file': (path) => (tree.open(path), setEdit({ dir: path, folder: false })),
     'new-folder': (path) => (tree.open(path), setEdit({ dir: path, folder: true })),
     open: (path) => tree.pick(path),
-    'open-text': (path) => (askText(path), tree.pick(path)),
+    'open-text': (path) => (askText(keyIn(files, path)), tree.pick(path)),
     rename: (path, folder) => setEdit({ dir: parentOf(path), folder, from: path }),
     trash: (path) => void files.remove(path).then((why) => after(parentOf(path), why)),
     'copy-path': (path) => manage.copy(whole(path)),
@@ -135,7 +134,7 @@ export function useTreeHands(
       const kept = name?.trim() ?? ''
       if (was === null || kept === '' || (was.from !== undefined && kept === nameOf(was.from)))
         return
-      const path = join(was.dir, kept)
+      const path = joinPath(was.dir, kept)
       if (was.from === undefined) {
         void files
           .create(path, was.folder ? 'folder' : 'file')
@@ -212,10 +211,7 @@ export function TreeEditRow(props: { readonly row: EditRow; readonly hands: Tree
         ? 'Name of the new folder'
         : 'Name of the new file'
   return (
-    <div
-      className="lx-tree-row"
-      style={{ paddingLeft: row.depth * 12 + 8 + (edit.folder ? 0 : 18) }}
-    >
+    <div className="lx-tree-row" style={{ paddingLeft: rowIndent(row.depth, true) }}>
       <FileIcon path={edit.from ?? 'new'} folder={edit.folder} open={false} size={16} />
       <input
         // A field the person asked for takes the keys at once.

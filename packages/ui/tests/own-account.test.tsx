@@ -11,6 +11,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { AccountBody } from '../src/home/account-section.tsx'
 import { HostProvider, type UiHost } from '../src/host.tsx'
 import { OwnAccount } from '../src/machines/own-account.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
@@ -32,7 +33,7 @@ const IN: LocalixAccountView = {
   issuer: 'https://id.localix.ai',
 }
 
-async function draw(account: LocalixAccountView) {
+async function draw(account: LocalixAccountView, body = <OwnAccount account={account} />) {
   page.document.body.innerHTML = ''
   const node = page.document.createElement('div')
   page.document.body.append(node)
@@ -43,9 +44,7 @@ async function draw(account: LocalixAccountView) {
   await act(async () =>
     root.render(
       <HostProvider value={host}>
-        <SlotsProvider value={{ machines }}>
-          <OwnAccount account={account} />
-        </SlotsProvider>
+        <SlotsProvider value={{ machines }}>{body}</SlotsProvider>
       </HostProvider>,
     ),
   )
@@ -113,9 +112,47 @@ test('the account’s own page and Sign Out stand under it', async () => {
     each.textContent?.includes('Manage'),
   )
   expect(manage?.getAttribute('href')).toBe('https://id.localix.ai')
+  expect(manage?.getAttribute('target')).toBe('_blank')
+  expect(manage?.getAttribute('rel')).toBe('noreferrer')
+  expect(manage?.className).toBe('lx-button lx-button-quiet')
   await act(async () => button('Sign Out')?.click())
   expect(shown.posted).toEqual([{ type: 'account.signout' }])
   await shown.end()
+})
+
+test('in a phone’s window the account’s own page leaves the app as every link of the ui does', async () => {
+  const look = page.document.documentElement.dataset
+  const media = globalThis.matchMedia
+  Object.assign(globalThis, {
+    matchMedia: () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  })
+  look['look'] = 'window'
+  const left: (string | null)[] = []
+  const heard = (event: { readonly target: unknown }) => {
+    const link = event.target as Element
+    if (link.tagName === 'A' && link.hasAttribute('data-lx-asked'))
+      left.push(link.getAttribute('href'))
+  }
+  page.document.addEventListener('click', heard)
+  try {
+    for (const body of [<OwnAccount account={IN} />, <AccountBody account={IN} />]) {
+      const shown = await draw(IN, body)
+      const manage = [...page.document.querySelectorAll('button')].find((each) =>
+        each.textContent?.startsWith('Manage Account'),
+      )
+      await act(async () => manage?.click())
+      await shown.end()
+    }
+  } finally {
+    page.document.removeEventListener('click', heard)
+    delete look['look']
+    Object.assign(globalThis, { matchMedia: media })
+  }
+  expect(left).toEqual(['https://id.localix.ai', 'https://id.localix.ai'])
 })
 
 test('signed out, one row offers Sign In; nothing is drawn before the host has said', async () => {

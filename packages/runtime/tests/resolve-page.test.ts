@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import type { ContextRef, DraftPart, PageSeen, PromptPart } from '@localix-code/contracts'
 import { ELEMENT_LIMITS } from '@localix-code/contracts'
 
+import { daemonWindow, standIn } from '../src/index.ts'
 import type { PageLive } from '../src/resolve-page.ts'
 import { resolveDraft } from '../src/resolve-draft.ts'
 
@@ -75,8 +76,30 @@ describe('a page ref', () => {
       title: 'Profile',
       url: seen.url,
       status: 'open',
-      tools: ['snapshot', 'read', 'interact', 'screenshot'],
+      tools: ['interact', 'screenshot'],
     })
+  })
+
+  test('names only actions the window tool has', async () => {
+    const { parts } = await send([page], live())
+    const { tools } = JSON.parse(text(parts[0]).split('\n')[0] ?? '') as { tools: string[] }
+    const window = daemonWindow({
+      request: standIn(async () => ({})),
+      docs: {
+        tabs: () => [],
+        terminalOf: () => null,
+        fileOf: () => null,
+        openFile: () => '',
+        openTerminal: () => '',
+        close: () => undefined,
+      },
+      folder: () => null,
+      allowed: () => true,
+    })
+    const schema = window('c1').list()[0]?.inputSchema
+    const { properties } = schema as { properties: { action: { enum: string[] } } }
+    expect(tools).not.toEqual([])
+    expect(properties.action.enum).toEqual(expect.arrayContaining(tools))
   })
 
   test('names a Chrome tab c:<tab> and offers no actions when agent access is off', async () => {

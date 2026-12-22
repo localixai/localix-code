@@ -71,7 +71,9 @@ export default defineConfig({
     ...(process.env['LAYOUT_CHROME'] === '1' ? { channel: 'chrome' } : {}),
     colorScheme: 'dark',
     reducedMotion: 'reduce',
-    trace: PREVIEW ? 'off' : 'retain-on-failure',
+    // No pictures of the test page, which is empty: WebKit takes each on the browser's own main
+    // thread, for every page open, and with several open nothing else of it goes on.
+    trace: PREVIEW ? 'off' : { mode: 'retain-on-failure', screenshots: APP },
   },
   // The link's cryptography and store in every engine, and the preview's pages; the link's load
   // cycles (`rig/load-cycles`) in Chromium alone, whose protocol reads the heap.

@@ -31,20 +31,14 @@ import { createRoot } from 'react-dom/client'
 import { LOCAL_STACK } from '../../src/host/account-config.ts'
 import type { GateView, Opened } from '../../src/host/account-gate.ts'
 import { AccountGate } from '../../src/host/account-gate.ts'
-import {
-  accountComputers,
-  forgetComputer,
-  seenComputers,
-} from '../../src/host/account-computers.ts'
 import { computerReach } from '../../src/host/computer-reach.ts'
-import { ownDevice, renewSockets } from '../../src/host/relay-renew.ts'
 import { followNetwork } from '../../src/host/lifecycle.ts'
 import { machineLocation } from '../../src/host/machine-location.ts'
 import { machineWindow } from '../../src/host/machine-window.ts'
 import { Machines } from '../../src/host/machines.ts'
 import { pageSessionDeps } from '../../src/host/page-session.ts'
 import { withoutReturn } from '../../src/host/sign-in.ts'
-import { tokenWay } from '../../src/host/token-account.ts'
+import { RELAY_COMPUTERS, tokenWay } from '../../src/host/token-account.ts'
 import { GateStep } from '../../src/window/gate-step.tsx'
 import { JoinStep } from '../../src/window/join-step.tsx'
 import { MachineApp } from '../../src/window/machine-app.tsx'
@@ -73,12 +67,7 @@ const BACK = 'localix.preview.back'
 
 const gate = new AccountGate({
   // The preview signs in itself, as the app does, holding its tokens in the tab.
-  account: tokenWay(session, location.origin, {
-    list: (relay, token) => accountComputers(relay, token),
-    watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
-    forget: (relay, token, device) => forgetComputer(relay, token, device),
-    renew: async (relay, token, scope) => renewSockets(relay, token, await ownDevice(scope)),
-  }),
+  account: tokenWay(session, location.origin, RELAY_COMPUTERS),
   href: () => location.href,
   go: (address) => {
     sessionStorage.setItem(BACK, location.href)
@@ -132,7 +121,7 @@ async function start(): Promise<void> {
   // The account's computers on their link: the rig's daemon is one.
   const found = opened.computers.filter((computer) => computer.online)
   const list = found.map((m) => ({ id: m.device, name: m.name, root: '', detail: m.hostname }))
-  const { machine, folder, kept, closed, route, openProject, select } = machineLocation(list)
+  const { machine, at, route, openProject, select } = machineLocation(list)
   followNetwork(window, machines)
   const signOut = () =>
     machines
@@ -140,7 +129,7 @@ async function start(): Promise<void> {
       .then(() => gate.signOut())
       .then(() => location.reload())
   const built = machineWindow({
-    at: { id: machine.id, name: machine.name, folder, kept, closed },
+    at,
     route,
     // By the account as it is, or by the log once this page joined it (`computerReach`).
     connect: computerReach({
@@ -152,7 +141,6 @@ async function start(): Promise<void> {
       joined: gate.joined,
       local: localAddress(),
     })(machine.id),
-    signOut: () => void signOut(),
     // The page's Sign Out is the page's alone: it never signs the machine out.
     acts: { ask: () => undefined, signOut },
     hub: { machines, scope },
@@ -164,11 +152,11 @@ async function start(): Promise<void> {
     agentWindow: true as const,
     layout: built.layout,
     asks: built.asks,
-    folder,
+    folder: at.folder,
     machine,
     list,
     select,
-    closed,
+    closed: at.closed,
     closeProject: () => openProject(''),
     request: built.host.request,
     openProject,

@@ -56,18 +56,18 @@ fn a_size_of_its_own_is_laid_out_whole_and_scaled_down_to_fit() {
     let slot = rect(0.0, 0.0, 800.0, 600.0);
     assert_eq!(
         fitted(slot, None),
-        (rect(0.0, 0.0, 800.0, 600.0), (800.0, 600.0))
+        (rect(0.0, 0.0, 800.0, 600.0), (800.0, 600.0), 1.0)
     );
     // A phone fits: drawn at its size, centred, at the top.
     assert_eq!(
         fitted(slot, Some((375.0, 667.0))).0.width,
         375.0 * (600.0 / 667.0)
     );
-    let (small, layout) = fitted(slot, Some((300.0, 400.0)));
+    let (small, layout, scale) = fitted(slot, Some((300.0, 400.0)));
     assert_eq!(small, rect(250.0, 200.0, 300.0, 400.0));
-    assert_eq!(layout, (300.0, 400.0));
+    assert_eq!((layout, scale), ((300.0, 400.0), 1.0));
     // A desktop wider than the slot: scaled down, laid out at its own width.
-    let (wide, layout) = fitted(slot, Some((1600.0, 900.0)));
+    let (wide, layout, scale) = fitted(slot, Some((1600.0, 900.0)));
     assert_eq!(wide, rect(0.0, 150.0, 800.0, 450.0));
-    assert_eq!(layout, (1600.0, 900.0));
+    assert_eq!((layout, scale), ((1600.0, 900.0), 0.5));
 }

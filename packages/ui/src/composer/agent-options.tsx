@@ -1,7 +1,8 @@
 /**
- * How the agent works, one control in the composer's row after the model (TERM-150, owner
- * 2026-12-17: the row of a mode, a settings glyph and a globe was too noisy). At rest it is the
- * mode's glyph and a caret; a mode that lets the agent act unasked is named beside its glyph, in
+ * How the agent works, one control in the composer's row in the model's place, for an agent that
+ * reports no model (where it has one, the model's chip and its picker hold all of this; TERM-150,
+ * owner 2026-12-17: the row of a mode, a settings glyph and a globe was too noisy). At rest it is
+ * the mode's glyph and a caret; a mode that lets the agent act unasked is named beside its glyph, in
  * the warning colour, for as long as it is chosen, so it is never out of sight. A press opens the
  * ui's one picker frame (`picker-frame.tsx`: a popover over the control, the one sheet under a
  * finger) with the agent's options (`agent-rows.tsx`): Mode, the effort, the rest as the agent
@@ -143,8 +144,6 @@ export function AgentOptions({ session, mode, options, restore }: AgentOptionsPr
       </button>
       <PickerFrame
         open={open}
-        place={null}
-        placed={false}
         close={close}
         anchor={root}
         title="Agent options"

@@ -4,14 +4,7 @@
  */
 import type { FileRead } from './state.ts'
 import type { Tx } from './tx.ts'
-import { effect } from './tx.ts'
-
-/** The next number of the core's own (a read's, a write's, a review's). */
-export function nextSeq(tx: Tx): number {
-  const seq = tx.state.seq
-  tx.state = { ...tx.state, seq: seq + 1 }
-  return seq
-}
+import { effect, nextSeq } from './tx.ts'
 
 export function readFile(tx: Tx, path: string, read: FileRead): void {
   const request = nextSeq(tx)

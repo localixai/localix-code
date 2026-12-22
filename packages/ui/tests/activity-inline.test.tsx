@@ -12,7 +12,7 @@ import { sessionId } from '@localix-code/contracts'
 import type { Step } from '../src/lib/rows.ts'
 import { ActivityLine } from '../src/session/activity/activity-line.tsx'
 import { SessionScopeProvider } from '../src/session/session-context.tsx'
-import { id, tool } from './support/items.ts'
+import { tool } from './support/items.ts'
 
 const page = new Window()
 
@@ -40,7 +40,6 @@ const scope = {
     })(),
   cwd: '/p',
   asked: new Set<never>(),
-  busy: false,
   showThoughts: false,
   post: () => undefined,
 }
@@ -52,7 +51,7 @@ async function drawn(chain: readonly Step[] = steps) {
   await act(async () => {
     root.render(
       <SessionScopeProvider value={scope}>
-        <ActivityLine id={id('c1')} steps={chain} />
+        <ActivityLine steps={chain} />
       </SessionScopeProvider>,
     )
   })

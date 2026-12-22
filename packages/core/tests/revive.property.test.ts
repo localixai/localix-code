@@ -9,7 +9,8 @@ import { describe, expect, test } from 'bun:test'
 import type { PromptPart } from '@localix-code/contracts'
 import * as fc from 'fast-check'
 
-import { baseName, blocksOf, mergeParts } from '../src/content.ts'
+import { blocksOf, mergeParts } from '../src/content.ts'
+import { baseName } from '../src/uris.ts'
 import { revive } from '../src/revive.ts'
 import { promptPart } from './support/parts.ts'
 

@@ -61,25 +61,23 @@ export function stepState(tool: ToolItem, asked: boolean): StepState {
   return asked ? 'waiting' : BY_STATUS[tool.status]
 }
 
-/** The first of the input's well-known keys, or a `window` action summary, when input is JSON. */
-function inputSubject(input: string | null): string {
-  const fromWindow = windowSubject(input)
-  if (fromWindow !== null) return fromWindow
-  return inputSubjectMatch(input)?.value ?? ''
+/** A `window` call's summary, or the first of the input's well-known keys, when input is JSON. */
+function inputSubject(tool: ToolItem): string {
+  return windowSubject(tool.title, tool.input) ?? inputSubjectMatch(tool.input)?.value ?? ''
 }
 
 /** Full text of what a call is about (every line kept), for permission prompts. */
 export function toolDetail(tool: ToolItem, cwd: string | null): string {
   for (const body of tool.body) if ('command' in body && body.command) return body.command
   const place = tool.locations[0]
-  return place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool.input), cwd)
+  return place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool), cwd)
 }
 
 /** What a call is about, on one line: its terminal's command, its first place, or its input. */
 export function toolSubject(tool: ToolItem, cwd: string | null): string {
   for (const body of tool.body) if ('command' in body && body.command) return body.command
   const place = tool.locations[0]
-  const subject = place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool.input), cwd)
+  const subject = place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool), cwd)
   return subject.split('\n')[0] ?? ''
 }
 
@@ -183,13 +181,26 @@ export function chainFace(
 // oxlint-disable-next-line no-control-regex
 const ESCAPES = /\u001b(?:\[[0-9;?]*[@-~]|\][^\u0007]*\u0007|[@-Z\\-_])/g
 
+/** The last line of `output` that says anything, plain; sought from the end, as it may be long. */
+function lastLine(output: string): string | null {
+  let end = output.length
+  for (let at = end - 1; at >= -1; at -= 1) {
+    if (at >= 0 && output[at] !== '\n' && output[at] !== '\r') continue
+    const line = output
+      .slice(at + 1, end)
+      .replace(ESCAPES, '')
+      .trim()
+    if (line !== '') return line
+    end = at
+  }
+  return null
+}
+
 /** The last line a running command printed, plain: what the line shows while it works. */
 export function liveLine(tool: ToolItem): string | null {
   for (const body of tool.body) {
-    if (!('output' in body) || body.output === '') continue
-    const lines = body.output.replace(ESCAPES, '').split(/\r?\n|\r/)
-    const last = lines.findLast((line) => line.trim() !== '')
-    if (last) return last.trim()
+    const last = 'output' in body ? lastLine(body.output) : null
+    if (last !== null) return last
   }
   return null
 }
@@ -223,5 +234,5 @@ export function toolElapsed(tool: ToolItem): number {
 
 /** Whether a call has anything to open: a body, places, or its raw input or output. */
 export function hasDetail(tool: ToolItem): boolean {
-  return tool.body.length > 0 || toolPlaces(tool).length > 0 || !!tool.input || !!tool.output
+  return tool.body.length > 0 || !!tool.input || !!tool.output || toolPlaces(tool).length > 0
 }

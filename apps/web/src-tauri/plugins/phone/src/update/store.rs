@@ -6,19 +6,20 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
 
 use super::manifest::{self, Manifest, Phone as _};
 use super::record::Record;
 use super::trust;
 use crate::local::pins;
+use crate::local::servers::write_whole;
 
-static MANIFEST: RwLock<Option<Manifest>> = RwLock::new(None);
+static MANIFEST: RwLock<Option<Arc<Manifest>>> = RwLock::new(None);
 static AUTO: AtomicBool = AtomicBool::new(true);
 
 /// The manifest the phone holds, if it holds one.
-pub fn manifest() -> Option<Manifest> {
+pub fn manifest() -> Option<Arc<Manifest>> {
     MANIFEST
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -43,7 +44,7 @@ pub fn hold(manifest: Manifest) {
     pins::adopt(&manifest.pins());
     *MANIFEST
         .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(manifest);
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(manifest));
 }
 
 /// Keeps a checked manifest's bytes and signature in `dir`, so the next run has it at once.
@@ -53,9 +54,7 @@ pub fn keep(dir: &Path, bytes: &[u8], sig: &str) -> io::Result<()> {
         ("manifest.json", bytes),
         ("manifest.json.sig", sig.as_bytes()),
     ] {
-        let aside = dir.join(format!("{name}.part"));
-        fs::write(&aside, body)?;
-        fs::rename(aside, dir.join(name))?;
+        write_whole(&dir.join(name), body, false)?;
     }
     Ok(())
 }
@@ -74,5 +73,23 @@ pub fn load(dir: &Path) {
         manifest::decode(&bytes, &sig, trust::RELEASE_KEY, trust::TEST_BUILD, None)
     {
         hold(manifest);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::local::scratch::Scratch;
+
+    #[test]
+    fn a_kept_manifest_and_its_signature_lie_there_whole_and_alone() -> io::Result<()> {
+        let scratch = Scratch::new("update-store")?;
+        let dir = scratch.path().join("u");
+        keep(&dir, b"first", "its signature")?;
+        keep(&dir, b"second", "its own")?;
+        assert_eq!(fs::read(dir.join("manifest.json"))?, b"second");
+        assert_eq!(fs::read(dir.join("manifest.json.sig"))?, b"its own");
+        assert_eq!(fs::read_dir(&dir)?.count(), 2, "nothing half written stays");
+        Ok(())
     }
 }

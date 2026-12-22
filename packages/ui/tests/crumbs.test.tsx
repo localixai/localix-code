@@ -173,6 +173,9 @@ test('computer menu drops duplicate or blank details and keeps leading icons', a
     { label: 'Add Computer…', detail: null, hasLead: true },
     { label: 'Computers…', detail: null, hasLead: true },
   ])
+  // One line, between the computers and what is done with them.
+  const lines = [...document.querySelectorAll('[role="separator"]')]
+  expect(lines.map((line) => line.nextElementSibling?.textContent)).toEqual(['Manage Computer…'])
   await act(async () => root.unmount())
   node.remove()
 })

@@ -65,10 +65,7 @@ fn the_signers_line_trusts_the_key_for_the_release_namespace_alone() {
 }
 
 #[test]
-fn a_release_names_each_system_as_its_installer_does() {
-    assert_eq!(system("macos", "aarch64"), Some("darwin-arm64"));
-    assert_eq!(system("linux", "x86_64"), Some("linux-x64"));
-    assert_eq!(system("windows", "x86_64"), None);
+fn a_release_names_its_archive_as_its_installer_does() {
     assert_eq!(
         archive(Version(0, 1, 0), "darwin-arm64"),
         "localixd-0.1.0-darwin-arm64.gz"

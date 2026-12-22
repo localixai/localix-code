@@ -6,10 +6,8 @@
  */
 import { useEffect } from 'react'
 
+import { atPage, followAtPage } from '../lib/at-page.ts'
 import type { PageStore } from '../page/store.ts'
-
-/** Whether the person is at the page now. */
-const atPage = (): boolean => document.visibilityState === 'visible' && document.hasFocus()
 
 export function useLooking(store: PageStore): void {
   useEffect(() => {
@@ -21,13 +19,6 @@ export function useLooking(store: PageStore): void {
       store.host.post({ type: 'term.looking', looking })
     }
     tell()
-    window.addEventListener('focus', tell)
-    window.addEventListener('blur', tell)
-    document.addEventListener('visibilitychange', tell)
-    return () => {
-      window.removeEventListener('focus', tell)
-      window.removeEventListener('blur', tell)
-      document.removeEventListener('visibilitychange', tell)
-    }
+    return followAtPage(tell)
   }, [store])
 }

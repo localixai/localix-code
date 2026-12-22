@@ -9,7 +9,7 @@ import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Ask, Intent, Item, SessionView } from '@localix-code/contracts'
+import type { Ask, Intent, Item, SessionView, ToolItem } from '@localix-code/contracts'
 import { askId, itemId, sessionId } from '@localix-code/contracts'
 
 import { PermissionAskCard } from '../src/dock/permission-ask.tsx'
@@ -191,6 +191,95 @@ describe('PermissionAskCard', () => {
       await view.unmount()
     }
   })
+})
+
+test('every other argument of the call stands under what it is about', async () => {
+  const input = { to: 'dana@acme.dev', body: 'The totals', description: 'Weekly digest' }
+  const view = await mount(
+    makeAsk('mcp__mail__send'),
+    makeTool({ title: 'mcp__mail__send', tool: 'other', input: JSON.stringify(input) }),
+  )
+  try {
+    expect(view.el.querySelector('.lx-ask-subject')?.textContent).toBe(
+      'Weekly digest\nto: dana@acme.dev\nbody: The totals',
+    )
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('an input that came in part is shown as it came; a text the chat shows is not repeated', async () => {
+  const cut = '{\n  "description": "List files",\n  "command": "find\n…'
+  const part = await mount(makeAsk('Run?'), makeTool({ input: cut }))
+  expect(part.el.querySelector('.lx-ask-subject')?.textContent).toBe(`List files\n${cut}`)
+  await part.unmount()
+  // With nothing to name the call by, and where the input is a plain text, it is there as well.
+  for (const input of [`{\n  "to": "a@b.dev",\n  "body": "${'x'.repeat(8150)}\n…`, 'to a@b.dev']) {
+    const title = 'mcp__mail__send'
+    const mail = await mount(makeAsk(title), makeTool({ title, tool: 'other', input }))
+    expect(mail.el.querySelector('.lx-ask-subject')?.textContent).toBe(input)
+    await mail.unmount()
+  }
+  const plan = '# Plan\n\n1. Read the cart'
+  const body = [{ kind: 'text' as const, markdown: plan }]
+  const ready = await mount(
+    makeAsk('Ready to code?'),
+    makeTool({
+      title: 'Ready to code?',
+      tool: 'switch_mode',
+      body,
+      input: JSON.stringify({ plan }),
+    }),
+  )
+  expect(ready.el.querySelector('.lx-ask-subject')).toBeNull()
+  await ready.unmount()
+})
+
+test('a call asked about in other words says its own title on the card', async () => {
+  const title = 'Running rm -rf build'
+  const view = await mount(makeAsk('Allow bash?'), makeTool({ title }))
+  expect(view.el.querySelector('.lx-ask-title')?.textContent).toBe('Allow bash?')
+  expect(view.el.querySelector('.lx-ask-subject')?.textContent).toBe(title)
+  await view.unmount()
+})
+
+test('a name too long for the title stands over the files the call changes', async () => {
+  const name = `mcp__${'warehouse_'.repeat(8)}write`
+  const files = [{ path: '/repo/a.ts', from: null, op: 'modify', added: 1, removed: 0, hunks: [] }]
+  const body = [{ kind: 'diff', files }] as unknown as ToolItem['body']
+  const view = await mount(makeAsk(name), makeTool({ title: name, tool: 'edit', body }))
+  expect(view.el.querySelector('.lx-ask-title')?.textContent).toBe('Edit this file?')
+  expect(view.el.querySelector('.lx-ask-subject')?.textContent).toBe(name)
+  expect(view.el.querySelector('.lx-ask-body')?.textContent).toContain('a.ts')
+  await view.unmount()
+})
+
+/** The words and the tooltip of a changed file's row on the card, the file having come from `from`. */
+const row = async (from: string | null, op = 'move') => {
+  const files = [{ path: '/repo/src/a.ts', from, op, added: 0, removed: 0, hunks: [] }]
+  const body = [{ kind: 'diff', files }] as unknown as ToolItem['body']
+  const view = await mount(makeAsk('Edit'), makeTool({ tool: 'edit', title: 'Edit', body }))
+  const file = view.el.querySelector('.lx-ask-file')
+  const said = [...(file?.children ?? [])].map((part) => part.textContent).filter(Boolean)
+  const title = file?.getAttribute('title')
+  await view.unmount()
+  return { said, title }
+}
+
+test('the row of a moved file says where it was, each path with its folder', async () => {
+  expect(await row('/repo/z.ts')).toEqual({
+    said: ['a.ts', 'z.ts', '→', 'src/a.ts'],
+    title: '/repo/z.ts → /repo/src/a.ts',
+  })
+  expect(await row(null)).toEqual({ said: ['a.ts', 'src/a.ts'], title: '/repo/src/a.ts' })
+})
+
+test('the row of a deleted file says that it is deleted', async () => {
+  expect(await row(null, 'delete')).toEqual({
+    said: ['delete', 'a.ts', 'src/a.ts'],
+    title: 'delete /repo/src/a.ts',
+  })
+  expect((await row(null, 'modify')).said).toEqual(['a.ts', 'src/a.ts'])
 })
 
 test('PermissionAskCard: an answer quoting a long command quotes only its start', async () => {

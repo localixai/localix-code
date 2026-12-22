@@ -9,10 +9,10 @@ import type { BackgroundKind, SessionId, ToolItem } from '@localix-code/contract
 import { decodeOutput } from './bytes.ts'
 import type { Folds } from './fold-types.ts'
 import type { TerminalBody } from './state.ts'
-import { without } from './state.ts'
-import { blankTerminal, bounded, MAX_TERMINAL } from './tool-content.ts'
+import { newest, without } from './state.ts'
+import { blankTerminal, bounded, MAX_TERMINAL, terminalIn } from './tool-content.ts'
 import type { Tx } from './tx.ts'
-import { emit, findItem, liveOf, put, setLive } from './tx.ts'
+import { emit, findTool, liveOf, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { child, metaOf, num, str } from './wire.ts'
 
@@ -24,28 +24,13 @@ interface Place {
 function place(tx: Tx, session: SessionId, terminal: string): Place {
   const live = liveOf(tx, session)
   const toolId = live?.terminals[terminal]
-  const item = toolId ? findItem(tx, session, toolId) : undefined
-  const tool = item && 'tool' in item ? item : null
-  const shown = tool?.body.find(
-    (entry): entry is TerminalBody => 'terminal' in entry && entry.terminal === terminal,
-  )
+  const tool = toolId ? findTool(tx, session, toolId) : null
+  const shown = tool ? terminalIn(tool.body, terminal) : undefined
   return { tool, body: shown ?? live?.orphans[terminal] ?? blankTerminal(terminal) }
 }
 
+/** Most terminals no tool shows yet kept for a session. */
 const MAX_ORPHANS = 64
-
-function boundedOrphans(
-  record: Readonly<Record<string, TerminalBody>>,
-): Readonly<Record<string, TerminalBody>> {
-  const keys = Object.keys(record)
-  if (keys.length <= MAX_ORPHANS) return record
-  const kept: Record<string, TerminalBody> = {}
-  for (const key of keys.slice(keys.length - MAX_ORPHANS)) {
-    const body = record[key]
-    if (body !== undefined) kept[key] = body
-  }
-  return kept
-}
 
 /** Some of the terminal's output was left with the daemon: the call that shows it says so. */
 function leftAway(tx: Tx, session: SessionId, terminal: string): void {
@@ -57,7 +42,7 @@ function leftAway(tx: Tx, session: SessionId, terminal: string): void {
 function store(tx: Tx, session: SessionId, { tool, body }: Place): void {
   if (!tool) {
     return setLive(tx, session, (live) => ({
-      orphans: boundedOrphans({ ...live.orphans, [body.terminal]: body }),
+      orphans: newest({ ...live.orphans, [body.terminal]: body }, MAX_ORPHANS),
     }))
   }
   const next = tool.body.map((entry) =>

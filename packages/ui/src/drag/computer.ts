@@ -6,6 +6,7 @@
  * browser hands over. The steps that write dropped places into a project's folder are planned
  * here, purely: each folder made before what goes into it, files over the drops' limit left out.
  */
+import { joinPath } from '../lib/paths.ts'
 
 /** One place dropped: its whole path on the computer, its name, whether a folder, its size. */
 export interface ComputerPlace {
@@ -48,8 +49,6 @@ export const MAX_DROP_BYTES = 25 * 1024 * 1024
 /** One step of a drop into a folder: a folder made, or a file written from its place. */
 export type Step = { readonly mkdir: string } | { readonly write: string; readonly from: string }
 
-const join = (dir: string, name: string): string => (dir === '' ? name : `${dir}/${name}`)
-
 /**
  * The steps that put `places` into the project's folder `dir` ('' for the project), a folder's
  * entries from `walked` (by the folder's path), and how many files were over `most` and left out.
@@ -67,14 +66,14 @@ export function stepsInto(
     else steps.push({ write: to, from })
   }
   for (const place of places) {
-    const top = join(dir, place.name)
+    const top = joinPath(dir, place.name)
     if (!place.folder) {
       file(top, place.path, place.size)
       continue
     }
     steps.push({ mkdir: top })
     for (const entry of walked.get(place.path) ?? []) {
-      const to = join(top, entry.path)
+      const to = joinPath(top, entry.path)
       if (entry.folder) steps.push({ mkdir: to })
       else file(to, `${place.path}/${entry.path}`, entry.size)
     }

@@ -13,7 +13,7 @@
   --fd-focus: var(--lx-focus);
   --fd-code-bg: var(--lx-code-bg);
   --fd-code-fg: var(--lx-fg);
-  --fd-code-comment: var(--lx-fg-faint);
+  --fd-code-comment: var(--lx-code-comment);
   --fd-code-keyword: var(--lx-code-keyword);
   --fd-code-string: var(--lx-code-string);
   --fd-code-number: var(--lx-code-number);

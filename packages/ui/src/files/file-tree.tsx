@@ -5,9 +5,10 @@
  * their closed folders with a dot, and are read again when `changed` does. A press on a folder
  * opens or closes it; on a file it picks the file by its path in the project. An entry asked
  * to be shown (`reveal`) has its folders opened and its row scrolled into sight. Each folder read is
- * read again, quietly, when `changed` does. With `manage`, the person also makes, names and throws
- * away entries (`tree-manage.tsx`), drags entries, and drops into a folder what is dragged there
- * (`tree-drop.tsx`): the project's own entries moved, files from the computer written.
+ * read again, quietly, when `changed` does. The keyboard walks its rows (`tree-keys.ts`). With
+ * `manage`, the person also makes, names and throws away entries (`tree-manage.tsx`), drags
+ * entries, and drops into a folder what is dragged there (`tree-drop.tsx`): the project's own
+ * entries moved, files from the computer written.
  */
 import type { KeyboardEvent, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -23,6 +24,8 @@ import { treeFilter } from './tree-filter.ts'
 import type { EntryDrag } from './tree-entry.tsx'
 import { Entry } from './tree-entry.tsx'
 import { useTreeDrop } from './tree-drop.tsx'
+import { within } from '../drag/rules.ts'
+import { useTreeKeys } from './tree-keys.ts'
 import { edgeScroll, useDropTarget } from '../drag/use-drag.ts'
 import type { EntryRow, FolderState, TreeRow as RowModel } from './tree-rows.ts'
 import { flattenTree, isEntryRow } from './tree-rows.ts'
@@ -38,7 +41,11 @@ export interface FileTreeReaders {
 }
 
 export interface FileTreeProps extends FileTreeReaders {
+  /** The project's name, over the tree. */
   readonly project?: string
+  /** What the open folders are kept under while the page lives (`keyIn`); without it they go with
+   *  the tree. */
+  readonly memory?: string
   /** A file pressed, by its path in the project. */
   readonly pick: (path: string) => void
   /** The file open beside the tree, by its path in the project. */
@@ -61,11 +68,11 @@ export interface FileTreeProps extends FileTreeReaders {
 type Folders = Readonly<Record<string, FolderState | undefined>>
 
 const FAILED: FolderState = { entries: undefined, truncated: false, failed: true }
-/** Remembers expanded folders per project across switches in a bounded LRU. */
+/** Remembers expanded folders per tree (`memory`) across switches in a bounded LRU. */
 const expandedByProject = new LruMap<string, ReadonlySet<string>>(6)
 
-function useTree(project: string | undefined, readers: FileTreeReaders, changed: unknown) {
-  const key = project ?? ''
+function useTree(memory: string | undefined, readers: FileTreeReaders, changed: unknown) {
+  const key = memory ?? ''
   const { list, changes } = readers
   const [folders, setFolders] = useState<Folders>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
@@ -162,9 +169,6 @@ function useDropHover(): [string | null, (dir: string | null) => void] {
   return [hovered, setHovered]
 }
 
-const within = (path: string, dir: string): boolean =>
-  dir === '' || path === dir || path.startsWith(`${dir}/`)
-
 /** The line over the tree: what a drop did, with Undo, or why it did not. */
 function DropNote(props: { readonly text: string; readonly undo?: (() => void) | undefined }) {
   return (
@@ -243,7 +247,7 @@ const opener =
 
 export function FileTree(props: FileTreeProps) {
   const { pick: open, chosen = null, changed, className } = props
-  const tree = useTree(props.project, props, changed)
+  const tree = useTree(props.memory, props, changed)
   const { folders, expanded, marks, toggle } = tree
   const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick: open })
   const drop = useTreeDrop(props.manage, { names: tree.names, reread: tree.reread })
@@ -256,13 +260,14 @@ export function FileTree(props: FileTreeProps) {
     [folders, expanded, edit, filter],
   )
   const box = useReveal(props.reveal, tree.open, rows.length)
-  const first = rows.find(isEntryRow)?.key
   const root = props.manage?.files.root ?? ''
   const pick = useTreePick(rows, root)
   const rule = (dir: string) =>
     drop?.rule(dir, () => tree.open(dir)) ?? { takes: () => null, drop: () => undefined }
   const whole = useDropTarget(rule(''))
-  const keys = (event: KeyboardEvent) => {
+  const walk = useTreeKeys(rows, box, toggle)
+  const keys = (event: KeyboardEvent<HTMLElement>) => {
+    walk.onKeyDown(event)
     const undo = drop?.undo ?? null
     if (event.key !== 'z' || !(event.metaKey || event.ctrlKey) || event.shiftKey) return
     if (undo === null) return
@@ -287,6 +292,8 @@ export function FileTree(props: FileTreeProps) {
         }}
         onDragOverCapture={edgeScroll}
         onKeyDown={keys}
+        onFocus={walk.onFocus}
+        onBlur={walk.onBlur}
       >
         {rows.map((row) => {
           if (isEntryRow(row)) {
@@ -300,7 +307,7 @@ export function FileTree(props: FileTreeProps) {
                   pick.chosen(row.path) ||
                   (row.path === chosen && (!row.folder || props.pickFolder !== undefined))
                 }
-                focused={row.key === first}
+                focused={row.path === walk.stop}
                 marks={marks}
                 drag={
                   drop === null ? null : entryDrag(row, hovered, { rule, hover, take: pick.take })

@@ -29,8 +29,14 @@ const message =
 // share one process, and a later mock of a module made already changes only the names it had.
 void mock.module('vscode', () => ({
   Disposable: undefined,
+  ColorThemeKind: undefined,
+  EventEmitter: undefined,
+  Position: undefined,
+  Range: undefined,
   Uri: undefined,
+  authentication: undefined,
   commands: undefined,
+  extensions: undefined,
   workspace: undefined,
   ProgressLocation: { Notification: 15, Window: 10, SourceControl: 1 },
   window: {

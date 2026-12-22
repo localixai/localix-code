@@ -13,7 +13,7 @@ import { forwardRef, useRef } from 'react'
 
 import { handleClipboardShortcut, keyOf, NAMED_KEYS } from '../controls/terminal-keys.ts'
 import type { Held } from './typed.ts'
-import { GUARD, typedBetween } from './typed.ts'
+import { GUARD, typedBetween, withHeld } from './typed.ts'
 
 /** Past this many characters the field goes back to its guard. */
 const LONG = 256
@@ -27,13 +27,13 @@ export interface TerminalFieldProps {
   readonly held: Held
   readonly release: () => void
   /** Whether the terminal screen currently holds a non-empty text selection. */
-  readonly hasSelection?: () => boolean
+  readonly hasSelection: () => boolean
   /** Copies any active terminal screen selection, returning the copied text or null. */
-  readonly copy?: () => string | null
+  readonly copy: () => string | null
   /** Selects all visible text in the terminal screen (for ⌘A). */
-  readonly selectAll?: () => boolean
+  readonly selectAll: () => boolean
   /** Reads and pastes clipboard text (for Ctrl+Shift+V). */
-  readonly pasteClipboard?: () => void
+  readonly pasteClipboard: () => void
 }
 
 /**
@@ -46,15 +46,6 @@ function toEnd(field: HTMLTextAreaElement): void {
   // A selection a long press made is the system's, for its Paste; only a caret is moved.
   if (field.selectionStart !== field.selectionEnd || field.selectionStart === end) return
   field.setSelectionRange(end, end)
-}
-
-/** A key event with what the key bar holds added to it. */
-function withHeld(key: TerminalKey, held: Held): TerminalKey {
-  if (!('mods' in key)) return key
-  return {
-    ...key,
-    mods: { ...key.mods, ctrl: key.mods.ctrl || held.ctrl, alt: key.mods.alt || held.alt },
-  }
 }
 
 export const TerminalField = forwardRef<HTMLTextAreaElement, TerminalFieldProps>(
@@ -83,7 +74,7 @@ export const TerminalField = forwardRef<HTMLTextAreaElement, TerminalFieldProps>
       settle(field)
     }
     const onCopy = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-      const text = copy?.() ?? null
+      const text = copy()
       if (text === null) return
       event.preventDefault()
       event.clipboardData.setData('text/plain', text)
@@ -91,10 +82,10 @@ export const TerminalField = forwardRef<HTMLTextAreaElement, TerminalFieldProps>
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (event.nativeEvent.isComposing || event.key === 'Unidentified') return
       const handled = handleClipboardShortcut(event, {
-        selected: hasSelection?.() ?? false,
-        copy: () => copy?.() ?? null,
-        paste: pasteClipboard ?? null,
-        ...(selectAll ? { selectAll } : {}),
+        selected: hasSelection(),
+        copy,
+        paste: pasteClipboard,
+        selectAll,
       })
       if (handled) return
       const modded = event.ctrlKey || event.altKey || event.metaKey

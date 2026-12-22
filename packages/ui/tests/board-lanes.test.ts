@@ -14,7 +14,7 @@ import {
   columnsOf,
   foldedAtFirst,
   limitOf,
-  movedTo,
+  moves,
   operationOf,
   readOf,
   runParts,
@@ -75,20 +75,11 @@ test('six columns in order, each by place; a newer column after them; archived o
 test('a drop moves a card before another or to the end; where it is already, nothing', () => {
   const column = [task('a', { order: 1 }), task('b', { order: 2 }), task('c', { order: 3 })]
   const [a, b, c] = column as [TaskView, TaskView, TaskView]
-  expect(movedTo(c, { column: 'backlog', before: 'a' }, column, 'op1')).toEqual({
-    type: 'task.move',
-    operation: 'op1',
-    task: 'c',
-    column: 'backlog',
-    before: 'a',
-  })
-  expect(movedTo(a, { column: 'backlog', before: 'b' }, column, 'op2')).toBeNull()
-  expect(movedTo(c, { column: 'backlog', before: null }, column, 'op3')).toBeNull()
-  expect(movedTo(b, { column: 'backlog', before: 'b' }, column, 'op4')).toBeNull()
-  expect(movedTo(a, { column: 'review', before: null }, [], 'op5')).toMatchObject({
-    column: 'review',
-    before: null,
-  })
+  expect(moves(c, { column: 'backlog', before: 'a' }, column)).toBe(true)
+  expect(moves(a, { column: 'backlog', before: 'b' }, column)).toBe(false)
+  expect(moves(c, { column: 'backlog', before: null }, column)).toBe(false)
+  expect(moves(b, { column: 'backlog', before: 'b' }, column)).toBe(false)
+  expect(moves(a, { column: 'review', before: null }, [])).toBe(true)
 })
 
 test('the quiet columns start folded while empty; Todo, Doing and a newer column never', () => {

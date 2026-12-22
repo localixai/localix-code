@@ -88,8 +88,7 @@ export function useFirstPrompt(
   )
 
   const retry = useCallback(() => {
-    const key = newPromptKey()
-    if (failed && key) send(key, failed.parts)
+    if (failed) send(newPromptKey(), failed.parts)
   }, [failed, send])
 
   return { waiting, error: failed?.error ?? null, generation, send, retry }

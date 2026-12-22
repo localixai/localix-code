@@ -1,15 +1,13 @@
-/** The Git view of a project. Desktop supplies the system menu and pictures, Web its page controls. */
+/** The Git view of a project as the panel shows it: its branch row, its commit box, its changes. */
 import { useMemo, useRef, useState } from 'react'
 import type { GitOp, Row, State } from '@localix-code/view/git'
 import { byKind, hasCommit, rows as rowsOf, target } from '@localix-code/view/git'
-import type { BandPort } from './band.ts'
+import type { MenuAsk } from '../controls/menu.tsx'
 import { BranchRow } from './branch-row.tsx'
-import { ChangeTree, type Ask, type Picture } from './change-tree.tsx'
+import { ChangeTree, type Ask } from './change-tree.tsx'
 import { CommitBox } from './commit-box.tsx'
 import { RepoPicker } from './repo-picker.tsx'
-export { useGitEditing } from './editing.ts'
-export { commitOf } from './commit-box.tsx'
-export type { PickerProps } from './band.ts'
+
 /** A path in the repository shown, as the project names it: under its folder. */
 const inProject = (state: State, path: string): string =>
   state.at === undefined || state.at === '' ? path : `${state.at}/${path}`
@@ -31,7 +29,6 @@ function Changes(props: {
   readonly state: State
   readonly root?: string | undefined
   readonly list: boolean
-  readonly picture: Picture
   readonly busy: boolean
   readonly does: (op: GitOp) => void
   readonly openDiff: (path: string) => void
@@ -70,7 +67,6 @@ function Changes(props: {
   return (
     <ChangeTree
       rows={rows}
-      picture={props.picture}
       list={list}
       pick={selected}
       setPick={setPick}
@@ -83,8 +79,8 @@ function Changes(props: {
   )
 }
 
-interface GitViewProps extends BandPort {
-  readonly state: State | null
+interface GitViewProps {
+  readonly state: State
   /** The project's folder, absolute: a change's row drags as that file. */
   readonly root?: string | undefined
   readonly busy: string | null
@@ -92,30 +88,29 @@ interface GitViewProps extends BandPort {
   readonly does: (op: GitOp) => void
   readonly openFile: (path: string) => void
   readonly openDiff: (path: string) => void
-  readonly picture: Picture
   readonly message: string
   readonly write: (value: string) => void
   readonly commit: (amend: boolean) => void
   readonly list: boolean
   readonly setList: (next: boolean) => void
+  readonly pickRepo?: (folder: string) => void
+  readonly branchMenu?: MenuAsk | null | undefined
 }
 
 export function GitView(props: GitViewProps) {
   const { state, busy, commit, does, list } = props
-  if (!state || state.repo === 'none' || state.repo === 'no-git') {
-    const words = !state
-      ? 'No Project Open'
-      : state.repo === 'none'
-        ? 'No Git Repository'
-        : 'Git is not installed'
+  if (state.repo === 'none' || state.repo === 'no-git') {
+    const words = state.repo === 'none' ? 'No Git Repository' : 'Git is not installed'
     return (
       <div className="lx-git git-body">
-        <div className="side-band">{state && <RepoPicker {...props} state={state} />}</div>
+        <div className="side-band">
+          <RepoPicker {...props} />
+        </div>
         <div className="git-quiet">
           <p className="empty" role="status">
             {words}
           </p>
-          {state?.repo === 'none' && (
+          {state.repo === 'none' && (
             <button
               type="button"
               className="btn git-init"
@@ -146,13 +141,12 @@ export function GitView(props: GitViewProps) {
         }
       }}
     >
-      <BranchRow {...props} state={state} amend={() => commit(true)} />
-      {(hasCommit(state) || state.changes.length > 0) && <CommitBox {...props} state={state} />}
+      <BranchRow {...props} amend={() => commit(true)} />
+      {(hasCommit(state) || state.changes.length > 0) && <CommitBox {...props} />}
       <Changes
         state={state}
         root={props.root}
         list={list}
-        picture={props.picture}
         busy={busy !== null}
         does={does}
         openFile={props.openFile}

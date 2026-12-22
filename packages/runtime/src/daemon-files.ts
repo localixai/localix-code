@@ -10,6 +10,8 @@
  */
 import type { AgentRequests, FilesReadResult, OursOf, Requester } from '@localix-ai/localixd-sdk'
 
+import { bytesOf } from './base64.ts'
+
 /** A request of a host's own to localixd's extension, typed by its contract. */
 export type Request = Requester<OursOf<AgentRequests>>['request']
 
@@ -63,10 +65,6 @@ export interface FileBytes {
   readonly bytes: Uint8Array | null
 }
 
-function decoded(data: string): Uint8Array {
-  return Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
-}
-
 export function daemonFiles(request: Request, roots: () => readonly string[]) {
   const placed = (path: string): Place => {
     const place = placeIn(roots(), path)
@@ -101,7 +99,7 @@ export function daemonFiles(request: Request, roots: () => readonly string[]) {
     /** A file's bytes, whatever they are; refused outside the folders. */
     bytes: async (path: string): Promise<FileBytes> => {
       const read = await request('_ai.localix/files/read', { ...placed(path), bytes: true })
-      return { size: read.size, bytes: read.data === undefined ? null : decoded(read.data) }
+      return { size: read.size, bytes: read.data === undefined ? null : bytesOf(read.data) }
     },
   }
 }

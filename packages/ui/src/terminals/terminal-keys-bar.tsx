@@ -14,7 +14,7 @@ import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { useEdges } from '../lib/use-edges.ts'
 import type { Held } from './typed.ts'
-import { heldKey } from './typed.ts'
+import { heldKey, withHeld } from './typed.ts'
 
 /** How long a held key waits before it repeats, and how often it repeats then, in ms. */
 const REPEAT_AFTER = 400
@@ -38,11 +38,8 @@ interface Bar {
 /** A key named by its place, with what is held added. */
 const named =
   (code: string, text: string | null = null) =>
-  (held: Held): TerminalKey => {
-    const key = pressed(code, text)
-    if (!('mods' in key) || (!held.ctrl && !held.alt)) return key
-    return { ...key, mods: { ...key.mods, ctrl: held.ctrl, alt: held.alt } }
-  }
+  (held: Held): TerminalKey =>
+    withHeld(pressed(code, text), held)
 
 /** A character, typed with what is held. */
 const typing = (char: string) => (held: Held) => heldKey(char, held)
@@ -69,44 +66,34 @@ export interface TerminalKeysBarProps {
   readonly held: Held
   readonly hold: (mod: keyof Held) => void
   readonly release: () => void
-  readonly copy?: () => void
-  readonly paste?: () => void
+  readonly copy: () => void
+  readonly paste: () => void
 }
 
 const keepFocus = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault()
 
 /** Touch-friendly Copy and Paste keys placed at the start of the mobile key bar. */
-function ClipboardKeys({
-  copy,
-  paste,
-}: {
-  readonly copy?: () => void
-  readonly paste?: () => void
-}) {
+function ClipboardKeys({ copy, paste }: Pick<TerminalKeysBarProps, 'copy' | 'paste'>) {
   return (
     <>
-      {copy ? (
-        <button
-          type="button"
-          className="lx-tty-key"
-          aria-label="Copy"
-          onMouseDown={keepFocus}
-          onClick={copy}
-        >
-          <Icon name="copy" size={16} />
-        </button>
-      ) : null}
-      {paste ? (
-        <button
-          type="button"
-          className="lx-tty-key"
-          aria-label="Paste"
-          onMouseDown={keepFocus}
-          onClick={paste}
-        >
-          Paste
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="lx-tty-key"
+        aria-label="Copy"
+        onMouseDown={keepFocus}
+        onClick={copy}
+      >
+        <Icon name="copy" size={16} />
+      </button>
+      <button
+        type="button"
+        className="lx-tty-key"
+        aria-label="Paste"
+        onMouseDown={keepFocus}
+        onClick={paste}
+      >
+        Paste
+      </button>
     </>
   )
 }
@@ -177,7 +164,7 @@ export function TerminalKeysBar({ type, held, hold, release, copy, paste }: Term
       data-fade-start={edges.start ? '' : undefined}
       data-fade-end={edges.end ? '' : undefined}
     >
-      <ClipboardKeys {...(copy ? { copy } : {})} {...(paste ? { paste } : {})} />
+      <ClipboardKeys copy={copy} paste={paste} />
       {BAR.map((bar) => {
         const on = bar.mod !== undefined && held[bar.mod]
         return (

@@ -8,8 +8,7 @@ import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
-import type { Found, MentionSources } from './level-types.ts'
-import { findMentions } from './find-mentions.ts'
+import type { Found } from './level-types.ts'
 
 export type Search = (
   text: string,
@@ -25,17 +24,6 @@ export class MentionQueries {
     private readonly answer: (view: ViewId, message: HostMessage) => void,
     private readonly log: Log,
   ) {}
-
-  static of(
-    sources: MentionSources,
-    answer: (view: ViewId, message: HostMessage) => void,
-  ): MentionQueries {
-    return new MentionQueries(
-      (text, scope, token) => findMentions(text, scope, sources, token),
-      answer,
-      sources.log,
-    )
-  }
 
   query(view: ViewId, query: number, text: string, scope: string | null): void {
     this.running.get(view)?.cancel()

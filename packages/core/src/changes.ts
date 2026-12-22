@@ -7,13 +7,13 @@
  */
 import type { CoreIntent, ItemId, SessionId } from '@localix-code/contracts'
 
-import { nextSeq, readFile } from './reads.ts'
+import { readFile } from './reads.ts'
 import type { Review } from './state.ts'
 import { without } from './state.ts'
 import type { Sides } from './steps.ts'
 import { filesOf, inOrder, sides, span, toolTitle } from './steps.ts'
 import type { Tx } from './tx.ts'
-import { effect, log } from './tx.ts'
+import { effect, log, nextSeq } from './tx.ts'
 
 function titleOf(tx: Tx, session: SessionId, tools: readonly ItemId[]): string {
   const [only] = tools

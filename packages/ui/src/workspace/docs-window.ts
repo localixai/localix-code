@@ -9,6 +9,8 @@ import type { TerminalEntry } from '@localix-code/contracts'
 import { terminalNames } from '@localix-code/view'
 
 import { goTo } from '../editor/go-to.ts'
+import type { FilesPort } from '../files/files-port.ts'
+import { keyIn } from '../lib/project-key.ts'
 import type { DocsStore } from './docs-store.ts'
 import type { Doc } from './docs.ts'
 import { byKind, closed, docKey, fileOf, opened, terminalOf } from './docs.ts'
@@ -32,6 +34,8 @@ export interface DocsWindow {
 
 export interface DocsWindowParts {
   readonly docs: DocsStore
+  /** The files of the project in use, whose file an agent asks a line of. */
+  readonly files: () => FilesPort
   /** The daemon's terminals as the page last heard them, for their names. */
   readonly terminals: () => readonly TerminalEntry[] | null
   /** Asks the daemon's list again: a terminal an agent opened joins it. */
@@ -81,7 +85,7 @@ export function docsWindow(parts: DocsWindowParts): DocsWindow {
     openFile: (chat, path, line) => {
       const key = show(chat, { kind: 'file', path })
       // Its editor scrolls the line into view as it shows, now or when that chat is in front.
-      if (line !== null) goTo(path, { start: line, end: line })
+      if (line !== null) goTo(keyIn(parts.files(), path), { start: line, end: line })
       return key
     },
     openTerminal: (chat, id) => {

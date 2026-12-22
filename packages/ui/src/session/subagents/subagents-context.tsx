@@ -82,24 +82,22 @@ export function useSubagentItems(): readonly Item[] {
 }
 
 export function SubagentsProvider(props: {
-  readonly session?: string
+  readonly session: string
   readonly all: readonly SubagentView[]
   readonly items: readonly Item[]
   readonly children: ReactNode
 }) {
   const { session, all, items, children } = props
-  const [shown, setShown] = useState<string | null>(() =>
-    session ? (shownBySession.get(session) ?? null) : null,
-  )
+  const [shown, setShown] = useState<string | null>(() => shownBySession.get(session) ?? null)
   const open = useCallback(
     (id: string) => {
-      if (session) shownBySession.set(session, id)
+      shownBySession.set(session, id)
       setShown(id)
     },
     [session],
   )
   const close = useCallback(() => {
-    if (session) shownBySession.delete(session)
+    shownBySession.delete(session)
     setShown(null)
   }, [session])
   const [store] = useState(() => itemsStore(items))

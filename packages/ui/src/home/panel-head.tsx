@@ -3,16 +3,28 @@
  * the panel (`history.tsx`, a Settings section's head, `section-head.tsx`): the path from the panel
  * down to it ("Machines › This Mac › Log") and one Back, its last step's. A page that holds pages
  * of its own (Settings' section, narrow; a machine's page and its Log) puts its step before theirs
- * (`StepScope`), so the head says the whole way and no page draws a second Back. In a host's frame
- * without a head (the phone's sheet) there is none, and the page draws its own.
+ * (`StepScope`), so the head says the whole way and no page draws a second Back. Where nothing
+ * offers a head there is none, and the page draws its own.
  */
 import type { ReactNode } from 'react'
 import { createContext, useContext, useMemo, useRef } from 'react'
+
+import type { CrumbStep } from '../controls/crumb-path.tsx'
 
 /** One step of the way down a panel: its name, and the way back to the step above it. */
 export interface PanelHead {
   readonly title: string
   readonly back: () => void
+}
+
+/** The head's steps: `title`, then each page down to the one shown; a step above the last goes
+ *  back to it by the back of the step under it. */
+export function crumbSteps(title: string, path: readonly PanelHead[]): CrumbStep[] {
+  return [title, ...path.map((step) => step.title)].map((label, at) => ({
+    key: `step-${at}`,
+    label,
+    go: path[at]?.back ?? null,
+  }))
 }
 
 /** Claims the panel's head with the path from the panel down to the page shown; [] lets it go. */

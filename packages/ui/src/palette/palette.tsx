@@ -21,13 +21,7 @@ import { SessionMark } from '../controls/session-mark.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useCoarse } from '../lib/screen.ts'
 import type { PaletteEntry, PaletteScope, PaletteSources } from './palette-entries.ts'
-import {
-  fileEntries,
-  PALETTE_SCOPES,
-  paletteCounts,
-  paletteSections,
-  syncEntries,
-} from './palette-entries.ts'
+import { fileEntries, PALETTE_SCOPES, paletteList, syncEntries } from './palette-entries.ts'
 import type { PaletteKey } from './palette-keys.ts'
 import { paletteKeyOf, stepScope } from './palette-keys.ts'
 
@@ -41,13 +35,12 @@ const WIDE = 480
 type Matches = readonly { readonly path: string; readonly folder: boolean }[]
 
 export interface PaletteProps {
-  readonly open: boolean
   readonly close: () => void
   /** The title bar's search field: the palette opens over it, in its place. */
   readonly anchor: RefObject<HTMLElement | null>
   readonly sources: PaletteSources
-  /** The scope it opens on; All unless said. */
-  readonly scope?: Scope
+  /** The scope it opens on. */
+  readonly scope: Scope
   /** localixd's files by name, for what is typed. */
   readonly search: (query: string) => Promise<{ readonly matches: Matches }>
 }
@@ -162,17 +155,22 @@ function Field(props: {
 
 function usePaletteList(props: PaletteProps, query: string, scope: Scope) {
   const all = useMemo(() => syncEntries(props.sources), [props.sources])
-  const files = fileEntries(props.sources, useMatches(props.search, query))
-  const counts = paletteCounts(all, files, query)
-  const sections = paletteSections(all, files, query, scope)
-  const picks = sections.flatMap((section) => section.entries)
-  const shown = sections.flatMap((section) => section.entries.map((e) => listed(e, section.title)))
-  return { counts, picks, shown }
+  const matches = useMatches(props.search, query)
+  // Found once for what is typed: moving along the list finds nothing again.
+  return useMemo(() => {
+    const files = fileEntries(props.sources, matches)
+    const { sections, counts } = paletteList(all, files, query, scope)
+    const picks = sections.flatMap((section) => section.entries)
+    const shown = sections.flatMap((section) =>
+      section.entries.map((e) => listed(e, section.title)),
+    )
+    return { counts, picks, shown }
+  }, [all, props.sources, matches, query, scope])
 }
 
 function Body(props: PaletteProps) {
   const [query, setQuery] = useState('')
-  const [scope, setScope] = useState<Scope>(props.scope ?? 'All')
+  const [scope, setScope] = useState<Scope>(props.scope)
   const [active, setActive] = useState(0)
   const [shaking, setShaking] = useState(false)
   const prefix = useId()
@@ -250,18 +248,18 @@ function Body(props: PaletteProps) {
   )
 }
 
+/** Drawn while it is open: the field starts empty each time. */
 export function Palette(props: PaletteProps) {
   return (
     <Popover
-      open={props.open}
+      open
       close={props.close}
       anchor={props.anchor}
       className="lx-palette"
       over={WIDE}
       escape={false}
     >
-      {/* A new body each time it opens: the field starts empty, on All. */}
-      {props.open ? <Body {...props} /> : null}
+      <Body {...props} />
     </Popover>
   )
 }

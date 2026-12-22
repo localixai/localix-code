@@ -5,13 +5,12 @@
  */
 import type { Intent, ToolBody } from '@localix-code/contracts'
 import type { CSSProperties, ReactNode } from 'react'
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-
-import { Icon } from '../../icons/icon.tsx'
+import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 
 import type { AnsiRun } from '../../lib/ansi.ts'
 import { parseAnsi, tailLines } from '../../lib/ansi.ts'
 import { scanLineLinks } from '../../terminals/terminal-links.ts'
+import { CopyText } from '../items/copy-text.tsx'
 import { useSessionScope } from '../session-context.tsx'
 
 type TerminalBody = Extract<ToolBody, { kind: 'terminal' }>
@@ -40,27 +39,7 @@ function Exit({ exit }: { readonly exit: TerminalBody['exit'] }) {
   return <span className="lx-term-exit">{words}</span>
 }
 
-/** Copies what the command printed, its colours dropped. */
-function CopyOutput({ output }: { readonly output: string }) {
-  const scope = useSessionScope()
-  const [copied, setCopied] = useState(false)
-  return (
-    <button
-      type="button"
-      className="lx-ghost-button lx-term-copy"
-      onClick={() => {
-        scope.post({ type: 'copy', text: plainText(output) })
-        setCopied(true)
-      }}
-      onMouseLeave={() => setCopied(false)}
-      onBlur={() => setCopied(false)}
-    >
-      <Icon name={copied ? 'check' : 'copy'} size={12} />
-      {copied ? 'Copied' : 'Copy output'}
-    </button>
-  )
-}
-
+/** What the command printed, its colours dropped. */
 const plainText = (output: string): string =>
   parseAnsi(output)
     .map((run) => run.text)
@@ -134,7 +113,13 @@ export const TerminalView = memo(function TerminalView({ body }: { readonly body
           </span>
           <code className="lx-term-command">{body.command}</code>
           <Exit exit={body.exit} />
-          {body.output ? <CopyOutput output={body.output} /> : null}
+          {body.output ? (
+            <CopyText
+              label="Copy output"
+              className="lx-term-copy"
+              text={() => plainText(body.output)}
+            />
+          ) : null}
         </div>
       ) : null}
       {runs.length > 0 ? (

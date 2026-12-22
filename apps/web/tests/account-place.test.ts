@@ -8,11 +8,10 @@
 import { expect, test } from 'bun:test'
 
 import { LOCAL_STACK, PLATFORM, serviceBase } from '../src/host/account-config.ts'
-import { APP_ACCOUNT, OPENS_AT, WEB_ACCOUNT } from '../src/host/account-place.ts'
+import { ACCOUNT, OPENS_AT } from '../src/host/account-place.ts'
 
 test('a build that names no account signs the browser and the app in to the platform', () => {
-  expect(WEB_ACCOUNT).toBe(PLATFORM)
-  expect(APP_ACCOUNT).toBe(PLATFORM)
+  expect(ACCOUNT).toBe(PLATFORM)
   expect(OPENS_AT).toBe(PLATFORM.page)
 })
 

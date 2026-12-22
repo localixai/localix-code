@@ -68,7 +68,7 @@ export class ProjectGit {
   }
 
   /** The repository's changes as one patch, staged or not, with untracked files named. */
-  async diff(folder: string, staged: boolean): Promise<string | null> {
+  async diff(folder: string, staged: boolean): Promise<string> {
     const answer = await this.request('_ai.localix/git/patch', { root: folder, staged })
     return capText(patchText(answer), MAX_HISTORY_BYTES, 'diff')
   }
@@ -94,13 +94,13 @@ export class ProjectGit {
   }
 
   /** One commit as git shows it, with its diff. */
-  async commitText(folder: string, hash: string): Promise<string | null> {
+  async commitText(folder: string, hash: string): Promise<string> {
     const shown = await this.request('_ai.localix/git/show', { root: folder, commit: hash })
     return capText(shown.text.trimEnd(), MAX_HISTORY_BYTES, 'commit')
   }
 
   /** The head's commits since it left `base`, as one patch. */
-  async branchText(folder: string, base: string): Promise<string | null> {
+  async branchText(folder: string, base: string): Promise<string> {
     const answer = await this.request('_ai.localix/git/patch', { root: folder, base })
     return capText(patchText(answer), MAX_HISTORY_BYTES, 'branch')
   }

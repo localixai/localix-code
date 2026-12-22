@@ -28,17 +28,9 @@ test('anything else is refused', () => {
   }
 })
 
-test('to a machine that admits by the account, a device its log does not hold opens alone', () => {
-  const alone = byAccount(null)
+test('to a machine that admits by the account a page opens alone', () => {
   // No params, the way a device of the machine's own opens, and accepted with none.
-  expect(alone.params.length).toBe(0)
-  expect(alone.answer(new Uint8Array())).toEqual(NO_HEAD)
-  expect(alone.answer(utf8('{"trust":{"seq":0}}'))).toBeNull()
-})
-
-test('to a machine that admits by the account, a device its log holds opens with its head', () => {
-  const held = byAccount(head)
-  expect(held.params).toEqual(trustParams(head))
-  expect(held.answer(utf8('{"trust":{"seq":0}}'))).toEqual(NO_HEAD)
-  expect(held.answer(new Uint8Array())).toBeNull()
+  expect(byAccount.params.length).toBe(0)
+  expect(byAccount.answer(new Uint8Array())).toEqual(NO_HEAD)
+  expect(byAccount.answer(utf8('{"trust":{"seq":0}}'))).toBeNull()
 })

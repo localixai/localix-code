@@ -8,8 +8,7 @@
  * line alone, a lone call with something to show is its own step (no chain line around it), and a
  * lone call that launched a subagent is that subagent's card.
  */
-import type { ItemId } from '@localix-code/contracts'
-import { memo, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { Icon } from '../../icons/icon.tsx'
 import type { Step } from '../../lib/rows.ts'
@@ -59,17 +58,16 @@ function useChainTitle(steps: readonly Step[]) {
   const face = chainFace(steps, scope.asked, scope.cwd)
   const facts = chainFacts(steps, scope.asked)
   const wasLive = useRef(face.live)
-  const settledFromLive = wasLive.current && !face.live
   if (face.live) wasLive.current = true
   const title = face.live ? (
     <ShimmerText key={face.title}>{face.title}</ShimmerText>
   ) : (
-    <BlurWords key={face.title} text={face.title} animate={settledFromLive || wasLive.current} />
+    <BlurWords key={face.title} text={face.title} animate={wasLive.current} />
   )
   return { face, facts, title }
 }
 
-function LineView({ steps }: { readonly id: ItemId; readonly steps: readonly Step[] }) {
+export function ActivityLine({ steps }: { readonly steps: readonly Step[] }) {
   const subagents = useSubagents()
   const [open, setOpen] = useState(false)
   const body = useId()
@@ -115,25 +113,3 @@ function LineView({ steps }: { readonly id: ItemId; readonly steps: readonly Ste
     </div>
   )
 }
-
-/** Whether two step lists draw the same: the same calls and thoughts, each unchanged. */
-function sameSteps(a: readonly Step[], b: readonly Step[]): boolean {
-  if (a.length !== b.length) return false
-  return a.every((step, index) => {
-    const other = b[index]
-    if (!other) return false
-    if ('tool' in step && 'tool' in other) {
-      return (
-        step.tool === other.tool &&
-        step.children.length === other.children.length &&
-        step.children.every((child, at) => child === other.children[at])
-      )
-    }
-    return 'thought' in step && 'thought' in other && step.thought === other.thought
-  })
-}
-
-export const ActivityLine = memo(
-  LineView,
-  (before, after) => before.id === after.id && sameSteps(before.steps, after.steps),
-)

@@ -47,17 +47,6 @@ export interface ComputerList extends MachineSource {
 
 const on = (row: Computer | undefined): row is Computer => row?.online === true
 
-/** What the account opened onto watches its computers through: its session. */
-interface OpenedSession {
-  readonly session: { readonly watch: ComputerListDeps['ask'] }
-}
-
-/** Watches the account's computers through the session it opened onto. */
-export const sessionAsk =
-  (opened: OpenedSession): ComputerListDeps['ask'] =>
-  (wait, signal) =>
-    opened.session.watch(wait, signal)
-
 /** One run of asks: the read and the requests held after it, cancelled together. */
 interface Run {
   readonly cancel: AbortController

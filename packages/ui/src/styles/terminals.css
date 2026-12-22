@@ -101,15 +101,7 @@
   gap: var(--lx-space-2);
 }
 
-.lx-tty-latest,
-.lx-tty-fit {
-  border: 1px solid var(--lx-line-soft);
-  background: color-mix(in srgb, var(--lx-ground) 72%, transparent);
-  -webkit-backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
-  backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
-  color: var(--lx-fg-soft);
-}
-
+/* Its frosted look, the fit button's too, is the chat's jump button's (`session.css`). */
 .lx-tty-latest {
   position: relative;
   display: grid;
@@ -125,15 +117,6 @@
     transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-@media (hover: hover) {
-  .lx-tty-latest:hover,
-  .lx-tty-fit:hover {
-    border-color: var(--lx-line);
-    background: color-mix(in srgb, var(--lx-ground) 84%, var(--lx-fg) 6%);
-    color: var(--lx-fg);
-  }
-}
-
 .lx-tty-latest:active {
   transform: scale(0.94);
   color: var(--lx-fg);
@@ -141,22 +124,6 @@
 
 .lx-tty-latest:focus-visible {
   color: var(--lx-fg);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .lx-tty-latest,
-  .lx-tty-fit {
-    background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-html:is([data-reduced], [data-contrast], [data-level='off']) .lx-tty-latest,
-html:is([data-reduced], [data-contrast], [data-level='off']) .lx-tty-fit {
-  background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 /* The find row under the screen, as the editor's: a hairline over it, the field taking what width

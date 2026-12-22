@@ -49,13 +49,10 @@ pub(crate) fn manager(app: &AppHandle<Wry>) -> Answer<Arc<Manager>> {
     let paths = bridge.paths().map_err(|error| error.to_string())?;
     crate::update::store::load(&std::path::Path::new(&paths.files).join("u"));
     let made = Arc::new(Manager::new(app.clone(), paths));
-    if app.manage(Arc::clone(&made)) {
-        lifecycle::watch_stop(Arc::clone(&made));
-        return Ok(made);
-    }
-    app.try_state::<Arc<Manager>>()
-        .map(|state| Arc::clone(&state))
-        .ok_or_else(|| "the servers' manager could not be stored".to_owned())
+    // Before any server can be kept running, so a press of Stop always has who hears it.
+    lifecycle::watch_stop(&made).map_err(|error| error.to_string())?;
+    app.manage(Arc::clone(&made));
+    Ok(made)
 }
 
 /// Runs `work` off the async threads, since it blocks on files, processes and Kotlin.
@@ -144,12 +141,6 @@ async fn local_rename(app: AppHandle<Wry>, id: String, name: String) -> Answer<S
 #[tauri::command]
 async fn local_size(app: AppHandle<Wry>, id: String) -> Answer<u64> {
     blocking(app, move |m| Ok(lifecycle::size(&m, &id))).await
-}
-
-/// The bytes kept for every server: the prepared system and the shared npm cache.
-#[tauri::command]
-async fn local_kept_size(app: AppHandle<Wry>) -> Answer<u64> {
-    blocking(app, |m| Ok(lifecycle::kept_size(&m))).await
 }
 
 #[tauri::command]
@@ -255,8 +246,9 @@ async fn kept_write(app: AppHandle<Wry>, name: String, value: Option<String>) ->
     .map_err(|error| error.to_string())
 }
 
-/// The servers' commands, for the plugin's handler; each is allowed by its permission
-/// (`build.rs`, `permissions/default.toml`).
+/// Every command of the page's, for the plugin's handler: the servers, the kept secrets, the app's
+/// updates, the downloads, the notices, what another app shared and the last chats. Each is allowed
+/// by its permission (`build.rs`, `permissions/default.toml`).
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         local_catalog,
@@ -268,7 +260,6 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<Wry>) -> bool + Send + Syn
         local_update,
         local_rename,
         local_size,
-        local_kept_size,
         local_remove,
         local_add_agents,
         local_endpoint,

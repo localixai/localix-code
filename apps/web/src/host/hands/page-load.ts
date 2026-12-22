@@ -5,17 +5,16 @@
  * ended in is the answer; still loading at the bound, there is none. A load ends when it stopped
  * with a load committed since the ask (a new epoch) or failed: a new view's first word (its blank,
  * no load committed) and a stop before the commit are not its end. A page that was loading
- * already is followed until its load ends so.
+ * already is followed until its load ends so. The person's stop ends a follow at once, with why.
  */
 import type { PageState, WebPages } from '@localix-code/ui'
 
-/** How long a load is given to begin, and to end. */
+/** How long a load is given to begin, and to end, and what ends the follow before. */
 export interface LoadBounds {
-  readonly beginMs: number
-  readonly endMs: number
+  readonly beginMs?: number
+  readonly endMs?: number
+  readonly stop?: AbortSignal
 }
-
-const LOAD_BOUNDS: LoadBounds = { beginMs: 2000, endMs: 15_000 }
 
 /** What stops a follow not begun yet. */
 const unfollowed = (): void => undefined
@@ -26,26 +25,31 @@ export function followLoad(
   pages: WebPages,
   id: string,
   start: () => void,
-  bounds: LoadBounds = LOAD_BOUNDS,
+  { beginMs = 2000, endMs = 15_000, stop: stopped }: LoadBounds = {},
 ): Promise<PageState | null> {
-  return new Promise((done) => {
+  return new Promise((done, fail) => {
+    stopped?.throwIfAborted()
     let first: PageState | null = null
     let last: PageState | null = null
     let begun = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let stop: () => void = unfollowed
     let ended = false
-    const end = (state: PageState | null) => {
+    const finish = (tell: () => void) => {
       if (ended) return
       ended = true
       clearTimeout(timer)
       stop()
-      done(state)
+      stopped?.removeEventListener('abort', abandon)
+      tell()
     }
+    const end = (state: PageState | null) => finish(() => done(state))
+    const abandon = () => finish(() => fail(stopped?.reason))
+    stopped?.addEventListener('abort', abandon)
     const begin = () => {
       begun = true
       clearTimeout(timer)
-      timer = setTimeout(() => end(null), bounds.endMs)
+      timer = setTimeout(() => end(null), endMs)
     }
     const heard = (state: PageState) => {
       last = state
@@ -64,7 +68,7 @@ export function followLoad(
       end(null)
       return
     }
-    if (!begun) timer = setTimeout(() => end(last), bounds.beginMs)
+    if (!begun) timer = setTimeout(() => end(last), beginMs)
     start()
   })
 }

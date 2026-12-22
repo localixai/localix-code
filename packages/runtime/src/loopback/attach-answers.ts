@@ -14,7 +14,8 @@ import type { Request } from '../daemon-files.ts'
 import type { Log } from '../log.ts'
 import { logFailure } from '../log.ts'
 import type { Missed } from './attach.ts'
-import { bytesOf, checkSize, missedOf, missedText, partOf } from './attach.ts'
+import { bytesOf } from '../base64.ts'
+import { checkSize, missedOf, missedText, partOf } from './attach.ts'
 
 /** A file of the device: what is known of it at once, and its bytes when asked. */
 export interface PickedFile {

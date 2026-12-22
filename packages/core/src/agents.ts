@@ -3,8 +3,8 @@
  * adding and removing one (`harnesses/add`, `remove`), the daemon's steps as it makes them ready
  * (`harnesses/preparing`), and a harness's sign-in passed through the daemon (ACP's `auth/login`,
  * `auth/logout`, `auth/status`, `auth/status_update`, each naming the harness in
- * `_meta["ai.localix/harness"]`). One change at a time, as the daemon runs them. Harnesses are
- * opaque data: nothing branches on one (S21).
+ * `_meta["ai.localix/harness"]`). Which changes may run at once `agent-busy.ts` says. Harnesses
+ * are opaque data: nothing branches on one (S21).
  */
 import type {
   AgentAction,
@@ -24,17 +24,20 @@ import { harnessViews } from './daemon.ts'
 import { cancelSignInTerminal, openSignInTerminal } from './sign-in-terminal.ts'
 import type { CallError } from './link.ts'
 import { harnessesChanged } from './draft.ts'
+import { about, requestStatus } from './sign-in.ts'
 import type { Tag } from './state.ts'
-
-/** The tag of a change on an agent. */
-type AgentTag = Extract<Tag, { kind: 'agent' }>
 import type { Tx } from './tx.ts'
 import { call, effect, emit, log, settle, waitingCall } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, list, obj, str } from './wire.ts'
+import { bool, list, obj, str, strings } from './wire.ts'
+
+/** The tag of a change on an agent. */
+type AgentTag = Extract<Tag, { kind: 'agent' }>
 
 /** The device's decision the panel's changes need; a device without it sees why, not a button. */
 const MANAGE = 'daemon.update'
+/** What naming a program for the machine to run needs beside it: an agent added by its command. */
+const PROGRAM = 'mcp.local'
 const STATES: readonly string[] = PREP_STATES
 /** Which steps stay in sight once every step has ended: a failure alone. */
 const KEPT: { readonly [S in PrepState]: boolean } = {
@@ -54,11 +57,6 @@ function put(tx: Tx, change: Partial<AgentsView>): void {
 
 function denied(tx: Tx, decision: string): boolean {
   return tx.state.view.connection.denied.includes(decision)
-}
-
-/** `_meta` naming the harness a sign-in call is for. */
-function about(id: HarnessId) {
-  return { _meta: { 'ai.localix/harness': { id } } }
 }
 
 function agentOf(entry: Obj): RegistryAgentView[] {
@@ -125,13 +123,16 @@ function isSignInOf(tag: Tag, id: HarnessId): boolean {
 const TOO_OLD = 'Update localixd to 0.3.0 or later to add agents here.'
 
 /** What a failure says where the daemon gave only the protocol's bare word for it. */
-const UNREAD = 'The ACP registry could not be read. An agent can still be added by its command.'
+const UNREAD = 'The ACP registry could not be read.'
+/** Said after it where this device may add one so. */
+const BY_COMMAND = ' An agent can still be added by its command.'
 /** JSON-RPC's own words for its errors, which tell a person nothing. */
 const BARE = new Set(['', 'internal error', 'server error', 'invalid params'])
 
 export function onCatalogFailed(tx: Tx, error: CallError): void {
   const bare = BARE.has(error.message.trim().toLowerCase())
-  const said = error.code === NOT_OFFERED ? TOO_OLD : bare ? UNREAD : error.message
+  const unread = denied(tx, PROGRAM) ? UNREAD : UNREAD + BY_COMMAND
+  const said = error.code === NOT_OFFERED ? TOO_OLD : bare ? unread : error.message
   if (agents(tx).available.length > 0)
     return log(tx, 'warn', `the registry was not read again: ${said}`)
   put(tx, { catalog: 'failed', catalogError: said })
@@ -221,20 +222,19 @@ export function onAgentResult(tx: Tx, tag: AgentTag, result: unknown): void {
     const harnesses = harnessViews(list(answer, 'harnesses'))
     harnessesChanged(tx, harnesses)
   }
-  const notes = (Array.isArray(answer?.['notes']) ? answer['notes'] : []).filter(
-    (note): note is string => typeof note === 'string',
-  )
   const available = agents(tx).available.map((agent) =>
     agent.id === id && (action === 'add' || action === 'remove')
       ? { ...agent, added: action === 'add' }
       : agent,
   )
-  put(tx, { busy: withoutBusy(agents(tx).busy, id), notes, available })
+  put(tx, {
+    busy: withoutBusy(agents(tx).busy, id),
+    notes: strings(answer, 'notes'),
+    available,
+  })
   if (action === 'signin') dropSignInAsks(tx, id)
   if (action === 'signin' && method !== undefined) signInAnswered(tx, id, method)
-  if (action === 'signin' || action === 'signout') {
-    call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
-  }
+  if (action === 'signin' || action === 'signout') requestStatus(tx, id)
 }
 
 export function onAgentFailed(tx: Tx, id: HarnessId, action: AgentAction, error: CallError): void {

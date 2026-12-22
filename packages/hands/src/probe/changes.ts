@@ -8,7 +8,7 @@ import { isElement } from './seen'
 // the main frame. Seen here first; the native side only hears of it once the server answers.
 export let leaving = false
 
-/** An action starts: a document it replaces is noticed from here (network.ts, `begin`). */
+/** An action starts: a document it replaces is noticed from here (begin.ts). */
 export const stay = (): void => {
   leaving = false
 }

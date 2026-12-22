@@ -9,8 +9,11 @@ import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
 import type { GithubItem, GithubKind } from './github-rows.ts'
 import {
+  changedFiles,
   Expiring,
+  FILES_PAGE,
   itemText,
+  latestCommentPaths,
   listPath,
   parseComments,
   parseFiles,
@@ -77,16 +80,22 @@ export class GitHub {
     const signal = AbortSignal.timeout(TEXT_TIMEOUT_MS)
     const item = parseItem(await this.get(`/repos/${repo}/issues/${number}`, signed, signal))
     if (item === null) return null
-    const comments = parseComments(
-      await this.get(`/repos/${repo}/issues/${number}/comments?per_page=100`, signed, signal),
+    const pages = await Promise.all(
+      latestCommentPaths(repo, item).map((path) => this.get(path, signed, signal)),
     )
-    const files =
-      kind === 'pulls'
-        ? parseFiles(
-            await this.get(`/repos/${repo}/pulls/${number}/files?per_page=100`, signed, signal),
-          )
-        : null
-    return itemText(repo, { ...item, pull: kind === 'pulls' }, { comments, files })
+    const comments = pages.flatMap(parseComments)
+    const pull = kind === 'pulls'
+    const changed = pull
+      ? await this.changed(`/repos/${repo}/pulls/${number}`, signed, signal)
+      : { files: null }
+    return itemText(repo, { ...item, pull }, { comments, ...changed })
+  }
+
+  /** The files the pull request at `path` changed, and of how many when they fill the page. */
+  private async changed(path: string, signed: Signed | null, signal: AbortSignal) {
+    const files = parseFiles(await this.get(`${path}/files?per_page=${FILES_PAGE}`, signed, signal))
+    if (files.length < FILES_PAGE) return { files }
+    return { files, filesInAll: changedFiles(await this.get(path, signed, signal)) }
   }
 
   private async get(path: string, signed: Signed | null, signal: AbortSignal): Promise<unknown> {

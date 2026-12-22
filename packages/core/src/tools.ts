@@ -16,12 +16,11 @@ import { itemId, TOOL_KINDS } from '@localix-code/contracts'
 import type { PatchFile } from '@localix-code/patch'
 
 import type { Ctx, Folds } from './fold-types.ts'
-import type { TerminalBody } from './state.ts'
-import { without } from './state.ts'
+import { newest, without } from './state.ts'
 import type { Shown } from './tool-content.ts'
-import { blankTerminal, shownOf } from './tool-content.ts'
+import { blankTerminal, shownOf, terminalIn } from './tool-content.ts'
 import type { Tx } from './tx.ts'
-import { findItem, liveOf, put, setLive } from './tx.ts'
+import { findItem, findTool, liveOf, put, setLive } from './tx.ts'
 import { subagentOf } from './subagents.ts'
 import { movedOn } from './fold-turn.ts'
 import type { Obj } from './wire.ts'
@@ -80,16 +79,12 @@ function blank(id: ItemId, at: number | null): ToolItem {
 }
 
 function toolOf(tx: Tx, session: SessionId, id: ItemId, at: number | null): ToolItem {
-  const prior = findItem(tx, session, id)
-  return prior && 'tool' in prior ? prior : blank(id, at)
+  return findTool(tx, session, id) ?? blank(id, at)
 }
 
 /** A terminal body as known so far: in the tool already, heard of before, or new. */
 function terminalBody(tx: Tx, session: SessionId, prior: readonly ToolBody[], id: string) {
-  const shown = prior.find(
-    (entry): entry is TerminalBody => 'terminal' in entry && entry.terminal === id,
-  )
-  return shown ?? liveOf(tx, session)?.orphans[id] ?? blankTerminal(id)
+  return terminalIn(prior, id) ?? liveOf(tx, session)?.orphans[id] ?? blankTerminal(id)
 }
 
 /** Maximum parsed file patches retained per open session. */
@@ -104,14 +99,7 @@ function cappedPatches(
     delete next[key]
     next[key] = patch
   }
-  const keys = Object.keys(next)
-  if (keys.length <= MAX_PATCHES) return next
-  const kept: Record<string, PatchFile> = {}
-  for (const key of keys.slice(keys.length - MAX_PATCHES)) {
-    const patch = next[key]
-    if (patch !== undefined) kept[key] = patch
-  }
-  return kept
+  return newest(next, MAX_PATCHES)
 }
 
 /** Bodies shown by the tool: terminals keep their output, patches and terminals are remembered. */
@@ -129,6 +117,7 @@ function adopt(
     terminals.push(entry.terminal)
     return terminalBody(tx, session, prior, entry.terminal)
   })
+  if (terminals.length === 0 && Object.keys(patches).length === 0) return body
   setLive(tx, session, (live) => ({
     patches: cappedPatches(live.patches, patches),
     terminals: { ...live.terminals, ...Object.fromEntries(terminals.map((id) => [id, tool])) },
@@ -138,10 +127,10 @@ function adopt(
   return body
 }
 
-/** The tool call it runs under and the subagent that made it, from the update's own `_meta`. */
 /**
- * Who made the call: a marked subagent names its launching call as the parent; a subagent session
- * (`made`, the session the update came on) has none, the call is simply its.
+ * The tool call it runs under and the subagent that made it, from the update's own `_meta`: a
+ * marked subagent names its launching call as the parent; a subagent session (`made`, the session
+ * the update came on) has none, the call is simply its.
  */
 function lineageOf(
   prior: ToolItem,
@@ -209,9 +198,7 @@ function appendBody(prior: readonly ToolBody[], next: ToolBody): ToolBody[] {
   if (last && 'markdown' in last && 'markdown' in next) {
     return [...prior.slice(0, -1), { kind: 'text', markdown: last.markdown + next.markdown }]
   }
-  const known =
-    'terminal' in next &&
-    prior.some((entry) => 'terminal' in entry && entry.terminal === next.terminal)
+  const known = 'terminal' in next && terminalIn(prior, next.terminal) !== undefined
   return known ? [...prior] : [...prior, next]
 }
 

@@ -73,8 +73,7 @@ export function projectGit(request: Request, root: string) {
   /** The repositories listed again; the one shown kept while it is still there. */
   const list = async (): Promise<readonly string[]> => {
     folders = await request('_ai.localix/git/repositories', { root }).then(
-      // A daemon that answers no list (one older than the call) is a project read at its folder.
-      (answer) => (Array.isArray(answer?.repositories) ? answer.repositories : []),
+      (answer) => answer.repositories,
       () => [],
     )
     if (!folders.includes(at)) {
@@ -84,7 +83,6 @@ export function projectGit(request: Request, root: string) {
     return folders
   }
   return {
-    root,
     /** The state of the repository shown, with the others when there are several. */
     read: async (seq: number): Promise<State | null> => {
       await list()
@@ -107,5 +105,3 @@ export function projectGit(request: Request, root: string) {
     at: (): string => at,
   }
 }
-
-export type ProjectGit = ReturnType<typeof projectGit>

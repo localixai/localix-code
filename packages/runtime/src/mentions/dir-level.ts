@@ -6,8 +6,9 @@
  */
 import type { Crumb, Suggestion } from '@localix-code/contracts'
 
+import { fileRow, folderRow } from './context-rows.ts'
 import { IGNORED_NAMES } from './mention-glob.ts'
-import { basename } from './paths.ts'
+import { basename, trimmed } from './paths.ts'
 import { encodeScope } from './scope.ts'
 
 /** One entry of a folder: its name and whether it is a folder itself. */
@@ -22,8 +23,6 @@ const IGNORED: ReadonlySet<string> = new Set(IGNORED_NAMES)
 const separatorOf = (path: string): string =>
   path.includes('\\') && !path.includes('/') ? '\\' : '/'
 
-const trimmed = (path: string): string => (path.length > 1 ? path.replace(/[\\/]+$/, '') : path)
-
 /** `name` inside the folder `path`. */
 export const joinPath = (path: string, name: string): string => {
   const base = trimmed(path)
@@ -33,31 +32,18 @@ export const joinPath = (path: string, name: string): string => {
 const byName = (a: DirEntry, b: DirEntry): number =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
 
+/** An entry of the folder listed: nothing beside its name, which is shown whole (one may hold a
+ *  `\`, which `basename` would cut at). */
+const listed = (row: Suggestion, name: string): Suggestion => ({ ...row, label: name })
+
 /** A folder's entries as rows: folders first (each attaches and leads in), then files, by name. */
 export function dirRows(path: string, entries: readonly DirEntry[]): readonly Suggestion[] {
   const kept = entries.filter((entry) => !IGNORED.has(entry.name))
   const folders = kept.filter((entry) => entry.folder).toSorted(byName)
   const files = kept.filter((entry) => !entry.folder).toSorted(byName)
   return [
-    ...folders.map((entry): Suggestion => {
-      const full = joinPath(path, entry.name)
-      return {
-        ref: { kind: 'folder', path: full },
-        scope: encodeScope({ level: 'dir', path: full }),
-        label: entry.name,
-        detail: '',
-        group: 'folders',
-        icon: 'folder',
-      }
-    }),
-    ...files.map((entry): Suggestion => ({
-      ref: { kind: 'file', path: joinPath(path, entry.name), lines: null },
-      scope: null,
-      label: entry.name,
-      detail: '',
-      group: 'files',
-      icon: 'file',
-    })),
+    ...folders.map(({ name }) => listed(folderRow(joinPath(path, name), ''), name)),
+    ...files.map(({ name }) => listed(fileRow(joinPath(path, name), '', 'files'), name)),
   ]
 }
 

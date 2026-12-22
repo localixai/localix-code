@@ -4,6 +4,7 @@
  * body read into events, and what the next record carries (control frames first, then every
  * interactive channel's data before a bulk one's, one frame each in turn). Pure: no platform.
  */
+import { joined } from '../protocol/bytes.ts'
 import { type ByKind, byKind } from './by-kind.ts'
 import { DATA_MOST, type Frame, HEADER, ProtocolError, readFrame, writeFrame } from './frame.ts'
 
@@ -167,14 +168,7 @@ export class Session {
         size += this.sendSome(id, RECORD_BODY - size, parts)
       }
     }
-    if (parts.length === 0) return null
-    const out = new Uint8Array(size)
-    let at = 0
-    for (const part of parts) {
-      out.set(part, at)
-      at += part.length
-    }
-    return out
+    return parts.length === 0 ? null : joined(parts)
   }
 
   private sendSome(id: number, room: number, parts: Uint8Array[]): number {

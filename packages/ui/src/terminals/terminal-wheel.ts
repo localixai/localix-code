@@ -3,7 +3,7 @@
  * in lines or pages), added up into whole rows of the screen's font with the rest kept for the next
  * turn, so a trackpad's small moves still move; a burst held to a few dozen rows. On a full-screen
  * program's own screen that does not take the mouse (less, top, man) it is arrow keys, as a
- * desktop terminal sends there and a finger's drag does (`terminal-pad.ts`); anywhere else a
+ * desktop terminal sends there and a finger's drag does (`terminal-touch.ts`); anywhere else a
  * `wheel` key over the cell under the pointer, which the daemon gives to a program that takes the
  * mouse (an agent's screen, an editor) or turns into moving this view through the history. A pinch
  * (the wheel with Ctrl) is left to the page.
@@ -12,16 +12,11 @@ import type { TerminalKey } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useEffect, useRef } from 'react'
 
-import { pressed } from '../controls/terminal-keys.ts'
-import type { ScrollBounds } from './terminal-pad.ts'
-import { CELL, scrollClamped } from './terminal-pad.ts'
-
-export { scrollClamped } from './terminal-pad.ts'
+import { CELL } from './terminal-pad.ts'
+import { arrowKeys, scrollClamped, type ScrollBounds } from './terminal-scroll-math.ts'
 
 /** The most rows one turn moves: a flung wheel moves fast, never a flood of reports. */
 const MOST_ROWS = 40
-/** The most arrows one turn sends a full-screen program, as a finger's drag. */
-const MOST_ARROWS = 10
 
 /** What the screen shows: a full-screen program's own, and whether its program takes the mouse. */
 export interface WheelScreen {
@@ -70,8 +65,7 @@ export function wheelKeys(
   screen: WheelScreen,
 ): readonly TerminalKey[] {
   if (!screen.alternate || screen.mouse) return [{ type: 'wheel', by: rows, x: at.x, y: at.y }]
-  const arrow = pressed(rows < 0 ? 'ArrowUp' : 'ArrowDown')
-  return Array.from({ length: Math.min(MOST_ARROWS, Math.abs(rows)) }, () => arrow)
+  return arrowKeys(rows)
 }
 
 /** What the wheel needs of a terminal: its place, its font, its size in cells, its screen, and
@@ -82,8 +76,8 @@ export interface WheelOf {
   readonly size: { readonly cols: number; readonly rows: number }
   readonly screen: WheelScreen
   readonly type: ((keys: readonly TerminalKey[]) => void) | null
-  readonly scroll?: ((rows: number) => void) | null
-  readonly bounds?: ScrollBounds
+  readonly scroll: (rows: number) => void
+  readonly bounds: ScrollBounds
 }
 
 /** Sends the wheel turned over `place` to the terminal, coalesced to one flush per animation frame
@@ -125,7 +119,7 @@ export function useTerminalWheel({
       left = step.left
       if (step.rows === 0) return
       const plainHistory = !shows.alternate && !shows.mouse
-      if (plainHistory && move) {
+      if (plainHistory) {
         if (scrollClamped(step.rows, at)) {
           left = 0
           return
@@ -139,8 +133,8 @@ export function useTerminalWheel({
       send(wheelKeys(step.rows, cell, shows))
     }
     const turn = (event: WheelEvent) => {
-      const { font: now, size: cells, screen: shows, type: send, scroll: move } = latest.current
-      const canScroll = (!shows.alternate && !shows.mouse && Boolean(move)) || send !== null
+      const { font: now, size: cells, screen: shows, type: send } = latest.current
+      const canScroll = (!shows.alternate && !shows.mouse) || send !== null
       if (!canScroll || event.ctrlKey) return
       // Ignore horizontal-dominant trackpad swipes so diagonal motion doesn't jitter vertically.
       if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY) * 2) return

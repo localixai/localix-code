@@ -12,7 +12,7 @@ import type { Log } from './log.ts'
 import { Conflict, NO_HEAD } from './log.ts'
 import type { Page } from './page.ts'
 
-export class BadPage extends Error {
+class BadPage extends Error {
   constructor(detail: string) {
     super(`bad_page: ${detail}`)
   }

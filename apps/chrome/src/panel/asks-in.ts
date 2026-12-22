@@ -7,8 +7,8 @@ import type { DraftPart } from '@localix-code/contracts'
 
 import { askKey, isAsk } from '../asks.ts'
 
-/** Hands each ask for `tab` to `insert` as it comes; the returned function stops it. */
-export function takeAsks(tab: number, insert: (parts: readonly DraftPart[]) => void): () => void {
+/** Hands each ask for `tab` to `insert` as it comes. */
+export function takeAsks(tab: number, insert: (parts: readonly DraftPart[]) => void): void {
   const key = askKey(tab)
   const take = (value: unknown): void => {
     if (!isAsk(value)) return
@@ -19,9 +19,7 @@ export function takeAsks(tab: number, insert: (parts: readonly DraftPart[]) => v
     (kept) => take(kept[key]),
     () => undefined,
   )
-  const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string): void => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'session') take(changes[key]?.newValue)
-  }
-  chrome.storage.onChanged.addListener(changed)
-  return () => chrome.storage.onChanged.removeListener(changed)
+  })
 }

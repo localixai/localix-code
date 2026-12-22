@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test'
 import type { AccountDeviceView } from '@localix-code/contracts'
 
 import type { MachineEntry } from '../src/machines/machine-list.ts'
-import { machineRows, matching } from '../src/machines/machine-rows.ts'
+import { isOwn, machineRows, matching } from '../src/machines/machine-rows.ts'
 
 const entry = (id: string, name: string): MachineEntry => ({ id, name, detail: '', way: 'relay' })
 const device = (id: string, name: string, platform: string, here = false): AccountDeviceView => ({
@@ -48,4 +48,12 @@ test('a query keeps the machines whose name holds every word, any case or accent
   expect(matching(rows, 'BOX').map((row) => row.name)).toEqual(['Build box'])
   expect(matching(rows, 'okak pro').map((row) => row.name)).toEqual(["okak's MacBook Pro"])
   expect(matching(rows, '  ')).toHaveLength(3)
+})
+
+test('a machine this device runs is told from one it reaches from afar, or cannot reach', () => {
+  const ways = (['this', 'phone', 'local', 'direct', 'relay'] as const).map(
+    (way): MachineEntry => ({ id: way, name: way, detail: '', way }),
+  )
+  const rows = machineRows(ways, [device('v', 'VPS', 'linux')], 'this', 0)
+  expect(rows.filter(isOwn).map((row) => row.id)).toEqual(['this', 'phone', 'local'])
 })

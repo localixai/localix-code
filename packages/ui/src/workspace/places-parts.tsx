@@ -5,10 +5,8 @@
  */
 import type { ReactNode } from 'react'
 
-import { IconButton } from '../controls/button.tsx'
-import { Icon } from '../icons/icon.tsx'
-import type { IconName } from '../lib/icon-names.ts'
 import { SearchField } from '../controls/fields.tsx'
+import { matchesQuery } from '../lib/paths.ts'
 
 /** The rows a group shows before it says how many more there are. */
 export const PLACES_SHOWN = 30
@@ -21,14 +19,7 @@ export function placesFound<T>(
   words: (row: T) => string,
   shown = PLACES_SHOWN,
 ): { readonly rows: readonly T[]; readonly total: number } {
-  const asked = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const found =
-    asked.length === 0
-      ? rows
-      : rows.filter((row) => {
-          const text = words(row).toLowerCase()
-          return asked.every((word) => text.includes(word))
-        })
+  const found = rows.filter((row) => matchesQuery(query, words(row)))
   return { rows: found.slice(0, shown), total: found.length }
 }
 
@@ -42,39 +33,22 @@ function Words(props: { readonly label: string; readonly detail?: string | undef
   )
 }
 
-/** One row: its words, optional trailing value/check/chevron, and an optional visible sibling
- *  action button (e.g. Manage on a computer row). `faint` dims unreachable items. */
+/** One row: its words, marked where it is the one in use. */
 export function PlaceRow(props: {
   readonly label: string
   readonly detail?: string | undefined
-  readonly value?: string | undefined
   readonly current?: boolean
-  readonly trailing?: 'chevron'
-  readonly faint?: boolean
   readonly run: () => void
-  readonly act?: { readonly label: string; readonly icon: IconName; readonly run: () => void }
 }) {
-  const row = (
+  return (
     <button
       type="button"
       className="lx-places-row"
       aria-current={props.current ? 'true' : undefined}
-      data-faint={props.faint ? '' : undefined}
       onClick={props.run}
     >
       <Words label={props.label} detail={props.detail} />
-      {props.value ? <span className="lx-places-value">{props.value}</span> : null}
-      {props.trailing === 'chevron' ? (
-        <Icon name="chevron-right" size={16} className="lx-places-end" />
-      ) : null}
     </button>
-  )
-  if (!props.act) return row
-  return (
-    <div className="lx-places-item">
-      {row}
-      <IconButton icon={props.act.icon} label={props.act.label} onClick={props.act.run} />
-    </div>
   )
 }
 
@@ -88,15 +62,11 @@ export function PlacesMore(props: { readonly shown: number; readonly total: numb
   )
 }
 
-/** A group of rows under its name; `bare` where the page's own name already says it. */
-export function PlacesGroup(props: {
-  readonly name: string
-  readonly bare?: boolean
-  readonly children: ReactNode
-}) {
+/** A group of rows under its name. */
+export function PlacesGroup(props: { readonly name: string; readonly children: ReactNode }) {
   return (
     <section className="lx-places-group" aria-label={props.name}>
-      {props.bare ? null : <h3 className="lx-places-group-name">{props.name}</h3>}
+      <h3 className="lx-places-group-name">{props.name}</h3>
       <div className="lx-places-rows">{props.children}</div>
     </section>
   )

@@ -78,10 +78,6 @@
 }
 
 /* ─── A code block's actions, and code in the theme's syntax hues ─── */
-.lx-markdown.flowdown {
-  --fd-code-comment: var(--lx-code-comment);
-}
-
 .lx-markdown.flowdown :is(.hljs-literal, .hljs-symbol) {
   color: var(--lx-code-literal);
 }

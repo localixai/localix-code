@@ -14,12 +14,11 @@ import {
   flingStep,
   initialTerminalBox,
   isSizeMismatch,
-  scrollClamped,
   type ScrollBounds,
 } from './terminal-scroll-math.ts'
 import { usePadTouch } from './terminal-touch.ts'
 
-export { flingStep, initialTerminalBox, isSizeMismatch, scrollClamped, type ScrollBounds }
+export { flingStep, initialTerminalBox, isSizeMismatch }
 
 /** The font's size in px: its least, its most, desktop default, and touch default. */
 export const FONT = { least: 9, most: 22, first: 13, touch: 14 } as const
@@ -36,7 +35,7 @@ const FIT_SLOP_PX = 2
 const cellsOf = (cells: number) => Math.min(1000, Math.max(1, Math.floor(cells)))
 
 /** The cells a place of `width` by `height` px holds at `font`: never less than one each way. */
-export function fit(width: number, height: number, font: number): { cols: number; rows: number } {
+function fit(width: number, height: number, font: number): { cols: number; rows: number } {
   return { cols: cellsOf(width / (font * WIDE)), rows: cellsOf(height / (font * TALL)) }
 }
 
@@ -87,7 +86,7 @@ export interface PadOptions {
   /** A full-screen program's own screen, with no history to move through. */
   readonly alternate: boolean
   /** History bounds for stopping inertial fling cleanly at top/bottom. */
-  readonly bounds?: ScrollBounds
+  readonly bounds: ScrollBounds
 }
 
 /** Measures the unscaled target cell size (`10ch` × `1.3em`) from `.lx-term-font-measure` on the

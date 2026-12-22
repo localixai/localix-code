@@ -6,6 +6,7 @@
  * Session storage lives in memory and is gone when Chrome quits.
  */
 import type { DraftPart } from '@localix-code/contracts'
+import { isRecord } from '@localix-code/contracts'
 
 /** The menu's items, by id. */
 export const MENU = { selection: 'ask-selection', page: 'ask-page' } as const
@@ -16,8 +17,6 @@ const MAX_QUOTE = 20_000
 /** What waits for the panel of one tab. */
 export interface Ask {
   readonly parts: readonly DraftPart[]
-  /** When it was asked, so the panel takes each ask once. */
-  readonly at: number
 }
 
 export const askKey = (tab: number): string => `ask:${tab}`
@@ -35,8 +34,5 @@ export function askParts(item: string | number, selection: string): DraftPart[] 
   return [{ kind: 'text', text: `${quoted}\n\n` }]
 }
 
-export function isAsk(value: unknown): value is Ask {
-  if (typeof value !== 'object' || value === null) return false
-  const { parts, at } = value as Record<string, unknown>
-  return Array.isArray(parts) && typeof at === 'number'
-}
+export const isAsk = (value: unknown): value is Ask =>
+  isRecord(value) && Array.isArray(value['parts'])

@@ -167,19 +167,22 @@ for (const [kind, [url, selector]] of Object.entries(LEADING))
     expect(held.fills).toEqual([CLEAR, CLEAR])
   })
 
-test('a settings row held by a mouse is one shape, not a box in a box', async ({ page }) => {
-  await open(
+for (const held of [false, true])
+  test(`a settings row ${held ? 'held' : 'pointed at'} by a mouse is one shape, not a box in a box`, async ({
     page,
-    1024,
-    '/?window=this-on&appearance=dark&press=Settings&press=Computers&press=StudioIn%20use',
-  )
-  const row = page.locator('.lx-settings-rows > button.lx-setting').first()
-  await row.hover()
-  await page.mouse.down()
-  const [box, ground] = await row.evaluate((node) => [
-    getComputedStyle(node).backgroundColor,
-    getComputedStyle(node, '::before').backgroundColor,
-  ])
-  expect(box).toBe(CLEAR)
-  expect(ground).not.toBe(CLEAR)
-})
+  }) => {
+    await open(
+      page,
+      1024,
+      '/?window=this-on&appearance=dark&press=Settings&press=Computers&press=StudioIn%20use',
+    )
+    const row = page.locator('.lx-settings-rows > button.lx-setting').first()
+    await row.hover()
+    if (held) await page.mouse.down()
+    const [box, ground] = await row.evaluate((node) => [
+      getComputedStyle(node).backgroundColor,
+      getComputedStyle(node, '::before').backgroundColor,
+    ])
+    expect(box).toBe(CLEAR)
+    expect(ground).not.toBe(CLEAR)
+  })

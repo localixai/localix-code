@@ -10,6 +10,7 @@ import { HostProvider, WebPagesContext, createPageStore, pageWorkBegins } from '
 import { PageHead, SheetHeadRow, WebDoc } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
+import { drawn } from './frame.tsx'
 import { SITE } from './page-site.ts'
 
 const AT = 'http://localhost:5173/settings/profile'
@@ -138,12 +139,10 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
             epoch: EPOCH,
           })
         : new Promise(() => undefined),
+    unpick: () => undefined,
     live: () => [...opened],
   }
 }
-
-const drawn = (): Promise<void> =>
-  new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
 
 const named = (name: string): HTMLElement | undefined =>
   Array.from(

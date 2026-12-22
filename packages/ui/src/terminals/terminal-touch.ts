@@ -7,10 +7,10 @@ import type { TerminalKey } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useEffect } from 'react'
 
-import { pressed } from '../controls/terminal-keys.ts'
 import type { Sample } from '../lib/fling.ts'
 import { track, velocity } from '../lib/fling.ts'
 import {
+  arrowKeys,
   FLING_MIN_START,
   FLING_STOP,
   flingStep,
@@ -18,8 +18,6 @@ import {
   type ScrollBounds,
 } from './terminal-scroll-math.ts'
 
-/** The most arrows one drag sends at once on alternate-screen programs. */
-const MOST_ARROWS = 10
 /** Finger travel (px) before a touch locks into scroll drag, keeping long-press selection intact. */
 const DRAG_THRESHOLD = 8
 
@@ -29,7 +27,7 @@ interface TouchPad {
   readonly alternate: boolean
   readonly scroll: (rows: number) => void
   readonly type: (keys: readonly TerminalKey[]) => void
-  readonly bounds: ScrollBounds | undefined
+  readonly bounds: ScrollBounds
 }
 
 interface DragState {
@@ -47,14 +45,13 @@ const spread = (touches: TouchList) => {
 /** Sends whole rows scrolled by a finger drag (`rows > 0` means finger dragged down = scroll up). */
 function emitTouchRows(rows: number, now: TouchPad): boolean {
   if (rows === 0) return true
-  if (!now.alternate) {
-    const by = -rows
-    if (scrollClamped(by, now.bounds)) return false
-    now.scroll(by)
+  const by = -rows
+  if (now.alternate) {
+    now.type(arrowKeys(by))
     return true
   }
-  const arrow = pressed(rows > 0 ? 'ArrowUp' : 'ArrowDown')
-  now.type(Array.from({ length: Math.min(MOST_ARROWS, Math.abs(rows)) }, () => arrow))
+  if (scrollClamped(by, now.bounds)) return false
+  now.scroll(by)
   return true
 }
 

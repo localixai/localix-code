@@ -8,15 +8,15 @@
 //! told lost, since it may have done its work.
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const SHIM: &str = include_str!("scripts/hands-shim.js");
 const CALL: &str = include_str!("scripts/hands-call.js");
 
 /// The probe's calls the app makes: the agent's hands' reads, an act on a ref, keys, a scroll, a
 /// look for a text, a wait for one, where an element sits, and the person's selection a message's
-/// page chip carries. `settled`, the probe's way to run a caller's script, is never one of them.
-pub(crate) const CALLS: [&str; 12] = [
+/// page chip carries. None of them runs a script of the agent's.
+pub(crate) const CALLS: [&str; 11] = [
     "snapshot",
     "act",
     "settle",
@@ -27,9 +27,38 @@ pub(crate) const CALLS: [&str; 12] = [
     "locate",
     "wait",
     "ready",
-    "epoch",
     "selection",
 ];
+
+/// The calls that act in the page: what it asks its server for from there on is theirs.
+pub(crate) const ACTS: [&str; 2] = ["act", "keys"];
+
+/// The one call the shell answers itself, no probe: whether what the last act had the page ask its
+/// own site for has come (`Answers`), told once it has or was waited for long enough
+/// (`crate::pages::requests`).
+pub(crate) const ANSWERS: &str = "answers";
+
+/// What `ANSWERS` comes to, as `apps/web/src/host/hands/mac-page.ts` reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Answers {
+    /// The act asked for nothing that is still out.
+    None,
+    /// The answers came, or did not in time.
+    Came,
+    /// The page went on to another document meanwhile.
+    Gone,
+}
+
+impl From<Answers> for Outcome {
+    fn from(answers: Answers) -> Self {
+        let word = match answers {
+            Answers::None => "none",
+            Answers::Came => "came",
+            Answers::Gone => "gone",
+        };
+        Self::Reply(json!({ "ok": word }))
+    }
+}
 
 /// The probe's one way in, on its world's `window` (probe/evaluate.ts).
 const ENTRY: &str = "__dloop_call";
@@ -72,26 +101,26 @@ pub(crate) fn called_of(answer: &str) -> Option<Called> {
     }
 }
 
-/// The script of call `name` with `args` under `ask`, its reply carrying back `word`; refused
-/// when `name` is no call of the hands.
-pub(crate) fn call_script(
-    ask: u64,
-    word: &str,
-    name: &str,
-    args: &Value,
-) -> Result<String, String> {
-    if !CALLS.contains(&name) {
-        return Err(format!("`{name}` is no call the page's hands make"));
+/// Whether `name` is a call of the hands, or why it is refused.
+pub(crate) fn allowed(name: &str) -> Result<(), String> {
+    if CALLS.contains(&name) {
+        return Ok(());
     }
+    Err(format!("`{name}` is no call the page's hands make"))
+}
+
+/// The script of call `name` (one of `CALLS`) with `args` under `ask`, its reply carrying back
+/// `word`.
+pub(crate) fn call_script(ask: u64, word: &str, name: &str, args: &Value) -> String {
     let quoted = |text: &str| Value::String(text.to_owned()).to_string();
-    Ok(format!(
+    format!(
         "{CALL}({}, {}, {}, {}, {}, {args})",
         quoted(ENTRY),
         quoted(KEY),
         quoted(&ask.to_string()),
         quoted(word),
         quoted(name),
-    ))
+    )
 }
 
 /// The script that puts the shim, then the probe, into a document; it answers `installed`.
@@ -108,9 +137,9 @@ pub(crate) struct Reply {
 }
 
 /// A post of the shim's (`{"kind":"hands","body"}`, the body the probe's sealed message: a token
-/// line, then JSON) read as a reply; none for any other post, a message of the probe's that
-/// answers no call (a comment, a popup's close), or a post past `MOST_REPLY`, which is never
-/// parsed: its call ends at the bound the app's side gives it.
+/// line, then JSON) read as a reply; none for any other post, a message that answers no call, or a
+/// post past `MOST_REPLY`, which is never parsed: its call ends at the bound the app's side gives
+/// it.
 pub(crate) fn reply_of(posted: &str) -> Option<Reply> {
     if posted.len() > MOST_REPLY {
         return None;

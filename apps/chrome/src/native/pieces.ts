@@ -6,6 +6,7 @@
  * its host and a line may be far longer, so a line goes as pieces of at most `PIECE_BYTES` of
  * UTF-8, cut on a character's edge, the last with `more: false`. No I/O here: `port.ts` carries them.
  */
+import { isRecord } from '@localix-code/contracts'
 
 /** The most text one piece holds, as localixd cuts them: escaped six times over it fits 1 MiB. */
 const PIECE_BYTES = 128 * 1024
@@ -32,19 +33,14 @@ const encoder = new TextEncoder()
 /** `line` as pieces of at most `most` bytes each (never below 4, the longest character). */
 export function piecesOf(line: string, most: number = PIECE_BYTES): readonly Piece[] {
   const pieces: Piece[] = []
-  let text = ''
-  let size = 0
-  for (const character of line) {
-    const width = encoder.encode(character).length
-    if (size + width > most) {
-      pieces.push({ text, more: true })
-      text = ''
-      size = 0
-    }
-    text += character
-    size += width
-  }
-  pieces.push({ text, more: false })
+  const room = new Uint8Array(most)
+  let at = 0
+  do {
+    // `encodeInto` stops before a character with no room left; none is shorter than a byte.
+    const { read } = encoder.encodeInto(line.slice(at, at + most), room)
+    pieces.push({ text: line.slice(at, at + read), more: at + read < line.length })
+    at += read
+  } while (at < line.length)
   return pieces
 }
 
@@ -66,9 +62,6 @@ export function joiner(most: number = LINE_BYTES): (piece: Piece) => string | nu
     return line
   }
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** A piece, or null when the message is none: no other key, a string and a boolean. */
 export function readPiece(message: unknown): Piece | null {

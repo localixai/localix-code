@@ -1,6 +1,6 @@
 /**
  * The `links` answer: each path a page found in the transcript, tried against the session's
- * folder and the workspace folders (`parse-link.ts`), asked of localixd through a bounded cache of
+ * folder and the workspace folders (`link-candidates.ts`), asked of localixd through a bounded cache of
  * what each absolute path is; a bare file name with no match there is looked up by name in the
  * workspace folders (one match is a hit). The cache keeps misses too, and drops what is under a
  * folder localixd says changed. Every candidate gets a hit, a miss with a null path included.

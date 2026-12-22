@@ -4,12 +4,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { PaletteSources } from '../src/palette/palette-entries.ts'
-import {
-  fileEntries,
-  paletteCounts,
-  paletteSections,
-  syncEntries,
-} from '../src/palette/palette-entries.ts'
+import { fileEntries, paletteList, syncEntries } from '../src/palette/palette-entries.ts'
 
 const none = () => undefined
 const sources: PaletteSources = {
@@ -34,12 +29,12 @@ const sources: PaletteSources = {
   openFile: none,
 }
 const all = syncEntries(sources)
-const titles = (laid: ReturnType<typeof paletteSections>) =>
-  laid.map((section) => [section.title, section.entries.map((entry) => entry.title)])
+const titles = ({ sections }: ReturnType<typeof paletteList>) =>
+  sections.map((section) => [section.title, section.entries.map((entry) => entry.title)])
 
 describe('the palette', () => {
   test('before anything is typed: the newest chats, then the commands to start with', () => {
-    expect(titles(paletteSections(all, [], '', 'All'))).toEqual([
+    expect(titles(paletteList(all, [], '', 'All'))).toEqual([
       ['Sessions', ['Cart fix 6', 'Cart fix 5', 'Cart fix 4', 'Cart fix 3', 'Cart fix 2']],
       ['Start', ['New Chat', 'New Terminal', 'Show Files']],
     ])
@@ -62,7 +57,7 @@ describe('the palette', () => {
       { path: 'src/cart.ts', folder: false },
       { path: 'src', folder: true },
     ])
-    expect(titles(paletteSections(all, files, 'cart', 'All'))).toEqual([
+    expect(titles(paletteList(all, files, 'cart', 'All'))).toEqual([
       ['Top Hit', ['Cart fix 6']],
       ['Sessions', ['Cart fix 5', 'Cart fix 4', 'Cart fix 3', 'Cart fix 2']],
       ['Files', ['cart.ts']],
@@ -75,7 +70,7 @@ describe('the palette', () => {
   })
 
   test('a scope before typing lists its own', () => {
-    expect(titles(paletteSections(all, [], '', 'Commands'))).toEqual([
+    expect(titles(paletteList(all, [], '', 'Commands'))).toEqual([
       ['Commands', ['New Chat', 'New Terminal', 'Show Files']],
     ])
   })
@@ -84,7 +79,7 @@ describe('the palette', () => {
 describe('the scopes while something is typed', () => {
   test('each counts what answers in it, and All counts every one', () => {
     const files = fileEntries(sources, [{ path: 'src/cart.ts', folder: false }])
-    expect(paletteCounts(all, files, 'cart')).toEqual({
+    expect(paletteList(all, files, 'cart', 'All').counts).toEqual({
       All: 7,
       Sessions: 6,
       Files: 1,
@@ -94,6 +89,6 @@ describe('the scopes while something is typed', () => {
   })
 
   test('nothing typed counts nothing', () => {
-    expect(paletteCounts(all, [], '  ')).toBeNull()
+    expect(paletteList(all, [], '  ', 'All').counts).toBeNull()
   })
 })

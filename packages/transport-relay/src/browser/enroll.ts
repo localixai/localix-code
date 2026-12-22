@@ -13,11 +13,11 @@
 import type { Crypto } from '../crypto/port.ts'
 import { Conflict } from '../trust/log.ts'
 import type { Log } from '../trust/log.ts'
-import type { Enrolled } from '../core/device.ts'
-import type { Frame } from '../trust/frames.ts'
+import type { Frame, Reason } from '../trust/frames.ts'
 import { readFrame, writeFrame } from '../trust/frames.ts'
 import type { Accepted, Out } from '../trust/newcomer.ts'
 import { Newcomer, WHOLE_MS } from '../trust/newcomer.ts'
+import { holdsKeys } from '../trust/state.ts'
 import { syncLog } from './log-sync.ts'
 import type { Frames, Heard, Reach } from './relay.ts'
 import { admitted } from './admit.ts'
@@ -28,6 +28,10 @@ import { deviceKeys } from './store.ts'
 
 /** What a device is, as the account's log records it (the relay's `PLATFORMS`). */
 export type DevicePlatform = 'macos' | 'linux' | 'windows' | 'ios' | 'android' | 'browser'
+
+/** How an enrolment ended: joined, ended by a reason of the protocol, or the log not holding
+ *  the page after `done`, or the socket closed with no word. */
+export type Enrolled = 'joined' | Reason | 'not_in_log' | 'closed'
 
 export interface EnrollAsk {
   readonly reach: Reach
@@ -50,11 +54,6 @@ export interface EnrollAsk {
   /** Where the request is kept while under way: the page's IndexedDB unless given. */
   readonly requests?: Requests
 }
-
-const holds = (log: Log, sign: Uint8Array, noise: Uint8Array) =>
-  [...(log.state?.devices.values() ?? [])].some(
-    ({ record }) => record.sign.join() === sign.join() && record.noise.join() === noise.join(),
-  )
 
 /** The clock's word: the newcomer's due moment passed before a frame came. */
 const DUE = Symbol('due')
@@ -122,7 +121,6 @@ const CARRY: {
     return null
   },
   joined: () => 'joined',
-  impostor: () => null,
   ended: (out, to) => {
     if (out.retryAfterMs !== undefined) to.retryAt(out.retryAfterMs)
     return out.reason
@@ -139,17 +137,6 @@ async function carry(outs: readonly Out[], to: Carry): Promise<Enrolled | null> 
     if (ended !== null) return ended
   }
   return null
-}
-
-/** Whether an out settles the enrolment. */
-const SETTLES: Readonly<Record<Out['kind'], boolean>> = {
-  send: false,
-  keep: false,
-  until: false,
-  show: false,
-  joined: true,
-  impostor: false,
-  ended: true,
 }
 
 /** One frame or due moment heard: the outs it gives, and the log as now checked. */
@@ -169,8 +156,8 @@ async function step(
   if (read.frame.step !== 'done') return { outs, log: at.log }
   // The machine wrote the entry before it said `done`: one read of the log settles it.
   const log = await syncLog(crypto, ask.reach, ask.scope)
-  const all = [...outs, ...(log.state ? newcomer.logGrew(log.state) : [])]
-  return all.some((out) => SETTLES[out.kind]) ? { outs: all, log } : 'not_in_log'
+  const joined = log.state ? newcomer.logGrew(log.state) : []
+  return joined.length > 0 ? { outs: joined, log } : 'not_in_log'
 }
 
 /**
@@ -179,8 +166,7 @@ async function step(
  */
 async function closedEarly(crypto: Crypto, ask: EnrollAsk, newcomer: Newcomer): Promise<Enrolled> {
   const log = await syncLog(crypto, ask.reach, ask.scope)
-  const joined = log.state ? newcomer.logGrew(log.state).some((out) => SETTLES[out.kind]) : false
-  return joined ? 'joined' : 'closed'
+  return log.state && newcomer.logGrew(log.state).length > 0 ? 'joined' : 'closed'
 }
 
 /**
@@ -209,7 +195,7 @@ async function enrollAlone(crypto: Crypto, ask: EnrollAsk): Promise<Enrolled> {
   const log = await syncLog(crypto, ask.reach, ask.scope)
   if (!log.state) throw new Conflict('shorter')
   const requests = ask.requests ?? keptRequests
-  if (holds(log, keys.signing.public, keys.agreement.public)) {
+  if (holdsKeys(log.state, keys.signing.public, keys.agreement.public)) {
     await requests.forget(ask.scope)
     return 'joined'
   }

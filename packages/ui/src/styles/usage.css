@@ -232,10 +232,6 @@
   opacity: 0.25;
 }
 
-.lx-usage .lx-ring-fill {
-  stroke-linecap: round;
-}
-
 .lx-usage-button[data-level='warning'] {
   color: var(--lx-warning);
 }
@@ -246,8 +242,6 @@
 
 /* ─── Over the composer: what needs the person (dock/alerts.ts) ─── */
 /* Over the composer, its ends on the composer's row's: the clock on "+", × on Send. */
-/* It lies over the chat's foot, just above the dock, and takes no room of its own: appearing or
-   hidden with ×, it moves nothing. Its ground hides what scrolls under it, fading in at its top. */
 .lx-quota-warning {
   /* In the dock's own column, over the composer: the conversation's scroll ends at the dock's top,
      and nothing it holds runs under these words (on glass there is no ground to hide it). */

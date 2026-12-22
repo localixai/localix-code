@@ -38,7 +38,6 @@ export function dayGroup(at: number, now: number): DayGroup {
 }
 
 export interface DayBucket<T> {
-  readonly group: DayGroup
   readonly label: string
   readonly rows: readonly T[]
 }
@@ -61,7 +60,7 @@ export function groupByDay<T>(
   }
   return DAY_GROUPS.flatMap((group) => {
     const bucket = buckets.get(group)
-    return bucket ? [{ group, label: DAY_GROUP_LABELS[group], rows: bucket }] : []
+    return bucket ? [{ label: DAY_GROUP_LABELS[group], rows: bucket }] : []
   })
 }
 

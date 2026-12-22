@@ -11,20 +11,13 @@ import { factsOf } from '../home/machine-section.tsx'
 import { machineFacts } from './machine-facts.ts'
 import type { MachineEntry } from './machine-list.ts'
 
-/** The machine's line on its page's About row: its system, as short as it reads. */
-export function systemSaid(state: ViewState, entry: MachineEntry): string {
-  const facts = new Map(machineFacts(state, entry, Date.now()))
-  return facts.get('System') ?? ''
-}
-
 export function MachineAbout(props: {
   readonly state: ViewState
   readonly entry: MachineEntry
   readonly back: () => void
 }) {
   const { state, entry } = props
-  // The agents have a page of their own; the rest of the machine's facts read here.
-  const facts = machineFacts(state, entry, Date.now()).filter(([name]) => name !== 'Agents')
+  const facts = machineFacts(state, entry, Date.now())
   return (
     <Page title="About This Computer" back={props.back}>
       <Group>

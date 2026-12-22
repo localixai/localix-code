@@ -8,8 +8,8 @@
  * offered as the prompt's context. Every new chat starts in a folder of its own under the chats'
  * folder localixd named (`chat-folder.ts`), the one place the browser may reach. The agent gets
  * hands in the browser: the `window` tool on the panel's tab and the tabs it opens (`hands/`),
- * served by this page to the agent through localixd (`agent-tools.ts`), held as long as its turn
- * lasts (`turn-hands.ts`). A selection the person
+ * served by this page to the agent through localixd (`agent-tools.ts`), the files each chat's own
+ * (`chat-hands.ts`), held as long as its turn lasts (`turn-hands.ts`). A selection the person
  * asked about from the page's right-click menu comes into the draft quoted (`asks-in.ts`).
  */
 // A stylesheet is imported for its effect: Vite bundles it.
@@ -19,7 +19,7 @@ import '@localix-code/ui/styles.css'
 import '@localix-code/ui/page.css'
 // Tailwind's theme and utilities, in layers under the ui's own sheets.
 // oxlint-disable-next-line import/no-unassigned-import
-import './tailwind.css'
+import '@localix-code/ui/tailwind.css'
 // The browser's light and dark over the ui's tokens: after the ui's sheets, so it wins.
 // oxlint-disable-next-line import/no-unassigned-import
 import './theme.css'
@@ -27,7 +27,7 @@ import './theme.css'
 
 import type { Intent, ViewId } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
-import { consoleLog, createPageClient, givenFiles, pageActions } from '@localix-code/runtime'
+import { consoleLog, createPageClient, pageActions } from '@localix-code/runtime'
 import { ChatCorner, createPageStore, mount } from '@localix-code/ui'
 import type { Transport } from '@localix-ai/localixd-sdk'
 import { createRoot } from 'react-dom/client'
@@ -36,9 +36,10 @@ import pkg from '../../package.json'
 import type { Opened } from '../native/port.ts'
 import { HOST, openNative } from '../native/port.ts'
 import { SetupScreen } from '../setup/setup-screen.tsx'
-import { browserHands, holding } from '../hands/index.ts'
-import { agentTools } from './agent-tools.ts'
+import { holding, sharedHands } from '../hands/index.ts'
+import { panelServer } from './agent-tools.ts'
 import { takeAsks } from './asks-in.ts'
+import { chatHands } from './chat-hands.ts'
 import { chatFolderName, randomTail, withOwnFolders } from './chat-folder.ts'
 import { panelIntents, panelReaders } from './intents.ts'
 import { panelTab, watchTab } from './tab.ts'
@@ -79,14 +80,7 @@ async function chat(first: Opened): Promise<void> {
   })
   const post = store.receive
   let kept: Transport | null = first.transport
-  const served = agentTools(
-    browserHands({
-      panelTab: tab,
-      log: (text) => consoleLog.info(text),
-      // Only what lies in the chats' folder, which is all localixd lets the browser read.
-      files: (paths) => givenFiles(client.request, paths),
-    }),
-  )
+  const { host } = sharedHands({ panelTab: tab, log: (text) => consoleLog.info(text) })
   const client = createPageClient({
     post,
     connect: async () => {
@@ -105,8 +99,19 @@ async function chat(first: Opened): Promise<void> {
     readers: () => panelReaders(consoleLog),
     daemonActions: pageActions(),
     log: consoleLog,
-    // The panel is beside one chat at a time: every chat it serves is given the same hands.
-    mcp: { ...served, tools: () => served.tools },
+    // The panel is beside one chat at a time: the chats it serves share its tabs, not their files.
+    mcp: {
+      server: panelServer(),
+      tools: chatHands({
+        host,
+        request: (...asked) => client.request(...asked),
+        chats: first.hello.chats,
+        folderOf: (called) => {
+          const { open: chats, sessions } = store.snapshot().view
+          return [...Object.values(chats), ...sessions].find(({ id }) => id === called)?.cwd ?? null
+        },
+      }),
+    },
   })
   const act = withOwnFolders({
     chats: first.hello.chats,
@@ -115,6 +120,8 @@ async function chat(first: Opened): Promise<void> {
     name: () => chatFolderName(new Date(), randomTail),
     log: (text) => consoleLog.warn(text),
   })
+  // Cancel on Chrome's bar ends the agent's work in every tab, until the person writes again.
+  holding.cancelEndsAll()
   intents.act = withTurns(holding, act)
   // The browser is let go once the agent's turn ended, and as the panel closes.
   const turns = turnsHeard(holding)

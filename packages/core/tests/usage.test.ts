@@ -113,6 +113,23 @@ describe('plan usage', () => {
   })
 })
 
+/** Usage with two windows equally full, its plan in `state`. */
+const plan = (state: string) => ({
+  usage: [
+    {
+      harness: 'claude-acp',
+      state,
+      windows: [
+        { id: 'five_hour', label: '5-hour', usedPercent: 50 },
+        { id: 'weekly', label: 'Weekly', usedPercent: 50 },
+      ],
+      checkedAt: '2026-11-29T12:00:09Z',
+      ageMs: 0,
+      stale: true,
+    },
+  ],
+})
+
 describe('the status bar', () => {
   test('the status bar shows the fullest window of the open session’s harness, and every plan', () => {
     const driver = opened()
@@ -128,6 +145,18 @@ describe('the status bar', () => {
       },
     })
     expect(status(driver)?.plans.length).toBe(2)
+  })
+
+  test('of windows equally full it shows the first, and none of a plan that is unavailable', () => {
+    const driver = opened()
+    driver.answer('_ai.localix/usage/list', plan('ok'))
+    expect(plain(status(driver)?.limit)).toMatchObject({ state: 'stale', label: '5-hour' })
+    driver.line({
+      jsonrpc: '2.0',
+      method: '_ai.localix/usage/changed',
+      params: plan('unavailable'),
+    })
+    expect(status(driver)?.limit).toBeNull()
   })
 })
 

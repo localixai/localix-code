@@ -7,7 +7,7 @@
 import { consoleLog } from '@localix-code/runtime'
 import type { AppSettings } from '@localix-code/ui'
 
-import type { UpdatesShell } from '../src/host/app-updates.ts'
+import type { ShellCalls } from '../src/host/platform/port.ts'
 import { shellUpdates } from '../src/host/app-updates.ts'
 
 export interface OwnedAppSettings {
@@ -16,7 +16,7 @@ export interface OwnedAppSettings {
 }
 
 export async function appSettings(deps: {
-  readonly shell: UpdatesShell
+  readonly shell: ShellCalls
   readonly browse: (url: string) => Promise<void>
   readonly haptics: boolean
 }): Promise<OwnedAppSettings> {

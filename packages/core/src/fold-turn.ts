@@ -2,9 +2,11 @@
  * A turn's life: `running`, `requires_action` (a question waits: `waiting`, or the session's row
  * says one waits that this device is not sent), `idle` with its stop reason, and the work it keeps
  * running after it (`work.ts`), kept when it goes idle. When a turn ends, streaming items are
- * finished, open questions withdrawn, the cursor kept for the next start, and the next queued
- * prompt sent, unless the person cancelled the turn (other than to send a queued prompt now): then
- * the queue is held until they resume it (S22: only their cancel ends a turn).
+ * finished, the cursor kept for the next start, and the next queued prompt sent, unless the person
+ * cancelled the turn (other than to send a queued prompt now): then the queue is held until they
+ * resume it (S22: only their cancel ends a turn). The turn's end takes no question away: localixd
+ * holds each open, a subagent's working on after the turn among them, until it is answered or
+ * withdrawn (`turn.ts`). Only a cancelled turn's own are answered here, as cancelled.
  */
 import type { KnownStateUpdate } from '@localix-ai/localixd-sdk'
 import { isKnownStateUpdate } from '@localix-ai/localixd-sdk'
@@ -12,7 +14,9 @@ import type { Item, ItemId, SessionId, TurnState } from '@localix-code/contracts
 
 import { errorNotice } from './errors.ts'
 import type { Ctx, Folds } from './fold-types.ts'
+import { cancelTurnAsks } from './ask-answers.ts'
 import { sendNext } from './prompts.ts'
+import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
 import { workOf } from './work.ts'
 import { liveOf, log, meta, put, setLive } from './tx.ts'
@@ -66,13 +70,6 @@ export function movedOn(
   }
 }
 
-/** States of a turn under way: going from one to the other is the same turn, its start kept. */
-export const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
-  idle: false,
-  running: true,
-  waiting: true,
-}
-
 /**
  * The turn as an update says it is. Going on under way keeps its start; an agent saying again that
  * a turn that ended is idle (as one does when its chat is opened again) is no new end, so the time
@@ -80,16 +77,16 @@ export const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
  * ended (no stop reason yet, as a chat's page starts) takes its end from the update.
  */
 function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): void {
-  const now = tx.state.view.open[ctx.session]?.turn
+  const now = turnOf(tx, ctx.session)
   const same = now !== undefined && UNDER_WAY[now.state] && UNDER_WAY[state]
   const ended =
     now !== undefined && !UNDER_WAY[now.state] && now.stopReason !== null && !UNDER_WAY[state]
   const since = same ? (now.since ?? ctx.at) : ended ? now.since : ctx.at
-  meta(tx, ctx.session, { turn: { state, since, stopReason } })
+  setTurn(tx, ctx.session, { state, since, stopReason })
 }
 
-/** Stop reasons after which the queue waits for the person. */
-const HOLDS_QUEUE = ['cancelled']
+/** Stop reasons of a turn cut short: its own questions are cancelled, its queue waits for the person. */
+const CUT_SHORT = ['cancelled']
 
 /** A turn the daemon ended as failed: the agent's reason, as a notice in the chat. */
 function failed(tx: Tx, session: SessionId, update: Obj): void {
@@ -105,16 +102,13 @@ function failed(tx: Tx, session: SessionId, update: Obj): void {
 
 function idle(tx: Tx, ctx: Ctx, update: Obj): void {
   const stopReason = str(update, 'stopReason')
+  const cut = CUT_SHORT.includes(stopReason ?? '')
   finalize(tx, ctx.session, ctx.at)
+  if (cut) cancelTurnAsks(tx, ctx.session)
   turn(tx, ctx, 'idle', stopReason ?? 'end_turn')
   if (stopReason === 'error') failed(tx, ctx.session, update)
-  const asks = Object.fromEntries(
-    Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== ctx.session),
-  ) as typeof tx.state.asks
-  tx.state = { ...tx.state, asks }
-  meta(tx, ctx.session, { asks: [] })
   const live = liveOf(tx, ctx.session)
-  const halted = live?.cancelled === true || HOLDS_QUEUE.includes(stopReason ?? '')
+  const halted = live?.cancelled === true || cut
   const held = halted && live?.rushing !== true
   setLive(tx, ctx.session, (now) => ({
     inFlight: false,
@@ -150,10 +144,7 @@ export function rowTurn(tx: Tx, session: SessionId, said: TurnState): void {
 const STATES: {
   readonly [K in KnownStateUpdate['state']]: (tx: Tx, ctx: Ctx, update: Obj) => void
 } = {
-  running: (tx, ctx) => {
-    const asked = (tx.state.view.open[ctx.session]?.asks.length ?? 0) > 0
-    turn(tx, ctx, asked || rowWaits(tx, ctx.session) ? 'waiting' : 'running', null)
-  },
+  running: (tx, ctx) => turn(tx, ctx, rowWaits(tx, ctx.session) ? 'waiting' : 'running', null),
   requires_action: (tx, ctx) => turn(tx, ctx, 'waiting', null),
   idle,
   // The agent could not tell: the turn stays as it was.

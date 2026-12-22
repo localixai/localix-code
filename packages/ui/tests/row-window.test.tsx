@@ -30,14 +30,14 @@ const rowsOf = (n: number) => Array.from({ length: n }, (_, i) => `row-${i}`)
 test('a long chat draws its newest rows, grows upward, and starts again for another chat', async () => {
   const empty: RowWindow<string> = { rows: [], hidden: 0, grow: () => undefined }
   const seen = { now: empty }
-  function Probe(props: { readonly rows: readonly string[]; readonly session: string }) {
-    seen.now = useRowWindow(props.rows, props.session)
+  function Probe(props: { readonly rows: readonly string[] }) {
+    seen.now = useRowWindow(props.rows)
     return null
   }
   const host = document.createElement('div')
   const root = createRoot(host)
   const long = rowsOf(500)
-  await act(async () => root.render(<Probe rows={long} session="a" />))
+  await act(async () => root.render(<Probe key="a" rows={long} />))
   expect(seen.now.rows).toHaveLength(ROW_WINDOW)
   expect(seen.now.rows.at(-1)).toBe('row-499')
   expect(seen.now.hidden).toBe(500 - ROW_WINDOW)
@@ -46,11 +46,11 @@ test('a long chat draws its newest rows, grows upward, and starts again for anot
   expect(seen.now.rows).toHaveLength(ROW_WINDOW + ROW_STEP)
   expect(seen.now.rows.at(-1)).toBe('row-499')
 
-  await act(async () => root.render(<Probe rows={rowsOf(500)} session="b" />))
+  await act(async () => root.render(<Probe key="b" rows={rowsOf(500)} />))
   expect(seen.now.rows).toHaveLength(ROW_WINDOW)
 
   const short = rowsOf(10)
-  await act(async () => root.render(<Probe rows={short} session="c" />))
+  await act(async () => root.render(<Probe key="c" rows={short} />))
   expect(seen.now.rows).toBe(short)
   expect(seen.now.hidden).toBe(0)
   await act(async () => root.unmount())

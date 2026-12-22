@@ -68,3 +68,11 @@ test('the chat grows: the count follows and the match shown stays; closed, nothi
   find.clear()
   expect(lit.size).toBe(0)
 })
+
+test('a letter whose small form is longer shifts no match after it', () => {
+  const { lit, find } = chat('<p>İstanbul İzmir: the Cart, and a cart</p>')
+  expect(find.step(query('cart'))).toEqual({ at: 0, of: 2 })
+  expect(words(lit.get('lx-find'))).toEqual(['Cart', 'cart'])
+  expect(find.step(query('İzmir'))).toEqual({ at: 0, of: 1 })
+  expect(words(lit.get('lx-find'))).toEqual(['İzmir'])
+})

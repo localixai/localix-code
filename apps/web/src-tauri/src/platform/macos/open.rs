@@ -1,6 +1,7 @@
 //! Opening a file on this Mac in its default app safely: regular non-executable files open with
-//! their registered app, while executables, bundles (`.app`), scripts and installers are revealed
-//! in Finder instead so untrusted paths can never launch arbitrary code.
+//! their registered app, while executables, bundles (`.app`), scripts, installers, disk images,
+//! profiles, terminal settings and location files are revealed in Finder instead so untrusted
+//! paths can never launch arbitrary code.
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -8,36 +9,68 @@ use std::path::Path;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt as _;
 
-/// Extensions that can execute code or install software when opened by LaunchServices.
+/// Extensions whose own app acts on opening them: runs what they hold, follows the address they
+/// name, mounts them or installs from them.
 const BLOCKED_EXTENSIONS: &[&str] = &[
     "action",
+    "afploc",
     "app",
     "applescript",
+    "asif",
+    "atloc",
     "bash",
     "bat",
     "bin",
+    "cdr",
     "cmd",
     "command",
+    "configprofile",
+    "crwebloc",
     "csh",
     "desktop",
     "dmg",
+    "dmgpart",
+    "dvdr",
     "exe",
+    "fileloc",
     "fish",
+    "ftploc",
+    "img",
+    "inetloc",
+    "iso",
     "jar",
+    "jnlp",
     "ksh",
+    "mailloc",
+    "mobileconfig",
     "mpkg",
     "msi",
+    "newsloc",
+    "nslloc",
     "osa",
     "osascript",
     "pkg",
     "ps1",
+    "py",
+    "pyc",
+    "pyw",
     "run",
     "scpt",
     "scptd",
     "sh",
+    "sparseimage",
+    "tcsh",
+    "term",
+    "terminal",
+    "toast",
     "tool",
+    "udif",
+    "url",
     "vbs",
+    "vncloc",
+    "webloc",
     "workflow",
+    "xip",
     "zsh",
 ];
 
@@ -101,6 +134,57 @@ mod tests {
         assert!(!safe_to_open(&script));
         assert!(!safe_to_open(&exec));
         assert!(!safe_to_open(&dir.join("Bad.app")));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn blocks_documents_whose_own_app_runs_follows_mounts_or_installs_them() {
+        let dir = std::env::temp_dir().join(format!("localix-open-acts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let written = |name: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, "x").unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            path
+        };
+        let acting = [
+            "x.terminal",
+            "x.TERMINAL",
+            "x.term",
+            "x.fileloc",
+            "x.inetloc",
+            "x.webloc",
+            "x.url",
+            "x.py",
+            "x.jnlp",
+            "x.mobileconfig",
+            "x.iso",
+            "x.udif",
+            "x.dmgpart",
+            "x.toast",
+            "x.dvdr",
+            "x.asif",
+            "x.crwebloc",
+            "x.tcsh",
+            "x.xip",
+        ];
+        let opened: Vec<&str> = acting
+            .into_iter()
+            .filter(|name| safe_to_open(&written(name)))
+            .collect();
+        assert!(opened.is_empty(), "opened: {opened:?}");
+        for name in [
+            "notes.txt",
+            "main.rs",
+            "index.ts",
+            "page.html",
+            "a.pdf",
+            "LICENSE",
+        ] {
+            assert!(safe_to_open(&written(name)), "{name} opens in its app");
+        }
 
         let _ = std::fs::remove_dir_all(&dir);
     }

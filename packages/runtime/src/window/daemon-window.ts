@@ -13,13 +13,14 @@ import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { withWindow } from '../mcp/protocol.ts'
+import type { ToolImage } from '../mcp/tool-info.ts'
 import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
 import { givenFiles } from '../chrome/given-files.ts'
 import { CHROME_FIELDS, CHROME_WORDS, chromeListing, withChrome } from './chrome.ts'
 import type { WindowHands } from './hands.ts'
 import { openKind, withHands } from './hands.ts'
 import { lineOf, MOST_INPUT, textOf, typed, waitOf } from './input.ts'
-import type { WindowAct, WindowAnswer, WindowImage, WindowTab, WindowTool } from './tool.ts'
+import type { WindowAct, WindowAnswer, WindowTab, WindowTool } from './tool.ts'
 import { windowTool } from './tool.ts'
 
 /** One chat's tabs, as the host keeps them, and how it shows a thing among them. */
@@ -49,7 +50,7 @@ export interface DaemonWindowParts {
    * A picture of terminal `id` as the host draws it (JPEG), for a screenshot; null while it is
    * not drawn. Absent where the host draws none: a screenshot is then the screen's text alone.
    */
-  readonly picture?: (id: string) => Promise<WindowImage | null>
+  readonly picture?: (id: string) => Promise<ToolImage | null>
   /** The window's own pages a chat's agent drives (the Mac's in-app browser): the hands of chat
    *  `chat`; absent where the window has no pages. */
   readonly hands?: (chat: string) => WindowHands
@@ -224,7 +225,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
   }
 }
 
-/** The tool of one chat, with Chrome offered or not; `tabs` its pages beside its files. */
+/** The tool of one chat, with Chrome offered or not. */
 function toolOf(parts: DaemonWindowParts, chat: string, offered: boolean): WindowTool {
   const hands = parts.hands?.(chat) ?? null
   const chrome = parts.chrome ?? null

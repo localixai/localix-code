@@ -11,10 +11,11 @@
  * browser.
  */
 import type { GivenFile } from '@localix-code/contracts'
-import { uploadPaths } from '@localix-code/contracts'
+import { isRecord, uploadPaths } from '@localix-code/contracts'
 
 import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
-import type { ToolOutput } from '../mcp/protocol.ts'
+import { describeError } from '../log.ts'
+import type { ToolOutput } from '../mcp/tool-info.ts'
 import type { WindowAct, WindowAnswer } from './tool.ts'
 
 type Input = Readonly<Record<string, unknown>>
@@ -43,9 +44,6 @@ export const CHROME_WORDS =
 /** The actions that may reach Chrome. */
 const ACTIONS = ['open', 'interact', 'screenshot', 'close', 'steps', 'guide'] as const
 
-const isFields = (value: unknown): value is Input =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const chromeKey = (value: unknown): boolean =>
   typeof value === 'string' && value.startsWith(CHROME_TAB_PREFIX)
 
@@ -55,7 +53,7 @@ function forChrome(input: Input): boolean {
   const tabs = input['tabs']
   if (Array.isArray(tabs) && tabs.some(chromeKey)) return true
   const steps = input['steps']
-  return Array.isArray(steps) && steps.some((step) => isFields(step) && forChrome(step))
+  return Array.isArray(steps) && steps.some((step) => isRecord(step) && forChrome(step))
 }
 
 /** `input` as Chrome's tool takes it: as given, keys and all, less the window's own `browser`
@@ -66,7 +64,7 @@ function toChrome(input: Input): Input {
     if (field === 'browser') continue
     out[field] =
       field === 'steps' && Array.isArray(value)
-        ? value.map((step) => (isFields(step) ? toChrome(step) : step))
+        ? value.map((step) => (isRecord(step) ? toChrome(step) : step))
         : value
   }
   return out
@@ -90,7 +88,7 @@ export async function chromeListing(chrome: ChromeBrowser, chat: string): Promis
       .filter((line) => !/^Version \d+\.$/.test(line) && line !== 'Open:' && line.trim() !== '')
     return `Chrome:\n${lines.length === 0 ? 'no tab of yours' : lines.join('\n')}`
   } catch (error) {
-    return `Chrome: ${error instanceof Error ? error.message : String(error)}`
+    return `Chrome: ${describeError(error)}`
   }
 }
 

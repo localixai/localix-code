@@ -1,7 +1,8 @@
 /**
  * The pick as a page's web view runs it (`src-tauri/src/pages/scripts/pick.js`, TERM-136), in a
  * page of its own: it names nothing on the page's global object, so no script of the page can end
- * it with an element of its own choosing, and a later pick still ends the earlier one, as given up.
+ * it with an element of its own choosing, and a later pick still ends the earlier one, as given up;
+ * a pick let go from the window (`unpick.js`) leaves the page to the person at once.
  */
 import { afterAll, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -58,4 +59,22 @@ test("the person's click picks the element under it", () => {
   const post = posts().at(-1)
   expect(post?.picked).toMatchObject({ element: { role: 'button', name: 'Pay', selector: '#pay' } })
   expect(page.document.querySelectorAll('localix-pick').length).toBe(0)
+})
+
+test('a pick let go from the window ends as given up, and the next click is the page’s', async () => {
+  run('globalThis.posted = []')
+  page.document.body.innerHTML = '<button id="pay">Pay</button>'
+  const button = page.document.getElementById('pay')
+  let paid = 0
+  button?.addEventListener('click', () => (paid += 1))
+  expect(pick(4)).toBe('picking')
+  run(read('unpick.js'))
+  await new Promise((done) => setTimeout(done, 0))
+  expect(posts()).toEqual([{ kind: 'picked', ask: 4, picked: null }])
+  button?.dispatchEvent(new page.MouseEvent('click', { bubbles: true, cancelable: true }))
+  expect(paid).toBe(1)
+  expect(posts().length).toBe(1)
+  // With no pick under way there is nothing to end.
+  run(read('unpick.js'))
+  expect(posts().length).toBe(1)
 })

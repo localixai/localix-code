@@ -9,11 +9,9 @@ import { useEffect, useRef } from 'react'
 import { glideMs, SETTLE_EASE } from '../lib/fling.ts'
 import type { PageParts, Under } from '../lib/page-back.ts'
 import { pageGoesBack, pageParts, pageShift, pageUnderNow } from '../lib/page-back.ts'
+import { reducedMotion } from '../lib/screen.ts'
 import { watchSideSwipe } from '../lib/side-swipe.ts'
 import { swipeable } from '../lib/swipe.ts'
-
-const reduced = (): boolean =>
-  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** Puts the page `by` pixels to the right, gliding `ms`; its list beneath shown while it moves. */
 function place(parts: PageParts, by: number, ms: number): void {
@@ -58,7 +56,7 @@ export function usePageSwipe(back: (() => void) | null): void {
         const goes = !lost && pageGoesBack(moved, speed, width)
         const from = pageShift(moved, width, under)
         const to = goes ? (under === 'page' ? from : width) : 0
-        const ms = to === from ? 0 : glideMs(to - from, speed, reduced())
+        const ms = to === from ? 0 : glideMs(to - from, speed, reducedMotion())
         place(held, to, ms)
         // Back runs once the glide is over: the page Back took away is gone by then, and one that
         // stays (a section's own page, or a page let go short) is given its own styles back.

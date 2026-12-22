@@ -22,15 +22,20 @@ export interface Ticket {
 
 const TICKET_BYTES = 32
 
-/** A ticket answer, or null when it is not one: 32 bytes in base64url and a lifetime in seconds. */
-export function readTicket(text: string): Ticket | null {
-  const fields = objectOf(parsed(text))
-  const ticket = fields?.['ticket']
-  const expiresIn = wholeOf(fields?.['expires_in'])
+/** A ticket of an answer's fields, or null when they are not one: 32 bytes in base64url and a
+ *  lifetime in whole seconds. */
+export function ticketOf(ticket: unknown, lifetime: unknown): Ticket | null {
+  const expiresIn = wholeOf(lifetime)
   const bytes = typeof ticket === 'string' ? unbase64url(ticket) : null
   return typeof ticket === 'string' && bytes?.length === TICKET_BYTES && expiresIn !== null
     ? { ticket, expiresIn }
     : null
+}
+
+/** The relay's ticket answer, or null when it is not one. */
+export function readTicket(text: string): Ticket | null {
+  const fields = objectOf(parsed(text))
+  return ticketOf(fields?.['ticket'], fields?.['expires_in'])
 }
 
 /** The relay's challenge, 32 bytes, or null. */

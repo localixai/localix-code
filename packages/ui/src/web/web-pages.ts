@@ -104,6 +104,8 @@ export interface WebPages {
   /** The person picks an element of page `id` to comment on: resolves with its evidence, taken as
    *  it was picked (`ElementEvidence`), and the page it was on; null when they gave up. */
   readonly pick: (id: string) => Promise<PickedElement | null>
+  /** Lets go of the pick under way in page `id`, as given up: the next press there is the page's. */
+  readonly unpick: (id: string) => void
   /** The pages live now, by id, in the order they were opened: opened and not yet closed. */
   readonly live: () => readonly string[]
 }

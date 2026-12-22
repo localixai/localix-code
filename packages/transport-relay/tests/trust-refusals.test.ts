@@ -1,15 +1,16 @@
 /**
  * Every entry the daemon refuses, the page refuses for the same reason (localixd
- * `crates/trust/tests/refusals.rs`), and a relay's page cannot roll the log back, fork it or
- * swap it for another; a removed device's word is out at once.
+ * `crates/trust/tests/refusals.rs`); a removed device's word is out at once. What a relay's page
+ * cannot do to the log is `trust-sync.test.ts`.
  */
 import { expect, test } from 'bun:test'
 
 import { webCrypto as engine } from '../src/browser/webcrypto.ts'
 import { strictForm } from '../src/crypto/strict.ts'
 import { concat } from '../src/protocol/bytes.ts'
+import { deviceId } from '../src/protocol/identity.ts'
 import type { Entry } from '../src/trust/entry.ts'
-import { keyId, parseEntry } from '../src/trust/entry.ts'
+import { parseEntry } from '../src/trust/entry.ts'
 import { Conflict, Log } from '../src/trust/log.ts'
 import { device, genesisOf, next, signed, ZERO } from './support/forge.ts'
 import { seed, seededSigningKey } from './support/seeded.ts'
@@ -26,12 +27,6 @@ async function why(log: Log, entry: Entry | Promise<Entry>): Promise<string> {
       error instanceof Conflict ? (error.refused?.refusal ?? error.kind) : String(error),
   )
 }
-
-const fail = (step: Promise<unknown>) =>
-  step.then(
-    () => 'taken',
-    (error: unknown) => (error instanceof Conflict ? error.kind : String(error)),
-  )
 
 const addB = (log: Log) => next(log, a.key, a.id, { kind: 'add_device', record: b.record })
 
@@ -76,7 +71,7 @@ test('an enrolment key adds one device, once, and nothing else', async () => {
       label: 'ci',
     }),
   )
-  const id = await keyId(engine, key.public)
+  const id = await deviceId(engine, key.public)
   expect(await why(keyed, next(keyed, key, id, { kind: 'rename', id: a.id, name: 'x' }))).toBe(
     'signer',
   )
@@ -112,23 +107,11 @@ test('an unknown kind, a byte left over and more than a kibibyte do not read', a
   expect(await parseEntry(engine, new Uint8Array(1025))).toBeNull()
 })
 
-test("a relay's page cannot roll the log back, fork it or swap it", async () => {
+test('a peer’s head is behind, ahead, or on another history', async () => {
   const both = await started.append(engine, await addB(started))
-  expect(await fail(both.sync(engine, started.head, []))).toBe('shorter')
-  const c = await device('04', '14', 'box')
-  const fork = await next(started, a.key, a.id, { kind: 'add_device', record: c.record })
-  expect(await fail(both.sync(engine, { ...both.head, head: fork.hash }, [genesis, fork]))).toBe(
-    'forked',
-  )
-  expect(await fail(both.sync(engine, { ...both.head, head: fork.hash }, []))).toBe('forked')
-  expect(await fail(both.sync(engine, { ...both.head, log: '0b'.repeat(16) }, []))).toBe(
-    'other_log',
-  )
-  const grown = await started.sync(engine, both.head, both.entries)
-  expect(grown.head).toEqual(both.head)
   expect(both.standing(started.head)).toBe('ahead')
   expect(started.standing(both.head)).toBe('behind')
-  expect(both.standing({ ...both.head, head: fork.hash })).toBe('split')
+  expect(both.standing({ ...both.head, head: 'ff'.repeat(32) })).toBe('split')
 })
 
 test('a genesis must be signed by its own device', async () => {

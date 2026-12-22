@@ -10,14 +10,12 @@
  * with the key the relay lists for it, opening alone as its streams do, with no log read.
  */
 import type { Crypto } from '../crypto/port.ts'
-import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
-import { concat, unbase64url } from '../protocol/bytes.ts'
+import { unbase64url } from '../protocol/bytes.ts'
 import type { Log } from '../trust/log.ts'
 import { byAccount, byLog } from '../trust/payload.ts'
-import { Dialled } from '../channels/dialled.ts'
-import { utf8 } from '../protocol/bytes.ts'
 import { KEY_MISMATCH, notHere, reachLocal } from './local.ts'
 import { syncLog } from './log-sync.ts'
+import { openIk } from './open-ik.ts'
 import type { Reach } from './relay.ts'
 import type { Scope } from './store.ts'
 import { deviceKeys } from './store.ts'
@@ -72,12 +70,13 @@ const nextWithin = <T>(wait: Promise<T>, ms: number): Promise<T | null> => {
     }),
   ]).finally(() => clearTimeout(timer))
 }
+
 /** The key a machine is knocked on with and what message 1 carries; null when there is none. */
 function knockWith(id: string, ask: HereAsk, log: Log | null) {
   const listed = ask.listed?.[id]
   if (listed !== undefined) {
     const noise = unbase64url(listed)
-    return noise?.length === 32 ? { noise, params: byAccount(null).params } : null
+    return noise?.length === 32 ? { noise, params: byAccount.params } : null
   }
   const machine = log?.state?.devices.get(id)
   // Not a device of the log as this page holds it: nothing to knock with.
@@ -94,15 +93,13 @@ export async function machineHere(crypto: Crypto, ask: HereAsk): Promise<string 
     if (knock === null) return null
     const frames = await reachLocal(ask.address)
     if (frames === null) return 'absent'
-    const start = {
-      local: keys.agreement,
+    const { awaiting } = await openIk(crypto, {
+      frames,
+      own: keys.agreement,
       remote: knock.noise,
-      ephemeral: await crypto.agreementKey(),
-      prologue: ikPrologue(),
-    }
-    const { payload } = await Dialled.open(crypto, knock.params, utf8(INITIALIZE))
-    const { first, awaiting } = await beginIk(crypto, start, payload)
-    frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
+      params: knock.params,
+      first: INITIALIZE,
+    })
     const reply = await nextWithin(frames.next(), ANSWER_MS)
     frames.socket.close(1000)
     if (reply !== null) {

@@ -1,27 +1,11 @@
 //! Android only: the page's commands for streaming remote files straight into Android's
 //! Downloads folder (`Downloads.kt`), opening them, and sharing them.
 
-use tauri::{AppHandle, Manager as _, Wry};
+use tauri::{AppHandle, Wry};
 
-use crate::local::bridge::{Bridge, SavedDownload};
+use crate::local::bridge::{SavedDownload, run};
 
 type Answer<T> = Result<T, String>;
-
-fn run<T: Send + 'static>(
-    app: AppHandle<Wry>,
-    work: impl FnOnce(&Bridge<Wry>) -> Result<T, crate::local::bridge::BridgeError> + Send + 'static,
-) -> impl std::future::Future<Output = Answer<T>> + Send {
-    async move {
-        tauri::async_runtime::spawn_blocking(move || {
-            let bridge = app
-                .try_state::<Bridge<Wry>>()
-                .ok_or_else(|| "the phone plugin is not ready yet".to_owned())?;
-            work(&bridge).map_err(|error| error.to_string())
-        })
-        .await
-        .map_err(|error| error.to_string())?
-    }
-}
 
 #[tauri::command]
 pub(crate) async fn download_begin(

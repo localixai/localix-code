@@ -4,6 +4,8 @@
  * else its letters in order wherever they fall. Pure.
  */
 
+import { foldCase } from '@localix-code/view/search'
+
 export interface Segment {
   readonly text: string
   readonly hit: boolean
@@ -34,9 +36,9 @@ function segments(name: string, hits: ReadonlySet<number>): Segment[] {
 }
 
 export function matchMarks(name: string, query: string): Segment[] {
-  const q = query.toLowerCase()
+  const q = foldCase(query)
   if (q === '' || name === '') return name === '' ? [] : [{ text: name, hit: false }]
-  const lower = name.toLowerCase()
+  const lower = foldCase(name)
   const run = runAt(lower, q)
   const hits = new Set<number>()
   if (run >= 0) {

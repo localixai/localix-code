@@ -32,8 +32,4 @@ export class LruMap<K, V> {
   delete(key: K): void {
     this.items.delete(key)
   }
-
-  clear(): void {
-    this.items.clear()
-  }
 }

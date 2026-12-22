@@ -1,40 +1,23 @@
 //! The servers on this phone while the app runs: each one's phase, its install's progress and its
 //! running `localixd serve`, told to the page as each changes (`local://server`), and the
-//! foreground service kept on while any server is set up or runs. The records on disk are the
-//! shelf's; this holds only what lives with the app's process.
+//! foreground service kept on while anything of any server runs. The records on disk are the
+//! shelf's; where each server is, how it moves and what the service says of it are
+//! [`live`](super::live)'s.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager as _, Wry};
 
 use super::bridge::{Bridge, Paths};
 use super::held::{self, Held};
+use super::live::{After, Fleet, Live, Phase};
 use super::plan::{Agent, Step};
 use super::progress::Job;
 use super::servers::{Record, Shelf};
-use crate::update::offer::{Choice, Offer};
-
-/// Where a server is.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Phase {
-    /// Not running.
-    #[default]
-    Stopped,
-    /// Its steps are being taken.
-    Installing,
-    /// `localixd serve` is starting.
-    Starting,
-    /// Listening on its port.
-    Running,
-    /// Asked to end.
-    Stopping,
-    /// A step or the server failed; `why` says how.
-    Failed,
-}
+use crate::update::offer::Offer;
 
 /// A server as the page reads it.
 #[derive(Debug, Clone, Serialize)]
@@ -65,40 +48,6 @@ pub struct ServerView {
     pub waiting: bool,
 }
 
-/// What lives with the app's process for one server.
-#[derive(Debug, Default)]
-pub struct Live {
-    /// Where it is.
-    pub phase: Phase,
-    /// Its install, while one runs or after one failed.
-    pub job: Option<Job>,
-    /// The running serve's process group.
-    pub pid: Option<u32>,
-    /// Why it failed.
-    pub why: Option<String>,
-    /// What to do once the running serve has ended.
-    pub then: Option<After>,
-}
-
-/// What follows a serve's end that was asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum After {
-    /// Start it again (its keys changed).
-    Start,
-    /// Take every step again.
-    Repair,
-    /// Bring `choice` in, by a person's tap (`manual`) or on its own, then start again when
-    /// `restart`.
-    Update {
-        /// What is brought in.
-        choice: Choice,
-        /// Whether a person asked.
-        manual: bool,
-        /// Whether it starts again after.
-        restart: bool,
-    },
-}
-
 /// Every server and the app's handles.
 pub struct Manager {
     /// The app, for its events and the Kotlin side.
@@ -109,7 +58,10 @@ pub struct Manager {
     pub paths: Paths,
     /// The opener folders' watch, when the phone gives inotify.
     pub watcher: Option<std::sync::Arc<super::watch::Watcher>>,
-    live: Mutex<HashMap<String, Live>>,
+    /// Where each server is.
+    pub fleet: Fleet,
+    /// Held while the service is told, so the last word it hears is of the latest state.
+    telling: Mutex<()>,
 }
 
 impl Manager {
@@ -120,15 +72,14 @@ impl Manager {
             app,
             shelf: Shelf::new(&PathBuf::from(&paths.files)),
             paths,
-            live: Mutex::new(HashMap::new()),
+            fleet: Fleet::default(),
+            telling: Mutex::default(),
         }
     }
 
-    /// The live state, even after a thread that held it panicked.
+    /// The servers' live state.
     pub fn lock(&self) -> MutexGuard<'_, HashMap<String, Live>> {
-        self.live
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.fleet.lock()
     }
 
     /// The Kotlin side.
@@ -139,7 +90,8 @@ impl Manager {
     /// One server as the page reads it.
     pub fn view(&self, record: &Record) -> ServerView {
         let versions = held::read(&self.shelf.dir(&record.id));
-        let offer = if self.shelf.has_system(&record.id) {
+        let has_system = self.shelf.has_system(&record.id);
+        let offer = if has_system {
             crate::update::servers::offer_of(&versions, record)
         } else {
             Offer::default()
@@ -154,8 +106,7 @@ impl Manager {
             phase: here.map_or(Phase::Stopped, |l| l.phase),
             why: here.and_then(|l| l.why.clone()),
             job: here.and_then(|l| l.job.clone()),
-            installed: self.shelf.has_system(&record.id)
-                && self.shelf.is_done(&record.id, Step::Setup),
+            installed: has_system && self.shelf.is_done(&record.id, Step::Setup),
             waiting: here.is_some_and(|l| {
                 l.phase == Phase::Running && matches!(l.then, Some(After::Update { .. }))
             }),
@@ -169,27 +120,27 @@ impl Manager {
         self.shelf.list().iter().map(|r| self.view(r)).collect()
     }
 
-    /// Changes one server's live state and tells the page; the service follows when `phase`
-    /// changed.
-    pub fn update(&self, id: &str, change: impl FnOnce(&mut Live)) {
-        if self.update_quiet(id, change) {
+    /// Changes one server's live state and tells the page; the service follows when what it says
+    /// may have moved. What `change` gave, or none when the server has no live state.
+    pub fn update<T>(&self, id: &str, change: impl FnOnce(&mut Live) -> T) -> Option<T> {
+        let (gave, moved) = self.update_quiet(id, change)?;
+        if moved {
             self.keep_alive();
         }
+        Some(gave)
     }
 
     /// Changes one server's live state and tells the page without updating the foreground service;
-    /// returns whether `phase` changed so a caller chaining another transition can call
-    /// [`Self::keep_alive`] once the next phase is in place.
-    pub fn update_quiet(&self, id: &str, change: impl FnOnce(&mut Live)) -> bool {
-        let moved = {
-            let mut live = self.lock();
-            let entry = live.entry(id.to_owned()).or_default();
-            let before = entry.phase;
-            change(entry);
-            entry.phase != before
-        };
+    /// says whether what the service says may have moved, so a caller chaining another transition
+    /// can call [`Self::keep_alive`] once that is in place.
+    pub fn update_quiet<T>(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut Live) -> T,
+    ) -> Option<(T, bool)> {
+        let changed = self.fleet.change(id, change);
         self.tell(id);
-        moved
+        changed
     }
 
     /// Tells the page where one server is now.
@@ -199,33 +150,9 @@ impl Manager {
         }
     }
 
-    /// Keeps the foreground service on, with its words, while any server is set up, runs, or stops
-    /// for a chained restart/repair/update (so Android 12+ never sees a stop-then-start while the
-    /// app is in the background).
+    /// Tells the foreground service what it says now ([`Fleet::service`]), or lets it go.
     pub fn keep_alive(&self) {
-        let (running, installing, restarting) = {
-            let live = self.lock();
-            let count = |phase: Phase| live.values().filter(|l| l.phase == phase).count();
-            let restarting = live
-                .values()
-                .filter(|l| l.phase == Phase::Stopping && l.then.is_some())
-                .count();
-            (
-                count(Phase::Running) + count(Phase::Starting),
-                count(Phase::Installing),
-                restarting,
-            )
-        };
-        let text = match (running, installing, restarting) {
-            (0, 0, 0) => None,
-            (_, 0, _) if running > 0 => Some(if running == 1 {
-                "Localix server running".to_owned()
-            } else {
-                format!("{running} Localix servers running")
-            }),
-            (0, 0, _) => Some("Restarting a Localix server".to_owned()),
-            _ => Some("Setting up a Localix server".to_owned()),
-        };
-        drop(self.bridge().keep(text.as_deref()));
+        let _telling = self.telling.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(self.bridge().keep(self.fleet.service().as_ref()));
     }
 }

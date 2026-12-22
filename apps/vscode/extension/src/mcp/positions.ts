@@ -6,9 +6,10 @@
  */
 import * as vscode from 'vscode'
 
+import { isAt, openAt } from '../context/open-at.ts'
 import { ownUri, relativePath, workspaceUriOf } from '../workspace-path.ts'
 import type { EditorParts } from './editor-parts.ts'
-import { current, isAt } from './editor-parts.ts'
+import { current } from './editor-parts.ts'
 import type { Located } from './editor-tool-parts.ts'
 import { nearest, positionInput } from './editor-tool-parts.ts'
 
@@ -55,7 +56,7 @@ const targetOf = (place: Place): { uri: vscode.Uri; range: vscode.Range } =>
 /** A file's lines: of the editor when it holds it, else read from the disk, so that a hundred
  *  places do not have a hundred files opened for the language server; none for one that is gone. */
 async function linesOf(uri: vscode.Uri): Promise<readonly string[]> {
-  const open = vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString())
+  const open = openAt(uri)
   if (open !== undefined) return open.getText().split(/\r?\n/)
   try {
     return new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)).split(/\r?\n/)

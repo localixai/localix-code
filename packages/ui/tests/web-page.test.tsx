@@ -16,8 +16,10 @@ import { SlotsProvider } from '../src/slots.tsx'
 import { onThisDevice, openlySent } from '../src/web/page-address.ts'
 import { PageHead } from '../src/web/page-head.tsx'
 import { WebPagesContext } from '../src/web/web-context.ts'
+import { WebBar } from '../src/web/web-bar.tsx'
 import { WebDoc } from '../src/web/web-doc.tsx'
-import type { Going, PagePlace, PageState, WebPages } from '../src/web/web-pages.ts'
+import { WebFoot } from '../src/web/web-foot.tsx'
+import type { Going, PagePlace, PageState, PickedElement, WebPages } from '../src/web/web-pages.ts'
 import { openPage, typeInto } from './support/page.ts'
 
 const page = openPage()
@@ -61,6 +63,7 @@ function platform(first: PageState) {
     find: () => Promise.resolve({ at: 0, total: 0 }),
     size: () => undefined,
     pick: () => Promise.resolve(null),
+    unpick: () => undefined,
     live: () => [],
   }
   return { pages, went, places, tell: (state: PageState) => act(async () => heard.now?.(state)) }
@@ -115,6 +118,83 @@ test('an address of this device, opened beside another computer, says whose it i
   const { pages } = platform({ ...loading, loading: false, failed: 'No server answered.' })
   const node = await draw(pages, doc, FAR)
   expect(node.textContent).toContain('A server on Studio is opened there.')
+})
+
+test('Comment on an Element pressed again lets the pick go, and the page is the person’s again', async () => {
+  const { pages: some } = platform({ ...loading, loading: false, epoch: 'e1' })
+  const ended: string[] = []
+  const picks: ((picked: PickedElement | null) => void)[] = []
+  const pages: WebPages = {
+    ...some,
+    pick: () => new Promise((done) => picks.push(done)),
+    unpick: (id) => void ended.push(id),
+  }
+  const node = await draw(pages, doc)
+  const comment = node.querySelector<HTMLButtonElement>('[aria-label="Comment on an Element"]')
+  const press = () => act(async () => comment?.click())
+  await press()
+  expect(comment?.getAttribute('aria-pressed')).toBe('true')
+  expect(node.textContent).toContain('Click an element in the page.')
+  await press()
+  expect(ended).toEqual(['p'])
+  expect(comment?.getAttribute('aria-pressed')).toBe('false')
+  expect(node.textContent).not.toContain('Click an element in the page.')
+  // Pressed once more it picks anew, and the end of the one let go says nothing of this one.
+  await press()
+  expect(picks.length).toBe(2)
+  await act(async () => picks[0]?.(null))
+  expect(comment?.getAttribute('aria-pressed')).toBe('true')
+})
+
+test('the page’s bar, over it or under it on a phone, goes back, forward, and reloads or stops', async () => {
+  const went: Going[] = []
+  const bar = (state: PageState) => ({
+    state,
+    go: (where: Going) => void went.push(where),
+    size: null,
+    sized: () => undefined,
+    finding: false,
+    find: () => undefined,
+    commenting: false,
+    comment: () => undefined,
+    page: 'p',
+  })
+  const { pages } = platform(loading)
+  for (const Bar of [WebBar, WebFoot]) {
+    went.length = 0
+    const node = await draw(
+      pages,
+      <>
+        <Bar {...bar({ ...loading, back: true })} />
+        <Bar {...bar({ ...loading, loading: false, forward: true })} />
+      </>,
+    )
+    const steps = [...node.querySelectorAll('[role="toolbar"]')].map((each) =>
+      [...each.querySelectorAll('button')].slice(0, 3),
+    )
+    const said = steps.map((step) =>
+      step.map((each) => `${each.getAttribute('aria-label')}${each.disabled ? ' off' : ''}`),
+    )
+    expect(said).toEqual([
+      ['Back', 'Forward off', 'Stop'],
+      ['Back off', 'Forward', 'Reload'],
+    ])
+    await act(async () => steps.flat().forEach((each) => each.click()))
+    expect(went).toEqual(['back', 'stop', 'forward', 'reload'])
+    await act(async () => root?.unmount())
+  }
+})
+
+test('Page Size says whether a size is chosen, and opens its menu', async () => {
+  const { pages } = platform({ ...loading, loading: false, epoch: 'e1' })
+  const node = await draw(pages, doc)
+  const size = node.querySelector<HTMLButtonElement>('[aria-label="Page Size"]')
+  expect(size?.title).toBe('Page Size')
+  expect(size?.className).toBe('lx-icon-button lx-icon-button-md')
+  expect(size?.getAttribute('aria-pressed')).toBe('false')
+  expect(size?.getAttribute('aria-haspopup')).toBe('menu')
+  await act(async () => size?.click())
+  expect(size?.getAttribute('aria-expanded')).toBe('true')
 })
 
 test('a file is the browser’s: its name, and no Try Again', async () => {

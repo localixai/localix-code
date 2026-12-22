@@ -11,6 +11,7 @@ import type { BackgroundKind, BackgroundWork, SessionView, ToolItem } from '@loc
 
 import type { Live, WorkRef } from './state.ts'
 import { subagentViews } from './subagents.ts'
+import { terminalIn } from './tool-content.ts'
 import type { Tx } from './tx.ts'
 import { meta } from './tx.ts'
 import type { Obj } from './wire.ts'
@@ -64,8 +65,7 @@ function terminalOutput(
   live: Live,
   id: string,
 ): { command: string | null; output: string } | null {
-  const body = tool?.body.find((entry) => 'terminal' in entry && entry.terminal === id)
-  const shown = body && 'terminal' in body ? body : live.orphans[id]
+  const shown = (tool ? terminalIn(tool.body, id) : undefined) ?? live.orphans[id]
   return shown ? { command: shown.command, output: shown.output } : null
 }
 

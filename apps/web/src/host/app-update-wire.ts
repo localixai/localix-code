@@ -8,8 +8,8 @@
  */
 import type { AppUpdate, AppUpdateState } from '@localix-code/ui'
 
-import type { Obj } from './phone/wire.ts'
-import { num, obj, oneOf, str } from './phone/wire.ts'
+import type { Obj } from './read.ts'
+import { num, obj, oneOf, str } from './read.ts'
 
 /** The event the shell tells the updates' state by. */
 export const UPDATE_EVENT = 'update://state'

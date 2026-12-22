@@ -7,9 +7,9 @@
  * machine (which may not list them) shows the same list; a machine signed out or refused keeps
  * none. Every window shares one live list: an answer in one reaches the menus of all.
  */
+import { isDeviceId } from '@localix-code/contracts'
 import type { PageStore } from '@localix-code/ui'
 
-import { isDevice } from './account-computers.ts'
 import type { Listed } from './machine-list.ts'
 import { entryOf } from './machine-list.ts'
 
@@ -32,7 +32,7 @@ export function othersOf(value: unknown): readonly Other[] {
   return machines.flatMap((one: unknown) => {
     const m = (one ?? {}) as Record<string, unknown>
     const { device, name, version, since } = m
-    if (typeof device !== 'string' || !isDevice(device) || typeof name !== 'string') return []
+    if (typeof device !== 'string' || !isDeviceId(device) || typeof name !== 'string') return []
     return [
       {
         device,

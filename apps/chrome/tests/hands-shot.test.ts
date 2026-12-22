@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test'
 
-import { HeldTabs } from '../src/hands/held-tabs.ts'
+import { ENDED, HeldTabs } from '../src/hands/held-tabs.ts'
 import type { Injector } from '../src/hands/probe-link.ts'
 import { ProbeLink } from '../src/hands/probe-link.ts'
 import { shoot } from '../src/hands/shot.ts'
@@ -102,5 +102,14 @@ describe('a tab’s picture, by the debugger', () => {
     await failure(shoot(parts, subject))
     expect(chrome.taken()).toBe(1)
     expect(attached).toEqual([])
+  })
+
+  test('one the person ended the agent’s work in is not pictured, though it is in sight', async () => {
+    const chrome = fakeChrome(3, null)
+    const { parts, end } = of()
+    await parts.held.hold(3)
+    end(3, true)
+    expect(await failure(shoot(parts, subject))).toBe(ENDED)
+    expect(chrome.taken()).toBe(0)
   })
 })

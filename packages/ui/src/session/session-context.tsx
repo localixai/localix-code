@@ -1,9 +1,9 @@
 /**
  * What every row of an open session needs and would otherwise be passed down by hand: the
- * session's id and folder, the tool calls a permission waits on, whether a turn runs, thoughts'
- * default, and the host's `post`. One value per session render, memoised by the screen.
+ * session's id and folder, the tool calls a permission waits on, thoughts' default, and the
+ * host's `post`. One value per session render, memoised by the screen.
  */
-import type { HarnessId, Intent, ItemId, SessionId } from '@localix-code/contracts'
+import type { Intent, ItemId, SessionId } from '@localix-code/contracts'
 import { createContext, useContext } from 'react'
 
 export interface SessionScope {
@@ -11,11 +11,8 @@ export interface SessionScope {
   readonly cwd: string | null
   /** Tool calls a permission question waits on. */
   readonly asked: ReadonlySet<ItemId>
-  readonly busy: boolean
   readonly showThoughts: boolean
   readonly post: (intent: Intent) => void
-  /** The session's agent, when known: what a "sign in" notice signs in. */
-  readonly harness?: HarnessId
 }
 
 const ScopeContext = createContext<SessionScope | null>(null)

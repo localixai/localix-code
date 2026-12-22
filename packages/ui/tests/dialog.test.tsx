@@ -188,3 +188,36 @@ test('stacked Escape handlers close top-first and let inner stopPropagation win'
   })
   expect(closed).toEqual(['top'])
 })
+
+test('a dialog drawn again under another stays under it: Escape shuts the one on top', async () => {
+  const closed: string[] = []
+  const dialog = (name: string) => (
+    <Dialog
+      open
+      tone="neutral"
+      icon="folder"
+      title={name}
+      detail=""
+      yes="OK"
+      onYes={() => {}}
+      onClose={() => closed.push(name)}
+    />
+  )
+  const top = dialog('top')
+  const draw = () =>
+    act(async () =>
+      root.render(
+        <>
+          {dialog('bottom')}
+          {top}
+        </>,
+      ),
+    )
+  await draw()
+  // What the page under tells it draws the first one again, its close a new function; the top not.
+  await draw()
+  await act(async () => {
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
+  })
+  expect(closed).toEqual(['top'])
+})

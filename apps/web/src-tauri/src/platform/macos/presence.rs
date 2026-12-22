@@ -13,12 +13,13 @@
 //! window's place kept first (`placement.rs`).
 
 use std::collections::HashSet;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use tauri::{AppHandle, CloseRequestApi, Emitter as _, Manager, Url, WebviewWindow};
 
+use super::keeper::held;
 use super::placement;
-use super::windows::in_front;
+use super::windows::{first, in_front};
 
 /// The shortcut table's Minimize.
 pub(super) const COLLAPSE: &str = "collapse";
@@ -43,12 +44,7 @@ pub(super) fn opened(app: &AppHandle, urls: &[Url]) {
         return;
     }
     reopened(app);
-    let windows = app.webview_windows();
-    let Some(target) = windows.get("main").or_else(|| windows.values().next()) else {
-        return;
-    };
-    let _ = target.unminimize();
-    if let Err(why) = target.show().and_then(|()| target.set_focus()) {
+    if let Some(Err(why)) = first(app).map(|window| window.set_focus()) {
         eprintln!("Localix Code: the window did not come in front: {why}");
     }
 }
@@ -120,8 +116,7 @@ fn put_away(app: &AppHandle, window: &WebviewWindow) {
 /// Changes the names of the windows leaving full screen to be put away.
 fn leaving<T>(app: &AppHandle, change: impl FnOnce(&mut HashSet<String>) -> T) -> T {
     let state = app.state::<Leaving>();
-    let mut names = state.0.lock().unwrap_or_else(PoisonError::into_inner);
-    change(&mut names)
+    change(&mut held(&state.0))
 }
 
 /// A window has left full screen: the ones that left it to be put away are.
@@ -137,9 +132,8 @@ pub(super) fn left_full_screen(app: &AppHandle) {
 /// and wakes every WebView so connections verify liveness after being minimized or backgrounded.
 pub(super) fn reopened(app: &AppHandle) {
     let _ = app.show();
-    let windows = app.webview_windows();
-    let mut first = None;
-    for window in windows.values() {
+    let mut back = None;
+    for window in app.webview_windows().into_values() {
         let hidden = !window.is_visible().unwrap_or(true);
         let minimized = window.is_minimized().unwrap_or(false);
         if minimized && let Err(why) = window.unminimize() {
@@ -149,14 +143,12 @@ pub(super) fn reopened(app: &AppHandle) {
             eprintln!("Localix Code: a window put away did not come back: {why}");
             continue;
         }
-        if (hidden || minimized) && (first.is_none() || window.label() == "main") {
-            first = Some(window);
+        if (hidden || minimized) && (back.is_none() || window.label() == "main") {
+            back = Some(window);
         }
     }
-    if first.is_none() {
-        first = windows.get("main").or_else(|| windows.values().next());
-    }
-    if let Some(Err(why)) = first.map(|window| window.set_focus()) {
+    let front = back.or_else(|| first(app));
+    if let Some(Err(why)) = front.map(|window| window.set_focus()) {
         eprintln!("Localix Code: the window did not come in front: {why}");
     }
     let _ = app.emit("shell://wake", ());

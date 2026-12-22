@@ -100,9 +100,7 @@ const TREE: Readonly<Record<string, FolderState>> = {
 
 const way: FolderWay = {
   start: '/',
-  read: async () => [],
   list: async (path) => TREE[path] ?? { entries: [], truncated: false, failed: true },
-  steps: () => [],
   name: (path) => path.split('/').pop() ?? path,
 }
 

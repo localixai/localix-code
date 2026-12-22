@@ -6,9 +6,12 @@
  * the first is marked MOVED. `drag=over|drop` plays a drag of two explorer files and a folder
  * onto the composer (`dragDev`), to see the overlay or what a drop attaches.
  */
-import { pressKeys } from './type-into.ts'
+import { playKeys } from '@localix-code/fixtures'
 
 const STEP_MS = 450
+
+/** After each key played: long enough for the fake host's answer to it. */
+export const pause = (): Promise<void> => new Promise((done) => setTimeout(done, 250))
 
 type Step = readonly [string, () => void]
 
@@ -23,9 +26,9 @@ const byLabel = (label: string) => button((node) => node.getAttribute('aria-labe
 const byText = (text: string) => button((node) => (node.textContent ?? '').trim().startsWith(text))
 
 const STEPS: readonly Step[] = [
-  ['open', () => pressKeys(['Mod+.'])],
-  ['type "son"', () => pressKeys(['=son'])],
-  ['clear search', () => pressKeys(['='])],
+  ['open', () => void playKeys(['Mod+.'], pause)],
+  ['type "son"', () => void playKeys(['=son'], pause)],
+  ['clear search', () => void playKeys(['='], pause)],
   ['Codex tab', () => byLabel('Codex')?.click()],
   ['open Agent', () => byText('Agent')?.click()],
   ['pick Reviewer', () => byText('Reviewer')?.click()],

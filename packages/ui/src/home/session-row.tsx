@@ -17,6 +17,7 @@ import { SessionMark } from '../controls/session-mark.tsx'
 import { useOptionalHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { folderName } from '../lib/paths.ts'
+import { sessionTitle } from '../lib/session-facts.ts'
 import { timeLabel } from '../lib/time.ts'
 import { useDragSource } from '../drag/use-drag.ts'
 import { useHold } from '../lib/use-hold.ts'
@@ -98,7 +99,7 @@ function Meta(props: {
 }
 
 /** The row's face, the button that opens its chat: a press opens it, a double click renames it
- *  where it is managed, and a long press opens its menu unless its acts slide out. */
+ *  where it is managed, and a long press opens the menu it then has. */
 function RowButton(
   props: SessionRowProps & { readonly rename: () => void; readonly menu: boolean },
 ) {
@@ -108,7 +109,7 @@ function RowButton(
   const hold = useHold(() =>
     face.current?.closest('li')?.querySelector<HTMLButtonElement>('[data-session-menu]')?.click(),
   )
-  const title = titleOf(row)
+  const title = sessionTitle(row)
   // A session drags as itself (`drag/`): its title where a drop takes text.
   const drag = useDragSource(() => ({
     payload: { session: { id: row.id, title } },
@@ -165,8 +166,6 @@ function Renaming(props: {
     </li>
   )
 }
-
-const titleOf = (row: Row): string => row.title.trim() || 'Untitled session'
 
 export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
   const { row, manage, work } = props

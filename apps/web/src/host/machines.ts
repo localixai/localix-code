@@ -6,8 +6,9 @@
  * a fresh token only to its account's. A machine reached with no account (a server of the phone
  * the app runs with none) is held under no account: it hears the network, never a token.
  */
-import type { PageClient } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
+
+import type { MachineClient } from './relay-host.ts'
 
 /** An account's scope as one key: issuer, subject, relay and client, none holding a NUL. No
  *  account is the empty key, which no scope's four parts joined make. */
@@ -15,7 +16,13 @@ const accountKey = (scope: Scope | null): string => (scope === null ? '' : scope
 
 interface Held {
   readonly account: string
-  readonly host: PageClient
+  readonly host: MachineClient
+}
+
+/** The page's machines as a window joins them, held under its account's `scope` (null: none). */
+export interface Hub {
+  readonly machines: Machines
+  readonly scope: Scope | null
 }
 
 /** Maximum number of warm machine connections kept simultaneously in the LRU pool. */
@@ -27,7 +34,7 @@ export class Machines {
   constructor(private readonly maxWarm: number = MAX_WARM_MACHINES) {}
 
   /** The host of `machine` in `scope`'s account (null: none): the one held, or one `open` makes. */
-  host(scope: Scope | null, machine: string, open: () => PageClient): PageClient {
+  host(scope: Scope | null, machine: string, open: () => MachineClient): MachineClient {
     const account = accountKey(scope)
     const key = `${account}\u0000${machine}`
     const held = this.held.get(key)

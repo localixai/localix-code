@@ -1,14 +1,6 @@
-/** The files and Git parts every page draws: the tree, the glyphs, the change marks. */
+/** What a host names of the files: its port's types, and how a file is saved. */
 export type { FileEntry, GitFile, GitState, LineCounts } from './shapes.ts'
 export type { FolderState } from './tree-rows.ts'
-export { FileGlyph } from './file-glyph.tsx'
-export { FileTree } from './file-tree.tsx'
-export type { FileTreeProps, FileTreeReaders } from './file-tree.tsx'
-export { changeMarks, gitStateLook, NO_MARKS } from './git-states.ts'
-export type { ChangeMarks } from './git-states.ts'
-export { DiffHunks } from './diff-hunks.tsx'
-export { FileText, isMarkdown } from './file-text.tsx'
-export type { FileShown, FileTextProps, FileView } from './file-text.tsx'
 export type {
   Bytes,
   DownloadHooks,

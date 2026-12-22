@@ -119,6 +119,36 @@ fn removing_frees_everything_even_read_only_folders() -> io::Result<()> {
     Ok(())
 }
 
+/// Nothing an app may do makes a file of its own undeletable on Linux, so the Mac's own flag does.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_removal_that_fails_leaves_the_server_on_the_list() -> io::Result<()> {
+    let scratch = Scratch::new("remove-fails")?;
+    let shelf = Shelf::new(scratch.path());
+    let id = shelf.create("x", &[], 5)?.id;
+    // Many beside it, so the record's place among them is no matter of luck.
+    let held: Vec<_> = (0..20)
+        .map(|n| shelf.dir(&id).join(n.to_string()))
+        .collect();
+    let flag = |flag: &str| {
+        std::process::Command::new("/usr/bin/chflags")
+            .arg(flag)
+            .args(&held)
+            .status()
+    };
+    for file in &held {
+        fs::write(file, "kept")?;
+    }
+    flag("uchg")?;
+    let removed = shelf.remove(&id);
+    flag("nouchg")?;
+    assert!(removed.is_err());
+    assert_eq!(shelf.list().len(), 1, "no list shows what is left of it");
+    shelf.remove(&id)?;
+    assert!(!shelf.dir(&id).exists());
+    Ok(())
+}
+
 #[test]
 fn invalid_or_traversing_ids_are_refused() -> io::Result<()> {
     let scratch = Scratch::new("traversal")?;
@@ -135,6 +165,8 @@ fn invalid_or_traversing_ids_are_refused() -> io::Result<()> {
     ] {
         assert!(!valid_id(bad));
         assert!(shelf.read(bad).is_none());
+        let unknown = shelf.known(bad).map_err(|error| error.to_string());
+        assert_eq!(unknown, Err("no such server".to_owned()));
         assert!(shelf.secret(bad, "token").is_none());
         assert!(matches!(
             shelf.remove(bad),

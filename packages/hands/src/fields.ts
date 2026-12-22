@@ -1,6 +1,6 @@
 /**
  * The `window` tool's fields a page takes beyond those every host shares (`contracts`'
- * `window-tool.json`), each with its words, by where the hands act: what a place has not (the
+ * `window-tool.ts`), each with its words, by where the hands act: what a place has not (the
  * person's own tabs, a page's dialogs, two tabs side by side) is not in its schema.
  */
 import { GROUP_COLORS } from './groups.ts'

@@ -1,7 +1,7 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "What the app's window allows the page of the phone plugin: the servers on this phone, the page's kept secrets and the app's own updates, each command of `src/commands.rs`. What the Rust side asks of Kotlin is no command of the page's."
+description = "What the app's window allows the page of the phone plugin: the servers on this phone, the page's kept secrets, the app's own updates, the downloads, the notices, what another app shared and the last chats, each command of `src/commands.rs`. What the Rust side asks of Kotlin is no command of the page's."
 permissions = [
   "allow-local-catalog",
   "allow-local-servers",
@@ -12,7 +12,6 @@ permissions = [
   "allow-local-update",
   "allow-local-rename",
   "allow-local-size",
-  "allow-local-kept-size",
   "allow-local-remove",
   "allow-local-add-agents",
   "allow-local-endpoint",

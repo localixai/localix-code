@@ -10,6 +10,7 @@
 import type { Picture, Shot, Subject } from '@localix-code/hands'
 import { placed, readRect } from '@localix-code/hands'
 
+import { field } from './field.ts'
 import type { Held, HeldTabs } from './held-tabs.ts'
 import { bounded, type Injector, type ProbeLink } from './probe-link.ts'
 import { BEHIND, FRAME_MS, MOVED, NO_FRAME, shotFailed } from './shot-words.ts'
@@ -24,13 +25,11 @@ const WIDEST = 1600
 
 type Box = ReturnType<typeof readRect>
 
-/** The picture of a `data:` URL or bare base64, drawn: read from its bytes, since the panel's
- *  policy lets it fetch nothing, a `data:` URL neither. */
-async function drawn(url: string): Promise<ImageBitmap> {
-  const comma = url.indexOf(',')
-  const mimeType = url.slice(5, url.indexOf(';'))
-  const bytes = Uint8Array.from(atob(url.slice(comma + 1)), (c) => c.charCodeAt(0))
-  return createImageBitmap(new Blob([bytes], { type: mimeType }))
+/** A JPEG in base64, drawn: read from its bytes, since the panel's policy lets it fetch nothing,
+ *  a `data:` URL neither. */
+async function drawn(jpeg: string): Promise<ImageBitmap> {
+  const bytes = Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))
+  return createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }))
 }
 
 async function base64(blob: Blob): Promise<string> {
@@ -42,10 +41,10 @@ async function base64(blob: Blob): Promise<string> {
   return btoa(text)
 }
 
-/** `box` of a view `wide` CSS pixels across, cut out of the picture `url` of it, a pixel of the
- *  cut a CSS pixel (or fewer, past `WIDEST`). */
-async function cut(url: string, box: Box, wide: number): Promise<Shot> {
-  const image = await drawn(url)
+/** `box` of a view `wide` CSS pixels across, cut out of the picture `jpeg` of it, a pixel of
+ *  the cut a CSS pixel (or fewer, past `WIDEST`). */
+async function cut(jpeg: string, box: Box, wide: number): Promise<Shot> {
+  const image = await drawn(jpeg)
   const dense = image.width / Math.max(1, wide)
   const scale = Math.max(1, box.width / WIDEST)
   const width = Math.max(1, Math.round(box.width / scale))
@@ -103,7 +102,7 @@ async function inFront(tab: ShotOf['tab']): Promise<boolean> {
 async function inSight({ link, tab }: ShotOf): Promise<boolean> {
   if (!(await inFront(tab))) return false
   const said = await link.call(tab.id, 'ready', null).catch(() => null)
-  return typeof said === 'object' && said !== null && 'seen' in said && said.seen === true
+  return field(said, 'seen') === true
 }
 
 /** Follows the tabs coming to the front of `windowId`: whether any did, until `stop`. */
@@ -119,9 +118,13 @@ function activations(windowId: number): {
   return { moved: () => moved, stop: () => chrome.tabs.onActivated.removeListener(heard) }
 }
 
-/** What Chrome shows of the window, asked again once its count of pictures a second is over. */
+/** What Chrome shows of the window, in base64, asked again once its count of pictures a second is
+ *  over. */
 async function captured(windowId: number): Promise<string> {
-  const take = () => chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: QUALITY })
+  const take = async () => {
+    const url = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: QUALITY })
+    return url.slice(url.indexOf(',') + 1)
+  }
   try {
     return await take()
   } catch (error) {
@@ -137,17 +140,17 @@ async function shownOne(of: ShotOf, subject: Subject): Promise<Shot> {
   if (!(await inFront(tab))) throw new Error(BEHIND)
   const { box, wide } = await boxOf(of, subject)
   const followed = activations(tab.windowId)
-  let url: string
+  let jpeg: string
   try {
     if (!(await inFront(tab))) throw new Error(BEHIND)
-    url = await bounded(captured(tab.windowId), FRAME_MS, NO_FRAME).catch((error: unknown) => {
+    jpeg = await bounded(captured(tab.windowId), FRAME_MS, NO_FRAME).catch((error: unknown) => {
       throw shotFailed(error instanceof Error ? error.message : String(error))
     })
     if (followed.moved() || !(await inFront(tab))) throw new Error(MOVED)
   } finally {
     followed.stop()
   }
-  return cut(url, box, wide)
+  return cut(jpeg, box, wide)
 }
 
 /** The picture the debugger draws of a held tab: the view, a part of it, or the whole page. */
@@ -160,12 +163,11 @@ async function drawnOne(of: ShotOf, { send }: Held, subject: Subject): Promise<S
       captureBeyondViewport: beyond,
       ...(beyond ? { clip: { ...box, scale: 1 } } : {}),
     })
-    return `data:image/jpeg;base64,${data}`
+    return data
   }
   if (subject.full && subject.selector === null) {
     const box = { x: 0, y: 0, width: page.width, height: Math.min(page.height, TALLEST) }
-    const { lies: _lies, ...shot } = await cut(await take(box, true), box, page.width)
-    return { ...shot, lies: null }
+    return { ...(await cut(await take(box, true), box, page.width)), lies: null }
   }
   const { box } = await boxOf(of, subject)
   return cut(await take(box, false), box, view.clientWidth)
@@ -174,6 +176,7 @@ async function drawnOne(of: ShotOf, { send }: Held, subject: Subject): Promise<S
 /** A picture of `subject` in the tab. */
 export async function shoot(of: ShotOf, subject: Subject): Promise<Shot> {
   const { held, tab } = of
+  held.allowed(tab.id)
   if (!subject.full && !held.has(tab.id) && (await inSight(of))) return shownOne(of, subject)
   const hold = await held.hold(tab.id)
   if (hold === null) return shownOne(of, subject)

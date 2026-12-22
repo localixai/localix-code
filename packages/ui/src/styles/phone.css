@@ -6,10 +6,9 @@
  * phone's type scale and its true black are the token sheet's (`--lx-text-*`, `--lx-sheet-*`).
  */
 
-/* A finger's target, and the phone's top line under the notch; the drawer too, which a phone's
-   app puts outside its page, and the bottom sheet (`.lx-ground`, in the page's body). */
+/* The phone's top line under the notch; for the drawer too, which a phone's app puts outside its
+   page, and the bottom sheet (`.lx-ground`, in the page's body). */
 :where(.lx-app, .lx-window, .lx-nav-glass, .lx-ground) {
-  --lx-touch: calc(var(--lx-space-8) + var(--lx-space-4));
   --lx-line-band: calc(var(--lx-space-8) + var(--lx-space-5));
   --lx-line-target: calc(var(--lx-space-8) + var(--lx-space-5));
 }
@@ -580,10 +579,6 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   background: var(--lx-line);
 }
 
-.lx-window[data-phone] .lx-settings .lx-settings-place[aria-current='page'] {
-  color: var(--lx-fg);
-}
-
 /* Groups 28 apart as seen (a row's own 16 under its words, then 12), none within a group; the
    section's lead line 20 over the first. */
 .lx-window[data-phone] .lx-settings-page {
@@ -775,20 +770,6 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
     font-size: max(var(--lx-field-text-touch), 1em);
   }
 
-  /* The top window bar's search and the palette's field grow as every field does (`controls.css`);
-     the bar's own stays slim inside it (`window.css`). */
-  .lx-work-search {
-    height: var(--lx-touch);
-    gap: var(--lx-space-3);
-    padding-inline: var(--lx-space-5);
-    border-radius: var(--lx-radius-round);
-  }
-
-  .lx-palette-field {
-    height: var(--lx-touch);
-    padding-inline: var(--lx-space-4);
-  }
-
   /* Rows and fields a finger presses are 44px tall, wherever the pointer is coarse (the window,
      a sheet over it, a chat drawn alone); a question's answers too (dock.css). */
   :is(.lx-start-row, .lx-acct, .lx-composer .lx-composer-sizer, .lx-composer .lx-composer-input) {
@@ -800,10 +781,6 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   .lx-dock {
     min-height: 0;
     max-height: 62%;
-  }
-
-  .lx-composer {
-    min-height: 0;
   }
 
   .lx-window:has(.lx-composer-input:focus) .lx-dock {

@@ -3,7 +3,7 @@
  * project, chat), the workspace under it. The machine crumb picks another machine of the account
  * or adds one; the project crumb opens a project of the machine, or a folder walked to under it.
  * A machine the app runs itself (a phone's own server) adds its own: its sheet from the machine's
- * menu (`manageServer`), what stands in the workspace's place while it cannot be reached (`body`,
+ * menu (`manageServer`), what stands where a new chat would while it cannot be reached (`noDaemon`,
  * a stopped server's cover), and its sheets over the window (`over`).
  */
 import type { Request } from '@localix-code/runtime'
@@ -32,7 +32,6 @@ import {
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { WindowPage } from '@localix-code/ui/window'
 import { devicePages } from '../host/platform/device-pages.ts'
 import { openFolderWith } from './open-folder.ts'
 
@@ -60,8 +59,6 @@ export interface MachineAppParts {
   readonly manageServer?: () => void
   /** Adds a machine whatever the list holds (a phone's own server); else as the account adds. */
   readonly addAlways?: boolean
-  /** What stands in the workspace's place while its machine cannot be reached. */
-  readonly body?: ReactNode
   /** The machine's own sheets, over the window. */
   readonly over?: ReactNode
   /** The machine's own way of adding agents, on the agents page (a phone's own server). */
@@ -213,41 +210,34 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       close={() => setWalking(false)}
     >
       {
-        // A machine that cannot be reached shows itself alone, its menu the way to its sheet.
         // With no machine (a phone's after Skip) there is no project to name either; with no
         // project open on one, the project's step says so and lists the machine's projects.
         machineCrumbs(
-          parts.body === undefined && (folder !== '' || closed)
-            ? { ...workOf(parts, folder, openFolder), ...folders }
-            : null,
+          folder !== '' || closed ? { ...workOf(parts, folder, openFolder), ...folders } : null,
         )
       }
     </FolderPicker>
   )
   return (
     <div className="lx-ground lx-viewport">
-      {parts.body !== undefined ? (
-        <WindowPage lead={lead}>{parts.body}</WindowPage>
-      ) : (
-        // The device's pages, in every window it draws (`device-pages.ts`); none where a link
-        // opens outside.
-        <WebPagesContext.Provider value={devicePages()}>
-          <Workspace
-            key={machine.id}
-            lead={lead}
-            store={store}
-            readers={parts.readers}
-            folder={folder}
-            docs={parts.docs}
-            layout={parts.layout}
-            asks={parts.asks}
-            openProject={openProject}
-            openFolder={openFolder}
-            {...(closed ? {} : { closeProject: parts.closeProject })}
-            {...ownParts(parts, addServer)}
-          />
-        </WebPagesContext.Provider>
-      )}
+      {/* The device's pages, in every window it draws (`device-pages.ts`); none where a link
+          opens outside. */}
+      <WebPagesContext.Provider value={devicePages()}>
+        <Workspace
+          key={machine.id}
+          lead={lead}
+          store={store}
+          readers={parts.readers}
+          folder={folder}
+          docs={parts.docs}
+          layout={parts.layout}
+          asks={parts.asks}
+          openProject={openProject}
+          openFolder={openFolder}
+          {...(closed ? {} : { closeProject: parts.closeProject })}
+          {...ownParts(parts, addServer)}
+        />
+      </WebPagesContext.Provider>
       {parts.over}
       <AddHere parts={parts} open={adding} close={() => setAdding(false)} />
     </div>

@@ -15,7 +15,7 @@ import type {
 import { terminalNames } from '@localix-code/view'
 
 import { folderName } from '../lib/paths.ts'
-import { endedText } from '../terminals/terminal-view.tsx'
+import { endedText } from '../terminals/terminal-chrome.tsx'
 import type { EventKind, WindowEvent } from './event-kinds.ts'
 
 interface Said {

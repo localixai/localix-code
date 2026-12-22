@@ -89,6 +89,9 @@ test('a shorter log, another log id and a wrong end hash are conflicts', async (
   expect(await why(acceptPage(engine, catchUp(Log.empty), page(0, 5, other, false)))).toBe(
     'a conflict',
   )
+  // The same place under another hash, with no entry sent: a fork, though nothing new came.
+  const forked = { ...headAt(3), head: headAt(2).head }
+  expect(await why(acceptPage(engine, kept, page(3, 3, forked, false)))).toBe('a conflict')
   const wrongEnd = { ...full.head, head: headAt(2).head }
   expect(await why(acceptPage(engine, kept, page(3, 5, wrongEnd, false)))).toBe('a conflict')
 })

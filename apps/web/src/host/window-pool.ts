@@ -1,11 +1,12 @@
 /**
  * Bounded LRU pool of warm `MachineWindow` instances (cap 3 machines, 6 project contexts per
  * machine) enabling instant, zero-reload switching across machines and projects while keeping
- * memory and socket counts strictly bounded.
+ * memory and socket counts strictly bounded. What the person typed in a file and did not save is
+ * no part of what is let go: each project's files port, which its drafts live by, is kept apart
+ * (`kept-files.ts`).
  */
 import type { WindowRoute } from '@localix-code/contracts'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
-import type { Scope } from '@localix-code/transport-relay'
 import type { DocsStore, LayoutStore, RoutePort } from '@localix-code/ui'
 import {
   createDocsStore,
@@ -14,8 +15,9 @@ import {
   PAGE_ROUTE_PORT,
 } from '@localix-code/ui'
 
+import { KeptFiles } from './kept-files.ts'
 import { keepChat, keepDrafts, keepPlace, keptChat, keptDrafts } from './kept-place.ts'
-import type { Machines } from './machines.ts'
+import type { Hub } from './machines.ts'
 import type { MachineWindow, WindowAt } from './machine-window.ts'
 import { keyed } from './window-place.ts'
 import { openWindowRoute } from './window-route.ts'
@@ -38,7 +40,7 @@ interface WarmEntry {
   activeFolder: string | null
   bound: boolean
   stopBinding: () => void
-  hub?: { readonly machines: Machines; readonly scope: Scope | null } | undefined
+  hub?: Hub | undefined
 }
 
 /** A browser RoutePort that invokes `onCrossSwitch` in-place instead of reloading the page. */
@@ -49,6 +51,7 @@ export const inPlaceRoutePort = (onCrossSwitch: () => void): RoutePort => ({
 
 export class WarmWindowPool {
   private readonly machines = new Map<string, WarmEntry>()
+  private readonly files = new KeptFiles()
   private activeId: string | null = null
 
   /**
@@ -61,7 +64,7 @@ export class WarmWindowPool {
     readonly route: { readonly first: WindowRoute; readonly named: boolean }
     readonly port: RoutePort
     readonly windowName: string | null
-    readonly hub?: { readonly machines: Machines; readonly scope: Scope | null } | undefined
+    readonly hub?: Hub | undefined
     readonly create: () => MachineWindow
   }): MachineWindow {
     const { at, route, port, windowName, hub, create } = args
@@ -94,34 +97,38 @@ export class WarmWindowPool {
    * `MachineWindowDeps.quiet`), held unbound until `acquire` turns to it. The window in use is
    * never let go for it.
    */
-  peek(
-    id: string,
-    hub: { readonly machines: Machines; readonly scope: Scope | null } | undefined,
-    create: () => MachineWindow,
-  ): MachineWindow {
+  peek(id: string, hub: Hub | undefined, create: () => MachineWindow): MachineWindow {
     const existing = this.machines.get(id)
     if (existing) return existing.current
-    const base = create()
+    const base = this.made(id, '', create)
     this.machines.set(id, {
       base,
       projects: new Map([['', { docs: base.docs, layout: base.layout, readers: base.readers }]]),
       current: base,
       activeFolder: null,
       bound: false,
-      stopBinding: () => base.pause?.(),
+      stopBinding: () => base.pause(),
       hub,
     })
     this.evictOverflow(this.activeId ?? id, id)
     return base
   }
 
+  /** A new window of `id`, its `project`'s files the port kept for them. */
+  private made(id: string, project: string, create: () => MachineWindow): MachineWindow {
+    const base = create()
+    const made = { ...base, readers: this.files.of(id, project, base.readers) }
+    base.setProject(made)
+    return made
+  }
+
   private mountCold(
     at: WindowAt,
-    hub: { readonly machines: Machines; readonly scope: Scope | null } | undefined,
+    hub: Hub | undefined,
     create: () => MachineWindow,
   ): MachineWindow {
-    const base = create()
     const projectKey = at.closed ? '' : at.folder
+    const base = this.made(at.id, projectKey, create)
     const projects = new Map<string, ProjectContext>([
       [projectKey, { docs: base.docs, layout: base.layout, readers: base.readers }],
     ])
@@ -131,7 +138,7 @@ export class WarmWindowPool {
       current: base,
       activeFolder: at.closed ? null : at.folder,
       bound: true,
-      stopBinding: () => base.pause?.(),
+      stopBinding: () => base.pause(),
       hub,
     })
     this.activeId = at.id
@@ -156,7 +163,7 @@ export class WarmWindowPool {
       existing.activeFolder = targetFolder
     }
     const project = this.projectOf(existing, at, targetFolder ?? '', windowName)
-    existing.base.setDocs?.(project.docs)
+    existing.base.setProject(project)
     const side = project.layout.get().side
     keepPlace(localStorage, {
       machine: at.name,
@@ -214,7 +221,11 @@ export class WarmWindowPool {
     const made: ProjectContext = {
       docs: createDocsStore(localStorage, keyed(docsKey, windowName), warn),
       layout: createLayoutStore(localStorage, keyed(`${at.kept}.layout.${at.folder}`, windowName)),
-      readers: workspaceOf(existing.base.host.request, at.folder, existing.base.host.project),
+      readers: this.files.of(
+        at.id,
+        projectKey,
+        workspaceOf(existing.base.host.request, at.folder, existing.base.host.project),
+      ),
     }
     existing.projects.set(projectKey, made)
     while (existing.projects.size > MAX_WARM_PROJECTS) {
@@ -227,14 +238,9 @@ export class WarmWindowPool {
 
   /** Releases every pooled window and its host when the mounting React tree unmounts. */
   dispose(): void {
-    for (const [id, entry] of this.machines) {
-      entry.stopBinding()
-      entry.bound = false
-      entry.base.dispose()
-      if (entry.hub) entry.hub.machines.evict(entry.hub.scope, id)
-      else void entry.base.host.close().catch(() => undefined)
-    }
+    for (const [id, entry] of this.machines) this.letGo(id, entry)
     this.machines.clear()
+    this.files.clear()
     this.activeId = null
   }
 
@@ -244,13 +250,17 @@ export class WarmWindowPool {
       if (oldestKey === undefined) break
       const evicted = this.machines.get(oldestKey)
       this.machines.delete(oldestKey)
-      if (evicted) {
-        evicted.stopBinding()
-        evicted.bound = false
-        evicted.base.dispose()
-        if (evicted.hub) evicted.hub.machines.evict(evicted.hub.scope, oldestKey)
-        else void evicted.base.host.close().catch(() => undefined)
-      }
+      this.files.away(oldestKey)
+      if (evicted) this.letGo(oldestKey, evicted)
     }
+  }
+
+  /** Ends the window of `id` and its connection. */
+  private letGo(id: string, entry: WarmEntry): void {
+    entry.stopBinding()
+    entry.bound = false
+    entry.base.dispose()
+    if (entry.hub) entry.hub.machines.evict(entry.hub.scope, id)
+    else void entry.base.host.close().catch(() => undefined)
   }
 }

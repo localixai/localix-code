@@ -130,17 +130,6 @@
   --lx-ground: var(--vscode-editor-background, #0b0b0b);
 }
 
-:root[data-place='panel'] {
-  --lx-bg: var(
-    --vscode-panel-background,
-    var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b))
-  );
-  --lx-ground: var(
-    --vscode-panel-background,
-    var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b))
-  );
-}
-
 /* Light VS Code themes need slightly firmer veils and a lighter modal scrim than dark themes. */
 body.vscode-light,
 body.vscode-high-contrast-light {

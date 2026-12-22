@@ -230,18 +230,11 @@ const KEEPER: Keeper = {
     Promise.resolve({
       ...NOTHING_TOLD,
       looking: false,
-      used: {
-        program: '/h/.localixd/bin/localixd',
-        shown: '~/.localixd/bin/localixd',
-        version: '0.11.0',
-        from: 'kept up to date by Localix Code',
-        kept: true,
-      },
+      used: { from: 'kept up to date by Localix Code' },
     }),
   watch: () => () => undefined,
   install: () => Promise.resolve(NOTHING_TOLD),
   update: () => Promise.resolve({ newest: '0.11.0' }),
-  restart: () => Promise.resolve(),
   reveal: () => Promise.resolve(),
 }
 

@@ -14,6 +14,7 @@ import type {
   PromptPart,
   Route,
   SessionId,
+  TurnView,
   SessionRow,
   ShellRule,
   SubagentPhase,
@@ -24,11 +25,14 @@ import type {
 import type { McpServer, RpcId } from '@localix-ai/localixd-sdk'
 import type { PatchFile } from '@localix-code/patch'
 
+import type { DaemonAsk } from './link.ts'
 import type { ChangeTag, ListTag, TasksCore } from './tasks/types.ts'
 
-/** The first prompt a new session is to send (`session.new` with a prompt). */
-/** What a call on one of the person's terminals was: its answer is read by it. */
-export type TermAction = 'list' | 'open' | 'attach' | 'follow' | 'scroll' | 'resize' | 'other'
+/** What a call on one of the person's terminals was for, by which its answer is read. */
+export type TermCall =
+  | { readonly action: 'open'; readonly pane: string; readonly openSeq: number }
+  | { readonly action: 'attach' | 'scroll' | 'resize'; readonly pane: string; readonly id: string }
+  | { readonly action: 'list' | 'follow' | 'other' }
 
 /** Per-terminal in-flight scroll and resize coalescing state (`terminal-flow.ts`). */
 export interface TermFlow {
@@ -39,6 +43,7 @@ export interface TermFlow {
   readonly sentSize: { readonly cols: number; readonly rows: number } | null
 }
 
+/** The first prompt a new session is to send (`session.new` with a prompt). */
 export interface Launch {
   readonly key: PromptKey
   readonly parts: readonly PromptPart[]
@@ -114,13 +119,7 @@ export type Tag =
       readonly action: 'open' | 'input' | 'close'
     }
   /** A call on one of the person's terminals (`person-terminals.ts`). */
-  | {
-      readonly kind: 'term'
-      readonly action: TermAction
-      readonly pane?: string
-      readonly id?: string
-      readonly openSeq?: number
-    }
+  | ({ readonly kind: 'term' } & TermCall)
   | { readonly kind: 'watch' }
   | {
       readonly kind: 'new'
@@ -177,6 +176,8 @@ export interface Live {
   readonly cancelled: boolean
   /** The turn was stopped to send a queued prompt now: the queue goes on when it ends. */
   readonly rushing: boolean
+  /** The chat's turn as it ended, while a question left open keeps the chat waiting (`turn.ts`). */
+  readonly rested: TurnView | null
   /** A terminal's id → the tool item showing it. */
   readonly terminals: Readonly<Record<string, ItemId>>
   /** Its older history was found gone and the chat opened anew for it (`older.ts`). */
@@ -252,10 +253,22 @@ interface Held {
   readonly waiting: number
 }
 
+/** A question of a chat no view here has open, as it came: shown once one has. */
+export interface UnshownAsk {
+  /** The daemon's request's id. */
+  readonly ask: RpcId
+  readonly request: Extract<DaemonAsk, { method: SessionAsk }>
+}
+
+/** The methods a session's question comes by. */
+type SessionAsk = 'session/request_permission' | 'elicitation/create'
+
 /** A question the daemon put to this client, by the id it gave the ask. */
 export interface AskRef {
   /** The chat it is asked in; null for a question of a sign-in (`signIn`). */
   readonly session: SessionId | null
+  /** The subagent of that chat that asks it; null for the chat's own agent. */
+  readonly subagent: string | null
   /** The agent whose sign-in asks it; null for a chat's question. */
   readonly signIn: HarnessId | null
   /** The daemon's request's id, which `reply` and `refuse` answer. */
@@ -343,6 +356,8 @@ export interface CoreState {
   /** Recently touched open session IDs (oldest first) for bounded LRU eviction. */
   readonly openOrder: readonly SessionId[]
   readonly asks: Readonly<Record<AskId, AskRef>>
+  /** Questions of chats not open here, unanswered (`asks.ts`), by the id each is shown under. */
+  readonly unshown: Readonly<Record<AskId, UnshownAsk>>
   /** A device's asks of the machine's owner, by the id the view shows: localixd's request's id. */
   readonly accessAsks: Readonly<Record<string, RpcId>>
   readonly routes: Readonly<Record<ViewId, Route>>
@@ -401,6 +416,7 @@ export function newLive(cwd: string): Live {
     inFlight: false,
     cancelled: false,
     rushing: false,
+    rested: null,
     terminals: {},
     reread: false,
     orphans: {},
@@ -415,6 +431,15 @@ export function newLive(cwd: string): Live {
     said: null,
     chosenMode: null,
   }
+}
+
+/** The newest `most` entries of `record`, in the order they were put in. */
+export function newest<V>(
+  record: Readonly<Record<string, V>>,
+  most: number,
+): Readonly<Record<string, V>> {
+  const entries = Object.entries(record)
+  return entries.length <= most ? record : Object.fromEntries(entries.slice(-most))
 }
 
 /** The record without `key`. */

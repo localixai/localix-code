@@ -7,23 +7,13 @@
  */
 import type { CoreIntent, DiffFile } from '@localix-code/contracts'
 
-import { baseName } from './content.ts'
 import { readFile } from './reads.ts'
 import type { Sides } from './steps.ts'
 import { sides, span, stepsOf, toolTitle } from './steps.ts'
 import type { FileChange, Step } from './state.ts'
 import type { Tx } from './tx.ts'
 import { effect, log } from './tx.ts'
-
-const hunkText = (
-  file: DiffFile,
-  keep: (line: DiffFile['hunks'][number]['lines'][number]) => boolean,
-): string =>
-  file.hunks
-    .flatMap((hunk) => hunk.lines)
-    .filter(keep)
-    .map((line) => `${line.text}\n`)
-    .join('')
+import { baseName } from './uris.ts'
 
 /** Fallback sides from diff hunks already shown on tool items when `live.patches` has none. */
 function bodySides(tx: Tx, change: FileChange): Sides | null {
@@ -42,10 +32,7 @@ function bodySides(tx: Tx, change: FileChange): Sides | null {
   const first = files.at(0)
   const last = files.at(-1)
   if (!first || !last) return null
-  return {
-    before: hunkText(first, (line) => line.old !== null),
-    after: hunkText(last, (line) => line.new !== null),
-  }
+  return { before: sides(first).before, after: sides(last).after }
 }
 
 export function onDiffOpen(tx: Tx, intent: Extract<CoreIntent, { type: 'diff.open' }>): void {

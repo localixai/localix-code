@@ -5,25 +5,14 @@
  * came and went with every tool call and moved everything under it. Past a minute its clock is
  * what offers remote access, where it is off (`remote-hint.tsx`).
  */
-import type { TurnState, TurnView } from '@localix-code/contracts'
+import type { TurnView } from '@localix-code/contracts'
 
 import { Icon } from '../icons/icon.tsx'
-import { stopWords } from '../lib/session-facts.ts'
+import { BUSY, stopWords } from '../lib/session-facts.ts'
 import { duration } from '../lib/time.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useClock } from '../motion/use-clock.ts'
 import { HINT_AFTER_MS, RemoteHint } from './remote-hint.tsx'
-
-/**
- * The turn is under way until it ends: running, or waiting on a question. The line stays one row
- * through both, so a state that flips with each tool call (a permission answered at once, a
- * moment's `requires_action`) never takes it away and puts it back.
- */
-const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
-  idle: false,
-  running: true,
-  waiting: true,
-}
 
 function Working({ since, asking }: { readonly since: number | null; readonly asking: boolean }) {
   const now = useClock(true)
@@ -49,7 +38,10 @@ export function TurnLine({
   /** A question to the person is open, so the turn waits on them. */
   readonly asking: boolean
 }) {
-  if (UNDER_WAY[turn.state]) return <Working since={turn.since} asking={asking} />
+  // The line stays one row while the turn runs and while it waits on a question, so a state that
+  // flips with each tool call (a permission answered at once, a moment's `requires_action`) never
+  // takes it away and puts it back.
+  if (BUSY[turn.state]) return <Working since={turn.since} asking={asking} />
   const words = stopWords(turn.stopReason)
   if (!words) return null
   return (

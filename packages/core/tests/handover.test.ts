@@ -208,3 +208,24 @@ describe('a chat read from the daemon', () => {
     expect(last && 'retry' in last ? last.retry : null).not.toBeNull()
   })
 })
+
+/** A line of a subagent the other chat runs. */
+const theirs = (body: object) => ({ params: { sessionId: 'child-1', update: body } })
+
+test("a subagent's work in it is not what the chat said, nor its turn", () => {
+  const driver = opened()
+  listed(driver)
+  prompt(driver, 'k1', [handover(OTHER)])
+  const chunk = { sessionUpdate: 'agent_message_chunk', messageId: 'a1' }
+  const step = { sessionUpdate: 'tool_call_update', toolCallId: 'c-1', title: 'ls' }
+  driver.answer(
+    'session/resume',
+    pageResult([
+      theirs(step),
+      other({ ...chunk, content: { type: 'text', text: 'answer' } }),
+      theirs({ sessionUpdate: 'state_update', state: 'running' }),
+    ]),
+  )
+  expect(sentText(driver)).toBe('Agent: answer')
+  expect(driver.count('session/close')).toBe(1)
+})

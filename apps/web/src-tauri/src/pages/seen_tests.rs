@@ -129,3 +129,62 @@ fn a_page_keeps_its_title_until_another_load_takes_its_place() {
     seen.changed(untitled);
     assert_eq!(seen.state().title, "");
 }
+
+#[test]
+fn a_page_keeps_its_address_until_another_sites_load_takes_its_place() {
+    let mut seen = Seen::default();
+    seen.changed(facts("https://a.test/", true));
+    assert_eq!(seen.state().url, "https://a.test/", "its first load");
+    seen.committed();
+    seen.changed(facts("https://a.test/", false));
+    // The view tells the address of a load under way before it says one started.
+    seen.changed(facts("https://bank.test/", true));
+    assert_eq!(seen.state().url, "https://a.test/");
+    assert!(seen.state().loading, "the rest is told as it is");
+    seen.started();
+    seen.changed(facts("https://bank.test/", true));
+    assert_eq!(seen.state().url, "https://a.test/");
+    seen.changed(facts("https://a.test:8443/", true));
+    assert_eq!(
+        seen.state().url,
+        "https://a.test/",
+        "a port is another site"
+    );
+    seen.committed();
+    seen.changed(facts("https://bank.test/", true));
+    assert_eq!(seen.state().url, "https://bank.test/");
+}
+
+#[test]
+fn a_page_moving_within_its_site_or_at_rest_is_told_at_its_address() {
+    let mut seen = Seen::default();
+    seen.committed();
+    seen.changed(facts("https://a.test/", true));
+    seen.changed(facts("https://a.test/next", true));
+    assert_eq!(seen.state().url, "https://a.test/next");
+    seen.changed(facts("https://b.test/", false));
+    assert_eq!(seen.state().url, "https://b.test/");
+}
+
+#[test]
+fn a_page_with_no_site_of_its_own_keeps_its_address_too() {
+    let mut seen = Seen::default();
+    seen.committed();
+    seen.changed(facts("about:blank", false));
+    seen.changed(facts("https://bank.test/", true));
+    assert_eq!(seen.state().url, "about:blank");
+}
+
+#[test]
+fn a_load_that_fails_on_the_way_is_said_at_its_own_address() {
+    let mut seen = Seen::default();
+    seen.committed();
+    seen.changed(facts("https://a.test/", false));
+    seen.started();
+    seen.changed(facts("https://gone.test/", true));
+    seen.failed_at(Some("https://gone.test/".to_owned()), Unloaded::NotWeb);
+    seen.changed(facts("https://a.test/", false));
+    assert_eq!(seen.state().url, "https://gone.test/");
+    assert!(seen.returns());
+    assert_eq!(seen.state().url, "https://a.test/");
+}

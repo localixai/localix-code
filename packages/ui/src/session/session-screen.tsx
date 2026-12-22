@@ -16,11 +16,9 @@ import type {
 import { useEffect, useMemo, useRef } from 'react'
 
 import { useArrives } from '../controls/skeleton.tsx'
-import { subagentsOf } from '../lib/subagents.ts'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
 import { HostProvider, useHost } from '../host.tsx'
-import { BUSY } from '../lib/session-facts.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
 import { OpeningLog } from './opening-log.tsx'
@@ -121,21 +119,11 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
     return ids.size === 0 ? EMPTY_ASKED : ids
   }, [session.asks])
   const cwd = session.cwd || null
-  const busy = BUSY[session.turn.state]
   const showThoughts = state.settings.showThoughts
   // Built from the session's stable parts only, so a streaming reply does not redraw every row.
-  const agent = session.harness?.id
   const scope = useMemo<SessionScope>(
-    () => ({
-      id,
-      cwd,
-      asked,
-      busy,
-      showThoughts,
-      post: host.post,
-      ...(agent ? { harness: agent } : {}),
-    }),
-    [id, cwd, asked, busy, showThoughts, host, agent],
+    () => ({ id, cwd, asked, showThoughts, post: host.post }),
+    [id, cwd, asked, showThoughts, host],
   )
   const harness = session.harness
   const harnessId = harness?.id ?? null
@@ -144,7 +132,7 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
   return (
     <SessionScopeProvider value={scope}>
       <DropZone slot={slot} className="lx-session">
-        <SubagentsProvider session={id} all={subagentsOf(session)} items={session.items}>
+        <SubagentsProvider session={id} all={session.subagents} items={session.items}>
           {waiting !== null ? (
             <div className="lx-transcript lx-session-opening" aria-busy="true" aria-label={waiting}>
               <MachineWait>

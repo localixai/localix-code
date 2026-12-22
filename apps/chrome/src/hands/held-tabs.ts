@@ -4,8 +4,10 @@
  * its timers run and its pictures can be taken, while what the person looks at stays as it is. A
  * tab is taken when an act or a page out of sight needs it, never to read one in view, since
  * Chrome shows a bar in every window meanwhile; it is let go a while after the agent's last call
- * in it. Cancel on that bar is the person's word: the agent is out of their browser until they say
- * otherwise (`resume`).
+ * in it. Cancel on that bar is the person's word, and Stop in the chat is too: whether the agent may
+ * still do anything in a tab is asked of `allowed` before each address, read, picture and act, held
+ * or not. Beside a chat Cancel ends the agent's work in the whole browser until the person says
+ * otherwise (`cancelEndsAll`, `resume`); with none it keeps the agent out of that tab.
  */
 import type { DialogAnswer } from '@localix-code/hands'
 
@@ -77,6 +79,11 @@ export class HeldTabs {
   /** The tabs the person ended the agent's work in, and whether they stopped it everywhere. */
   private readonly ended = new Set<number>()
   private stopped = false
+  /** Whether Cancel in one tab is for every tab, and whether the person pressed it so. */
+  private endsAll = false
+  private endedAll = false
+  /** The person's last end of the agent's work, one of its own each time. */
+  private lastEnd: Error | null = null
   /** Why Chrome gave a tab to no debugger, told to its agent once. */
   private readonly refused = new Map<number, string>()
   private changed: (tabs: readonly number[]) => void = () => undefined
@@ -91,7 +98,10 @@ export class HeldTabs {
       ended: (tab, byPerson) => {
         const was = this.live.has(tab)
         this.forget(tab)
-        if (was && byPerson) this.ended.add(tab)
+        if (!was || !byPerson) return
+        this.ended.add(tab)
+        this.lastEnd = new Error(ENDED)
+        this.endedAll = this.endsAll
       },
     })
   }
@@ -135,17 +145,42 @@ export class HeldTabs {
     return this.live.get(tab) ?? null
   }
 
-  /** The tab held, taken now if it was not; null where Chrome gives it to no debugger (its policy,
-   *  another extension's). Throws while the person has ended the agent's work. */
-  async hold(tab: number): Promise<Held | null> {
+  /** Throws once the person has ended the agent's work in `tab`, or in the browser (`null`). */
+  allowed(tab: number | null): void {
     if (this.stopped) throw new Error(STOPPED)
-    if (this.ended.has(tab)) throw new Error(ENDED)
-    const known = this.kept.get(tab)
-    if (known !== undefined) return known
-    const taking = this.take(tab)
+    if (this.endedAll || (tab !== null && this.ended.has(tab))) throw new Error(ENDED)
+  }
+
+  /** A call begins: what throws once the person has ended the agent's work since, in whatever tab,
+   *  even when they have said to go on by then, which is for the calls after it. */
+  callBegins(): () => void {
+    const before = this.lastEnd
+    return () => {
+      if (this.lastEnd !== null && this.lastEnd !== before) throw this.lastEnd
+    }
+  }
+
+  /** From now Cancel in one tab ends the agent's work in every tab: for hands beside a chat, where
+   *  the person's next message takes it back (`resume`). */
+  cancelEndsAll(): void {
+    this.endsAll = true
+  }
+
+  /** The tab held, taken now if it was not; null where Chrome gives it to no debugger (its policy,
+   *  another extension's). Throws while the person has ended the agent's work, also when they did as
+   *  Chrome was giving the tab: it is let go again. */
+  async hold(tab: number): Promise<Held | null> {
+    this.allowed(tab)
+    const taking = this.kept.get(tab) ?? this.take(tab)
     this.kept.set(tab, taking)
     const kept = await taking
     if (kept === null) this.kept.delete(tab)
+    try {
+      this.allowed(tab)
+    } catch (ended) {
+      await this.release(tab)
+      throw ended
+    }
     return kept
   }
 
@@ -195,6 +230,12 @@ export class HeldTabs {
       } catch (error) {
         if (!/not attached/i.test(String(error)) || !this.live.has(tab)) throw error
         await this.debug.attach(tab)
+        // Let go of meanwhile, by the person's Stop above all: nothing is sent there any more.
+        if (!this.live.has(tab)) {
+          await this.debug.detach(tab).catch(() => undefined)
+          this.allowed(tab)
+          throw error
+        }
         await enabled(send, url)
         return send(method, ...params)
       }
@@ -252,6 +293,7 @@ export class HeldTabs {
   /** Lets go of every tab at once, and takes none until the person goes on (`resume`). */
   stop(): void {
     this.stopped = true
+    this.lastEnd = new Error(STOPPED)
     this.releaseAll()
   }
 
@@ -263,6 +305,7 @@ export class HeldTabs {
   /** The person said to go on. */
   resume(): void {
     this.stopped = false
+    this.endedAll = false
     this.ended.clear()
   }
 

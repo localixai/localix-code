@@ -17,10 +17,12 @@ import {
   renamed,
   sessionsOf,
 } from '../src/workspace/docs.ts'
-import { leavesOf } from '../src/workspace/pane-tree.ts'
+import { branchAt, leavesOf } from '../src/workspace/pane-tree.ts'
 import {
   besideFront,
+  branchEqualized,
   dividerMoved,
+  dividerSet,
   equalizedFront,
   frontSplit,
   paneOut,
@@ -114,6 +116,31 @@ test('a divider moved by the arrows keeps each side its least', () => {
   let far = split
   for (let i = 0; i < 20; i += 1) far = dividerMoved(far, 'right', 0.2)
   expect(frontSplit(far)?.tree.shares[0]).toBeCloseTo(0.9)
+})
+
+/** The shares of the branch second in the second of the front tab's tree. */
+const lower = (now: WorkDocs) => branchAt(frontSplit(now)?.tree ?? { leaf: '' }, [1, 1])?.shares
+
+test('a divider dragged moves its own branch alone, wherever it stands; two clicks make it even', () => {
+  // A | (B over C | D)
+  const inner = splitBeside(splitBeside(three(), A, b, RIGHT), B, c, DOWN)
+  const split = splitBeside(inner, C, d, RIGHT)
+  const dragged = dividerSet(zoomToggled(split), D, { path: [1, 1], at: 1, share: 0.7 })
+  expect(lower(dragged)?.map((one) => one.toFixed(2))).toEqual(['0.70', '0.30'])
+  expect(frontSplit(dragged)?.tree.shares).toEqual([0.5, 0.5])
+  expect(frontSplit(dragged)?.focus).toBe(D)
+  expect(frontSplit(dragged)?.zoomed).toBeUndefined()
+  expect(lower(branchEqualized(dragged, A, [1, 1]))).toEqual([0.5, 0.5])
+  // The root's evening goes all the way down, by what each side holds.
+  const even = branchEqualized(dragged, A, [])
+  expect(frontSplit(even)?.tree.shares).toEqual([1 / 3, 2 / 3])
+  expect(lower(even)).toEqual([0.5, 0.5])
+  const whole = frontSplit(split)?.tree
+  // A path to a pane, or past the tree, moves nothing.
+  const at = { at: 1, share: 0.7 }
+  expect(frontSplit(dividerSet(split, A, { path: [0], ...at }))?.tree).toEqual(whole)
+  expect(frontSplit(dividerSet(split, A, { path: [4], ...at }))?.tree).toEqual(whole)
+  expect(dividerSet(split, 'none', { path: [], ...at })).toBe(split)
 })
 
 test('a zoom goes with the focus and is let go when the tree changes', () => {

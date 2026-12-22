@@ -12,9 +12,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { isDeviceId } from '@localix-code/contracts'
 import type { Plugin } from 'vite'
-
-import { isDevice } from '../src/host/account-computers.ts'
 
 const DAEMON_DIR = resolve(import.meta.dirname, '../../../localixd')
 
@@ -159,7 +158,7 @@ function deviceShells(rig: ReturnType<typeof startRig>): (id: unknown) => Promis
     return step
   }
   return (id) => {
-    if (typeof id !== 'string' || !isDevice(id)) throw new Error('Invalid device')
+    if (typeof id !== 'string' || !isDeviceId(id)) throw new Error('Invalid device')
     devices.add(id)
     return forget().then(() =>
       grant(

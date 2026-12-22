@@ -35,6 +35,8 @@ function fake(prefix: KeyPrefix = '') {
   let made = 1
   /** The tabs the page opens in the next call. */
   const opened: number[] = []
+  /** The person's stop, given as an act is done; null while they give none. */
+  const person: { stops: boolean; stopped: boolean } = { stops: false, stopped: false }
   /** The refs and places acts were done at. */
   const acted: string[] = []
   const tabs = new HandTabs(
@@ -62,6 +64,7 @@ function fake(prefix: KeyPrefix = '') {
     }),
     act: async (act) => {
       acted.push(act.ref)
+      person.stopped = person.stops
       if (act.epoch !== doc.epoch) throw new Error('stale: the page changed since the snapshot')
       lines = lines.map((line) =>
         line.replace(/"(\d+) items?"/, (_, n: string) => `"${Number(n) + 1} items"`),
@@ -80,6 +83,9 @@ function fake(prefix: KeyPrefix = '') {
   const ports: HandsPorts<HandTab> = {
     where: 'beside',
     tabs,
+    begins: () => () => {
+      if (person.stopped) throw new Error('the person stopped you')
+    },
     page,
     go: async (tab, url) => {
       went.push(`${tab.key} ${url}`)
@@ -92,7 +98,7 @@ function fake(prefix: KeyPrefix = '') {
       lies: full ? null : { x: 100, y: 50, scale: 2 },
     }),
   }
-  return { acts: new HandActs(ports), went, doc, opened, acted }
+  return { acts: new HandActs(ports), tabs, person, went, doc, opened, acted }
 }
 
 describe('HandActs', () => {
@@ -135,6 +141,24 @@ describe('HandActs', () => {
     expect(done.report).toBe('1. w1: Clicked e2.\n2. w1: Clicked e2.')
     expect(done.state).toContain('+ - text "2 items"')
     expect(done.state).toContain('- - text "0 items"')
+  })
+
+  test("a step's own read is not the caller's: the next is told against what the caller read", async () => {
+    const { acts } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    const done = await acts.doers.steps({ steps: ['click w1 e2', 'read w1'] })
+    expect(done.state).toContain('- - text "0 items"')
+    expect(done.state).toContain('+ - text "1 items"')
+    // The last step's page is what the caller was given, so it is what the caller knows.
+    const again = await acts.doers.interact({ tab: 'w1' })
+    expect(again.state).toBe('### Page: no visible change since the call before')
+  })
+
+  test("refs only a step read are not the caller's to act on in the next", async () => {
+    const { acts } = fake()
+    const failed = await acts.doers.steps({ steps: ['open shop.test', 'click e2'] })
+    expect(failed.missed).toBe(true)
+    expect(failed.report).toContain('no snapshot of this tab named e2')
   })
 
   test('the actions are the page’s and close', () => {
@@ -235,5 +259,34 @@ describe('HandActs under a prefix', () => {
     const overview = (await acts.doers.guide({})).report
     expect(overview).toContain('`c:w1`')
     expect((await acts.doers.guide({ topic: 'commands' })).report).toContain('`wait c:w3')
+  })
+})
+
+describe('a call the person stops', () => {
+  test('begins no step of any kind after the one it was at', async () => {
+    for (const next of ['open b.test', { action: 'guide' }, { action: 'screenshot' }, 'click e2']) {
+      const { acts, tabs, person, went, acted } = fake()
+      await acts.doers.open({ url: 'shop.test' })
+      person.stops = true
+      const done = await acts.doers.steps({ steps: ['click e2', next] })
+      expect(done.report).toBe(
+        '1. w1: Clicked e2.\nthe person stopped you. Stopped at step 1 of 2: step 2 was not done.',
+      )
+      expect(done.missed).toBe(true)
+      expect(went).toHaveLength(1)
+      expect(acted).toEqual(['e2'])
+      expect(tabs.list()).toHaveLength(1)
+    }
+  })
+
+  test('takes no tab the page opened, and leaves it where it is', async () => {
+    const { acts, tabs, person, opened } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    person.stops = true
+    opened.push(7)
+    const done = await acts.doers.interact({ click: 'e2' })
+    expect(done.report).toBe('w1: Clicked e2.')
+    expect(opened).toEqual([7])
+    expect(tabs.list()).toHaveLength(1)
   })
 })

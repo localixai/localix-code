@@ -7,9 +7,9 @@
  * product's own settings take a name of their own (`desktop.…` for Localix Code) and are shared by
  * each copy of that product.
  */
-import { array, boolean, string } from './decode.ts'
+import { array, boolean, isRecord, oneOf, string } from './decode.ts'
 import type { Decoder } from './decode.ts'
-import type { CommandNotice, NotificationMode, PageFlags, SettingsView } from './state.ts'
+import type { CommandNotice, PageFlags, SettingsView } from './state.ts'
 import { COMMAND_NOTICES, NOTIFICATION_MODES } from './state.ts'
 
 /** A setting by its place in the view. */
@@ -57,7 +57,7 @@ const recent: Decoder<readonly string[]> = (input) => {
 const MAX_RECENT_MODES = 16
 
 const recentModes: Decoder<Readonly<Record<string, string>>> = (input) => {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) return null
+  if (!isRecord(input)) return null
   const out: Record<string, string> = {}
   let count = 0
   for (const [key, value] of Object.entries(input)) {
@@ -69,12 +69,6 @@ const recentModes: Decoder<Readonly<Record<string, string>>> = (input) => {
   }
   return out
 }
-
-const notice: Decoder<CommandNotice> = (input) =>
-  COMMAND_NOTICES.find((choice) => choice === input) ?? null
-
-const notificationMode: Decoder<NotificationMode> = (input) =>
-  NOTIFICATION_MODES.find((choice) => choice === input) ?? null
 
 /** The least a command runs, in milliseconds, for its end to be told; null: never told. */
 export const NOTICE_AFTER_MS: { readonly [N in CommandNotice]: number | null } = {
@@ -94,8 +88,8 @@ export const PREFS: { readonly [F in SettingField]: Pref<F> } = {
   commitInstructions: { key: 'git.commit-instructions', fallback: '', read: string },
   // Named `desktop.` from where it began; one setting for every copy of Localix Code on this
   // localixd, so the key stays.
-  commandNotice: { key: 'desktop.command-notice', fallback: '30s', read: notice },
-  notifications: { key: 'desktop.notifications', fallback: 'all', read: notificationMode },
+  commandNotice: { key: 'desktop.command-notice', fallback: '30s', read: oneOf(COMMAND_NOTICES) },
+  notifications: { key: 'desktop.notifications', fallback: 'all', read: oneOf(NOTIFICATION_MODES) },
 }
 
 export const SETTING_FIELDS = Object.keys(PREFS) as readonly SettingField[]

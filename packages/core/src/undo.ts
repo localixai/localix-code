@@ -9,14 +9,14 @@
 import type { CoreIntent } from '@localix-code/contracts'
 import type { PatchOp } from '@localix-code/patch'
 
-import { baseName } from './content.ts'
 import { notice } from './errors.ts'
-import { nextSeq, readFile } from './reads.ts'
+import { readFile } from './reads.ts'
 import type { FileChange } from './state.ts'
 import { without } from './state.ts'
 import { stepsOf, toolTitle, undone } from './steps.ts'
 import type { Tx } from './tx.ts'
-import { effect, log } from './tx.ts'
+import { effect, log, nextSeq } from './tx.ts'
+import { baseName } from './uris.ts'
 
 /** Why a change of this kind cannot be put back; null for one that can. */
 const REFUSED: { readonly [K in PatchOp]: string | null } = {

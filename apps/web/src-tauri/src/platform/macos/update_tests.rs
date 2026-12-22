@@ -104,6 +104,7 @@ fn a_newer_app_is_offered_made_ready_and_put_in_place() {
     // Started again with the update still ready on disk: ready at once.
     let again = self::updater(&dir, &url, key_line(&key(3)));
     assert_eq!(again.view().app, AppState::Ready { to: "0.2.0".into() });
+    assert_eq!(again.view().checked, view.checked);
     let place = the_place().unwrap();
     std::fs::create_dir_all(&place).unwrap();
     let placed = updater.apply().unwrap();
@@ -160,4 +161,34 @@ fn a_build_without_a_key_looks_for_nothing() {
     assert!(!view.signed && !view.checking);
     assert_eq!(view.finish, Finish::Restart);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// An update found but not made ready before the app ended: the next start's look, though none is
+/// due so soon, still makes it ready.
+#[test]
+fn a_look_not_due_still_makes_ready_an_update_that_waits() {
+    let site = folder("update-waits");
+    let url = serve(site.clone());
+    let mut release = published(&site, "app.zip", IDENTIFIER, "0.2.0");
+    release.url = format!("{url}/app.zip");
+    publish(&site, &manifest_of(10, &release), 3);
+    let dir = folder("update-waits-dir");
+    updater(&dir, &url, key_line(&key(3))).check().unwrap();
+    // Nothing newer is read: only what was kept.
+    std::fs::remove_file(site.join("manifest.json")).unwrap();
+    let again = Arc::new(updater(&dir, &url, key_line(&key(3))));
+    let (tell, told) = std::sync::mpsc::channel();
+    let watched = Arc::downgrade(&again);
+    again.on_change(Arc::new(move || {
+        let view = watched.upgrade().unwrap().view();
+        if !matches!(view.app, AppState::Downloading { .. }) {
+            tell.send((view.app, view.checking, view.error)).unwrap();
+        }
+    }));
+    again.look(false);
+    let ended = told.recv_timeout(Duration::from_secs(60)).unwrap();
+    let ready = AppState::Ready { to: "0.2.0".into() };
+    assert_eq!(ended, (ready, false, None));
+    std::fs::remove_dir_all(dir).unwrap();
+    std::fs::remove_dir_all(site).unwrap();
 }

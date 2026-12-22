@@ -24,9 +24,10 @@ import kotlin.math.roundToInt
 
 /**
  * What a web page (`PageView`) asks the person, put by the system's own means: the files its field
- * wants (the system's picker, which hands the page those files alone), a name and password a server
- * wants, and a video over the whole screen, which Back brings back into the page. The page's
- * `alert`, `confirm` and `prompt` are the web view's own dialogs, which name the site.
+ * wants (the system's picker, which hands the page those files alone, never this app's own:
+ * `anothersFile`), a name and password a server wants, and a video over the whole screen, which
+ * Back brings back into the page. The page's `alert`, `confirm` and `prompt` are the web view's own
+ * dialogs, which name the site.
  */
 internal class PageAsks(private val activity: Activity) {
   private var picking: ActivityResultLauncher<android.content.Intent>? = null
@@ -50,7 +51,10 @@ internal class PageAsks(private val activity: Activity) {
       ActivityResultContracts.StartActivityForResult(),
     ) { result ->
       val files = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
-      picked?.onReceiveValue(files)
+        // The web view opens them as this app: one of the app's own files would leave with the page.
+        ?.filter { anothersFile(it.scheme, it.authority, activity.packageName) }
+        ?.ifEmpty { null }
+      picked?.onReceiveValue(files?.toTypedArray())
       picked = null
     }.also { picking = it }
     return try {

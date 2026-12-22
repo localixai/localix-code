@@ -11,6 +11,18 @@ import { joiner, piecesOf, readHello, readPiece } from '../src/native/pieces.ts'
 
 const bytes = (text: string): number => new TextEncoder().encode(text).length
 
+/** The texts of `line`'s pieces, a character at a time: each goes with the ones before it while
+ *  they fit. */
+function cuts(line: string, most: number): string[] {
+  const texts = ['']
+  for (const character of line) {
+    const last = texts.at(-1) ?? ''
+    if (bytes(last) + bytes(character) > most) texts.push(character)
+    else texts[texts.length - 1] = last + character
+  }
+  return texts
+}
+
 describe('piecesOf and joiner', () => {
   test('a line cut into pieces joins into the same line, each piece in its bound', () => {
     fc.assert(
@@ -28,6 +40,18 @@ describe('piecesOf and joiner', () => {
           expect(lines.at(-1)).toBe(line)
         },
       ),
+    )
+  })
+
+  test('each piece holds every character that fits, half of a pair counted as one', () => {
+    const line = fc.oneof(
+      fc.string({ unit: 'binary', maxLength: 200 }),
+      fc.array(fc.constantFrom('a', 'я', '✓', '😀', '\ud83d', '\ude00')).map((all) => all.join('')),
+    )
+    fc.assert(
+      fc.property(line, fc.integer({ min: 4, max: 64 }), (text, most) => {
+        expect(piecesOf(text, most).map((piece) => piece.text)).toEqual(cuts(text, most))
+      }),
     )
   })
 

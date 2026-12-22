@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 use crate::local::base::{self, Base};
 use crate::local::held::Held;
 use crate::local::lifecycle;
-use crate::local::manager::{After, Manager, Phase, ServerView};
+use crate::local::live::{After, Phase};
+use crate::local::manager::{Manager, ServerView};
 use crate::local::pins::{self, Pins};
 use crate::local::plan::Step;
 use crate::local::servers::Record;
@@ -26,7 +27,7 @@ pub fn offer_of(held: &Held, record: &Record) -> Offer {
     offer::offer(
         held,
         &pins::current(),
-        store::manifest().as_ref(),
+        store::manifest().as_deref(),
         &record.agents,
     )
 }
@@ -63,34 +64,22 @@ pub fn update(
     choice: Choice,
     manual: bool,
 ) -> std::io::Result<ServerView> {
-    let record = manager
-        .shelf
-        .read(id)
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no such server"))?;
-    let offered = offer_for(manager, &record);
-    let any = !offer::steps(&offered, choice, manual, false).is_empty();
+    let record = manager.shelf.known(id)?;
+    let steps = offer::steps(&offer_for(manager, &record), choice, manual, false);
     let (activity, waiting) = activity(manager, id);
-    match offer::when(store::auto(), manual, activity, any) {
+    match offer::when(store::auto(), manual, activity, !steps.is_empty()) {
         When::Now { restart: false } => {
-            let steps = offer::steps(&offered, choice, manual, false);
             run::spawn(Arc::clone(manager), id.to_owned(), steps, false);
         }
         When::Now { restart: true } => {
-            let then = After::Update {
-                choice,
-                manual,
-                restart: true,
-            };
-            lifecycle::after_end(manager, id, then);
+            lifecycle::after_end(manager, id, After::Update { choice, manual });
         }
         When::AtIdle if !waiting => {
-            manager.update(id, |live| {
-                live.then = Some(After::Update {
-                    choice,
-                    manual: false,
-                    restart: true,
-                });
-            });
+            let then = After::Update {
+                choice,
+                manual: false,
+            };
+            manager.update(id, |live| live.then = Some(then));
             if let Err(error) = trial::nudge(&manager.shelf.root(id)) {
                 manager.update(id, |live| live.then = None);
                 return Err(error);
@@ -116,29 +105,15 @@ pub fn at_start(manager: &Manager, record: &Record) -> Vec<Step> {
     offer::steps(&offer_for(manager, record), Choice::All, false, false)
 }
 
-/// A server whose end an update waited for has ended: its steps are taken, and it starts again
-/// when it ran before.
-pub fn after_end(
-    manager: &Arc<Manager>,
-    id: &str,
-    choice: Choice,
-    manual: bool,
-    restart: bool,
-) -> std::io::Result<ServerView> {
-    let record = manager
-        .shelf
-        .read(id)
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no such server"))?;
-    let steps = offer::steps(&offer_for(manager, &record), choice, manual, restart);
+/// The server of `record`, whose end an update waited for, has ended: its steps are taken, and it
+/// starts again.
+pub fn after_end(manager: &Arc<Manager>, record: &Record, choice: Choice, manual: bool) {
+    let steps = offer::steps(&offer_for(manager, record), choice, manual, true);
     if steps.is_empty() {
-        return if restart {
-            lifecycle::start(manager, id)
-        } else {
-            Ok(manager.view(&record))
-        };
+        lifecycle::set_off(manager, record);
+    } else {
+        run::spawn(Arc::clone(manager), record.id.clone(), steps, false);
     }
-    run::spawn(Arc::clone(manager), id.to_owned(), steps, false);
-    Ok(manager.view(&record))
 }
 
 /// The pins of a prepared system that waits for its newer localixd: carried in once a server
@@ -178,7 +153,7 @@ pub fn carried_after(manager: &Manager, version: &str) -> std::io::Result<()> {
     if !base::only_localixd(&from, &to) || !old.ready() {
         return Ok(());
     }
-    let file = fetch::fetch(&to.localixd, &manager.shelf.cache(), &mut |_, _| {})?;
+    let file = fetch::fetch(&to.localixd, &manager.shelf.cache(), &mut |_, _| Ok(()))?;
     let program = manager.shelf.cache().join("localixd.carry");
     let unpacked = crate::local::system::gunzip(&file, &program);
     let carried = unpacked.and_then(|()| old.carry(files, &to, &program));

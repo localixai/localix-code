@@ -12,7 +12,6 @@ import { outline, outlineOf } from './outline'
 import { epoch, mark, nodeOf, nodes, refOf } from './refind'
 import { pageOf, type Stand, standOf } from './scroll'
 import { closestDeep, deep, DIALOG, visible } from './seen'
-import { quiet } from './told'
 import { ownText, sentence } from './words'
 
 /** The most controls the whole page is looked through for. */
@@ -118,7 +117,6 @@ interface Snapshot {
 export function snapshot(args: SnapshotArgs | null): Snapshot | null {
   if (!document.body) return null
   for (const [id, e] of nodes) if (!e.isConnected || !e.ownerDocument.defaultView) nodes.delete(id)
-  for (const { frame } of subframes()) quiet(frame.contentWindow)
   const name = args?.named
   const whole = name !== undefined
   const elements = whole ? [...controls(true), ...saying(name)] : controls(false)

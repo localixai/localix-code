@@ -24,19 +24,7 @@ import {
   PHONE_STEPS,
 } from '@localix-code/contracts'
 
-export type Obj = Readonly<Record<string, unknown>>
-
-export const obj = (value: unknown): Obj | null =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Obj) : null
-
-export const str = (value: unknown): string | null => (typeof value === 'string' ? value : null)
-
-export const num = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isFinite(value) ? value : null
-
-export function oneOf<T extends string>(list: readonly T[], value: unknown): T | null {
-  return list.find((each) => each === value) ?? null
-}
+import { num, obj, oneOf, str } from '../read.ts'
 
 function stepOf(value: unknown): PhoneStep | null {
   const at = obj(value)

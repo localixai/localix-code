@@ -1,6 +1,5 @@
 package ai.localix.code.phone
 
-import android.Manifest
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,18 +7,16 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import app.tauri.plugin.JSObject
 import java.io.File
 import java.io.FileOutputStream
@@ -32,7 +29,9 @@ import java.util.UUID
  * (`Downloads/Localix Code`) so they show up immediately in Files / My Files and survive app
  * restarts. On Android 10+ uses `MediaStore.Downloads` with `IS_PENDING` (zero storage
  * permissions); on Android 7–9 falls back to the public Downloads directory (or app-external
- * Downloads when public storage is unavailable) and scans it into MediaStore.
+ * Downloads when public storage is unavailable), scans it into MediaStore, and gives it to other
+ * apps through the app's `FileProvider`, since Android 7 refuses a `file://` address in an intent;
+ * every folder a file is saved in is among the provider's (`file_paths.xml`).
  */
 class Downloads(private val activity: Activity) {
   private sealed class Target {
@@ -46,7 +45,6 @@ class Downloads(private val activity: Activity) {
     val place: String,
     val target: Target,
     val stream: OutputStream,
-    var written: Long = 0L,
   )
 
   private val active = LinkedHashMap<String, Active>()
@@ -79,10 +77,7 @@ class Downloads(private val activity: Activity) {
     val entry = synchronized(active) { active[id] } ?: error("Download session not found")
     val bytes = Base64.decode(chunkBase64, Base64.DEFAULT)
     if (bytes.isEmpty()) return
-    synchronized(entry) {
-      entry.stream.write(bytes)
-      entry.written += bytes.size.toLong()
-    }
+    synchronized(entry) { entry.stream.write(bytes) }
   }
 
   /** Flushes, publishes the file into Downloads, notifies the user, and returns saved details. */
@@ -111,7 +106,7 @@ class Downloads(private val activity: Activity) {
               arrayOf(entry.mime),
               null,
             )
-            Uri.fromFile(target.file)
+            FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", target.file)
           }
         }
         published = true
@@ -191,7 +186,9 @@ class Downloads(private val activity: Activity) {
   }
 
   private fun resolveOpenMime(uri: Uri, rawMime: String, fallbackName: String): String {
-    val name = fallbackName.ifBlank { displayNameOf(uri) }
+    val name = fallbackName.ifBlank {
+      displayName(activity.contentResolver, uri) ?: uri.lastPathSegment.orEmpty()
+    }
     if (extensionOf(name) == "apk") return APK_MIME
     val resolverMime = if (uri.scheme == "content") {
       runCatching { activity.contentResolver.getType(uri) }.getOrNull().orEmpty().trim()
@@ -205,25 +202,6 @@ class Downloads(private val activity: Activity) {
     if (!isGenericMime(explicit)) return explicit
     if (!isGenericMime(resolverMime)) return resolverMime
     return mimeFromExtension(extensionOf(name)) ?: "*/*"
-  }
-
-  private fun displayNameOf(uri: Uri): String {
-    if (uri.scheme == "content") {
-      val found = runCatching {
-        activity.contentResolver.query(
-          uri,
-          arrayOf(OpenableColumns.DISPLAY_NAME),
-          null,
-          null,
-          null,
-        )?.use { cursor ->
-          val col = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-          if (col >= 0 && cursor.moveToFirst()) cursor.getString(col) else null
-        }
-      }.getOrNull()
-      if (!found.isNullOrBlank()) return found
-    }
-    return uri.lastPathSegment.orEmpty()
   }
 
   private fun cleanup(entry: Active) {
@@ -307,11 +285,7 @@ class Downloads(private val activity: Activity) {
 
   private fun postSavedNotification(name: String, uri: Uri, mime: String, place: String) {
     val appContext = activity.applicationContext
-    if (
-      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
-      PackageManager.PERMISSION_GRANTED
-    ) return
+    if (!mayNotify(appContext)) return
     val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
     if (!channelReady && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       manager.createNotificationChannel(
@@ -339,6 +313,8 @@ class Downloads(private val activity: Activity) {
     const val APK_MIME = "application/vnd.android.package-archive"
     const val OCTET_MIME = "application/octet-stream"
     const val MAX_ACTIVE = 16
+    const val MAX_NAME = 180
+    const val MAX_EXT = 20
     const val NOTICE_BASE = 4000
     const val NOTICE_SLOTS = 64
 
@@ -355,7 +331,6 @@ class Downloads(private val activity: Activity) {
 
     fun mimeFromExtension(ext: String): String? {
       if (ext.isEmpty()) return null
-      if (ext == "apk") return APK_MIME
       return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)?.takeIf { it.isNotBlank() }
     }
 
@@ -372,7 +347,16 @@ class Downloads(private val activity: Activity) {
         .replace(Regex("[\\x00-\\x1f\\x7f<>:\"/\\\\|?*]"), "_")
         .trim()
         .trimStart('.')
-      return if (base.isEmpty()) "download" else base.take(180)
+      return if (base.isEmpty()) "download" else shorten(base)
+    }
+
+    /** A name of at most [MAX_NAME] characters, cut before its extension, which opens the file. */
+    fun shorten(name: String): String {
+      if (name.length <= MAX_NAME) return name
+      val (stem, ext) = splitName(name)
+      // What follows a dot far from the end is the name's own words.
+      if (ext.length > MAX_EXT) return name.take(MAX_NAME)
+      return stem.take(MAX_NAME - ext.length) + ext
     }
 
     fun uniqueName(name: String, exists: (String) -> Boolean): String {

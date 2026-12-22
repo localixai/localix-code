@@ -114,6 +114,7 @@ export const browserPlatform: Platform = {
       await navigator.clipboard?.writeText(text)
     },
     log: () => undefined,
+    tabs: true,
   },
   backKey: null,
   ground: syncThemeColor,

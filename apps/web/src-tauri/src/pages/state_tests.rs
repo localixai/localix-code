@@ -66,6 +66,14 @@ fn a_download_and_a_refused_address_say_why() {
 }
 
 #[test]
+fn a_page_whose_process_ended_stopped_working() {
+    assert_eq!(
+        failure_sentence(&Unloaded::Ended).as_deref(),
+        Some("The page stopped working.")
+    );
+}
+
+#[test]
 fn the_state_carries_the_facts_and_the_failure() {
     let facts = Facts {
         url: "https://example.com/".to_owned(),

@@ -3,15 +3,13 @@
  * script of the page's ran, and how a message reaches the native side.
  *
  * The page side of the browser tool (modules bundled into one script): an atomic snapshot of what
- * a person can see and use, the execution of one action on an element that snapshot observed, and
- * the person's comments. Installed before any page script runs, so what is kept here is the
- * original of each builtin, not what a page puts in its place later: the IPC post,
- * `JSON.stringify`, `Reflect.apply` and the DOM methods the comment card is built with. Two
- * secrets come in with the script, and no page can read them out of the bundle's closure: the
- * run's token, which seals every message to the native side, and the key a call must carry to be
- * the native side's (a page may call the probe's way in too, and is refused). What a caller hands
- * in does reach these modules: a screenshot's CSS `selector` (`locate`) and the caller's script
- * (`settled`); an action otherwise names an observed element by its ref.
+ * a person can see and use, and the execution of one action on an element that snapshot observed.
+ * What is kept here is each builtin as the probe found it, not what is put in its place later: the
+ * IPC post, `JSON.stringify` and `Reflect.apply`. Two secrets come in with the script, and no page
+ * can read them out of the bundle's closure: the run's token, which seals every message to the
+ * native side, and the key a call must carry to be the native side's (a page may call the probe's
+ * way in too, and is refused). What a caller hands in does reach these modules: a screenshot's CSS
+ * `selector` (`locate`); an action otherwise names an observed element by its ref.
  */
 import { nth } from './nth'
 
@@ -19,10 +17,8 @@ const TOKEN = '__TOKEN__'
 export const KEY = '__CALL_KEY__'
 
 /** A builtin taken off its prototype, called as `f(self, ...args)`. */
-export type Kept<Self, F> = F extends (...args: infer A) => infer R
-  ? (self: Self, ...args: A) => R
-  : never
-export type Builtin = (self: unknown, ...args: unknown[]) => unknown
+type Kept<Self, F> = F extends (...args: infer A) => infer R ? (self: Self, ...args: A) => R : never
+type Builtin = (self: unknown, ...args: unknown[]) => unknown
 
 // The builtins, as they are now. A page may later replace a prototype's method, getter or
 // iterator; the probe calls these instead, so what it hands them (its own elements, its
@@ -32,9 +28,9 @@ const described = Reflect.getOwnPropertyDescriptor
 const keysOf = Object.keys
 const isArray = Array.isArray
 // `o[name]`: what an object holds under a name only known as a string.
-export const read: (o: object, name: string) => unknown = Reflect.get
+const read: (o: object, name: string) => unknown = Reflect.get
 /** An array with no prototype: nothing a page puts on Array's reaches it. */
-export const bare = <T>(): T[] => Object.setPrototypeOf([], null)
+const bare = <T>(): T[] => Object.setPrototypeOf([], null)
 /** The method, getter or setter `kind` of `name` on `proto` as it is now, or null where there is none. */
 export const part = (
   proto: object | null | undefined,
@@ -49,26 +45,12 @@ function method<P extends object, K extends keyof P>(proto: P, name: K): Kept<P,
 function method(proto: object, name: PropertyKey): Builtin | null {
   return part(proto, name, 'value')
 }
-function getter<P extends object, K extends keyof P>(proto: P, name: K): ((self: P) => P[K]) | null
-function getter(proto: object, name: PropertyKey): Builtin | null {
-  return part(proto, name, 'get')
-}
-function setter<P extends object, K extends keyof P>(
-  proto: P,
-  name: K,
-): ((self: P, value: P[K]) => void) | null
-function setter(proto: object, name: PropertyKey): Builtin | null {
-  return part(proto, name, 'set')
-}
+
 /** What calling a builtin the engine lacks does: it fails, as calling the missing one would. */
 export const missing = (): never => {
   throw new TypeError('the engine lacks a builtin the probe keeps')
 }
-/** `Object.hasOwn`, else `hasOwnProperty` as the probe started with it. */
-export const hasOwn: (o: object, k: PropertyKey) => boolean =
-  Object.hasOwn || (method(Object.prototype, 'hasOwnProperty') ?? missing)
 export const later = setTimeout
-export const nextFrame = requestAnimationFrame
 // `then` as the probe started with it, called on a promise of its own.
 const thenKept = part(Promise.prototype, 'then', 'value') ?? missing
 /** `promise.then(ok, failed)` through the kept `then`: a page's own `then` never sees the call. */
@@ -78,34 +60,6 @@ export const chain = (
   failed?: (error: unknown) => unknown,
 ): Promise<unknown> => thenKept(promise, ok, failed) as Promise<unknown>
 export const resolved = Promise.resolve.bind(Promise)
-export const dom = {
-  make: method(Document.prototype, 'createElement') ?? missing,
-  pointed: method(Document.prototype, 'elementFromPoint') ?? missing,
-  allIn: method(Document.prototype, 'querySelectorAll') ?? missing,
-  count: getter(NodeList.prototype, 'length') ?? missing,
-  attr: method(Element.prototype, 'setAttribute') ?? missing,
-  shadow: method(Element.prototype, 'attachShadow') ?? missing,
-  remove: method(Element.prototype, 'remove') ?? missing,
-  matches: method(Element.prototype, 'matches') ?? missing,
-  rect: method(Element.prototype, 'getBoundingClientRect') ?? missing,
-  append: method(Node.prototype, 'appendChild') ?? missing,
-  // Handed whatever an event's path holds, a node or not: what is no node it refuses (feedback.ts).
-  contains: part(Node.prototype, 'contains', 'value') ?? missing,
-  parent: getter(Node.prototype, 'parentNode') ?? missing,
-  connected: getter(Node.prototype, 'isConnected') ?? missing,
-  text: setter(Node.prototype, 'textContent') ?? missing,
-  focus: method(HTMLElement.prototype, 'focus') ?? missing,
-  showPopover: method(HTMLElement.prototype, 'showPopover'),
-  hidePopover: method(HTMLElement.prototype, 'hidePopover') ?? missing,
-  value: getter(HTMLTextAreaElement.prototype, 'value') ?? missing,
-  listen: method(EventTarget.prototype, 'addEventListener') ?? missing,
-  path: method(Event.prototype, 'composedPath') ?? missing,
-  prevent: method(Event.prototype, 'preventDefault') ?? missing,
-  stop: method(Event.prototype, 'stopPropagation') ?? missing,
-  stopAll: method(Event.prototype, 'stopImmediatePropagation') ?? missing,
-  key: getter(KeyboardEvent.prototype, 'key') ?? missing,
-  shift: getter(KeyboardEvent.prototype, 'shiftKey') ?? missing,
-}
 
 /** What JavaScript's `String` makes of a value a page or a caller handed in, whatever its kind:
  *  the probe writes such values as the page would print them. */
@@ -115,11 +69,11 @@ export const textOf = (value: unknown): string => String(value)
 export const messageOf = (error: unknown): unknown =>
   typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined
 
-export const stringify = JSON.stringify
+const stringify = JSON.stringify
 // A string cut in the middle of an emoji ends in half a surrogate pair, which JSON.stringify
 // writes as an escape the native side cannot parse: the whole reply would be dropped.
 const toWellFormed = method(String.prototype, 'toWellFormed')
-export const replace = method(String.prototype, 'replace') ?? missing
+const replace = method(String.prototype, 'replace') ?? missing
 const wellFormed = (s: string): string =>
   toWellFormed
     ? toWellFormed(s)
@@ -155,32 +109,8 @@ let post: (body: string) => void = missing
 // could be read by a page's `toJSON`), then the JSON.
 export const send = (message: unknown): void => post(`${TOKEN}\n${stringify(plain(message))}`)
 
-/** The probe starts in this window: a headless one keeps the person's typing out, and the post
- *  to the native side is found. */
+/** The probe starts in this window: the post to the native side is found. */
 export function start(): void {
-  // An invisible window nobody can see must not take what a person types elsewhere: real
-  // (trusted) keys and text input are dropped. The probe's own events are synthetic and pass.
-  if (__HEADLESS__) {
-    for (const type of [
-      'keydown',
-      'keypress',
-      'keyup',
-      'beforeinput',
-      'input',
-      'paste',
-      'compositionstart',
-    ]) {
-      addEventListener(
-        type,
-        (event) => {
-          if (!event.isTrusted) return
-          event.stopImmediatePropagation()
-          event.preventDefault()
-        },
-        { capture: true },
-      )
-    }
-  }
   // The native handler itself where there is one: `window.ipc.postMessage` looks it up again on
   // each call, so a page could put its own in between and read what is sent.
   const handler = window.webkit?.messageHandlers?.ipc

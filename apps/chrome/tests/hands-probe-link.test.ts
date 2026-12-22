@@ -6,7 +6,7 @@
  * call whose document went away before it answered may have done its work: a read is asked
  * again, an act or keys never (its outcome is unknown, and doing it twice could do it twice).
  */
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, jest, test } from 'bun:test'
 import { createContext, runInContext } from 'node:vm'
 
 import type { Injector } from '../src/hands/probe-link.ts'
@@ -71,6 +71,10 @@ function losing(injector: Injector, names: readonly string[], times = Infinity) 
   return { injector: { run, file: injector.file }, calls }
 }
 
+afterEach(() => {
+  jest.useRealTimers()
+})
+
 describe('ProbeLink', () => {
   test('puts the probe in once and answers each call by its id', async () => {
     const tab = fakeTab()
@@ -123,6 +127,16 @@ describe('ProbeLink', () => {
     const link = new ProbeLink(fakeTab().injector, 30)
     expect(await failure(link.call(7, 'hang', null))).toContain(
       'the page did not answer `hang` within 0.03 s',
+    )
+  })
+
+  test('a page held by a dialog of its own, where not even a timer ends, says so', async () => {
+    jest.useFakeTimers()
+    const link = new ProbeLink({ run: () => new Promise(() => undefined), file: async () => {} })
+    const said = failure(link.call(7, 'ready', null))
+    jest.advanceTimersByTime(22_000)
+    expect(await said).toBe(
+      "the page did not answer `ready`: a dialog of its own may hold it, which is the person's to answer",
     )
   })
 

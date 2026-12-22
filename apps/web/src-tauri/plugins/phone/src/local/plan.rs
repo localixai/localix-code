@@ -9,13 +9,14 @@ use serde::{Deserialize, Serialize};
 
 use super::pins;
 
-/// The shell that links the Localix CLI localixd installed (`harnesses.installed.json` names its
-/// binary, in the version it runs) as `/usr/local/bin/llx`.
-macro_rules! llx_link {
-    () => {
-        r#"ln -sf "$(node -e 'const e=process.env;const h=e.LOCALIXD_HOME||require("os").homedir()+"/.localixd";const a=require(h+"/harnesses.installed.json").find(x=>x.id==="localix-cli");process.stdout.write(a.argv[0])')" /usr/local/bin/llx"#
-    };
-}
+/// The shell line that installs Localix CLI or brings it up to date. It comes from the ACP registry
+/// into localixd's own folder, off the PATH, so its binary (`harnesses.installed.json` names it, in
+/// the version localixd runs) is linked as `/usr/local/bin/llx` too: its sign-in and the person's
+/// shell find `llx`.
+pub const INSTALL_LLX: &str = concat!(
+    "localixd harness add localix-cli --force && ",
+    r#"ln -sf "$(node -e 'const e=process.env;const h=e.LOCALIXD_HOME||require("os").homedir()+"/.localixd";const a=require(h+"/harnesses.installed.json").find(x=>x.id==="localix-cli");process.stdout.write(a.argv[0])')" /usr/local/bin/llx"#
+);
 
 /// An agent a person may put into a server. The list is the app's data, not localixd's: localixd
 /// finds each once it is installed (its adapters for Claude Code and Codex, the registry's
@@ -44,25 +45,24 @@ impl Agent {
         }
     }
 
-    /// The shell line, run in the server's Ubuntu, that installs it or brings it up to date.
-    /// Localix CLI comes from the ACP registry into localixd's own folder, off the PATH, so its
-    /// binary is linked into `/usr/local/bin` too: its sign-in and the person's shell find `llx`.
-    pub const fn install(self) -> &'static str {
+    /// Its own npm package, when it comes from npm.
+    pub const fn package(self) -> Option<&'static str> {
         match self {
-            Self::Claude => "npm install --global @anthropic-ai/claude-code",
-            Self::Codex => "npm install --global @openai/codex",
-            Self::Llx => concat!("localixd harness add localix-cli --force && ", llx_link!()),
+            Self::Claude => Some("@anthropic-ai/claude-code"),
+            Self::Codex => Some("@openai/codex"),
+            Self::Llx => None,
         }
     }
 
     /// The shell line, run in the server's Ubuntu, that brings it to `version` (from the manifest)
     /// or, with none known, to the newest there is.
     pub fn update(self, version: Option<&str>) -> String {
-        let at = version.unwrap_or("latest");
-        match self {
-            Self::Claude => format!("npm install --global @anthropic-ai/claude-code@{at}"),
-            Self::Codex => format!("npm install --global @openai/codex@{at}"),
-            Self::Llx => self.install().to_owned(),
+        match self.package() {
+            Some(package) => {
+                let at = version.unwrap_or("latest");
+                format!("npm install --global {package}@{at}")
+            }
+            None => INSTALL_LLX.to_owned(),
         }
     }
 
@@ -241,25 +241,13 @@ pub fn whole(agents: &[Agent], system: System) -> Vec<Step> {
         System::Unprepared => PREPARE.into_iter().chain([Step::Copy]).collect(),
     };
     steps.push(Step::Setup);
-    steps.extend(ordered(agents).into_iter().map(Step::Agent));
-    steps.extend([Step::Check, Step::Start]);
-    steps
-}
-
-/// The steps that add agents to a server that has the rest: each agent, the check, then start
-/// again.
-pub fn adding(agents: &[Agent]) -> Vec<Step> {
-    let mut steps: Vec<Step> = ordered(agents).into_iter().map(Step::Agent).collect();
-    steps.extend([Step::Check, Step::Start]);
-    steps
-}
-
-/// The agents in the order they are offered, each once.
-fn ordered(agents: &[Agent]) -> Vec<Agent> {
-    Agent::ALL
+    // In the order they are offered, each once.
+    let chosen = Agent::ALL
         .into_iter()
-        .filter(|agent| agents.contains(agent))
-        .collect()
+        .filter(|agent| agents.contains(agent));
+    steps.extend(chosen.map(Step::Agent));
+    steps.extend([Step::Check, Step::Start]);
+    steps
 }
 
 /// About what the system tools take from Ubuntu's archive: its package lists and the packages.
@@ -321,15 +309,6 @@ mod tests {
     }
 
     #[test]
-    fn adding_agents_installs_them_checks_them_and_starts_again() {
-        assert_eq!(
-            adding(&[Agent::Codex]),
-            vec![Step::Agent(Agent::Codex), Step::Check, Step::Start]
-        );
-        assert_eq!(adding(&[]), vec![Step::Check, Step::Start]);
-    }
-
-    #[test]
     fn every_step_has_a_weight_and_a_distinct_mark() {
         let steps = whole(&Agent::ALL, System::Unprepared);
         let marks: std::collections::BTreeSet<String> = steps.iter().map(|s| s.mark()).collect();
@@ -355,7 +334,7 @@ mod tests {
             Agent::Codex.update(None),
             "npm install --global @openai/codex@latest"
         );
-        assert_eq!(Agent::Llx.update(Some("0.2.0")), Agent::Llx.install());
+        assert_eq!(Agent::Llx.update(Some("0.2.0")), INSTALL_LLX);
     }
 
     #[test]
@@ -367,8 +346,8 @@ mod tests {
                 .split(':')
                 .any(|dir| link.starts_with(dir))
         );
-        assert!(Agent::Llx.install().ends_with(link));
-        assert!(Agent::Llx.install().contains("harnesses.installed.json"));
+        assert!(INSTALL_LLX.ends_with(link));
+        assert!(INSTALL_LLX.contains("harnesses.installed.json"));
     }
 
     #[test]

@@ -11,7 +11,7 @@
  */
 import type { AgreementKey, Crypto, SigningKey } from '../crypto/port.ts'
 import type { Head } from '../trust/log.ts'
-import { StorageError, openDatabase, result, within } from './idb.ts'
+import { StorageError, inStores, result } from './idb.ts'
 import type { KeptAgreement } from './kept-key.ts'
 import { keptOf, takenAgreement } from './kept-key.ts'
 
@@ -41,7 +41,7 @@ const taken = async (stored: StoredKeys): Promise<DeviceKeys> => ({
 })
 
 /** The verified head as kept: `revision` counts every commit, so a stale writer is seen. */
-export interface KeptHead extends Head {
+interface KeptHead extends Head {
   readonly revision: number
   readonly generation: number
   /** Why the log stopped, kept until a person settles it. */
@@ -67,60 +67,43 @@ const entryRange = (scope: Scope) => IDBKeyRange.bound([...scope, 1], [...scope,
  * read again, so of two tabs the first to write wins and the other takes its keys.
  */
 export async function deviceKeys(crypto: Crypto, scope: Scope): Promise<DeviceKeys> {
-  const database = await openDatabase()
-  try {
-    const kept = await within(database, ['devices'], 'readonly', (step) =>
-      result(step.objectStore('devices').get([...scope]) as IDBRequest<StoredKeys | undefined>),
-    )
-    if (kept) return await taken(kept)
-    const fresh: StoredKeys = {
-      signing: await crypto.signingKey(),
-      agreement: keptOf(await crypto.agreementKey()),
-      generation: 1,
-    }
-    const stored = await within(database, ['devices', 'heads'], 'readwrite', async (step) => {
-      const devices = step.objectStore('devices')
-      const won = (await result(devices.get([...scope]))) as StoredKeys | undefined
-      if (won) return won
-      devices.put(fresh, [...scope])
-      step
-        .objectStore('heads')
-        .put({ ...EMPTY, revision: 0, generation: fresh.generation }, [...scope])
-      return fresh
-    })
-    return await taken(stored)
-  } finally {
-    database.close()
+  const kept = await inStores(['devices'], 'readonly', (step) =>
+    result(step.objectStore('devices').get([...scope]) as IDBRequest<StoredKeys | undefined>),
+  )
+  if (kept) return taken(kept)
+  const fresh: StoredKeys = {
+    signing: await crypto.signingKey(),
+    agreement: keptOf(await crypto.agreementKey()),
+    generation: 1,
   }
+  const stored = await inStores(['devices', 'heads'], 'readwrite', async (step) => {
+    const devices = step.objectStore('devices')
+    const won = (await result(devices.get([...scope]))) as StoredKeys | undefined
+    if (won) return won
+    devices.put(fresh, [...scope])
+    step
+      .objectStore('heads')
+      .put({ ...EMPTY, revision: 0, generation: fresh.generation }, [...scope])
+    return fresh
+  })
+  return taken(stored)
 }
 
 /** The scope's keys, head and entries in one read, or null when the scope has no keys yet. */
 export async function snapshot(scope: Scope): Promise<Snapshot | null> {
-  const database = await openDatabase()
-  try {
-    const read = await within(
-      database,
-      ['devices', 'entries', 'heads'],
-      'readonly',
-      async (step) => {
-        const keys = (await result(step.objectStore('devices').get([...scope]))) as
-          | StoredKeys
-          | undefined
-        const head = (await result(step.objectStore('heads').get([...scope]))) as
-          | KeptHead
-          | undefined
-        const entries = (await result(
-          step.objectStore('entries').getAll(entryRange(scope)),
-        )) as Uint8Array[]
-        if (!keys && !head && entries.length === 0) return null
-        if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing')
-        return { keys, head, entries }
-      },
-    )
-    return read === null ? null : { ...read, keys: await taken(read.keys) }
-  } finally {
-    database.close()
-  }
+  const read = await inStores(['devices', 'entries', 'heads'], 'readonly', async (step) => {
+    const keys = (await result(step.objectStore('devices').get([...scope]))) as
+      | StoredKeys
+      | undefined
+    const head = (await result(step.objectStore('heads').get([...scope]))) as KeptHead | undefined
+    const entries = (await result(
+      step.objectStore('entries').getAll(entryRange(scope)),
+    )) as Uint8Array[]
+    if (!keys && !head && entries.length === 0) return null
+    if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing')
+    return { keys, head, entries }
+  })
+  return read === null ? null : { ...read, keys: await taken(read.keys) }
 }
 
 /** What a verified sync adds: its new entries' bytes in order after the kept head, and the new
@@ -138,50 +121,40 @@ export interface Commit {
  * the head; the keys are not touched.
  */
 export async function commit(scope: Scope, change: Commit): Promise<'committed' | 'stale'> {
-  const database = await openDatabase()
-  try {
-    return await within(database, ['entries', 'heads'], 'readwrite', async (step) => {
-      const heads = step.objectStore('heads')
-      const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
-      if (!kept || kept.revision !== change.expected || kept.generation !== change.generation)
-        return 'stale'
-      const first = Number(kept.seq) + 1
-      if (Number(change.head.seq) !== first - 1 + change.entries.length) {
-        throw new StorageError('the new entries do not end at the new head')
-      }
-      const entries = step.objectStore('entries')
-      change.entries.forEach((bytes, at) => entries.put(bytes, [...scope, first + at]))
-      heads.put(
-        {
-          ...change.head,
-          revision: kept.revision + 1,
-          generation: kept.generation,
-          conflict: null,
-        },
-        [...scope],
-      )
-      return 'committed'
-    })
-  } finally {
-    database.close()
-  }
+  return inStores(['entries', 'heads'], 'readwrite', async (step) => {
+    const heads = step.objectStore('heads')
+    const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
+    if (!kept || kept.revision !== change.expected || kept.generation !== change.generation)
+      return 'stale'
+    const first = Number(kept.seq) + 1
+    if (Number(change.head.seq) !== first - 1 + change.entries.length) {
+      throw new StorageError('the new entries do not end at the new head')
+    }
+    const entries = step.objectStore('entries')
+    change.entries.forEach((bytes, at) => entries.put(bytes, [...scope, first + at]))
+    heads.put(
+      {
+        ...change.head,
+        revision: kept.revision + 1,
+        generation: kept.generation,
+        conflict: null,
+      },
+      [...scope],
+    )
+    return 'committed'
+  })
 }
 
 /** The log stopped for `reason` (a fork, a shorter history, another log): kept on the head so
  *  no tab connects again until a person settles it. */
 export async function markConflict(scope: Scope, reason: string, expected?: number): Promise<void> {
-  const database = await openDatabase()
-  try {
-    await within(database, ['heads'], 'readwrite', async (step) => {
-      const heads = step.objectStore('heads')
-      const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
-      if (!kept) return
-      if (expected !== undefined && kept.revision !== expected) return
-      heads.put({ ...kept, revision: kept.revision + 1, conflict: reason }, [...scope])
-    })
-  } finally {
-    database.close()
-  }
+  await inStores(['heads'], 'readwrite', async (step) => {
+    const heads = step.objectStore('heads')
+    const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
+    if (!kept) return
+    if (expected !== undefined && kept.revision !== expected) return
+    heads.put({ ...kept, revision: kept.revision + 1, conflict: reason }, [...scope])
+  })
 }
 
 /**
@@ -192,21 +165,16 @@ export async function markConflict(scope: Scope, reason: string, expected?: numb
  * holds its keys, else it asks to join and a device of the account lets it in by the code.
  */
 export async function forgetLog(scope: Scope): Promise<void> {
-  const database = await openDatabase()
-  try {
-    await within(database, ['devices', 'entries', 'heads'], 'readwrite', async (step) => {
-      const keys = (await result(step.objectStore('devices').get([...scope]))) as
-        | StoredKeys
-        | undefined
-      if (!keys) return
-      step.objectStore('entries').delete(entryRange(scope))
-      const heads = step.objectStore('heads')
-      const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
-      heads.put({ ...EMPTY, revision: (kept?.revision ?? 0) + 1, generation: keys.generation }, [
-        ...scope,
-      ])
-    })
-  } finally {
-    database.close()
-  }
+  await inStores(['devices', 'entries', 'heads'], 'readwrite', async (step) => {
+    const keys = (await result(step.objectStore('devices').get([...scope]))) as
+      | StoredKeys
+      | undefined
+    if (!keys) return
+    step.objectStore('entries').delete(entryRange(scope))
+    const heads = step.objectStore('heads')
+    const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
+    heads.put({ ...EMPTY, revision: (kept?.revision ?? 0) + 1, generation: keys.generation }, [
+      ...scope,
+    ])
+  })
 }

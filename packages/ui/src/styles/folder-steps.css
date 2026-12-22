@@ -26,8 +26,6 @@
   color: var(--lx-fg);
   font-weight: 500;
 }
-/* The row scrolls sideways, so it clips what stands outside a step: the keyboard's ring is drawn
-   inside the step, whole, never cut to two bars at its sides. */
 
 @media (hover: hover) {
   .lx-walk-step:hover {

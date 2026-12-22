@@ -5,7 +5,8 @@
  * touch behaviour and look.
  */
 import type { FileEntry } from './shapes.ts'
-import { entryKind, joinPath } from './entry-kinds.ts'
+import { joinPath } from '../lib/paths.ts'
+import { entryKind } from './entry-kinds.ts'
 import type { TreeFilter } from './tree-filter.ts'
 
 /** What the tree has of one folder: its entries once read, and whether a read failed. */
@@ -31,12 +32,8 @@ export interface EntryRow {
   readonly depth: number
   readonly folder: boolean
   readonly open: boolean
-  /** Drawn because a filter matched; its name shows the match. */
-  readonly filtering: boolean
   /** Folder names collapsed into this row (e.g. `['apk', 'universal', 'release']`). */
   readonly segments?: readonly string[] | undefined
-  /** Every folder path in a compacted chain, from outer to leaf. */
-  readonly compactPaths?: readonly string[] | undefined
   posInSet: number
   setSize: number
 }
@@ -48,7 +45,6 @@ export type TreeNote = (typeof TREE_NOTES)[number]
 export interface NoteRow {
   readonly key: string
   readonly depth: number
-  readonly dir: string
   readonly note: TreeNote
 }
 
@@ -79,19 +75,12 @@ interface Place {
 const note = (value: TreeNote, dir: string, depth: number): NoteRow => ({
   key: `note:${value}:${dir}`,
   depth,
-  dir,
   note: value,
 })
 
-/** Why an open folder shows nothing yet, if it does. */
-function noteOf(folder: FolderState | undefined): TreeNote | null {
-  if (!folder?.entries) return folder?.failed ? 'failed' : 'loading'
-  return null
-}
-
 /**
- * The tree read so far as one list top to bottom: drawing, the keyboard and type-ahead all read
- * this one list, so notes and fields sit exactly where they are drawn.
+ * The tree read so far as one list top to bottom: drawing and the keyboard (`tree-keys.ts`) both
+ * read this one list, so notes and fields sit exactly where they are drawn.
  */
 export function flattenTree(input: FlattenInput): TreeRow[] {
   const rows: TreeRow[] = []
@@ -108,9 +97,8 @@ function creatingIn(edit: TreeEdit | null, dir: string): TreeEdit | null {
 function walk(input: FlattenInput, rows: TreeRow[], place: Place): void {
   const { dir, depth, filter } = place
   const folder = input.folders[dir]
-  const waiting = noteOf(folder)
-  if (waiting || !folder?.entries) {
-    rows.push(note(waiting ?? 'loading', dir, depth))
+  if (!folder?.entries) {
+    rows.push(note(folder?.failed ? 'failed' : 'loading', dir, depth))
     return
   }
   const creating = creatingIn(input.edit, dir)
@@ -162,12 +150,10 @@ function compactChain(
   readonly entry: FileEntry
   readonly path: string
   readonly segments?: readonly string[] | undefined
-  readonly compactPaths?: readonly string[] | undefined
 } {
   let curEntry = entry
   let curPath = path
   const segments = [entry.name]
-  const compactPaths = [path]
   while (input.expanded.has(curPath)) {
     if (input.edit?.dir === curPath && input.edit.from === undefined) break
     const state = input.folders[curPath]
@@ -179,10 +165,9 @@ function compactChain(
     curEntry = child
     curPath = nextPath
     segments.push(child.name)
-    compactPaths.push(nextPath)
   }
   if (segments.length === 1) return { entry: curEntry, path: curPath }
-  return { entry: curEntry, path: curPath, segments, compactPaths }
+  return { entry: curEntry, path: curPath, segments }
 }
 
 function entryRow(
@@ -204,8 +189,7 @@ function entryRow(
     depth,
     folder,
     open,
-    filtering: filter !== null,
-    ...(chain.segments ? { segments: chain.segments, compactPaths: chain.compactPaths } : {}),
+    ...(chain.segments ? { segments: chain.segments } : {}),
     posInSet: 0,
     setSize: 0,
   }

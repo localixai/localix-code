@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { TerminalScreen } from '../controls/terminal-screen.tsx'
 import { useCoarse } from '../lib/screen.ts'
-import { endedText, TerminalFloating, TerminalHead, TerminalSaid } from './terminal-chrome.tsx'
+import { TerminalFloating, TerminalHead, TerminalSaid } from './terminal-chrome.tsx'
 import { TerminalField } from './terminal-field.tsx'
 import { TerminalFind } from './terminal-find.tsx'
 import { hasSelectionIn, selectAllIn } from './terminal-copy.ts'
@@ -34,8 +34,6 @@ import { useTerminalFind } from './use-terminal-find.ts'
 import { useTerminalWheel } from './terminal-wheel.ts'
 import type { Held } from './typed.ts'
 import { NONE_HELD } from './typed.ts'
-
-export { endedText }
 
 export interface TerminalViewProps {
   readonly shown: ShownTerminal
@@ -115,10 +113,9 @@ function TerminalBody(props: {
   readonly refit: () => void
   readonly onFocusBack: () => void
 }) {
-  const focus = useBodyFocus(props.body, props.field, props.running, {
-    onTapAt: (point) =>
-      openTerminalLinkAt(props.body.current, props.shown.screen, props.links, point),
-  })
+  const focus = useBodyFocus(props.body, props.field, props.running, (point) =>
+    openTerminalLinkAt(props.body.current, props.shown.screen, props.links, point),
+  )
   const screenEl = () => props.body.current?.querySelector<HTMLElement>('.lx-signin-screen') ?? null
   return (
     /* Plain taps/clicks focus the hidden typing field; drags and long-presses select text. */

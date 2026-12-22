@@ -7,7 +7,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { InstallPorts } from '../src/daemon/install/run-install.ts'
-import { InstallError, NoBuild, runInstall } from '../src/daemon/install/run-install.ts'
+import { InstallError, NoBuild, Refused, runInstall } from '../src/daemon/install/run-install.ts'
 
 const BASE = 'https://dl.localix.ai/localixd'
 const BUILD = 'localixd-0.3.0-linux-x64.gz'
@@ -21,7 +21,6 @@ interface Fake {
 function fake(change: Partial<InstallPorts> = {}): Fake {
   const placed: string[] = []
   const files: Readonly<Record<string, string>> = {
-    [`${BASE}/latest`]: '0.3.0\n',
     [`${BASE}/0.3.0/SHA256SUMS`]: `hash-of-build  ${BUILD}\n`,
     [`${BASE}/0.3.0/SHA256SUMS.sig`]: 'sig',
     [`${BASE}/0.3.0/${BUILD}`]: 'build',
@@ -45,20 +44,24 @@ function fake(change: Partial<InstallPorts> = {}): Fake {
   return { ports, placed }
 }
 
-async function refused(change: Partial<InstallPorts>, wanted: string | null = null): Promise<void> {
+async function refused(
+  change: Partial<InstallPorts>,
+  wanted = '0.3.0',
+  kind: typeof InstallError = InstallError,
+): Promise<void> {
   const { ports, placed } = fake(change)
   const error: unknown = await runInstall(ports, wanted).then(
     () => null,
     (thrown: unknown) => thrown,
   )
-  expect(error).toBeInstanceOf(InstallError)
+  expect(error).toBeInstanceOf(kind)
   expect(placed).toEqual([])
 }
 
 describe('an install', () => {
   test('places the checked build', async () => {
     const { ports, placed } = fake()
-    expect(await runInstall(ports)).toEqual({
+    expect(await runInstall(ports, '0.3.0')).toEqual({
       version: '0.3.0',
       path: '/h/.local/bin/localixd',
       browsers: null,
@@ -100,7 +103,7 @@ describe('an install', () => {
         return Promise.resolve()
       },
     })
-    await runInstall(ports)
+    await runInstall(ports, '0.3.0')
     expect(order).toEqual(['place', 'browsers /h/.local/bin/localixd'])
   })
 
@@ -110,7 +113,7 @@ describe('an install', () => {
     const { ports, placed } = fake({
       browsers: () => Promise.reject(new Error('localixd browsers exited with 2')),
     })
-    expect(await runInstall(ports)).toEqual({
+    expect(await runInstall(ports, '0.3.0')).toEqual({
       version: '0.3.0',
       path: '/h/.local/bin/localixd',
       browsers: 'localixd browsers exited with 2',
@@ -118,17 +121,15 @@ describe('an install', () => {
     expect(placed).toEqual(['/w/localixd@0.3.0'])
   })
 
-  test('refuses a latest that is not a version', () =>
-    refused({ fetch: () => Promise.resolve(bytes('../../etc')) }))
-
-  test('refuses a bad signature', () => refused({ verify: () => Promise.resolve(false) }))
+  test('refuses a bad signature, so that nothing is run in its place', () =>
+    refused({ verify: () => Promise.resolve(false) }, '0.3.0', Refused))
 
   test('refuses a system without a build', () =>
     refused({ system: () => Promise.resolve('linux-arm64') }))
 
   test('says which systems the release has builds for when this one has none', async () => {
     const { ports, placed } = fake({ system: () => Promise.resolve('win32-arm64') })
-    const error: unknown = await runInstall(ports).then(
+    const error: unknown = await runInstall(ports, '0.3.0').then(
       () => null,
       (thrown: unknown) => thrown,
     )
@@ -137,10 +138,13 @@ describe('an install', () => {
     expect(placed).toEqual([])
   })
 
-  test('refuses a build whose hash differs', () => refused({ sha256: () => 'tampered' }))
+  test('refuses a build whose hash differs, so that nothing is run in its place', () =>
+    refused({ sha256: () => 'tampered' }, '0.3.0', Refused))
 
   test('refuses an executable that does not print its version', () =>
     refused({ runVersion: () => Promise.resolve('0.2.9') }))
 
-  test('refuses a wanted version that is not one', () => refused({}, '0.3'))
+  test('refuses a version that is not one', async () => {
+    for (const wanted of ['0.3', '../../etc']) await refused({}, wanted)
+  })
 })

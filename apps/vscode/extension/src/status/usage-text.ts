@@ -6,13 +6,10 @@
  */
 import type { HarnessId, PlanUsage, PlanWindow, UsageView } from '@localix-code/contracts'
 import type { StatusView } from '@localix-code/core'
-import type { Level } from '@localix-code/view'
 import {
   agoText,
   formatCost,
   formatTokens,
-  LEVELS,
-  level,
   reports,
   resetText,
   silentText,
@@ -20,16 +17,9 @@ import {
   staleText,
 } from '@localix-code/view'
 
-/** How loud the status item is: its text takes the theme's warning and error colours. */
-export const TONES = LEVELS
-export type Tone = Level
-
 const CELLS = 10
 
 type Names = (harness: HarnessId) => string
-
-/** A limit's tone, as the chat reads a window's share. */
-export const limitTone = level
 
 export function meter(percent: number): string {
   const full = Math.min(CELLS, Math.max(0, Math.round(percent / 10)))

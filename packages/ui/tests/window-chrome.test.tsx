@@ -1,7 +1,7 @@
 /**
  * Window chrome declutter, sidebar footer actions, and redesigned shut left rail (`ShutSide`):
  * - `TitleBar` shows only Create (`+`), Event Center (`🔔`), and More Window Actions (`⋯`) at
- *   rest (no redundant Tab History button), with Session History and Buy Us a Coffee inside `⋯`.
+ *   rest (no Tab History button), with Session History, Tab History and Buy Us a Coffee inside `⋯`.
  * - `ShutSide` shows `Show the sidebar` at top, section jumps (`Sessions`, `Files`, `Git`, plus
  *   `Show Terminal` when a project is open) in the middle, and `Settings` right above the avatar
  *   at the foot, all with uniform 16px glyphs.
@@ -19,6 +19,8 @@ import { createRoot } from 'react-dom/client'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { SlotsProvider } from '../src/slots.tsx'
+import { NO_DOCS } from '../src/workspace/docs.ts'
+import type { Work } from '../src/workspace/front.ts'
 import { ShutSide } from '../src/workspace/shut-side.tsx'
 import { Side } from '../src/workspace/side.tsx'
 import type { SideView } from '../src/workspace/side.tsx'
@@ -173,6 +175,7 @@ test('TitleBar omits Tab History at rest and keeps Session History and Buy Us a 
         sessionSearch: createRef<HTMLInputElement>(),
         chats: () => void calls.push('chats'),
         eventsAsk: null,
+        history: nothing,
         historyAsk: null,
       }}
       front={{
@@ -185,6 +188,7 @@ test('TitleBar omits Tab History at rest and keeps Session History and Buy Us a 
         toDoc: nothing,
         toChat: nothing,
       }}
+      work={{ docs: NO_DOCS } as Work}
       terminal={{
         adding: false,
         failure: null,
@@ -220,6 +224,7 @@ test('TitleBar omits Tab History at rest and keeps Session History and Buy Us a 
     (item) => item.textContent,
   )
   expect(items).toContain('Session History')
+  expect(items).toContain('Tab History')
   expect(items).toContain('Buy Us a Coffee')
   const coffee = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === 'Buy Us a Coffee',

@@ -26,7 +26,7 @@ An agent opens a text file of the project, up to 2 MB, in a tab beside the chat,
 
 ## Web pages
 
-On the Mac an agent opens a page as a tab of its own chat, loaded and worked in whether you look at that chat or not, and it never takes your focus. It acts through a small set of named reads and actions, never a script of its own, and a page cannot reach the app. When the page goes on to another address while the agent waits, a read is made again and an action says its outcome is unknown, so the agent checks before trying again. A picture of a page is at most 1440 pixels on its longest edge.
+On the Mac an agent of a chat on that Mac opens a page as a tab of its own chat, loaded and worked in whether you look at that chat or not, and it never takes your focus. It acts through a small set of named reads and actions, never a script of its own, and a page cannot reach the app. When the page goes on to another address while the agent waits, a read is made again and an action says its outcome is unknown, so the agent checks before trying again. A picture of a page is at most 1440 pixels on its longest edge. The agents of a chat on another computer cannot open or work pages in the Mac's app.
 
 ## Turning it off
 

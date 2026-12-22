@@ -21,32 +21,23 @@ export async function panelTab(search: string): Promise<number | null> {
   return front?.id ?? null
 }
 
-/** What `tabs.onUpdated` says changed, as Chrome's API description types it. */
-type Updated = Parameters<Parameters<typeof chrome.tabs.onUpdated.addListener>[0]>[1]
-
 const pageOf = (tab: chrome.tabs.Tab): ActivePage | null =>
   tab.id === undefined || tab.url === undefined
     ? null
     : { tab: tab.id, url: tab.url, title: tab.title ?? '' }
 
 /** Tells `seen` what the tab shows now and on each change, null once it is closed. */
-export function watchTab(tab: number, seen: (page: ActivePage | null) => void): () => void {
+export function watchTab(tab: number, seen: (page: ActivePage | null) => void): void {
   chrome.tabs.get(tab).then(
     (now) => seen(pageOf(now)),
     () => seen(null),
   )
-  const updated = (id: number, change: Updated, now: chrome.tabs.Tab): void => {
+  chrome.tabs.onUpdated.addListener((id, change, now) => {
     if (id === tab && (change.url !== undefined || change.title !== undefined)) seen(pageOf(now))
-  }
-  const removed = (id: number): void => {
+  })
+  chrome.tabs.onRemoved.addListener((id) => {
     if (id === tab) seen(null)
-  }
-  chrome.tabs.onUpdated.addListener(updated)
-  chrome.tabs.onRemoved.addListener(removed)
-  return () => {
-    chrome.tabs.onUpdated.removeListener(updated)
-    chrome.tabs.onRemoved.removeListener(removed)
-  }
+  })
 }
 
 /**

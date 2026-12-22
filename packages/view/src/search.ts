@@ -74,7 +74,21 @@ function scattered(text: string, lower: string, typed: string): Matched | null {
   return { score: score - ranges.length * 2, ranges }
 }
 
-const wordsOf = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean)
+/**
+ * `text` in small letters to find in, each at its own place: of a letter whose small form is
+ * longer (İ), as much as it had room for, so a place found is that place in `text` too. `lower` is
+ * the small form taken, where a finder has its own.
+ */
+export function foldCase(
+  text: string,
+  lower: (text: string) => string = (part) => part.toLowerCase(),
+): string {
+  const small = lower(text)
+  if (small.length === text.length) return small
+  return Array.from(text, (letter) => lower(letter).slice(0, letter.length)).join('')
+}
+
+const wordsOf = (query: string): string[] => foldCase(query).split(/\s+/).filter(Boolean)
 
 function merged(ranges: readonly Range[]): Range[] {
   const out: [number, number][] = []
@@ -90,7 +104,7 @@ function merged(ranges: readonly Range[]): Range[] {
 export function match(query: string, text: string): Matched | null {
   const words = wordsOf(query)
   if (words.length === 0) return { score: 0, ranges: [] }
-  const lower = text.toLowerCase()
+  const lower = foldCase(text)
   let score = 0
   const ranges: Range[] = []
   for (const typed of words) {
@@ -104,7 +118,7 @@ export function match(query: string, text: string): Matched | null {
 
 /** Whether every word of `query` stands whole in `text`, in any case. */
 export function contains(query: string, text: string): boolean {
-  const lower = text.toLowerCase()
+  const lower = foldCase(text)
   return wordsOf(query).every((typed) => lower.includes(typed))
 }
 

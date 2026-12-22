@@ -13,6 +13,9 @@ import type {
   HostAbility,
   WorkspaceView,
 } from '@localix-code/contracts'
+import { harnessRuns } from '@localix-code/contracts'
+
+import { plural } from '../lib/plural.ts'
 
 const START_ACTIONS = [
   'insert',
@@ -52,14 +55,9 @@ export interface StartFacts {
   readonly agent: boolean
 }
 
-/** The daemon's states in which a harness starts: `ready`, and `outdated`, which still runs. */
-const RUNS: readonly HarnessView['state'][] = ['ready', 'outdated']
-
 /** Whether a first prompt has an agent to start. */
 export const canStartChat = (harnesses: readonly HarnessView[]): boolean =>
-  harnesses.some((harness) => RUNS.includes(harness.state))
-
-const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
+  harnesses.some(harnessRuns)
 
 /** `Fix 3 Errors and 2 Warnings`, or only the kind there is. */
 export function problemsLabel(errors: number, warnings: number): string {

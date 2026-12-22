@@ -5,10 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { promptKey } from '@localix-code/contracts'
+import { promptKey, sessionId } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { IDLE, PAGE_RESULT, RUNNING } from './support/fixtures.ts'
+import { CREATED, IDLE, PAGE_RESULT, RUNNING, S } from './support/fixtures.ts'
 
 const text = (value: string) => [{ kind: 'text' as const, text: value }]
 const key = (raw: string) => must(promptKey(raw))
@@ -64,6 +64,23 @@ describe('held and resumed', () => {
     driver.line(IDLE('cancelled'))
     driver.intent({ type: 'queue.remove', session: SID, key: key('b') })
     expect(driver.view.open[SID]?.queueHeld).toBe(false)
+  })
+})
+
+describe('a held queue of a chat not in front', () => {
+  test('stays while more other chats are opened than are kept open', () => {
+    const driver = queued('b', 'c')
+    driver.intent({ type: 'cancel', session: SID })
+    driver.line(IDLE('cancelled'))
+    for (let n = 0; n < 10; n += 1) {
+      driver.line(CREATED.replaceAll(S, `other-${n}`))
+      driver.intent({ type: 'session.open', id: must(sessionId(`other-${n}`)) })
+      driver.answer('session/resume', PAGE_RESULT)
+    }
+    expect(Object.keys(driver.view.open).length).toBeLessThan(11)
+    expect(queueOf(driver)).toEqual(['b', 'c'])
+    driver.intent({ type: 'queue.resume', session: SID })
+    expect(driver.last('session/prompt')?.params?.['idempotencyKey']).toBe('b')
   })
 })
 
@@ -123,6 +140,18 @@ describe('merged', () => {
       file('/w/y.ts'),
     ])
     expect(driver.count('session/cancel')).toBe(0)
+  })
+
+  test('a snippet keeps its text to itself: only what the person typed is joined', () => {
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: key('a'), parts: text('a') })
+    driver.line(RUNNING)
+    const lines = { start: 1, end: 2 }
+    const snippet = { kind: 'snippet' as const, path: '/w/x.ts', lines, text: 'code', label: 'x' }
+    driver.intent({ type: 'prompt', session: SID, key: key('q0'), parts: [snippet] })
+    driver.intent({ type: 'prompt', session: SID, key: key('q1'), parts: text('why?') })
+    driver.intent({ type: 'queue.merge', session: SID })
+    expect(plain(driver.view.open[SID]?.queue[0]?.parts)).toEqual([...text('why?'), snippet])
   })
 
   test('one queued prompt, or none, stays as it is', () => {

@@ -204,6 +204,21 @@ describe('restarts', () => {
     expect(driver.view.connection.problem?.actions).toContain('retry')
   })
 
+  test('a device given its role while it was away is let in by the next greeting', () => {
+    const driver = new Driver()
+    const without = initResult()
+    const { access } = without['_meta']['ai.localix/daemon']
+    Object.assign(access, { noRole: true })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', without)
+    expect(driver.view.connection.noRole).toBe(true)
+    driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    expect(driver.view.connection.noRole).toBeUndefined()
+    expect(driver.replayed().connection.noRole).toBeUndefined()
+  })
+
   test('a new process resumes every open session after its last cursor', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })

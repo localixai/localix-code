@@ -18,11 +18,12 @@ import { SettingsNotice, SettingsRow } from '@localix-code/ui-kit'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
-import { Button } from '../controls/button.tsx'
+import { Button, LinkButton } from '../controls/button.tsx'
 import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import { Fold } from '../controls/fold.tsx'
 import { useHost } from '../host.tsx'
+import { openPage } from '../lib/open-page.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { ROLES, SHELLS } from '../machines/device-roles.ts'
 import { FactRow, Group, Row } from './daemon-rows.tsx'
@@ -179,15 +180,9 @@ function SigningIn(props: { readonly attempt: NonNullable<LocalixAccountView['at
         }
       >
         <span className="lx-settings-actions">
-          <a
-            className="lx-button lx-button-ink"
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            data-lx-asked=""
-          >
-            <span className="lx-button-label">Open Sign-In Page</span>
-          </a>
+          <LinkButton href={url} look="ink" asked>
+            Open Sign-In Page
+          </LinkButton>
         </span>
       </SettingsRow>
       <FactRow name="Sign-in page" value={url} />
@@ -231,7 +226,7 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
         <Row
           name="Manage Account"
           detail="Manage your profile and sign-in methods."
-          open={() => window.open(issuer, '_blank', 'noopener,noreferrer')}
+          open={() => openPage(issuer)}
         />
       ) : null}
       {phone ? (
@@ -244,14 +239,7 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
       ) : null}
       {!phone && account.issuer ? (
         <SettingsRow inline label="Manage account" hint="Manage your profile and sign-in methods.">
-          <a
-            className="lx-button lx-button-quiet"
-            href={account.issuer}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <span className="lx-button-label">Manage…</span>
-          </a>
+          <LinkButton href={account.issuer}>Manage…</LinkButton>
         </SettingsRow>
       ) : null}
       {phone ? null : (

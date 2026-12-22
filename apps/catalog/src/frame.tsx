@@ -10,11 +10,16 @@
 import { playKeys, story } from '@localix-code/fixtures'
 import { createPageStore, mount } from '@localix-code/ui'
 
-export function drawStory(root: HTMLElement, name: string, query: URLSearchParams): void {
+/** Gives the page's frame the width and height its address asks. */
+export function sized(query: URLSearchParams): void {
   for (const key of ['width', 'height']) {
     const value = Number(query.get(key))
     if (value > 0) document.documentElement.style.setProperty(`--catalog-${key}`, `${value}px`)
   }
+}
+
+export function drawStory(root: HTMLElement, name: string, query: URLSearchParams): void {
+  sized(query)
   root.className = 'catalog-frame'
   // The page's clock, which the layout tests fix, so a picture is the same on every run.
   const chosen = story(name, Date.now())
@@ -30,8 +35,8 @@ export function drawStory(root: HTMLElement, name: string, query: URLSearchParam
   void play(query, chosen.keys ?? [])
 }
 
-/** Two frames: what the press before opened has been drawn. */
-const drawn = async (): Promise<void> =>
+/** Two frames: what was asked before has been drawn. */
+export const drawn = async (): Promise<void> =>
   new Promise((done) => {
     requestAnimationFrame(() => requestAnimationFrame(() => done()))
   })

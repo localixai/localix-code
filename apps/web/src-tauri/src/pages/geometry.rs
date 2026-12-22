@@ -8,7 +8,7 @@
 //! the native side reads the frames and sets them.
 
 /// A rectangle in points or CSS pixels, its origin a corner as the context says.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Rect {
     pub(crate) x: f64,
     pub(crate) y: f64,
@@ -52,10 +52,10 @@ pub(crate) fn slot_frame(host: Host, place: Rect) -> Rect {
     }
 }
 
-/// The web view inside its slot (the slot's own unflipped coordinates) and the size it lays the
-/// page out at: the slot's whole with no size asked; else the size asked, scaled down to fit
-/// when it is larger, centred across and at the top.
-pub(crate) fn fitted(slot: Rect, size: Option<(f64, f64)>) -> (Rect, (f64, f64)) {
+/// The web view inside its slot (the slot's own unflipped coordinates), the size it lays the page
+/// out at and the scale it draws it at: the slot's whole with no size asked; else the size asked,
+/// scaled down to fit when it is larger, centred across and at the top.
+pub(crate) fn fitted(slot: Rect, size: Option<(f64, f64)>) -> (Rect, (f64, f64), f64) {
     let Some((width, height)) = size.filter(|(w, h)| *w > 0.0 && *h > 0.0) else {
         let whole = Rect {
             x: 0.0,
@@ -63,7 +63,7 @@ pub(crate) fn fitted(slot: Rect, size: Option<(f64, f64)>) -> (Rect, (f64, f64))
             width: slot.width,
             height: slot.height,
         };
-        return (whole, (slot.width, slot.height));
+        return (whole, (slot.width, slot.height), 1.0);
     };
     let scale = (slot.width / width)
         .min(slot.height / height)
@@ -75,7 +75,7 @@ pub(crate) fn fitted(slot: Rect, size: Option<(f64, f64)>) -> (Rect, (f64, f64))
         width: shown_width,
         height: shown_height,
     };
-    (frame, (width, height))
+    (frame, (width, height), scale)
 }
 
 #[cfg(test)]

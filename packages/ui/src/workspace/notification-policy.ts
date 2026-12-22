@@ -8,20 +8,20 @@
  */
 import type {
   NotificationMode,
-  Phase,
   SessionId,
   SessionRow,
   TurnState,
   ViewState,
 } from '@localix-code/contracts'
-import { sessionId } from '@localix-code/contracts'
 
 import { folderName } from '../lib/paths.ts'
 import type { EventKind, EventLead, WindowEvent } from './event-kinds.ts'
+import { chatKey, readChatKey } from './event-kinds.ts'
 import { eventsOf, LOOKS } from './events.ts'
 import type { NoticeAnswer } from './notice-answers.ts'
 import { askOffer } from './notice-answers.ts'
 import type { NoticePick } from './notice-question.ts'
+import { linked } from './when-linked.ts'
 
 /** What kind of system notice this is, used by platforms for channels and grouping. */
 const NOTICE_CATEGORIES = ['ask', 'reply', 'error', 'terminal', 'access'] as const
@@ -57,25 +57,10 @@ export const MIN_REPLY_MS = 3_000
 /** Minimum spacing between reply notifications for the same session. */
 export const COOLDOWN_MS = 8_000
 
-const REPLY_PREFIX = 'chat:'
-const REPLY_SUFFIX = ':reply'
-
-/** The notice key for a session's completed reply. */
-export const replyKeyOf = (id: string): string => `${REPLY_PREFIX}${id}${REPLY_SUFFIX}`
-
 /** The branded session id inside a reply notice key, or null for any other key. */
 export function replySessionOf(key: string): SessionId | null {
-  if (!key.startsWith(REPLY_PREFIX) || !key.endsWith(REPLY_SUFFIX)) return null
-  const raw = key.slice(REPLY_PREFIX.length, -REPLY_SUFFIX.length)
-  return raw === '' ? null : sessionId(raw)
-}
-
-const READY_PHASE: { readonly [P in Phase]: boolean } = {
-  starting: false,
-  ready: true,
-  missing: false,
-  failed: false,
-  stopped: false,
+  const chat = readChatKey(key)
+  return chat?.news === 'reply' ? chat.id : null
 }
 
 const ACTIVE_TURN: { readonly [T in TurnState]: boolean } = {
@@ -144,7 +129,7 @@ function urgentNotice(event: WindowEvent): WaitingNotice {
 function replyNotice(row: SessionRow): WaitingNotice {
   const folder = folderName(row.cwd)
   return {
-    key: replyKeyOf(row.id),
+    key: chatKey(row.id, 'reply'),
     title: row.title.trim() || 'Session finished',
     body: folder === '' ? 'Finished replying' : `Finished replying · ${folder}`,
     category: 'reply',
@@ -173,7 +158,7 @@ export class NotificationTracker {
   }
 
   /** Clears all baseline and pending reply state. */
-  reset(): void {
+  private reset(): void {
     this.baselined = false
     this.turns.clear()
     this.pendingReplies.clear()
@@ -184,12 +169,8 @@ export class NotificationTracker {
   update(snapshot: NoticeSnapshot): readonly WaitingNotice[] {
     const { view, activeSession, focused } = snapshot
     const mode = view.settings.notifications
-    const ready = READY_PHASE[view.connection.phase] && view.connection.recovering !== true
-    if (!ready) {
-      this.baselined = false
-      this.turns.clear()
-      this.pendingReplies.clear()
-      this.lastNotified.clear()
+    if (!linked(view)) {
+      this.reset()
     } else if (!this.baselined) {
       this.baselined = true
       this.seedBaseline(view.sessions, this.now())

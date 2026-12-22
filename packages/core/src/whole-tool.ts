@@ -10,17 +10,12 @@ import { foldApart } from './fold.ts'
 import type { CallError } from './link.ts'
 import { REST_LEFT } from './tools.ts'
 import type { Tx } from './tx.ts'
-import { call, findItem, log, put } from './tx.ts'
+import { call, findTool, log, put } from './tx.ts'
 import { list, obj } from './wire.ts'
-
-function toolIn(tx: Tx, session: SessionId, id: ItemId): ToolItem | null {
-  const item = findItem(tx, session, id)
-  return item && 'tool' in item ? item : null
-}
 
 /** Asks for the rest of a call, once at a time and only when some of it is away. */
 export function requestWhole(tx: Tx, session: SessionId, id: ItemId): void {
-  const tool = toolIn(tx, session, id)
+  const tool = findTool(tx, session, id)
   if (!tool || !REST_LEFT[tool.rest]) return
   put(tx, session, { ...tool, rest: 'loading' })
   const params = { sessionId: session, toolCallId: id }
@@ -29,7 +24,7 @@ export function requestWhole(tx: Tx, session: SessionId, id: ItemId): void {
 
 export function onWhole(tx: Tx, session: SessionId, id: ItemId, result: unknown): void {
   const view = tx.state.view.open[session]
-  const tool = toolIn(tx, session, id)
+  const tool = findTool(tx, session, id)
   if (!view || !tool) return
   const items = foldApart(tx, view, list(obj(result), 'updates'))
   const whole = items.find((item): item is ToolItem => item.id === id && 'tool' in item)
@@ -40,7 +35,7 @@ export function onWhole(tx: Tx, session: SessionId, id: ItemId, result: unknown)
 }
 
 export function onWholeFailed(tx: Tx, session: SessionId, id: ItemId, error: CallError): void {
-  const tool = toolIn(tx, session, id)
+  const tool = findTool(tx, session, id)
   if (tool) put(tx, session, { ...tool, rest: 'failed' })
   log(tx, 'warn', `call ${id} could not be read whole: ${error.message}`)
 }

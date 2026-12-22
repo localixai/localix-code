@@ -107,7 +107,6 @@ function webOpen(given: Rig & { readonly to?: string }): boolean {
       copy: () => Promise.resolve(),
       version: '0.0.0',
       log: consoleLog,
-      signOut: () => undefined,
     }),
   )
   host.act({ type: 'ready' })

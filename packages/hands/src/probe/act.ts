@@ -1,11 +1,11 @@
 /**
  * Actions on what a snapshot observed, done with the page's own events where no real pointer or
  * keyboard reaches it (the window's own pages, a tab Chrome lets no debugger into): the click in
- * its kinds, the pointer resting on an element or dragging one to another, the Enter, the fill and
- * the choice made on it.
+ * its kinds, the pointer resting on an element or dragging one to another, the fill and the choice
+ * made on it.
  */
 import { choose, type Done, OK } from './choose'
-import { begin } from './network'
+import { begin } from './begin'
 import { type Loose, viewOf } from './seen'
 import { type ActArgs, both, type Target, usable } from './target'
 import { textOf } from './start'
@@ -116,29 +116,6 @@ function drag(from: Target, to: Target): void {
   for (const type of ['pointerup', 'mouseup']) mouse(from.hit, type, to)
 }
 
-// Synthetic keys run no default action, so Enter submits the form itself unless a handler took it.
-function enter(e: Loose): void {
-  const init = { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true, composed: true }
-  const key = (type: string) => {
-    const event = new (viewOf(e).KeyboardEvent)(type, init)
-    Object.defineProperty(event, 'keyCode', { get: () => 13 })
-    Object.defineProperty(event, 'which', { get: () => 13 })
-    return e.dispatchEvent(event)
-  }
-  const proceed = key('keydown') && key('keypress')
-  key('keyup')
-  if (proceed && e.form) e.form.requestSubmit()
-}
-
-async function pressEnter(args: ActArgs): Promise<Done> {
-  let e: Loose | null = args.ref ? (await usable(args)).e : document.activeElement
-  // Focus inside a same-origin frame (an editor, a banner's field) is the frame's own.
-  while (!args.ref && e?.contentDocument?.activeElement) e = e.contentDocument.activeElement
-  if (!e || e === e.ownerDocument.body) throw new Error('no focused field to press Enter in')
-  enter(e)
-  return OK
-}
-
 /** An act that presses: the element ready, the pointer come to it, then `press`. */
 const pressing =
   (press: (at: Target) => void, off = false) =>
@@ -153,7 +130,6 @@ const pressing =
 const OPS: { readonly [op: string]: ((args: ActArgs) => Done | Promise<Done>) | null | undefined } =
   {
     __proto__: null,
-    press_enter: pressEnter,
     click: pressing((at) => click(at)),
     hover: pressing(() => undefined, true),
     double: pressing(twice),

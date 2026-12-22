@@ -75,7 +75,7 @@ const BARE: Readonly<Record<string, State['repo']>> = {
 const NOT_YET: Readonly<Record<string, true>> = { unreached: true }
 
 /** Whether `name` may be a branch's: not empty, not an option, no space or control character. */
-export const branchName = (name: string): boolean =>
+const branchName = (name: string): boolean =>
   name !== '' && !name.startsWith('-') && !/[\s\p{Cc}]/u.test(name)
 
 /** What localixd said of a refused request: its `GitRefusal`, else its words. */
@@ -98,7 +98,6 @@ export function gitOf(request: Request, root: string) {
       },
     )
   return {
-    root,
     /** The repository's state now, numbered `seq` so a view drops an older answer; none while
      *  localixd is not reached, which is no failure of Git's (the page is still connecting). */
     read: async (seq: number): Promise<State | null> => {

@@ -18,6 +18,7 @@ import type {
 } from '@localix-code/contracts'
 import { CONTEXT_KINDS } from '@localix-code/contracts'
 
+import { describeError } from './log.ts'
 import type { PageView, ReadPage } from './resolve-page.ts'
 import { pageView, resolveElement, resolvePage } from './resolve-page.ts'
 
@@ -219,7 +220,7 @@ async function resolveRef(
   try {
     return await resolve(ref, read, view)
   } catch (error) {
-    return note(read, `${ref.kind}: ${error instanceof Error ? error.message : String(error)}`)
+    return note(read, `${ref.kind}: ${describeError(error)}`)
   }
 }
 

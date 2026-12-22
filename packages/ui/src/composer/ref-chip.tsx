@@ -128,6 +128,21 @@ type Views = {
   >
 }
 
+type ImagePart = Extract<DraftPart, { readonly kind: 'image' }>
+
+/**
+ * What an image chip draws and what a press on it does, in the draft and once sent: the host's own
+ * preview where it has one and a mouse is the pointer, else the picture large in the page.
+ */
+export function useImageChip(part: ImagePart, name: string, post: ChipProps['post']) {
+  const opens = useCan('image.open')
+  const byHand = useCoarse()
+  const src = `data:${part.mime};base64,${part.data}`
+  const large = useEnlarged(src, name)
+  const show = () => post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
+  return { src, large, press: opens && !byHand ? show : large.open }
+}
+
 const VIEWS: Views = {
   text: () => null,
   ref: ({ part, post, remove }) => {
@@ -143,11 +158,8 @@ const VIEWS: Views = {
     )
   },
   image: function ImageChip({ part, post, remove }) {
-    const opens = useCan('image.open')
     const name = part.name ?? 'Pasted image'
-    const src = `data:${part.mime};base64,${part.data}`
-    const large = useEnlarged(src, name)
-    const byHand = useCoarse()
+    const { src, large, press } = useImageChip(part, name, post)
     // A button either way: it is where the keyboard removes the chip.
     return (
       <span className="lx-chip lx-chip-image">
@@ -155,12 +167,7 @@ const VIEWS: Views = {
           type="button"
           className="lx-chip-main"
           title={`Open ${name}`}
-          onClick={
-            opens && !byHand
-              ? () =>
-                  post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
-              : large.open
-          }
+          onClick={press}
           onKeyDown={(event) => removeKey(event, remove)}
         >
           <span className="lx-chip-media">

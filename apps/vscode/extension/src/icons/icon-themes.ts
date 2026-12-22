@@ -9,10 +9,12 @@
 import { readFile } from 'node:fs/promises'
 
 import type { HostMessage, ViewId } from '@localix-code/contracts'
+import { fields, string } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
+import { contributed } from '../manifest-parts.ts'
 import type { ColorKind } from './icon-theme.ts'
 import { iconTheme, themePath } from './icon-theme.ts'
 import { parseJsonc } from './jsonc.ts'
@@ -26,31 +28,11 @@ const COLOR_KIND = new Map<vscode.ColorThemeKind, ColorKind>([
   [vscode.ColorThemeKind.HighContrastLight, 'highContrastLight'],
 ])
 
-interface Contributed {
-  readonly id: string
-  readonly path: string
-}
+const themeEntry = fields({ id: string, path: string })
 
 /** An extension's `contributes.iconThemes`, checked: it is another extension's manifest. */
-function contributedThemes(extension: vscode.Extension<unknown>): readonly Contributed[] {
-  const manifest: unknown = extension.packageJSON
-  if (typeof manifest !== 'object' || manifest === null || !('contributes' in manifest)) return []
-  const contributes = manifest.contributes
-  if (typeof contributes !== 'object' || contributes === null || !('iconThemes' in contributes)) {
-    return []
-  }
-  const list = Array.isArray(contributes.iconThemes) ? (contributes.iconThemes as unknown[]) : []
-  return list.flatMap((entry) =>
-    typeof entry === 'object' &&
-    entry !== null &&
-    'id' in entry &&
-    'path' in entry &&
-    typeof entry.id === 'string' &&
-    typeof entry.path === 'string'
-      ? [{ id: entry.id, path: entry.path }]
-      : [],
-  )
-}
+const contributedThemes = (extension: vscode.Extension<unknown>) =>
+  contributed(extension.packageJSON, 'iconThemes').flatMap((entry) => themeEntry(entry) ?? [])
 
 /** The folders of every extension that contributes an icon theme: pages may load from them. */
 export function iconThemeRoots(): vscode.Uri[] {

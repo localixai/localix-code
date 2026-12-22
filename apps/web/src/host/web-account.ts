@@ -9,12 +9,14 @@
  * flags of the quiet sign-in (`silent`) and of a tab gone to sign in (`LEFT`), which make the
  * window's skeleton the page's first frame (`expected`); the session is the service's cookie.
  */
-import { deviceId, deviceKeys, webCrypto } from '@localix-code/transport-relay'
+import { timeoutSignal } from '@localix-code/transport-relay'
 
 import type { AccountConfig } from './account-config.ts'
 import { serviceBase } from './account-config.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
+import { at } from './page-session.ts'
+import { ownDevice } from './relay-renew.ts'
 import { serviceWay } from './service-account.ts'
 import { carriesSignIn, withoutSignIn } from './service-session.ts'
 import { pageAddress } from './sign-in.ts'
@@ -72,10 +74,7 @@ const silent = {
 
 /** Whether the session service answers at all: who is signed in, asked once more. */
 const answers = (base: string) => (): Promise<boolean> => {
-  const signal =
-    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(10_000)
-      : undefined
+  const signal = timeoutSignal()
   return fetch(`${base}/session`, {
     credentials: 'same-origin',
     cache: 'no-store',
@@ -84,12 +83,6 @@ const answers = (base: string) => (): Promise<boolean> => {
     (answer) => answer.ok,
     () => false,
   )
-}
-
-/** One `setTimeout` for one due moment (ms on `Date.now`'s clock), never a period. */
-const at = (moment: number, run: () => void): (() => void) => {
-  const timer = setTimeout(run, Math.max(0, moment - Date.now()))
-  return () => clearTimeout(timer)
 }
 
 export function webAccount(
@@ -112,8 +105,7 @@ export function webAccount(
         home: `${new URL(page).pathname.replace(/\/+$/, '')}/`,
         now: () => Date.now(),
         at,
-        device: (scope) =>
-          deviceKeys(webCrypto, scope).then((keys) => deviceId(webCrypto, keys.signing.public)),
+        device: ownDevice,
         hooks,
       }),
     go: leave,

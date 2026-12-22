@@ -57,8 +57,12 @@ const slotOf = (way: 'this' | 'local' | 'relay' | 'phone'): MachinesSlot => ({
   opensAt: STAND,
 })
 
+/** Remote access as the ui's scope works it out, on a computer that answers. */
+const remoteOf = (remote: RemoteAccessView | null, machines?: MachinesSlot) =>
+  remoteIn(stateOf(remote).account, 'ready', machines)
+
 test('remote access is the host’s own computer’s alone, where localixd says it', () => {
-  expect(remoteIn(stateOf(OFF), {})).toEqual({
+  expect(remoteOf(OFF)).toEqual({
     on: false,
     link: 'offline',
     phone: false,
@@ -66,14 +70,14 @@ test('remote access is the host’s own computer’s alone, where localixd says 
     account: 'in',
     signInPage: null,
   })
-  expect(remoteIn(stateOf(ON), { machines: slotOf('this') })?.on).toBe(true)
-  expect(remoteIn(stateOf(ON), { machines: slotOf('this') })?.address).toBe(STAND)
-  expect(remoteIn(stateOf(ON), { machines: slotOf('phone') })?.phone).toBe(true)
+  expect(remoteOf(ON, slotOf('this'))?.on).toBe(true)
+  expect(remoteOf(ON, slotOf('this'))?.address).toBe(STAND)
+  expect(remoteOf(ON, slotOf('phone'))?.phone).toBe(true)
   // A browser on that computer, or any device from afar, cannot turn it on: there is none.
-  expect(remoteIn(stateOf(ON), { machines: slotOf('local') })).toBeNull()
-  expect(remoteIn(stateOf(ON), { machines: slotOf('relay') })).toBeNull()
+  expect(remoteOf(ON, slotOf('local'))).toBeNull()
+  expect(remoteOf(ON, slotOf('relay'))).toBeNull()
   // A localixd that does not say it (its relay off, or older) has none to show.
-  expect(remoteIn(stateOf(null), {})).toBeNull()
+  expect(remoteOf(null)).toBeNull()
 })
 
 function draw(
@@ -90,7 +94,7 @@ function draw(
     root.render(
       <HostProvider value={host}>
         <SlotsProvider value={{}}>
-          <RemoteAccessProvider value={remoteIn(stateOf(remote), machines ? { machines } : {})}>
+          <RemoteAccessProvider value={remoteOf(remote, machines ?? undefined)}>
             {node}
           </RemoteAccessProvider>
         </SlotsProvider>

@@ -15,13 +15,14 @@ pub(crate) mod stage;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use localix_code_update::manifest::{self, AppRelease, Manifest};
 use localix_code_update::status::{AppState, Finish, UpdateView, offered};
 
 use super::keeper::fetch::{self, Reach};
+use super::keeper::held;
 use place::Again;
 
 /// How long the manifest and its signature may take.
@@ -52,22 +53,20 @@ struct Inner {
     checking: bool,
     error: Option<String>,
     held: Option<Manifest>,
+    /// When the manifest was last read whole, in seconds since the epoch.
+    checked: Option<u64>,
 }
 
-/// A part told each time where updates stand changes.
+/// The part told each time where updates stand changes.
 type Listener = Arc<dyn Fn() + Send + Sync>;
 
 /// The app's updater on this Mac.
 pub(crate) struct Updater {
     given: Given,
     inner: Mutex<Inner>,
-    changed: Mutex<Vec<Listener>>,
+    changed: OnceLock<Listener>,
     /// Set while a download or the swap runs, so a second press does nothing.
     busy: AtomicBool,
-}
-
-fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn now() -> u64 {
@@ -85,6 +84,7 @@ impl Updater {
         let manifest = kept.zip(sig).and_then(|(bytes, sig)| {
             manifest::decode(&bytes, &sig, &given.key, given.plain_http, None).ok()
         });
+        let checked = std::fs::read_to_string(given.dir.join("checked")).ok();
         let updater = Self {
             given,
             inner: Mutex::new(Inner {
@@ -92,8 +92,9 @@ impl Updater {
                 checking: false,
                 error: None,
                 held: None,
+                checked: checked.and_then(|text| text.trim().parse().ok()),
             }),
-            changed: Mutex::new(Vec::new()),
+            changed: OnceLock::new(),
             busy: AtomicBool::new(false),
         };
         if let Some(manifest) = manifest {
@@ -102,15 +103,14 @@ impl Updater {
         updater
     }
 
-    /// `changed` is called whenever what [`Updater::view`] answers changed.
+    /// `changed`, the one listener, is called whenever what [`Updater::view`] answers changed.
     pub(crate) fn on_change(&self, changed: Listener) {
-        held(&self.changed).push(changed);
+        let _ = self.changed.set(changed);
     }
 
     fn tell(&self, change: impl FnOnce(&mut Inner)) {
         change(&mut held(&self.inner));
-        let listeners = held(&self.changed).clone();
-        for listener in listeners {
+        if let Some(listener) = self.changed.get() {
             listener();
         }
     }
@@ -134,7 +134,7 @@ impl Updater {
             app: inner.app.clone(),
             auto: None,
             checking: inner.checking,
-            checked: checked(&self.given.dir),
+            checked: inner.checked,
             error: inner.error.clone(),
             signed: self.signed(),
             finish: Finish::Restart,
@@ -149,19 +149,21 @@ impl Updater {
     }
 
     /// Looks for the manifest when it is due or `forced`, on a thread of its own; then fetches a
-    /// newer app it offers. Nothing in a build that takes no update.
+    /// newer app it offers, one offered before too. Nothing in a build that takes no update.
     pub(crate) fn look(self: &Arc<Self>, forced: bool) {
         if !self.signed() {
             return;
         }
-        let due = forced || localix_code_update::due(checked(&self.given.dir), now());
-        {
+        let due = {
             let mut inner = held(&self.inner);
-            if inner.checking {
+            let due = forced || localix_code_update::due(inner.checked, now());
+            let waits = matches!(inner.app, AppState::Available { .. });
+            if inner.checking || !(due || waits) {
                 return;
             }
             inner.checking = due;
-        }
+            due
+        };
         let updater = Arc::clone(self);
         let looked = std::thread::Builder::new()
             .name("app-update".into())
@@ -192,7 +194,9 @@ impl Updater {
         let serial = held(&self.inner).held.as_ref().map(|m| m.serial);
         let key = &self.given.key;
         let taken = manifest::decode(bytes.as_bytes(), &sig, key, self.given.plain_http, serial)?;
-        keep(dir, bytes.as_bytes(), &sig).map_err(|why| format!("{}: {why}", dir.display()))?;
+        let at = now();
+        keep(dir, bytes.as_bytes(), &sig, at).map_err(|why| format!("{}: {why}", dir.display()))?;
+        held(&self.inner).checked = Some(at);
         self.take(taken);
         Ok(())
     }
@@ -292,17 +296,11 @@ impl Updater {
     }
 }
 
-/// When the manifest was last read whole, in seconds since the epoch.
-fn checked(dir: &Path) -> Option<u64> {
-    let text = std::fs::read_to_string(dir.join("checked")).ok()?;
-    text.trim().parse().ok()
-}
-
-/// A checked manifest's bytes and signature kept in `dir` with the time of the look, each file
-/// written aside and then given its name.
-fn keep(dir: &Path, bytes: &[u8], sig: &str) -> std::io::Result<()> {
+/// A checked manifest's bytes and signature kept in `dir` with `at`, the time of the look, each
+/// file written aside and then given its name.
+fn keep(dir: &Path, bytes: &[u8], sig: &str, at: u64) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    let at = now().to_string();
+    let at = at.to_string();
     let files = [
         ("manifest.json", bytes),
         ("manifest.json.sig", sig.as_bytes()),

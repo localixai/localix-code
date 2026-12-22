@@ -37,6 +37,7 @@ const pages: WebPages = {
   find: () => Promise.resolve({ at: 0, total: 0 }),
   size: () => undefined,
   pick: () => Promise.resolve(null),
+  unpick: () => undefined,
   live: () => [],
 }
 

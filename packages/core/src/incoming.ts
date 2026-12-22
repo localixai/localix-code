@@ -158,7 +158,7 @@ const ANSWERS: Answers = {
     ok: (tx, tag, result) => {
       if (tag.action === 'list') onTerminalsListed(tx, result)
       if (tag.action === 'open') onTermOpened(tx, result, tag.pane, tag.openSeq)
-      onTermSettled(tx, tag.action, tag.pane, tag.id)
+      onTermSettled(tx, tag)
     },
     fail: (tx, tag, error) => onTermFailed(tx, tag, error),
   },

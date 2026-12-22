@@ -11,7 +11,7 @@ import { openPage } from '../lib/open-page.ts'
 import type { NamedSize } from './page-address.ts'
 import { DESKTOP_SIZE } from './page-address.ts'
 import type { WebBarProps } from './web-bar.tsx'
-import { ReloadStop, StopAgent } from './web-bar.tsx'
+import { PageSteps, StopAgent } from './web-bar.tsx'
 
 const ROWS = ['find', 'copy', 'outside', 'desktop'] as const
 type Row = (typeof ROWS)[number]
@@ -49,22 +49,10 @@ function MoreMenu(props: Pick<WebBarProps, 'state' | 'size' | 'sized' | 'find'>)
 }
 
 export function WebFoot(props: WebBarProps) {
-  const { state, go } = props
+  const { state } = props
   return (
     <div className="lx-web-foot" role="toolbar" aria-label="Page">
-      <IconButton
-        icon="arrow-left"
-        label="Back"
-        disabled={!state.back}
-        onClick={() => go('back')}
-      />
-      <IconButton
-        icon="arrow-right"
-        label="Forward"
-        disabled={!state.forward}
-        onClick={() => go('forward')}
-      />
-      <ReloadStop loading={state.loading} go={go} />
+      <PageSteps state={state} go={props.go} />
       <StopAgent page={props.page} />
       <IconButton
         icon="chat"

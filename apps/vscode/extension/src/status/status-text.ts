@@ -6,12 +6,10 @@
  */
 import type { Held, StatusView } from '@localix-code/core'
 
-import { limitText, limitTone } from './usage-text.ts'
+import type { Level } from '@localix-code/view'
+import { LEVELS, level } from '@localix-code/view'
 
-import type { Tone } from './usage-text.ts'
-import { TONES } from './usage-text.ts'
-
-export type { Tone } from './usage-text.ts'
+import { limitText } from './usage-text.ts'
 
 export interface StatusText {
   readonly text: string
@@ -19,21 +17,23 @@ export interface StatusText {
   readonly summary: string
   /** What the item says in words, for a screen reader: its text is icons and figures. */
   readonly label: string
-  readonly tone: Tone
+  /** How loud it is: its text takes the theme's warning and error colours. */
+  readonly tone: Level
 }
 
-const PHASE_TEXT: Readonly<Record<StatusView['phase'], { text: string; tip: string; tone: Tone }>> =
-  {
-    starting: { text: '$(loading~spin)', tip: 'Starting localixd', tone: 'normal' },
-    ready: {
-      text: '$(comment-discussion)',
-      tip: 'localixd is running',
-      tone: 'normal',
-    },
-    missing: { text: '$(warning)', tip: 'localixd is not installed', tone: 'warning' },
-    failed: { text: '$(error)', tip: 'localixd failed', tone: 'error' },
-    stopped: { text: '$(debug-disconnect)', tip: 'localixd stopped', tone: 'warning' },
-  }
+const PHASE_TEXT: Readonly<
+  Record<StatusView['phase'], { text: string; tip: string; tone: Level }>
+> = {
+  starting: { text: '$(loading~spin)', tip: 'Starting localixd', tone: 'normal' },
+  ready: {
+    text: '$(comment-discussion)',
+    tip: 'localixd is running',
+    tone: 'normal',
+  },
+  missing: { text: '$(warning)', tip: 'localixd is not installed', tone: 'warning' },
+  failed: { text: '$(error)', tip: 'localixd failed', tone: 'error' },
+  stopped: { text: '$(debug-disconnect)', tip: 'localixd stopped', tone: 'warning' },
+}
 
 /** A settled problem (localixd has no build for this system) is told plainly, not as a warning. */
 const SETTLED = {
@@ -46,20 +46,20 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }
 
-const loudest = (tones: readonly Tone[]): Tone =>
-  tones.reduce((a, b) => (TONES.indexOf(b) > TONES.indexOf(a) ? b : a), 'normal')
+const loudest = (tones: readonly Level[]): Level =>
+  tones.reduce((a, b) => (LEVELS.indexOf(b) > LEVELS.indexOf(a) ? b : a), 'normal')
 
-export function statusText(status: StatusView, held?: Held): StatusText {
+export function statusText(status: StatusView, held: Held): StatusText {
   const phase = status.settled ? SETTLED : PHASE_TEXT[status.phase]
   const parts = [phase.text]
   const tips = [`**${phase.tip}**`]
-  const tones: Tone[] = [phase.tone]
+  const tones: Level[] = [phase.tone]
   if (status.waiting > 0) {
     parts.push(`$(bell-dot) ${status.waiting}`)
     tips.push(`${plural(status.waiting, 'question waits', 'questions wait')} for you`)
     tones.push('warning')
   }
-  if (held !== undefined && held.finished > 0) {
+  if (held.finished > 0) {
     parts.push(`$(check) ${held.finished}`)
     tips.push(`${plural(held.finished, 'agent', 'agents')} finished`)
   }
@@ -73,7 +73,7 @@ export function statusText(status: StatusView, held?: Held): StatusText {
   }
   if (status.limit !== null) {
     parts.push(limitText(status.limit))
-    tones.push(limitTone(status.limit.percent))
+    tones.push(level(status.limit.percent))
   }
   const summary = tips.join(' · ')
   // The tooltip lists the plans under its first line; read out, the limit's figure is said here.

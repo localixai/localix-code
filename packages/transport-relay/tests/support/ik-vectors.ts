@@ -19,7 +19,7 @@ import { seed, seededAgreementKey } from './seeded.ts'
 const bytes = (text: string): Uint8Array => unhex(text) ?? new Uint8Array()
 
 /** A frame's body as the vectors make it (`crates/e2e/tests/support/shared.rs`, `body`). */
-export function body(n: number, compressible: boolean, from: number): Uint8Array {
+function body(n: number, compressible: boolean, from: number): Uint8Array {
   if (compressible) {
     const line = utf8(`{"jsonrpc":"2.0","method":"session/update","params":{"n":${from}}} `)
     return Uint8Array.from({ length: n }, (_, at) => line[at % line.length] ?? 0)

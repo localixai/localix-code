@@ -5,22 +5,19 @@
  * passes files to a webview only while Shift is held.
  */
 import type { KeyBinding } from '@localix-code/contracts'
+import { fields, orNull, string } from '@localix-code/contracts'
 import type { HostOwn } from '@localix-code/runtime'
+
+import { contributed } from './manifest-parts.ts'
 
 const DROP_HINT = 'Hold Shift while dragging files from VS Code'
 
-const isText = (value: unknown): value is string => typeof value === 'string'
+const keybinding = fields({ command: string, key: string, mac: orNull(string) })
 
 /** The commands' keys as a manifest contributes them; an entry missing a key is left out. */
 export function contributedBindings(manifest: unknown): Readonly<Record<string, KeyBinding>> {
-  const contributes = (manifest as { readonly contributes?: unknown } | null)?.contributes
-  const list = (contributes as { readonly keybindings?: unknown } | undefined)?.keybindings
-  if (!Array.isArray(list)) return {}
-  const entries = list.flatMap((entry: unknown) => {
-    const { command, key, mac } = (entry ?? {}) as Record<string, unknown>
-    return isText(command) && isText(key) ? [[command, { key, mac: isText(mac) ? mac : key }]] : []
-  })
-  return Object.fromEntries(entries) as Record<string, KeyBinding>
+  const own = contributed(manifest, 'keybindings').flatMap((entry) => keybinding(entry) ?? [])
+  return Object.fromEntries(own.map(({ command, key, mac }) => [command, { key, mac: mac ?? key }]))
 }
 
 /** The editor's own words for the pages, from the extension's manifest. */

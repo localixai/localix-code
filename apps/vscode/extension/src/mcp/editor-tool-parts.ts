@@ -4,8 +4,11 @@
  * locations written as `path:line:col  text` lines, a file's outline, the tools other extensions declare, and a
  * tool result's parts as text.
  */
+import { fields, string } from '@localix-code/contracts'
 import type { ToolInfo } from '@localix-code/runtime'
 import { UPFRONT } from '@localix-code/runtime'
+
+import { contributed } from '../manifest-parts.ts'
 
 const PLACE = {
   path: { type: 'string', description: 'The file, relative to the workspace or absolute' },
@@ -257,19 +260,11 @@ export function foreignTools(
     }))
 }
 
-/** The tool names an extension's manifest declares, read defensively: a manifest is anyone's. */
-export function declaredTools(manifest: unknown): readonly string[] {
-  if (typeof manifest !== 'object' || manifest === null) return []
-  const contributes = (manifest as { readonly contributes?: unknown }).contributes
-  if (typeof contributes !== 'object' || contributes === null) return []
-  const list = (contributes as { readonly languageModelTools?: unknown }).languageModelTools
-  if (!Array.isArray(list)) return []
-  return list.flatMap((entry: unknown) => {
-    const name =
-      typeof entry === 'object' && entry !== null ? (entry as { name?: unknown }).name : null
-    return typeof name === 'string' ? [name] : []
-  })
-}
+const toolEntry = fields({ name: string })
+
+/** The tool names an extension's manifest declares. */
+export const declaredTools = (manifest: unknown): readonly string[] =>
+  contributed(manifest, 'languageModelTools').flatMap((entry) => toolEntry(entry)?.name ?? [])
 
 /** A tool result's parts as text: text parts as they are, any other part named by its kind. */
 export function resultText(parts: readonly unknown[]): string {

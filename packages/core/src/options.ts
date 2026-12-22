@@ -158,6 +158,23 @@ export function withValue(option: OptionView, value: string | boolean): OptionVi
   return offer(option, value)
 }
 
+/** `options` with `next` in the place of the one it is a change of. */
+export function withOption(options: readonly OptionView[], next: OptionView): OptionView[] {
+  return options.map((option) => (option.id === next.id ? next : option))
+}
+
+/** What the person chose for option `id` of the new chat; undefined when nothing. */
+export function chosenOf(tx: Tx, id: string): string | boolean | undefined {
+  const chosen = tx.state.draft.chosen
+  return Object.hasOwn(chosen, id) ? chosen[id] : undefined
+}
+
+/** Keeps `value` as the person's choice for option `id` of the new chat. */
+export function choose(tx: Tx, id: string, value: string | boolean): void {
+  const chosen = { ...tx.state.draft.chosen, [id]: value }
+  tx.state = { ...tx.state, draft: { ...tx.state.draft, chosen } }
+}
+
 /** Keeps the draft's mode aligned when the person picks a mode in a live session of the same harness. */
 function syncDraftMode(tx: Tx, harness: string, optionId: string, value: string): void {
   const draft = tx.state.view.draft
@@ -165,18 +182,9 @@ function syncDraftMode(tx: Tx, harness: string, optionId: string, value: string)
   const target = draft.options.find((entry) => entry.id === optionId || entry.category === 'mode')
   const next = target ? withValue(target, value) : null
   if (!target || !next) return
-  tx.state = {
-    ...tx.state,
-    draft: { ...tx.state.draft, chosen: { ...tx.state.draft.chosen, [target.id]: value } },
-  }
+  choose(tx, target.id, value)
   if (target.value === value) return
-  emit(tx, {
-    op: 'draft',
-    draft: {
-      ...draft,
-      options: draft.options.map((entry) => (entry.id === target.id ? next : entry)),
-    },
-  })
+  emit(tx, { op: 'draft', draft: { ...draft, options: withOption(draft.options, next) } })
 }
 
 export function onOptionIntent(tx: Tx, intent: Extract<CoreIntent, { type: 'option' }>): void {

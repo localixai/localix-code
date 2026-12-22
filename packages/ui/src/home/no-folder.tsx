@@ -18,6 +18,8 @@ import { StartList, StartListWaiting } from '../controls/start-list.tsx'
 import type { Start } from '../controls/start-list.tsx'
 import { useHost } from '../host.tsx'
 import { Codicon } from '../icons/icon.tsx'
+import { fold } from '../lib/fold.ts'
+import { matchesQuery } from '../lib/paths.ts'
 import { useSlots } from '../slots.tsx'
 import { keyWords } from '../workspace/keys.ts'
 import { ago } from './app-updates.ts'
@@ -35,18 +37,9 @@ const glyph = (name: 'folder' | 'new-folder') => (
 const shortPath = (path: string, home: string | null): string =>
   home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path
 
-/** A text as the search compares it: no case, no accents. */
-const fold = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-
 /** The projects whose name or folder holds every word of `query`. */
-function matching(projects: readonly ProjectRow[], query: string): readonly ProjectRow[] {
-  const words = fold(query).split(/\s+/).filter(Boolean)
-  if (words.length === 0) return projects
-  return projects.filter((project) => {
-    const text = fold(`${project.name} ${project.path}`)
-    return words.every((word) => text.includes(word))
-  })
-}
+const matching = (projects: readonly ProjectRow[], query: string): readonly ProjectRow[] =>
+  projects.filter((project) => matchesQuery(fold(query), fold(`${project.name} ${project.path}`)))
 
 /** How the window stands with its machine: in use, being reached, or none in use. */
 export type Reach = 'ready' | 'starting' | 'none'

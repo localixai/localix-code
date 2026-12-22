@@ -72,7 +72,7 @@ export type GateStage =
     }
   /** The person's browser has the sign-in (an app's way): coming back without finishing it shows
    *  the ways in again by itself, so there is nothing to cancel. */
-  | { readonly kind: 'waiting'; readonly away: true }
+  | { readonly kind: 'waiting' }
   | {
       readonly kind: 'stopped'
       /** What did not go and what to do, a sentence a person reads. */

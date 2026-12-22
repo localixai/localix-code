@@ -9,11 +9,15 @@ import { expect, test } from 'bun:test'
 import type { TerminalEntry } from '@localix-code/contracts'
 import { UNTOLD } from '@localix-code/contracts'
 
+import type { FilesPort } from '../src/files/files-port.ts'
 import { createDocsStore } from '../src/workspace/docs-store.ts'
 import { docsWindow } from '../src/workspace/docs-window.ts'
 
 const kept = new Map<string, string>()
 const keeping = { getItem: (key: string) => kept.get(key) ?? null, setItem: kept.set.bind(kept) }
+
+/** No line is asked of a file here: which project's it is does not matter. */
+const files = () => ({}) as FilesPort
 
 const shell: TerminalEntry = {
   id: 't9',
@@ -31,7 +35,12 @@ const shell: TerminalEntry = {
 test('each chat has its own tabs; what the agent opens comes in front of them', () => {
   const docs = createDocsStore(keeping, 'docs', () => undefined)
   let relisted = 0
-  const window = docsWindow({ docs, terminals: () => [shell], relist: () => (relisted += 1) })
+  const window = docsWindow({
+    docs,
+    files,
+    terminals: () => [shell],
+    relist: () => (relisted += 1),
+  })
   expect(window.openFile('c1', '/w/shop/README.md', null)).toBe('f:/w/shop/README.md')
   expect(window.openTerminal('c1', 't9')).toBe('t:t9')
   expect(relisted).toBe(1)
@@ -49,7 +58,7 @@ test('each chat has its own tabs; what the agent opens comes in front of them', 
 
 test('a terminal an agent just opened keeps its tab through a listing that came before it', () => {
   const docs = createDocsStore(keeping, 'race', () => undefined)
-  const window = docsWindow({ docs, terminals: () => [], relist: () => undefined })
+  const window = docsWindow({ docs, files, terminals: () => [], relist: () => undefined })
   window.openTerminal('c1', 't9')
   // A listing asked before the terminal was opened, without it: the tab stays.
   docs.keepTerminals('c1', new Set(['t1']))

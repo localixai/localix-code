@@ -62,7 +62,7 @@ export const splitsRenamed = (
 ): readonly Split[] =>
   splits.map((split) => ({
     ...split,
-    tree: renamedPanes(split.tree, rename) as PaneBranch,
+    tree: renamedPanes(split.tree, rename),
     focus: rename(split.focus),
   }))
 

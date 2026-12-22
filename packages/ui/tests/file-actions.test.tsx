@@ -13,6 +13,7 @@ import type { FilesPort } from '../src/files/files-port.ts'
 import { draftsOf } from '../src/editor/drafts.ts'
 import { FileActions } from '../src/editor/file-actions.tsx'
 import { viewOf } from '../src/editor/file-view.ts'
+import { keyIn } from '../src/lib/project-key.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -51,11 +52,13 @@ function touch(): void {
   })) as unknown as typeof matchMedia
 }
 
-async function draw(files: FilesPort, path: string) {
+async function draw(files: FilesPort, path: string, canDownload = false) {
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
-  await act(async () => root?.render(<FileActions files={files} path={path} />))
+  await act(async () =>
+    root?.render(<FileActions files={files} path={path} canDownload={canDownload} />),
+  )
   return node
 }
 
@@ -71,13 +74,15 @@ test('a file of text alone has no actions: ⌘S and the tab’s dot do their wor
 })
 
 test('a drawn file turns to its text and back with one button that says where it goes', async () => {
-  const node = await draw(port('# Hi'), 'docs/README.md')
+  const files = port('# Hi')
+  const id = keyIn(files, 'docs/README.md')
+  const node = await draw(files, 'docs/README.md')
   expect(names(node)).toEqual(['Show Text'])
   await act(async () => node.querySelector('button')?.click())
-  expect(viewOf('docs/README.md')).toBe('code')
+  expect(viewOf(id)).toBe('code')
   expect(names(node)).toEqual(['Show Preview'])
   await act(async () => node.querySelector('button')?.click())
-  expect(viewOf('docs/README.md')).toBe('preview')
+  expect(viewOf(id)).toBe('preview')
 })
 
 test('with no keys, Save shows only while the file holds typed text, and saves it', async () => {
@@ -92,4 +97,21 @@ test('with no keys, Save shows only while the file holds typed text, and saves i
   await act(async () => node.querySelector('button')?.click())
   expect(drafts.dirty('a.ts')).toBe(false)
   expect(names(node)).toEqual([])
+})
+
+test('Download waits as a spinner while the file comes, then can be pressed again', async () => {
+  const { promise, resolve } = Promise.withResolvers<{ readonly gone: true }>()
+  const files: FilesPort = { ...port('{}'), download: () => promise }
+  const node = await draw(files, 'tsconfig.json', true)
+  expect(names(node)).toEqual(['Download'])
+  await act(async () => node.querySelector('button')?.click())
+  const busy = node.querySelector('button')
+  expect(names(node)).toEqual(['Downloading…'])
+  expect(busy?.title).toBe('Downloading…')
+  expect(busy?.disabled).toBe(true)
+  expect(busy?.getAttribute('aria-busy')).toBe('true')
+  expect(busy?.querySelector('.lx-spinner')).not.toBeNull()
+  await act(async () => resolve({ gone: true }))
+  expect(names(node)).toEqual(['Download'])
+  expect(node.querySelector('button')?.disabled).toBe(false)
 })

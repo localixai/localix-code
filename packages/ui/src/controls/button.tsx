@@ -8,7 +8,7 @@
  * opens in the person's browser. `IconButton` is a square
  * glyph button whose name is its label, said to screen readers and shown on hover.
  */
-import type { ButtonHTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react'
 import { forwardRef, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
@@ -42,10 +42,6 @@ export interface ButtonProps extends Native {
   readonly block?: boolean | undefined
   /** The size of the text beside it: an action in a thin bar or a notice row. */
   readonly small?: boolean | undefined
-  /** Sends the form it is in; every other button is `type="button"`, so none sends one by chance. */
-  readonly submit?: boolean | undefined
-  /** Busy with an async action: keeps focus via `aria-busy`/`aria-disabled`, blocks double-submit. */
-  readonly loading?: boolean | undefined
   /** Presses itself after `seconds`, a draining ring at its end (a flow's Continue). */
   readonly countdown?: Countdown | undefined
   readonly children: ReactNode
@@ -86,16 +82,6 @@ function useKeyPress(
   }
 }
 
-function ButtonLead(props: {
-  readonly loading: boolean | undefined
-  readonly icon: IconName | undefined
-  readonly mark: ReactNode
-}) {
-  if (props.loading) return <span className="lx-spinner" aria-hidden="true" />
-  if (props.icon) return <Icon name={props.icon} />
-  return props.mark ?? null
-}
-
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     look = 'quiet',
@@ -105,26 +91,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     hint,
     block,
     small,
-    submit,
-    loading,
     countdown,
     children,
     className,
-    onClick,
     onKeyDown,
     onKeyUp,
     ...rest
   },
   ref,
 ) {
-  const keyPress = useKeyPress(Boolean(loading || rest.disabled), onKeyDown, onKeyUp)
-  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (loading) {
-      event.preventDefault()
-      return
-    }
-    onClick?.(event)
-  }
+  const keyPress = useKeyPress(rest.disabled === true, onKeyDown, onKeyUp)
   const classes = [
     LOOK_CLASS[look],
     block ? 'lx-button-block' : null,
@@ -137,17 +113,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <button
       ref={ref}
-      type={submit ? 'submit' : 'button'}
+      type="button"
       className={classes}
-      aria-busy={loading || undefined}
-      aria-disabled={loading || rest['aria-disabled'] || undefined}
       data-pressed={keyPress.pressed || undefined}
-      onClick={handleClick}
       onKeyDown={keyPress.onKeyDown}
       onKeyUp={keyPress.onKeyUp}
       {...rest}
     >
-      <ButtonLead loading={loading} icon={icon} mark={mark} />
+      {icon ? <Icon name={icon} /> : mark}
       <span className="lx-button-label">
         {/* Words that change (Add → Adding…) roll into place; anything else stands as given. */}
         {typeof children === 'string' ? <RollingWords>{children}</RollingWords> : children}
@@ -168,6 +141,7 @@ export function LinkButton({
   look = 'quiet',
   block,
   asked,
+  onClick,
   children,
 }: {
   readonly href: string
@@ -176,17 +150,20 @@ export function LinkButton({
   readonly block?: boolean
   /** The person chose the browser by its words: the link asks no more (`page/link-leave.tsx`). */
   readonly asked?: boolean
+  /** Told as the page is opened. */
+  readonly onClick?: (() => void) | undefined
   readonly children: ReactNode
 }) {
   const classes = block ? `${LOOK_CLASS[look]} lx-button-block` : LOOK_CLASS[look]
   // A web page opens beside this one; an app's own address (Localix Code's) hands over in place,
   // with no empty tab left behind.
-  const web = /^https?:/.test(href)
+  const web = /^https?:/i.test(href)
   return (
     <a
       className={classes}
       href={href}
       data-lx-asked={asked ? '' : undefined}
+      onClick={onClick}
       {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}
     >
       {icon ? <Icon name={icon} /> : null}
@@ -214,13 +191,10 @@ export interface IconButtonProps extends Native {
   readonly mark?: ReactNode
   readonly label: string
   readonly size?: 'sm' | 'md'
-  /** A state that is on, said by the glyph in the text's ink at rest rather than the soft one
-   *  (remote access on): never the accent, and no fill, which stays for pointed at and open. */
-  readonly lit?: boolean
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, mark, label, size = 'md', lit, className, ...rest },
+  { icon, mark, label, size = 'md', className, ...rest },
   ref,
 ) {
   const base = `lx-icon-button lx-icon-button-${size}`
@@ -231,7 +205,6 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={className ? `${base} ${className}` : base}
-      data-lit={lit ? 'true' : undefined}
       {...rest}
     >
       {icon ? <Icon name={icon} /> : mark}

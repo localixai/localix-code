@@ -2,6 +2,10 @@
 # built to Cloudflare Pages. Publishing needs two repository secrets, CLOUDFLARE_API_TOKEN
 # (Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID; until both are set the run only
 # checks. Like CI, nothing here runs for a pull request.
+#
+# The releases put their files on dl.localix.ai with the same CLOUDFLARE_API_TOKEN, so the job
+# runs where theirs do, on a machine GitHub makes for it alone, and never on the lab's runners,
+# which share one host among the jobs of every repository (LS-SEC-6).
 name: site
 
 on:
@@ -24,7 +28,7 @@ concurrency:
 
 jobs:
   site:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:

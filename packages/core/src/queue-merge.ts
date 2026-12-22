@@ -5,26 +5,23 @@
  */
 import type { PromptPart, SessionId } from '@localix-code/contracts'
 
+import { plainOf } from './content.ts'
 import type { Tx } from './tx.ts'
 import { meta } from './tx.ts'
-
-/** A part's words when it is the person's own text (a snippet or a context also has text). */
-const wordsOf = (part: PromptPart): string | null =>
-  'text' in part && !('label' in part) ? part.text : null
 
 /** The parts of prompts merged into one prompt's. */
 function mergedParts(prompts: readonly (readonly PromptPart[])[]): readonly PromptPart[] {
   const words = prompts
     .map((parts) =>
       parts
-        .flatMap((part) => wordsOf(part) ?? [])
+        .flatMap((part) => plainOf(part) ?? [])
         .join('')
         .trim(),
     )
     .filter((text) => text !== '')
   const seen = new Set<string>()
   const rest = prompts.flat().filter((part) => {
-    if (wordsOf(part) !== null) return false
+    if (plainOf(part) !== null) return false
     const id = JSON.stringify(part)
     if (seen.has(id)) return false
     seen.add(id)

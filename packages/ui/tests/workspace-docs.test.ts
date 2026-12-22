@@ -90,7 +90,8 @@ test('what was kept reads back, anything else is left out', () => {
   }
   expect(sessionsOf(kept)).toEqual({
     a: { docs: [file, shell], front: docKey(shell) },
-    b: { docs: [file], front: null },
+    // The one in front did not read back: the last one left comes forward, as when it is closed.
+    b: { docs: [file], front: docKey(file) },
   })
   expect(sessionsOf(null)).toEqual({})
   expect(sessionsOf([1, 2])).toEqual({})
@@ -115,4 +116,16 @@ test('a Settings tab kept from before Settings was the window’s own screen is 
   // Settings stands over the window now (`settings-screen.tsx`): no document is a page.
   const kept = { s1: { docs: [{ kind: 'page', page: 'usage' }, file], front: null } }
   expect(sessionsOf(kept)['s1']?.docs).toEqual([file])
+})
+
+test('a compare or an image in front goes with the visit, and the last tab left comes forward', () => {
+  const compare: Doc = { kind: 'compare', id: 'c1', title: 'Changes' }
+  const image: Doc = { kind: 'image', id: 'i1', title: 'shot.png' }
+  for (const passing of [compare, image]) {
+    const kept = opened(opened(opened(NO_DOCS, file), diff), passing)
+    const back = sessionsOf(JSON.parse(JSON.stringify({ s1: kept })))['s1']
+    expect(back).toEqual({ docs: [file, diff], front: docKey(diff) })
+  }
+  const alone = opened(NO_DOCS, compare)
+  expect(sessionsOf({ s1: alone })['s1']).toEqual(NO_DOCS)
 })

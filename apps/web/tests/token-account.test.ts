@@ -8,6 +8,7 @@
 import { expect, test } from 'bun:test'
 
 import type { SignedIn } from '../src/host/account-port.ts'
+import { seenComputers } from '../src/host/account-computers.ts'
 import type { ComputersOf } from '../src/host/token-account.ts'
 import { tokenWay } from '../src/host/token-account.ts'
 import { claimsOf } from '../src/host/tokens.ts'
@@ -79,6 +80,32 @@ test('refreshIfStale skips fresh tokens and shares a single flight with auth clo
   await flush()
   expect(s.issuer.asked.length).toBe(before + 1)
   expect(s.heard).toEqual(['refreshed'])
+})
+
+test('a token the relay refuses is renewed once as the computers are watched', async () => {
+  const bearers: (string | null)[] = []
+  const refusals = [401, 403]
+  // The relay's own answers, read as the app reads them.
+  const fetcher = (_url: string, init?: RequestInit) => {
+    bearers.push(new Headers(init?.headers).get('authorization'))
+    const status = refusals.shift()
+    return Promise.resolve(
+      status === undefined
+        ? new Response('[]', { headers: { revision: 'r1' } })
+        : new Response('{"error":"expired"}', { status }),
+    )
+  }
+  const watch: ComputersOf['watch'] = (relay, token, wait, signal) =>
+    seenComputers(relay, token, { wait, signal }, fetcher)
+  const s = await signedIn({ ...computers, watch })
+  const { signal } = new AbortController()
+  // Refused with the fresh token too: said as it came, never asked in a loop.
+  expect(await s.session.watch(null, signal).catch((e: unknown) => e)).toBeInstanceOf(Error)
+  expect(bearers).toHaveLength(2)
+  expect(bearers[1]).not.toBe(bearers[0])
+  refusals.push(401)
+  expect(await s.session.watch(null, signal)).toEqual({ computers: [], revision: 'r1' })
+  expect(bearers).toHaveLength(4)
 })
 
 test('an open socket’s deadline is moved with a fresh token a minute before it ends', async () => {

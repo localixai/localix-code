@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { ServersShell } from '../src/host/phone/servers.ts'
+import type { ShellCalls } from '../src/host/platform/port.ts'
 import { createPhoneHost } from '../src/host/phone/servers.ts'
 import { catalogOf, openedOf, serverOf } from '../src/host/phone/wire.ts'
 
@@ -108,7 +108,7 @@ describe('reading what the shell says', () => {
 function fakeShell(answers: Record<string, unknown>) {
   const heard = new Map<string, (payload: unknown) => void>()
   const calls: string[] = []
-  const shell: ServersShell = {
+  const shell: ShellCalls = {
     invoke: async (command) => {
       calls.push(command)
       return answers[command]

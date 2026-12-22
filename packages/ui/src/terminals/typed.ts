@@ -9,7 +9,7 @@
  */
 import type { TerminalKey, TerminalMods } from '@localix-code/contracts'
 
-import { charsOf, pressed } from '../controls/terminal-keys.ts'
+import { charsOf, placeOf, pressed } from '../controls/terminal-keys.ts'
 
 /** What the hidden field holds with nothing typed: two characters to take away. */
 export const GUARD = '  '
@@ -22,9 +22,8 @@ export interface Held {
 
 export const NONE_HELD: Held = { ctrl: false, alt: false }
 
-/** Where a character is on a US keyboard, for a key typed with a modifier held. */
+/** Where a sign is on a US keyboard, for a key typed with a modifier held (`placeOf` has the rest). */
 const CODES: { readonly [char: string]: string } = {
-  ' ': 'Space',
   '[': 'BracketLeft',
   ']': 'BracketRight',
   '\\': 'Backslash',
@@ -38,15 +37,18 @@ const CODES: { readonly [char: string]: string } = {
   '`': 'Backquote',
 }
 
-function codeOf(char: string): string | null {
-  if (/^[a-z]$/i.test(char)) return `Key${char.toUpperCase()}`
-  if (/^[0-9]$/.test(char)) return `Digit${char}`
-  return CODES[char] ?? null
+/** `key` with what the bar holds added to it. */
+export function withHeld(key: TerminalKey, held: Held): TerminalKey {
+  if (!('mods' in key)) return key
+  return {
+    ...key,
+    mods: { ...key.mods, ctrl: key.mods.ctrl || held.ctrl, alt: key.mods.alt || held.alt },
+  }
 }
 
 /** `char` typed with what is held: a key by its place, or plain text when nothing is held. */
 export function heldKey(char: string, held: Held): TerminalKey {
-  const code = held.ctrl || held.alt ? codeOf(char) : null
+  const code = held.ctrl || held.alt ? (placeOf(char, '') ?? CODES[char] ?? null) : null
   if (code === null) return { type: 'text', text: char }
   const mods: TerminalMods = { shift: false, ctrl: held.ctrl, alt: held.alt, meta: false }
   // The bar's Alt is held to send Meta: there is no layout character it would type instead.

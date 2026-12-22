@@ -21,14 +21,7 @@ export function FolderButton({ name, choose }: FolderSlot) {
       aria-label={`Folder: ${name}`}
       aria-haspopup="listbox"
       title={`Folder: ${name}`}
-      onClick={() =>
-        pick({
-          what: 'folder',
-          session: null,
-          option: null,
-          answer: (value) => (value === null ? undefined : choose(value)),
-        })
-      }
+      onClick={() => pick((value) => (value === null ? undefined : choose(value)))}
     >
       <Icon name="folder" size={14} className="lx-folder-glyph" />
       <span className="lx-foot-chip-text">{name}</span>

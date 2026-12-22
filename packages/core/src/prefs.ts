@@ -21,15 +21,7 @@ import {
 import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
-import { obj } from './wire.ts'
-
-/** The map in a result or a notification; anything else is an empty one. */
-function mapOf(payload: unknown): Readonly<Record<string, unknown>> {
-  const prefs = obj(payload)?.['prefs']
-  return typeof prefs === 'object' && prefs !== null && !Array.isArray(prefs)
-    ? (prefs as Readonly<Record<string, unknown>>)
-    : {}
-}
+import { child, obj } from './wire.ts'
 
 /**
  * The map shown: the settings always, the page flags once the daemon has answered (`heard`), so a
@@ -54,8 +46,9 @@ export function askPrefs(tx: Tx): void {
   call(tx, '_ai.localix/prefs/get', {}, { kind: 'prefs' })
 }
 
+/** The map in a result or a notification; anything else is an empty one. */
 export function onPrefs(tx: Tx, payload: unknown): void {
-  show(tx, mapOf(payload), true)
+  show(tx, child(obj(payload), 'prefs') ?? {}, true)
 }
 
 export function onPrefsFailed(tx: Tx, error: CallError): void {

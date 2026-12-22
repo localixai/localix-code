@@ -35,12 +35,6 @@ const under = (root: string, dir: string): string =>
 
 const NO_CHANGES = () => Promise.resolve([])
 
-/** The search over the folders read so far; Escape clears it before it closes the dialog. */
-function FolderSearch(props: { readonly query: string; readonly set: (query: string) => void }) {
-  const { query, set } = props
-  return <SearchField query={query} set={set} label="Search folders" />
-}
-
 function FolderDialog(props: FolderWalkProps & { readonly close: () => void; where: string }) {
   const { read } = props
   const [root, setRoot] = useState(props.start)
@@ -75,7 +69,7 @@ function FolderDialog(props: FolderWalkProps & { readonly close: () => void; whe
       body={
         <div className="lx-folder-pick">
           <FolderSteps steps={props.steps(root)} at={root} climb={climb} />
-          <FolderSearch query={query} set={setQuery} />
+          <SearchField query={query} set={setQuery} label="Search folders" />
           <div className="lx-folder-tree">
             <FileTree
               key={root}

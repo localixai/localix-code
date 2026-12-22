@@ -1,8 +1,7 @@
 /**
  * The Web's page as the app builds it (TERM-120): the shared ui in the Tauri shell (`src-tauri`)
  * or a browser, with what its platform gives it started first (`src/host/platform/`). It reaches
- * no rig: its machines are this computer's, the phone's own, the account's and one given by
- * hand, as each stage brings them.
+ * no rig: its machines are this computer's, the phone's own and the account's.
  */
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
@@ -20,7 +19,7 @@ import type { ReactNode } from 'react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { APP_ACCOUNT } from '../src/host/account-place.ts'
+import { ACCOUNT } from '../src/host/account-place.ts'
 import { appAccount, MAC_PAGE } from '../src/host/app-account.ts'
 import { followDoubt, followNetwork, followWake } from '../src/host/lifecycle.ts'
 import { Machines } from '../src/host/machines.ts'
@@ -59,7 +58,7 @@ function macAccount(on: typeof platform): PageAccount | null {
   const { returns } = on
   if (returns === null) return null
   return appAccount({
-    config: APP_ACCOUNT,
+    config: ACCOUNT,
     browse,
     returns,
     // The app's own storage, which no site shares: the session outlives a restart.
@@ -73,8 +72,8 @@ function macAccount(on: typeof platform): PageAccount | null {
 /** Opens an address in the person's own browser: an agent's sign-in, the account's. */
 const browse = browseOf(platform)
 // This computer's own localixd, where the shell reaches it; the servers this phone runs, where
-// it runs them (with the account's and other machines); in a browser, this computer's localixd
-// on its loopback port, paired by a code (`this-computer.tsx`).
+// it runs them (with the account's machines); in a browser, the account's computers, the one here
+// found with no code (`this-computer.tsx`).
 if (platform.thisMachine !== null) {
   // Signed in first (TERM-122); then the Mac's window. Wire wake/network/shell-wake to every
   // local and remote-through-Mac daemon host so minimizing or sleeping recovers immediately.

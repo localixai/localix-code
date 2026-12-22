@@ -1,12 +1,14 @@
 /**
  * Chrome's debugger for the hands' tests: every command sent, what a test tells of the tab, and an
- * attach that is refused when it says so.
+ * attach that is refused, or waits, when it says so.
  */
 import type { Debug } from '../../src/hands/debug.ts'
 
 type Heard = Parameters<Debug['listen']>[0]
 
-export function fakeDebug(options: { readonly refuse?: string } = {}) {
+export function fakeDebug(
+  options: { readonly refuse?: string; readonly until?: () => Promise<void> } = {},
+) {
   const sent: { readonly tab: number; readonly method: string; readonly params: unknown }[] = []
   const attached: number[] = []
   const detached: number[] = []
@@ -15,6 +17,7 @@ export function fakeDebug(options: { readonly refuse?: string } = {}) {
   let heard: Heard | null = null
   const debug: Debug = {
     attach: async (tab) => {
+      await options.until?.()
       if (options.refuse !== undefined) throw new Error(options.refuse)
       attached.push(tab)
     },

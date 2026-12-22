@@ -12,27 +12,18 @@ import { Fragment } from 'react'
 export interface BlurWordsProps {
   readonly text: string
   readonly animate?: boolean
-  /** Seconds between words. */
-  readonly stagger?: number
-  /** Starting blur in pixels. */
-  readonly blur?: number
-  readonly className?: string
 }
 
+/** Seconds between words. */
+const STAGGER = 0.05
 const EASE = [0.22, 1, 0.36, 1] as const
 
-export function BlurWords({
-  text,
-  animate = true,
-  stagger = 0.05,
-  blur = 4,
-  className,
-}: BlurWordsProps) {
+export function BlurWords({ text, animate = true }: BlurWordsProps) {
   const still = useReducedMotion() ?? false
-  if (!animate || still) return <span className={className}>{text}</span>
+  if (!animate || still) return <span>{text}</span>
   const words = text.split(' ')
   return (
-    <span className={className} aria-label={text}>
+    <span aria-label={text}>
       {words.map((word, index) => (
         // The words of one fixed text: the position is the word's identity.
         // oxlint-disable-next-line react/no-array-index-key
@@ -40,9 +31,9 @@ export function BlurWords({
           <motion.span
             aria-hidden="true"
             className="lx-blur-word"
-            initial={{ opacity: 0, y: '0.3em', filter: `blur(${blur}px)` }}
+            initial={{ opacity: 0, y: '0.3em', filter: 'blur(4px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.45, ease: EASE, delay: Math.min(index, 8) * stagger }}
+            transition={{ duration: 0.45, ease: EASE, delay: Math.min(index, 8) * STAGGER }}
           >
             {word}
           </motion.span>

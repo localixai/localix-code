@@ -7,7 +7,8 @@
 //! (`scripts.rs`, the page scripts in `scripts/`, the pick's answer `evidence.rs`) and the one
 //! event its window hears (`told.rs`) are written once, here, and pure. Android's own reading of
 //! what its view says (`heard.rs`, `watch.rs`) is built for Android and for the tests, so the Mac's
-//! build carries none of it.
+//! build carries none of it, and what an act of the agent's waits for (`requests.rs`) for the Mac,
+//! the one system with the agent's hands.
 
 pub(crate) mod asks;
 pub(crate) mod epoch;
@@ -18,6 +19,8 @@ pub(crate) mod heard;
 #[cfg(any(target_os = "android", test))]
 pub(crate) mod laid;
 pub(crate) mod policy;
+#[cfg(any(target_os = "macos", test))]
+pub(crate) mod requests;
 pub(crate) mod scripts;
 pub(crate) mod seen;
 pub(crate) mod state;

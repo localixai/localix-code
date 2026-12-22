@@ -69,14 +69,36 @@ function interactSubject(record: Input): string {
   return parts.length > 0 ? parts.join(', ') : (str(record, 'tab') ?? 'browser')
 }
 
+interface Opening {
+  readonly title: string
+  readonly subject: (record: Input) => string
+}
+
+/** What an open of a kind is called and what it is about; any other kind is a page's. */
+const OPENS: ReadonlyMap<string, Opening> = new Map([
+  [
+    'terminal',
+    { title: 'Open terminal', subject: (record) => str(record, 'command') ?? 'terminal' },
+  ],
+  ['file', { title: 'Open file', subject: (record) => str(record, 'path') ?? 'file' }],
+])
+const OPENS_PAGE: Opening = {
+  title: 'Open in browser',
+  subject: (record) =>
+    str(record, 'url') ?? str(record, 'browser') ?? str(record, 'kind') ?? 'browser',
+}
+
+/** What an open does, by the tool's own rule (`openKind` of the runtime's `window/hands.ts`): the
+ *  kind it names, else a browser for an address, a file for a path, else a terminal. The words
+ *  never follow a field the call leaves aside. */
+function openOf(record: Input): Opening {
+  const given =
+    str(record, 'url') !== null ? 'browser' : str(record, 'path') !== null ? 'file' : 'terminal'
+  return OPENS.get(str(record, 'kind') ?? given) ?? OPENS_PAGE
+}
+
 const SUBJECTS: { readonly [A in WindowAction]: (record: Input) => string } = {
-  open: (record) =>
-    str(record, 'url') ??
-    str(record, 'path') ??
-    str(record, 'command') ??
-    str(record, 'browser') ??
-    str(record, 'kind') ??
-    'browser',
+  open: (record) => openOf(record).subject(record),
   interact: interactSubject,
   screenshot: (record) => {
     const tab = str(record, 'tab')
@@ -98,12 +120,7 @@ const SUBJECTS: { readonly [A in WindowAction]: (record: Input) => string } = {
 }
 
 const TITLES: { readonly [A in WindowAction]: (record: Input) => string } = {
-  open: (record) => {
-    const kind = str(record, 'kind')
-    if (kind === 'file' || str(record, 'path') !== null) return 'Open file'
-    if (kind === 'terminal' || str(record, 'command') !== null) return 'Open terminal'
-    return 'Open in browser'
-  },
+  open: (record) => openOf(record).title,
   interact: (record) => (str(record, 'input') !== null ? 'Type in terminal' : 'Browser interact'),
   screenshot: () => 'Screenshot',
   steps: () => 'Browser steps',
@@ -125,17 +142,30 @@ function isWindowToolTitle(title: string): boolean {
   )
 }
 
-/** One-line subject for a `window` tool call, or null if the input is not a window call. */
-export function windowSubject(input: string | null): string | null {
+/** The input of a call titled `title` as the `window` tool's, with its action; null for another
+ *  tool's, whose own `action` means something else. */
+function windowCall(title: string, input: string | null) {
+  if (!isWindowToolTitle(title.trim())) return null
   const record = parseInput(input)
   const action = record ? actionOf(record) : null
-  return record && action ? SUBJECTS[action](record) : null
+  return record && action ? { record, action } : null
+}
+
+/** One-line subject for a `window` tool call, or null if the call is not one. */
+export function windowSubject(title: string, input: string | null): string | null {
+  const call = windowCall(title, input)
+  return call ? SUBJECTS[call.action](call.record) : null
+}
+
+/** The one-line subject where it only sums the call's fields up (`fill e2, click e3`, `3 steps`):
+ *  an open's is a field itself. Null for an open, and for another tool's call. */
+export function windowSummary(title: string, input: string | null): string | null {
+  const call = windowCall(title, input)
+  return call && call.action !== 'open' ? SUBJECTS[call.action](call.record) : null
 }
 
 /** Friendly action title for a `window` tool call when its own title is generic; else null. */
 export function windowTitle(title: string, input: string | null): string | null {
-  if (!isWindowToolTitle(title.trim())) return null
-  const record = parseInput(input)
-  const action = record ? actionOf(record) : null
-  return record && action ? TITLES[action](record) : null
+  const call = windowCall(title, input)
+  return call ? TITLES[call.action](call.record) : null
 }

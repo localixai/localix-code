@@ -1,7 +1,7 @@
 /**
  * What changed in the window since an agent last listed it, worded as the app's own listing is:
- * each caller's last listing is kept under a version, and a caller that gives that version back
- * with `since` reads only the entries that are new or changed and the tabs that closed, so looking
+ * the last listing is kept under a version, and an agent that gives that version back with
+ * `since` reads only the entries that are new or changed and the tabs that closed, so looking
  * again costs a line or two. An entry with no key is a note (nothing open yet), never a tab.
  */
 
@@ -16,9 +16,6 @@ interface Looked {
   readonly version: number
   readonly entries: readonly Entry[]
 }
-
-/** The most callers remembered at once; past it all are forgotten and list whole again. */
-const MOST = 256
 
 const same = (a: Entry, b: Entry) => a.section === b.section && a.key === b.key && a.line === b.line
 
@@ -48,21 +45,17 @@ function changes(old: readonly Entry[], now: readonly Entry[], since: number, ve
   return out.join('\n')
 }
 
-/** Every caller's last listing, by caller. */
-export class Listings {
-  private readonly looked = new Map<string, Looked>()
+/** A window's last listing: the agents of one window share it. */
+export class Listing {
+  private last: Looked | null = null
 
-  /** `entries` as `caller` reads them: whole, or what changed when `since` is its last version. */
-  answer(caller: string, entries: readonly Entry[], since: number | null): string {
-    const old = this.looked.get(caller)
-    const version =
-      old === undefined ? 1 : alike(old.entries, entries) ? old.version : old.version + 1
-    const text =
-      old !== undefined && old.version === since
-        ? changes(old.entries, entries, old.version, version)
-        : `${grouped(entries).join('\n')}\nVersion ${version}.`
-    if (this.looked.size >= MOST && !this.looked.has(caller)) this.looked.clear()
-    this.looked.set(caller, { version, entries })
-    return text
+  /** `entries` as an agent reads them: whole, or what changed when `since` is the last version. */
+  answer(entries: readonly Entry[], since: number | null): string {
+    const old = this.last
+    const version = old === null ? 1 : alike(old.entries, entries) ? old.version : old.version + 1
+    this.last = { version, entries }
+    return old !== null && old.version === since
+      ? changes(old.entries, entries, old.version, version)
+      : `${grouped(entries).join('\n')}\nVersion ${version}.`
   }
 }

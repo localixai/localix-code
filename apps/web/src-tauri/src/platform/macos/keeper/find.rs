@@ -11,11 +11,11 @@ use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
-use super::run::{token, within_into};
 use super::version::Version;
+use super::{held, run};
 
 /// How long `localixd --version` may take.
 const SAYS_MOST: Duration = Duration::from_secs(10);
@@ -151,38 +151,12 @@ pub(crate) fn first(
 /// What `program --version` prints, run within a deadline; `home`, where given, is its
 /// `LOCALIXD_HOME` (a copy not yet installed is run so, as localixd's installer does).
 pub(crate) fn asked(program: &Path, home: Option<&Path>) -> Result<String, String> {
-    let out = std::env::temp_dir().join(format!("localix-code-localixd-says-{}", token()));
-    let failed = |why: std::io::Error| format!("{}: {why}", out.display());
-    let file = {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt as _;
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&out)
-                .map_err(failed)?
-        }
-        #[cfg(not(unix))]
-        {
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&out)
-                .map_err(failed)?
-        }
-    };
     let mut command = Command::new(program);
     command.arg("--version");
     if let Some(home) = home {
         command.env("LOCALIXD_HOME", home);
     }
-    let ran = within_into(command, file.into(), SAYS_MOST, &|| {});
-    let said = std::fs::read_to_string(&out).map_err(failed);
-    let _ = std::fs::remove_file(&out);
-    ran?;
-    said
+    run::said(command, SAYS_MOST)
 }
 
 /// The versions copies said, by the file they are and its modification time: a copy is run
@@ -197,7 +171,7 @@ impl Versions {
         let stamp = std::fs::metadata(&real)
             .and_then(|file| file.modified())
             .ok()?;
-        let known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = held(&self.0);
         if let Some((at, version)) = known.get(&real)
             && *at == stamp
         {
@@ -206,8 +180,7 @@ impl Versions {
         drop(known);
         // Run with no lock held: another look runs meanwhile.
         let version = asked(&real, None).ok().as_deref().and_then(said);
-        let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        known.insert(real, (stamp, version));
+        held(&self.0).insert(real, (stamp, version));
         version
     }
 }

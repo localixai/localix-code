@@ -1,14 +1,14 @@
 /**
  * TERM-118 E5.3 in each engine: a page removed from its account's log while its stream to the
  * machine is open loses it at once: the SDK connection ends once, with the kind `trust`, and a
- * request after it is not answered; a new connection is refused, and the device machine finds
- * the page removed. Nothing tries again by itself. The machine ends the stream even when the
+ * request after it is not answered; a new connection is refused, and the account's log
+ * says the page was removed. Nothing tries again by itself. The machine ends the stream even when the
  * relay does not cut the removed page's sockets: the relay is never what revocation rests on.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-import { ended, kept, shownCode, startEnrolment } from '../../support/enrolment.ts'
+import { ended, kept, requested, shownCode } from '../../support/enrolment.ts'
 import type { RelayRig } from '../../support/relay-rig.ts'
 import { startRig } from '../../support/relay-rig.ts'
 import { TEST_PAGE } from '../../support/test-page.ts'
@@ -44,8 +44,7 @@ const page$ = (page: Page) => ({
 async function removedWhileOpen(page: Page, lie: string | null): Promise<void> {
   if (lie) await rig.ask({ lie })
   await withRelay(page)
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
   const it = page$(page)
@@ -84,8 +83,7 @@ test("the machine ends the stream itself when the relay keeps a removed page's s
 
 /** The page enrolled again from where it stands, by a fresh code. */
 async function joined(page: Page): Promise<void> {
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
 }

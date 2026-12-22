@@ -1,23 +1,23 @@
 /**
  * The agent asks leave to run a tool. The title says what, in a few words ("Run this command?"
  * when the agent's own title only repeats the command); the command itself, whole and wrapped,
- * or the files it would change (each opens the editor's diff view) stand under it. Then the
- * agent's options, in its order, as a list the keyboard runs (`answer-rows.tsx`): a number picks
- * one, ↑ ↓ move the mark, Enter picks the marked (allowing once, to begin with), Escape refuses
- * once. An option that quotes the command again (allow the commands that start with `…`) quotes
- * only its start, since the command stands whole above it; its whole words stay its name.
+ * with every other argument of the call by its name, or the files it would change (each opens the
+ * editor's diff view) stand under it. Then the agent's options, in its order, as a list the
+ * keyboard runs (`answer-rows.tsx`): a number picks one, ↑ ↓ move the mark, Enter picks the marked
+ * (allowing once, to begin with), Escape refuses once. An option that quotes the command again
+ * (allow the commands that start with `…`) quotes only its start, since the command stands whole
+ * above it; its whole words stay its name.
  */
-import type { Ask, ItemId, SessionView } from '@localix-code/contracts'
+import type { Ask, DiffFile, ItemId, SessionView } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { basename, relativeTo } from '../lib/paths.ts'
-import { askCopy, askTool, changedFiles } from '../lib/ask-words.ts'
-import { toolDetail } from '../lib/tool-face.ts'
+import { askWords, fileWords, sourceOf } from '../lib/ask-words.ts'
 import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import type { AskViewProps } from './ask-frame.tsx'
-import { AskFrame } from './ask-frame.tsx'
+import { AskFrame, useAnswer } from './ask-frame.tsx'
 import { AnswerRows } from './answer-rows.tsx'
 import { choiceKey } from './choice-list.tsx'
 
@@ -50,36 +50,51 @@ function optionWords(name: string): string {
   )
 }
 
-function Files(props: { session: SessionView; tool: ItemId; files: readonly string[] }) {
+function Files(props: { session: SessionView; tool: ItemId; files: readonly DiffFile[] }) {
   const { session, tool, files } = props
   const host = useHost()
   const diffs = useCan('diff.open')
-  const named = (path: string) => (
-    <>
-      <span className="lx-ask-file-name">{basename(path)}</span>
-      <span className="lx-ask-file-dir">{relativeTo(path, session.cwd)}</span>
-    </>
-  )
+  const named = (file: DiffFile) => {
+    const from = sourceOf(file)
+    return (
+      <>
+        {file.op === 'delete' ? <span>delete</span> : null}
+        <span className="lx-ask-file-name">{basename(file.path)}</span>
+        {from === null ? null : (
+          <>
+            <span className="lx-ask-file-dir">{relativeTo(from, session.cwd)}</span>
+            <span className="lx-ask-file-to">→</span>
+          </>
+        )}
+        <span className="lx-ask-file-dir">{relativeTo(file.path, session.cwd)}</span>
+      </>
+    )
+  }
   return (
     <div className="lx-ask-files">
-      {files.map((path) =>
+      {files.map((file) =>
         diffs ? (
           <button
-            key={path}
+            key={file.path}
             type="button"
             className="lx-ask-file"
-            title={`Review ${path}`}
+            title={`Review ${fileWords(file, null)}`}
             onClick={() =>
-              host.post({ type: 'diff.open', session: session.id, tools: [tool], path })
+              host.post({
+                type: 'diff.open',
+                session: session.id,
+                tools: [tool],
+                path: file.path,
+              })
             }
           >
             <Icon name="diff" size={12} />
-            {named(path)}
+            {named(file)}
           </button>
         ) : (
-          <div key={path} className="lx-ask-file" title={path}>
+          <div key={file.path} className="lx-ask-file" title={fileWords(file, null)}>
             <Icon name="file" size={12} />
-            {named(path)}
+            {named(file)}
           </div>
         ),
       )}
@@ -88,15 +103,10 @@ function Files(props: { session: SessionView; tool: ItemId; files: readonly stri
 }
 
 export function PermissionAskCard({ ask, session, place }: AskViewProps<PermissionAsk>) {
-  const host = useHost()
-  const tool = askTool(session, ask.tool)
-  const detail = tool ? toolDetail(tool, session.cwd) : ''
-  const files = changedFiles(tool)
-  const copy = askCopy(ask, tool, detail, files.length)
+  const send = useAnswer({ ask, session })
+  const { title, body, tool, files } = askWords(session, ask)
   const first = ask.options.findIndex((option) => option.choice === 'allow_once')
   const [marked, setMarked] = useState(Math.max(first, 0))
-  const send = (answer: { kind: 'option'; option: string } | { kind: 'cancel' }) =>
-    host.post({ type: 'answer', session: session.id, ask: ask.id, answer })
   const answer = (option: Option | undefined) =>
     option && send({ kind: 'option', option: option.id })
   const out = ask.options.find((option) => REFUSES[option.choice])
@@ -104,7 +114,7 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
     <AskFrame
       place={place}
       label="asks"
-      title={copy.title}
+      title={title}
       onSubmit={() => answer(ask.options[marked])}
       onRefuse={() => (out ? answer(out) : send({ kind: 'cancel' }))}
       refuseLabel={out?.name ?? 'Refuse'}
@@ -135,7 +145,7 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
         />
       }
     >
-      {copy.body && files.length === 0 ? <pre className="lx-ask-subject">{copy.body}</pre> : null}
+      {body ? <pre className="lx-ask-subject">{body}</pre> : null}
       {tool && files.length > 0 ? <Files session={session} tool={tool.id} files={files} /> : null}
     </AskFrame>
   )

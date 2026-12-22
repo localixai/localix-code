@@ -7,7 +7,7 @@
 import { isControl } from './controls'
 import { labelOf } from './names'
 import { frameOf } from './frames'
-import { begin } from './network'
+import { begin } from './begin'
 import { deep, inside, isElement, type Loose, standing, topAt, viewOf } from './seen'
 import { type ActArgs, both, pointOf, saidOf, type Target, usable } from './target'
 

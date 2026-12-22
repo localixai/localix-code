@@ -26,7 +26,7 @@ describe('asks', () => {
 
   test('each tab waits on its own key, and only an ask is read back', () => {
     expect(askKey(7)).toBe('ask:7')
-    expect(isAsk({ parts: [{ kind: 'text', text: 'hi' }], at: 1 })).toBe(true)
+    expect(isAsk({ parts: [{ kind: 'text', text: 'hi' }] })).toBe(true)
     expect(isAsk({ parts: 'hi' })).toBe(false)
     expect(isAsk(null)).toBe(false)
   })

@@ -4,18 +4,13 @@
  * failing to start with `?launch=fail`), opening a listed one, attaching a file and the editor's
  * context picker.
  */
-import type { Intent, OptionView, SessionId } from '@localix-code/contracts'
+import type { Intent, SessionId } from '@localix-code/contracts'
 
 import type { FakeContext, Handlers } from './fake-context.ts'
+import { withValue } from './fake-models.ts'
 import { CWD, session } from '@localix-code/fixtures'
 import { mentionsFor } from '@localix-code/fixtures'
 import { turn } from '@localix-code/fixtures'
-
-function withValue(option: OptionView, id: string, value: string | boolean): OptionView {
-  if (option.id !== id) return option
-  if (typeof value === 'boolean') return 'choices' in option ? option : { ...option, value }
-  return 'choices' in option ? { ...option, value } : option
-}
 
 /** `?launch=fail`: a new chat's first prompt fails to start it, to see the error. */
 const FAIL_LAUNCH = new URLSearchParams(location.search).get('launch') === 'fail'

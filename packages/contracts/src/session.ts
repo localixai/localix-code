@@ -116,9 +116,6 @@ export interface Choices {
   }[]
 }
 
-export const OPTION_KINDS = ['select', 'boolean'] as const
-export type OptionKind = (typeof OPTION_KINDS)[number]
-
 /** A session config option (model, mode, reasoning…), as the agent offers it. */
 export type OptionView =
   | {

@@ -10,6 +10,7 @@ import type {
   ItemId,
   SessionId,
   SessionMeta,
+  ToolItem,
   ViewId,
   ViewOp,
 } from '@localix-code/contracts'
@@ -160,6 +161,24 @@ export function setLive(tx: Tx, id: SessionId, change: (live: Live) => Partial<L
   tx.workDirty = true
 }
 
+/**
+ * The cursor of the update just folded, kept. Unlike `setLive` it leaves `workDirty` as it is:
+ * neither the sessions' work (`refreshWork`) nor what is kept and shown outside (`report`) reads
+ * the cursor, and every live update brings one, a streamed word's included.
+ */
+export function keepCursor(tx: Tx, id: SessionId, cursor: string): void {
+  const live = tx.state.live[id]
+  if (!live) return
+  tx.state = { ...tx.state, live: { ...tx.state.live, [id]: { ...live, cursor } } }
+}
+
+/** The questions of every chat but `id`. */
+export function asksBut(state: CoreState, id: SessionId): CoreState['asks'] {
+  return Object.fromEntries(
+    Object.entries(state.asks).filter(([, ask]) => ask.session !== id),
+  ) as CoreState['asks']
+}
+
 export function meta(tx: Tx, id: SessionId, change: Partial<SessionMeta>): void {
   if (tx.state.view.open[id]) emit(tx, { op: 'session.meta', id, meta: change })
 }
@@ -174,16 +193,25 @@ export function findItem(tx: Tx, session: SessionId, id: ItemId): Item | undefin
   return undefined
 }
 
+/** The tool call `id` of the session; null when there is none. */
+export function findTool(tx: Tx, session: SessionId, id: ItemId): ToolItem | null {
+  const item = findItem(tx, session, id)
+  return item && 'tool' in item ? item : null
+}
+
 export function put(tx: Tx, session: SessionId, item: Item): void {
   emit(tx, { op: 'item.put', session, item })
 }
 
-/** An id of the core's own, unique in this run (`notice:3`). */
-export function makeId(tx: Tx, prefix: string): ItemId {
+/** The next number of the core's one count (a read's, a review's, a terminal's opening). */
+export function nextSeq(tx: Tx): number {
   const seq = tx.state.seq
   tx.state = { ...tx.state, seq: seq + 1 }
-  return own(itemId, `${prefix}:${seq}`)
+  return seq
 }
+
+/** An id of the core's own, unique in this run (`notice:3`). */
+export const makeId = (tx: Tx, prefix: string): ItemId => own(itemId, `${prefix}:${nextSeq(tx)}`)
 
 /**
  * A brand for an id the core makes from a non-empty prefix: the constructor refuses only an

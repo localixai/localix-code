@@ -5,22 +5,26 @@
  */
 import { afterEach, expect, test } from 'bun:test'
 
-import type { PageClient } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 
 import type { Intent } from '@localix-code/contracts'
 
 import { NO_PLACE } from '@localix-code/contracts'
-import { stopRoute } from '@localix-code/ui'
+import { pageOf, stopRoute } from '@localix-code/ui'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { probesOf } from '../app/this-computer-side.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { keptPlace } from '../src/host/kept-place.ts'
 import { APP_VERSION, machineWindow } from '../src/host/machine-window.ts'
 import type { MachineWindowDeps } from '../src/host/machine-window.ts'
 import { Machines } from '../src/host/machines.ts'
 import { setDevicePages } from '../src/host/platform/device-pages.ts'
+import type { PageProbes } from '../src/host/platform/port.ts'
+import type { MachineClient } from '../src/host/relay-host.ts'
 import { memoryPort } from '../src/host/window-route.ts'
+import { fakeDaemon } from './support/daemon.ts'
+import { fakePages } from './support/pages.ts'
 
 Object.assign(globalThis, {
   requestAnimationFrame: (run: () => void) => (run(), null),
@@ -57,7 +61,6 @@ function deps(over: Partial<MachineWindowDeps> = {}): MachineWindowDeps {
   return {
     at: { id: 'm1', name: 'Shop', folder: '/w/shop', kept: 'k', closed: false },
     connect: never,
-    signOut: () => undefined,
     acts: null,
     ...over,
   }
@@ -113,7 +116,7 @@ test('a window that hears the network is held among the page’s machines', () =
   const window = machineWindow(
     deps({ storage: storage().keeping, hub: { machines, scope: SCOPE } }),
   )
-  const again = machines.host(SCOPE, 'm1', () => ({}) as PageClient)
+  const again = machines.host(SCOPE, 'm1', () => ({}) as MachineClient)
   expect(again).toBe(window.host)
 })
 
@@ -128,6 +131,63 @@ test("every machine's window has the device's pages, wherever it was opened from
   } finally {
     setDevicePages(null)
   }
+})
+
+/** What an agent's `open` of a web page comes to, asked by the window's localixd, its window drawn
+ *  as the page draws it (a new page tab starts its page). */
+async function openedBy(over: Partial<MachineWindowDeps>) {
+  const { pages, opened } = fakePages()
+  const probes: PageProbes = {
+    call: async (_page, name) =>
+      name === 'snapshot'
+        ? { epoch: '1', url: 'http://localhost:3000/', title: 'Shop', outline: '', elements: [] }
+        : { navigating: false },
+    told: () => [],
+    shoot: () => Promise.reject(new Error('no picture')),
+    stop: () => undefined,
+  }
+  setDevicePages(pages)
+  try {
+    const daemon = fakeDaemon(() => undefined)
+    const { connect } = daemon
+    const window = machineWindow(deps({ storage: storage().keeping, connect, probes, ...over }))
+    window.docs.subscribe(() => {
+      for (const work of window.docs.every())
+        for (const doc of work.docs) {
+          const page = pageOf(doc)
+          if (page !== null && !pages.live().includes(page.id)) pages.open(page.id, page.url)
+        }
+    })
+    while (!daemon.called.includes('session/list')) await Bun.sleep(0)
+    const answer = await daemon.ask('mcp/message', {
+      serverId: 'window/c1',
+      requestId: 'r1',
+      method: 'tools/call',
+      params: { name: 'window', arguments: { action: 'open', url: 'http://localhost:3000' } },
+    })
+    return { opened: opened.map((page) => page.split(' ')[1]), said: JSON.stringify(answer) }
+  } finally {
+    setDevicePages(null)
+  }
+}
+
+test("another machine's agents have no hands in this device's pages", async () => {
+  const { opened, said } = await openedBy({})
+  expect(opened).toEqual([])
+  expect(said).toContain('The internal browser requires the Localix Code desktop app')
+})
+
+test("a window's agents have hands in the pages where its machine is this computer", () => {
+  const pageProbes = {} as PageProbes
+  expect(probesOf({ pageProbes }, 'this-mac')).toEqual({ probes: pageProbes, hands: true })
+  expect(probesOf({ pageProbes }, 'ab'.repeat(16))).toEqual({ probes: pageProbes })
+  expect(probesOf({ pageProbes: null }, 'this-mac')).toEqual({})
+})
+
+test("this computer's own agents work its pages", async () => {
+  const { opened, said } = await openedBy({ hands: true })
+  expect(opened).toEqual(['http://localhost:3000'])
+  expect(said).toContain('Opened http://localhost:3000')
 })
 
 /** The chat a window shows in front; null for a new chat. */

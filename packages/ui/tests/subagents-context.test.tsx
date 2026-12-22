@@ -52,7 +52,7 @@ const NONE: readonly SubagentView[] = []
 const word = (text: string) => ({ id: text, kind: 'text', text }) as unknown as Item
 
 const tree = (items: readonly Item[]) => (
-  <SubagentsProvider all={NONE} items={items}>
+  <SubagentsProvider session="s1" all={NONE} items={items}>
     <Rows />
     <Strip />
   </SubagentsProvider>

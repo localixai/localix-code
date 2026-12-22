@@ -9,19 +9,19 @@
   color: var(--lx-fg-faint);
 }
 
-/* The band: a window `--lx-shimmer-band` of the text wide sliding across it, its edges faded,
+/* The band: a window 0.45 of the text wide sliding across it, its edges faded,
    holding the text again in the bright ink (`::before`, the text's own width, so it wraps as the
    text does), which slides back as far so each bright letter stays on its faint one. Only `transform` moves, so the compositor runs it with no paint a frame. */
 .lx-shimmer-band {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  width: calc(var(--lx-shimmer-band, 0.45) * 100%);
+  width: 45%;
   overflow: hidden;
   pointer-events: none;
   /* Only the alpha masks: the ink token is opaque enough to show the bright letters whole. */
   mask-image: linear-gradient(90deg, transparent, var(--lx-fg) 50%, transparent);
-  animation: lx-band var(--lx-shimmer-duration, var(--lx-loop-band)) linear infinite;
+  animation: lx-band var(--lx-loop-band) linear infinite;
   will-change: transform;
 }
 
@@ -30,12 +30,12 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  width: calc(100% / var(--lx-shimmer-band, 0.45));
+  width: calc(100% / 0.45);
   overflow: hidden;
   color: var(--lx-fg);
   white-space: inherit;
   text-overflow: inherit;
-  animation: lx-band-back var(--lx-shimmer-duration, var(--lx-loop-band)) linear infinite;
+  animation: lx-band-back var(--lx-loop-band) linear infinite;
   will-change: transform;
 }
 
@@ -45,14 +45,14 @@
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(calc(100% / var(--lx-shimmer-band, 0.45)));
+    transform: translateX(calc(100% / 0.45));
   }
 }
 
 /* The copy back by as much, in the text's widths. */
 @keyframes lx-band-back {
   from {
-    transform: translateX(calc(var(--lx-shimmer-band, 0.45) * 100%));
+    transform: translateX(45%);
   }
   to {
     transform: translateX(-100%);
@@ -231,18 +231,6 @@
   animation: lx-shake var(--lx-duration-page) var(--lx-ease-soft);
 }
 
-/* A check that draws itself, stroke first (`pathLength` 1): an act's done mark. */
-@keyframes lx-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-.lx-drawn {
-  stroke-dasharray: 1;
-  animation: lx-draw var(--lx-duration-section) var(--lx-t-out) var(--lx-ease-soft) both;
-}
-
 /* A digit typed into a code's cell settles into it from a little below. */
 @keyframes lx-digit-in {
   from {
@@ -260,18 +248,11 @@
   }
   .lx-spinner,
   .lx-skeleton,
-  .lx-shake,
-  .lx-drawn {
+  .lx-shake {
     animation: none;
   }
-  /* Cross-fades stay at `--lx-t-fade` (150ms) because fading opacity is not vestibular motion;
-     only movement and continuous loops stop. */
-  .lx-skeleton-rows,
-  .lx-waiting,
-  .lx-arrive {
-    animation-name: lx-fade;
-    animation-duration: var(--lx-t-fade);
-  }
+  /* Cross-fades (a waiting place, what arrives in it) stay at `--lx-t-fade` (150ms) because fading
+     opacity is not vestibular motion; only movement and continuous loops stop. */
   .lx-collapse {
     transition: opacity var(--lx-t-fade) var(--lx-ease-standard);
   }

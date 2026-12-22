@@ -7,9 +7,14 @@
 //! so one changed in System Settings is seen in the window behind it at once. A press on the bar's
 //! empty part moves the window, and two zoom it, as a title bar's do.
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
 use objc2_app_kit::NSWorkspace;
 use tauri::plugin::TauriPlugin;
-use tauri::{AppHandle, Manager, Window, WindowEvent, Wry};
+use tauri::{AppHandle, Manager, RunEvent, Window, WindowEvent, Wry};
+
+use super::keeper::held;
 
 /// The window's state as the page is told it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -18,6 +23,23 @@ pub(super) struct Told {
     pub(super) contrast: bool,
     pub(super) full: bool,
     pub(super) inactive: bool,
+}
+
+/// What each window's page was last told, by the window's label: a resize says the same again and
+/// again, and only a change is told.
+#[derive(Default)]
+struct Last(Mutex<HashMap<String, Told>>);
+
+impl Last {
+    /// Whether `told` is news to the page in window `label`, which is told it then.
+    fn news(&self, label: &str, told: Told) -> bool {
+        held(&self.0).insert(label.to_owned(), told) != Some(told)
+    }
+
+    /// The page in window `label` is another now, or the window is gone.
+    fn forget(&self, label: &str) {
+        held(&self.0).remove(label);
+    }
 }
 
 /// The system's accessibility settings now.
@@ -60,10 +82,7 @@ const BAR: &str = "(() => { const bare = (e) => e.button === 0 && e.target insta
 
 /// Whether `event` may change what the page is told.
 pub(super) fn changes(event: &WindowEvent) -> bool {
-    matches!(
-        event,
-        WindowEvent::Focused(_) | WindowEvent::Resized(_) | WindowEvent::ThemeChanged(_)
-    )
+    matches!(event, WindowEvent::Focused(_) | WindowEvent::Resized(_))
 }
 
 /// The state of `window` now.
@@ -77,11 +96,14 @@ fn now(window: &Window) -> Told {
     }
 }
 
-/// Tells the page in `window` its state now.
+/// Tells the page in `window` its state now, where it is not what the page was last told.
 pub(super) fn tell(window: &Window) {
-    let told = script(now(window));
+    let told = now(window);
+    if !window.state::<Last>().news(window.label(), told) {
+        return;
+    }
     let page = window.app_handle().get_webview_window(window.label());
-    if let Some(Err(error)) = page.map(|page| page.eval(told)) {
+    if let Some(Err(error)) = page.map(|page| page.eval(script(told))) {
         eprintln!("the page was not told the window's state: {error}");
     }
 }
@@ -93,7 +115,7 @@ pub(super) fn tell_all(app: &AppHandle) {
     }
 }
 
-/// The plugin that tells the page before it draws and as it loads, and moves the window by its bar.
+/// The plugin that tells the page before it draws and, always, as it loads, and moves the window by its bar.
 pub(super) fn plugin() -> TauriPlugin<Wry> {
     let (reduced, contrast) = system();
     let first = Told {
@@ -103,13 +125,49 @@ pub(super) fn plugin() -> TauriPlugin<Wry> {
     };
     tauri::plugin::Builder::<Wry>::new("localix-window")
         .js_init_script(format!("{}\n{BAR}", script(first)))
-        .on_page_load(|page, _| tell(&page.window()))
+        .setup(|app, _| {
+            app.manage(Last::default());
+            Ok(())
+        })
+        .on_page_load(|page, _| {
+            page.state::<Last>().forget(page.window().label());
+            tell(&page.window());
+        })
+        .on_event(|app, event| {
+            if let RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::Destroyed,
+                ..
+            } = event
+            {
+                app.state::<Last>().forget(label);
+            }
+        })
         .build()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BAR, Told, script};
+    use super::{BAR, Last, Told, script};
+
+    #[test]
+    fn a_window_is_told_only_what_changed_and_all_of_it_once_its_page_is_another() {
+        let (last, full) = (
+            Last::default(),
+            Told {
+                full: true,
+                ..Told::default()
+            },
+        );
+        assert!(last.news("main", Told::default()));
+        assert!(!last.news("main", Told::default()), "said already");
+        assert!(last.news("w2", Told::default()), "each window its own");
+        assert!(last.news("main", full));
+        assert!(last.news("main", Told::default()), "back again is news");
+        last.forget("main");
+        assert!(last.news("main", Told::default()), "a page loaded anew");
+        assert!(!last.news("w2", Told::default()));
+    }
 
     #[test]
     fn the_page_is_told_glass_and_the_buttons_out_of_full_screen_only() {

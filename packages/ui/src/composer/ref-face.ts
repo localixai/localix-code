@@ -13,6 +13,7 @@ import type {
   SymbolKind,
 } from '@localix-code/contracts'
 
+import { lineSuffix } from '../lib/linkify.ts'
 import { basename } from '../lib/paths.ts'
 
 const GLYPHS = [
@@ -99,12 +100,6 @@ const SYMBOL_GLYPHS: { readonly [K in SymbolKind]: Glyph } = {
   other: 'sym-variable',
 }
 
-/** `:3-9`, or `:3` for one line; empty for the whole file. */
-export function linesSuffix(lines: Lines | null): string {
-  if (!lines) return ''
-  return lines.start === lines.end ? `:${lines.start}` : `:${lines.start}-${lines.end}`
-}
-
 const SCOPES: { readonly [S in ChangeScope]: { readonly label: string; readonly title: string } } =
   {
     working: { label: 'Changes', title: 'Uncommitted changes' },
@@ -119,8 +114,8 @@ const FACES: Faces = {
   file: (ref) => ({
     glyph: fileGlyph(ref.path),
     label: basename(ref.path),
-    suffix: linesSuffix(ref.lines),
-    title: ref.path + linesSuffix(ref.lines),
+    suffix: lineSuffix(ref.lines),
+    title: ref.path + lineSuffix(ref.lines),
     open: { path: ref.path, lines: ref.lines },
   }),
   folder: (ref) => ({
@@ -133,15 +128,15 @@ const FACES: Faces = {
   selection: (ref) => ({
     glyph: 'selection',
     label: basename(ref.path),
-    suffix: linesSuffix(ref.lines),
-    title: `Selection in ${ref.path}${linesSuffix(ref.lines)}`,
+    suffix: lineSuffix(ref.lines),
+    title: `Selection in ${ref.path}${lineSuffix(ref.lines)}`,
     open: { path: ref.path, lines: ref.lines },
   }),
   symbol: (ref) => ({
     glyph: SYMBOL_GLYPHS[ref.symbol],
     label: ref.name,
     suffix: '',
-    title: `${ref.symbol} ${ref.name} in ${ref.path}${linesSuffix(ref.lines)}`,
+    title: `${ref.symbol} ${ref.name} in ${ref.path}${lineSuffix(ref.lines)}`,
     open: { path: ref.path, lines: ref.lines },
   }),
   problems: (ref) => ({

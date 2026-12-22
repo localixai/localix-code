@@ -26,7 +26,7 @@ import {
   within,
   zoomed,
 } from '../lib/picture-moves.ts'
-import { matches } from '../lib/screen.ts'
+import { reducedMotion } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import type { Finger, FingerMoves } from './picture-fingers.ts'
 import { watchFingers } from './picture-fingers.ts'
@@ -52,8 +52,6 @@ export interface PictureHands {
 
 const STILL: Point = { x: 0, y: 0 }
 const REST: Home = { x: 0, y: 0, scale: 1, cut: STILL }
-
-const reduced = (): boolean => matches('(prefers-reduced-motion: reduce)')
 
 /** The picture's place as values a spring moves and a finger sets, drawn as they change. */
 function placed(parts: PictureParts) {
@@ -100,7 +98,7 @@ function placed(parts: PictureParts) {
       how: { readonly speed?: Point; readonly coasts?: boolean; readonly seen?: number } = {},
     ) {
       const { speed = STILL, coasts = false, seen = 1 } = how
-      const spring = reduced() ? MOTION.fade : coasts ? MOTION.coast : MOTION.settle
+      const spring = reducedMotion() ? MOTION.fade : coasts ? MOTION.coast : MOTION.settle
       return Promise.all([
         animate(values.x, home.x, { ...spring, velocity: speed.x * 1000 }),
         animate(values.y, home.y, { ...spring, velocity: speed.y * 1000 }),
@@ -139,7 +137,7 @@ function flights(parts: PictureParts) {
     const small = parts.small()
     return small && homeOf(small.getBoundingClientRect(), state.size.shown, state.size.room)
   }
-  const home = (): Home | null => (reduced() ? null : over())
+  const home = (): Home | null => (reducedMotion() ? null : over())
   const settle = (to: Held, speed: Point = STILL, coasts = false) => {
     const { shown, room, most } = state.size
     const scale = Math.min(most, Math.max(1, to.scale))
@@ -156,7 +154,7 @@ function flights(parts: PictureParts) {
     // Its small one out of sight: it goes on the way it was let go, smaller, as it fades.
     const away = { x: now.x + speed.x * 150, y: now.y + speed.y * 150, scale: now.scale * 0.8 }
     const back = home()
-    const to = back ?? { ...(reduced() ? now : away), cut: STILL }
+    const to = back ?? { ...(reducedMotion() ? now : away), cut: STILL }
     void place.go(to, 0, { speed, seen: back === null ? 0 : 1 }).then(() => {
       if (state.leaving) parts.gone()
     })

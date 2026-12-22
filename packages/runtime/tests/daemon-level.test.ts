@@ -3,6 +3,7 @@
  * leading in), a folder's level lists that folder with crumbs from the chat's folder down, typed
  * text filters a level or, at the top, is searched for by localixd.
  */
+import { RpcError } from '@localix-ai/localixd-sdk'
 import { describe, expect, test } from 'bun:test'
 
 import { standIn } from '../src/daemon-files.ts'
@@ -44,6 +45,31 @@ describe('the @ list on a phone', () => {
       ['run', null],
     ])
     expect(level.crumbs).toEqual([])
+  })
+
+  test('a link to a folder is a folder: it leads in, wherever it leads', async () => {
+    const calls: unknown[] = []
+    const request = standIn((method, params) => {
+      if (method !== '_ai.localix/files/list') return Promise.resolve({})
+      calls.push(params)
+      const { path } = params as { readonly path: string }
+      // Like localixd: a link that leaves the folder is refused as a path under it.
+      if (path === 'docs')
+        return Promise.reject(new RpcError(-32602, 'outside', { kind: 'outside' }))
+      const entries = [
+        { name: 'docs', kind: 'link', target: 'dir' },
+        { name: 'run', kind: 'link', target: 'file' },
+      ]
+      return Promise.resolve({ entries, truncated: false })
+    })
+    const top = await mentionLevel({ request }, '/w/shop', '', null)
+    expect(top.results.map((row) => [row.label, row.ref?.kind, row.scope])).toEqual([
+      ['docs', 'folder', 'dir:/w/shop/docs'],
+      ['run', 'file', null],
+    ])
+    const inside = await mentionLevel({ request }, '/w/shop', '', 'dir:/w/shop/docs')
+    expect(inside.results.map((row) => row.label)).toEqual(['docs', 'run'])
+    expect(calls.at(-1)).toEqual({ root: '/w/shop/docs', path: '' })
   })
 
   test("a folder's level: its entries and the crumbs from the chat's folder down", async () => {

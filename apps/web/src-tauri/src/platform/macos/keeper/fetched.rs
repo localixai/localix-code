@@ -7,6 +7,8 @@
 //! only where it already points into that folder. Last, as install.sh ends, the program is run
 //! with `browsers`, so the Chromium browsers may start it for Localix Code for Chrome.
 
+use std::fs::Permissions;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -35,16 +37,12 @@ pub(crate) struct Source<'a> {
     pub(crate) system: &'a str,
 }
 
-/// This system as a release names it, from `std::env::consts`; none where there is no build.
-pub(crate) fn system(os: &str, arch: &str) -> Option<&'static str> {
-    match (os, arch) {
-        ("macos", "aarch64") => Some("darwin-arm64"),
-        ("macos", "x86_64") => Some("darwin-x64"),
-        ("linux", "aarch64") => Some("linux-arm64"),
-        ("linux", "x86_64") => Some("linux-x64"),
-        _ => None,
-    }
-}
+/// This Mac as a release names it.
+pub(crate) const THIS_MAC: &str = if cfg!(target_arch = "aarch64") {
+    "darwin-arm64"
+} else {
+    "darwin-x64"
+};
 
 /// The allowed signers file that trusts `key` alone, for the release's namespace alone.
 pub(crate) fn signers(key: &str) -> String {
@@ -118,11 +116,8 @@ fn fetched(source: &Source<'_>, version: Version, work: &Path) -> Result<PathBuf
     gzip.arg("-dc").arg(&packed);
     within_into(gzip, out.into(), TOOL_MOST, &|| {})
         .map_err(|why| format!("{name} could not be unpacked ({why})"))?;
-    let mut mode = std::fs::metadata(&program)
-        .map_err(|why| format!("{name}: {why}"))?
-        .permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o755);
-    std::fs::set_permissions(&program, mode).map_err(|why| format!("{name}: {why}"))?;
+    std::fs::set_permissions(&program, Permissions::from_mode(0o755))
+        .map_err(|why| format!("{name}: {why}"))?;
     let said = find::asked(&program, Some(&work.join("home")));
     if said.as_deref().ok().and_then(find::said) != Some(version) {
         return Err(format!("localixd {version} does not run here"));
@@ -145,23 +140,27 @@ fn verify(key: &str, sums: &Path, sig: &Path, work: &Path) -> Result<(), String>
         .map_err(|why| format!("the release's signature is not the release key's ({why})"))
 }
 
-/// The app's own link in `bins` (`find::own_link`) pointed at `program`, a copy there, by its
-/// name, so the home may move: made beside and moved over the old one whole.
-pub(crate) fn point(bins: &Path, program: &Path) -> Result<(), String> {
-    let name = program.file_name().ok_or("a copy with no name")?;
-    let link = find::own_link(bins);
-    let fresh = bins.join(".localixd.link");
-    let _ = std::fs::remove_file(&fresh);
-    let moved =
-        std::os::unix::fs::symlink(name, &fresh).and_then(|()| std::fs::rename(&fresh, &link));
+/// `link` pointed at `to`, which leads to `program`: made beside as `fresh` and moved over the old
+/// one whole.
+fn moved(link: &Path, fresh: &Path, to: &Path, program: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_file(fresh);
+    let moved = symlink(to, fresh).and_then(|()| std::fs::rename(fresh, link));
     moved.map_err(|why| {
-        let _ = std::fs::remove_file(&fresh);
+        let _ = std::fs::remove_file(fresh);
         format!(
             "{} not pointed at {}: {why}",
             link.display(),
             program.display()
         )
     })
+}
+
+/// The app's own link in `bins` (`find::own_link`) pointed at `program`, a copy there, by its
+/// name, so the home may move.
+pub(crate) fn point(bins: &Path, program: &Path) -> Result<(), String> {
+    let name = program.file_name().ok_or("a copy with no name")?;
+    let fresh = bins.join(".localixd.link");
+    moved(&find::own_link(bins), &fresh, Path::new(name), program)
 }
 
 /// `~/.local/bin/localixd` pointed at `program`, where it is already a link into `bins`;
@@ -177,17 +176,8 @@ pub(crate) fn relink(link: &Path, bins: &Path, program: &Path) -> Option<PathBuf
     if !into {
         return None;
     }
-    let fresh = link.with_file_name("localixd.new");
-    let _ = std::fs::remove_file(&fresh);
-    let moved =
-        std::os::unix::fs::symlink(program, &fresh).and_then(|()| std::fs::rename(&fresh, link));
-    if let Err(why) = moved {
-        let _ = std::fs::remove_file(&fresh);
-        warn(&format!(
-            "{} not pointed at {}: {why}",
-            link.display(),
-            program.display()
-        ));
+    if let Err(why) = moved(link, &link.with_file_name("localixd.new"), program, program) {
+        warn(&why);
     }
     Some(target)
 }

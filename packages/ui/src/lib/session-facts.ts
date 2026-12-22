@@ -1,11 +1,12 @@
 /**
  * Small facts about a session the ui draws by: whether its turn keeps the composer busy, why a
- * turn ended in words, how full its context is, the plan usage of its harness, and which of its
+ * turn ended in words, its title, how full its context is, the plan usage of its harness, and which of its
  * options are the model and the mode.
  */
 import type {
   PlanUsage,
   OptionView,
+  SessionRow,
   TurnState,
   UsageView,
   ViewState,
@@ -70,6 +71,11 @@ export function placeOptions(options: readonly OptionView[]): PlacedOptions {
 /** The plan usage of the harness a session runs in (none or one). */
 export function limitsFor(state: ViewState, harness: string | null): readonly PlanUsage[] {
   return harness === null ? [] : state.limits.filter((limit) => limit.harness === harness)
+}
+
+/** A session's title as every list and head says it. */
+export function sessionTitle(row: Pick<SessionRow, 'title'>): string {
+  return row.title.trim() || 'Untitled session'
 }
 
 /** Whether the device's decisions deny an action (`sessions.delete`…). */

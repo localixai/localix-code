@@ -10,6 +10,7 @@
  */
 import type { AgreementKey } from '../crypto/port.ts'
 import { CryptoError } from '../crypto/port.ts'
+import { plain } from '../protocol/bytes.ts'
 
 /** What the store holds of an X25519 key. */
 export interface KeptAgreement {
@@ -23,18 +24,16 @@ export interface KeptAgreement {
 
 const X25519 = { name: 'X25519' } as const
 const subtle = (): SubtleCrypto => globalThis.crypto.subtle
-const buffer = (bytes: Uint8Array): ArrayBuffer =>
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 
 /** Each handle's kept form, while the handle lives: what a store writes for a key it is given. */
 const forms = new WeakMap<CryptoKey, KeptAgreement>()
 
 /** The key `kept` holds, its private half a handle that cannot be read out. */
 export async function takenAgreement(kept: KeptAgreement): Promise<AgreementKey> {
-  const sealed = { name: 'AES-GCM', iv: buffer(kept.iv) }
+  const sealed = { name: 'AES-GCM', iv: plain(kept.iv) }
   const handle = await subtle().unwrapKey(
     'pkcs8',
-    buffer(kept.wrapped),
+    plain(kept.wrapped),
     kept.under,
     sealed,
     X25519,
@@ -56,7 +55,7 @@ export async function freshAgreement(): Promise<{
     'unwrapKey',
   ])
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
-  const sealed = { name: 'AES-GCM', iv: buffer(iv) }
+  const sealed = { name: 'AES-GCM', iv: plain(iv) }
   const wrapped = new Uint8Array(await subtle().wrapKey('pkcs8', made.privateKey, under, sealed))
   const open = new Uint8Array(await subtle().exportKey('raw', made.publicKey))
   const kept: KeptAgreement = { public: open, wrapped, iv, under }

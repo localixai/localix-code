@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { GUARD, NONE_HELD, typedBetween } from '../src/terminals/typed.ts'
+import { GUARD, heldKey, NONE_HELD, typedBetween } from '../src/terminals/typed.ts'
 
 const ctrl = { ctrl: true, alt: false }
 
@@ -48,6 +48,16 @@ describe('a phone keyboard’s edits as terminal keys', () => {
         optionMeta: false,
       },
       { type: 'text', text: 'd' },
+    ])
+  })
+
+  test('a letter, a digit, a space or a sign with Control held is the key it stands on', () => {
+    const places = ['C', '7', ' ', '['].map((char) => heldKey(char, ctrl))
+    expect(places.map((key) => (key.type === 'key' ? key.code : key.type))).toEqual([
+      'KeyC',
+      'Digit7',
+      'Space',
+      'BracketLeft',
     ])
   })
 

@@ -59,71 +59,98 @@ const mac = onMac()
 
 /** How the chat these hands serve holds them: at rest once its turn ended, stopped with it, going
  *  on by the person's next word, and gone with the page they live in. */
-export const holding: Pick<HeldTabs, 'rest' | 'stop' | 'resume' | 'releaseAll' | 'follow'> = held
+export const holding: Pick<
+  HeldTabs,
+  'rest' | 'stop' | 'resume' | 'releaseAll' | 'follow' | 'cancelEndsAll'
+> = held
 
-/**
- * The window tool's host for the panel beside tab `panelTab`, or with none (`null`) for the
- * machine's browser, where the person's own tabs are out of reach (`dispatch.ts`). Its `fields`
- * are the page's own, for the tool's schema beside the shared ones; `dispose` stops following
- * Chrome's tabs for it. Its tabs are keyed under `prefix` (a chat of the app's scope, `c:w1`), and
- * every word of the tool names them so; with none, `w1`. `files` reads what an upload names: the
- * extension reaches no file but by the program the agent works for.
- */
-export function browserHands(deps: {
+/** Reads what an upload names: the extension reaches no file but by the program the agent works
+ *  for. */
+export type FileReader = (paths: readonly string[]) => Promise<readonly GivenFile[]>
+
+/** Whose hands these are: the tab they are beside, and what their tabs' keys start with. */
+interface HandsDeps {
   readonly panelTab: number | null
   readonly log: (text: string) => void
   readonly prefix?: KeyPrefix
-  readonly files: (paths: readonly string[]) => Promise<readonly GivenFile[]>
-}): WindowHost & {
-  readonly fields: Readonly<Record<string, object>>
+}
+
+/** A host of the window tool with the page's own fields, for its schema beside the shared ones. */
+type HandsHost = WindowHost & { readonly fields: Readonly<Record<string, object>> }
+
+/** What stops following Chrome's tabs for a caller that left. */
+interface Disposed {
   readonly dispose: () => void
-} {
+}
+
+/** The hands of one agent, its files read by `files` (`sharedHands`). */
+export function browserHands(
+  deps: HandsDeps & { readonly files: FileReader },
+): HandsHost & Disposed {
+  const { host, dispose } = sharedHands(deps)
+  return { ...host(deps.files), dispose }
+}
+
+/**
+ * The window tool's hosts for the panel beside tab `panelTab`, or with none (`null`) for the
+ * machine's browser, where the person's own tabs are out of reach (`dispatch.ts`): one for each
+ * reader of files (each chat has its own), over the same tabs. The tabs are keyed under `prefix`
+ * (a chat of the app's scope, `c:w1`), and every word of the tool names them so; with none, `w1`.
+ */
+export function sharedHands(
+  deps: HandsDeps,
+): Disposed & { readonly host: (files: FileReader) => HandsHost } {
   const link = new ProbeLink(chromeInjector)
   const tabs = new HandTabs(deps.panelTab, tabsChrome, deps.prefix)
   const beside = deps.panelTab !== null
-  const acts = new HandActs({
-    where: beside ? 'beside' : 'own',
-    tabs,
-    page: (tab) => chromePage(tab.id, { link, held, mac, files: deps.files }),
-    go: async (tab, url) => {
-      const load = await followed(tab.id, () => chrome.tabs.update(tab.id, { url }))
-      if (load.failed !== null) came(load)
-      await arrived(tab.id, { link, held })
-      return load.here
-    },
-    come: async (tab) => {
-      await loadedTab(tab.id)
-      await arrived(tab.id, { link, held })
-    },
-    shoot: async (tab, subject) =>
-      shoot({ link, injector: chromeInjector, held, tab: await tabOf(tab.id) }, subject),
-  })
   const groups = beside
     ? new WindowGroups(chromeWindowTabs(deps.panelTab), deps.panelTab, tabs.prefix)
     : null
-  const doers: Readonly<Record<Action, (input: Input) => Promise<Done>>> = doersOf(
-    acts.doers,
-    groups,
-  )
-  const act = (action: Action) => async (input: Input) => {
-    try {
-      return answered(action, await doers[action](input))
-    } catch (error) {
-      deps.log(
-        `window ${action}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
-      )
-      throw error
+  const host = (files: FileReader): HandsHost => {
+    const acts = new HandActs({
+      where: beside ? 'beside' : 'own',
+      tabs,
+      begins: () => held.callBegins(),
+      page: (tab) => chromePage(tab.id, { link, held, mac, files }),
+      go: async (tab, url) => {
+        held.allowed(tab.id)
+        const load = await followed(tab.id, () => chrome.tabs.update(tab.id, { url }))
+        if (load.failed !== null) came(load)
+        await arrived(tab.id, { link, held })
+        return load.here
+      },
+      come: async (tab) => {
+        await loadedTab(tab.id)
+        await arrived(tab.id, { link, held })
+      },
+      shoot: async (tab, subject) =>
+        shoot({ link, injector: chromeInjector, held, tab: await tabOf(tab.id) }, subject),
+    })
+    const doers: Readonly<Record<Action, (input: Input) => Promise<Done>>> = doersOf(
+      acts.doers,
+      groups,
+    )
+    const act = (action: Action) => async (input: Input) => {
+      try {
+        if (action !== 'guide') held.allowed(null)
+        return answered(action, await doers[action](input))
+      } catch (error) {
+        deps.log(
+          `window ${action}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
+        )
+        throw error
+      }
+    }
+    return {
+      kinds: ['browser'],
+      description: description(beside ? 'beside' : 'own', tabs.prefix),
+      state: () => [],
+      tabs: () => tabs.list(),
+      acts: Object.fromEntries(
+        [...ACTIONS, ...(beside ? TAB_ACTIONS : [])].map((action) => [action, act(action)]),
+      ),
+      fields: browserFields(beside ? 'beside' : 'own'),
     }
   }
-  return {
-    kinds: ['browser'],
-    description: description(beside ? 'beside' : 'own', tabs.prefix),
-    state: () => [],
-    tabs: () => tabs.list(),
-    acts: Object.fromEntries(
-      [...ACTIONS, ...(beside ? TAB_ACTIONS : [])].map((action) => [action, act(action)]),
-    ),
-    fields: browserFields(beside ? 'beside' : 'own'),
-    dispose: () => tabs.dispose(),
-  }
+  return { host, dispose: () => tabs.dispose() }
 }

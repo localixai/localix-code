@@ -279,8 +279,19 @@
   font-weight: 500;
 }
 
-/* Floating jump-to-latest button: a quiet frosted circle centered above the dock, matching the
-   top bar's translucent surface with a hairline edge and solid fallbacks. */
+/* What floats over a transcript or a terminal's screen (`terminals.css` places its two): frosted,
+   matching the top bar's translucent surface, with a hairline edge and solid fallbacks. */
+.lx-jump,
+.lx-tty-latest,
+.lx-tty-fit {
+  border: 1px solid var(--lx-line-soft);
+  background: color-mix(in srgb, var(--lx-ground) 72%, transparent);
+  -webkit-backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
+  backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
+  color: var(--lx-fg-soft);
+}
+
+/* Floating jump-to-latest button: a quiet circle centered above the dock. */
 .lx-jump {
   position: absolute;
   bottom: var(--lx-space-3);
@@ -292,12 +303,7 @@
   width: calc(var(--lx-space-8) + var(--lx-space-1));
   height: calc(var(--lx-space-8) + var(--lx-space-1));
   padding: 0;
-  border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-round);
-  background: color-mix(in srgb, var(--lx-ground) 72%, transparent);
-  -webkit-backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
-  backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
-  color: var(--lx-fg-soft);
   transition:
     background-color var(--lx-duration-fast) var(--lx-ease-soft),
     border-color var(--lx-duration-fast) var(--lx-ease-soft),
@@ -306,7 +312,9 @@
 }
 
 @media (hover: hover) {
-  .lx-jump:hover {
+  .lx-jump:hover,
+  .lx-tty-latest:hover,
+  .lx-tty-fit:hover {
     border-color: var(--lx-line);
     background: color-mix(in srgb, var(--lx-ground) 84%, var(--lx-fg) 6%);
     color: var(--lx-fg);
@@ -333,7 +341,9 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .lx-jump {
+  .lx-jump,
+  .lx-tty-latest,
+  .lx-tty-fit {
     background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -350,7 +360,8 @@
   }
 }
 
-html:is([data-reduced], [data-contrast], [data-level='off']) .lx-jump {
+html:is([data-reduced], [data-contrast], [data-level='off'])
+  :is(.lx-jump, .lx-tty-latest, .lx-tty-fit) {
   background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

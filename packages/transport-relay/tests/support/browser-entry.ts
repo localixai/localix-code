@@ -3,27 +3,26 @@
  * (`apps/web/tests/e2e/crypto-engines.e2e.test.ts`, `relay-store.e2e.test.ts`), it puts on the
  * page `relayVectors` (the daemon's interop and trust vectors under the engine's WebCrypto) and
  * `relayStore`, the device and log store for a scope named by an account; and `relayEnroll` and
- * `relayKept`, the page's enrolment at a test relay and what it kept; and the pairing with this
- * computer's own localixd (`browser-paired.ts`).
+ * `relayKept`, the page's enrolment at a test relay and what it kept.
  */
 import { connect } from '@localix-ai/localixd-sdk'
 
-import { BrowserDevice } from '../../src/browser/device.ts'
 import { enroll } from '../../src/browser/enroll.ts'
+import { syncLog } from '../../src/browser/log-sync.ts'
 import { keptRequests } from '../../src/browser/requests.ts'
 import { commit, deviceKeys, forgetLog, snapshot } from '../../src/browser/store.ts'
 import type { Scope } from '../../src/browser/store.ts'
 import { webCrypto } from '../../src/browser/webcrypto.ts'
 import { hex } from '../../src/protocol/bytes.ts'
+import { deviceId } from '../../src/protocol/identity.ts'
 import { relayTransport } from '../../src/transport/relay-transport.ts'
-import { keyId } from '../../src/trust/entry.ts'
-import { relaySwitch } from './browser-accounts.ts'
-import { paired } from './browser-paired.ts'
+import { holdsKeys } from '../../src/trust/state.ts'
 import {
   relayAsk,
   relayChanges,
   relayClose,
   relayHeld,
+  relayLogKey,
   relayOpen,
   relayRefused,
 } from './browser-held.ts'
@@ -120,10 +119,16 @@ async function seen(account: string) {
   )
 }
 
-/** Starts the page's enrolment; the code it shows and how it ends land on `relayEnrolment`,
+/** Starts the page's enrolment; its step, the code it shows and how it ends land on `relayEnrolment`,
  *  and `relayGiveUp` gives it up as a person would. */
 function relayEnroll(rig: Rig): void {
-  const progress: { code: string | null; ended: string | null; failed: string | null } = {
+  const progress: {
+    step: string
+    code: string | null
+    ended: string | null
+    failed: string | null
+  } = {
+    step: 'started',
     code: null,
     ended: null,
     failed: null,
@@ -134,7 +139,11 @@ function relayEnroll(rig: Rig): void {
   const show = (code: number) => {
     progress.code = String(code).padStart(6, '0')
   }
-  const ask = { reach, scope: rigScope(rig), name: 'Test browser', show, signal: giveUp.signal }
+  const asking = () => {
+    progress.step = 'asking'
+  }
+  const { signal } = giveUp
+  const ask = { reach, scope: rigScope(rig), name: 'Test browser', asking, show, signal }
   enroll(webCrypto, ask).then(
     (ended) => {
       progress.ended = ended
@@ -153,7 +162,7 @@ async function relayKept(rig: Rig) {
   const read = await snapshot(rigScope(rig))
   return (
     read && {
-      id: await keyId(webCrypto, read.keys.signing.public),
+      id: await deviceId(webCrypto, read.keys.signing.public),
       signing: hex(read.keys.signing.public),
       agreement: hex(read.keys.agreement.public),
       seq: Number(read.head.seq),
@@ -228,33 +237,24 @@ async function relayLong(rig: Rig, bytes: number): Promise<number[]> {
   }
 }
 
-/** What the device machine finds the page to be in the rig's account, once it settles. */
+/** What the page is in the rig's account by its log read again: a member, removed, or neither. */
 async function relayStanding(rig: Rig): Promise<string> {
-  const settled = Promise.withResolvers<string>()
-  const device = new BrowserDevice(webCrypto, {
-    show: () => undefined,
-    stopStreams: () => undefined,
-    changed: (now) => {
-      if (now.stage !== 'loading' && now.stage !== 'verifying') settled.resolve(now.stage)
-    },
-  })
-  device.signIn({
-    reach: { relay: rig.relay, token: rig.token },
-    scope: rigScope(rig),
-    name: 'Test browser',
-  })
-  return settled.promise
+  const scope = rigScope(rig)
+  const { signing, agreement } = await deviceKeys(webCrypto, scope)
+  const { state } = await syncLog(webCrypto, { relay: rig.relay, token: rig.token }, scope)
+  if (state && holdsKeys(state, signing.public, agreement.public)) return 'member'
+  const id = await deviceId(webCrypto, signing.public)
+  return state?.removed.has(id) ? 'removed' : 'unenrolled'
 }
 
 Object.assign(globalThis, {
-  ...paired,
-  relaySwitch,
   relayAsk,
   relayChanges,
   relayClose,
   relayConnect,
   localConnect,
   relayHeld,
+  relayLogKey,
   relayOpen,
   relayRefused,
   relayStanding,

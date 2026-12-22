@@ -9,7 +9,7 @@
 import { basename, dirname, join } from 'node:path'
 
 import type { FileBytes, Place, Request } from '@localix-code/runtime'
-import { daemonFiles, OutsideFolders, placeIn } from '@localix-code/runtime'
+import { daemonFiles, leadsTo, OutsideFolders, placeIn } from '@localix-code/runtime'
 
 /** What is at a path. */
 export type Found = 'file' | 'folder' | 'none'
@@ -28,11 +28,6 @@ export interface Named {
 
 /** The kinds of entry a person can open, by whether each is a folder; any other is left out. */
 const IS_FOLDER: Readonly<Record<string, boolean | undefined>> = { file: false, dir: true }
-
-/** A link is what it points at. */
-const ENTRY_KIND: Readonly<
-  Record<string, ((entry: { readonly target?: string }) => string) | undefined>
-> = { link: (entry) => entry.target ?? 'other' }
 
 /** The `-32602` refusal of a files call, by its `data.kind`; anything else is no kind. */
 function refusal(error: unknown): string | null {
@@ -127,7 +122,7 @@ export class ProjectFiles {
     if (place === null) return []
     const listed = await this.request('_ai.localix/files/list', place)
     return listed.entries.flatMap((entry) => {
-      const folder = IS_FOLDER[ENTRY_KIND[entry.kind]?.(entry) ?? entry.kind]
+      const folder = IS_FOLDER[leadsTo(entry)]
       return folder === undefined ? [] : [{ name: entry.name, folder }]
     })
   }

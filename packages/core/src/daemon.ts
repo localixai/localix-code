@@ -8,16 +8,14 @@ import type {
   HarnessSource,
   HarnessView,
   OutdatedView,
-  SignInKind,
   SignInMethod,
 } from '@localix-code/contracts'
 import { HARNESS_SOURCES, harnessId, OUTDATED_IDLES, SIGN_IN_KINDS } from '@localix-code/contracts'
 
 import type { Obj } from './wire.ts'
-import { bool, child, list, str } from './wire.ts'
+import { bool, child, list, str, within } from './wire.ts'
 
 const SOURCES: readonly string[] = HARNESS_SOURCES
-const KINDS: readonly string[] = SIGN_IN_KINDS
 
 function sourceOf(entry: Obj): HarnessSource | null {
   const source = str(entry, 'source')
@@ -37,13 +35,12 @@ function signInOf(entry: Obj): SignInMethod[] {
   return list(entry, 'authMethods').flatMap((method) => {
     const id = str(method, 'id')
     if (!id) return []
-    const kind = str(method, 'kind') ?? 'other'
     return [
       {
         id,
         name: str(method, 'name') ?? id,
         description: str(method, 'description'),
-        kind: (KINDS.includes(kind) ? kind : 'other') as SignInKind,
+        kind: within(SIGN_IN_KINDS, str(method, 'kind'), 'other'),
       },
     ]
   })
@@ -130,6 +127,6 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
  *  `serve` is current. An idleness this client does not know reads as unknown. */
 export function outdatedView(meta: OutdatedMeta | null): OutdatedView | null {
   if (meta === null) return null
-  const idle = OUTDATED_IDLES.find((one) => one === meta.idle) ?? 'unknown'
+  const idle = within(OUTDATED_IDLES, meta.idle, 'unknown')
   return { serve: meta.serveVersion ?? null, acp: meta.acpVersion, idle }
 }

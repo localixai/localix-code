@@ -7,8 +7,11 @@
  * work session in front, or in the browser; a mail link, or a window with no pages, has one way,
  * Open. Return takes the first row, Escape or a press outside gives up. Under a finger the menu is
  * the ui's one bottom sheet. Where the person already chose (`data-lx-asked`), the link opens
- * outside at once. Outside is the system's own app for it, never the page's WebView. A browser has
- * no need of any of it: its links open tabs, and a chip's address opens one (`askAboutLink`).
+ * outside at once. Outside is the system's own app for it, never the page's WebView: there a middle
+ * press asks as a click does, and the shell refuses any navigation away from the app's page
+ * (`src-tauri/src/stays.rs`). In a browser a click asks the same, outside being a new tab, and a
+ * middle press stays the browser's own. A host that watches no links (an extension's page) has no
+ * menu: a chip's address opens a tab there (`askAboutLink`).
  */
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -27,6 +30,9 @@ export interface LinkActions {
   readonly open: (url: string) => Promise<void>
   readonly copy: (text: string) => Promise<void>
   readonly log: (text: string) => void
+  /** Whether the view opens tabs of its own (a browser): a middle press on a link is then its own;
+   *  where there are none (the app's window) it asks as a click does. */
+  readonly tabs: boolean
 }
 
 /** Runs one of the actions on `url`, its failure said to the log. */
@@ -37,7 +43,6 @@ const run = (
   url: string,
 ) => job(url).catch((error: unknown) => actions.log(`${what} ${url} failed: ${String(error)}`))
 
-/** The address asked about, where the menu stands (the link's box), and the way inside, if any. */
 /** A box in the window, as `getBoundingClientRect` gives it. */
 export interface LinkBox {
   readonly left: number
@@ -46,6 +51,7 @@ export interface LinkBox {
   readonly height: number
 }
 
+/** The address asked about, where the menu stands (the link's box), and the way inside, if any. */
 export interface Asked {
   readonly url: string
   readonly at: LinkBox
@@ -53,12 +59,13 @@ export interface Asked {
   readonly ask: MenuAsk
 }
 
-/** The ask, where it can be made: the layer drawn, else none (a browser). */
+/** The ask, where it can be made: the layer drawn, else none (a host that watches no links). */
 let ask: ((url: string, at: Element | LinkBox | null) => void) | null = null
 /** What was last pressed, a chip's address being asked about where it was pressed. */
 let pressed: WeakRef<Element> | null = null
 
-/** The address a chip, terminal or chat gives, asked about as a tapped link is; a browser opens a tab. */
+/** The address a chip, terminal or chat gives, asked about as a tapped link is; with no layer to
+ *  ask, a new tab. */
 export function askAboutLink(url: string, at?: Element | LinkBox | null): void {
   const safe = outsideLink(url)
   if (safe === null) return
@@ -152,10 +159,17 @@ function LinkLayer({ actions }: { readonly actions: LinkActions }) {
       show(link.url, boxOf(anchor, { x: event.clientX, y: event.clientY }))
     }
     document.addEventListener('pointerdown', onPress, true)
+    // The middle button's press comes as an event of its own, as the right one's does, whose menu
+    // is the system's.
+    const onMiddle = (event: MouseEvent): void => {
+      if (event.button === 1) onClick(event)
+    }
     document.addEventListener('click', onClick, true)
+    if (!actions.tabs) document.addEventListener('auxclick', onMiddle, true)
     return () => {
       document.removeEventListener('pointerdown', onPress, true)
       document.removeEventListener('click', onClick, true)
+      document.removeEventListener('auxclick', onMiddle, true)
       pressed = null
       ask = null
     }

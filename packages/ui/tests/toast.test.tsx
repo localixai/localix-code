@@ -72,18 +72,18 @@ function drag(node: Element, from: { x: number; y: number }, to: { x: number; y:
   node.dispatchEvent(pointerEvent('pointerup', to.x, to.y))
 }
 
-test('showToast supports legacy (action), positional (action, detail), and options object forms', () => {
-  showToast('Saved a.apk', 'done', { label: 'Open', run: noop })
+test('showToast takes an action, a second line, or both', () => {
+  showToast('Saved a.apk', 'done', { action: { label: 'Open', run: noop } })
   expect(toastNow()?.text).toBe('Saved a.apk')
   expect(toastNow()?.detail).toBeUndefined()
   expect(toastNow()?.action?.label).toBe('Open')
 
-  showToast('Saved b.apk', 'done', { label: 'Show', run: noop }, 'Downloads · 12 KB')
+  showToast('Saved b.apk', 'done', { detail: 'Downloads · 12 KB' })
   expect(toastNow()).toMatchObject({
     text: 'Saved b.apk',
     detail: 'Downloads · 12 KB',
   })
-  expect(toastNow()?.action?.label).toBe('Show')
+  expect(toastNow()?.action).toBeUndefined()
 
   showToast('Saved c.apk', 'done', {
     detail: 'Downloads/Localix Code · 13 KB',

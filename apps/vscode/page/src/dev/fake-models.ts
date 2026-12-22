@@ -13,7 +13,8 @@ import { optionsFor } from '@localix-code/fixtures'
 
 const MOST_RECENT = 8
 
-function withValue(option: OptionView, id: string, value: string | boolean): OptionView {
+/** `option` with `value`, when it is the option `id` and takes such a value. */
+export function withValue(option: OptionView, id: string, value: string | boolean): OptionView {
   if (option.id !== id) return option
   if (typeof value === 'boolean') return 'choices' in option ? option : { ...option, value }
   return 'choices' in option ? { ...option, value } : option

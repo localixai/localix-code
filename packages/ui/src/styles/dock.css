@@ -341,6 +341,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   direction: rtl;
+}
+
+.lx-ask-file-dir,
+.lx-ask-file-to {
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
 }

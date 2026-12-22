@@ -5,7 +5,6 @@
 //! newer pin checked to run here, then put in place on trial with the old one kept ([`trial`]).
 //! Each records what the server holds now in its `versions.json` ([`held`]).
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -13,6 +12,7 @@ use super::base;
 use super::copy;
 use super::guest;
 use super::held;
+use super::inside::Inside;
 use super::manager::Manager;
 use super::pins::{self, Download};
 use super::plan::{Agent, Step, agent_key};
@@ -41,19 +41,21 @@ pub(super) fn take(
             }
             teller.tell(None, "Reading the package lists");
             shell(manager, id, guest::UPGRADE, teller)?;
-            held::change(&dir, |held| held.system = Some(pins.system.to_string())).map(drop)
+            held::change(&dir, |held| held.system = Some(pins.system.to_string()))
         }
         Step::UpdateNode => {
             let file = system::download(manager, &pins.node, teller, 0.6)?;
+            // Unpacking holds only what is below the folder it is given to real folders.
+            Inside::open(&root)?.make_folders("usr/local")?;
             system::unpack(&file, &root.join("usr/local"), 1, teller, 0.6)?;
             let version = pins.node.version.to_string();
-            held::change(&dir, |held| held.node = Some(version)).map(drop)
+            held::change(&dir, |held| held.node = Some(version))
         }
         Step::UpdateLocalixd => swap(manager, id, &pins.localixd, teller),
         Step::UpdateAgent(agent) => {
             teller.tell(None, "Updating");
             shell(manager, id, &agent.update(wanted(agent).as_deref()), teller)?;
-            held::agents(&dir, &root).map(drop)
+            held::agents(&dir, &root)
         }
         _ => Ok(()),
     }
@@ -80,11 +82,11 @@ fn swap(
     let file = system::download(manager, download, teller, 0.8)?;
     let dir = manager.shelf.dir(id);
     let root = manager.shelf.root(id);
-    let new = root.join("usr/local/bin/localixd.new");
-    system::gunzip(&file, &new)?;
+    let inside = Inside::open(&root)?;
+    system::gunzip_into(&file, inside.create(trial::NEW)?)?;
     teller.tell(None, "Checking that it runs here");
     if let Err(error) = shell(manager, id, "/usr/local/bin/localixd.new --version", teller) {
-        drop(fs::remove_file(&new));
+        drop(inside.remove(trial::NEW));
         let why = format!("localixd {} does not run here: {error}", download.version);
         held::change(&dir, |held| {
             held.refused = Some(held::Refused {
@@ -98,5 +100,5 @@ fn swap(
         from: held::read(&dir).localixd,
         to: download.version.to_string(),
     };
-    trial::begin(&root, &dir, &new, &tried)
+    trial::begin(&root, &dir, &tried)
 }

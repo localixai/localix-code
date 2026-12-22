@@ -8,8 +8,10 @@
  */
 import { randomBytes } from 'node:crypto'
 
+import { fields, string } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
+import { contributed } from '../manifest-parts.ts'
 import type { ChatView } from '../webview/chat-view.ts'
 import type { WaitWords } from '../webview/page-html.ts'
 import { waitPageHtml } from '../webview/page-html.ts'
@@ -30,15 +32,11 @@ async function sayTrustFirst(): Promise<void> {
   if (picked === WORDS.action) askTrust()
 }
 
+const entryOf = fields({ command: string })
+
 /** The commands a manifest contributes, by id; an entry with no id is left out. */
 function contributedCommands(manifest: unknown): readonly string[] {
-  const contributes = (manifest as { readonly contributes?: unknown } | null)?.contributes
-  const list = (contributes as { readonly commands?: unknown } | undefined)?.commands
-  if (!Array.isArray(list)) return []
-  return list.flatMap((entry: unknown) => {
-    const { command } = (entry ?? {}) as Record<string, unknown>
-    return typeof command === 'string' ? [command] : []
-  })
+  return contributed(manifest, 'commands').flatMap((entry) => entryOf(entry)?.command ?? [])
 }
 
 /**

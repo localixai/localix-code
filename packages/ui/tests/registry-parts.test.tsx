@@ -77,10 +77,10 @@ const NO_SUM =
 /** Forty agents as the daemon ranks them; the second cannot be installed here. */
 const REGISTRY = Array.from({ length: 40 }, (_, at) => agent(at + 1, at === 1 ? NO_SUM : null))
 
-async function drawn() {
+async function drawn(denied: readonly string[] = []) {
   const state: ViewState = {
     ...EMPTY_STATE,
-    connection: { ...EMPTY_STATE.connection, phase: 'ready' },
+    connection: { ...EMPTY_STATE.connection, phase: 'ready', denied },
     agents: { ...EMPTY_STATE.agents, catalog: 'ready', available: REGISTRY },
   }
   const node = document.createElement('div')
@@ -140,13 +140,13 @@ test('a search finds an agent past the part drawn', async () => {
 })
 
 test('every agent of the registry is on one shelf: to add, here already, or to install oneself', () => {
-  const shelves = shelvesOf(REGISTRY, (each) => each.name === 'Agent 5')
+  const shelves = shelvesOf(REGISTRY, (each) => each.name === 'Agent 5', true)
   expect(shelves.map((shelf) => [shelf.key, shelf.agents.length])).toEqual([
     ['add', 38],
     ['here', 1],
     ['own', 1],
   ])
-  expect(shelvesOf([agent(1)], () => false).map((shelf) => shelf.key)).toEqual(['add'])
+  expect(shelvesOf([agent(1)], () => false, true).map((shelf) => shelf.key)).toEqual(['add'])
 })
 
 test('an agent being added keeps its row where it was pressed, with its progress and no Add', async () => {
@@ -169,4 +169,26 @@ test('an agent being added keeps its row where it was pressed, with its progress
   expect(names(node)).toEqual(['Agent 1', 'Agent 3'])
   expect(node.querySelector('[role="progressbar"]')).not.toBeNull()
   expect(node.querySelector('[aria-label="Add Agent 3"]')).toBeNull()
+})
+
+test('adding by a command is offered only where this device may name a program to run there', async () => {
+  for (const [denied, offered] of [
+    [[], true],
+    [['mcp.local'], false],
+  ] as const) {
+    const node = await drawn(denied)
+    expect(names(node)[0]).toBe('Agent 1')
+    expect(node.querySelector('[aria-label="Add by command"]') !== null).toBe(offered)
+    for (let turn = 0; turn < 10; turn += 1) await act(async () => watching.at(-1)?.seen(true))
+    const own = node.querySelector('[aria-label="Install It Yourself"] .lx-agents-said')
+    expect(own?.textContent).toContain('These cannot be installed for you on this computer.')
+    expect(own?.textContent?.includes('add it by its command')).toBe(offered)
+    const field = node.querySelector<HTMLInputElement>('input[aria-label="Search the registry"]')
+    if (!field) throw new Error('no search')
+    await act(async () => typeInto(field, 'nothing by this name'))
+    expect(node.textContent).toContain('No agent matches.')
+    expect(node.textContent?.includes('added by its command')).toBe(offered)
+    expect(node.querySelector('[aria-label="Add by command"]') !== null).toBe(offered)
+    await act(async () => root?.unmount())
+  }
 })

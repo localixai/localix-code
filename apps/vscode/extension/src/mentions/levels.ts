@@ -9,12 +9,11 @@ import { dirname } from 'node:path'
 import type { Crumb } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import { relativePath } from '../workspace-path.ts'
+import { relativePath, workspaceFolders, workspaceRoots } from '../workspace-path.ts'
 import { budgeted } from './budgeted.ts'
 import type { Levels } from './level-types.ts'
 import { problemLevelRows, sessionRows } from './level-rows.ts'
 import { activeDocumentSymbols, findSymbols } from './symbols.ts'
-import { workspaceRoots } from './top-level.ts'
 import { dirCrumbs, dirRows, encodeScope, filterLevel, terminalRow } from '@localix-code/runtime'
 
 const MAX_ENTRIES = 300
@@ -69,8 +68,7 @@ export const simpleLevels: Pick<Levels, 'dir' | 'symbols' | 'terminals' | 'probl
       }
     },
     sessions: async ({ text, sources }) => {
-      const roots = workspaceRoots().map((root) => root.path)
-      const rows = sessionRows(sources.state().sessions, roots, Date.now())
+      const rows = sessionRows(sources.state().sessions, workspaceFolders(), Date.now())
       return {
         results: filterLevel(text, rows),
         crumbs: crumb('sessions', 'Sessions'),

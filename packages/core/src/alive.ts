@@ -77,17 +77,16 @@ export const ALIVE_ANSWERS: Pick<Answers, 'alive'> = {
   alive: { ok: (tx) => answered(tx), fail: (tx) => answered(tx) },
 }
 
-/** The due moment came: a doubted connection that did not answer is closed and made again.
+/** The due moment came: a doubted connection that did not answer is closed and made again. A
+ *  host's timer may ring a little before the clock reaches the moment (a browser's by up to a
+ *  millisecond): it is armed again for what is left, since nothing else would end the doubt.
  *  Whether the moment was the doubt's. */
 export function aliveDue(tx: Tx): boolean {
   const { doubted, alive } = tx.state.conn
-  if (
-    doubted === null ||
-    !alive ||
-    tx.now < doubted ||
-    tx.state.view.connection.phase === 'failed'
-  ) {
-    return false
+  if (doubted === null || !alive || tx.state.view.connection.phase === 'failed') return false
+  if (tx.now < doubted) {
+    effect(tx, { kind: 'timer', at: doubted })
+    return true
   }
   log(tx, 'warn', 'the machine did not answer; connecting again')
   setConn(tx, { doubted: null, replacing: true })

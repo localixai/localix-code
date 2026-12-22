@@ -5,7 +5,6 @@
 //! opens it through its one link opener in the phone's browser. Anything but `http(s)` is dropped.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -14,6 +13,10 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Wry};
 
 use super::guest;
+use super::inside::Inside;
+
+/// A file that arrives in a folder, which is watched only when it is no link itself.
+const MOVED: WatchMask = WatchMask::MOVED_TO.union(WatchMask::DONT_FOLLOW);
 
 /// An address a server asked to open.
 #[derive(Debug, Clone, Serialize)]
@@ -24,7 +27,7 @@ pub struct Opened {
     pub url: String,
 }
 
-/// The watched folders.
+/// The watched folders, each with its server and that server's root.
 pub struct Watcher {
     watches: Mutex<Watches>,
     folders: Mutex<HashMap<i32, (String, PathBuf)>>,
@@ -54,10 +57,10 @@ impl Watcher {
                         .lock()
                         .ok()
                         .and_then(|f| f.get(&event.wd.get_watch_descriptor_id()).cloned());
-                    if let Some((id, folder)) = place
+                    if let Some((id, root)) = place
                         && !name.starts_with('.')
                     {
-                        hand(&app, &id, &folder.join(name));
+                        hand(&app, &id, &root, &name);
                     }
                 }
             }
@@ -67,25 +70,35 @@ impl Watcher {
 
     /// Watches server `id`'s opener folder, inside its system at `root`.
     pub fn add(&self, id: &str, root: &Path) {
-        let folder = root.join(guest::OPEN_DIR);
-        if fs::create_dir_all(&folder).is_err() {
+        if Inside::open(root)
+            .and_then(|system| system.make_folders(guest::OPEN_DIR))
+            .is_err()
+        {
             return;
         }
         let Ok(mut watches) = self.watches.lock() else {
             return;
         };
-        if let Ok(wd) = watches.add(&folder, WatchMask::MOVED_TO)
+        if let Ok(wd) = watches.add(root.join(guest::OPEN_DIR), MOVED)
             && let Ok(mut folders) = self.folders.lock()
         {
-            folders.insert(wd.get_watch_descriptor_id(), (id.to_owned(), folder));
+            folders.insert(
+                wd.get_watch_descriptor_id(),
+                (id.to_owned(), root.to_path_buf()),
+            );
         }
     }
 }
 
-/// Reads one address file, removes it, and hands a web address to the page.
-fn hand(app: &AppHandle<Wry>, id: &str, file: &Path) {
-    let text = fs::read_to_string(file).unwrap_or_default();
-    drop(fs::remove_file(file));
+/// Reads the address file `name` of the system at `root`, removes it, and hands a web address to
+/// the page.
+fn hand(app: &AppHandle<Wry>, id: &str, root: &Path, name: &str) {
+    let Ok(system) = Inside::open(root) else {
+        return;
+    };
+    let file = format!("{}/{name}", guest::OPEN_DIR);
+    let text = system.read(&file).unwrap_or_default();
+    drop(system.remove(&file));
     if let Some(url) = guest::opened(&text) {
         drop(app.emit(
             "local://open",

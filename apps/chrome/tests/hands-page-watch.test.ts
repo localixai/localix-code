@@ -48,14 +48,17 @@ describe('the requests of an act', () => {
     expect(await watch.quiet(1005)).toBe(false)
   })
 
-  test("another site's are waited for less, and one still out is said", () => {
+  test("another site's are waited for less than the page's own", async () => {
     const { watch, sent, pass } = watched()
     sent('1', 'https://stats.example/collect')
+    pass(2000)
+    expect(await watch.quiet(1000)).toBe(false)
     sent('2', 'https://www.shop.test/api/pay?id=7')
     pass(2000)
-    expect(watch.stillOut(1000)).toBe(
-      'still loading: POST /api/pay?…, 2.0 s so far; `wait_for` what it brings',
-    )
+    const quiet = watch.quiet(1000)
+    expect(await settled(quiet)).toBe(false)
+    watch.heard('Network.loadingFinished', { requestId: '2' })
+    expect(await quiet).toBe(true)
   })
 
   test('are nobody’s once the page went on', async () => {

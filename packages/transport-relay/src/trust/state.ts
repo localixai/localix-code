@@ -7,10 +7,11 @@
  * taken, and no stream to or from it is trusted.
  */
 import type { Crypto } from '../crypto/port.ts'
-import { unhex } from '../protocol/bytes.ts'
+import { same, unhex } from '../protocol/bytes.ts'
+import { deviceId } from '../protocol/identity.ts'
 import type { Body, DeviceRecord, Entry } from './entry.ts'
 import type { ByKind } from './entry.ts'
-import { byKind, genesisRecord, keyId, recordPopMessage } from './entry.ts'
+import { byKind, genesisRecord, recordPopMessage } from './entry.ts'
 
 const MAX_DEVICES = 64
 const MAX_ENROLL_KEYS = 16
@@ -36,13 +37,13 @@ export class Refused extends Error {
   }
 }
 
-export interface Device {
+interface Device {
   readonly record: DeviceRecord
   readonly addedSeq: bigint
   readonly addedBy: string
 }
 
-export interface Enrolment {
+interface Enrolment {
   readonly key: Uint8Array
   readonly expiresAt: bigint
   readonly label: string
@@ -73,7 +74,7 @@ async function genesis(crypto: Crypto, entry: Entry): Promise<State> {
   const record = genesisRecord(entry.body)
   if (record === null || entry.seq !== 1n) return refuse('seq')
   if (entry.prev !== ZERO_HASH) return refuse('prev')
-  const id = await keyId(crypto, record.sign)
+  const id = await deviceId(crypto, record.sign)
   if (entry.signer !== id || !(await popHolds(crypto, entry.log, record))) return refuse('pop')
   if (!(await crypto.verify(record.sign, entry.signed, entry.signature))) return refuse('signature')
   return {
@@ -108,7 +109,7 @@ interface Draft {
 
 async function add(draft: Draft, record: DeviceRecord) {
   const { crypto, before, signer } = draft
-  const id = await keyId(crypto, record.sign)
+  const id = await deviceId(crypto, record.sign)
   if (draft.devices.has(id)) refuse('exists')
   if (draft.devices.size >= MAX_DEVICES) refuse('full')
   if (!(await popHolds(crypto, before.log, record))) refuse('pop')
@@ -131,7 +132,7 @@ function remove(draft: Draft, id: string) {
 }
 
 async function enroll(draft: Draft, body: Extract<Body, { kind: 'enroll_key' }>) {
-  const id = await keyId(draft.crypto, body.key)
+  const id = await deviceId(draft.crypto, body.key)
   if (draft.devices.has(id) || draft.enrolments.has(id)) refuse('exists')
   const unused = [...draft.enrolments.values()].filter((one) => one.consumedBy === null)
   if (unused.length >= MAX_ENROLL_KEYS) refuse('full')
@@ -185,17 +186,6 @@ export async function apply(crypto: Crypto, state: State | null, entry: Entry): 
   const { devices, enrolments, removed } = draft
   return { log: state.log, seq: entry.seq, head: entry.hash, devices, enrolments, removed }
 }
-
-/** The device whose Noise key is `noise`, if the log holds one. */
-export function deviceByNoise(state: State, noise: Uint8Array): Device | null {
-  const wanted = noise.join(',')
-  return (
-    [...state.devices.values()].find((device) => device.record.noise.join(',') === wanted) ?? null
-  )
-}
-
-const same = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length && a.every((byte, at) => byte === b[at])
 
 /** Whether the log holds a device with both these keys: a page is a member only so. */
 export function holdsKeys(state: State, sign: Uint8Array, noise: Uint8Array): boolean {

@@ -100,6 +100,12 @@ export function keyWords(id: WorkspaceKeyId): string {
   return keys === null ? '' : chordWords(keys)
 }
 
+/** `label` with the chord in effect for `id` in brackets, as a control's tooltip says it. */
+export function withKeys(label: string, id: WorkspaceKeyId): string {
+  const shortcut = keyWords(id)
+  return shortcut === '' ? label : `${label} (${shortcut})`
+}
+
 /** An action's name as the table writes it, the one wording every place that offers it uses. */
 const keyTitle = (id: WorkspaceKeyId): string =>
   WORKSPACE_KEYS.find((key) => key.id === id)?.title ?? id

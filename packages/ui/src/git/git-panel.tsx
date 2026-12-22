@@ -14,63 +14,14 @@ import type { Failure, GitOp, State } from '@localix-code/view/git'
 import { newer } from '@localix-code/view/git'
 
 import type { MenuAsk } from '../controls/menu.tsx'
-import { Menu } from '../controls/menu.tsx'
 import { SkeletonBar, SkeletonRows } from '../controls/skeleton.tsx'
-import { FileGlyph } from '../files/file-glyph.tsx'
 import { useSaidOnce } from '../toast/said-once.ts'
 import { showToast } from '../toast/store.ts'
-import { GitView, type PickerProps } from './git-view.tsx'
-import { commitOf, useGitEditing } from './git-view.tsx'
+import { commitOf } from './commit-box.tsx'
+import { useGitEditing } from './editing.ts'
+import { GitView } from './git-view.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 
-function Picker({ entries, css, children, off, label, title, openAsk }: PickerProps) {
-  let divider = false
-  const items = entries.flatMap((entry, i) => {
-    if (!entry) return []
-    if ('line' in entry) {
-      divider = true
-      return []
-    }
-    const divided = divider
-    divider = false
-    return [
-      {
-        id: String(i),
-        label: entry.label,
-        divided,
-        disabled: entry.off ?? false,
-        checked: entry.marked ?? false,
-        ...(entry.detail ? { detail: entry.detail } : {}),
-      },
-    ]
-  })
-  return (
-    <Menu
-      label={label}
-      fixed
-      openAsk={openAsk}
-      side="bottom"
-      align={css.includes('git-more') ? 'end' : 'start'}
-      entries={items}
-      pick={({ id }) => {
-        const entry = entries[Number(id)]
-        if (entry && 'run' in entry) entry.run()
-      }}
-      trigger={(trigger) => (
-        <button
-          {...trigger}
-          className={css}
-          type="button"
-          disabled={off}
-          aria-label={label}
-          title={title ?? label}
-        >
-          {children}
-        </button>
-      )}
-    />
-  )
-}
 /** A project's Git as the page gives it. */
 export interface GitPort {
   /** Its state now, numbered `seq`; none while localixd is not reached (the panel keeps what it
@@ -84,7 +35,6 @@ export interface GitPort {
 
 export interface GitPanelProps {
   readonly git: GitPort
-  readonly folder?: string
   /** The project's folder, absolute: a change's row drags as that file. */
   readonly root?: string
   /** Changes whenever the project told a change: the panel reads again. */
@@ -164,7 +114,6 @@ export function GitPanel(props: GitPanelProps) {
       {...props}
       key={state.at ?? ''}
       state={state}
-      Picker={Picker}
       message={message}
       write={write}
       commit={commit}
@@ -175,7 +124,6 @@ export function GitPanel(props: GitPanelProps) {
       openFile={(path) =>
         (props.openFile ?? props.openDiff)(state.at ? `${state.at}/${path}` : path)
       }
-      picture={(_, path, folder, open) => <FileGlyph name={path} folder={folder} open={open} />}
       setList={setList}
       {...(git.pick
         ? {

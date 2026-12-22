@@ -7,12 +7,13 @@
  * Also the device's grant, which the daemon pushes the same way.
  */
 import type { Listing, SessionRow, TurnState } from '@localix-code/contracts'
-import { harnessId, TURN_STATES } from '@localix-code/contracts'
+import { TURN_STATES } from '@localix-code/contracts'
 
 import { askedOf, harnessViews, deniedOf, roleless } from './daemon.ts'
 import { closeLocal, openSession } from './open.ts'
 import { harnessesChanged } from './draft.ts'
 import { rowTurn } from './fold-turn.ts'
+import { harnessOf } from './session-meta.ts'
 import { resetTasks } from './tasks/index.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log, meta, setConn } from './tx.ts'
@@ -24,10 +25,6 @@ import { child, list, metaOf, obj, sessionOf, str, time, within } from './wire.t
 const madeHere = (entry: Obj | null): boolean =>
   metaOf('SessionInfo', entry, 'ai.localix/origin') === 'made'
 
-/**
- * A list entry (`SessionInfo` with its `_meta`) as a row; a change's session (`SessionEntry`) is
- * the same entry, harness and turn alike, so both are read as a `SessionInfo`.
- */
 /** A row's moments: the time it shows (its last message), its order and its creation. */
 function momentsOf(entry: Obj | null, turn: Obj | null) {
   const times = metaOf('SessionInfo', entry, 'ai.localix/times') ?? null
@@ -39,17 +36,19 @@ function momentsOf(entry: Obj | null, turn: Obj | null) {
   }
 }
 
+/**
+ * A list entry (`SessionInfo` with its `_meta`) as a row; a change's session (`SessionEntry`) is
+ * the same entry, harness and turn alike, so both are read as a `SessionInfo`.
+ */
 function rowOf(entry: Obj | null): SessionRow | null {
   const id = sessionOf(entry)
   if (!id || !madeHere(entry)) return null
-  const harness = metaOf('SessionInfo', entry, 'ai.localix/harness')
-  const harnessKey = harnessId(harness?.id ?? '')
   const turn = metaOf('SessionInfo', entry, 'ai.localix/turn')
   return {
     id,
     title: str(entry, 'title') ?? '',
     cwd: str(entry, 'cwd') ?? '',
-    harness: harnessKey ? { id: harnessKey, name: harness?.name ?? harnessKey } : null,
+    harness: harnessOf('SessionInfo', entry),
     turn: within<TurnState>(TURN_STATES, turn?.state ?? null, 'idle'),
     ...momentsOf(entry, turn ?? null),
   }

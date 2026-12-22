@@ -1,14 +1,15 @@
 //! Streaming file downloads into `~/Downloads` on macOS: chunks write to a hidden `.part` file
 //! first, then atomically rename to a deduplicated destination name on finish so no partial file
-//! ever appears in Downloads and no existing file is overwritten. Opening delegates to
+//! ever appears in Downloads and no existing file is overwritten. Each carries the system's mark of
+//! a downloaded file (`quarantine.rs`) before it takes its name. Opening delegates to
 //! [`super::open::open_safe_path`] so executables and installers reveal in Finder instead.
 
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -16,8 +17,16 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager as _, State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt as _;
 
+use super::keeper::held;
+
 /// At most this many active downloads stay open at once; starting another aborts the oldest.
 pub(crate) const MAX_ACTIVE: usize = 16;
+
+/// The most characters of a downloaded name that are kept.
+const MAX_NAME: usize = 180;
+
+/// The longest ending that is read as a name's extension, its dot included.
+const MAX_EXT: usize = 20;
 
 /// What macOS answers once a download is atomically placed in `~/Downloads`.
 #[derive(Debug, Clone, Serialize)]
@@ -26,8 +35,6 @@ pub(crate) struct SavedDownload {
     pub(crate) name: String,
     /// Absolute path on disk for Open / Reveal.
     pub(crate) uri: String,
-    /// MIME type passed when starting the transfer.
-    pub(crate) mime: String,
     /// Friendly destination label shown in the UI.
     pub(crate) place: String,
 }
@@ -36,7 +43,6 @@ struct Active {
     seq: u64,
     owner: String,
     name: String,
-    mime: String,
     part: PathBuf,
     dir: PathBuf,
     file: File,
@@ -57,19 +63,7 @@ pub(crate) struct MacDownloads {
 }
 
 impl MacDownloads {
-    fn lock(&self) -> MutexGuard<'_, HashMap<String, Active>> {
-        self.inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    pub(crate) fn begin_in(
-        &self,
-        dir: PathBuf,
-        owner: &str,
-        name: &str,
-        mime: &str,
-    ) -> Result<String, String> {
+    pub(crate) fn begin_in(&self, dir: PathBuf, owner: &str, name: &str) -> Result<String, String> {
         let clean = sanitize_name(name);
         let seq = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         let id = format!("dl-{seq}");
@@ -77,7 +71,7 @@ impl MacDownloads {
         let file = File::create(&part).map_err(|why| why.to_string())?;
         let mut evicted = Vec::new();
         {
-            let mut map = self.lock();
+            let mut map = held(&self.inner);
             while map.len() >= MAX_ACTIVE {
                 let Some(oldest) = map
                     .iter()
@@ -96,11 +90,6 @@ impl MacDownloads {
                     seq,
                     owner: owner.to_owned(),
                     name: clean,
-                    mime: if mime.is_empty() {
-                        "application/octet-stream".to_owned()
-                    } else {
-                        mime.to_owned()
-                    },
                     part,
                     dir,
                     file,
@@ -112,7 +101,7 @@ impl MacDownloads {
     }
 
     pub(crate) fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String> {
-        let mut map = self.lock();
+        let mut map = held(&self.inner);
         let active = map
             .get_mut(id)
             .ok_or_else(|| "Download session not found".to_owned())?;
@@ -120,11 +109,11 @@ impl MacDownloads {
     }
 
     pub(crate) fn finish(&self, id: &str) -> Result<SavedDownload, String> {
-        let mut active = self
-            .lock()
+        let mut active = held(&self.inner)
             .remove(id)
             .ok_or_else(|| "Download session not found".to_owned())?;
-        if let Err(why) = active.file.flush() {
+        let written = active.file.flush();
+        if let Err(why) = written.and_then(|()| super::quarantine::mark(&active.file)) {
             active.cleanup();
             return Err(why.to_string());
         }
@@ -137,33 +126,27 @@ impl MacDownloads {
         Ok(SavedDownload {
             name: final_name,
             uri: dest.to_string_lossy().into_owned(),
-            mime: active.mime,
             place: "Downloads".to_owned(),
         })
     }
 
     pub(crate) fn abort(&self, id: &str) {
-        let active = self.lock().remove(id);
+        let active = held(&self.inner).remove(id);
         if let Some(active) = active {
             active.cleanup();
         }
     }
 
     pub(crate) fn forget_owner(&self, label: &str) {
-        let gone: Vec<Active> = {
-            let mut map = self.lock();
-            let ids: Vec<String> = map
-                .iter()
-                .filter(|(_, entry)| entry.owner == label)
-                .map(|(id, _)| id.clone())
-                .collect();
-            ids.into_iter().filter_map(|id| map.remove(&id)).collect()
-        };
+        let gone: Vec<Active> = held(&self.inner)
+            .extract_if(|_, entry| entry.owner == label)
+            .map(|(_, entry)| entry)
+            .collect();
         gone.into_iter().for_each(Active::cleanup);
     }
 
     pub(crate) fn forget_all(&self) {
-        let gone: Vec<Active> = self.lock().drain().map(|(_, entry)| entry).collect();
+        let gone: Vec<Active> = held(&self.inner).drain().map(|(_, entry)| entry).collect();
         gone.into_iter().for_each(Active::cleanup);
     }
 }
@@ -189,8 +172,22 @@ pub(crate) fn sanitize_name(raw: &str) -> String {
     if trimmed.is_empty() {
         "download".to_owned()
     } else {
-        trimmed.chars().take(180).collect()
+        shorten(trimmed)
     }
+}
+
+/// A name of at most [`MAX_NAME`] characters, cut before its extension, which opens the file.
+fn shorten(name: &str) -> String {
+    let (stem, ext) = split_name(name);
+    let ending = ext.chars().count();
+    // What follows a dot far from the end is the name's own words.
+    if name.chars().count() <= MAX_NAME || ending > MAX_EXT {
+        return name.chars().take(MAX_NAME).collect();
+    }
+    stem.chars()
+        .take(MAX_NAME - ending)
+        .chain(ext.chars())
+        .collect()
 }
 
 fn split_name(name: &str) -> (&str, &str) {
@@ -244,10 +241,9 @@ pub(crate) async fn download_begin(
     window: WebviewWindow,
     state: State<'_, MacDownloads>,
     name: String,
-    mime: String,
 ) -> Result<String, String> {
     let dir = downloads_dir()?;
-    state.begin_in(dir, window.label(), &name, &mime)
+    state.begin_in(dir, window.label(), &name)
 }
 
 #[tauri::command]
@@ -278,8 +274,7 @@ pub(crate) async fn download_abort(
 }
 
 #[tauri::command]
-pub(crate) fn download_open(app: AppHandle, uri: String, mime: String) -> Result<(), String> {
-    let _ = mime;
+pub(crate) fn download_open(app: AppHandle, uri: String) -> Result<(), String> {
     super::open::open_safe_path(app, uri)
 }
 

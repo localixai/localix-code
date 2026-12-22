@@ -12,6 +12,7 @@ import { SkeletonRows } from '../controls/skeleton.tsx'
 import { DiffHunks } from '../files/diff-hunks.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 import { LruMap } from '../lib/lru.ts'
+import { keyIn } from '../lib/project-key.ts'
 import { compareOf } from './compares.ts'
 import { imageOf } from './images.ts'
 import type { WorkspaceReaders } from './readers.ts'
@@ -19,7 +20,8 @@ import type { WorkspaceReaders } from './readers.ts'
 /** A diff read: Git's, none (the file is as committed again), or a read that failed. */
 type DiffRead = { readonly diff: DiffFile | null } | { readonly failed: string }
 
-/** Bounded stale-while-revalidate cache of file diffs and scroll offsets across tab switches. */
+/** Bounded stale-while-revalidate cache of file diffs and scroll offsets across tab switches, by
+ *  the file's key in its project (`keyIn`): the same folder on another computer has its own. */
 const diffCache = new LruMap<string, DiffRead>(12)
 const diffScroll = new LruMap<string, number>(12)
 
@@ -36,7 +38,9 @@ function useCachedDiff(read: () => Promise<DiffRead>, key: string, when: unknown
   useEffect(() => {
     let live = true
     const warm = diffCache.get(key)
-    if (warm) setValue({ key, value: warm })
+    // The diff it already shows is no change: the same state draws nothing again.
+    if (warm)
+      setValue((now) => (now?.key === key && now.value === warm ? now : { key, value: warm }))
     void latest.current().then((next) => {
       if (!live) return
       if (!('failed' in next)) diffCache.set(key, next)
@@ -62,7 +66,7 @@ export function DiffDoc(props: {
   readonly changed: unknown
 }) {
   const { readers, path } = props
-  const cacheKey = `${readers.files.root}\u0000${path}`
+  const cacheKey = keyIn(readers.files, path)
   const scroller = useRef<HTMLDivElement>(null)
   const read = useCachedDiff(
     () =>

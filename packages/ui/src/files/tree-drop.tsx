@@ -17,17 +17,10 @@ import type { Walked } from '../drag/computer.ts'
 import { computerFiles, stepsInto } from '../drag/computer.ts'
 import type { DragEntry } from '../drag/payload.ts'
 import type { Move } from '../drag/rules.ts'
-import {
-  collision,
-  goingInto,
-  joinPath,
-  moveQuestion,
-  movesInto,
-  offered,
-  parentOf,
-} from '../drag/rules.ts'
+import { collision, goingInto, moveQuestion, movesInto, offered } from '../drag/rules.ts'
 import type { DropEffect, DropRule } from '../drag/use-drag.ts'
 import { usePageFlag } from '../flags.tsx'
+import { joinPath, parentOf } from '../lib/paths.ts'
 import type { TreeManage } from './tree-manage.tsx'
 
 /** The largest file from the computer a drop writes into the project. */

@@ -10,18 +10,16 @@ import type { Scope } from '@localix-code/transport-relay'
 import { machineBrowse } from '../src/host/machine-browse.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
-import type { Machines } from '../src/host/machines.ts'
+import type { Hub, Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
-import type { ThisMachine, Transport } from '../src/host/platform/port.ts'
+import type { Platform, ThisMachine, Transport } from '../src/host/platform/port.ts'
 import type { WarmWindowPool } from '../src/host/window-pool.ts'
 import { THIS } from './this-computer-list.tsx'
 
-/** How the window names the computer: the app's `This Mac`, a browser's `This Computer`; and
- *  how a page that paired with it forgets it, where it can. */
+/** How the window names the computer: the app's `This Mac`, a browser's `This Computer`. */
 export interface Named {
   readonly name: string
   readonly detail: string
-  readonly forget?: () => Promise<void>
   /** What this device is called on the machine's devices list. */
   readonly self: string
 }
@@ -36,8 +34,6 @@ export interface WebSide {
   readonly others: MachineSource
   /** A new connection to the account's machine `id` at each call. */
   readonly reach: (id: string) => () => Promise<Transport>
-  /** Signed out on a machine of the account: the page leaves it. */
-  readonly left: () => void
   /** The page's machines, which hear the network and, under `scope`, the account's tokens. */
   readonly machines: Machines
   readonly scope: Scope
@@ -49,7 +45,7 @@ export interface WebSide {
 
 /** Which computer a window is of, and what its page adds. */
 export interface ThisSide {
-  /** This computer's own localixd; none where the page has not paired with it (a browser). */
+  /** This computer's own localixd; none in a browser. */
   readonly machine: ThisMachine | null
   readonly named?: Named
   readonly web?: WebSide
@@ -74,20 +70,23 @@ export function connectOf(
 
 /** What the page gives each window it builds: its account's acts, and the machines it joins. */
 export const pageDeps = (side: ThisSide) => {
-  if (side.web) {
-    return {
-      acts: side.web.account,
-      shown: side.web.account,
-      hub: { machines: side.web.machines, scope: side.web.scope },
-    }
+  const hub = hubOf(side)
+  return {
+    ...(side.web ? { acts: side.web.account, shown: side.web.account } : { acts: null }),
+    ...(hub ? { hub } : {}),
   }
-  return side.machines
-    ? { acts: null, hub: { machines: side.machines, scope: null } }
-    : { acts: null }
 }
 
+/** The probe in the device's pages, where the platform has it, for the window of machine `id`:
+ *  every window reads the person's selection through it (the pages are the device's,
+ *  `device-pages.ts`), and only this computer's own agents have hands there. */
+export const probesOf = ({ pageProbes }: Pick<Platform, 'pageProbes'>, id: string) =>
+  pageProbes === null
+    ? {}
+    : { probes: pageProbes, ...(id === THIS ? { hands: true as const } : {}) }
+
 /** The page's machines the window joins, where it has them. */
-export const hubOf = (side: ThisSide) =>
+export const hubOf = (side: ThisSide): Hub | undefined =>
   side.web
     ? { machines: side.web.machines, scope: side.web.scope }
     : side.machines
@@ -109,7 +108,6 @@ export const browseFor = (
       machineWindow({
         at: where,
         connect: connectOf(side.machine, other.id, side.web ?? null),
-        signOut: () => undefined,
         ...pageDeps(side),
         quiet: true,
       }),

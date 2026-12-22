@@ -3,6 +3,7 @@
  * starts in the session; shows a circular progress ring while transfers are active and opens a
  * `Popover` (mouse) or bottom `Drawer` (touch) listing progress, saved location, and actions.
  */
+import type { ReactNode } from 'react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
@@ -18,19 +19,21 @@ import {
   downloadsSummary,
   onDownloads,
   removeDownload,
+  shareOf,
   type DownloadItem,
   type DownloadPhase,
 } from './download-store.ts'
 import { FileGlyph } from './file-glyph.tsx'
 
+/** How far a download is, in words. */
+export function progressWords(item: DownloadItem): string {
+  const share = shareOf(item)
+  if (share === null) return 'Downloading…'
+  return `${Math.round(share * 100)}% · ${sizeOf(item.done)} of ${sizeOf(item.total ?? 0)}`
+}
+
 const META_BY_PHASE: Readonly<Record<DownloadPhase, (item: DownloadItem) => string>> = {
-  downloading: (item) => {
-    if (item.total !== null && item.total > 0) {
-      const pct = Math.min(100, Math.round((item.done / item.total) * 100))
-      return `${pct}% · ${sizeOf(item.done)} of ${sizeOf(item.total)}`
-    }
-    return 'Downloading…'
-  },
+  downloading: progressWords,
   failed: (item) => item.error ?? 'Failed',
   done: (item) => {
     const parts: string[] = []
@@ -67,7 +70,6 @@ function DownloadRow({ item, close }: { readonly item: DownloadItem; readonly cl
   const active = item.phase === 'downloading'
   const saved = item.phase === 'done'
   const failed = item.phase === 'failed'
-  const share = active && item.total !== null && item.total > 0 ? item.done / item.total : null
   return (
     <li className="lx-dl-row" data-status={item.phase}>
       <span className="lx-dl-icon" aria-hidden="true">
@@ -78,7 +80,7 @@ function DownloadRow({ item, close }: { readonly item: DownloadItem; readonly cl
         <span className="lx-dl-meta">{META_BY_PHASE[item.phase](item)}</span>
         {active ? (
           <div className="lx-dl-bar">
-            <ProgressBar share={share} label={`Downloading ${item.name}`} />
+            <ProgressBar share={shareOf(item)} label={`Downloading ${item.name}`} />
           </div>
         ) : null}
       </div>
@@ -142,28 +144,19 @@ function DownloadRow({ item, close }: { readonly item: DownloadItem; readonly cl
   )
 }
 
+/** The downloads' rows, under `head` where the surface around them draws none of its own. */
 function DownloadsPanel({
   items,
   close,
-  showHead,
+  head,
 }: {
   readonly items: readonly DownloadItem[]
   readonly close: () => void
-  readonly showHead: boolean
+  readonly head?: ReactNode
 }) {
-  const canClear = items.some((item) => item.phase !== 'downloading')
   return (
     <div className="lx-dl-panel">
-      {showHead ? (
-        <div className="lx-dl-head">
-          <span className="lx-dl-title">Downloads</span>
-          {canClear ? (
-            <Button look="quiet" small onClick={clearFinishedDownloads}>
-              Clear
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      {head}
       <ul className="lx-dl-list" aria-label="Downloads">
         {items.map((item) => (
           <DownloadRow key={item.id} item={item} close={close} />
@@ -187,7 +180,11 @@ export function DownloadsButton({
   const coarse = useCoarse()
   if (items.length === 0) return null
   const summary = downloadsSummary(items)
-  const canClear = items.some((item) => item.phase !== 'downloading')
+  const clear = items.some((item) => item.phase !== 'downloading') ? (
+    <Button look="quiet" small onClick={clearFinishedDownloads}>
+      Clear
+    </Button>
+  ) : undefined
   const label =
     summary.active > 0
       ? summary.fraction !== null
@@ -219,14 +216,10 @@ export function DownloadsButton({
             fit
             head={{
               lead: <Icon name="download" size={16} />,
-              tools: canClear ? (
-                <Button look="quiet" small onClick={clearFinishedDownloads}>
-                  Clear
-                </Button>
-              ) : undefined,
+              tools: clear,
             }}
           >
-            <DownloadsPanel items={items} close={close} showHead={false} />
+            <DownloadsPanel items={items} close={close} />
           </Drawer>
         ) : (
           <Popover
@@ -238,7 +231,16 @@ export function DownloadsButton({
             fixed
             className="lx-dl-popover"
           >
-            <DownloadsPanel items={items} close={close} showHead />
+            <DownloadsPanel
+              items={items}
+              close={close}
+              head={
+                <div className="lx-dl-head">
+                  <span className="lx-dl-title">Downloads</span>
+                  {clear}
+                </div>
+              }
+            />
           </Popover>
         )
       ) : null}

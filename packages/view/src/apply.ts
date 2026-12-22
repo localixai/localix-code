@@ -14,7 +14,7 @@ import type {
   ViewOp,
   ViewState,
 } from '@localix-code/contracts'
-import { shownId, STREAMING_KINDS } from '@localix-code/contracts'
+import { shownId } from '@localix-code/contracts'
 
 import { EMPTY_STATE } from './empty.ts'
 import { applyFrame } from './terminal.ts'
@@ -42,20 +42,11 @@ function withoutKey<V>(record: Readonly<Record<SessionId, V>>, id: SessionId) {
   return rest as Readonly<Record<SessionId, V>>
 }
 
-function findLastIndexById(items: readonly Item[], id: ItemId): number {
-  for (let i = items.length - 1; i >= 0; i -= 1) {
-    if (items[i]?.id === id) return i
-  }
-  return -1
-}
-
 function putItem(items: readonly Item[], item: Item): readonly Item[] {
-  const at = findLastIndexById(items, item.id)
+  const at = items.findLastIndex((entry) => entry.id === item.id)
   if (at === -1) return [...items, item]
   return items.with(at, item)
 }
-
-const STREAMING: readonly string[] = STREAMING_KINDS
 
 function appendTerminal(body: readonly ToolBody[], terminal: string, text: string) {
   return body.map((entry) =>
@@ -70,19 +61,11 @@ function appended(item: Item, text: string, terminal: string | null): Item {
   if (terminal !== null) {
     return 'body' in item ? { ...item, body: appendTerminal(item.body, terminal, text) } : item
   }
-  if (
-    STREAMING.includes(item.kind) &&
-    'streaming' in item &&
-    item.streaming &&
-    'markdown' in item
-  ) {
-    return { ...item, markdown: item.markdown + text }
-  }
-  return item
+  return 'streaming' in item && item.streaming ? { ...item, markdown: item.markdown + text } : item
 }
 
 function appendTo(items: readonly Item[], id: ItemId, text: string, terminal: string | null) {
-  const at = findLastIndexById(items, id)
+  const at = items.findLastIndex((entry) => entry.id === id)
   const item = items[at]
   if (!item) return items
   const next = appended(item, text, terminal)

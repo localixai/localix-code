@@ -97,11 +97,10 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     suggest.refresh(next.text, next.caret)
   }
   const send = () => {
-    const key = newPromptKey()
-    if (!ready || !key) return
+    if (!ready) return
     if (going) return way.wait()
     feelTouch('send')
-    host.post({ type: 'prompt', session: session.id, key, parts })
+    host.post({ type: 'prompt', session: session.id, key: newPromptKey(), parts })
     setSent((value) => value + 1)
     clear()
     implicit.reset()

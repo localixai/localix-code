@@ -16,7 +16,7 @@ import { MachineWait } from '../home/machine-wait.tsx'
 import { isPage, PageView } from './page-view.tsx'
 
 /** A file to show: its text, or one line on why there is none; null while it is read. */
-export type FileShown = { readonly text: string } | { readonly note: string } | null
+type FileShown = { readonly text: string } | { readonly note: string } | null
 
 export type FileView = 'preview' | 'code'
 

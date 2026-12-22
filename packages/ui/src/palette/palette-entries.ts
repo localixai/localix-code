@@ -8,6 +8,8 @@ import type { Found, Section } from '@localix-code/view/search'
 import { counted, laidOut, rank } from '@localix-code/view/search'
 
 import type { IconName } from '../lib/icon-names.ts'
+import { nameOf, parentOf } from '../lib/paths.ts'
+import { sessionTitle } from '../lib/session-facts.ts'
 
 export const PALETTE_SCOPES = ['Sessions', 'Files', 'Commands', 'Projects'] as const
 export type PaletteScope = (typeof PALETTE_SCOPES)[number]
@@ -64,9 +66,6 @@ export interface PaletteEntry {
 /** The chats people go back to most, shown before anything is typed. */
 const IDLE_SESSIONS = 5
 
-const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
-const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
-
 /** The entries known without asking: chats newest first, the commands, the other projects. */
 export function syncEntries(sources: PaletteSources): PaletteEntry[] {
   const sessions = sources.sessions
@@ -74,7 +73,7 @@ export function syncEntries(sources: PaletteSources): PaletteEntry[] {
     .map((row) => ({
       id: `s ${row.id}`,
       scope: 'Sessions' as const,
-      title: row.title.trim() || 'Untitled session',
+      title: sessionTitle(row),
       detail: '',
       look: { agent: row.agent },
       run: () => sources.openSession(row.id),
@@ -116,7 +115,7 @@ export function fileEntries(
       id: `f ${match.path}`,
       scope: 'Files' as const,
       title: nameOf(match.path),
-      detail: folderOf(match.path),
+      detail: parentOf(match.path),
       look: { file: match.path },
       run: () => sources.openFile(match.path),
     }))
@@ -146,26 +145,21 @@ function paletteFound(
   return rank([...sessions, ...files, ...rest], query)
 }
 
-/** The sections to draw, none of them empty. */
-export function paletteSections(
+/** What the palette lists: its sections, none of them empty, and how many entries answer `query`
+ *  in each scope and in all, null while nothing is typed. */
+export function paletteList(
   all: readonly PaletteEntry[],
   files: readonly PaletteEntry[],
   query: string,
   scope: PaletteScope | 'All',
-): Section<PaletteEntry>[] {
-  const laid =
-    query.trim() === ''
-      ? idle(all, scope)
-      : laidOut(paletteFound(all, files, query), scope, PALETTE_SCOPES)
-  return laid.filter((section) => section.entries.length > 0)
-}
-
-/** How many entries answer `query` in each scope and in all; null while nothing is typed. */
-export function paletteCounts(
-  all: readonly PaletteEntry[],
-  files: readonly PaletteEntry[],
-  query: string,
-): Record<PaletteScope | 'All', number> | null {
-  if (query.trim() === '') return null
-  return counted(paletteFound(all, files, query), PALETTE_SCOPES)
+): {
+  readonly sections: readonly Section<PaletteEntry>[]
+  readonly counts: Record<PaletteScope | 'All', number> | null
+} {
+  const found = query.trim() === '' ? null : paletteFound(all, files, query)
+  const laid = found === null ? idle(all, scope) : laidOut(found, scope, PALETTE_SCOPES)
+  return {
+    sections: laid.filter((section) => section.entries.length > 0),
+    counts: found === null ? null : counted(found, PALETTE_SCOPES),
+  }
 }

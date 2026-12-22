@@ -30,34 +30,6 @@ pub(crate) fn openable(url: &str) -> bool {
     scheme(url).is_some_and(|scheme| scheme == "http" || scheme == "https")
 }
 
-/// What becomes of a navigation a page asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Navigation {
-    /// It loads in the page.
-    Here,
-    /// The ui is asked to open it as a page tab of its own; nothing loads here.
-    NewTab(String),
-    /// It does not load.
-    Refused,
-}
-
-/// Where the navigation to `url` goes: in a new window (`target=_blank`, `window.open`), or in
-/// the page or one of its frames.
-pub(crate) fn navigation(url: &str, new_window: bool) -> Navigation {
-    if new_window {
-        return if openable(url) {
-            Navigation::NewTab(url.to_owned())
-        } else {
-            Navigation::Refused
-        };
-    }
-    if allowed(url) {
-        Navigation::Here
-    } else {
-        Navigation::Refused
-    }
-}
-
 #[cfg(test)]
 #[path = "policy_tests.rs"]
 mod tests;

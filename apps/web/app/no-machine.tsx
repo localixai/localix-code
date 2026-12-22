@@ -1,6 +1,6 @@
 /**
- * A window with no machine, on every host (a phone after Skip, a browser that has not paired with
- * this computer, an app whose machines could not be read): the workspace a machine's window is,
+ * A window with no machine, on every host (a phone after Skip, a browser whose account has
+ * no computer, an app whose machines could not be read): the workspace a machine's window is,
  * its crumbs or top line, its side or drawer, Settings and Machines, with nothing to reach, never
  * a gate in its place. Its new chat shows the ways to a machine the host has (`Slots.noDaemon`,
  * the first screen's steps in its place), and Machines adds one where the host can. Nothing is
@@ -16,11 +16,9 @@ import {
 } from '@localix-code/ui'
 import type { AppSettings, MachinesSlot } from '@localix-code/ui'
 import type { ReactNode } from 'react'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 
 import { accountLens } from '../src/host/account-view.ts'
-import type { MachineSource } from '../src/host/machine-list.ts'
-import { NO_MACHINES } from '../src/host/machine-list.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { actOf } from '../src/host/page-acts.ts'
 import { openBareRoute } from '../src/host/window-route.ts'
@@ -81,21 +79,16 @@ export interface NoMachineProps {
   readonly over?: ReactNode
   /** What the host's app adds to Settings of its own. */
   readonly app?: AppSettings
-  /** The machines the window may open though it is on none (the account's, once signed in), and
-   *  how one opens. */
-  readonly others?: { readonly source: MachineSource; readonly pick: (id: string) => void }
 }
 
 export function NoMachine(props: NoMachineProps) {
-  const { add, others } = props
-  const source = others?.source ?? NO_MACHINES
-  const list = useSyncExternalStore(source.subscribe, source.now)
+  const { add } = props
   const { account, ...parts } = props.parts
   useEffect(() => openBareRoute(PAGE_ROUTE_PORT), [])
   const machines: MachinesSlot = {
-    list,
+    list: [],
     current: NO_MACHINE.id,
-    pick: others?.pick ?? (() => undefined),
+    pick: () => undefined,
     ...(add ? { add } : {}),
     ...(account ? { account: true as const } : {}),
   }
@@ -106,7 +99,7 @@ export function NoMachine(props: NoMachineProps) {
         ...(account ? {} : { noAccount: true as const }),
         folder: '',
         machine: NO_MACHINE,
-        list,
+        list: [],
         select: machines.pick,
         ...(add ? { add: () => Promise.resolve(add()), addAlways: true as const } : {}),
         closed: false,

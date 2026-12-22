@@ -68,7 +68,6 @@ function patch(id: number, update: Partial<DownloadItem>): void {
 export function startDownload(input: {
   readonly name: string
   readonly path: string
-  readonly total?: number | null
   readonly retry?: (() => void) | undefined
 }): number {
   nextId += 1
@@ -79,7 +78,7 @@ export function startDownload(input: {
     path: input.path,
     phase: 'downloading',
     done: 0,
-    total: input.total ?? null,
+    total: null,
     place: null,
     error: null,
     ...(input.retry === undefined ? {} : { retry: input.retry }),
@@ -157,6 +156,10 @@ export function resetDownloads(): void {
   nextId = 0
   emit()
 }
+
+/** How much of `item` has come, 0..1; null while its size is not known. */
+export const shareOf = ({ done, total }: DownloadItem): number | null =>
+  total !== null && total > 0 ? Math.min(1, done / total) : null
 
 /** Summary of active downloads for the bar indicator. */
 export function downloadsSummary(list: readonly DownloadItem[]): DownloadsSummary {

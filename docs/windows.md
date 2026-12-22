@@ -40,9 +40,11 @@ turn's changes, the project's board and web pages, each a document with a key of
   words or a document; an empty one is no row. What was kept and no longer reads is left out,
   never a failure; a store that refuses a write keeps the documents for this visit only.
 - **Closing the document in front** brings the last left forward. The closed ones are kept to
-  open again, the last closed first (⇧⌘T), at most 50 a session. A session's History (⌘Y,
-  `tab-history.ts`) lists each document with what became of it, the newest first; a terminal's
-  shell ends with its tab, so a closed terminal is no entry.
+  open again, the last closed first (⇧⌘T), at most 50 a session. A session's Tab History (⌘Y, a
+  menu under the bar's ⋯, `tab-history.ts`) lists each document with what became of it, the newest
+  first; a terminal's shell ends with its tab, so a closed terminal is no entry.
+- **A turn's changes or an image in front at a reload** goes with the visit; the last document left
+  comes forward, as when one is closed.
 - **A terminal is localixd's.** One opened from the foot joins the session in front; one gone
   from localixd's list leaves the session with it (`front.ts`). It is drawn by localixd's screen
   through the page's store, fitted to its pane (`center.tsx`).
@@ -67,7 +69,10 @@ turn's changes, the project's board and web pages, each a document with a key of
   bridge, a data store of its own, the app's scripts in a world of their own); a page that asks
   for a window gets a page tab instead, but for a small one its script opens (a site's sign-in):
   that stands over the page in its own place, tied to it as the web ties them, and goes as it
-  closes itself or by Back. A file is not kept here: it is offered to the person's own
+  closes itself or by Back. While a page goes to another site, its address stays the one of the
+  document drawn until the new one takes its place (`src-tauri/src/pages/seen.rs`). On Android a
+  small window is named by the address it has loaded, `about:blank` before the first, never by one
+  it was only sent to. A file is not kept here: it is offered to the person's own
   browser, in a row over the page that led to it or in the place of one that never came. What a page asks
   the person (`alert`, `confirm`, `prompt`, files, a name and password) is put by the system's own
   means, and a page out of sight on the Mac asks nothing. A page may be plain `http`, as in any
@@ -75,9 +80,14 @@ turn's changes, the project's board and web pages, each a document with a key of
   its CSP (`apps/web/README.md`, This Mac).
 - **A link asks where it opens**, every time (`page/link-leave.tsx`): the ui's menu at the link,
   the address as a small line with Copy at its end, then Open in Localix Code (a page tab of the
-  session in front, where the window shows pages) and Open in Browser; a mail link has Open.
+  session in front, where the window shows pages) and Open in Browser; a mail link has Open. An
+  address written with a host and no scheme (`//host/path`) is a web link too, shown whole. In the
+  app a middle press asks the same; in a browser it opens the browser's own tab. The app's own
+  WebView shows the app's page alone: the shell refuses any other navigation, the system menu's
+  Open Link among them (`src-tauri/src/stays.rs`).
 - **A file's unsaved text** stays its draft when its tab closes; opened again, the text comes back
-  (`editor/drafts.ts`).
+  (`editor/drafts.ts`). It stays as well however many other projects and computers are opened in
+  the window, for as long as the page lives (`apps/web/src/host/kept-files.ts`).
 - **What the chat sits beside is told to it** (`tell-chat.ts`): the file in front and the lines
   selected in it as the `editor` signal, a terminal in front as the `sight` signal, named as its
   tab is. The composer offers what they name as the message's context.
@@ -345,10 +355,15 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
 ## Agents
 
 Each chat's agent is served the `window` tool of the window beside it
-(`packages/runtime/src/window/daemon-window.ts`, the contract `packages/contracts/src/window-tool.json`):
+(`packages/runtime/src/window/daemon-window.ts`, the contract `packages/contracts/src/window-tool.ts`):
 what it lists and opens are that session's tabs, the ones beside its chat, whether the
 person looks at them or not (`docs-window.ts`). It offers files and terminals. A terminal is one
 of localixd's, opened in the chat's folder, typed into, waited on by the daemon (never polled)
 and read as text; a file is shown in a tab and read through localixd. What an agent opens joins
 that chat's tabs and comes in front of them; a diff or a turn's changes is the person's and is not
 listed. With Settings › Agents › Agent access off, every call is refused, saying why.
+
+The Mac app's web pages are worked by the agents of the Mac's own localixd alone. A window on
+another computer of the account has the same pages for the person, and a page chip carries the
+selection to its chat, but that computer's agents open, read and click nothing in them: they are
+offered its files, its terminals and, where allowed, its Chrome (`MachineWindowDeps.hands`).

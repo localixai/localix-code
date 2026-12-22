@@ -33,8 +33,6 @@ import { runEffect } from '../registry.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
 import { daemonPort } from './port.ts'
 
-/** What the host's own answers are given: the core's input, requests to localixd, the folder. */
-
 /** The core's file ports of the daemon's files: a file's text and its replacement. */
 const ports = ({ read, write }: ReturnType<typeof daemonFiles>) => ({ read, write })
 
@@ -106,8 +104,6 @@ export interface PageClient {
   readonly hostEvent: (
     event: Extract<HostEvent, { kind: 'network' | 'token' | 'newest' | 'wake' }>,
   ) => void
-  /** Redirects messages from the core to a newly mounted store when reusing a warm host. */
-  readonly rebindPost?: (post: (message: HostMessage) => void) => void
 }
 
 /** The core's one timer: armed for a moment (ms on `clock`), or put away with null. */
@@ -161,17 +157,6 @@ function chatTools(
   }
 }
 
-/** What is fed before the core runs waits, in order; after, each event goes straight to it. */
-function feedQueue() {
-  const queued: HostEvent[] = []
-  const into: { feed: ((event: HostEvent) => void) | null } = { feed: null }
-  const feed = (event: HostEvent): void => {
-    if (into.feed === null) queued.push(event)
-    else into.feed(event)
-  }
-  return { queued, into, feed }
-}
-
 function bootLoop(
   loop: ReturnType<typeof createLoop<CoreState>>,
   deps: PageClientDeps,
@@ -180,7 +165,6 @@ function bootLoop(
     readonly answers: HostIntents
     readonly readers: ContextReaders
     readonly first: string | null
-    readonly queued: HostEvent[]
   },
 ): void {
   loop.start(init(null, at.clock()))
@@ -199,7 +183,6 @@ function bootLoop(
   if (deps.mcp !== undefined) {
     loop.feed({ kind: 'mcp', servers: [{ type: 'acp', ...deps.mcp.server }] })
   }
-  for (const event of at.queued.splice(0)) loop.feed(event)
 }
 
 function createLinkStack(
@@ -227,15 +210,10 @@ function createLinkStack(
 
 export function createPageClient(deps: PageClientDeps): PageClient {
   const { log } = deps
-  let post = deps.post
   let closed = false
-  const forwardPost = (message: HostMessage): void => {
-    if (!closed) post(message)
-  }
   const clock = deps.clock ?? Date.now
-  const { queued, into, feed: rawFeed } = feedQueue()
   const feed = (event: HostEvent): void => {
-    if (!closed) rawFeed(event)
+    if (!closed) loop.feed(event)
   }
   const notes = new HostNotes()
   const served = new Map<string, string>()
@@ -251,7 +229,9 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     feed,
     daemon,
     link,
-    post: (_view, message) => forwardPost(message),
+    post: (_view, message) => {
+      if (!closed) deps.post(message)
+    },
     ...ports(daemonFiles(request, roots)),
     ...deps.ports,
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
@@ -277,10 +257,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
   const readers = deps.readers(parts)
   const answers = deps.answers({ ...parts, readers })
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
-  into.feed = (event) => {
-    if (!closed) loop.feed(event)
-  }
-  bootLoop(loop, deps, { clock, answers, readers, first: chosen.get(), queued })
+  bootLoop(loop, deps, { clock, answers, readers, first: chosen.get() })
   return {
     act: (intent) => {
       if (!closed) routeIntent(intents, deps.view, intent)
@@ -289,9 +266,6 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     project,
     setFolder: folder.set,
     hostEvent: (event) => feed(event),
-    rebindPost: (next) => {
-      post = next
-    },
     close: async () => {
       if (closed) return
       closed = true

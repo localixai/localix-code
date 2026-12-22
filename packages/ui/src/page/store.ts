@@ -42,8 +42,6 @@ export interface PageStore {
     readonly drafts: Readonly<Record<string, Draft>>
     readonly save: (saved: Saved) => void
   }) => void
-  /** Flushes any pending draft save timer and releases listeners. */
-  readonly dispose?: () => void
 }
 
 export interface StoreOptions {
@@ -172,10 +170,6 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       currentSave = next.save
       drafts.replace(next.drafts)
       notify()
-    },
-    dispose: () => {
-      drafts.flush()
-      listeners.clear()
     },
   }
 }

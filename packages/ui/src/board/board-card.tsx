@@ -16,7 +16,7 @@ import type { MenuAsk } from '../controls/menu.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { dragEnded } from '../drag/payload.ts'
 import { useDragSource } from '../drag/use-drag.ts'
-import { ago } from '../home/app-updates.ts'
+import { Ago } from '../motion/ago.tsx'
 import type { BoardActs } from './board-acts.ts'
 import { ownerOf, quickOf, sentBack, since } from './card-facts.ts'
 import type { CardOpen } from './card-menu.ts'
@@ -145,7 +145,6 @@ function CardNotes(props: { readonly task: TaskView }) {
 
 export function BoardCard(props: {
   readonly task: TaskView
-  readonly now: number
   readonly acts: BoardActs
   readonly open: CardOpen
   readonly selected: boolean
@@ -215,7 +214,9 @@ export function BoardCard(props: {
             {owner.past ? `was ${owner.name}` : owner.name}
           </span>
         )}
-        <span className="lx-board-age">{ago(since(task), props.now)}</span>
+        <span className="lx-board-age">
+          <Ago at={since(task)} />
+        </span>
         <CardActs task={task} acts={acts} open={open} ask={ask} />
       </div>
     </div>

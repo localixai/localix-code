@@ -13,6 +13,8 @@ import { useSyncExternalStore } from 'react'
 export const PHONE_QUERY = '(max-width: 39.99rem)'
 /** The main pointer is a finger. */
 export const COARSE_QUERY = '(pointer: coarse)'
+/** A finger's screen up to a small tablet's: phones, unfolded foldables, small tablets. */
+const COMPACT_TOUCH_QUERY = '(pointer: coarse) and (max-width: 63.99rem)'
 
 /** Whether `query` matches now; false where the page has no media to ask (a test, a server). */
 export function matches(query: string): boolean {
@@ -32,6 +34,9 @@ function useMedia(query: string): boolean {
   )
 }
 
+/** Whether the person asked for less motion, now. */
+export const reducedMotion = (): boolean => matches('(prefers-reduced-motion: reduce)')
+
 /** Whether the workspace is laid out for a phone now, for what decides outside a component. */
 export const isPhone = (): boolean => matches(PHONE_QUERY)
 
@@ -50,3 +55,6 @@ export const usePhoneWindow = (): boolean => usePhone() && windowLook()
 
 /** Whether the main pointer is a finger. */
 export const useCoarse = (): boolean => useMedia(COARSE_QUERY)
+
+/** Whether the screen is a finger's and no wider than a small tablet. */
+export const useCompactTouch = (): boolean => useMedia(COMPACT_TOUCH_QUERY)

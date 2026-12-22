@@ -9,11 +9,10 @@
  */
 import { folderBrowser } from '@localix-code/runtime'
 import type { CrumbWork } from '@localix-code/ui'
-import type { Scope } from '@localix-code/transport-relay'
 
 import { keptOf } from './machine-location.ts'
 import type { MachineWindow, WindowAt } from './machine-window.ts'
-import type { Machines } from './machines.ts'
+import type { Hub } from './machines.ts'
 import type { WarmWindowPool } from './window-pool.ts'
 
 const works = new WeakMap<MachineWindow, CrumbWork>()
@@ -29,7 +28,7 @@ interface Listed {
 export function machineBrowse<T extends Listed>(deps: {
   readonly list: readonly T[]
   readonly pool: WarmWindowPool
-  readonly hub: { readonly machines: Machines; readonly scope: Scope | null } | undefined
+  readonly hub: Hub | undefined
   /** Makes the quiet window of `other`, at `at`. */
   readonly window: (other: T, at: WindowAt) => MachineWindow
   readonly openOn: (machine: string, path: string) => void

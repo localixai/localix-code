@@ -15,7 +15,7 @@ const file = (group: 'changes' | 'staged'): Row =>
     depth: 2,
     group,
     folder: null,
-    entry: { path: 'a.ts', status: 'M', added: 1, removed: 1, picture: null },
+    entry: { path: 'a.ts', status: 'M', added: 1, removed: 1 },
   }) as unknown as Row
 
 test('a changed file: Open File and Stage, then Discard apart and marked dangerous', () => {

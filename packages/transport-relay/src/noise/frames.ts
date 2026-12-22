@@ -1,7 +1,8 @@
 /**
- * Sealed frames, one ACP message each (localixd `docs/link.md`, "Sealed frames"): `flags || body`
- * sealed by the direction's cipher. Bit 0 of `flags` says the body is deflate-raw; any other bit
- * set is refused. A body of 1 KiB or more is deflated and sent so only when that is smaller. A
+ * Sealed frames, one record of the stream's channels each (localixd `docs/link.md`, "Sealed
+ * frames"): `flags || body` sealed by the direction's cipher. Bit 0 of `flags` says the body is
+ * deflate-raw; any other bit set is refused. Where the options allow it (the recorded vectors do,
+ * `RECORD_OPTIONS` does not), a body of 1 KiB or more is deflated when that is smaller. A
  * frame that fails to open ends its direction: the first failure is kept and every later call
  * is refused with it, with no resynchronisation. Each direction rekeys every 2^20 messages.
  */

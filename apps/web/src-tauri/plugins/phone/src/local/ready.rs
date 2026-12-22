@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
 
-use super::plan::{Agent, Step};
+use super::plan::{Agent, INSTALL_LLX, Step};
 
 /// localixd's registry as it keeps it, inside a server's system.
 pub const REGISTRY: &str = "root/.localixd/registry.cache.json";
@@ -42,15 +42,6 @@ pub const fn adapter(agent: Agent) -> Option<&'static str> {
     }
 }
 
-/// The agent's own npm package, when it comes from npm.
-const fn package(agent: Agent) -> Option<&'static str> {
-    match agent {
-        Agent::Claude => Some("@anthropic-ai/claude-code"),
-        Agent::Codex => Some("@openai/codex"),
-        Agent::Llx => None,
-    }
-}
-
 /// The version the kept registry lists for harness `id`.
 pub fn registry_version(text: &str, id: &str) -> Option<String> {
     #[derive(Deserialize)]
@@ -79,8 +70,8 @@ pub fn registry_fresh(written: Option<SystemTime>, now: SystemTime) -> bool {
 /// The shell line that installs `agent` with its adapter (at `version` when the registry gave
 /// one), in one npm run.
 pub fn install_line(agent: Agent, version: Option<&str>) -> String {
-    let (Some(package), Some(adapter)) = (package(agent), adapter(agent)) else {
-        return agent.install().to_owned();
+    let (Some(package), Some(adapter)) = (agent.package(), adapter(agent)) else {
+        return INSTALL_LLX.to_owned();
     };
     let adapter = match version {
         Some(version) => format!("{adapter}@{version}"),

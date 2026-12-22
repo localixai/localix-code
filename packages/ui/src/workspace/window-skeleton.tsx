@@ -118,11 +118,7 @@ export function WindowSkeleton(props: {
       {phone ? (
         <PhoneLine at={at} />
       ) : (
-        <WindowBar
-          lead={<Crumbs at={at} />}
-          search={<SkeletonBar width="100%" height={10} />}
-          actions={<></>}
-        />
+        <WindowBar lead={<Crumbs at={at} />} search={<SkeletonBar width="100%" height={10} />} />
       )}
       <div className="lx-window-body">
         <div className="lx-window-page">

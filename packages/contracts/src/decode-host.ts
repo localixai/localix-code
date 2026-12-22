@@ -21,6 +21,7 @@ import {
   boolean,
   branded,
   fields,
+  isRecord,
   literal,
   number,
   oneOf,
@@ -34,12 +35,9 @@ import { OP_NAMES } from './ops.ts'
 
 import { lines, part, ref, route } from './decode-bridge.ts'
 
-const isObject = (input: unknown): input is Record<string, unknown> =>
-  typeof input === 'object' && input !== null && !Array.isArray(input)
-
 /** An op by its name; its payload is the host's own view model, drawn as it comes. */
 const op: Decoder<ViewOp> = (input) =>
-  isObject(input) && oneOf(OP_NAMES)(input['op']) !== null ? (input as ViewOp) : null
+  isRecord(input) && oneOf(OP_NAMES)(input['op']) !== null ? (input as ViewOp) : null
 
 const suggestion: Decoder<Suggestion> = fields({
   ref: orNull(ref),

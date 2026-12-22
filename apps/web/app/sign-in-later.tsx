@@ -4,6 +4,7 @@
  * (Sign In in the window, or a sign-in's answer coming back) gives way to the ways in again, and
  * forgets the choice. The choice itself is kept by `src/host/sign-in-later.ts`.
  */
+import { consoleLog, logFailure } from '@localix-code/runtime'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -41,11 +42,15 @@ export function usePutOff(
   return { off, choose: later === undefined ? undefined : choose }
 }
 
+/** Writes why the host's window could not be made to the page's log: the screen says only that it
+ *  could not. */
+export const windowNotMade = logFailure(consoleLog, "the host's window could not be made")
+
 /** What `make` gives, once it has, else `failed`: the host's window is made once, as it is
  *  mounted. */
 export function Awaited(props: {
   readonly make: () => Promise<ReactNode>
-  readonly failed: (why: string) => ReactNode
+  readonly failed: () => ReactNode
 }) {
   const [node, setNode] = useState<ReactNode>(null)
   const { make } = props
@@ -59,7 +64,8 @@ export function Awaited(props: {
         if (live) setNode(made)
       },
       (error: unknown) => {
-        if (live) setNode(failed.current(String(error)))
+        windowNotMade(error)
+        if (live) setNode(failed.current())
       },
     )
     return () => {

@@ -26,7 +26,7 @@ fn needing(home: &Path, releases: &str, key: &str, needs: Version) -> Keeper {
         home: Some(home.to_path_buf()),
         releases: releases.to_string(),
         key: key.to_string(),
-        system: Some(SYSTEM),
+        system: SYSTEM,
         named: None,
         needs,
     })
@@ -123,7 +123,7 @@ fn a_copy_of_the_persons_own_is_used_and_never_updated() {
             home: Some(home),
             releases,
             key: public,
-            system: Some(SYSTEM),
+            system: SYSTEM,
             named: None,
             needs: NEEDS,
         }

@@ -1,7 +1,8 @@
 /**
  * A commit message written by the agent: the prompt made from the staged diff and the recent
  * subjects, the reply cleaned into a message, and the one turn it takes (a session of its own,
- * no tool allowed, the last message kept, deleted after whatever happened).
+ * in a mode that only reads, no tool allowed, the last message kept, deleted after whatever
+ * happened).
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -65,23 +66,69 @@ interface Sent {
   readonly params: Record<string, unknown>
 }
 
+/** The answer to `session/new` of an agent in the mode `current`, offering `values`. */
+const madeIn = (current: string, values: readonly string[]) => ({
+  sessionId: 's1',
+  configOptions: [
+    {
+      configId: 'mode',
+      category: 'mode',
+      currentValue: current,
+      options: values.map((value) => ({ value, name: value })),
+    },
+  ],
+})
+const IN_PLAN = madeIn('plan', ['default', 'plan'])
+
+/** `made` with its option's values in a group. */
+const grouped = (made: ReturnType<typeof madeIn>) => ({
+  ...made,
+  configOptions: made.configOptions.map((option) => ({
+    ...option,
+    options: [{ groupId: 'all', name: 'All', options: option.options }],
+  })),
+})
+
+/** `made` with its option of the category `category`; undefined: of none. */
+const inCategory = (made: ReturnType<typeof madeIn>, category?: string) => ({
+  ...made,
+  configOptions: made.configOptions.map(({ category: _was, ...option }) =>
+    category === undefined ? option : { ...option, category },
+  ),
+})
+
+/** What the turn gives the connection, called with messages cut to what it reads. */
+interface Untyped {
+  readonly handlers: {
+    readonly 'session/request_permission': (params: unknown) => Promise<unknown>
+  }
+  readonly notifications: { readonly 'session/update': (params: unknown) => void }
+}
+
+/** A connection's requests, answered by `request`. */
+const acpOf = (request: (method: string, params: Record<string, unknown>) => Promise<unknown>) => ({
+  acp: { request } as unknown as Awaited<ReturnType<OnceConnect>>['acp'],
+})
+const forever = new Promise<never>(() => undefined)
+
 /** A daemon that answers the turn by sending `words` (or failing the prompt) and then going idle. */
 function fakeDaemon(
   words: readonly (readonly [string, string])[],
   failPrompt = false,
-  made: Record<string, unknown> = { sessionId: 's1' },
+  made: Record<string, unknown> = IN_PLAN,
 ) {
   const sent: Sent[] = []
   let closed = false
   let permission: unknown = null
   const connect: OnceConnect = async (options) => {
+    const { handlers, notifications } = options as unknown as Untyped
     const update = (sessionId: string, value: Record<string, unknown>): void =>
-      options.notifications['session/update']({ sessionId, update: value })
+      notifications['session/update']({ sessionId, update: value })
     const request = async (method: string, params: Record<string, unknown>) => {
       sent.push({ method, params })
       if (method === 'session/new') return made
       if (method === 'session/prompt') {
-        permission = await options.handlers['session/request_permission']({
+        permission = await handlers['session/request_permission']({
           sessionId: 's1',
           options: [{ optionId: 'ok', kind: 'allow_once', name: 'Allow' }],
           toolCall: { toolCallId: 't' },
@@ -100,7 +147,7 @@ function fakeDaemon(
       }
       return {}
     }
-    return { request, close: () => void (closed = true) }
+    return { ...acpOf(request), ended: forever, close: () => void (closed = true) }
   }
   return {
     connect,
@@ -136,34 +183,47 @@ describe('one turn of its own', () => {
     expect(await askOnce(daemon.connect, { cwd: '/shop', text: 't' })).toBe('feat: promo codes')
   })
 
-  test('the turn runs in the mode that changes nothing, when the agent offers one', async () => {
-    const mode = {
-      configId: 'mode',
-      category: 'mode',
-      currentValue: 'bypassPermissions',
-      options: [
-        { value: 'default', name: 'Ask' },
-        { value: 'plan', name: 'Plan' },
-        { value: 'bypassPermissions', name: 'Auto' },
-      ],
+  test('the turn runs in the mode that changes nothing: Plan, else one that only reads', async () => {
+    for (const [made, value] of [
+      [madeIn('bypass', ['default', 'plan', 'bypass']), 'plan'],
+      [madeIn('agent', ['read-only', 'workspace-write', 'agent', 'full-access']), 'read-only'],
+      [madeIn('agent', ['read-only', 'plan', 'agent']), 'plan'],
+      [grouped(madeIn('code', ['code', 'plan'])), 'plan'],
+      // A category is not owed: the option is then known by its id, as localixd knows it.
+      [inCategory(madeIn('code', ['code', 'plan'])), 'plan'],
+    ] as const) {
+      const daemon = fakeDaemon([['m1', 'feat: x']], false, made)
+      await askOnce(daemon.connect, { cwd: '/shop', text: 't' })
+      expect(daemon.sent.map((s) => s.method)).toEqual([
+        'session/new',
+        'session/set_config_option',
+        'session/prompt',
+        'session/delete',
+      ])
+      expect(daemon.sent[1]?.params).toEqual({
+        sessionId: 's1',
+        configId: 'mode',
+        type: 'id',
+        value,
+      })
     }
-    const daemon = fakeDaemon([['m1', 'feat: x']], false, {
-      sessionId: 's1',
-      configOptions: [mode],
-    })
-    await askOnce(daemon.connect, { cwd: '/shop', text: 't' })
-    expect(daemon.sent.map((s) => s.method)).toEqual([
-      'session/new',
-      'session/set_config_option',
-      'session/prompt',
-      'session/delete',
-    ])
-    expect(daemon.sent[1]?.params).toEqual({
-      sessionId: 's1',
-      configId: 'mode',
-      type: 'id',
-      value: 'plan',
-    })
+  })
+
+  test('an agent with no mode that only reads is not asked, and the person is told', async () => {
+    for (const made of [
+      madeIn('code', ['ask', 'code']),
+      inCategory(madeIn('code', ['code', 'plan']), 'other'),
+      { sessionId: 's1' },
+    ]) {
+      const daemon = fakeDaemon([['m1', 'feat: x']], false, made)
+      const refused = await askOnce(daemon.connect, { cwd: '/shop', text: 't' }).then(
+        () => 'it was asked',
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      )
+      expect(refused).toContain('no mode that only reads')
+      expect(daemon.sent.map((s) => s.method)).toEqual(['session/new', 'session/delete'])
+      expect(daemon.closed()).toBe(true)
+    }
   })
 
   test('no tool is allowed: a permission is refused', async () => {
@@ -186,7 +246,33 @@ describe('one turn of its own', () => {
 
 const noop = (): void => undefined
 
-describe('one turn disconnect handling', () => {
+/** A daemon that answers the prompt at once, and runs the turn after. */
+const answersFirst: OnceConnect = async (options) => {
+  const { notifications } = options as unknown as Untyped
+  const tell = (update: Record<string, unknown>): void =>
+    notifications['session/update']({ sessionId: 's1', update })
+  const turn = (): void => {
+    tell({ sessionUpdate: 'state_update', state: 'running' })
+    const content = { type: 'text', text: 'feat: promo codes' }
+    tell({ sessionUpdate: 'agent_message_chunk', messageId: 'm1', content })
+    tell({ sessionUpdate: 'state_update', state: 'idle' })
+  }
+  return {
+    ...acpOf(async (method) => {
+      if (method === 'session/new') return IN_PLAN
+      if (method === 'session/prompt') setTimeout(turn, 0)
+      return {}
+    }),
+    ended: forever,
+    close: noop,
+  }
+}
+
+describe('a turn whose prompt is answered before it ends', () => {
+  test('is waited for: the reply is whole once the session is idle', async () => {
+    expect(await askOnce(answersFirst, { cwd: '/shop', text: 't' })).toBe('feat: promo codes')
+  })
+
   test('disconnecting before idle fails instead of hanging forever', async () => {
     let disconnect: () => void = noop
     let closed = false
@@ -194,14 +280,11 @@ describe('one turn disconnect handling', () => {
       ended: new Promise<void>((resolve) => {
         disconnect = resolve
       }),
-      request: async (method) => {
-        if (method === 'session/new') return { sessionId: 's1' }
-        if (method === 'session/prompt') {
-          queueMicrotask(disconnect)
-          return {}
-        }
+      ...acpOf(async (method) => {
+        if (method === 'session/new') return IN_PLAN
+        if (method === 'session/prompt') queueMicrotask(disconnect)
         return {}
-      },
+      }),
       close: () => {
         closed = true
       },

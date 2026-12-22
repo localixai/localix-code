@@ -7,25 +7,17 @@
  * A cancel is the `session/cancel` notification and nothing else.
  */
 import type { PromptRequest } from '@localix-ai/localixd-sdk'
-import type {
-  CoreIntent,
-  PromptKey,
-  PromptPart,
-  SessionId,
-  TurnState,
-} from '@localix-code/contracts'
+import type { CoreIntent, PromptKey, PromptPart, SessionId } from '@localix-code/contracts'
 import { itemId } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
 import { blocksOf } from './content.ts'
 import { askChat, filledNow } from './handover.ts'
 import { failedPrompt } from './errors.ts'
+import { turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { call, liveOf, log, meta, own, put, setLive, tell } from './tx.ts'
+import { call, findItem, liveOf, log, meta, own, put, setLive, tell } from './tx.ts'
 import { obj, str } from './wire.ts'
-
-/** Turn states during which a new prompt waits. */
-const BUSY: { readonly [K in TurnState]: boolean } = { idle: false, running: true, waiting: true }
 
 /** The prompt goes to the daemon, its parts complete. */
 export function transmit(
@@ -69,9 +61,9 @@ function send(tx: Tx, session: SessionId, key: PromptKey, parts: readonly Prompt
 
 export function onPrompt(tx: Tx, intent: Extract<CoreIntent, { type: 'prompt' }>): void {
   const view = tx.state.view.open[intent.session]
-  const live = liveOf(tx, intent.session)
-  if (!view || !live) return log(tx, 'warn', `a prompt for ${intent.session}, which is not open`)
-  if (live.inFlight || BUSY[view.turn.state]) {
+  if (!view || !liveOf(tx, intent.session))
+    return log(tx, 'warn', `a prompt for ${intent.session}, which is not open`)
+  if (busyNow(tx, intent.session)) {
     return meta(tx, intent.session, {
       queue: [...view.queue, { key: intent.key, parts: intent.parts }],
     })
@@ -90,10 +82,10 @@ export function sendNext(tx: Tx, session: SessionId): void {
   send(tx, session, next.key, next.parts)
 }
 
-/** Whether a prompt would wait now: one is in flight, or the turn runs or asks. */
+/** Whether a prompt would wait now: one is in flight, or the chat's own turn runs or asks. */
 function busyNow(tx: Tx, session: SessionId): boolean {
-  const view = tx.state.view.open[session]
-  return (liveOf(tx, session)?.inFlight ?? false) || (view ? BUSY[view.turn.state] : false)
+  const turn = turnOf(tx, session)
+  return (liveOf(tx, session)?.inFlight ?? false) || (turn ? UNDER_WAY[turn.state] : false)
 }
 
 /**
@@ -120,7 +112,9 @@ export function onQueueResume(tx: Tx, session: SessionId): void {
 
 export function onCancel(tx: Tx, session: SessionId): void {
   if (!tx.state.view.open[session]) return
-  setLive(tx, session, () => ({ cancelled: true }))
+  // With no turn to stop (a subagent's question alone waits), no later turn is held for it.
+  const cancelled = busyNow(tx, session)
+  setLive(tx, session, () => ({ cancelled }))
   tell(tx, 'session/cancel', { sessionId: session })
 }
 
@@ -153,8 +147,7 @@ export function onPromptFailed(tx: Tx, session: SessionId, key: PromptKey, error
     inFlight: false,
     sent: live.sent.filter((entry) => entry !== key),
   }))
-  const shown = own(itemId, key)
-  const item = tx.state.view.open[session]?.items.find((one) => one.id === shown)
+  const item = findItem(tx, session, own(itemId, key))
   const parts = item && 'parts' in item ? item.parts : null
   failedPrompt(tx, session, error, parts)
 }

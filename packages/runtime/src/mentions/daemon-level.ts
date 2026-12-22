@@ -7,8 +7,12 @@
  * the window has web pages open, the pages' row (`@ › Pages`) to them (`page-rows.ts`). The rows
  * and crumbs are the runtime's, shared with the editor.
  */
+import type { FilesListResult } from '@localix-ai/localixd-sdk'
 import type { Crumb, Suggestion } from '@localix-code/contracts'
+
 import type { Request } from '../daemon-files.ts'
+import { leadsTo } from '../entry-kind.ts'
+import { kindOf } from '../project-files.ts'
 import { boardCards, boardTop } from './board-level.ts'
 import { boardCrumb } from './board-rows.ts'
 import { fileRow, folderRow } from './context-rows.ts'
@@ -16,7 +20,7 @@ import type { DirEntry } from './dir-level.ts'
 import { dirCrumbs, dirRows, joinPath } from './dir-level.ts'
 import type { OpenPages } from './page-rows.ts'
 import { pageRows, pagesCrumb, pagesTop } from './page-rows.ts'
-import { basename } from './paths.ts'
+import { basename, trimmed } from './paths.ts'
 import { filterLevel, rankSuggestions } from './rank-suggestions.ts'
 import { parseScope } from './scope.ts'
 
@@ -29,46 +33,27 @@ export interface MentionLevel {
 /** As many entries of one folder as the editor shows. */
 const MAX_ENTRIES = 300
 
-/** What `files/search` finds: a file or a folder, by its path from the root. */
-const FOUND_KINDS = ['file', 'dir'] as const
-type FoundKind = (typeof FOUND_KINDS)[number]
-const KNOWN: ReadonlySet<unknown> = new Set(FOUND_KINDS)
-
-interface Found {
-  readonly path: string
-  readonly kind: FoundKind
-}
-
-const isFound = (value: unknown): value is Found =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof (value as Found).path === 'string' &&
-  KNOWN.has((value as Found).kind)
-
-const FOUND_ROWS: Readonly<Record<FoundKind, (path: string, relative: string) => Suggestion>> = {
-  dir: (path, relative) => folderRow(path, relative),
+/** The row of what `files/search` found, by its kind; one of a kind not known here has none. */
+const FOUND_ROWS: Readonly<
+  Record<string, ((path: string, relative: string) => Suggestion) | undefined>
+> = {
+  dir: folderRow,
   file: (path, relative) => fileRow(path, relative, 'files'),
 }
 
-/** A `files/list` entry the `@` list can hold: a folder, a file or a link (attached as a file). */
+/** A `files/list` entry the `@` list can hold: a folder or a file, a link being what it leads to
+ *  (one that leads nowhere is attached as a file). */
 const LISTED: Readonly<Record<string, boolean | undefined>> = {
   dir: true,
   file: false,
   link: false,
 }
 
-function entriesOf(answer: unknown): readonly DirEntry[] {
-  const read = typeof answer === 'object' && answer !== null ? answer : {}
-  const entries = (read as { readonly entries?: unknown }).entries
-  if (!Array.isArray(entries)) return []
-  return entries.flatMap((entry: unknown): DirEntry[] => {
-    const { name, kind } = (entry ?? {}) as { readonly name?: unknown; readonly kind?: unknown }
-    const folder = typeof kind === 'string' ? LISTED[kind] : undefined
-    return typeof name === 'string' && folder !== undefined ? [{ name, folder }] : []
+const entriesOf = ({ entries }: FilesListResult): readonly DirEntry[] =>
+  entries.flatMap((entry) => {
+    const folder = LISTED[leadsTo(entry)]
+    return folder === undefined ? [] : [{ name: entry.name, folder }]
   })
-}
-
-const trimmed = (path: string): string => (path.length > 1 ? path.replace(/[\\/]+$/, '') : path)
 
 /** `path` as localixd reads a folder: under the chat's folder when inside it, else as a root. */
 function placeOf(folder: string, path: string): { readonly root: string; readonly path: string } {
@@ -80,13 +65,25 @@ function placeOf(folder: string, path: string): { readonly root: string; readonl
     : { root: at, path: '' }
 }
 
+/** The listing of `path`: one that a link leads out of the chat's folder to is refused as a path
+ *  under it, so it is read as any folder outside is, by its own root, where the daemon lets it. */
+async function listed(request: Request, folder: string, path: string): Promise<FilesListResult> {
+  const place = placeOf(folder, path)
+  try {
+    return await request('_ai.localix/files/list', place)
+  } catch (error) {
+    if (place.path === '' || kindOf(error) !== 'outside') throw error
+    return request('_ai.localix/files/list', { root: trimmed(path), path: '' })
+  }
+}
+
 async function folderLevel(
   request: Request,
   folder: string,
   path: string,
   text: string,
 ): Promise<readonly Suggestion[]> {
-  const answer = await request('_ai.localix/files/list', placeOf(folder, path))
+  const answer = await listed(request, folder, path)
   return filterLevel(text, dirRows(trimmed(path), entriesOf(answer))).slice(0, MAX_ENTRIES)
 }
 
@@ -95,12 +92,9 @@ async function searched(request: Request, folder: string, text: string, pages?: 
     request('_ai.localix/files/search', { root: folder, query: text, limit: 30 }),
     boardTop(request, folder),
   ])
-  const matches = (found as { readonly matches?: unknown }).matches
-  const rows = (Array.isArray(matches) ? matches.filter(isFound) : []).map((one) =>
-    FOUND_ROWS[one.kind](
-      one.path.startsWith('/') ? one.path : joinPath(folder, one.path),
-      one.path,
-    ),
+  const rows = found.matches.flatMap(
+    ({ path, kind }) =>
+      FOUND_ROWS[kind]?.(path.startsWith('/') ? path : joinPath(folder, path), path) ?? [],
   )
   return rankSuggestions(text, [...board, ...pagesTop(pages), ...rows])
 }

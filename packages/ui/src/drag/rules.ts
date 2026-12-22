@@ -3,18 +3,15 @@
  * itself or a folder inside it, never back into the folder it is in, never across projects; and a
  * name the folder already holds is refused with a line that says so. Pure.
  */
+import { joinPath, nameOf, parentOf } from '../lib/paths.ts'
 import type { DragEntry } from './payload.ts'
-
-export const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
-const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
-export const joinPath = (dir: string, name: string): string =>
-  dir === '' ? name : `${dir}/${name}`
 
 /** A folder's path without the separators at its end. */
 const bare = (path: string): string => path.replace(/[\\/]+$/, '')
 
 /** Whether `path` is `dir` or lies inside it. */
-const within = (path: string, dir: string): boolean => path === dir || path.startsWith(`${dir}/`)
+export const within = (path: string, dir: string): boolean =>
+  path === dir || path.startsWith(`${dir}/`)
 
 /** The entries a drop into `dir` would move: those not in it already, which stay. */
 export const goingInto = (entries: readonly DragEntry[], dir: string): DragEntry[] =>

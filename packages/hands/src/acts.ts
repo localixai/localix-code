@@ -11,14 +11,14 @@ import { webAddress } from './address.ts'
 import { Seen } from './changes.ts'
 import type { Where } from './guide.ts'
 import { guide } from './guide.ts'
-import { runInteract, unread } from './interact.ts'
+import { message, runInteract, unread } from './interact.ts'
 import type { KeyPrefix } from './keys.ts'
 import { tabKey } from './keys.ts'
 import type { Done, Interacted, Lies, PagePort, Picture } from './page.ts'
 import type { Known } from './known.ts'
 import { NOTHING_READ } from './known.ts'
 import type { Step } from './steps.ts'
-import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
+import { planSteps, runSteps, STEP_ACTIONS, stopped } from './steps.ts'
 import type { Made } from './tabs.ts'
 
 /** Where a tab opens when no address is given. */
@@ -81,6 +81,9 @@ export interface HandsPorts<T extends KeyedTab> {
   /** A tab a page opened, followed until it has something to show. */
   readonly come?: (tab: T) => Promise<void>
   readonly shoot: (tab: T, subject: Subject) => Promise<Shot>
+  /** A call begins. The answer throws, with why, once the person has stopped it: it is asked before
+   *  each further thing the call would begin. Absent where nobody can. */
+  readonly begins?: () => () => void
 }
 
 /** The name of each action a step or a call may be. */
@@ -94,11 +97,18 @@ const text = (input: Input, key: string): string | null => {
 const joinedText = (parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null && part !== '').join('\n\n')
 
+/** What an agent last read of each tab, by its key: kept by a host whose every call has ports of its
+ *  own. */
+export class Reads {
+  known = new Map<string, Known>()
+}
+
 /** Every action, each answering `Done`. */
 export class HandActs<T extends KeyedTab> {
-  private known = new Map<string, Known>()
-
-  constructor(private readonly ports: HandsPorts<T>) {}
+  constructor(
+    private readonly ports: HandsPorts<T>,
+    private readonly reads = new Reads(),
+  ) {}
 
   private get prefix(): KeyPrefix {
     return this.ports.tabs.prefix ?? ''
@@ -118,14 +128,14 @@ export class HandActs<T extends KeyedTab> {
   }
 
   private of(tab: T): Known {
-    return this.known.get(tab.key) ?? NOTHING_READ
+    return this.reads.known.get(tab.key) ?? NOTHING_READ
   }
 
   /** The page of `tab` read whole: what later changes are told against. */
   private async read(tab: T): Promise<Interacted> {
     const read = await runInteract(this.ports.page(tab), {}, null, NOTHING_READ)
     if (read.state !== null)
-      this.known.set(tab.key, { seen: Seen.read(read.state), issued: read.epoch, lies: null })
+      this.reads.known.set(tab.key, { seen: Seen.read(read.state), issued: read.epoch, lies: null })
     return read
   }
 
@@ -145,6 +155,7 @@ export class HandActs<T extends KeyedTab> {
 
   private async interact(input: Input): Promise<Done> {
     unread(input)
+    const goesOn = this.ports.begins?.()
     const tab = this.ports.tabs.get(input['tab'])
     const url = text(input, 'url')
     const done = await runInteract(
@@ -156,7 +167,8 @@ export class HandActs<T extends KeyedTab> {
     const report = done.report === '' ? `${tab.key}:` : `${tab.key}: ${done.report}`
     const outline = text(input, 'within') === null ? this.told(tab, done) : this.partly(tab, done)
     const state = joinedText([outline, done.text])
-    const opened = (await this.ports.tabs.opened?.(tab)) ?? []
+    // After a stop the tabs a page opened stay where Chrome put them, and the person where they are.
+    const opened = stopped(goesOn) === null ? ((await this.ports.tabs.opened?.(tab)) ?? []) : []
     if (opened.length === 0) return { report, state, missed: done.missed }
     return this.withOpened({ report, state, missed: done.missed }, opened)
   }
@@ -183,7 +195,7 @@ export class HandActs<T extends KeyedTab> {
       ? many.filter((key): key is string => typeof key === 'string')
       : [this.ports.tabs.get(input['tab']).key]
     const closed = await this.ports.tabs.close(keys)
-    for (const key of closed) this.known.delete(key)
+    for (const key of closed) this.reads.known.delete(key)
     return { report: `Closed ${closed.join(', ')}.`, state: null, missed: false }
   }
 
@@ -192,16 +204,20 @@ export class HandActs<T extends KeyedTab> {
   private told(tab: T, done: Interacted): string | null {
     const page = done.state
     if (page === null) return null
-    const known = this.known.get(tab.key)
-    const changed = known?.seen?.after(page) ?? null
-    const seen = changed === null || !known?.seen ? Seen.read(page) : known.seen
-    this.known.set(tab.key, { seen, issued: done.epoch, lies: known?.lies ?? null })
-    return changed ?? page
+    const known = this.reads.known.get(tab.key)
+    if (done.epoch === null) {
+      // Why it could not be read is no change of the page's: what was read whole stays.
+      this.reads.known.set(tab.key, { ...this.of(tab), issued: null })
+      return page
+    }
+    const { said, seen } = known?.seen?.after(page) ?? { said: null, seen: Seen.read(page) }
+    this.reads.known.set(tab.key, { seen, issued: done.epoch, lies: known?.lies ?? null })
+    return said ?? page
   }
 
   /** One part of the page, as asked: the refs in it are the agent's, what it read whole stays. */
   private partly(tab: T, done: Interacted): string | null {
-    this.known.set(tab.key, { ...this.of(tab), issued: done.epoch })
+    this.reads.known.set(tab.key, { ...this.of(tab), issued: done.epoch })
     return done.state
   }
 
@@ -214,7 +230,7 @@ export class HandActs<T extends KeyedTab> {
     try {
       const shot = await this.ports.shoot(tab, { selector, full, epoch: known.issued })
       const lies = shot.lies ?? null
-      this.known.set(tab.key, { ...known, lies })
+      this.reads.known.set(tab.key, { ...known, lies })
       const place = lies === null ? '' : ' A place in it is one to act on: `click` "at X,Y".'
       return {
         report: `${tab.key}: Screenshot of ${of} (${shot.width}x${shot.height}).${place}`,
@@ -223,8 +239,8 @@ export class HandActs<T extends KeyedTab> {
         shot: shot.picture,
       }
     } catch (error) {
-      const why = error instanceof Error ? error.message : String(error)
-      return { report: `${tab.key}: No screenshot of ${of}: ${why}`, state: null, missed: true }
+      const report = `${tab.key}: No screenshot of ${of}: ${message(error)}`
+      return { report, state: null, missed: true }
     }
   }
 
@@ -232,11 +248,19 @@ export class HandActs<T extends KeyedTab> {
    *  each step, since a step's own reads are not the caller's. */
   private async steps(input: Input): Promise<Done> {
     const steps = planSteps(input['steps'], this.prefix)
-    const caller = this.copy()
+    const goesOn = this.ports.begins?.()
+    const caller = this.reads.known
+    const giveBack = () => {
+      this.reads.known = new Map(caller)
+    }
+    giveBack()
     return runSteps(
       steps,
       (step) => this.step(step),
-      () => (this.known = this.copyOf(caller)),
+      () => {
+        goesOn?.()
+        giveBack()
+      },
     )
   }
 
@@ -244,15 +268,5 @@ export class HandActs<T extends KeyedTab> {
     const action = STEP_ACTIONS.find((name) => name === step['action'])
     if (action === undefined) throw new Error('a step has no action')
     return this.doers[action](step)
-  }
-
-  private copy(): Map<string, Known> {
-    return this.copyOf(this.known)
-  }
-
-  private copyOf(known: ReadonlyMap<string, Known>): Map<string, Known> {
-    return new Map(
-      [...known].map(([key, tab]) => [key, { ...tab, seen: tab.seen?.copy() ?? null }]),
-    )
   }
 }

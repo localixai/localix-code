@@ -16,11 +16,12 @@
 import type { PageClient } from '@localix-code/runtime'
 import type { AppSettings } from '@localix-code/ui'
 import type { ReactNode } from 'react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
-import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
+import type { WarmWindowPool } from '../src/host/window-pool.ts'
+import { inPlaceRoutePort } from '../src/host/window-pool.ts'
 import { browseOf } from '../src/host/platform/index.ts'
 import type { Platform } from '../src/host/platform/port.ts'
 import type { Listed } from '../src/host/machine-list.ts'
@@ -36,7 +37,8 @@ import {
 import type { Own } from './this-computer-list.tsx'
 import { ThisComputerApp, daemonOthers, THIS } from './this-computer-list.tsx'
 import type { Named, ThisSide, WebSide } from './this-computer-side.ts'
-import { browseFor, connectOf, hubOf, pageDeps } from './this-computer-side.ts'
+import { browseFor, connectOf, hubOf, pageDeps, probesOf } from './this-computer-side.ts'
+import { useWarmWindows } from './warm-windows.ts'
 
 export type { ThisSide, WebSide }
 
@@ -58,7 +60,7 @@ function listed(side: ThisSide, named: Named, home: string) {
       ? null
       : { id: THIS, name: named.name, root: home, detail: named.detail, way: 'this' }
   const others = web?.others ?? (machine?.other ? daemonOthers : null)
-  return { own, others, list: [...(own ? [own] : []), ...(others?.now() ?? [])] }
+  return { others, list: [...(own ? [own] : []), ...(others?.now() ?? [])] }
 }
 
 /** What the platform adds to the window where it has it; its disk only on this computer. */
@@ -72,11 +74,6 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
   }
 }
 
-/** The probe the agents' hands act in the device's pages through, where the platform has it:
- *  this window's own (the pages themselves are every window's, `device-pages.ts`). */
-const probesOf = (platform: Platform) =>
-  platform.pageProbes === null ? {} : { probes: platform.pageProbes }
-
 const webActs = (web: WebSide | undefined) => (web ? { join: web.join, remove: web.remove } : {})
 
 const enrollKeyOf = (request: PageClient['request']) => () =>
@@ -89,20 +86,15 @@ function buildComputerAppProps(args: {
   readonly side: ThisSide
   readonly named: Named
   readonly app: AppSettings | null
-  readonly own: Listed | null
-  readonly others: ReturnType<typeof listed>['others']
-  readonly shown: Listed
-  readonly folder: string
-  readonly closed: boolean
-  readonly openProject: (path: string, chosen?: string) => void
-  readonly select: (id: string) => void
+  readonly list: readonly Listed[]
+  readonly located: ReturnType<typeof machineLocation<Listed>>
   readonly built: ReturnType<typeof machineWindow>
   readonly over: ReactNode | null
   readonly refresh: (() => Promise<void>) | undefined
   readonly browse: ReturnType<typeof browseFor>
 }) {
-  const { platform, side, named, app, own, others, shown, folder, closed, built, over, refresh } =
-    args
+  const { platform, side, named, app, list, located, built, over, refresh } = args
+  const { machine, at, select, openProject } = located
   const { store, host, readers, docs, layout, asks, walk } = built
   const parts = {
     store,
@@ -112,26 +104,24 @@ function buildComputerAppProps(args: {
     asks,
     walk,
     agentWindow: true as const,
-    folder,
-    machine: shown,
-    select: args.select,
-    closed,
+    folder: at.folder,
+    machine,
+    list,
+    select,
+    closed: at.closed,
     enrollKey: enrollKeyOf(host.request),
-    closeProject: () => args.openProject(''),
+    closeProject: () => openProject(''),
     request: host.request,
-    openProject: args.openProject,
+    openProject,
     browse: args.browse,
-    ...platformParts(platform, shown.id === THIS, app),
+    ...platformParts(platform, machine.id === THIS, app),
     ...(over === null ? {} : { over }),
   }
   const mine: Own = {
-    entry: own,
-    current: shown.id,
-    select: args.select,
-    request: host.request,
-    forget: named.forget ?? null,
+    current: machine.id,
+    select,
     self: named.self,
-    others: others !== null && refresh !== undefined ? { ...others, refresh } : others,
+    refresh,
     account: side.web !== undefined,
     ...webActs(side.web),
   }
@@ -153,39 +143,24 @@ function acquireComputer(
   },
 ) {
   const { located, port, windowName, carry } = at
-  const where = {
-    id: located.machine.id,
-    name: located.machine.name,
-    folder: located.folder,
-    kept: located.kept,
-    closed: located.closed,
-  }
   const hub = hubOf(side)
   return pool.acquire({
-    at: where,
+    at: located.at,
     route: located.route,
     port,
     windowName,
     hub,
     create: () =>
       machineWindow({
-        at: where,
+        at: located.at,
         route: { ...located.route, port },
         connect: connectOf(side.machine, located.machine.id, side.web ?? null),
-        signOut: () => undefined,
         ...pageDeps(side),
         place: { name: windowName, carry },
         walk: true,
-        ...probesOf(platform),
+        ...probesOf(platform, located.machine.id),
       }),
   })
-}
-
-function useWindowPool(): WarmWindowPool {
-  const poolRef = useRef<WarmWindowPool | null>(null)
-  poolRef.current ??= new WarmWindowPool()
-  useEffect(() => () => poolRef.current?.dispose(), [])
-  return poolRef.current
 }
 
 const followsDaemonOthers = (
@@ -196,6 +171,13 @@ const followsDaemonOthers = (
   located.machine.id === THIS &&
   side.web === undefined &&
   Boolean(side.machine?.other)
+
+/** The app's account as the window's machine follows it: this Mac's own localixd alone. Another
+ *  machine's word of its account starts nothing here; it is signed in from its Settings. */
+const followedBy = (
+  located: ReturnType<typeof machineLocation<Listed>> | null,
+  side: ThisSide,
+): ThisSide['signed'] => (located?.machine.id === THIS ? side.signed : undefined)
 
 const builtHandles = (built: ReturnType<typeof machineWindow> | null) =>
   built === null
@@ -212,12 +194,10 @@ function LiveComputerWindow(props: {
 }) {
   const { platform, side, named, home, app, disposeApp } = props
   useEffect(() => () => disposeApp?.(), [disposeApp])
-  const pool = useWindowPool()
-  const [tick, setTick] = useState(0)
-  const reroute = useCallback(() => setTick((n) => n + 1), [])
+  const { pool, tick, reroute } = useWarmWindows()
   const windowName = windowOf(location.search)
   const carry = tick === 0 ? carriedOf(location.search) : null
-  const { own, others, list } = listed(side, named, home)
+  const { others, list } = listed(side, named, home)
   useSyncExternalStore(others?.subscribe ?? none, others?.now ?? nothing)
   const located = list.length > 0 ? machineLocation(list, inPlaceHere(reroute)) : null
   const built =
@@ -230,7 +210,7 @@ function LiveComputerWindow(props: {
           carry,
         })
   const { store, act, request } = builtHandles(built)
-  const follower = useSignedFollower(side.signed, store, act, platform)
+  const follower = useSignedFollower(followedBy(located, side), store, act, platform)
   const refresh = useOthersFollower(followsDaemonOthers(located, side), store, request)
   useWindowSubscriptions(platform, side.machine, store)
   if (located === null || built === null) return null
@@ -241,24 +221,19 @@ function LiveComputerWindow(props: {
     side,
     named,
     app,
-    own,
-    others,
-    shown: located.machine,
-    folder: located.folder,
-    closed: located.closed,
-    openProject: located.openProject,
-    select: located.select,
+    list,
+    located,
     built,
     over,
-    refresh,
+    refresh: refresh ?? others?.refresh,
     browse: browseFor(pool, side, list, located.openOn),
   })
   return <ThisComputerApp parts={parts} own={mine} />
 }
 
 /** The window of this computer's machine, once its home is known. A machine whose home cannot be
- *  known (a browser's) starts with no project open, its projects listed. A browser that has not
- *  paired with this computer (`machine` null) shows a machine of its account alone. */
+ *  known (a browser's) starts with no project open, its projects listed. A browser has no machine
+ *  of its own (`machine` null): it shows its account's alone. */
 export async function thisComputerWindow(platform: Platform, side: ThisSide): Promise<ReactNode> {
   const { machine } = side
   const named = side.named ?? MAC

@@ -39,14 +39,17 @@ function slide(from: readonly Token[], to: readonly Token[], x: number, y: numbe
   return run
 }
 
-/** The furthest x reached on each diagonal k, for every number of differences d tried. */
+/**
+ * The furthest x reached on each diagonal k, for every number of differences d tried: of each
+ * only the diagonals -d-1 to d+1, all the walk back reads, so diagonal k is at d + 1 + k.
+ */
 function frontiers(from: readonly Token[], to: readonly Token[]): Int32Array[] | null {
   const offset = from.length + to.length + 1
   const reach = new Int32Array(2 * offset + 1)
   const kept: Int32Array[] = []
   for (let d = 0; d <= from.length + to.length; d += 1) {
     if (d > MOST_EDITS) return null
-    kept.push(reach.slice())
+    kept.push(reach.slice(offset - d - 1, offset + d + 2))
     for (let k = -d; k <= d; k += 2) {
       const start = isDown(reach, offset, k, d)
         ? (reach[offset + k + 1] ?? 0)
@@ -68,15 +71,14 @@ function edits(from: readonly Token[], to: readonly Token[]): Edit[] {
       ...to.map((token) => ({ op: '+' as const, token })),
     ]
   }
-  const offset = from.length + to.length + 1
   const out: Edit[] = []
   let [x, y] = [from.length, to.length]
   for (let d = kept.length - 1; d >= 0; d -= 1) {
     const reach = kept[d] ?? new Int32Array(0)
     const k = x - y
-    const down = isDown(reach, offset, k, d)
+    const down = isDown(reach, d + 1, k, d)
     const before = down ? k + 1 : k - 1
-    const startX = reach[offset + before] ?? 0
+    const startX = reach[d + 1 + before] ?? 0
     const startY = startX - before
     while (x > startX && y > startY) {
       ;[x, y] = [x - 1, y - 1]
@@ -105,13 +107,12 @@ function ranges(list: readonly Edit[], context: number): [number, number][] {
   return out
 }
 
-function hunk(list: readonly Edit[], [from, to]: [number, number]): string {
-  const before = list.slice(0, from)
-  const oldBefore = before.filter((edit) => edit.op !== '+').length
-  const newBefore = before.filter((edit) => edit.op !== '-').length
-  const body = list.slice(from, to)
-  const oldCount = body.filter((edit) => edit.op !== '+').length
-  const newCount = body.filter((edit) => edit.op !== '-').length
+const count = (list: readonly Edit[], op: Op) => list.filter((edit) => edit.op === op).length
+
+/** The hunk of `body`, after so many lines of the old text and of the new one. */
+function hunk(body: readonly Edit[], oldBefore: number, newBefore: number): string {
+  const oldCount = body.length - count(body, '+')
+  const newCount = body.length - count(body, '-')
   const oldStart = oldCount === 0 ? oldBefore : oldBefore + 1
   const newStart = newCount === 0 ? newBefore : newBefore + 1
   const lines = body.flatMap((edit) => {
@@ -134,9 +135,14 @@ export interface Created {
  */
 export function createPatch(path: string, before: string, after: string, context = 3): Created {
   const list = edits(tokens(before), tokens(after))
-  const hunks = ranges(list, context).map((range) => hunk(list, range))
-  const added = list.filter((edit) => edit.op === '+').length
-  const removed = list.filter((edit) => edit.op === '-').length
+  const hunks: string[] = []
+  let [added, removed] = [0, 0]
+  for (const [from, to] of ranges(list, context)) {
+    const body = list.slice(from, to)
+    hunks.push(hunk(body, from - added, from - removed))
+    added += count(body, '+')
+    removed += count(body, '-')
+  }
   if (hunks.length === 0) return { patch: '', added, removed }
   const oldName = before.length === 0 ? '/dev/null' : `a/${path}`
   const newName = after.length === 0 ? '/dev/null' : `b/${path}`

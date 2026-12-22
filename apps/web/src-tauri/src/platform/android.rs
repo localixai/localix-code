@@ -32,6 +32,7 @@ impl Platform for Android {
                 pages::page_find,
                 pages::page_size,
                 pages::page_pick,
+                pages::page_unpick,
             ])
     }
 

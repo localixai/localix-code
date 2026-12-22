@@ -3,6 +3,7 @@
 //! other run shares, for the files a run writes beside the keeper's own.
 
 use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -79,6 +80,24 @@ pub(crate) fn within_from(
     let last = said.lines().rfind(|line| !line.trim().is_empty());
     let why = last.map_or_else(|| status.to_string(), |line| line.trim().to_string());
     Err(format!("{name} failed: {why}"))
+}
+
+/// What `command` printed, once it ended well within `most`: read by way of a file of its own in
+/// the temporary folder, the person's alone, removed after.
+pub(crate) fn said(command: Command, most: Duration) -> Result<String, String> {
+    let out = std::env::temp_dir().join(format!("localix-code-said-{}", token()));
+    let failed = |why: std::io::Error| format!("{}: {why}", out.display());
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&out)
+        .map_err(failed)?;
+    let ran = within_into(command, file.into(), most, &|| {});
+    let said = std::fs::read_to_string(&out).map_err(failed);
+    let _ = std::fs::remove_file(&out);
+    ran?;
+    said
 }
 
 /// A name for a run's own files, used once: the process, the moment and a count, in hex. Not a

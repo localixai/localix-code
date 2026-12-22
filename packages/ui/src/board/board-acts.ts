@@ -23,14 +23,27 @@ export interface BoardActs {
   readonly limit: (doing: number) => string
 }
 
-export function boardActs(store: PageStore, folder: string): BoardActs {
+/** The acts on `folder`'s board; `moving` hears the column each card goes into. */
+export function boardActs(
+  store: PageStore,
+  folder: string,
+  moving: (column: TaskColumn) => void,
+): BoardActs {
   const post = (make: (operation: string) => TaskIntent): string => {
     const operation = operationOf()
     store.host.post(make(operation))
     return operation
   }
-  const move: BoardActs['move'] = (task, column, before = null) =>
-    post((operation) => ({ type: 'task.move', operation, task: task.id, column, before }))
+  const move: BoardActs['move'] = (task, column, before = null) => {
+    moving(column)
+    return post((operation) => ({
+      type: 'task.move',
+      operation,
+      task: task.id,
+      column,
+      before,
+    }))
+  }
   return {
     add: (title) =>
       post((operation) => ({
@@ -42,8 +55,10 @@ export function boardActs(store: PageStore, folder: string): BoardActs {
         column: null,
       })),
     move,
-    sendBack: (task, text) =>
-      post((operation) => ({ type: 'task.sendBack', operation, task: task.id, text })),
+    sendBack: (task, text) => {
+      moving('todo')
+      return post((operation) => ({ type: 'task.sendBack', operation, task: task.id, text }))
+    },
     comment: (task, text) =>
       post((operation) => ({ type: 'task.comment', operation, task: task.id, text })),
     note: (task, note) =>

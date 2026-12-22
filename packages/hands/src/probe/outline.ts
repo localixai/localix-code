@@ -174,7 +174,7 @@ function content(d: Draft, e: Loose, depth: number): void {
 function controlsIn(d: Draft, e: Loose, depth: number): void {
   for (const child of under(e)) {
     if (d.told.has(child)) continue
-    const role = isControl(child) && visible(child) ? roleOf(child) : null
+    const role = visible(child) ? roleOf(child) : null
     if (role) control(d, child, role, depth)
     else controlsIn(d, child, depth)
   }
@@ -195,7 +195,7 @@ function image(d: Draft, e: Loose, depth: number): void {
 function walk(d: Draft, e: Loose, depth: number): void {
   if (passed(d, e)) return
   if (isFrame(e)) return frame(d, e, depth)
-  const role = isControl(e) && !secret(e) ? roleOf(e) : null
+  const role = secret(e) ? null : roleOf(e)
   if (role) return control(d, e, role, depth)
   if (isHeading(e)) return heading(d, e, depth)
   if (e.tagName === 'IMG') return image(d, e, depth)

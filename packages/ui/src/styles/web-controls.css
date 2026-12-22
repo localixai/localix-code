@@ -6,15 +6,9 @@
 .lx-work-side .git-branch-row > .lx-menu {
   flex: none;
 }
-.lx-work-side .git-field {
-  display: flex;
-}
 .lx-work-side .git-compose:focus-within {
   border-color: var(--lx-composer-border-focus, var(--lx-focus));
   box-shadow: none;
-}
-.lx-work-side .git-field textarea:focus-visible {
-  outline: none;
 }
 .lx-work-side .btn:not(.plain):not(.git-commit) {
   background: var(--lx-veil-2);
@@ -33,8 +27,7 @@
   opacity: 0.5;
   cursor: default;
 }
-.lx-work-side .empty,
-.lx-empty-work {
+.lx-work-side .empty {
   display: grid;
   place-items: center;
   color: var(--lx-fg-soft);

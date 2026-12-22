@@ -6,14 +6,9 @@
  * finishes is heard. None while nothing works, while the computer is not linked, or where the
  * person wants no notifications. Pure.
  */
-import type {
-  NotificationMode,
-  Phase,
-  PlanStatus,
-  SessionRow,
-  ViewState,
-} from '@localix-code/contracts'
+import type { NotificationMode, PlanStatus, SessionRow, ViewState } from '@localix-code/contracts'
 
+import { DOWN } from '../home/connection-face.ts'
 import { folderName } from '../lib/paths.ts'
 
 export interface WorkNow {
@@ -24,15 +19,6 @@ export interface WorkNow {
 }
 
 const TOLD: { readonly [M in NotificationMode]: boolean } = { all: true, waiting: true, off: false }
-
-/** Whether the link is there, or on its way back. */
-const LINKED: { readonly [P in Phase]: boolean } = {
-  starting: true,
-  ready: true,
-  missing: false,
-  failed: false,
-  stopped: false,
-}
 
 const WORKS: { readonly [T in SessionRow['turn']]: boolean } = {
   idle: false,
@@ -83,7 +69,7 @@ function oneAtWork(view: ViewState, row: SessionRow): WorkNow {
 }
 
 export function workNow(view: ViewState): WorkNow | null {
-  if (!TOLD[view.settings.notifications] || !LINKED[view.connection.phase]) return null
+  if (!TOLD[view.settings.notifications] || DOWN[view.connection.phase]) return null
   const rows = view.sessions.filter((row) => WORKS[row.turn])
   const [first, ...rest] = rows
   if (first === undefined) return null

@@ -23,7 +23,7 @@ import type { EventKind, EventLead, WindowEvent } from './event-kinds.ts'
 import type { IconName } from '../lib/icon-names.ts'
 import { bellSign, eventsOf, LOOKS } from './events.ts'
 import type { Front } from './front.ts'
-import { keyWords } from './keys.ts'
+import { withKeys } from './keys.ts'
 import { replySessionOf } from './notification-policy.ts'
 import { usePageSelector } from './snapshot.ts'
 
@@ -160,8 +160,7 @@ export function EventCenter(props: {
   const { events } = props
   useEventLeads(events, props.lead)
   const sign = bellSign(events)
-  const shortcut = keyWords('events')
-  const name = shortcut === '' ? 'Event Center' : `Event Center (${shortcut})`
+  const name = withKeys('Event Center', 'events')
   const entries: readonly ListEntry[] = events.length
     ? events.map(eventEntry)
     : [{ id: NONE, label: 'No new events', disabled: true }]

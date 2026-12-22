@@ -2,7 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
-use super::{MOST_BYTES, MOST_EDGE, Rect, area_of, fitted, shot_of, width_for};
+use super::{MOST_BYTES, MOST_EDGE, area_of, fitted, shot_of, width_for};
+use crate::pages::geometry::Rect;
 
 const VIEW: (f64, f64) = (1280.0, 800.0);
 

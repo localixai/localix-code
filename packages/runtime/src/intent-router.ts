@@ -1,9 +1,10 @@
 /**
  * Where each page intent goes, as one table typed over the `Intent` union (S5): the ones the host
  * answers itself with the editor (`HOST_HANDLED`: the page's greeting, the `@` list, links,
- * pickers, files, code blocks, the clipboard, a new tab (a chat's or the new chat's), the daemon's install, and a prompt or a
- * new session's first prompt, whose chips the host reads before the core gets it) and the rest, which go to the core as `intent`
- * events. A new intent does not compile until this table says where it goes.
+ * pickers, files, code blocks, the clipboard, the new chat in a tab, the daemon's install, and a
+ * prompt or a new session's first prompt, whose chips the host reads before the core gets it) and
+ * the rest, which go to the core as `intent` events. A new intent does not compile until this
+ * table says where it goes.
  */
 import type {
   CoreIntent,
@@ -58,7 +59,6 @@ export const HOST_HANDLED = [...HOST_REQUIRED, ...OPTIONAL_HOST_INTENTS] as cons
 export type HostIntents = Pick<IntentHandlers, HostRequired> &
   Partial<Pick<IntentHandlers, OptionalHostIntent>>
 
-/** What a host says of itself beside its answers: its commands' keys and its drag's need. */
 /** What the host says of itself; `daemon` names the problem's actions it does, all by default. */
 export type HostOwn = Partial<Pick<HostView, 'bindings' | 'dropHint' | 'daemon'>>
 
@@ -158,7 +158,6 @@ export function intentHandlers(
     ...allToCore(ACCOUNT_INTENT_NAMES, toCore),
     ...allToCore(TASK_INTENT_NAMES, toCore),
     'agents.catalog': toCore,
-    'agents.status': toCore,
     'agent.signin.keys': toCore,
     'agent.signin.cancel': toCore,
     'term.list': toCore,

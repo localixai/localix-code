@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import type { TransportListener } from '@localix-ai/localixd-sdk'
 
 import type { Net, SocketEvents } from '../src/loopback/socket.ts'
-import { connectDaemon, TicketError, ticketFor } from '../src/loopback/socket.ts'
+import { connectDaemon, ticketFor } from '../src/loopback/socket.ts'
 
 const SETTINGS = { port: 7787, token: 'tok' }
 const ORIGIN = 'http://tauri.localhost'
@@ -83,11 +83,11 @@ describe('ticketFor', () => {
   })
 })
 
-/** Why a ticket was not had when the daemon answers so; 'a ticket' when one was. */
-const problemOf = async (answer: () => Promise<Response>): Promise<unknown> =>
+/** What the person reads when the daemon answers so; 'a ticket' when one was had. */
+const wordsOf = async (answer: () => Promise<Response>): Promise<string> =>
   ticketFor(SETTINGS, fakeNet(answer), ORIGIN).then(
     () => 'a ticket',
-    (error: unknown) => (error instanceof TicketError ? error.problem : error),
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
   )
 
 const status =
@@ -98,21 +98,24 @@ const status =
 const noTicket = () => Promise.resolve(Response.json({ ticket: '' }))
 
 describe('why no ticket was had', () => {
-  test('nothing answering is silent', async () => {
-    expect(await problemOf(() => Promise.reject(new TypeError('Failed to fetch')))).toBe('silent')
-  })
-
-  test('a 401 is the token', async () => {
-    expect(await problemOf(status(401))).toBe('token')
+  test('a 401 is the token, said as the daemon says it or by its status', async () => {
+    expect(await wordsOf(status(401))).toBe(
+      'localixd on 127.0.0.1:7787 did not take the token: HTTP 401.',
+    )
   })
 
   test('a 403 is this client refused', async () => {
-    expect(await problemOf(status(403, 'revoked'))).toBe('refused')
+    expect(await wordsOf(status(403, 'revoked'))).toBe(
+      'localixd on 127.0.0.1:7787 refused this client: revoked.',
+    )
   })
 
   test('any other answer, or one with no ticket, is the daemon answering otherwise', async () => {
-    expect(await problemOf(status(500))).toBe('answered')
-    expect(await problemOf(noTicket)).toBe('answered')
+    expect(await wordsOf(status(500))).toBe('localixd on 127.0.0.1:7787 answered 500: HTTP 500.')
+    expect(await wordsOf(noTicket)).toBe('localixd on 127.0.0.1:7787 answered no ticket.')
+    expect(await wordsOf(() => Promise.resolve(new Response('<html>')))).toBe(
+      'localixd on 127.0.0.1:7787 answered invalid JSON.',
+    )
   })
 })
 

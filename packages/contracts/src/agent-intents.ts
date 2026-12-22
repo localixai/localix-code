@@ -8,7 +8,6 @@ import type { CommandWords } from './own-agent.ts'
 
 export const AGENT_INTENT_NAMES = [
   'agents.catalog',
-  'agents.status',
   'agent.add',
   'agent.define',
   'agent.remove',
@@ -20,8 +19,6 @@ export const AGENT_INTENT_NAMES = [
 export type AgentIntent =
   /** Fetch the ACP registry's list of agents for the agents panel (`ViewState.agents`). */
   | { readonly type: 'agents.catalog' }
-  /** Ask each running agent whose sign-in is not known yet how it stands (`agents.signedIn`). */
-  | { readonly type: 'agents.status' }
   /** Install one of the registry's agents as a harness; `force` installs it again. */
   | { readonly type: 'agent.add'; readonly id: HarnessId; readonly force: boolean }
   /** Add an agent the registry does not list by the command that starts it (`commandWords`). */

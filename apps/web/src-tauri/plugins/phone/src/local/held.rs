@@ -14,8 +14,10 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::inside::Inside;
 use super::pins::{BUILTIN, Pins};
 use super::plan::Agent;
+use super::servers::write_whole;
 use crate::update::version::Version;
 
 /// The file in a server's folder.
@@ -70,6 +72,14 @@ pub fn read(dir: &Path) -> Held {
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
+    // Read at each word an install says: the marks only fill what the file lacks.
+    if held.ubuntu.is_some()
+        && held.node.is_some()
+        && held.localixd.is_some()
+        && held.system.is_some()
+    {
+        return held;
+    }
     let mark = |name: &str| fs::read_to_string(dir.join("done").join(name)).ok();
     let between = |text: Option<String>, before: &str, after: &str| {
         let text = text?;
@@ -104,26 +114,23 @@ pub fn read(dir: &Path) -> Held {
 pub fn write(dir: &Path, held: &Held) -> io::Result<()> {
     let text = serde_json::to_string_pretty(held).map_err(io::Error::other)?;
     fs::create_dir_all(dir)?;
-    let aside = dir.join(format!("{FILE}.part"));
-    fs::write(&aside, text)?;
-    fs::rename(aside, dir.join(FILE))
+    write_whole(&dir.join(FILE), text.as_bytes(), false)
 }
 
 /// Changes what a server holds and writes it.
-pub fn change(dir: &Path, change: impl FnOnce(&mut Held)) -> io::Result<Held> {
+pub fn change(dir: &Path, change: impl FnOnce(&mut Held)) -> io::Result<()> {
     let mut held = read(dir);
     change(&mut held);
-    write(dir, &held)?;
-    Ok(held)
+    write(dir, &held)
 }
 
 /// A server was copied from the prepared system of `pins`.
 pub fn copied(dir: &Path, pins: &Pins) -> io::Result<()> {
-    change(dir, |held| held.take_pins(pins)).map(drop)
+    change(dir, |held| held.take_pins(pins))
 }
 
 /// Reads every agent's version again from the server's system at `root`, into what it holds.
-pub fn agents(dir: &Path, root: &Path) -> io::Result<Held> {
+pub fn agents(dir: &Path, root: &Path) -> io::Result<()> {
     change(dir, |held| {
         held.agents = Agent::ALL
             .into_iter()
@@ -134,28 +141,21 @@ pub fn agents(dir: &Path, root: &Path) -> io::Result<Held> {
 
 /// The version of `agent` in the system at `root`, from the files its installer left.
 pub fn agent_version(root: &Path, agent: Agent) -> Option<String> {
-    let package = |name: &str| {
-        let file = root
-            .join("usr/local/lib/node_modules")
-            .join(name)
-            .join("package.json");
-        let text = fs::read_to_string(file).ok()?;
-        let read: serde_json::Value = serde_json::from_str(&text).ok()?;
-        read.get("version")?.as_str().map(str::to_owned)
-    };
-    match agent {
-        Agent::Claude => package("@anthropic-ai/claude-code"),
-        Agent::Codex => package("@openai/codex"),
-        Agent::Llx => {
-            let folder = root.join("root/.localixd/agents/localix-cli");
-            fs::read_dir(folder)
-                .ok()?
-                .filter_map(Result::ok)
-                .filter_map(|entry| entry.file_name().into_string().ok())
-                .filter_map(|name| Version::parse(&name).map(|version| (version, name)))
-                .max()
-                .map(|(_, name)| name)
+    let system = Inside::open(root).ok()?;
+    match agent.package() {
+        Some(name) => {
+            let file = format!("usr/local/lib/node_modules/{name}/package.json");
+            let text = system.read(&file).ok()?;
+            let read: serde_json::Value = serde_json::from_str(&text).ok()?;
+            read.get("version")?.as_str().map(str::to_owned)
         }
+        None => system
+            .names("root/.localixd/agents/localix-cli")
+            .ok()?
+            .into_iter()
+            .filter_map(|name| Version::parse(&name).map(|version| (version, name)))
+            .max()
+            .map(|(_, name)| name),
     }
 }
 
@@ -216,7 +216,8 @@ mod tests {
         for version in ["0.3.0", "0.10.1", "0.9.9"] {
             fs::create_dir_all(root.join("root/.localixd/agents/localix-cli").join(version))?;
         }
-        let held = agents(scratch.path(), &root)?;
+        agents(scratch.path(), &root)?;
+        let held = read(scratch.path());
         assert_eq!(
             held.agents.get(&Agent::Claude).map(String::as_str),
             Some("2.1.30")

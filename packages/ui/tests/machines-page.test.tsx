@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client'
 import type { Intent, PhoneServer, ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { askMachine, askSettings } from '../src/home/settings-at.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { MachinesSlot } from '../src/machines/machine-list.ts'
@@ -133,6 +134,20 @@ test('every machine is a row of the list; another opens its page, and from there
   openRow(element, 'Build box')
   openRow(element, 'Open in This Window')
   expect(picked).toEqual(['box'])
+  done()
+})
+
+test('a way in from elsewhere opens on its page: the machine in use, one named, the list for one gone', () => {
+  const { element, done } = draw(READY, SLOT([]))
+  const list = () =>
+    element.textContent?.includes('Build box') && element.textContent.includes('This Mac')
+  act(() => askSettings('computers', true))
+  expect(list()).toBe(false)
+  expect(element.querySelector('.lx-dstatus')).not.toBeNull()
+  act(() => askMachine('box'))
+  expect(element.textContent).toContain('Open in This Window')
+  act(() => askMachine('gone'))
+  expect(list()).toBe(true)
   done()
 })
 
@@ -259,6 +274,21 @@ const PHONE: MachinesSlot = {
     end: null,
   }),
 }
+
+test('a server of this phone says its own state on the list, Online where it says none', () => {
+  for (const [detail, said] of [
+    ['Installing 40%', 'Installing 40%'],
+    ['', 'Online'],
+  ]) {
+    const { element, done } = draw(READY, {
+      ...PHONE,
+      list: PHONE.list.map((entry) => ({ ...entry, detail: detail ?? '' })),
+    })
+    expect(element.textContent).toContain(said ?? '')
+    expect(element.textContent).not.toContain('In use')
+    done()
+  }
+})
 
 // The phone's own server's state is the shell's, the one the machines' list and the drawer say:
 // a server that runs reads Running on its page too, its link's trouble the line under it, never

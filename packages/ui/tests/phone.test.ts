@@ -11,6 +11,7 @@ import type { TerminalEntry } from '@localix-code/contracts'
 import { UNTOLD } from '@localix-code/contracts'
 
 import { entersSend } from '../src/composer/composer-keys.ts'
+import type { GitFile } from '../src/files/shapes.ts'
 import { NO_DOCS, opened } from '../src/workspace/docs.ts'
 import { depthMark, depthOf, shutBy } from '../src/workspace/phone-back.ts'
 import { scopeDrawerTerminals } from '../src/workspace/phone-drawer-lists.tsx'
@@ -19,9 +20,12 @@ import {
   pageDoc,
   staysOpenOnPhone,
   stepOf,
-  treeOrder,
+  stepsOrder,
 } from '../src/workspace/phone-work.ts'
 import { TitleLine } from '../src/workspace/title-line.tsx'
+
+/** A file changed in the work tree and not staged. */
+const tracked = (path: string): GitFile => ({ path, index: 'unmodified', worktree: 'modified' })
 
 const terminalEntry = (id: string): TerminalEntry => ({
   id,
@@ -156,12 +160,36 @@ describe('Enter on a touch keyboard', () => {
 describe('a diff page’s steps', () => {
   test('the changed files stand as the Git view lists them: a folder’s files first', () => {
     const changed = ['notes.md', 'src/auth/login.ts', 'src/a.ts', 'src/auth/legacy.ts']
-    expect(changed.toSorted(treeOrder)).toEqual([
+    expect(stepsOrder(changed.map(tracked), false)).toEqual([
       'src/auth/legacy.ts',
       'src/auth/login.ts',
       'src/a.ts',
       'notes.md',
     ])
+  })
+
+  test('numbers in names count as the list counts them, and the staged ones come first', () => {
+    const files: GitFile[] = [
+      tracked('img10.png'),
+      tracked('img2.png'),
+      { path: 'new.ts', index: 'untracked', worktree: 'untracked' },
+      { path: 'ready.ts', index: 'modified', worktree: 'unmodified' },
+      { path: 'both.ts', index: 'modified', worktree: 'modified' },
+      { path: 'torn.ts', index: 'conflicted', worktree: 'conflicted' },
+    ]
+    expect(stepsOrder(files, false)).toEqual([
+      'torn.ts',
+      'both.ts',
+      'ready.ts',
+      'img2.png',
+      'img10.png',
+      'new.ts',
+    ])
+  })
+
+  test('as a flat list the files go by their whole paths, as the Git view’s list does', () => {
+    const files = ['src/z.ts', 'a.ts', 'src/auth/b.ts'].map(tracked)
+    expect(stepsOrder(files, true)).toEqual(['a.ts', 'src/auth/b.ts', 'src/z.ts'])
   })
 
   test('‹ and › step to the previous and the next file, wrapping, and say where it stands', () => {

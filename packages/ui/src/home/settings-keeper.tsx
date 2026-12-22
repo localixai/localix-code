@@ -16,18 +16,7 @@ import { capital, keeperTitle, updatedWords } from './keeper.ts'
 /** What the person asked is under way, or what it came to. */
 type Asked = { readonly busy: string } | { readonly said: string } | null
 
-/** Runs `work`, saying `busy` while it runs and its words or its failure after. */
-function useAsk() {
-  const [asked, setAsked] = useState<Asked>(null)
-  const ask = (busy: string, work: () => Promise<string | null>) => {
-    setAsked({ busy })
-    work().then(
-      (said) => setAsked(said === null ? null : { said }),
-      (error: unknown) => setAsked({ said: String(error) }),
-    )
-  }
-  return { asked, ask, busy: asked !== null && 'busy' in asked }
-}
+const busy = (one: Asked): boolean => one !== null && 'busy' in one
 
 /** The last Check for Updates, from Settings or the app menu: under way, or what it came to. */
 let checked: Asked = null
@@ -43,7 +32,7 @@ const followChecked = (heard: () => void) => {
 
 /** Looks for a newer localixd now (Settings' button, the app menu's Check for Updates…). */
 export function checkForUpdates(keeper: Keeper): void {
-  if (checked !== null && 'busy' in checked) return
+  if (busy(checked)) return
   setChecked({ busy: 'Checking for updates…' })
   keeper.update().then(
     (updated) => setChecked({ said: updatedWords(updated) }),
@@ -71,12 +60,18 @@ export function KeptCopyRow(props: { readonly keeper: Keeper; readonly told: Kee
 
 export function KeeperRows(props: { readonly keeper: Keeper; readonly told: KeeperTold }) {
   const { keeper, told } = props
-  const { asked, ask, busy } = useAsk()
+  const [settingUp, setSettingUp] = useState<Asked>(null)
+  const setUp = () => {
+    setSettingUp({ busy: 'Setting Up…' })
+    keeper.install().then(
+      () => setSettingUp(null),
+      (error: unknown) => setSettingUp({ said: String(error) }),
+    )
+  }
   const check = useSyncExternalStore(followChecked, () => checked)
   const found = told.used !== null
-  const checking = check !== null && 'busy' in check
-  const working = busy || checking || told.installing !== null
-  const line = said(asked) ?? said(check) ?? told.failed
+  const working = busy(settingUp) || busy(check) || told.installing !== null
+  const line = said(settingUp) ?? said(check) ?? told.failed
   return (
     <>
       {found ? null : (
@@ -85,11 +80,7 @@ export function KeeperRows(props: { readonly keeper: Keeper; readonly told: Keep
           hint={told.looking ? null : 'Localix Code sets up what runs your agents by itself.'}
           inline
         >
-          <Button
-            look="ink"
-            disabled={working || told.looking}
-            onClick={() => ask('Setting Up…', () => keeper.install().then(() => null))}
-          >
+          <Button look="ink" disabled={working || told.looking} onClick={setUp}>
             Set Up
           </Button>
         </SettingsRow>

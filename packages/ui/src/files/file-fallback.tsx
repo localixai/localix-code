@@ -10,7 +10,8 @@ import { ProgressBar } from '../controls/progress-bar.tsx'
 import { sizeOf } from '../home/machine-section.tsx'
 import { canDownloadFiles, downloadFile, downloadName } from './download-file.ts'
 import type { DownloadItem } from './download-store.ts'
-import { downloadsNow, latestDownloadFor, onDownloads } from './download-store.ts'
+import { downloadsNow, latestDownloadFor, onDownloads, shareOf } from './download-store.ts'
+import { progressWords } from './downloads-menu.tsx'
 import { FileGlyph } from './file-glyph.tsx'
 import type { FilesPort } from './files-port.ts'
 
@@ -21,12 +22,10 @@ function savedMeta(item: DownloadItem): string {
 
 function SavedActions({
   item,
-  downloadable,
   onDownload,
 }: {
   readonly item: DownloadItem
-  readonly downloadable: boolean
-  readonly onDownload: () => void
+  readonly onDownload: (() => void) | undefined
 }) {
   return (
     <div className="lx-file-fallback-actions">
@@ -47,7 +46,7 @@ function SavedActions({
             Show in Finder
           </Button>
         ) : null}
-        {downloadable ? (
+        {onDownload ? (
           <Button look="quiet" small onClick={onDownload}>
             Download Again
           </Button>
@@ -69,12 +68,11 @@ export function FileFallback({
   const items = useSyncExternalStore(onDownloads, downloadsNow, downloadsNow)
   const latest = latestDownloadFor(items, path)
   const name = downloadName(path)
-  const downloadable = canDownloadFiles(files)
   const busy = latest?.phase === 'downloading'
   const saved = latest?.phase === 'done'
-  const share =
-    busy && latest.total !== null && latest.total > 0 ? latest.done / latest.total : null
-  const start = () => void downloadFile(files, path, { silentToast: true })
+  const start = canDownloadFiles(files)
+    ? () => void downloadFile(files, path, { silentToast: true })
+    : undefined
   return (
     <div className="lx-file-fallback">
       <FileGlyph name={name} size={36} />
@@ -82,16 +80,12 @@ export function FileFallback({
       <p className="lx-file-fallback-note">{note}</p>
       {busy ? (
         <div className="lx-file-fallback-progress">
-          <ProgressBar share={share} label={`Downloading ${name}`} />
-          <span className="lx-file-fallback-meta">
-            {share !== null
-              ? `${Math.round(share * 100)}% · ${sizeOf(latest.done)} of ${sizeOf(latest.total ?? 0)}`
-              : 'Downloading…'}
-          </span>
+          <ProgressBar share={shareOf(latest)} label={`Downloading ${name}`} />
+          <span className="lx-file-fallback-meta">{progressWords(latest)}</span>
         </div>
       ) : saved ? (
-        <SavedActions item={latest} downloadable={downloadable} onDownload={start} />
-      ) : downloadable ? (
+        <SavedActions item={latest} onDownload={start} />
+      ) : start ? (
         <div className="lx-file-fallback-actions">
           <Button look="ink" small onClick={start}>
             Download

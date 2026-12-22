@@ -6,6 +6,8 @@
  * the tab beside the session, so the side names the person at once on a reload. Nothing here is a
  * secret.
  */
+import { timeoutSignal } from '@localix-code/transport-relay'
+
 import type { Fetch } from './account-config.ts'
 
 export interface Profile {
@@ -69,10 +71,7 @@ export async function askProfile(
   access: string,
 ): Promise<Profile | null> {
   try {
-    const signal =
-      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(10_000)
-        : undefined
+    const signal = timeoutSignal()
     const answer = await fetcher(`${issuer}/oauth/userinfo`, {
       headers: { authorization: `Bearer ${access}` },
       ...(signal === undefined ? {} : { signal }),

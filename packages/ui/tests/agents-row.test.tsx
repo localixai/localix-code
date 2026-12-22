@@ -155,6 +155,17 @@ test('its own sign-in answered with no word after says so, with the way’s hint
   expect(posted).toContainEqual({ type: 'agent.signin.cancel', id: AGY })
 })
 
+test('while the agent is asked after its own sign-in, only Cancel stands, with no hint yet', async () => {
+  pointer(false)
+  const ended = { id: AGY, method: 'opencode-login', agent: 'asked' as const }
+  const { node, posted } = await drawn(agent({}), { signInEnded: ended })
+  const place = node.querySelector('.lx-agents-ask')
+  expect(place?.textContent).toBe('Checking the sign-in…Cancel')
+  expect(place?.querySelector('[role="status"]')).toBeNull()
+  await act(async () => pressWords(node, 'Cancel'))
+  expect(posted).toContainEqual({ type: 'agent.signin.cancel', id: AGY })
+})
+
 test('an agent not installed says so on the computer, with the line that installs it', async () => {
   pointer(false)
   const missing = agent({

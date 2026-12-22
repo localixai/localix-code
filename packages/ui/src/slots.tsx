@@ -1,6 +1,6 @@
 /**
  * What a host has of its own, as each host has its own look: widgets in the ui's places (the
- * chat's corner, for a host with no title bar) and the frame of the panels (a phone's sheet). A host passes them to `mount`; a place no host
+ * chat's corner, for a host with no title bar). A host passes them to `mount`; a place no host
  * filled draws nothing. What a host does and its commands' keys are data, `HostView`.
  */
 import type { ReactNode } from 'react'
@@ -25,14 +25,6 @@ export interface HostPlaces {
   readonly page: (page: AppPage) => void
 }
 
-/** A panel over the screen (the chats, usage, agents), for a host that frames it itself. */
-export interface HostPanel {
-  readonly open: boolean
-  readonly title: string
-  readonly close: () => void
-  readonly body: ReactNode
-}
-
 export interface Slots {
   /**
    * Which of Localix Code's places this page is, where it shows the welcome (the editor, Chrome):
@@ -48,13 +40,8 @@ export interface Slots {
   /** The chat's top corner, over every screen: a host with no title bar of its own puts its
    *  actions there (New Chat, History); one that has one (the editor's view) gives nothing. */
   readonly corner?: ReactNode
-  /**
-   * The frame the panels are drawn in, for a host with its own (the phone's sheet from the
-   * bottom); without it the ui draws them over the screen with a back button.
-   */
-  readonly panel?: (panel: HostPanel) => ReactNode
   /** The host's own places for the chats and the app's pages: given, no panel opens over the
-   *  screen, each goes there (`HostPlaces`). Takes the place of `panel`. */
+   *  screen, each goes there (`HostPlaces`). */
   readonly places?: HostPlaces
   /** The chat is a pane of a bigger window (the web's workspace): the model picker rises over the
    *  composer, the chat's own width, rather than a drawer over the whole window. */
@@ -71,13 +58,6 @@ export interface Slots {
    */
   readonly useLayer?: (open: boolean, close: () => void) => void
   /**
-   * Where a host puts a dialog of the ui, in place of the ui's own layer over the page: a host
-   * whose sheets are layers of their own (the phone's, which keep focus and the pointer inside
-   * them) gives a layer of the same kind, so the sheets under it step aside while it is up and
-   * its field takes the keys. `close` is the dialog's Cancel.
-   */
-  readonly frameDialog?: (card: ReactNode, close: () => void) => ReactNode
-  /**
    * What a new chat shows in place of "Starting localixd" when the host has no daemon to start:
    * the phone, opened with no server yet, says so and offers to add one. None elsewhere.
    */
@@ -87,8 +67,8 @@ export interface Slots {
   readonly openProject?: (path: string) => void
   /**
    * The localixd the host's app keeps for the person (a computer's app: found, installed,
-   * updated by its shell): the status bar's item and Settings' localixd show it. None where the
-   * host keeps none (a browser, a phone).
+   * updated by its shell): the Event Center and Settings' localixd show it. None where the host
+   * keeps none (a browser, a phone).
    */
   readonly keeper?: Keeper
   /** What an app adds to Settings of its own (a phone's: the hand's touches, its updates,

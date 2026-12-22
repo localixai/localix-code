@@ -6,8 +6,9 @@
 import { webCrypto as engine } from '../../src/browser/webcrypto.ts'
 import type { SigningKey } from '../../src/crypto/port.ts'
 import { concat, unhex } from '../../src/protocol/bytes.ts'
+import { deviceId } from '../../src/protocol/identity.ts'
 import type { Body, DeviceRecord, Entry } from '../../src/trust/entry.ts'
-import { keyId, parseEntry, recordPopMessage, unsignedBytes } from '../../src/trust/entry.ts'
+import { parseEntry, recordPopMessage, unsignedBytes } from '../../src/trust/entry.ts'
 import type { Log } from '../../src/trust/log.ts'
 import { seed, seededAgreementKey, seededSigningKey } from './seeded.ts'
 
@@ -30,7 +31,7 @@ export async function device(
   const noise = (await seededAgreementKey(seed(noiseSeed))).public
   const fields = { sign: key.public, noise, name, platform: 'linux' }
   const pop = await engine.sign(key, recordPopMessage(unhex(log) ?? new Uint8Array(), fields))
-  return { key, id: await keyId(engine, key.public), record: { ...fields, pop } }
+  return { key, id: await deviceId(engine, key.public), record: { ...fields, pop } }
 }
 
 export interface Fields {

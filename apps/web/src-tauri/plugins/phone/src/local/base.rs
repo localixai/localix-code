@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use super::guest;
 use super::pins::{self, Pins};
 use super::plan::{PREPARE, Step};
-use super::servers::{remove_tree, size_of};
+use super::servers::remove_tree;
 
 /// What a prepared system must hold to be copied: a step's mark can say done over a folder a
 /// person's cleaner emptied.
@@ -186,15 +186,11 @@ pub fn shelf_of(files: &Path) -> PathBuf {
     files.join("b")
 }
 
-/// The bytes the prepared systems kept on this phone take (kept after the last server is removed).
-pub fn kept_size(files: &Path) -> u64 {
-    size_of(&shelf_of(files))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::local::scratch::Scratch;
+    use crate::local::servers::size_of;
 
     #[test]
     fn the_key_follows_every_part_it_holds() {
@@ -276,12 +272,12 @@ mod tests {
         fill(&old)?;
         let new = Base::new(scratch.path());
         fill(&new)?;
-        assert!(kept_size(scratch.path()) >= 16);
+        assert!(size_of(&shelf_of(scratch.path())) >= 16);
         new.remove_others()?;
         assert!(!old.dir().exists());
         assert!(new.root().join("bin/bash").exists());
         new.remove()?;
-        assert_eq!(kept_size(scratch.path()), 0);
+        assert_eq!(size_of(&shelf_of(scratch.path())), 0);
         Ok(())
     }
 }

@@ -9,12 +9,7 @@
 import type { AppUpdates, AppUpdateState } from '@localix-code/ui'
 
 import { UPDATE_EVENT, updateStateOf } from './app-update-wire.ts'
-
-/** The shell's commands and events for updates; a fake in a test. */
-export interface UpdatesShell {
-  readonly invoke: (command: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>
-  readonly listen: (event: string, heard: (payload: unknown) => void) => Promise<() => void>
-}
+import type { ShellCalls } from './platform/port.ts'
 
 export interface ShellUpdates extends AppUpdates {
   /** Hears the shell's changes, then reads where updates stand. */
@@ -23,7 +18,7 @@ export interface ShellUpdates extends AppUpdates {
   readonly dispose: () => void
 }
 
-export function shellUpdates(shell: UpdatesShell): ShellUpdates {
+export function shellUpdates(shell: ShellCalls): ShellUpdates {
   let state: AppUpdateState | null = null
   let unlisten: (() => void) | null = null
   let disposed = false

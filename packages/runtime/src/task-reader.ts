@@ -18,16 +18,16 @@ import type { Shown } from './workspace.ts'
 
 const RESOURCE_PROBLEMS = ['missing', 'forbidden', 'unavailable', 'branch_mismatch'] as const
 /** Why a link could not be read: gone, not this device's, not readable now, another branch out. */
-export type ResourceProblem = (typeof RESOURCE_PROBLEMS)[number]
+type ResourceProblem = (typeof RESOURCE_PROBLEMS)[number]
 
-export type TaskRead<T> =
+type TaskRead<T> =
   | { readonly at: 'read'; readonly value: T }
   | { readonly at: 'failed'; readonly problem: ResourceProblem; readonly current?: string | null }
   /** Its epoch passed while it was read: the page shows another thing now. */
   | { readonly at: 'stale' }
 
 /** A branch's changes: the branch, and each changed file's diff (the first `MOST`). */
-export interface BranchChanges {
+interface BranchChanges {
   readonly branch: string
   readonly files: readonly DiffFile[]
   /** How many changed files there are in all, when more than were read. */

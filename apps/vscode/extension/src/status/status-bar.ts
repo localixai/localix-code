@@ -8,13 +8,13 @@
  */
 import type { HarnessId, ViewState } from '@localix-code/contracts'
 import type { Held, StatusView } from '@localix-code/core'
+import type { Level } from '@localix-code/view'
 import * as vscode from 'vscode'
 
-import type { Tone } from './status-text.ts'
 import { statusText } from './status-text.ts'
 import { chatLine, usageMarkdown } from './usage-text.ts'
 
-const COLORS: Readonly<Record<Tone, vscode.ThemeColor | undefined>> = {
+const COLORS: Readonly<Record<Level, vscode.ThemeColor | undefined>> = {
   normal: undefined,
   warning: new vscode.ThemeColor('editorWarning.foreground'),
   error: new vscode.ThemeColor('errorForeground'),
@@ -41,7 +41,7 @@ export function createStatusBar(
   clientVersion: string,
 ): {
   readonly item: vscode.StatusBarItem
-  readonly show: (status: StatusView, held?: Held) => void
+  readonly show: (status: StatusView, held: Held) => void
 } {
   const item = vscode.window.createStatusBarItem(
     'localix.status',
@@ -50,7 +50,7 @@ export function createStatusBar(
   )
   item.name = 'Localix Code'
   item.command = focusCommand
-  const show = (status: StatusView, held?: Held): void => {
+  const show = (status: StatusView, held: Held): void => {
     const view = state()
     const names = (harness: HarnessId): string =>
       view.connection.harnesses.find((entry) => entry.id === harness)?.name ?? harness

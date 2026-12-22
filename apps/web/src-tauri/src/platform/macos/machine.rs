@@ -2,7 +2,9 @@
 //! Mac's localixd the way the desktop app does, through the shared `serve`'s Unix socket as the
 //! `local` device, with the shell carrying the bytes. No token, no TCP port, nothing kept in the
 //! page. One JSON-RPC message is one call one way (`machine_send`) and one message on the page's
-//! channel the other (`{"text"}`, and `{"end"}` with why once the connection is gone). A `serve`
+//! channel the other (`{"text"}`, and `{"end"}` with why once the connection is gone). A connection
+//! has two threads: one reads, one writes what is queued for it, so messages go in the order the
+//! page sent them and a daemon that stops reading holds up neither the window nor a close. A `serve`
 //! not running is started by the copy the keeper chooses, installed first when there is none
 //! (`find.rs`); each connection is a moment to look for a newer release, at most hourly. The app
 //! does the same once as it opens (`begin`), whoever is signed in and before any window asks: the
@@ -15,7 +17,8 @@ use std::collections::HashMap;
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 
 use serde_json::{Value, json};
 use tauri::ipc::Channel;
@@ -25,13 +28,28 @@ use find::Unreached;
 pub(crate) use find::login_path;
 use ws::{ConnectError, Heard, Writer};
 
-use super::keeper::Keeper;
+use super::keeper::{Keeper, held};
 
-type SharedWriter = Arc<Mutex<Writer>>;
+/// What is said to the daemon on a connection, in the order it is queued.
+enum Say {
+    Text(String),
+    Pong(Vec<u8>),
+}
+
+/// A connection's socket, as its two threads and a close share it.
+struct Wire {
+    /// The write half, held through a write: by the writing thread, and by a close of a free one.
+    writer: Mutex<Writer>,
+    /// The same socket, shut without waiting for the write half.
+    raw: UnixStream,
+    /// Why a write failed: the words the page's end carries then.
+    failed: OnceLock<String>,
+}
+
 struct OpenLine {
     owner: String,
-    writer: SharedWriter,
-    raw: UnixStream,
+    say: Sender<Say>,
+    wire: Arc<Wire>,
 }
 type OpenLines = Arc<Mutex<HashMap<u32, OpenLine>>>;
 
@@ -61,27 +79,21 @@ fn target(machine: Option<&str>) -> Result<String, String> {
     }
 }
 
-/// This Mac's `serve` made to run as the app opens, on a thread of its own: its copy installed
-/// when there is none, with nobody signed in and no window asking yet. A start that does not go
-/// is said by the first connection, which tries it again (`connected`).
+/// This Mac's `serve` made to run as the app opens, where none listens yet, on a thread of its own:
+/// its copy installed when there is none, with nobody signed in and no window asking yet. A start
+/// that does not go is said by the first connection, which tries it again (`connected`).
 pub(crate) fn begin(keeper: &Arc<Keeper>) {
     let keeper = Arc::clone(keeper);
     let begun = std::thread::Builder::new()
         .name("localixd-start".into())
         .spawn(move || {
-            let listens = find::socket().is_some_and(|socket| UnixStream::connect(socket).is_ok());
-            if let Err(why) = running(listens, || find::start(&keeper)) {
+            if let Err(why) = find::start(&keeper) {
                 eprintln!("localixd: {}", why.said());
             }
         });
     if let Err(why) = begun {
         eprintln!("localixd: not started as the app opened (no thread: {why})");
     }
-}
-
-/// `serve` running: left alone where it `listens` already, else started.
-fn running(listens: bool, start: impl FnOnce() -> Result<(), Unreached>) -> Result<(), Unreached> {
-    if listens { Ok(()) } else { start() }
 }
 
 /// The socket's WebSocket at `target`, with `serve` started first only when no daemon listens.
@@ -100,37 +112,68 @@ fn connected(keeper: &Keeper, target: &str) -> Result<(ws::Reader, Writer, UnixS
     })
 }
 
-/// Closes and removes every daemon connection owned by window `label`.
-pub(super) fn forget(app: &AppHandle, label: &str) {
-    let lines = app.state::<Lines>();
-    let dropped: Vec<OpenLine> = {
-        let mut open = lines.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let ids: Vec<u32> = open
-            .iter()
-            .filter_map(|(&id, line)| (line.owner == label).then_some(id))
-            .collect();
-        ids.into_iter().filter_map(|id| open.remove(&id)).collect()
-    };
-    for line in dropped {
-        let _ = line.raw.shutdown(Shutdown::Both);
+impl Wire {
+    fn new(writer: Writer, raw: UnixStream) -> Arc<Self> {
+        Arc::new(Self {
+            writer: Mutex::new(writer),
+            raw,
+            failed: OnceLock::new(),
+        })
+    }
+
+    /// Writes what is queued, one after another, until nobody can queue more or a write fails.
+    /// A failed write shuts the socket, and its reader says the end with the failure's words.
+    fn write(&self, queue: &Receiver<Say>) {
+        for say in queue {
+            let mut writer = held(&self.writer);
+            let written = match say {
+                Say::Text(text) => writer.text(&text).map_err(|why| why.to_string()),
+                Say::Pong(payload) => writer
+                    .pong(&payload)
+                    .map_err(|_| "localixd closed the connection".to_owned()),
+            };
+            if let Err(words) = written {
+                let _ = self.failed.set(words);
+                self.shut();
+                return;
+            }
+        }
+    }
+
+    /// Ends the connection at once, a write under way with it.
+    fn shut(&self) {
+        let _ = self.raw.shutdown(Shutdown::Both);
+    }
+
+    /// Ends the connection with a normal closure, or at once when a write is under way: it may
+    /// be stalled.
+    fn close(&self) {
+        match self.writer.try_lock() {
+            Ok(mut writer) => writer.close(),
+            Err(TryLockError::Poisoned(_) | TryLockError::WouldBlock) => self.shut(),
+        }
     }
 }
 
-/// Hands each message the daemon sends to `page`, answers its pings, removes `id` from `open`
-/// when the socket closes so dead descriptors are never leaked, and says the end.
-fn read(
-    reader: ws::Reader,
-    writer: &SharedWriter,
-    open: &OpenLines,
-    id: u32,
-    page: &Channel<Value>,
-) {
-    read_loop(reader, writer, open, id, |value| page.send(value).is_ok());
+/// Closes and removes every daemon connection owned by window `label`.
+pub(super) fn forget(app: &AppHandle, label: &str) {
+    let lines = app.state::<Lines>();
+    let dropped: Vec<OpenLine> = held(&lines.open)
+        .extract_if(|_, line| line.owner == label)
+        .map(|(_, line)| line)
+        .collect();
+    for line in dropped {
+        line.wire.shut();
+    }
 }
 
-fn read_loop(
+/// Hands each message the daemon sends to `deliver`, queues an answer to its pings, and once the
+/// socket is gone says the end, one for the reading and the writing alike, then removes `id` from
+/// `open` so dead descriptors are never leaked. The end comes first: a message sent in between is
+/// queued to nobody, not refused with words of its own.
+fn read(
     mut reader: ws::Reader,
-    writer: &SharedWriter,
+    (say, wire): (&Sender<Say>, &Wire),
     open: &OpenLines,
     id: u32,
     mut deliver: impl FnMut(Value) -> bool,
@@ -142,19 +185,59 @@ fn read_loop(
                     break (true, "the page channel closed".to_owned());
                 }
             }
-            Heard::Ping(payload) => {
-                let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
-                if writer.pong(&payload).is_err() {
-                    break (false, "localixd closed the connection".to_owned());
-                }
-            }
+            // Nobody writes any more once a write failed: the socket is shut, and its end is next.
+            Heard::Ping(payload) => drop(say.send(Say::Pong(payload))),
             Heard::Closed { clean, words } => break (clean, words),
         }
     };
-    open.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .remove(&id);
+    let (clean, words) = match wire.failed.get() {
+        Some(failed) => (false, failed.clone()),
+        None => (clean, words),
+    };
     let _ = deliver(json!({ "end": { "clean": clean, "words": words } }));
+    held(open).remove(&id);
+}
+
+/// Queues `text` on connection `id`. Its failure to be written is the connection's end, said once
+/// by the reader; only a connection not open is refused here.
+fn send(open: &OpenLines, id: u32, text: String) -> Result<(), String> {
+    let open = held(open);
+    let line = open
+        .get(&id)
+        .ok_or("the connection to localixd is closed")?;
+    let _ = line.say.send(Say::Text(text));
+    Ok(())
+}
+
+/// Keeps the connection `reader` and `wire` are of as `owner`'s number `id`, with a thread that
+/// writes and one that reads, each message handed to `deliver`.
+fn hold(
+    open: &OpenLines,
+    (id, owner): (u32, String),
+    (reader, wire): (ws::Reader, Arc<Wire>),
+    deliver: impl FnMut(Value) -> bool + Send + 'static,
+) -> std::io::Result<()> {
+    let (say, queue) = mpsc::channel();
+    held(open).insert(
+        id,
+        OpenLine {
+            owner,
+            say: say.clone(),
+            wire: Arc::clone(&wire),
+        },
+    );
+    let writing = Arc::clone(&wire);
+    let lines = Arc::clone(open);
+    let named = |what: &str| std::thread::Builder::new().name(format!("this-machine-{id}-{what}"));
+    let begun = named("out")
+        .spawn(move || writing.write(&queue))
+        .and_then(|_| named("in").spawn(move || read(reader, (&say, &wire), &lines, id, deliver)));
+    if begun.is_err()
+        && let Some(line) = held(open).remove(&id)
+    {
+        line.wire.shut();
+    }
+    begun.map(drop)
 }
 
 /// Opens a connection to this Mac's localixd, or through it to `machine`, another machine of the
@@ -183,73 +266,27 @@ pub(crate) async fn machine_open(
     }
     // A connection is a moment to bring the kept copy up to date; the next `serve` starts it.
     keeper.update_soon();
-    let writer = Arc::new(Mutex::new(writer));
     let id = lines.next.fetch_add(1, Ordering::Relaxed);
-    let open = Arc::clone(&lines.open);
-    open.lock().unwrap_or_else(PoisonError::into_inner).insert(
-        id,
-        OpenLine {
-            owner,
-            writer: Arc::clone(&writer),
-            raw,
-        },
-    );
-    if let Err(why) = std::thread::Builder::new()
-        .name(format!("this-machine-{id}"))
-        .spawn(move || read(reader, &writer, &open, id, &page))
-    {
-        if let Some(line) = lines
-            .open
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&id)
-        {
-            let _ = line.raw.shutdown(Shutdown::Both);
-        }
-        return Err(why.to_string());
-    }
+    let deliver = move |value| page.send(value).is_ok();
+    let line = (reader, Wire::new(writer, raw));
+    hold(&lines.open, (id, owner), line, deliver).map_err(|why| why.to_string())?;
     Ok(id)
 }
 
-/// Sends one message's text on connection `id`, off the AppKit main thread.
+/// Sends one message's text on connection `id`. A plain command, run on the window's thread as it
+/// comes, so two messages keep their order; it only queues, so a stalled write never holds the
+/// window up.
 #[tauri::command]
-pub(crate) async fn machine_send(
-    lines: State<'_, Lines>,
-    id: u32,
-    text: String,
-) -> Result<(), String> {
-    let writer = lines
-        .open
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&id)
-        .map(|line| Arc::clone(&line.writer));
-    let writer = writer.ok_or("the connection to localixd is closed")?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
-        writer.text(&text).map_err(|why| why.to_string())
-    })
-    .await
-    .map_err(|why| why.to_string())?
+pub(crate) fn machine_send(lines: State<'_, Lines>, id: u32, text: String) -> Result<(), String> {
+    send(&lines.open, id, text)
 }
 
-/// Ends connection `id` without blocking on any stalled write or the AppKit main thread.
+/// Ends connection `id` without waiting on a stalled write, off the AppKit main thread.
 #[tauri::command]
 pub(crate) async fn machine_close(lines: State<'_, Lines>, id: u32) -> Result<(), String> {
-    let removed = lines
-        .open
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .remove(&id);
+    let removed = held(&lines.open).remove(&id);
     if let Some(line) = removed {
-        let _ = tauri::async_runtime::spawn_blocking(move || {
-            if let Ok(mut writer) = line.writer.try_lock() {
-                writer.close();
-            } else {
-                let _ = line.raw.shutdown(Shutdown::Both);
-            }
-        })
-        .await;
+        let _ = tauri::async_runtime::spawn_blocking(move || line.wire.close()).await;
     }
     Ok(())
 }
@@ -262,33 +299,39 @@ pub(crate) fn machine_home() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-    use std::collections::HashMap;
+    use std::io::Read as _;
     use std::os::unix::net::UnixStream;
-    use std::sync::{Arc, Mutex};
+    use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+    use std::time::{Duration, Instant};
 
-    use super::{OpenLine, OpenLines, Unreached, read_loop, running, target, ws};
+    use serde_json::{Value, json};
 
-    #[test]
-    fn a_serve_that_listens_is_left_alone_and_one_that_does_not_is_started() {
-        let started = Cell::new(0);
-        let start = || {
-            started.set(started.get() + 1);
-            Ok(())
-        };
-        assert!(running(true, start).is_ok());
-        assert_eq!(started.get(), 0, "a running serve is not started again");
-        assert!(running(false, start).is_ok());
-        assert_eq!(started.get(), 1);
+    use super::{OpenLines, Shutdown, Wire, held, hold, send, target, ws};
+
+    /// Longer than any step here takes, far under a write's own timeout.
+    const SOON: Duration = Duration::from_secs(5);
+
+    /// Connection 7 held over a socket pair: its lines, the daemon's end, and what the page hears.
+    fn line() -> std::io::Result<(OpenLines, UnixStream, Receiver<Value>)> {
+        let (client, daemon) = UnixStream::pair()?;
+        let (reader, writer, raw) = ws::over_stream(client)?;
+        let open = OpenLines::default();
+        let (page, heard) = channel();
+        let line = (reader, Wire::new(writer, raw));
+        hold(&open, (7, "main".to_owned()), line, move |value| {
+            page.send(value).is_ok()
+        })?;
+        Ok((open, daemon, heard))
     }
 
-    #[test]
-    fn a_start_that_does_not_go_says_why() {
-        let failed = running(false, || Err(Unreached::NotStarted("no".into())));
-        assert_eq!(
-            failed.map_err(|why| why.said()),
-            Err("localixd did not start: no".to_owned())
-        );
+    /// The end as the page hears it, then that nothing more comes and the line is let go.
+    fn only_end(open: &OpenLines, heard: &Receiver<Value>) -> Result<Value, String> {
+        let end = heard.recv_timeout(SOON).map_err(|why| why.to_string())?;
+        let more = heard.recv_timeout(SOON);
+        assert_eq!(more, Err(RecvTimeoutError::Disconnected), "one end alone");
+        let lines = held(open);
+        assert!(lines.is_empty(), "a dead line is not kept");
+        Ok(end)
     }
 
     #[test]
@@ -312,34 +355,72 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_socket_is_removed_from_open_lines() -> std::io::Result<()> {
-        let (client, server) = UnixStream::pair()?;
-        let (reader, writer, raw) = ws::over_stream(client)?;
-        let writer = Arc::new(Mutex::new(writer));
-        let open: OpenLines = Arc::new(Mutex::new(HashMap::from([(
-            7,
-            OpenLine {
-                owner: "main".to_owned(),
-                writer: Arc::clone(&writer),
-                raw,
-            },
-        )])));
-        drop(server);
+    fn messages_reach_the_daemon_in_the_order_they_were_sent() -> std::io::Result<()> {
+        let (open, daemon, _heard) = line()?;
+        for n in 0..2000 {
+            assert_eq!(send(&open, 7, n.to_string()), Ok(()));
+        }
+        let (mut daemon, _, _) = ws::over_stream(daemon)?;
+        for n in 0..2000 {
+            assert_eq!(daemon.next(), ws::Heard::Text(n.to_string()));
+        }
+        Ok(())
+    }
 
-        let mut sent = Vec::new();
-        read_loop(reader, &writer, &open, 7, |value| {
-            sent.push(value);
-            true
-        });
+    #[test]
+    fn a_ping_is_answered_after_what_was_queued_before_it() -> std::io::Result<()> {
+        let (open, mut daemon, _heard) = line()?;
+        assert_eq!(send(&open, 7, "first".to_owned()), Ok(()));
+        std::io::Write::write_all(&mut daemon, &ws::frame(0x9, b"hi", [0; 4]))?;
+        let mut first = [0; 2 + 4 + 5];
+        daemon.read_exact(&mut first)?;
+        assert_eq!(first[0], 0x81, "the text");
+        let mut pong = [0; 2 + 4 + 2];
+        daemon.read_exact(&mut pong)?;
+        assert_eq!(pong[0], 0x8a, "then the pong");
+        Ok(())
+    }
 
-        assert!(
-            open.lock()
-                .unwrap_or_else(super::PoisonError::into_inner)
-                .is_empty()
+    #[test]
+    fn a_close_during_a_stalled_write_returns_at_once() -> Result<(), String> {
+        let (open, mut daemon, heard) = line().map_err(|why| why.to_string())?;
+        // More than a socket holds, to a daemon that reads one byte: the write is under way.
+        send(&open, 7, "x".repeat(8 << 20))?;
+        daemon.read_exact(&mut [0]).map_err(|why| why.to_string())?;
+        let asked = Instant::now();
+        send(&open, 7, "queued behind it".to_owned())?;
+        let open_line = held(&open).remove(&7);
+        open_line.ok_or("the line is not open")?.wire.close();
+        assert!(asked.elapsed() < Duration::from_secs(1), "it waited");
+        only_end(&open, &heard)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_write_is_one_end_with_its_own_words() -> Result<(), String> {
+        let (open, _daemon, heard) = line().map_err(|why| why.to_string())?;
+        // Nothing can be written, while the daemon is there and says nothing.
+        let shut = held(&open)
+            .get(&7)
+            .map(|line| line.wire.raw.shutdown(Shutdown::Write).is_ok());
+        assert_eq!(shut, Some(true));
+        for _ in 0..3 {
+            let _ = send(&open, 7, "lost".to_owned());
+        }
+        let broken = std::io::Error::from_raw_os_error(32).to_string();
+        assert_eq!(
+            only_end(&open, &heard)?,
+            json!({ "end": { "clean": false, "words": broken } })
         );
-        assert_eq!(sent.len(), 1);
-        assert!(sent[0].get("end").is_some());
-        assert_eq!(sent[0]["end"]["clean"], false);
+        assert!(send(&open, 7, "later".to_owned()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_closed_socket_is_removed_from_open_lines() -> Result<(), String> {
+        let (open, daemon, heard) = line().map_err(|why| why.to_string())?;
+        drop(daemon);
+        assert_eq!(only_end(&open, &heard)?["end"]["clean"], false);
         Ok(())
     }
 }

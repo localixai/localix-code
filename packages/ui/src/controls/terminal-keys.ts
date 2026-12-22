@@ -17,19 +17,9 @@ const KEPT = new Set(['KeyC', 'KeyV'])
 /** Printable single-byte ASCII: grapheme count equals `.length` with no Segmenter cost. */
 const PLAIN_ASCII = /^[\x20-\x7e]*$/
 
-/** Whether `event` is a copy chord: ⌘C on a Mac, or Ctrl+Shift+C on any platform. */
-export function isCopyChord(event: Chord, mac: boolean): boolean {
-  if (event.code !== 'KeyC' || event.alt) return false
-  if (mac && event.meta && !event.ctrl && !event.shift) return true
-  return event.ctrl && event.shift && !event.meta
-}
-
-/** Whether `event` is a paste chord: ⌘V on a Mac, or Ctrl+Shift+V on any platform. */
-export function isPasteChord(event: Chord, mac: boolean): boolean {
-  if (event.code !== 'KeyV' || event.alt) return false
-  if (mac && event.meta && !event.ctrl && !event.shift) return true
-  return event.ctrl && event.shift && !event.meta
-}
+/** Whether `chord` is Ctrl+Shift+`code`: copy and paste where Ctrl alone is the program's. */
+const ctrlShift = (chord: Chord, code: string): boolean =>
+  chord.code === code && chord.ctrl && chord.shift && !chord.alt && !chord.meta
 
 /** Reads `event` into a plain `Chord` shape. */
 const chordOfEvent = (event: KeyboardEvent): Chord => ({
@@ -75,14 +65,14 @@ export function handleClipboardShortcut(
     return true
   }
   const ctrlCopy = isSelectionCtrlC(chord, mac, hands.selected)
-  if ((isCopyChord(chord, mac) && chord.ctrl) || ctrlCopy) {
+  if (ctrlShift(chord, 'KeyC') || ctrlCopy) {
     if (hands.copy() !== null) {
       event.preventDefault()
       if (ctrlCopy) window.getSelection()?.removeAllRanges()
     }
     return true
   }
-  if (isPasteChord(chord, mac) && chord.ctrl && hands.paste !== null) {
+  if (ctrlShift(chord, 'KeyV') && hands.paste !== null) {
     event.preventDefault()
     hands.paste()
     return true
@@ -224,8 +214,7 @@ function macLineKey(event: KeyboardEvent, mac: boolean): TerminalKey | null {
 }
 
 const isKeptClipboard = (event: KeyboardEvent): boolean =>
-  KEPT.has(event.code) &&
-  (event.metaKey || (event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey))
+  KEPT.has(event.code) && (event.metaKey || ctrlShift(chordOfEvent(event), event.code))
 
 /** The key an event is, or null for one the terminal is not sent. */
 export function keyOf(event: KeyboardEvent): TerminalKey | null {

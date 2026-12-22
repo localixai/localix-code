@@ -61,17 +61,17 @@ pub fn kept(download: &Download, cache: &Path) -> io::Result<Option<PathBuf>> {
 }
 
 /// Fetches `download` into `cache` unless it is there, telling `seen` the bytes held and the
-/// whole after each read.
+/// whole after each read; an error it gives ends the download, taken up again from there.
 #[cfg(target_os = "android")]
 pub fn fetch(
     download: &Download,
     cache: &Path,
-    seen: &mut dyn FnMut(u64, u64),
+    seen: &mut dyn FnMut(u64, u64) -> io::Result<()>,
 ) -> io::Result<PathBuf> {
     use std::io::Write;
 
     if let Some(kept) = kept(download, cache)? {
-        seen(download.size, download.size);
+        seen(download.size, download.size)?;
         return Ok(kept);
     }
     fs::create_dir_all(cache)?;
@@ -118,7 +118,7 @@ pub fn fetch(
             ));
         }
         file.write_all(&buf[..n])?;
-        seen(have, whole);
+        seen(have, whole)?;
     }
     file.sync_all()?;
     drop(file);

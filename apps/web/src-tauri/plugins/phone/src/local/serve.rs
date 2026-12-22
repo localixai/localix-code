@@ -25,13 +25,36 @@ const LOG_LIMIT: u64 = 2 * 1024 * 1024;
 /// How long a stopped server has to end before its group is killed.
 const GRACE: Duration = Duration::from_secs(5);
 
-/// Active serve process groups, notified as soon as `child.wait()` reaps them so a pending `stop`
+/// Whether a process group was reaped, and the word of it.
+type Reaped = Arc<(Mutex<bool>, Condvar)>;
+
+/// Active process groups, notified as soon as `child.wait()` reaps them so a pending `stop`
 /// cancels its `SIGKILL` escalation instead of signaling a recycled PID.
-type AliveMap = HashMap<u32, Arc<(Mutex<bool>, Condvar)>>;
+type AliveMap = HashMap<u32, Reaped>;
 
 fn alive() -> &'static Mutex<AliveMap> {
     static ALIVE: OnceLock<Mutex<AliveMap>> = OnceLock::new();
     ALIVE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// A program of process group `pid` runs: [`stop`] reaches it until it is [`reaped`].
+fn watched(pid: u32) -> Reaped {
+    let done = Reaped::default();
+    alive()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(pid, Arc::clone(&done));
+    done
+}
+
+/// The program was waited for: its number may be another's from now on.
+fn reaped(pid: u32, done: &Reaped) {
+    alive()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&pid);
+    *done.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+    done.1.notify_all();
 }
 
 fn spawned(command: &proot::Command, stdin: Stdio) -> io::Result<Child> {
@@ -78,9 +101,16 @@ impl Ran {
     }
 }
 
-/// Runs `command` to its end, telling `line` each line it writes.
-pub fn run(command: &proot::Command, line: &mut dyn FnMut(&str)) -> io::Result<Ran> {
+/// Runs `command` to its end, telling `begun` its process group (which [`stop`] ends) and `line`
+/// each line it writes.
+pub fn run(
+    command: &proot::Command,
+    begun: &mut dyn FnMut(u32),
+    line: &mut dyn FnMut(&str),
+) -> io::Result<Ran> {
     let mut child = spawned(command, Stdio::null())?;
+    let done = watched(child.id());
+    begun(child.id());
     let (tx, rx) = mpsc::channel();
     if let Some(out) = child.stdout.take() {
         pump(out, tx.clone());
@@ -96,9 +126,10 @@ pub fn run(command: &proot::Command, line: &mut dyn FnMut(&str)) -> io::Result<R
             said.pop_front();
         }
     }
-    let status = child.wait()?;
+    let status = child.wait();
+    reaped(child.id(), &done);
     Ok(Ran {
-        status,
+        status: status?,
         said: said.into(),
     })
 }
@@ -122,11 +153,7 @@ pub fn serve(
     let mut file = fs::File::create(log)?;
     let mut child = spawned(command, Stdio::null())?;
     let pid = child.id();
-    let done = Arc::new((Mutex::new(false), Condvar::new()));
-    alive()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(pid, Arc::clone(&done));
+    let done = watched(pid);
     let (ready, said) = mpsc::channel();
     let tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
     let stderr = child.stderr.take();
@@ -160,15 +187,7 @@ pub fn serve(
     });
     thread::spawn(move || {
         drop(child.wait());
-        alive()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&pid);
-        {
-            let mut exited = done.0.lock().unwrap_or_else(PoisonError::into_inner);
-            *exited = true;
-            done.1.notify_all();
-        }
+        reaped(pid, &done);
         drop(reader.join());
         let last = tail
             .lock()

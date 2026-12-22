@@ -1,8 +1,8 @@
 /**
  * The menus of where the person stands, for the head's crumbs (a machine's step, a project's
  * step, `crumbs.tsx`): a machine's menu is the account's machines with Manage, Add and Machines;
- * a project's is Open Folder…, the machine's projects and Close Project. The phone drawer's
- * Projects page (`places-page.tsx`) lists the same projects (`projectRows`).
+ * a project's is Open Folder…, the machine's projects and Close Project. The phone's sheet of
+ * where the person works (`where-projects.tsx`) lists the same projects (`projectRows`).
  */
 import type { ProjectRow } from '@localix-code/contracts'
 
@@ -18,29 +18,37 @@ const OPEN_FOLDER = '\u0000open'
 
 export const baseName = (path: string): string => path.split('/').filter(Boolean).at(-1) ?? path
 
-/** The machines' entries, under `group` where the menu holds more than the machines. */
+/** A computer's detail only when it adds information beyond the computer's own name. */
+export function distinctDetail(name: string, detail: string): string | undefined {
+  const trimmed = detail.trim()
+  if (trimmed === '' || trimmed.toLowerCase() === name.trim().toLowerCase()) return undefined
+  return trimmed
+}
+
+/** The machines' entries, then under a line what is done with them. */
 export function machineEntries(
   props: CrumbsProps,
   machines: (() => void) | undefined,
-  group = '',
 ): ListEntry[] {
-  return [
-    ...props.servers.map((each) => ({
-      id: each.id,
-      label: each.name,
-      detail: each.detail,
-      checked: each.id === props.server,
-      ...(group === '' ? {} : { group }),
-    })),
+  const commands: ListEntry[] = [
     ...(props.manageServer
-      ? [{ id: MANAGE_ONE, label: 'Manage Computer…', lead: <Icon name="gear" />, group }]
+      ? [{ id: MANAGE_ONE, label: 'Manage Computer…', lead: <Icon name="gear" /> }]
       : []),
-    ...(props.addServer
-      ? [{ id: ADD, label: 'Add Computer…', lead: <Icon name="plus" />, group }]
-      : []),
-    ...(machines
-      ? [{ id: MANAGE, label: 'Computers…', lead: <Icon name="computer" />, group }]
-      : []),
+    ...(props.addServer ? [{ id: ADD, label: 'Add Computer…', lead: <Icon name="plus" /> }] : []),
+    ...(machines ? [{ id: MANAGE, label: 'Computers…', lead: <Icon name="computer" /> }] : []),
+  ]
+  return [
+    ...props.servers.map((each) => {
+      const detail = distinctDetail(each.name, each.detail)
+      return {
+        id: each.id,
+        label: each.name,
+        lead: <Icon name="computer" />,
+        checked: each.id === props.server,
+        ...(detail === undefined ? {} : { detail }),
+      }
+    }),
+    ...commands.map((entry, index) => (index === 0 ? { ...entry, divided: true } : entry)),
   ]
 }
 
@@ -78,14 +86,13 @@ export interface ProjectMenu {
 }
 
 /** The projects' entries: Open Folder… first, then the projects, each its folder, then Close. */
-export function projectEntries(menu: ProjectMenu, group = ''): ListEntry[] {
+export function projectEntries(menu: ProjectMenu): ListEntry[] {
   const { folder, projects, openFolder } = menu
   const none = folder === ''
   const rows = projectRows(folder, projects)
-  const grouped = group === '' ? {} : { group }
   return [
     ...(openFolder
-      ? [{ id: OPEN_FOLDER, label: 'Open Folder…', lead: <Icon name="folder-plus" />, ...grouped }]
+      ? [{ id: OPEN_FOLDER, label: 'Open Folder…', lead: <Icon name="folder-plus" /> }]
       : []),
     ...rows.map((project, index) => ({
       id: project.path,
@@ -96,10 +103,9 @@ export function projectEntries(menu: ProjectMenu, group = ''): ListEntry[] {
       lead: <Icon name="folder" />,
       checked: project.path === folder,
       divided: !!openFolder && index === 0,
-      ...grouped,
     })),
     ...(menu.closeProject && !none
-      ? [{ id: CLOSE_PROJECT, label: 'Close Project', divided: true, ...grouped }]
+      ? [{ id: CLOSE_PROJECT, label: 'Close Project', divided: true }]
       : []),
     ...(menu.addServer
       ? [{ id: ADD, label: 'Add Computer…', lead: <Icon name="plus" />, divided: true }]

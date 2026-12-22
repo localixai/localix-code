@@ -30,7 +30,6 @@ export interface MenuProps {
   readonly pick: (entry: ListEntry) => void
   /** Draws the trigger; spread `props` on the button. */
   readonly trigger: (props: MenuTriggerProps) => ReactNode
-  readonly role?: 'menu' | 'listbox'
   readonly side?: Side | undefined
   readonly align?: 'start' | 'end' | undefined
   readonly className?: string
@@ -51,7 +50,7 @@ export interface MenuAsk {
 
 interface MenuTriggerProps {
   readonly ref: (node: HTMLButtonElement | null) => void
-  readonly 'aria-haspopup': 'menu' | 'listbox'
+  readonly 'aria-haspopup': 'menu'
   readonly 'aria-expanded': boolean
   readonly onClick: () => void
 }
@@ -108,7 +107,7 @@ function useTypeahead(
 
 /** The open panel: the optional filter field, then the list. */
 function MenuPanel({ props, choose, shut }: PanelProps) {
-  const { label, entries, role = 'menu', filter } = props
+  const { label, entries, filter } = props
   const [query, setQuery] = useState('')
   const shown = useMemo(() => filterEntries(entries, query), [entries, query])
   const [active, setActive] = useState(() => firstActive(entries))
@@ -180,7 +179,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
           active={active}
           setActive={setActive}
           pick={pickAt}
-          role={role}
+          role="menu"
           label={label}
           idPrefix={prefix}
           empty="Nothing matches"
@@ -191,7 +190,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
 }
 
 export function Menu(props: MenuProps) {
-  const { trigger, role = 'menu', side, align, className, pick } = props
+  const { trigger, side, align, className, pick } = props
   const [open, setOpen] = useState(false)
   // Under a finger the list is a bottom sheet of rows a finger's size, as a phone's menus are.
   const sheet = useCoarse()
@@ -217,27 +216,23 @@ export function Menu(props: MenuProps) {
     setOpen(true)
     openAsk.asked()
   }, [openAsk])
+  // Another list asked for while one is up starts anew, its keys on its own first row.
+  const panel = <MenuPanel key={props.label} props={props} choose={choose} shut={shut} />
   return (
     <div ref={root} className={className ? `lx-menu ${className}` : 'lx-menu'}>
       {trigger({
         ref: (node) => {
           button.current = node
         },
-        'aria-haspopup': role,
+        'aria-haspopup': 'menu',
         'aria-expanded': open,
         onClick: () => setOpen((value) => !value),
       })}
       {open ? (
         sheet ? (
-          <Drawer
-            open={open}
-            close={close}
-            title={props.label}
-            // A sheet of actions is its rows alone, as a phone's own; a picker keeps its name.
-            {...(role === 'menu' ? {} : { head: {} })}
-            fit
-          >
-            <MenuPanel props={props} choose={choose} shut={shut} />
+          // A sheet of actions is its rows alone, as a phone's own.
+          <Drawer open={open} close={close} title={props.label} fit>
+            {panel}
           </Drawer>
         ) : (
           <Popover
@@ -249,7 +244,7 @@ export function Menu(props: MenuProps) {
             align={align}
             fixed={props.fixed}
           >
-            <MenuPanel props={props} choose={choose} shut={shut} />
+            {panel}
           </Popover>
         )
       ) : null}

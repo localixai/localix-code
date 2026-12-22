@@ -19,10 +19,15 @@ import type {
 } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
 
-import type { UpdatesShell } from '../app-updates.ts'
 import type { Notice, Picture } from '@localix-code/hands'
 import type { KeptShell } from '../phone/kept.ts'
-import type { ServersShell } from '../phone/servers.ts'
+
+/** The shell's commands and events as a part of the page calls them (the phone's servers, the
+ *  app's updates); a fake in a test. */
+export interface ShellCalls {
+  readonly invoke: (command: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>
+  readonly listen: (event: string, heard: (payload: unknown) => void) => Promise<() => void>
+}
 
 export interface Platform {
   /** Plays the hand's touches; null where nothing can be felt. */
@@ -30,14 +35,15 @@ export interface Platform {
   /** Reads the system clipboard's text by the app (Android: its WebView refuses the page's own
    *  read); null where the page reads it itself. */
   readonly clipboard: (() => Promise<string>) | null
-  /** Links that leave the page, asked about and opened outside it; null where a link opens a tab. */
+  /** Links that leave the page: asked about and opened outside the app, or in another tab of the
+   *  browser; null where the page leaves them as they are. */
   readonly links: LinkActions | null
   /** Takes the system's Back key for the page (Android); null where Back is the browser's. */
   readonly backKey: (() => void) | null
   /** Tells the window the page's ground under the system's bars; null where it has none. */
   readonly ground: ((light: boolean) => void) | null
-  /** Lays the page out again as the app comes back to the front; null in a browser. */
-  readonly resume: (() => void) | null
+  /** Lays the page out again as it comes back to the front. */
+  readonly resume: () => void
   /** Hears shell-level system wake/reopen events (macOS sleep/Dock click); absent in a browser. */
   readonly wake?: (heard: () => void) => () => void
   /** Tells the window's material whether the page is light (macOS: the dark or the light glass
@@ -48,7 +54,7 @@ export interface Platform {
   readonly thisMachine: ThisMachine | null
   /** The servers this phone runs for itself, through the shell's phone plugin (Android); null
    *  where the app runs none, so nothing of them shows. */
-  readonly servers: ServersShell | null
+  readonly servers: ShellCalls | null
   /** The localixd this computer's app finds, installs and keeps up to date (macOS); null where the
    *  app keeps none, so its status item and Settings rows do not show. */
   readonly keeper: Keeper | null
@@ -61,10 +67,10 @@ export interface Platform {
    *  only the browser's files. */
   readonly computerFiles: ComputerFiles | null
   /** Hears each address the app is opened by, the one it was opened by first (a sign-in coming
-   *  back by the app's own scheme, Android); null where nothing opens the app by an address. */
+   *  back by the app's own scheme, macOS and Android); null where nothing opens the app by one. */
   readonly returns: ((heard: (url: string) => void) => void) | null
   /** The page's few secrets kept by the shell in the app's private files (an account's refresh
-   *  token, the other machines' tokens, Android); null where the page keeps its own. */
+   *  token, Android); null where the page keeps its own. */
   readonly kept: KeptShell | null
   /** Says what waits for the person outside the window: the system's notices while they are in
    *  another app or tab (macOS, Android, browser), the answers given on them where the system
@@ -83,7 +89,7 @@ export interface Platform {
   /** The app's own updates by the shell's commands (macOS: looked for, made ready, finished by a
    *  restart); null where they come with another part (the phone's, with its servers) or not at
    *  all, so Settings shows none of them. */
-  readonly updates: UpdatesShell | null
+  readonly updates: ShellCalls | null
   /** Opens another window of the page with a tab torn out of this one when `carry` names it
    *  (`window-place.ts`): the app's own window (macOS), a browser's window in a browser; null
    *  where the page has one window (a phone). */

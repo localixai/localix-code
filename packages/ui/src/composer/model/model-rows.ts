@@ -6,6 +6,7 @@
  * harness's name, and its provider's, as a dim suffix. `models` is the list in reading order, the keys
  * move along it. Pure.
  */
+import { matchesQuery } from '../../lib/paths.ts'
 import type { Catalog, ModelEntry } from './model-catalog.ts'
 
 /** The rail's first tab. */
@@ -53,17 +54,12 @@ function byProvider(entries: readonly ModelEntry[]): ModelRows {
   return { groups, models: groups.flatMap((group) => group.rows.map((row) => row.entry)) }
 }
 
-const haystack = (entry: ModelEntry): string =>
-  [entry.name, entry.provider ?? '', entry.tab.name, entry.value, entry.description ?? '']
-    .join(' ')
-    .toLowerCase()
-
 /** The entries holding every word of the query, names that start with it first. */
 function searchModels(entries: readonly ModelEntry[], query: string): readonly ModelEntry[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return entries
-  const found = entries.filter((entry) => words.every((word) => haystack(entry).includes(word)))
-  const lead = words.join(' ')
+  const found = entries.filter(({ name, provider, tab, value, description }) =>
+    matchesQuery(query, name, provider ?? '', tab.name, value, description ?? ''),
+  )
+  const lead = query.trim().toLowerCase().replace(/\s+/g, ' ')
   const starts = (entry: ModelEntry) => (entry.name.toLowerCase().startsWith(lead) ? 0 : 1)
   return found
     .map((entry, index) => ({ entry, index }))

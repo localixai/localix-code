@@ -11,6 +11,7 @@ import type {
   HarnessView,
   Intent,
   OptionView,
+  SessionId,
   SessionView,
   ViewState,
 } from '@localix-code/contracts'
@@ -45,7 +46,7 @@ import { ComposerWaiting } from '../workspace/window-skeleton.tsx'
 import { MachineWait } from './machine-wait.tsx'
 
 /** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
-const DRAFT = sessionId(NEW_CHAT_DRAFT)
+const DRAFT = sessionId(NEW_CHAT_DRAFT) as SessionId
 
 /** The draft as a session the dock can draw; `opening` while its first prompt waits, so it cannot send. */
 function draftView(
@@ -53,8 +54,7 @@ function draftView(
   offer: { readonly options: readonly OptionView[]; readonly commands: readonly CommandView[] },
   cwd: string,
   waiting: boolean,
-): SessionView | null {
-  if (!DRAFT) return null
+): SessionView {
   return {
     id: DRAFT,
     title: '',
@@ -79,7 +79,7 @@ function draftView(
 
 /** The host as the draft's composer sees it: its prompt starts the chat, nothing else of it is sent. */
 function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolean } {
-  const { host, empty } = useWatchedDraft(useHost(), DRAFT ?? NEW_CHAT_DRAFT)
+  const { host, empty } = useWatchedDraft(useHost(), DRAFT)
   const draftHost = useMemo(() => {
     const post = (intent: Intent) => {
       if (!('session' in intent) || intent.session !== DRAFT) return host.post(intent)
@@ -87,7 +87,6 @@ function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolea
       if ('option' in intent && 'value' in intent) {
         return host.post({ type: 'draft.option', option: intent.option, value: intent.value })
       }
-      if ('what' in intent) return host.post({ ...intent, session: null })
       if ('parts' in intent && 'key' in intent) start(intent.key, intent.parts)
       return undefined
     }
@@ -193,7 +192,7 @@ function useDraftView(
   harness: HarnessView | null,
   cwd: string,
   waiting: boolean,
-): SessionView | null {
+): SessionView {
   const options = state.draft.options
   const commands = draftCommands(state, harness?.id ?? null, cwd)
   return useMemo(
@@ -221,7 +220,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   const cwd = folder ?? state.workspace.folders[0]?.path ?? null
   useDraftFolder((intent) => host.post(intent), cwd)
   const allowed = !denies(state, 'sessions.start')
-  const first = useFirstPrompt(DRAFT ?? NEW_CHAT_DRAFT, { harness: null, cwd })
+  const first = useFirstPrompt(DRAFT, { harness: null, cwd })
   const { host: draftHost, empty } = useDraftHost(first.send)
   // A swipe down over the chat puts the on-screen keyboard away.
   useKeyboardSwipe()
@@ -238,7 +237,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   return (
     <DropZone slot={slot} className="lx-session lx-draft">
       <Body state={state} allowed={allowed} slot={slot} quiet={!empty} first={first} />
-      {view && cwd !== null && !starting && allowed ? (
+      {cwd !== null && !starting && allowed ? (
         <HostProvider value={draftHost}>
           <Dock
             workspace={state.workspace}

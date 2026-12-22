@@ -13,6 +13,9 @@ import type {
 } from '@localix-code/ui'
 import { NOTICE_ANSWERS } from '@localix-code/ui'
 
+import { str } from '../read.ts'
+import { hearUntil } from './tauri-hear.ts'
+
 /** What the notices take of the shell, given so a test can play it. */
 export interface NoticesShell {
   readonly tell: (now: readonly WaitingNotice[]) => Promise<unknown>
@@ -28,14 +31,12 @@ export interface NoticesShell {
 const isAnswer = (value: unknown): value is NoticeAnswer =>
   NOTICE_ANSWERS.some((each) => each === value)
 
-const textOf = (value: unknown): string | null => (typeof value === 'string' ? value : null)
-
 /** A told answer, read as what it is; null for anything else. */
 export function pressOf(payload: unknown): NoticePress | null {
   if (typeof payload !== 'object' || payload === null) return null
   const { key, answer, ask, text } = payload as Readonly<Record<string, unknown>>
   if (typeof key !== 'string' || !isAnswer(answer)) return null
-  return { key, answer, ask: textOf(ask), text: textOf(text) }
+  return { key, answer, ask: str(ask), text: str(text) }
 }
 
 export function tauriNotices({ tell, work, listen, fired, warn }: NoticesShell): NoticeTeller {
@@ -46,21 +47,15 @@ export function tauriNotices({ tell, work, listen, fired, warn }: NoticesShell):
   return {
     tell: (now) => void tell(now).catch(failed('what waits, told outside the window')),
     working: work === null ? null : (now) => void work(now).catch(failed('what the agents do now')),
-    answered: (heard) => {
-      let stopped = false
-      let stop: (() => void) | null = null
-      listen('notice-answer', (payload) => {
-        const press = pressOf(payload)
-        if (press === null) warn('an answer on a notice could not be read')
-        else if (!stopped) heard(press)
-      }).then((unlisten) => {
-        if (stopped) unlisten()
-        else stop = unlisten
-      }, failed('the answers on notices'))
-      return () => {
-        stopped = true
-        stop?.()
-      }
-    },
+    answered: (heard) =>
+      hearUntil<unknown>(
+        (hear) => listen('notice-answer', hear),
+        (payload) => {
+          const press = pressOf(payload)
+          if (press === null) warn('an answer on a notice could not be read')
+          else heard(press)
+        },
+        failed('the answers on notices'),
+      ),
   }
 }

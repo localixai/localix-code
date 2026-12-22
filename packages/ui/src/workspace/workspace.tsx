@@ -33,7 +33,7 @@ import { useLaidOut } from './layout-store.ts'
 import { splitWays } from './pane-acts.ts'
 import { Panes } from './pane-stacks.tsx'
 import { behindSheet, PhoneSheet } from './phone-sheet.tsx'
-import { treeOrder, usePhoneWork } from './phone-work.ts'
+import { usePhoneWork } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { useGitStatus, useProjectTick } from './readers.ts'
 import { chatOf, sessionOf } from './route.ts'
@@ -116,15 +116,10 @@ export interface WorkspaceProps {
 function useChanged(
   readers: WorkspaceProps['readers'],
   sessions: readonly { readonly turn: unknown }[],
-  side: SideView,
-) {
+): string {
   const tick = useProjectTick(readers)
-  const changed = `${sessions.map((row) => row.turn).join()}|${tick}`
-  return { changed, git: useGitStatus(readers, `${side}|${changed}`) }
+  return `${sessions.map((row) => row.turn).join()}|${tick}`
 }
-
-const pathsOf = (git: { readonly files: readonly { readonly path: string }[] }) =>
-  [...new Set(git.files.map((file) => file.path))].toSorted(treeOrder)
 
 /** Fields the workspace chrome reads: excludes `view.open` so streaming never re-renders it. */
 const selectWindow = (snap: PageSnapshot) => ({
@@ -157,13 +152,15 @@ function useWindow(props: WorkspaceProps) {
   const front = useFront(work, route, over.close, phone)
   const sideFold = useSideFold({ fits, phone, over, resize: laidOut.sideResize })
   const { toggle } = sideFold
-  const { changed, git } = useChanged(readers, picked.sessions, side)
+  const changed = useChanged(readers, picked.sessions)
+  // Only a phone's steps through a diff ask for the changed files here: the Git view reads its own.
+  const git = useGitStatus(phone ? readers : null, `${side}|${changed}`)
   const phoneWork = usePhoneWork({
     phone,
     drawer: over,
     front,
     work,
-    changed: pathsOf(git),
+    changed: git.files,
     layer: sideFold.top !== null,
   })
   // The phone's top line names no chat; it only knows whether the one shown is new.
@@ -177,7 +174,8 @@ function useWindow(props: WorkspaceProps) {
     setSide(next)
     if (!fits) over.set(true)
   }
-  const asked = useWorkspaceAsks(props.asks, { open: front.open, showSide, root: folder })
+  const hands = { open: front.open, showSide, root: folder, files: readers.files }
+  const asked = useWorkspaceAsks(props.asks, hands)
   const switches = props.openProject !== undefined
   const find = useFind({
     store,
@@ -211,7 +209,6 @@ function useWindow(props: WorkspaceProps) {
     ...sideFold,
     fits,
     changed,
-    git,
     terminal,
     showSide,
     openFile: (path: string) => front.open({ kind: 'file', path }),
@@ -229,6 +226,7 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   find: data.find,
   store: data.store,
   front: data.front,
+  work: data.work,
   terminal: data.terminal,
   places: data.places,
   toggle: data.toggle,

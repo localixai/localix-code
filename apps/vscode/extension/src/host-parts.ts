@@ -1,6 +1,6 @@
 /**
  * Parts of the host's composition kept apart from `host.ts`: the native titles of the chat pages
- * and their actions, the native pickers and the file icon theme, the chat's placement, and the
+ * and their actions, the native folder picker and the file icon theme, the chat's placement, and the
  * tools the window gives the agent.
  */
 import type { WorkspaceView } from '@localix-code/contracts'
@@ -13,7 +13,6 @@ import type { EditorFeatures } from './editor-features.ts'
 import { IconThemes } from './icons/icon-themes.ts'
 import { startEditorMcp } from './mcp/editor-mcp.ts'
 import { vscodeWindow } from './mcp/window-host.ts'
-import { HarnessIcons } from './pick/harness-icons.ts'
 import { NativePicks } from './pick/native-picks.ts'
 import type { SafeLog } from './safe-log.ts'
 import { placeChat } from './placement/chat-placement.ts'
@@ -53,21 +52,17 @@ export function titlesOf(parts: {
   )
 }
 
-/** The native pickers and the file icon theme, which answer pages through the hub. */
+/** The native folder picker and the file icon theme, which answer pages through the hub. */
 export function pagePorts(parts: {
-  readonly context: vscode.ExtensionContext
   readonly hub: ViewHub
   readonly pages: ChatPages
   readonly features: EditorFeatures
-  readonly feed: (event: HostEvent) => void
   readonly log: SafeLog
 }): { readonly picks: NativePicks; readonly icons: IconThemes } {
-  const { context, hub, pages, features, feed, log } = parts
+  const { hub, pages, features, log } = parts
   const picks = new NativePicks({
     state: () => features.decorations.viewState(),
-    toCore: (view, intent) => feed({ kind: 'intent', view, intent }),
     answer: (view, message) => hub.postFromHost(view, message),
-    icons: new HarnessIcons(context.globalStorageUri, log),
     log,
   })
   const icons = new IconThemes({

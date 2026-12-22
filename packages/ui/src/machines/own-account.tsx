@@ -12,10 +12,11 @@ import type { AccountState, LocalixAccountView, TrustStanding } from '@localix-c
 import { SettingsItemRow, SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 import type { ReactNode } from 'react'
 
-import { Button } from '../controls/button.tsx'
+import { Button, LinkButton } from '../controls/button.tsx'
 import { accountRead, Avatar, shownName } from '../home/account-foot.tsx'
 import { Row } from '../home/daemon-rows.tsx'
 import { useHost } from '../host.tsx'
+import { openPage } from '../lib/open-page.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
 
@@ -125,11 +126,7 @@ function Acts(props: { readonly issuer: string | null }) {
     return (
       <>
         {issuer ? (
-          <Row
-            name="Manage Account"
-            detail={MANAGE_SAID}
-            open={() => window.open(issuer, '_blank', 'noopener,noreferrer')}
-          />
+          <Row name="Manage Account" detail={MANAGE_SAID} open={() => openPage(issuer)} />
         ) : null}
         <Row name="Sign Out" detail={OUT_SAID} danger open={signOut} />
       </>
@@ -138,9 +135,7 @@ function Acts(props: { readonly issuer: string | null }) {
     <>
       {issuer ? (
         <SettingsRow inline label="Manage account" hint={MANAGE_SAID}>
-          <a className="lx-button lx-button-quiet" href={issuer} target="_blank" rel="noreferrer">
-            <span className="lx-button-label">Manage…</span>
-          </a>
+          <LinkButton href={issuer}>Manage…</LinkButton>
         </SettingsRow>
       ) : null}
       <SettingsRow inline label="Sign out" hint={OUT_SAID}>

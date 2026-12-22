@@ -15,6 +15,9 @@ pub struct Layout {
     pub native: PathBuf,
     /// The server's Ubuntu, its root.
     pub root: PathBuf,
+    /// The system's shared memory (`/dev/shm`): a folder of the app's own beside the root, never
+    /// one inside it, whose name the system's programs could make a link the phone follows.
+    pub shm: PathBuf,
     /// A folder for proot's own files.
     pub tmp: PathBuf,
     /// Stand-ins for `/proc` files the phone keeps from the app: each host file and its name.
@@ -82,7 +85,7 @@ pub fn command(layout: &Layout, env: &[(String, String)], argv: &[&str]) -> Comm
     }
     bind(&mut args, "/dev/urandom", Some("/dev/random"));
     bind(&mut args, "/proc/self/fd", Some("/dev/fd"));
-    bind(&mut args, layout.root.join("tmp"), Some("/dev/shm"));
+    bind(&mut args, &layout.shm, Some("/dev/shm"));
     for (host, name) in &layout.fake_proc {
         bind(&mut args, host, Some(&format!("/proc/{name}")));
     }
@@ -128,6 +131,7 @@ mod tests {
         Layout {
             native: PathBuf::from("/data/app/x/lib/arm64"),
             root: PathBuf::from("/data/user/0/ai.localix.code/files/s/ab12cd/r"),
+            shm: PathBuf::from("/data/user/0/ai.localix.code/files/s/ab12cd/shm"),
             tmp: PathBuf::from("/data/user/0/ai.localix.code/cache/proot"),
             fake_proc: vec![(PathBuf::from("/f/stat"), "stat".to_owned())],
             shared: vec![(PathBuf::from("/f/n"), "/root/.npm/_cacache".to_owned())],
@@ -168,8 +172,14 @@ mod tests {
         assert!(args.contains(&"/f/stat:/proc/stat".to_owned()));
         assert!(args.contains(&"/f/n:/root/.npm/_cacache".to_owned()));
         assert!(
-            args.contains(&"/data/user/0/ai.localix.code/files/s/ab12cd/r/tmp:/dev/shm".to_owned())
+            args.contains(&"/data/user/0/ai.localix.code/files/s/ab12cd/shm:/dev/shm".to_owned()),
+            "{args:?}"
         );
+        let root = format!("{}/", layout().root.display());
+        let binds = args.iter().zip(args.iter().skip(1));
+        for (_, spec) in binds.filter(|(flag, _)| *flag == "-b") {
+            assert!(!spec.starts_with(&root), "{spec}: the server can change it");
+        }
         assert!(args.contains(&"--link2symlink".to_owned()));
         assert_eq!(args.last().map(String::as_str), Some("/bin/true"));
     }

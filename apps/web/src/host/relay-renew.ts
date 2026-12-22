@@ -7,7 +7,7 @@
  * key, as its tickets name it.
  */
 import type { Scope } from '@localix-code/transport-relay'
-import { deviceId, deviceKeys, webCrypto } from '@localix-code/transport-relay'
+import { deviceId, deviceKeys, timeoutSignal, webCrypto } from '@localix-code/transport-relay'
 
 import type { Fetch } from './account-config.ts'
 
@@ -17,8 +17,6 @@ class RenewError extends Error {
     super(`the relay's renew answered ${status}`)
   }
 }
-
-const HTTP_TIMEOUT_MS = 10_000
 
 /** This app's own device id in the account `scope`. */
 export const ownDevice = (scope: Scope): Promise<string> =>
@@ -31,8 +29,7 @@ export async function renewSockets(
   device: string,
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<number> {
-  const signal =
-    typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(HTTP_TIMEOUT_MS) : undefined
+  const signal = timeoutSignal()
   const answer = await fetcher(`${relay.replace(/\/+$/, '')}/v1/renew`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },

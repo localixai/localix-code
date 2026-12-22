@@ -8,6 +8,7 @@
 import { StartList } from '../controls/start-list.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { Front } from './front.ts'
+import { startSession } from './front.ts'
 import type { WorkspaceKeyId } from './keys.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import { useShortcuts } from './shortcuts.ts'
@@ -73,11 +74,7 @@ export function startsOf(of: {
 }): EmptyActs {
   const { store, front } = of
   return {
-    newSession: () => {
-      store.host.navigate({ kind: 'home' })
-      front.showChat()
-      store.receive({ type: 'focus' })
-    },
+    newSession: () => startSession(store, front),
     newTerminal: of.terminal.add,
     chat: front.showChat,
     changes: () => of.showSide('git'),

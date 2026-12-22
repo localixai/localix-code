@@ -1,8 +1,10 @@
 /**
- * The repository's files as git sees them, tracked and new but never ignored (no node_modules),
- * so every check reads the same set by hand, in a hook and in CI.
+ * What the workspace's checks share. The repository's files as git sees them, tracked and new but
+ * never ignored (no node_modules), so every check reads the same set by hand, in a hook and in CI;
+ * the table of layers; and how a check says what it found.
  */
 import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 
 export function repoFiles(): string[] {
   const listed = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard'])
@@ -26,8 +28,21 @@ export const WORKSPACE =
   /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/web|apps\/catalog)\//
 
 /** A workspace's tests folder. */
-export const WORKSPACE_TESTS =
-  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/web|apps\/catalog)\/tests\//
+export const WORKSPACE_TESTS = new RegExp(`${WORKSPACE.source}tests/`)
+
+/** A workspace's place in the table: its folder, its layer, and what it may depend on. */
+interface Place {
+  readonly dir: string
+  readonly layer: number
+  readonly uses: readonly string[]
+  readonly npm: readonly string[] | '*'
+}
+
+/** The table of layers, by the workspaces' names (`config/layers.cjs`). */
+export const layers = createRequire(import.meta.url)('../config/layers.cjs') as Record<
+  string,
+  Place
+>
 
 /** Code a generator wrote from a description (`src/generated/`): read by the compiler, not by these checks. */
 const GENERATED = /\/src\/generated\//
@@ -53,4 +68,13 @@ export function codeLines(text: string): string[] {
     const t = line.trim()
     return t.length > 0 && !t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*')
   })
+}
+
+/** Ends the check `name`: what it `found` is printed and fails it, else `ok` says what it held. */
+export function report(name: string, found: readonly string[], ok: string): void {
+  if (found.length > 0) {
+    console.error(`${name}:\n${found.join('\n')}`)
+    process.exit(1)
+  }
+  console.log(`${name} ok: ${ok}`)
 }

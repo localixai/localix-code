@@ -14,18 +14,25 @@ import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import app.tauri.plugin.Invoke
+import app.tauri.annotation.InvokeArg
+import app.tauri.plugin.Channel
+import app.tauri.plugin.JSObject
 
 /** What the agents do now, as the page tells it (`WorkNow`). */
 data class Work(val title: String, val detail: String, val done: Int, val all: Int)
+
+/** What a holder of the service says in its notice, and whether the notice offers Stop. */
+@InvokeArg
+data class KeptWords(var text: String = "", var detail: String = "", var stop: Boolean = false)
 
 /**
  * Keeps the app running while the person is elsewhere, for one of two reasons, with one
  * notification that says which:
  *
  *  - the servers this app runs (proot, localixd and the agents, child processes of the app): kept
- *    with a partial wake lock, so a turn goes on with the screen off. The notification has Stop,
- *    which the Rust side hears through the plugin's pending `waitStop`;
+ *    with a partial wake lock, so a turn goes on with the screen off. What the notification says,
+ *    and whether it offers Stop, is the Rust side's, which hears each press (`stops`) and lets
+ *    the service go once nothing runs;
  *  - an agent at work on any computer (`Work`): without the service Android freezes the app
  *    seconds after it leaves the screen, the link dies, and what the agent asks is not heard. Its
  *    notification is the system's live one where there is such (Android 16): the chat's title, the
@@ -42,15 +49,15 @@ class KeepAliveService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == STOP) {
-      val waiter = stopWaiter
-      stopWaiter = null
-      if (waiter != null) waiter.resolve() else hold(this, SERVERS, null)
+      stops?.send(JSObject())
+      // A press on a notice that outlived what it was about started the service for nothing.
+      if (kept().none) stopSelf(startId)
       return START_NOT_STICKY
     }
     val kept = kept()
     val notification = when {
       kept.work != null -> workNotice(kept.work)
-      kept.servers -> serverNotice(kept.words)
+      kept.servers != null -> serverNotice(kept.words, kept.servers)
       else -> workNotice(Work(kept.words, "", 0, 0))
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -64,12 +71,11 @@ class KeepAliveService : Service() {
       stopSelf(startId)
       return START_NOT_STICKY
     }
-    holdAwake(kept.servers)
+    holdAwake(kept.servers != null)
     return START_NOT_STICKY
   }
 
   override fun onDestroy() {
-    stopWaiter = null
     holdAwake(false)
     super.onDestroy()
   }
@@ -103,15 +109,17 @@ class KeepAliveService : Service() {
     return built
   }
 
-  private fun serverNotice(words: String): Notification {
-    val stop = PendingIntent.getService(
-      this, 1, Intent(this, KeepAliveService::class.java).setAction(STOP), FLAGS
-    )
-    return builder(CHANNEL, "Servers on this phone", "Shown while a Localix server runs on this phone")
-      .setContentTitle(words)
-      .setContentText("Your agents keep working while the app is closed.")
-      .addAction(0, "Stop", stop)
-      .build()
+  private fun serverNotice(title: String, servers: KeptWords): Notification {
+    val built = builder(CHANNEL, "Servers on this phone", "Shown while a Localix server runs on this phone")
+      .setContentTitle(title)
+      .setContentText(servers.detail)
+    if (servers.stop) {
+      val stop = PendingIntent.getService(
+        this, 1, Intent(this, KeepAliveService::class.java).setAction(STOP), FLAGS
+      )
+      built.addAction(0, "Stop", stop)
+    }
+    return built.build()
   }
 
   private fun workNotice(work: Work): Notification {
@@ -132,7 +140,7 @@ class KeepAliveService : Service() {
   }
 
   /** What keeps the service, read at once. */
-  private class Kept(val words: String, val servers: Boolean, val work: Work?) {
+  private class Kept(val words: String, val servers: KeptWords?, val work: Work?) {
     val none get() = work == null && words.isEmpty()
   }
 
@@ -148,20 +156,24 @@ class KeepAliveService : Service() {
     private const val ID = 7787
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-    /** The plugin's pending `waitStop`, answered when the person presses Stop. */
-    @Volatile var stopWaiter: Invoke? = null
+    /**
+     * Where each press of Stop is told. It is the Rust side's, given before any server is kept and
+     * good as long as the app's process lives: the service and the activity come and go and never
+     * drop it, or the next Stop would reach nobody.
+     */
+    @Volatile var stops: Channel? = null
 
-    private val held = LinkedHashMap<String, String>()
+    private val held = LinkedHashMap<String, KeptWords>()
     private var working: Work? = null
 
     private fun kept(): Kept = synchronized(held) {
-      Kept(held.values.joinToString(" · "), held.containsKey(SERVERS), working)
+      Kept(held.values.joinToString(" · ") { it.text }, held[SERVERS], working)
     }
 
     /** Sets what `owner` keeps running, in words, or that it keeps nothing (`null`). */
-    fun hold(context: Context, owner: String, text: String?) {
+    fun hold(context: Context, owner: String, words: KeptWords?) {
       val changed = synchronized(held) {
-        if (text == null) held.remove(owner) != null else held.put(owner, text) != text
+        if (words == null) held.remove(owner) != null else held.put(owner, words) != words
       }
       if (changed && !follow(context)) synchronized(held) { held.remove(owner) }
     }

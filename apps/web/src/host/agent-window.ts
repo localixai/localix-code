@@ -9,7 +9,7 @@
  * of it (`release`, as the window ends; a later window's stop stays).
  */
 import type { Intent } from '@localix-code/contracts'
-import type { DocsStore, PageStore, WebPages } from '@localix-code/ui'
+import type { DocsStore, FilesPort, PageStore, WebPages } from '@localix-code/ui'
 import { docsWindow, preferences, setPageWorkStop, terminalShot } from '@localix-code/ui'
 
 import { windowPages } from './hands/window-hands.ts'
@@ -20,6 +20,8 @@ import type { MachineWindow } from './relay-host.ts'
 interface Drawn {
   readonly store: PageStore
   readonly docs: DocsStore
+  /** The files of the project in use. */
+  readonly files: () => FilesPort
   readonly act: (intent: Intent) => void
 }
 
@@ -30,7 +32,7 @@ export type AgentWindow = MachineWindow & { readonly release: () => void }
 const NOTHING_SET = (): void => undefined
 
 export function agentWindow(
-  { store, docs, act }: Drawn,
+  { store, docs, files, act }: Drawn,
   own: { readonly pages: WebPages; readonly probes: PageProbes } | null,
 ): AgentWindow {
   const pages = own === null ? null : windowPages({ docs, ...own })
@@ -39,6 +41,7 @@ export function agentWindow(
     release,
     docs: docsWindow({
       docs,
+      files,
       terminals: () => store.snapshot().view.terminals.list,
       relist: () => act({ type: 'term.list' }),
     }),

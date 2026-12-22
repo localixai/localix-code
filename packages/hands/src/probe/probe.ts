@@ -1,13 +1,11 @@
 /**
  * The browser probe, installed in a page's window, and by a host that reads them in the windows of
- * its frames of other sites, each its own: its parts started in order, once. A host bundles it (`@localix-code/hands/probe`) and puts it into
- * its pages: Chrome's build (`apps/chrome/vite.config.ts`) into `hands/probe.js`, which its
- * `probe-link.ts` puts into a tab's isolated world.
+ * its frames of other sites, each its own: its parts started in order, once. The one build of it
+ * every host uses is `build/probe-build.ts`: Chrome's extension puts it into a tab's isolated
+ * world, the app's shell into a page's content world.
  */
 import { watchLeaving } from './changes'
 import { ENTRY, expose } from './evaluate'
-import { watchFeedback } from './feedback'
-import { watchRequests } from './network'
 import { start } from './start'
 import { watchTold } from './told'
 
@@ -15,8 +13,6 @@ import { watchTold } from './told'
 if (!window[ENTRY]) {
   start()
   watchLeaving()
-  watchRequests()
   watchTold()
-  watchFeedback()
   expose()
 }

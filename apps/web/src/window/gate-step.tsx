@@ -27,7 +27,7 @@ const STAGES: {
   // Waiting for the person's own browser, the page still here: it goes on by itself, or shows
   // the ways in again when the page is back with no answer. Any other wait is the window's
   // skeleton or the ways in, the host's to draw (`first-frame.ts`), never a step here.
-  working: (view) => (view.away ? { kind: 'waiting', away: true } : null),
+  working: (view) => (view.away ? { kind: 'waiting' } : null),
   // Joining the account goes on over the window (`join-step.tsx`).
   checking: () => null,
   enrol: () => null,

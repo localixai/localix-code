@@ -1,18 +1,19 @@
 /**
- * IndexedDB as promises, for the page's store (`store.ts`): the database opened at its version
- * with its stores made, a request's result, a transaction that settles on `complete` and rejects
- * on `abort` or `error`. A version change asked by another tab closes this connection, so the
- * other tab is never blocked by this one.
+ * IndexedDB as promises, for the page's store (`store.ts`): a request's result, and a transaction
+ * on the database, opened at its version with its stores made and closed after, that settles on
+ * `complete` and rejects on `abort` or `error`. A version change asked by another tab closes this
+ * connection, so the other tab is never blocked by this one.
  */
 
 const DATABASE = 'localix-link'
 const VERSION = 5
 
 /** The page's stores: the device's keys, the log's signed entries, the verified head, the
- *  machines this page paired with by a code (`paired.ts`), and the page's request to join its
- *  account while one is under way (`requests.ts`). */
+ *  page's request to join its account while one is under way (`requests.ts`), and `paired`, which
+ *  nothing reads or writes: a page paired with a machine by a code once, and the store stays so
+ *  that the database of a browser that has it keeps its version. */
 const STORES = ['devices', 'entries', 'heads', 'paired', 'requests'] as const
-export type StoreName = (typeof STORES)[number]
+type StoreName = (typeof STORES)[number]
 
 export class StorageError extends Error {
   constructor(detail: string) {
@@ -40,7 +41,7 @@ function upgrade(database: IDBDatabase, from: number): void {
   }
 }
 
-export function openDatabase(): Promise<IDBDatabase> {
+function openDatabase(): Promise<IDBDatabase> {
   return new Promise((done, failed) => {
     if (typeof indexedDB === 'undefined') {
       failed(new StorageError('no IndexedDB'))
@@ -69,7 +70,7 @@ export function result<T>(request: IDBRequest<T>): Promise<T> {
 
 /** A transaction over `stores`; `work` queues its requests synchronously or with only IndexedDB
  *  awaits between them, so the transaction stays alive. Its value counts only once committed. */
-export async function within<T>(
+async function within<T>(
   database: IDBDatabase,
   stores: readonly StoreName[],
   mode: IDBTransactionMode,
@@ -95,4 +96,18 @@ export async function within<T>(
   }
   await settled
   return value
+}
+
+/** `work` in one transaction over `stores`, on a connection opened for it and closed after. */
+export async function inStores<T>(
+  stores: readonly StoreName[],
+  mode: IDBTransactionMode,
+  work: (step: IDBTransaction) => Promise<T>,
+): Promise<T> {
+  const database = await openDatabase()
+  try {
+    return await within(database, stores, mode, work)
+  } finally {
+    database.close()
+  }
 }

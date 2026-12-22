@@ -3,8 +3,9 @@
 //! app's link and the installer's moved to the new copy.
 
 use std::ffi::OsStr;
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::TryLockError;
 use std::time::Instant;
 
 use super::version::Version;
@@ -14,11 +15,7 @@ impl Keeper {
     /// The latest release installed, never older than the page needs; when another install runs,
     /// what it installed.
     pub(super) fn installed(&self, path: Option<&OsStr>) -> Result<Found, String> {
-        let hold = match self.installing.try_lock() {
-            Ok(hold) => hold,
-            Err(TryLockError::Poisoned(hold)) => hold.into_inner(),
-            Err(TryLockError::WouldBlock) => held(&self.installing),
-        };
+        let hold = held(&self.installing);
         // Another install may have put it in place meanwhile.
         if let Some(found) = self.found(path) {
             return Ok(found);
@@ -45,11 +42,7 @@ impl Keeper {
         let bins = find::bins(&home);
         std::fs::create_dir_all(&bins).map_err(|why| format!("{}: {why}", bins.display()))?;
         if let Some(own) = bins.parent() {
-            let mut mode = std::fs::metadata(own)
-                .map_err(|why| format!("{}: {why}", own.display()))?
-                .permissions();
-            std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o700);
-            std::fs::set_permissions(own, mode)
+            std::fs::set_permissions(own, Permissions::from_mode(0o700))
                 .map_err(|why| format!("{}: {why}", own.display()))?;
         }
         Ok((home, bins))
@@ -59,12 +52,11 @@ impl Keeper {
     /// into `bins`, the copies but it and the one used before removed, and the browsers let
     /// start the program a connection starts. Holds the install.
     fn put(&self, home: &Path, bins: &Path, version: Version) -> Result<PathBuf, String> {
-        let system = (self.given.system).ok_or("there is no build of localixd for this system")?;
         let before = find::newest(bins).map(|(_, copy)| copy);
         let source = fetched::Source {
             releases: &self.given.releases,
             key: &self.given.key,
-            system,
+            system: self.given.system,
         };
         self.tell(|told| told.installing = Some(version));
         let placed = fetched::install(&source, version, bins);

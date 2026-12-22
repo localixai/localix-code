@@ -9,9 +9,8 @@
  */
 import type { Intent, WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE } from '@localix-code/contracts'
-import type { PageActions, PageClient } from '@localix-code/runtime'
+import type { PageActions } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
-import type { Scope } from '@localix-code/transport-relay'
 import type {
   Carry,
   DocsStore,
@@ -35,13 +34,14 @@ import { version } from '../../package.json' with { type: 'json' }
 import { accountLens } from './account-view.ts'
 import type { AccountSource } from './account-view.ts'
 import { agentWindow } from './agent-window.ts'
-import type { Machines } from './machines.ts'
+import type { Hub } from './machines.ts'
 import type { PageActs } from './page-acts.ts'
 import { actOf } from './page-acts.ts'
 import { devicePages } from './platform/device-pages.ts'
 import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import type { PageProbes } from './platform/port.ts'
+import type { MachineClient } from './relay-host.ts'
 import { machineHost } from './relay-host.ts'
 import { keepChat, keepDrafts, keepPlace, keptChat, keptDrafts } from './kept-place.ts'
 import { keyed, openCarried, routeOf } from './window-place.ts'
@@ -65,8 +65,6 @@ export interface MachineWindowDeps {
   readonly at: WindowAt
   /** A new connection to the machine at each attempt. */
   readonly connect: () => Promise<Transport>
-  /** Sign Out in the page (`MachineHostDeps.signOut`). */
-  readonly signOut: () => void
   /** The page's own account, whose acts stay the page's; none, every act goes to the machine. */
   readonly acts: PageActs | null
   /** The page's own account, shown in the window in place of the machine's (a browser's). */
@@ -81,7 +79,7 @@ export interface MachineWindowDeps {
   readonly actions?: PageActions
   /** The page's machines the host joins, so it hears the network and, under `scope`, the
    *  account's fresh tokens; none for a machine no network stands between (the Mac's own). */
-  readonly hub?: { readonly machines: Machines; readonly scope: Scope | null }
+  readonly hub?: Hub
   /** Where the tabs and layout are kept: the page's storage, or a test's. */
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
   /** The place the page's address named as it opened (`machine-location.ts`), and the tab's
@@ -91,9 +89,12 @@ export interface MachineWindowDeps {
     readonly named: boolean
     readonly port?: RoutePort
   }
-  /** The probe in the device's pages, which the agents' hands act through (the Mac's own
-   *  window's); the pages themselves are the device's (`device-pages.ts`). */
+  /** The probe in the device's pages, through which a message reads the person's selection there;
+   *  the pages themselves are the device's (`device-pages.ts`). */
   readonly probes?: PageProbes
+  /** The agents of this window's machine act in those pages through `probes`: only the window of
+   *  the device's own localixd. Another machine's agents open, read and work no page here. */
+  readonly hands?: true
   /** A window read in the background (another computer's projects in the sheet of where the
    *  person works): it follows neither the page's title nor its address and keeps no place, until
    *  the pool turns the page to it (`WarmWindowPool.acquire`). */
@@ -106,7 +107,7 @@ export interface MachineWindow {
   readonly asks: WorkspaceAsks
   readonly docs: DocsStore
   readonly layout: LayoutStore
-  readonly host: PageClient
+  readonly host: MachineClient
   readonly readers: ReturnType<typeof workspaceOf>
   /** The window's acts: the page's account's own, the rest the machine's. */
   readonly act: (intent: Intent) => void
@@ -115,9 +116,10 @@ export interface MachineWindow {
   /** The window ends: what it set for the whole page (the pages' stop) is let go. */
   readonly dispose: () => void
   /** Stops the window's active title & route bindings while it stays warm in the background. */
-  readonly pause?: () => void
-  /** Rebinds the active project's docs store when `WarmWindowPool` switches folders in-place. */
-  readonly setDocs?: (next: DocsStore) => void
+  readonly pause: () => void
+  /** Turns the window to a project's documents and files when `WarmWindowPool` switches folders
+   *  in-place, or keeps a project's files under a port of its own. */
+  readonly setProject: (next: Pick<MachineWindow, 'docs' | 'readers'>) => void
   /** The device's pages, which the window reads a page chip from; null where it has none. */
   readonly pages: WebPages | null
 }
@@ -125,10 +127,11 @@ export interface MachineWindow {
 const warn = (text: string) => consoleLog.warn(text)
 const noop = (): void => undefined
 
-/** A page as its probe adds to a message: the person's selection, and Agent access. */
-const pageReading = (probes: PageProbes): PageReading => ({
+/** A page as its probe adds to a message: the person's selection, and whether the window's agents
+ *  may act on it (they have `hands` there, and Agent access is on). */
+const pageReading = (probes: PageProbes, hands: boolean): PageReading => ({
   selection: (id, ms) => probes.call(id, 'selection', null, ms),
-  agent: () => preferences().agentAccess,
+  agent: () => hands && preferences().agentAccess,
   log: (text) => consoleLog.debug(text),
 })
 
@@ -166,7 +169,7 @@ function openMachineClient(
     readonly pages: ReturnType<typeof devicePages>
     readonly served: () => ReturnType<typeof agentWindow>
   },
-): PageClient {
+): MachineClient {
   const { hub } = deps
   const open = () =>
     machineHost({
@@ -176,13 +179,12 @@ function openMachineClient(
       version: APP_VERSION,
       log: consoleLog,
       workspace: { folder: deps.at.folder, ask: at.asks.ask },
-      signOut: deps.signOut,
       ...(deps.walk ? { openFolder: () => at.walk.open() } : {}),
       ...(deps.missed ? { missed: deps.missed } : {}),
       ...(deps.actions ? { actions: deps.actions } : {}),
       window: at.served(),
       ...(at.pages ? { pages: { live: at.pages, docs: at.docs } } : {}),
-      ...(deps.probes ? { pageReading: pageReading(deps.probes) } : {}),
+      ...(deps.probes ? { pageReading: pageReading(deps.probes, deps.hands === true) } : {}),
     })
   return hub ? hub.machines.host(hub.scope, deps.at.id, open) : open()
 }
@@ -264,8 +266,8 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   releases.push(stopTitle)
   const served = () => {
     const window = agentWindow(
-      { store, docs: live.docs, act: (intent) => intents.act(intent) },
-      pages && deps.probes ? { pages, probes: deps.probes } : null,
+      { store, docs: live.docs, files: () => readers.files, act: (intent) => intents.act(intent) },
+      pages && deps.probes && deps.hands ? { pages, probes: deps.probes } : null,
     )
     releases.push(window.release)
     return window
@@ -280,11 +282,13 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     pages,
     served,
   })
-  host.rebindPost?.(postTarget)
+  host.rebindPost(postTarget)
   host.setFolder(folder)
   intents.act = actOf(deps.acts, host.act)
   host.act({ type: 'ready' })
   lens?.tell()
+  // The project in use: `setProject` turns it, and the agent's window reads it at each ask.
+  let readers = workspaceOf(host.request, at.folder, host.project)
   const layout = createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name))
   if (!deps.quiet) keepWhere(storage, at, layout)
   const stopRoute = deps.quiet
@@ -297,10 +301,13 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     docs,
     layout,
     host,
-    readers: workspaceOf(host.request, at.folder, host.project),
+    readers,
     act: intents.act,
     walk,
-    setDocs: live.set,
+    setProject: (next) => {
+      live.set(next.docs)
+      readers = next.readers
+    },
     dispose: () => {
       for (const release of releases.splice(0)) release()
     },

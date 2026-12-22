@@ -24,17 +24,13 @@ import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
 import { call, effect, emit, log } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, child, list, obj, str } from './wire.ts'
+import { bool, child, list, obj, str, within } from './wire.ts'
 
 /** The capability localixd asks for every device's act but reading the log's state. */
 const MANAGE = 'devices.manage'
 
 function show(tx: Tx, change: Partial<LocalixAccountView>): void {
   emit(tx, { op: 'account', account: { ...tx.state.view.account, ...change } })
-}
-
-function known<T extends string>(values: readonly T[], value: string | null, other: T): T {
-  return values.includes(value as T) ? (value as T) : other
 }
 
 const manages = (tx: Tx): boolean => !tx.state.view.connection.denied.includes(MANAGE)
@@ -57,7 +53,7 @@ function endedSaid(ended: Obj | null): string | null {
 /** What `auth/status` and `auth/changed` say, as the screen shows it. */
 function authOf(payload: unknown): Partial<LocalixAccountView> {
   const body = obj(payload)
-  const state = known(ACCOUNT_STATES, str(body, 'state'), 'signedOut')
+  const state = within(ACCOUNT_STATES, str(body, 'state'), 'signedOut')
   const account = child(body, 'account')
   const attempt = child(body, 'attempt')
   const url = str(attempt, 'url')
@@ -110,7 +106,7 @@ function trustOf(payload: unknown): Partial<LocalixAccountView> {
   const body = obj(payload)
   const joining = child(body, 'joining')
   return {
-    standing: known(TRUST_STANDINGS, str(body, 'standing'), 'unknown'),
+    standing: within(TRUST_STANDINGS, str(body, 'standing'), 'unknown'),
     fingerprint: str(body, 'fingerprint'),
     devices: list(body, 'devices').flatMap((at) => deviceOf(at) ?? []),
     joining: joining ? { code: str(joining, 'code') } : null,

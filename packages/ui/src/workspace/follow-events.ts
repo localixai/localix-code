@@ -8,11 +8,11 @@
  * asks while the person is away is opened then, so its notice says the question and not only that
  * there is one.
  */
-import { sessionId } from '@localix-code/contracts'
-
+import { atPage, followAtPage } from '../lib/at-page.ts'
 import type { PageStore } from '../page/store.ts'
 import { showToast } from '../toast/store.ts'
 import { eventFired } from './event-center.tsx'
+import { readChatKey } from './event-kinds.ts'
 import type { NoticePress } from './notice-answers.ts'
 import { answerNotice } from './notice-answers.ts'
 import type { WaitingNotice } from './notification-policy.ts'
@@ -39,36 +39,15 @@ export interface FollowEventsOptions {
   readonly watchFocus?: (changed: () => void) => () => void
 }
 
-function askSessionOf(key: string): string | null {
-  return key.startsWith('chat:') && key.endsWith(':ask') ? key.slice(5, -4) : null
-}
-
-function readBrowserFocus(): boolean {
-  if (typeof document === 'undefined') return false
-  if (document.hidden) return false
-  return typeof document.hasFocus === 'function' ? document.hasFocus() : true
-}
-
-function watchBrowserFocus(changed: () => void): () => void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return () => undefined
-  window.addEventListener('focus', changed)
-  window.addEventListener('blur', changed)
-  document.addEventListener('visibilitychange', changed)
-  return () => {
-    window.removeEventListener('focus', changed)
-    window.removeEventListener('blur', changed)
-    document.removeEventListener('visibilitychange', changed)
-  }
-}
-
 /** Opens each chat that asks and is not held by the page, once for as long as it asks. */
 function askedChats(store: PageStore) {
   let opened = new Set<string>()
   return (now: readonly WaitingNotice[]) => {
     const waiting = new Set<string>()
     for (const { key } of now) {
-      const id = sessionId(askSessionOf(key) ?? '')
-      if (id === null) continue
+      const chat = readChatKey(key)
+      if (chat?.news !== 'ask') continue
+      const { id } = chat
       waiting.add(id)
       if (opened.has(id) || store.snapshot().view.open[id]) continue
       store.host.post({ type: 'session.open', id })
@@ -88,8 +67,8 @@ export function followEvents(
   options?: FollowEventsOptions,
 ): () => void {
   const tracker = new NotificationTracker(options?.now)
-  const isFocused = options?.isFocused ?? readBrowserFocus
-  const watchFocus = options?.watchFocus ?? watchBrowserFocus
+  const isFocused = options?.isFocused ?? atPage
+  const watchFocus = options?.watchFocus ?? followAtPage
   let told: string | null = null
   let worked = 'null'
   let initialized = false
@@ -116,8 +95,7 @@ export function followEvents(
     if (initialized && focused && view.settings.notifications !== 'off') {
       for (const notice of now) {
         if (notice.category !== 'ask' || seenAsks.has(notice.key)) continue
-        const askedSession = askSessionOf(notice.key)
-        if (askedSession !== null && askedSession === activeSession) continue
+        if (readChatKey(notice.key)?.id === activeSession) continue
         showToast(notice.title, 'calm', {
           detail: notice.body,
           action: { label: 'View', run: () => eventFired(notice.key) },

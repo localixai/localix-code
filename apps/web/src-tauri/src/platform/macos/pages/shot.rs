@@ -6,7 +6,9 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+
+use crate::pages::geometry::Rect;
 
 /// The longest edge a picture has, in pixels.
 pub(crate) const MOST_EDGE: f64 = 1440.0;
@@ -14,15 +16,6 @@ pub(crate) const MOST_EDGE: f64 = 1440.0;
 pub(crate) const MOST_BYTES: usize = 500 * 1024;
 /// The JPEG qualities tried, best first: the first within `MOST_BYTES` is kept, else the last.
 const QUALITIES: [f64; 4] = [0.8, 0.65, 0.5, 0.35];
-
-/// A rectangle: CSS pixels of the page's viewport as asked, points of its view once taken there.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-pub(crate) struct Rect {
-    pub(crate) x: f64,
-    pub(crate) y: f64,
-    pub(crate) width: f64,
-    pub(crate) height: f64,
-}
 
 /// A picture as the tool's answer carries it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

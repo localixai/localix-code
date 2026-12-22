@@ -2,16 +2,14 @@
  * Noise's SymmetricState for `25519_AESGCM_SHA256` (the Noise Protocol Framework, rev. 34,
  * §5.2): the chaining key and the handshake hash, `MixHash`, `MixKey` by Noise's HKDF (HMAC-SHA256
  * chained, two outputs), and the handshake's AES-256-GCM with the hash as associated data and the
- * nonce four zero bytes and a 64-bit big-endian counter; `MixKeyAndHash` (three outputs) for a
- * pre-shared key. Only what the two patterns spoken, `IK` and `XXpsk3`, need.
+ * nonce of its counter (`cipher.ts`). Only what the pattern spoken, `IK`, needs.
  */
 import type { Crypto } from '../crypto/port.ts'
-import { bigEndian, concat, utf8 } from '../protocol/bytes.ts'
+import { concat, utf8 } from '../protocol/bytes.ts'
+import { nonceOf } from './cipher.ts'
 
 const HASH_BYTES = 32
 const EMPTY = new Uint8Array()
-
-const nonceOf = (n: bigint): Uint8Array => concat(new Uint8Array(4), bigEndian(n, 8))
 
 /** Noise's HKDF with two outputs: HMAC(HMAC(ck, ikm), 0x01), then (…, out1 || 0x02). */
 async function hkdf2(
@@ -23,19 +21,6 @@ async function hkdf2(
   const first = await crypto.hmacSha256(temp, Uint8Array.of(1))
   const second = await crypto.hmacSha256(temp, concat(first, Uint8Array.of(2)))
   return [first, second]
-}
-
-/** Noise's HKDF with three outputs, for `MixKeyAndHash`. */
-async function hkdf3(
-  crypto: Crypto,
-  ck: Uint8Array,
-  ikm: Uint8Array,
-): Promise<[Uint8Array, Uint8Array, Uint8Array]> {
-  const temp = await crypto.hmacSha256(ck, ikm)
-  const first = await crypto.hmacSha256(temp, Uint8Array.of(1))
-  const second = await crypto.hmacSha256(temp, concat(first, Uint8Array.of(2)))
-  const third = await crypto.hmacSha256(temp, concat(second, Uint8Array.of(3)))
-  return [first, second, third]
 }
 
 export class Symmetric {
@@ -70,15 +55,6 @@ export class Symmetric {
   async mixKey(ikm: Uint8Array): Promise<void> {
     const [ck, key] = await hkdf2(this.crypto, this.ck, ikm)
     this.ck = ck
-    this.key = key
-    this.n = 0n
-  }
-
-  /** `MixKeyAndHash(psk)`: the pre-shared key into both the chaining key and the hash. */
-  async mixKeyAndHash(ikm: Uint8Array): Promise<void> {
-    const [ck, hashed, key] = await hkdf3(this.crypto, this.ck, ikm)
-    this.ck = ck
-    await this.mixHash(hashed)
     this.key = key
     this.n = 0n
   }

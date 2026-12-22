@@ -13,6 +13,7 @@ import { useSlots } from '../slots.tsx'
 import type { Front, Work } from './front.ts'
 import type { ChatPane } from './layout-store.ts'
 import type { WorkspaceReaders } from './readers.ts'
+import { chatOf } from './route.ts'
 import { Center } from './center.tsx'
 import type { TabWays } from './tab-menu.tsx'
 import { ChatTabButton } from './chat-tab.tsx'
@@ -179,14 +180,7 @@ function ChatStack(props: {
             <ChatTabButton tab={props.tab} />
           </div>
         )}
-        <ChatFindRow
-          chat={chatStack}
-          session={
-            'session' in props.store.snapshot().route
-              ? (props.store.snapshot().route as { readonly session: string }).session
-              : undefined
-          }
-        />
+        <ChatFindRow chat={chatStack} session={chatOf(props.store.snapshot().route) ?? undefined} />
         <Page store={props.store} place={placeOf(document.documentElement)} slots={props.slots} />
       </div>
       {beside ? (

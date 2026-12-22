@@ -14,6 +14,7 @@
 import type { Picture, ProbeOutcome, ProbeReply } from '@localix-code/hands'
 import { Notices, probeAnswer } from '@localix-code/hands'
 
+import { pageAsks } from './page-asks.ts'
 import type { PageProbes, PageShot } from './port.ts'
 
 /** What the shell tells of a hands call or a picture (`teller.rs`, `Told::Hands`, `Told::Shot`). */
@@ -48,45 +49,13 @@ export interface HandsShell {
 const CALL_MS = 20_000
 const SHOT_MS = 10_000
 
-type Settle<T> = (value: T) => void
-
-/** Answers waited for by ask, each ended by its told outcome, its bound (`late`), or the shell's
- *  refusal of its command. */
-function waiting<T>(failed: (why: string) => T) {
-  const by = new Map<number, { readonly page: string; readonly end: Settle<T> }>()
-  return {
-    wait: (
-      [ask, page]: readonly [number, string],
-      ms: number,
-      late: T,
-      start: () => Promise<unknown>,
-    ): Promise<T> =>
-      new Promise<T>((done) => {
-        const timer = setTimeout(() => end(late), ms)
-        const end = (value: T) => {
-          clearTimeout(timer)
-          by.delete(ask)
-          done(value)
-        }
-        by.set(ask, { page, end })
-        start().catch((error: unknown) =>
-          end(failed(error instanceof Error ? error.message : String(error))),
-        )
-      }),
-    answer: (ask: number, value: T) => by.get(ask)?.end(value),
-    stop: (page: string, why: string) => {
-      for (const one of by.values()) if (one.page === page) one.end(failed(why))
-    },
-  }
-}
-
 export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PageProbes {
-  const calls = waiting<ProbeOutcome>((error) => ({ error }))
-  const shots = waiting<{ readonly shot?: PageShot; readonly error?: string }>((error) => ({
+  const asks = pageAsks()
+  const calls = asks<ProbeOutcome>((error) => ({ error }))
+  const shots = asks<{ readonly shot?: PageShot; readonly error?: string }>((error) => ({
     error,
   }))
   const notices = new Notices<string>()
-  let asks = 0
   let installed: Promise<unknown> | null = null
   const hearers: {
     readonly [K in HandsTold['kind']]: (told: Extract<HandsTold, { kind: K }>) => void
@@ -113,13 +82,11 @@ export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PagePro
   }
   const once = async (page: string, name: string, args: unknown, ms: number) => {
     await install()
-    asks += 1
-    const ask = asks
-    const late = {
-      error: `the page did not answer \`${name}\`: a dialog of its own may hold it, which is the person's to answer`,
-    }
-    return calls.wait([ask, page], ms, late, () =>
-      shell.invoke('page_hands', { id: page, ask, name, args: args ?? null }),
+    const late = `the page did not answer \`${name}\`: a dialog of its own may hold it, which is the person's to answer`
+    return calls.wait(
+      page,
+      (ask) => shell.invoke('page_hands', { id: page, ask, name, args: args ?? null }),
+      { ms, late },
     )
   }
   return {
@@ -132,11 +99,10 @@ export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PagePro
       ),
     told: (page) => notices.drain(page),
     shoot: async (page, rect) => {
-      asks += 1
-      const ask = asks
-      const late = { error: 'the page drew no picture in time' }
-      const done = await shots.wait([ask, page], SHOT_MS, late, () =>
-        shell.invoke('page_shot', { id: page, ask, rect }),
+      const done = await shots.wait(
+        page,
+        (ask) => shell.invoke('page_shot', { id: page, ask, rect }),
+        { ms: SHOT_MS, late: 'the page drew no picture in time' },
       )
       if (done.shot === undefined) throw new Error(done.error || 'the page drew no picture')
       return done.shot

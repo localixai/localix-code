@@ -20,6 +20,7 @@ import type {
 import { blankScreen, SIGN_IN_COLS, SIGN_IN_ROWS } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
+import { requestStatus } from './sign-in.ts'
 import { frameOf, keyOf } from './terminal-wire.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
@@ -143,10 +144,7 @@ export function onTerminalExited(tx: Tx, params: TerminalsExitedNotification): v
   const well = end.code === 0
   const agent = well ? 'asked' : 'none'
   show(tx, { ...now, state: { at: 'ended', terminal: now.state.terminal, end, agent } })
-  if (well) {
-    const about = { _meta: { 'ai.localix/harness': { id: now.id } } }
-    call(tx, 'auth/status', about, { kind: 'signedIn', id: now.id })
-  }
+  if (well) requestStatus(tx, now.id)
 }
 
 /**

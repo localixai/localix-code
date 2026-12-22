@@ -16,7 +16,8 @@ import { flowFace, StepFlow, type FlowEnd } from '../controls/step-flow.tsx'
 import { JoinLine } from '../first-run/computer-setup.tsx'
 import { useHoldJoins } from '../home/join-hold.ts'
 import type { UiHost } from '../host.tsx'
-import { joinSeen, joinSteps, systemOf, type JoinSeen } from './join-flow.ts'
+import { joinSeen, joinSteps, type JoinSeen } from './join-flow.ts'
+import { systemOf } from './machine-facts.ts'
 import type { MachinesSlot } from './machine-list.ts'
 
 export interface JoinWatchProps {

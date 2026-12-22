@@ -13,10 +13,11 @@ The agent can use the browser itself: read the page as an outline, find a text i
 (dates, sliders and rich text too), pick from a list the page draws itself, open a menu that
 shows on hover, drag, attach a file, answer the page's own dialogs, follow a link, open an address
 and take a screenshot, by the same `window` tool the app's agents use. What sits in another site's
-frame (a card field, a consent form) is read and filled like the rest. It works in the tab the chat
-is beside, so you see every page it loads and the chat stays next to it; Back returns. When a second page helps (a policy to follow while it
-fills a form, two pages to compare), it opens it beside yours, side by side in Chrome's split view
-where your Chrome has it, else as the next tab, and closes it when done.
+frame (a card field, a consent form) is read and filled like the rest; a name both the page and such
+a frame use means the page's own control. It works in the tab the chat is beside, so you see every
+page it loads and the chat stays next to it; Back returns. When a second page helps (a policy to
+follow while it fills a form, two pages to compare), it opens it beside yours, side by side in
+Chrome's split view where your Chrome has it, else as the next tab, and closes it when done.
 
 It never reads or acts inside your other tabs. When you ask it to tidy them it sees their titles
 and addresses, and groups, names, colours, folds or closes the ones you asked about; a new group
@@ -87,7 +88,7 @@ It needs Chrome 123 or later.
 | `webNavigation`   | When a page the agent opened has loaded, why one did not, and which tabs its page opened                                                                                                              |
 | `tabGroups`       | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs                                                                                                  |
 | `contextMenus`    | **Ask Localix Code about…** in the page's right-click menu                                                                                                                                            |
-| `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it                                                                                                                  |
+| `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it; which tabs the worker holds, so that its next run lets them go                                                  |
 | every site        | So the page can be read, and acted in, wherever the tab has gone since the panel opened; Chrome also tells an extension that may reach a page its address and title, so it needs no `tabs` permission |
 
 `docs/permissions-and-privacy.md` says the same for the store, with where the data goes.

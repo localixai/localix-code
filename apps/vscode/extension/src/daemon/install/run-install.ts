@@ -1,15 +1,21 @@
 /**
- * The install, step by step, pure over its ports so every refusal is tested: the version (given,
- * or `latest`), the signed sums checked against the release key, the build's hash, the unpacked
- * executable run once (it must print its version), and only then the placement. Any failure is an
- * `InstallError` saying why, and nothing is placed; a release with no build for this system is a
- * `NoBuild`, which names the systems it has (read from the signed sums). Placed, the program is
- * run with `browsers`, as localixd's install.sh ends, so the Chromium browsers may start it for
+ * The install, step by step, pure over its ports so every refusal is tested: the version, the
+ * signed sums checked against the release key, the build's hash, the unpacked executable run once
+ * (it must print its version), and only then the placement. Any failure is an `InstallError` saying
+ * why, and nothing is placed; a release that failed its check is a `Refused`, and one with no build
+ * for this system is a `NoBuild`, which names the systems it has (read from the signed sums).
+ * Placed, the program is run with `browsers`, as localixd's install.sh ends, so the Chromium browsers may start it for
  * Localix Code for Chrome; that step never fails the install.
  */
+import { describeError } from '@localix-code/runtime'
+
 import { buildFile, builtSystems, listed, parseVersion, RELEASES } from './release.ts'
 
 export class InstallError extends Error {}
+
+/** The release is not what was signed, or the person cancelled the install: nothing else may be
+ *  run in its place. */
+export class Refused extends InstallError {}
 
 /** The release has no build for this system: which it is, and the systems the release has. */
 export class NoBuild extends InstallError {
@@ -61,28 +67,17 @@ const STEPS = { find: 0, sign: 5, download: 15, check: 85, place: 93 } as const
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
 
-async function versionOf(ports: InstallPorts, wanted: string | null): Promise<string> {
-  const raw = wanted ?? text(await ports.fetch(`${RELEASES}/latest`, MAX_TEXT_BYTES))
-  const version = parseVersion(raw)
-  if (version === null) throw new InstallError(`${raw.trim()} is not a version`)
-  return version
-}
-
-export async function runInstall(
-  ports: InstallPorts,
-  wanted: string | null = null,
-): Promise<Installed> {
+export async function runInstall(ports: InstallPorts, wanted: string): Promise<Installed> {
   ports.progress('Finding the latest version', STEPS.find)
-  const version = await versionOf(ports, wanted)
+  const version = parseVersion(wanted)
+  if (version === null) throw new InstallError(`${wanted.trim()} is not a version`)
   const system = await ports.system()
   const base = `${RELEASES}/${version}`
   ports.progress(`Checking the signature of localixd ${version}`, STEPS.sign)
   const sums = await ports.fetch(`${base}/SHA256SUMS`, MAX_TEXT_BYTES)
   const signature = await ports.fetch(`${base}/SHA256SUMS.sig`, MAX_TEXT_BYTES)
   if (!(await ports.verify(sums, signature))) {
-    throw new InstallError(
-      "the release's signature is not the release key's: nothing was installed",
-    )
+    throw new Refused("the release's signature is not the release key's: nothing was installed")
   }
   const file = buildFile(version, system)
   const expected = listed(text(sums), file)
@@ -95,7 +90,7 @@ export async function runInstall(
     ),
   )
   if (ports.sha256(packed) !== expected) {
-    throw new InstallError(`${file} is not the file that was signed: nothing was installed`)
+    throw new Refused(`${file} is not the file that was signed: nothing was installed`)
   }
   const staged = await ports.stage(await ports.gunzip(packed))
   ports.progress(`Checking that localixd ${version} runs here`, STEPS.check)
@@ -106,7 +101,7 @@ export async function runInstall(
   const path = await ports.place(staged, version)
   const browsers = await ports.browsers(path).then(
     () => null,
-    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    (error: unknown) => describeError(error),
   )
   return { version, path, browsers }
 }

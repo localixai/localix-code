@@ -8,8 +8,8 @@
  * else its models. An agent whose sign-in is not known yet shows its models: a chat that then
  * needs a sign-in says so, and the pane follows. Pure.
  */
-import type { AgentAction, AgentsView, HarnessView, SignInState } from '@localix-code/contracts'
-import { busyWith, harnessId } from '@localix-code/contracts'
+import type { AgentAction, AgentsView, HarnessView } from '@localix-code/contracts'
+import { busyWith, harnessId, harnessRuns, signedOut } from '@localix-code/contracts'
 
 import { notInstalled } from '../../home/harness-state.ts'
 import { FAVOURITES } from './model-rows.ts'
@@ -28,21 +28,12 @@ export type Pane =
 
 const MODELS: Pane = { kind: 'models' }
 
-const RUNS: ReadonlySet<string> = new Set(['ready', 'outdated'])
-
 /** What an agent's own change makes its pane, where it decides it. */
 const DOING: { readonly [A in AgentAction]: 'installing' | 'signin' | null } = {
   add: 'installing',
   remove: null,
   signin: 'signin',
   signout: null,
-}
-
-const SIGNED_OUT: { readonly [S in SignInState]: boolean } = {
-  authenticated: false,
-  not_required: false,
-  unauthenticated: true,
-  unknown: false,
 }
 
 export interface PaneInput {
@@ -56,8 +47,8 @@ export interface PaneInput {
 /** An agent on the machine, past its own change: what it needs before its models, or them. */
 function agentPane(harness: HarnessView, agents: AgentsView, models: number): Pane {
   if (notInstalled(harness.state)) return { kind: 'not-installed', harness }
-  if (!RUNS.has(harness.state)) return { kind: 'unavailable', harness }
-  if (SIGNED_OUT[agents.signedIn[harness.id] ?? 'unknown'] || agents.failed?.id === harness.id)
+  if (!harnessRuns(harness)) return { kind: 'unavailable', harness }
+  if (signedOut(agents, harness.id) || agents.failed?.id === harness.id)
     return { kind: 'signin', harness }
   if (models === 0) return { kind: 'new-chat', harness }
   return MODELS

@@ -10,6 +10,7 @@ import type { Log } from '@localix-code/runtime'
 import type { GitHub } from '../github/github-api.ts'
 import type { ProjectFiles } from '../project/project-files.ts'
 import type { ProjectGit } from '../project/project-git.ts'
+import { openAt } from './open-at.ts'
 import { problemsChipText } from './problems.ts'
 import type { ContextReaders } from '@localix-code/runtime'
 import type { TerminalCapture } from './terminal-capture.ts'
@@ -31,8 +32,7 @@ function linesOf(text: string, lines: Lines): string | null {
 }
 
 async function readLines(files: ProjectFiles, path: string, lines: Lines): Promise<string | null> {
-  const uri = vscode.Uri.file(path)
-  const open = vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString())
+  const open = openAt(vscode.Uri.file(path))
   const text = open === undefined ? await files.read(path) : open.getText()
   return text === null ? null : linesOf(text, lines)
 }

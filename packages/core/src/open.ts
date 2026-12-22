@@ -10,13 +10,13 @@ import type { OptionView, SessionId, SessionRow, SessionView } from '@localix-co
 import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
 import { refusedOpen } from './errors.ts'
-import { onSessionUpdate } from './fold.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { foldPage, pageFrom } from './page.ts'
 import { harnessOf } from './session-meta.ts'
 import { newLive, without } from './state.ts'
+import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
+import { asksBut, call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
 import { list, metaOf, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
 import { dropSignInTerminal } from './sign-in-terminal.ts'
@@ -30,12 +30,6 @@ export function touchOpen(tx: Tx, id: SessionId): void {
   tx.state = { ...tx.state, openOrder: next }
 }
 
-const PINNED_TURN: Readonly<Record<SessionView['turn']['state'], boolean>> = {
-  idle: false,
-  running: true,
-  waiting: true,
-}
-
 function isPinned(tx: Tx, id: SessionId): boolean {
   for (const route of Object.values(tx.state.routes)) {
     if ('session' in route && route.session === id) return true
@@ -44,7 +38,8 @@ function isPinned(tx: Tx, id: SessionId): boolean {
   if (live?.inFlight || (live && live.background.length > 0)) return true
   const view = tx.state.view.open[id]
   if (!view) return false
-  return PINNED_TURN[view.turn.state] || view.asks.length > 0
+  // The queue lives in the view alone: a chat let go with prompts waiting would lose them.
+  return UNDER_WAY[view.turn.state] || view.asks.length > 0 || view.queue.length > 0
 }
 
 export function evictOverflow(tx: Tx): void {
@@ -155,7 +150,7 @@ function restoreChosenMode(tx: Tx, id: SessionId, options: readonly OptionView[]
 export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
   const answer = obj(result)
   const page = metaOf('ResumeSessionResponse', answer, 'ai.localix/page')
-  if (page) foldPage(tx, id, page, onSessionUpdate)
+  if (page) foldPage(tx, id, page)
   const harness = harnessOf('ResumeSessionResponse', answer)
   const options = optionsOf(list(answer, 'configOptions'))
   const history = liveOf(tx, id)?.older ? 'more' : 'complete'
@@ -183,14 +178,11 @@ export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
 /** Forgets a session here: deleted, or gone from the daemon. */
 export function closeLocal(tx: Tx, id: SessionId): void {
   if (tx.state.view.open[id]) emit(tx, { op: 'session.close', id })
-  const asks = Object.fromEntries(
-    Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== id),
-  ) as typeof tx.state.asks
   tx.state = {
     ...tx.state,
     live: without(tx.state.live, id),
     openOrder: tx.state.openOrder.filter((entry) => entry !== id),
-    asks,
+    asks: asksBut(tx.state, id),
   }
 }
 
@@ -198,9 +190,12 @@ export function closeLocal(tx: Tx, id: SessionId): void {
 export function detachAll(tx: Tx): void {
   for (const { id } of Object.values(tx.state.view.open)) {
     setLive(tx, id, () => ({ resumed: false, inFlight: false }))
+    const turn = turnOf(tx, id)
     meta(tx, id, { open: 'opening', asks: [] })
+    // One only a question kept waiting is idle again: no update will come to say so.
+    if (turn) setTurn(tx, id, turn)
   }
-  tx.state = { ...tx.state, asks: {} }
+  tx.state = { ...tx.state, asks: {}, unshown: {} }
   dropAccessAsks(tx)
   dropSignInTerminal(tx)
   const { agents } = tx.state.view

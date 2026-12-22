@@ -9,7 +9,6 @@
  * keeps it, for the gate's and the connection's own ways of trying again. While a socket to a
  * machine is open, its deadline is kept (`service-keep.ts`).
  */
-import type { Computer } from '@localix-code/contracts'
 import { readComputers } from '@localix-code/contracts'
 import type { Scope, SessionAsks } from '@localix-code/transport-relay'
 import { RelayError, sessionAsks } from '@localix-code/transport-relay'
@@ -100,7 +99,12 @@ class ServiceSession {
       scope: this.scope,
       relay,
       reach: () => ({ relay, account }),
-      computers: () => this.computers(),
+      computers: async () => {
+        const seen = await this.watch(null, new AbortController().signal)
+        if (seen === 'ended') return seen
+        if (seen.computers === null) throw new Unreadable()
+        return seen.computers
+      },
       watch: (wait, signal) => this.watch(wait, signal),
       forget: (device) => this.watched(asks.forget(device)),
       refresh: () => {
@@ -136,19 +140,6 @@ class ServiceSession {
     const computers = readComputers(seen.text)
     if (computers === null) throw new Unreadable()
     return { computers, revision: seen.revision }
-  }
-
-  /** The account's computers; a 401 is the session gone, told as any ask's is (a list read
-   *  again after the gate opened hears it there alone). */
-  private async computers(): Promise<readonly Computer[] | 'ended'> {
-    const text = await this.watched(this.asks.computers()).catch((error: unknown) => {
-      if (signedOut(error)) return 'ended' as const
-      throw error
-    })
-    if (text === 'ended') return text
-    const computers = readComputers(text)
-    if (computers === null) throw new Unreadable()
-    return computers
   }
 }
 

@@ -9,14 +9,13 @@
 import type { Route, SessionRow } from '@localix-code/contracts'
 
 import type { DraftChat, DraftIcon } from '../home/session-draft.tsx'
+import { plural } from '../lib/plural.ts'
 import type { Doc } from './docs.ts'
 import { pageOf, terminalOf } from './docs.ts'
 import { chatOf } from './route.ts'
 import { chatName } from './window-title.ts'
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
-
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Neutral glyph for an unstarted session: terminal-only, browser-only, else the session mark. */
 export function draftIconOf(docs: readonly Doc[]): DraftIcon {

@@ -1,7 +1,7 @@
 /**
  * The `@` list's rows and their order, shared by every host: the order (open editors, then name
  * prefix, contains, fuzzy, shorter paths first), each row once and each group within its cap; the
- * context rows; the folders of found files; the levels' scopes; the Git rows; the words of counts
+ * context rows; the levels' scopes; the Git rows; the words of counts
  * and times.
  */
 import { describe, expect, test } from 'bun:test'
@@ -17,7 +17,6 @@ import {
   encodeScope,
   fileRow,
   filterLevel,
-  foldersOf,
   gitMenuRows,
   matchRank,
   parseScope,
@@ -89,15 +88,6 @@ describe('contextRows', () => {
       ['Staged in v', '1 file'],
     ])
     expect(rows.every((row) => row.group === 'context')).toBe(true)
-  })
-})
-
-describe('foldersOf', () => {
-  test('the folders between the root and each file, each once', () => {
-    expect(foldersOf('/w', ['/w/src/a/x.ts', '/w/src/b.ts', '/w/top.ts']).toSorted()).toEqual([
-      '/w/src',
-      '/w/src/a',
-    ])
   })
 })
 
@@ -271,6 +261,17 @@ describe('folder level', () => {
       ['b.ts', null, 'file'],
     ])
     expect(rows[0]?.ref).toEqual({ kind: 'folder', path: '/w/Docs' })
+  })
+
+  test('a name with a backslash, which macOS and Linux allow, is shown whole', () => {
+    const rows = dirRows('/w', [
+      { name: 'a\\b', folder: true },
+      { name: 'c\\d.ts', folder: false },
+    ])
+    expect(rows.map((row) => [row.label, row.detail, row.ref])).toEqual([
+      ['a\\b', '', { kind: 'folder', path: '/w/a\\b' }],
+      ['c\\d.ts', '', { kind: 'file', path: '/w/c\\d.ts', lines: null }],
+    ])
   })
 
   test('crumbs from the workspace folder down; outside it one crumb', () => {

@@ -1,9 +1,12 @@
 /**
  * Pure math for terminal scrolling and sizing: history bounds clamping so wheel/fling never sends
- * wasted RPCs past the top or bottom of scrollback, exponential inertial fling physics, and
+ * wasted RPCs past the top or bottom of scrollback, the arrows a full-screen program gets instead,
+ * exponential inertial fling physics, and
  * viewport-aware initial cell sizing / dual-viewer mismatch detection.
  */
-import type { CellSize } from '@localix-code/contracts'
+import type { CellSize, TerminalKey } from '@localix-code/contracts'
+
+import { pressed } from '../controls/terminal-keys.ts'
 
 /** Bounds of the terminal's history, used to skip no-op scroll calls past the top or bottom. */
 export interface ScrollBounds {
@@ -16,11 +19,20 @@ export interface ScrollBounds {
 }
 
 /** Whether scrolling by `rows` (negative = up into history) would leave the viewport unchanged. */
-export function scrollClamped(rows: number, bounds: ScrollBounds | undefined): boolean {
-  if (bounds === undefined || rows === 0) return false
+export function scrollClamped(rows: number, bounds: ScrollBounds): boolean {
+  if (rows === 0) return false
   if (rows > 0 && bounds.back <= 0) return true
   if (rows < 0 && bounds.back >= Math.max(0, bounds.history - bounds.rows)) return true
   return false
+}
+
+/** The most arrows one turn of the wheel or one drag sends a full-screen program. */
+const MOST_ARROWS = 10
+
+/** Scrolling by `rows` (negative = up) as the arrow keys a full-screen program takes instead. */
+export function arrowKeys(rows: number): readonly TerminalKey[] {
+  const arrow = pressed(rows < 0 ? 'ArrowUp' : 'ArrowDown')
+  return Array.from({ length: Math.min(MOST_ARROWS, Math.abs(rows)) }, () => arrow)
 }
 
 /** Momentum fling physics: exponential time constant (ms) and start/stop speeds (px/ms). */

@@ -7,8 +7,10 @@
 //! the plugin's permissions name only its Rust commands (`build.rs`).
 
 use serde::{Deserialize, Serialize};
-use tauri::Runtime;
 use tauri::plugin::PluginHandle;
+use tauri::{AppHandle, Manager as _, Runtime, Wry};
+
+use super::live::Words;
 
 /// Where the app's own folders are on this phone.
 #[derive(Debug, Clone, Deserialize)]
@@ -29,8 +31,8 @@ struct Resolvers {
 /// What the foreground service shows, or that it ends.
 #[derive(Debug, Serialize)]
 struct Keep<'a> {
-    /// The notification's text; `None` stops the service.
-    text: Option<&'a str>,
+    /// What the notification says and offers; `None` stops the service.
+    now: Option<&'a Words>,
 }
 
 /// The APK handed to Android's installer.
@@ -45,15 +47,34 @@ struct Text {
     text: String,
 }
 
-/// What Android's installer said: `asked` (its prompt is shown to the person), `installed`, or
-/// `failed` with its message.
+/// Where Android's installer stands with an update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InstallStatus {
+    /// Its prompt is shown to the person.
+    Asked,
+    /// The update is installed.
+    Installed,
+    /// It did not take the update.
+    Failed,
+}
+
+/// What Android's installer said.
 #[derive(Debug, Deserialize)]
 pub struct Installed {
     /// Where it stands.
-    pub status: String,
+    pub status: InstallStatus,
     /// The installer's words, when it failed.
     #[serde(default)]
-    pub message: Option<String>,
+    message: Option<String>,
+}
+
+impl Installed {
+    /// Why it did not take the update.
+    pub fn why(self) -> String {
+        self.message
+            .unwrap_or_else(|| "Android's installer did not take the update".to_owned())
+    }
 }
 
 /// What Kotlin answers once a download is published to the device's Downloads folder.
@@ -61,7 +82,7 @@ pub struct Installed {
 pub struct SavedDownload {
     /// Final unique filename in Downloads.
     pub name: String,
-    /// `content://` or `file://` URI for Open / Share.
+    /// `content://` URI for Open / Share.
     pub uri: String,
     /// MIME type used when launching a viewer or share sheet.
     pub mime: String,
@@ -99,7 +120,7 @@ struct DownloadOpen<'a> {
 }
 
 #[derive(Serialize)]
-struct NoticeListen {
+struct Listen {
     events: tauri::ipc::Channel<serde_json::Value>,
 }
 
@@ -139,6 +160,32 @@ pub struct Bridge<R: Runtime>(pub(crate) PluginHandle<R>);
 /// Why Kotlin did not answer.
 pub type BridgeError = tauri::plugin::mobile::PluginInvokeError;
 
+/// Asks Kotlin for `name` with `args`, which answers nothing but that it is done.
+pub(crate) fn told<R: Runtime>(
+    handle: &PluginHandle<R>,
+    name: &str,
+    args: impl Serialize,
+) -> Result<(), BridgeError> {
+    handle
+        .run_mobile_plugin::<serde_json::Value>(name, args)
+        .map(drop)
+}
+
+/// Does `work` with the Kotlin side for a command of the page's, off the async threads.
+pub(crate) async fn run<T: Send + 'static>(
+    app: AppHandle<Wry>,
+    work: impl FnOnce(&Bridge<Wry>) -> Result<T, BridgeError> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bridge = app
+            .try_state::<Bridge<Wry>>()
+            .ok_or_else(|| "the phone plugin is not ready yet".to_owned())?;
+        work(&bridge).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 impl<R: Runtime> Bridge<R> {
     /// The app's folders.
     pub fn paths(&self) -> Result<Paths, BridgeError> {
@@ -153,26 +200,22 @@ impl<R: Runtime> Bridge<R> {
             .unwrap_or_default()
     }
 
-    /// Starts or updates the foreground service with `text`, or stops it with `None`.
-    pub fn keep(&self, text: Option<&str>) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("keep", Keep { text })?;
-        Ok(())
+    /// Starts or updates the foreground service with the words `now`, or stops it with `None`.
+    pub fn keep(&self, now: Option<&Words>) -> Result<(), BridgeError> {
+        told(&self.0, "keep", Keep { now })
     }
 
     /// Asks for the permission to show notifications, once, where the phone asks for it.
     pub fn ask_notifications(&self) {
-        drop(
-            self.0
-                .run_mobile_plugin::<serde_json::Value>("notifications", ()),
-        );
+        drop(told(&self.0, "notifications", ()));
     }
 
-    /// Waits until the person presses Stop in the notification; an error when Kotlin is gone.
-    pub fn stop_pressed(&self) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("waitStop", ())?;
-        Ok(())
+    /// Has `events` hear each press of Stop in the service's notification from now on.
+    pub fn listen_stops(
+        &self,
+        events: tauri::ipc::Channel<serde_json::Value>,
+    ) -> Result<(), BridgeError> {
+        told(&self.0, "stopListen", Listen { events })
     }
 
     /// Waits for what came of an update the installer asked the person about: `installed`, or
@@ -214,9 +257,7 @@ impl<R: Runtime> Bridge<R> {
 
     /// Appends one Base64-encoded chunk to an open download session.
     pub fn download_write(&self, id: &str, data: &str) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("downloadWrite", DownloadWrite { id, data })?;
-        Ok(())
+        told(&self.0, "downloadWrite", DownloadWrite { id, data })
     }
 
     /// Finalizes a download session so it becomes visible in Files.
@@ -227,31 +268,25 @@ impl<R: Runtime> Bridge<R> {
 
     /// Cancels an open download session and removes its pending row or partial file.
     pub fn download_abort(&self, id: &str) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("downloadAbort", DownloadRef { id })?;
-        Ok(())
+        told(&self.0, "downloadAbort", DownloadRef { id })
     }
 
     /// Opens a saved download URI with the device's viewer or installer.
     pub fn download_open(&self, uri: &str, mime: &str) -> Result<(), BridgeError> {
-        self.0.run_mobile_plugin::<serde_json::Value>(
+        told(
+            &self.0,
             "downloadOpen",
             DownloadOpen {
                 uri,
                 mime,
                 name: "",
             },
-        )?;
-        Ok(())
+        )
     }
 
     /// Hands a saved download URI to Android's Share sheet.
     pub fn download_share(&self, uri: &str, mime: &str, name: &str) -> Result<(), BridgeError> {
-        self.0.run_mobile_plugin::<serde_json::Value>(
-            "downloadShare",
-            DownloadOpen { uri, mime, name },
-        )?;
-        Ok(())
+        told(&self.0, "downloadShare", DownloadOpen { uri, mime, name })
     }
 
     /// Registers the channel Kotlin uses to deliver notification taps back to Rust.
@@ -259,9 +294,7 @@ impl<R: Runtime> Bridge<R> {
         &self,
         events: tauri::ipc::Channel<serde_json::Value>,
     ) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("noticeListen", NoticeListen { events })?;
-        Ok(())
+        told(&self.0, "noticeListen", Listen { events })
     }
 
     /// Passes on what the agents do now, for the notification shown while the person is away.
@@ -270,7 +303,8 @@ impl<R: Runtime> Bridge<R> {
             .and_then(|work| work.steps)
             .map(crate::notices::drawn)
             .unwrap_or(crate::notices::Steps { done: 0, all: 0 });
-        self.0.run_mobile_plugin::<serde_json::Value>(
+        told(
+            &self.0,
             "working",
             WorkShown {
                 title: now.map(|work| work.title.as_str()),
@@ -278,15 +312,12 @@ impl<R: Runtime> Bridge<R> {
                 done: steps.done,
                 all: steps.all,
             },
-        )?;
-        Ok(())
+        )
     }
 
     /// Shows the last chats in the menu of the app's icon.
     pub fn show_recents(&self, now: &[crate::recents::Recent]) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("recents", RecentsShown { now })?;
-        Ok(())
+        told(&self.0, "recents", RecentsShown { now })
     }
 
     /// Takes what other apps shared into this one, their files read whole.

@@ -88,16 +88,22 @@ function markOf(listed: readonly SubagentView[]) {
   return <Icon name="check" size={12} />
 }
 
+/** The unfolded tree: the time counts here, so a folded strip is not drawn again each second. */
+function Rows(props: { readonly listed: readonly SubagentView[]; readonly fold: () => void }) {
+  const { listed, fold } = props
+  const now = useClock(listed.some((one) => PHASES[one.phase].live))
+  return agentTree(listed).map((node) => (
+    <Row key={node.subagent.id} node={node} now={now} fold={fold} />
+  ))
+}
+
 export function AgentsStrip() {
   const subagents = useSubagents()
   const items = useSubagentItems()
   const [open, setOpen] = useState(false)
   const listed = useMemo(() => listedSubagents(subagents.all, items), [subagents.all, items])
-  const live = listed.some((one) => PHASES[one.phase].live)
-  const now = useClock(live)
   const head = headOf(listed)
   if (!head) return null
-  const tree = agentTree(listed)
   return (
     <Strip
       label="Subagents"
@@ -119,9 +125,7 @@ export function AgentsStrip() {
       open={open}
       setOpen={setOpen}
     >
-      {tree.map((node) => (
-        <Row key={node.subagent.id} node={node} now={now} fold={() => setOpen(false)} />
-      ))}
+      <Rows listed={listed} fold={() => setOpen(false)} />
     </Strip>
   )
 }

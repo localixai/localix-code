@@ -11,7 +11,6 @@ import type {
   Item,
   ItemId,
   SessionId,
-  SessionView,
   SubagentPhase,
   SubagentView,
 } from '@localix-code/contracts'
@@ -19,12 +18,6 @@ import { itemId } from '@localix-code/contracts'
 
 import type { IconName } from './icon-names.ts'
 import { duration } from './time.ts'
-
-/** The session's subagents, in launch order. */
-export const subagentsOf = (session: SessionView): readonly SubagentView[] => session.subagents
-
-/** The work the agent keeps running after its turn. */
-export const backgroundOf = (session: SessionView): readonly BackgroundWork[] => session.background
 
 /** The session's own conversation: what no subagent made. */
 export function mainItems(items: readonly Item[]): Item[] {
@@ -78,11 +71,6 @@ export function reportOf(items: readonly Item[], subagent: SubagentView): string
   return said !== '' && report.includes(said) ? null : report
 }
 
-/** One subagent's own items, in order. */
-export function itemsOf(items: readonly Item[], subagent: string): Item[] {
-  return items.filter((item) => item.subagent === subagent)
-}
-
 /** The subagent and the ones that launched it, the topmost first; empty when unknown. */
 export function subagentPath(all: readonly SubagentView[], id: string): SubagentView[] {
   const byId = new Map(all.map((one) => [one.id, one]))
@@ -121,11 +109,19 @@ export function subagentTime(subagent: SubagentView, now: number): string {
   return duration(end - subagent.startedAt)
 }
 
-/** The step it is on: its latest call at work, else its latest call; null before any. */
+/**
+ * The step it is on: its latest call at work, else its latest call; null before any. Looked for
+ * from the end of the chat's items, as it is asked for on every streamed word.
+ */
 export function currentStep(items: readonly Item[], subagent: string): string | null {
-  const calls = itemsOf(items, subagent).flatMap((item) => ('tool' in item ? [item] : []))
-  const working = calls.findLast((call) => call.endedAt === null)
-  return (working ?? calls.at(-1))?.title.trim() || null
+  let latest: string | null = null
+  for (let at = items.length - 1; at >= 0; at -= 1) {
+    const item = items[at]
+    if (item?.subagent !== subagent || !('tool' in item)) continue
+    if (item.endedAt === null) return item.title.trim() || null
+    latest ??= item.title
+  }
+  return latest?.trim() || null
 }
 
 /** The subagent before or after `id` in launch order, for stepping through them. */

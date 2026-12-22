@@ -26,6 +26,8 @@ pub(crate) enum Unloaded {
         code: i64,
         said: String,
     },
+    /// The page's own process ended.
+    Ended,
     /// The address was a file, which pages do not keep: its name, where one was said.
     Download(String),
     /// The address was no web address (`policy.rs`).
@@ -57,14 +59,13 @@ const CANCELLED: i64 = -999;
 const INTERRUPTED: i64 = 102;
 /// The domain the Android side gives its `WebViewClient` errors under (`PageView.kt`).
 pub(crate) const ANDROID_DOMAIN: &str = "WebViewClient";
-/// The code, under Android's domain and none of `WebViewClient`'s, of a page whose renderer ended.
-pub(crate) const ANDROID_GONE: i64 = -1000;
 /// Android keeps the devices on the person's network from the app (`LocalNetwork.kt`).
 const ANDROID_LOCAL_CLOSED: i64 = -1001;
 
 /// The sentence for the person of why a page did not come; none when it was only stopped.
 pub(crate) fn failure_sentence(unloaded: &Unloaded) -> Option<String> {
     let (domain, code, said) = match unloaded {
+        Unloaded::Ended => return Some("The page stopped working.".to_owned()),
         Unloaded::Download(name) if name.is_empty() => {
             return Some("This address is a file. Your browser can download it.".to_owned());
         }
@@ -106,9 +107,7 @@ fn android_sentence(code: i64, said: &str) -> Option<String> {
     if said.contains("ERR_ABORTED") {
         return None;
     }
-    let sentence = if code == ANDROID_GONE {
-        "The page stopped working."
-    } else if code == ANDROID_LOCAL_CLOSED {
+    let sentence = if code == ANDROID_LOCAL_CLOSED {
         "This address is on your network. Allow Nearby devices for Localix Code in the phone's settings."
     } else if said.contains("ERR_INTERNET_DISCONNECTED") {
         "This phone is not connected to the internet."

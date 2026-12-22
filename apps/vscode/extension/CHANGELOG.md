@@ -5,6 +5,44 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
+### Fixed
+
+- Messages left waiting after Stop stay with their chat however many other chats you open.
+- A form or a link asked by a subagent that runs in a session of its own shows in its chat. Before, it
+  never appeared, and the subagent was told you had declined.
+- A chat opened again shows the subagents still at work in it and what each of them asks. Once the
+  chat's turn had ended they were missing, and their questions were refused before you saw them.
+  This needs the localixd of this release.
+- A subagent's older steps, read as you scroll up, stand with the subagent. They read as the chat's
+  own.
+- A question in a chat that is not open in this window is left for you, here or on another device.
+  Giving such a chat to a prompt, or a chat closed here by itself once more than eight were open,
+  refused the agent's question on every device before you saw it.
+- A question from a subagent that works on after the chat's turn stays until you answer it, and the
+  chat is idle again after your answer. The question left the screen as the turn ended, so the
+  subagent waited for ever, or the chat went on saying it worked and kept your next messages waiting.
+- A change near the end of a very long file (past about 120,000 lines) can be shown and undone.
+- A chat in an editor tab is there again after the window is reloaded. It came back as a new chat.
+- An issue or a pull request with more than 100 comments gives the agent its latest ones. It gave
+  comments 91 to 100. A pull request with more than 100 changed files says how many there are in all.
+
+### Security
+
+- When a downloaded localixd fails its signature or hash check, or you cancel its install, nothing
+  is run through npx in its place: the chat says why, with Retry and Install from a Terminal.
+- Generate Commit Message runs only in a mode of the agent's that reads and changes nothing: Plan,
+  or a read-only one where the agent has no Plan. An agent with neither is not asked, and you are
+  told.
+- Insert into Terminal asks before it takes a block of several lines, and shows them: a shell runs
+  the lines as they come. A single command is typed and left for Enter, as before.
+- On a computer shared with others, a file you drop, an image or context you open is kept only in a
+  temporary folder that is yours alone: one another user made in its place is refused.
+- localixd run through npx, or updated through npm because it is too old, is never older than the
+  one this extension is built for. When dl.localix.ai cannot be reached the chat now works through
+  npx: before, a version was started that the extension cannot speak to.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

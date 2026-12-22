@@ -4,20 +4,19 @@
  * one-answer question when none is picked yet, then moves on, and Send on the last step. Back goes to the step before,
  * keeping what was answered. Escape, the close and Skip decline the whole form.
  */
-import type { Answer, Ask, FieldValue } from '@localix-code/contracts'
+import type { Ask, FieldValue } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { useHost } from '../host.tsx'
 import type { QuestionStep } from '../lib/question-steps.ts'
 import { answered, pickedOf, sendable } from '../lib/question-steps.ts'
 import type { AskViewProps } from './ask-frame.tsx'
-import { AskFrame } from './ask-frame.tsx'
+import { AskFrame, useAnswer } from './ask-frame.tsx'
 import { ChoiceList, choiceKey } from './choice-list.tsx'
 import { initialValues } from './form-fields.tsx'
 
-type FormAsk = Extract<Ask, { kind: 'form' }>
-type Values = Record<string, FieldValue>
+export type FormAsk = Extract<Ask, { kind: 'form' }>
+export type Values = Record<string, FieldValue>
 
 /** A question's title, under the form's own message on the first step. */
 function Title({ lead, title }: { readonly lead: string | null; readonly title: string }) {
@@ -71,11 +70,9 @@ function ownOf(
 export function QuestionAsk(
   props: AskViewProps<FormAsk> & { readonly steps: readonly QuestionStep[] },
 ) {
-  const { ask, session, place, steps } = props
-  const host = useHost()
-  const post = (answer: Answer) =>
-    host.post({ type: 'answer', session: session.id, ask: ask.id, answer })
-  const s = useSteps(ask, steps, (now) => post({ kind: 'form', values: sendable(now) }))
+  const { ask, place, steps } = props
+  const answer = useAnswer(props)
+  const s = useSteps(ask, steps, (now) => answer({ kind: 'form', values: sendable(now) }))
   const step = steps[s.at]
   if (!step) return null
   const { field } = step
@@ -92,7 +89,7 @@ export function QuestionAsk(
     s.setValues(next)
     s.go(s.at + 1, next)
   }
-  const skip = () => post({ kind: 'decline' })
+  const skip = () => answer({ kind: 'decline' })
   const lead = ask.message.trim() !== field.title.trim() && s.at === 0 ? ask.message.trim() : ''
   return (
     <AskFrame

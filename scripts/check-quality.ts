@@ -13,15 +13,8 @@
  * `bun scripts/check-quality.ts --update` writes the baseline when a rule is first added to an
  * existing codebase; after that the baseline only shrinks.
  */
-import { createRequire } from 'node:module'
-
-import { codeLines, WORKSPACE_TESTS, workspaceFiles, workspaceSources } from './files.ts'
+import { codeLines, layers, WORKSPACE_TESTS, workspaceFiles, workspaceSources } from './files.ts'
 import { ratchet, tally } from './ratchet.ts'
-
-interface Place {
-  readonly dir: string
-  readonly layer: number
-}
 
 const KIND = '(?:kind|type|state|status|trigger)'
 const RULES: Record<string, RegExp> = {
@@ -34,7 +27,6 @@ const RULES: Record<string, RegExp> = {
 const CORE_IO =
   /\b(?:Bun\.|process\.|Date\.now\(|new Date\(|fetch\(|Math\.random\(|crypto\.|set(?:Timeout|Interval)\(|window\.|document\.|globalThis\.)/
 
-const layers = createRequire(import.meta.url)('../config/layers.cjs') as Record<string, Place>
 const pure = Object.values(layers)
   .filter((place) => place.layer < 2)
   .map((place) => `${place.dir}/`)

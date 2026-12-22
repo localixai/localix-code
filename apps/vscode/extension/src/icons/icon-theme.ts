@@ -7,17 +7,12 @@
 import { dirname, resolve } from 'node:path'
 
 import type { FileIconDef, FileIconTheme } from '@localix-code/contracts'
+import { object } from '@localix-code/contracts'
 
 const COLOR_KINDS = ['dark', 'light', 'highContrast', 'highContrastLight'] as const
 export type ColorKind = (typeof COLOR_KINDS)[number]
 
 type Json = Readonly<Record<string, unknown>>
-
-function object(value: unknown): Json | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Json)
-    : null
-}
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null

@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react'
 
 import type { DropRule, Started } from '../drag/use-drag.ts'
 import { useDragSource, useDropTarget } from '../drag/use-drag.ts'
-import { parentOf } from '../drag/rules.ts'
+import { parentOf } from '../lib/paths.ts'
 import { cn } from '../kit/cn.ts'
 import { useHold } from '../lib/use-hold.ts'
 import type { ChangeMarks } from './git-states.ts'
@@ -88,6 +88,8 @@ export function Entry(props: {
         if (!own(event)) return
         hands?.keys(event, row.path, row.folder)
         if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return
+        // On the row's "…" they press it.
+        if ((event.target as Element).closest('button') !== null) return
         event.preventDefault()
         props.press({ meta: false, shift: false })
       }}

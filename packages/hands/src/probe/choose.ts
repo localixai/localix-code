@@ -12,11 +12,9 @@ interface Drawn {
   readonly typed: boolean
 }
 
-/** What an action answers: done, for a choice already made that nothing changed, and for a
- *  dropdown of the page's own what it is, nothing chosen. */
+/** What an action answers: done, and for a dropdown of the page's own what it is, nothing chosen. */
 export interface Done {
   readonly ok: true
-  readonly unchanged?: true
   readonly drawn?: Drawn
 }
 
@@ -70,7 +68,7 @@ export function choose(e: Loose, wanted: string): Done {
     )
   }
   // Picking the option already chosen fires nothing in a browser; pages rely on that.
-  if (option.selected) return { ok: true, unchanged: true }
+  if (option.selected) return OK
   e.focus?.({ preventScroll: true })
   e.value = option.value
   e.dispatchEvent(new Event('input', { bubbles: true }))

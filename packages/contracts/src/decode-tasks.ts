@@ -9,9 +9,10 @@ import {
   array,
   boolean,
   branded,
+  characters,
   fields,
+  integer,
   literal,
-  number,
   oneOf,
   orNull,
   string,
@@ -30,24 +31,9 @@ const chat = orNull(branded(sessionId))
 const shelf = oneOf(TASK_SHELVES)
 const column = oneOf(TASK_COLUMNS)
 
-/** What a person writes on a card: a note, a comment, a reason; at most 20 000 characters. */
-const words =
-  (most: number): Decoder<string> =>
-  (input) => {
-    const text = string(input)
-    return text !== null && Array.from(text).length <= most ? text : null
-  }
-
-const doing: Decoder<number> = (input) => {
-  const limit = number(input)
-  return limit !== null && Number.isInteger(limit) && limit >= 1 && limit <= DOING_LIMIT_MOST
-    ? limit
-    : null
-}
-
 /** Said to the agent: 1 to 2000 characters, not only blanks. */
 const said: Decoder<string> = (input) => {
-  const text = words(2000)(input)
+  const text = characters(2000)(input)
   return text !== null && text.trim() !== '' ? text : null
 }
 
@@ -77,11 +63,21 @@ export const TASK_INTENTS: {
     column,
     before: orNull(string),
   }),
-  'task.note': fields({ type: literal('task.note'), operation, task: string, note: words(20_000) }),
+  'task.note': fields({
+    type: literal('task.note'),
+    operation,
+    task: string,
+    note: characters(20_000),
+  }),
   'task.comment': fields({ type: literal('task.comment'), operation, task: string, text: said }),
   'task.sendBack': fields({ type: literal('task.sendBack'), operation, task: string, text: said }),
   'task.unblock': fields({ type: literal('task.unblock'), operation, task: string }),
-  'task.limit': fields({ type: literal('task.limit'), operation, root: string, doing }),
+  'task.limit': fields({
+    type: literal('task.limit'),
+    operation,
+    root: string,
+    doing: integer(1, DOING_LIMIT_MOST),
+  }),
   'task.rename': fields({ type: literal('task.rename'), operation, task: string, title: string }),
   'task.archive': fields({
     type: literal('task.archive'),

@@ -9,7 +9,6 @@ export type Entry = {
   path: string
   from: string | null
   status: Status
-  picture: string | null
   added: number | null
   removed: number | null
 }
@@ -113,7 +112,7 @@ const folderOf = (name: string, path: string): Folder => ({
   files: [],
   count: 0,
 })
-const byName = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
+const byName = new Intl.Collator('en', { numeric: true }).compare
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 const dirname = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
@@ -135,7 +134,7 @@ function arrange(entries: Entry[]) {
 
 // The rows of a state, from the top: each group with something in it, then its entries as a
 // tree (single-child folder chains in one row) or as a list, under what is open.
-export function rows(state: State, list: boolean, closed: ReadonlySet<string>): Row[] {
+export function rows(state: Pick<State, Group>, list: boolean, closed: ReadonlySet<string>): Row[] {
   const out: Row[] = []
   for (const { id, title } of GROUPS) {
     const entries = state[id]
@@ -243,14 +242,14 @@ export const trackedCount = (state: State) =>
 // Whether anything tracked changed, so "Commit Tracked" can stage it.
 export const trackedChanges = (state: State) => trackedCount(state) > 0
 
-/** What the commit button says and does now: Commit (something staged), Commit Tracked (nothing
- * staged, tracked files changed), or off with why. */
 /**
  * Whether anything waits to be committed: a staged change, or a tracked one Commit Tracked takes.
  * With nothing, the message field and its button are not shown at all.
  */
 export const hasCommit = (state: State): boolean => state.staged.length > 0 || trackedChanges(state)
 
+/** What the commit button says and does now: Commit (something staged), Commit Tracked (nothing
+ * staged, tracked files changed), or off with why. */
 export function commitButton(state: State, message: string, busy: string | null) {
   const tracked = !state.staged.length && trackedChanges(state)
   const label = busy === 'commit' ? 'Committing…' : tracked ? 'Commit Tracked' : 'Commit'

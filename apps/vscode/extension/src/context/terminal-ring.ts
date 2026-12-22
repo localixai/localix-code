@@ -2,7 +2,7 @@
  * The last commands each terminal ran, with their output, pure: kept from the editor's shell
  * integration as they stream, a few per terminal and bounded in bytes (the oldest go first, and
  * a single long output keeps its tail), so a terminal chip can be read at send. Keyed by the
- * terminal's name, which is what a chip names. An output is what it left on the screen
+ * terminal itself: two may have one name. An output is what it left on the screen
  * (`terminal-screen.ts`).
  */
 import type { Mark } from './terminal-screen.ts'

@@ -16,7 +16,9 @@ import type {
   UsageView,
 } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
+import { worstWindow } from '@localix-code/view'
 
+import type { StatusView } from './api.ts'
 import type { CoreState } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, meta } from './tx.ts'
@@ -126,20 +128,12 @@ function shownHarness(state: CoreState): HarnessId | null {
   return latest?.harness?.id ?? state.view.draft.harness
 }
 
-export interface ShownWindow {
-  readonly harness: HarnessId
-  readonly state: UsageState
-  readonly label: string
-  readonly percent: number
-  readonly resetsAt: number | null
-}
-
 /** The fullest window of the harness the status bar shows; null when it reports none. */
-export function worstWindow(state: CoreState): ShownWindow | null {
+export function shownWindow(state: CoreState): StatusView['limit'] {
   const harness = shownHarness(state)
   const plan = state.view.limits.find((entry) => entry.harness === harness)
-  const worst = plan?.windows.toSorted((a, b) => b.percent - a.percent)[0]
-  if (!plan || !worst || UNAVAILABLE[plan.state]) return null
+  const worst = worstWindow(plan ?? null)
+  if (!plan || !worst) return null
   const { label, percent, resetsAt } = worst
   return { harness: plan.harness, state: plan.state, label, percent, resetsAt }
 }

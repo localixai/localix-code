@@ -1,29 +1,27 @@
 /**
  * One turn of the agent that leaves nothing behind: a connection of its own to the daemon, a new
  * session, the prompt, the agent's words collected, and the session deleted and the connection
- * closed whatever happened. No tool is allowed (every permission is refused), so a turn that only
- * writes text cannot change the person's files; and since an agent in a mode that runs without
- * asking never asks, the turn runs in the agent's Plan mode, which reads and changes nothing,
- * whenever the agent offers it. The reply is the agent's last message: one that
+ * closed whatever happened. The turn runs only in a mode of the agent's that reads and changes
+ * nothing (Plan, or a read-only one), since an agent in another mode may run tools without asking;
+ * an agent that offers none is sent nothing. In that mode every permission it asks is refused. The
+ * reply is the agent's last message: one that
  * writes a draft and then the answer gives the answer alone. The connection is a port
  * (`OnceConnect`), so the turn is tested without a daemon.
  */
-import type { SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
+import type {
+  Connection,
+  ConnectOptions,
+  NewSessionResponse,
+  SessionConfigOption,
+  SessionConfigSelectGroup,
+  SessionConfigSelectOption,
+} from '@localix-ai/localixd-sdk'
+import { isKnownSessionUpdate } from '@localix-ai/localixd-sdk'
 
-interface OnceOptions {
-  readonly handlers: {
-    readonly 'session/request_permission': (params: unknown) => Promise<unknown>
-  }
-  readonly notifications: { readonly 'session/update': (params: unknown) => void }
-}
-
-interface OnceConnection {
-  request(method: string, params: Record<string, unknown>): Promise<unknown>
-  readonly ended?: Promise<unknown>
-  close(): void
-}
-
-export type OnceConnect = (options: OnceOptions) => Promise<OnceConnection>
+/** The SDK's own connection, as far as one turn needs it. */
+export type OnceConnect = (
+  options: Pick<ConnectOptions, 'handlers' | 'notifications'>,
+) => Promise<Pick<Connection, 'acp' | 'ended' | 'close'>>
 
 export interface OnceAsk {
   readonly cwd: string
@@ -32,44 +30,42 @@ export interface OnceAsk {
   readonly log?: (text: string) => void
 }
 
-const REFUSED = { outcome: { outcome: 'cancelled' } }
+const REFUSED = { outcome: { outcome: 'cancelled' } } as const
 
 const nothing = (): void => undefined
 
-type Fields = Readonly<Record<string, unknown>>
+/** The modes that read and change nothing, as agents name them, the first offered taken. */
+const READS_ONLY = ['plan', 'read-only'] as const
 
-const isFields = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+/** Whether `option` is the choice of a mode, by localixd's rule: the one marked so, or one named so
+ *  with no category, which an agent need not give. */
+const isMode = ({ category = null, configId }: SessionConfigOption): boolean =>
+  category === 'mode' || (category === null && configId === 'mode')
 
-const field = (value: unknown, key: string): unknown => (isFields(value) ? value[key] : undefined)
-
-const textOf = (content: unknown): string => {
-  const text = field(content, 'text')
-  return typeof text === 'string' ? text : ''
-}
-
-/** The value that sets an agent's mode to Plan, when its `session/new` offers one. */
-const PLAN = 'plan'
-
-/** The option of `session/new` that sets the mode, when it offers Plan and is not on it. */
-function planOption(made: unknown): string | null {
-  const list = field(made, 'configOptions')
-  if (!Array.isArray(list)) return null
-  const mode = list.find((o: unknown) => field(o, 'category') === 'mode')
-  const id = field(mode, 'configId')
-  const values = field(mode, 'options')
-  if (typeof id !== 'string' || !Array.isArray(values)) return null
-  const flat = values.flatMap((v: unknown) => {
-    const group = field(v, 'options')
-    return Array.isArray(group) ? group : [v]
-  })
-  const offered = flat.some((v: unknown) => field(v, 'value') === PLAN)
-  return offered && field(mode, 'currentValue') !== PLAN ? id : null
+/**
+ * The step to a mode that only reads, by what `session/new` offers: none to take (`null`) when the
+ * session is in one, else the option to set and its value. Throws when the agent offers none.
+ */
+function readingOnly({
+  configOptions = [],
+}: NewSessionResponse): { readonly configId: string; readonly value: string } | null {
+  const mode = configOptions.find(isMode)
+  if (READS_ONLY.some((reads) => reads === mode?.currentValue)) return null
+  const listed: readonly (SessionConfigSelectOption | SessionConfigSelectGroup)[] = Array.isArray(
+    mode?.options,
+  )
+    ? mode.options
+    : []
+  const offered = listed.flatMap((one) => (Array.isArray(one.options) ? one.options : [one]))
+  const value = READS_ONLY.find((reads) => offered.some((one) => one.value === reads))
+  if (mode === undefined || value === undefined)
+    throw new Error('the agent has no mode that only reads, so nothing was sent to it')
+  return { configId: mode.configId, value }
 }
 
 export async function askOnce(connect: OnceConnect, ask: OnceAsk): Promise<string> {
   let session: string | null = null
-  let message: unknown = null
+  let message: string | null = null
   let words = ''
   let idle: () => void = nothing
   const ended = new Promise<void>((resolve) => {
@@ -78,53 +74,44 @@ export async function askOnce(connect: OnceConnect, ask: OnceAsk): Promise<strin
   const conn = await connect({
     handlers: { 'session/request_permission': async () => REFUSED },
     notifications: {
-      'session/update': (params) => {
-        if (session === null || field(params, 'sessionId') !== session) return
-        const update = field(params, 'update')
-        const kind = field(update, 'sessionUpdate')
-        if (kind === 'agent_message_chunk') {
-          const id = field(update, 'messageId')
-          if (id !== message) words = ''
-          message = id
-          words += textOf(field(update, 'content'))
+      'session/update': ({ sessionId, update }) => {
+        if (sessionId !== session || !isKnownSessionUpdate(update)) return
+        if (update.sessionUpdate === 'agent_message_chunk') {
+          const { messageId, content } = update
+          if (messageId !== message) words = ''
+          message = messageId
+          words += typeof content.text === 'string' ? content.text : ''
         }
-        if (kind === 'state_update' && field(update, 'state') === 'idle') idle()
+        if (update.sessionUpdate === 'state_update') {
+          const { state } = update
+          if (state === 'idle') idle()
+        }
       },
     },
   })
   try {
-    const made = await conn.request('session/new', { cwd: ask.cwd, mcpServers: [] })
-    const id = field(made, 'sessionId')
-    if (typeof id !== 'string') throw new Error('localixd did not start a session')
-    session = id
-    const mode = planOption(made)
-    if (mode !== null) {
-      const plan: SetSessionConfigOptionRequest = {
-        sessionId: id,
-        configId: mode,
-        type: 'id',
-        value: PLAN,
-      }
-      await conn.request('session/set_config_option', plan)
-    }
-    const prompt = [{ type: 'text', text: ask.text }]
-    const answer = await conn.request('session/prompt', { sessionId: id, prompt })
+    const made = await conn.acp.request('session/new', { cwd: ask.cwd, mcpServers: [] })
+    const { sessionId } = made
+    session = sessionId
+    const mode = readingOnly(made)
+    if (mode !== null)
+      await conn.acp.request('session/set_config_option', { sessionId, type: 'id', ...mode })
+    const answer = await conn.acp.request('session/prompt', {
+      sessionId,
+      prompt: [{ type: 'text', text: ask.text }],
+    })
     // A daemon that answers the prompt before the turn ends says the end as the state going idle;
     // if the connection drops before idle arrives, fail instead of hanging forever.
-    if (field(answer, 'stopReason') === undefined) {
-      await (conn.ended === undefined
-        ? ended
-        : Promise.race([
-            ended,
-            conn.ended.then(() => {
-              throw new Error('localixd disconnected before finishing the commit message')
-            }),
-          ]))
+    if (answer['stopReason'] === undefined) {
+      const lost = conn.ended.then(() => {
+        throw new Error('localixd disconnected before finishing the commit message')
+      })
+      await Promise.race([ended, lost])
     }
     return words
   } finally {
     if (session !== null) {
-      await conn.request('session/delete', { sessionId: session }).catch((error: unknown) => {
+      await conn.acp.request('session/delete', { sessionId: session }).catch((error: unknown) => {
         ask.log?.(`The commit message's session was not deleted: ${String(error)}`)
       })
     }

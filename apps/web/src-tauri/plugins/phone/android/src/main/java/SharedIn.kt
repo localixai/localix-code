@@ -1,10 +1,8 @@
 package ai.localix.code.phone
 
 import android.app.Activity
-import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.MimeTypeMap
 import androidx.core.content.IntentCompat
@@ -17,9 +15,9 @@ import java.io.ByteArrayOutputStream
  * (`takeShared`), told by `localix-shared`, and read then, words and files whole. The page puts it
  * into a new chat's field; nothing is sent from here.
  *
- * Only a file another app offers by its own provider is read (`content:`, never this app's): an
- * address of a file of this app's own, slipped in by another, would otherwise carry the app's
- * private files into a chat.
+ * Only a file another app offers by its own provider is read (`anothersFile`): an address of a file
+ * of this app's own, slipped in by another, would otherwise carry the app's private files into a
+ * chat.
  */
 class SharedIn(private val activity: Activity, private val told: () -> Unit) {
   private val waiting = ArrayDeque<Intent>()
@@ -69,8 +67,7 @@ class SharedIn(private val activity: Activity, private val told: () -> Unit) {
   }
 
   private fun whole(uri: Uri): String {
-    val own = uri.authority?.startsWith(activity.packageName) == true
-    require(uri.scheme == ContentResolver.SCHEME_CONTENT && !own) { "not another app's file" }
+    require(anothersFile(uri.scheme, uri.authority, activity.packageName)) { "not another app's file" }
     val out = ByteArrayOutputStream()
     val input = requireNotNull(activity.contentResolver.openInputStream(uri))
     input.use {
@@ -88,12 +85,7 @@ class SharedIn(private val activity: Activity, private val told: () -> Unit) {
   /** The file's own name, with its kind's ending where the other app gave none: the page knows an
    *  image by it. */
   private fun nameOf(uri: Uri): String {
-    val shown = runCatching {
-      activity.contentResolver
-        .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { if (it.moveToFirst()) it.getString(0) else null }
-    }.getOrNull()
-    val name = shown?.takeIf { it.isNotBlank() } ?: "Shared file"
+    val name = displayName(activity.contentResolver, uri) ?: "Shared file"
     if ('.' in name) return name
     val kind = runCatching { activity.contentResolver.getType(uri) }.getOrNull()
     val ending = kind?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }

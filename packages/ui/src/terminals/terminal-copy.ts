@@ -45,19 +45,11 @@ export function joinSelectedRows(
   rows: readonly { readonly y: number; readonly text: string }[],
   wrapped: readonly boolean[],
 ): string {
-  if (rows.length === 0) return ''
   let out = ''
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i]
-    if (row === undefined) continue
-    const last = i === rows.length - 1
-    const goesOn = wrapped[row.y] === true
-    if (goesOn) {
-      out += row.text
-    } else {
-      out += last ? row.text.trimEnd() : `${row.text.trimEnd()}\n`
-    }
-  }
+  rows.forEach(({ y, text }, index) => {
+    if (wrapped[y] === true) out += text
+    else out += index === rows.length - 1 ? text.trimEnd() : `${text.trimEnd()}\n`
+  })
   return out
 }
 
@@ -72,13 +64,8 @@ export function selectedTerminalText(
 ): string | null {
   if (!hasSelectionIn(container, selection) || container === null || selection === null) return null
   const range = selection.getRangeAt(0)
-  const nodes = container.querySelectorAll<HTMLElement>('.lx-signin-row[data-row]')
-  if (nodes.length === 0) {
-    const plain = selection.toString()
-    return plain === '' ? null : plain
-  }
   const picked: { readonly y: number; readonly text: string }[] = []
-  for (const node of nodes) {
+  for (const node of container.querySelectorAll<HTMLElement>('.lx-signin-row[data-row]')) {
     if (!range.intersectsNode(node)) continue
     const y = Number(node.dataset['row'])
     if (!Number.isInteger(y)) continue

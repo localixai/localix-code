@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process'
 
 import type { HostEvent } from '@localix-code/core'
 import type { Log } from '@localix-code/runtime'
-import { watched } from '@localix-code/runtime'
+import { describeError, watched } from '@localix-code/runtime'
 import type { Transport } from '@localix-ai/localixd-sdk'
 import type { StdioTransport, TransportEnd } from '@localix-ai/localixd-sdk/node'
 import { stdioTransport } from '@localix-ai/localixd-sdk/node'
@@ -18,6 +18,7 @@ import { stdioTransport } from '@localix-ai/localixd-sdk/node'
 import type { Found } from './find-binary.ts'
 import { childEnv } from './shell-path.ts'
 import { StderrRing } from './stderr-ring.ts'
+import type { ToolCommand } from './tool-command.ts'
 
 export interface DaemonDeps {
   readonly locate: () => Promise<Found>
@@ -57,12 +58,7 @@ const ENDINGS: {
   detached: () => ({ code: null, signal: null, why: 'let go', said: null }),
 }
 
-/**
- * The transport as it is, its end also told to `ended`. The SDK's `connect` hears the end only
- * while it runs, and a transport is started once, so a daemon that ends before it answered (or
- * after a refusal, which leaves the process to the host) would otherwise go unheard. `close` and
- * the rest are the transport's own.
- */
+/** The one `localixd acp` this window runs, from the binary found to its end. */
 export class DaemonProcess {
   private stdio: StdioTransport | null = null
   private locating = false
@@ -72,7 +68,7 @@ export class DaemonProcess {
   private ended: Promise<void> = Promise.resolve()
   private readonly ring = new StderrRing()
   /** Run when no binary is found (`npx --yes localixd@<v>`); an installed binary always wins. */
-  private fallback: { readonly command: string; readonly args: readonly string[] } | null = null
+  private fallback: ToolCommand | null = null
 
   constructor(private readonly deps: DaemonDeps) {}
 
@@ -120,9 +116,7 @@ export class DaemonProcess {
   }
 
   /** What to run while nothing is installed (null: nothing, the missing screen). */
-  useFallback(
-    fallback: { readonly command: string; readonly args: readonly string[] } | null,
-  ): void {
+  useFallback(fallback: ToolCommand | null): void {
     this.fallback = fallback
   }
 
@@ -213,7 +207,7 @@ export class DaemonProcess {
         },
       })
     } catch (error) {
-      this.deps.log.error(`localixd: ${error instanceof Error ? error.message : String(error)}`)
+      this.deps.log.error(`localixd: ${describeError(error)}`)
       return null
     }
   }

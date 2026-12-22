@@ -55,11 +55,6 @@ export interface Entry {
   readonly hash: string
 }
 
-/** A key's id: the first 16 bytes of its SHA-256, hex. */
-export async function keyId(crypto: Crypto, publicKey: Uint8Array): Promise<string> {
-  return hex((await crypto.sha256(publicKey)).subarray(0, 16))
-}
-
 export function recordPopMessage(log: Uint8Array, record: Omit<DeviceRecord, 'pop'>): Uint8Array {
   return new Writer()
     .raw(POP_CONTEXT)

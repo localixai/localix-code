@@ -17,10 +17,8 @@ export function PromptSuggestions({
   readonly suggestions: readonly string[]
 }) {
   const host = useHost()
-  const send = (text: string) => {
-    const key = newPromptKey()
-    if (key) host.post({ type: 'prompt', session, key, parts: [{ kind: 'text', text }] })
-  }
+  const send = (text: string) =>
+    host.post({ type: 'prompt', session, key: newPromptKey(), parts: [{ kind: 'text', text }] })
   return (
     <div className="lx-prompt-suggestions" role="group" aria-label="Suggested prompts">
       {suggestions.map((text, index) => (

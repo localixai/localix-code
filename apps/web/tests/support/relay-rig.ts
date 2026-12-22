@@ -29,6 +29,9 @@ export interface RelayRig {
   readonly ready: Ready
   /** One command and its answer: `{requests: {}}`, `{approve: code}`, `{log: {}}`, … */
   readonly ask: (command: Record<string, unknown>) => Promise<Record<string, unknown>>
+  /** Something of the test's that ends with the rig, before it: a browser left open would go on
+   *  dialling a relay that is gone, in the way of every test after this one. */
+  readonly endsWith: (end: () => Promise<void>) => void
   readonly stop: () => Promise<void>
 }
 
@@ -49,13 +52,16 @@ export async function startRig(origin: string): Promise<RelayRig> {
   }
   const first = await read()
   const ready = first['ready'] as Ready
+  const ends: (() => Promise<void>)[] = []
   return {
     ready,
     ask: async (command) => {
       child.stdin.write(`${JSON.stringify(command)}\n`)
       return read()
     },
+    endsWith: (end) => void ends.push(end),
     stop: async () => {
+      await Promise.all(ends.map((end) => end()))
       const ended = new Promise((done) => child.once('exit', done))
       child.stdin.end()
       await ended

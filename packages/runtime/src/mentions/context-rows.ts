@@ -141,19 +141,3 @@ export function folderRow(path: string, relative: string): Suggestion {
     icon: 'folder',
   }
 }
-
-/** The folders on the way to the found files under `root`, each once, for folder rows. */
-export function foldersOf(root: string, files: readonly string[]): readonly string[] {
-  const folders = new Set<string>()
-  for (const file of files) {
-    for (
-      let folder = dirname(file);
-      folder.startsWith(root) && folder !== root;
-      folder = dirname(folder)
-    ) {
-      if (folders.has(folder)) break
-      folders.add(folder)
-    }
-  }
-  return [...folders]
-}

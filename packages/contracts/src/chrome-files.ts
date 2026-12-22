@@ -4,6 +4,7 @@
  * chats' folder, so the app reads each and sends it with the call, beside the chat's scope
  * (`params._meta`, which localixd relays untouched): only what the call names, and only then.
  */
+import { isRecord } from './decode.ts'
 
 /** The key of the files in `params._meta` of a relayed `tools/call`. */
 const CHROME_FILES_KEY = 'ai.localix.code/files'
@@ -23,23 +24,20 @@ export interface GivenFile {
 export const filesMeta = (files: readonly GivenFile[]): Readonly<Record<string, unknown>> =>
   files.length === 0 ? {} : { [CHROME_FILES_KEY]: files }
 
-const fields = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const isFile = (value: unknown): value is GivenFile =>
-  fields(value) && ['path', 'name', 'data'].every((key) => typeof value[key] === 'string')
+  isRecord(value) && ['path', 'name', 'data'].every((key) => typeof value[key] === 'string')
 
 /** The files a relayed request's `params` carry; anything that is no file is left out. */
 export function readFiles(params: unknown): readonly GivenFile[] {
-  const meta = fields(params) ? params['_meta'] : undefined
-  const files = fields(meta) ? meta[CHROME_FILES_KEY] : undefined
+  const meta = isRecord(params) ? params['_meta'] : undefined
+  const files = isRecord(meta) ? meta[CHROME_FILES_KEY] : undefined
   return Array.isArray(files) ? files.filter(isFile).slice(0, CHROME_FILES_MAX) : []
 }
 
 /** The paths an `upload` names, one or several for each control; in a call's steps too. */
 export function uploadPaths(input: Readonly<Record<string, unknown>>): readonly string[] {
-  const named = fields(input['upload']) ? Object.values(input['upload']).flat() : []
-  const steps = Array.isArray(input['steps']) ? input['steps'].filter(fields) : []
+  const named = isRecord(input['upload']) ? Object.values(input['upload']).flat() : []
+  const steps = Array.isArray(input['steps']) ? input['steps'].filter(isRecord) : []
   const paths = named.filter((path): path is string => typeof path === 'string' && path !== '')
   return [...new Set([...paths, ...steps.flatMap(uploadPaths)])]
 }

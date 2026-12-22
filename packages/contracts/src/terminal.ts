@@ -167,10 +167,6 @@ export interface TerminalEnd {
 }
 
 /**
- * Where an agent's sign-in program stands: asked of the daemon, running on its terminal, ended
- * (its terminal kept, so its last screen shows), or refused before it started.
- */
-/**
  * What the agent was asked once its program ended: nothing (the program did not end well), how it
  * stands and no answer yet (`asked`), its answer came (`said`: the agents' own state says which),
  * or it cannot say (`silent`: an agent with no status to ask), so nothing waits on it forever.
@@ -178,6 +174,10 @@ export interface TerminalEnd {
 export const SIGN_IN_ASKED = ['none', 'asked', 'said', 'silent'] as const
 export type SignInAsked = (typeof SIGN_IN_ASKED)[number]
 
+/**
+ * Where an agent's sign-in program stands: asked of the daemon, running on its terminal, ended
+ * (its terminal kept, so its last screen shows), or refused before it started.
+ */
 export type SignInRunState =
   | { readonly at: 'opening' }
   | { readonly at: 'running'; readonly terminal: string }

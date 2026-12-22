@@ -16,8 +16,8 @@ import type { Here } from '../src/host/machine-location.ts'
 import { machineLocation } from '../src/host/machine-location.ts'
 
 const MACHINES = [
-  { id: 'm1', root: '/home/ann' },
-  { id: 'm2', root: '' },
+  { id: 'm1', name: 'One', root: '/home/ann' },
+  { id: 'm2', name: 'Two', root: '' },
 ]
 
 function here(href: string, kept: Record<string, string> = {}) {
@@ -41,8 +41,13 @@ test('a first window opens the first machine at its root, kept under the page’
   const page = here('https://code.test/')
   const where = machineLocation(MACHINES, page.at)
   expect(where.machine.id).toBe('m1')
-  expect(where).toMatchObject({ kept: 'localix.preview.project.m1', closed: false })
-  expect(where.folder).toBe('/home/ann')
+  expect(where.at).toEqual({
+    id: 'm1',
+    name: 'One',
+    folder: '/home/ann',
+    kept: 'localix.preview.project.m1',
+    closed: false,
+  })
   expect(page.storage.get('localix.preview.active.m1')).toBe('m1')
   expect(page.storage.get('localix.preview.project.m1')).toBe('/home/ann')
   expect(page.shown()).toBe('https://code.test/#/machines/m1/projects/p1')
@@ -56,15 +61,15 @@ test('the machine and project kept come back; a machine with no root opens with 
   const page = here('https://code.test/', kept)
   const where = machineLocation(MACHINES, page.at)
   expect(where.machine.id).toBe('m2')
-  expect(where.closed).toBe(true)
-  expect(where.folder).toBe('')
+  expect(where.at.closed).toBe(true)
+  expect(where.at.folder).toBe('')
   expect(page.shown()).toBe('https://code.test/#/machines/m2')
 })
 
 test('the address names a project by the key this browser minted for it', () => {
   const kept = { 'localix.preview.project.m1.ref.k9': '/w/shop' }
   const page = here('https://code.test/#/machines/m1/projects/k9', kept)
-  expect(machineLocation(MACHINES, page.at).folder).toBe('/w/shop')
+  expect(machineLocation(MACHINES, page.at).at.folder).toBe('/w/shop')
 })
 
 test('choosing a machine or a project goes to an address that names it', () => {
@@ -84,7 +89,7 @@ test('a chat chosen with no project open goes with its project, named in its add
   // The window it opens reads the place, its chat in front, and a reload keeps it.
   const next = here(opening.went[0] ?? '', Object.fromEntries(opening.storage))
   const where = machineLocation(MACHINES, next.at)
-  expect(where.folder).toBe('/w/shop')
+  expect(where.at.folder).toBe('/w/shop')
   expect(where.route).toMatchObject({ named: true, first: { chat: 's7', project: 'p2' } })
   expect(next.shown()).toBe('https://code.test/#/machines/m1/projects/p2/chats/s7')
 })
@@ -108,7 +113,7 @@ test('an address in the old form opens where it named and is written in the new 
   }
   const page = here('https://code.test/?window=w2&machine=m1&project=k9&chat=s7', kept)
   const where = machineLocation(MACHINES, page.at)
-  expect(where.folder).toBe('/w/shop')
+  expect(where.at.folder).toBe('/w/shop')
   expect(where.route).toMatchObject({ named: true, first: { chat: 's7' } })
   expect(page.shown()).toBe('https://code.test/?window=w2#/machines/m1/projects/k9/chats/s7')
 })
@@ -122,7 +127,7 @@ test('a bare address names no place inside: the window opens on what it kept', (
 /** The window opened at `address` on a machine whose home is `root` (empty: not known). */
 const open = (address: string, root: string, kept: Record<string, string> = {}) => {
   const page = here(`http://127.0.0.1:5311/${address}`, kept)
-  const at = machineLocation([{ id: 'this-mac', root }], page.at)
+  const { at } = machineLocation([{ id: 'this-mac', name: 'This Mac', root }], page.at)
   const route = readRoute(new URL(page.shown()).hash)
   return { ...at, page, address: { get: (key: 'machine' | 'project') => route?.[key] ?? null } }
 }
@@ -165,9 +170,9 @@ test('an old address whose parts are not ids is no place, never read into one', 
 const ready = { kind: 'ready' } as const
 const offline = { kind: 'offline', seen: 1 } as const
 const COMPUTERS = [
-  { id: 'vm', root: '', state: offline },
-  { id: 'mac', root: '', state: ready },
-  { id: 'box', root: '', state: { kind: 'remote_off' } as const },
+  { id: 'vm', name: 'VM', root: '', state: offline },
+  { id: 'mac', name: 'Mac', root: '', state: ready },
+  { id: 'box', name: 'Box', root: '', state: { kind: 'remote_off' } as const },
 ]
 
 test('with no place named, a computer that is ready is opened over one that is not', () => {
@@ -176,7 +181,7 @@ test('with no place named, a computer that is ready is opened over one that is n
 })
 
 test('the computer this device used last is opened while it can be reached', () => {
-  const two = [...COMPUTERS, { id: 'desk', root: '', state: ready }]
+  const two = [...COMPUTERS, { id: 'desk', name: 'Desk', root: '', state: ready }]
   const kept = { 'localix.preview.active.vm': 'desk' }
   expect(machineLocation(two, here('https://code.test/', kept).at).machine.id).toBe('desk')
 })

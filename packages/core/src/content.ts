@@ -12,8 +12,7 @@ import type { ContentBlock, KnownContentBlock } from '@localix-ai/localixd-sdk'
 import { isKnownContentBlock } from '@localix-ai/localixd-sdk'
 import type { ContextSource, PromptPart } from '@localix-code/contracts'
 
-import { contextOf, contextUri, fragmentOf, locate, mimeOf, uriOf } from './uris.ts'
-import { baseName } from './uris.ts'
+import { baseName, contextOf, contextUri, fragmentOf, locate, mimeOf, uriOf } from './uris.ts'
 import type { Obj } from './wire.ts'
 import { child, knownTag, obj, str } from './wire.ts'
 
@@ -48,26 +47,11 @@ export function markdownOf(block: unknown): string {
   return read && type ? MARKDOWN[type](read) : ''
 }
 
-const IMAGE_BLOCK: {
-  readonly [K in BlockType]: (block: Obj) => { readonly mime: string; readonly data: string } | null
-} = {
-  text: NO_PART,
-  resource_link: NO_PART,
-  resource: NO_PART,
-  image: (block) => {
-    const data = str(block, 'data')
-    const mime = str(block, 'mimeType')
-    return data && mime ? { mime, data } : null
-  },
-  audio: NO_PART,
-  skill: NO_PART,
-}
-
 /** An image block's MIME type and base64 data, or null for any other or empty block. */
 export function imageOf(block: unknown): { readonly mime: string; readonly data: string } | null {
-  const read = obj(block)
-  const type = typeOf(read)
-  return read && type ? IMAGE_BLOCK[type](read) : null
+  const part = partOf(block)
+  if (!part || !('mime' in part) || !part.mime || !part.data) return null
+  return { mime: part.mime, data: part.data }
 }
 
 export function markdownOfAll(blocks: readonly unknown[]): string {
@@ -208,5 +192,3 @@ const BLOCKS: {
 export function blocksOf(parts: readonly PromptPart[]): Block[] {
   return parts.map((part) => (BLOCKS[part.kind] as (part: PromptPart) => Block)(part))
 }
-
-export { baseName }

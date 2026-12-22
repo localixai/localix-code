@@ -3,10 +3,11 @@
  * `GET /v1/log?after=<seq>` answers `{"logId","seq","head","entries":[…],"more"}`, at most 256
  * entries as base64url, or `{"seq":0,"entries":[]}` while the account has no log. Reading is
  * strict: anything else is null, a relay that did not answer. What the page says is never
- * believed on its own: the entries are checked by `Log.sync` against the head the page names.
+ * believed on its own: the entries are checked by `acceptPage` (`sync.ts`) against the head the
+ * page names.
  */
 import type { Crypto } from '../crypto/port.ts'
-import { unbase64url } from '../protocol/bytes.ts'
+import { isHex, unbase64url } from '../protocol/bytes.ts'
 import type { Fields } from '../protocol/json.ts'
 import { objectOf, parsed, wholeOf } from '../protocol/json.ts'
 import type { Entry } from './entry.ts'
@@ -22,9 +23,6 @@ export interface Page {
   readonly entries: readonly Entry[]
   readonly more: boolean
 }
-
-const isHex = (value: unknown, bytes: number): value is string =>
-  typeof value === 'string' && value.length === bytes * 2 && /^[0-9a-f]*$/.test(value)
 
 async function entriesOf(crypto: Crypto, listed: unknown): Promise<Entry[] | null> {
   if (!Array.isArray(listed) || listed.length > PAGE_ENTRIES) return null

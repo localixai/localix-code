@@ -137,36 +137,65 @@ const narrowed = (found: readonly Control[], keep: (one: Control) => boolean) =>
   return kept.length > 0 ? kept : found
 }
 
-/** The one control named `name` for an act `op`: exactly, else but for its case and the signs
- *  around it; while a dialog covers the page, only among its controls; the near ones before those
- *  far down the page. None or several: what there is instead. */
+/** Whether a control is one the act `op` is for, not words that only say a name. */
+const fits = (one: Control, op: ActOp): boolean =>
+  one.role !== 'text' && (MEANT[op]?.test(one.role) ?? true)
+
+/** The frame of another site a control is in, as its ref carries it (`f2` of `f2e12`); none for the
+ *  page's own. */
+const frameOf = (one: Control): string | undefined => /^f\d+(?=e)/.exec(one.ref)?.[0]
+
+/** The controls of each frame. `dialog` and `away` say something only beside the controls of the
+ *  same document, so a choice by them is made within one. */
+const eachFrame = (elements: readonly Control[]): (readonly Control[])[] =>
+  [...new Set(elements.map(frameOf))].flatMap((frame) =>
+    frame === undefined ? [] : [elements.filter((one) => frameOf(one) === frame)],
+  )
+
+/** Of one site's controls the ones in reach: while a dialog covers it, only the dialog's. */
+const reachable = (site: readonly Control[]): readonly Control[] => {
+  const dialog = site.filter((one) => one.dialog === true)
+  return dialog.length > 0 ? dialog : site
+}
+
+/** Whether a control is called `name`, but for its case and the signs around it. */
+const answers = (one: Control, name: string): boolean =>
+  one.name === name || (plain(name) !== '' && plain(one.name) === plain(name))
+
+/** The ones called `name`: exactly, else loosely. */
+function called(open: readonly Control[], name: string): readonly Control[] {
+  const exact = open.filter((one) => one.name === name)
+  return exact.length > 0 ? exact : open.filter((one) => answers(one, name))
+}
+
+/** The one control named `name` for an act `op`, chosen among one site's: while a dialog covers it,
+ *  only among the dialog's; the near ones before those far down. A name is the page's own first; a
+ *  frame of another site is meant only when the page has no such control and no dialog open, and no
+ *  other frame has one. None or several: what there is instead. */
 export function named(
   elements: readonly Control[],
   name: string,
   op: ActOp = 'click',
 ): { readonly ref: string } | { readonly why: string } {
-  const covered = elements.some((element) => element.dialog === true)
-  const open = elements.filter((element) => !covered || element.dialog === true)
-  const wanted = plain(name)
-  let found: readonly Control[] = open.filter((element) => element.name === name)
-  if (found.length === 0 && wanted !== '') {
-    found = open.filter((element) => plain(element.name) === wanted)
+  const frames = eachFrame(elements)
+  const open = reachable(elements.filter((one) => frameOf(one) === undefined))
+  const offers = (site: readonly Control[]) =>
+    site.some((one) => answers(one, name) && fits(one, op))
+  if (!offers(open) && open.every((one) => one.dialog !== true)) {
+    const theirs = frames.map(reachable).filter(offers)
+    const [first] = theirs
+    if (first !== undefined && theirs.length === 1) return chosen(called(first, name), name, op)
+    if (first !== undefined) {
+      return tooMany(
+        theirs.flatMap((site) => called(site, name)),
+        name,
+      )
+    }
   }
-  // What only says the name (a card, a row's words) is meant when no control has it.
-  if (found.length > 1) found = narrowed(found, (one) => one.role !== 'text')
-  const meant = MEANT[op]
-  if (found.length > 1 && meant) found = narrowed(found, (one) => meant.test(one.role))
-  if (found.length > 1) found = narrowed(found, (one) => one.away !== true)
-  const [one] = found
-  // Links of one name that lead to one place (a picture and its title) are one link.
-  const alike = one?.to !== undefined && found.every((other) => other.to === one.to)
-  if (one !== undefined && (found.length === 1 || alike)) return { ref: one.ref }
-  if (found.length > 1) {
-    const refs = found.slice(0, 12).map(said1).join(', ')
-    return { why: `${found.length} controls are named "${name}": ${refs}: name one by its ref` }
-  }
+  const found = called(open, name)
+  if (found.length > 0) return chosen(found, name, op)
   const lower = name.toLowerCase()
-  const near = open
+  const near = [...open, ...frames.flat()]
     .filter((element) => element.name !== '' && element.name.toLowerCase().includes(lower))
     .slice(0, 5)
     .map((element) => `"${element.name}" [${element.ref}]`)
@@ -176,6 +205,28 @@ export function named(
       : `the closest: ${near.join(', ')}`
   return { why: `no control is named "${name}"; ${instead}` }
 }
+
+/** The one meant of one site's controls of a name, or that they are several. */
+function chosen(
+  all: readonly Control[],
+  name: string,
+  op: ActOp,
+): { readonly ref: string } | { readonly why: string } {
+  // What only says the name (a card, a row's words) is meant when no control has it.
+  let found = narrowed(all, (one) => one.role !== 'text')
+  found = narrowed(found, (one) => fits(one, op))
+  found = narrowed(found, (one) => one.away !== true)
+  const [one] = found
+  // Links of one name that lead to one place (a picture and its title) are one link.
+  const alike = one?.to !== undefined && found.every((other) => other.to === one.to)
+  return one !== undefined && (found.length === 1 || alike)
+    ? { ref: one.ref }
+    : tooMany(found, name)
+}
+
+const tooMany = (found: readonly Control[], name: string): { readonly why: string } => ({
+  why: `${found.length} controls are named "${name}": ${found.slice(0, 12).map(said1).join(', ')}: name one by its ref`,
+})
 
 const DONE: Readonly<Record<ActOp, (at: string, act: ControlAct) => string>> = {
   type: (at) => `Filled ${at}.`,

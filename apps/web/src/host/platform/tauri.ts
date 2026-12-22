@@ -12,8 +12,7 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 
-import type { UpdatesShell } from '../app-updates.ts'
-import type { Platform } from './port.ts'
+import type { Platform, ShellCalls } from './port.ts'
 import type { ShellCapability } from './shell.ts'
 import { watchBackKey } from './tauri-back.ts'
 import { thisMachineHome, thisMachineTransport } from './tauri-machine.ts'
@@ -29,7 +28,7 @@ import { tauriReturns } from './tauri-returns.ts'
 import { tauriHands } from './tauri-hands.ts'
 import type { Told } from './tauri-pages.ts'
 import { tauriPages } from './tauri-pages.ts'
-import { phoneServersShell } from './tauri-servers.ts'
+import { hearUntil } from './tauri-hear.ts'
 import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
 import { windowLight } from './window-bridge.ts'
@@ -86,11 +85,15 @@ const onDisk: OnDisk = {
   chooseFolder: (message) => invoke<string | null>('pick_folder', { title: message }),
 }
 
-/** The shell's own commands and events for the app's updates (macOS). */
-const shellCommands: UpdatesShell = {
-  invoke: (command, args) => invoke(command, args),
+/** The phone plugin's commands, each allowed by the plugin's permissions. */
+const PHONE = 'plugin:localix-phone|'
+
+/** The shell's commands whose names start with `prefix` (none: its own), and its events, each
+ *  payload handed on as it came, to be read at the edge. */
+const shellCalls = (prefix: string): ShellCalls => ({
+  invoke: (command, args) => invoke(`${prefix}${command}`, args),
   listen: async (event, heard) => listen(event, ({ payload }) => heard(payload)),
-}
+})
 
 /** The in-app browser over the shell's commands; this window hears its own pages' events. */
 const shellPages = () =>
@@ -124,29 +127,18 @@ const shellProbes = () =>
   })
 
 /** Follows shell-level wake/reopen events emitted by the native desktop shell (`shell://wake`). */
-function watchShellWake(heard: () => void): () => void {
-  let active = true
-  let unlisten: (() => void) | null = null
-  void listen('shell://wake', () => {
-    if (active) heard()
-  }).then(
-    (stop) => {
-      if (active) unlisten = stop
-      else stop()
-    },
-    (error: unknown) => warn(`shell wake: ${String(error)}`),
+const watchShellWake = (heard: () => void): (() => void) =>
+  hearUntil<void>(
+    (hear) => listen('shell://wake', () => hear()),
+    heard,
+    (error) => warn(`shell wake: ${String(error)}`),
   )
-  return () => {
-    active = false
-    unlisten?.()
-  }
-}
 
 function shellNotices(has: (one: ShellCapability) => boolean) {
   if (!has('notices')) return null
   return has('on-disk')
     ? followNotices('notices', null)
-    : followNotices('plugin:localix-phone|notices', 'plugin:localix-phone|working')
+    : followNotices(`${PHONE}notices`, `${PHONE}working`)
 }
 
 const shellRecents = (has: (one: ShellCapability) => boolean) =>
@@ -156,7 +148,7 @@ function shellSaver(has: (one: ShellCapability) => boolean) {
   if (!has('downloads')) return null
   const local = has('on-disk')
   return createTauriFileSaver({
-    prefix: local ? '' : 'plugin:localix-phone|',
+    prefix: local ? '' : PHONE,
     canReveal: local,
     canShare: !local,
     warn,
@@ -176,6 +168,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
           open: (url) => openUrl(url),
           copy: (text) => navigator.clipboard.writeText(text),
           log: warn,
+          tabs: false,
         }
       : null,
     backKey: has('back-key') ? watchBackKey : null,
@@ -190,7 +183,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
           other: (device: string) => thisMachineTransport(device),
         }
       : null,
-    servers: has('servers') ? phoneServersShell : null,
+    servers: has('servers') ? shellCalls(PHONE) : null,
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
     anywhereKey: given('anywhere-key', anywhereKey),
@@ -201,7 +194,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     shared: given('shared', tauriShared),
     recents: shellRecents(has),
     onDisk: given('on-disk', onDisk),
-    updates: given('updates', shellCommands),
+    updates: given('updates', shellCalls('')),
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
     followTitle: has('windows') ? () => followTitle(warn) : null,
     pages: has('pages') ? shellPages() : null,

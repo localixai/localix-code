@@ -1,10 +1,58 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
+- A page shown again after its connection died without a word connects again each time. In Firefox,
+  about one time in eight, it stayed as if connected, with nothing reaching the computer, until you
+  left the page and came back or the connection was at last closed.
+- ⌘Z in a file never brings in another project's text. After the window turned to another project, a
+  file of the same name (README.md) opened with the first one's history: undo put that text into it,
+  and ⌘S wrote it over the file. How a file was shown, its picture and its diff are each project's
+  own too, on another computer with the same folder as well.
+- A link to a line opens the file of its own project there. When that file did not open and the
+  window turned to another project, the next file of the same path (README.md) opened as text at
+  that line; Open as Text did the same.
+- Files and Git in the side start anew as the window turns to another project. The first project's
+  open folders were asked of the second and remembered for both, two projects whose folders have one
+  name shared one memory, and the first one's changes stood in Git until the second's were read.
+- A film or a sound plays on while agents work. It started again from the beginning each time a chat's
+  turn began or ended or a file changed.
+- A file left before its colours came has them when you open it again.
+- An API key that a server on your phone refused stays in its field, with why under it; it was gone
+  with no words. A new name or a removal the phone refused is said too.
+- Comment on an Element lets go when you press it again. On a phone there was no way out: the next tap
+  in the page was taken as the pick.
+- The arrows, Home and End walk the Files tree, Right and Left opening and closing its folders, so
+  Return, F2 and ⌘⌫ reach every entry with the keyboard alone. Return on an entry's ⋯ opens its menu;
+  it opened the entry.
+- A name you write in the Files tree stands where the name stood: a folder's moved to the left, and
+  one deeper than six levels to the right.
+- Escape shuts the dialog in front. With one over another (a device asking for access while you
+  rename a computer) it could shut the hidden one and leave the one you see.
+- Ctrl+Shift+V in an agent's sign-in terminal says why when the clipboard may not be read, and
+  pastes in the app. It did nothing.
+- The recent models offer the models of an agent that only wants an update, as the picker does, and
+  the arrows and Return pass over a model that cannot run.
+- Find in a chat marks the right letters after a Turkish İ, and no longer stops at a match at the
+  very end. The palette, the suggestions and the daemon's log mark right after one too.
+- On the board, how long ago a card moved goes on while the board is open. "5 min ago" stood still
+  until some card changed.
+- Run in Chat opens a folded Doing, and Send Back a folded Todo, so the card stays in sight.
+- In the model picker, trying an agent's sign-in program again after it failed starts it at the
+  first press. The new one was cancelled at once and the list came back with nothing said.
+- Tab History (⌘Y, the Window menu) lists the session's tabs again, open and closed; nothing came of
+  the key. It is in the bar's ⋯ too.
+- After a reload with a turn's changes or an image in front, the last tab left is in front. No tab
+  was, and the pane spoke of a bar that is not there.
+- On a phone ‹ and › go through the changed files in the order Git lists them: img2 before img10,
+  and the staged ones first.
+- A row in Settings that opens something is one shape under the pointer, not a square in a rounded
+  one.
+- Under a finger the sessions' search is round, the palette's field is 44 tall, and Add by command
+  reads as a row, as they were meant to.
 - A long chat reads back to its first message. Its pictures and long output, most of its weight, no
   longer come with the history: they load when you open the step they are in. Scrolling up brings
-  far more at a time, on a phone's network too. It takes localixd's next release on the computer;
+  far more at a time, on a phone's network too. It takes localixd 0.16.0 on the computer;
   with an earlier one a chat opens as it did.
 - Older messages that are slow to come say so at the top of the chat, and a chat whose oldest
   messages the computer no longer keeps says that, where both looked like the chat's beginning.
@@ -52,6 +100,177 @@
   agent's own sign-in program shows its whole menu, with ↑, ↓ and Enter first in the row of keys.
 - An agent that cannot tell whether it is signed in says so on Settings › Agents.
 - The model's button says which model the default is, where the agent says it.
+- On the Mac, two things sent close together to a terminal or a chat on this computer no longer change
+  places on their way from the app to localixd.
+- Text typed in a file and not saved stays while you open other projects and computers. Before, it was
+  gone once six other projects, or three other computers, had been opened in the same window.
+- Messages left waiting after Stop stay with their chat however many other chats you open. Before,
+  they vanished once enough other chats had been opened.
+- A form or a link asked by a subagent that runs in a session of its own shows in its chat. Before, it
+  never appeared, and the subagent was told you had declined.
+- A chat opened again shows the subagents still at work in it and what each of them asks. Once the
+  chat's turn had ended they were missing, and their questions were refused before you saw them.
+  This needs the localixd of this release.
+- A subagent's older steps, read as you scroll up, stand with the subagent. They read as the chat's
+  own.
+- A question in a chat that is not open in this window is left for you, here or on another device.
+  Giving such a chat to a prompt, or a chat closed here by itself once more than eight were open,
+  refused the agent's question on every device before you saw it.
+- A question from a subagent that works on after the chat's turn stays until you answer it, and the
+  chat is idle again after your answer. The question left the screen as the turn ended, so the
+  subagent waited for ever, or the chat went on saying it worked and kept your next messages waiting.
+- A question open in a chat stays when the chat is read again after a slow connection. It was gone,
+  and the agent went on waiting for it.
+- A phone or a browser given its role while it was away is let in as it comes back. It said "Not
+  allowed yet" until the page was reloaded.
+- localixd's log, open while localixd restarts or the link drops, starts over with its last lines.
+  They stood above the older ones, most of them twice.
+- An agent given a page you attached is told the actions it really has there. Two of the four it was
+  told of did not exist, and it could answer that it cannot read the page.
+- A link to a folder is a folder: Open Folder offers it, Files unfolds it, the @ list leads into it,
+  and a path to it in a chat shows it in Files.
+- A change near the end of a very long file (past about 120,000 lines) can be shown and undone.
+- On a phone, a server added from an open window opens. The page came back on the computer it was on.
+- The list of computers in the app renews its sign-in when the relay asks for it, instead of standing
+  still until the app is opened again.
+- When the app's window cannot open, the reason is written in its log.
+- An agent in a page of the Mac's window is told to wait for the words a press brings. It read the page
+  before the site had answered, and could say that nothing had happened.
+- Chrome: with a localixd older than the extension, one more localixd was left running at every try
+  to connect. A try that is refused now ends the one it started.
+- Chrome: an agent reads a tab that a page opened as soon as the page is there. It waited up to two
+  seconds for nothing, and a slow page was read half loaded.
+- Chrome: a page Chrome lets no extension into (its web store, for one), opened by another page, keeps
+  an agent for two seconds at most. It could wait for all of the page, up to 15 seconds.
+- Stop in the phone's notification stops the servers each time. After a server had been stopped once,
+  or the app swiped away, it took the notification away and left the server running.
+- Stop in the phone's notification stops a server that is being set up: a program it runs ends first,
+  the notification saying so until it has, and the next Start goes on from there. It did nothing.
+  Pressed while a server started, it showed the server as failed and took a new localixd back; now the
+  server is stopped, and the new localixd is tried at the next start.
+- A server removed while it is set up is gone, and its setup ends. It went on installing and left a
+  whole system on the phone that no list showed. A removal that fails leaves the server on the list.
+- On Android 7 to 9 a saved download opens and is shared. Open and Share did nothing.
+- A downloaded file with a very long name keeps its extension, on the Mac and on the phone.
+- An agent working in a page of the Mac app waits for the site's answer to what it pressed or typed,
+  as it does in Chrome. After Save or Search it read the page too early, said nothing had happened
+  or pressed again.
+- Stop the Agent on a page of the Mac app ends what the agent does there whenever you press it.
+  Pressed just after a click of the agent's, while the page settled or loaded, it was not heard and
+  the agent went on to its next step.
+- Stop the Agent shows on every page of the Mac app the agent is working in, a page it has just opened
+  too, and pressing it on any of them stops the agent. While it opened a page, or went from one page to
+  another, the button was missing or on the wrong one.
+- Once you stop an agent in a page, in Chrome or in the Mac app, nothing more of what it was doing
+  begins. When a new page was next on its list, it still opened a tab for it.
+- The relay's log says where a guest was refused, `pair` or `reach`: a pairing code that did not work
+  stood there as some device's failed `connect`.
+- A permission, on its card and in a system notice, always names the tool, then every argument of
+  the call by its name, each place it touches, and a changed file with its folder; a notice offers
+  Allow only when it shows the whole call, else Deny alone.
+- A command's call that came without the command is never allowed from a notice.
+- A permission says which of the files it changes would be deleted, on its card and in a notice.
+- A call whose input came in part is shown on the permission card as it came, and is never allowed
+  from a notice.
+- An agent's window call is named by what it opens; one that opens a terminal says so and shows
+  its command.
+- Questions, cards and buttons are worked in the agent's reply alone; the same source in a tool's
+  result, a thought, a summary, a report or a file is text to read.
+- A link written without a scheme (//host/path) asks where to open like any web link, its whole
+  address shown; the app's own window loads the app's page alone.
+- Localix Code for Mac: only the agents of chats on this Mac work the pages of its in-app browser;
+  a chat on another computer keeps the pages and the page chip for you.
+- Localix Code for Mac: only this Mac's own localixd is signed in along with the app; another
+  computer shown in the window is signed in from its Settings.
+- An answer that belongs to another sign-in no longer ends the sign-in under way.
+- Where a device keeps the account's trust log, a computer in it is never opened to another key,
+  whatever the relay's list says.
+- A path in a reply that leads out of the project through a symbolic link is plain text, and its
+  folder is not listed.
+- Mac app: Open in Default App, and Open on a download, show in the Finder any file whose own app
+  runs, follows, mounts or installs it: terminal settings, location files, Python and Java launch
+  files, profiles and every kind of disk image now join scripts and installers.
+- Mac app: a file downloaded from another computer carries macOS's downloaded-file mark, so an
+  app, a package or a disk image is checked by the system when it is first opened.
+- In-app browser: while a page goes to another site, the address bar, the page's reference in the
+  chat and Open in Browser keep the address of the page shown until the new one takes its place.
+- In-app browser: an address an agent opens while the page is leaving for another site is loaded,
+  instead of being reported as opened.
+- Mac and phone app: the app's own window shows only the app's page; a link pressed with the
+  middle button asks where to open, and the system menu's Open Link no longer replaces the app.
+- Phone app: Manage Account opens the account's page in the browser.
+- Android: an answer given on a notification while the app was closed is kept by the app itself
+  and sent once when the notification is tapped; opening the app from another app only shows a
+  chat.
+- Android: a reply to a finished chat given while the app was closed is now sent when its
+  notification is tapped, where before it only landed in the chat's field.
+- Android 11 and older: Allow, a choice or a reply given on a locked phone waits on its
+  notification until the phone is unlocked; Deny works at once as before.
+- Android: files shared into the app and files picked for a web page are taken only from other
+  apps, never from the app's own storage.
+- Android browser: a small window a page opens is named by the address it has loaded, about:blank
+  before the first.
+- Servers on this phone: the app follows no link inside a server's system. A server whose /etc,
+  /usr/local or ~/.localixd was replaced by a link no longer starts or updates and says why.
+- Servers on this phone: /dev/shm is a folder of its own and no longer shows the files of /tmp.
+- Localix Code for Chrome: a control the agent names is the page's own one when the page has it; a
+  control in another site's frame is used by name only when that frame alone has it, and otherwise
+  by its ref.
+- Localix Code for Chrome: after Cancel on Chrome's bar the agent beside a chat loads no address,
+  reads no page, takes no picture and opens no tab until you write again; after Stop a call still
+  running does nothing more in the browser, also when it was just taking a tab.
+- Localix Code for Chrome: an agent in the side panel can give a page only files from its own
+  chat's folder; a chat whose own folder could not be made gives none.
+- Localix Code for VS Code: when a downloaded localixd fails its signature or hash check, or you
+  cancel its install, nothing is run through npx in its place.
+- Localix Code for VS Code: localixd run through npx, or updated through npm because it is too
+  old, is never older than the one the extension is built for.
+- Localix Code for VS Code: Insert into Terminal shows a block of several lines and asks before it
+  runs them; a single command is typed and left for Enter.
+- Localix Code for VS Code: dropped files, images and context are kept only in a temporary folder
+  that is yours alone.
+- Localix Code for VS Code: Generate Commit Message runs only in an agent's mode that reads and
+  changes nothing (Plan, or read-only); an agent with neither is not asked, and you are told.
+- Server: a device signed in to several accounts, as the hosted MCP server is, has its streams and
+  byte budget counted in each account apart.
+- Server: a page's socket still opening when its session ends closes `4401 token` and never
+  reaches the computer.
+- Server: a computer keeps the last quarter of its streams for the devices of its account; guests
+  are taken only below that.
+- Server: a guest's streams and bytes count by address on each computer apart, so pairing a phone
+  no longer fails because of guests of other computers.
+- Server: `relay.trusted_proxies` is required with an https `relay.url`, and the new
+  `relay.client_ip_header` names the header the proxy puts a client's address in.
+- Server: a token of an MCP client opens a stream only from the MCP servers listed in `devices` of
+  `[relay.mcp]`, which is required with `resources`.
+- Server: the issuer's signing keys are read again once they are ten minutes old, so a withdrawn
+  key is refused soon after; they stand up to an hour while the issuer does not answer, and in the
+  relay a request that hangs up does not stop them being read.
+- Server (relay): a browser that opens a newer enrolment connection closes its older one (4409
+  replaced); the older one no longer keeps the server busy.
+- Server (relay): one account can have at most 16 browsers enrolling at the same time (4429
+  limited past that), so it cannot use up the connections every account shares.
+- Server (relay): a new device that cancels its own request no longer counts toward the one-hour
+  block on adding devices; only a refusal by a trusted device does.
+- Server (relay): a trust log entry that lost to another written at the same time costs the server
+  only the entries it missed, not a check of the whole log.
+- Server (relay): a removed device is disconnected and the other machines are told even when the
+  database's answer was lost, the app that removed it closed meanwhile, or the removal reached the
+  database late.
+- Localix Code (Mac app) releases: the update manifest is signed in a job that installs no
+  packages, and a separate job uploads it.
+- Localix Code (Mac app) releases: the signing step packs, signs and notarizes the program already
+  built, and builds nothing itself.
+- Localixd releases: every build, signing, packing, install check and upload runs on a
+  GitHub-hosted machine made for that job; the files, their names and their signatures are the
+  same.
+- Localix Code server images: each is built, pushed and attested on a GitHub-hosted machine of its
+  own; the names and tags are the same.
+- Localix Code server releases: a job that no GitHub-hosted machine took is run again by itself,
+  as for the other releases.
+- Localix Code site: it is checked and deployed on a GitHub-hosted machine.
+- Uploads to dl.localix.ai use a wrangler pinned by a lockfile and installed without install
+  scripts.
 
 ## 0.17.0
 

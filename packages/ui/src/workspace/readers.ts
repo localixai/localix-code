@@ -16,7 +16,7 @@ export interface GitStatusView {
   readonly files: readonly GitFile[]
 }
 
-export const NO_REPOSITORY: GitStatusView = { repository: false, branch: null, files: [] }
+const NO_REPOSITORY: GitStatusView = { repository: false, branch: null, files: [] }
 
 /** What changed in the project, as the host heard it: its folders (none: anything) and its Git. */
 export interface ProjectChange {
@@ -44,17 +44,22 @@ export function useProjectTick(readers: WorkspaceReaders): number {
   return tick
 }
 
-/** The project's Git, read again each time `when` changes. */
-export function useGitStatus(readers: WorkspaceReaders, when: unknown): GitStatusView {
-  const [git, setGit] = useState<GitStatusView>(NO_REPOSITORY)
+/** The project's Git, read again each time `when` changes; none until its first answer, whatever
+ *  the project before it had, and never asked with no readers. */
+export function useGitStatus(readers: WorkspaceReaders | null, when: unknown): GitStatusView {
+  const [read, setRead] = useState<{
+    readonly of: WorkspaceReaders
+    readonly git: GitStatusView
+  } | null>(null)
   useEffect(() => {
+    if (readers === null) return undefined
     let live = true
     void readers.status().then((next) => {
-      if (live) setGit(next)
+      if (live) setRead({ of: readers, git: next })
     })
     return () => {
       live = false
     }
   }, [readers, when])
-  return git
+  return read !== null && read.of === readers ? read.git : NO_REPOSITORY
 }

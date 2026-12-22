@@ -6,7 +6,7 @@
  * as its params, and the machine accepts it with its own; a log with no entry says `{"seq":0}`
  * alone. Reading is strict.
  */
-import { utf8 } from '../protocol/bytes.ts'
+import { isHex, utf8 } from '../protocol/bytes.ts'
 import type { Fields } from '../protocol/json.ts'
 import { objectOf, parsed, wholeOf } from '../protocol/json.ts'
 import type { Head } from './log.ts'
@@ -16,9 +16,6 @@ const MAX_PAYLOAD_BYTES = 60 * 1024
 
 const headJson = (head: Head) =>
   head.log === null ? { seq: 0 } : { logId: head.log, seq: Number(head.seq), head: head.head }
-
-const isHex = (value: unknown, bytes: number): value is string =>
-  typeof value === 'string' && value.length === bytes * 2 && /^[0-9a-f]*$/.test(value)
 
 function readHead(fields: Fields | null): Head | null {
   const seq = wholeOf(fields?.['seq'])
@@ -66,14 +63,10 @@ export function byLog(head: Head): Opening {
 
 /**
  * The opening to a machine that admits every device of its account (localixd `docs/link.md`,
- * "Opening: IK"): a device its log holds (`head`, where this device's copy stands) opens as every
- * device of the log does; one the log does not hold (`null`) opens with no params, the way a
- * device of the machine's own does, and is accepted with none.
+ * "Opening: IK"): with no params, the way a device of the machine's own does, and accepted with
+ * none.
  */
-export function byAccount(head: Head | null): Opening {
-  if (head !== null) return byLog(head)
-  return {
-    params: new Uint8Array(0),
-    answer: (params) => (params.length === 0 ? NO_HEAD : null),
-  }
+export const byAccount: Opening = {
+  params: new Uint8Array(0),
+  answer: (params) => (params.length === 0 ? NO_HEAD : null),
 }

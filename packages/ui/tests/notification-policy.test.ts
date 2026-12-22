@@ -9,11 +9,11 @@ import type { NotificationMode, Phase, SessionRow, ViewState } from '@localix-co
 import { DEFAULT_SETTINGS, sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { chatKey } from '../src/workspace/event-kinds.ts'
 import {
   COOLDOWN_MS,
   MIN_REPLY_MS,
   NotificationTracker,
-  replyKeyOf,
   replySessionOf,
 } from '../src/workspace/notification-policy.ts'
 
@@ -75,7 +75,7 @@ const snap = (
 })
 
 test('reply key parsing round-trips valid keys and rejects unrelated or empty keys', () => {
-  expect(replyKeyOf('s-1')).toBe('chat:s-1:reply')
+  expect(chatKey('s-1', 'reply')).toBe('chat:s-1:reply')
   expect(replySessionOf('chat:s-1:reply')).toBe(sessionId('s-1'))
   expect(replySessionOf('chat:s-1:ask')).toBeNull()
   expect(replySessionOf('chat::reply')).toBeNull()

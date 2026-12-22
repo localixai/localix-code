@@ -253,7 +253,6 @@
   --lx-z-overlay: 100;
   --lx-z-popover: 1000;
   --lx-z-dialog: 2000;
-  --lx-z-drawer: 2000;
   --lx-z-float: 2100;
   --lx-z-toast: 3000;
   --lx-z-tooltip: 4000;
@@ -284,8 +283,6 @@
   --lx-duration-item: 220ms;
   --lx-duration-section: 300ms;
   --lx-duration-page: 420ms;
-  /* How long a button held to confirm (`hold-button.tsx`) takes to fill. */
-  --lx-duration-hold: 900ms;
   /* One round of what repeats while something is waited for: a turning ring, a mark that breathes
      or a bar with no share yet, and the band of light over words. */
   --lx-loop-turn: 1s;
@@ -359,32 +356,24 @@
   }
 }
 
-/* A chat in a tab of its own (`data-place='editor'`): a host may give it another ground. */
-:root[data-place='editor'] {
-  --lx-bg: #0b0b0b;
-}
-
 /*
  * The window's look (`data-look='window'`, set by a host that is a window of its own: the Web and
  * its shells): the window's themes by docs/ui.md "Colour", light and dark from the page's
  * colour scheme (`light-dark`), a step firmer under Increase Contrast, receding when told the
  * window is inactive. One ladder of ink from the window's text colour (`--lx-tone`, #1d1d1f light,
- * #ececec dark): the text 90%, the quiet text 82% (78% dark), marks 68% (62% dark); fills and
+ * #ececec dark): the text 92%, the quiet text 76% (64% dark), marks 65% (50% dark); fills and
  * lines are that colour at a few percent. The solid ground is the glass's own coat at full
  * strength, so a window told it is solid (and a browser, told nothing) looks as a window with
  * glass does with its transparency off. The coats (`--lx-coat-*`) are the neutral near-black and
  * near-white at each level's strength, drawn by the page over the window's material when it is
  * told `data-glass` (`@localix-code/ui/page.css`). The frame's measures are the window's: its bar
- * 38, a pane's tabs 32 and tools 40, the status bar 24, and 78 kept clear for the system's window
- * buttons.
+ * 38, a pane's tabs 32 and tools 40, and 78 kept clear for the system's window buttons. What the
+ * window leaves as `:root` has it is not said again here.
  */
-:root[data-look='window'],
-:root[data-look='window'][data-place='editor'] {
+:root[data-look='window'] {
   --lx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --lx-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --lx-suggest-font: var(--lx-font);
   --lx-text-base: var(--lx-text-md);
-  --lx-editor-text: 13px;
 
   --lx-tone: light-dark(#1d1d1f, #ececec);
   --lx-ground: light-dark(#f7f7f7, #070707);
@@ -403,7 +392,6 @@
     color-mix(in srgb, #1d1d1f 65%, transparent),
     color-mix(in srgb, #ececec 50%, transparent)
   );
-  --lx-icon-fg: var(--lx-fg-soft);
 
   /* The fills, by strength: a hover, a pick, a pressed control. In the dark each is a whisper
      over the near-black ground (a hover about #131313), so nothing reads as a grey slab; the
@@ -450,10 +438,7 @@
   --lx-line-strong: var(--lx-edge);
 
   --lx-field-bg: var(--lx-veil-1);
-  --lx-field-fg: var(--lx-fg);
   --lx-field-border: var(--lx-edge);
-  --lx-field-placeholder: var(--lx-fg-faint);
-  --lx-composer-bg: transparent;
   --lx-composer-border: var(--lx-edge);
   --lx-composer-border-hover: var(--lx-edge-hover);
   --lx-composer-border-focus: var(--lx-edge-focus);
@@ -476,15 +461,12 @@
   --lx-raised: light-dark(#fff, #0f0f0f);
   --lx-popover-bg: var(--lx-raised);
   --lx-popover-solid: var(--lx-raised);
-  --lx-popover-fg: var(--lx-fg);
   --lx-popover-border: var(--lx-veil-3);
-  --lx-popover-hover: var(--lx-veil-3);
   --lx-glass-tone: light-dark(rgb(250 250 252 / 0.55), rgb(10 10 10 / 0.7));
   --lx-glass-blur: blur(30px) saturate(1.6);
   --lx-shadow-color: light-dark(rgb(0 0 0 / 0.19), rgb(0 0 0 / 0.7));
   --lx-shadow-pop: 0 0 0 0.5px var(--lx-popover-border), 0 10px 28px var(--lx-shadow-color);
   --lx-shadow-card: 0 0 0 0.5px var(--lx-veil-3);
-  --lx-suggest-bg: var(--lx-popover-bg);
   --lx-suggest-fg: var(--lx-fg);
   --lx-suggest-border: var(--lx-veil-3);
   --lx-suggest-selected-bg: var(--lx-selection);
@@ -492,8 +474,6 @@
   --lx-suggest-selected-icon: var(--lx-tone);
   --lx-suggest-highlight: var(--lx-tone);
   --lx-suggest-focus-highlight: var(--lx-tone);
-  --lx-slash-bg: var(--lx-veil-3);
-  --lx-slash-fg: var(--lx-fg);
 
   /* The accent is the text's own colour; a pick in a list a grey fill with the text as it was. */
   --lx-ink: var(--lx-tone);
@@ -522,8 +502,6 @@
     color-mix(in srgb, #c4262e 11%, transparent),
     color-mix(in srgb, #ff6b6b 14%, transparent)
   );
-  --lx-code-bg: var(--lx-veil-1);
-  --lx-code-comment: var(--lx-fg-faint);
 
   /* The glass's coat at each level: dark 85, 70, 40%; light 80, 60, 30% (docs/ui.md "Glass"). */
   --lx-coat-low: light-dark(rgb(247 247 247 / 0.8), rgb(7 7 7 / 0.85));
@@ -533,7 +511,6 @@
   --lx-frame-bar: 38px;
   --lx-frame-tabs: 32px;
   --lx-frame-tools: 40px;
-  --lx-frame-status: 24px;
   --lx-frame-buttons: 78px;
 }
 
@@ -541,7 +518,6 @@
    appearance: the window's, and the browser's side panel (`data-look='browser'`, Localix Code for
    Chrome, on Chrome's own neutral grounds). The ui's default hues are for a dark ground alone. */
 :root[data-look='window'],
-:root[data-look='window'][data-place='editor'],
 :root[data-look='browser'] {
   --lx-code-keyword: light-dark(#cf222e, #ff7b72);
   --lx-code-string: light-dark(#0a3069, #a5d6ff);
@@ -555,8 +531,7 @@
 
 /* Increase Contrast: the quiet inks and the fills a step firmer, lines and edges near the text. */
 @media (prefers-contrast: more) {
-  :root[data-look='window'],
-  :root[data-look='window'][data-place='editor'] {
+  :root[data-look='window'] {
     --lx-fg: var(--lx-tone);
     --lx-fg-soft: color-mix(in srgb, var(--lx-tone) 90%, transparent);
     --lx-fg-faint: color-mix(in srgb, var(--lx-tone) 78%, transparent);
@@ -579,8 +554,7 @@
   }
 }
 
-:root[data-look='window'][data-contrast],
-:root[data-look='window'][data-place='editor'][data-contrast] {
+:root[data-look='window'][data-contrast] {
   --lx-fg: var(--lx-tone);
   --lx-fg-soft: color-mix(in srgb, var(--lx-tone) 90%, transparent);
   --lx-fg-faint: color-mix(in srgb, var(--lx-tone) 78%, transparent);
@@ -629,8 +603,7 @@
    heading 20, a first screen's 28, code 14; and in the dark a true black ground, which an OLED
    screen draws as no light, so the system's bars and the page are one. */
 @media (max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem) {
-  :root[data-look='window'],
-  :root[data-look='window'][data-place='editor'] {
+  :root[data-look='window'] {
     --lx-text-base: 16px;
     --lx-text-xs: 12px;
     --lx-text-sm: 14px;
@@ -682,7 +655,6 @@
     /* Dark, a black sheet over the dimmed black page has no edge of its own: a hairline along
        its top draws one; light, the dimmed page is edge enough. */
     --lx-sheet-edge: light-dark(transparent, var(--lx-line));
-    --lx-sheet-backdrop: none;
     --lx-sheet-radius: calc(var(--lx-radius-4) + var(--lx-space-1));
     --lx-scrim: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4));
     --lx-ground: light-dark(#f7f7f7, #000000);

@@ -1,7 +1,7 @@
 /**
  * Where a person's agents run, asked in plain words: on this phone (everything put inside the
- * app, nothing to know beforehand), where the app can run them there, or on their computer (paired
- * by a code), or the machines of their Localix Account, signed in to. The one choice the first screen, a new chat
+ * app, nothing to know beforehand), where the app can run them there, or on their computer, which
+ * joins their Localix Account. The one choice the first screen, a new chat
  * with no machine and the sheet that adds a machine all show, so they never say it differently:
  * rows one over the other, each its glyph, what it is, and what it means in one sentence.
  */
@@ -19,8 +19,7 @@ export interface WhereChoiceProps {
   readonly computer: () => void
 }
 
-/** One way, as a row: its glyph, what it is, and what it means in one sentence. Every
- *  first screen's choice is drawn with it (a new chat with no project: its projects too). */
+/** One way, as a row: its glyph, what it is, and what it means in one sentence. */
 function Way(props: {
   /** Its glyph. */
   readonly icon: IconName

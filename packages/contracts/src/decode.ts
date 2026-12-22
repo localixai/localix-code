@@ -5,13 +5,34 @@
  */
 export type Decoder<T> = (input: unknown) => T | null
 
-const isRecord = (input: unknown): input is Record<string, unknown> =>
+/** Whether it is a plain object: neither null nor a list. */
+export const isRecord = (input: unknown): input is Record<string, unknown> =>
   typeof input === 'object' && input !== null && !Array.isArray(input)
+
+/** A plain object, its fields still to be read. */
+export const object: Decoder<Readonly<Record<string, unknown>>> = (input) =>
+  isRecord(input) ? input : null
 
 export const string: Decoder<string> = (input) => (typeof input === 'string' ? input : null)
 
 export const number: Decoder<number> = (input) =>
   typeof input === 'number' && Number.isFinite(input) ? input : null
+
+/** A whole number `from` one bound `to` the other, both included. */
+export const integer =
+  (from: number, to: number): Decoder<number> =>
+  (input) => {
+    const value = number(input)
+    return value !== null && Number.isInteger(value) && value >= from && value <= to ? value : null
+  }
+
+/** A string of at most `most` characters, counted as a person counts them (code points). */
+export const characters =
+  (most: number): Decoder<string> =>
+  (input) => {
+    const text = string(input)
+    return text !== null && Array.from(text).length <= most ? text : null
+  }
 
 export const boolean: Decoder<boolean> = (input) => (typeof input === 'boolean' ? input : null)
 

@@ -1,7 +1,7 @@
 /**
  * A command to copy: the command in the code font on the code ground, and a Copy button at its
- * end whose name turns to "Copied" once pressed (until it loses focus), said to screen readers by
- * a hidden status. A command is one line, as it is typed (owner, 2026-12-08: never broken over
+ * end whose name turns to "Copied" once pressed, for two seconds, said to screen readers by a
+ * hidden status. A command is one line, as it is typed (owner, 2026-12-08: never broken over
  * lines): a long one scrolls sideways under the finger, the wheel or the keyboard, and fades at
  * the edge that has more, so its end is never hidden without a sign. Where the person must read
  * the whole line before running it (an install that joins their account, owner 2026-12-13: never
@@ -37,10 +37,11 @@ function clipboard(text: string) {
   return navigator.clipboard.writeText(text)
 }
 
-/** The copy glyph at the line's end: a check once copied (until it loses focus), said to screen
- *  readers by a hidden status. */
+/** The copy glyph at the line's end: a check once copied (for `COPIED_MS`), said to screen readers
+ *  by a hidden status. */
 export function CopyButton(props: {
-  readonly text: string
+  /** What is copied; as a function, a text long to write out, made only at the press. */
+  readonly text: string | (() => string)
   readonly label: string
   readonly small: boolean
   readonly copy: ((text: string) => void) | undefined
@@ -60,12 +61,13 @@ export function CopyButton(props: {
     timer.current = setTimeout(() => setCopied(false), COPIED_MS)
   }
   const press = () => {
+    const text = typeof props.text === 'string' ? props.text : props.text()
     if (props.copy) {
-      props.copy(props.text)
+      props.copy(text)
       markCopied()
       return
     }
-    clipboard(props.text).then(
+    clipboard(text).then(
       () => markCopied(),
       () => setCopied(false),
     )

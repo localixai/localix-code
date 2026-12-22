@@ -1,17 +1,19 @@
 //! Localix's own scripts in a page (TERM-136): find in page (`scripts/find.js`) and the pick of an
-//! element to comment on (`scripts/pick.js`, its evidence taken by `scripts/evidence.js`), the
-//! call made from the ui's ask, and the find's answer read back (the pick's is `evidence.rs`). On
-//! the Mac they run in Localix's content world, never the page's, and the message handler their
-//! posts reach is registered in that world alone. Android has no such world: they run in the
-//! page's, whose own scripts share it, see what they do and can send a pick of their own; the
-//! shell hears a post only from the page's main frame and origin while a pick waits, and takes the
-//! chip's address and title from the page it shows (`watch.rs`). Pure: the native view runs and
-//! hears them.
+//! element to comment on (`scripts/pick.js`, its evidence taken by `scripts/evidence.js`; let go of
+//! by `scripts/unpick.js`), the call made from the ui's ask, and the find's answer read back (the
+//! pick's is `evidence.rs`). On the Mac they run in Localix's content world, never the page's, and
+//! the message handler their posts reach is registered in that world alone. Android has no such
+//! world: they run in the page's, whose own scripts share it, see what they do and can send a pick
+//! of their own; the shell hears a post only from the page's main frame and origin while a pick
+//! waits, and takes the chip's address and title from the page it shows (`watch.rs`). Pure: the
+//! native view runs and hears them.
 
 use serde::{Deserialize, Serialize};
 
 const FIND: &str = include_str!("scripts/find.js");
 const PICK: &str = include_str!("scripts/pick.js");
+/// Lets go of the pick under way, whose own post then says nothing was picked.
+pub(crate) const UNPICK: &str = include_str!("scripts/unpick.js");
 const EVIDENCE: &str = include_str!("scripts/evidence.js");
 
 /// A step of find in page, as the ui asks it (`FindAsk`).

@@ -142,3 +142,8 @@ describe('found, laid out', () => {
     expect(laidOut([], 'All', SCOPES)).toEqual([])
   })
 })
+
+test('a letter whose small form is longer shifts no range after it, and is found by its plain one', () => {
+  expect(match('cart', 'İstanbul cart')?.ranges).toEqual([[9, 13]])
+  expect(match('istanbul', 'İstanbul cart')?.ranges).toEqual([[0, 8]])
+})

@@ -3,10 +3,7 @@
  * page, by the one build every host uses: a Vite plugin that gives the script as a file of the
  * host's build (Chrome's extension, `hands/probe.js`, put into a tab's isolated world), or as a
  * module whose default export is its text (`PROBE_MODULE`: the app's page, which hands it to the
- * shell to put into a page's content world). Built once per build, never copied. It is built as
- * for a page someone may be looking at (`__HEADLESS__` false): the person's own keys and typing
- * reach the page, even in a Mac page out of sight, whose window is still the person's. A script's
- * run is held to 20 seconds.
+ * shell to put into a page's content world). Built once per build, never copied.
  */
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
@@ -24,7 +21,6 @@ async function built(target: string): Promise<string> {
   const output = await build({
     configFile: false,
     logLevel: 'warn',
-    define: { __HEADLESS__: 'false', __SCRIPT_MS__: '20000' },
     build: {
       write: false,
       target,

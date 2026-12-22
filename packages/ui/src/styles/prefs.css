@@ -188,12 +188,6 @@
   background: transparent;
   color: var(--lx-fg);
 }
-@media (hover: hover) {
-  .lx-settings-place[aria-current='page']:hover {
-    background: transparent;
-    color: var(--lx-fg);
-  }
-}
 
 .lx-settings-place[aria-current='page'] svg {
   color: var(--lx-fg);
@@ -755,11 +749,11 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 }
 
 @media (hover: hover) {
-  .lx-settings-rows > button.lx-setting:hover {
+  .lx-settings-rows > button.lx-setting:enabled:hover {
     background: transparent;
   }
 
-  .lx-settings-rows > button.lx-setting:hover::before {
+  .lx-settings-rows > button.lx-setting:enabled:hover::before {
     background: var(--lx-veil-1);
   }
 }

@@ -7,6 +7,8 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
+import { matchesQuery } from '../lib/paths.ts'
+
 export interface ListEntry {
   readonly id: string
   readonly label: ReactNode
@@ -42,20 +44,13 @@ export interface OptionListProps {
 function searchText(entry: ListEntry): string {
   const label = typeof entry.label === 'string' ? entry.label : entry.id
   const detail = typeof entry.detail === 'string' ? entry.detail : ''
-  return `${label} ${detail} ${entry.id} ${entry.group ?? ''}`.toLowerCase()
+  return `${label} ${detail} ${entry.id} ${entry.group ?? ''}`
 }
 
 /** The entries holding every word of the query, in their order (groups stay together). */
 export function filterEntries(entries: readonly ListEntry[], query: string): readonly ListEntry[] {
-  const words = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((word) => word.length > 0)
-  if (words.length === 0) return entries
-  return entries.filter((entry) => {
-    const text = searchText(entry)
-    return words.every((word) => text.includes(word))
-  })
+  if (query.trim() === '') return entries
+  return entries.filter((entry) => matchesQuery(query, searchText(entry)))
 }
 
 export const entryId = (prefix: string, index: number): string => `${prefix}-${index}`

@@ -68,12 +68,6 @@ export class ViewHub {
     for (const message of entry.waiting.splice(0)) entry.sink.post(message)
   }
 
-  /** The page went away and will greet again (a hidden sidebar's webview is rebuilt). */
-  markGone(view: ViewId): void {
-    const entry = this.entries.get(view)
-    if (entry !== undefined) entry.ready = false
-  }
-
   /** The pages that are up. */
   readyViews(): readonly ViewId[] {
     return [...this.entries].filter(([, entry]) => entry.ready).map(([id]) => id)

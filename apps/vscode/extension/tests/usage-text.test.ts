@@ -1,6 +1,6 @@
 /**
- * Plan usage in the status bar: the tone's thresholds and words are the chat's (their own tests
- * are `packages/view`'s), the ten-cell bar, the item's figure (stale, several harnesses), and the tooltip's blocks: windows
+ * Plan usage in the status bar: its words are the chat's (their own tests are `packages/view`'s),
+ * the ten-cell bar, the item's figure (stale, several harnesses), and the tooltip's blocks: windows
  * with their bars, stale and unavailable plans dimmed, the active chat's context and cost, and
  * the footer saying when localixd checked.
  */
@@ -8,9 +8,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { HarnessId, PlanUsage } from '@localix-code/contracts'
 
-import { level } from '@localix-code/view'
-
-import { chatLine, limitText, limitTone, meter, usageMarkdown } from '../src/status/usage-text.ts'
+import { chatLine, limitText, meter, usageMarkdown } from '../src/status/usage-text.ts'
 
 const MIN = 60_000
 const claude = 'claude' as HarnessId
@@ -35,10 +33,6 @@ const plan = (harness: HarnessId, state: PlanUsage['state'], percent = 42): Plan
 })
 
 describe('usage text', () => {
-  test('a limit is as loud as the chat says it', () => {
-    expect([79.9, 80, 94.9, 95].map(limitTone)).toEqual([79.9, 80, 94.9, 95].map(level))
-  })
-
   test('draws ten cells', () => {
     expect(meter(42)).toBe('▕████░░░░░░▏')
     expect(meter(0)).toBe('▕░░░░░░░░░░▏')

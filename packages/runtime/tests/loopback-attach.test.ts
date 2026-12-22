@@ -8,14 +8,13 @@ import { describe, expect, test } from 'bun:test'
 import { standIn } from '../src/index.ts'
 
 import type { AttachDeps } from '../src/loopback/attach.ts'
+import { base64Of, bytesOf } from '../src/base64.ts'
 import {
   ATTACH_FOLDER,
   ATTACH_ROOT,
   MAX_FILE_BYTES,
   MAX_IMAGE_BYTES,
   OLD_DAEMON,
-  base64Of,
-  bytesOf,
   imageMime,
   missedText,
   partOf,

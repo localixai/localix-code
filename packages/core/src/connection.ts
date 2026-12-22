@@ -40,12 +40,31 @@ export function setConnection(tx: Tx, change: Partial<ConnectionView>): void {
   emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, ...change } })
 }
 
-/** The connection as a greeting leaves it: `change`, and the older `serve` it told of, if any
- *  (what an earlier greeting told of goes). */
+/** The connection as a greeting leaves it: `change`, and the older `serve` it told of, if any.
+ *  What an earlier greeting said only because it was so goes: that `serve`, and that this device
+ *  has no role. */
 function setGreeted(tx: Tx, change: Partial<ConnectionView>, outdated: OutdatedView | null): void {
-  const { outdated: _earlier, ...connection } = tx.state.view.connection
+  const { outdated: _earlier, noRole: _was, ...connection } = tx.state.view.connection
   const told = outdated === null ? {} : { outdated }
   emit(tx, { op: 'connection', connection: { ...connection, ...change, ...told } })
+}
+
+/** The greeting is judged: a doubt of the connection is over, its timer with it. */
+function settleDoubt(tx: Tx): void {
+  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
+  setConn(tx, { doubted: null, exhausted: false })
+}
+
+/** No process runs and none is waited for. */
+function setNotRunning(tx: Tx): void {
+  setConn(tx, {
+    restarting: false,
+    alive: false,
+    replacing: false,
+    doubted: null,
+    exhausted: false,
+  })
+  effect(tx, { kind: 'timer', at: null })
 }
 
 /** The process started: the host connects, and the core waits for `connected` or `refused`. */
@@ -106,8 +125,7 @@ function mismatch(tx: Tx, version: string | null, protocol: number | null): void
   const said = protocol === null ? 'no protocol number' : `protocol ${protocol}`
   const detail = `This client was built for protocol ${LOCALIX_PROTOCOL} of localixd; ${named(version, false)} speaks ${said}. Update the one that is older.`
   log(tx, 'error', detail)
-  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
-  setConn(tx, { doubted: null, exhausted: false })
+  settleDoubt(tx)
   const newer = protocol !== null && protocol > LOCALIX_PROTOCOL
   const { title, actions } = mismatchProblem(named(version, true), newer)
   setConnection(tx, {
@@ -129,11 +147,9 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
     return mismatch(tx, verdict.daemon?.version ?? event.answer.info.version, null)
   }
   const info = daemonInfo(verdict.daemon)
-  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
+  settleDoubt(tx)
   setConn(tx, {
     greeted: true,
-    doubted: null,
-    exhausted: false,
     attempts: 0,
     greetedAt: tx.now,
     climbed: tx.state.conn.attempts,
@@ -175,8 +191,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
 function onGreetFailed(tx: Tx, error: CallError): void {
   const detail = describe(error)
   log(tx, 'error', `initialize was refused: ${detail} [${error.code}]`)
-  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
-  setConn(tx, { doubted: null, exhausted: false })
+  settleDoubt(tx)
   setConnection(tx, {
     phase: 'failed',
     problem: { title: 'localixd refused this client', detail, actions: ['retry', 'logs'] },
@@ -225,14 +240,7 @@ export function onRefused(tx: Tx, failure: ConnectFailure): void {
 }
 
 export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>): void {
-  setConn(tx, {
-    restarting: false,
-    alive: false,
-    replacing: false,
-    doubted: null,
-    exhausted: false,
-  })
-  effect(tx, { kind: 'timer', at: null })
+  setNotRunning(tx)
   // The folders searched go to the log: on screen they are a dozen system paths to someone who
   // never installed localixd, and the chat is shown under more than one product's name.
   if (event.searched.length > 0)
@@ -256,14 +264,7 @@ const DAEMON_DOCS = { label: 'About localixd', url: 'https://localixd.localix.ai
  * with nothing to retry and no restart, since nothing here would change the answer.
  */
 export function onUnsupported(tx: Tx, event: Extract<HostEvent, { kind: 'unsupported' }>): void {
-  setConn(tx, {
-    restarting: false,
-    alive: false,
-    replacing: false,
-    doubted: null,
-    exhausted: false,
-  })
-  effect(tx, { kind: 'timer', at: null })
+  setNotRunning(tx)
   log(tx, 'info', `localixd has no build for ${event.system}: ${event.systems.join(', ')}`)
   const here = systemWords(event.system)
   const where =

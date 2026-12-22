@@ -36,10 +36,11 @@ export interface PageLive {
 export type ReadPage = (target: PageTarget) => Promise<PageLive | null>
 
 const PAGE_STATUSES = ['open', 'closed', 'changed'] as const
-export type PageStatus = (typeof PAGE_STATUSES)[number]
+type PageStatus = (typeof PAGE_STATUSES)[number]
 
-/** What an agent may do with a page when agent access is on: the `window` tool's actions. */
-const PAGE_TOOLS = ['snapshot', 'read', 'interact', 'screenshot'] as const
+/** What an agent may do with a page when agent access is on: actions of the `window` tool, by the
+ *  names it has them under (`contracts`' `window-tool.ts`); `interact` reads a page too. */
+const PAGE_TOOLS = ['interact', 'screenshot'] as const
 
 const SELECTION_LIMIT = 2000
 const TITLE_LIMIT = 160

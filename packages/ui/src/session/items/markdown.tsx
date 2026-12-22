@@ -3,8 +3,11 @@
  * reply arrives, fenced code highlighted, formulas (`$…$`, `$$…$$`) typeset and ```mermaid
  * fences drawn as diagrams (each fetched the first time a reply holds one), raw HTML read through
  * flowdown's allow-list (`<details>`, a table cell's `<br>`; never a script, a style or a frame),
- * what a reply asks the person to work (questions, cards, widgets: `interactive.tsx`), and
- * flowdown's colours taken from the ui's tokens (`styles/markdown.css`).
+ * and flowdown's colours taken from the ui's tokens (`styles/markdown.css`).
+ *
+ * What a text asks the person to work (questions, cards, widgets: `interactive.tsx`) is drawn in
+ * the agent's reply alone (`reply`), since it answers as the person. Any other text (a tool's
+ * result, a thought, a summary, a report, a file) may be anyone's words: it is only to be read.
  *
  * Inside a session, a settled text also works with the editor (`markdown-parts.tsx`): paths become
  * file links and code blocks get their actions. While a reply streams it is flowdown's own, so its
@@ -27,35 +30,43 @@ export interface MarkdownProps {
   readonly text: string
   readonly streaming?: boolean
   readonly className?: string
-  /** The reply's id, which keeps what the person set in it; a text that is no reply has none. */
+  /** The id of the agent's reply this text is: what it asks is worked, and kept under the id as the
+   *  person left it. A text that is no reply has none, and nothing in it can be worked. */
   readonly reply?: string
 }
 
-const PLAIN = { ...INTERACTIVE_COMPONENTS, img: Picture }
-const LINKED = { ...PLAIN, ...LINKED_COMPONENTS }
+const READ = { img: Picture }
+const WORKED = { ...INTERACTIVE_COMPONENTS, ...READ }
+
+/** What each text is drawn with, once each: a new object each render would read every block again. */
+const COMPONENTS = {
+  read: { plain: READ, linked: { ...READ, ...LINKED_COMPONENTS } },
+  worked: { plain: WORKED, linked: { ...WORKED, ...LINKED_COMPONENTS } },
+}
 
 export const Markdown = memo(function Markdown({
   text,
   streaming = false,
   className,
-  reply = '',
+  reply,
 }: MarkdownProps) {
   const linked = useMaybeSessionScope() !== null && !streaming
-  return (
-    <Interactive reply={reply}>
-      <Flowdown
-        className={className ? `lx-markdown ${className}` : 'lx-markdown'}
-        streaming={streaming}
-        smooth={streaming}
-        highlight={highlight}
-        math={loadMath}
-        mermaid
-        extensions={INTERACTIVE_EXTENSIONS}
-        urlTransform={linked ? urlTransform : defaultUrlTransform}
-        components={linked ? LINKED : PLAIN}
-      >
-        {text}
-      </Flowdown>
-    </Interactive>
+  const worked = reply !== undefined
+  const components = COMPONENTS[worked ? 'worked' : 'read']
+  const drawn = (
+    <Flowdown
+      className={className ? `lx-markdown ${className}` : 'lx-markdown'}
+      streaming={streaming}
+      smooth={streaming}
+      highlight={highlight}
+      math={loadMath}
+      mermaid
+      {...(worked ? { extensions: INTERACTIVE_EXTENSIONS } : {})}
+      urlTransform={linked ? urlTransform : defaultUrlTransform}
+      components={linked ? components.linked : components.plain}
+    >
+      {text}
+    </Flowdown>
   )
+  return worked ? <Interactive reply={reply}>{drawn}</Interactive> : drawn
 })

@@ -2,7 +2,7 @@
  * LS-REPO-1 and LS-DOC-3: every source file holds at most 300 lines of code and opens with a
  * `/** … *\/` block saying what it is (after a `#!` line, if any). Fails naming each file.
  */
-import { codeLines, workspaceFiles } from './files.ts'
+import { codeLines, report, workspaceFiles } from './files.ts'
 
 const MAX_LINES = 300
 const SOURCE = /\.(ts|tsx|cjs|mjs|js)$/
@@ -18,8 +18,4 @@ for (const file of files) {
   if (!head.startsWith('/**')) found.push(`${file}: opens without a /** header (LS-DOC-3)`)
 }
 
-if (found.length > 0) {
-  console.error(`check-files:\n${found.join('\n')}`)
-  process.exit(1)
-}
-console.log(`check-files ok: ${files.length} files, each small and saying what it is`)
+report('check-files', found, `${files.length} files, each small and saying what it is`)

@@ -69,14 +69,10 @@ fn a_line_reads_without_terminal_codes() {
 }
 
 #[test]
-fn every_stand_in_has_its_text() {
-    for name in FAKE_PROC {
-        assert!(
-            fake_proc(name).is_some_and(|text| text.ends_with('\n')),
-            "{name}"
-        );
+fn every_stand_in_ends_its_last_line() {
+    for (name, text) in FAKE_PROC {
+        assert!(text.ends_with('\n'), "{name}");
     }
-    assert_eq!(fake_proc("cpuinfo"), None);
 }
 
 #[test]

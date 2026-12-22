@@ -27,6 +27,8 @@ import {
   writeRoute,
 } from '@localix-code/contracts'
 
+import type { WindowAt } from './machine-window.ts'
+
 /** The old address's parts that named a place, read once and written in the fragment. */
 const OLD_PARTS = ['machine', 'project', 'chat'] as const
 
@@ -82,18 +84,24 @@ const pageHere = (): Here => ({
 
 /** In-place page history: pushes the new fragment without reloading so warm machines stay live. */
 export const inPlaceHere = (onNavigate: () => void): Here => ({
-  href: location.href,
-  storage: localStorage,
-  replace: (url) => history.replaceState(history.state, '', url),
+  ...pageHere(),
   go: (url) => {
     history.pushState(null, '', url)
     onNavigate()
   },
-  mint: () => crypto.randomUUID(),
 })
+
+/** The page started again on the machine `id`, its last project, wherever the window stands now
+ *  (a machine just made, which the page's list does not hold yet). */
+export function startOnMachine(id: string, here: Pick<Here, 'href' | 'go'> = pageHere()): void {
+  const url = new URL(here.href)
+  url.hash = writeRoute({ ...NO_PLACE, machine: id })
+  here.go(url)
+}
 
 type Machine = {
   readonly id: string
+  readonly name: string
   readonly root: string
   /** An account's computer's state; none for a machine the page reaches by itself. */
   readonly state?: ComputerState
@@ -158,9 +166,9 @@ export function machineLocation<T extends Machine>(
     return url
   }
   storage.setItem(active, machine.id)
-  const at: WindowRoute = { ...NO_PLACE, machine: machine.id, project: remember(last) }
+  const project: WindowRoute = { ...NO_PLACE, machine: machine.id, project: remember(last) }
   const inside = insideOf(named, machine.id)
-  const firstRoute = { ...at, chat: inside?.chat ?? null, settings: inside?.settings ?? null }
+  const firstRoute = { ...project, chat: inside?.chat ?? null, settings: inside?.settings ?? null }
   if (place(firstRoute).toString() !== here.href) here.replace(url)
   function select(id: string) {
     here.go(place({ ...NO_PLACE, machine: id }))
@@ -168,7 +176,7 @@ export function machineLocation<T extends Machine>(
   /** Opens the project at `path`, the chat `chosen` in front of it where given. */
   function openProject(path: string, chosen?: string) {
     const chat = chosen === undefined ? null : sessionId(chosen)
-    here.go(place({ ...at, project: remember(path), chat }))
+    here.go(place({ ...project, project: remember(path), chat }))
   }
   /** Opens the project at `path` on the machine `id`, turning the window to it. */
   function openOn(id: string, path: string) {
@@ -176,11 +184,11 @@ export function machineLocation<T extends Machine>(
     here.go(place({ ...NO_PLACE, machine: id, project: remember(path, keptOf(id)) }))
   }
   const route = { first: firstRoute, named: hasNamedPlace(inside) }
+  const { id, name } = machine
+  const at: WindowAt = { id, name, folder: last || machine.root, kept, closed: last === '' }
   return {
     machine,
-    kept,
-    closed: last === '',
-    folder: last || machine.root,
+    at,
     route,
     select,
     openProject,

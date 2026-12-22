@@ -5,26 +5,16 @@
 export type {
   Effect,
   EffectKind,
-  EventKind,
   HostEvent,
   LogLevel,
   Persisted,
   StatusView,
   Stepped,
 } from './api.ts'
-export { EFFECT_KINDS, EVENT_KINDS, LOG_LEVELS } from './api.ts'
+export { EFFECT_KINDS } from './api.ts'
 export type { CoreState } from './client.ts'
 export { init, step, viewOf } from './client.ts'
-export type {
-  AskMethod,
-  CallError,
-  CallMethod,
-  DaemonAsk,
-  DaemonCall,
-  DaemonNote,
-  DaemonTell,
-  NoteMethod,
-} from './link.ts'
+export type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'
 export { ASK_METHODS, callErrorOf, NOTE_METHODS } from './link.ts'
 export type {
   AttentionEvent,
@@ -35,10 +25,9 @@ export type {
   SettledEvent,
 } from './center.ts'
 export { attentionOf, hold, increment, NOTHING_HELD, once, shareOf } from './center.ts'
-export { diffFileOf, diffOfText, diffOfTexts } from './diff-file.ts'
+export { diffOfText, diffOfTexts } from './diff-file.ts'
 export { terminalEntries } from './terminal-entries.ts'
 export { terminalNames } from '@localix-code/view'
-export type { DiffPlace } from './diff-file.ts'
 export { bareState, stateOf } from './git/state.ts'
 export { failure, refused } from './git/failure.ts'
 export type { Refusal } from './git/failure.ts'

@@ -10,7 +10,9 @@ import { answersNow } from '@localix-code/contracts'
 
 import { ago } from '../home/app-updates.ts'
 import { STATE_WORD } from '../home/machine-words.ts'
-import { entrySaid } from './machine-list.ts'
+import { fold } from '../lib/fold.ts'
+import { matchesQuery } from '../lib/paths.ts'
+import { entrySaid, FAR_WAYS } from './machine-list.ts'
 import type { MachineEntry } from './machine-list.ts'
 
 /** Devices that run no localixd of their own: the account's, not machines. */
@@ -27,7 +29,8 @@ export interface MachineRow {
   readonly tone: MachineTone
   /** Its status in a word: In use, Online, Offline. */
   readonly word: string
-  /** Its line under the name: how it is reached, or that it cannot be now. */
+  /** Its line under the name: when its link came, when a computer away was last seen, or that it
+   *  cannot be reached now; empty where there is nothing to say. */
   readonly said: string
   /** How the window reaches it; none for a machine offline. */
   readonly entry?: MachineEntry
@@ -129,30 +132,10 @@ export function machineRows(
   return [...here, ...reached.filter((row) => row.id !== current), ...offline]
 }
 
-/** A text as a search compares it: no case, no accents. */
-const fold = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-
 /** The rows whose name holds every word of `query`, in case and accents alike. */
-export function matching(rows: readonly MachineRow[], query: string): readonly MachineRow[] {
-  const words = fold(query).split(/\s+/).filter(Boolean)
-  if (words.length === 0) return rows
-  return rows.filter((row) => words.every((word) => fold(row.name).includes(word)))
-}
+export const matching = (rows: readonly MachineRow[], query: string): readonly MachineRow[] =>
+  rows.filter((row) => matchesQuery(fold(query), fold(row.name)))
 
 /** A machine this device runs itself: this computer's localixd, a server of this phone. */
 export const isOwn = (row: MachineRow): boolean =>
-  row.entry !== undefined && row.entry.way !== 'relay' && row.entry.way !== 'direct'
-
-/**
- * A machine's one line under its name on a list, in words: its state (a phone's own server says
- * its own: Running, Stopped, Installing 40%), never the way to it, an engine's version or an id
- * (TERM-150: those are under a computer's Advanced).
- */
-export function rowLine(row: MachineRow): string {
-  const entry = row.entry
-  if (entry === undefined) return STATUS_WORDS.offline
-  // A computer of the account's list says its state, and when it was last seen while away.
-  if (entry.state !== undefined) return [row.word, row.said].filter(Boolean).join(' · ')
-  if (entry.way === 'phone') return entry.detail || STATUS_WORDS.online
-  return row.word
-}
+  row.entry !== undefined && !FAR_WAYS[row.entry.way]

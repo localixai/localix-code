@@ -112,32 +112,8 @@ export function ringLevel(percent: number): Level {
   return percent >= 75 ? 'warning' : 'normal'
 }
 
-/** Short names of common windows, for a chip: `5h`, `wk`, `mo`, `1d`. */
-const SHORT: Readonly<Record<string, string>> = {
-  '5-hour': '5h',
-  '5h': '5h',
-  weekly: 'wk',
-  week: 'wk',
-  monthly: 'mo',
-  month: 'mo',
-  daily: '1d',
-  day: '1d',
-}
-
-/** A window's short name for a chip; its own label when not a common one. */
-export function shortLabel(limit: PlanWindow): string {
-  return SHORT[limit.label.toLowerCase()] ?? SHORT[limit.id.toLowerCase()] ?? limit.label
-}
-
 /** A window's card title: `5-hour limit`. */
 export const windowTitle = (limit: PlanWindow): string => `${limit.label} limit`
-
-/** The chip's words: `42% 5h · 17% wk`; a window past its reset says no figure (`— wk`). */
-export function chipText(usage: PlanUsage, now?: number): string {
-  const figure = (w: PlanWindow) =>
-    now !== undefined && lapsed(w, now) ? '—' : `${Math.round(w.percent)}%`
-  return usage.windows.map((w) => `${figure(w)} ${shortLabel(w)}`).join(' · ')
-}
 
 /** What a turn's tokens say in one line: `Cache hit 86% · 2.3K input · 1.4K output · 14K cached`. */
 export function turnMetrics(tokens: TokenUsage): string {

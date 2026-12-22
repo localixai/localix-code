@@ -184,7 +184,7 @@ export function draw(
     root.render(
       <HostProvider value={host}>
         <SlotsProvider value={{ machines: THIS }}>
-          <RemoteAccessProvider value={remoteIn(stateOf(remote, account), { machines: THIS })}>
+          <RemoteAccessProvider value={remoteIn(stateOf(remote, account).account, 'ready', THIS)}>
             {node}
           </RemoteAccessProvider>
         </SlotsProvider>

@@ -1,7 +1,8 @@
 /**
- * What a reply may ask the person to work, drawn by flowdown instead of shown as its source:
- * questions with a right answer, choices with none and flash cards (```quiz, ```ask, ```cards),
- * and Generative Markdown's widgets (cards, checklists, switches, sliders, figures, forms).
+ * What the agent's reply may ask the person to work, drawn by flowdown instead of shown as its
+ * source, and in no other text (`markdown.tsx`): questions with a right answer, choices with none
+ * and flash cards (```quiz, ```ask, ```cards), and Generative Markdown's widgets (cards,
+ * checklists, switches, sliders, figures, forms).
  *
  * What comes back goes to the agent as the person's next message, in the chat the reply is in:
  * an ```ask answered to its end (its answers as the short list a model reads), and a widget's

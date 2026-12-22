@@ -4,35 +4,26 @@
  * installs that it does not have yet, each with its size, installed by the same steps as a new
  * server, whose line shows here while they run. Elsewhere it shows nothing.
  */
-import type { PhoneServer, PhoneServers } from '@localix-code/contracts'
+import type { PhoneServers } from '@localix-code/contracts'
 import { PHONE_AGENTS } from '@localix-code/contracts'
-import { useSyncExternalStore } from 'react'
 
 import { InstallLine } from './install-line.tsx'
 import { ServerNew } from './server-new.tsx'
 import type { AgentMarks } from './server-new.tsx'
+import { useServer } from './server-own.tsx'
 import { STEPS_SHOWN } from './server-words.ts'
 
-export function PhoneAgentsOffer(props: {
+export function PhoneAgentsOffer({
+  servers,
+  id,
+  marks,
+}: {
   readonly servers: PhoneServers
   readonly id: string
   readonly marks: AgentMarks
 }) {
-  const { servers, id, marks } = props
-  const state = useSyncExternalStore(servers.subscribe, servers.snapshot)
-  const server = state.servers.find((each) => each.id === id)
-  return server ? <Offer servers={servers} server={server} marks={marks} /> : null
-}
-
-function Offer({
-  servers,
-  server,
-  marks,
-}: {
-  readonly servers: PhoneServers
-  readonly server: PhoneServer
-  readonly marks: AgentMarks
-}) {
+  const server = useServer(servers, id)
+  if (server === null) return null
   if (server.job !== null && STEPS_SHOWN[server.phase]) {
     return (
       <section className="lx-server-offer">

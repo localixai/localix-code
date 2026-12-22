@@ -7,13 +7,14 @@
  * leave out: one without them is not offered the controls that ask for them (`hostAbilities`).
  */
 import type { HostMessage, SessionId, ViewId } from '@localix-code/contracts'
-import type { Effect, HostEvent, LogLevel, Persisted, StatusView } from '@localix-code/core'
+import type { Effect, HostEvent, Persisted, StatusView } from '@localix-code/core'
 
 import type { Log } from './log.ts'
+import { logFailure } from './log.ts'
 import type { EffectHandlers } from './registry.ts'
 
 /** The files of a `changes` effect: each one's text before and after the turn. */
-export type ChangedFile = Extract<Effect, { readonly kind: 'changes' }>['files'][number]
+type ChangedFile = Extract<Effect, { readonly kind: 'changes' }>['files'][number]
 
 export interface EffectPorts {
   readonly feed: (event: HostEvent) => void
@@ -59,14 +60,7 @@ export interface EffectPorts {
 const unshown = (): Promise<never> => Promise.reject(new Error('this host has no diff view'))
 
 export function effectHandlers(ports: EffectPorts): EffectHandlers {
-  const failed = (what: string) => (error: unknown) =>
-    ports.log.error(`${what}: ${error instanceof Error ? error.message : String(error)}`)
-  const logAt: Readonly<Record<LogLevel, (text: string) => void>> = {
-    debug: (text) => ports.log.debug(text),
-    info: (text) => ports.log.info(text),
-    warn: (text) => ports.log.warn(text),
-    error: (text) => ports.log.error(text),
-  }
+  const failed = (what: string) => logFailure(ports.log, what)
   return {
     spawn: () => void ports.daemon.start().catch(failed('starting localixd')),
     kill: () => void ports.daemon.stop().catch(failed('stopping localixd')),
@@ -105,7 +99,7 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
     status: (effect) => ports.status(effect.status),
     served: (effect) => ports.served?.(effect.key, effect.chat),
     persist: (effect) => ports.persist(effect.persisted),
-    log: (effect) => logAt[effect.level](effect.text),
+    log: (effect) => ports.log[effect.level](effect.text),
     refused: (effect) => ports.refused?.(effect.method, effect.code),
   }
 }

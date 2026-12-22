@@ -55,7 +55,7 @@ pub(crate) enum Heard {
 /// The read half of an upgraded connection.
 pub(crate) struct Reader {
     from: BufReader<UnixStream>,
-    /// A message's pieces so far: a ping may come between them.
+    /// The pieces so far of a message not whole yet: a ping may come between them.
     partial: Vec<u8>,
 }
 
@@ -231,9 +231,15 @@ impl Reader {
                 PONG => {}
                 CLOSE => return parse_close(&payload),
                 _ => {
-                    self.partial.extend_from_slice(&payload);
+                    let whole = last && self.partial.is_empty();
+                    if !whole {
+                        self.partial.extend_from_slice(&payload);
+                    }
                     if last {
-                        let message = std::mem::take(&mut self.partial);
+                        let message = match whole {
+                            true => payload,
+                            false => std::mem::take(&mut self.partial),
+                        };
                         return String::from_utf8(message).map_or_else(
                             |_| Heard::Closed {
                                 clean: false,
@@ -309,7 +315,10 @@ fn parse_close(payload: &[u8]) -> Heard {
 
 #[cfg(test)]
 mod tests {
-    use super::{accept, frame, refused};
+    use std::io::Write as _;
+    use std::os::unix::net::UnixStream;
+
+    use super::{Heard, accept, frame, over_stream, refused};
 
     #[test]
     fn the_accept_key_is_rfc_6455s_example() {
@@ -335,5 +344,40 @@ mod tests {
         assert_eq!(framed[1], 0x82);
         assert_eq!(&framed[6..], &[b'h' ^ 1, b'i' ^ 2]);
         assert_eq!(frame(0x1, &[0; 200], [0; 4])[1], 0x80 | 126);
+    }
+
+    #[test]
+    fn a_message_is_heard_whole_in_one_frame_or_in_pieces_around_a_ping() -> std::io::Result<()> {
+        let (client, mut daemon) = UnixStream::pair()?;
+        let (mut reader, _writer, _raw) = over_stream(client)?;
+        let piece = |last: bool, opcode: u8, text: &str| {
+            let mut framed = frame(opcode, text.as_bytes(), [1, 2, 3, 4]);
+            if !last {
+                framed[0] &= 0x7f;
+            }
+            framed
+        };
+        for sent in [
+            piece(true, 0x1, "whole"),
+            piece(false, 0x1, "in "),
+            piece(true, 0x9, "still there"),
+            piece(false, 0x0, "three "),
+            piece(true, 0x0, "pieces"),
+            piece(true, 0x1, "the next"),
+        ] {
+            daemon.write_all(&sent)?;
+        }
+        drop(daemon);
+        let text = |words: &str| Heard::Text(words.to_owned());
+        assert_eq!(reader.next(), text("whole"));
+        assert_eq!(reader.next(), Heard::Ping(b"still there".to_vec()));
+        assert_eq!(reader.next(), text("in three pieces"));
+        assert_eq!(
+            reader.next(),
+            text("the next"),
+            "nothing of the last is left"
+        );
+        assert!(matches!(reader.next(), Heard::Closed { clean: false, .. }));
+        Ok(())
     }
 }

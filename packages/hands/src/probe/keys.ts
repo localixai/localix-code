@@ -2,7 +2,7 @@
  * Keys: a chord such as "Ctrl+A" pressed on the focused element, with what a key does in a field
  * (typing, erasing, selecting all), and a sequence of them a game can take one at a time.
  */
-import { begin } from './network'
+import { begin } from './begin'
 import { inputIs, type Loose, visible } from './seen'
 import { part } from './start'
 

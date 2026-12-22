@@ -10,6 +10,8 @@ import type { Crypto } from '../crypto/port.ts'
 import type { Purpose, Ticket } from '../protocol/admission.ts'
 import { readTicket, relayAddress } from '../protocol/admission.ts'
 import { utf8 } from '../protocol/bytes.ts'
+import { objectOf, parsed } from '../protocol/json.ts'
+import { timeoutSignal } from './deadline.ts'
 
 /** The most an answer of the relay may hold: 256 entries of 1 KiB, in base64url, and more. */
 const MAX_ANSWER_BYTES = 512 * 1024
@@ -65,15 +67,10 @@ const ERROR_CODE = /^[a-z][a-z0-9_.-]{0,63}$/
  * token or a ticket; those never reach a message.
  */
 function codeOf(body: string): string {
-  try {
-    const read: unknown = JSON.parse(body)
-    const code =
-      typeof read === 'object' && read !== null ? (read as { error?: unknown }).error : null
-    if (typeof code === 'string' && ERROR_CODE.test(code)) return code
-  } catch {
-    // Not JSON: nothing of it is said.
-  }
-  return 'an answer the page does not read'
+  const code = objectOf(parsed(body))?.['error']
+  return typeof code === 'string' && ERROR_CODE.test(code)
+    ? code
+    : 'an answer the page does not read'
 }
 
 /** An answer's text, or its refusal: the status, the error's code and the wait it asks. */
@@ -89,14 +86,6 @@ export async function answered(answer: Response): Promise<string> {
   }
   return text
 }
-
-/** Maximum wait for short relay HTTP requests so a frozen mobile tab fetch never hangs forever. */
-const HTTP_TIMEOUT_MS = 10_000
-
-const timeoutSignal = (): AbortSignal | undefined =>
-  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
-    : undefined
 
 /** The relay asked with the bearer the host holds. */
 async function asked(
@@ -137,7 +126,6 @@ export async function ticket(
   return { ticket: read, tokenHash: await crypto.sha256(utf8(reach.token)) }
 }
 
-/** A socket's text frames as they come, and how it ended. */
 /** A socket's frame: text (admission, enrolment) or bytes (a stream's sealed frames). */
 export type Heard = string | Uint8Array
 

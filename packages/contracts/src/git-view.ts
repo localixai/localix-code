@@ -1,8 +1,8 @@
 /**
- * A host's Git, however it reads it (the app's window tells it, VS Code's Git extension gives a
- * HEAD), as the chips' `GitView`, by one rule: a branch is named or none (detached), HEAD's
- * commit is text, the commits to push and pull are whole and never below 0, and the lines added
- * and taken away are unsaid when the host did not count them.
+ * A host's Git as it reads it (VS Code's Git extension gives a HEAD), as the chips' `GitView`: a
+ * branch is named or none (detached), HEAD's commit is text, the commits to push and pull are
+ * whole and never below 0, and the lines added and taken away are unsaid when the host did not
+ * count them.
  */
 import type { GitView } from './state.ts'
 

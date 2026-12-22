@@ -39,7 +39,7 @@ interface ActsOf {
   readonly find: (scope: Scope) => void
   /** Opens the Event Center under the bell. */
   readonly events: () => void
-  /** Opens the session's History under its button. */
+  /** Opens Tab History under the bar's ⋯. */
   readonly history: () => void
   /** Whether the host opens other projects; ⌃⌘P is the palette's Projects only then. */
   readonly switches: boolean
@@ -129,6 +129,7 @@ export function useFind(of: Omit<ActsOf, 'sessionSearch' | 'find' | 'events' | '
   const [scope, set] = useState<Scope | null>(null)
   const [eventsAsk, askEvents] = useState<MenuAsk | null>(null)
   const [historyAsk, askHistory] = useState<MenuAsk | null>(null)
+  const history = () => askHistory({ asked: () => askHistory(null) })
   const finder = useRef<HTMLButtonElement>(null)
   const sessionSearch = useRef<HTMLInputElement>(null)
   const panes = paneActs({ work: of.work, front: of.front, terminal: of.terminal, root: of.root })
@@ -138,7 +139,7 @@ export function useFind(of: Omit<ActsOf, 'sessionSearch' | 'find' | 'events' | '
       sessionSearch,
       find: (asked) => set(scope === asked ? null : asked),
       events: () => askEvents({ asked: () => askEvents(null) }),
-      history: () => askHistory({ asked: () => askHistory(null) }),
+      history,
     },
     panes.acts,
   )
@@ -157,6 +158,7 @@ export function useFind(of: Omit<ActsOf, 'sessionSearch' | 'find' | 'events' | '
     sessionSearch,
     chats,
     eventsAsk,
+    history,
     historyAsk,
   }
 }

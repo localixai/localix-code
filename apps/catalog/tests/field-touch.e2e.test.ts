@@ -51,3 +51,43 @@ for (let part = 0; part < PARTS; part += 1)
     expect(wrong).toEqual([])
     expect(measured).toBeGreaterThan(all.length / 2)
   })
+
+const ROUND = '999px'
+
+/** What a finger's rule gives that a plain rule of the same weight may take back, by where it is
+ *  drawn: the sessions' search, the palette's field, the fold that adds an agent by its command. */
+const TOUCHED = {
+  '.lx-work-search': {
+    url: '/?window=this-on&appearance=dark',
+    look: { borderTopLeftRadius: ROUND, paddingLeft: '16px', columnGap: '8px' },
+  },
+  '.lx-palette-field': {
+    url: '/?window=this-on&appearance=dark&press=Search',
+    look: { height: '44px', paddingLeft: '12px' },
+  },
+  '.lx-agents-more': {
+    url: '/?window=no-project&story=agents-registry-long&appearance=dark&press=Settings&press=Agents&press=Add%20an%20Agent',
+    look: { marginTop: '0px', marginBottom: '0px', color: 'text' },
+  },
+} as const
+
+for (const [part, { url, look }] of Object.entries(TOUCHED))
+  test(`${part} has a finger's look under a finger`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await page.goto(url)
+    await page.locator('html[data-pressed]').waitFor({ state: 'attached', timeout: 15_000 })
+    const drawn = await page
+      .locator(part)
+      .first()
+      .evaluate((node, names) => {
+        const style = getComputedStyle(node) as unknown as Record<string, string>
+        const text = getComputedStyle(document.querySelector('.lx-app, .lx-ground') ?? node).color
+        return Object.fromEntries(
+          names.map((name) => [
+            name,
+            name === 'color' && style[name] === text ? 'text' : style[name],
+          ]),
+        )
+      }, Object.keys(look))
+    expect(drawn).toEqual(look)
+  })

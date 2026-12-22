@@ -31,7 +31,6 @@ const entry = (file: File, status: Status, lines: Lines): Entry => ({
   path: file.path,
   from: status === 'R' || status === 'C' ? (file.from ?? null) : null,
   status,
-  picture: null,
   added: lines?.added ?? null,
   removed: lines?.removed ?? null,
 })

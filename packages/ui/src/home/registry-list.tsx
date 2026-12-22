@@ -36,10 +36,14 @@ export interface Shelf {
   readonly agents: readonly RegistryAgentView[]
 }
 
-/** The registry's agents on their shelves, an empty one left out; `here` tells one on the machine. */
+/**
+ * The registry's agents on their shelves, an empty one left out; `here` tells one on the machine,
+ * `byCommand` whether this device may add one by its command, which the last shelf then points to.
+ */
 export function shelvesOf(
   shown: readonly RegistryAgentView[],
   here: (agent: RegistryAgentView) => boolean,
+  byCommand: boolean,
 ): readonly Shelf[] {
   const others = shown.filter((agent) => !here(agent))
   const shelves: readonly Shelf[] = [
@@ -53,7 +57,7 @@ export function shelvesOf(
     {
       key: 'own',
       head: 'Install It Yourself',
-      note: 'These cannot be installed for you on this computer. Install one there, then add it by its command.',
+      note: `These cannot be installed for you on this computer.${byCommand ? ' Install one there, then add it by its command.' : ''}`,
       agents: others.filter((agent) => agent.unavailable !== null),
     },
   ]

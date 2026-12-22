@@ -29,19 +29,6 @@ function problem(tx: Tx, said: string | null, refused: string | null = null): vo
   setTasks(tx, { problem: said, refused })
 }
 
-const SENDERS: {
-  readonly [M in WorkCall['method']]: (
-    tx: Tx,
-    params: Extract<WorkCall, { method: M }>['params'],
-    tag: ChangeTag,
-  ) => void
-} = {
-  '_ai.localix/work/create': (tx, params, tag) => call(tx, '_ai.localix/work/create', params, tag),
-  '_ai.localix/work/update': (tx, params, tag) => call(tx, '_ai.localix/work/update', params, tag),
-  '_ai.localix/work/delete': (tx, params, tag) => call(tx, '_ai.localix/work/delete', params, tag),
-  '_ai.localix/work/limit': (tx, params, tag) => call(tx, '_ai.localix/work/limit', params, tag),
-}
-
 /** Whether a change may be sent again: only once its answer was lost, never while it waits. */
 const RESENDABLE: { readonly [S in PendingState]: boolean } = { sent: false, unsure: true }
 
@@ -53,13 +40,7 @@ export function send(tx: Tx, operation: string, task: string | null, work: WorkC
   const sent = { ...tx.state.tasks.sent, [operation]: { call: work, task, state: 'sent' as const } }
   setTasks(tx, { sent, problem: null, refused: null })
   const tag: ChangeTag = { kind: 'workChange', operation }
-  // A member's method and params agree by `WorkCall`; its sender is read by that method.
-  const sender = SENDERS[work.method] as (
-    tx: Tx,
-    params: WorkCall['params'],
-    tag: ChangeTag,
-  ) => void
-  sender(tx, work.params, tag)
+  call(tx, work.method, work.params, tag)
   showStatus(tx)
 }
 

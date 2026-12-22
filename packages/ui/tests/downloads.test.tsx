@@ -44,7 +44,7 @@ beforeEach(() => {
   if (current) dismissToast(current.id)
 })
 
-function stubFiles(overrides: Partial<FilesPort> = {}): FilesPort {
+function stubFiles<Own extends Partial<FilesPort>>(overrides: Own) {
   return {
     root: '/work/app',
     open: async () => ({ note: 'This file is too large to show here.' }),

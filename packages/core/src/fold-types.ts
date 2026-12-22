@@ -1,7 +1,7 @@
 /**
- * What every fold of a `session/update` is given: the session, when the daemon saw the update,
- * its cursor and the notification's params, and the update kinds: every one the SDK knows (`KnownSessionUpdate`), the
- * closed set the registry of folds is typed over.
+ * What every fold of a `session/update` is given: the session, when the daemon saw the update and
+ * its cursor; and the update kinds: every one the SDK knows (`KnownSessionUpdate`), the closed set
+ * the registry of folds is typed over.
  */
 import type { KnownSessionUpdate } from '@localix-ai/localixd-sdk'
 import type { SessionId } from '@localix-code/contracts'
@@ -14,8 +14,6 @@ export interface Ctx {
   /** `ai.localix/at`, ms since the epoch; null for history read without one. */
   readonly at: number | null
   readonly cursor: string | null
-  /** The `session/update` params, a `UpdateSessionNotification`; null for history read apart. */
-  readonly params: Obj | null
   /** The subagent that made the update (its launching call's id); null for the session's own. */
   readonly subagent: string | null
 }

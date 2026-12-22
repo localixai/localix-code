@@ -49,3 +49,10 @@ test('only a leading command the agent offers is painted', () => {
   expect(slashToken('see /review', COMMANDS)).toBeNull()
   expect(slashToken('', COMMANDS)).toBeNull()
 })
+
+test('a letter whose small form is longer shifts no mark after it', () => {
+  expect(matchMarks('İzmir cart', 'cart')).toEqual([
+    { text: 'İzmir ', hit: false },
+    { text: 'cart', hit: true },
+  ])
+})

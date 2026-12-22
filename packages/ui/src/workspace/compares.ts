@@ -5,28 +5,18 @@
  */
 import type { DiffFile } from '@localix-code/contracts'
 
-const MAX_COMPARES = 10
-const kept = new Map<string, readonly DiffFile[]>()
+import { LruMap } from '../lib/lru.ts'
+
+const kept = new LruMap<string, readonly DiffFile[]>(10)
 let made = 0
 
-/** `files` kept, under the id a tab names them by (bounded LRU). */
+/** `files` kept, under the id a tab names them by (the newest ones, `LruMap`). */
 export function keepCompare(files: readonly DiffFile[]): string {
   made += 1
   const id = `${Date.now().toString(36)}-${made}`
   kept.set(id, files)
-  while (kept.size > MAX_COMPARES) {
-    const oldest = kept.keys().next().value
-    if (oldest === undefined) break
-    kept.delete(oldest)
-  }
   return id
 }
 
 /** The files kept under `id`; null when this visit holds none (a tab kept from an earlier one). */
-export function compareOf(id: string): readonly DiffFile[] | null {
-  const files = kept.get(id)
-  if (!files) return null
-  kept.delete(id)
-  kept.set(id, files)
-  return files
-}
+export const compareOf = (id: string): readonly DiffFile[] | null => kept.get(id) ?? null

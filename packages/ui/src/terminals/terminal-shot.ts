@@ -9,6 +9,7 @@ import type { TerminalLook, TerminalScreen, TerminalSpan } from '@localix-code/c
 import type { RefObject } from 'react'
 import { useEffect, useRef } from 'react'
 
+import { readBase64 } from '../composer/read-input.ts'
 import { charsOf } from '../controls/terminal-keys.ts'
 
 /** The page's look a screen is painted in: its default colours and one cell's size, in px. */
@@ -169,15 +170,6 @@ function resolved(at: HTMLElement, value: string): string {
   return color
 }
 
-const base64 = async (blob: Blob): Promise<string> => {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let text = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  }
-  return btoa(text)
-}
-
 type Fill = Extract<ShotOp, { op: 'fill' }>
 type Text = Extract<ShotOp, { op: 'text' }>
 
@@ -229,7 +221,7 @@ async function pictured(screen: TerminalScreen, at: HTMLElement) {
     })
   }
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', QUALITY))
-  return blob === null ? null : { data: await base64(blob), mimeType: 'image/jpeg' }
+  return blob === null ? null : { data: await readBase64(blob), mimeType: 'image/jpeg' }
 }
 
 /** A picture of terminal `id` as it is drawn now (JPEG, base64); null while it is drawn nowhere. */

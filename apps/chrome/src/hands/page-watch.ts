@@ -4,6 +4,7 @@
  * on this computer's own addresses, what a developer reads in the console. It keeps what
  * happened; `held-tabs.ts` hands it the events and does what it says.
  */
+import { isRecord } from '@localix-code/contracts'
 import type { DialogAnswer, Notice } from '@localix-code/hands'
 
 /** A request still out: what for, since when, and whether the page's own site was asked. */
@@ -34,7 +35,6 @@ const OTHER_MS = 1200
 const MOST = 5
 
 type Loose = Readonly<Record<string, unknown>>
-const isLoose = (value: unknown): value is Loose => typeof value === 'object' && value !== null
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /** The site of an address, by the last two labels of its host: enough to tell a page's own from
@@ -82,7 +82,7 @@ export class PageWatch {
 
   /** One event of the debugger's. */
   heard(method: string, params: unknown): void {
-    if (isLoose(params)) this.HEARD[method]?.(params)
+    if (isRecord(params)) this.HEARD[method]?.(params)
   }
 
   private readonly HEARD: Readonly<Record<string, (params: Loose) => void>> = {
@@ -115,7 +115,7 @@ export class PageWatch {
 
   private sent(params: Loose): void {
     const { request, type } = params
-    if (!isLoose(request) || !DRAWN.has(text(type))) return
+    if (!isRecord(request) || !DRAWN.has(text(type))) return
     const url = text(request['url'])
     const one: Request = {
       method: text(request['method']),
@@ -135,7 +135,7 @@ export class PageWatch {
   private answered(params: Loose): void {
     const { response } = params
     const request = this.asked.get(text(params['requestId']))
-    if (!isLoose(response) || request === undefined || !request.own) return
+    if (!isRecord(response) || request === undefined || !request.own) return
     const status = Number(response['status'])
     if (status >= 400)
       this.tell('request', `a request failed: ${request.method} ${request.path} ${status}`)
@@ -155,7 +155,7 @@ export class PageWatch {
   /** The page itself went on: what the one before was waiting for is nobody's now. */
   private went(params: Loose): void {
     const { frame } = params
-    if (!isLoose(frame) || frame['parentId'] !== undefined) return
+    if (!isRecord(frame) || frame['parentId'] !== undefined) return
     this.url = text(frame['url'])
     this.out.clear()
     this.dialog = null
@@ -164,9 +164,9 @@ export class PageWatch {
 
   private threw(params: Loose): void {
     const details = params['exceptionDetails']
-    if (!isLoose(details)) return
+    if (!isRecord(details)) return
     const { exception } = details
-    const said = isLoose(exception) ? text(exception['description']) : ''
+    const said = isRecord(exception) ? text(exception['description']) : ''
     const [first = ''] = (said || text(details['text'])).split('\n')
     const at = `${pathOf(text(details['url']))}:${Number(details['lineNumber'] ?? 0) + 1}`
     this.tell('console', `an error in the page: ${clipped(first, 200)} (${at})`)
@@ -175,7 +175,7 @@ export class PageWatch {
   private logged(params: Loose): void {
     const { type, args } = params
     if ((type !== 'error' && type !== 'warning') || !Array.isArray(args)) return
-    const said = args.map((one) => (isLoose(one) ? spoken(one) : '')).join(' ')
+    const said = args.map((one) => (isRecord(one) ? spoken(one) : '')).join(' ')
     this.tell('console', `the console, ${type}: ${clipped(said.split('\n')[0] ?? '', 200)}`)
   }
 
@@ -240,14 +240,5 @@ export class PageWatch {
       look()
     })
     return true
-  }
-
-  /** The request the page has waited longest for since `from`, in words; null with none. */
-  stillOut(from: number): string | null {
-    const left = [...this.out.values()].filter(({ at, own }) => at >= from && own)
-    const [first] = left.toSorted((a, b) => a.at - b.at)
-    if (first === undefined) return null
-    const seconds = ((this.now() - first.at) / 1000).toFixed(1)
-    return `still loading: ${first.method} ${first.path}, ${seconds} s so far; \`wait_for\` what it brings`
   }
 }

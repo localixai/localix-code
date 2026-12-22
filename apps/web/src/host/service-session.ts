@@ -8,6 +8,7 @@
 import type { Way } from './account-config.ts'
 import { FORGED } from './sign-in.ts'
 import type { Profile } from './profile.ts'
+import { obj, parsed } from './read.ts'
 
 /** The longest return path the service takes. */
 const RETURN_MOST = 2048
@@ -99,11 +100,6 @@ export type SessionAnswer =
       readonly profile: Profile
     }
 
-type Fields = Readonly<Record<string, unknown>>
-
-const objectOf = (value: unknown): Fields | null =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Fields) : null
-
 const textOf = (value: unknown): string | null =>
   typeof value === 'string' && value !== '' ? value : null
 
@@ -126,7 +122,7 @@ function relayOf(value: unknown): string | null {
 }
 
 function profileOf(value: unknown): Profile | null {
-  const fields = objectOf(value)
+  const fields = obj(value)
   if (fields === null) return null
   const [name, email, login, picture] = ['name', 'email', 'login', 'picture'].map((key) =>
     fieldOf(fields[key]),
@@ -139,16 +135,10 @@ function profileOf(value: unknown): Profile | null {
 
 /** The answer of `GET /auth/session`, or null when it is not the stated shape. */
 export function readSession(text: string): SessionAnswer | null {
-  let read: unknown
-  try {
-    read = JSON.parse(text)
-  } catch {
-    return null
-  }
-  const fields = objectOf(read)
+  const fields = obj(parsed(text))
   if (fields?.['signedIn'] === false) return { signedIn: false }
   if (fields?.['signedIn'] !== true) return null
-  const account = objectOf(fields['account'])
+  const account = obj(fields['account'])
   const issuer = textOf(account?.['issuer'])
   const sub = textOf(account?.['sub'])
   const relay = relayOf(fields['relay'])

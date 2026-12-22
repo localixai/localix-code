@@ -5,7 +5,7 @@
  * drops and logs. Nothing is acted on unparsed.
  */
 import type { Answer, Intent } from './bridge.ts'
-import { ATTACH_KINDS, PICK_WHATS } from './bridge.ts'
+import { ATTACH_KINDS } from './bridge.ts'
 import type { ContextRef, DraftPart } from './context.ts'
 import { CHANGE_SCOPES, ELEMENT_LIMITS, SYMBOL_KINDS } from './context.ts'
 import { askId, harnessId, itemId, promptKey, sessionId } from './brand.ts'
@@ -114,7 +114,6 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'session.open': fields({ type: literal('session.open'), id: session }),
   'session.delete': fields({ type: literal('session.delete'), id: session }),
   'session.rename': fields({ type: literal('session.rename'), id: session, title: string }),
-  'session.pop': fields({ type: literal('session.pop'), id: session }),
   'chat.pop': fields({ type: literal('chat.pop') }),
   prompt: fields({
     type: literal('prompt'),
@@ -170,11 +169,9 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     data: string,
     name: orNull(string),
   }),
-  'text.show': fields({ type: literal('text.show'), title: string, text: string }),
   'history.older': fields({ type: literal('history.older'), session }),
   'usage.refresh': fields({ type: literal('usage.refresh') }),
   'agents.catalog': fields({ type: literal('agents.catalog') }),
-  'agents.status': fields({ type: literal('agents.status') }),
   'agent.add': fields({ type: literal('agent.add'), id: harness, force: boolean }),
   'agent.define': fields({
     type: literal('agent.define'),
@@ -216,13 +213,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'code.insert': fields({ type: literal('code.insert'), text: string }),
   'code.file': fields({ type: literal('code.file'), text: string, language: orNull(string) }),
   'code.terminal': fields({ type: literal('code.terminal'), text: string }),
-  pick: fields({
-    type: literal('pick'),
-    request: number,
-    what: oneOf(PICK_WHATS),
-    session: orNull(session),
-    option: orNull(string),
-  }),
+  pick: fields({ type: literal('pick'), request: number }),
   'problems.fix': fields({ type: literal('problems.fix') }),
   'changes.review': fields({ type: literal('changes.review') }),
   'branch.pick': fields({

@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-import { ended, shownCode, startEnrolment } from '../../support/enrolment.ts'
+import { ended, requested, shownCode } from '../../support/enrolment.ts'
 import type { RelayRig } from '../../support/relay-rig.ts'
 import { startRig } from '../../support/relay-rig.ts'
 import { TEST_PAGE } from '../../support/test-page.ts'
@@ -109,8 +109,7 @@ test('fifty connections opened and closed leave no socket and no timer behind', 
 }) => {
   await withRelay(page)
   await page.evaluate(counting)
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
   await page.waitForFunction(() => (globalThis as unknown as Rigged).relayLeaks().sockets === 0)

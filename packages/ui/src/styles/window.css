@@ -1,6 +1,5 @@
 /* A browser window has the strip's three bands and an optional rail beside the workspace. */
 .lx-window {
-  --lx-inset: inset 0 0 0 1px var(--lx-line);
   --lx-out: var(--lx-duration-fast);
   --lx-ease: ease-out;
   --red: var(--lx-error);
@@ -56,7 +55,6 @@
 .lx-window .grp {
   gap: var(--lx-space-0);
 }
-.lx-window-search,
 .lx-window-action,
 .lx-work-side .btn:not([role='tab'], .git-commit, .ico) {
   height: var(--lx-work-button);
@@ -362,6 +360,7 @@ html[data-contrast] .lx-window-search {
 .lx-empty-work {
   align-items: center;
   justify-content: center;
+  color: var(--lx-fg-soft);
 }
 .lx-start-chord {
   flex: none;

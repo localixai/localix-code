@@ -3,6 +3,7 @@
  * id its tab names (`docs.ts`, kind `image`): they come from the chat rather than from disk, so
  * they are bounded in memory and not kept across a reload.
  */
+import { LruMap } from '../lib/lru.ts'
 
 export interface KeptImage {
   readonly mime: string
@@ -15,9 +16,11 @@ interface KeptEntry {
   readonly fingerprint: string
 }
 
+/** The images by id, and their ids by what they hold: one size, and each looked up in one is
+ *  looked up in the other too, so both let the same image go. */
 const MAX_IMAGES = 12
-const kept = new Map<string, KeptEntry>()
-const byFingerprint = new Map<string, string>()
+const kept = new LruMap<string, KeptEntry>(MAX_IMAGES)
+const byFingerprint = new LruMap<string, string>(MAX_IMAGES)
 let made = 0
 
 const fingerprintOf = (image: KeptImage): string =>
@@ -26,37 +29,19 @@ const fingerprintOf = (image: KeptImage): string =>
 /** `image` kept under the id a tab names it by (deduplicated by content, bounded LRU). */
 export function keepImage(image: KeptImage): string {
   const fingerprint = fingerprintOf(image)
-  const existing = byFingerprint.get(fingerprint)
-  if (existing !== undefined) {
-    const entry = kept.get(existing)
-    if (entry !== undefined) {
-      kept.delete(existing)
-      kept.set(existing, entry)
-      return existing
-    }
-    byFingerprint.delete(fingerprint)
-  }
+  const existing = byFingerprint.peek(fingerprint)
+  if (existing !== undefined && imageOf(existing) !== null) return existing
   made += 1
   const id = `${Date.now().toString(36)}-${made}`
   kept.set(id, { image, fingerprint })
   byFingerprint.set(fingerprint, id)
-  while (kept.size > MAX_IMAGES) {
-    const oldest = kept.keys().next().value
-    if (oldest === undefined) break
-    const dropped = kept.get(oldest)
-    kept.delete(oldest)
-    if (dropped !== undefined && byFingerprint.get(dropped.fingerprint) === oldest) {
-      byFingerprint.delete(dropped.fingerprint)
-    }
-  }
   return id
 }
 
 /** The image kept under `id`; null when this visit no longer holds it. */
 export function imageOf(id: string): KeptImage | null {
   const entry = kept.get(id)
-  if (!entry) return null
-  kept.delete(id)
-  kept.set(id, entry)
+  if (entry === undefined) return null
+  byFingerprint.get(entry.fingerprint)
   return entry.image
 }

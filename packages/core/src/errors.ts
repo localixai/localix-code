@@ -3,7 +3,7 @@
  * session it concerns, or a notification when no session does. Every one is logged too; none is
  * dropped quietly.
  */
-import type { NoticeLevel, PromptPart, SessionId } from '@localix-code/contracts'
+import type { Item, NoticeLevel, PromptPart, SessionId } from '@localix-code/contracts'
 
 import { wantsSignIn } from './sign-in.ts'
 import type { CallError } from './link.ts'
@@ -30,16 +30,16 @@ export function describe(error: CallError): string {
   return extra.length > 0 ? `${head} (${extra.join(', ')})` : head
 }
 
+/** A notice as a chat's item; `retry` is the message its Retry sends again. */
+const noticeItem = (
+  tx: Tx,
+  level: NoticeLevel,
+  text: string,
+  retry: readonly PromptPart[] | null = null,
+): Item => ({ kind: 'notice', id: makeId(tx, 'notice'), level, text, subagent: null, retry })
+
 export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: string): void {
-  if (!tx.state.view.open[session]) return
-  put(tx, session, {
-    kind: 'notice',
-    id: makeId(tx, 'notice'),
-    level,
-    text,
-    subagent: null,
-    retry: null,
-  })
+  if (tx.state.view.open[session]) put(tx, session, noticeItem(tx, level, text))
 }
 
 /**
@@ -49,17 +49,9 @@ export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: str
 export function errorNotice(tx: Tx, session: SessionId, text: string, code: number | null): void {
   const view = tx.state.view.open[session]
   if (!view || wantsSignIn(tx, view.harness?.id ?? null, code)) return
-  put(tx, session, {
-    kind: 'notice',
-    id: makeId(tx, 'notice'),
-    level: 'error',
-    text,
-    subagent: null,
-    retry: null,
-  })
+  notice(tx, session, 'error', text)
 }
 
-/** A refused request about one session: a notice there, else a notification; always a log. */
 /** A refusal's `data` for the log, short; nothing when it has none. */
 function dataOf(error: CallError): string {
   if (error.data === undefined || error.data === null) return ''
@@ -67,6 +59,7 @@ function dataOf(error: CallError): string {
   return said === undefined || said === '{}' ? '' : ` ${said.slice(0, 300)}`
 }
 
+/** A refused request about one session: a notice there, else a notification; always a log. */
 export function refused(tx: Tx, what: string, session: SessionId | null, error: CallError): void {
   const text = `${what}: ${describe(error)}`
   // The log keeps what the daemon added (`data`): an internal error's cause is often only there.
@@ -112,14 +105,5 @@ export function failedPrompt(
   if (!gone) effect(tx, { kind: 'refused', method: 'session/prompt', code: error.code })
   if (!tx.state.view.open[session])
     return effect(tx, { kind: 'notify', level: 'error', text, session })
-  const id = makeId(tx, 'notice')
-  const retry = gone ? null : parts
-  put(tx, session, {
-    kind: 'notice',
-    id,
-    level: 'error',
-    text,
-    subagent: null,
-    retry,
-  })
+  put(tx, session, noticeItem(tx, 'error', text, gone ? null : parts))
 }

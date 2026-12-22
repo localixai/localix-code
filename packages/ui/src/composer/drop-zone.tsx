@@ -23,18 +23,9 @@ import type { ComposerHandle, Slot } from './composer-handle.tsx'
 import { ComposerSlot } from './composer-handle.tsx'
 import type { Landing } from './drop-overlay.tsx'
 import { DropOverlay } from './drop-overlay.tsx'
-import { readDrop, usableDrag } from './drop-data.ts'
+import { pathPart, readDrop, usableDrag } from './drop-data.ts'
 import { readBase64, readImages } from './read-input.ts'
 import { computerFiles, MAX_DROP_BYTES } from '../drag/computer.ts'
-import type { ComputerPlace } from '../drag/computer.ts'
-
-/** A file or folder the computer's app placed, attached by its path as picking it with @ does. */
-const placeRef = (place: ComputerPlace): DraftPart => ({
-  kind: 'ref',
-  ref: place.folder
-    ? { kind: 'folder', path: place.path }
-    : { kind: 'file', path: place.path, lines: null },
-})
 
 /** The page flag that remembers the Shift hint was seen and dismissed. */
 const HINT_SEEN = 'drop.shift-hint-seen'
@@ -157,7 +148,7 @@ function useDrop(slot: DropZoneProps['slot']) {
           void placing.dropped(files.map((file) => file.name)).then(
             (places) => {
               if (places.length === 0) return takeBytes(files, read, at)
-              attach(places.map(placeRef))
+              attach(places.map(({ path, folder }) => pathPart(path, folder)))
               setLanding(at)
               setNote(null)
             },

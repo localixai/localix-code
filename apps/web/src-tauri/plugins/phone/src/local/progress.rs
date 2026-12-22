@@ -73,19 +73,6 @@ impl Job {
         }
         self.share = share(&self.steps);
     }
-
-    /// The step that failed, with why, if one did.
-    pub fn failure(&self) -> Option<(&StepView, &str)> {
-        self.steps.iter().find_map(|view| match &view.state {
-            StepState::Failed { why } => Some((view, why.as_str())),
-            StepState::Waiting | StepState::Running { .. } | StepState::Done => None,
-        })
-    }
-
-    /// Whether every step is done.
-    pub fn finished(&self) -> bool {
-        self.steps.iter().all(|view| view.state == StepState::Done)
-    }
 }
 
 /// How much of a step is done: all of a done one, its known share of a running one, else none.
@@ -136,7 +123,6 @@ mod tests {
         let job = Job::new(&whole(&[Agent::Claude], System::Unprepared));
         assert!(job.steps.iter().all(|v| v.state == StepState::Waiting));
         assert!(job.share.abs() < f64::EPSILON);
-        assert!(!job.finished());
     }
 
     #[test]
@@ -148,7 +134,6 @@ mod tests {
         assert!((job.share - 33.0 / 36.0).abs() < 1e-9);
         job.set(Step::Localixd, StepState::Done);
         assert!((job.share - 1.0).abs() < 1e-9);
-        assert!(job.finished());
     }
 
     #[test]
@@ -167,17 +152,14 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_says_which_step_and_why_and_counts_nothing() {
+    fn a_failure_stays_on_its_step_and_counts_nothing() {
         let mut job = Job::new(&[Step::Node, Step::Start]);
-        job.set(
-            Step::Node,
-            StepState::Failed {
-                why: "no space".into(),
-            },
-        );
-        let (view, why) = job.failure().map_or((None, ""), |(v, w)| (Some(v.step), w));
-        assert_eq!(view, Some(Step::Node));
-        assert_eq!(why, "no space");
+        let failed = StepState::Failed {
+            why: "no space".into(),
+        };
+        job.set(Step::Node, failed.clone());
+        assert_eq!(job.steps[0].state, failed);
+        assert_eq!(job.steps[1].state, StepState::Waiting);
         assert!(job.share.abs() < f64::EPSILON);
     }
 

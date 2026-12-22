@@ -13,12 +13,13 @@ import { Button, IconButton } from '../controls/button.tsx'
 import { canDownloadFiles, downloadFile } from '../files/download-file.ts'
 import type { FilesPort } from '../files/files-port.ts'
 import { touchFirst } from '../lib/caret.ts'
+import { keyIn } from '../lib/project-key.ts'
 import { draftOf, draftsOf } from './drafts.ts'
 import { isDrawn, turn, turnWords, useFileView } from './file-view.ts'
 
-/** The turn between drawn and text, for a file that opens drawn. */
-function Turn({ path }: { readonly path: string }) {
-  const view = useFileView(path)
+/** The turn between drawn and text, for a file that opens drawn; `id` its key (`keyIn`). */
+function Turn({ id }: { readonly id: string }) {
+  const view = useFileView(id)
   const { label, title } = turnWords(view)
   return (
     <IconButton
@@ -26,7 +27,7 @@ function Turn({ path }: { readonly path: string }) {
       label={label}
       title={title}
       size="sm"
-      onClick={() => turn(path)}
+      onClick={() => turn(id)}
     />
   )
 }
@@ -45,32 +46,27 @@ function SaveWord({ files, path }: { readonly files: FilesPort; readonly path: s
 }
 
 /** Downloads a remote file to this device, showing a spinner while the transfer is in progress. */
-function DownloadButton({ files, path }: { readonly files: FilesPort; readonly path: string }) {
+function DownloadButton(props: { readonly download: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false)
   if (busy) {
     return (
-      <button
-        type="button"
-        className="lx-icon-button lx-icon-button-sm"
-        aria-label="Downloading…"
-        title="Downloading…"
+      <IconButton
+        mark={<span className="lx-spinner" aria-hidden="true" />}
+        label="Downloading…"
+        size="sm"
         aria-busy="true"
         disabled
-      >
-        <span className="lx-spinner" aria-hidden="true" />
-      </button>
+      />
     )
   }
   return (
     <IconButton
       icon="download"
       label="Download"
-      title="Download"
       size="sm"
       onClick={() => {
-        if (busy) return
         setBusy(true)
-        void downloadFile(files, path).finally(() => setBusy(false))
+        void props.download().finally(() => setBusy(false))
       }}
     />
   )
@@ -88,13 +84,14 @@ export function FileActions({
 }) {
   const drawn = isDrawn(path)
   const keyless = touchFirst()
-  const downloadable = canDownload && canDownloadFiles(files)
-  if (!drawn && !keyless && !downloadable) return null
+  const download =
+    canDownload && canDownloadFiles(files) ? () => downloadFile(files, path) : undefined
+  if (!drawn && !keyless && !download) return null
   return (
     <span className="lx-file-actions">
       {keyless ? <SaveWord files={files} path={path} /> : null}
-      {drawn ? <Turn path={path} /> : null}
-      {downloadable ? <DownloadButton files={files} path={path} /> : null}
+      {drawn ? <Turn id={keyIn(files, path)} /> : null}
+      {download ? <DownloadButton download={download} /> : null}
     </span>
   )
 }

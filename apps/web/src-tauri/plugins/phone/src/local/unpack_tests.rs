@@ -68,7 +68,10 @@ fn unpacked(entries: &[Made<'_>], strip: usize) -> io::Result<(Scratch, PathBuf)
     let into = scratch.path().join("root");
     let bytes = archive(entries)?;
     let mut last = 0;
-    unpack(bytes.as_slice(), &into, strip, &mut |read| last = read)?;
+    unpack(bytes.as_slice(), &into, strip, &mut |read| {
+        last = read;
+        Ok(())
+    })?;
     assert!(last > 0, "progress was told");
     Ok((scratch, into))
 }
@@ -155,7 +158,7 @@ fn unpacking_again_replaces_the_system_and_keeps_the_persons_files() -> io::Resu
     let scratch = Scratch::new("again")?;
     let root = scratch.path().join("root");
     let first = archive(&[Made::Dir("etc/"), Made::File("etc/os", b"one", 0o644)])?;
-    unpack(first.as_slice(), &root, 0, &mut |_| ())?;
+    unpack(first.as_slice(), &root, 0, &mut |_| Ok(()))?;
     fs::create_dir_all(root.join("root"))?;
     fs::write(root.join("root/notes"), b"mine")?;
     fs::write(root.join("etc/os"), b"broken")?;
@@ -165,7 +168,7 @@ fn unpacking_again_replaces_the_system_and_keeps_the_persons_files() -> io::Resu
         Made::Link("etc/link", "os"),
         Made::Link("etc/link", "os"),
     ])?;
-    unpack(second.as_slice(), &root, 0, &mut |_| ())?;
+    unpack(second.as_slice(), &root, 0, &mut |_| Ok(()))?;
     assert_eq!(fs::read(root.join("etc/os"))?, b"two");
     assert_eq!(fs::read(root.join("root/notes"))?, b"mine");
     Ok(())

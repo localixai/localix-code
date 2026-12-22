@@ -11,9 +11,9 @@ import type { RefObject } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import { keyIn } from '../lib/project-key.ts'
 import { MOTION } from '../motion/transitions.ts'
-import type { WorkspaceKeyId } from './key-table.ts'
-import { keyWords } from './keys.ts'
+import { withKeys } from './keys.ts'
 import { SidebarViews, SideHead } from './window.tsx'
 import { AccountFoot, accountRead } from '../home/account-foot.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
@@ -91,11 +91,6 @@ export interface SideProps {
   readonly terminal?: (() => void) | null
 }
 
-const footTitle = (label: string, id: WorkspaceKeyId): string => {
-  const shortcut = keyWords(id)
-  return shortcut === '' ? label : `${label} (${shortcut})`
-}
-
 function SideFoot(props: {
   readonly account: LocalixAccountView | null
   readonly terminal: (() => void) | null
@@ -112,7 +107,7 @@ function SideFoot(props: {
             <IconButton
               icon="terminal"
               label="Show Terminal"
-              title={footTitle('Show Terminal', 'show-terminal')}
+              title={withKeys('Show Terminal', 'show-terminal')}
               onClick={terminal}
             />
           )}
@@ -120,7 +115,7 @@ function SideFoot(props: {
             <IconButton
               icon="gear"
               label="Settings"
-              title={footTitle('Settings', 'settings')}
+              title={withKeys('Settings', 'settings')}
               onClick={settings}
             />
           )}
@@ -181,14 +176,17 @@ function Sessions(props: {
   )
 }
 
-/** The side's Files and Git views, drawn by the side and by the phone's drawer alike. */
+/** The side's Files and Git views, drawn by the side and by the phone's drawer alike. Each is its
+ *  project's own: with another one the view starts anew, nothing of the first left in it. */
 export function SidePages(props: Omit<SideProps, 'fold' | 'sessionSearch' | 'setView' | 'view'>) {
   const { store, readers, folder, chosen } = props
   const name = folder.split('/').filter(Boolean).at(-1) ?? folder
   return {
     files: (
       <FileTree
+        key={folder}
         project={name}
+        memory={keyIn(readers.files, '')}
         list={readers.list}
         changes={readers.changes}
         pick={props.openFile}
@@ -205,7 +203,7 @@ export function SidePages(props: Omit<SideProps, 'fold' | 'sessionSearch' | 'set
     ),
     git: (
       <GitPanel
-        folder={name}
+        key={folder}
         root={readers.files.root}
         git={readers.git}
         tick={props.changed}

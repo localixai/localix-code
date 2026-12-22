@@ -28,7 +28,7 @@ function placeIn(uri: vscode.Uri): string {
 }
 
 /** A file tab: the address of its file, and the editor tabs that show it. */
-interface FileTab {
+export interface FileTab {
   readonly uri: vscode.Uri
   readonly tabs: readonly vscode.Tab[]
 }

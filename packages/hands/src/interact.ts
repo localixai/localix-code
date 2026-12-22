@@ -50,7 +50,9 @@ const DEFAULT_WAIT_MS = 10_000
 const MAX_WAIT_MS = 15_000
 const READ_LIMIT = 8000
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+/** Why something failed, in the error's own words. */
+export const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
 
 const num = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined

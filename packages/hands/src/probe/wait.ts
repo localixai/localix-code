@@ -4,7 +4,7 @@
  * sight draws no frames. The time is counted by the looks, so no clock of the page's is read.
  */
 import { deep, shadowOf } from './seen'
-import { dom, later } from './start'
+import { later } from './start'
 
 /** What the native side hands a wait. */
 export interface WaitArgs {
@@ -17,17 +17,9 @@ const STEP_MS = 100
 
 const NAMES = ['aria-label', 'title', 'placeholder', 'alt']
 
-/** Whether any element `selector` matches has `holds` true, through the DOM's own methods the
- *  probe kept. */
-function any(selector: string, holds: (e: Element) => boolean): boolean {
-  const all = dom.allIn(document, selector)
-  const count = dom.count(all)
-  for (let at = 0; at < count; at++) {
-    const e = all[at]
-    if (e !== undefined && holds(e)) return true
-  }
-  return false
-}
+/** Whether any element `selector` matches has `holds` true. */
+const any = (selector: string, holds: (e: Element) => boolean): boolean =>
+  [...document.querySelectorAll(selector)].some(holds)
 
 /** Whether a component's own tree, which the page's text leaves out, shows `wanted`. */
 function component(wanted: string): boolean {

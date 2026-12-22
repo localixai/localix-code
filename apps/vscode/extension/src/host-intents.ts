@@ -18,7 +18,7 @@ import { resolveDraft } from '@localix-code/runtime'
 import type { Log } from '@localix-code/runtime'
 import { codeToFile, codeToTerminal, insertCode } from './editor/code-block.ts'
 import { openFile, revealInExplorer } from './editor/open-file.ts'
-import { openImage, showRef, showText } from './editor/show-refs.ts'
+import { openImage, showRef } from './editor/show-refs.ts'
 import type { HostIntents } from '@localix-code/runtime'
 import type { LinkResolver } from './links/link-resolver.ts'
 import type { ProjectFiles } from './project/project-files.ts'
@@ -42,7 +42,6 @@ export interface HostIntentDeps {
   /** The project's files, through localixd. */
   readonly files: ProjectFiles
   readonly readers: ContextReaders
-  /** What a page that came up is told about the focused editor. */
   /** What a page that just came up is told of what is open: the editor and the terminal. */
   readonly editor: () => readonly HostMessage[]
   /** Sends a page that came up the file icon theme. */
@@ -57,63 +56,47 @@ export interface HostIntentDeps {
   readonly extensionId: string
 }
 
+/** Does `work`; a failure is logged as that of `what`. */
+const tried = (log: Log, what: string, work: Thenable<unknown>) =>
+  void Promise.resolve(work).catch(logFailure(log, what))
+
 function daemonActions(deps: HostIntentDeps): Readonly<Record<Action, () => void>> {
   const { feed, log } = deps
   return {
     install: () => deps.install(),
     retry: () => feed({ kind: 'retry' }),
-    settings: () => void Promise.resolve(deps.openSettings()).catch(logFailure(log, 'settings')),
+    settings: () => tried(log, 'settings', deps.openSettings()),
     logs: () => deps.showLogs(),
     'install-terminal': () => void installInTerminal(() => feed({ kind: 'retry' })),
     'update-extension': () =>
-      void Promise.resolve(
+      tried(
+        log,
+        'checking for extension updates',
         vscode.commands.executeCommand('workbench.extensions.action.checkForUpdates'),
-      ).catch(logFailure(log, 'checking for extension updates')),
+      ),
     'show-extension': () =>
-      void Promise.resolve(
+      tried(
+        log,
+        'showing the extension',
         vscode.commands.executeCommand('extension.open', deps.extensionId),
-      ).catch(logFailure(log, 'showing the extension')),
+      ),
   }
 }
 
-function editorIntents(
-  log: Log,
-): Pick<
-  HostIntents,
-  | 'file.open'
-  | 'file.reveal'
-  | 'ref.show'
-  | 'image.open'
-  | 'text.show'
-  | 'code.insert'
-  | 'code.file'
-  | 'code.terminal'
-> {
+function editorIntents(log: Log) {
   return {
-    'ref.show': (_view, intent) =>
-      void Promise.resolve(showRef(intent.ref)).catch(
-        logFailure(log, `showing a ${intent.ref.kind}`),
-      ),
-    'image.open': (_view, intent) =>
-      void openImage(intent.mime, intent.data, intent.name).catch(
-        logFailure(log, 'opening an image'),
-      ),
-    'text.show': (_view, intent) =>
-      void showText(intent.title, intent.text).catch(logFailure(log, `showing ${intent.title}`)),
-    'file.open': (_view, intent) =>
-      void openFile(intent.path, intent.lines, intent.side).catch(
-        logFailure(log, `opening ${intent.path}`),
-      ),
-    'file.reveal': (_view, intent) =>
-      void revealInExplorer(intent.path).catch(logFailure(log, `revealing ${intent.path}`)),
-    'code.insert': (_view, intent) =>
-      void insertCode(intent.text).catch(logFailure(log, 'inserting code')),
-    'code.file': (_view, intent) =>
-      void codeToFile(intent.text, intent.language).catch(
-        logFailure(log, 'opening code as a file'),
-      ),
-    'code.terminal': (_view, intent) => codeToTerminal(intent.text),
-  }
+    'ref.show': (_view, { ref }) => tried(log, `showing a ${ref.kind}`, showRef(ref)),
+    'image.open': (_view, { mime, data, name }) =>
+      tried(log, 'opening an image', openImage(mime, data, name)),
+    'file.open': (_view, { path, lines, side }) =>
+      tried(log, `opening ${path}`, openFile(path, lines, side)),
+    'file.reveal': (_view, { path }) => tried(log, `revealing ${path}`, revealInExplorer(path)),
+    'code.insert': (_view, { text }) => tried(log, 'inserting code', insertCode(text)),
+    'code.file': (_view, { text, language }) =>
+      tried(log, 'opening code as a file', codeToFile(text, language)),
+    'code.terminal': (_view, { text }) =>
+      tried(log, 'typing code into the terminal', codeToTerminal(text)),
+  } satisfies Partial<HostIntents>
 }
 
 export function hostIntents(deps: HostIntentDeps): HostIntents {
@@ -135,58 +118,48 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
         deps.icons(view)
       }),
     mentions: (view, intent) => deps.queries.query(view, intent.query, intent.text, intent.scope),
-    links: (view, intent) =>
-      void deps.links
-        .resolve(intent.base, intent.candidates)
-        .then((hits) => hub.postFromHost(view, { type: 'links', base: intent.base, hits }))
-        .catch(logFailure(log, 'resolving links')),
-    attach: (view) =>
-      void pickAttachments(deps.files).then(insert(view)).catch(logFailure(log, 'attaching files')),
-    'attach.file': (view, intent) =>
-      void droppedFile(deps.files, intent.name, intent.data)
-        .then((part) => insert(view)([part]))
-        .catch(logFailure(log, `attaching ${intent.name}`)),
+    links: (view, { base, candidates }) =>
+      tried(
+        log,
+        'resolving links',
+        deps.links
+          .resolve(base, candidates)
+          .then((hits) => hub.postFromHost(view, { type: 'links', base, hits })),
+      ),
+    attach: (view) => tried(log, 'attaching files', pickAttachments(deps.files).then(insert(view))),
+    'attach.file': (view, { name, data }) =>
+      tried(
+        log,
+        `attaching ${name}`,
+        droppedFile(deps.files, name, data).then((part) => insert(view)([part])),
+      ),
     'context.pick': (view) =>
-      void pickContext(deps.search, deps.files, log)
-        .then(insert(view))
-        .catch(logFailure(log, 'picking context')),
+      tried(log, 'picking context', pickContext(deps.search, deps.files, log).then(insert(view))),
     prompt: (view, intent) => chain.prompt(view, intent),
     'session.new': (view, intent) => chain.sessionNew(view, intent),
     ...editorIntents(log),
-    copy: (_view, intent) =>
-      void Promise.resolve(vscode.env.clipboard.writeText(intent.text)).catch(
-        logFailure(log, 'copy'),
-      ),
-    'session.pop': (_view, intent) =>
-      void deps.pages.openPanel({ kind: 'session', session: intent.id }),
+    copy: (_view, { text }) => tried(log, 'copy', vscode.env.clipboard.writeText(text)),
     'chat.pop': () => void deps.pages.openPanel({ kind: 'home' }),
     pick: deps.pick,
-    // Removed from the contracts next; nothing uses it.
     daemon: (_view, intent) => actions[intent.action](),
     'folder.open': () =>
-      void Promise.resolve(vscode.commands.executeCommand('vscode.openFolder')).catch(
-        logFailure(log, 'folder.open'),
-      ),
+      tried(log, 'folder.open', vscode.commands.executeCommand('vscode.openFolder')),
     // The editor's own branch picker (a switch, or a new branch) and its Source Control view.
-    'branch.pick': () =>
-      void Promise.resolve(vscode.commands.executeCommand('git.checkout')).catch(
-        logFailure(log, 'branch.pick'),
-      ),
+    'branch.pick': () => tried(log, 'branch.pick', vscode.commands.executeCommand('git.checkout')),
     'changes.show': () =>
-      void Promise.resolve(vscode.commands.executeCommand('workbench.view.scm')).catch(
-        logFailure(log, 'changes.show'),
-      ),
+      tried(log, 'changes.show', vscode.commands.executeCommand('workbench.view.scm')),
     'problems.fix': (view) => {
       insert(view)(fixProblemsParts())
       hub.postFromHost(view, { type: 'focus' })
     },
     'changes.review': (view) =>
-      void deps
-        .repositories()
-        .then((repos) => {
+      tried(
+        log,
+        'reviewing changes',
+        deps.repositories().then((repos) => {
           insert(view)(reviewChangesParts(repos))
           hub.postFromHost(view, { type: 'focus' })
-        })
-        .catch(logFailure(log, 'reviewing changes')),
+        }),
+      ),
   }
 }

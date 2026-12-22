@@ -19,7 +19,7 @@ object Haptics {
     view.performHapticFeedback(kind)
   }
 
-  /** The feedback each touch is, by its name in `haptics.ts`. */
+  /** The feedback each touch is, by its name in `feel.ts`. */
   private fun kindOf(touch: String): Int? =
     when (touch) {
       // Picking one of a few: the lightest tick a segment or a wheel gives.

@@ -38,6 +38,12 @@ const state = { trusted: false, pressed: undefined as string | undefined }
 // share one process, and a later mock of a module made already changes only the names it had.
 void mock.module('vscode', () => ({
   ProgressLocation: undefined,
+  ColorThemeKind: undefined,
+  EventEmitter: undefined,
+  Position: undefined,
+  Range: undefined,
+  authentication: undefined,
+  extensions: undefined,
   Disposable: Object.assign(
     function Disposable(this: { dispose: () => void }, dispose: () => void) {
       this.dispose = dispose

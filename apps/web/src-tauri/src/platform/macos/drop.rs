@@ -9,12 +9,14 @@
 mod walk;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSString, NSURL};
 use serde::Serialize;
 use tauri::State;
+
+use super::keeper::held;
 
 pub(crate) use walk::Walked;
 
@@ -38,39 +40,11 @@ pub(crate) struct Place {
 #[derive(Default)]
 pub(crate) struct Dropped(Mutex<Vec<PathBuf>>);
 
-/// A `file://` address as a path: its escapes read, a folder's closing `/` dropped.
-pub(super) fn path_of(url: &str) -> Option<PathBuf> {
-    let rest = url.strip_prefix("file://")?;
-    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
-    let bytes = rest.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        if byte == b'%' {
-            let hex = std::str::from_utf8(bytes.get(at + 1..at + 3)?).ok()?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
-            at += 3;
-        } else {
-            out.push(byte);
-            at += 1;
-        }
-    }
-    let text = String::from_utf8(out).ok()?;
-    let text = match text.len() > 1 {
-        true => text.trim_end_matches('/'),
-        false => &text,
-    };
-    text.starts_with('/').then(|| PathBuf::from(text))
-}
-
-/// A file address as a path names it: the Finder puts a reference (`file:///.file/id=…`) on the
-/// pasteboard, which the system resolves to the file's path address.
-fn real_url(url: &NSString) -> String {
-    let resolved = NSURL::URLWithString(url).and_then(|url| url.filePathURL());
-    match resolved.and_then(|url| url.absoluteString()) {
-        Some(path) => path.to_string(),
-        None => url.to_string(),
-    }
+/// The path of a `file://` address, its escapes read and a folder's closing `/` dropped; the Finder
+/// puts a reference (`file:///.file/id=…`) on the pasteboard, which the system resolves to it.
+pub(super) fn path_of(url: &NSString) -> Option<PathBuf> {
+    let path = NSURL::URLWithString(url)?.filePathURL()?.path()?;
+    Some(PathBuf::from(path.to_string()))
 }
 
 /// The paths the drag's pasteboard holds now.
@@ -80,7 +54,7 @@ fn on_pasteboard() -> Vec<PathBuf> {
     let items = board.pasteboardItems().map(|items| items.to_vec());
     (items.unwrap_or_default().iter())
         .filter_map(|item| item.stringForType(&kind))
-        .filter_map(|url| path_of(&real_url(&url)))
+        .filter_map(|url| path_of(&url))
         .collect()
 }
 
@@ -112,10 +86,10 @@ fn place(path: &Path) -> Option<Place> {
 
 /// The real places of the files the page's last drop got, by their `names`.
 #[tauri::command]
-pub(crate) fn dropped(held: State<'_, Dropped>, names: Vec<String>) -> Vec<Place> {
+pub(crate) fn dropped(dropped: State<'_, Dropped>, names: Vec<String>) -> Vec<Place> {
     let paths = matched(on_pasteboard(), &names);
     let places = paths.iter().filter_map(|path| place(path)).collect();
-    *held.0.lock().unwrap_or_else(PoisonError::into_inner) = paths;
+    *held(&dropped.0) = paths;
     places
 }
 
@@ -125,9 +99,9 @@ pub(super) fn allowed(roots: &[PathBuf], path: &Path) -> bool {
     clean && roots.iter().any(|root| path.starts_with(root))
 }
 
-fn checked(held: &State<'_, Dropped>, path: &str) -> Result<PathBuf, String> {
+fn checked(dropped: &State<'_, Dropped>, path: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(path);
-    let roots = held.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let roots = held(&dropped.0);
     if !allowed(&roots, &path) {
         return Err(format!("{} was not dropped here", path.display()));
     }
@@ -149,8 +123,11 @@ fn checked(held: &State<'_, Dropped>, path: &str) -> Result<PathBuf, String> {
 
 /// A dropped file's bytes, as base64, when it is no larger than the drops take.
 #[tauri::command]
-pub(crate) async fn dropped_read(held: State<'_, Dropped>, path: String) -> Result<String, String> {
-    let path = checked(&held, &path)?;
+pub(crate) async fn dropped_read(
+    dropped: State<'_, Dropped>,
+    path: String,
+) -> Result<String, String> {
+    let path = checked(&dropped, &path)?;
     let read = tauri::async_runtime::spawn_blocking(move || walk::read(&path, MOST)).await;
     read.map_err(|why| why.to_string())?
 }
@@ -158,10 +135,10 @@ pub(crate) async fn dropped_read(held: State<'_, Dropped>, path: String) -> Resu
 /// What a dropped folder holds, every folder and file under it, each path from the folder.
 #[tauri::command]
 pub(crate) async fn dropped_walk(
-    held: State<'_, Dropped>,
+    dropped: State<'_, Dropped>,
     path: String,
 ) -> Result<Vec<Walked>, String> {
-    let path = checked(&held, &path)?;
+    let path = checked(&dropped, &path)?;
     let walked = tauri::async_runtime::spawn_blocking(move || walk::walk(&path)).await;
     walked.map_err(|why| why.to_string())?
 }

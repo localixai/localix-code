@@ -10,7 +10,8 @@ import { bigEndian, concat } from '../protocol/bytes.ts'
 const REKEY_NONCE = 2n ** 64n - 1n
 const NONE = new Uint8Array()
 
-const nonceOf = (n: bigint): Uint8Array => concat(new Uint8Array(4), bigEndian(n, 8))
+/** The 12-byte nonce of counter `n`. */
+export const nonceOf = (n: bigint): Uint8Array => concat(new Uint8Array(4), bigEndian(n, 8))
 
 export class CipherState {
   private key: Uint8Array

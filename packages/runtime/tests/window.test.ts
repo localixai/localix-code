@@ -6,9 +6,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { WorkspaceView } from '@localix-code/contracts'
-import { strangers } from '@localix-code/contracts'
 import type { WindowHost, WindowTab } from '../src/index.ts'
-import { gitWords, Listings, windowTool, workspaceEntries } from '../src/index.ts'
+import { gitWords, windowTool, workspaceEntries } from '../src/index.ts'
 
 const view: WorkspaceView = {
   folders: [{ name: 'shop', path: '/w/shop' }],
@@ -40,7 +39,6 @@ describe('the window tool', () => {
     expect(schema.properties['path']).toBeDefined()
     expect(schema.properties['command']).toBeDefined()
     expect(schema.properties['url']).toBeUndefined()
-    expect(strangers({ actions: ['list', 'fly'], kinds: ['file', 'car'] })).toEqual(['fly', 'car'])
   })
 
   test('the host’s own fields join the schema beside the shared ones', () => {
@@ -105,11 +103,5 @@ describe('the window state', () => {
     expect(gitWords({ ...detached, head: '' }, 0)).toBe(
       'no commit yet, 1 behind, nothing uncommitted',
     )
-  })
-
-  test('a listing kept for many callers forgets them all past its limit', () => {
-    const listings = new Listings()
-    for (let n = 0; n < 300; n += 1) listings.answer(`c${n}`, [], null)
-    expect(listings.answer('c0', [], 1)).toBe('\nVersion 1.')
   })
 })

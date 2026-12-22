@@ -102,7 +102,9 @@ test('an answer past its bound is not read', async () => {
 
 test('a refusal of the computers is read as the relay’s, its status kept', async () => {
   const refused = service(() => json({ error: 'relay' }, 502))
-  const error = await refused.asks.computers().catch((thrown: unknown) => thrown)
+  const error = await refused.asks
+    .seen(null, new AbortController().signal)
+    .catch((thrown: unknown) => thrown)
   expect((error as RelayError).status).toBe(502)
 })
 
@@ -161,15 +163,6 @@ test('who is signed in is a GET read as text; sign-out is a POST of the page’s
   expect(await refused.asks.signOut().catch((e: unknown) => e)).toBeInstanceOf(RelayError)
 })
 
-test('the account’s computers are asked as a plain GET, their text passed as it came', async () => {
-  const { asked, asks } = service(() => json([]))
-  expect(await asks.computers()).toBe('[]')
-  const [one] = asked
-  expect(one?.url).toBe('/code/auth/computers')
-  expect(one?.init.method ?? 'GET').toBe('GET')
-  expect(one?.init.credentials).toBe('same-origin')
-})
-
 /** An answer naming the list's revision. */
 const revision = (status: number, body: string | null): Response =>
   new Response(body, { status, headers: { revision: '00ff00ff00ff00ff' } })
@@ -182,6 +175,7 @@ test('the computers are watched: read with their revision, then held at it until
     revision: '00ff00ff00ff00ff',
   })
   expect(read.asked[0]?.url).toBe('/code/auth/computers')
+  expect(read.asked[0]?.init.method ?? 'GET').toBe('GET')
   expect(read.asked[0]?.init.signal).toBeDefined()
   expect(read.asked[0]?.init.credentials).toBe('same-origin')
   const aborted = new AbortController()

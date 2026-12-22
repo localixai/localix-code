@@ -14,12 +14,20 @@ use super::manifest::{Manifest, Phone as _};
 use super::status::AppState;
 use super::store;
 use super::updater::Updater;
-use crate::local::bridge::Bridge;
+use crate::local::bridge::{Bridge, InstallStatus};
 use crate::local::fetch;
 use crate::local::progress::per_mille;
 
 fn folder(dir: &Path) -> PathBuf {
     dir.join("apk")
+}
+
+/// The update to `to` that failed, with why.
+fn failed(to: &str, why: String) -> AppState {
+    AppState::Failed {
+        to: Some(to.to_owned()),
+        why,
+    }
 }
 
 /// `state`, made ready when its APK is already downloaded and its digest is the manifest's; with no
@@ -76,6 +84,7 @@ pub fn start(updater: &Arc<Updater>) {
                         done,
                     });
                 }
+                Ok(())
             })
         } else {
             // Kept, but only while its digest is the manifest's: else it is gone, and said so.
@@ -87,15 +96,12 @@ pub fn start(updater: &Arc<Updater>) {
         };
         let state = match fetched {
             Ok(path) => install(&updater, &path, &to),
-            Err(error) => AppState::Failed {
-                to: Some(to.clone()),
-                why: error.to_string(),
-            },
+            Err(error) => failed(&to, error.to_string()),
         };
         let asked = matches!(state, AppState::Asked { .. });
         updater.set_app(state);
         if asked {
-            followed(&updater, to);
+            followed(&updater, &to);
         }
     });
 }
@@ -105,35 +111,23 @@ fn install(updater: &Updater, path: &Path, to: &str) -> AppState {
     updater.set_app(AppState::Ready { to: to.to_owned() });
     let bridge = updater.app.state::<Bridge<tauri::Wry>>();
     match bridge.install_apk(&path.to_string_lossy()) {
-        Ok(answer) if answer.status == "asked" || answer.status == "installed" => {
-            AppState::Asked { to: to.to_owned() }
-        }
-        Ok(answer) => AppState::Failed {
-            to: Some(to.to_owned()),
-            why: answer
-                .message
-                .unwrap_or_else(|| "Android's installer did not take the update".to_owned()),
-        },
-        Err(error) => AppState::Failed {
-            to: Some(to.to_owned()),
-            why: error.to_string(),
-        },
+        Ok(answer) if answer.status == InstallStatus::Failed => failed(to, answer.why()),
+        Ok(_) => AppState::Asked { to: to.to_owned() },
+        Err(error) => failed(to, error.to_string()),
     }
 }
 
 /// Waits for what came of the installer's prompt: a person's Cancel or Android's refusal, which
 /// may come long after the prompt closed (Play Protect's look), is failed with why, so the row
 /// offers Retry; one installed restarts the app as the new one.
-fn followed(updater: &Updater, to: String) {
+fn followed(updater: &Updater, to: &str) {
     let bridge = updater.app.state::<Bridge<tauri::Wry>>();
     let why = match bridge.wait_install() {
-        Ok(answer) if answer.status == "installed" => return,
-        Ok(answer) => answer
-            .message
-            .unwrap_or_else(|| "Android's installer did not take the update".to_owned()),
+        Ok(answer) if answer.status == InstallStatus::Installed => return,
+        Ok(answer) => answer.why(),
         Err(error) => error.to_string(),
     };
-    updater.set_app(AppState::Failed { to: Some(to), why });
+    updater.set_app(failed(to, why));
 }
 
 /// Removes every file in `dir` but `keep` and its partial download.

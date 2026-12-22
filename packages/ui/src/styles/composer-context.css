@@ -3,7 +3,8 @@
  * popup's rows and notes, the "+" button, the hidden copy the toolbar measures, the drop hint.
  */
 
-/* One line of chips that scrolls sideways; an edge with more past it fades. */
+/* One line of chips that scrolls sideways; an edge with more past it fades (`.lx-across`'s
+   fades, controls.css). */
 .lx-chip-row {
   --lx-fade: var(--lx-space-6);
   display: flex;
@@ -16,30 +17,8 @@
   scrollbar-width: none;
 }
 
-.lx-chip-row::-webkit-scrollbar {
-  display: none;
-}
-
 .lx-chip-row > * {
   flex: none;
-}
-
-.lx-chip-row[data-fade-start] {
-  mask-image: linear-gradient(to right, transparent, black var(--lx-fade));
-}
-
-.lx-chip-row[data-fade-end] {
-  mask-image: linear-gradient(to left, transparent, black var(--lx-fade));
-}
-
-.lx-chip-row[data-fade-start][data-fade-end] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--lx-fade),
-    black calc(100% - var(--lx-fade)),
-    transparent
-  );
 }
 
 .lx-chip-row .lx-chip {

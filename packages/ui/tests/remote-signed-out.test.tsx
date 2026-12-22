@@ -55,7 +55,9 @@ function draw(state: AccountState, node: ReactNode) {
       <HostProvider value={host}>
         <SlotsProvider value={{}}>
           <FlagsProvider value={{}}>
-            <RemoteAccessProvider value={remoteIn(stateOf(state), {})}>{node}</RemoteAccessProvider>
+            <RemoteAccessProvider value={remoteIn(stateOf(state).account, 'ready', undefined)}>
+              {node}
+            </RemoteAccessProvider>
           </FlagsProvider>
         </SlotsProvider>
       </HostProvider>,

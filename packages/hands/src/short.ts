@@ -8,13 +8,7 @@ import type { KeyPrefix } from './keys.ts'
 import { isTabWord, tabKey } from './keys.ts'
 import { distance, words } from './short-words.ts'
 
-export { words }
-
 type Action = Record<string, unknown>
-
-/** Whether a verb's first word may name its tab: never, when it looks like one and what the
- *  verb needs still follows it, or always. */
-type TabWord = 'no' | 'maybe' | 'must'
 
 /** A step's words as its verb reads them. */
 interface Given {
@@ -28,7 +22,9 @@ interface Given {
 interface Verb {
   readonly synopsis: string
   readonly says: string
-  readonly tab: TabWord
+  /** Whether its first word may name its tab: it does when it looks like one and what the verb
+   *  needs still follows it. */
+  readonly tab: boolean
   /** The words it needs after its tab, at least. */
   readonly needs: number
   /** The flags it takes; a name ending in `=` is followed by a value. */
@@ -83,7 +79,7 @@ function places(given: Given): string | string[] {
 const pointer = (name: string, field: string, says: string): Verb => ({
   synopsis: `${name} [TAB] REF…`,
   says,
-  tab: 'maybe',
+  tab: true,
   needs: 1,
   flags: [],
   build: (g) => action('interact', g, { [field]: places(g) }),
@@ -94,7 +90,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   open: {
     synopsis: 'open URL',
     says: 'a page in a new tab: an address (localhost:3000)',
-    tab: 'no',
+    tab: false,
     needs: 1,
     flags: [],
     build: (g) => action('open', g, { url: text(g) }),
@@ -102,7 +98,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   goto: {
     synopsis: 'goto [TAB] URL',
     says: 'another address in a page',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: [],
     build: (g) => action('interact', g, { url: text(g) }),
@@ -114,7 +110,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   drag: {
     synopsis: 'drag [TAB] REF REF',
     says: 'drag the first onto the second',
-    tab: 'maybe',
+    tab: true,
     needs: 2,
     flags: [],
     build: (g) => paired(g, 'drag', 'place to go to'),
@@ -122,7 +118,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   fill: {
     synopsis: 'fill [TAB] REF TEXT [REF TEXT]…',
     says: 'what fields are to hold',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: [],
     build: (g) => paired(g, 'fill', 'text'),
@@ -130,7 +126,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   select: {
     synopsis: 'select [TAB] REF OPTION',
     says: 'pick an option',
-    tab: 'maybe',
+    tab: true,
     needs: 2,
     flags: [],
     build: (g) => action('interact', g, { select: { [g.words[0] ?? '']: text(g, 1) ?? '' } }),
@@ -138,7 +134,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   type: {
     synopsis: 'type [TAB] TEXT',
     says: 'text where the focus is, after what is there',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: [],
     build: (g) => action('interact', g, { type: text(g) }),
@@ -146,7 +142,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   press: {
     synopsis: 'press [TAB] KEY… [--delay MS]',
     says: 'press keys: Enter, Tab, Ctrl+A',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: ['delay='],
     build: (g) => action('interact', g, { keys: [...g.words], key_delay_ms: number(g, 'delay') }),
@@ -154,7 +150,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   find: {
     synopsis: 'find [TAB] TEXT [--in REF]',
     says: 'bring TEXT into sight, through a long list to it',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: ['in='],
     build: (g) => action('interact', g, { find: text(g), within: g.flags.get('in') ?? undefined }),
@@ -162,7 +158,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   scroll: {
     synopsis: 'scroll [TAB] down|up|top|bottom [--in REF]',
     says: 'a screen on or back, or to an end',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: ['in='],
     build: (g) =>
@@ -171,7 +167,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   wait: {
     synopsis: 'wait [TAB] TEXT [--ms N]',
     says: 'until TEXT shows, at most N ms',
-    tab: 'maybe',
+    tab: true,
     needs: 1,
     flags: ['ms='],
     build: (g) => action('interact', g, { wait_for: text(g), yield_ms: number(g, 'ms') }),
@@ -179,7 +175,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   read: {
     synopsis: 'read [TAB] [--in REF] [--text [--from N]]',
     says: 'the page as it is; --in one part of it whole, --text its whole text too',
-    tab: 'maybe',
+    tab: true,
     needs: 0,
     flags: ['in=', 'text', 'from='],
     build: (g) =>
@@ -192,7 +188,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   shot: {
     synopsis: 'shot [TAB] [--of REF]',
     says: 'a picture of a page, or of one element (a ref or CSS)',
-    tab: 'maybe',
+    tab: true,
     needs: 0,
     flags: ['of='],
     build: (g) => action('screenshot', g, { selector: g.flags.get('of') ?? undefined }),
@@ -223,10 +219,9 @@ function split(row: Verb, rest: readonly string[], usage: (why: string) => Error
 function read(name: string, row: Verb, rest: readonly string[], prefix: KeyPrefix): Given {
   const usage = (why: string) => new Error(`${name}: ${why}: ${row.synopsis}`)
   const { flags, kept, literal } = split(row, rest, usage)
-  const first = kept[0] !== undefined && isTabWord(kept[0], prefix)
-  if (row.tab === 'must' && !first) throw usage(`needs a tab: \`${tabKey(prefix, 1)}\``)
-  const maybe = row.tab === 'maybe' && first && literal > 0 && kept.length > row.needs
-  const tab = row.tab === 'must' || maybe ? (kept.shift() ?? null) : null
+  const [first = ''] = kept
+  const named = row.tab && isTabWord(first, prefix) && literal > 0 && kept.length > row.needs
+  const tab = named ? (kept.shift() ?? null) : null
   if (kept.length < row.needs) throw usage('needs more')
   return { tab, words: kept, flags, usage }
 }

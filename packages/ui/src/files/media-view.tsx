@@ -2,10 +2,11 @@
  * A picture, a film or a sound drawn in a tab: its bytes read through the host (`FilesPort.bytes`,
  * localixd's `files/read`), made a local address of this page alone, and drawn by the browser's own
  * element with its own controls. An svg is drawn as an image, so nothing in it runs or reaches the
- * page. Read again on each change the project tells (`changed`). What cannot be drawn says why in
- * one quiet line: too large for the read, gone, or a kind this browser does not play.
+ * page. Read again on each change the project tells (`changed`), and drawn anew only when the bytes
+ * are others, so a film plays on. What cannot be drawn says why in one quiet line: too large for
+ * the read, gone, or a kind this browser does not play.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { EnlargingPicture } from '../controls/picture-view.tsx'
 import { sizeOf } from '../home/machine-section.tsx'
@@ -23,35 +24,61 @@ const CANNOT: Readonly<Record<MediaKind, string>> = {
   sound: 'This sound cannot be played here.',
 }
 
-/** The bytes of `path` as a local address while the view lives, read again on `changed`. */
+/** The bytes drawn now and the address they are under. */
+interface Drawn {
+  readonly data: Uint8Array
+  readonly url: string
+}
+
+const same = (one: Uint8Array, other: Uint8Array): boolean =>
+  one.length === other.length && one.every((byte, at) => byte === other[at])
+
+/** The bytes of `path` as a local address while the view lives, read again on `changed`. Bytes
+ *  that came the same keep their address: a new one would start a film from its beginning. */
 function useBytes(files: FilesPort, path: string, type: string, changed: unknown): Shown {
-  const [shown, setShown] = useState<{ readonly path: string; readonly shown: Shown } | null>(null)
+  const [shown, setShown] = useState<{
+    readonly files: FilesPort
+    readonly path: string
+    readonly shown: Shown
+  } | null>(null)
+  const drawn = useRef<Drawn | null>(null)
+  // The address goes with the file it was made for: another one's, another project's, or none.
+  useEffect(
+    () => () => {
+      if (drawn.current !== null) URL.revokeObjectURL(drawn.current.url)
+      drawn.current = null
+    },
+    [files, path],
+  )
   useEffect(() => {
+    const show = (next: Shown) => setShown({ files, path, shown: next })
     const read = files.bytes
     if (read === undefined) {
-      setShown({ path, shown: { note: 'This file has no text to show.' } })
+      show({ note: 'This file has no text to show.' })
       return undefined
     }
     let live = true
-    let url: string | null = null
     void read(path).then((bytes) => {
       if (!live) return
       if ('data' in bytes) {
-        url = URL.createObjectURL(new Blob([bytes.data as BlobPart], { type }))
-        setShown({ path, shown: { url } })
+        const before = drawn.current
+        if (before !== null && same(before.data, bytes.data)) return show({ url: before.url })
+        const url = URL.createObjectURL(new Blob([bytes.data as BlobPart], { type }))
+        drawn.current = { data: bytes.data, url }
+        show({ url })
+        if (before !== null) URL.revokeObjectURL(before.url)
       } else if ('tooLarge' in bytes) {
         const size = sizeOf(bytes.tooLarge)
-        setShown({ path, shown: { note: `This file is too large to show here (${size}).` } })
+        show({ note: `This file is too large to show here (${size}).` })
       } else if ('gone' in bytes) {
-        setShown({ path, shown: { note: 'This file is no longer there.', gone: true } })
-      } else if ('note' in bytes) setShown({ path, shown: { note: bytes.note } })
+        show({ note: 'This file is no longer there.', gone: true })
+      } else if ('note' in bytes) show({ note: bytes.note })
     })
     return () => {
       live = false
-      if (url !== null) URL.revokeObjectURL(url)
     }
   }, [files, path, type, changed])
-  return shown?.path === path ? shown.shown : null
+  return shown?.files === files && shown.path === path ? shown.shown : null
 }
 
 /** The browser's element for `kind`, drawing `url`; `failed` when it cannot. */

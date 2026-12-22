@@ -9,6 +9,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { useGoTo } from '../src/editor/go-to.ts'
+import type { FilesPort } from '../src/files/files-port.ts'
+import { keyIn } from '../src/lib/project-key.ts'
 import type { AskedShows } from '../src/workspace/asks.ts'
 import { createWorkspaceAsks, useWorkspaceAsks } from '../src/workspace/asks.ts'
 import type { Doc } from '../src/workspace/docs.ts'
@@ -86,6 +88,7 @@ test('useWorkspaceAsks normalizes absolute project paths with root and deduplica
   const asks = createWorkspaceAsks()
   let docs = NO_DOCS
   let shows: AskedShows | null = null
+  const files = {} as FilesPort
   let jumpedLine: number | null = null
 
   function Probe() {
@@ -95,8 +98,9 @@ test('useWorkspaceAsks normalizes absolute project paths with root and deduplica
       },
       showSide: () => undefined,
       root: '/work/app',
+      files,
     })
-    const target = useGoTo('src/cart.ts')
+    const target = useGoTo(keyIn(files, 'src/cart.ts'))
     jumpedLine = target?.lines.start ?? null
     return null
   }

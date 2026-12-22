@@ -11,7 +11,7 @@ import { viewId } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { iconThemeRoots } from '../icons/icon-themes.ts'
-import { decodeRoute } from '../persisted.ts'
+import { decodePageRoute } from '../persisted.ts'
 import { CHAT_VIEW } from './chat-view.ts'
 import type { Place } from './page-html.ts'
 import { pageHtml } from './page-html.ts'
@@ -64,7 +64,7 @@ export class ChatPages {
       this.shown,
       vscode.window.registerWebviewPanelSerializer(PANEL_TYPE, {
         deserializeWebviewPanel: async (panel, state) => {
-          this.restorePanel(panel, decodeRoute(state) ?? { kind: 'home' })
+          this.restorePanel(panel, decodePageRoute(state) ?? { kind: 'home' })
         },
       }),
     )

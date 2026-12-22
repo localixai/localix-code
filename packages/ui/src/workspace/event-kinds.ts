@@ -4,6 +4,7 @@
  * from the gathering so each source of events (`terminal-events.ts`) can name them. Pure.
  */
 import type { SessionId } from '@localix-code/contracts'
+import { sessionId } from '@localix-code/contracts'
 
 /** What an event is, in the order its sections are shown: what wants the person first. */
 export const EVENT_KINDS = [
@@ -62,4 +63,21 @@ export interface WindowEvent {
   /** What it says of it, and where. */
   readonly detail: string
   readonly lead: EventLead
+}
+
+/** What a chat tells: its question open to the person, or its finished reply. */
+const CHAT_NEWS = ['ask', 'reply'] as const
+type ChatNews = (typeof CHAT_NEWS)[number]
+
+/** The key of what chat `id` tells, which the shells keep with its notice. */
+export const chatKey = (id: string, news: ChatNews): string => `chat:${id}:${news}`
+
+/** The chat a key is about and what it tells; null for any other key. */
+export function readChatKey(
+  key: string,
+): { readonly id: SessionId; readonly news: ChatNews } | null {
+  const news = CHAT_NEWS.find((each) => key.endsWith(`:${each}`))
+  if (news === undefined || !key.startsWith('chat:')) return null
+  const id = sessionId(key.slice('chat:'.length, -(news.length + 1)))
+  return id === null ? null : { id, news }
 }

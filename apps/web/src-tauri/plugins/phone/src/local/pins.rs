@@ -6,7 +6,7 @@
 //! layer and never older than the app's own.
 
 use std::borrow::Cow;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -55,15 +55,15 @@ pub const BUILTIN: Pins = Pins {
 };
 
 /// The pins the process takes now; none until a manifest's were adopted.
-static CURRENT: RwLock<Option<Pins>> = RwLock::new(None);
+static CURRENT: RwLock<Option<Arc<Pins>>> = RwLock::new(None);
 
 /// The pins the process takes now.
-pub fn current() -> Pins {
+pub fn current() -> Arc<Pins> {
     CURRENT
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
-        .unwrap_or(BUILTIN)
+        .unwrap_or_else(|| Arc::new(BUILTIN))
 }
 
 /// Takes `offered` from now on, each layer only where it is newer than the app's own.
@@ -71,7 +71,7 @@ pub fn adopt(offered: &Pins) {
     let taken = newest(&BUILTIN, offered);
     *CURRENT
         .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(taken);
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(taken));
 }
 
 /// Layer by layer, the newer of `own` and `offered`; the same version keeps `own`'s.

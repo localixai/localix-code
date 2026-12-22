@@ -381,8 +381,6 @@ export const OPTIONAL_HOST_INTENTS = [
   'attach.cancel',
   'context.pick',
   'image.open',
-  'text.show',
-  'session.pop',
   'chat.pop',
   'daemon',
   'problems.fix',
@@ -485,7 +483,6 @@ export interface ViewState {
   readonly tasks: TasksView
 }
 
-export const ROUTE_KINDS = ['home', 'session'] as const
 /** What a webview shows: the list and a new chat, or one session. */
 export type Route =
   | { readonly kind: 'home' }

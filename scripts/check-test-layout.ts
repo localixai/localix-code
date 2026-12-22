@@ -4,7 +4,7 @@
  * `x.integration.test.ts`, `x.e2e.test.ts`; helpers go in `tests/support/`. No focused or
  * switched-off test (`.only`, `.skip`, `.todo`).
  */
-import { WORKSPACE_TESTS, workspaceFiles } from './files.ts'
+import { report, WORKSPACE_TESTS, workspaceFiles } from './files.ts'
 
 const TEST = /\.(?:test|spec)\.tsx?$/
 const NAME = /^[a-z0-9-]+(?:\.(?:property|integration|e2e))?\.test\.tsx?$/
@@ -26,9 +26,5 @@ for (const file of files) {
   }
 }
 
-if (found.length > 0) {
-  console.error(`check-test-layout:\n${found.join('\n')}`)
-  process.exit(1)
-}
 const count = files.filter((file) => TEST.test(file)).length
-console.log(`check-test-layout ok: ${count} test files, each named for its kind and in tests/`)
+report('check-test-layout', found, `${count} test files, each named for its kind and in tests/`)

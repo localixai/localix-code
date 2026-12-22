@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useCoarse } from '../lib/screen.ts'
+import { sessionTitle } from '../lib/session-facts.ts'
 import type { PageStore } from '../page/store.ts'
 import type { ChatQuestion } from '../sessions/chat-questions.tsx'
 import { ChatQuestions } from '../sessions/chat-questions.tsx'
@@ -47,8 +48,6 @@ const PICKED = {
   delete: (row: Row, manage: SessionManage) => manage.remove(row),
 } as const
 
-const titleOf = (row: Row): string => row.title.trim() || 'Untitled session'
-
 /** The row's "…" and its menu; `rename` starts the field in the row. */
 export function SessionMenu(props: {
   readonly row: Row
@@ -56,7 +55,7 @@ export function SessionMenu(props: {
   readonly rename: () => void
 }) {
   const { row, manage, rename } = props
-  const label = `Actions for ${titleOf(row)}`
+  const label = `Actions for ${sessionTitle(row)}`
   const coarse = useCoarse()
   return (
     <Menu
@@ -104,7 +103,7 @@ export function RenameField(props: {
       // oxlint-disable-next-line jsx-a11y/no-autofocus
       autoFocus
       className="lx-input lx-row-rename"
-      aria-label={`New title of ${titleOf(row)}`}
+      aria-label={`New title of ${sessionTitle(row)}`}
       defaultValue={row.title.trim()}
       maxLength={120}
       spellCheck={false}
@@ -127,7 +126,8 @@ export function useSessionManage(store: PageStore) {
   const [question, setQuestion] = useState<ChatQuestion>(null)
   const manage: SessionManage = {
     rename: (row, title) => store.host.post({ type: 'session.rename', id: row.id, title }),
-    remove: (row) => setQuestion({ kind: 'delete', chat: { id: row.id, title: titleOf(row) } }),
+    remove: (row) =>
+      setQuestion({ kind: 'delete', chat: { id: row.id, title: sessionTitle(row) } }),
     stop: (row) => store.host.post({ type: 'cancel', session: row.id }),
   }
   const questions = (

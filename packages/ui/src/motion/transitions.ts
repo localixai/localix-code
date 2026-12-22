@@ -7,17 +7,13 @@ import type { Transition } from 'motion/react'
 
 const EASE = {
   standard: [0.2, 0.9, 0.32, 1],
-  emphasized: [0.16, 1, 0.3, 1],
   soft: [0.22, 1, 0.36, 1],
   exit: [0.4, 0, 1, 1],
 } as const
 
 export const MOTION = {
-  page: { duration: 0.42, ease: EASE.emphasized },
   section: { duration: 0.3, ease: EASE.standard },
   item: { duration: 0.22, ease: EASE.standard },
-  micro: { duration: 0.16, ease: EASE.standard },
-  soft: { duration: 0.45, ease: EASE.soft },
   /** An overlay arriving from its anchor (popover, dialog, menu): crisp, zero bounce. */
   in: { duration: 0.16, ease: EASE.soft },
   /** An overlay leaving: faster than arrival, fade-only, never lingering after dismissal. */

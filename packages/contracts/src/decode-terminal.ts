@@ -4,21 +4,28 @@
  * cell it turned over, and nothing else passes.
  */
 import type { Decoder } from './decode.ts'
-import { array, boolean, fields, literal, number, orNull, string, tagged } from './decode.ts'
+import {
+  array,
+  boolean,
+  characters,
+  fields,
+  integer,
+  literal,
+  number,
+  orNull,
+  string,
+  tagged,
+} from './decode.ts'
 import type { TerminalKey } from './terminal.ts'
 import type { TerminalFindStep, TerminalIntent } from './terminals.ts'
 
 const mods = fields({ shift: boolean, ctrl: boolean, alt: boolean, meta: boolean })
 
 /** Whole rows a wheel turned, either way, at most a screen's worth of a thousand. */
-const whole: Decoder<number> = (input) =>
-  Number.isInteger(input) && Math.abs(input as number) <= 1000 ? (input as number) : null
+const whole = integer(-1000, 1000)
 
 /** A cell's column or row on the screen, from 0. */
-const cell: Decoder<number> = (input) =>
-  Number.isInteger(input) && (input as number) >= 0 && (input as number) < 1000
-    ? (input as number)
-    : null
+const cell = integer(0, 999)
 
 export const terminalKey: Decoder<TerminalKey> = tagged<'type', TerminalKey>('type', {
   text: fields({ type: literal('text'), text: string }),
@@ -34,18 +41,10 @@ export const terminalKey: Decoder<TerminalKey> = tagged<'type', TerminalKey>('ty
 })
 
 /** A terminal's size each way, as the daemon takes it: 1 to 1000 cells. */
-export const cells: Decoder<number> = (input) =>
-  Number.isInteger(input) && (input as number) >= 1 && (input as number) <= 1000
-    ? (input as number)
-    : null
+export const cells = integer(1, 1000)
 
 /** What a find looks for, as the daemon takes it: 1 to 1024 characters. */
-const findText: Decoder<string> = (input) => {
-  if (typeof input !== 'string' || input === '') return null
-  let chars = 0
-  for (const _ of input) chars += 1
-  return chars <= 1024 ? input : null
-}
+const findText: Decoder<string> = (input) => (input === '' ? null : characters(1024)(input))
 
 const findStep: Decoder<TerminalFindStep> = tagged<'type', TerminalFindStep>('type', {
   query: fields({ type: literal('query'), text: findText, case: boolean }),

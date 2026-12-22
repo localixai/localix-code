@@ -9,7 +9,7 @@
  */
 import type { AgreementKey } from '../crypto/port.ts'
 import type { Accepted } from '../trust/newcomer.ts'
-import { openDatabase, result, within } from './idb.ts'
+import { inStores, result } from './idb.ts'
 import type { KeptAgreement } from './kept-key.ts'
 import { keptOf, takenAgreement } from './kept-key.ts'
 import type { Scope } from './store.ts'
@@ -41,17 +41,10 @@ export const live = (kept: KeptRequest, generation: number, now: number): boolea
 /** A request as the store holds it: its key in the kept form. */
 type StoredRequest = Omit<KeptRequest, 'ephemeral'> & { readonly ephemeral: KeptAgreement }
 
-async function inStore<T>(
+const inStore = <T>(
   mode: IDBTransactionMode,
   work: (requests: IDBObjectStore) => Promise<T>,
-): Promise<T> {
-  const database = await openDatabase()
-  try {
-    return await within(database, ['requests'], mode, (step) => work(step.objectStore('requests')))
-  } finally {
-    database.close()
-  }
-}
+): Promise<T> => inStores(['requests'], mode, (step) => work(step.objectStore('requests')))
 
 export const keptRequests: Requests = {
   read: async (scope, generation, now) => {

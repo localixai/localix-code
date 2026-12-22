@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import type { WindowHost } from '@localix-code/runtime'
 import { respond } from '@localix-code/runtime'
 
-import { agentTools } from '../src/panel/agent-tools.ts'
+import { agentTools, panelServer } from '../src/panel/agent-tools.ts'
 
 const hands: WindowHost = {
   kinds: ['browser'],
@@ -19,12 +19,11 @@ const hands: WindowHost = {
 
 describe('the tools the panel serves the agent', () => {
   test('one acp server named browser, its id the panel’s own', () => {
-    const { server } = agentTools(hands, () => 'p1')
-    expect(server).toEqual({ type: 'acp', name: 'browser', serverId: 'chrome-p1' })
+    expect(panelServer(() => 'p1')).toEqual({ type: 'acp', name: 'browser', serverId: 'chrome-p1' })
   })
 
   test('the window tool alone; another name is refused for the agent to read', async () => {
-    const { tools } = agentTools(hands, () => 'p1')
+    const tools = agentTools(hands, 'beside')
     expect(await respond(tools, 'tools/list', {})).toMatchObject({
       result: { tools: [{ name: 'window' }] },
     })

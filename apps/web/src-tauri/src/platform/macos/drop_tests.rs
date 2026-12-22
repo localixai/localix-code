@@ -6,8 +6,10 @@
 
 use std::path::{Path, PathBuf};
 
+use objc2_foundation::NSString;
+
 use super::walk::{Walked, read, walk};
-use super::{allowed, matched, path_of};
+use super::{allowed, matched};
 
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("localix-web-drop-{}-{name}", std::process::id()));
@@ -18,6 +20,7 @@ fn folder(name: &str) -> PathBuf {
 
 #[test]
 fn a_file_address_is_its_path() {
+    let path_of = |url: &str| super::path_of(&NSString::from_str(url));
     let path = path_of("file:///Users/a/My%20Notes/caf%C3%A9.txt").unwrap();
     assert_eq!(path, Path::new("/Users/a/My Notes/café.txt"));
     assert_eq!(
@@ -29,7 +32,6 @@ fn a_file_address_is_its_path() {
         Path::new("/tmp/x")
     );
     assert_eq!(path_of("https://example.com/x"), None);
-    assert_eq!(path_of("file:///bad%zz"), None);
 }
 
 #[test]

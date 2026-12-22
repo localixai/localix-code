@@ -8,7 +8,7 @@
 //! (`follow`); an answer given on its buttons (`notice_answers.rs`) goes to the page with the
 //! window left where it is.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use block2::RcBlock;
@@ -22,6 +22,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use super::notice_answers::{self, Answered, Buttons, Pick};
+use super::windows;
 
 /// One thing that waits for the person, as the page tells it.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -105,33 +106,29 @@ pub(super) fn owner(
     listing.first().map(|label| (*label).clone())
 }
 
-/// What the list's change does outside the window: the notices to post and the keys to take back.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct Change<'a> {
-    pub(super) post: Vec<&'a Notice>,
-    pub(super) take: Vec<String>,
+/// The notices of `now` to post: what is new since `before`, a notice that says something else
+/// under its key too, and only while the person is `away` (in another app). A thing that came
+/// while they looked is known from then on, so coming back later posts nothing old.
+pub(super) fn news<'a>(before: &Listed, now: &'a [Notice], away: bool) -> Vec<&'a Notice> {
+    now.iter()
+        .filter(|notice| away && before.get(&notice.key) != Some(&notice.said()))
+        .collect()
 }
 
-/// The change from `before` to `now`: what is new is posted only while the person is `away` (in
-/// another app), a notice that says something else under its key too, and what no longer waits is
-/// taken back. A thing that came while they looked is
-/// known from then on, so coming back later posts nothing old.
-pub(super) fn change<'a>(before: &Listed, now: &'a [Notice], away: bool) -> Change<'a> {
-    let keys: HashSet<&str> = now.iter().map(|notice| notice.key.as_str()).collect();
-    let post = match away {
-        true => now
-            .iter()
-            .filter(|notice| before.get(&notice.key) != Some(&notice.said()))
-            .collect(),
-        false => vec![],
-    };
-    let mut take: Vec<String> = before
+/// The keys to take back: what `before` listed and `after` does not.
+pub(super) fn gone(before: &Listed, after: &Listed) -> Vec<String> {
+    let mut keys: Vec<String> = before
         .keys()
-        .filter(|key| !keys.contains(key.as_str()))
+        .filter(|key| !after.contains_key(*key))
         .cloned()
         .collect();
-    take.sort();
-    Change { post, take }
+    keys.sort();
+    keys
+}
+
+/// The Dock's count of what waits; none where nothing does.
+fn count(listed: &Listed) -> Option<i64> {
+    i64::try_from(listed.len()).ok().filter(|count| *count > 0)
 }
 
 /// The system's notification center, where the app runs as its bundle; none outside one.
@@ -212,17 +209,11 @@ pub(super) fn follow(app: &AppHandle) {
         Box::new(move |press| {
             let key = press.key;
             // The window whose page listed it (the one in front first), else the first window.
-            let front = super::windows::in_front(&app).map(|window| window.label().to_owned());
+            let front = windows::in_front(&app).map(|window| window.label().to_owned());
             let told = app.state::<Told>();
             let label = (told.listed.lock().ok())
                 .and_then(|held| owner(&held, &key, front.as_deref()))
-                .or_else(|| {
-                    let windows = app.webview_windows();
-                    windows
-                        .get("main")
-                        .or_else(|| windows.values().next())
-                        .map(|window| window.label().to_owned())
-                });
+                .or_else(|| windows::first(&app).map(|window| window.label().to_owned()));
             let Some(label) = label else {
                 return;
             };
@@ -284,19 +275,14 @@ pub(crate) fn notices(window: WebviewWindow, told: State<'_, Told>, now: Vec<Not
             .collect(),
     );
     let after = all(&held);
-    let made = change(&before, &now, away);
-    let gone: Vec<String> = made
-        .take
-        .into_iter()
-        .filter(|key| !after.contains_key(key))
-        .collect();
     if let Some(center) = center.as_deref() {
         notice_answers::tell(center, after.values().map(|said| &said.buttons));
-        made.post.iter().for_each(|notice| post(center, notice));
-        take(center, &gone);
+        for notice in news(&before, &now, away) {
+            post(center, notice);
+        }
+        take(center, &gone(&before, &after));
     }
-    let count = i64::try_from(after.len()).ok().filter(|count| *count > 0);
-    if let Err(error) = window.set_badge_count(count) {
+    if let Err(error) = window.set_badge_count(count(&after)) {
         eprintln!("the Dock's count was not set: {error}");
     }
 }
@@ -311,21 +297,15 @@ pub(super) fn forget(app: &AppHandle, label: &str) {
         return;
     };
     let after = all(&held);
-    let mut gone: Vec<String> = mine
-        .into_keys()
-        .filter(|key| !after.contains_key(key))
-        .collect();
-    gone.sort();
     if let Some(center) = center() {
-        take(&center, &gone);
+        take(&center, &gone(&mine, &after));
     }
-    let count = i64::try_from(after.len()).ok().filter(|count| *count > 0);
     if let Some(window) = app
         .webview_windows()
         .into_values()
         .find(|each| each.label() != label)
         .or_else(|| app.webview_windows().into_values().next())
-        && let Err(error) = window.set_badge_count(count)
+        && let Err(error) = window.set_badge_count(count(&after))
     {
         eprintln!("the Dock's count was not updated after closing {label}: {error}");
     }

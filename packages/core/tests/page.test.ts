@@ -2,8 +2,8 @@
  * A chat opens with its history in the `session/resume` answer (`ai.localix/page`, TERM-161):
  * nothing is shown before the answer, the page is folded in one pass and shown in one
  * `session.open`, live; what came after the cursor this core folded is added to what the chat
- * holds; a page that starts again takes the place of what it held, its open questions with it;
- * the live updates after the answer fold as they come.
+ * holds; a page that starts again takes the place of what it held, but for the questions open on
+ * this connection; the live updates after the answer fold as they come.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -16,6 +16,7 @@ import {
   initResult,
   PAGE_RESULT,
   pageResult,
+  PERMISSION,
   REPLAYED_USER,
   RUNNING,
   update,
@@ -35,6 +36,13 @@ function restarted(driver: Driver): void {
   driver.event({ kind: 'due' })
   driver.event({ kind: 'spawned' })
   driver.answer('initialize', initResult())
+}
+
+/** The stream skipped updates for this client. */
+const GAP = {
+  jsonrpc: '2.0',
+  method: '_ai.localix/session/gap',
+  params: { sessionId: SID, reason: 'behind' },
 }
 
 const ids = (driver: Driver) => plain(driver.view.open[SID]?.items.map((item) => item.id))
@@ -152,15 +160,22 @@ describe('a chat opened again', () => {
     driver.intent({ type: 'session.open', id: SID })
     driver.answer('session/resume', PAGE_RESULT)
     const before = driver.count('session/resume')
-    driver.line({
-      jsonrpc: '2.0',
-      method: '_ai.localix/session/gap',
-      params: { sessionId: SID, reason: 'behind' },
-    })
+    driver.line(GAP)
     expect(driver.count('session/resume')).toBe(before + 1)
     expect(ids(driver)).toEqual(['lxd1-m3'])
     driver.answer('session/resume', pageResult([REPLAYED_USER, ANSWER_CHUNK]))
     expect(ids(driver)).toEqual(['lxd1-m3', 'lxd1-m2'])
+  })
+
+  test('a question open as the chat is asked for again stays: the daemon puts it once', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'session.open', id: SID })
+    driver.answer('session/resume', PAGE_RESULT)
+    driver.line(PERMISSION)
+    driver.line(GAP)
+    driver.answer('session/resume', pageResult([REPLAYED_USER, RUNNING]))
+    expect(driver.view.open[SID]?.asks).toHaveLength(1)
+    expect(driver.view.open[SID]?.turn.state).toBe('waiting')
   })
 
   test('a refused open is live with what it held and says why', () => {

@@ -15,6 +15,5 @@ export interface Chat {
   openInEditor(route: Route): void
   restart(): Promise<void>
   showLogs(): void
-  openSettings(): Thenable<unknown>
   dispose(): Promise<void>
 }

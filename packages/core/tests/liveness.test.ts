@@ -46,6 +46,19 @@ describe('a connection doubted', () => {
     expect(read()).toBe(lists + 1)
   })
 
+  test('whose moment is told a little early is waited for to its end, then made again', () => {
+    // One browser's timer rings up to a millisecond before the clock reaches its moment.
+    const driver = new Driver().ready()
+    driver.event({ kind: 'wake' })
+    const moment = driver.now + ALIVE_MIN_MS
+    driver.now = moment - 1
+    const early = driver.event({ kind: 'due' })
+    expect(has(early, 'kill')).toBe(false)
+    expect(timerAt(early)).toBe(moment)
+    driver.now = moment
+    expect(has(driver.event({ kind: 'due' }), 'kill')).toBe(true)
+  })
+
   test('that answers in time is left as it is', () => {
     const driver = new Driver().ready()
     driver.event({ kind: 'wake' })

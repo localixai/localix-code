@@ -303,3 +303,24 @@ test('streams slices directly into a native sink without buffering and aborts on
   expect(failed).toEqual({ note: 'This file changed while downloading. Try again.' })
   expect(aborted).toBe(true)
 })
+
+test('a native sink that fails on a small file is aborted once it began, and only then', async () => {
+  const whole = { size: 2, modified: 1, binary: false, tooLarge: false, data: btoa('hi') }
+  const heard = async (fails: 'begin' | 'write' | 'finish') => {
+    const { files } = daemon({ read: () => whole })
+    const events: string[] = []
+    const on = (name: string) => async () => {
+      events.push(name)
+      if (name === fails) throw new Error('the disk is full')
+    }
+    const [begin, write] = [on('begin'), on('write')]
+    const sink = { begin, write, finish: on('finish'), abort: on('abort') }
+    expect(await files.download('a.txt', { sink })).toEqual({
+      note: 'This file could not be read: the disk is full',
+    })
+    return events
+  }
+  expect(await heard('begin')).toEqual(['begin'])
+  expect(await heard('write')).toEqual(['begin', 'write', 'abort'])
+  expect(await heard('finish')).toEqual(['begin', 'write', 'finish', 'abort'])
+})

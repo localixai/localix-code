@@ -23,26 +23,6 @@ import type { FieldValue } from './session.ts'
 import type { PromptPart } from './transcript.ts'
 import type { WorkIntent } from './work-intents.ts'
 
-export const HOST_MESSAGES = [
-  'ops',
-  'route',
-  'mentions',
-  'insert',
-  'focus',
-  'editor',
-  'sight',
-  'links',
-  'icons',
-  'launch',
-  'picked',
-  'show',
-  'setup',
-  'tips',
-  'said',
-  'attaching',
-] as const
-export type HostMessageType = (typeof HOST_MESSAGES)[number]
-
 /**
  * A tip the host offers over the composer while it stands, said before the chat's own: its words
  * and the web page its one action opens (Localix Code for Chrome, when an agent's page found no
@@ -144,11 +124,8 @@ export type HostMessage =
       /** The agent refused for want of a sign-in (ACP's `-32000`). */
       readonly signIn: boolean
     }
-  /** The answer to a `pick` of a harness or a folder: what the person chose, null if nothing. */
+  /** The answer to a `pick`: the folder the person chose, null if none. */
   | { readonly type: 'picked'; readonly request: number; readonly value: string | null }
-
-export const ANSWER_KINDS = ['option', 'form', 'accept', 'decline', 'cancel'] as const
-export type AnswerKind = (typeof ANSWER_KINDS)[number]
 
 /** The person's answer to an `Ask`: a permission option, a form's values, or a plain reply. */
 export type Answer =
@@ -158,10 +135,6 @@ export type Answer =
   | { readonly kind: 'decline' }
   | { readonly kind: 'cancel' }
 
-export const PICK_WHATS = ['option', 'harness', 'folder', 'options'] as const
-/** What a native pick chooses: one option, a new chat's harness or folder, or any option. */
-export type PickWhat = (typeof PICK_WHATS)[number]
-
 export const INTENTS = [
   'ready',
   'route',
@@ -169,7 +142,6 @@ export const INTENTS = [
   'session.open',
   'session.delete',
   'session.rename',
-  'session.pop',
   'chat.pop',
   'prompt',
   'cancel',
@@ -191,7 +163,6 @@ export const INTENTS = [
   'file.reveal',
   'ref.show',
   'image.open',
-  'text.show',
   'history.older',
   'usage.refresh',
   'agent.signin.keys',
@@ -238,8 +209,6 @@ export interface StartModel {
 export const ATTACH_KINDS = ['camera', 'photos', 'files'] as const
 export type AttachKind = (typeof ATTACH_KINDS)[number]
 
-export type IntentType = (typeof INTENTS)[number]
-
 export type Intent =
   /** The page is up: send it a snapshot and its route. */
   | { readonly type: 'ready' }
@@ -261,8 +230,6 @@ export type Intent =
   | { readonly type: 'session.open'; readonly id: SessionId }
   | { readonly type: 'session.delete'; readonly id: SessionId }
   | { readonly type: 'session.rename'; readonly id: SessionId; readonly title: string }
-  /** Open this session in an editor tab of its own. */
-  | { readonly type: 'session.pop'; readonly id: SessionId }
   /** Open the new chat (the home route) in an editor tab of its own. */
   | { readonly type: 'chat.pop' }
   /** Send this; the host turns the refs into content before the core sees it (`CoreIntent`). */
@@ -340,8 +307,6 @@ export type Intent =
       readonly data: string
       readonly name: string | null
     }
-  /** Open text read-only in a tab of its own: the context a sent message carried. */
-  | { readonly type: 'text.show'; readonly title: string; readonly text: string }
   | { readonly type: 'history.older'; readonly session: SessionId }
   /** Read every harness's plan windows again now, not when the daemon next reads them. */
   | { readonly type: 'usage.refresh' }
@@ -374,18 +339,8 @@ export type Intent =
   | { readonly type: 'code.insert'; readonly text: string }
   | { readonly type: 'code.file'; readonly text: string; readonly language: string | null }
   | { readonly type: 'code.terminal'; readonly text: string }
-  /**
-   * Choose with the editor's own picker: an option of a session, or of the new chat when
-   * `session` is null (the host sets it), or the harness or folder of a new chat (answered by
-   * `picked` with the same request number).
-   */
-  | {
-      readonly type: 'pick'
-      readonly request: number
-      readonly what: PickWhat
-      readonly session: SessionId | null
-      readonly option: string | null
-    }
+  /** Choose a new chat's folder with the editor's own picker; answered by `picked`, same number. */
+  | { readonly type: 'pick'; readonly request: number }
   /** Add the workspace's problems to the message with "Fix these problems." (host). */
   | { readonly type: 'problems.fix' }
   /** Add the workspace's changes to the message with "Review these changes." (host). */

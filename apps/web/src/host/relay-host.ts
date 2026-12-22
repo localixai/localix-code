@@ -196,12 +196,6 @@ export interface MachineHostDeps {
    * turn's changes) is asked of the workspace. Left out, no folder is chosen.
    */
   readonly workspace?: MachineWorkspace
-  /**
-   * Sign Out in the page: the person leaves this browser. The machine's own Localix Account is
-   * never signed out from the web, since the machine reaches the web through it: signed out, it
-   * would drop off the relay and the page with it.
-   */
-  readonly signOut: () => void
   /** A file was not attached (said over the composer): a phone also plays the error's touch. */
   readonly missed?: () => void
   /** Opens the window's folder browser (a new chat's Open Folder… with no project open). */
@@ -300,7 +294,6 @@ function machineAnswers(
       ...(deps.actions ? { actions: deps.actions } : {}),
       readers: parts.readers,
       own: () => ({
-        'account.signout': () => deps.signOut(),
         ...(deps.openFolder ? { 'folder.open': deps.openFolder } : {}),
         ...attachAnswers({
           request: retryAttachRequest(parts.request, parts.onConnected, () =>
@@ -330,7 +323,13 @@ function machineAnswers(
   )
 }
 
-export function machineHost(deps: MachineHostDeps): PageClient {
+/** A machine's client a window may take over: what its core says goes to another store from then
+ *  on, as a warm host is shown again. */
+export interface MachineClient extends PageClient {
+  readonly rebindPost: (post: (message: HostMessage) => void) => void
+}
+
+export function machineHost(deps: MachineHostDeps): MachineClient {
   const { log } = deps
   let post = deps.post
   const forwardPost = (message: HostMessage): void => post(message)
@@ -379,7 +378,6 @@ export function machineHost(deps: MachineHostDeps): PageClient {
     ...client,
     rebindPost: (next) => {
       post = next
-      client.rebindPost?.(next)
     },
     setFolder: (folder) => {
       liveFolder = folder

@@ -62,7 +62,6 @@
   }
   .lx-side-switch .btn[aria-selected='true'] {
     background: transparent;
-    color: var(--lx-fg);
     font-weight: 500;
   }
 }

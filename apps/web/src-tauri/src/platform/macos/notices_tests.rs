@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::{Listed, Notice, all, change, owner};
+use super::{Listed, Notice, all, gone, news, owner};
 
 fn notice(key: &str) -> Notice {
     Notice {
@@ -30,42 +30,28 @@ fn a_question_known_by_its_words_only_later_is_posted_anew() {
     asked.body = "Run this command? bun test".to_string();
     asked.ask = Some("t1".to_string());
     let now = [asked];
-    let changed = change(&keys(&["chat:a:ask"]), &now, true);
-    assert_eq!(changed.post, vec![&now[0]]);
-    assert!(changed.take.is_empty());
+    assert_eq!(news(&keys(&["chat:a:ask"]), &now, true), vec![&now[0]]);
 }
 
 #[test]
 fn a_new_thing_is_posted_only_while_the_person_is_in_another_app() {
     let now = [notice("chat:a:ask")];
-    let away = change(&keys(&[]), &now, true);
-    assert_eq!(away.post, vec![&now[0]]);
-    let here = change(&keys(&[]), &now, false);
-    assert!(here.post.is_empty());
+    assert_eq!(news(&keys(&[]), &now, true), vec![&now[0]]);
+    assert!(news(&keys(&[]), &now, false).is_empty());
 }
 
 #[test]
 fn what_was_already_told_is_not_posted_again() {
     let now = [notice("chat:a:ask"), notice("terminal:t1:said")];
-    let changed = change(&keys(&["chat:a:ask"]), &now, true);
-    assert_eq!(changed.post, vec![&now[1]]);
-    assert!(changed.take.is_empty());
+    assert_eq!(news(&keys(&["chat:a:ask"]), &now, true), vec![&now[1]]);
 }
 
 #[test]
-fn what_no_longer_waits_is_taken_back_wherever_the_person_is() {
-    let now = [notice("terminal:t1:said")];
-    for away in [true, false] {
-        let changed = change(
-            &keys(&["chat:b:ask", "chat:a:ask", "terminal:t1:said"]),
-            &now,
-            away,
-        );
-        assert_eq!(
-            changed.take,
-            vec!["chat:a:ask".to_string(), "chat:b:ask".to_string()]
-        );
-    }
+fn what_no_window_lists_any_more_is_taken_back() {
+    let before = keys(&["chat:b:ask", "chat:a:ask", "terminal:t1:said"]);
+    let after = keys(&["terminal:t1:said", "chat:c:ask"]);
+    assert_eq!(gone(&before, &after), ["chat:a:ask", "chat:b:ask"]);
+    assert!(gone(&after, &after).is_empty());
 }
 
 fn held(windows: &[(&str, &[&str])]) -> HashMap<String, Listed> {

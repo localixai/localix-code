@@ -4,9 +4,10 @@
  * composer-chips), `settled` (play the story's timeline at once), `theme=light`, `icons=off` (no
  * file icon theme), `place=editor`, `width=<px>` (380 is a side bar), `editor=none|file|selection`
  * (the focused editor, a selection by default), `type=<text>` (typed into the composer, to see a
- * popup), `keys=<k,k>` (pressed there after it, `ArrowDown,Enter`; `Mod%2B.` holds Cmd/Ctrl,
- * `=text` types into the focused field), `open=<label>` / `menu=<label>` (press or right-press a
- * control, by its label or else its text; `a,b` presses one after the other), `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
+ * popup), `keys=<k,k>` (pressed after it, `ArrowDown,Enter`, in the words of a story's keys, the
+ * fixtures' `play-keys.ts`; `Mod%2B.` holds Cmd/Ctrl), `open=<label>` / `menu=<label>` (press or
+ * right-press a control, by its label or else its text; `a,b` presses one after the other),
+ * `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
  * `show=history` (the host's `show`), `setup=<step>` (the host setting localixd up), `here=<product>`
  * (the host names its product: its welcome shows first, `vscode|chrome`),
  * `corner` (the host has no title bar and gives the chat's corner, as the app and Chrome do).
@@ -34,8 +35,8 @@ import { FAKE_ICONS } from '@localix-code/fixtures'
 import { harnessOf } from '@localix-code/fixtures'
 import { optionsFor } from '@localix-code/fixtures'
 import { CWD } from '@localix-code/fixtures'
-import { pressKeys, typeInto } from './type-into.ts'
-import { dragDev, probePicker } from './probe.ts'
+import { playKeys } from '@localix-code/fixtures'
+import { dragDev, pause, probePicker } from './probe.ts'
 import { story } from '@localix-code/fixtures'
 
 const query = new URLSearchParams(location.search)
@@ -102,7 +103,12 @@ store.receive({
 })
 
 const typed = query.get('type')
-if (typed !== null) setTimeout(() => typeInto(typed), 400)
+if (typed !== null) {
+  setTimeout(() => {
+    document.querySelector<HTMLElement>('.lx-composer-input')?.focus()
+    void playKeys([`=${typed}`], pause)
+  }, 400)
+}
 if (query.get('probe') === 'picker') {
   setTimeout(() => probePicker(Number(query.get('stop') ?? 99)), 900)
 }
@@ -112,7 +118,7 @@ if (screen) setTimeout(() => store.receive({ type: 'show', screen }), 600)
 const drag = query.get('drag')
 if (drag) setTimeout(() => dragDev(drag === 'drop'), 900)
 const keys = query.get('keys')?.split(',') ?? chosen.keys
-if (keys) setTimeout(() => pressKeys(keys), 900)
+if (keys) setTimeout(() => void playKeys(keys, pause), 900)
 
 // `open=<label>` presses the control whose name starts with it, to see a menu open;
 // `menu=<label>` right-presses it instead (the model's recent models).

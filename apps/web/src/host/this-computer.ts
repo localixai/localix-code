@@ -11,7 +11,7 @@ import type { Reach, Scope } from '@localix-code/transport-relay'
 import { LOCAL_ADDRESS, machineHere, webCrypto } from '@localix-code/transport-relay'
 
 import { LOCAL_STACK } from './account-config.ts'
-import { WEB_ACCOUNT } from './account-place.ts'
+import { ACCOUNT } from './account-place.ts'
 
 /** The daemon's `/v1/local` at `port` on this computer. */
 const localAddress = (port: number): string => `ws://127.0.0.1:${String(port)}/v1/local`
@@ -25,7 +25,7 @@ const LOCAL_STACK_ADDRESS = localAddress(7797)
 export function addressOf(search: string): string {
   const port = Number(new URLSearchParams(search).get('localixd'))
   if (Number.isInteger(port) && port > 0 && port < 65_536) return localAddress(port)
-  return WEB_ACCOUNT === LOCAL_STACK ? LOCAL_STACK_ADDRESS : LOCAL_ADDRESS
+  return ACCOUNT === LOCAL_STACK ? LOCAL_STACK_ADDRESS : LOCAL_ADDRESS
 }
 
 /** What the knock needs of the account: how its relay is reached, and the session's scope. */

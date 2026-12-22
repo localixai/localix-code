@@ -17,18 +17,14 @@ use std::cell::Cell;
 use std::collections::HashSet;
 use std::fs;
 use std::io::{self, Read};
+use std::os::unix::fs::symlink;
 use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 
 use flate2::read::GzDecoder;
 use tar::{Archive, EntryType};
 
-/// How many entries were written.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct Unpacked {
-    /// Files, links and folders written.
-    pub entries: u64,
-}
+use super::servers::set_mode;
 
 /// The path an entry takes inside the folder, its first `strip` parts taken off, or `None` when it
 /// is the stripped part itself (skipped). An absolute path or one with `..` is an error.
@@ -70,13 +66,13 @@ impl<R: Read> Read for Counted<R> {
 }
 
 /// Unpacks the gzipped tar `from` into `into`, telling `seen` how many compressed bytes it has
-/// read after each entry.
+/// read after each entry; an error it gives ends the unpacking.
 pub fn unpack(
     from: impl Read,
     into: &Path,
     strip: usize,
-    seen: &mut dyn FnMut(u64),
-) -> io::Result<Unpacked> {
+    seen: &mut dyn FnMut(u64) -> io::Result<()>,
+) -> io::Result<()> {
     fs::create_dir_all(into)?;
     let read = Rc::new(Cell::new(0));
     let counted = Counted {
@@ -85,7 +81,6 @@ pub fn unpack(
     };
     let mut archive = Archive::new(GzDecoder::new(counted));
     let mut folders = Folders::new(into);
-    let mut unpacked = Unpacked::default();
     for entry in archive.entries()? {
         let mut entry = entry?;
         let Some(path) = inside(&entry.path()?, strip)? else {
@@ -95,15 +90,13 @@ pub fn unpack(
         folders.check(&path)?;
         let kind = entry.header().entry_type();
         let mode = entry.header().mode().unwrap_or(0o644);
-        if write(&mut entry, kind, mode, &target, into, strip)? {
-            unpacked.entries += 1;
-        }
-        seen(read.get());
+        write(&mut entry, kind, mode, &target, into, strip)?;
+        seen(read.get())?;
     }
-    Ok(unpacked)
+    Ok(())
 }
 
-/// Writes one entry at `target`; false when its kind is passed over.
+/// Writes one entry at `target`; a kind it does not know is passed over.
 fn write(
     entry: &mut tar::Entry<'_, impl Read>,
     kind: EntryType,
@@ -111,14 +104,13 @@ fn write(
     target: &Path,
     into: &Path,
     strip: usize,
-) -> io::Result<bool> {
+) -> io::Result<()> {
     if kind.is_dir() {
         if fs::symlink_metadata(target).is_ok_and(|m| !m.is_dir()) {
             fs::remove_file(target)?;
         }
         fs::create_dir_all(target)?;
-        set_mode(target, (mode & 0o777) | 0o700)?;
-        return Ok(true);
+        return set_mode(target, (mode & 0o777) | 0o700);
     }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
@@ -128,8 +120,7 @@ fn write(
             return Err(refused(target, "is a link to nothing"));
         };
         clear(target)?;
-        symlink(&link, target)?;
-        return Ok(true);
+        return symlink(link, target);
     }
     if kind.is_hard_link() {
         let Some(link) = entry.link_name()? else {
@@ -140,16 +131,15 @@ fn write(
         };
         clear(target)?;
         fs::copy(into.join(source), target)?;
-        return Ok(true);
+        return Ok(());
     }
     if kind.is_file() || kind == EntryType::Continuous || kind == EntryType::GNUSparse {
         clear(target)?;
         let mut file = fs::File::create(target)?;
         io::copy(entry, &mut file)?;
         set_mode(target, (mode & 0o777) | 0o600)?;
-        return Ok(true);
     }
-    Ok(false)
+    Ok(())
 }
 
 /// Takes away what is at `path`, unless it is a folder (an entry never replaces one).
@@ -160,17 +150,6 @@ fn clear(path: &Path) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
     }
-}
-
-#[cfg(unix)]
-fn symlink(link: &Path, at: &Path) -> io::Result<()> {
-    std::os::unix::fs::symlink(link, at)
-}
-
-#[cfg(unix)]
-fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
 /// The folders an entry's path passes through, each checked once to be a real folder (or not yet

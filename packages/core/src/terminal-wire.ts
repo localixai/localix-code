@@ -12,7 +12,6 @@ import type {
   TerminalStyle,
 } from '@localix-ai/localixd-sdk'
 import type {
-  CursorShape,
   TerminalColors,
   TerminalCursor,
   TerminalFound,
@@ -23,7 +22,7 @@ import type {
 } from '@localix-code/contracts'
 import { CURSOR_SHAPES } from '@localix-code/contracts'
 
-const SHAPES: readonly string[] = CURSOR_SHAPES
+import { within } from './wire.ts'
 
 function lookOf(style: TerminalStyle | undefined): TerminalLook | null {
   if (style === undefined) return null
@@ -47,7 +46,7 @@ function lookOf(style: TerminalStyle | undefined): TerminalLook | null {
 
 function cursorOf(cursor: WireCursor | undefined): TerminalCursor | null {
   if (cursor === undefined) return null
-  const shape = (SHAPES.includes(cursor.shape) ? cursor.shape : 'block') as CursorShape
+  const shape = within(CURSOR_SHAPES, cursor.shape, 'block')
   return { x: cursor.x, y: cursor.y, shape, blinking: cursor.blinking }
 }
 

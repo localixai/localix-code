@@ -10,15 +10,11 @@ import type {
   AgentsView,
   HarnessView,
   RegistryAgentView,
-  SignInState,
 } from '@localix-code/contracts'
-import { busyWith } from '@localix-code/contracts'
+import { busyWith, harnessRuns, signedOut } from '@localix-code/contracts'
 
 import { notInstalled, stateSaid } from '../../home/harness-state.ts'
 import type { Catalog, HarnessTab } from './model-catalog.ts'
-
-/** The states a harness runs in. */
-const RUNS: ReadonlySet<string> = new Set(['ready', 'outdated'])
 
 const DOING: { readonly [A in AgentAction]: string } = {
   add: 'installing',
@@ -27,20 +23,13 @@ const DOING: { readonly [A in AgentAction]: string } = {
   signout: 'signing out',
 }
 
-const SIGNED_OUT: { readonly [S in SignInState]: boolean } = {
-  authenticated: false,
-  not_required: false,
-  unauthenticated: true,
-  unknown: false,
-}
-
 /** What keeps an agent's models from being chosen now; null when nothing does. */
 function needOf(harness: HarnessView, agents: AgentsView): string | null {
   const action = busyWith(agents, harness.id)
   if (action !== null) return DOING[action]
   if (notInstalled(harness.state)) return stateSaid(harness.state)
-  if (!RUNS.has(harness.state)) return `is ${harness.state}`
-  if (SIGNED_OUT[agents.signedIn[harness.id] ?? 'unknown']) return 'sign in to choose a model'
+  if (!harnessRuns(harness)) return `is ${harness.state}`
+  if (signedOut(agents, harness.id)) return 'sign in to choose a model'
   return null
 }
 

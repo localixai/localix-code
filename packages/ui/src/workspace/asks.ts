@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { MenuAsk } from '../controls/menu.tsx'
 import { goTo } from '../editor/go-to.ts'
+import type { FilesPort } from '../files/files-port.ts'
+import { keyIn } from '../lib/project-key.ts'
 import { askAboutLink } from '../page/link-leave.tsx'
 import { newPageId, useOpenInside } from '../web/in-app.ts'
 import { useWebPages } from '../web/web-context.ts'
@@ -53,6 +55,8 @@ interface Hands {
   readonly branches: () => void
   /** The project root folder, used to collapse absolute project paths onto relative tab keys. */
   readonly root?: string | undefined
+  /** The project's files: lines are asked of its own file alone. */
+  readonly files: FilesPort
 }
 
 type Carry = {
@@ -67,7 +71,7 @@ const CARRY: Carry = {
   file: (ask, hands) => {
     const path = normalizeDocPath(ask.path, hands.root)
     hands.open({ kind: 'file', path })
-    if (ask.lines !== null) goTo(path, ask.lines)
+    if (ask.lines !== null) goTo(keyIn(hands.files, path), ask.lines)
     // Only project-relative paths exist in the project's Files tree.
     if (!path.startsWith('/')) hands.reveal(path)
   },
@@ -105,10 +109,14 @@ export function useWorkspaceAsks(
   asks: WorkspaceAsks | undefined,
   hands: Omit<Hands, 'reveal' | 'branches'>,
 ): AskedShows {
-  const [revealed, setRevealed] = useState<{ readonly path: string } | null>(null)
+  // An entry is shown in the project it was asked in: another has its own at the same path, or none.
+  const [revealed, setRevealed] = useState<{
+    readonly root: string | undefined
+    readonly shown: { readonly path: string }
+  } | null>(null)
   const [branchMenu, setBranchMenu] = useState<MenuAsk | null>(null)
   const own = {
-    reveal: (path: string) => setRevealed({ path }),
+    reveal: (path: string) => setRevealed({ root: hands.root, shown: { path } }),
     branches: () => setBranchMenu({ asked: () => setBranchMenu(null) }),
   }
   const latest = useRef<Hands>({ ...hands, ...own })
@@ -116,5 +124,5 @@ export function useWorkspaceAsks(
   useEffect(() => asks?.listen((ask) => carry(ask, latest.current)), [asks])
   const pages = useWebPages() !== null
   useOpenInside(pages ? (url) => latest.current.open({ kind: 'page', id: newPageId(), url }) : null)
-  return { revealed, branchMenu }
+  return { revealed: revealed?.root === hands.root ? (revealed?.shown ?? null) : null, branchMenu }
 }

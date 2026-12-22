@@ -87,24 +87,29 @@ function usePageFind(pages: WebPages, id: string) {
   return { open, found, field, ask, show, close }
 }
 
-/** A comment for the agent: picking an element in the page, then the note's row. */
+/** A comment for the agent: picking an element in the page, then the note's row. Pressed again,
+ *  its button lets go of either. */
 function usePageComment(pages: WebPages, id: string) {
   const host = useHost()
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<PickedElement | null>(null)
+  // The pick under way: the answer of one let go says nothing of the next.
+  const turn = useRef(0)
   const start = () => {
-    if (picking || picked !== null) {
-      setPicked(null)
-      return
+    turn.current += 1
+    if (picked !== null) return setPicked(null)
+    if (picking) {
+      setPicking(false)
+      return pages.unpick(id)
+    }
+    const mine = turn.current
+    const ended = (got: PickedElement | null) => {
+      if (turn.current !== mine) return
+      setPicking(false)
+      if (got !== null) setPicked(got)
     }
     setPicking(true)
-    pages.pick(id).then(
-      (got) => {
-        setPicking(false)
-        if (got !== null) setPicked(got)
-      },
-      () => setPicking(false),
-    )
+    pages.pick(id).then(ended, () => ended(null))
   }
   const send = (note: string) => {
     if (picked === null) return

@@ -70,8 +70,8 @@ const element = (): HTMLElement => {
 
 /**
  * The page's place while it is not the window yet: one quiet line in the middle of the ground
- * (joining, a code being approved), and, given `act`, the one button that goes on (Try Again,
- * Sign In). Never bare text in a corner.
+ * (joining, a code being approved), and, given `act`, the one button that goes on (Try Again).
+ * Never bare text in a corner.
  */
 function say(text: string, act?: { readonly words: string; readonly run: () => void }): void {
   const root = element()
@@ -113,21 +113,6 @@ async function joined(ready: Ready, scope: Scope): Promise<string> {
   return deviceId(webCrypto, kept.keys.signing.public)
 }
 
-/** Signed out of this browser tab (the machine stays signed in): the page asks to sign in again. */
-const SIGNED_OUT = 'localix.preview.signed-out'
-
-function signedOut(): boolean {
-  if (sessionStorage.getItem(SIGNED_OUT) === null) return false
-  say('You signed out of Localix Code in this browser.', {
-    words: 'Sign In',
-    run: () => {
-      sessionStorage.removeItem(SIGNED_OUT)
-      location.reload()
-    },
-  })
-  return true
-}
-
 /** The test stand's machines, named as the stand's so they are never taken for the person's own. */
 function standMachines(ready: Ready) {
   const list = [{ id: ready.machine, name: 'Test machine', root: ready.root, detail: 'Test stand' }]
@@ -145,11 +130,10 @@ async function start(): Promise<void> {
   // The window as the person set it in Settings, before anything is drawn.
   applyPreferences()
   followOtherWindows()
-  if (signedOut()) return
   const ready = (await rig('ready')) as unknown as Ready
   const scope: Scope = ['http://issuer.test', ready.account, ready.relay, 'localix-web']
   const list = standMachines(ready)
-  const { machine, folder, kept, closed, route, openProject, select } = machineLocation(list)
+  const { machine, at, route, openProject, select } = machineLocation(list)
   const id = await joined(ready, scope)
   await rig('shell', { id })
   const root = element()
@@ -158,7 +142,7 @@ async function start(): Promise<void> {
   const machines = new Machines()
   followNetwork(window, machines)
   const built = machineWindow({
-    at: { id: machine.id, name: machine.name, folder, kept, closed },
+    at,
     route,
     connect: relayConnect({
       reach: ((token) => () => ({ relay: ready.relay, token: token() }))(freshToken(ready.token)),
@@ -166,10 +150,6 @@ async function start(): Promise<void> {
       machine: machine.id,
       local: ready.local,
     }),
-    signOut: () => {
-      sessionStorage.setItem(SIGNED_OUT, '1')
-      location.reload()
-    },
     acts: null,
     // This window's own tabs and panes, with a tab torn out of another window in front.
     place: { name: windowOf(location.search), carry: carriedOf(location.search) },
@@ -185,7 +165,7 @@ async function start(): Promise<void> {
     agentWindow: true as const,
     layout: built.layout,
     asks: built.asks,
-    folder,
+    folder: at.folder,
     machine,
     list,
     select,
@@ -193,7 +173,7 @@ async function start(): Promise<void> {
       const second = await rig('machine')
       select(String(second['machine']))
     },
-    closed,
+    closed: at.closed,
     walk: built.walk,
     closeProject: () => openProject(''),
     request: host.request,

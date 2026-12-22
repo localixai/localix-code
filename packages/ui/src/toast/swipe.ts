@@ -7,15 +7,12 @@
  * or a pen drags.
  */
 import type { PointerEvent } from 'react'
-import { useRef, useSyncExternalStore } from 'react'
+import { useRef } from 'react'
 
-import { matches, usePhone } from '../lib/screen.ts'
+import { useCompactTouch, usePhone } from '../lib/screen.ts'
 
 /** Where the toaster docks on the viewport. */
 export type ToastPlace = 'top' | 'bottom'
-
-/** Compact touch devices (phones, unfolded foldables, small tablets) dock toasts at the top. */
-const COMPACT_TOUCH_QUERY = '(pointer: coarse) and (max-width: 63.99rem)'
 
 /** How far, or how fast, a finger throws a toast away. */
 const DISMISS_PX = 64
@@ -72,19 +69,6 @@ export function useToastSwipe(onDismiss: () => void, still: boolean, place: Toas
     onPointerUp: end,
     onPointerCancel: end,
   }
-}
-
-function useCompactTouch(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      if (typeof matchMedia !== 'function') return () => undefined
-      const list = matchMedia(COMPACT_TOUCH_QUERY)
-      list.addEventListener('change', changed)
-      return () => list.removeEventListener('change', changed)
-    },
-    () => matches(COMPACT_TOUCH_QUERY),
-    () => false,
-  )
 }
 
 /** Where the toast docks: top centre on phones and compact touch screens, bottom centre else. */

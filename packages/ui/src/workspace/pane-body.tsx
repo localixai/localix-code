@@ -24,7 +24,7 @@ import { CompareDoc, DiffDoc, ImageDoc } from './doc-view.tsx'
 import type { Doc } from './docs.ts'
 import { byKind } from './docs.ts'
 import type { WorkspaceReaders } from './readers.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { WebDoc } from '../web/web-doc.tsx'
 
 /** The terminal intents a pane names itself in; the rest are the terminal's own. */
@@ -58,9 +58,11 @@ function PaneTerminal(props: {
   readonly store: PageStore
 }) {
   const { id, pane, store } = props
-  const { view } = usePageSnapshot(store)
-  const ready = view.connection.phase === 'ready'
-  const shown = shownIn(view.terminals, pane)
+  const { terminals, ready } = usePageSelector(store, ({ view }) => ({
+    terminals: view.terminals,
+    ready: view.connection.phase === 'ready',
+  }))
+  const shown = shownIn(terminals, pane)
   const showing = shownId(shown) === id
   const box = useRef<HTMLDivElement>(null)
   const post = useCallback(
@@ -76,7 +78,7 @@ function PaneTerminal(props: {
     const size = initialTerminalSize(terminalFont(), box.current?.getBoundingClientRect())
     store.host.post({ type: 'term.show', pane, id, ...size })
   }, [ready, showing, store, pane, id])
-  const entry = view.terminals.list?.find((each) => each.id === id) ?? null
+  const entry = terminals.list?.find((each) => each.id === id) ?? null
   return (
     <div ref={box} className="absolute inset-0">
       {shown !== null && shownId(shown) === id ? (
@@ -90,7 +92,7 @@ function PaneTerminal(props: {
 
 /** Terminal `id` in the main pane, once the centre has had localixd show it there. */
 function MainTerminal(props: { readonly id: string; readonly store: PageStore }) {
-  const { terminals } = usePageSnapshot(props.store).view
+  const terminals = usePageSelector(props.store, ({ view }) => view.terminals)
   const shown = shownIn(terminals, MAIN_PANE)
   if (shown === null || shownId(shown) !== props.id) return null
   const entry = terminals.list?.find((each) => each.id === props.id) ?? null

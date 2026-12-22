@@ -16,8 +16,8 @@
 #
 # Linux: static against musl, cross-compiled with cargo-zigbuild (zig as the C compiler for
 # SQLite and ring, and for libghostty-vt): one file runs on any glibc or musl Linux, with no libc
-# version to match. One job per target, side by side: x64 on the lab's runner, arm64 on GitHub's
-# x64 one, each by the same zigbuild path (one after the other in one job took 29 minutes).
+# version to match. One job per target, side by side, each on an x64 machine of GitHub's by the
+# same zigbuild path (one after the other in one job took 29 minutes).
 # The terminal library is linked as localixd-ghostty.yml built it, by its pin
 # (crates/vt/ghostty-libs.txt), or built from source when none is for the target and version.
 #
@@ -36,8 +36,9 @@
 # build attestation each and are attached to the GitHub release `localixd-v<version>`, whose notes
 # are the version's CHANGELOG.md section. Last, localixd-npm.yml (stage `publish`) publishes the
 # tarballs that were checked, unchanged (a dry run packs and checks them only).
-# GitHub's runners take macOS, the arm64 check, the Linux arm64 build and npm's
-# publishing (provenance needs one); the lab's own runners take the rest.
+# Every job runs on a machine GitHub makes for it alone: the lab's runners share one host, its
+# Docker, its crates and its toolchains among the jobs of every repository, so no job here takes
+# the release key, the bucket's token or a file a person downloads there.
 name: localixd-release
 
 on:
@@ -69,9 +70,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
   CARGO_INCREMENTAL: "0"
-  # A release is compiled from its sources alone: the lab's runner image wraps rustc in sccache
-  # over a cache every job of every repository on those runners writes, and a signed executable
-  # must not take objects another job left there (cache poisoning). Empty: cargo runs rustc.
+  # A release is compiled from its sources alone: a signed executable must not take objects, crates
+  # or a toolchain another job left (cache poisoning), so each build starts on a machine nothing
+  # else has used and restores no cache. Empty: cargo runs rustc itself, never a compiler cache.
   RUSTC_WRAPPER: ""
   # The oldest macOS each executable runs on, for Rust and for the C it compiles.
   MACOSX_DEPLOYMENT_TARGET: '11.0'
@@ -83,7 +84,7 @@ jobs:
   # The version the run releases, read first so the builds start at once.
   check:
     name: localixd version
-    runs-on: [self-hosted, docker]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -287,8 +288,8 @@ jobs:
           retention-days: 7
 
   # One target per job, side by side. Both build by cargo-zigbuild, which the C of the build
-  # needs (SQLite, ring, libghostty-vt for musl): arm64 on GitHub's x64 runner is the same path
-  # as x64's, cross-compiled, where a native arm64 runner would still need zig for every C file.
+  # needs (SQLite, ring, libghostty-vt for musl): arm64 on an x64 machine is the same path as
+  # x64's, cross-compiled, where a native arm64 runner would still need zig for every C file.
   linux:
     name: localixd build (Linux ${{ matrix.system }}, static)
     needs: check
@@ -298,7 +299,7 @@ jobs:
           - target: x86_64-unknown-linux-musl
             system: x64
             machine: X86-64
-            runner: [self-hosted, docker]
+            runner: ubuntu-24.04
           - target: aarch64-unknown-linux-musl
             system: arm64
             machine: AArch64
@@ -389,7 +390,8 @@ jobs:
   sign:
     name: localixd sign
     needs: [check, darwin, linux]
-    runs-on: [self-hosted, docker]
+    # Nothing else has run on this machine, and nothing else reaches it while the key is there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -488,15 +490,13 @@ jobs:
     needs: [check, sign, npm-pack]
     strategy:
       matrix:
-        # Each Linux machine tests its own: the lab's runner x64, GitHub's arm64 one arm64, natively;
-        # the lab's runner is a container whose Docker cannot run another architecture.
-        runner: [macos-15, [self-hosted, docker], ubuntu-24.04-arm]
+        # Each Linux machine tests its own architecture, natively.
+        runner: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
-      # scripts/ only: npm-smoke, and on the lab's runner lab-packages for ssh-keygen, which
-      # install.sh checks the signature with and their image lacks. The release itself is in the
-      # workspace (dist/), installed from there, never from the checkout.
+      # scripts/ only, for npm-smoke. The release itself is in the workspace (dist/), installed
+      # from there, never from the checkout.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -505,7 +505,7 @@ jobs:
         if: runner.environment == 'self-hosted'
         working-directory: localixd
         run: scripts/lab-packages ssh-keygen:openssh-client
-      # Node.js with npm for npm-smoke; the lab's runners have none.
+      # Node.js with npm for npm-smoke.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -534,8 +534,7 @@ jobs:
           env -i HOME="$home" PATH=/usr/bin:/bin LOCALIXD_RELEASE_URL="file://$mirror/localixd" LOCALIXD_NO_LOGIN=1 sh "$mirror/install.sh"
           [ "$(env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" --version)" = "$VERSION" ]
           env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" harnesses
-      # Alpine: the executable is static and needs nothing of the system. The lab's runner is a
-      # container beside the host's Docker, which sees none of its folders, so the mirror goes in
+      # Alpine: the executable is static and needs nothing of the system. The mirror goes in
       # through the container's input, not a mount; made readable to everyone there, since the
       # container's person is not root. Each runner tests its own architecture.
       - name: install.sh installs it on Alpine (musl), on the runner's own architecture
@@ -580,21 +579,27 @@ jobs:
       startsWith(github.ref, 'refs/tags/localixd-v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: [self-hosted, docker]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # .github/wrangler alone, wrangler and its lockfile; the release itself is this run's artifact.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/wrangler
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: dist
-      # Node.js with npm: the registry tests (`harness add` of an npm agent) and wrangler need it;
-      # GitHub's images have it, the lab's own runners do not.
+      # Node.js with npm, for wrangler.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           package-manager-cache: false
+      # wrangler and each package under it at the version and the hash of its lockfile, and no
+      # install script: nothing newer of the registry's runs beside the bucket's token.
       - name: Install wrangler without secrets
-        run: npm install --prefix "$RUNNER_TEMP/wrangler" --no-audit --no-fund wrangler@4.161.0
+        run: npm ci --prefix .github/wrangler --ignore-scripts --no-audit --no-fund
       - name: Upload
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -613,7 +618,7 @@ jobs:
             *) echo "could not tell whether localixd $VERSION is released (HTTP $seen)" >&2; exit 1 ;;
           esac
           put() {
-            "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" r2 object put "$R2_BUCKET/$1" --file="$2" \
+            .github/wrangler/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/$1" --file="$2" \
               --content-type="$3" --cache-control="$4" --remote
           }
           kept='public, max-age=31536000, immutable'
@@ -642,7 +647,7 @@ jobs:
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true)) &&
       !github.event.repository.private
-    runs-on: [self-hosted, docker]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       id-token: write # mints OIDC token for release artifact attestations
@@ -675,7 +680,7 @@ jobs:
       startsWith(github.ref, 'refs/tags/localixd-v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: [self-hosted, docker]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # creates the localixd GitHub release and uploads assets

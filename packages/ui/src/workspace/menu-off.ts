@@ -46,11 +46,7 @@ function tell(next: readonly WorkspaceKeyId[]): void {
 export function useMenuOff(acts: KeyActs, able: KeyAble): void {
   const latest = useRef({ acts, able })
   latest.current = { acts, able }
-  const next = offOf(acts, able)
-  const key = next.join()
-  const nextRef = useRef(next)
-  nextRef.current = next
-  useEffect(() => tell(nextRef.current), [key])
+  useEffect(() => tell(offOf(acts, able)))
   useEffect(() => {
     const again = () => tell(offOf(latest.current.acts, latest.current.able))
     document.addEventListener('focusin', again)

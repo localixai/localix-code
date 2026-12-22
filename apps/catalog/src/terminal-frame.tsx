@@ -8,11 +8,10 @@ import { terminalIn } from '@localix-code/fixtures'
 import { TerminalView, terminalShot } from '@localix-code/ui'
 import { createRoot } from 'react-dom/client'
 
+import { sized } from './frame.tsx'
+
 export function drawTerminal(root: HTMLElement, state: string, query: URLSearchParams): void {
-  for (const key of ['width', 'height']) {
-    const value = Number(query.get(key))
-    if (value > 0) document.documentElement.style.setProperty(`--catalog-${key}`, `${value}px`)
-  }
+  sized(query)
   root.className = 'catalog-frame'
   const { shown, entry } = terminalIn(state)
   const id = 'id' in shown.state ? shown.state.id : ''

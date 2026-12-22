@@ -1,7 +1,8 @@
 /**
- * How the session's options read in the composer's row: the model as its harness's mark and its
- * short name (the effort in its tooltip), and the mode as the glyph of the control for how the
- * agent works, whose menu holds it with every other option (`agent-options.tsx`). Pure.
+ * How the session's options read in the composer's row: the model as its harness's mark, its short
+ * name and its effort, and the mode, named in the same chip where it lets the agent act unasked
+ * (`model/model-chip.tsx`), or the glyph of the control that stands in the chip's place for an
+ * agent with no model (`agent-options.tsx`). Pure.
  */
 import type { HarnessRef, HarnessView, OptionView } from '@localix-code/contracts'
 

@@ -16,12 +16,9 @@ declare const LOCALIX_ACCOUNT: string | undefined
 
 const chosen = typeof LOCALIX_ACCOUNT === 'string' ? LOCALIX_ACCOUNT : ''
 
-/** The account a browser signs in to. */
-export const WEB_ACCOUNT: AccountConfig = chosen === 'local' ? LOCAL_STACK : PLATFORM
-
-/** The account the app signs in to (the phone's and the Mac's, by the app's own scheme). */
-export const APP_ACCOUNT: AccountConfig = chosen === 'local' ? LOCAL_STACK : PLATFORM
+/** The account every host signs in to: a browser, and the app by its own scheme. */
+export const ACCOUNT: AccountConfig = chosen === 'local' ? LOCAL_STACK : PLATFORM
 
 /** Where another device opens the computers of the account this build signs in to (Open on Your
  *  Phone…): the browser's and the app's account are one place, so one page. */
-export const OPENS_AT: string = APP_ACCOUNT.page
+export const OPENS_AT: string = ACCOUNT.page

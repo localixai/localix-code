@@ -81,7 +81,7 @@ test("the host's Back goes up a level, then to the chat, leaving no layer behind
   await act(async () =>
     root.render(
       <SlotsProvider value={{ useLayer: host.useLayer }}>
-        <SubagentsProvider all={ALL} items={[]}>
+        <SubagentsProvider session="s1" all={ALL} items={[]}>
           <Shown start="deeper" />
         </SubagentsProvider>
       </SlotsProvider>,

@@ -1,6 +1,6 @@
 /**
  * One path written in the transcript resolved to a file or folder on disk, pure over an injected
- * lookup: the candidates are tried in `parse-link.ts`'s order and the first that exists wins;
+ * lookup: the candidates are tried in `link-candidates.ts`'s order and the first that exists wins;
  * failing that, a bare file name (no folder) is the workspace's one file of that name, if there is
  * exactly one. A text that names nothing here is a miss with a null path, never unanswered.
  */

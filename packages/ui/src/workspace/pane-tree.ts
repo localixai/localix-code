@@ -100,11 +100,13 @@ export function without(tree: PaneTree, key: string): PaneTree | null {
   return branchOf(tree.across, kids, evened(shares))
 }
 
-/** The same tree with each pane named again by `rename`. */
-export const renamedPanes = (tree: PaneTree, rename: (key: string) => string): PaneTree =>
-  isLeaf(tree)
-    ? { leaf: rename(tree.leaf) }
-    : { ...tree, kids: tree.kids.map((kid) => renamedPanes(kid, rename)) }
+/** The same branch with each pane named again by `rename`. */
+export const renamedPanes = (branch: PaneBranch, rename: (key: string) => string): PaneBranch => ({
+  ...branch,
+  kids: branch.kids.map((kid) =>
+    isLeaf(kid) ? { leaf: rename(kid.leaf) } : renamedPanes(kid, rename),
+  ),
+})
 
 /**
  * How many panes a tree lays along one way: a pane is one; a branch of that way its children's
@@ -117,10 +119,10 @@ export function span(tree: PaneTree, across: boolean): number {
 }
 
 /** Every branch's shares made even by what its children hold: a pane beside a pair takes a third. */
-export function equalized(tree: PaneTree): PaneTree {
-  if (isLeaf(tree)) return tree
-  const spans = tree.kids.map((kid) => span(kid, tree.across))
-  return { ...tree, kids: tree.kids.map(equalized), shares: evened(spans) }
+export function equalized(branch: PaneBranch): PaneBranch {
+  const spans = branch.kids.map((kid) => span(kid, branch.across))
+  const kids = branch.kids.map((kid) => (isLeaf(kid) ? kid : equalized(kid)))
+  return { ...branch, kids, shares: evened(spans) }
 }
 
 /** The branch at `path` (each child's place down from the root), or none. */
@@ -132,13 +134,18 @@ export function branchAt(tree: PaneTree, path: readonly number[]): PaneBranch | 
   return kid === undefined ? null : branchAt(kid, rest)
 }
 
-/** The tree with the branch at `path` changed by `how`. */
-function atPath(tree: PaneTree, path: readonly number[], how: (b: PaneBranch) => PaneBranch) {
-  if (isLeaf(tree)) return tree
+/** `branch` with the branch at `path` under it changed by `how`. */
+function atPath(
+  branch: PaneBranch,
+  path: readonly number[],
+  how: (b: PaneBranch) => PaneBranch,
+): PaneBranch {
   const [first, ...rest] = path
-  if (first === undefined) return how(tree)
-  const kids = tree.kids.map((kid, at): PaneTree => (at === first ? atPath(kid, rest, how) : kid))
-  return { ...tree, kids }
+  if (first === undefined) return how(branch)
+  const kids = branch.kids.map((kid, at) =>
+    at === first && !isLeaf(kid) ? atPath(kid, rest, how) : kid,
+  )
+  return { ...branch, kids }
 }
 
 /**
@@ -146,11 +153,11 @@ function atPath(tree: PaneTree, path: readonly number[], how: (b: PaneBranch) =>
  * `share` of the branch: the two beside it give and take, each keeping its least.
  */
 export function resized(
-  tree: PaneTree,
+  tree: PaneBranch,
   path: readonly number[],
   at: number,
   share: number,
-): PaneTree {
+): PaneBranch {
   return atPath(tree, path, (branch) => {
     const before = total(branch.shares.slice(0, at - 1))
     const pair = (branch.shares[at - 1] ?? 0) + (branch.shares[at] ?? 0)
@@ -164,8 +171,8 @@ export function resized(
 }
 
 /** The branch at `path` made even by what its children hold (a divider's Home, its double click). */
-export const equalizedAt = (tree: PaneTree, path: readonly number[]): PaneTree =>
-  atPath(tree, path, (branch) => equalized(branch) as PaneBranch)
+export const equalizedAt = (tree: PaneBranch, path: readonly number[]): PaneBranch =>
+  atPath(tree, path, equalized)
 
 /** Each child's place down from the root to pane `key`, or none. */
 export function pathTo(tree: PaneTree, key: string): readonly number[] | null {

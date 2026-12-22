@@ -2,7 +2,6 @@
  * The Event Center's list as a person reads it under the bell: a chat that asks, a program that
  * needs them or failed, a device that wants to join, localixd out of reach, an update failing or
  * at work; each in its section, what wants the person first, and each leading to what it is about.
- * And the status bar's work item: the shown project's chats and terminals at work or waiting.
  */
 import { expect, test } from 'bun:test'
 
@@ -11,7 +10,7 @@ import type { SessionRow, TerminalEntry } from '@localix-code/contracts'
 
 import type { AppUpdate, AppUpdateState } from '../src/home/app-updates.ts'
 import { NOTHING_TOLD } from '../src/home/keeper.ts'
-import { bellSign, eventsOf, LOOKS, workOf, workWords } from '../src/workspace/events.ts'
+import { bellSign, eventsOf, LOOKS } from '../src/workspace/events.ts'
 
 const id = (raw: string) => {
   const made = sessionId(raw)
@@ -100,28 +99,6 @@ test('localixd out of reach waits for the person; while it starts, nothing does'
     { to: 'daemon' },
   ])
   expect(eventsOf({ ...quiet, phase: 'starting' })).toEqual([])
-})
-
-test('the work item counts the shown project alone, waiting first', () => {
-  const sessions = [chat('a', 'running'), chat('b', 'running'), chat('c', 'waiting', '/w/other')]
-  const terminals = [terminal('t1', 'working'), terminal('t2', 'blocked', '/w/other')]
-  const item = workOf(sessions, terminals, '/w/shop')
-  expect(item).toEqual({ waiting: 0, working: 3, first: { to: 'chat', id: id('a') } })
-  if (item === null) return
-  expect(workWords(item)).toEqual({
-    words: '3 working',
-    said: '3 sessions are at work: show the first',
-  })
-  const waits = workOf([...sessions, chat('d', 'waiting')], terminals, '/w/shop')
-  expect(waits?.first).toEqual({ to: 'chat', id: id('d') })
-  if (waits === null) return
-  expect(workWords(waits).words).toBe('1 waiting')
-  expect(workWords(waits).said).toBe('1 session waits for you: show the first')
-})
-
-test('nothing at work in the project: no work item', () => {
-  expect(workOf([chat('a', 'idle')], [terminal('t1', 'done')], '/w/shop')).toBeNull()
-  expect(workOf([chat('a', 'running', '/w/shopping')], null, '/w/shop')).toBeNull()
 })
 
 const ended = (raw: string, code: number) => ({

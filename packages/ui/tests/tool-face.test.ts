@@ -93,6 +93,20 @@ test('a running command shows its last printed line', () => {
   expect(liveLine(tool('n'))).toBeNull()
 })
 
+const printed = (output: string) =>
+  liveLine(
+    tool('r', {
+      body: [{ kind: 'terminal', terminal: 't', command: 'x', cwd: null, output, exit: null }],
+    }),
+  )
+
+test('the last printed line is found past blank lines, carriage returns and escapes', () => {
+  expect(printed('one\r\n\u001b[1mtwo\u001b[0m  \r\n\r\n \u001b[0m\u001b[?25h\n')).toBe('two')
+  expect(printed('10%\r20%\r30%')).toBe('30%')
+  expect(printed('only')).toBe('only')
+  expect(printed('\n\u001b[2K\r\n')).toBeNull()
+})
+
 test('a chain counts what ended, what failed and what waits', () => {
   const chain = steps(
     tool('a'),
@@ -164,6 +178,44 @@ test('window browser calls summarize action titles and subjects cleanly for remo
   })
   expect(toolSubject(shotBrowser, '/w')).toBe('browser')
   expect(toolTitle(shotBrowser, 'browser')).toBe('Screenshot')
+})
+
+/** The title and the subject of an agent's `open` with `input`. */
+const said = (input: Record<string, unknown>) => {
+  const call = tool('w', {
+    title: 'mcp__window__window',
+    tool: 'other',
+    input: JSON.stringify({ action: 'open', ...input }),
+  })
+  const subject = toolSubject(call, '/w')
+  return [toolTitle(call, subject), subject]
+}
+
+test('an open is named by the kind it opens: as the call says, else by what it gives', () => {
+  const command = 'bun run dev'
+  const terminal = ['Open terminal', command]
+  expect(said({ kind: 'terminal', path: 'README.md', command })).toEqual(terminal)
+  expect(said({ kind: 'terminal', url: 'https://example.dev/', command })).toEqual(terminal)
+  expect(said({ command })).toEqual(terminal)
+  expect(said({ kind: 'terminal', path: 'README.md' })).toEqual(['Open terminal', 'terminal'])
+  expect(said({ kind: 'file', url: 'https://example.dev/', path: 'a.ts' })).toEqual([
+    'Open file',
+    'a.ts',
+  ])
+  expect(said({ path: 'a.ts', command })).toEqual(['Open file', 'a.ts'])
+  expect(said({ url: 'https://example.dev/', path: 'a.ts' })).toEqual([
+    'Open in browser',
+    'https://example.dev/',
+  ])
+})
+
+test("another tool's action is its own: its subject is read as any input's", () => {
+  const call = tool('x', {
+    title: 'mcp__shell__exec',
+    tool: 'other',
+    input: JSON.stringify({ action: 'list', command: 'rm -rf build' }),
+  })
+  expect(toolSubject(call, '/w')).toBe('rm -rf build')
 })
 
 test('toolFilePath and toolPlaces parse file paths across camelCase, snake_case, PascalCase, and truncated inputs', () => {

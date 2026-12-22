@@ -9,6 +9,7 @@ import type { GivenFile } from '@localix-code/contracts'
 import type { ProbeAct } from '@localix-code/hands'
 import { placed } from '@localix-code/hands'
 
+import { field } from './field.ts'
 import type { Held } from './held-tabs.ts'
 import type { ProbeLink } from './probe-link.ts'
 
@@ -54,14 +55,6 @@ function takeFiles(
   this.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
-const chooserNode = (params: unknown): number | null =>
-  typeof params === 'object' &&
-  params !== null &&
-  'backendNodeId' in params &&
-  typeof params.backendNodeId === 'number'
-    ? params.backendNodeId
-    : null
-
 /** What an upload is done with: the tab, its probe, and how the control is pressed. */
 export interface UploadIn {
   readonly tab: number
@@ -80,7 +73,7 @@ export async function upload(
   const { frame, ref, epoch } = placed(act)
   const give = async (drop: boolean): Promise<boolean> => {
     const said = await link.call(tab, 'give', { op: act.op, ref, epoch, files, drop }, frame)
-    return typeof said === 'object' && said !== null && 'given' in said && said.given === true
+    return field(said, 'given') === true
   }
   if (await give(false)) return
   const { send } = hold
@@ -88,8 +81,8 @@ export async function upload(
   try {
     const opened = hold.next('Page.fileChooserOpened', CHOOSER_MS)
     await press()
-    const node = chooserNode(await opened)
-    if (node !== null) {
+    const node = field(await opened, 'backendNodeId')
+    if (typeof node === 'number') {
       const { object } = await send('DOM.resolveNode', { backendNodeId: node })
       if (object.objectId === undefined) throw new Error('the page took its file field away')
       await send('Runtime.callFunctionOn', {

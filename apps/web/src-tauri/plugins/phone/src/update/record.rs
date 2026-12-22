@@ -7,6 +7,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::local::servers::write_whole;
+
 /// What is kept between runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
@@ -43,9 +45,8 @@ impl Record {
     /// Writes it whole into `dir`.
     pub fn write(&self, dir: &Path) -> io::Result<()> {
         fs::create_dir_all(dir)?;
-        let aside = dir.join("state.json.part");
-        fs::write(&aside, serde_json::to_vec(self).map_err(io::Error::other)?)?;
-        fs::rename(aside, dir.join("state.json"))
+        let text = serde_json::to_vec(self).map_err(io::Error::other)?;
+        write_whole(&dir.join("state.json"), &text, false)
     }
 }
 

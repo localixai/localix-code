@@ -12,7 +12,7 @@ import type { TerminalEntry, TerminalState } from '@localix-code/contracts'
 
 import { HoldRow } from '../controls/hold-row.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { endedText } from './terminal-view.tsx'
+import { endedText } from './terminal-chrome.tsx'
 import { lastName, terminalName } from './terminal-name.ts'
 
 /** What a state says of the terminal, where it says something. */

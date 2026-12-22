@@ -17,7 +17,7 @@ import { initialOptions, syncDraftModel } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
 import { closeLocal, evictOverflow, freshView, touchOpen } from './open.ts'
-import { commandsOf, optionsOf } from './options.ts'
+import { chosenOf, commandsOf, optionsOf } from './options.ts'
 import { onPrompt } from './prompts.ts'
 import { noteModel } from './prefs.ts'
 import { harnessOf } from './session-meta.ts'
@@ -25,7 +25,7 @@ import { wantsSignIn } from './sign-in.ts'
 import type { Tag } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
-import { call, effect, emit, liveOf, mcpServers, post, servesTools } from './tx.ts'
+import { call, effect, emit, liveOf, mcpServers, nextSeq, post, servesTools } from './tx.ts'
 import { list, obj, sessionOf } from './wire.ts'
 import { remember } from './views.ts'
 
@@ -75,8 +75,7 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
   const harness = intent.harness ?? tx.state.view.draft.harness
   // A model picked for it starts with that model and any remembered mode for its harness.
   const configOptions = newOptions(tx, harness, intent.model)
-  const served = `new-${tx.state.seq}`
-  tx.state = { ...tx.state, seq: tx.state.seq + 1 }
+  const served = `new-${nextSeq(tx)}`
   const params: NewSessionRequest = {
     cwd,
     mcpServers: mcpServers(tx, served),
@@ -95,10 +94,7 @@ function initialChosenMode(
   const mode = options.find((option) => option.category === 'mode')
   if (!mode || typeof mode.value !== 'string') return null
   const remembered = tx.state.view.settings.recentModes[harness ?? 'default']
-  const picked = Object.hasOwn(tx.state.draft.chosen, mode.id)
-    ? tx.state.draft.chosen[mode.id]
-    : undefined
-  return mode.value === remembered || mode.value === picked
+  return mode.value === remembered || mode.value === chosenOf(tx, mode.id)
     ? { option: mode.id, value: mode.value }
     : null
 }
@@ -187,7 +183,7 @@ export function onTerminalCancel(tx: Tx, session: SessionId, terminal: string): 
 }
 
 /** What a refused request about a session was, for the person. */
-const WHAT: Readonly<Record<string, string>> = {
+const WHAT = {
   delete: 'The session was not deleted',
   rename: 'The session was not renamed',
   cancelTool: 'The tool call was not stopped',
@@ -195,6 +191,11 @@ const WHAT: Readonly<Record<string, string>> = {
   new: 'The session was not started',
 }
 
-export function onSessionCallFailed(tx: Tx, what: string, id: SessionId | null, error: CallError) {
-  refused(tx, WHAT[what] ?? what, id, error)
+export function onSessionCallFailed(
+  tx: Tx,
+  what: keyof typeof WHAT,
+  id: SessionId | null,
+  error: CallError,
+) {
+  refused(tx, WHAT[what], id, error)
 }

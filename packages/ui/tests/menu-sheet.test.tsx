@@ -100,12 +100,49 @@ test('a menu sheet drawer shows its compact title header and closes via its Clos
   host.remove()
 })
 
-test('a picker keeps its title on a touch sheet, a sheet of actions is its rows alone, both elevated', () => {
+test('under a finger a menu is a sheet of its rows alone, named for a screen reader', async () => {
+  const was = { matchMedia: globalThis.matchMedia, CustomEvent: globalThis.CustomEvent }
+  Object.assign(globalThis, {
+    matchMedia: (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+    CustomEvent: page.CustomEvent,
+  })
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => {
+    root.render(
+      <Menu
+        label="Page"
+        entries={[{ id: 'find', label: 'Find in Page' }]}
+        pick={() => undefined}
+        trigger={(props) => (
+          <button {...props} type="button">
+            More
+          </button>
+        )}
+      />,
+    )
+  })
+  await act(async () => host.querySelector('button')?.click())
+  const sheet = document.querySelector('[role="dialog"]')
+  expect(sheet?.querySelector('[role="menu"]')?.textContent).toBe('Find in Page')
+  expect(sheet?.querySelector('.lx-sheet-head')).toBeNull()
+  // The sheet tells its layers as it goes, by events of the page it is in.
+  await act(async () => root.unmount())
+  Object.assign(globalThis, was)
+  host.remove()
+})
+
+test('a touch sheet is elevated, with solid fallbacks where glass is not wanted', () => {
   const srcDir = join(import.meta.dir, '..', 'src')
-  const menuTsx = readFileSync(join(srcDir, 'controls', 'menu.tsx'), 'utf8')
   const phoneCss = readFileSync(join(srcDir, 'styles', 'phone.css'), 'utf8')
   const controlsCss = readFileSync(join(srcDir, 'styles', 'controls.css'), 'utf8')
-  expect(menuTsx).toContain("{...(role === 'menu' ? {} : { head: {} })}")
   expect(phoneCss).not.toContain('.lx-list-lead:has(> .lx-icon)')
   expect(phoneCss).toContain('.lx-list-entry[data-selected]::after')
   expect(controlsCss).toContain('backdrop-filter: blur(')

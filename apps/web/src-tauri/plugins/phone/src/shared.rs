@@ -40,15 +40,7 @@ pub struct Missed {
 #[cfg(target_os = "android")]
 #[tauri::command]
 pub(crate) async fn shared(app: tauri::AppHandle<tauri::Wry>) -> Result<Vec<Shared>, String> {
-    use tauri::Manager as _;
-    tauri::async_runtime::spawn_blocking(move || {
-        app.try_state::<crate::local::bridge::Bridge<tauri::Wry>>()
-            .ok_or_else(|| "the phone plugin is not ready yet".to_owned())?
-            .take_shared()
-            .map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    crate::local::bridge::run(app, |bridge| bridge.take_shared()).await
 }
 
 #[cfg(test)]

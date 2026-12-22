@@ -21,13 +21,13 @@ import type { WindowPlace } from '../src/host/kept-place.ts'
 import { keptPlace } from '../src/host/kept-place.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import type { Later } from './sign-in-later.tsx'
-import { Awaited, usePutOff } from './sign-in-later.tsx'
+import { Awaited, usePutOff, windowNotMade } from './sign-in-later.tsx'
 import { firstFrame, signedIn } from '../src/window/first-frame.ts'
 import { GateStep } from '../src/window/gate-step.tsx'
 import { JoinStep } from '../src/window/join-step.tsx'
 
-/** The window made, or why it could not be. */
-type Made = { readonly window: ReactNode } | { readonly failed: string }
+/** The window made, or that it could not be (why is in the page's log). */
+type Made = { readonly window: ReactNode } | { readonly failed: true }
 
 /** The ways in, as the gate says them, or as the account offers them while it is asked. */
 const waysOf = (view: GateView, account: PageAccount): GateView =>
@@ -65,7 +65,8 @@ function useMade(
         if (startedFor.current === key) setMade({ window })
       },
       (error: unknown) => {
-        if (startedFor.current === key) setMade({ failed: String(error) })
+        windowNotMade(error)
+        if (startedFor.current === key) setMade({ failed: true })
       },
     )
   }, [key, early, open, opened])
@@ -131,7 +132,7 @@ export function SignInFirst(props: {
   )
 }
 
-/** The host's window could not be made: why, with Try Again and Sign Out. */
+/** The host's window could not be made: said, with Try Again and Sign Out. */
 function WindowFailed({ account }: { readonly account: PageAccount }) {
   return (
     <div className="lx-ground lx-viewport">

@@ -10,15 +10,9 @@ import { useCallback, useRef, useState } from 'react'
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { BUSY } from '../lib/session-facts.ts'
 import { clock } from '../lib/time.ts'
 import { turnMetrics } from '@localix-code/view'
-
-/** The turn states after which the footer stands: a turn that has ended. */
-const ENDED: { readonly [S in TurnState]: boolean } = {
-  idle: true,
-  running: false,
-  waiting: false,
-}
 
 function Metrics({ tokens }: { readonly tokens: TokenUsage }) {
   const [open, setOpen] = useState(false)
@@ -63,7 +57,7 @@ export interface TurnFooterProps {
 }
 
 export function TurnFooter({ state, since, icon, name, tokens, said }: TurnFooterProps) {
-  if (!ENDED[state] || !said || (since === null && !tokens)) return null
+  if (BUSY[state] || !said || (since === null && !tokens)) return null
   return (
     <footer className="lx-turn-footer" aria-label="Last turn">
       <HarnessIcon svg={icon} name={name} size={12} />

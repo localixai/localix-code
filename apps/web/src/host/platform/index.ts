@@ -44,7 +44,7 @@ export function startPlatform(platform: Platform): {
   backKey?.()
   if (ground !== null) followGround(ground, true)
   if (look !== null) followGround(look)
-  resume?.()
+  resume()
   platform.menuBar?.(keeper)
   if (platform.anywhereKey !== null) takeAnywhereKeys(platform.anywhereKey)
   platform.followTitle?.()

@@ -1,13 +1,12 @@
 /**
- * The home's small readers: how a span, a size, a log line, the daemon's facts, the agents and
- * the chat rules read on their rows. Each word on a row comes from one of these.
+ * The home's small readers: how a span, a size, a log line and the daemon's facts read on their
+ * rows. Each word on a row comes from one of these.
  */
 import { expect, test } from 'bun:test'
 
 import type { LogLineView, MachineView } from '@localix-code/contracts'
 
 import { clockOf, fieldsText } from '../src/home/log-lines.ts'
-import { agentsSaid } from '../src/home/daemon-panel.tsx'
 import { factsOf, sizeOf, spanOf } from '../src/home/machine-section.tsx'
 
 const machine: MachineView = {
@@ -40,8 +39,8 @@ test('a log line shows its clock time and its fields after the event', () => {
     event: 'socket.listening',
     fields: { path: '/tmp/s', mode: '600' },
   }
-  expect(clockOf(line.at)).toBe('10:01:02')
-  expect(clockOf(null)).toBe('')
+  expect(clockOf(line.at, 'UTC')).toBe('10:01:02')
+  expect(clockOf(null, 'UTC')).toBe('')
   expect(fieldsText(line)).toBe('path=/tmp/s mode=600')
 })
 
@@ -62,10 +61,4 @@ test('the facts say nothing of remote access: the switch over them says it, from
       Object.fromEntries(factsOf({ ...machine, link: { state, url: 'https://r.example' } })),
     ).not.toHaveProperty('Remote')
   expect(Object.fromEntries(factsOf(machine))).not.toHaveProperty('Remote')
-})
-
-test('the agents read as two names and how many more', () => {
-  expect(agentsSaid([])).toBe('None')
-  expect(agentsSaid(['Claude Code'])).toBe('Claude Code')
-  expect(agentsSaid(['Claude Code', 'Codex', 'Gemini', 'Qwen'])).toBe('Claude Code, Codex +2')
 })

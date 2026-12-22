@@ -4,24 +4,28 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import { relayEntry } from '../src/host/machine-list.ts'
 import { keyOf, listMachines, machineKey } from '../src/host/phone/machines.ts'
 
 const sources = {
   phone: [{ id: 'ca0a0c', name: 'This phone', status: 'Running' }],
   account: [
-    {
-      device: 'a'.repeat(32),
-      name: 'Studio',
-      hostname: 'studio.local',
-      platform: 'macos' as const,
-      version: '0.11.0',
-      admission: 'account' as const,
-      remote: true,
-      online: true,
-      seen: 1,
-      noise: 'n'.repeat(43),
-      since: 1,
-    },
+    relayEntry(
+      {
+        device: 'a'.repeat(32),
+        name: 'Studio',
+        hostname: 'studio.local',
+        platform: 'macos',
+        version: '0.11.0',
+        admission: 'account',
+        remote: true,
+        online: true,
+        seen: 1,
+        noise: 'n'.repeat(43),
+        since: 1,
+      },
+      { joining: null, tooOld: false },
+    ),
   ],
 }
 

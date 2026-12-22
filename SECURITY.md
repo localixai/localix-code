@@ -42,8 +42,9 @@ S21). From [`apps/vscode/extension/README.md`](apps/vscode/extension/README.md),
   logged; only the text of an issue or pull request you attach reaches an agent.
 - **Your files.** It reads what you attach or what you add as context (the selection, a file,
   problems, a terminal's last command, a repository's changes), when you send. Attachments are
-  limited to 5 MB each. A code block goes to the cursor, a new file or the terminal, typed and
-  never run.
+  limited to 5 MB each. A code block goes to the cursor, a new file or the terminal, where one line
+  is typed and never run; a block of several lines, which a shell would run as they come, is shown
+  to you first and goes in only when you press Run.
 - **A shell.** One command runs through your login shell, once a run, to find `node`, `npm` and
   `npx`: `$SHELL -lc 'printf %s "$PATH"'`.
 - **Telemetry and accounts.** It has none.

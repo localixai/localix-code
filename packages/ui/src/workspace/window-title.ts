@@ -7,6 +7,7 @@
 import type { SessionRow } from '@localix-code/contracts'
 
 import { inFolders } from '../lib/paths.ts'
+import { sessionTitle } from '../lib/session-facts.ts'
 import type { PageStore } from '../page/store.ts'
 import { chatOf } from './route.ts'
 
@@ -26,7 +27,7 @@ export function chatName(state: TitleState, folder: string): string {
   if (state.chosen === null) return 'New Session'
   const mine = state.sessions.filter((row) => inFolders(row.cwd, [folder]))
   const chat = mine.find((row) => row.id === state.chosen)
-  return chat ? chat.title.trim() || 'Untitled session' : 'New Session'
+  return chat ? sessionTitle(chat) : 'New Session'
 }
 
 /** The title for a project `folder` (none: the machine's name alone). */

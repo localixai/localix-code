@@ -40,6 +40,53 @@ test('a divider stands on each line, with the shares of the two beside it', () =
   ])
 })
 
+test('a divider knows the shares about it and the least its two sides keep', () => {
+  // X | (B over C | D) | Z
+  const pair: PaneBranch = {
+    across: true,
+    kids: [{ leaf: 'c' }, { leaf: 'd' }],
+    shares: [0.5, 0.5],
+  }
+  const over: PaneBranch = { across: false, kids: [{ leaf: 'b' }, pair], shares: [0.5, 0.5] }
+  const row: PaneBranch = {
+    across: true,
+    kids: [{ leaf: 'x' }, over, { leaf: 'z' }],
+    shares: [0.25, 0.5, 0.25],
+  }
+  const dividers = dividersOf(row, { x: 10, y: 0, w: 402, h: 201 })
+  expect(dividers.map((each) => [each.path, each.at])).toEqual([
+    [[], 1],
+    [[1], 1],
+    [[1, 1], 1],
+    [[], 2],
+  ])
+  expect(dividers[0]).toEqual({
+    path: [],
+    at: 1,
+    across: true,
+    line: { x: 110, y: 0, w: 1, h: 201 },
+    free: 400,
+    before: 0,
+    first: 0.25,
+    pair: 0.75,
+    leastFirst: 190,
+    // Two panes side by side in it, and the line between them.
+    leastSecond: 381,
+  })
+  expect(dividers[3]).toEqual({
+    path: [],
+    at: 2,
+    across: true,
+    line: { x: 311, y: 0, w: 1, h: 201 },
+    free: 400,
+    before: 0.25,
+    first: 0.5,
+    pair: 0.75,
+    leastFirst: 381,
+    leastSecond: 190,
+  })
+})
+
 const one: Doc = { kind: 'terminal', id: 'one' }
 const two: Doc = { kind: 'file', path: 'two.ts' }
 

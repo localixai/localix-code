@@ -5,10 +5,10 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { PageClient } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 
 import { Machines } from '../src/host/machines.ts'
+import type { MachineClient } from '../src/host/relay-host.ts'
 
 const scope = (account: string): Scope => [
   'https://issuer.test',
@@ -27,7 +27,7 @@ function fakeHost() {
       closed += 1
       return Promise.resolve()
     },
-  } as unknown as PageClient
+  } as unknown as MachineClient
   return { host, heard, closed: () => closed }
 }
 

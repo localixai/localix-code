@@ -1,8 +1,9 @@
 /**
  * A page's intents, each by its entry in a registry typed over the intent union. The ones the
  * host serves itself (`ready`, which it passes as `view.opened`; mentions, links, attaching and
- * picking context; opening or revealing a file; a code block's actions; the editor's own pickers; copying; popping a
- * session out; the daemon's actions but retry) reach the core only to be logged.
+ * picking context; opening or revealing a file; a code block's actions; the editor's own pickers;
+ * copying; the new chat in a tab of its own; the daemon's actions but retry) reach the core only
+ * to be logged.
  */
 import {
   closeTerminal,
@@ -48,7 +49,6 @@ import {
   onQueueResume,
 } from './prompts.ts'
 import { onQueueMerge } from './queue-merge.ts'
-import { askEverySignIn } from './sign-in.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
@@ -83,7 +83,6 @@ const INTENTS: Intents = {
   'session.open': (tx, _view, intent) => openSession(tx, intent.id, null),
   'session.delete': (tx, _view, intent) => onDelete(tx, intent.id),
   'session.rename': (tx, _view, intent) => onRename(tx, intent.id, intent.title),
-  'session.pop': hosts,
   'chat.pop': hosts,
   prompt: (tx, _view, intent) => onPrompt(tx, intent),
   cancel: (tx, _view, intent) => onCancel(tx, intent.session),
@@ -113,11 +112,9 @@ const INTENTS: Intents = {
   'file.reveal': hosts,
   'ref.show': hosts,
   'image.open': hosts,
-  'text.show': hosts,
   'history.older': (tx, _view, intent) => requestOlder(tx, intent.session),
   'usage.refresh': (tx) => onUsageRefresh(tx),
   'agents.catalog': (tx) => onCatalog(tx),
-  'agents.status': (tx) => askEverySignIn(tx),
   'agent.add': (tx, _view, intent) => onAgentAdd(tx, intent.id, intent.force),
   'agent.define': (tx, _view, intent) => onAgentDefine(tx, intent.id, intent.name, intent.argv),
   'agent.remove': (tx, _view, intent) => onAgentRemove(tx, intent.id),

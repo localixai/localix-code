@@ -134,10 +134,7 @@ function useFailureAlert(inputs: AlertInputs): Alert | null {
     action: again
       ? {
           label: 'Retry',
-          run: () => {
-            const key = newPromptKey()
-            if (key) host.post({ type: 'prompt.retry', session: chat.id, key })
-          },
+          run: () => host.post({ type: 'prompt.retry', session: chat.id, key: newPromptKey() }),
         }
       : null,
     hide: null,

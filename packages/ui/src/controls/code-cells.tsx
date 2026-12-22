@@ -12,13 +12,12 @@ export function CodeCells(props: {
   readonly set: (value: string) => void
   readonly label: string
   readonly inputRef?: RefObject<HTMLInputElement | null>
-  readonly disabled?: boolean
 }) {
   const { length, value } = props
   const cells = Array.from({ length }, (_, at) => value[at] ?? '')
   const half = length % 2 === 0 ? length / 2 : -1
   return (
-    <span className="lx-code-cells" data-disabled={props.disabled === true}>
+    <span className="lx-code-cells">
       <input
         ref={props.inputRef}
         className="lx-code-field"
@@ -28,7 +27,6 @@ export function CodeCells(props: {
         pattern="[0-9]*"
         spellCheck={false}
         maxLength={length}
-        disabled={props.disabled}
         value={value}
         onChange={(event) => props.set(event.target.value.replace(/\D/g, '').slice(0, length))}
       />

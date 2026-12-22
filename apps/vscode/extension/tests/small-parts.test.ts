@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { HarnessId } from '@localix-code/contracts'
+import { NOTHING_HELD } from '@localix-code/core'
 
 import { attachAs, MAX_IMAGE_BYTES } from '../src/attach/attachment.ts'
 import { selectionLines } from '../src/commands/selection.ts'
@@ -25,21 +26,19 @@ const quiet = {
 
 describe('statusText', () => {
   test('waiting questions come first and turn the item to a warning', () => {
-    const view = statusText({
-      phase: 'ready',
-      running: 2,
-      waiting: 1,
-      background: 0,
-      limit: {
-        harness: 'claude' as HarnessId,
-        state: 'ok',
-        label: '5h',
-        percent: 41.6,
-        resetsAt: null,
-      },
-      plans: [],
-      settled: false,
-    })
+    const limit = {
+      harness: 'claude' as HarnessId,
+      state: 'ok',
+      label: '5h',
+      percent: 41.6,
+      resetsAt: null,
+    } as const
+    const view = statusText(
+      { phase: 'ready', ...quiet, running: 2, waiting: 1, limit },
+      NOTHING_HELD,
+    )
+    const near = { ...limit, percent: 95 }
+    expect(statusText({ phase: 'ready', ...quiet, limit: near }, NOTHING_HELD).tone).toBe('error')
     // Compact: the state's icon, the counts and the limit's figure; the words are the tooltip's.
     expect(view.text).toBe('$(comment-discussion) $(bell-dot) 1 $(sync~spin) 2 42%')
     expect(view.tone).toBe('warning')
@@ -54,24 +53,24 @@ describe('statusText', () => {
     expect(view.text).toBe('$(comment-discussion) $(check) 2')
     expect(view.tone).toBe('normal')
     expect(view.summary).toContain('2 agents finished')
-    expect(statusText({ phase: 'ready', ...quiet }, { asks: 0, finished: 0 }).text).toBe(
+    expect(statusText({ phase: 'ready', ...quiet }, NOTHING_HELD).text).toBe(
       '$(comment-discussion)',
     )
   })
 
   // localixd not published for this system is a fact, not a fault: the item stays plain.
   test('a system localixd does not run on yet is plain, not a warning', () => {
-    expect(statusText({ phase: 'missing', ...quiet, settled: true })).toMatchObject({
+    expect(statusText({ phase: 'missing', ...quiet, settled: true }, NOTHING_HELD)).toMatchObject({
       text: '$(info)',
       summary: '**localixd does not run on this system yet**',
       tone: 'normal',
     })
-    expect(statusText({ phase: 'missing', ...quiet }).tone).toBe('warning')
+    expect(statusText({ phase: 'missing', ...quiet }, NOTHING_HELD).tone).toBe('warning')
   })
 
   test('a failed daemon is an error; a quiet one is plain', () => {
-    expect(statusText({ phase: 'failed', ...quiet }).tone).toBe('error')
-    expect(statusText({ phase: 'ready', ...quiet })).toMatchObject({
+    expect(statusText({ phase: 'failed', ...quiet }, NOTHING_HELD).tone).toBe('error')
+    expect(statusText({ phase: 'ready', ...quiet }, NOTHING_HELD)).toMatchObject({
       text: '$(comment-discussion)',
       tone: 'normal',
     })
@@ -130,6 +129,7 @@ describe('attachAs', () => {
     expect(attachAs('/a/Shot.PNG', 10)).toEqual({ as: 'image', mime: 'image/png' })
     expect(attachAs('/a/shot.png', MAX_IMAGE_BYTES + 1)).toEqual({ as: 'file' })
     expect(attachAs('/a/notes.md', 10)).toEqual({ as: 'file' })
+    expect(attachAs('/a/.png', 10)).toEqual({ as: 'file' })
   })
 })
 

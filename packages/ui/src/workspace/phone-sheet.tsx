@@ -27,7 +27,7 @@ import { PageHead } from '../web/page-head.tsx'
 import { PaneBody } from './pane-body.tsx'
 import type { DiffSteps, PhonePage } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { useTabNames } from './tab-names.ts'
 
 /** The pane a document in the sheet is drawn in, apart from the centre's own. */
@@ -85,7 +85,7 @@ function noClose(): void {}
 
 export function PhoneSheet(props: PhoneSheetProps) {
   const { page, store, readers, changed } = props
-  const programs = useTabNames(usePageSnapshot(store).view.terminals.list)
+  const programs = useTabNames(usePageSelector(store, ({ view }) => view.terminals.list))
   // The last document stays in the sheet while it slides away.
   const last = useRef<PhonePage | null>(null)
   if (page !== null) last.current = page

@@ -3,13 +3,16 @@
  * with a new version, when the window comes to the front (at most every six hours, the time kept
  * across windows), and when it speaks an older protocol. Ours is replaced by the signed download,
  * npm's is updated through npm, any other is left alone; the daemon restarts when no turn runs.
+ * One that speaks an older protocol is never updated to a version older than this extension needs.
  */
 import { realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 
+import { DAEMON_VERSION } from '@localix-ai/localixd-sdk'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
+import { describeError } from '@localix-code/runtime'
 import type { NativeCenter } from '../../notify/center.ts'
 import type { Found } from '../find-binary.ts'
 import type { DaemonInstaller } from './installer.ts'
@@ -19,7 +22,7 @@ import { updateThroughNpm } from './npm-route.ts'
 import { latestRelease } from './download.ts'
 import { isNewer } from './release.ts'
 import { RestartGate } from './restart-gate.ts'
-import { checkDue } from './update-policy.ts'
+import { checkDue, installTarget } from './update-policy.ts'
 
 export interface UpdateDeps {
   readonly log: Log
@@ -40,9 +43,6 @@ const LAST_CHECK = 'localix.lastDaemonCheck'
 /** Where an update's progress shows: a notification for one the person asked for, else the status bar. */
 const where = (asked: boolean): vscode.ProgressLocation =>
   asked ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window
-
-const describe = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 /** The found daemon's path and how it was installed; null when none is found. */
 export async function foundKind(
@@ -99,7 +99,7 @@ export class DaemonUpdates {
     this.updating = true
     void this.throughNpm(path, null)
       .catch((error: unknown) =>
-        this.deps.log.warn(`updating localixd through npm: ${describe(error)}`),
+        this.deps.log.warn(`updating localixd through npm: ${describeError(error)}`),
       )
       .finally(() => {
         this.updating = false
@@ -115,7 +115,7 @@ export class DaemonUpdates {
     this.updating = true
     void this.update(current)
       .catch((error: unknown) =>
-        this.deps.log.warn(`checking for a localixd update: ${describe(error)}`),
+        this.deps.log.warn(`checking for a localixd update: ${describeError(error)}`),
       )
       .finally(() => {
         this.updating = false
@@ -166,7 +166,7 @@ export class DaemonUpdates {
   }
 
   private async throughNpm(path: string, wanted: string | null, asked = true): Promise<void> {
-    const version = wanted ?? (await latestRelease()) ?? 'latest'
+    const version = wanted ?? installTarget(await latestRelease().catch(() => null), DAEMON_VERSION)
     const result = await this.deps.center.work(
       {
         kind: 'progress',

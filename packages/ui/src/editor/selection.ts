@@ -8,7 +8,6 @@ import { useSyncExternalStore } from 'react'
 
 const chosen = new Map<string, Lines>()
 const listeners = new Set<() => void>()
-let version = 0
 
 /** The selection now in the editor of `path`: its lines, or null for a caret alone. */
 export function selected(path: string, lines: Lines | null): void {
@@ -18,7 +17,6 @@ export function selected(path: string, lines: Lines | null): void {
   }
   if (lines === null) chosen.delete(path)
   else chosen.set(path, lines)
-  version += 1
   for (const listener of listeners) listener()
 }
 
@@ -42,6 +40,5 @@ const subscribe = (listener: () => void): (() => void) => {
 
 /** The selection in the editor of `path`, as it changes; null when there is none. */
 export function useSelected(path: string | null): Lines | null {
-  useSyncExternalStore(subscribe, () => version)
-  return path === null ? null : (chosen.get(path) ?? null)
+  return useSyncExternalStore(subscribe, () => (path === null ? null : (chosen.get(path) ?? null)))
 }

@@ -19,7 +19,7 @@ import { useDropTarget } from '../drag/use-drag.ts'
 import type { BoardActs } from './board-acts.ts'
 import { BoardCard } from './board-card.tsx'
 import type { CardOpen } from './card-menu.ts'
-import { COLUMN_EMPTY, movedTo, operationOf } from './lanes.ts'
+import { COLUMN_EMPTY, moves } from './lanes.ts'
 import { MachineWait } from '../home/machine-wait.tsx'
 
 /** The card the pointer at `y` would land before in `list`, the dragged one aside; null: the end. */
@@ -92,7 +92,6 @@ export interface LaneProps {
   readonly column: string
   readonly cards: readonly TaskView[]
   readonly byId: Readonly<Record<string, TaskView>>
-  readonly now: number
   readonly limit: number
   readonly folded: boolean
   readonly fold: (folded: boolean) => void
@@ -133,7 +132,7 @@ function useLaneDrop(props: LaneProps, list: RefObject<HTMLDivElement | null>) {
       const task = dragged(payload)
       if (task === undefined || known === null) return
       const to = { column: known, before: beforeAt(list.current, at.y, task.id) }
-      if (movedTo(task, to, cards, operationOf()) !== null) acts.move(task, to.column, to.before)
+      if (moves(task, to, cards)) acts.move(task, to.column, to.before)
     },
   })
   const events = {
@@ -190,7 +189,6 @@ export function BoardLane(props: LaneProps) {
             {over && before === task.id ? slot : null}
             <BoardCard
               task={task}
-              now={props.now}
               acts={acts}
               open={props.open}
               selected={props.selected === task.id}

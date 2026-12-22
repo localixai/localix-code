@@ -6,19 +6,16 @@
  * what came of it: still signed out, or nothing at all from an agent that cannot say, with the
  * way's own hint (some ways only say to run a command) and Try Again. An agent signed in after it shows nothing here: its row says the account.
  */
-import type { AgentsView, HarnessView, SignInAsked } from '@localix-code/contracts'
+import type { HarnessView, SignInAsked } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { useAgents } from '../agents-context.tsx'
-import { Button } from '../controls/button.tsx'
-import { useHost } from '../host.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { SignInUnderWay } from './agent-sign-in.tsx'
+import { SignInEnded } from './sign-in-run.tsx'
 import { signInStage } from './sign-in-stage.ts'
 import { AgentMissing } from './agent-missing.tsx'
 import { notInstalled } from './harness-state.ts'
-
-type Ended = NonNullable<AgentsView['signInEnded']>
 
 /** What the agent said after its own sign-in, by what it was asked (S5). */
 const ENDED: { readonly [A in SignInAsked]: (name: string) => ReactNode } = {
@@ -26,45 +23,6 @@ const ENDED: { readonly [A in SignInAsked]: (name: string) => ReactNode } = {
   asked: () => <ShimmerText>Checking the sign-in…</ShimmerText>,
   said: (name) => `${name} answered, but still says it is signed out.`,
   silent: (name) => `The sign-in finished. ${name} can’t say who is signed in.`,
-}
-
-/** Whether the agent is still being asked, and so only Cancel stands under it. */
-const WAITS: { readonly [A in SignInAsked]: boolean } = {
-  none: false,
-  asked: true,
-  said: false,
-  silent: false,
-}
-
-function AgentEnded({ harness, ended }: { readonly harness: HarnessView; readonly ended: Ended }) {
-  const host = useHost()
-  const away = () => host.post({ type: 'agent.signin.cancel', id: harness.id })
-  const again = () => host.post({ type: 'agent.signin', id: harness.id, method: ended.method })
-  const hint = harness.signIn.find((way) => way.id === ended.method)?.description ?? null
-  return (
-    <div className="lx-agents-ask">
-      <p className="lx-agents-ask-say" role={WAITS[ended.agent] ? undefined : 'status'}>
-        {ENDED[ended.agent](harness.name)}
-        {hint && !WAITS[ended.agent] ? <span className="lx-signin-hint">{hint}</span> : null}
-      </p>
-      <div className="lx-agents-ask-actions">
-        {WAITS[ended.agent] ? (
-          <Button look="quiet" onClick={away}>
-            Cancel
-          </Button>
-        ) : (
-          <>
-            <Button look="quiet" onClick={again}>
-              Try Again
-            </Button>
-            <Button look="ink" onClick={away}>
-              Done
-            </Button>
-          </>
-        )}
-      </div>
-    </div>
-  )
 }
 
 /** A sign-in the agent refused: why, in its own words. */
@@ -86,8 +44,18 @@ export function HarnessUnder({ harness }: { readonly harness: HarnessView }) {
   const own = agents.terminal?.id === harness.id
   if (stage.at === 'ways' && !own) {
     const ended = agents.signInEnded
-    if (ended?.id === harness.id && ended.agent !== 'none')
-      return <AgentEnded harness={harness} ended={ended} />
+    if (ended?.id === harness.id && ended.agent !== 'none') {
+      const way = harness.signIn.find((each) => each.id === ended.method)
+      return (
+        <SignInEnded
+          id={harness.id}
+          method={ended.method}
+          asked={ended.agent}
+          say={ENDED[ended.agent](harness.name)}
+          hint={way?.description ?? null}
+        />
+      )
+    }
     if (stage.why !== null) return <Refused why={stage.why} />
   }
   return <SignInUnderWay harness={harness} />

@@ -18,8 +18,6 @@ export interface Seen {
   readonly running: boolean
   /** The agent's replies (text items) in the chat. */
   readonly replies: number
-  /** The agent's steps (tool items). */
-  readonly steps: number
   readonly asks: number
   /** Why the last turn ended; null while one runs. */
   readonly stop: string | null
@@ -30,29 +28,23 @@ export interface Seen {
 /** Whether a turn is going on: waiting for the person's answer is still the turn. */
 const GOING: { readonly [S in TurnState]: boolean } = { idle: false, running: true, waiting: true }
 
-/** What each item counts as. */
-const COUNTS: { readonly [K in ItemKind]: 'replies' | 'steps' | null } = {
-  user: null,
-  text: 'replies',
-  thought: null,
-  tool: 'steps',
-  notice: null,
-  compaction: null,
+/** Whether an item is one of the agent's replies. */
+const REPLIES: { readonly [K in ItemKind]: boolean } = {
+  user: false,
+  text: true,
+  thought: false,
+  tool: false,
+  notice: false,
+  compaction: false,
 }
 
 /** A chat's counts now, with no base yet (`cuesOf` keeps it). */
 export function countsOf(session: SessionView): Seen {
   let replies = 0
-  let steps = 0
-  for (const item of session.items) {
-    const counted = COUNTS[item.kind]
-    if (counted === 'replies') replies += 1
-    else if (counted === 'steps') steps += 1
-  }
+  for (const item of session.items) if (REPLIES[item.kind]) replies += 1
   return {
     running: GOING[session.turn.state],
     replies,
-    steps,
     asks: session.asks.length,
     stop: session.turn.stopReason,
     base: replies,

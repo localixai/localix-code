@@ -1,11 +1,11 @@
 /**
  * Several steps in one call (`{"action": "steps"}`): each an action's object or a short command's
  * string (`short.ts`). Every step is checked before the first runs; they run in order, and the
- * first that fails or misses stops the rest. The answer is a line a step and, once, the page of the
- * last step run.
+ * first that fails or misses stops the rest, and so does the person, before the next begins. The
+ * answer is a line a step and, once, the page of the last step run.
  */
 import type { Done } from './page.ts'
-import { unread } from './interact.ts'
+import { message, unread } from './interact.ts'
 import type { KeyPrefix } from './keys.ts'
 import { stepOf } from './short.ts'
 
@@ -34,7 +34,7 @@ function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): 
     try {
       step = stepOf(given, prefix)
     } catch (error) {
-      throw said(`${error instanceof Error ? error.message : String(error)}; nothing was done`)
+      throw said(`${message(error)}; nothing was done`)
     }
   } else if (typeof given === 'object' && given !== null && !Array.isArray(given)) {
     step = named(given as Step)
@@ -55,7 +55,7 @@ function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): 
     try {
       unread(step)
     } catch (error) {
-      throw said(error instanceof Error ? error.message : String(error))
+      throw said(message(error))
     }
   }
   return step
@@ -77,11 +77,21 @@ export function planSteps(given: unknown, prefix: KeyPrefix = ''): Step[] {
   return given.map((step: unknown, at) => planned(step, at, at === given.length - 1, prefix))
 }
 
+/** Why nothing more may begin, by what `goesOn` throws; null while it may. */
+export function stopped(goesOn: (() => void) | undefined): string | null {
+  try {
+    goesOn?.()
+    return null
+  } catch (error) {
+    return message(error)
+  }
+}
+
 /** The line that says the steps after step `at` of `total` were not done. */
-function stopped(at: number, total: number): string {
-  const left =
+function left(at: number, total: number): string {
+  const undone =
     total - at === 1 ? `step ${total} was not done` : `steps ${at + 1}-${total} were not done`
-  return `Stopped at step ${at} of ${total}: ${left}.`
+  return `Stopped at step ${at} of ${total}: ${undone}.`
 }
 
 /** What runs one step, and what is done between two (the caller's reads of its pages restored). */
@@ -89,7 +99,8 @@ export interface StepRunner {
   (step: Step): Promise<Done>
 }
 
-/** The steps run in order until one fails or misses; `between` runs before each but the first. */
+/** The steps run in order until one fails or misses; `between` runs before each but the first, and
+ *  throws when no more may begin. */
 export async function runSteps(
   steps: readonly Step[],
   run: StepRunner,
@@ -102,24 +113,27 @@ export async function runSteps(
   let before: Done = { report: '', state: null, missed: false }
   for (const [at, step] of steps.entries()) {
     const number = at + 1
-    if (at > 0 && now() - started > MOST_MS) {
-      lines.push(`The call's 60 s ran out. ${stopped(at, total)}`)
-      return { ...before, report: lines.join('\n'), missed: true }
+    if (at > 0) {
+      const late = now() - started > MOST_MS ? "The call's 60 s ran out" : null
+      const why = stopped(between) ?? late
+      if (why !== null) {
+        lines.push(`${why}. ${left(at, total)}`)
+        return { ...before, report: lines.join('\n'), missed: true }
+      }
     }
-    if (at > 0) between()
     let out: Done
     try {
       out = await run(step)
     } catch (error) {
       if (total === 1) throw error
-      lines.push(`${number}. ${error instanceof Error ? error.message : String(error)}`)
-      if (number < total) lines.push(stopped(number, total))
+      lines.push(`${number}. ${message(error)}`)
+      if (number < total) lines.push(left(number, total))
       throw new Error(lines.join('\n'), { cause: error })
     }
     if (total === 1) return out
     lines.push(`${number}. ${out.report}`)
     if (number === total || out.missed) {
-      if (number < total) lines.push(stopped(number, total))
+      if (number < total) lines.push(left(number, total))
       return { ...out, report: lines.join('\n') }
     }
     before = out

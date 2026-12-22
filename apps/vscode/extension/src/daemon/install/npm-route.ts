@@ -9,11 +9,10 @@ import { dirname } from 'node:path'
 import type { Log } from '@localix-code/runtime'
 import { locateTool } from '../locate.ts'
 import { childEnv } from '../shell-path.ts'
+import type { ToolCommand } from '../tool-command.ts'
 import { runLiteral } from './spawn-literal.ts'
 
 const NPM_TIMEOUT_MS = 180_000
-/** The version npx runs when the latest cannot be learned (dl.localix.ai unreachable). */
-const NPX_FALLBACK_VERSION = '0.4.0'
 
 export type NpmResult = { readonly ok: true } | { readonly ok: false; readonly reason: string }
 
@@ -41,15 +40,10 @@ export async function updateThroughNpm(
   return { ok: true }
 }
 
-/** The npx command line that runs localixd without installing it; null without npx. */
-export async function npxRunner(
-  version: string | null,
-): Promise<{ readonly command: string; readonly args: readonly string[] } | null> {
+/** The npx command line that runs localixd `version` without installing it; null without npx. */
+export async function npxRunner(version: string): Promise<ToolCommand | null> {
   const npx = await locateTool('npx')
   return npx === null
     ? null
-    : {
-        command: npx.command,
-        args: [...npx.args, '--yes', `localixd@${version ?? NPX_FALLBACK_VERSION}`],
-      }
+    : { command: npx.command, args: [...npx.args, '--yes', `localixd@${version}`] }
 }

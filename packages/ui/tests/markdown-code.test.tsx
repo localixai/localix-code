@@ -27,7 +27,6 @@ const scope: SessionScope = {
   id: 's1' as SessionId,
   cwd: '/w',
   asked: new Set(),
-  busy: false,
   showThoughts: false,
   post: () => undefined,
 }

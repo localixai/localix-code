@@ -4,7 +4,7 @@
  * the first, the pending ones applied forward to the file after the last. A file added or
  * deleted has an empty side; null wherever a patch no longer applies.
  */
-import type { ItemId, SessionId, ToolStatus } from '@localix-code/contracts'
+import type { DiffFile, ItemId, SessionId, ToolStatus } from '@localix-code/contracts'
 import type { PatchFile } from '@localix-code/patch'
 import { applyForward, applyReverse } from '@localix-code/patch'
 
@@ -18,9 +18,9 @@ export interface Sides {
   readonly after: string
 }
 
-/** The two sides as the patch's own hunks have them: what is shown when it no longer applies. */
-export function sides(patch: PatchFile): Sides {
-  const lines = patch.hunks.flatMap((hunk) => hunk.lines)
+/** The two sides as a change's own hunks have them: what is shown when its patch no longer applies. */
+export function sides(change: PatchFile | DiffFile): Sides {
+  const lines = change.hunks.flatMap((hunk) => hunk.lines)
   const join = (keep: (line: (typeof lines)[number]) => boolean) =>
     lines
       .filter(keep)

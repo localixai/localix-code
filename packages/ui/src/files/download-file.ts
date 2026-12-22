@@ -77,9 +77,12 @@ export function setFileSaver(saver: FileSaver | null): void {
   activeSaver = saver
 }
 
+/** The files of a host that reads a file's full bytes. */
+type Downloads = Required<Pick<FilesPort, 'download'>>
+
 /** Whether `files` can read raw bytes for downloading. */
-export const canDownloadFiles = (files: FilesPort): boolean =>
-  files.download !== undefined || files.bytes !== undefined
+export const canDownloadFiles = (files: FilesPort): files is FilesPort & Downloads =>
+  files.download !== undefined
 
 /** Returns a file download callback when viewing a remote computer whose files port reads bytes. */
 export const remoteDownloader = (
@@ -195,37 +198,18 @@ function makeSink({ id, name, mime, saver, holder }: SinkArgs) {
   }
 }
 
-async function saveWhole(
-  id: number,
-  saver: FileSaver | null,
-  file: {
-    readonly data: Uint8Array
-    readonly name: string
-    readonly mime: string
-    readonly silentToast: boolean
-  },
-  holder: SinkHolder,
-): Promise<true> {
-  if (saver === null) {
-    triggerBrowserDownload(file.data, file.name, file.mime)
-    finishDownload(id, { bytes: file.data.byteLength, place: 'Downloads' })
-    if (!file.silentToast) {
-      showToast(`Downloaded ${file.name} (${sizeOf(file.data.byteLength)})`)
-    }
-    return true
-  }
-  const begun = await saver.begin(file.name, file.mime, file.data.byteLength)
-  holder.session = begun
-  await begun.write(bytesToBase64(file.data))
-  const done = await begun.finish()
-  holder.session = null
-  return recordSaved(id, done, file.data.byteLength, file.silentToast)
+/** A file read whole, given to the browser to save. */
+function saveInBrowser(id: number, data: Uint8Array, name: string, silentToast: boolean): true {
+  triggerBrowserDownload(data, name, downloadMime(name))
+  finishDownload(id, { bytes: data.byteLength, place: 'Downloads' })
+  if (!silentToast) showToast(`Downloaded ${name} (${sizeOf(data.byteLength)})`)
+  return true
 }
 
 /** Reads `path` from `files`, streams to the native saver when available (else browser Blob),
  *  updates the session download ledger, and reports the real result through the toast. */
 export async function downloadFile(
-  files: FilesPort,
+  files: Downloads,
   path: string,
   options?: DownloadOptions,
 ): Promise<boolean> {
@@ -242,15 +226,14 @@ export async function downloadFile(
   })
   const holder: SinkHolder = { session: null, saved: null }
   try {
-    const result = await readWithProgress(files, path, {
+    const result = await files.download(path, {
       onProgress: (done, total) => updateDownloadProgress(id, done, total),
       ...(saver === null ? {} : { sink: makeSink({ id, name, mime, saver, holder }) }),
     })
     if ('streamed' in result && holder.saved !== null) {
       return recordSaved(id, holder.saved, result.streamed, silentToast)
     }
-    if ('data' in result)
-      return await saveWhole(id, saver, { data: result.data, name, mime, silentToast }, holder)
+    if ('data' in result) return saveInBrowser(id, result.data, name, silentToast)
     const reason = 'streamed' in result ? 'The file could not be saved.' : failureReason(result)
     failDownload(id, reason)
     showToast(reason, 'error')
@@ -266,34 +249,4 @@ export async function downloadFile(
     showToast(`Could not save ${name}: ${reason}`, 'error')
     return false
   }
-}
-
-function bytesToBase64(data: Uint8Array): string {
-  let binary = ''
-  const step = 0x8000
-  for (let i = 0; i < data.length; i += step) {
-    binary += String.fromCharCode(...data.subarray(i, i + step))
-  }
-  return btoa(binary)
-}
-
-async function readWithProgress(
-  files: FilesPort,
-  path: string,
-  hooks: {
-    readonly onProgress: (done: number, total: number) => void
-    readonly sink?: {
-      readonly begin: (size: number) => Promise<void>
-      readonly write: (chunkBase64: string) => Promise<void>
-      readonly finish: () => Promise<void>
-      readonly abort: () => Promise<void>
-    }
-  },
-): Promise<Bytes> {
-  if (files.download !== undefined) return files.download(path, hooks)
-  if (files.bytes !== undefined) return files.bytes(path)
-  const opened = await files.open(path)
-  if ('text' in opened) return { data: new TextEncoder().encode(opened.text) }
-  if ('gone' in opened) return { gone: true }
-  return { note: opened.note }
 }

@@ -65,10 +65,13 @@ function usePutAwayDone(run: SignInTerminal | null) {
   )
 }
 
-/** The agent's program the daemon runs, when this agent's is the one shown. */
+/** The agent's program the daemon runs, when this agent's is the one shown, for the place that
+ *  shows it: put away with that place once it is done. */
 function useOwnRun(harness: HarnessView): SignInTerminal | null {
-  const run = useAgents().agents.terminal
-  return run?.id === harness.id ? run : null
+  const shown = useAgents().agents.terminal
+  const run = shown?.id === harness.id ? shown : null
+  usePutAwayDone(run)
+  return run
 }
 
 /** A way that asks for a key: most people sign in on a page, so it comes after the others. */
@@ -87,12 +90,10 @@ const aboutOf = (way: SignInMethod): string | null =>
 /** How each way here starts, and which do. */
 export function useWays(harness: HarnessView) {
   const host = useHost()
-  const run = useOwnRun(harness)
-  usePutAwayDone(run)
   const ways = waysOf(harness)
   const start = (way: SignInMethod) =>
     host.post({ type: 'agent.signin', id: harness.id, method: way.id })
-  return { ways, start, run }
+  return { ways, start }
 }
 
 function Ways({
@@ -222,7 +223,7 @@ const whyStopped = (run: SignInTerminal): string =>
 /** The sign-in under way for an agent, as its row in the agents panel shows it. */
 export function SignInUnderWay({ harness }: { readonly harness: HarnessView }) {
   const stage = signInStage(useAgents().agents, harness.id)
-  const { run } = useWays(harness)
+  const run = useOwnRun(harness)
   if (run && stage.at !== 'signed') {
     if (stoppedShort(run)) return <Stopped run={run} />
     return <SignInRunning run={run} />
@@ -258,7 +259,7 @@ export function AgentSignIn({
   readonly lead: string | null
 }) {
   const stage = signInStage(useAgents().agents, harness.id)
-  const { run } = useWays(harness)
+  const run = useOwnRun(harness)
   if (run && stage.at !== 'signed') {
     if (stoppedShort(run))
       return <Ways harness={harness} why={whyStopped(run)} lead={lead} lines={screenText(run)} />

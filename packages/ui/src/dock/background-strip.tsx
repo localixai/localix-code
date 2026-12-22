@@ -11,7 +11,7 @@ import { useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { BACKGROUND, backgroundOf, stopWork } from '../lib/subagents.ts'
+import { BACKGROUND, stopWork } from '../lib/subagents.ts'
 import { duration } from '../lib/time.ts'
 import { useClock } from '../motion/use-clock.ts'
 import { useSessionScope } from '../session/session-context.tsx'
@@ -20,7 +20,7 @@ import { Strip } from './strip.tsx'
 
 /** The background work this strip lists: everything but subagents. */
 const listed = (session: SessionView): BackgroundWork[] =>
-  backgroundOf(session).filter((work) => !BACKGROUND[work.kind].agent)
+  session.background.filter((work) => !BACKGROUND[work.kind].agent)
 
 function WorkRow(props: {
   readonly work: BackgroundWork
@@ -67,10 +67,25 @@ function WorkRow(props: {
   )
 }
 
+/** The unfolded rows: the time counts here, so a folded strip is not drawn again each second. */
+function WorkRows(props: {
+  readonly work: readonly BackgroundWork[]
+  readonly items: readonly Item[]
+}) {
+  const now = useClock(true)
+  return props.work.map((one) => (
+    <WorkRow
+      key={`${one.kind}:${one.id}`}
+      work={one}
+      tool={props.items.find((item) => item.id === one.tool)}
+      now={now}
+    />
+  ))
+}
+
 export function BackgroundStrip({ session }: { readonly session: SessionView }) {
   const work = listed(session)
   const [open, setOpen] = useState(false)
-  const now = useClock(work.length > 0)
   const first = work[0]
   if (!first) return null
   return (
@@ -91,14 +106,7 @@ export function BackgroundStrip({ session }: { readonly session: SessionView }) 
       open={open}
       setOpen={setOpen}
     >
-      {work.map((one) => (
-        <WorkRow
-          key={`${one.kind}:${one.id}`}
-          work={one}
-          tool={session.items.find((item) => item.id === one.tool)}
-          now={now}
-        />
-      ))}
+      <WorkRows work={work} items={session.items} />
     </Strip>
   )
 }

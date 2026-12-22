@@ -114,13 +114,7 @@ class PagesPlugin(private val activity: Activity) : Plugin(activity) {
 
   /** Runs `work` on the main thread and answers `invoke` with what it gave, or with why not. */
   private fun onMain(invoke: Invoke, work: () -> JSObject) {
-    activity.runOnUiThread {
-      try {
-        invoke.resolve(work())
-      } catch (error: Exception) {
-        invoke.reject(error.message ?: error.javaClass.simpleName)
-      }
-    }
+    activity.runOnUiThread { invoke.answer(work) }
   }
 
   private fun page(id: String): PageView =

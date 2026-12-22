@@ -56,7 +56,7 @@ impl Updater {
         let state = store::manifest()
             .and_then(|m| m.android().map(|app| offered(&version, app)))
             .unwrap_or(AppState::Current);
-        let state = super::apk::ready_or(&dir, store::manifest().as_ref(), state);
+        let state = super::apk::ready_or(&dir, store::manifest().as_deref(), state);
         Self {
             app,
             dir,
@@ -159,8 +159,8 @@ impl Updater {
         Ok(())
     }
 
-    /// The app's update after a new manifest: one under way for the same version stays, and one
-    /// ready while its APK is the one the manifest names.
+    /// The app's update after a new manifest: one under way for the same version stays; any other
+    /// is ready where the APK kept is the one the manifest names.
     fn take_app(&self, taken: &Manifest) {
         let fresh = taken
             .android()
@@ -169,17 +169,10 @@ impl Updater {
         let same = |to: &str| matches!(&fresh, AppState::Available { to: new, .. } if new == to);
         let keep = match &inner.app {
             AppState::Downloading { to, .. } | AppState::Asked { to } => same(to),
-            // Ready only while the APK kept is the one this manifest names.
-            AppState::Ready { to } => {
-                same(to)
-                    && taken.apk().is_some_and(|apk| {
-                        matches!(
-                            crate::local::fetch::kept(&apk, &self.dir.join("apk")),
-                            Ok(Some(_))
-                        )
-                    })
-            }
-            AppState::Current | AppState::Available { .. } | AppState::Failed { .. } => false,
+            AppState::Current
+            | AppState::Available { .. }
+            | AppState::Ready { .. }
+            | AppState::Failed { .. } => false,
         };
         if !keep {
             inner.app = super::apk::ready_or(&self.dir, Some(taken), fresh);

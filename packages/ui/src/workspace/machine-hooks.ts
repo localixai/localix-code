@@ -17,11 +17,14 @@ import { closeWhere, openWhere } from './where.ts'
 
 /** The computers as rows: the host's list with the account's, or the crumbs' own where the host
  *  gives no list. */
-export function useMachineRows(props: CrumbsProps, view: ViewState | null): readonly MachineRow[] {
+export function useMachineRows(
+  props: CrumbsProps,
+  devices: ViewState['account']['devices'],
+): readonly MachineRow[] {
   const slot = useSlots().machines
   const list = slot?.list ?? props.servers.map((each) => ({ ...each, way: 'direct' as const }))
   const current = slot?.current ?? props.server ?? ''
-  return machineRows(list, view?.account.devices ?? [], current, Date.now())
+  return machineRows(list, devices, current, Date.now())
 }
 
 /** The computer in use, by the host's word or the crumbs'. */

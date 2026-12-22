@@ -5,6 +5,7 @@
  * the window, stops it before anything is written.
  */
 import type { ToolOutput } from '@localix-code/runtime'
+import { describeError } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import { caughtUp } from '../context/caught-up.ts'
@@ -49,7 +50,7 @@ function refusal(uris: readonly vscode.Uri[]): string | null {
     try {
       workspaceUriOf(uri.fsPath)
     } catch (error) {
-      return `${error instanceof Error ? error.message : String(error)}; nothing was renamed`
+      return `${describeError(error)}; nothing was renamed`
     }
   }
   return null

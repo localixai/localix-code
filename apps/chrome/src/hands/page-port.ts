@@ -16,7 +16,7 @@ import {
   readWaited,
 } from '@localix-code/hands'
 
-import type { Acting, PageParts } from './page-acting.ts'
+import type { PageParts } from './page-acting.ts'
 import { acting, arrived, awake } from './page-acting.ts'
 import { framesOf, readFrames } from './tab-frames.ts'
 import type { Load } from './tab-load.ts'
@@ -81,14 +81,15 @@ function reading(tab: number, parts: PageParts): Reading {
   }
 }
 
-/** How tab `tab` goes to an address and along its history. */
+/** How tab `tab` goes to an address and along its history; `armed` as for its acts. */
 function going(
   tab: number,
   parts: PageParts,
-  { armed }: Acting,
+  armed: () => DialogAnswer | null,
 ): Pick<PagePort, 'goto' | 'toolbar'> {
   const { link, held } = parts
   const go = async (start: () => Promise<unknown>): Promise<void> => {
+    held.allowed(tab)
     came(await followed(tab, start))
     await arrived(tab, parts)
   }
@@ -126,13 +127,11 @@ function toldIn(tab: number, { link, held }: PageParts): readonly Notice[] {
 /** Tab `tab` as a page port, for one call. */
 export function chromePage(tab: number, parts: PageParts): PagePort {
   let answer: DialogAnswer | null = null
-  const acts = acting(tab, parts, () => answer)
+  const armed = () => answer
   return {
     ...reading(tab, parts),
-    ...going(tab, parts, acts),
-    act: acts.act,
-    type: acts.type,
-    keys: acts.keys,
+    ...going(tab, parts, armed),
+    ...acting(tab, parts, armed),
     told: () => toldIn(tab, parts),
     dialog: (said) => {
       answer = said

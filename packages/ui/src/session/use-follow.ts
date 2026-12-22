@@ -21,7 +21,6 @@ interface ScrollMemory {
   readonly pinned: boolean
   readonly anchorId: string | null
   readonly offsetFromTop: number
-  readonly fromBottom: number
 }
 
 /** Remembers each session's scroll position across session switches in a bounded LRU. */
@@ -29,7 +28,6 @@ const scrollMemory = new LruMap<string, ScrollMemory>(30)
 
 export interface Follow {
   readonly away: boolean
-  readonly pinned: boolean
   readonly onScroll: () => void
   readonly jump: () => void
 }
@@ -71,72 +69,58 @@ interface FollowRefs {
   readonly pinned: RefObject<boolean>
   readonly fromBottom: RefObject<number>
   readonly lastTop: RefObject<number>
-  readonly prevFirst: RefObject<{ readonly session: string; readonly id: string | undefined }>
+  readonly prevFirst: RefObject<string | undefined>
 }
 
-interface FollowSetters {
+function useInitialFollow(input: {
+  readonly scroller: RefObject<HTMLElement | null>
+  readonly session: string
+  readonly refs: FollowRefs
   readonly setAway: (value: boolean) => void
-  readonly setIsPinned: (value: boolean) => void
   readonly toEnd: () => void
-}
-
-function useInitialFollow(
-  scroller: RefObject<HTMLElement | null>,
-  session: string,
-  refs: FollowRefs,
-  setters: RefObject<FollowSetters>,
-): void {
+}): void {
+  const { scroller, session, refs, setAway, toEnd } = input
   useLayoutEffect(() => {
     const kept = scrollMemory.get(session)
     const node = scroller.current
     if (kept && !kept.pinned && node && restoreAnchor(node, kept)) {
       refs.pinned.current = false
-      setters.current.setIsPinned(false)
       refs.fromBottom.current = node.scrollHeight - node.scrollTop
       refs.lastTop.current = node.scrollTop
-      setters.current.setAway(node.scrollHeight - node.scrollTop - node.clientHeight > AWAY_GAP)
+      setAway(node.scrollHeight - node.scrollTop - node.clientHeight > AWAY_GAP)
       return
     }
     refs.pinned.current = true
-    setters.current.setIsPinned(true)
     refs.fromBottom.current = 0
-    setters.current.setAway(false)
-    setters.current.toEnd()
-  }, [session, scroller, refs, setters])
+    setAway(false)
+    toEnd()
+  }, [session, scroller, refs, setAway, toEnd])
 }
 
-function usePrependFollow(input: {
-  readonly scroller: RefObject<HTMLElement | null>
-  readonly session: string
-  readonly firstId: string | undefined
-  readonly refs: FollowRefs
-  readonly toEnd: () => void
-}): void {
-  const { scroller, session, firstId, refs, toEnd } = input
+function usePrependFollow(
+  scroller: RefObject<HTMLElement | null>,
+  firstId: string | undefined,
+  refs: FollowRefs,
+  toEnd: () => void,
+): void {
   useLayoutEffect(() => {
     const prev = refs.prevFirst.current
-    refs.prevFirst.current = { session, id: firstId }
-    if (prev.session !== session) return
+    refs.prevFirst.current = firstId
     const node = scroller.current
     if (!node) return
-    if (prev.id === undefined && firstId !== undefined) {
+    if (prev === undefined && firstId !== undefined) {
       if (refs.pinned.current) toEnd()
       else if (refs.fromBottom.current === 0)
         refs.fromBottom.current = node.scrollHeight - node.scrollTop
       return
     }
-    if (
-      prev.id !== undefined &&
-      firstId !== undefined &&
-      prev.id !== firstId &&
-      !refs.pinned.current
-    ) {
+    if (prev !== undefined && firstId !== undefined && prev !== firstId && !refs.pinned.current) {
       if (refs.fromBottom.current === 0)
         refs.fromBottom.current = node.scrollHeight - node.scrollTop
       node.scrollTop = Math.max(0, node.scrollHeight - refs.fromBottom.current)
       refs.lastTop.current = node.scrollTop
     }
-  }, [session, firstId, scroller, refs, toEnd])
+  }, [firstId, scroller, refs, toEnd])
 }
 
 function useResizeFollow(
@@ -172,12 +156,8 @@ export function useFollow(
   const pinned = useRef(true)
   const fromBottom = useRef(0)
   const lastTop = useRef(0)
-  const prevFirst = useRef<{ readonly session: string; readonly id: string | undefined }>({
-    session,
-    id: firstId,
-  })
+  const prevFirst = useRef(firstId)
   const [away, setAway] = useState(false)
-  const [isPinned, setIsPinned] = useState(true)
 
   const toEnd = useCallback(() => {
     const node = scroller.current
@@ -187,8 +167,6 @@ export function useFollow(
   }, [scroller])
 
   const refs = useRef<FollowRefs>({ pinned, fromBottom, lastTop, prevFirst }).current
-  const setters = useRef<FollowSetters>({ setAway, setIsPinned, toEnd })
-  setters.current = { setAway, setIsPinned, toEnd }
 
   const lastHeight = useRef(0)
   const onScroll = useCallback(() => {
@@ -203,32 +181,29 @@ export function useFollow(
     lastTop.current = node.scrollTop
     const nextPinned = gap < PINNED_GAP || (pinned.current && !up)
     pinned.current = nextPinned
-    setIsPinned(nextPinned)
     fromBottom.current = node.scrollHeight - node.scrollTop
     const anchor = nextPinned ? null : findAnchor(node)
     scrollMemory.set(session, {
       pinned: nextPinned,
       anchorId: anchor?.anchorId ?? null,
       offsetFromTop: anchor?.offsetFromTop ?? 0,
-      fromBottom: fromBottom.current,
     })
     setAway(!nextPinned && gap > AWAY_GAP)
   }, [scroller, session])
 
-  useInitialFollow(scroller, session, refs, setters)
-  usePrependFollow({ scroller, session, firstId, refs, toEnd })
+  useInitialFollow({ scroller, session, refs, setAway, toEnd })
+  usePrependFollow(scroller, firstId, refs, toEnd)
   useResizeFollow(scroller, content, refs, toEnd)
 
   const jump = useCallback(() => {
     const node = scroller.current
     if (!node) return
     pinned.current = true
-    setIsPinned(true)
     fromBottom.current = 0
-    scrollMemory.set(session, { pinned: true, anchorId: null, offsetFromTop: 0, fromBottom: 0 })
+    scrollMemory.set(session, { pinned: true, anchorId: null, offsetFromTop: 0 })
     setAway(false)
     node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
   }, [scroller, session])
 
-  return { away, pinned: isPinned, onScroll, jump }
+  return { away, onScroll, jump }
 }

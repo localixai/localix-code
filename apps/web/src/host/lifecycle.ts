@@ -21,10 +21,15 @@ export function followNetwork(window: Window, machines: Machines): () => void {
 
 /**
  * Calls `again` at each moment the page may reach what it could not: the network back, the page
- * shown again, its window focused again (a person back at it). Events only, never a period
+ * shown again, its window focused again (a person back at it). Focused alone the page may never
+ * have been away, so a caller may ask less then (`focused`). Events only, never a period
  * (LS-EVT-1).
  */
-export function followWake(window: Window, again: () => void): () => void {
+export function followWake(
+  window: Window,
+  again: () => void,
+  focused: () => void = again,
+): () => void {
   const shown = () => {
     if (pageShown(window)) again()
   }
@@ -32,13 +37,13 @@ export function followWake(window: Window, again: () => void): () => void {
     if (event.persisted) again()
   }
   window.addEventListener('online', again)
-  window.addEventListener('focus', again)
+  window.addEventListener('focus', focused)
   window.addEventListener('pageshow', back)
   window.document.addEventListener('visibilitychange', shown)
   window.document.addEventListener('resume', again)
   return () => {
     window.removeEventListener('online', again)
-    window.removeEventListener('focus', again)
+    window.removeEventListener('focus', focused)
     window.removeEventListener('pageshow', back)
     window.document.removeEventListener('visibilitychange', shown)
     window.document.removeEventListener('resume', again)
@@ -67,28 +72,10 @@ export function followDoubt(
   window: Window,
   machines: Pick<Machines, 'wake'> & Partial<Pick<Machines, 'network'>>,
 ): () => void {
-  const doubt = () => {
+  return followWake(window, () => {
     if (machines.network && typeof window.navigator?.onLine === 'boolean') {
       machines.network(window.navigator.onLine)
     }
     machines.wake()
-  }
-  const shown = () => {
-    if (pageShown(window)) doubt()
-  }
-  const back = (event: PageTransitionEvent) => {
-    if (event.persisted) doubt()
-  }
-  window.addEventListener('online', doubt)
-  window.addEventListener('focus', doubt)
-  window.addEventListener('pageshow', back)
-  window.document.addEventListener('visibilitychange', shown)
-  window.document.addEventListener('resume', doubt)
-  return () => {
-    window.removeEventListener('online', doubt)
-    window.removeEventListener('focus', doubt)
-    window.removeEventListener('pageshow', back)
-    window.document.removeEventListener('visibilitychange', shown)
-    window.document.removeEventListener('resume', doubt)
-  }
+  })
 }

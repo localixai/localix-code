@@ -4,6 +4,7 @@
  * and what a press is allowed (a new window, the clipboard) is allowed. The person's own pointer
  * does not move.
  */
+import { field } from './field.ts'
 import type { Held } from './held-tabs.ts'
 
 export interface Point {
@@ -35,11 +36,9 @@ export async function press(
 /** How many moves carry a drag to its end: a page that follows the pointer hears each. */
 const STEPS = 12
 
-/** Whether a value is a drag's data, as the debugger tells it. */
+/** A drag's data, as the debugger tells it; null when it told of none. */
 const dataOf = (params: unknown) =>
-  typeof params === 'object' && params !== null && 'data' in params
-    ? (params.data as { items: []; dragOperationsMask: number })
-    : null
+  (field(params, 'data') ?? null) as { items: []; dragOperationsMask: number } | null
 
 /**
  * Carries what is at `from` to `to`. The browser's own drag (an element made `draggable`) runs in

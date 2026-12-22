@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import { type ActOp, type Control, named } from '../src/controls.ts'
 import { hasFrames, joined, placed } from '../src/frames.ts'
 
 const page = (outline: string, epoch: string, ref = 'e1') => ({
@@ -47,6 +48,60 @@ describe('joined', () => {
     const whole = joined(top, [{ id: 7, place: 1, page: page(long, '20') }])
     expect(whole.outline.length).toBeLessThan(5000)
     expect(whole.outline).toContain('    … (cut here)\n  - button "Pay"')
+  })
+})
+
+describe('a name both the page and a frame of another site have', () => {
+  const CARD = 'Card number'
+  const field = (more: Partial<Control> = {}): Control => ({
+    ref: 'e1',
+    role: 'textbox',
+    name: CARD,
+    ...more,
+  })
+  /** What `named` finds on a page of `own` controls with a frame (15, 16…) for each of `frames`. */
+  const found = (own: readonly Control[], frames: readonly Control[][], op: ActOp = 'type') => {
+    const whole = joined(
+      { ...top, elements: own },
+      frames.map((elements, n) => ({
+        id: 15 + n,
+        place: 1 + n,
+        page: { ...top, elements },
+      })),
+    )
+    return named(whole.elements, CARD, op)
+  }
+
+  test("a dialog in the frame does not cover the page's own control", () => {
+    expect(found([field()], [[field({ dialog: true })]])).toEqual({ ref: 'e1' })
+  })
+
+  test("the page's own is meant, loosely named or far down it though it is", () => {
+    expect(found([field({ name: 'Card number *' })], [[field()]])).toEqual({ ref: 'e1' })
+    expect(found([field({ away: true })], [[field()]])).toEqual({ ref: 'e1' })
+    expect(found([field({ role: 'button' })], [[field({ role: 'button' })]], 'click')).toEqual({
+      ref: 'e1',
+    })
+  })
+
+  test("the page's words or a control the act does not fit leave it to the frame", () => {
+    expect(found([field({ role: 'text' })], [[field()]])).toEqual({ ref: 'f15e1' })
+    expect(found([field({ role: 'button' })], [[field()]])).toEqual({ ref: 'f15e1' })
+  })
+
+  test('the one frame that has it is meant; of two, neither', () => {
+    expect(found([], [[field()]])).toEqual({ ref: 'f15e1' })
+    expect(found([], [[field()], [field({ name: 'Email' })]])).toEqual({ ref: 'f15e1' })
+    expect(found([], [[field()], [field({ dialog: true })]])).toEqual({
+      why: '2 controls are named "Card number": f15e1, f16e1: name one by its ref',
+    })
+  })
+
+  test("under the page's own dialog a frame's control is reached by its ref alone", () => {
+    const close = field({ ref: 'e2', role: 'button', name: 'Close', dialog: true })
+    expect(found([close], [[field({ dialog: true })]])).toEqual({
+      why: 'no control is named "Card number"; the closest: "Card number" [f15e1]',
+    })
   })
 })
 

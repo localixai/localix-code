@@ -10,11 +10,13 @@
 import type { PageMeta, ReplayFrom, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
 import type { SessionId, SessionView } from '@localix-code/contracts'
 
-import { finalize, UNDER_WAY } from './fold-turn.ts'
-import type { CoreState, Live } from './state.ts'
+import { onSessionUpdate } from './fold.ts'
+import { finalize } from './fold-turn.ts'
+import type { Live } from './state.ts'
 import { newLive } from './state.ts'
+import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { begin, emit, liveOf, meta } from './tx.ts'
+import { begin, emit, liveOf } from './tx.ts'
 import { refreshWork } from './work.ts'
 
 /** How many turns and bytes a chat opens with, so a long one opens fast. */
@@ -38,14 +40,14 @@ const FOLLOWS: Readonly<Record<string, boolean>> = { after: true }
 /** A turn the page has not said yet: it takes its state and its end from the page. */
 const UNKNOWN_TURN: SessionView['turn'] = { state: 'idle', since: null, stopReason: null }
 
-/** A chat with none of its history: what the person did here is kept, the rest comes again. */
+/** A chat with none of its history: what the person did here is kept, and the questions open on
+ *  this connection, which the daemon puts to it once; the rest comes again. */
 function blank(view: SessionView, live: Live): { view: SessionView; live: Live } {
   return {
     view: {
       ...view,
       turn: UNKNOWN_TURN,
       items: [],
-      asks: [],
       plan: [],
       subagents: [],
       background: [],
@@ -65,13 +67,6 @@ function blank(view: SessionView, live: Live): { view: SessionView; live: Live }
   }
 }
 
-/** The asks of every chat but `id`: a page that starts again puts its open questions again. */
-function asksBut(state: CoreState, id: SessionId): CoreState['asks'] {
-  return Object.fromEntries(
-    Object.entries(state.asks).filter(([, ask]) => ask.session !== id),
-  ) as CoreState['asks']
-}
-
 /** What is left of the history before the page; `held`, as the chat it follows had it. */
 function historyAfter(
   page: PageMeta,
@@ -83,16 +78,8 @@ function historyAfter(
   return held === 'cut' ? held : 'complete'
 }
 
-/**
- * Folds `page` into the chat and shows it, live, in one `session.open`; `onUpdate` is how a live
- * `session/update` is folded, a subagent's included (`fold.ts`).
- */
-export function foldPage(
-  tx: Tx,
-  id: SessionId,
-  page: PageMeta,
-  onUpdate: (tx: Tx, params: UpdateSessionNotification) => void,
-): void {
+/** Folds `page` into the chat and shows it, live, in one `session.open`. */
+export function foldPage(tx: Tx, id: SessionId, page: PageMeta): void {
   const view = tx.state.view.open[id]
   const live = liveOf(tx, id)
   if (!view || !live) return
@@ -102,25 +89,24 @@ export function foldPage(
   const scratch = begin(
     {
       ...state,
-      asks: follows ? state.asks : asksBut(state, id),
       view: { ...state.view, open: { ...state.view.open, [id]: { ...start.view, open: 'live' } } },
       live: { ...state.live, [id]: start.live },
     },
     tx.now,
   )
-  for (const update of page.updates) onUpdate(scratch, update as UpdateSessionNotification)
+  for (const update of page.updates) onSessionUpdate(scratch, update as UpdateSessionNotification)
   const older = page.older ?? (follows ? live.older : null)
   const ended = liveOf(scratch, id)
   if (ended) {
     const at = { cursor: page.cursor, turnCursor: page.cursor, older }
     scratch.state = { ...scratch.state, live: { ...scratch.state.live, [id]: { ...ended, ...at } } }
   }
-  const turn = scratch.state.view.open[id]?.turn
+  const turn = turnOf(scratch, id)
   if (turn && !UNDER_WAY[turn.state]) {
     finalize(scratch, id, null)
     // A page that never said its turn's state holds an ended turn whose end is unknown: an agent
     // saying it is idle after the answer is no new end (`fold-turn.ts`).
-    if (turn.stopReason === null) meta(scratch, id, { turn: { ...turn, stopReason: 'end_turn' } })
+    if (turn.stopReason === null) setTurn(scratch, id, { ...turn, stopReason: 'end_turn' })
   }
   refreshWork(scratch)
   commit(tx, scratch, id, historyAfter(page, older, follows ? view.history : null))

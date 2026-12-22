@@ -4,7 +4,7 @@
  * room, a line between two; the pane beside one on a side (the one alongside it most, nothing
  * wrapping round the tab's edge); the dividers between them; and the divider an arrow moves. Pure.
  */
-import type { PaneTree } from './pane-tree.ts'
+import type { PaneBranch, PaneTree } from './pane-tree.ts'
 import { branchAt, isLeaf, pathTo, span } from './pane-tree.ts'
 
 export interface Rect {
@@ -23,19 +23,34 @@ export const PANE_GAP = 1
 const isAcross = (side: Side): boolean => side === 'left' || side === 'right'
 const isForward = (side: Side): boolean => side === 'right' || side === 'down'
 
-/** Each pane of `tree` with its rectangle in `room`, `gap` between two children. */
-export function laidOut(tree: PaneTree, room: Rect, gap = PANE_GAP): [string, Rect][] {
-  if (isLeaf(tree)) return [[tree.leaf, room]]
-  const length = tree.across ? room.w : room.h
-  const free = Math.max(0, length - gap * (tree.kids.length - 1))
-  let at = tree.across ? room.x : room.y
-  return tree.kids.flatMap((kid, i) => {
-    const part = free * (tree.shares[i] ?? 0)
-    const rect = tree.across ? { ...room, x: at, w: part } : { ...room, y: at, h: part }
-    at += part + gap
-    return laidOut(kid, rect, gap)
+const start = (rect: Rect, across: boolean) => (across ? rect.x : rect.y)
+const length = (rect: Rect, across: boolean) => (across ? rect.w : rect.h)
+
+/** `rect` with its place and its length along the way `across` names changed. */
+const along = (rect: Rect, across: boolean, at: number, size: number): Rect =>
+  across ? { ...rect, x: at, w: size } : { ...rect, y: at, h: size }
+
+/** The room a branch laid in `room` has for its children, its lines left out. */
+const freeOf = ({ across, kids }: PaneBranch, room: Rect): number =>
+  Math.max(0, length(room, across) - PANE_GAP * (kids.length - 1))
+
+/** A branch's children, each with its rectangle in `room`, a line between two. */
+function placed(branch: PaneBranch, room: Rect) {
+  const { across, kids, shares } = branch
+  const free = freeOf(branch, room)
+  let at = start(room, across)
+  return kids.map((kid, i) => {
+    const rect = along(room, across, at, free * (shares[i] ?? 0))
+    at += length(rect, across) + PANE_GAP
+    return { kid, rect }
   })
 }
+
+/** Each pane of `tree` with its rectangle in `room`. */
+export const laidOut = (tree: PaneTree, room: Rect): [string, Rect][] =>
+  isLeaf(tree)
+    ? [[tree.leaf, room]]
+    : placed(tree, room).flatMap(({ kid, rect }) => laidOut(kid, rect))
 
 /** A divider as it is drawn: where its line lies, and what its branch gives the two beside it. */
 export interface Divider {
@@ -63,26 +78,16 @@ export const leastOf = (tree: PaneTree, across: boolean): number => {
 }
 
 /** Every divider of `tree` laid in `room`, each with the branch it moves. */
-export function dividersOf(
-  tree: PaneTree,
-  room: Rect,
-  gap = PANE_GAP,
-  path: readonly number[] = [],
-): Divider[] {
+export function dividersOf(tree: PaneTree, room: Rect, path: readonly number[] = []): Divider[] {
   if (isLeaf(tree)) return []
   const { across, kids, shares } = tree
-  const free = Math.max(0, (across ? room.w : room.h) - gap * (kids.length - 1))
-  let at = across ? room.x : room.y
+  const free = freeOf(tree, room)
   let before = 0
-  return kids.flatMap((kid, i) => {
-    const part = free * (shares[i] ?? 0)
-    const rect = across ? { ...room, x: at, w: part } : { ...room, y: at, h: part }
-    const inner = dividersOf(kid, rect, gap, [...path, i])
-    at += part
+  return placed(tree, room).flatMap(({ kid, rect }, i) => {
+    const inner = dividersOf(kid, rect, [...path, i])
     const share = shares[i] ?? 0
     const next = shares[i + 1]
-    const line = across ? { ...room, x: at, w: gap } : { ...room, y: at, h: gap }
-    at += gap
+    const line = along(room, across, start(rect, across) + length(rect, across), PANE_GAP)
     const mine: Divider[] =
       next === undefined
         ? []
@@ -105,9 +110,6 @@ export function dividersOf(
   })
 }
 
-const start = (rect: Rect, across: boolean) => (across ? rect.x : rect.y)
-const length = (rect: Rect, across: boolean) => (across ? rect.w : rect.h)
-
 /** How far two rectangles lie alongside each other, across the way `across` names. */
 function alongside(a: Rect, b: Rect, across: boolean): number {
   const from = Math.max(start(a, !across), start(b, !across))
@@ -126,7 +128,6 @@ export function neighbour(
   laid: readonly (readonly [string, Rect])[],
   from: string,
   side: Side,
-  gap = PANE_GAP,
 ): string | null {
   const here = laid.find(([key]) => key === from)?.[1]
   if (here === undefined) return null
@@ -136,7 +137,7 @@ export function neighbour(
     const apart = isForward(side)
       ? start(rect, across) - edge
       : edge - (start(rect, across) + length(rect, across))
-    return apart >= -0.5 && apart <= gap + 0.5
+    return apart >= -0.5 && apart <= PANE_GAP + 0.5
   }
   const middle = (rect: Rect) => start(rect, !across) + length(rect, !across) / 2
   const near = laid

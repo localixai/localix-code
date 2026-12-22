@@ -7,11 +7,11 @@
 
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::sync::{Mutex, PoisonError};
+use std::process::{Command, Output, Stdio};
+use std::sync::Mutex;
 use std::time::Duration;
 
-use super::super::keeper::Keeper;
+use super::super::keeper::{Keeper, held};
 
 /// Cached login shell PATH once successfully resolved, avoiding repeated 5 s shell spawns.
 static CACHED_PATH: Mutex<Option<String>> = Mutex::new(None);
@@ -68,11 +68,7 @@ pub(crate) fn socket() -> Option<PathBuf> {
 
 /// The login shell's PATH, cached once resolved, or none when it does not say it in time.
 pub(crate) fn login_path() -> Option<String> {
-    if let Some(cached) = CACHED_PATH
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-    {
+    if let Some(cached) = held(&CACHED_PATH).clone() {
         return Some(cached);
     }
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
@@ -83,10 +79,13 @@ pub(crate) fn login_path() -> Option<String> {
         "-c",
         &format!("printf '\\n{MARK}%s{MARK}\\n' \"$PATH\""),
     ]);
-    asked.stdin(Stdio::null()).stderr(Stdio::null());
-    let out = run_within(asked, ASK_MOST).ok()?;
-    let found = path_in(&out)?;
-    *CACHED_PATH.lock().unwrap_or_else(PoisonError::into_inner) = Some(found.clone());
+    asked
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let said = run_within(asked, ASK_MOST).ok()?.stdout;
+    let found = path_in(&String::from_utf8_lossy(&said))?;
+    *held(&CACHED_PATH) = Some(found.clone());
     Some(found)
 }
 
@@ -100,7 +99,7 @@ pub(crate) fn path_in(out: &str) -> Option<String> {
 /// Makes `serve` run: `localixd acp` with nothing to say starts it and ends. The copy is the one
 /// the keeper chooses, installed now when there is none.
 pub(crate) fn start(keeper: &Keeper) -> Result<(), Unreached> {
-    let _guard = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
+    let _guard = held(&STARTING);
     if socket().is_some_and(|sock| std::os::unix::net::UnixStream::connect(sock).is_ok()) {
         return Ok(());
     }
@@ -117,7 +116,8 @@ pub(crate) fn start(keeper: &Keeper) -> Result<(), Unreached> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let status = run_status(command, START_MOST).map_err(Unreached::NotStarted)?;
+    let ended = run_within(command, START_MOST).map_err(Unreached::NotStarted)?;
+    let status = ended.status;
     if status.success() {
         Ok(())
     } else {
@@ -127,26 +127,12 @@ pub(crate) fn start(keeper: &Keeper) -> Result<(), Unreached> {
     }
 }
 
-/// `command`'s output, when it ends within `most`.
-fn run_within(mut command: Command, most: Duration) -> Result<String, String> {
-    command.stdout(Stdio::piped());
+/// How `command` ended and what it wrote to its pipes, when it ends within `most`.
+fn run_within(mut command: Command, most: Duration) -> Result<Output, String> {
     let child = command.spawn().map_err(|why| why.to_string())?;
     let pid = child.id();
     let (done, waited) = std::sync::mpsc::sync_channel(1);
     std::thread::spawn(move || drop(done.send(child.wait_with_output())));
-    match waited.recv_timeout(most) {
-        Ok(Ok(out)) => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
-        Ok(Err(why)) => Err(why.to_string()),
-        Err(_) => Err(stopped(pid, most)),
-    }
-}
-
-/// How `command` ended, when it ends within `most`.
-fn run_status(mut command: Command, most: Duration) -> Result<std::process::ExitStatus, String> {
-    let mut child = command.spawn().map_err(|why| why.to_string())?;
-    let pid = child.id();
-    let (done, waited) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || drop(done.send(child.wait())));
     match waited.recv_timeout(most) {
         Ok(ended) => ended.map_err(|why| why.to_string()),
         Err(_) => Err(stopped(pid, most)),
@@ -163,8 +149,10 @@ fn stopped(pid: u32, most: Duration) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{path_in, socket_in};
+    use super::{path_in, run_within, socket_in};
     use std::path::PathBuf;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
 
     #[test]
     fn serve_listens_in_localixds_folder() {
@@ -185,5 +173,20 @@ mod tests {
         let out = "Welcome!\n__LOCALIX_PATH__/usr/bin:/bin__LOCALIX_PATH__\n";
         assert_eq!(path_in(out).as_deref(), Some("/usr/bin:/bin"));
         assert_eq!(path_in("nothing"), None);
+    }
+
+    #[test]
+    fn a_child_is_heard_to_its_end_and_a_late_one_is_stopped() {
+        let sh = |line: &str| {
+            let mut command = Command::new("/bin/sh");
+            command.args(["-c", line]).stdout(Stdio::piped());
+            command
+        };
+        let most = Duration::from_secs(10);
+        let ended = run_within(sh("echo said; exit 3"), most);
+        let ended = ended.map(|out| (out.status.code(), out.stdout));
+        assert_eq!(ended, Ok((Some(3), b"said\n".to_vec())));
+        let late = run_within(sh("exec sleep 5"), Duration::from_millis(200));
+        assert_eq!(late.map(drop), Err("it did not end in 0 s".to_owned()));
     }
 }

@@ -40,6 +40,7 @@ function page(first: PageState) {
     find: () => Promise.resolve({ at: 0, total: 0 }),
     size: none,
     pick: () => Promise.resolve(null),
+    unpick: () => undefined,
     live: () => ['p'],
   }
   const tell = (next: PageState) => {

@@ -99,10 +99,15 @@ export function useOnTop(open: boolean, close: () => void): void {
   }, [open])
 }
 
-/** Escape closes the topmost modal surface once inner controls let the key bubble up. */
+/**
+ * Escape closes the topmost modal surface once inner controls let the key bubble up. The surface
+ * keeps the place it took as it opened, whatever `close` a later drawing gives it.
+ */
 export function useEscape(close: () => void): void {
+  const latest = useRef(close)
+  latest.current = close
   useEffect(() => {
-    const entry = { close }
+    const entry = { close: () => latest.current() }
     escapeStack.push(entry)
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -117,5 +122,5 @@ export function useEscape(close: () => void): void {
       const index = escapeStack.lastIndexOf(entry)
       if (index !== -1) escapeStack.splice(index, 1)
     }
-  }, [close])
+  }, [])
 }

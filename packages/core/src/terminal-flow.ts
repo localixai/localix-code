@@ -25,6 +25,12 @@ const IDLE: TermFlow = {
   sentSize: null,
 }
 
+/** A terminal by its id, and the pane it was scrolled or sized in. */
+interface At {
+  readonly pane: string
+  readonly id: string
+}
+
 const flowOf = (tx: Tx, id: string): TermFlow => tx.state.termFlow[id] ?? IDLE
 
 function setFlow(tx: Tx, id: string, next: TermFlow): void {
@@ -74,13 +80,13 @@ export function queueScroll(tx: Tx, pane: string, id: string, by: number | null)
     setFlow(tx, id, { ...flow, pendingScroll: clampScroll(flow.pendingScroll + delta) })
     return
   }
-  setFlow(tx, id, { ...flow, scrollFlight: 1, pendingScroll: 0 })
-  ask(
-    tx,
-    '_ai.localix/terminals/scroll',
-    { terminalId: id, by: delta },
-    { action: 'scroll', pane, id },
-  )
+  sendScroll(tx, { pane, id }, delta)
+}
+
+/** The one scroll on the wire, with none waiting after it. */
+function sendScroll(tx: Tx, { pane, id }: At, by: number): void {
+  setFlow(tx, id, { ...flowOf(tx, id), scrollFlight: 1, pendingScroll: 0 })
+  ask(tx, '_ai.localix/terminals/scroll', { terminalId: id, by }, { action: 'scroll', pane, id })
 }
 
 /**
@@ -89,11 +95,11 @@ export function queueScroll(tx: Tx, pane: string, id: string, by: number | null)
  */
 export function queueResize(
   tx: Tx,
-  at: { readonly pane: string; readonly id: string },
+  at: At,
   size: CellSize,
   opts: { readonly fallback: CellSize; readonly force?: boolean },
 ): void {
-  const { pane, id } = at
+  const { id } = at
   const flow = flowOf(tx, id)
   const effective = flow.pendingSize ?? flow.sentSize ?? opts.fallback
   if (opts.force !== true && effective.cols === size.cols && effective.rows === size.rows) return
@@ -101,11 +107,17 @@ export function queueResize(
     setFlow(tx, id, { ...flow, pendingSize: size })
     return
   }
-  setFlow(tx, id, { ...flow, resizing: true, sentSize: size, pendingSize: null })
+  sendResize(tx, at, size)
+}
+
+/** The one resize on the wire, with none waiting after it. */
+function sendResize(tx: Tx, { pane, id }: At, size: CellSize): void {
+  setFlow(tx, id, { ...flowOf(tx, id), resizing: true, sentSize: size, pendingSize: null })
+  const { cols, rows } = size
   ask(
     tx,
     '_ai.localix/terminals/resize',
-    { terminalId: id, cols: size.cols, rows: size.rows },
+    { terminalId: id, cols, rows },
     { action: 'resize', pane, id },
   )
 }
@@ -120,10 +132,7 @@ export function onScrollSettled(tx: Tx, pane: string, id: string): void {
     return
   }
   if (flow.pendingScroll !== 0 && showing(tx, id).length > 0) {
-    const by = flow.pendingScroll
-    setFlow(tx, id, { ...flow, scrollFlight: 1, pendingScroll: 0 })
-    ask(tx, '_ai.localix/terminals/scroll', { terminalId: id, by }, { action: 'scroll', pane, id })
-    return
+    return sendScroll(tx, { pane, id }, flow.pendingScroll)
   }
   setFlow(tx, id, { ...flow, scrollFlight: 0, pendingScroll: 0 })
 }
@@ -134,15 +143,7 @@ export function onResizeSettled(tx: Tx, pane: string, id: string): void {
   if (flow === undefined) return
   const alive = showing(tx, id).some((each) => shownOf(tx, each)?.state.at === 'running')
   if (flow.pendingSize !== null && alive) {
-    const size = flow.pendingSize
-    setFlow(tx, id, { ...flow, resizing: true, sentSize: size, pendingSize: null })
-    ask(
-      tx,
-      '_ai.localix/terminals/resize',
-      { terminalId: id, cols: size.cols, rows: size.rows },
-      { action: 'resize', pane, id },
-    )
-    return
+    return sendResize(tx, { pane, id }, flow.pendingSize)
   }
   setFlow(tx, id, { ...flow, resizing: false, pendingSize: null })
 }

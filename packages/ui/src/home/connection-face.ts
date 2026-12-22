@@ -14,8 +14,8 @@ import type { Phase } from '@localix-code/contracts'
  */
 export type ConnectionFace = 'chat' | 'connection' | 'kept'
 
-/** The phases in which the daemon cannot be talked to. */
-const DOWN: { readonly [P in Phase]: boolean } = {
+/** The phases in which the daemon cannot be talked to, and no answer is coming. */
+export const DOWN: { readonly [P in Phase]: boolean } = {
   starting: false,
   ready: false,
   missing: true,

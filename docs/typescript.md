@@ -42,20 +42,18 @@ JSON-RPC peer, `connect` and `readMeta`. The workspace keeps no copy of any of i
 `apps/vscode/extension/src/daemon/` holds the edge: `daemon-process.ts` starts `localixd acp` with the
 SDK's `stdioTransport` (wire order, the stop sequence stdin, `SIGTERM`, `SIGKILL` and the window
 flag are the SDK's); the transport is the host's, so a refused connection leaves the process to
-`stop`, and `watched` only adds the end's report (a transport starts once),
-`daemon-link.ts` calls `connect` (initialize, the protocol check), carries the core's `call`,
-`tell`, `reply` and `refuse` out and the answers, the daemon's questions and its notifications
-back as events. The core's side of that is `packages/core/src/link.ts`: which questions and
+`stop`. The connection is every host's, in `packages/runtime/src/link.ts`: `watched` only adds the
+end's report (a transport starts once), and `DaemonLink` calls `connect` (initialize, the protocol
+check), carries the core's `call`, `abandon`, `tell` and `reply` out and the answers, the daemon's
+questions and its notifications back as events. The core's side of that is `packages/core/src/link.ts`: which questions and
 notifications it takes, each typed by the SDK's tables. The core judges the `initialize` answer
 with the SDK's `checkInitialize` and tells an open union's variants apart with its `isKnown*`
 guards (`knownTag` in `packages/core/src/wire.ts`), so each registry covers every variant the SDK
 knows. The daemon's `ai.localix/*` keys are read only with the SDK's `readMeta` (`metaOf`); the
 extension writes no `_meta` key of its own, since the daemon passes none on.
 
-**The SDK comes from npm at an exact version**, the same in `packages/core` and
-`apps/vscode/extension`. To try an SDK change before its release, `bun run build && bun link` in
-`localixd/sdk` and `bun link @localix-ai/localixd-sdk` here; a tree that takes the SDK by a link
-is never pushed, since CI cannot see the link.
+**The SDK is this repository's `localixd/sdk`**, which every workspace takes as `workspace:*`. A
+change to it and the clients that use it is one commit.
 
 **Context is one protocol, which each host fills with what it has.** A chip is a `ContextRef`
 (`packages/contracts/src/context.ts`), one kind per thing a prompt can take; the page draws it
@@ -75,7 +73,7 @@ host that does not read it.
 
 | Path                       | Layer | What it is                                                                                                                                                                                                                                                                       |
 | -------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/contracts`       | 0     | Brands, the view model, ops, the bridge (host ↔ page), decoders, and the `window` tool's contract every host serves (`window-tool.json`)                                                                                                                                         |
+| `packages/contracts`       | 0     | Brands, the view model, ops, the bridge (host ↔ page), decoders, and the `window` tool's contract every host serves (`window-tool.ts`)                                                                                                                                           |
 | `packages/patch`           | 1     | Unified diffs: parsed into hunks, applied forward and back, sans I/O                                                                                                                                                                                                             |
 | `packages/view`            | 1     | The view state's reducer: `apply(state, op)`, and selectors the ui draws by                                                                                                                                                                                                      |
 | `packages/ui-kit`          | 1     | The lab's design tokens (`tokens.css`, `--lx-*`) and the settings primitives every Localix surface shares: sections and rows, one layout for every width. Plain CSS, React a peer; the Platform's cabinet takes it too (PLT-017)                                                 |
@@ -129,8 +127,8 @@ host that does not read it.
 - `bun run check:full`: `check`, `test:layout`, `test:link`, then `test:relay`: the whole run on a machine with
   a browser and Rust.
 - `bun test <file>`: one test file.
-- A protocol raise is the SDK's: a new `@localix-ai/localixd-sdk` version pinned in both
-  workspaces, then what the types it changes ask for here.
+- A protocol raise is the SDK's: the contract changed in `localixd`, `localixd/sdk` generated anew,
+  then what the types it changes ask for here.
 - `bun run build`: the page (Vite) and the extension (esbuild) into `apps/vscode/extension/dist/`.
 - `bun run package`: a `.vsix` in `apps/vscode/extension/`.
 - `apps/vscode/extension/scripts/e2e-twin.sh`: this tree's extension and localixd in a real VS Code

@@ -3,7 +3,8 @@
  * divider): while one is held the panes follow the pointer, but a terminal's program is told its
  * new size only once, as the edge is let go (docs/ui.md "What a pane holds keeps its place while
  * its edge moves"), so a shell or an agent redraws once, not at every step. The edges say when
- * they are held and let go; a terminal asks whether one is held and hears the letting go.
+ * they are held and let go; a terminal asks whether one is held and hears the letting go, and what
+ * the workspace keeps of its layout and documents is written then (`writeOnRelease`).
  */
 
 let held = 0
@@ -28,4 +29,21 @@ export const resizeHeld = (): boolean => held > 0
 export function onResizeReleased(listener: () => void): () => void {
   released.add(listener)
   return () => void released.delete(listener)
+}
+
+/**
+ * What a store calls at each change it keeps: `write` runs at once, or while an edge is held once,
+ * as the last one is let go, with all that changed meanwhile.
+ */
+export function writeOnRelease(write: () => void): () => void {
+  let stop: (() => void) | null = null
+  const flush = () => {
+    stop?.()
+    stop = null
+    write()
+  }
+  return () => {
+    if (!resizeHeld()) flush()
+    else stop ??= onResizeReleased(flush)
+  }
 }

@@ -12,7 +12,6 @@ import type { ItemId } from './brand.ts'
 export const ITEM_KINDS = ['user', 'text', 'thought', 'tool', 'notice', 'compaction'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
-export const PART_KINDS = ['text', 'file', 'folder', 'snippet', 'context', 'image'] as const
 export const CONTEXT_SOURCES = [
   'problems',
   'terminal',
@@ -167,7 +166,6 @@ export interface DiffFile {
   readonly hunks: readonly DiffHunk[]
 }
 
-export const BODY_KINDS = ['text', 'diff', 'terminal', 'image'] as const
 /** What a tool call shows when opened. */
 export type ToolBody =
   | { readonly kind: 'text'; readonly markdown: string }

@@ -36,6 +36,7 @@ mod pages;
 mod pick;
 mod placement;
 mod presence;
+mod quarantine;
 mod told;
 mod typing;
 mod update;
@@ -109,7 +110,6 @@ impl Platform for Macos {
                 keeper::commands::keeper_told,
                 keeper::commands::keeper_update,
                 keeper::commands::keeper_install,
-                keeper::commands::keeper_restart,
                 keeper::commands::keeper_reveal,
                 menu::menu,
                 dock::recents,
@@ -138,6 +138,7 @@ impl Platform for Macos {
                 pages::page_find,
                 pages::page_size,
                 pages::page_pick,
+                pages::page_unpick,
                 pages::hands_commands::page_hands_install,
                 pages::hands_commands::page_hands,
                 pages::hands_commands::page_shot

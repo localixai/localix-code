@@ -116,7 +116,7 @@ export function changes(before: string, after: string): string | null {
 export class Seen {
   private constructor(
     private readonly whole: string,
-    private last: string,
+    private readonly last: string,
   ) {}
 
   /** The page read whole: what later changes are told against. */
@@ -124,16 +124,11 @@ export class Seen {
     return new Seen(page, page)
   }
 
-  /** The same knowledge, apart from this one: what a run of steps gives back after each. */
-  copy(): Seen {
-    return new Seen(this.whole, this.last)
-  }
-
-  /** What the call that left `page` changed; null when the page is to be read whole again. */
-  after(page: string): string | null {
-    if (this.last === page) return UNCHANGED
+  /** What the call that left `page` changed (null when the page is to be read whole again), and
+   *  the page as the agent knows it from then. */
+  after(page: string): { readonly said: string | null; readonly seen: Seen } {
+    if (this.last === page) return { said: UNCHANGED, seen: this }
     const said = changes(this.whole, page)
-    if (said !== null) this.last = page
-    return said
+    return { said, seen: said === null ? Seen.read(page) : new Seen(this.whole, page) }
   }
 }

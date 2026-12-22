@@ -1,7 +1,11 @@
 //! What a page shows now (TERM-136), kept from what its native view says on any system: its facts
 //! (address, title, loading, Back, Forward), why its last load did not come, said until the next
-//! load starts, and the load it shows (`epoch.rs`), new at each navigation it commits. The state
-//! the ui is told is made from it (`state.rs`). Pure.
+//! load starts, and the load it shows (`epoch.rs`), new at each navigation it commits. The address
+//! is that load's: a view may tell the address of a load still on its way, and another site's is
+//! shown only once that load takes the page's place. The state the ui is told is made from it
+//! (`state.rs`). Pure.
+
+use url::Url;
 
 use super::epoch;
 use super::state::{Facts, PageState, Unloaded, state_of};
@@ -17,6 +21,8 @@ pub(crate) struct Seen {
     /// Whether the view still holds the page before the load that failed: Back returns to it.
     beside: bool,
     epoch: Option<String>,
+    /// Whether a navigation committed since the view last said what it shows.
+    fresh: bool,
     /// The title of the load it shows: WebKit's view forgets it as another load begins, which may
     /// come to nothing.
     title: String,
@@ -33,17 +39,33 @@ impl Seen {
     /// A navigation committed: the page shows a load of its own.
     pub(crate) fn committed(&mut self) {
         self.epoch = Some(epoch::next());
+        self.fresh = true;
         self.title.clear();
     }
 
     /// What the view says of the page now.
-    pub(crate) fn changed(&mut self, facts: Facts) {
+    pub(crate) fn changed(&mut self, mut facts: Facts) {
+        if self.on_its_way(&facts) {
+            self.facts.url.clone_into(&mut facts.url);
+        }
+        self.fresh = false;
         self.facts = facts;
         if self.facts.title.is_empty() {
             self.title.clone_into(&mut self.facts.title);
         } else {
             self.facts.title.clone_into(&mut self.title);
         }
+    }
+
+    /// Whether the address `facts` name is another site's, of a load that has not taken the place
+    /// of the one shown. Told by what the view shows, not by a load's start: the Mac's view says
+    /// the address first.
+    fn on_its_way(&self, facts: &Facts) -> bool {
+        self.epoch.is_some()
+            && !self.fresh
+            && facts.loading
+            && facts.url != self.facts.url
+            && !same_site(&facts.url, &self.facts.url)
     }
 
     /// The last load did not come, and why: it loads no more.
@@ -110,9 +132,18 @@ impl Seen {
     }
 
     /// The address the page shows.
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_os = "macos", test))]
     pub(crate) fn url(&self) -> &str {
         self.at.as_ref().unwrap_or(&self.facts.url)
+    }
+}
+
+/// Whether two addresses are of one origin; an address with none of its own (`about:blank`) shares
+/// it with no other.
+fn same_site(one: &str, other: &str) -> bool {
+    match (Url::parse(one), Url::parse(other)) {
+        (Ok(one), Ok(other)) => one.origin() == other.origin(),
+        _ => false,
     }
 }
 

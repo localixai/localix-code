@@ -40,6 +40,7 @@ fn copied(from: &Path, to: &Path) -> io::Result<u64> {
     copy(from, to, &survey, 4, &mut |bytes| {
         assert!(bytes >= last, "the bytes only grow");
         last = bytes;
+        Ok(())
     })?;
     assert_eq!(last, survey.bytes, "the progress ends at the whole");
     Ok(last)
@@ -118,7 +119,7 @@ fn a_failure_names_the_file() -> io::Result<()> {
     system(&from)?;
     let survey = survey(&from)?;
     fs::remove_file(from.join("usr/bin/git"))?;
-    let error = copy(&from, &to, &survey, 2, &mut |_| {})
+    let error = copy(&from, &to, &survey, 2, &mut |_| Ok(()))
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();

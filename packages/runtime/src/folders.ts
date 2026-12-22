@@ -2,11 +2,12 @@
  * Choosing a folder to open as a project (the phone's and the web's), over localixd's `files/list` of the folder itself (a
  * root is any absolute folder the device may read): its subfolders by name, with hidden folders
  * and the ones nobody opens as a project (dependencies, build output) left out, the crumbs from
- * the system's root down to it (the home said as `~`), the folder above, and the folders a
- * server's chats were in.
+ * the system's root down to it (the home said as `~`), and the folder above.
  */
-import type { SessionRow } from '@localix-code/contracts'
+import type { FilesListResult } from '@localix-ai/localixd-sdk'
+
 import type { Request } from './daemon-files.ts'
+import { isFolder } from './entry-kind.ts'
 import { IGNORED_NAMES } from './mentions/mention-glob.ts'
 import type { FolderState } from './workspace.ts'
 import { folderOf } from './workspace.ts'
@@ -79,35 +80,24 @@ export function commonFolder(paths: readonly string[]): string | null {
 }
 
 /** The folders of a `files/list` answer for `folder`, by name, as their absolute paths. */
-export function subfolders(folder: string, answer: unknown): readonly Folder[] {
-  const entries = (answer as { readonly entries?: unknown } | null)?.entries
-  if (!Array.isArray(entries)) return []
-  return entries
-    .flatMap((entry: unknown): Folder[] => {
-      const { name, kind } = (entry ?? {}) as { readonly name?: unknown; readonly kind?: unknown }
-      if (kind !== 'dir' || typeof name !== 'string') return []
-      if (name.startsWith('.') || IGNORED.has(name)) return []
-      return [{ name, path: joined(folder, name) }]
-    })
+export function subfolders(folder: string, answer: FilesListResult): readonly Folder[] {
+  return answer.entries
+    .filter((entry) => isFolder(entry) && !entry.name.startsWith('.') && !IGNORED.has(entry.name))
+    .map(({ name }) => ({ name, path: joined(folder, name) }))
     .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** Whether an entry of `files/list` is a folder, read from the daemon's kinds. */
-const FOLDER: Readonly<Record<string, boolean>> = { dir: true }
-const isFolder = (entry: { readonly kind: string }): boolean => FOLDER[entry.kind] === true
-
 /** What a folder browser's tree shows of a `files/list` answer: its folders and files by name,
  *  folders first, with the hidden ones and the folders nobody opens as a project left out. */
-export function shownEntries(answer: unknown): FolderState {
-  const state = folderOf(answer)
-  const entries = (state.entries ?? [])
+export function shownEntries(answer: FilesListResult): FolderState {
+  const entries = answer.entries
     .filter((entry) => !entry.name.startsWith('.') && !(isFolder(entry) && IGNORED.has(entry.name)))
     .toSorted(
       (a, b) =>
         Number(isFolder(b)) - Number(isFolder(a)) ||
         a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
     )
-  return { ...state, entries }
+  return folderOf({ ...answer, entries })
 }
 
 /** The crumbs from the root down to `path`, each with the folder it leads to. */
@@ -127,13 +117,6 @@ export function folderCrumbs(path: string): readonly Folder[] {
     { name: '/', path: '/' },
     ...parts.map((name, at) => ({ name, path: `/${parts.slice(0, at + 1).join('/')}` })),
   ]
-}
-
-/** The folders the chats were in, the open project first, each once. */
-export function chatFolders(current: string, rows: readonly SessionRow[]): readonly string[] {
-  const seen = new Set([current])
-  for (const row of rows) if (row.cwd) seen.add(row.cwd)
-  return [...seen]
 }
 
 /**

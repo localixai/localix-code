@@ -4,7 +4,8 @@
  */
 import type { DraftPart } from '@localix-code/contracts'
 
-export function readBase64(file: File): Promise<string> {
+/** The bytes of `file` as base64. */
+export function readBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.addEventListener('load', () => {

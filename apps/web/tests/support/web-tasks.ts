@@ -7,7 +7,7 @@
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import { ended, kept, shownCode, startEnrolment } from './enrolment.ts'
+import { ended, kept, requested, shownCode } from './enrolment.ts'
 import type { RelayRig } from './relay-rig.ts'
 import { withRelay } from './relay.ts'
 
@@ -81,16 +81,16 @@ export async function webOpen(page: Page, rig: RelayRig, to?: string): Promise<v
 /** The page's device joins the account as a person joins one: its id. */
 export async function joined(page: Page, rig: RelayRig): Promise<string> {
   await withRelay(page, ['relay', 'web'])
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
   return ((await kept(page, rig)) as { id: string }).id
 }
 
-/** A new device in a browser of its own (its own storage), joined. */
+/** A new device in a browser of its own (its own storage), joined; closed as the rig stops. */
 export async function newDevice(browser: Browser, rig: RelayRig) {
   const context = await browser.newContext()
+  rig.endsWith(() => context.close())
   const page = await context.newPage()
   return { context, page, id: await joined(page, rig) }
 }

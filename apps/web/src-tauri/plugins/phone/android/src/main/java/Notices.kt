@@ -1,6 +1,5 @@
 package ai.localix.code.phone
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.NotificationChannel
@@ -8,12 +7,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import app.tauri.plugin.Channel
 import app.tauri.plugin.JSObject
 import java.lang.ref.WeakReference
@@ -98,11 +94,17 @@ class Notices(private val activity: Activity) {
     }
   }
 
-  /** Checks an activity launch or new intent for a press on a notice and forwards it. */
+  /**
+   * Checks an activity launch or new intent for a press on a notice and forwards it. Any app may
+   * open the activity, so the intent only names a notice, which the page shows; an answer is taken
+   * from the app's own record of it (`KeptAnswers`), never from the intent.
+   */
   fun handleIntent(intent: Intent?) {
-    val told = NoticeAnswers.read(intent) ?: return
+    val key = NoticeAnswers.keyOf(intent) ?: return
+    val kept = intent?.getStringExtra(NoticeAnswers.KEPT)
     intent?.let(NoticeAnswers::clear)
-    press(told)
+    val told = kept?.let { KeptAnswers.take(appContext, key, it) }
+    press(told ?: JSObject().put("key", key))
   }
 
   /** Tells the page what was pressed, or keeps it until the page listens. */
@@ -134,7 +136,7 @@ class Notices(private val activity: Activity) {
       known.clear()
       items.forEach { known[it.key] = saidBy(it) }
       if (foreground || incoming.isEmpty()) return listening
-      if (!hasPermission()) {
+      if (!mayNotify(activity)) {
         if (!askedPermission) pendingPermission = true
         return listening
       }
@@ -153,25 +155,13 @@ class Notices(private val activity: Activity) {
     runCatching { manager.activeNotifications }.getOrNull()
       ?.filter { it.id in mine }
       ?.forEach { manager.cancel(it.id) }
-  }
-
-  private fun hasPermission(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-    return ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) ==
-      PackageManager.PERMISSION_GRANTED
+    KeptAnswers.forget(appContext)
   }
 
   private fun requestPermissionOnce() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || askedPermission) return
-    if (hasPermission()) return
+    if (askedPermission || mayNotify(activity)) return
     askedPermission = true
-    activity.runOnUiThread {
-      ActivityCompat.requestPermissions(
-        activity,
-        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-        PERMISSION_REQUEST_CODE,
-      )
-    }
+    activity.runOnUiThread { askToNotify(activity, PERMISSION_REQUEST_CODE) }
   }
 
   private fun ensureChannels() {
@@ -309,17 +299,20 @@ class Notices(private val activity: Activity) {
     }
 
     /**
-     * An answer that came with no window of the app to take it (Android closed the app): the notice
-     * says so, and a tap on it opens the app, which then sends it.
+     * An answer that came with no window of the app to take it (Android closed the app), or that
+     * waits for the unlock: the notice says so, and a tap on it opens the app, which then sends it,
+     * once, from its own record.
      */
     @SuppressLint("MissingPermission")
-    private fun keepUnsent(context: Context, told: JSObject) {
+    fun keepUnsent(context: Context, told: JSObject) {
       val key = told.getString("key")
       val id = noticeId(key)
       val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
       launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        .putExtra(NoticeAnswers.KEY, key)
+        .putExtra(NoticeAnswers.KEPT, KeptAnswers.keep(context, key, told))
       val open = PendingIntent.getActivity(
-        context, id, NoticeAnswers.carry(launch, told),
+        context, id, launch,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
       val kept = NotificationCompat.Builder(context, CHANNEL_QUESTIONS)

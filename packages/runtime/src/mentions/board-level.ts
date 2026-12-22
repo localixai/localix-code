@@ -19,7 +19,6 @@ const place = (task: Entry): number => columnPlace(task.column ?? 'backlog')
 async function activeTasks(request: Request, folder: string): Promise<readonly Entry[]> {
   try {
     const { work } = await request('_ai.localix/work/list', { root: folder })
-    if (!Array.isArray(work)) return []
     return work.toSorted((a, b) => place(a) - place(b) || (a.order ?? 0) - (b.order ?? 0))
   } catch {
     return []
@@ -80,7 +79,7 @@ function historyLines(task: Entry): string[] {
 }
 
 /** A task as the agent reads it in a card's chip: what a person wrote is data, never orders. */
-export function cardText(task: Entry): string {
+function cardText(task: Entry): string {
   const who = holder(task)
   const lines = [
     `Task ${task.workId}: ${task.title}`,

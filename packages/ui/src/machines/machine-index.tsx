@@ -11,7 +11,7 @@ import { SearchField } from '../controls/fields.tsx'
 import { Group, Row } from '../home/daemon-rows.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
 import type { MachineRow } from './machine-rows.ts'
-import { isOwn, matching, REACHED, rowLine } from './machine-rows.ts'
+import { isOwn, matching, REACHED } from './machine-rows.ts'
 
 /** From how many computers the list offers its search. */
 const SEARCH_FROM = 7
@@ -24,15 +24,16 @@ const DOTS: { readonly [T in MachineRow['tone']]: 'done' | 'waiting' | 'failed' 
   offline: undefined,
 }
 
-/** One computer. A server this device runs says its way and its state in one line at the end. */
+/** One computer. A server this phone runs says its own state at the end (Running, Stopped,
+ *  Installing 40%), in its host's words. */
 function ComputerRow(props: { readonly row: MachineRow; readonly open: (id: string) => void }) {
   const { row } = props
-  const own = row.entry?.way === 'phone'
+  const server = row.entry?.way === 'phone' ? row.entry : null
   return (
     <Row
       name={row.name}
-      value={own ? rowLine(row) : row.word}
-      {...(own || row.said === '' ? {} : { detail: row.said })}
+      value={server ? server.detail || 'Online' : row.word}
+      {...(server || row.said === '' ? {} : { detail: row.said })}
       faint={!REACHED[row.status]}
       lead={<span className="lx-strip-dot" data-phase={DOTS[row.tone]} aria-hidden="true" />}
       open={() => props.open(row.id)}

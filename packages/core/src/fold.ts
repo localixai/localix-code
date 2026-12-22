@@ -15,11 +15,11 @@ import type { Ctx, Fold, Folds, UpdateKind } from './fold-types.ts'
 import { FOLD_META } from './session-meta.ts'
 import { newLive } from './state.ts'
 import { chatOf, onChatMessage, onChildUpdate, onSubagentUpdate } from './child-sessions.ts'
-import { markSubagent, subagentOf } from './subagents.ts'
+import { markSubagent, subagentMark } from './subagents.ts'
 import { FOLD_TERMINALS } from './terminals.ts'
 import { FOLD_TOOLS } from './tools.ts'
 import type { Tx } from './tx.ts'
-import { begin, liveOf, log, setLive } from './tx.ts'
+import { begin, keepCursor, liveOf, log, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { child, knownTag, metaOf, obj, sessionOf, str } from './wire.ts'
 
@@ -50,12 +50,13 @@ type Place = Omit<Ctx, 'subagent'>
 
 /** One update folded, as made by the subagent its own `_meta` names, and its marks kept. */
 function foldOne(tx: Tx, place: Place, update: Obj): void {
-  const ctx: Ctx = { ...place, subagent: subagentOf(update) }
+  const marker = subagentMark(update)
+  const ctx: Ctx = { ...place, subagent: marker?.parent ?? null }
   const kind = knownTag(update, isKnownSessionUpdate, (known) => known.sessionUpdate)
   if (kind) FOLDS[kind](tx, ctx, update)
   else
     log(tx, 'debug', `an update of an unknown kind '${str(update, 'sessionUpdate')}' was skipped`)
-  markSubagent(tx, ctx, update)
+  if (marker) markSubagent(tx, ctx, update, marker)
 }
 
 /**
@@ -70,16 +71,24 @@ export function onSessionUpdate(tx: Tx, params: UpdateSessionNotification): void
   const at = metaOf('UpdateSessionNotification', body, 'ai.localix/at')
   const chat = session && !view ? chatOf(tx.state, session) : null
   if (session && update && chat) {
-    const place = { session: chat, at, cursor: null, params: body, subagent: session }
+    const place = { session: chat, at, cursor: null, subagent: session }
     return onChildUpdate(tx, place, update)
   }
   if (!session || !update || !view) {
     return log(tx, 'debug', `an update for a session not open here (${session ?? '?'})`)
   }
   const cursor = metaOf('UpdateSessionNotification', body, 'ai.localix/cursor')
-  foldOne(tx, { session, at, cursor, params: body }, update)
-  if (cursor) setLive(tx, session, () => ({ cursor }))
+  foldOne(tx, { session, at, cursor }, update)
+  if (cursor) keepCursor(tx, session, cursor)
 }
+
+/**
+ * The subagent's session an update of older history is of (`ai.localix/session`), which its page
+ * gives without its notification; null for the chat's own. Every update kind carries it, each read
+ * by the same decoder in the SDK, so it is read as a `ToolCallUpdate`'s.
+ */
+const olderOf = (update: Obj): string | null =>
+  metaOf('ToolCallUpdate', update, 'ai.localix/session')
 
 /** Updates folded on their own into a copy of `base`: its items, and the scratch's state. */
 function foldScratch(tx: Tx, base: SessionView, updates: readonly Obj[]): Tx {
@@ -91,7 +100,10 @@ function foldScratch(tx: Tx, base: SessionView, updates: readonly Obj[]): Tx {
     tx.now,
   )
   for (const update of updates) {
-    foldOne(scratch, { session: id, at: null, cursor: null, params: null }, update)
+    const place = { session: id, at: null, cursor: null }
+    const subagent = olderOf(update)
+    if (subagent === null) foldOne(scratch, place, update)
+    else onChildUpdate(scratch, { ...place, subagent }, update)
   }
   finalize(scratch, id, null)
   tx.state = { ...tx.state, seq: scratch.state.seq }

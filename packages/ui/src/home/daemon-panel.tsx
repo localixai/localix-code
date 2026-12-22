@@ -16,7 +16,8 @@ import { useEffect, useState } from 'react'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
-import { MachineAbout, systemSaid } from '../machines/machine-about.tsx'
+import { MachineAbout } from '../machines/machine-about.tsx'
+import { systemSaid } from '../machines/machine-facts.ts'
 import { DeviceAccess } from '../machines/device-access.tsx'
 import type { DeviceAct } from '../machines/device-roles.ts'
 import type { MachineEntry, StatusLine } from '../machines/machine-list.ts'
@@ -32,13 +33,6 @@ import { Status } from './machine-section.tsx'
 /** A page one step from the machine's own: each a row of it opens. */
 type Sub = 'devices' | 'about' | 'log'
 type Shown = 'main' | Sub
-
-/** The agents as a row says them: the first two names and how many more. */
-export function agentsSaid(names: readonly string[]): string {
-  if (names.length === 0) return 'None'
-  const first = names.slice(0, 2).join(', ')
-  return names.length > 2 ? `${first} +${names.length - 2}` : first
-}
 
 /** The machine in use as the host lists it, or as it names itself where the host lists none. */
 function useEntry(state: ViewState): MachineEntry {
@@ -148,7 +142,7 @@ function MainRows(props: {
           ) : null}
           <Row
             name="About This Computer"
-            value={systemSaid(state, entry)}
+            value={systemSaid(state.system)}
             open={() => show('about')}
           />
           {log ? <Row name="Log" open={log} /> : null}

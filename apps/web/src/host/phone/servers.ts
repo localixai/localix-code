@@ -14,13 +14,8 @@ import type {
   PhoneServersState,
 } from '@localix-code/contracts'
 
+import type { ShellCalls } from '../platform/port.ts'
 import { catalogOf, endpointOf, openedOf, serverOf, serversOf } from './wire.ts'
-
-/** The app's shell, for the servers: the phone plugin's commands and events; a fake in a test. */
-export interface ServersShell {
-  readonly invoke: (command: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>
-  readonly listen: (event: string, heard: (payload: unknown) => void) => Promise<() => void>
-}
 
 /** Where a running server is reached: its loopback port and this app's device token for it. */
 interface Endpoint {
@@ -92,7 +87,7 @@ function waitFor(held: Box, id: string, endpoint: () => Promise<Endpoint>): Prom
  * it stopped.
  */
 async function listenAll(
-  shell: ServersShell,
+  shell: ShellCalls,
   held: Box,
   openers: Set<(event: PhoneOpened) => void>,
   stopped: Set<string>,
@@ -115,7 +110,7 @@ async function listenAll(
 type Commands = Omit<PhoneServers, 'subscribe' | 'snapshot'>
 
 /** The shell's commands, each answer put into the box. */
-function commands(shell: ServersShell, held: Box, stopped: Set<string>): Commands {
+function commands(shell: ShellCalls, held: Box, stopped: Set<string>): Commands {
   const view = async (command: string, args: Readonly<Record<string, unknown>>) => {
     const server = serverOf(await shell.invoke(command, args))
     if (server !== null) held.put(server)
@@ -158,7 +153,7 @@ function commands(shell: ServersShell, held: Box, stopped: Set<string>): Command
   }
 }
 
-export function createPhoneHost(shell: ServersShell): PhoneHost {
+export function createPhoneHost(shell: ShellCalls): PhoneHost {
   const held = box()
   const openers = new Set<(event: PhoneOpened) => void>()
   // The servers the person stopped: a chat does not start them again on its own.

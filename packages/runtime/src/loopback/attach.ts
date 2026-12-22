@@ -8,7 +8,9 @@
  * said with why (`attachAnswers`).
  */
 import type { DraftPart } from '@localix-code/contracts'
+import { base64Of } from '../base64.ts'
 import type { Log } from '../log.ts'
+import { describeError } from '../log.ts'
 import type { Request } from '../daemon-files.ts'
 
 /** The largest image sent as an image, as every host has it. */
@@ -21,41 +23,24 @@ export const MAX_FILE_BYTES = 20 * 1024 * 1024
 export const ATTACH_ROOT = '/tmp'
 export const ATTACH_FOLDER = 'localix-attachments'
 
-const IMAGE_TYPES: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-}
+const IMAGE_TYPES: ReadonlyMap<string, string> = new Map([
+  ['png', 'image/png'],
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['gif', 'image/gif'],
+  ['webp', 'image/webp'],
+])
 
 /** The image type of a file's name, by its extension; null for any other file. */
 export function imageMime(name: string): string | null {
   const dot = name.lastIndexOf('.')
-  return dot < 0 ? null : (IMAGE_TYPES[name.slice(dot + 1).toLowerCase()] ?? null)
+  return dot < 0 ? null : (IMAGE_TYPES.get(name.slice(dot + 1).toLowerCase()) ?? null)
 }
 
 /** A name safe as one path segment: no separators, no leading dots, never empty. */
 export function safeName(name: string): string {
   const plain = name.replace(/[/\\\0]/g, '_').replace(/^\.+/, '')
   return plain === '' ? 'attachment' : plain.slice(0, 120)
-}
-
-/** The bytes as base64, without a `data:` prefix. */
-export function base64Of(bytes: Uint8Array): string {
-  let text = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  }
-  return btoa(text)
-}
-
-/** The bytes of base64 text. */
-export function bytesOf(data: string): Uint8Array {
-  const text = atob(data)
-  const bytes = new Uint8Array(text.length)
-  for (let at = 0; at < text.length; at += 1) bytes[at] = text.charCodeAt(at)
-  return bytes
 }
 
 /** The bytes as text when they are UTF-8 with no NUL, else null: localixd writes text only. */
@@ -135,7 +120,7 @@ export interface Missed {
 
 export const missedOf = (name: string, error: unknown): Missed => ({
   name,
-  why: error instanceof Error ? error.message : String(error),
+  why: describeError(error),
 })
 
 /** What a person is told of the files that did not go: their names, then why. */

@@ -110,8 +110,6 @@
   color: var(--lx-error);
 }
 
-/* A step's actions stay in sight on a short screen (landscape, large text): the step scrolls
-   under them, and the main action is never cut by the screen's edge. */
 /* The first server's setup, as a flow (`FirstInstall`): the column a dialog's width, its note
    under it. */
 .lx-first-flow {
@@ -123,11 +121,8 @@
   padding-block-start: var(--lx-space-7);
 }
 
-.lx-first-flow > .lx-first-hint {
-  margin: 0;
-  text-align: center;
-}
-
+/* A step's actions stay in sight on a short screen (landscape, large text): the step scrolls
+   under them, and the main action is never cut by the screen's edge. */
 .lx-first-actions {
   position: sticky;
   bottom: 0;
@@ -498,12 +493,7 @@
     padding-top: var(--lx-space-2);
   }
 
-  .lx-where-ways {
-    gap: var(--lx-space-1);
-  }
-
   .lx-where-way {
-    column-gap: var(--lx-space-4);
     row-gap: 0;
     min-height: calc(var(--lx-space-8) + var(--lx-space-3));
     padding: var(--lx-space-2) var(--lx-space-3);

@@ -15,9 +15,9 @@ import { useEffect, useState } from 'react'
 import { Button, IconButton } from '../controls/button.tsx'
 import { CrumbPath } from '../controls/crumb-path.tsx'
 import { Menu } from '../controls/menu.tsx'
-import { ago } from '../home/app-updates.ts'
+import { Ago } from '../motion/ago.tsx'
 import type { BoardActs } from './board-acts.ts'
-import { byWords, ownerOf, stepWords, waiting } from './card-facts.ts'
+import { byWords, ownerOf, runWords, stepWords, waiting } from './card-facts.ts'
 import { CardText, Writer } from './card-fields.tsx'
 import { titleOf } from './lanes.ts'
 
@@ -32,13 +32,13 @@ function Section(props: { readonly title: string; readonly children: ReactNode }
   )
 }
 
-function History(props: { readonly task: TaskView; readonly now: number }) {
+function History(props: { readonly task: TaskView }) {
   return (
     <ol className="lx-card-history">
       {props.task.steps.toReversed().map((step, at) => (
         <li key={`${step.at}-${at}`} title={step.device === '' ? undefined : `On ${step.device}`}>
           <span>
-            <b>{byWords(step.by)}</b> {stepWords(step)} · {ago(step.at, props.now)}
+            <b>{byWords(step.by)}</b> {stepWords(step)} · <Ago at={step.at} />
           </span>
           {step.text === null ? null : <span className="lx-card-said">{step.text}</span>}
         </li>
@@ -82,11 +82,7 @@ function DetailBar(props: {
       )}
       <span className="lx-card-gap" />
       {waiting(task) ? (
-        <IconButton
-          icon="chat"
-          label={task.chat === null ? 'Run in Chat' : 'Open Chat'}
-          onClick={() => acts.run(task)}
-        />
+        <IconButton icon="chat" label={runWords(task)} onClick={() => acts.run(task)} />
       ) : null}
       {props.mode === 'delete' ? (
         <Button
@@ -164,7 +160,6 @@ function CardWork(props: {
 export function CardDetail(props: {
   readonly task: TaskView
   readonly status: TasksStatus
-  readonly now: number
   readonly acts: BoardActs
   readonly mode: DetailMode
   readonly setMode: (mode: DetailMode) => void
@@ -226,7 +221,7 @@ export function CardDetail(props: {
         </Section>
         {task.steps.length === 0 ? null : (
           <Section title="History">
-            <History task={task} now={props.now} />
+            <History task={task} />
           </Section>
         )}
       </div>

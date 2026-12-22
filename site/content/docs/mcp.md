@@ -50,7 +50,7 @@ The default (`core`) tool set exposes four tools:
 | --- | --- | --- |
 | `workspace` | `computers`, `projects`, `use`, `info` | List reachable computers and projects, switch the active computer/project/working directory (warms file search and returns a git summary, directory preview and project instructions), and inspect machine specs (`readOnlyHint: true`) |
 | `bash` | `command`, `workdir`, `timeout_seconds`, `run_in_background`, `description` | Run a non-interactive shell command for reading files (`cat`, `sed -n`, `head`), searching (`rg`, `grep`, `find`), builds, tests and git. Returns `structuredContent` (portable `outputSchema`) and a plain-text report. Long commands started with `run_in_background: true` — or still running after `timeout_seconds` (except `sleep`) — stay alive in `localixd` and return a `job_id` |
-| `apply_patch` | `patch` (`*** Begin Patch` … `*** End Patch`) | Create, update, move or delete one or more UTF-8 files atomically in two phases (validates every hunk before writing), with CAS locking and `access.toml` enforcement |
+| `apply_patch` | `patch` (`*** Begin Patch` … `*** End Patch`) | Create, update, move or delete one or more UTF-8 files in two phases (validates every hunk before writing; a write that then fails stops the patch, and the answer lists what was changed), with CAS locking and `access.toml` enforcement |
 | `jobs` | `list`, `read`, `wait`, `stop`, `monitor` | Manage background commands started by `bash` (stateless across server restarts) and run condition monitors that repeat a check command until exit code `0` or timeout |
 
 With `--tools full` (enabled on `https://mcp.localix.ai/computer` and via `tools = "full"` on self-hosted `code-mcp`), the interactive PTY tool and MCP App view are added:
@@ -71,5 +71,7 @@ Both `code-mcp` and `localixd mcp` advertise `capabilities.resources`:
 
 - Every call and resource read runs as you on the target computer and follows its `~/.localixd/access.toml` grants.
 - Turning Remote Access off on a computer stops remote MCP access to that computer at once.
+- A project's instructions come from the project alone: `@path` in its `AGENTS.md` brings in a file under the repository's root (or the opened folder where there is no repository), and a line that names a file anywhere else stays as written.
+- A computer knows the server by its key, so what you set for it in `localixd devices` (a revoke, a narrower role) holds for as long as the key does. A self-hosted `code-mcp` takes that key from the environment variable `MCP_SERVER_KEY`: 64 hex characters (`openssl rand -hex 32`), kept as a secret. Without it `code-mcp` starts only when its `resource` is on a loopback address.
 - When `code-mcp` binds a loopback address, it validates the `Host` header against loopback hosts and the configured resource host to prevent DNS rebinding.
 - See [Security and privacy](security.md) and [How the relay works](relay.md) for what each part can see.

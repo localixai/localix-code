@@ -68,9 +68,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (parts === null || tab?.id === undefined) return
   openBeside(tab.id)
   if (parts.length > 0)
-    chrome.storage.session
-      .set({ [askKey(tab.id)]: { parts, at: Date.now() } })
-      .catch(said('keeping the question'))
+    chrome.storage.session.set({ [askKey(tab.id)]: { parts } }).catch(said('keeping the question'))
 })
 
 // Every start of the worker: Chrome's, the extension's install or update, or a wake after it slept.

@@ -12,7 +12,7 @@ import type { PageStore } from '../page/store.ts'
 import { PageKeeper } from '../web/page-keeper.tsx'
 import type { DocsStore } from './docs-store.ts'
 import type { NewWork } from './new-work.ts'
-import { NEW_CHAT_DRAFT, NEW_WORK, NewWorkContext, adoptNewWork, blankDraft } from './new-work.ts'
+import { NEW_CHAT_DRAFT, NEW_WORK, NewWorkContext, adoptNewWork, newWorkHolds } from './new-work.ts'
 
 function NewWorkScope(props: {
   readonly docs: DocsStore
@@ -21,7 +21,7 @@ function NewWorkScope(props: {
 }) {
   const { docs, store } = props
   const openDocs = useSyncExternalStore(docs.subscribe, () => docs.get(NEW_WORK).docs)
-  const holds = openDocs.length > 0 || !blankDraft(store.host.readDraft(NEW_CHAT_DRAFT))
+  const holds = newWorkHolds(store.host.readDraft(NEW_CHAT_DRAFT), docs)
   const value = useMemo<NewWork>(
     () => ({
       holds,

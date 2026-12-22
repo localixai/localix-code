@@ -19,6 +19,7 @@ import {
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { startOnMachine } from '../src/host/machine-location.ts'
 import { machineKey } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { AGENT_NAMES } from '../src/host/phone/names.ts'
@@ -36,14 +37,6 @@ export const accountNeed = (reaches: Reaches): AccountAsk | undefined => {
   }
 }
 
-/** Opens machine `key` (`kind:id`), its last project, the page starting again. */
-function openMachine(key: string): void {
-  const url = new URL(location.href)
-  url.searchParams.set('machine', key)
-  url.searchParams.delete('project')
-  location.assign(url)
-}
-
 /** This phone's own server for the first screen's steps: made, set up, then its chat opened. */
 export const onThisPhone = (reaches: Reaches, setting: string | null): OnThisPhone => ({
   servers: reaches.servers,
@@ -54,7 +47,7 @@ export const onThisPhone = (reaches: Reaches, setting: string | null): OnThisPho
     if (made === null) throw new Error('The app could not make the server.')
     return made.id
   },
-  ready: (id) => openMachine(machineKey('phone', id)),
+  ready: (id) => startOnMachine(machineKey('phone', id)),
 })
 
 /** A server of this phone as the parts of its page in Settings' Machines (`MachinesSlot.own`):
@@ -117,7 +110,7 @@ export function useSheets(reaches: Reaches, first: string | null): Sheets {
   const create = async (agents: readonly PhoneAgent[]) => {
     const made = await servers.create('', agents)
     if (made === null) throw new Error('The app could not make the server.')
-    openMachine(machineKey('phone', made.id))
+    startOnMachine(machineKey('phone', made.id))
   }
   const sheets = (
     <>

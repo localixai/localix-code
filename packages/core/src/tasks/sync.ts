@@ -16,7 +16,7 @@ import { met, relist } from './list.ts'
 import { projectOf, taskOf } from './read.ts'
 import { forget, setTasks, showStatus, take, takeProject } from './state.ts'
 
-/** Whether a list was read to its end, so the catch-up alone keeps it current. */
+/** Whether a list was read to its end, so the changes told keep it current. */
 const WHOLE: { readonly [P in ListingPhase]: boolean } = {
   loading: false,
   ready: true,

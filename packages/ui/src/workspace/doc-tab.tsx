@@ -11,7 +11,7 @@ import { FileIcon } from '../controls/file-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { FOCUS, ICON_BUTTON } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
-import type { IconName } from '../lib/icon-names.ts'
+import { nameOf } from '../lib/paths.ts'
 import type { DocDrag } from './doc-drag.tsx'
 import { useTabDrag } from './doc-drag.tsx'
 import type { Doc } from './docs.ts'
@@ -20,17 +20,6 @@ import { hostOf } from '../web/page-address.ts'
 import { usePageWorking } from '../web/page-work.ts'
 import type { TabSplit, TabWays } from './tab-menu.tsx'
 import { TabMenu, useTabMenu } from './tab-menu.tsx'
-
-const glyphOf = (doc: Doc): IconName =>
-  byKind<IconName>(doc, {
-    file: () => 'file',
-    diff: () => 'diff',
-    terminal: () => 'terminal',
-    compare: () => 'diff',
-    image: () => 'image',
-    board: () => 'board',
-    page: () => 'globe',
-  })
 
 /** A page's mark: the working mark in the glyph's place while an agent acts in it, as a chat
  *  that works is marked in the list; its glyph otherwise. */
@@ -51,24 +40,21 @@ function PageGlyph({ id }: { readonly id: string }) {
 
 /** A tab's mark (and a tile's on the shut side): a file's own by its type, as the Files tree draws it; the kind's for the rest. */
 export function TabGlyph({ doc }: { readonly doc: Doc }) {
-  const glyph = <Icon name={glyphOf(doc)} size={14} />
   return byKind<ReactNode>(doc, {
     file: (d) => <FileIcon path={d.path} size={14} />,
-    diff: () => glyph,
-    terminal: () => glyph,
-    compare: () => glyph,
-    image: () => glyph,
-    board: () => glyph,
+    diff: () => <Icon name="diff" size={14} />,
+    terminal: () => <Icon name="terminal" size={14} />,
+    compare: () => <Icon name="diff" size={14} />,
+    image: () => <Icon name="image" size={14} />,
+    board: () => <Icon name="board" size={14} />,
     page: (d) => <PageGlyph id={d.id} />,
   })
 }
 
-const fileName = (path: string): string => path.split('/').at(-1) ?? path
-
 export const labelOf = (doc: Doc, programs: ReadonlyMap<string, string>): string =>
   byKind(doc, {
-    file: (d) => fileName(d.path),
-    diff: (d) => fileName(d.path),
+    file: (d) => nameOf(d.path),
+    diff: (d) => nameOf(d.path),
     terminal: (d) => programs.get(d.id) ?? 'Terminal',
     compare: (d) => d.title,
     image: (d) => d.title,

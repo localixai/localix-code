@@ -68,10 +68,8 @@ export function splitBeside(
   const docs = now.docs.some((each) => docKey(each) === key) ? now.docs : [...now.docs, doc]
   const rest = splitsWithout(now.splits, key)
   const home = splitOf(rest, beside)
-  const tree: PaneBranch =
-    home === null
-      ? (withBeside({ leaf: beside }, beside, key, side) as PaneBranch)
-      : (withBeside(home.tree, beside, key, side) as PaneBranch)
+  // `beside` is in it, so it holds two panes at least: a branch.
+  const tree = withBeside(home?.tree ?? { leaf: beside }, beside, key, side) as PaneBranch
   const split: Split = { tree, focus: key }
   const splits = home === null ? [...rest, split] : rest.map((one) => (one === home ? split : one))
   return { ...now, docs, front: key, splits }
@@ -124,7 +122,7 @@ export const zoomToggled = (now: WorkDocs): WorkDocs =>
 
 /** Equalize Panes: every branch of the tab in front even by what its children hold. */
 export const equalizedFront = (now: WorkDocs): WorkDocs =>
-  inFront(now, (split) => ({ ...split, tree: equalized(split.tree) as PaneBranch }))
+  inFront(now, (split) => ({ ...split, tree: equalized(split.tree) }))
 
 /** The divider before child `at` of the branch at `path`, in the split pane `key` is in, let go. */
 export function dividerSet(
@@ -134,7 +132,7 @@ export function dividerSet(
 ): WorkDocs {
   const split = splitOf(now.splits, key)
   if (split === null) return now
-  const tree = resized(split.tree, divider.path, divider.at, divider.share) as PaneBranch
+  const tree = resized(split.tree, divider.path, divider.at, divider.share)
   return replaced(now, split, { tree, focus: split.focus })
 }
 
@@ -142,7 +140,7 @@ export function dividerSet(
 export function branchEqualized(now: WorkDocs, key: string, path: readonly number[]): WorkDocs {
   const split = splitOf(now.splits, key)
   if (split === null) return now
-  const tree = equalizedAt(split.tree, path) as PaneBranch
+  const tree = equalizedAt(split.tree, path)
   return replaced(now, split, { tree, focus: split.focus })
 }
 
@@ -173,6 +171,6 @@ export function dividerMoved(now: WorkDocs, side: Side, by: number): WorkDocs {
   return inFront(now, (split) => {
     const step = dividerStep(split.tree, split.focus, side, by)
     if (step === null) return null
-    return { ...split, tree: resized(split.tree, step.path, step.at, step.share) as PaneBranch }
+    return { ...split, tree: resized(split.tree, step.path, step.at, step.share) }
   })
 }

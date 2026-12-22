@@ -19,7 +19,12 @@ import { SlotsProvider } from '../src/slots.tsx'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
-afterAll(() => page.close())
+afterAll(() => {
+  // The run's other files read the same preferences: they are left as they are by default.
+  setPreference('agentAccess', true)
+  setPreference('agentChrome', false)
+  page.close()
+})
 
 const idle = (): unknown =>
   new Proxy(() => undefined, { get: () => idle(), apply: () => undefined })

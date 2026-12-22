@@ -16,6 +16,7 @@ import {
   onSpawned,
 } from './connection.ts'
 import { onWake } from './alive.ts'
+import { showUnshown } from './asks.ts'
 import { onDue, onExited, onNetwork, onRetry, onToken } from './ended.ts'
 import { onWorkspace } from './draft.ts'
 import { onFile, onWritten } from './files.ts'
@@ -97,6 +98,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     live: {},
     openOrder: [],
     asks: {},
+    unshown: {},
     accessAsks: {},
     routes: persisted?.routes ?? {},
     mcp: [],
@@ -137,6 +139,7 @@ export function step(state: CoreState, event: HostEvent, now: number): Stepped<C
   const tx = begin(state, now)
   const handle = EVENTS[event.kind] as (tx: Tx, event: HostEvent) => void
   handle(tx, event)
+  showUnshown(tx)
   return finish(tx)
 }
 

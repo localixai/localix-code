@@ -15,14 +15,14 @@ import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 
 import { appAccount } from '../src/host/app-account.ts'
-import { APP_ACCOUNT } from '../src/host/account-place.ts'
+import { ACCOUNT } from '../src/host/account-place.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import type { KeptShell } from '../src/host/phone/kept.ts'
-import type { Platform } from '../src/host/platform/port.ts'
+import type { Platform, ShellCalls } from '../src/host/platform/port.ts'
 import { keptStore } from '../src/host/phone/kept.ts'
 import { firstRun, keepLater } from '../src/host/phone/first-run.ts'
 import type { FirstRun } from '../src/host/phone/first-run.ts'
-import type { PhoneHost, ServersShell } from '../src/host/phone/servers.ts'
+import type { PhoneHost } from '../src/host/phone/servers.ts'
 import { createPhoneHost } from '../src/host/phone/servers.ts'
 import {
   followDoubt,
@@ -93,7 +93,7 @@ const firstShown = (run: FirstRun, reaches: Reaches): ReactNode =>
 
 /** What the phone's platform gives its machines. */
 export interface PhoneDeps {
-  readonly servers: ServersShell
+  readonly servers: ShellCalls
   /** The app's few secrets, kept by the shell outside the page's storage. */
   readonly kept: KeptShell
   /** Opens an address in the phone's own browser: a server's program asking (an agent's sign-in)
@@ -113,7 +113,6 @@ export interface PhoneDeps {
   readonly recents: Platform['recents']
 }
 
-/** The phone's machines, once the shell said which servers it keeps and the account stood still. */
 const warn = (text: string) => consoleLog.warn(text)
 
 /** Disposes session-scoped phone listeners when the rendered window unmounts. */
@@ -133,7 +132,7 @@ function setupPhoneAccount(
     deps.returns === null
       ? null
       : appAccount({
-          config: APP_ACCOUNT,
+          config: ACCOUNT,
           browse: deps.browse,
           returns: deps.returns,
           store: kept,
@@ -176,6 +175,7 @@ function setupPhoneAccount(
   }
 }
 
+/** The phone's machines, once the shell said which servers it keeps and the account stood still. */
 export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   const servers = createPhoneHost(deps.servers)
   await servers.load()

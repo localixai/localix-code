@@ -7,10 +7,11 @@
  * as its Retry would.
  */
 import type { Phase, PhoneServers } from '@localix-code/contracts'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { feelTouch } from '../lib/feel.ts'
+import { useServer } from './server-own.tsx'
 import { coverOf, reconnects } from './server-words.ts'
 
 export function StoppedCover(props: {
@@ -22,9 +23,8 @@ export function StoppedCover(props: {
   readonly reconnect: () => void
 }) {
   const { servers, id, connection, reconnect } = props
-  const state = useSyncExternalStore(servers.subscribe, servers.snapshot)
   const [starting, setStarting] = useState(false)
-  const server = state.servers.find((each) => each.id === id)
+  const server = useServer(servers, id)
   const phase = server?.phase
   // Asked once, as the server comes to run: a chat that then fails for another reason keeps its
   // own Retry rather than being asked again and again.

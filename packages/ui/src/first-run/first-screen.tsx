@@ -1,6 +1,6 @@
 /**
  * The ways to a machine, before a window has one: the lab's mark and one sentence, the
- * places the agents may run (`WhereChoice`, with the Localix Account where the host has one), and on the phone's first run Skip for Now under them.
+ * places the agents may run (`WhereChoice`), and on the phone's first run Skip for Now under them.
  * Each place leads to a step of its own with a back arrow (`first-steps.tsx`): this phone's agents
  * with their sizes and Set up, then the install with its progress, then the chat (where the app
  * runs a server of its own); or how the person's computer joins the account (`computer-setup.tsx`).
@@ -55,8 +55,7 @@ export interface FirstScreenProps {
 /**
  * The first screen's look, one for every empty start: the lab's mark, as a new chat's, the
  * product's name and one question, then the actions that answer it. A host with a picture of its
- * own (Chrome's side panel) shows that instead, moving where `live`, still with reduced motion. A
- * new chat with no project open (`home/no-folder.tsx`) is drawn with it as well.
+ * own (Chrome's side panel) shows that instead, in motion, still with reduced motion.
  */
 export function FirstLook(props: {
   /** A host's own picture (Chrome's side panel); else the lab's mark. */

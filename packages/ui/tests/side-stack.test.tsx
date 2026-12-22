@@ -18,7 +18,6 @@ import {
   LayerSide,
   openSettings,
   popSide,
-  pushSide,
   useSideTop,
 } from '../src/workspace/side-stack.tsx'
 import { useSideFold } from '../src/workspace/side-fold.ts'
@@ -98,13 +97,12 @@ test('Settings opens as the side’s layer on its section; a section picked show
 
 test('Escape takes the layer off; a chat the window is told to show does too', async () => {
   const { element, done } = await drawn()
-  await act(async () => pushSide('settings'))
+  await act(async () => openSettings('settings'))
   await act(async () => {
     page.dispatchEvent(new page.KeyboardEvent('keydown', { key: 'Escape' }))
   })
   expect(element.querySelector('.lx-layer-main')).toBeNull()
-  askSettings('general')
-  await act(async () => pushSide('settings'))
+  await act(async () => openSettings('settings'))
   await act(async () => {
     store.host.navigate({ kind: 'home' })
     await new Promise((settled) => setTimeout(settled, 5))

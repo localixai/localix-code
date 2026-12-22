@@ -3,13 +3,14 @@
 //! row picked brings the windows back as the icon does (`presence.rs`) and is told to the window
 //! whose chats they are, as an item of the menu bar is (`menu` event).
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use localix_macos::dock::{self, Row};
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, Wry};
 
-use super::{menu, presence};
+use super::keeper::held;
+use super::{menu, presence, windows};
 
 /// The shortcut table's New Session (`key-table.ts`), as the table titles it.
 pub(super) const NEW: (&str, &str) = ("new-work-session", "New Session");
@@ -69,14 +70,11 @@ pub(super) fn install(app: &AppHandle) {
 pub(super) fn picked(app: &AppHandle, id: &str) {
     presence::reopened(app);
     let told = app.state::<Told>();
-    let label = told.0.lock().unwrap_or_else(PoisonError::into_inner);
-    let windows = app.webview_windows();
-    let target = label
-        .as_deref()
-        .and_then(|label| windows.get(label))
-        .or_else(|| windows.get("main"))
-        .or_else(|| windows.values().next());
-    let Some(target) = target else { return };
+    let label = held(&told.0).clone();
+    let target = label.and_then(|label| app.get_webview_window(&label));
+    let Some(target) = target.or_else(|| windows::first(app)) else {
+        return;
+    };
     let done = target
         .set_focus()
         .and_then(|()| app.emit_to(target.label(), menu::FIRED, id));
@@ -94,7 +92,7 @@ pub(crate) fn recents(
     told: tauri::State<'_, Told>,
     now: Vec<Recent>,
 ) -> Result<(), String> {
-    let mut label = told.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut label = held(&told.0);
     let mine = label.as_deref().is_none_or(|label| label == window.label());
     if !mine && !window.is_focused().unwrap_or(true) {
         return Ok(());

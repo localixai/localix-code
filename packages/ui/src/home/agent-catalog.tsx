@@ -4,7 +4,8 @@
  * that opens its form), then the registry's agents, searched and each added by its button. The
  * list holds every one of them, those already on the machine and those a person installs
  * themselves on shelves of their own (`registry-list.tsx`); an agent is on the machine by its id or
- * its name (one found on PATH has an id of its own). Shown in the agents
+ * its name (one found on PATH has an id of its own). The way by a command is there only where this
+ * device may name a program for the machine to run (`AgentRights.command`). Shown in the agents
  * panel and in the model picker's Add tab; whoever shows it asks for the registry (`agents.catalog`).
  */
 import type { AgentsView, HarnessView, RegistryAgentView } from '@localix-code/contracts'
@@ -12,12 +13,14 @@ import { busyWith } from '@localix-code/contracts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { useAgents } from '../agents-context.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import { useSlots } from '../slots.tsx'
 import { showToast } from '../toast/store.ts'
 import { installing } from './agent-install.tsx'
 import { Group } from './daemon-rows.tsx'
+import { rightsOf } from './harness-acts.tsx'
 import { OwnAgent } from './own-agent.tsx'
 import type { Shelf } from './registry-list.tsx'
 import { RegistryList, shelvesOf } from './registry-list.tsx'
@@ -99,11 +102,12 @@ function Catalog({
     )
   }, [agents, filter, inPlace])
   useSaidAdded(agents, harnesses, inPlace)
+  const may = rightsOf(useAgents().denied ?? [])
   const shelves = useMemo(
-    () => shelvesOf(shown, (agent) => onMachine(agent, harnesses)),
-    [shown, harnesses],
+    () => shelvesOf(shown, (agent) => onMachine(agent, harnesses), may.command),
+    [shown, harnesses, may.command],
   )
-  const byCommand = <ByCommand agents={agents} harnesses={harnesses} />
+  const byCommand = may.command ? <ByCommand agents={agents} harnesses={harnesses} /> : null
   if (agents.catalog === 'loading' || agents.catalog === 'idle') {
     return frame(
       null,
@@ -134,7 +138,7 @@ function Catalog({
       {shown.length === 0 ? (
         <p className="lx-quiet lx-panel-empty">
           {filter
-            ? 'No agent matches. One the registry lacks is added by its command.'
+            ? `No agent matches.${may.command ? ' One the registry lacks is added by its command.' : ''}`
             : 'No agent to add.'}
         </p>
       ) : (

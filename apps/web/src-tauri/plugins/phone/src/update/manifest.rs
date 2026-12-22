@@ -2,7 +2,7 @@
 //! its app, the APK under `android`, and the pins its servers' system is made from. The format,
 //! its checks and its signature are the channel's alone.
 
-pub use localix_code_update::manifest::{AppRelease, FORMAT, Manifest, Pinned, Revision, decode};
+pub use localix_code_update::manifest::{AppRelease, Manifest, Revision, decode};
 
 use crate::local::pins::{Download, Pins};
 
@@ -40,4 +40,4 @@ impl Phone for Manifest {
 
 #[cfg(test)]
 #[path = "manifest_tests.rs"]
-pub(crate) mod tests;
+mod tests;

@@ -45,7 +45,7 @@ function callerTools(scope: string | null): CallerTools<CallTools> {
         return file
       }),
   })
-  const { tools } = agentTools(hands, undefined, false)
+  const tools = agentTools(hands, 'own')
   return {
     tools: (files) => {
       if (files.length > 0) given = files

@@ -11,7 +11,7 @@ import * as vscode from 'vscode'
 import { selectionLines } from '../commands/selection.ts'
 import type { RepoSummary } from '../project/project-git.ts'
 import { countProblems } from '../context/problems.ts'
-import { relativePath } from '../workspace-path.ts'
+import { relativePath, workspaceRoots } from '../workspace-path.ts'
 import { SLOW_BUDGET_MS, withinBudget } from './budget.ts'
 import { budgeted } from './budgeted.ts'
 import type { Found, MentionSources } from './level-types.ts'
@@ -35,13 +35,6 @@ function openEditorPaths(): readonly string[] {
     }
   }
   return [...new Set(paths)]
-}
-
-/** The workspace folders on disk. */
-export function workspaceRoots(): readonly { readonly name: string; readonly path: string }[] {
-  return (vscode.workspace.workspaceFolders ?? [])
-    .filter((folder) => folder.uri.scheme === 'file')
-    .map((folder) => ({ name: folder.name, path: folder.uri.fsPath }))
 }
 
 /** The repositories, waiting no longer than the files do (git may still be activating). */

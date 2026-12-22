@@ -3,9 +3,8 @@
  * person, gathered whole from what the page is told each time it changes, from its owners. It keeps
  * nothing of its own, so it is the same after a reload as its owners are. The signs read from it
  * never have a source of their own: the bell's dot (something wants the person) or its ring (work
- * going on), and the status bar's work item (`workOf`). What an event is (`EventKind`) says its
- * section, its tone and whether it wants the person; where it leads says what its row brings in
- * front. Pure.
+ * going on). What an event is (`EventKind`) says its section, its tone and whether it wants the
+ * person; where it leads says what its row brings in front. Pure.
  */
 import type {
   AccessAskView,
@@ -14,15 +13,16 @@ import type {
   Phase,
   SessionRow,
   TerminalEntry,
-  TerminalState,
   TurnState,
 } from '@localix-code/contracts'
 
 import type { AppUpdateState } from '../home/app-updates.ts'
 import type { KeeperTold } from '../home/keeper.ts'
-import { folderName, inFolders } from '../lib/paths.ts'
-import type { EventKind, EventLead, WindowEvent } from './event-kinds.ts'
-import { EVENT_KINDS, LOOKS } from './event-kinds.ts'
+import { DOWN } from '../home/connection-face.ts'
+import { folderName } from '../lib/paths.ts'
+import { sessionTitle } from '../lib/session-facts.ts'
+import type { EventKind, WindowEvent } from './event-kinds.ts'
+import { chatKey, EVENT_KINDS, LOOKS } from './event-kinds.ts'
 import { terminalEvents } from './terminal-events.ts'
 import { updateEvents } from './update-events.ts'
 
@@ -44,22 +44,13 @@ export interface EventSources {
   readonly outdated: OutdatedView | null
 }
 
-/** The phases in which localixd cannot be reached until the person looks. */
-const UNREACHED: { readonly [P in Phase]: boolean } = {
-  starting: false,
-  ready: false,
-  missing: true,
-  failed: true,
-  stopped: true,
-}
-
 const chatEvents = (sessions: readonly SessionRow[]): WindowEvent[] =>
   sessions
     .filter((row) => ASKS[row.turn])
     .map((row) => ({
-      key: `chat:${row.id}:ask`,
+      key: chatKey(row.id, 'ask'),
       kind: 'ask',
-      title: row.title.trim() || 'Untitled session',
+      title: sessionTitle(row),
       detail: folderName(row.cwd),
       lead: { to: 'chat', id: row.id },
     }))
@@ -100,7 +91,7 @@ const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[]
       detail: 'Localix Account',
       lead: daemon,
     })
-  if (UNREACHED[phase])
+  if (DOWN[phase])
     events.push({
       key: 'connection',
       kind: 'waiting',
@@ -200,67 +191,5 @@ const GOES_ON: { readonly [K in EventKind]: boolean } = {
   working: true,
 }
 
-/** Whether a chat's turn has a question open to the person, or runs. */
+/** Whether a chat's turn has a question open to the person. */
 const ASKS: { readonly [T in TurnState]: boolean } = { idle: false, running: false, waiting: true }
-const RUNS: { readonly [T in TurnState]: boolean } = { idle: false, running: true, waiting: false }
-const TERMINAL_WAITS: { readonly [S in TerminalState]: boolean } = {
-  blocked: true,
-  error: true,
-  done: false,
-  working: false,
-  idle: false,
-}
-
-/** The status bar's work item (docs/ui.md "The frame"): the project's chats and terminals at work,
- *  or waiting on the person (those first), and the first of them, which a press brings in front. */
-export interface WorkItem {
-  readonly waiting: number
-  readonly working: number
-  readonly first: EventLead
-}
-
-/** The work item of the project at `folder`; null while nothing of it works or waits. */
-export function workOf(
-  sessions: readonly SessionRow[],
-  terminals: readonly TerminalEntry[] | null,
-  folder: string,
-): WorkItem | null {
-  const mine = sessions.filter((row) => inFolders(row.cwd, [folder]))
-  const ours = (terminals ?? []).filter((entry) => inFolders(entry.cwd, [folder]))
-  const waits: EventLead[] = [
-    ...mine.filter((row) => ASKS[row.turn]).map((row) => ({ to: 'chat', id: row.id }) as const),
-    ...ours
-      .filter((entry) => entry.state !== null && TERMINAL_WAITS[entry.state])
-      .map((entry) => ({ to: 'terminal', id: entry.id }) as const),
-  ]
-  const works: EventLead[] = [
-    ...mine.filter((row) => RUNS[row.turn]).map((row) => ({ to: 'chat', id: row.id }) as const),
-    ...ours
-      .filter((entry) => entry.end === null && entry.state !== null && WORKS[entry.state])
-      .map((entry) => ({ to: 'terminal', id: entry.id }) as const),
-  ]
-  const first = waits[0] ?? works[0]
-  if (first === undefined) return null
-  return { waiting: waits.length, working: works.length, first }
-}
-
-const WORKS: { readonly [S in TerminalState]: boolean } = {
-  working: true,
-  blocked: false,
-  error: false,
-  done: false,
-  idle: false,
-}
-
-/** The item's words and its tooltip: "1 waiting" before "2 working", what waits said first. */
-export function workWords(item: WorkItem): { readonly words: string; readonly said: string } {
-  if (item.waiting > 0)
-    return {
-      words: `${item.waiting} waiting`,
-      said: `${item.waiting} ${item.waiting === 1 ? 'session waits' : 'sessions wait'} for you: show the first`,
-    }
-  return {
-    words: `${item.working} working`,
-    said: `${item.working} ${item.working === 1 ? 'session is' : 'sessions are'} at work: show the first`,
-  }
-}

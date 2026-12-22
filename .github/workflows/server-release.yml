@@ -23,8 +23,10 @@
 #
 # Run by hand (workflow_dispatch) it is a dry run: the images are built and nothing is pushed.
 # Actions are pinned by commit; the token reads only, but for the job that pushes and attests
-# (LS-SEC-6). The images build on the lab's `docker` runners (x86_64, Docker); the workflow never
-# runs for a pull request, so a fork's code never reaches them.
+# (LS-SEC-6). Each image is built, pushed and attested on a machine GitHub makes for that job alone:
+# its Docker, whose local tags name what is pushed, and its layers are no other job's, as they
+# would be on the lab's runners, which share one host's. The gate, which only reads, runs on the
+# lab's runner; the workflow never runs for a pull request, so a fork's code never reaches it.
 name: server-release
 
 on:
@@ -63,7 +65,7 @@ jobs:
     needs: gate
     # After a passed gate, or with none (a run by hand, which pushes nothing).
     if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    runs-on: [self-hosted, docker]
+    runs-on: ubuntu-24.04
     # The Rust release builds in the relay's and the session's images are the long part.
     timeout-minutes: 60
     permissions:

@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 import type { State } from '@localix-code/view/git'
 
 import type { MenuAsk } from '../src/controls/menu.tsx'
+import type { FilesPort } from '../src/files/files-port.ts'
 import { GitPanel } from '../src/git/git-panel.tsx'
 import type { AskedShows } from '../src/workspace/asks.ts'
 import { createWorkspaceAsks, useWorkspaceAsks } from '../src/workspace/asks.ts'
@@ -81,7 +82,11 @@ test('the branches ask shows Git and leaves the branch menu to open, spent once 
   const shown: SideView[] = []
   let left: AskedShows | null = null
   function Probe() {
-    left = useWorkspaceAsks(asks, { open: () => undefined, showSide: (view) => shown.push(view) })
+    left = useWorkspaceAsks(asks, {
+      open: () => undefined,
+      showSide: (view) => shown.push(view),
+      files: {} as FilesPort,
+    })
     return null
   }
   await drawn(<Probe />)

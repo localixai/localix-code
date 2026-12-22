@@ -7,139 +7,33 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { PageState, WebPages } from '@localix-code/ui'
-import { createDocsStore, createPageStore, pageOf } from '@localix-code/ui'
+import type { FilesPort } from '@localix-code/ui'
+import { createPageStore } from '@localix-code/ui'
 
 import { agentWindow } from '../src/host/agent-window.ts'
-import { windowPages } from '../src/host/hands/window-hands.ts'
-import type { PageProbes } from '../src/host/platform/port.ts'
+import { drawn, rig, text } from './support/window-hands.ts'
 
-const SNAPSHOT = {
-  epoch: '1',
-  url: 'http://localhost:3000/',
-  title: 'Shop',
-  outline: '- button "Pay" [ref=e1]',
-  elements: [{ ref: 'e1', role: 'button', name: 'Pay' }],
+const files = () => ({}) as FilesPort
+
+/** `url` asked for in a page that shows a.test while its load of b.test is on its way: the address
+ *  told stays the shown page's until the other's load commits. */
+async function openWhileLeaving(url: string): Promise<{ said: string; went: readonly string[] }> {
+  const { window, docs, tell, went } = rig()
+  const shown = { title: '', back: false, forward: false, failed: null }
+  drawn.ids.add('left')
+  docs.change('c', (now) => ({
+    ...now,
+    docs: [...now.docs, { kind: 'page', id: 'left', url: 'https://a.test/' }],
+    front: 'p:left',
+  }))
+  tell('left', { ...shown, url: 'https://a.test/', loading: true, epoch: 'a' })
+  const said = window.hands('c').acts['open']?.({ action: 'open', tab: 'p:left', url })
+  // The ask has followed the load by the next turn, and then the other site's page comes.
+  await new Promise((next) => void setTimeout(next, 0))
+  tell('left', { ...shown, url: 'https://b.test/', loading: true, epoch: 'b' })
+  tell('left', { ...shown, url: 'https://b.test/', loading: false, epoch: 'b' })
+  return { said: text(await said), went }
 }
-
-/** Pages that load an address at once, telling each follower its load. */
-function fakePages() {
-  const states = new Map<string, PageState>()
-  const followers = new Map<string, Set<(state: PageState) => void>>()
-  const opened: string[] = []
-  const went: string[] = []
-  const tell = (id: string, state: PageState) => {
-    states.set(id, state)
-    for (const heard of followers.get(id) ?? []) heard(state)
-  }
-  // Each committed load is a new epoch, as the shell names them (`epoch.rs`).
-  let loads = 0
-  const load = (id: string, url: string) => {
-    loads += 1
-    const epoch = `e-${loads}`
-    const base = { title: 'Shop', back: false, forward: false, failed: null }
-    queueMicrotask(() => tell(id, { ...base, url, loading: true, epoch }))
-    queueMicrotask(() => tell(id, { ...base, url, loading: false, epoch }))
-  }
-  const pages: WebPages = {
-    open: (id, url) => {
-      opened.push(`${id} ${url}`)
-      states.set(id, {
-        url,
-        title: '',
-        loading: true,
-        back: false,
-        forward: false,
-        failed: null,
-        epoch: null,
-      })
-      load(id, url)
-    },
-    close: () => undefined,
-    place: () => undefined,
-    go: (id, to) => {
-      if (typeof to === 'object') {
-        went.push(`${id} ${to.url}`)
-        load(id, to.url)
-      }
-    },
-    follow: (id, heard) => {
-      const own = followers.get(id) ?? new Set()
-      followers.set(id, own)
-      own.add(heard)
-      const now = states.get(id)
-      if (now !== undefined) heard(now)
-      return () => void own.delete(heard)
-    },
-    find: () => Promise.resolve({ at: 0, total: 0 }),
-    size: () => undefined,
-    pick: () => Promise.resolve(null),
-    live: () => [...states.keys()],
-  }
-  return { pages, opened, went, tell }
-}
-
-/** The address page `id` shows now, as its last state told. */
-function urlNow(pages: WebPages, id: string): string {
-  let url = ''
-  pages.follow(id, (state) => {
-    url ||= state.url
-  })()
-  return url
-}
-
-/** The chats whose page tabs the window draws, and the pages it started. */
-const drawn = { chats: ['chat-1', 'chat-2', 'c'], ids: new Set<string>() }
-
-function rig() {
-  drawn.ids.clear()
-  const kept = new Map<string, string>()
-  const docs = createDocsStore(
-    { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) },
-    'docs',
-    () => undefined,
-  )
-  const { pages, opened, went, tell } = fakePages()
-  // The window draws a new page tab as it comes, and its page starts at the tab's address, as
-  // `WebDoc` does on mount.
-  docs.subscribe(() => {
-    for (const chat of drawn.chats)
-      for (const doc of docs.get(chat).docs) {
-        const page = pageOf(doc)
-        if (page !== null && !drawn.ids.has(page.id)) {
-          drawn.ids.add(page.id)
-          pages.open(page.id, page.url)
-        }
-      }
-  })
-  const asked: string[] = []
-  const probes: PageProbes = {
-    call: async (page, name, args) => {
-      asked.push(`${page} ${name} ${JSON.stringify(args)}`)
-      if (name === 'snapshot') return { ...SNAPSHOT, url: urlNow(pages, page) }
-      if (name === 'locate') return { x: 10, y: 20, width: 30, height: 40 }
-      if (name === 'settle') return { navigating: false }
-      return null
-    },
-    told: () => [],
-    shoot: async (_page, rect) => ({
-      picture: { data: rect === null ? 'whole' : `${rect.x},${rect.y}`, mimeType: 'image/jpeg' },
-      width: 2,
-      height: 1,
-    }),
-    stop: () => undefined,
-  }
-  const window = windowPages({ docs, pages, probes })
-  const pageIds = (chat: string) =>
-    docs.get(chat).docs.flatMap((doc) => {
-      const page = pageOf(doc)
-      return page === null ? [] : [page.id]
-    })
-  return { window, docs, pages, opened, went, tell, asked, pageIds }
-}
-
-const text = (answer: unknown): string =>
-  typeof answer === 'string' ? answer : (answer as { text: string }).text
 
 describe("the agent's hands in the window's pages", () => {
   test('a page opened is a tab of its chat alone, started at the address and read', async () => {
@@ -199,6 +93,64 @@ describe("the agent's hands in the window's pages", () => {
     )
     expect(said).toStartWith('p:stuck (browser): Opened http://localhost:3000.')
     expect(went).toEqual(['stuck http://localhost:3000'])
+  })
+
+  test('a page leaving the asked address for another site is brought back to it', async () => {
+    const { said, went } = await openWhileLeaving('https://a.test/')
+    expect(said).toStartWith('p:left (browser): Opened https://a.test/.')
+    expect(went).toEqual(['left https://a.test/'])
+  })
+
+  test('a page already on its way to the asked address is not loaded twice', async () => {
+    const { said, went } = await openWhileLeaving('https://b.test/')
+    expect(said).toStartWith('p:left (browser): Opened https://b.test/.')
+    expect(went).toEqual([])
+  })
+})
+
+describe('what comes after an act in a page', () => {
+  test("the person's stop as a page settles tells the act done and ends the call there", async () => {
+    const { window, asked, pageIds } = rig((_page, name) =>
+      name === 'settle' ? new Promise(() => undefined) : null,
+    )
+    const hands = window.hands('c')
+    await hands.acts['open']?.({ action: 'open', url: 'localhost:3000' })
+    const [id = ''] = pageIds('c')
+    const run = hands.acts['steps']?.({ action: 'steps', steps: ['click e1', 'click e1'] })
+    while (!asked.some((line) => line.includes(' settle '))) await Bun.sleep(0)
+    window.stop(id)
+    // Steps that missed one are an error that says what each came to.
+    const said = await Promise.resolve(run).then(
+      () => 'no error',
+      (error: unknown) => String(error),
+    )
+    expect(said).toContain('Clicked e1.')
+    expect(said).toContain('the person stopped your work in this page')
+    expect(said).toContain('Stopped at step 1 of 2: step 2 was not done.')
+    expect(asked.filter((line) => line.includes(' act '))).toHaveLength(1)
+    // The stop was of that call: the agent's next one, once the person said so, reads the page,
+    // which is as it was last read.
+    const next = text(await hands.acts['interact']?.({ action: 'interact' }))
+    expect(next).toContain('no visible change')
+  })
+
+  test("a page gone after an act is told in the look that follows, not as the page's words", async () => {
+    const { window, probes } = rig()
+    const hands = window.hands('c')
+    await hands.acts['open']?.({ action: 'open', url: 'localhost:3000' })
+    const call = probes.call
+    let gone = false
+    Object.assign(probes, {
+      call: async (page: string, name: string, args: unknown) => {
+        gone ||= name === 'answers'
+        if (gone) throw new Error('no page p1')
+        return call(page, name, args)
+      },
+    })
+    const said = text(await hands.acts['interact']?.({ action: 'interact', click: 'e1' }))
+    expect(said).toContain('Clicked e1.')
+    expect(said).toContain('### Page\nThe page could not be read: no page p1')
+    expect(said).not.toContain('untrusted')
   })
 })
 
@@ -268,7 +220,7 @@ describe("acting in the window's pages and Chrome access", () => {
   test('agentWindow offers Chrome access even when the host has no internal pages', () => {
     const { docs } = rig()
     const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
-    const win = agentWindow({ store, docs, act: () => undefined }, null)
+    const win = agentWindow({ store, docs, files, act: () => undefined }, null)
     try {
       expect(win.hands).toBeUndefined()
       expect(win.chrome).toBeDefined()

@@ -10,6 +10,12 @@
  * phone, steps the same way to the split's other panes.
  */
 
+import type { Entry, Group } from '@localix-code/view/git'
+import { isFile, rows } from '@localix-code/view/git'
+import { useSyncExternalStore } from 'react'
+
+import type { GitFile } from '../files/shapes.ts'
+import { gitListMode } from '../git/editing.ts'
 import type { Slots } from '../slots.tsx'
 import type { Doc } from './docs.ts'
 import { byKind, docKey, frontOf } from './docs.ts'
@@ -53,18 +59,34 @@ const diffPath = (doc: Doc): string | null =>
     page: () => null,
   })
 
-/** Two paths in the order of the Git view's tree: a folder's files before the files beside it. */
-export function treeOrder(a: string, b: string): number {
-  const left = a.split('/')
-  const right = b.split('/')
-  for (let at = 0; at < Math.min(left.length, right.length); at += 1) {
-    if (left[at] === right[at]) continue
-    const leftDir = at < left.length - 1
-    const rightDir = at < right.length - 1
-    if (leftDir !== rightDir) return leftDir ? -1 : 1
-    return (left[at] ?? '').localeCompare(right[at] ?? '')
+/** A changed file as a row of the Git view, by its path alone: its place asks nothing else. */
+const entryOf = (path: string): Entry => ({
+  path,
+  from: null,
+  status: 'M',
+  added: null,
+  removed: null,
+})
+
+/**
+ * The changed files' paths as the Git view lists them with nothing folded: its groups (conflicts,
+ * staged, the rest), each its tree or, as a `list`, its flat list; a file in two groups stands
+ * where it comes first.
+ */
+export function stepsOrder(files: readonly GitFile[], list: boolean): readonly string[] {
+  const state: { readonly [G in Group]: Entry[] } = { conflicts: [], staged: [], changes: [] }
+  for (const { path, index, worktree } of files) {
+    const marks = [index, worktree]
+    if (marks.includes('ignored')) continue
+    if (marks.includes('conflicted')) state.conflicts.push(entryOf(path))
+    else if (marks.includes('untracked')) state.changes.push(entryOf(path))
+    else {
+      if (index !== 'unmodified') state.staged.push(entryOf(path))
+      if (worktree !== 'unmodified') state.changes.push(entryOf(path))
+    }
   }
-  return left.length - right.length
+  const listed = rows(state, list, new Set()).filter(isFile)
+  return [...new Set(listed.map((row) => row.entry.path))]
 }
 
 /**
@@ -117,12 +139,13 @@ export function usePhoneWork(at: {
   readonly drawer: Drawer
   readonly front: Front
   readonly work: Work
-  /** The project's changed files, in the Git view's order. */
-  readonly changed: readonly string[]
+  /** The project's changed files. */
+  readonly changed: readonly GitFile[]
   /** One of the app's pages (Settings) stands over the chat as the side's layer. */
   readonly layer: boolean
 }): { readonly page: PhonePage | null; readonly useLayer: Slots['useLayer'] } {
   const { phone, drawer, front } = at
+  const list = useSyncExternalStore(gitListMode.watch, gitListMode.read)
   const doc = phone ? pageDoc(at.work.docs, front.chatFront) : null
   // The document's sheet stands over the drawer it was opened from: it is one of the window's
   // sheets (`phone-layers.ts`), so Back shuts it first and leaves the drawer as it was (on Git,
@@ -132,7 +155,8 @@ export function usePhoneWork(at: {
   const useLayer = usePhoneLayers(phone, [{ open: drawer.open, close: () => drawer.set(false) }])
   if (doc === null) return { page: null, useLayer }
   const back = () => closePhoneSheet(doc, at.work, front)
-  const steps = paneStepsOf(at.work) ?? diffStepsOf(doc, at.changed, at.front, at.work)
+  const steps =
+    paneStepsOf(at.work) ?? diffStepsOf(doc, () => stepsOrder(at.changed, list), at.front, at.work)
   return { page: { doc, back, steps }, useLayer }
 }
 
@@ -150,10 +174,12 @@ function paneStepsOf(work: Work): DiffSteps | null {
 }
 
 /** A diff page's steps: the next file's diff takes its place, so Back still leads to the list. */
-function diffStepsOf(doc: Doc, changed: readonly string[], front: Front, work: Work) {
+function diffStepsOf(doc: Doc, listed: () => readonly string[], front: Front, work: Work) {
   const path = diffPath(doc)
-  const here = path === null ? null : stepOf(changed, path, 1)
-  if (path === null || here === null || changed.length < 2) return null
+  if (path === null) return null
+  const changed = listed()
+  const here = stepOf(changed, path, 1)
+  if (here === null || changed.length < 2) return null
   return {
     at: here.at,
     total: changed.length,

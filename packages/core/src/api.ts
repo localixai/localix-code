@@ -35,34 +35,6 @@ export interface Persisted {
   }[]
 }
 
-export const EVENT_KINDS = [
-  'spawned',
-  'connected',
-  'refused',
-  'result',
-  'error',
-  'asked',
-  'withdrawn',
-  'notified',
-  'exited',
-  'missing',
-  'unsupported',
-  'newest',
-  'due',
-  'retry',
-  'network',
-  'token',
-  'wake',
-  'intent',
-  'view.opened',
-  'view.closed',
-  'workspace',
-  'host',
-  'mcp',
-  'file',
-] as const
-export type EventKind = (typeof EVENT_KINDS)[number]
-
 export type HostEvent =
   /** The daemon's process started (`localixd acp`); the host connects to it. */
   | { readonly kind: 'spawned' }
@@ -128,7 +100,7 @@ export type HostEvent =
   /**
    * A page's intent, parsed, with a prompt's refs turned into content. The host handles the
    * editor's own intents (`mentions`, `links`, `attach`, `context.pick`, `file.*`, `code.*`,
-   * `copy`, `session.pop`, `daemon`) itself, passing `daemon` `retry` as `retry`.
+   * `copy`, `chat.pop`, `daemon`) itself, passing `daemon` `retry` as `retry`.
    */
   | { readonly kind: 'intent'; readonly view: ViewId; readonly intent: CoreIntent }
   /**
@@ -153,28 +125,7 @@ export type HostEvent =
   /** The answer to a `write` effect: whether the edit was applied. */
   | { readonly kind: 'written'; readonly request: number; readonly ok: boolean }
 
-export const EFFECT_KINDS = [
-  'spawn',
-  'kill',
-  'call',
-  'tell',
-  'reply',
-  'post',
-  'timer',
-  'read',
-  'write',
-  'diff',
-  'changes',
-  'folder',
-  'notify',
-  'status',
-  'persist',
-  'log',
-  'refused',
-] as const
-export type EffectKind = (typeof EFFECT_KINDS)[number]
-
-export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const
+const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const
 export type LogLevel = (typeof LOG_LEVELS)[number]
 
 /** What the status bar shows. */
@@ -280,6 +231,32 @@ export type Effect =
    * reports failures (the page's Sentry).
    */
   | { readonly kind: 'refused'; readonly method: string; readonly code: number }
+
+export type EffectKind = Effect['kind']
+
+/** Every kind of effect; one the table lacks does not compile. */
+const EFFECTS: { readonly [K in EffectKind]: true } = {
+  spawn: true,
+  kill: true,
+  call: true,
+  abandon: true,
+  tell: true,
+  reply: true,
+  post: true,
+  timer: true,
+  read: true,
+  write: true,
+  diff: true,
+  changes: true,
+  notify: true,
+  folder: true,
+  status: true,
+  served: true,
+  persist: true,
+  log: true,
+  refused: true,
+}
+export const EFFECT_KINDS = Object.keys(EFFECTS) as readonly EffectKind[]
 
 export interface Stepped<S> {
   readonly state: S

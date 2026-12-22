@@ -2,11 +2,13 @@
  * Rows of the `@` list's levels, pure: the kind rows at the top that lead into a level, and the
  * chats. A folder's entries and its crumbs are the runtime's (`dirRows`, `dirCrumbs`).
  */
-import { basename, sep } from 'node:path'
+import { basename } from 'node:path'
 
 import type { SessionRow, Suggestion, SuggestionIcon } from '@localix-code/contracts'
 import type { Scope } from '@localix-code/runtime'
 import { ago, encodeScope, plural } from '@localix-code/runtime'
+
+import { isInside } from '../own-name.ts'
 
 const lead = (scope: Scope, label: string, icon: SuggestionIcon, detail = ''): Suggestion => ({
   ref: null,
@@ -39,7 +41,7 @@ export function sessionRows(
   now: number,
 ): readonly Suggestion[] {
   const inWorkspace = (row: SessionRow): boolean =>
-    folders.some((folder) => row.cwd === folder || row.cwd.startsWith(folder + sep))
+    folders.some((folder) => isInside(row.cwd, folder))
   const ordered = rows.toSorted(
     (a, b) => Number(inWorkspace(b)) - Number(inWorkspace(a)) || b.updatedAt - a.updatedAt,
   )

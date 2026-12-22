@@ -7,7 +7,7 @@
  * by localixd's screen through the page's store (`term.show`, fitted to its pane): a tab alone in
  * the main pane, each pane of a split in its own; one gone from localixd leaves the session with it.
  */
-import { MAIN_PANE, shownIn } from '@localix-code/contracts'
+import { MAIN_PANE, shownId, shownIn } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
@@ -51,7 +51,6 @@ export interface CenterProps {
   /** Tabs dragged along the row and files dropped on it; without it the row only shows. */
   readonly drag?: DocDrag
   readonly changed: unknown
-  /** Opens one of the app's pages as a tab (a page's link to another). */
   /** The chat as the row's last tab, when it shares this pane; in front, the body is hidden. */
   readonly chat?: ChatTab
   /** What a tab's menu does beyond closing (a terminal in its place, the Finder, a split). */
@@ -73,47 +72,25 @@ function useFrontInView(row: RefObject<HTMLDivElement | null>, front: string): v
 function useShownTerminal(
   store: PageStore,
   wanted: string | null,
-  shown: ShownNow & { readonly ready: boolean },
+  shown: Required<ShownNow> & { readonly ready: boolean },
   pane: RefObject<HTMLDivElement | null>,
 ): void {
-  const { ready, id: shownId, opening, adding = false } = shown
+  const { ready, id, opening, adding } = shown
   useEffect(() => {
     // Asked of localixd only once it answers: a call before is dropped, and the tab stays blank.
-    const asked = ready ? terminalAsk(wanted, { id: shownId, opening, adding }) : null
+    const asked = ready ? terminalAsk(wanted, { id, opening, adding }) : null
     if (asked === 'hide') store.host.post({ type: 'term.hide' })
     if (asked !== 'show' || wanted === null) return
     const box = pane.current?.getBoundingClientRect()
     const size = initialTerminalSize(terminalFont(), box)
     store.host.post({ type: 'term.show', id: wanted, ...size })
-  }, [ready, opening, adding, wanted, shownId, store, pane])
+  }, [ready, opening, adding, wanted, id, store, pane])
 }
 
-/** The main pane shows the terminal of the tab in front when it is one alone. */
-function useMainTerminal(
-  props: CenterProps,
-  terminal: {
-    readonly ready: boolean
-    readonly shownId: string | null
-    readonly opening: boolean
-  },
-  chatFront: boolean,
-  pane: RefObject<HTMLDivElement | null>,
-) {
-  const { store, docs } = props
+/** The terminal the main pane shows: that of the tab in front, when it is one alone. */
+function mainTerminal(docs: WorkDocs, chatFront: boolean): string | null {
   const front = frontOf(docs)
-  const alone = frontSplit(docs) === null && !chatFront
-  const wanted = front === null || !alone ? null : terminalOf(front)
-  useShownTerminal(
-    store,
-    wanted,
-    {
-      id: terminal.shownId,
-      adding: props.adding,
-      opening: terminal.opening,
-      ready: terminal.ready,
-    },
-    pane,
-  )
+  return front === null || chatFront || frontSplit(docs) !== null ? null : terminalOf(front)
 }
 
 /** Stable string key of dirty file paths so typing in an already-dirty file does not re-render Center. */
@@ -190,24 +167,22 @@ function CenterBody(
     )
   }
   if (front !== null) return body(docKey(front), MAIN_PANE)
-  // A phone has no side beside the panes and no bar below them: its menu holds them.
+  // A phone has no side beside the panes: its menu holds what the side does.
   return (
     <p className="lx-center-empty">
-      {props.phone
-        ? 'Open a file, a change or a terminal from the menu.'
-        : 'Open a file or a change from the side, or a terminal from the bar below.'}
+      {`Open a file, a change or a terminal from the ${props.phone ? 'menu' : 'side'}.`}
     </p>
   )
 }
 
 export function Center(props: CenterProps) {
   const { store, readers, docs } = props
-  const { ready, terminals, shownId, opening } = usePageSelector(store, (snap) => {
+  const { terminals, ...main } = usePageSelector(store, (snap) => {
     const shown = shownIn(snap.view.terminals, MAIN_PANE)
     return {
       ready: snap.view.connection.phase === 'ready',
       terminals: snap.view.terminals.list,
-      shownId: shown !== null && 'id' in shown.state ? shown.state.id : null,
+      id: shownId(shown),
       opening: shown?.state.at === 'opening',
     }
   })
@@ -223,7 +198,8 @@ export function Center(props: CenterProps) {
   const programs = useTabNames(terminals)
   const chat = props.chat
   const chatFront = chat?.front === true
-  useMainTerminal(props, { ready, shownId, opening }, chatFront, pane)
+  const wanted = mainTerminal(docs, chatFront)
+  useShownTerminal(store, wanted, { ...main, adding: props.adding }, pane)
   const row = useRef<HTMLDivElement>(null)
   const edges = useEdges(row)
   const rowDrop = useRowDrop(props.drag)

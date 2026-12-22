@@ -8,13 +8,14 @@
  * Where the tokens live, and why:
  * - The access token (the relay's, short-lived) is held in memory only: it is what every request
  *   and ticket carries, and nothing outlives the page with it.
- * - The refresh token is kept in `sessionStorage`, so a reload of the tab stays signed in, and a
- *   closed tab forgets it. Never `localStorage` or IndexedDB: a long-lived secret in a store every
- *   later script of the origin can read for good is more than a page needs. One tab, one session:
- *   tabs never share a refresh token, so the issuer's rotation (a spent one comes back revoked)
- *   never sees two tabs race.
- * - The sign-in under way (`state` and the PKCE verifier) is in `sessionStorage` from the
- *   redirect out until the answer comes back, then forgotten.
+ * - The refresh token is kept in the store the host gives (`SessionDeps.store`): the Mac app's own
+ *   `localStorage`, which no site shares, and the phone app's private files (`phone/kept.ts`), so
+ *   the session outlives the app's process. A page in a tab (the account preview) keeps it in
+ *   `sessionStorage`: a reload stays signed in, a closed tab forgets it, and no two tabs share a
+ *   token whose rotation (a spent one comes back revoked) they would race for.
+ * - The sign-in under way (`state` and the PKCE verifier) is in the same store from the
+ *   redirect out until its own answer comes back, then forgotten; an answer that is not for it
+ *   (another `state`) is refused and leaves it waiting.
  * What ends the session is the issuer saying the grant is gone (`invalid_grant`), and nothing
  * else: an issuer out of reach, busy (429, 503) or answering an error of its own leaves the token
  * as it is, and the refresh is tried again later, each wait longer than the last, or when the
@@ -29,12 +30,13 @@ import { SignInError } from './account-port.ts'
 import type { Profile } from './profile.ts'
 import { askProfile, keptOf } from './profile.ts'
 import type { Entropy, Pending } from './sign-in.ts'
-import { readReturn, startSignIn } from './sign-in.ts'
+import { FORGED, readReturn, startSignIn } from './sign-in.ts'
 import type { TokenAnswer } from './tokens.ts'
 import { claimsOf, readTokenAnswer, refreshAt } from './tokens.ts'
 
-/** The tab's own store: `sessionStorage` in a page; in the phone app, the app's private files
- *  kept by its shell, since the system ends its process when it likes (`phone/kept.ts`). */
+/** Where a session is kept: `sessionStorage` in a tab, the Mac app's own storage; in the phone app,
+ *  the app's private files kept by its shell, since the system ends its process when it likes
+ *  (`phone/kept.ts`). */
 export type TabStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export interface SessionDeps extends Entropy {
@@ -146,12 +148,13 @@ export class AccountSession {
   /**
    * The session the page's address `href` brings back from the issuer, or the one this tab kept,
    * or null when there is neither (or the issuer's answer cannot be read). A forged or refused
-   * answer is a `SignInError`.
+   * answer is a `SignInError`; a forged one leaves the sign-in under way for its own answer.
    */
   static async returned(deps: SessionDeps, href: string): Promise<AccountSession | null> {
     const pending = keptPending(deps.store)
     const back = readReturn(href, pending)
-    deps.store.removeItem(PENDING)
+    const forged = back !== null && 'refused' in back && back.refused === FORGED
+    if (!forged) deps.store.removeItem(PENDING)
     if (back === null) return AccountSession.resumed(deps)
     if ('refused' in back) throw new SignInError(back.refused)
     // `readReturn` gives a code only for the pending sign-in.

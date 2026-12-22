@@ -21,6 +21,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 
+use super::servers::{remove_tree, set_mode};
+
 /// What a tree holds, read before copying, so the progress knows the whole.
 #[derive(Debug, Default)]
 pub struct Survey {
@@ -108,13 +110,13 @@ pub fn relink(root: &Path, bases: &Path) -> io::Result<usize> {
 }
 
 /// Copies what `survey` found under `from` into `to` on `threads` threads, telling the bytes
-/// copied so far after each file. A failure names the file.
+/// copied so far after each file; an error `told` gives ends the copy. A failure names the file.
 pub fn copy(
     from: &Path,
     to: &Path,
     survey: &Survey,
     threads: usize,
-    told: &mut dyn FnMut(u64),
+    told: &mut dyn FnMut(u64) -> io::Result<()>,
 ) -> io::Result<()> {
     fs::create_dir_all(to)?;
     let real = (fs::canonicalize(from)?, fs::canonicalize(to)?);
@@ -152,7 +154,7 @@ fn files(
     to: &Path,
     survey: &Survey,
     threads: usize,
-    told: &mut dyn FnMut(u64),
+    told: &mut dyn FnMut(u64) -> io::Result<()>,
 ) -> io::Result<()> {
     let next = AtomicUsize::new(0);
     let (landed, landing) = mpsc::channel::<io::Result<u64>>();
@@ -180,7 +182,7 @@ fn files(
         let mut bytes = 0;
         for copied in landing {
             bytes += copied?;
-            told(bytes);
+            told(bytes)?;
         }
         Ok(())
     })
@@ -190,7 +192,7 @@ fn files(
 /// link, or a folder where the source has none.
 fn clear(path: &Path) -> io::Result<()> {
     match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() => super::servers::remove_tree(path),
+        Ok(meta) if meta.is_dir() => remove_tree(path),
         Ok(_) => fs::remove_file(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
@@ -210,11 +212,6 @@ fn mode(meta: &fs::Metadata) -> u32 {
 fn shared(meta: &fs::Metadata) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
     (meta.nlink() > 1).then(|| (meta.dev(), meta.ino()))
-}
-
-fn set_mode(path: &Path, bits: u32) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(bits))
 }
 
 #[cfg(test)]

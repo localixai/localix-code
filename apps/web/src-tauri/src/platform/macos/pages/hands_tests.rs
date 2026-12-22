@@ -5,8 +5,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    Called, MOST_REPLY, MOST_SOURCE, Outcome, call_script, called_of, install_script, reply_of,
-    takes_probe,
+    Called, MOST_REPLY, MOST_SOURCE, Outcome, allowed, call_script, called_of, install_script,
+    reply_of, takes_probe,
 };
 
 /// A post of the shim's carrying `message`, sealed with a token as the probe seals it.
@@ -16,7 +16,7 @@ fn posted(message: &Value) -> String {
 
 #[test]
 fn a_call_is_one_of_the_probes_named_calls_under_its_ask_and_load() {
-    let call = call_script(7, "5f1c-2", "act", &json!({ "op": "click", "ref": "e3" })).unwrap();
+    let call = call_script(7, "5f1c-2", "act", &json!({ "op": "click", "ref": "e3" }));
     assert!(
         call.ends_with(
             r#"("__dloop_call", "__CALL_KEY__", "7", "5f1c-2", "act", {"op":"click","ref":"e3"})"#
@@ -28,7 +28,7 @@ fn a_call_is_one_of_the_probes_named_calls_under_its_ask_and_load() {
 
 #[test]
 fn the_persons_selection_is_read_by_a_call_of_its_own() {
-    let call = call_script(9, "e-4", "selection", &Value::Null).unwrap();
+    let call = call_script(9, "e-4", "selection", &Value::Null);
     assert!(
         call.ends_with(r#"("__dloop_call", "__CALL_KEY__", "9", "e-4", "selection", null)"#),
         "{call}"
@@ -37,14 +37,14 @@ fn the_persons_selection_is_read_by_a_call_of_its_own() {
 
 #[test]
 fn no_script_of_the_agents_is_ever_a_call() {
-    for name in ["settled", "comment", "answer", "find", "eval", ""] {
-        assert!(call_script(1, "", name, &Value::Null).is_err(), "{name}");
+    for name in ["settled", "comment", "answer", "find", "epoch", "eval", ""] {
+        assert!(allowed(name).is_err(), "{name}");
     }
 }
 
 #[test]
 fn a_word_with_quotes_stays_a_string() {
-    let call = call_script(2, r#"a"); alert(1); ("#, "ready", &Value::Null).unwrap();
+    let call = call_script(2, r#"a"); alert(1); ("#, "ready", &Value::Null);
     assert!(call.contains(r#""a\"); alert(1); (""#), "{call}");
 }
 

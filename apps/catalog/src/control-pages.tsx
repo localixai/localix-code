@@ -9,7 +9,6 @@ import { Button, IconButton, Segmented } from '@localix-code/ui'
 import {
   CodeCells,
   CodeShown,
-  HoldButton,
   Key,
   PickField,
   SearchField,
@@ -82,16 +81,6 @@ export function Buttons() {
       <Specimen name="Words that change roll into place, every button (press it); pressed, it gives">
         <div className="catalog-row">
           <Stepping />
-        </div>
-      </Specimen>
-      <Specimen name="Held to confirm (proposal for Remove and Delete): hold it, or let go early">
-        <div className="catalog-row">
-          <HoldButton done="Removed" confirm={none}>
-            Hold to Remove
-          </HoldButton>
-          <HoldButton look="ink" done="Sent" confirm={none}>
-            Hold to Send
-          </HoldButton>
         </div>
       </Specimen>
       <Specimen name="Key hints">

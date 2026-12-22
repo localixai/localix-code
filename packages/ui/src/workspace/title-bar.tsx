@@ -4,14 +4,19 @@
  * commands are the drawer's (Search, the terminals, the board, Settings).
  */
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
+import type { MenuAsk } from '../controls/menu.tsx'
 import { Menu } from '../controls/menu.tsx'
+import type { ListEntry } from '../controls/option-list.tsx'
 import type { HostPlaces } from '../slots.tsx'
 import { PlacesProvider, useSlots } from '../slots.tsx'
 import type { PageStore } from '../page/store.ts'
-import type { Front, Terminals } from './front.ts'
-import { keyWords, NEW_WORK_SESSION } from './keys.ts'
+import type { Front, Terminals, Work } from './front.ts'
+import { startSession } from './front.ts'
+import { useHistoryList } from './history-list.tsx'
+import { keyWords, NEW_WORK_SESSION, withKeys } from './keys.ts'
 import { WindowBar } from './window.tsx'
 import type { LinePage } from './title-line.tsx'
 import { TitleLine } from './title-line.tsx'
@@ -24,7 +29,6 @@ import {
   useSectionPath,
   useSettingsAt,
 } from '../home/settings-at.ts'
-import type { ListEntry } from '../controls/option-list.tsx'
 import {
   EventCenter,
   eventEntry,
@@ -40,30 +44,46 @@ import type { useFind } from './workspace-acts.ts'
 interface Command {
   readonly label: string
   readonly run: () => void
-  readonly disabled?: boolean
 }
+
+/** A list a menu's button shows in place of its commands, while it was asked for (`ask`). */
+interface Asked {
+  readonly ask: MenuAsk | null
+  readonly label: string
+  readonly entries: readonly ListEntry[]
+  readonly pick: (entry: ListEntry) => void
+}
+
 function Actions(props: {
   readonly icon: IconName
   readonly name: string
   readonly entries: readonly Command[]
+  readonly asked?: Asked
 }) {
+  // The list asked for stays the menu's until its button is pressed, which is for its commands.
+  const [listed, setListed] = useState(false)
+  if (props.asked?.ask && !listed) setListed(true)
+  const list = listed && props.asked ? props.asked : null
   return (
     <Menu
-      label={props.name}
+      label={list?.label ?? props.name}
       side="bottom"
       align="end"
       fixed
-      entries={props.entries.map(({ label, disabled }) => ({
-        id: label,
-        label,
-        disabled: !!disabled,
-      }))}
-      pick={({ id }) => props.entries.find((entry) => entry.label === id)?.run()}
+      entries={list?.entries ?? props.entries.map(({ label }) => ({ id: label, label }))}
+      pick={(entry) =>
+        list ? list.pick(entry) : props.entries.find(({ label }) => label === entry.id)?.run()
+      }
+      openAsk={props.asked?.ask}
       trigger={(trigger) => (
         <button
           type="button"
           className="lx-window-action"
           {...trigger}
+          onClick={() => {
+            setListed(false)
+            trigger.onClick()
+          }}
           title={props.name}
           aria-label={props.name}
         >
@@ -85,7 +105,7 @@ function SearchField({ find }: { readonly find: ReturnType<typeof useFind> }) {
       aria-label="Search"
       aria-haspopup="listbox"
       aria-expanded={find.open}
-      title={shortcut === '' ? 'Search' : `Search (${shortcut})`}
+      title={withKeys('Search', 'search')}
       onClick={() => find.set(find.open ? null : 'All')}
     >
       <Icon name="search" />
@@ -100,6 +120,8 @@ interface TitleBarProps {
   readonly store: PageStore
   readonly find: ReturnType<typeof useFind>
   readonly front: Front
+  /** The session's documents, for Tab History. */
+  readonly work: Work
   readonly terminal: Terminals
   readonly places: HostPlaces
   readonly toggle: () => void
@@ -133,15 +155,12 @@ function useSettingsLine(): LinePage {
 
 function PhoneBar(props: {
   readonly bar: TitleBarProps
-  readonly phone: { readonly fresh: boolean }
   readonly start: () => void
-  readonly rawEvents: readonly WindowEvent[]
+  readonly events: readonly WindowEvent[]
   readonly lead: (lead: EventLead) => void
-  readonly events: readonly { readonly entry: ListEntry; readonly run: () => void }[]
-  readonly alert: boolean
 }) {
-  const { bar, phone, start } = props
-  useEventLeads(props.rawEvents, props.lead)
+  const { bar, start, events, lead } = props
+  useEventLeads(events, lead)
   const settingsLine = useSettingsLine()
   const working = bar.layer === null
   // A swipe to the right across the page is its Back, as the ‹ is (`use-page-swipe.ts`).
@@ -151,35 +170,21 @@ function PhoneBar(props: {
       page={working ? null : settingsLine}
       drawer={{ open: bar.visible, toggle: bar.toggle }}
       finder={bar.find.finder}
-      alert={props.alert}
-      start={working && bar.project && !phone.fresh ? start : null}
-      events={props.events}
+      alert={bellSign(events) === 'dot'}
+      start={working && bar.project && bar.phone?.fresh !== true ? start : null}
+      events={events.map((event) => ({ entry: eventEntry(event), run: () => lead(event.lead) }))}
     />
   )
 }
 
 export function TitleBar(props: TitleBarProps) {
   const { store, find, front, terminal, places } = props
-  const start = () => {
-    store.host.navigate({ kind: 'home' })
-    front.showChat()
-    store.receive({ type: 'focus' })
-  }
+  const start = () => startSession(store, front)
   const events = useWindowEvents(store)
   const lead = useLeadTo(store, front, places)
-  if (props.phone !== null) {
-    return (
-      <PhoneBar
-        bar={props}
-        phone={props.phone}
-        start={start}
-        rawEvents={events}
-        lead={lead}
-        alert={bellSign(events) === 'dot'}
-        events={events.map((event) => ({ entry: eventEntry(event), run: () => lead(event.lead) }))}
-      />
-    )
-  }
+  const history = useHistoryList(store, props.work, front)
+  if (props.phone !== null)
+    return <PhoneBar bar={props} start={start} events={events} lead={lead} />
   return (
     <WindowBar
       lead={<PlacesProvider value={places}>{props.lead}</PlacesProvider>}
@@ -199,10 +204,12 @@ export function TitleBar(props: TitleBarProps) {
           <Actions
             name="More Window Actions"
             icon="dots"
+            asked={{ ask: find.historyAsk, ...history }}
             entries={[
               { label: props.visible ? 'Hide Sidebar' : 'Show Sidebar', run: props.toggle },
               { label: 'Show Chat', run: front.showChat },
               { label: 'Session History', run: find.chats },
+              { label: 'Tab History', run: find.history },
               { label: 'Settings', run: () => places.page('settings') },
               { label: 'Computers', run: () => places.page('machines') },
               { label: 'Agents', run: () => places.page('agents') },

@@ -45,12 +45,6 @@ test('compacts an expanded single-child folder chain into one row and keeps file
     { path: 'outputs/apk/universal/release/output-metadata.json', depth: 1, open: false },
   ])
   expect(rows[0]?.segments).toEqual(['outputs', 'apk', 'universal', 'release'])
-  expect(rows[0]?.compactPaths).toEqual([
-    'outputs',
-    'outputs/apk',
-    'outputs/apk/universal',
-    'outputs/apk/universal/release',
-  ])
 })
 
 test('stops compacting at a closed leaf so tapping opens the next folder in the chain', () => {

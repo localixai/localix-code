@@ -8,7 +8,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { ended, kept, shownCode, startEnrolment } from '../../support/enrolment.ts'
+import { ended, kept, requested, shownCode } from '../../support/enrolment.ts'
 import type { RelayRig } from '../../support/relay-rig.ts'
 import { startRig } from '../../support/relay-rig.ts'
 import { withRelay } from '../../support/relay.ts'
@@ -30,8 +30,7 @@ type Web = { webRequest: (method: string, params: unknown) => Promise<unknown> }
 /** The page's device joins the account and the machine gives it no role: its id. */
 async function joinedWithNoRole(page: Page): Promise<string> {
   await withRelay(page, ['relay', 'web'])
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   const approved = (await rig.ask({ approve: await shownCode(page), role: null }))['approve'] as {
     code: number
   }

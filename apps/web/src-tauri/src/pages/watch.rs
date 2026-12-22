@@ -14,10 +14,10 @@
 
 use super::evidence::{Picked, Posted, posted_of};
 use super::heard::{Heard, origin_of};
-use super::policy::{Navigation, navigation};
+use super::policy::openable;
 use super::scripts::found_of;
 use super::seen::Seen;
-use super::state::{ANDROID_DOMAIN, ANDROID_GONE, Unloaded, failure_sentence};
+use super::state::{ANDROID_DOMAIN, Unloaded, failure_sentence};
 use super::told::{PickedOn, Told};
 
 /// The longest pick's post read: its evidence is a few thousand characters at most.
@@ -41,7 +41,6 @@ impl Watch {
     }
 
     /// The address the page shows (Android makes a page anew at it).
-    #[cfg(any(target_os = "android", test))]
     pub(crate) fn url(&self) -> &str {
         self.seen.url()
     }
@@ -124,13 +123,11 @@ impl Watch {
                 }
                 told
             }
-            Heard::Window { url } => match navigation(&url, true) {
-                Navigation::NewTab(url) => vec![Told::New {
-                    id: self.id.clone(),
-                    url,
-                }],
-                Navigation::Here | Navigation::Refused => Vec::new(),
-            },
+            Heard::Window { url } if openable(&url) => vec![Told::New {
+                id: self.id.clone(),
+                url,
+            }],
+            Heard::Window { .. } => Vec::new(),
             Heard::Posted { body, origin } => self.posted(&body, &origin).into_iter().collect(),
             Heard::Gone => {
                 let mut told: Vec<Told> = self
@@ -139,13 +136,8 @@ impl Watch {
                     .map(|ask| self.nothing_picked(ask))
                     .into_iter()
                     .collect();
-                let why = Unloaded::Error {
-                    domain: ANDROID_DOMAIN.to_owned(),
-                    code: ANDROID_GONE,
-                    said: String::new(),
-                };
                 let url = self.seen.url().to_owned();
-                told.push(self.unloaded(&url, why));
+                told.push(self.unloaded(&url, Unloaded::Ended));
                 told
             }
         }

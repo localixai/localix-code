@@ -42,16 +42,12 @@ function SizeMenu(props: {
       }
       align="end"
       trigger={(trigger) => (
-        <button
-          type="button"
-          className="lx-icon-button lx-icon-button-md"
-          aria-label="Page Size"
-          title="Page Size"
+        <IconButton
+          icon="phone"
+          label="Page Size"
           aria-pressed={props.size !== null}
           {...trigger}
-        >
-          <Icon name="phone" />
-        </button>
+        />
       )}
     />
   )
@@ -79,22 +75,10 @@ export function StopAgent({ page }: { readonly page: string }) {
   return <IconButton icon="stop" label="Stop the Agent" onClick={() => stopPageWork(page)} />
 }
 
-/** Reload, or Stop while the page loads. */
-export function ReloadStop(props: {
-  readonly loading: boolean
-  readonly go: (where: Going) => void
-}) {
-  return props.loading ? (
-    <IconButton icon="stop" label="Stop" onClick={() => props.go('stop')} />
-  ) : (
-    <IconButton icon="retry" label="Reload" onClick={() => props.go('reload')} />
-  )
-}
-
-export function WebBar(props: WebBarProps) {
-  const { state, go } = props
+/** Back, Forward, and Reload, or Stop while the page loads. */
+export function PageSteps({ state, go }: Pick<WebBarProps, 'state' | 'go'>) {
   return (
-    <div className="lx-web-bar" role="toolbar" aria-label="Page">
+    <>
       <IconButton
         icon="arrow-left"
         label="Back"
@@ -107,7 +91,20 @@ export function WebBar(props: WebBarProps) {
         disabled={!state.forward}
         onClick={() => go('forward')}
       />
-      <ReloadStop loading={state.loading} go={go} />
+      {state.loading ? (
+        <IconButton icon="stop" label="Stop" onClick={() => go('stop')} />
+      ) : (
+        <IconButton icon="retry" label="Reload" onClick={() => go('reload')} />
+      )}
+    </>
+  )
+}
+
+export function WebBar(props: WebBarProps) {
+  const { state, go } = props
+  return (
+    <div className="lx-web-bar" role="toolbar" aria-label="Page">
+      <PageSteps state={state} go={go} />
       <AddressField url={state.url} go={go} />
       <StopAgent page={props.page} />
       <SizeMenu size={props.size} sized={props.sized} />

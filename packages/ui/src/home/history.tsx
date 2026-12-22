@@ -14,11 +14,10 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { CrumbPath } from '../controls/crumb-path.tsx'
-import type { CrumbStep } from '../controls/crumb-path.tsx'
 import { AccountFoot } from './account-foot.tsx'
 import { SettingsPage } from './settings-page.tsx'
 import { askSettingsFor } from './settings-at.ts'
-import { PanelHeadContext, type PanelHead } from './panel-head.tsx'
+import { crumbSteps, PanelHeadContext, type PanelHead } from './panel-head.tsx'
 import type { AskedScreen } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { denies } from '../lib/session-facts.ts'
@@ -101,7 +100,7 @@ interface PanelProps {
   readonly close: () => void
 }
 
-/** A panel's content, the same in the ui's own frame and in a host's (`Slots.panel`). */
+/** A panel's content, under its head. */
 function PanelBody({ shown, state, close }: PanelProps) {
   const host = useHost()
   const folders = useMemo(() => state.workspace.folders.map((f) => f.path), [state.workspace])
@@ -130,17 +129,6 @@ function PanelBody({ shown, state, close }: PanelProps) {
       ) : null}
     </>
   )
-}
-
-/** Where the panel stands: itself, then each page down to the one shown; a step above the last
- *  goes back to it by the back of the step under it. */
-function panelPath(shown: Shown, path: readonly PanelHead[]): CrumbStep[] {
-  const titles = [PANELS[shown].title, ...path.map((step) => step.title)]
-  return titles.map((label, at) => ({
-    key: at === 0 ? shown : `page-${at}`,
-    label,
-    go: path[at]?.back ?? null,
-  }))
 }
 
 function Panel({ shown, state, close }: PanelProps) {
@@ -176,7 +164,7 @@ function Panel({ shown, state, close }: PanelProps) {
     >
       <header className="lx-header">
         <CrumbPath
-          steps={panelPath(shown, path)}
+          steps={crumbSteps(PANELS[shown].title, path)}
           back={back}
           backLabel={path.length > 0 ? 'Back' : PANELS[shown].close}
           label="Where this panel stands"
@@ -189,42 +177,6 @@ function Panel({ shown, state, close }: PanelProps) {
       </div>
       {shown === 'chats' ? <AccountFoot account={state.account} /> : null}
     </motion.div>
-  )
-}
-
-/**
- * The panels in a host's own frame when it gives one (`Slots.panel`, the phone's sheet), else in
- * the ui's: the last panel shown stays in the host's frame while it closes.
- */
-function Panels(props: {
-  readonly shown: Shown | null
-  readonly state: ViewState
-  readonly close: () => void
-}) {
-  const frame = useSlots().panel
-  const last = useRef<Shown>('chats')
-  if (props.shown !== null) last.current = props.shown
-  if (frame) {
-    const kind = last.current
-    const body = (
-      <>
-        <PanelBody shown={kind} state={props.state} close={props.close} />
-        {kind === 'chats' ? <AccountFoot account={props.state.account} /> : null}
-      </>
-    )
-    return frame({
-      open: props.shown !== null,
-      title: PANELS[kind].title,
-      close: props.close,
-      body,
-    })
-  }
-  return (
-    <AnimatePresence>
-      {props.shown ? (
-        <Panel key={props.shown} shown={props.shown} state={props.state} close={props.close} />
-      ) : null}
-    </AnimatePresence>
   )
 }
 
@@ -284,7 +236,9 @@ export function HistoryProvider(props: {
   return (
     <HistoryContext.Provider value={value}>
       {props.children}
-      <Panels shown={shown} state={props.state} close={close} />
+      <AnimatePresence>
+        {shown ? <Panel key={shown} shown={shown} state={props.state} close={close} /> : null}
+      </AnimatePresence>
     </HistoryContext.Provider>
   )
 }

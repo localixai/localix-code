@@ -77,6 +77,31 @@ test('an answer for another sign-in is refused and nothing is exchanged', async 
   expect(s.issuer.asked).toEqual([])
 })
 
+test('an answer for another sign-in leaves the one under way to its own answer', async () => {
+  const s = setUp()
+  const state = new URL(await signIn(s.deps, ORIGIN)).searchParams.get('state') ?? ''
+  const read = (query: string) =>
+    AccountSession.returned(s.deps, `${ORIGIN}/${query}`).catch((e: unknown) => e)
+  expect(await read('?code=c0&state=other')).toBeInstanceOf(SignInError)
+  expect(await read('?error=access_denied')).toBeInstanceOf(SignInError)
+  expect(signInUnderWay(s.deps)).toBe(true)
+  expect(await read(`?code=c1&state=${state}`)).toBeInstanceOf(AccountSession)
+  // Its own answer is read once.
+  expect(signInUnderWay(s.deps)).toBe(false)
+  expect(await read(`?code=c1&state=${state}`)).toBeInstanceOf(SignInError)
+})
+
+test("a refusal of the sign-in's own, or a page opened with no answer, ends it", async () => {
+  const s = setUp()
+  const state = new URL(await signIn(s.deps, ORIGIN)).searchParams.get('state') ?? ''
+  const refused = AccountSession.returned(s.deps, `${ORIGIN}/?error=access_denied&state=${state}`)
+  expect(await refused.catch((e: unknown) => e)).toBeInstanceOf(SignInError)
+  expect(signInUnderWay(s.deps)).toBe(false)
+  await signIn(s.deps, ORIGIN)
+  expect(await AccountSession.returned(s.deps, `${ORIGIN}/`)).toBeNull()
+  expect(signInUnderWay(s.deps)).toBe(false)
+})
+
 test('a reload resumes from the kept refresh token; none kept is no session', async () => {
   const s = setUp()
   expect(await AccountSession.returned(s.deps, `${ORIGIN}/`)).toBeNull()

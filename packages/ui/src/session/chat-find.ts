@@ -6,6 +6,8 @@
  * a link). As the conversation grows the count follows and the match shown stays the one it was.
  */
 
+import { foldCase } from '@localix-code/view/search'
+
 /** At most this many matches are lit. */
 const FOUND_MOST = 1000
 
@@ -59,7 +61,8 @@ function textOf(root: Element) {
 
 /** The matches of `query` in what `root` shows, in the order they are read, at most `most`. */
 function matchesIn(root: Element, query: string, matchCase = false): Range[] {
-  const fold = (text: string) => (matchCase ? text : text.toLocaleLowerCase())
+  const fold = (text: string) =>
+    matchCase ? text : foldCase(text, (part) => part.toLocaleLowerCase())
   const sought = fold(query)
   if (sought === '') return []
   const { nodes, starts, whole } = textOf(root)

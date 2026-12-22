@@ -12,9 +12,10 @@ import { expect, test } from '@playwright/test'
 
 import {
   ended,
-  enrolment,
   giveUp,
   kept,
+  listed,
+  requested,
   shownCode,
   startEnrolment,
   startOver,
@@ -34,21 +35,10 @@ test.afterEach(async () => {
   await rig.stop()
 })
 
-/** The machine's requests once one is ready; what the page said if none comes. */
-async function listedFor(page: Page): Promise<unknown[]> {
-  try {
-    return ((await rig.ask({ requests: {} }))['requests'] as { requests: unknown[] }).requests
-  } catch (error) {
-    const said = JSON.stringify(await enrolment(page))
-    throw new Error(`${String(error)}; the page: ${said}`, { cause: error })
-  }
-}
-
 /** A whole enrolment of `page`: asked, listed, typed, joined. */
 async function enrolled(page: Page): Promise<void> {
   await withRelay(page)
-  await startEnrolment(page, rig)
-  expect(await listedFor(page)).toHaveLength(1)
+  expect(await requested(page, rig)).toHaveLength(1)
   const approved = (await rig.ask({ approve: await shownCode(page) }))['approve'] as {
     code: number
   }
@@ -75,13 +65,11 @@ test('a wrong code ends it as a mismatch, a denial as denied, and the log holds 
   page,
 }) => {
   await withRelay(page)
-  await startEnrolment(page, rig)
-  await listedFor(page)
+  await requested(page, rig)
   const code = await shownCode(page)
   await rig.ask({ approve: String((Number(code) + 1) % 1_000_000).padStart(6, '0') })
   expect(await ended(page)).toMatchObject({ ended: 'mismatch', failed: null })
-  await startEnrolment(page, rig)
-  await listedFor(page)
+  await requested(page, rig)
   expect(((await rig.ask({ deny: 'Test browser' }))['deny'] as { code: number }).code).toBe(0)
   expect(await ended(page)).toMatchObject({ ended: 'denied', failed: null })
   expect(await rig.ask({ log: {} })).toEqual({ log: 1 })
@@ -94,8 +82,7 @@ test('the person gives up before the machine looks and after the code shows; the
   await startEnrolment(page, rig)
   await giveUp(page)
   expect(await ended(page)).toMatchObject({ ended: 'user', failed: null })
-  await startEnrolment(page, rig)
-  expect(await listedFor(page)).toHaveLength(1)
+  expect(await requested(page, rig)).toHaveLength(1)
   await shownCode(page)
   await giveUp(page)
   expect(await ended(page)).toMatchObject({ ended: 'user', failed: null })
@@ -113,7 +100,7 @@ test('two tabs ask once: the second waits and finds itself a member', async ({ c
   const [one, two] = [await context.newPage(), await context.newPage()]
   await Promise.all([withRelay(one), withRelay(two)])
   await Promise.all([startEnrolment(one, rig), startEnrolment(two, rig)])
-  expect(await listedFor(one)).toHaveLength(1)
+  expect(await listed(one, rig)).toHaveLength(1)
   const code = await Promise.race([shownCode(one), shownCode(two)])
   await rig.ask({ approve: code })
   expect(await ended(one)).toMatchObject({ ended: 'joined', failed: null })
@@ -143,8 +130,7 @@ test('a relay that rolls the log back is a conflict that stays when it tells the
 
 test('a reload in the middle asks again, and the machine holds one request', async ({ page }) => {
   await withRelay(page)
-  await startEnrolment(page, rig)
-  await listedFor(page)
+  await requested(page, rig)
   await shownCode(page)
   await page.reload()
   await enrolled(page)

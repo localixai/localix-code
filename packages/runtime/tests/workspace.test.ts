@@ -9,26 +9,48 @@ import { folderOf, insideRoot, NO_GIT, shownOf, statusOf, workspaceOf } from '..
 import { standIn } from '../src/daemon-files.ts'
 
 describe('a folder', () => {
-  test('a listing is a folder state; anything else an empty one', () => {
+  test('a listing is a folder state', () => {
     const entries = [{ name: 'a.ts', kind: 'file' as const, modified: 1 }]
     expect(folderOf({ entries, truncated: true })).toEqual({
       entries,
       truncated: true,
       failed: false,
     })
-    expect(folderOf(null)).toEqual({ entries: [], truncated: false, failed: false })
+  })
+})
+
+describe('a link in a folder', () => {
+  test('to a folder is listed as a folder, so the tree unfolds it; any other as it is', async () => {
+    const at = { modified: 1 }
+    const request = standIn(() =>
+      Promise.resolve({
+        entries: [
+          { name: 'docs', kind: 'link', target: 'dir', ...at },
+          { name: 'a.md', kind: 'link', target: 'file', ...at },
+          { name: 'gone', kind: 'link', ...at },
+        ],
+        truncated: false,
+      }),
+    )
+    const { entries } = await workspaceOf(request, '/p').list('')
+    expect(entries?.map(({ name, kind }) => [name, kind])).toEqual([
+      ['docs', 'dir'],
+      ['a.md', 'link'],
+      ['gone', 'link'],
+    ])
   })
 })
 
 describe('git', () => {
   test("git's branch and changed files, or none outside a repository", () => {
     const files = [{ path: 'a.ts', index: 'unmodified', worktree: 'modified' }]
-    expect(statusOf({ repository: true, branch: 'main', files })).toEqual({
+    const status = { ahead: 0, behind: 0, truncated: false }
+    expect(statusOf({ ...status, repository: true, branch: 'main', files })).toEqual({
       repository: true,
       branch: 'main',
       files,
     })
-    expect(statusOf({ repository: false })).toEqual(NO_GIT)
+    expect(statusOf({ ...status, repository: false, files: [] })).toEqual(NO_GIT)
   })
 
   test("a file's diff is read from git's unified text, at the project's path", async () => {
@@ -45,7 +67,11 @@ describe('git', () => {
     const asked: unknown[] = []
     const request = standIn((method, params) => {
       asked.push([method, params])
-      return Promise.resolve({ diff: text, truncated: false })
+      return Promise.resolve(
+        method === '_ai.localix/git/repositories'
+          ? { repositories: [], truncated: false }
+          : { diff: text, truncated: false },
+      )
     })
     const diff = await workspaceOf(request, '/p').diff('src/a.ts')
     // The project's repositories are listed first; one with none listed is the project itself.
@@ -66,10 +92,11 @@ describe('git', () => {
 
 describe('a file to show', () => {
   test('the text when there is one, otherwise why not', () => {
-    expect(shownOf({ text: 'hi\n', binary: false, tooLarge: false })).toEqual({ text: 'hi\n' })
-    expect(shownOf({ binary: false, tooLarge: true })).toHaveProperty('note')
-    expect(shownOf({ binary: true, tooLarge: false })).toHaveProperty('note')
-    expect(shownOf(null)).toHaveProperty('note')
+    const read = { size: 3, modified: 1, binary: false, tooLarge: false }
+    expect(shownOf({ ...read, text: 'hi\n' })).toEqual({ text: 'hi\n' })
+    expect(shownOf({ ...read, tooLarge: true })).toHaveProperty('note')
+    expect(shownOf({ ...read, binary: true })).toHaveProperty('note')
+    expect(shownOf(read)).toHaveProperty('note')
   })
 
   test('a path inside the folder, or null outside it', () => {

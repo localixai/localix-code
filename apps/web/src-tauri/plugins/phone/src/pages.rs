@@ -12,7 +12,7 @@ use tauri::Runtime;
 use tauri::ipc::Channel;
 use tauri::plugin::PluginHandle;
 
-use crate::local::bridge::BridgeError;
+use crate::local::bridge::{BridgeError, told};
 
 /// The Kotlin side of the pages, kept in the app's state as their plugin loads (`crate::init_pages`).
 pub struct Pages<R: Runtime>(pub(crate) PluginHandle<R>);
@@ -75,9 +75,7 @@ struct Ran {
 impl<R: Runtime> Pages<R> {
     /// Every page's word from now on goes to `events`, each naming its page.
     pub fn listen(&self, events: Channel<serde_json::Value>) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("pageListen", Listen { events })?;
-        Ok(())
+        told(&self.0, "pageListen", Listen { events })
     }
 
     /// Makes page `id`, which may load only `schemes`, and loads `url` when there is one.
@@ -98,23 +96,17 @@ impl<R: Runtime> Pages<R> {
 
     /// Lays page `id` as `shown` says, or hides it with none.
     pub fn show<T: Serialize>(&self, id: &str, shown: Option<&T>) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("pageShow", Show { id, shown })?;
-        Ok(())
+        told(&self.0, "pageShow", Show { id, shown })
     }
 
     /// Loads `url` in page `id`.
     pub fn load(&self, id: &str, url: &str) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("pageLoad", Load { id, url })?;
-        Ok(())
+        told(&self.0, "pageLoad", Load { id, url })
     }
 
     /// Back, Forward, Reload or Stop (`step`) in page `id`.
     pub fn go(&self, id: &str, step: &str) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("pageGo", Go { id, step })?;
-        Ok(())
+        told(&self.0, "pageGo", Go { id, step })
     }
 
     /// Runs `script` in page `id`: its value as the web view answers it (JSON), none when it
@@ -143,8 +135,6 @@ impl<R: Runtime> Pages<R> {
 
     /// Ends page `id`: its view goes.
     pub fn close(&self, id: &str) -> Result<(), BridgeError> {
-        self.0
-            .run_mobile_plugin::<serde_json::Value>("pageClose", Id { id })?;
-        Ok(())
+        told(&self.0, "pageClose", Id { id })
     }
 }

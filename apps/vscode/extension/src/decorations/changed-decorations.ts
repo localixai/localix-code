@@ -2,7 +2,7 @@
  * Marks in the explorer and on editor tabs for the files the agents changed in the open sessions.
  * The host keeps its own copy of the view state, folding the ops the core posts with the same
  * reducer the pages use (`@localix-code/view`), and tells the editor only about the paths whose
- * mark changed. The same copy answers the native pickers (`viewState`).
+ * mark changed. The same copy answers the native folder picker (`viewState`).
  */
 import type { HostMessage, ViewOp, ViewState } from '@localix-code/contracts'
 import { applyAll, EMPTY_STATE } from '@localix-code/view'
@@ -68,7 +68,7 @@ export class ChangedDecorations implements vscode.FileDecorationProvider {
     if (paths.length > 0) this.changes.fire(paths.map((path) => vscode.Uri.file(path)))
   }
 
-  /** The host's copy of the view state, for what reads it outside a page (native pickers). */
+  /** The host's copy of the view state, for what reads it outside a page (the native folder picker). */
   viewState(): ViewState {
     return this.state
   }

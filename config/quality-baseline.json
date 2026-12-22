@@ -1,6 +1,5 @@
 {
   "test-sleep": {
-    "apps/web/tests/e2e/rig/relay-paired.e2e.test.ts": 1,
     "apps/web/tests/tauri-hands.test.ts": 1,
     "packages/hands/tests/probe/wait.test.ts": 2,
     "packages/hands/tests/support/fake-page.ts": 1,

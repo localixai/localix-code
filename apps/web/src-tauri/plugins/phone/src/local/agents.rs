@@ -3,17 +3,14 @@
 //! command when the kept one is missing or old), and before a start, localixd's list of harnesses
 //! read once to see that it can run every agent chosen. The decisions are [`ready`]'s.
 
-use std::fs;
 use std::io;
 use std::time::SystemTime;
 
-use super::files::{env, layout};
+use super::inside::Inside;
 use super::manager::Manager;
 use super::plan::Agent;
-use super::proot;
 use super::ready::{self, LIST, READ_REGISTRY, REGISTRY};
-use super::run::{Teller, shell};
-use super::serve;
+use super::run::{Teller, shell, untold};
 
 /// Installs `agent` and its adapter, then reads what the server holds again.
 pub(super) fn install(
@@ -39,7 +36,7 @@ pub(super) fn install(
         teller,
     )?;
     let dir = manager.shelf.dir(id);
-    super::held::agents(&dir, &manager.shelf.root(id)).map(drop)
+    super::held::agents(&dir, &manager.shelf.root(id))
 }
 
 /// The version localixd's registry lists for `agent`'s adapter, the registry read again first when
@@ -51,39 +48,37 @@ fn adapter_version(
     agent: Agent,
     teller: &mut Teller<'_>,
 ) -> io::Result<Option<String>> {
-    let kept = manager.shelf.root(id).join(REGISTRY);
-    let written = fs::metadata(&kept).and_then(|file| file.modified()).ok();
+    let system = Inside::open(&manager.shelf.root(id))?;
+    let kept = system.file(REGISTRY).and_then(|file| file.metadata());
+    let written = kept.and_then(|file| file.modified()).ok();
     if !ready::registry_fresh(written, SystemTime::now()) {
         teller.tell(None, "Reading the agents' registry");
-        quiet(manager, id, READ_REGISTRY)?;
+        quiet(manager, id, READ_REGISTRY, teller)?;
     }
-    let text = fs::read_to_string(&kept).unwrap_or_default();
+    let text = system.read(REGISTRY).unwrap_or_default();
     Ok(ready::registry_version(&text, ready::harness(agent)))
 }
 
 /// Reads localixd's list of harnesses once and fails with why unless it can run every agent the
 /// server was given.
 pub(super) fn check(manager: &Manager, id: &str, teller: &mut Teller<'_>) -> io::Result<()> {
-    let record = manager
-        .shelf
-        .read(id)
-        .ok_or_else(|| io::Error::other("no such server"))?;
+    let record = manager.shelf.known(id)?;
     let agents: Vec<Agent> = record.agents.iter().copied().collect();
     let names: Vec<&str> = agents.iter().map(|agent| agent.label()).collect();
     teller.tell(None, &format!("Asking localixd for {}", names.join(", ")));
-    let said = quiet(manager, id, LIST)?.join("\n");
+    let said = quiet(manager, id, LIST, teller)?.join("\n");
     ready::unready(&said, &agents).map_err(io::Error::other)
 }
 
 /// Runs a shell line in the server without telling its lines (a list, not progress); a failure
 /// says its last line.
-fn quiet(manager: &Manager, id: &str, line: &str) -> io::Result<Vec<String>> {
-    let command = proot::command(
-        &layout(manager, id)?,
-        &env(manager, id),
-        &proot::shell(line),
-    );
-    let ran = serve::run(&command, &mut |_| {})?;
+fn quiet(
+    manager: &Manager,
+    id: &str,
+    line: &str,
+    teller: &mut Teller<'_>,
+) -> io::Result<Vec<String>> {
+    let ran = untold(manager, id, line, teller)?;
     if ran.status.success() {
         Ok(ran.said)
     } else {

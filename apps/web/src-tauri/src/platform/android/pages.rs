@@ -29,8 +29,8 @@ fn queue(window: &WebviewWindow, job: Job) -> Result<(), String> {
     work::send(window.app_handle(), job)
 }
 
-/// Forgets page `id` from `OPENED` once closed, failed to queue, or its renderer ended.
-pub(super) fn forget(id: &str) {
+/// Forgets page `id` from `OPENED` once it is closed or was not queued.
+fn forget(id: &str) {
     OPENED
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -113,4 +113,10 @@ pub(crate) fn page_size(
 #[tauri::command]
 pub(crate) fn page_pick(window: WebviewWindow, id: String, ask: u64) -> Result<(), String> {
     queue(&window, Job::Pick { id, ask })
+}
+
+/// Lets go of the pick under way in page `id`, which is told as nothing picked.
+#[tauri::command]
+pub(crate) fn page_unpick(window: WebviewWindow, id: String) -> Result<(), String> {
+    queue(&window, Job::Unpick { id })
 }

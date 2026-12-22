@@ -30,29 +30,33 @@ import {
 } from './fixtures.ts'
 import { greeted } from './wire.ts'
 
+/** An update as the daemon sends it to a client that watches: every one has its cursor. */
+const live = (body: Record<string, unknown>): string =>
+  update(body, { 'ai.localix/cursor': 'Kq3vX9mT2bLw:8' })
+
 /** A subagent launched, its own steps and text, its report and end; background work listed. */
 const SUBAGENT_LINES = [
-  update({
+  live({
     sessionUpdate: 'tool_call_update',
     toolCallId: 'task',
     title: 'Explore',
     status: 'in_progress',
     _meta: { 'ai.localix/subagent': { launch: { name: 'explore' }, background: true } },
   }),
-  update({
+  live({
     sessionUpdate: 'agent_message_chunk',
     messageId: 'th',
     content: { type: 'text', text: 'sub' },
     _meta: { 'ai.localix/subagent': { parent: 'task' } },
   }),
-  update({
+  live({
     sessionUpdate: 'tool_call_update',
     toolCallId: 'step',
     status: 'completed',
     _meta: { 'ai.localix/subagent': { parent: 'task', report: 'done' } },
   }),
-  update({ sessionUpdate: 'tool_call_update', toolCallId: 'task', status: 'completed' }),
-  update({
+  live({ sessionUpdate: 'tool_call_update', toolCallId: 'task', status: 'completed' }),
+  live({
     sessionUpdate: 'state_update',
     state: 'running',
     background: [
@@ -60,7 +64,7 @@ const SUBAGENT_LINES = [
       { type: 'tool_call', toolCallId: 'task' },
     ],
   }),
-  update({ sessionUpdate: 'terminal_update', terminalId: 't1', exitStatus: { exitCode: 0 } }),
+  live({ sessionUpdate: 'terminal_update', terminalId: 't1', exitStatus: { exitCode: 0 } }),
 ]
 
 const LINES = [
@@ -77,20 +81,20 @@ const LINES = [
   REPLAYED_USER,
   RUNNING,
   '{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":41}}',
-  update({
+  live({
     sessionUpdate: 'agent_thought_chunk',
     messageId: 'th',
     content: { type: 'text', text: 'hm' },
   }),
-  update({
+  live({
     sessionUpdate: 'tool_call_update',
     toolCallId: 'call-1',
     status: 'in_progress',
     content: [{ type: 'terminal', terminalId: 't1' }],
   }),
-  update({ sessionUpdate: 'terminal_output_chunk', terminalId: 't1', data: 'out' }),
+  live({ sessionUpdate: 'terminal_output_chunk', terminalId: 't1', data: 'out' }),
   ...SUBAGENT_LINES,
-  update({
+  live({
     sessionUpdate: 'plan_update',
     plan: {
       type: 'items',
@@ -98,10 +102,16 @@ const LINES = [
       entries: [{ content: 'a', priority: 'high', status: 'cancelled' }],
     },
   }),
-  update({ sessionUpdate: 'session_info_update', title: 'T' }),
-  update({ sessionUpdate: 'notice', severity: 'warning', title: 'careful' }),
-  update({ sessionUpdate: 'compaction_update', compactionId: 'c', status: 'in_progress' }),
-  update({
+  live({
+    sessionUpdate: 'subagent_update',
+    sessionId: 'child',
+    title: 'Child',
+    state: { state: 'running' },
+  }),
+  live({ sessionUpdate: 'session_info_update', title: 'T' }),
+  live({ sessionUpdate: 'notice', severity: 'warning', title: 'careful' }),
+  live({ sessionUpdate: 'compaction_update', compactionId: 'c', status: 'in_progress' }),
+  live({
     sessionUpdate: 'compaction_summary_chunk',
     compactionId: 'c',
     content: { type: 'text', text: 's' },

@@ -1,24 +1,20 @@
 /**
- * What the page tells the person besides its content: its native dialogs, the words it announces
- * after an action, and the fields it refused.
+ * What the page tells the person besides its content: the words it announces after an action, and
+ * the fields it refused. Its dialogs are the host's: this world's `alert` is not the page's.
  */
-import { subframes } from './frames'
 import { isElement, type Loose, visible } from './seen'
 import { textOf } from './start'
 
-// What the page tells the person besides its content: a native dialog (alert, confirm, prompt),
-// which a window nobody sits at never shows, and words it announces in a live region after an
+// What the page tells the person besides its content: words it announces in a live region after an
 // action (a toast, "Saved", "Added to cart"), which may be gone by the next look. Each reply of
 // the probe carries what was told since the last one (`told`, drained in evaluate.ts), so the
-// native side keeps it whichever document the tab goes on to. A confirm or a prompt is answered
-// Cancel unless the caller armed an answer (`answer`): nothing is agreed to on a page's say-so.
+// native side keeps it whichever document the tab goes on to.
 const MAX_TOLD = 8
 
-/** One thing the page told: its kind, its words, and for a confirm or a prompt the answer given. */
+/** One thing the page told: its kind and its words. */
 export interface Notice {
-  readonly kind: 'alert' | 'confirm' | 'prompt' | 'said' | 'field'
+  readonly kind: 'said' | 'field'
   readonly text: string
-  readonly answer?: string
 }
 
 export const told: Notice[] = []
@@ -32,61 +28,6 @@ export const clip = (s: unknown, n = 300): string =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, n)
-let accept = false
-let promptText: string | null = null
-
-/** The member that marks a window whose dialogs are answered here, so it is done once. */
-const QUIET = '__dloop_quiet'
-
-// The dialogs of `view` (this window, or a same-origin frame's) answered here.
-export function quiet(view: Window | null): void {
-  try {
-    if (!view || view[QUIET]) return
-    Object.defineProperty(view, QUIET, { value: true })
-    view.alert = function (message: unknown) {
-      tell({ kind: 'alert', text: clip(message) })
-    }
-    view.confirm = function (message: unknown) {
-      tell({ kind: 'confirm', text: clip(message), answer: accept ? 'OK' : 'Cancel' })
-      return accept
-    }
-    view.prompt = function (message: unknown, value: unknown) {
-      const given = accept ? textOf(promptText ?? value ?? '') : null
-      tell({
-        kind: 'prompt',
-        text: clip(message),
-        answer: given === null ? 'Cancel' : `OK, "${clip(given, 80)}"`,
-      })
-      return given
-    }
-  } catch {
-    // A window of another origin, or one whose members cannot be changed: its dialogs stay its own.
-  }
-}
-
-/** How `answer` arms this document: OK (with a prompt's text), or Cancel. */
-export interface Answer {
-  readonly accept?: unknown
-  readonly text?: unknown
-}
-
-// `answer`: how this document answers a confirm or a prompt until told otherwise: OK (with
-// `text` for a prompt), or Cancel.
-export function answer(args: Answer | null | undefined): { accept: boolean } {
-  accept = !!args?.accept
-  promptText = typeof args?.text === 'string' ? args.text : null
-  quietFrames()
-  return { accept }
-}
-
-// The same-origin frames' dialogs, answered here too: a frame's own document has no probe.
-export function quietFrames(): void {
-  try {
-    for (const { frame } of subframes()) quiet(frame.contentWindow)
-  } catch {
-    // A frame that went away while it was read: the next action quiets the frames there are.
-  }
-}
 
 // A live region's words, told when they change while an action's aftermath lasts.
 const LIVE =
@@ -135,9 +76,8 @@ function announce(region: Loose): void {
   tell({ kind: 'said', text })
 }
 
-/** This window's dialogs answered here, and its live regions and refused fields watched. */
+/** This window's live regions and refused fields watched. */
 export function watchTold(): void {
-  quiet(window)
   new MutationObserver((records) => {
     if (performance.now() > listening) return
     for (const region of regionsOf(records)) announce(region)

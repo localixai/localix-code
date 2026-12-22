@@ -169,7 +169,8 @@ every change of focus).
   `Terminal`, `Settings`, and account instead of duplicating open tabs). Support (`Buy Us a
   Coffee`) lives in the `⋯` menu.
 - **The top bar** keeps at most three quiet trailing actions at rest (`+`, `🔔`, `⋯`), with `↓`
-  (Downloads) appearing only once a download starts and `Q` collapsing there below `52rem`.
+  (Downloads) appearing only once a download starts and `Q` collapsing there below `52rem`. Tab
+  History (⌘Y) has no button of its own: it is a row of `⋯` and opens under it.
 - **Tiling** is the system's.
 - Don't draw window controls of our own. A copy that doesn't match exactly makes the app feel
   broken.
@@ -379,9 +380,16 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   thumb's full width.
 - **An agent's question stands in the composer's place** (`dock/ask-frame.tsx`): who asks, the
   question, a body that scrolls on its own (a command whole, in the code face), and the answers
-  pinned under it. On a phone it takes up to 60% of the height, on a computer 45%. An answer that
-  quotes the command again ("don't ask again for commands that start with `…`") quotes only its
-  first words, as the body shows it whole; its whole words stay its accessible name.
+  pinned under it. A permission's body says all the call was given (`lib/ask-words.ts`): what it is
+  about, then each other place and argument by its name, and an input that came in part as it came;
+  a call that changes files names the files, a moved one with where it was (`src/z.ts → a.ts`),
+  a deleted one after that word (`delete a.ts`).
+  The agent's title, a tool's name among them, stays the question or stands first in the body:
+  "Run this command?" takes its place only where the words under it say the same. A call asked
+  about in other words than its own title has that title first in the body too. On a phone it takes
+  up to 60% of the height, on a computer 45%. An answer that quotes the command again ("don't ask
+  again for commands that start with `…`") quotes only its first words, as the body shows it whole;
+  its whole words stay its accessible name.
 - A new kind of text is a row of this table first, never a size in a sheet. `phone-type.e2e.ts`
   walks the phone's screens and fails on a size outside the table or a class drawn two ways.
 
@@ -581,6 +589,10 @@ weight goes no further than 500 on a control and 600 on a title.
   way, and under Reduce Motion it fades. Two fingers on the small one, in a chat or in a file's
   sheet, take it up where it is and go on; a sheet is moved by one finger alone, the first. The chat's page may draw such pictures from their data (`img-src data:`) and loads
   nothing from anywhere.
+- **What a text asks is worked in the agent's reply alone.** A question, a card deck, a form or a
+  button a reply draws answers as the person's next message (`session/items/interactive.tsx`). The
+  same source in a tool's result, a thought, a summary, a subagent's report or a file is read as it
+  is written: those may be anyone's words, and none of them speaks for the person.
 - **Nothing in the chat turns.** A step at work keeps its kind's glyph and a band of light sweeps
   across its name (`Shimmer`, 1.8 s a sweep), as across Working under the last reply, a subagent's
   name at work and the plan's step in hand (a ring in the text's colour). When a chain settles,
@@ -703,7 +715,7 @@ at zero):
 - a host's or the catalogue's sheet never names a ui class (`.lx-…`, `.fd-…`): a host sets
   tokens (`--lx-*`), never a primitive's look;
 - an app never writes a ui control's class by hand (`className="lx-button"`): it takes the
-  component (`Button`, `FirstPage`, `FirstHint`, `WindowPage`…). A page's root (`lx-ground`,
+  component (`Button`, `FirstPage`, `FirstHint`…). A page's root (`lx-ground`,
   `lx-viewport`) and the two primitives that are a class alone (`lx-input`, `lx-quiet`) are the
   only ui classes an app writes;
 - a missing variant goes into the primitive for every caller (`ProgressBar`'s `thick`), never a
@@ -892,10 +904,16 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   listed with Reply alone, and several questions, or several answers to one, are answered in the
   chat. A chat that asks while the person is away is opened then, so its notice says what it asks.
   Allow is offered only where the notice shows the whole of what
-  is allowed (240 characters, 5 lines, 3 files); else Deny alone, and the rest is read in the
-  chat. All but Deny ask for the device to be unlocked. An answer names its
-  question by what it says, never by its number, which another question has after a new link. One
-  that reached nobody in 30 s is said again, a message written kept in its chat's field.
+  is allowed, the tool, every argument of the call and each file with its folder (240 characters,
+  5 lines, 3 files); else, or where the call's input came in part, or nothing but its title is
+  known and that is no command, or a command's call was given arguments and no command among them,
+  Deny alone, and the rest is read in the chat. All but Deny ask for
+  the device to be unlocked; Android before 12 cannot ask from a button, so there such an answer
+  waits on its notice, whose tap asks and sends it. An answer names its question by what it says,
+  never by its number, which another question has after a new link. One that reached nobody in 30 s
+  is said again, a message written kept in its chat's field. One given while Android had closed the
+  app is kept by the app itself until its notice is tapped, and is sent once; what opens the app
+  only names a chat, and never says anything in it.
 - **An agent at work is shown while the person is away** on a phone (`work-notice.ts`): the chat's
   title, the step of its plan and the steps done, or how many sessions work; one quiet
   notification, the system's live one where there is such, gone as the app is opened or the work
@@ -1030,11 +1048,16 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   into a session; off, every card shows. A board in no session has no such button.
 - **A file no tab shows** (a picture, a film, a PDF, an archive, picked in the tree) opens in
   the app the system opens it with, as the person picked it; the window draws no place for it.
+  On the Mac a file whose own app acts on opening it (a program, a script, an installer, a disk
+  image, a profile, terminal settings, a location file) is shown in the Finder instead, a
+  downloaded one too (`platform/macos/open.rs`).
 - **Files too large or binary in a tab, and remote downloads**: a file that cannot be shown inline
   renders a centered view with its file icon, name, quiet reason, and a single Download / progress /
   Open action when the host can download it (`file-fallback.tsx`). Remote downloads stream straight
   to `Downloads/Localix Code` on Android and `~/Downloads` on macOS; the toast reports the saved
-  place and offers `Open` or `Show` only after the file is written. Once a download starts in a
+  place and offers `Open` or `Show` only after the file is written. A file saved on the Mac carries
+  the system's mark of a downloaded one, so macOS checks an app or an installer as it is first
+  opened. Once a download starts in a
   session, a quiet `Downloads` button with a circular progress ring appears in the bar (desktop)
   and phone top line, opening a popover (mouse) or bottom sheet (touch) with progress, destination,
   and `Open` / `Show` / `Share` / `Retry` actions.

@@ -13,6 +13,7 @@
  */
 import { SETTLE_EASE } from './fling.ts'
 import { pageParts, pageUnderNow } from './page-back.ts'
+import { reducedMotion } from './screen.ts'
 
 /** What is open over the page and shuts on Back, newest last (`closeTop` in the host). */
 export const BACK_LAYERS =
@@ -79,9 +80,6 @@ function followingNow(): Following | null {
     : null
 }
 
-const reduced = (): boolean =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-
 let now: Following | null = null
 
 function put(at: Following, transform: string, veil: number, ms: number): void {
@@ -112,7 +110,7 @@ function release(at: Following): void {
 const PHASE: { readonly [P in BackPhase]: (step: BackStep) => void } = {
   start: () => {
     if (now) release(now)
-    now = reduced() ? null : followingNow()
+    now = reducedMotion() ? null : followingNow()
   },
   progress: ({ progress }) => {
     if (!now) return

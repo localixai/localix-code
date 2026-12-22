@@ -20,6 +20,8 @@ pub mod update;
 
 #[cfg(test)]
 mod android_res_tests;
+#[cfg(test)]
+mod android_rules_tests;
 
 #[cfg(target_os = "android")]
 mod commands;
@@ -46,7 +48,6 @@ pub fn init() -> TauriPlugin<Wry> {
                 &api,
                 kotlin::PHONE,
             )?));
-            app.manage(notices::NoticeListener::default());
             Ok(())
         })
         .on_event(|app, event| {

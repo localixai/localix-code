@@ -8,15 +8,16 @@
 //! else a store that keeps nothing), and Localix's own scripts only in a content world of their
 //! own, the one world whose message handler is registered, so no script of the page can post to
 //! it. Its delegate (`delegate.rs`) asks the listener before each navigation and tells it what the
-//! page does. It keeps the person's selection when it loses the keyboard (`selection.rs`). Every call is on the main thread, as AppKit and WebKit ask.
+//! page does. It keeps the person's selection when it loses the keyboard (`selection.rs`), and says
+//! what it asks its server for (`requests.rs`). Every call is on the main thread, as AppKit and
+//! WebKit ask.
 
 mod asks;
 mod delegate;
+mod requests;
 mod selection;
 mod shot;
 mod small;
-
-use std::ffi::c_void;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -24,14 +25,12 @@ use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, ClassType, MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{NSApplication, NSView};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{
-    NSError, NSKeyValueObservingOptions, NSObjectNSKeyValueObserverRegistration, NSString, NSURL,
-    NSURLRequest, NSUUID,
-};
+use objc2_foundation::{NSError, NSString, NSURL, NSURLRequest, NSUUID};
 use objc2_web_kit::{WKContentWorld, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
 
 use delegate::PageDelegate;
 
+pub use requests::after;
 pub use shot::Snapshot;
 
 /// What a page's view says now.
@@ -73,6 +72,14 @@ pub enum Heard {
     Changed(Facts),
     /// A load ended without the page.
     Failed(Failure),
+    /// The page's own process ended: it shows nothing until it is loaded again.
+    Ended,
+    /// It asked for a window of its own at this address, which never opens (the listener may ask
+    /// for a page tab instead).
+    Window {
+        /// Where to.
+        url: String,
+    },
     /// It came to a file, which is not taken here: its address and its name.
     Download {
         /// Where the file is.
@@ -80,15 +87,29 @@ pub enum Heard {
         /// What it is called; empty when nothing said.
         name: String,
     },
+    /// A script of the page asked a server for something, by a fetch or an XHR; never told where
+    /// the system does not say it.
+    Asked {
+        /// The request's own number, which `Answered` names it by.
+        load: u64,
+        /// Its method.
+        method: String,
+        /// Where to.
+        url: String,
+    },
+    /// A request told by `Asked` ended, answered or not.
+    Answered {
+        /// The request's number.
+        load: u64,
+    },
     /// One of Localix's own scripts posted this, from Localix's content world.
     Posted(String),
 }
 
 /// Who hears a page, on the main thread.
 pub trait Listener {
-    /// Whether the page may load `url`; `new_window` when the page asked for a window of its own,
-    /// which never opens (the listener may ask for a page tab instead).
-    fn may_load(&self, url: &str, new_window: bool) -> bool;
+    /// Whether the page may load `url`.
+    fn may_load(&self, url: &str) -> bool;
     /// What the page did.
     fn heard(&self, heard: Heard);
 }
@@ -229,19 +250,10 @@ impl Page {
                 rect(RESTING),
                 &configuration,
             );
-            web.setNavigationDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-            web.setUIDelegate(Some(ProtocolObject::from_ref(&*delegate)));
             web.setAllowsBackForwardNavigationGestures(true);
-            for path in OBSERVED {
-                web.addObserver_forKeyPath_options_context(
-                    &delegate,
-                    &NSString::from_str(path),
-                    NSKeyValueObservingOptions::New,
-                    std::ptr::null_mut::<c_void>(),
-                );
-            }
             (web, world)
         };
+        delegate.follow(&web);
         let slot = NSView::initWithFrame(
             NSView::alloc(main),
             rect(Frame {
@@ -408,13 +420,10 @@ impl Drop for Page {
     fn drop(&mut self) {
         self.give_back_keys();
         self.delegate.let_go();
-        // SAFETY: the page's own view and controller, on the main thread: what was observed and
-        // registered is taken back, the load stopped and the delegates let go before it goes.
+        self.delegate.leave(&self.web);
+        // SAFETY: the page's own view and controller, on the main thread: what `open` registered is
+        // taken back before the view goes.
         unsafe {
-            for path in OBSERVED {
-                self.web
-                    .removeObserver_forKeyPath(&self.delegate, &NSString::from_str(path));
-            }
             self.web
                 .configuration()
                 .userContentController()
@@ -422,9 +431,6 @@ impl Drop for Page {
                     &NSString::from_str(HANDLER),
                     &self.world,
                 );
-            self.web.stopLoading();
-            self.web.setNavigationDelegate(None);
-            self.web.setUIDelegate(None);
         }
         self.slot.removeFromSuperview();
     }

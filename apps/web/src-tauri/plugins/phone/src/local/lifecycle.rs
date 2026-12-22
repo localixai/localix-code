@@ -6,16 +6,24 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::net::{Ipv4Addr, TcpListener};
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
+use std::time::Duration;
 
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager as _, Wry};
 
+use super::bridge::BridgeError;
 use super::guest::KEYS;
-use super::manager::{After, Manager, Phase, ServerView};
+use super::live::{After, Live, Phase};
+use super::manager::{Manager, ServerView};
 use super::plan::{Agent, System, whole};
 use super::run;
 use super::serve;
+use super::servers::Record;
 use super::system;
+
+/// How long a removal waits for what the server runs to end: past the grace a stop gives.
+const ENDING: Duration = Duration::from_secs(8);
 
 /// A loopback port to listen on: the one kept when it is free, else one the phone gives.
 pub fn free_port(kept: Option<u16>) -> io::Result<u16> {
@@ -29,10 +37,6 @@ pub fn free_port(kept: Option<u16>) -> io::Result<u16> {
         .port())
 }
 
-fn missing() -> io::Error {
-    io::Error::new(io::ErrorKind::NotFound, "no such server")
-}
-
 fn busy(manager: &Manager, id: &str) -> bool {
     manager.lock().get(id).is_some_and(|live| {
         matches!(
@@ -40,6 +44,13 @@ fn busy(manager: &Manager, id: &str) -> bool {
             Phase::Installing | Phase::Starting | Phase::Stopping
         )
     })
+}
+
+/// Whether `then`, asked by a person, waits for the end of a server that is stopping; an error
+/// when the server is being removed.
+fn waits(manager: &Manager, id: &str, then: After) -> io::Result<bool> {
+    let asked = manager.update(id, |live| live.once_stopped(then));
+    Ok(asked.transpose()?.unwrap_or(false))
 }
 
 /// Where a server's system stands: its own (of whatever pins; updates bring it up to date), or
@@ -67,35 +78,32 @@ pub fn create(manager: &Arc<Manager>, name: &str, agents: &[Agent]) -> io::Resul
 }
 
 /// Starts a server: the updates waiting for its start (when they come in on their own), the steps
-/// not yet taken, then `localixd serve`.
+/// not yet taken, then `localixd serve`. One that is stopping starts once it has stopped.
 pub fn start(manager: &Arc<Manager>, id: &str) -> io::Result<ServerView> {
-    let record = manager.shelf.read(id).ok_or_else(missing)?;
-    if !busy(manager, id) {
-        let agents: Vec<Agent> = record.agents.iter().copied().collect();
-        let mut plan = crate::update::servers::at_start(manager, &record);
-        plan.extend(whole(&agents, system_of(manager, id)));
-        run::spawn(Arc::clone(manager), id.to_owned(), plan, false);
+    let record = manager.shelf.known(id)?;
+    if !waits(manager, id, After::Start)? {
+        set_off(manager, &record);
     }
     Ok(manager.view(&record))
 }
 
-/// Asks a running server to end; what was to follow its end is dropped (an update that waited
-/// for it to be idle comes in at its next start).
+/// Starts the server of `record` now, unless it is at something.
+pub fn set_off(manager: &Arc<Manager>, record: &Record) {
+    if busy(manager, &record.id) {
+        return;
+    }
+    let agents: Vec<Agent> = record.agents.iter().copied().collect();
+    let mut plan = crate::update::servers::at_start(manager, record);
+    plan.extend(whole(&agents, system_of(manager, &record.id)));
+    run::spawn(Arc::clone(manager), record.id.clone(), plan, false);
+}
+
+/// Asks a server to end, be it running, starting or set up; what was to follow its end is dropped
+/// (an update that waited for it to be idle comes in at its next start), and a setup goes on from
+/// where it stopped at the next start.
 pub fn stop(manager: &Manager, id: &str) {
-    let pid = manager.lock().get(id).and_then(|live| live.pid);
-    match pid {
-        Some(pid) => {
-            manager.update(id, |live| {
-                live.phase = Phase::Stopping;
-                live.then = None;
-            });
-            serve::stop(pid);
-        }
-        None => manager.update(id, |live| {
-            if live.phase != Phase::Installing {
-                live.phase = Phase::Stopped;
-            }
-        }),
+    if let Some(Some(pid)) = manager.update(id, Live::stop) {
+        serve::stop(pid);
     }
 }
 
@@ -109,25 +117,31 @@ pub fn stop_all(manager: &Manager) {
 
 /// Takes every step again, then starts: the prepared system checked by running its programs (and
 /// prepared again when they fail), copied over the server's (the person's files kept), its setup
-/// and agents.
+/// and agents. One that is stopping is repaired once it has stopped.
 pub fn repair(manager: &Arc<Manager>, id: &str) -> io::Result<ServerView> {
-    let record = manager.shelf.read(id).ok_or_else(missing)?;
-    if busy(manager, id) {
-        return Ok(manager.view(&record));
+    let record = manager.shelf.known(id)?;
+    if !waits(manager, id, After::Repair)? {
+        take_again(manager, &record)?;
     }
-    if after_end(manager, id, After::Repair) {
-        return Ok(manager.view(&record));
+    Ok(manager.view(&record))
+}
+
+/// Repairs the server of `record` now, or once its serve has ended, unless it is at something.
+fn take_again(manager: &Arc<Manager>, record: &Record) -> io::Result<()> {
+    let id = &record.id;
+    if busy(manager, id) || after_end(manager, id, After::Repair) {
+        return Ok(());
     }
     manager.shelf.unmark(id)?;
     let agents: Vec<Agent> = record.agents.iter().copied().collect();
     let plan = whole(&agents, System::Unprepared);
-    run::spawn(Arc::clone(manager), id.to_owned(), plan, true);
-    Ok(manager.view(&record))
+    run::spawn(Arc::clone(manager), id.clone(), plan, true);
+    Ok(())
 }
 
 /// Gives a server another name.
 pub fn rename(manager: &Manager, id: &str, name: &str) -> io::Result<ServerView> {
-    let mut record = manager.shelf.read(id).ok_or_else(missing)?;
+    let mut record = manager.shelf.known(id)?;
     let name = name.trim();
     if !name.is_empty() {
         record.name = name.chars().take(60).collect();
@@ -139,13 +153,13 @@ pub fn rename(manager: &Manager, id: &str, name: &str) -> io::Result<ServerView>
 
 /// Puts more agents into a server: their steps are taken, then it starts (or keeps running).
 pub fn add_agents(manager: &Arc<Manager>, id: &str, agents: &[Agent]) -> io::Result<ServerView> {
-    let mut record = manager.shelf.read(id).ok_or_else(missing)?;
+    let mut record = manager.shelf.known(id)?;
     record.agents.extend(agents.iter().copied());
     manager.shelf.write(&record)?;
     start(manager, id)
 }
 
-/// Stops a server and removes it with all it holds; how many bytes that freed.
+/// Stops a server, whatever it is at, and removes it with all it holds; how many bytes that freed.
 pub fn remove(manager: &Manager, id: &str) -> io::Result<u64> {
     if !super::servers::valid_id(id) {
         return Err(io::Error::new(
@@ -153,19 +167,15 @@ pub fn remove(manager: &Manager, id: &str) -> io::Result<u64> {
             format!("invalid server id: {id}"),
         ));
     }
-    let pid = manager.lock().remove(id).and_then(|live| live.pid);
-    if let Some(pid) = pid {
+    for pid in manager.fleet.removing(id) {
         serve::stop(pid);
     }
+    manager.tell(id);
     manager.keep_alive();
-    manager.shelf.remove(id)
-}
-
-/// The bytes kept for every server, which stay when the last one is removed so the next is quick:
-/// the prepared system and the npm cache the servers share.
-pub fn kept_size(manager: &Manager) -> u64 {
-    let files = std::path::Path::new(&manager.paths.files);
-    super::base::kept_size(files) + super::servers::size_of(&super::files::npm_cache(manager))
+    let freed = manager.fleet.clear(&manager.shelf, id, ENDING);
+    // One that could not be removed is there still.
+    manager.tell(id);
+    freed
 }
 
 /// The bytes a server takes.
@@ -178,7 +188,7 @@ pub fn size(manager: &Manager, id: &str) -> u64 {
 
 /// Where the page connects: the port of a running server and this app's token for it.
 pub fn endpoint(manager: &Manager, id: &str) -> io::Result<(u16, String)> {
-    let record = manager.shelf.read(id).ok_or_else(missing)?;
+    let record = manager.shelf.known(id)?;
     let running = manager
         .lock()
         .get(id)
@@ -211,7 +221,7 @@ pub fn set_key(
     name: &str,
     value: &str,
 ) -> io::Result<ServerView> {
-    let record = manager.shelf.read(id).ok_or_else(missing)?;
+    let record = manager.shelf.known(id)?;
     if !KEYS.iter().any(|(known, _)| *known == name) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -233,63 +243,71 @@ pub fn set_key(
 
 /// When the server runs, stops it and does `then` once it has ended; false when it does not run.
 pub fn after_end(manager: &Manager, id: &str, then: After) -> bool {
-    let pid = manager.lock().get(id).and_then(|live| live.pid);
-    let Some(pid) = pid else { return false };
-    manager.update(id, |live| {
-        live.phase = Phase::Stopping;
-        live.then = Some(then);
-    });
+    let Some(Some(pid)) = manager.update(id, |live| live.stop_then(then)) else {
+        return false;
+    };
     serve::stop(pid);
     true
 }
 
 /// A serve (process group `pid`) ended: stopped when asked, retired for an update that waited
-/// for it, failed when neither (with its last line); what was to follow the end is done. The end
-/// of a serve that is no longer the server's (one a start already gave up on) changes nothing.
+/// for it, failed when neither (with its last line); what was to follow the end is done.
 pub fn ended(app: &AppHandle<Wry>, id: &str, pid: u32, last: &str) {
     let Some(manager) = app.try_state::<Arc<Manager>>() else {
         return;
     };
-    let mut then = None;
-    let moved = manager.update_quiet(id, |live| {
-        if live.pid != Some(pid) {
-            return;
+    let changed = manager.update_quiet(id, |live| live.ended(pid, last));
+    follow(&manager, id, changed);
+}
+
+/// Does `after` for a server that has stopped. It asks nothing of the stop itself, as a person's
+/// Start does: one that came meanwhile holds.
+fn carry_out(manager: &Arc<Manager>, id: &str, after: After) -> io::Result<()> {
+    let record = manager.shelf.known(id)?;
+    match after {
+        After::Start => set_off(manager, &record),
+        After::Repair => take_again(manager, &record)?,
+        After::Update { choice, manual } => {
+            crate::update::servers::after_end(manager, &record, choice, manual);
         }
-        live.pid = None;
-        then = live.then.take();
-        match live.phase {
-            Phase::Stopping | Phase::Stopped => live.phase = Phase::Stopped,
-            Phase::Running if then.is_some() => live.phase = Phase::Stopped,
-            Phase::Running => {
-                live.phase = Phase::Failed;
-                live.why = Some(format!("localixd ended: {last}"));
-            }
-            Phase::Installing | Phase::Starting | Phase::Failed => {}
+    }
+    Ok(())
+}
+
+/// Does what follows a server's end (`changed` as the live state gave it), then the service
+/// follows where the server is.
+pub fn follow(manager: &Arc<Manager>, id: &str, changed: Option<(Option<After>, bool)>) {
+    let Some((mut then, mut moved)) = changed else {
+        return;
+    };
+    while let Some(after) = then.take() {
+        drop(carry_out(manager, id, after));
+        // A Stop meanwhile, and what was asked after it.
+        if let Some((next, more)) = manager.update_quiet(id, Live::followed) {
+            then = next;
+            moved |= more;
         }
-    });
-    let manager = Arc::clone(&manager);
-    match then {
-        Some(After::Start) => drop(start(&manager, id)),
-        Some(After::Repair) => drop(repair(&manager, id)),
-        Some(After::Update {
-            choice,
-            manual,
-            restart,
-        }) => drop(crate::update::servers::after_end(
-            &manager, id, choice, manual, restart,
-        )),
-        None => {}
     }
     if moved {
         manager.keep_alive();
     }
 }
 
-/// Stops every server each time the person presses Stop in the notification.
-pub fn watch_stop(manager: Arc<Manager>) {
+/// Stops every server each time the person presses Stop in the notification. A press is heard on
+/// Android's main thread, which stopping waits for, so it is done on a thread of its own; one that
+/// comes meanwhile takes its turn after.
+pub fn watch_stop(manager: &Arc<Manager>) -> Result<(), BridgeError> {
+    let (press, presses) = mpsc::channel();
+    let heard = Channel::new(move |_| {
+        let _ = press.send(());
+        Ok(())
+    });
+    manager.bridge().listen_stops(heard)?;
+    let manager = Arc::clone(manager);
     std::thread::spawn(move || {
-        while manager.bridge().stop_pressed().is_ok() {
+        for () in presses {
             stop_all(&manager);
         }
     });
+    Ok(())
 }

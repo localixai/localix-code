@@ -7,8 +7,15 @@
  * in a browser asks the same of its session service (`service-account.ts`).
  */
 import type { Computer } from '@localix-code/contracts'
-import { isDeviceId, readComputers } from '@localix-code/contracts'
-import { seenOf, watchQuery } from '@localix-code/transport-relay'
+import { readComputers } from '@localix-code/contracts'
+import {
+  combineSignal,
+  HTTP_TIMEOUT_MS,
+  seenOf,
+  timeoutSignal,
+  WATCH_TIMEOUT_MS,
+  watchQuery,
+} from '@localix-code/transport-relay'
 
 import type { Fetch } from './account-config.ts'
 import type { Watched } from './account-port.ts'
@@ -20,39 +27,7 @@ export class ComputersError extends Error {
   }
 }
 
-/** Whether `id` is a device id: 32 lower-case hex characters, however a host was told it. */
-export const isDevice = isDeviceId
-
 const at = (relay: string, path: string): string => `${relay.replace(/\/+$/, '')}${path}`
-
-const HTTP_TIMEOUT_MS = 10_000
-const WATCH_TIMEOUT_MS = 75_000
-
-const timeoutSignal = (): AbortSignal | undefined =>
-  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
-    : undefined
-
-function combineSignal(
-  signal: AbortSignal,
-  timeoutMs: number,
-): { readonly signal: AbortSignal; readonly clear: () => void } {
-  const controller = new AbortController()
-  if (signal.aborted) {
-    controller.abort(signal.reason)
-    return { signal: controller.signal, clear: () => undefined }
-  }
-  const onAbort = (): void => controller.abort(signal.reason)
-  signal.addEventListener('abort', onAbort, { once: true })
-  const timer = setTimeout(() => controller.abort(new Error('timed out')), timeoutMs)
-  return {
-    signal: controller.signal,
-    clear: () => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', onAbort)
-    },
-  }
-}
 
 /** The account's computers, asked of `relay` with `token`. */
 export async function accountComputers(

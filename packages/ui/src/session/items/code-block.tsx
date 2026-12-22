@@ -7,7 +7,7 @@
  */
 import { childrenToText, getLanguage } from '@localix-ai/flowdown/react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
-import { Children, isValidElement, useState } from 'react'
+import { Children, isValidElement } from 'react'
 
 import { useCan } from '../../abilities.tsx'
 import { IconButton } from '../../controls/button.tsx'
@@ -16,6 +16,7 @@ import type { IconName } from '../../lib/icon-names.ts'
 import { isPathLike, splitLines } from '../../lib/linkify.ts'
 import { codeContext } from '../../lib/vscode-context.ts'
 import { PathLink } from '../links/path-link.tsx'
+import { useCopied } from './copy-text.tsx'
 
 type PreProps = ComponentPropsWithoutRef<'pre'> & { readonly node?: unknown }
 
@@ -85,7 +86,7 @@ function Action(props: {
 
 function Actions({ fence }: { readonly fence: Fence }) {
   const host = useHost()
-  const [copied, setCopied] = useState(false)
+  const { copied, copy, rest } = useCopied(host.post)
   const insert = useCan('code.insert')
   const toFile = useCan('code.file')
   const toTerminal = useCan('code.terminal')
@@ -95,11 +96,8 @@ function Actions({ fence }: { readonly fence: Fence }) {
       <Action
         icon={copied ? 'check' : 'copy'}
         label={copied ? 'Copied' : 'Copy'}
-        run={() => {
-          host.post({ type: 'copy', text })
-          setCopied(true)
-        }}
-        onLeave={() => setCopied(false)}
+        run={() => copy(text)}
+        onLeave={rest}
       />
       {insert ? (
         <Action

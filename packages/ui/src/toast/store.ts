@@ -7,11 +7,11 @@
  * all. Pure: no React, no timer.
  */
 
-export const TOAST_LOOKS = ['done', 'calm', 'error'] as const
+const TOAST_LOOKS = ['done', 'calm', 'error'] as const
 export type ToastLook = (typeof TOAST_LOOKS)[number]
 
 /** One quiet action button on a toast (e.g. Open or Show after a file finishes saving). */
-export interface ToastAction {
+interface ToastAction {
   readonly label: string
   readonly run: () => void
 }
@@ -38,25 +38,18 @@ const tell = () => {
   for (const listener of heard) listener()
 }
 
-const isAction = (value: ToastAction | ToastOptions): value is ToastAction => 'label' in value
-
-/** Shows `text`, replacing whatever toast is showing. Accepts either `(text, look, action, detail)`
- *  or `(text, look, { action, detail })`. */
+/** Shows `text`, replacing whatever toast is showing. */
 export function showToast(
   text: string,
   look: ToastLook = 'done',
-  extra?: ToastAction | ToastOptions,
-  detail?: string,
+  { detail, action }: ToastOptions = {},
 ): void {
-  const action = extra === undefined ? undefined : isAction(extra) ? extra : extra.action
-  const rawDetail = detail ?? (extra !== undefined && !isAction(extra) ? extra.detail : undefined)
-  const cleanDetail = rawDetail === undefined || rawDetail === '' ? undefined : rawDetail
   seq += 1
   shown = {
     id: seq,
     text,
     look,
-    ...(cleanDetail === undefined ? {} : { detail: cleanDetail }),
+    ...(detail ? { detail } : {}),
     ...(action === undefined ? {} : { action }),
   }
   tell()

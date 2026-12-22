@@ -9,7 +9,8 @@ import { useEffect, useState } from 'react'
 
 import { Dialog } from '../controls/dialog.tsx'
 import { feelTouch } from '../lib/feel.ts'
-import { megabytes } from './server-words.ts'
+import { showToast } from '../toast/store.ts'
+import { megabytes, whyOf } from './server-words.ts'
 
 export function RenameServer(props: {
   readonly open: boolean
@@ -59,9 +60,10 @@ export function RemoveServer(props: {
         close()
         removed()
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         setBusy(false)
         feelTouch('error')
+        showToast(whyOf(error), 'error')
       })
   }
   return (

@@ -2,7 +2,7 @@
  * The page's newcomer against an approver made of the daemon's vectors' keys: it shows the
  * recorded code, ends with `commitment` on an `acc` the log's key did not sign, with `timeout` at
  * each step's and the whole's deadline, with `user` when the person gives up, and joins when its
- * own record reaches the log; another key under its name is an impostor.
+ * own record reaches the log, never by another key under its name.
  */
 import vectors from '../../../localixd/crates/trust/tests/fixtures/vectors.json' with { type: 'json' }
 import { expect, test } from 'bun:test'
@@ -103,7 +103,7 @@ test('a frame for another request changes nothing; a cancel from the other side 
   ])
 })
 
-test('the page joins when its record is in the log; another key under its name is an impostor', async () => {
+test('the page joins when its record is in the log, not when another key takes its name', async () => {
   const [newcomer] = await started()
   const a = await device(keys.A.signSeed, keys.A.noiseSeed, 'mac', LOG)
   const thief = await device('07', '17', keys.B.name, LOG)
@@ -112,7 +112,8 @@ test('the page joins when its record is in the log; another key under its name i
     engine,
     await next(one, a.key, a.id, { kind: 'add_device', record: thief.record }),
   )
-  expect(newcomer.logGrew(stateOf(stolen))).toEqual([{ kind: 'impostor', id: thief.id }])
+  expect(newcomer.logGrew(stateOf(stolen))).toEqual([])
+  expect(newcomer.ended).toBe(false)
   const b = await device(keys.B.signSeed, keys.B.noiseSeed, keys.B.name, LOG)
   const joined = await stolen.append(
     engine,
@@ -121,8 +122,9 @@ test('the page joins when its record is in the log; another key under its name i
       record: { ...b.record, platform: 'linux' },
     }),
   )
-  expect(newcomer.logGrew(stateOf(joined))).toContainEqual({ kind: 'joined' })
+  expect(newcomer.logGrew(stateOf(joined))).toEqual([{ kind: 'joined' }])
   expect(newcomer.ended).toBe(true)
+  expect(newcomer.logGrew(stateOf(joined))).toEqual([])
 })
 
 test('frames go there and back, and the relay may add only a well-formed from', async () => {

@@ -8,7 +8,7 @@
 import type { McpServer } from '@localix-ai/localixd-sdk'
 import type { HostEvent } from '@localix-code/core'
 import type { WindowTool } from '@localix-code/runtime'
-import { withWindow } from '@localix-code/runtime'
+import { describeError, withWindow } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import { LanguageServers } from '../context/language-servers.ts'
@@ -69,7 +69,7 @@ export function startEditorMcp(
   }
   const run = (): void => {
     chain = chain.then(apply).catch((error: unknown) => {
-      log.error(`the editor's tools: ${error instanceof Error ? error.message : String(error)}`)
+      log.error(`the editor's tools: ${describeError(error)}`)
     })
   }
   run()

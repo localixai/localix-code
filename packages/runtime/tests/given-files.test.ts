@@ -18,7 +18,11 @@ function daemon(files: Readonly<Record<string, string | number>>) {
     if (held === undefined) throw new Error('no such file')
     return typeof held === 'number' ? { size: held } : { size: held.length, data: held }
   })
-  return { asked, read: (...paths: readonly string[]) => givenFiles(request, paths) }
+  return {
+    asked,
+    request,
+    read: (...paths: readonly string[]) => givenFiles(request, paths),
+  }
 }
 
 /** What `work` was refused with, '' when it was not. */
@@ -27,6 +31,12 @@ const refusal = (work: Promise<unknown>): Promise<string> =>
     () => '',
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   )
+
+/** The daemon's `files`, read for a chat whose folder is `within`. */
+function chatOf(within: string, files: Readonly<Record<string, string>>) {
+  const { asked, request } = daemon(files)
+  return { asked, read: (...paths: readonly string[]) => givenFiles(request, paths, within) }
+}
 
 describe('the files a page is given', () => {
   test('are read by their folder and name, each with its bytes', async () => {
@@ -56,5 +66,38 @@ describe('the files a page is given', () => {
     const many = Array.from({ length: CHROME_FILES_MAX + 1 }, (_, at) => `/w/${at}.png`)
     expect(await refusal(read(...many))).toContain(`at most ${CHROME_FILES_MAX} files`)
     expect(asked).toEqual([])
+  })
+
+  test("held to a chat's folder, are read from it as the root, by where they stand in it", async () => {
+    const { asked, read } = chatOf('/c/one', { '/c/one/a.pdf': 'AAAA', '/c/one/out/b.pdf': 'BB==' })
+    expect(await read('/c/one/a.pdf', '/c/one/out/b.pdf')).toEqual([
+      { path: '/c/one/a.pdf', name: 'a.pdf', data: 'AAAA' },
+      { path: '/c/one/out/b.pdf', name: 'b.pdf', data: 'BB==' },
+    ])
+    expect(asked).toEqual([
+      ['_ai.localix/files/read', { root: '/c/one', path: 'a.pdf', bytes: true }],
+      ['_ai.localix/files/read', { root: '/c/one', path: 'out/b.pdf', bytes: true }],
+    ])
+  })
+
+  test("one outside the chat's folder is refused by its path, and nothing is asked", async () => {
+    const { asked, read } = chatOf('/c/one', {
+      '/c/one/a.pdf': 'AAAA',
+      '/c/two/bank.pdf': 'BBBB',
+      '/c/one-more/a.pdf': 'CCCC',
+    })
+    for (const path of ['/c/two/bank.pdf', '/c/one/../two/bank.pdf', '/c/one-more/a.pdf']) {
+      expect(await refusal(read('/c/one/a.pdf', path))).toBe(
+        `\`${path}\` is outside this chat's folder (/c/one): a page is given files from it alone`,
+      )
+    }
+    expect(asked).toEqual([])
+  })
+
+  test('on Windows either slash and either case of the drive names one place', async () => {
+    const { asked, read } = chatOf('C:\\c\\one', { 'C:\\c\\one/out/a.pdf': 'AAAA' })
+    expect((await read('c:/c/one/out\\a.pdf')).map((file) => file.name)).toEqual(['a.pdf'])
+    expect(await refusal(read('C:\\c\\two\\a.pdf'))).toContain("outside this chat's folder")
+    expect(asked).toHaveLength(1)
   })
 })

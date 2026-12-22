@@ -1,9 +1,8 @@
 /**
- * Where a composer's picker is drawn: in the host's own frame when it gives one (`Slots.panel`,
- * the phone's sheet from the bottom with its swipes), else in the ui's drawer from the bottom
- * (`drawer`: the model picker, which needs room; where the chat is a pane of a bigger window, the
- * web's, it rises over the composer instead, as wide as it, unless a finger is the pointer), else
- * in a popover over its chip (the model's settings). Under a finger both open in the same sheet.
+ * Where a composer's picker is drawn: in the ui's drawer from the bottom (`drawer`: the model
+ * picker, which needs room; where the chat is a pane of a bigger window, the web's, it rises over
+ * the composer instead, as wide as it, unless a finger is the pointer), else in a popover over its
+ * control (the agent's options). Under a finger both open in the same sheet.
  */
 import type { ReactNode, RefObject } from 'react'
 import { useLayoutEffect, useState } from 'react'
@@ -67,27 +66,20 @@ function useOverComposer(open: boolean, on: boolean, anchor: RefObject<HTMLEleme
 
 export function PickerFrame(props: {
   readonly open: boolean
-  /** Where the popover stands, measured by its chip; null leaves it to the popover's side. */
-  readonly place: PanelPlace | null
   readonly close: () => void
   readonly anchor: RefObject<HTMLDivElement | null>
-  /** The frame's name for assistive tools (the phone's sheet shows none). */
+  /** The sheet's name for assistive tools, where the picker is one. */
   readonly title: string
   readonly className: string
-  /** Whether the popover waits for its place before it opens. */
-  readonly placed?: boolean
   /** Drawn in the drawer rather than a popover. */
   readonly drawer?: boolean
   readonly children: ReactNode
 }) {
   const slots = useSlots()
-  const frame = slots.panel
   // Under a finger the picker is the ui's one bottom sheet, as every menu there is.
   const finger = useCoarse()
   const over = props.drawer === true && slots.pickerOverComposer === true && !finger
   const overPlace = useOverComposer(props.open, over, props.anchor)
-  if (frame)
-    return frame({ open: props.open, title: props.title, close: props.close, body: props.children })
   if (over)
     return (
       <Popover
@@ -116,15 +108,13 @@ export function PickerFrame(props: {
         {props.children}
       </Drawer>
     )
-  const ready = props.placed === false || props.place !== null
   return (
     <Popover
-      open={props.open && ready}
+      open={props.open}
       close={props.close}
       anchor={props.anchor}
       side="top"
       className={props.className}
-      {...(props.place ? { place: props.place } : {})}
       escape={false}
     >
       {props.children}

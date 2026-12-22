@@ -13,10 +13,14 @@ import type { EffectPorts } from '../src/handlers.ts'
 import { effectHandlers } from '../src/handlers.ts'
 import { runEffect } from '../src/registry.ts'
 
+const CHAT = sessionId('s1')
+if (CHAT === null) throw new Error('session id')
+
 const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K }> } = {
   spawn: { kind: 'spawn' },
   kill: { kind: 'kill' },
   call: { kind: 'call', call: 3, method: 'session/list', params: {} },
+  abandon: { kind: 'abandon', call: 3 },
   tell: { kind: 'tell', method: 'session/cancel', params: { sessionId: 's1' } },
   reply: { kind: 'reply', ask: 41, result: { outcome: { outcome: 'cancelled' } } },
   post: { kind: 'post', view: viewId('sidebar'), message: { type: 'focus' } },
@@ -30,7 +34,7 @@ const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K 
   },
   write: { kind: 'write', request: 9, path: '/w/a.ts', expected: 'b', text: 'a' },
   folder: { kind: 'folder', folder: '/code/shop' },
-  notify: { kind: 'notify', level: 'warning', text: 'A question waits', session: sessionId('s1') },
+  notify: { kind: 'notify', level: 'warning', text: 'A question waits', session: CHAT },
   status: {
     kind: 'status',
     status: {
@@ -43,6 +47,7 @@ const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K 
       plans: [],
     },
   },
+  served: { kind: 'served', key: 'new-1', chat: CHAT },
   persist: { kind: 'persist', persisted: { routes: {}, open: [] } },
   log: { kind: 'log', level: 'info', text: 'hello' },
   refused: { kind: 'refused', method: 'session/new', code: -32602 },
@@ -80,6 +85,7 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
     folder: mark('folder'),
     notify: mark('notify'),
     status: mark('status'),
+    served: mark('served'),
     persist: mark('persist'),
     log: { debug: mark('log'), info: mark('log'), warn: mark('log'), error: mark('log') },
     refused: mark('refused'),

@@ -1,8 +1,7 @@
 /**
  * Keeping localixd and the extension current: a check at most every six hours (a clock set back
- * checks again), the protocol decision for an older, equal or newer daemon, ours or not, whether
- * the extension was updated (a first install is not), and whether the latest release can help a
- * daemon that is too old (only a newer one can).
+ * checks again), the protocol decision for an older, equal or newer daemon, ours or not, and
+ * whether the extension was updated (a first install is not).
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -11,7 +10,6 @@ import {
   checkDue,
   installTarget,
   protocolMove,
-  releaseHelps,
   wasUpdated,
 } from '../src/daemon/install/update-policy.ts'
 
@@ -62,12 +60,5 @@ describe('update policy', () => {
     expect(wasUpdated('0.1.0', '0.1.0')).toBe(false)
     expect(wasUpdated('0.1.0', '0.1.1')).toBe(true)
     expect(wasUpdated('0.2.0', '0.1.9')).toBe(false)
-  })
-
-  test('only a newer release helps a daemon that is too old; an unknown latest is tried', () => {
-    expect(releaseHelps('0.2.0', '0.1.9')).toBe(true)
-    expect(releaseHelps('0.1.9', '0.1.9')).toBe(false)
-    expect(releaseHelps('0.1.8', '0.1.9')).toBe(false)
-    expect(releaseHelps(null, '0.1.9')).toBe(true)
   })
 })

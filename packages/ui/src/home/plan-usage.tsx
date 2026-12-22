@@ -12,9 +12,13 @@ import { useClock } from '../motion/use-clock.ts'
 import { PlanGroup } from './plan-rows.tsx'
 
 /** The account a harness uses now: the active one, else the first it said. */
-function accountOf(accounts: readonly AccountView[] | undefined): AccountView | null {
+export function accountOf(accounts: readonly AccountView[] | undefined): AccountView | null {
   return accounts?.find((account) => account.active) ?? accounts?.[0] ?? null
 }
+
+/** An account in a line: its plan and whose it is ("Claude Max · a@b.c"). */
+export const accountSaid = (account: AccountView): string =>
+  [account.label, account.email].filter(Boolean).join(' · ')
 
 export function PlanUsageBlock(props: {
   readonly limits: readonly PlanUsage[]
@@ -35,7 +39,7 @@ export function PlanUsageBlock(props: {
   /** Under an agent's name: its plan and whose account it is. */
   const whose = (usage: PlanUsage) => {
     const said = account(usage)
-    return said ? [said.label, said.email].filter(Boolean).join(' · ') : null
+    return said ? accountSaid(said) : null
   }
   const shown = props.limits.filter(reports)
   const waiting = unsaidText(props.limits.filter(unsaid).map(name))

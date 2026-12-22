@@ -11,10 +11,8 @@
 .lx-nav-glass {
   --lx-nav-edge: var(--lx-space-7);
   --lx-nav-words: calc(2 * var(--lx-space-8) - var(--lx-space-1));
-  --lx-nav-mark: var(--lx-space-7);
   /* A pressed row's fill keeps 8px from the screen's edges; what is in it starts on the edge. */
   --lx-nav-inset: calc(var(--lx-nav-edge) - var(--lx-space-3));
-  --lx-nav-pill: var(--lx-touch);
   /* The ground itself, opaque: nothing of the chat under it shows through, so no control or word
      behind it reads as a ghost on the drawer (owner, 2026-12-15). */
   background: var(--lx-ground);
@@ -233,12 +231,7 @@
 }
 
 /* The rows of the sheet of where the person works (`where-sheet.tsx`): each 52px, its words on
-   the sheet's edge, a hairline between rows of a group; a press dims it, one out of reach is
-   faint. */
-.lx-places-row[data-faint] .lx-places-name {
-  color: var(--lx-fg-soft);
-}
-
+   the sheet's edge, a hairline between rows of a group; a press dims it. */
 .lx-places-group {
   display: flex;
   flex-direction: column;
@@ -277,42 +270,9 @@
   transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
 }
 
-/* A row with a visible trailing Manage button beside it (`machines-over.tsx`). */
-.lx-places-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  background: transparent;
-}
-
-.lx-places-item > .lx-places-row {
-  flex: 1;
-  min-width: 0;
-  padding-inline-end: var(--lx-space-2);
-}
-
-.lx-places-item > .lx-icon-button {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--lx-touch);
-  height: var(--lx-touch);
-  margin-inline-end: var(--lx-nav-inset);
-  background: transparent;
-  color: var(--lx-fg-soft);
-}
-
-.lx-places-item > .lx-icon-button:active {
-  background: transparent;
-  opacity: var(--lx-press-opacity);
-  transform: none;
-}
-
-/* Minimalist inset selection highlight for the active computer or project, aligned to the 24px
-   drawer edge without adding a checkmark icon. */
-.lx-places-item:has(> .lx-places-row[aria-current='true'])::after,
-.lx-places-row[aria-current='true']:not(.lx-places-item > .lx-places-row)::after {
+/* Minimalist inset selection highlight for the active project, aligned to the 24px drawer edge
+   without adding a checkmark icon. */
+.lx-places-row[aria-current='true']::after {
   position: absolute;
   inset: var(--lx-space-0) var(--lx-space-3);
   border-radius: var(--lx-radius-3);
@@ -331,15 +291,11 @@
 
 /* A hairline between rows of a group, from the words' edge, as a phone's lists draw it; stepped
    aside where an inset selection pill already separates the chosen row. */
-.lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-hold-row)
-  + :is(.lx-places-row, .lx-places-item, .lx-hold-row) {
+.lx-places-rows > :is(.lx-places-row, .lx-hold-row) + :is(.lx-places-row, .lx-hold-row) {
   position: relative;
 }
 
-.lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-hold-row)
-  + :is(.lx-places-row, .lx-places-item, .lx-hold-row)::before {
+.lx-places-rows > :is(.lx-places-row, .lx-hold-row) + :is(.lx-places-row, .lx-hold-row)::before {
   position: absolute;
   top: 0;
   right: var(--lx-nav-edge);
@@ -352,11 +308,11 @@
 }
 
 .lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-hold-row):has([aria-current='true'])
-  + :is(.lx-places-row, .lx-places-item, .lx-hold-row)::before,
+  > :is(.lx-places-row, .lx-hold-row):has([aria-current='true'])
+  + :is(.lx-places-row, .lx-hold-row)::before,
 .lx-places-rows
-  > :is(.lx-places-row, .lx-places-item, .lx-hold-row)
-  + :is(.lx-places-row, .lx-places-item, .lx-hold-row):has([aria-current='true'])::before {
+  > :is(.lx-places-row, .lx-hold-row)
+  + :is(.lx-places-row, .lx-hold-row):has([aria-current='true'])::before {
   background: transparent;
 }
 
@@ -388,25 +344,6 @@
 .lx-places-detail {
   color: var(--lx-type-second-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-second, var(--lx-text-sm));
-}
-
-.lx-places-value {
-  flex: none;
-  max-width: 45%;
-  overflow: hidden;
-  color: var(--lx-type-second-ink, var(--lx-fg-soft));
-  font-size: var(--lx-type-second, var(--lx-text-sm));
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.lx-places-end {
-  flex: none;
-  color: var(--lx-fg-soft);
-}
-
-.lx-places-row[aria-current] .lx-places-end {
-  color: var(--lx-fg);
 }
 
 .lx-places-none {
@@ -507,7 +444,7 @@
   /* The last row stays clear of the floating foot: its height and a step more (the safe area is
      the drawer's own padding). */
   padding: var(--lx-space-4) var(--lx-space-3)
-    calc(var(--lx-nav-pill) + var(--lx-space-5) + var(--lx-space-3) + var(--lx-space-3));
+    calc(var(--lx-touch) + var(--lx-space-5) + var(--lx-space-3) + var(--lx-space-3));
   /* Up and down only: a page never scrolls sideways under a swipe that turns the row, and paints
      nothing past its own edges onto its neighbour's place. */
   overflow: hidden auto;
@@ -788,7 +725,7 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-2);
-  height: var(--lx-nav-pill);
+  height: var(--lx-touch);
   padding: 0 var(--lx-space-5) 0 var(--lx-space-4);
   border: 0;
   border-radius: var(--lx-radius-round);
@@ -810,8 +747,8 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  height: var(--lx-nav-pill);
-  padding: 0 calc((var(--lx-nav-pill) - var(--lx-touch)) / 2);
+  height: var(--lx-touch);
+  padding: 0;
   border-radius: var(--lx-radius-round);
   background: color-mix(in srgb, var(--lx-ground) 82%, var(--lx-fg) 5%);
   -webkit-backdrop-filter: blur(var(--lx-space-3));
@@ -836,12 +773,6 @@
 /* The person's glyph in the ink of the glyphs beside it. */
 .lx-nav-capsule .lx-acct-glyph {
   color: inherit;
-}
-
-.lx-nav-round {
-  width: var(--lx-nav-pill);
-  height: var(--lx-nav-pill);
-  padding: 0;
 }
 
 .lx-nav-capsule > button:active,

@@ -2,8 +2,8 @@
  * The agents panel, over the screen: the harnesses the daemon knows, each signed in or out by its
  * own ways and, when it was added from the ACP registry or by its command, removed; then (under a
  * finger one step away, on a page of its own, Add an Agent) the
- * host's own way of adding agents (`Slots.agentsOffer`, the phone's), the registry's agents, each
- * added by its button, and, folded at the end, a form that adds one by its command. Opening
+ * host's own way of adding agents (`Slots.agentsOffer`, the phone's), a form, folded over the list,
+ * that adds one by its command, and the registry's agents, each added by its button. Opening
  * it asks the daemon for the registry's list and each signing harness's state; what is being
  * done, the daemon's steps and what went wrong are said in it. An agent being added is among
  * those on the machine at once, with its progress; the registry offers none already there, by
@@ -41,6 +41,7 @@ import type { AgentRights } from './harness-acts.tsx'
 import { HarnessActs, rightsOf } from './harness-acts.tsx'
 import { HarnessSignIn } from './harness-sign-in.tsx'
 import { HarnessUnder } from './harness-under.tsx'
+import { accountOf, accountSaid } from './plan-usage.tsx'
 
 const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   authenticated: 'Signed in',
@@ -87,10 +88,9 @@ const answered = (agents: AgentsView, id: HarnessId): boolean =>
  */
 export function harnessSaid(harness: HarnessView, agents: AgentsView): string {
   const signed = agents.signedIn[harness.id] ?? 'unknown'
-  const accounts = agents.accounts[harness.id] ?? []
-  const account = accounts.find((each) => each.active) ?? accounts[0]
+  const account = accountOf(agents.accounts[harness.id])
   // Signed in with a known account, its plan and email say more than "Signed in".
-  const sign = account ? [account.label, account.email].filter(Boolean).join(' · ') : null
+  const sign = account ? accountSaid(account) : null
   // A sign-in the agent just refused leaves it signed out, whatever it can say of itself.
   const refused = agents.failed?.id === harness.id && agents.failed.action === 'signin'
   const unknown = signed === 'unknown' ? (refused ? SIGNED_WORDS.unauthenticated : null) : null
@@ -241,6 +241,7 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
       draftModel={null}
       favourites={[]}
       computer={state.system?.name ?? null}
+      denied={state.connection.denied}
     >
       <AddingPlace agents={agents} harnesses={harnesses} manage={may.manage}>
         <Group head="On This Computer">

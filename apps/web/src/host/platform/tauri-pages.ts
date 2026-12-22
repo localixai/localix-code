@@ -11,6 +11,8 @@
  */
 import type { FindAsk, Found, PageState, PickedElement, WebPages } from '@localix-code/ui'
 
+import { pageAsks } from './page-asks.ts'
+
 /** What the pick answers: the element's evidence and the page it was on (`PickedElement`). */
 type Picked = PickedElement | null
 
@@ -50,42 +52,16 @@ const opening = (url: string): PageState => ({
   epoch: null,
 })
 
-/** Asks answered later by an event that names them, each kept with its page; `none` is the
- *  answer of one whose page closed, or that the shell refused. */
-function answers<T>(none: T) {
-  const waiting = new Map<number, { readonly id: string; readonly done: (value: T) => void }>()
-  return {
-    wait: (id: string, ask: number, start: () => Promise<unknown>): Promise<T> =>
-      new Promise<T>((done) => {
-        waiting.set(ask, { id, done })
-        start().catch(() => {
-          waiting.delete(ask)
-          done(none)
-        })
-      }),
-    answer: (ask: number, value: T) => {
-      waiting.get(ask)?.done(value)
-      waiting.delete(ask)
-    },
-    settle: (id: string) => {
-      for (const [ask, one] of waiting) {
-        if (one.id !== id) continue
-        one.done(none)
-        waiting.delete(ask)
-      }
-    },
-  }
-}
-
 export function tauriPages(shell: PagesShell): WebPages {
   const states = new Map<string, PageState>()
   // The pages opened and not yet closed, apart from `states`: a state told late for a page closed
   // does not bring it back.
   const opened = new Set<string>()
   const followers = new Map<string, Set<(state: PageState) => void>>()
-  const finds = answers<Found>(NONE)
-  const picks = answers<Picked>(null)
-  let asks = 0
+  // One whose page closed, that was let go or that the shell refused comes to nothing.
+  const asks = pageAsks()
+  const finds = asks<Found>(() => NONE)
+  const picks = asks<Picked>(() => null)
   const call = (command: string, args: Record<string, unknown>) =>
     shell.invoke(command, args).catch((error: unknown) => {
       shell.warn(`a page's ${command.replace('page_', '')}: ${String(error)}`)
@@ -126,8 +102,8 @@ export function tauriPages(shell: PagesShell): WebPages {
     },
     close: (id) => {
       opened.delete(id)
-      finds.settle(id)
-      picks.settle(id)
+      finds.stop(id, 'closed')
+      picks.stop(id, 'closed')
       states.delete(id)
       followers.delete(id)
       quiet('page_close', { id })
@@ -145,16 +121,12 @@ export function tauriPages(shell: PagesShell): WebPages {
         if (own.size === 0 && followers.get(id) === own) followers.delete(id)
       }
     },
-    find: (id, find: FindAsk) => {
-      asks += 1
-      const ask = asks
-      return finds.wait(id, ask, () => call('page_find', { id, find, ask }))
-    },
+    find: (id, find: FindAsk) => finds.wait(id, (ask) => call('page_find', { id, find, ask })),
     size: (id, size) => quiet('page_size', { id, size }),
-    pick: (id) => {
-      asks += 1
-      const ask = asks
-      return picks.wait(id, ask, () => call('page_pick', { id, ask }))
+    pick: (id) => picks.wait(id, (ask) => call('page_pick', { id, ask })),
+    unpick: (id) => {
+      picks.stop(id, 'let go')
+      quiet('page_unpick', { id })
     },
     live: () => [...opened],
   }

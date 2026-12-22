@@ -81,11 +81,7 @@ export function UiScope({ state, host, place, slots: own = EMPTY_SLOTS, children
   const { machines } = slots
   const waiting = useMemo(() => waitingIn(connection, machines), [connection, machines])
   const remote = useMemo(
-    () =>
-      remoteIn(
-        { account, connection: { phase: connection.phase } },
-        machines ? { machines } : EMPTY_SLOTS,
-      ),
+    () => remoteIn(account, connection.phase, machines),
     [account, connection.phase, machines],
   )
   return (
@@ -100,6 +96,7 @@ export function UiScope({ state, host, place, slots: own = EMPTY_SLOTS, children
                 draftModel={draftModel}
                 favourites={state.favourites}
                 computer={state.system?.name ?? null}
+                denied={state.connection.denied}
               >
                 <FlagsProvider value={state.flags}>
                   <MachineWaitProvider value={waiting}>

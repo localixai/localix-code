@@ -20,7 +20,7 @@ import type {
 import type { Ctx } from './fold-types.ts'
 import type { ChildSession, Live, SubagentMark } from './state.ts'
 import type { Tx } from './tx.ts'
-import { setLive } from './tx.ts'
+import { liveOf, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { metaOf, str } from './wire.ts'
 
@@ -28,7 +28,7 @@ import { metaOf, str } from './wire.ts'
  * `ai.localix/subagent` of an update. Every update kind carries it, each read by the same decoder
  * in the SDK, so it is read as a `ToolCallUpdate`'s.
  */
-function subagentMark(update: Obj): SubagentMeta | null {
+export function subagentMark(update: Obj): SubagentMeta | null {
   return metaOf('ToolCallUpdate', update, 'ai.localix/subagent')
 }
 
@@ -57,16 +57,19 @@ const BLANK_MARK: SubagentMark = {
   session: null,
 }
 
-/** The marks of one update kept: a launch, a report, whether it runs in the background. */
-export function markSubagent(tx: Tx, ctx: Ctx, update: Obj): void {
-  const marker = subagentMark(update)
-  if (!marker) return
+/**
+ * The marks of one update kept: a launch, a report, whether it runs in the background. Most
+ * updates only name who made them, which marks nothing.
+ */
+export function markSubagent(tx: Tx, ctx: Ctx, update: Obj, marker: SubagentMeta): void {
   const call = str(update, 'toolCallId')
+  const marked = liveOf(tx, ctx.session)?.marks ?? {}
+  const launches = call !== null && (marker.launch !== undefined || Object.hasOwn(marked, call))
+  const report = marker.report ?? null
+  if (!launches && report === null) return
   setLive(tx, ctx.session, (live) => {
     const marks = { ...live.marks }
-    const launches = call !== null && (marker.launch !== undefined || Object.hasOwn(marks, call))
     if (call !== null && launches) marks[call] = launched(marks[call], marker, ctx)
-    const report = marker.report ?? null
     const target = call !== null && launches ? call : ctx.subagent
     const mark = target === null ? undefined : marks[target]
     if (target !== null && mark && report !== null) marks[target] = { ...mark, report }

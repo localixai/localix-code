@@ -90,9 +90,10 @@ both.
 
 ## A Localix Account in a browser
 
-The browser's window never waits for the account: it opens on this computer (paired by its code)
-or with no machine, and the page's own account (`src/host/web-account.ts`, on the one owner every
-host shares, `src/host/page-account.ts`) is read beside it. The page holds no token: it signs in
+A browser's page signs in first (`app/account-steps.tsx`): its first frame is the window's skeleton
+where this device is most likely signed in, else the ways in, and its own account
+(`src/host/web-account.ts`, on the one owner every host shares, `src/host/page-account.ts`) opens
+the window. The page holds no token: it signs in
 through Localix Code's session service (`src/host/service-account.ts`, the server's
 `docs/SESSION.md`), which answers under the page's own origin and folder (`/auth`, `/code/auth`
 on the local stand: `serviceBase` in `src/host/account-config.ts`, from the page's base) and holds
@@ -127,7 +128,8 @@ state, watched while the page is shown (one request the relay holds until the li
 connection's end); hidden or signed out, nothing is held.
 A computer that lets the account's devices in by the account is reached as it is, sealed to the
 Noise key the list gives (`src/host/computer-reach.ts`, the transport's `byAccount`): no code, no
-request. Only a computer that lets them in by the account's trust log asks this browser to join it
+request. Where this browser keeps the account's trust log and it holds that computer, the list may
+not give another key: the connection is refused. Only a computer that lets them in by the account's trust log asks this browser to join it
 (its code approved there: the request is kept beside the device's keys while it is under way, so
 a reload asks again with the same request and its code stays the same; Hide puts it away until
 Show Request in the window brings it back). A computer away is not dialled until a read finds it
@@ -312,26 +314,15 @@ carried here, so the shell names no `page-hands`.
 
 ## This computer (a browser)
 
-In a browser the page's start tries this computer's own localixd first, before anything else
-(`src/host/this-computer.ts`, the one owner of finding and opening it, which a list of machines
-calls; `app/this-computer.tsx`): the daemon's loopback port, `ws://127.0.0.1:7787/v1/local`
-(localixd `docs/link.md`, "The same stream on this machine"), which any origin may open since the
-handshake is the admission. No relay, token or account is involved.
-
-- **Paired.** The page holds a pairing for the address (IndexedDB `localix-link`, store `paired`:
-  the daemon's static key; the page's own keys under a scope of their own): This Computer opens at
-  once, its connection `IK` to the pinned key with the SDK's `initialize` as message 1
-  (`packages/transport-relay` `transport/paired-transport.ts`). A browser cannot know the
-  computer's home, so it opens with no project, Open Folder… and the projects listed.
-- **Not paired.** The window with no machine (`app/no-machine.tsx`): the workspace, Settings and
-  Machines in reach, its new chat the first screen's way to this computer (On your computer: the
-  command, `localixd devices add --profile owner`, to copy, and a Code field with Connect right
-  under it), whether or not a daemon answers yet. Pair runs `XXpsk3` on the same
-  port (`browser/pair.ts`, `noise/xxpsk3.ts`, held to the daemon's recorded vectors), sends its
-  `initialize` sealed, and pins the key only once the daemon answers it; a code never made, used or
-  past its ten minutes, or not the one shown, is said under the field. The device is
-  `web-<8 hex>` in `localixd devices list`, with the owner's profile; a terminal also needs
-  `localixd devices allow <web-…> terminals.shell`, since no profile grants a shell.
+In a browser, once signed in, the page looks for the account's computer it runs on
+(`src/host/this-computer.ts`, called by `app/this-computer.tsx`): each computer on its link is
+knocked on in turn, by an `IK` handshake with its own key, at the daemon's loopback port,
+`ws://127.0.0.1:7787/v1/local` (localixd `docs/link.md`, "The same stream on this machine"), which
+any origin may open since the handshake is the admission. The one whose key answers is This
+Computer, with no code: first in the list, and opened when the address names none. Its streams try
+that port before the relay. An account with no computer opens the window with no machine
+(`app/no-machine.tsx`): the workspace, Settings and Machines in reach, its new chat Add Your
+Computer.
 
 The computer found here is listed as This Computer with the way `local` (`src/host/machine-list.ts`):
 the page reaches it by its port but does not run it, so it has no Remote Access switch; when that
@@ -351,8 +342,8 @@ the crumbs' machine menu (Machines…), Settings › Machines, the ⋯ menu and 
 menu, made from the shortcut table). A host gives it the machines it can reach (`MachinesSlot`);
 the machine in use says the rest itself (`machine/info`, `daemon/info`, `devices/list`).
 
-- In a browser: This Computer (`/v1/local`, `src/host/this-computer.ts`); Forget undoes the
-  pairing and the page asks for a code again.
+- In a browser: the account's computers (`src/host/computer-list.ts`), the one the page runs on
+  first, as This Computer (`src/host/this-computer.ts`).
 - On macOS: This Mac first, then the account's other machines as This Mac's localixd lists them
   (`machines/list`, asked each time a window on This Mac links, kept in the app's storage,
   `src/host/this-machine-others.ts`, `app/this-computer-list.tsx`), reached through its socket at
@@ -361,9 +352,6 @@ the machine in use says the rest itself (`machine/info`, `daemon/info`, `devices
   each reached by its kind (`reachOf`, `app/phone-reach.ts`); a server of the phone has Manage.
 - Every place a device's code is typed or shown uses one control, the code's cells
   (`packages/ui/src/controls/code-cells.tsx`).
-- Pair a Device makes a one-time code on this page (`src/host/pair-device.ts`), sends the machine
-  only its nameplate and key (`devices/invite`, profile `full`) and shows the code to be read; it
-  is never logged or kept.
 
 ## Panes
 
@@ -392,10 +380,10 @@ keys): the page tells the shell which of the table's items those are (`menu-off.
 
 ## History
 
-⌘Y (Window › History, and the bar's History button) lists the session's tabs with what became of
-each, as the desktop's History does: its mark and name, under it its place and "closed" or
-"open", a closed one drawn quieter; the closed ones first, the last closed first, then the open
-ones, the newest first (`packages/ui` `workspace/tab-history.ts`, `history-menu.tsx`). Picked, an open tab is shown and a
+⌘Y (Window › Tab History, and Tab History in the bar's ⋯) lists the session's tabs under the ⋯ with
+what became of each: its mark and name, under it its place and "closed" or "open", a closed one
+drawn quieter; the closed ones first, the last closed first, then the open ones, the newest first
+(`packages/ui` `workspace/tab-history.ts`, `history-list.tsx`). Picked, an open tab is shown and a
 closed one opened again in front. A terminal's shell ends with its tab, so it is not listed once
 closed.
 

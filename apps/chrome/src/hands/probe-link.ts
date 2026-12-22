@@ -10,7 +10,7 @@
  * could do it twice; the agent is told its outcome is unknown. What the page told
  * (probe/told.ts) comes with the replies and is kept until drained.
  */
-import type { Notice, ProbeOutcome } from '@localix-code/hands'
+import type { Notice, ProbeOutcome, ProbeReply } from '@localix-code/hands'
 import { Notices, probeAnswer } from '@localix-code/hands'
 
 import { PROBE_FILE } from './probe-file.ts'
@@ -83,17 +83,9 @@ export const chromeInjector: Injector = {
   },
 }
 
-/** A reply as the probe posts it. */
-interface Reply {
-  readonly id?: string
-  readonly ok?: unknown
-  readonly err?: string
-  readonly told?: readonly Notice[]
-  /** No probe answered in this document: the call reached none, so nothing was done. */
-  readonly gone?: true
-  /** The document went away while the call ran: it may have reached the probe. */
-  readonly lost?: true
-}
+/** A call's value in the tab: the probe's reply, or `gone` where no probe answered in this
+ *  document, so nothing was done. */
+type Reply = ProbeReply & { readonly gone?: true }
 
 /** Runs in the tab, before the probe: the post its replies go through, routed by id to what
  *  waits under `name` on the world's `window`; and Chrome's own way into the closed trees of a
@@ -192,31 +184,20 @@ export class ProbeLink {
     return this.notices.drain(tab)
   }
 
-  /** Tab `tab` closed: nothing kept for it. */
-  forget(tab: number): void {
-    this.notices.forget(tab)
-  }
-
   private async once(where: Where, name: string, args: unknown): Promise<ProbeOutcome> {
     const id = String(++this.next)
-    try {
-      const reply = await bounded(
-        this.injector.run(where, callProbe, [
-          { entry: PROBE_ENTRY, held: HELD, key: CALL_KEY, id, name, args, ms: this.callMs },
-        ]),
-        this.callMs + GRACE_MS,
-        `the page did not answer \`${name}\`: a dialog of its own may hold it, which is the person's to answer`,
-      )
-      // A document that unloaded during the call leaves no value: the call may have reached the
-      // probe and done its work before it went.
-      if (!isReply(reply) || reply.lost === true) return { lost: true }
-      if (reply.gone === true) return { gone: true }
-      return { reply }
-    } catch (error) {
-      throw error instanceof Error && error.message.startsWith('the page did not answer')
-        ? error
-        : cannot(error)
-    }
+    const call = { entry: PROBE_ENTRY, held: HELD, key: CALL_KEY, id, name, args, ms: this.callMs }
+    const reply = await bounded(
+      this.injector.run(where, callProbe, [call]).catch((error: unknown) => {
+        throw cannot(error)
+      }),
+      this.callMs + GRACE_MS,
+      `the page did not answer \`${name}\`: a dialog of its own may hold it, which is the person's to answer`,
+    )
+    // A document that unloaded during the call leaves no value: the call may have reached the
+    // probe and done its work before it went.
+    if (!isReply(reply)) return { lost: true }
+    return reply.gone === true ? { gone: true } : { reply }
   }
 
   private async install(where: Where): Promise<void> {

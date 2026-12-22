@@ -1,6 +1,6 @@
 ## Default Permission
 
-What the app's window allows the page of the phone plugin: the servers on this phone, the page's kept secrets and the app's own updates, each command of `src/commands.rs`. What the Rust side asks of Kotlin is no command of the page's.
+What the app's window allows the page of the phone plugin: the servers on this phone, the page's kept secrets, the app's own updates, the downloads, the notices, what another app shared and the last chats, each command of `src/commands.rs`. What the Rust side asks of Kotlin is no command of the page's.
 
 #### This default permission set includes the following:
 
@@ -13,7 +13,6 @@ What the app's window allows the page of the phone plugin: the servers on this p
 - `allow-local-update`
 - `allow-local-rename`
 - `allow-local-size`
-- `allow-local-kept-size`
 - `allow-local-remove`
 - `allow-local-add-agents`
 - `allow-local-endpoint`
@@ -353,32 +352,6 @@ Enables the local_endpoint command without any pre-configured scope.
 <td>
 
 Denies the local_endpoint command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`localix-phone:allow-local-kept-size`
-
-</td>
-<td>
-
-Enables the local_kept_size command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`localix-phone:deny-local-kept-size`
-
-</td>
-<td>
-
-Denies the local_kept_size command without any pre-configured scope.
 
 </td>
 </tr>

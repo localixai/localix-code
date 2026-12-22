@@ -11,6 +11,7 @@ import * as vscode from 'vscode'
 
 import type { FolderNames } from './own-name.ts'
 import { isInside, ownName } from './own-name.ts'
+import { localFolders } from './workspace-info.ts'
 
 /** Canonicalizes an existing path, or its closest existing ancestor joined with the remaining tail. */
 function realPath(target: string): string {
@@ -55,12 +56,11 @@ export function ownUri(uri: vscode.Uri): vscode.Uri {
   return vscode.Uri.file(ownName(uri.fsPath, folderNames()))
 }
 
-/** The workspace folders' paths on disk (`file` folders only). */
-export function workspaceFolders(): readonly string[] {
-  return (vscode.workspace.workspaceFolders ?? []).flatMap((folder) =>
-    folder.uri.scheme === 'file' ? [folder.uri.fsPath] : [],
-  )
-}
+/** The workspace folders on disk. */
+export const workspaceRoots = () => localFolders(vscode.workspace.workspaceFolders)
+
+/** The workspace folders' paths on disk. */
+export const workspaceFolders = (): readonly string[] => workspaceRoots().map(({ path }) => path)
 
 export function relativePath(path: string): string {
   const several = (vscode.workspace.workspaceFolders?.length ?? 0) > 1

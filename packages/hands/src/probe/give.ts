@@ -2,7 +2,7 @@
  * Files given to a page: put into its file field, as a person's choice puts them, or dropped where
  * it takes files dropped. A page is told by the same events either way.
  */
-import { begin } from './network'
+import { begin } from './begin'
 import { inputIs, type Loose, viewOf } from './seen'
 import { type ActArgs, named, usable } from './target'
 

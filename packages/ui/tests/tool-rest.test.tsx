@@ -33,7 +33,6 @@ async function drawn(rest: ToolRest) {
     id: session,
     cwd: '/p',
     asked: new Set<never>(),
-    busy: false,
     showThoughts: false,
     post: (intent: Intent) => void posted.push(intent),
   }

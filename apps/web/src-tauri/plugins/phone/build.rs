@@ -1,9 +1,10 @@
 //! The plugin's build step: its commands' permissions and, on Android, its Kotlin library. The
 //! build's update channel (`LOCALIX_CODE_CHANNEL`) is the update crate's (`../../update/build.rs`).
 
-/// The plugin's commands, each with its generated permission: the servers on this phone
-/// (`src/commands.rs`), and the page's kept secrets. What the Rust side asks of Kotlin (`paths`,
-/// `keep`, `waitStop`…) is no command of the page's and has no permission.
+/// The plugin's commands, each with its generated permission: the servers on this phone and
+/// the page's kept secrets (`src/commands.rs`), the app's own updates, the downloads, the notices,
+/// what another app shared and the last chats. What the Rust side asks of Kotlin (`paths`,
+/// `keep`, `stopListen`…) is no command of the page's and has no permission.
 const COMMANDS: &[&str] = &[
     "local_catalog",
     "local_servers",
@@ -14,7 +15,6 @@ const COMMANDS: &[&str] = &[
     "local_update",
     "local_rename",
     "local_size",
-    "local_kept_size",
     "local_remove",
     "local_add_agents",
     "local_endpoint",

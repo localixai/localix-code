@@ -19,7 +19,6 @@ export interface FoldProps {
   readonly lazy?: boolean
   /** No body to open: the line is drawn the same, without the button. */
   readonly still?: boolean
-  readonly onToggle?: (open: boolean) => void
 }
 
 /** Opens on a rising `attention`, never against a choice the person made. */
@@ -40,7 +39,7 @@ function useFoldOpen(initial: boolean, attention: boolean) {
 
 export function Fold(props: FoldProps) {
   const { summary, children, className, initialOpen = false, attention = false } = props
-  const { lazy = true, still = false, onToggle } = props
+  const { lazy = true, still = false } = props
   const { open, toggle } = useFoldOpen(initialOpen, attention)
   const id = useId()
   const classes = className ? `lx-fold ${className}` : 'lx-fold'
@@ -58,10 +57,7 @@ export function Fold(props: FoldProps) {
         className="lx-fold-line"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => {
-          onToggle?.(!open)
-          toggle()
-        }}
+        onClick={toggle}
       >
         {summary}
         <Icon name="chevron-right" size={12} className="lx-fold-chevron" />

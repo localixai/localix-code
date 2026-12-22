@@ -2,14 +2,14 @@
  * The daemon's log as its viewer reads it (`daemon-log.tsx`, TERM-137): a line's clock and words,
  * the lines a filter keeps (every word of the line, case aside), the day each run of lines is
  * from, so a log over midnight says where the day turns, and the text Copy puts on the clipboard.
- * The daemon writes its times in UTC; each is read in the person's own time zone (`zone`, the
- * system's unless a test fixes one), so a line's clock is the one on their wall and the day turns
- * at their midnight. Pure, so the viewer and its tests read the same rules.
+ * The daemon writes its times in UTC; each is read in the person's own time zone (`localZone`), so
+ * a line's clock is the one on their wall and the day turns at their midnight. Pure, so the viewer
+ * and its tests read the same rules.
  */
 import type { LogLineView } from '@localix-code/contracts'
 
-/** The system's time zone, where the person reads the log. */
-const localZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
+/** The system's time zone, where the person reads the log: asked once a draw, not once a line. */
+export const localZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** One reader of times per zone: a log of hundreds of lines is drawn again as each one comes. */
 const READERS = new Map<string, Intl.DateTimeFormat>()
@@ -49,7 +49,7 @@ function placed(
 }
 
 /** `10:42:07` from an ISO time, in `zone`; empty for none. */
-export function clockOf(at: string | null, zone: string = localZone()): string {
+export function clockOf(at: string | null, zone: string): string {
   return placed(at, zone)?.clock ?? ''
 }
 
@@ -61,7 +61,7 @@ export function fieldsText(line: LogLineView): string {
 }
 
 /** The whole line as one text: its clock, its level, its event and its fields. */
-export function lineText(line: LogLineView, zone: string = localZone()): string {
+export function lineText(line: LogLineView, zone: string): string {
   return [clockOf(line.at, zone), line.level ?? '', line.event, fieldsText(line)]
     .filter((part) => part !== '')
     .join(' ')
@@ -71,15 +71,12 @@ export function lineText(line: LogLineView, zone: string = localZone()): string 
 export function filtered(
   lines: readonly LogLineView[],
   query: string,
-  zone: string = localZone(),
+  zone: string,
 ): readonly LogLineView[] {
   const asked = query.trim().toLowerCase()
   if (asked === '') return lines
   return lines.filter((line) => lineText(line, zone).toLowerCase().includes(asked))
 }
-
-/** The day of an ISO time in `zone` (`2026-12-15`); null for none. */
-const dayOf = (at: string | null, zone: string): string | null => placed(at, zone)?.day ?? null
 
 /** `Dec 15` for a day, as a run of lines is headed. */
 export function dayName(day: string): string {
@@ -88,29 +85,33 @@ export function dayName(day: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-/** A row of the viewer: a line, or the day the lines after it are from. */
+/** A row of the viewer: a line with its clock, or the day the lines after it are from. */
 export type LogRow =
   | { readonly kind: 'day'; readonly day: string }
-  | { readonly kind: 'line'; readonly line: LogLineView; readonly at: number }
+  | {
+      readonly kind: 'line'
+      readonly line: LogLineView
+      readonly clock: string
+      readonly at: number
+    }
 
 /** The rows for `lines`: each line, a day's head before the first line of each day when the lines
  *  are from more than one. */
-export function logRows(
-  lines: readonly LogLineView[],
-  zone: string = localZone(),
-): readonly LogRow[] {
-  const days = new Set(lines.map((line) => dayOf(line.at, zone)).filter((day) => day !== null))
+export function logRows(lines: readonly LogLineView[], zone: string): readonly LogRow[] {
+  const read = lines.map((line) => ({ line, time: placed(line.at, zone) }))
+  const days = new Set(read.flatMap(({ time }) => time?.day ?? []))
   const rows: LogRow[] = []
   let last: string | null = null
-  lines.forEach((line, at) => {
-    const day = dayOf(line.at, zone)
-    if (days.size > 1 && day !== null && day !== last) rows.push({ kind: 'day', day })
-    if (day !== null) last = day
-    rows.push({ kind: 'line', line, at })
+  read.forEach(({ line, time }, at) => {
+    if (time !== null && time.day !== last) {
+      if (days.size > 1) rows.push({ kind: 'day', day: time.day })
+      last = time.day
+    }
+    rows.push({ kind: 'line', line, clock: time?.clock ?? '', at })
   })
   return rows
 }
 
 /** What Copy puts on the clipboard: the lines shown, one a line. */
-export const copied = (lines: readonly LogLineView[], zone: string = localZone()): string =>
+export const copied = (lines: readonly LogLineView[], zone: string): string =>
   lines.map((line) => lineText(line, zone)).join('\n')

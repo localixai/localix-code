@@ -7,6 +7,7 @@
  * it is signed out, not a failure of the chat.
  */
 import type { HarnessId } from '@localix-code/contracts'
+import { harnessRuns } from '@localix-code/contracts'
 
 import type { Tx } from './tx.ts'
 import { call, emit } from './tx.ts'
@@ -14,8 +15,21 @@ import { call, emit } from './tx.ts'
 /** ACP's "authentication required": the agent must be signed in first. */
 const AUTH_REQUIRED = -32000
 
-/** The daemon's states in which a harness starts, and so can be asked. */
-const RUNS: readonly string[] = ['ready', 'outdated']
+/** `_meta` naming the harness a sign-in call is for. */
+export const about = (id: HarnessId) => ({ _meta: { 'ai.localix/harness': { id } } })
+
+/** Asks `id` how it stands (`auth/status`). */
+export function requestStatus(tx: Tx, id: HarnessId): void {
+  call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
+}
+
+/** Whether `id` may be asked: this device may sign it in, and it runs. */
+export function mayAsk(tx: Tx, id: HarnessId): boolean {
+  const { denied, harnesses } = tx.state.view.connection
+  if (denied.includes('agents.login')) return false
+  const harness = harnesses.find((each) => each.id === id)
+  return harness !== undefined && harnessRuns(harness)
+}
 
 function setSignedIn(tx: Tx, id: HarnessId, signedIn: 'unknown' | 'unauthenticated'): void {
   const agents = tx.state.view.agents
@@ -32,12 +46,10 @@ function setSignedIn(tx: Tx, id: HarnessId, signedIn: 'unknown' | 'unauthenticat
 /** Asks `id` whether it is signed in, once: a known answer is kept by its updates. */
 export function askSignIn(tx: Tx, id: HarnessId | null): void {
   if (id === null || Object.hasOwn(tx.state.view.agents.signedIn, id)) return
-  if (tx.state.view.connection.denied.includes('agents.login')) return
-  const harness = tx.state.view.connection.harnesses.find((each) => each.id === id)
-  if (!harness || !RUNS.includes(harness.state)) return
+  if (!mayAsk(tx, id)) return
   // Marked as asked, so a second chat on it asks no more while the answer comes.
   setSignedIn(tx, id, 'unknown')
-  call(tx, 'auth/status', { _meta: { 'ai.localix/harness': { id } } }, { kind: 'signedIn', id })
+  requestStatus(tx, id)
 }
 
 /**

@@ -93,6 +93,8 @@ class AppInstaller(private val activity: Activity) {
     if (came != null) {
       early = null
       invoke.resolve(came)
+    } else if (!registered) {
+      invoke.reject(CLOSED)
     } else {
       after = invoke
     }
@@ -108,13 +110,18 @@ class AppInstaller(private val activity: Activity) {
     registered = true
   }
 
-  /** Unregisters the installer receiver when the hosting activity is destroyed. */
+  /**
+   * Unregisters the installer receiver when the hosting activity is destroyed; nothing would answer
+   * the calls that wait for it any more, so they are told.
+   */
   fun close() {
     if (!registered) return
     registered = false
     runCatching { activity.unregisterReceiver(receiver) }
     synchronized(this) {
+      waiting?.reject(CLOSED)
       waiting = null
+      after?.reject(CLOSED)
       after = null
       early = null
     }
@@ -169,5 +176,6 @@ class AppInstaller(private val activity: Activity) {
 
   private companion object {
     const val ACTION = "ai.localix.code.phone.INSTALL_STATUS"
+    const val CLOSED = "the app was closed before Android's installer answered"
   }
 }

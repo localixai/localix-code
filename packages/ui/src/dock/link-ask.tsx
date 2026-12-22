@@ -9,29 +9,26 @@ import { useRef } from 'react'
 
 import { Button, Key } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { useHost } from '../host.tsx'
 import { outsideLink } from '../lib/outside-link.ts'
 import type { AskViewProps } from './ask-frame.tsx'
-import { AskFrame } from './ask-frame.tsx'
+import { AskFrame, useAnswer } from './ask-frame.tsx'
 
 type LinkAsk = Extract<Ask, { kind: 'link' }>
 
 export function LinkAskCard({ ask, session, place }: AskViewProps<LinkAsk>) {
-  const host = useHost()
+  const answer = useAnswer({ ask, session })
   const link = useRef<HTMLAnchorElement>(null)
-  const reply = (kind: 'accept' | 'decline') =>
-    host.post({ type: 'answer', session: session.id, ask: ask.id, answer: { kind } })
   return (
     <AskFrame
       place={place}
       label="asks to open a page"
       title={ask.message || 'Open this page'}
       onSubmit={() => link.current?.click()}
-      onRefuse={() => reply('decline')}
+      onRefuse={() => answer({ kind: 'decline' })}
       refuseLabel="Decline"
       footer={
         <>
-          <Button look="quiet" hint="esc" onClick={() => reply('decline')}>
+          <Button look="quiet" hint="esc" onClick={() => answer({ kind: 'decline' })}>
             Decline
           </Button>
           <a
@@ -41,7 +38,7 @@ export function LinkAskCard({ ask, session, place }: AskViewProps<LinkAsk>) {
             target="_blank"
             rel="noreferrer"
             data-lx-asked=""
-            onClick={() => reply('accept')}
+            onClick={() => answer({ kind: 'accept' })}
           >
             <Icon name="open" />
             <span className="lx-button-label">Open</span>

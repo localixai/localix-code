@@ -77,14 +77,3 @@ export function joinSteps(seen: JoinSeen, listed: boolean): readonly FlowStep[] 
       : step('Come online', 'running', 'Through your account’s relay')
   return [...steps, online]
 }
-
-/** A device's system, in its own name. */
-const SYSTEMS: Readonly<Record<string, string>> = {
-  macos: 'macOS',
-  linux: 'Linux',
-  windows: 'Windows',
-  ios: 'iOS',
-  android: 'Android',
-}
-
-export const systemOf = (platform: string): string => SYSTEMS[platform] ?? platform

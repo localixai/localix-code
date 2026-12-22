@@ -53,7 +53,6 @@ export const relayEntry = (computer: Computer, facts: ComputerFacts): Listed => 
   ...entryOf({ ...computer, seen: (computer.since ?? computer.seen) * 1000 }, computer.hostname),
   state: computerState(computer, facts),
   admission: computer.admission,
-  ...(computer.platform === null ? {} : { platform: computer.platform }),
 })
 
 /** The account's computers, the one on this computer (`here`) first and named `named`. */
@@ -71,12 +70,3 @@ export function accountList(
   const own = relayEntry(mine, facts(mine))
   return [{ ...own, name: named, detail: mine.name, way: 'local' }, ...rest]
 }
-
-/** A list that stays as it was made: the account's machines, read once the way in opened. */
-const listOf = (list: readonly Listed[]): MachineSource => ({
-  now: () => list,
-  subscribe: () => () => undefined,
-})
-
-/** A list with no machine, for a window that lists none. */
-export const NO_MACHINES: MachineSource = listOf([])

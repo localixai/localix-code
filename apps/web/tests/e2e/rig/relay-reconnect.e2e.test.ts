@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-import { ended, kept, shownCode, startEnrolment } from '../../support/enrolment.ts'
+import { ended, kept, requested, shownCode } from '../../support/enrolment.ts'
 import type { RelayRig } from '../../support/relay-rig.ts'
 import { startRig } from '../../support/relay-rig.ts'
 import { TEST_PAGE } from '../../support/test-page.ts'
@@ -60,8 +60,7 @@ const reaches = (page: Page, phase: string, after = 0) =>
 
 async function joinedAndOpen(page: Page): Promise<void> {
   await withRelay(page, ['relay', 'web'])
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
   await page.evaluate((ready) => (globalThis as unknown as Web).webOpen(ready), rig.ready)

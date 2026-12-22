@@ -38,7 +38,7 @@ export function Group(props: {
 }
 
 /** A row's name, and under it its softer words where it has them. */
-function Words(props: { readonly name: string; readonly detail: string | undefined }) {
+export function Words(props: { readonly name: string; readonly detail: string | undefined }) {
   return props.detail === undefined ? (
     <span className="lx-setting-name">{props.name}</span>
   ) : (
@@ -83,13 +83,11 @@ export function Row(props: {
   )
 }
 
-/** A row that is a switch: the whole line toggles it; `value`, soft before the switch, says what
- * it costs (a download's size). */
+/** A row that is a switch: the whole line toggles it. */
 export function SwitchRow(props: {
   readonly name: string
   /** What it does, under its name. */
   readonly detail?: string
-  readonly value?: string
   readonly on: boolean
   readonly toggle: () => void
 }) {
@@ -106,7 +104,6 @@ export function SwitchRow(props: {
       }}
     >
       <Words name={props.name} detail={props.detail} />
-      {props.value ? <span className="lx-setting-value">{props.value}</span> : null}
       <SwitchMark on={props.on} />
     </button>
   )

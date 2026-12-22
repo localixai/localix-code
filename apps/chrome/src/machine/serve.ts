@@ -47,8 +47,21 @@ export type Served =
   | { readonly served: true; readonly ended: Promise<unknown> }
   | { readonly served: false }
 
-/** Connects and serves; not served when this daemon has no machine browser (then it is closed). */
+/**
+ * Connects and serves; not served when this daemon has no machine browser (then it is closed). A
+ * daemon that refuses is closed too, before the reason is thrown on: the transport is this side's
+ * to end (the SDK's `connect` leaves it open), and one left open keeps its localixd running.
+ */
 export async function serveMachine(deps: MachineDeps): Promise<Served> {
+  try {
+    return await served(deps)
+  } catch (error) {
+    deps.transport.close()
+    throw error
+  }
+}
+
+async function served(deps: MachineDeps): Promise<Served> {
   const relayed: ClientHandlers['mcp/message'] = async (params) => {
     const named = readMeta('MessageMcpRequest', params, 'ai.localix/caller')
     const caller = named.ok ? (named.value ?? null) : null

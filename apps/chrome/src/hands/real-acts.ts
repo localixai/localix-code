@@ -9,6 +9,7 @@ import type { GivenFile } from '@localix-code/contracts'
 import type { Acted, ProbeAct } from '@localix-code/hands'
 import { placed, readActed } from '@localix-code/hands'
 
+import { field } from './field.ts'
 import type { Held } from './held-tabs.ts'
 import type { ProbeLink } from './probe-link.ts'
 import { pressChord, typeText } from './real-keys.ts'
@@ -55,7 +56,7 @@ async function aim(
 ): Promise<{ readonly from: Point; readonly to: Point | null }> {
   const { frame, ref, epoch } = placed(act)
   const value = await at.link.call(at.tab, 'aim', { ...act, ref, epoch }, frame)
-  const to = typeof value === 'object' && value !== null && 'to' in value ? value.to : null
+  const to = field(value, 'to') ?? null
   return {
     from: await outward(at, frame, pointIn(value)),
     to: to === null ? null : await outward(at, frame, pointIn(to)),
@@ -79,21 +80,21 @@ async function fill(at: In, act: ProbeAct): Promise<void> {
   const ask = { ...act, ref, epoch }
   const { tab, link, hold } = at
   const once = async (other: boolean): Promise<Grabbed> => {
-    const field = grabbedOf(await link.call(tab, 'grab', ask, frame))
-    if (field.press === true) await press(hold, (await aim(at, { ...act, op: 'click' })).from)
-    if (field.text === undefined) return field
+    const grabbed = grabbedOf(await link.call(tab, 'grab', ask, frame))
+    if (grabbed.press === true) await press(hold, (await aim(at, { ...act, op: 'click' })).from)
+    if (grabbed.text === undefined) return grabbed
     // Several lines are never keys: Enter sends what a chat's field holds.
-    const keyed = (field.keyed === true) !== other && !field.text.includes('\n')
-    if (field.text !== '') await typeText(hold.send, field.text, keyed)
-    else if (field.held === true) await pressChord(hold.send, 'Backspace', false)
-    return field
+    const keyed = (grabbed.keyed === true) !== other && !grabbed.text.includes('\n')
+    if (grabbed.text !== '') await typeText(hold.send, grabbed.text, keyed)
+    else if (grabbed.held === true) await pressChord(hold.send, 'Backspace', false)
+    return grabbed
   }
   const kept = async (last: boolean): Promise<boolean> => {
     const said = await link.call(tab, 'kept', { ...ask, last }, frame).catch(() => null)
-    return typeof said !== 'object' || said === null || !('kept' in said) || said.kept !== false
+    return field(said, 'kept') !== false
   }
-  const field = await once(false)
-  if (field.text === undefined || (await kept(false))) return
+  const { text } = await once(false)
+  if (text === undefined || (await kept(false))) return
   // The other way: keys to a page that reads them, or all at once to one that got in their way.
   await once(true)
   await kept(true)

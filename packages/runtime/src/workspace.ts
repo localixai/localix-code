@@ -1,8 +1,8 @@
 /**
  * A project read through localixd, for the pages that show it (the phone, the web): a folder's
- * entries (`files/list`), the Git state and changes (`git/status`), a file's text to show
- * (`files/read`), one file's diff (`git/diff`), its Git's operations (`git/actions.ts`) and what
- * changes in it (`files/changed`, through the page's `ProjectWatch`). Paths are the project's own ('' is the
+ * entries (`files/list`), the Git state and changes (`git/status`), its files
+ * (`project-files.ts`), one file's diff (`git/diff`), its Git's operations (`git/actions.ts`) and
+ * what changes in it (`files/changed`, through the page's `ProjectWatch`). Paths are the project's own ('' is the
  * project); a failed call reads as "nothing here" where a page can go on without it. A project
  * that holds several repositories (`git/repos.ts`) is read in each: the Git view and the status
  * bar show the one picked, the tree marks the changes of all, a file's diff is its own one's.
@@ -12,16 +12,18 @@ import { diffOfText } from '@localix-code/core'
 import type {
   FilesChangedNotification,
   FilesListResult,
+  FilesReadResult,
   GitStatusResult,
 } from '@localix-ai/localixd-sdk'
 
 import type { Request } from './daemon-files.ts'
+import { isFolder } from './entry-kind.ts'
 import { joinRoot, projectGit, where } from './git/repos.ts'
 import { keptReads } from './kept-reads.ts'
-import { filesOf, fileTarget } from './project-files.ts'
+import { filesOf } from './project-files.ts'
 import type { ProjectWatch } from './project-watch.ts'
 
-export type FileEntry = FilesListResult['entries'][number]
+type FileEntry = FilesListResult['entries'][number]
 export type GitFile = GitStatusResult['files'][number]
 
 /** A listed folder: its entries, whether the daemon cut it short, whether it could not be read. */
@@ -43,32 +45,25 @@ export type Shown = { readonly text: string } | { readonly note: string }
 
 export const NO_GIT: GitStatus = { repository: false, branch: null, files: [] }
 
-const record = (answer: unknown): Record<string, unknown> =>
-  typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {}
-
-/** A `files/list` answer as a folder's state. */
-export function folderOf(answer: unknown): FolderState {
-  const read = record(answer)
-  const entries = Array.isArray(read['entries']) ? (read['entries'] as FileEntry[]) : []
-  return { entries, truncated: read['truncated'] === true, failed: false }
-}
+/** A `files/list` answer as a folder's state, a link to a folder in it as the folder it leads to. */
+export const folderOf = ({ entries, truncated }: FilesListResult): FolderState => ({
+  entries: entries.map((entry) => (isFolder(entry) ? { ...entry, kind: 'dir' } : entry)),
+  truncated,
+  failed: false,
+})
 
 /** A `git/status` answer; outside a repository, none. */
-export function statusOf(answer: unknown): GitStatus {
-  const read = record(answer)
-  return {
-    repository: read['repository'] === true,
-    branch: typeof read['branch'] === 'string' ? read['branch'] : null,
-    files: Array.isArray(read['files']) ? (read['files'] as GitFile[]) : [],
-  }
-}
+export const statusOf = ({ repository, branch, files }: GitStatusResult): GitStatus => ({
+  repository,
+  branch: branch ?? null,
+  files,
+})
 
 /** What `files/read` gave to show: the text, or why there is none. */
-export function shownOf(answer: unknown): Shown {
-  const read = record(answer)
-  if (typeof read['text'] === 'string') return { text: read['text'] }
-  if (read['tooLarge'] === true) return { note: 'This file is too large to show here.' }
-  if (read['binary'] === true) return { note: 'This file has no text to show.' }
+export function shownOf({ text, tooLarge, binary }: FilesReadResult): Shown {
+  if (text !== undefined) return { text }
+  if (tooLarge) return { note: 'This file is too large to show here.' }
+  if (binary) return { note: 'This file has no text to show.' }
   return { note: 'This file could not be read.' }
 }
 
@@ -77,8 +72,6 @@ export function insideRoot(root: string, path: string): string | null {
   const base = root.endsWith('/') ? root : `${root}/`
   return path.startsWith(base) ? path.slice(base.length) : null
 }
-
-const UNREADABLE: Shown = { note: 'This file could not be read.' }
 
 /** What changed in the project, as localixd told it: folders (none: anything) and its Git. */
 export type ProjectChange = Pick<FilesChangedNotification, 'dirs' | 'git'>
@@ -108,7 +101,6 @@ export function workspaceOf(daemon: Request, root: string, project?: ProjectWatc
           })),
     )
   return {
-    root,
     git,
     files: { root, ...filesOf(request, root) },
     // A connection made is a change of anything: a read made before it found nothing to read.
@@ -153,22 +145,12 @@ export function workspaceOf(daemon: Request, root: string, project?: ProjectWatc
       const each = await Promise.all(folders.map((folder) => changesAt(folder).catch(() => [])))
       return each.flat()
     },
-    read: (path: string): Promise<Shown> =>
-      request('_ai.localix/files/read', fileTarget(root, path))
-        .then(shownOf)
-        .catch(() => UNREADABLE),
     /** A changed file's diff: the work tree's, or the index's with `staged`. */
     diff: async (path: string, staged = false): Promise<DiffFile | null> => {
       const inside = where(await git.list(), path)
       const at = joinRoot(root, inside.folder)
-      return request('_ai.localix/git/diff', { root: at, path: inside.path, staged }).then(
-        (answer) => {
-          const text = record(answer)['diff']
-          return typeof text === 'string' ? diffOfText(path, text) : null
-        },
-      )
+      const asked = { root: at, path: inside.path, staged }
+      return diffOfText(path, (await request('_ai.localix/git/diff', asked)).diff)
     },
   }
 }
-
-export type Workspace = ReturnType<typeof workspaceOf>

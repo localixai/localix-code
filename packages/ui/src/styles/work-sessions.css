@@ -68,7 +68,6 @@
 
 /* A day's name starts where its rows' glyphs do: past the row's padding, the glyph centred in its
    28px tile. */
-/* A day's name starts where the rows' glyphs do. */
 .lx-sessions[data-look='work'] {
   --lx-glyph-inset: calc((var(--lx-space-7) + var(--lx-space-1) - var(--lx-glyph-md)) / 2);
 }
@@ -130,7 +129,14 @@
   text-align: center;
 }
 
+/* Under a finger the search is round, as every search is (`controls.css`). */
 @media (pointer: coarse) {
+  .lx-work-search {
+    gap: var(--lx-space-3);
+    padding-inline: var(--lx-space-5);
+    border-radius: var(--lx-radius-round);
+  }
+
   .lx-work-search,
   .lx-sessions[data-look='work'] .lx-session-button {
     min-height: calc(var(--lx-space-8) + var(--lx-space-4));

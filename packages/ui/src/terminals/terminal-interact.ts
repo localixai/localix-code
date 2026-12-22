@@ -54,15 +54,12 @@ export function useBodyFocus(
   body: RefObject<HTMLDivElement | null>,
   field: RefObject<HTMLTextAreaElement | null>,
   running: boolean,
-  opts?: {
-    readonly onEngage?: () => void
-    readonly onTapAt?: (point: { readonly x: number; readonly y: number }) => boolean
-  },
+  /** Opens what a tap hit; true where it did. */
+  onTapAt: (point: { readonly x: number; readonly y: number }) => boolean,
 ) {
   const touch = useRef<{ x: number; y: number; at: number } | null>(null)
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!running || onControl(event.target) || hasSelectionIn(body.current)) return
-    opts?.onEngage?.()
     field.current?.focus({ preventScroll: true })
   }
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
@@ -81,7 +78,7 @@ export function useBodyFocus(
     if (!still || event.timeStamp - began.at > TAP.ms) return
     if (hasSelectionIn(body.current)) return
     // Open tapped URLs/file paths before focusing the keyboard (preventDefault would drop click).
-    if (opts?.onTapAt?.({ x: one.clientX, y: one.clientY })) {
+    if (onTapAt({ x: one.clientX, y: one.clientY })) {
       event.preventDefault()
       return
     }
@@ -89,7 +86,6 @@ export function useBodyFocus(
     const input = field.current
     if (input === null) return
     event.preventDefault()
-    opts?.onEngage?.()
     if (document.activeElement === input) input.blur()
     input.focus({ preventScroll: true })
   }
@@ -99,6 +95,14 @@ export function useBodyFocus(
 /** What a paste that got no text says. */
 const pasteRefusal = (why: unknown): string =>
   why instanceof ClipboardRefused ? `Nothing pasted: ${why.message}` : 'Nothing pasted.'
+
+/** The system clipboard's text typed as one paste. A refused read is said, never taken for an
+ *  empty clipboard (TERM-152). */
+export function pasteFromClipboard(type: (keys: readonly TerminalKey[]) => void): void {
+  readClipboard()
+    .then((text) => (text === '' ? undefined : type([{ type: 'paste', text }])))
+    .catch((why: unknown) => showToast(pasteRefusal(why), 'error'))
+}
 
 /** Clipboard helpers for copying selected terminal text and pasting from system clipboard. */
 export function useTerminalClipboard(
@@ -112,12 +116,8 @@ export function useTerminalClipboard(
       copyTerminalSelection(shown.screen, body.current?.querySelector('.lx-signin-screen') ?? null),
     [shown.screen, body],
   )
-  // A refused read is said, never taken for an empty clipboard (TERM-152).
   const paste = useCallback(() => {
-    if (!running) return
-    readClipboard()
-      .then((text) => (text === '' ? undefined : type([{ type: 'paste', text }])))
-      .catch((why: unknown) => showToast(pasteRefusal(why), 'error'))
+    if (running) pasteFromClipboard(type)
   }, [running, type])
   return { copy, paste }
 }

@@ -16,7 +16,7 @@ const files = async (paths: readonly string[]) =>
   paths.map((path) => ({ path, name: path.split('/').at(-1) ?? path, data: FILE }))
 
 const tools = new Map<string, WindowTool>()
-const servers = new Map<string, ReturnType<typeof agentTools>['tools']>()
+const servers = new Map<string, ReturnType<typeof agentTools>>()
 
 /** Until tab `tab` has loaded. */
 function loaded(tab: number): Promise<void> {
@@ -48,7 +48,7 @@ const bench = {
   /** The MCP server the panel beside tab `panelTab` would serve its chat's agent. */
   serve(name: string, panelTab: number | null): void {
     const hands = browserHands({ panelTab, log: () => undefined, files })
-    servers.set(name, agentTools(hands, undefined, panelTab !== null).tools)
+    servers.set(name, agentTools(hands, panelTab === null ? 'own' : 'beside'))
   },
   /** One message of the agent's to that server, and its answer. */
   async respond(name: string, method: string, params: unknown): Promise<unknown> {

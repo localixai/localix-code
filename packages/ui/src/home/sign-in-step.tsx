@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { Button } from '../controls/button.tsx'
+import { Button, LinkButton } from '../controls/button.tsx'
 import { CopyCommand } from '../controls/copy-command.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 
@@ -41,16 +41,9 @@ export function SignInStep(props: {
       )}
       {props.note}
       {url === null ? null : (
-        <a
-          className={opened ? 'lx-button lx-button-quiet' : 'lx-button lx-button-ink'}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          data-lx-asked=""
-          onClick={props.open}
-        >
-          <span className="lx-button-label">{opened ? 'Open Again' : 'Open Sign-In Page'}</span>
-        </a>
+        <LinkButton href={url} look={opened ? 'quiet' : 'ink'} asked onClick={props.open}>
+          {opened ? 'Open Again' : 'Open Sign-In Page'}
+        </LinkButton>
       )}
       {props.field}
       <div className="lx-signin-wait">

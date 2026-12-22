@@ -7,9 +7,16 @@
  */
 import type { Computer } from '@localix-code/contracts'
 import type { Scope } from '@localix-code/transport-relay'
+import { RelayError } from '@localix-code/transport-relay'
 
 import type { AccountWay, SignedIn, Watched } from './account-port.ts'
-import { ComputersError } from './account-computers.ts'
+import {
+  accountComputers,
+  ComputersError,
+  forgetComputer,
+  seenComputers,
+} from './account-computers.ts'
+import { ownDevice, renewSockets } from './relay-renew.ts'
 import { Keeper } from './service-keep.ts'
 import type { SessionDeps } from './session.ts'
 import { AccountSession, forgetSession, keptProfile, signIn, signInUnderWay } from './session.ts'
@@ -31,9 +38,19 @@ export interface ComputersOf {
   readonly renew: (relay: string, token: string, scope: Scope) => Promise<number>
 }
 
-/** Whether the relay refused the token itself, rather than being out of reach. */
+/** The asks of the relay itself. */
+export const RELAY_COMPUTERS: ComputersOf = {
+  list: (relay, token) => accountComputers(relay, token),
+  watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
+  forget: (relay, token, device) => forgetComputer(relay, token, device),
+  renew: async (relay, token, scope) => renewSockets(relay, token, await ownDevice(scope)),
+}
+
+/** Whether the relay refused the token itself, rather than being out of reach: the list read says
+ *  so by its own error, the list watched by the relay's (`account-computers.ts`). */
 const refusedToken = (error: unknown): boolean =>
-  error instanceof ComputersError && (error.status === 401 || error.status === 403)
+  (error instanceof ComputersError || error instanceof RelayError) &&
+  (error.status === 401 || error.status === 403)
 
 /** The signed-in port over a session that holds its token. */
 function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): SignedIn {

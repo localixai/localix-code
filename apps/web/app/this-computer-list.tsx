@@ -9,7 +9,6 @@ import type { PageStore } from '@localix-code/ui'
 import type { MachinesSlot } from '@localix-code/ui'
 import type { Request } from '@localix-code/runtime'
 import { consoleLog } from '@localix-code/runtime'
-import { useSyncExternalStore } from 'react'
 
 import {
   askAtLinks,
@@ -20,7 +19,6 @@ import {
 } from '../src/host/this-machine-others.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
 import { OPENS_AT } from '../src/host/account-place.ts'
-import { NO_MACHINES } from '../src/host/machine-list.ts'
 import type { MachineAppParts } from '../src/window/machine-app.tsx'
 import { MachineApp } from '../src/window/machine-app.tsx'
 
@@ -88,15 +86,11 @@ export const daemonOthers: MachineSource = { now: othersKept, subscribe }
 
 /** What the window needs of its own machine to make the screen's acts. */
 export interface Own {
-  /** This computer, first in the list; none where the page has not paired with it. */
-  readonly entry: Listed | null
   readonly current: string
   readonly select: (id: string) => void
-  readonly request: Request
-  readonly forget: (() => Promise<void>) | null
   readonly self: string
-  /** The other machines the window lists after this one; none where it lists none. */
-  readonly others: MachineSource | null
+  /** Reads the other machines again; none where the window lists none, or cannot. */
+  readonly refresh: (() => Promise<void>) | undefined
   /** The window's Localix Account is the page's own, shown with the list (a browser). */
   readonly account: boolean
   /** Brings this device's request to be let in back on screen; none where none goes out. */
@@ -105,27 +99,22 @@ export interface Own {
   readonly remove?: (id: string) => Promise<'removed' | 'linked'>
 }
 
-/** The window with the list as it is now. */
+/** The window, its machines screen of the same list. */
 export function ThisComputerApp(props: {
-  readonly parts: Omit<MachineAppParts, 'list' | 'machines'>
+  readonly parts: Omit<MachineAppParts, 'machines' | 'list'> & { readonly list: readonly Listed[] }
   readonly own: Own
 }) {
   const { own } = props
-  const others = own.others ?? NO_MACHINES
-  const listed = useSyncExternalStore(others.subscribe, others.now)
-  const list: readonly Listed[] = [...(own.entry ? [own.entry] : []), ...listed]
-  const { forget } = own
   const machines: MachinesSlot = {
-    list,
+    list: props.parts.list,
     current: own.current,
     pick: own.select,
     self: own.self,
-    ...(others.refresh ? { refresh: others.refresh } : {}),
-    ...(forget && own.current === THIS ? { forget: () => forget() } : {}),
+    ...(own.refresh ? { refresh: own.refresh } : {}),
     ...(own.account ? { account: true as const } : {}),
     ...(own.join ? { join: own.join } : {}),
     ...(own.remove ? { remove: own.remove } : {}),
     opensAt: OPENS_AT,
   }
-  return <MachineApp parts={{ ...props.parts, list, machines }} />
+  return <MachineApp parts={{ ...props.parts, machines }} />
 }

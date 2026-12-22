@@ -2,12 +2,13 @@
 and its menu, the sync or Publish button, and More. The names are the pages' sideways row
 (`across`): in a narrow side they scroll whole, never cut, while the sync and More keep their
 place at the row's end. */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import type { MenuAsk } from '../controls/menu.tsx'
 import { Glyph } from './git-glyphs.tsx'
 import { DOING, NETWORK, syncing, type State, type GitOp } from '@localix-code/view/git'
+import { Picker, type Choice } from './picker.tsx'
 import { RepoPicker } from './repo-picker.tsx'
 
-import type { Choice, BandPort } from './band.ts'
 /** The new branch's name, typed in place of the row: Return makes it, Escape leaves it. */
 function NameField(props: { readonly make: (name: string) => void; readonly leave: () => void }) {
   const [name, setName] = useState('')
@@ -29,7 +30,7 @@ function NameField(props: { readonly make: (name: string) => void; readonly leav
   )
 }
 
-type Props = BandPort & {
+type Props = {
   state: State
   busy: string | null
   does: (op: GitOp) => void
@@ -37,9 +38,12 @@ type Props = BandPort & {
   setList: (list: boolean) => void
   refresh: () => void
   amend: () => void
+  pickRepo?: (folder: string) => void
+  /** An ask to open the branch menu: the composer's branch chip, through the workspace. */
+  branchMenu?: MenuAsk | null | undefined
 }
 export function BranchRow(props: Props) {
-  const { state, busy, does, Picker, across } = props
+  const { state, busy, does } = props
   const [naming, setNaming] = useState(false)
   const name = state.detached ? `Detached at ${state.head ?? ''}` : (state.branch ?? 'No Branch')
   const doing = state.operation ? DOING[state.operation] : null
@@ -53,13 +57,11 @@ export function BranchRow(props: Props) {
       },
     })),
     state.branches.length ? { line: true as const } : null,
-    { label: 'New Branch…', run: props.newBranch ?? (() => setNaming(true)) },
+    { label: 'New Branch…', run: () => setNaming(true) },
   ]
-  const names = useRef<HTMLDivElement>(null)
-  useEffect(() => (names.current ? across?.(names.current) : undefined), [across])
   return (
     <div className="git-branch-row side-band">
-      <div ref={names} className="git-names across">
+      <div className="git-names across">
         <RepoPicker {...props} />
         {naming ? (
           <NameField

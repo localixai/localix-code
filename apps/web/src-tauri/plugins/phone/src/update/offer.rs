@@ -12,11 +12,11 @@ use super::version::{below, newer};
 use crate::local::held::Held;
 use crate::local::pins::Pins;
 use crate::local::plan::{Agent, Step, agent_key};
-pub use localix_code_update::{EVERY, due};
+pub use localix_code_update::due;
 
 /// A layer of a server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(tag = "layer", content = "agent", rename_all = "lowercase")]
 pub enum Layer {
     /// The system's own packages.
     System,
@@ -25,17 +25,15 @@ pub enum Layer {
     /// localixd.
     Localixd,
     /// An agent.
-    Agent,
+    Agent(Agent),
 }
 
 /// One layer that has a newer version.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Available {
     /// Which layer.
+    #[serde(flatten)]
     pub layer: Layer,
-    /// The agent, for an agent's layer.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub agent: Option<Agent>,
     /// What the server holds, when known.
     pub from: Option<String>,
     /// The newer version.
@@ -63,37 +61,37 @@ pub fn offer(
     agents: &BTreeSet<Agent>,
 ) -> Offer {
     let mut layers = Vec::new();
-    let mut add = |layer, agent, from: Option<&String>, to: &str, min: Option<&String>| {
+    let taken_back = held
+        .refused
+        .as_ref()
+        .map(|refused| refused.version.as_str());
+    let mut add = |layer, from: Option<&String>, to: &str, min: Option<&String>| {
         let urgent = below(from.map(String::as_str), min.map(String::as_str));
         if urgent || from.is_none_or(|from| newer(to, from)) {
             layers.push(Available {
                 layer,
-                agent,
                 from: from.cloned(),
                 to: to.to_owned(),
                 urgent,
-                refused: false,
+                refused: layer == Layer::Localixd && taken_back == Some(to),
             });
         }
     };
     let min = |pick: fn(&Manifest) -> Option<&String>| manifest.and_then(pick);
     add(
         Layer::System,
-        None,
         held.system.as_ref(),
         &pins.system,
         min(|m| m.system.min.as_ref()),
     );
     add(
         Layer::Node,
-        None,
         held.node.as_ref(),
         &pins.node.version,
         min(|m| m.node.min.as_ref()),
     );
     add(
         Layer::Localixd,
-        None,
         held.localixd.as_ref(),
         &pins.localixd.version,
         min(|m| m.localixd.min.as_ref()),
@@ -104,20 +102,12 @@ pub fn offer(
         };
         if let Some(from) = held.agents.get(&agent) {
             add(
-                Layer::Agent,
-                Some(agent),
+                Layer::Agent(agent),
                 Some(from),
                 &release.version,
                 release.min.as_ref(),
             );
         }
-    }
-    for available in &mut layers {
-        available.refused = available.layer == Layer::Localixd
-            && held
-                .refused
-                .as_ref()
-                .is_some_and(|r| r.version == available.to);
     }
     Offer {
         urgent: layers.iter().any(|layer| layer.urgent),
@@ -162,17 +152,17 @@ pub fn steps(offer: &Offer, choice: Choice, manual: bool, restart: bool) -> Vec<
         Choice::All => true,
         Choice::System => matches!(available.layer, Layer::System | Layer::Node),
         Choice::Localixd => available.layer == Layer::Localixd,
-        Choice::Agent(agent) => available.agent == Some(agent),
+        Choice::Agent(agent) => available.layer == Layer::Agent(agent),
     };
     let mut steps: Vec<Step> = offer
         .layers
         .iter()
         .filter(|available| chosen(available) && (manual || !available.refused))
-        .map(|available| match (available.layer, available.agent) {
-            (Layer::System, _) => Step::UpdateSystem,
-            (Layer::Node, _) => Step::UpdateNode,
-            (Layer::Localixd, _) => Step::UpdateLocalixd,
-            (Layer::Agent, agent) => Step::UpdateAgent(agent.unwrap_or(Agent::Llx)),
+        .map(|available| match available.layer {
+            Layer::System => Step::UpdateSystem,
+            Layer::Node => Step::UpdateNode,
+            Layer::Localixd => Step::UpdateLocalixd,
+            Layer::Agent(agent) => Step::UpdateAgent(agent),
         })
         .collect();
     if let Choice::Agent(agent) = choice

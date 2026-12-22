@@ -1,14 +1,15 @@
 /**
  * The panes the person's terminals show in (`TerminalsView.panes`): each pane its own terminal,
  * attach, frames, size and view of its history. One terminal may show in two panes; it is viewed
- * here (attached) while any pane shows it, and let go of on the daemon once none does. A call on a
- * pane's terminal carries the pane, so its answer is read for that pane.
+ * here (attached) while any pane shows it, and let go of on the daemon once none does. A call
+ * whose answer is a pane's (`TermCall`) carries the pane.
  */
+import type { AgentRequests, ParamsOf } from '@localix-ai/localixd-sdk'
 import type { ShownTerminal } from '@localix-code/contracts'
 import { blankScreen, MAIN_PANE, shownId } from '@localix-code/contracts'
 
-import type { CallError } from './link.ts'
-import type { TermAction } from './state.ts'
+import type { CallError, CallMethod } from './link.ts'
+import type { TermCall } from './state.ts'
 import { without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit } from './tx.ts'
@@ -99,23 +100,14 @@ export function show(tx: Tx, pane: string, shown: ShownTerminal | null): void {
   emit(tx, { op: 'terminal.shown', pane, shown })
 }
 
-/** What a call on a terminal is for: its action, its pane (the main), and its terminal id. */
-export interface For {
-  readonly action: TermAction
-  readonly pane?: string
-  readonly id?: string
-  readonly openSeq?: number
-}
-
-/** A call on a terminal, its answer read for the pane it names. */
-export function ask(tx: Tx, method: string, params: object, on: For): void {
-  call(tx, method as never, params as never, {
-    kind: 'term',
-    action: on.action,
-    pane: on.pane ?? MAIN_PANE,
-    ...(on.id === undefined ? {} : { id: on.id }),
-    ...(on.openSeq === undefined ? {} : { openSeq: on.openSeq }),
-  })
+/** A call on a terminal, its answer read by what it was for. */
+export function ask<M extends CallMethod>(
+  tx: Tx,
+  method: M,
+  params: ParamsOf<AgentRequests[M]>,
+  on: TermCall,
+): void {
+  call(tx, method, params, { kind: 'term', ...on })
 }
 
 /** Pane `pane` shows nothing now: its terminal is let go of on the daemon unless another shows it. */
@@ -133,6 +125,6 @@ export function letGo(tx: Tx, pane: string): void {
     if (tx.state.termFlow[id] !== undefined) {
       tx.state = { ...tx.state, termFlow: without(tx.state.termFlow, id) }
     }
-    ask(tx, '_ai.localix/terminals/detach', { terminalId: id }, { action: 'other', pane })
+    ask(tx, '_ai.localix/terminals/detach', { terminalId: id }, { action: 'other' })
   }
 }

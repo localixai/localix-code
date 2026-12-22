@@ -57,11 +57,43 @@ fn a_newer_localixd_and_agent_are_offered_and_a_raised_min_is_urgent() -> Result
         layers,
         vec![
             (Layer::Localixd, "0.8.0", true),
-            (Layer::Agent, "2.1.30", false)
+            (Layer::Agent(Agent::Claude), "2.1.30", false)
         ],
         "the sample's localixd min is 0.8.0, above the server's 0.7.0; codex is not installed"
     );
     assert!(offer.urgent);
+    Ok(())
+}
+
+/// The page reads `layer` as a word and `agent` only beside an agent's (`wire.ts`).
+#[test]
+fn an_offer_reads_flat_for_the_page() -> Result<(), String> {
+    let mut manifest = manifest()?;
+    let release = Revision {
+        version: "2.1.30".to_owned(),
+        min: None,
+    };
+    manifest.agents.insert("claude".to_owned(), release);
+    let agents = BTreeSet::from([Agent::Claude]);
+    let offer = offer(
+        &held_builtin(),
+        &pins_with_localixd("99.0.0"),
+        Some(&manifest),
+        &agents,
+    );
+    let json = serde_json::to_value(offer).map_err(|error| error.to_string())?;
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "layers": [
+                { "layer": "localixd", "from": &*BUILTIN.localixd.version, "to": "99.0.0",
+                  "urgent": false, "refused": false },
+                { "layer": "agent", "agent": "claude", "from": "2.1.0", "to": "2.1.30",
+                  "urgent": false, "refused": false }
+            ],
+            "urgent": false
+        })
+    );
     Ok(())
 }
 

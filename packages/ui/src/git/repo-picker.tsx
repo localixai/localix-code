@@ -2,8 +2,8 @@
  *  others. A project of one repository says nothing here, its name being the project's own. */
 import { Glyph } from './git-glyphs.tsx'
 import type { Repo } from '@localix-code/view/git'
-import type { BandPort } from './band.ts'
 import type { State } from '@localix-code/view/git'
+import { Picker } from './picker.tsx'
 
 const changes = (count: number) => `${count} ${count === 1 ? 'Change' : 'Changes'}`
 
@@ -11,12 +11,12 @@ const changes = (count: number) => `${count} ${count === 1 ? 'Change' : 'Changes
 const repoDetail = (repo: Repo) =>
   `${repo.branch ?? 'Detached'}${repo.changes ? ` · ${changes(repo.changes)}` : ''}`
 
-export function RepoPicker({
-  state,
-  Picker,
-  pickRepo,
-  busy,
-}: BandPort & { state: State; busy: string | null }) {
+export function RepoPicker(props: {
+  readonly state: State
+  readonly busy: string | null
+  readonly pickRepo?: (folder: string) => void
+}) {
+  const { state, pickRepo, busy } = props
   const repos = state.repos ?? []
   const shown = repos.find((repo) => repo.folder === (state.at ?? '')) ?? repos[0]
   if (!shown || repos.length < 2) return null

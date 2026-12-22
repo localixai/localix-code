@@ -2,15 +2,19 @@
  * The core's properties (S11): for any run of wire lines, answers, process ends and intents, the
  * ops it posted to every page, applied in order to the empty state, are its own view state; and
  * a page that opened midway, from its snapshot and the ops after it, has the same state. The
- * queue keeps the order prompts were sent in, and a closed page never ends a turn (S22).
+ * queue keeps the order prompts were sent in, and a closed page never ends a turn (S22). A step
+ * that leaves the sessions' work alone (`refreshWork`) is one that had nothing of it to change.
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { ViewState } from '@localix-code/contracts'
+import type { ViewOp, ViewState } from '@localix-code/contracts'
 import { promptKey } from '@localix-code/contracts'
 import { applyAll } from '@localix-code/view'
 import * as fc from 'fast-check'
 
+import type { CoreState } from '../src/client.ts'
+import { begin } from '../src/tx.ts'
+import { refreshWork } from '../src/work.ts'
 import type { Command } from './support/commands.ts'
 import { command, run } from './support/commands.ts'
 import { Driver, must, plain, SID, VIEW } from './support/driver.ts'
@@ -58,6 +62,36 @@ describe('core', () => {
             )
           const base: ViewState | null = first && 'state' in first ? first.state : null
           if (base) expect(applyAll(base, later)).toEqual(driver.view)
+        },
+      ),
+      { numRuns: 300 },
+    )
+  })
+})
+
+/** What a core that refreshes the work at the end of every step would post after this one. */
+function owed(state: CoreState, now: number): readonly ViewOp[] {
+  const tx = begin(state, now)
+  tx.workDirty = true
+  refreshWork(tx)
+  return tx.ops
+}
+
+describe('the work left alone', () => {
+  // Refreshing after every step posts nothing more, from the first step on: so the state and the
+  // ops of the two cores are the same after any run.
+  test('the state and the ops are those of a core that refreshes it every step', () => {
+    fc.assert(
+      fc.property(
+        fc.boolean(),
+        fc.array(command, { minLength: 10, maxLength: 80 }),
+        (fresh, commands) => {
+          const driver = fresh ? new Driver() : opened()
+          expect(owed(driver.state, driver.now)).toEqual([])
+          for (const each of [...(fresh ? START : []), ...commands]) {
+            run(driver, each)
+            expect(owed(driver.state, driver.now)).toEqual([])
+          }
         },
       ),
       { numRuns: 300 },

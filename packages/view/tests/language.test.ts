@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { indentOf, languageName, languageOf, reads, wraps } from '../src/language.ts'
+import { indentOf, languageOf, reads, wraps } from '../src/language.ts'
 
 describe('a file’s language', () => {
   test('is told from its name', () => {
@@ -59,48 +59,5 @@ describe('a file’s indent', () => {
     expect(indentOf('', 'python')).toBe('    ')
     expect(indentOf('', 'typescript')).toBe('  ')
     expect(indentOf(' x\n', null)).toBe('  ')
-  })
-})
-
-describe('a language’s name', () => {
-  test('is the one a person reads, for every language a file is told to be in', () => {
-    const told = [
-      'a.js',
-      'a.jsx',
-      'a.ts',
-      'a.tsx',
-      'a.json',
-      'a.html',
-      'a.css',
-      'a.md',
-      'a.rs',
-      'a.py',
-      'a.go',
-      'a.cpp',
-      'A.java',
-      'a.yml',
-      'a.xml',
-      'a.sql',
-      'a.php',
-      'a.sh',
-      'a.toml',
-      'Dockerfile',
-      'a.rb',
-      'a.swift',
-      'a.lua',
-      'a.diff',
-      'a.ini',
-      'a.kt',
-      'a.cs',
-      'a.scala',
-      'a.dart',
-    ]
-    for (const name of told) {
-      const id = languageOf(name, '')
-      expect(id).not.toBeNull()
-      expect(languageName(id)).not.toBe(id)
-    }
-    expect(languageName('typescript')).toBe('TypeScript')
-    expect(languageName(null)).toBe('Plain Text')
   })
 })

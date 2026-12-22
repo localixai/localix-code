@@ -1,7 +1,8 @@
 /**
- * What the core asked to keep between runs, read back from VS Code's workspace state. It was
- * written by an earlier version of this extension, so it is parsed at the edge like any outside
- * input (S18): anything that does not parse is dropped and the core starts fresh.
+ * What the core asked to keep between runs, read back from VS Code's workspace state, and the
+ * route of an editor tab's page, read from what the page saved of itself. Both were written by an
+ * earlier version of this extension, so they are parsed at the edge like any outside input (S18):
+ * anything that does not parse is dropped and the core starts fresh.
  */
 import type { Route } from '@localix-code/contracts'
 import {
@@ -27,8 +28,11 @@ const route = tagged<'kind', Route>('kind', {
   session: fields({ kind: literal('session'), session }),
 })
 
-/** Decodes a persisted panel route, or null when absent or invalid. */
-export const decodeRoute = (input: unknown): Route | null => route(input)
+const page = fields({ route })
+
+/** The route in what a page saved of itself (the ui's `Saved`: the route beside its drafts), or
+ *  null when absent or invalid. */
+export const decodePageRoute = (saved: unknown): Route | null => page(saved)?.route ?? null
 
 const shape = fields({
   routes: record(route),

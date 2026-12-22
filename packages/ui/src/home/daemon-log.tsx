@@ -9,7 +9,8 @@
  * fields; a log over midnight says where each day starts. Followed while it is shown (`daemon.log`
  * on as it opens, off as it closes).
  */
-import type { LogLineView, ViewState } from '@localix-code/contracts'
+import type { ViewState } from '@localix-code/contracts'
+import { foldCase } from '@localix-code/view/search'
 import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -19,14 +20,14 @@ import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
 import { Page } from './daemon-rows.tsx'
 import type { LogRow } from './log-lines.ts'
-import { clockOf, copied, dayName, fieldsText, filtered, logRows } from './log-lines.ts'
+import { copied, dayName, fieldsText, filtered, localZone, logRows } from './log-lines.ts'
 
 /** `text` with each place it holds `query` marked, case aside. */
 function marked(text: string, query: string): ReactNode {
-  const asked = query.trim().toLowerCase()
+  const asked = foldCase(query.trim())
   if (asked === '') return text
   const parts: ReactNode[] = []
-  const lower = text.toLowerCase()
+  const lower = foldCase(text)
   let from = 0
   for (let at = lower.indexOf(asked); at >= 0; at = lower.indexOf(asked, from)) {
     parts.push(text.slice(from, at), <mark key={at}>{text.slice(at, at + asked.length)}</mark>)
@@ -42,10 +43,13 @@ const LEVEL_MARK: Readonly<Record<string, ReactNode>> = {
   error: <Icon name="warn" size={12} />,
 }
 
-function Line({ line, query }: { readonly line: LogLineView; readonly query: string }) {
+type LineRow = Extract<LogRow, { kind: 'line' }>
+
+function Line({ row, query }: { readonly row: LineRow; readonly query: string }) {
+  const { line, clock } = row
   return (
     <li className="lx-dlog-line" data-level={line.level ?? undefined}>
-      <span className="lx-dlog-at">{clockOf(line.at)}</span>
+      <span className="lx-dlog-at">{clock}</span>
       <span className="lx-dlog-mark">{LEVEL_MARK[line.level ?? ''] ?? null}</span>
       <span className="lx-dlog-words">
         <span className="lx-dlog-event">{marked(line.event, query)}</span>{' '}
@@ -64,7 +68,7 @@ const ROWS: {
       {dayName(row.day)}
     </li>
   ),
-  line: (row, query) => <Line key={row.at} line={row.line} query={query} />,
+  line: (row, query) => <Line key={row.at} row={row} query={query} />,
 }
 
 const drawRow = (row: LogRow, query: string): ReactNode =>
@@ -90,7 +94,8 @@ export function DaemonLog(props: { readonly state: ViewState; readonly back: () 
   const [query, setQuery] = useState('')
   const [wrap, setWrap] = useState(false)
   const list = useRef<HTMLOListElement>(null)
-  const shown = filtered(log.lines, query)
+  const zone = localZone()
+  const shown = filtered(log.lines, query, zone)
   const follow = useFollow(list, shown)
   useEffect(() => {
     host.post({ type: 'daemon.log', on: true })
@@ -118,7 +123,7 @@ export function DaemonLog(props: { readonly state: ViewState; readonly back: () 
             onClick={() => setWrap((now) => !now)}
           />
           <CopyButton
-            text={copied(shown)}
+            text={() => copied(shown, zone)}
             label="Copy Lines"
             small={false}
             copy={(text) => host.post({ type: 'copy', text })}
@@ -143,7 +148,7 @@ export function DaemonLog(props: { readonly state: ViewState; readonly back: () 
             aria-live="polite"
             onScroll={follow.scrolled}
           >
-            {logRows(shown).map((row) => drawRow(row, query))}
+            {logRows(shown, zone).map((row) => drawRow(row, query))}
           </ol>
         )}
       </div>

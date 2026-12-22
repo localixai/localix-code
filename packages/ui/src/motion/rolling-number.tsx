@@ -35,16 +35,15 @@ export interface RollingNumberProps {
   readonly value: number
   /** Text after the digits, not rolled: `%`, `s`. */
   readonly suffix?: string
-  readonly className?: string
 }
 
-export function RollingNumber({ value, suffix = '', className }: RollingNumberProps) {
+export function RollingNumber({ value, suffix = '' }: RollingNumberProps) {
   const still = useReducedMotion() ?? false
   const digits = String(Math.max(0, Math.round(value)))
     .split('')
     .map(Number)
   return (
-    <span className={className ? `lx-roll ${className}` : 'lx-roll'}>
+    <span className="lx-roll">
       <span className="lx-sr">{`${Math.round(value)}${suffix}`}</span>
       {digits.map((digit, index) => (
         // Keyed from the right, so a column keeps its identity as the number grows.

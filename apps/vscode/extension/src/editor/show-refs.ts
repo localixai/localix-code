@@ -3,8 +3,8 @@
  * their lines, a folder in the explorer, problems in the Problems view (and the file, when it is
  * one file's), a terminal brought forward by its name, a repository's changes, a branch or a
  * commit in Source Control, an issue or a pull request on GitHub. A chat is shown by the page
- * itself. Images and the text a sent message carried are written to a temporary file and opened
- * in a preview tab, named for what they are, so closing the tab asks nothing.
+ * itself. An image is written to a temporary file and opened in a preview tab, named for what it
+ * is, so closing the tab asks nothing.
  */
 import type { ContextRef } from '@localix-code/contracts'
 import * as vscode from 'vscode'
@@ -86,10 +86,4 @@ export async function openImage(mime: string, data: string, name: string | null)
     name && /\.\w{2,4}$/.test(name) ? safeName(name) : `${safeName(name ?? 'image')}.${ext}`
   const uri = await tempFile('images', file, Buffer.from(data, 'base64'))
   await vscode.commands.executeCommand('vscode.open', uri, { preview: true })
-}
-
-export async function showText(title: string, text: string): Promise<void> {
-  const uri = await tempFile('context', `${safeName(title)}.md`, Buffer.from(text, 'utf8'))
-  const document = await vscode.workspace.openTextDocument(uri)
-  await vscode.window.showTextDocument(document, { preview: true })
 }

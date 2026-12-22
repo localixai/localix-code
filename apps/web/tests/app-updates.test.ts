@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test'
 
 import { UPDATE_EVENT } from '../src/host/app-update-wire.ts'
-import type { UpdatesShell } from '../src/host/app-updates.ts'
+import type { ShellCalls } from '../src/host/platform/port.ts'
 import { shellUpdates } from '../src/host/app-updates.ts'
 
 const current = {
@@ -19,7 +19,7 @@ function fakeShell(answers: Record<string, unknown>) {
   const heard = new Map<string, (payload: unknown) => void>()
   const calls: Array<{ command: string; args: unknown }> = []
   let unlistened = 0
-  const shell: UpdatesShell = {
+  const shell: ShellCalls = {
     invoke: async (command, args) => {
       calls.push({ command, args })
       return answers[command]

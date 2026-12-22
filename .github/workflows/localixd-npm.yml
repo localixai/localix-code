@@ -64,9 +64,9 @@ jobs:
   pack:
     name: localixd npm pack
     if: inputs.stage != 'publish'
-    # The lab's Docker runners, where scripts/lab-packages may install: npm-pack checks the
-    # release's signature with ssh-keygen, which their image lacks.
-    runs-on: [self-hosted, docker]
+    # A machine of its own, as for every job here: these tarballs are what npm gets, and they carry
+    # no signature that is checked after this job (the lab's runners share one host's Docker).
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -141,7 +141,7 @@ jobs:
     strategy:
       matrix:
         runner: [macos-15, ubuntu-24.04]
-    runs-on: ${{ (matrix.runner == 'ubuntu-24.04') && fromJSON('["self-hosted", "Linux", "X64"]') || matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     defaults:
       run:

@@ -1,17 +1,7 @@
 /**
- * What the probe's page has besides the DOM: the names its host writes into the script before it
- * runs, and the members of the window that the WebView and the probe itself put there.
+ * What the probe's page has besides the DOM: the members of the window that the WebView, the host
+ * and the probe itself put there.
  */
-
-/** The names the host writes into the script: its build defines them (Chrome's `vite.config.ts`).
- *  Their spelling is the host's, not the probe's. */
-interface HostNames {
-  /** Whether the window is one nobody sees: `true` or `false`. */
-  readonly __HEADLESS__: boolean
-  /** How long a caller's script may run, in milliseconds. */
-  readonly __SCRIPT_MS__: number
-}
-declare const { __HEADLESS__, __SCRIPT_MS__ }: HostNames
 
 /** A native message handler: what WebKit or the WebView hands a page to post to the app. */
 interface NativeHandler {
@@ -31,8 +21,6 @@ interface Window {
   readonly __dloop_call?: (...call: HostCall) => boolean
   /** The host's own way into closed shadow trees (seen.ts, `SHADOWS`), where it has one. */
   readonly __dloop_shadows?: (e: Element) => ShadowRoot | null
-  /** Set on a window whose dialogs the probe answers (told.ts, `QUIET`). */
-  readonly __dloop_quiet?: boolean
 }
 
 interface String {

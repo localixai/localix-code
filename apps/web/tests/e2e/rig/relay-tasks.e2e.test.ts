@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-import { ended, shownCode, startEnrolment } from '../../support/enrolment.ts'
+import { ended, requested, shownCode } from '../../support/enrolment.ts'
 import type { RelayRig } from '../../support/relay-rig.ts'
 import { startRig } from '../../support/relay-rig.ts'
 import { TEST_PAGE } from '../../support/test-page.ts'
@@ -70,8 +70,7 @@ const heldOf = async (page: Page): Promise<Held> =>
 
 async function joinedAndFollowing(page: Page): Promise<{ root: string; made: Work }> {
   await withRelay(page, ['relay', 'web'])
-  await startEnrolment(page, rig)
-  await rig.ask({ requests: {} })
+  await requested(page, rig)
   await rig.ask({ approve: await shownCode(page) })
   expect(await ended(page)).toMatchObject({ ended: 'joined' })
   const root = ((await local({ openProject: 'alpha' }))['project'] as { path: string }).path

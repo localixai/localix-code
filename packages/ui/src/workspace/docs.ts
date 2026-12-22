@@ -306,11 +306,15 @@ function workDocsOf(value: unknown): WorkDocs | null {
   const kept = docsOf(docs)
   const keys = new Set(kept.map(docKey))
   const back = docsOf(gone).slice(-CLOSED_KEPT)
+  const tabs = splitsOf(splits, keys)
+  // One in front that is not kept across a reload (a compare, an image) leaves as if closed.
+  const last = kept.at(-1)
+  const next = last === undefined ? null : focusOf(tabs, docKey(last))
   return {
     docs: kept,
-    front: text(front) && keys.has(front) ? front : null,
+    front: text(front) && keys.has(front) ? front : next,
     ...(back.length === 0 ? {} : { closed: back }),
-    ...withSplits(splitsOf(splits, keys)),
+    ...withSplits(tabs),
   }
 }
 

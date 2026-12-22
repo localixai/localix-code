@@ -60,11 +60,15 @@ running when its window closes. An update takes over once no chat is running.
 On a system the release has no build for (Windows, for now), the panel says where localixd
 runs and links to its page instead of installing or retrying.
 
-A daemon installed with `npm install -g localixd` is updated through npm; `npx localixd` runs
-it without installing when the download is not possible (on Windows through the `node` beside
-`npx.cmd`, running npm's own script, since Node starts a `.cmd` only through a shell). To find `node`, `npm` and `npx` from
-an editor opened from the Dock, the extension reads your login shell's `PATH` once a run (the one
-command it runs through a shell, `$SHELL -lc 'printf %s "$PATH"'`).
+A daemon installed with `npm install -g localixd` is updated through npm; `npx localixd` runs it
+without installing when the download is not possible, when there is no `ssh-keygen` to check the
+release with, and in an editor that runs as root. npm's copy is not checked against the release
+key. It never runs when the release failed its signature or its hash or when you cancelled the
+install, and the version it runs is never older than the one the extension is built for (on Windows
+through the `node` beside `npx.cmd`, running npm's own script, since Node starts a `.cmd` only
+through a shell). To find `node`, `npm` and `npx` from an editor opened from the Dock, the
+extension reads your login shell's `PATH` once a run (the one command it runs through a shell,
+`$SHELL -lc 'printf %s "$PATH"'`).
 
 `localix.autoInstall` turns this off: the chat then shows an Install button, and a newer release
 is offered with an Update button. To install it yourself:
@@ -126,11 +130,12 @@ editor, the terminal and other clients share the same sessions.
   reviews or writes tests for it, and a failed test's message in the Test Explorer offers
   **Fix with Localix**. Each puts the lines and what to do into the chat, ready to send.
 - The sparkle in the Source Control title writes the commit message from the staged changes
-  (every change when none is staged), in the repository's style. It runs in the agent's Plan
-  mode, runs no tool and commits nothing; the chat it took is deleted after. Your own rules
-  (Conventional Commits, a language, a ticket from the branch) go in Settings, under General,
-  for every client; a repository's `.vscode/settings.json` can set
-  `localix.commitMessage.instructions` for the team, and that one wins in it.
+  (every change when none is staged), in the repository's style. It runs in a mode of the
+  agent's that only reads (Plan, or a read-only one) and commits nothing; an agent with no such mode
+  is not asked, and you are told. The chat it took is deleted after. Your own rules (Conventional
+  Commits, a language, a ticket from the branch) go in Settings, under General, for every client; a
+  repository's `.vscode/settings.json` can set `localix.commitMessage.instructions` for the team,
+  and that one wins in it.
 - **Settings** (the gear in the chat's title bar) holds the account, the machines with the
   daemon every client speaks to (its version and state with Restart, Logs and its settings
   file), its agents, the plans' usage and the chat's own settings; the title bar's More opens it
@@ -150,7 +155,8 @@ editor, the terminal and other clients share the same sessions.
   they are after its last edit, the files that use what it changed included. It listens on
   127.0.0.1 with a token made for the window.
 - Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
-  or the terminal (typed, not run).
+  or the terminal (typed, not run; a block of several lines is shown and asked about first, since
+  a shell runs its lines as they come).
 - Attach files and images (up to 4 MiB each).
 - An agent's file edits open in the editor's diff view, a turn's in one multi-file diff, and
   the files agents changed in open sessions are marked in the explorer.

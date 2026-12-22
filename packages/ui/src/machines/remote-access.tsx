@@ -12,14 +12,13 @@
  * (`first-run/remote-step.tsx`) all read it here, worked out once in the ui's scope, and every
  * word they say of it is `REMOTE_WORDS`.
  */
-import type { AccountState, RemoteLink, ViewState } from '@localix-code/contracts'
+import type { AccountState, ConnectionView, RemoteLink, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
 import { beginSignIn } from '../home/sign-in-page.ts'
 import { useHost } from '../host.tsx'
-import type { Slots } from '../slots.tsx'
-import type { MachineWay } from './machine-list.ts'
+import type { MachinesSlot, MachineWay } from './machine-list.ts'
 import { RUNS_HERE } from './machine-list.ts'
 
 /** Remote access of the computer the host runs, as every place that shows it reads it. */
@@ -47,8 +46,7 @@ export interface RemoteAccess extends RemoteModel {
 }
 
 /** The computer the window is on, as its host lists it, or as the host with no list is. */
-function wayOf(slots: Slots): MachineWay {
-  const machines = slots.machines
+function wayOf(machines: MachinesSlot | undefined): MachineWay {
   if (machines === undefined) return 'this'
   return machines.list.find((entry) => entry.id === machines.current)?.way ?? 'this'
 }
@@ -64,22 +62,20 @@ const ACCOUNT: { readonly [S in AccountState]: RemoteAccount } = {
 /** Remote access where the host runs the computer and localixd says it, with where the account
  *  stands; null elsewhere. */
 export function remoteIn(
-  state: Pick<ViewState, 'account'> & {
-    readonly connection: Pick<ViewState['connection'], 'phase'>
-  },
-  slots: Slots,
+  account: ViewState['account'],
+  phase: ConnectionView['phase'],
+  machines: MachinesSlot | undefined,
 ): RemoteModel | null {
-  const { remote } = state.account
-  const way = wayOf(slots)
-  if (remote === null || !RUNS_HERE[way] || state.connection.phase !== 'ready') return null
-  const address = slots.machines?.opensAt ?? null
+  const { remote } = account
+  const way = wayOf(machines)
+  if (remote === null || !RUNS_HERE[way] || phase !== 'ready') return null
   return {
     on: remote.on,
     link: remote.link,
     phone: way === 'phone',
-    address,
-    account: ACCOUNT[state.account.state],
-    signInPage: state.account.attempt?.url ?? null,
+    address: machines?.opensAt ?? null,
+    account: ACCOUNT[account.state],
+    signInPage: account.attempt?.url ?? null,
   }
 }
 
@@ -118,7 +114,6 @@ export const REMOTE_WORDS = {
   name: 'Remote Access',
   what: 'Use this computer’s agents from your phone or another browser, signed in to the same account.',
   off: 'Remote Access Is Off',
-  on: 'Remote Access Is On',
   turnOn: 'Turn On',
   turnOff: 'Turn Off',
   phone: 'Open on Your Phone…',
@@ -127,7 +122,6 @@ export const REMOTE_WORDS = {
   needsAccount:
     'Sign in to your Localix Account to use this computer’s agents from your phone or another browser.',
   signingIn: 'Signing in…',
-  signIn: 'Sign In…',
   signInToTurnOn: 'Sign In to Turn On…',
   link: (link: RemoteLink): string => LINK_SAID[link],
 } as const

@@ -9,6 +9,7 @@ import type { LogView, MachineView } from '@localix-code/contracts'
 import { LOG_LINES_KEPT } from '@localix-code/contracts'
 
 import { Driver, plain } from './support/driver.ts'
+import { initResult } from './support/fixtures.ts'
 
 const machine = (driver: Driver) => plain(driver.replayed().machine) as MachineView | null
 const log = (driver: Driver) => plain(driver.replayed().log) as LogView
@@ -98,6 +99,29 @@ describe('the daemon on its screen', () => {
       params: { entries: [line('late')] },
     })
     expect(log(driver)).toEqual({ following: false, lines: [], missed: 0 })
+  })
+})
+
+describe('the log over a link that dropped', () => {
+  test('starts over: no line twice, none out of order', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'daemon.log', on: true })
+    driver.answer('_ai.localix/daemon/logs', { entries: [line('one'), line('two')] })
+    driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    expect(driver.count('_ai.localix/daemon/logs')).toBe(2)
+    driver.line({
+      jsonrpc: '2.0',
+      method: '_ai.localix/daemon/log',
+      params: { entries: [line('four')] },
+    })
+    driver.answer('_ai.localix/daemon/logs', {
+      entries: [line('one'), line('two'), line('three')],
+    })
+    const now = log(driver)
+    expect(now.following).toBe(true)
+    expect(now.lines.map((entry) => entry.event)).toEqual(['one', 'two', 'three', 'four'])
   })
 })
 

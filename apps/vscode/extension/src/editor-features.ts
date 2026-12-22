@@ -66,13 +66,14 @@ export function editorFeatures(ports: FeaturePorts): EditorFeatures {
     github,
     log,
   }
+  const search: Search = (text, scope, token) => findMentions(text, scope, sources, token)
   return {
     git,
     files,
     terminals,
     editor,
-    queries: MentionQueries.of(sources, ports.answer),
-    search: (text, scope, token) => findMentions(text, scope, sources, token),
+    queries: new MentionQueries(search, ports.answer, log),
+    search,
     links,
     readers: contextReaders({ git, files, terminals, github, log }),
     decorations,

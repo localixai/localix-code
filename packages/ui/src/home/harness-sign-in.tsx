@@ -8,16 +8,13 @@
  * stands under the row is `harness-under.tsx`.
  */
 import type { AgentsView, HarnessView } from '@localix-code/contracts'
-import { busyWith } from '@localix-code/contracts'
+import { busyWith, harnessRuns } from '@localix-code/contracts'
 
 import { Button } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { useHost } from '../host.tsx'
 import { useWays } from './agent-sign-in.tsx'
-
-/** The daemon's states in which an agent runs, and so can be asked again. */
-const RUNS: readonly string[] = ['ready', 'outdated']
 
 interface Props {
   readonly harness: HarnessView
@@ -41,7 +38,7 @@ export function HarnessSignIn({ harness, agents, login, openAsk }: Props) {
     // Asked, and still no way told (the daemon tells them once the agent ran): ask again, never
     // a dead row.
     const asked = Object.hasOwn(agents.signedIn, harness.id)
-    if (!asked || !RUNS.includes(harness.state)) return null
+    if (!asked || !harnessRuns(harness)) return null
     return (
       <Button
         aria-label={`Check ${harness.name} again`}

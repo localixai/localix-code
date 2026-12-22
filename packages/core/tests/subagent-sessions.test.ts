@@ -3,89 +3,23 @@
  * 2026-12-02): a `subagent_update` on the open chat announces a child session; the child's own
  * updates become the subagent's items in that chat; its task and its report are the messages
  * between the two; its phase follows its state, never the chat's turn; a question it asks is
- * the chat's; Stop is `session/cancel` on the child.
+ * the chat's; Stop is `session/cancel` on the child. What it asks
+ * after the chat's turn is `subagent-asks.test.ts`'s.
  */
 import { describe, expect, test } from 'bun:test'
 
-import { Driver, plain, SID } from './support/driver.ts'
-import { pageResult } from './support/fixtures.ts'
-
-const CHILD = 'a642484ba0b2d4eda'
-/** The agent's own id for the chat, as it names the sender of a message (not the daemon's). */
-const AGENT_SIDE = '1803ab05-5f95-4fe5-b3e1-78f738f7ec4e'
-const PLACE = { 'ai.localix/place': { turn: '2' } }
-
-function on(session: string, update: Record<string, unknown>): string {
-  return JSON.stringify({
-    jsonrpc: '2.0',
-    method: 'session/update',
-    params: {
-      sessionId: session,
-      update: { ...update, _meta: PLACE },
-      _meta: { 'ai.localix/at': 7 },
-    },
-  })
-}
-
-const state = (value: string, extra: Record<string, unknown> = {}) => ({
-  sessionUpdate: 'state_update',
-  state: value,
-  background: [],
-  ...extra,
-})
-
-interface Message {
-  readonly id: string
-  readonly from: string
-  readonly to: string
-  readonly text: string
-  /** Which side's message id the copy carries: the parent's copy and the child's differ. */
-  readonly side: 'senderMessageId' | 'recipientMessageId'
-}
-
-function message({ id, from, to, text, side }: Message) {
-  return {
-    sessionUpdate: 'session_message',
-    messageId: id,
-    senderSessionId: from,
-    recipientSessionId: to,
-    content: [{ type: 'text', text }],
-    [side]: id,
-  }
-}
-
-const TASK = 'Reply with the single word "pong" and nothing else.'
-
-function opened(): Driver {
-  const driver = new Driver().ready()
-  driver.intent({ type: 'session.open', id: SID })
-  driver.answer('session/resume', pageResult([]))
-  driver.line(on(SID, state('running')))
-  return driver
-}
-
-function launched(driver: Driver): void {
-  driver.line(
-    on(SID, {
-      sessionUpdate: 'subagent_update',
-      sessionId: CHILD,
-      title: 'Reply pong',
-      description: 'general-purpose',
-      capabilities: { cancel: {} },
-      state: { state: 'running', background: [] },
-    }),
-  )
-  driver.line(on(CHILD, state('running')))
-  const task = message({
-    id: 'toolu_task',
-    from: AGENT_SIDE,
-    to: CHILD,
-    text: TASK,
-    side: 'recipientMessageId',
-  })
-  driver.line(on(SID, task))
-  driver.line(on(CHILD, { ...task, senderMessageId: 'toolu_task', recipientMessageId: undefined }))
-}
+import type { Driver } from './support/driver.ts'
+import { must, plain, SID } from './support/driver.ts'
+import {
+  AGENT_SIDE,
+  CHILD,
+  launched,
+  message,
+  on,
+  opened,
+  state,
+  TASK,
+} from './support/subagent.ts'
 
 function finished(driver: Driver): void {
   const report = message({
@@ -223,6 +157,35 @@ describe('subagent sessions: nesting, questions, Stop', () => {
     expect(subagents(driver)[0]).toMatchObject({ phase: 'waiting' })
     const tool = itemsOf(driver, CHILD).find((item) => item.kind === 'tool')
     expect(tool).toMatchObject({ title: 'Run ls' })
+  })
+
+  test.each([
+    {
+      mode: 'form',
+      requestedSchema: { type: 'object', properties: { name: { type: 'string' } } },
+    },
+    { mode: 'url', elicitationId: 'e1', url: 'https://example.test/allow' },
+  ])("a $mode the child asks is the chat's too, answered by the person", (asked) => {
+    const driver = opened()
+    launched(driver)
+    driver.line({
+      jsonrpc: '2.0',
+      id: 52,
+      method: 'elicitation/create',
+      params: { sessionId: CHILD, message: 'Which name?', ...asked },
+    })
+    const asks = driver.view.open[SID]?.asks ?? []
+    expect(asks).toMatchObject([{ message: 'Which name?' }])
+    expect(driver.sent().filter((sent) => sent.id === 52)).toEqual([])
+    driver.intent({
+      type: 'answer',
+      session: SID,
+      ask: must(asks[0]).id,
+      answer: { kind: 'accept' },
+    })
+    expect(driver.sent().find((sent) => sent.id === 52)?.result).toEqual({
+      action: 'accept',
+    })
   })
 
   test('Stop is session/cancel on the child, and only while it runs', () => {

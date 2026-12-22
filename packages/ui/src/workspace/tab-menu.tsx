@@ -10,6 +10,7 @@ import { useState } from 'react'
 
 import { Menu } from '../controls/menu.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
+import { parentOf } from '../lib/paths.ts'
 import type { Doc } from './docs.ts'
 import { docKey, pathOf } from './docs.ts'
 
@@ -59,15 +60,13 @@ export type TabSplit = 'beside' | 'in' | null
 export function tabMenu(
   keys: readonly string[],
   key: string,
-  offers: boolean | { readonly reveal?: boolean; readonly download?: boolean },
+  offers: { readonly reveal?: boolean; readonly download?: boolean },
   split: TabSplit = null,
 ): readonly (readonly TabAct[])[] {
-  const reveals = typeof offers === 'boolean' ? offers : offers.reveal === true
-  const downloads = typeof offers === 'boolean' ? false : offers.download === true
   const at = keys.indexOf(key)
   const place: TabAct[] = ['new-terminal']
-  if (downloads) place.push('download')
-  if (reveals) place.push('reveal')
+  if (offers.download) place.push('download')
+  if (offers.reveal) place.push('reveal')
   const close: TabAct[] = ['close']
   if (keys.length > 1) close.push('close-others')
   if (at >= 0 && at < keys.length - 1) close.push('close-right')
@@ -76,7 +75,6 @@ export function tabMenu(
   return splits.length === 0 ? [place, close] : [place, splits, close]
 }
 
-const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 const under = (folder: string, path: string) =>
   path === '' ? folder : `${folder.replace(/\/$/, '')}/${path}`
 

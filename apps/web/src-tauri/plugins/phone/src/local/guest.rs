@@ -13,6 +13,9 @@ use std::net::IpAddr;
 /// Where the opener leaves addresses, inside the system; the app watches it on the phone.
 pub const OPEN_DIR: &str = "var/lib/localix-code/open";
 
+/// localixd's own folder inside the system.
+pub const DAEMON_HOME: &str = "root/.localixd";
+
 /// The opener's path inside the system.
 pub const OPENER: &str = "usr/local/bin/xdg-open";
 
@@ -251,33 +254,27 @@ pub const KEYS: [(&str, &str); 4] = [
     ("CODEX_API_KEY", "Codex API key"),
 ];
 
-/// A stand-in for a `/proc` file Android keeps from apps, by its name under `/proc`.
-pub fn fake_proc(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "loadavg" => "0.12 0.07 0.02 2/165 765\n",
-        "stat" => {
-            "cpu  1957 0 2877 93280 262 342 254 87 0 0\n\
-             cpu0 31 0 226 12027 82 10 4 9 0 0\n\
-             intr 0\nctxt 0\nbtime 0\nprocesses 0\nprocs_running 1\nprocs_blocked 0\n"
-        }
-        "uptime" => "124.08 932.80\n",
-        "version" => "Linux version 6.12.0 (localix@localix) #1 SMP PREEMPT\n",
-        "vmstat" => "nr_free_pages 136178\nnr_inactive_anon 1\nnr_active_anon 1\n",
-        "sys/kernel/cap_last_cap" => "40\n",
-        "sys/fs/inotify/max_user_watches" => "4096\n",
-        _ => return None,
-    })
-}
-
-/// The `/proc` files given a stand-in when the phone does not let the app read the real one.
-pub const FAKE_PROC: [&str; 7] = [
-    "loadavg",
-    "stat",
-    "uptime",
-    "version",
-    "vmstat",
-    "sys/kernel/cap_last_cap",
-    "sys/fs/inotify/max_user_watches",
+/// The `/proc` files given a stand-in when the phone does not let the app read the real one, each
+/// by its name under `/proc` with its text.
+pub const FAKE_PROC: [(&str, &str); 7] = [
+    ("loadavg", "0.12 0.07 0.02 2/165 765\n"),
+    (
+        "stat",
+        "cpu  1957 0 2877 93280 262 342 254 87 0 0\n\
+         cpu0 31 0 226 12027 82 10 4 9 0 0\n\
+         intr 0\nctxt 0\nbtime 0\nprocesses 0\nprocs_running 1\nprocs_blocked 0\n",
+    ),
+    ("uptime", "124.08 932.80\n"),
+    (
+        "version",
+        "Linux version 6.12.0 (localix@localix) #1 SMP PREEMPT\n",
+    ),
+    (
+        "vmstat",
+        "nr_free_pages 136178\nnr_inactive_anon 1\nnr_active_anon 1\n",
+    ),
+    ("sys/kernel/cap_last_cap", "40\n"),
+    ("sys/fs/inotify/max_user_watches", "4096\n"),
 ];
 
 #[cfg(test)]

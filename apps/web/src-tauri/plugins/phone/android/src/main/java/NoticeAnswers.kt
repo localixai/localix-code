@@ -1,5 +1,6 @@
 package ai.localix.code.phone
 
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -21,6 +22,8 @@ import app.tauri.plugin.JSObject
 object NoticeAnswers {
   private const val PREFIX = "ai.localix.code.phone."
   const val KEY = PREFIX + "NOTICE_KEY"
+  /** The id of an answer kept for the notice (`KeptAnswers`). */
+  const val KEPT = PREFIX + "NOTICE_KEPT"
   private const val ANSWER = PREFIX + "NOTICE_ANSWER"
   private const val ASK = PREFIX + "NOTICE_ASK"
   private const val TEXT = PREFIX + "NOTICE_TEXT"
@@ -77,12 +80,25 @@ object NoticeAnswers {
     )
   }
 
-  /** What was pressed, as the page reads it (`NoticePress`); null for an intent of anything else. */
-  fun read(intent: Intent?): JSObject? {
-    val key = intent?.getStringExtra(KEY)?.trim().orEmpty()
-    if (key.isEmpty()) return null
+  /**
+   * Whether `answer`, pressed on Android `sdk` with the phone `locked` or not, may go on at once.
+   * From Android 12 the system asks for the unlock before it tells the press (`draw`).
+   */
+  fun mayAct(sdk: Int, answer: String, locked: Boolean): Boolean {
+    return sdk >= Build.VERSION_CODES.S || answer == REFUSE || !locked
+  }
+
+  /** The notice an intent is about; null for an intent of anything else. */
+  fun keyOf(intent: Intent?): String? = intent?.getStringExtra(KEY)?.trim()?.ifEmpty { null }
+
+  /**
+   * What was pressed, as the page reads it (`NoticePress`); null for an intent of anything else.
+   * For the receiver's intents alone, which only the app's own notices send.
+   */
+  fun read(intent: Intent): JSObject? {
+    val key = keyOf(intent) ?: return null
     val told = JSObject().put("key", key)
-    val answer = intent?.getStringExtra(ANSWER) ?: return told
+    val answer = intent.getStringExtra(ANSWER) ?: return told
     val written = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TEXT)
       ?: intent.getCharSequenceExtra(TEXT)
     return told.put("answer", answer)
@@ -90,26 +106,27 @@ object NoticeAnswers {
       .put("text", written?.toString())
   }
 
-  /** Puts what was pressed into `launch`, for an app that is not running to take as it opens. */
-  fun carry(launch: Intent, told: JSObject): Intent = launch
-    .putExtra(KEY, told.optString("key"))
-    .putExtra(ANSWER, told.optString("answer"))
-    .putExtra(ASK, told.optString("ask"))
-    .putExtra(TEXT, told.optString("text"))
-
   /** Takes what was pressed off an intent, so the same one is not heard twice. */
-  fun clear(intent: Intent) = listOf(KEY, ANSWER, ASK, TEXT).forEach(intent::removeExtra)
+  fun clear(intent: Intent) = listOf(KEY, KEPT).forEach(intent::removeExtra)
 }
 
-/** Hears a press on a notice's button. */
+/**
+ * Hears a press on a notice's button. One that makes an agent act and was given on a locked phone
+ * whose Android does not ask for the unlock itself stays on the notice: its tap opens the app,
+ * which Android does only once the phone is unlocked.
+ */
 class NoticeAnswerReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val told = NoticeAnswers.read(intent) ?: return
     val app = context.applicationContext
+    val locked = app.getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false
+    if (!NoticeAnswers.mayAct(Build.VERSION.SDK_INT, told.getString("answer"), locked)) {
+      return Notices.keepUnsent(app, told)
+    }
     if (!Notices.answered(app, told)) return
     // The press lets the app start its service from the background: it stays up while the page
     // links again and the answer goes out.
-    KeepAliveService.hold(app, KeepAliveService.ANSWER, "Sending your answer")
+    KeepAliveService.hold(app, KeepAliveService.ANSWER, KeptWords("Sending your answer"))
     Handler(Looper.getMainLooper()).postDelayed(
       { KeepAliveService.hold(app, KeepAliveService.ANSWER, null) }, SENDING_MS
     )

@@ -20,7 +20,6 @@ test('the interop vectors hold in this engine', async ({ page, browserName }) =>
   expect(Object.keys(results)).toEqual([
     'identities',
     'low_order',
-    'codes',
     'proof',
     'rekey',
     'decode',

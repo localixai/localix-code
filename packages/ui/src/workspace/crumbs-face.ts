@@ -6,12 +6,11 @@
  */
 import { createContext, useContext } from 'react'
 
-export const CrumbsInRows = createContext(false)
-
-/** Whether the crumbs here are the drawer's switcher. */
-export const useCrumbRows = (): boolean => useContext(CrumbsInRows)
-
-/** Closes the phone drawer when switching to another computer from inside its places view. */
+/** Closes the phone drawer when switching to another computer from inside its places view; null
+ *  outside the drawer. */
 export const CloseDrawer = createContext<(() => void) | null>(null)
 
 export const useCloseDrawer = (): (() => void) | null => useContext(CloseDrawer)
+
+/** Whether the crumbs here are the drawer's switcher. */
+export const useCrumbRows = (): boolean => useCloseDrawer() !== null

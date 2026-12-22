@@ -93,7 +93,6 @@ export const ModelChip = memo(function ModelChip(props: ModelChipProps) {
       </button>
       <PickerFrame
         open={open}
-        place={null}
         close={close}
         anchor={root}
         title="Model"

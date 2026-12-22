@@ -6,6 +6,7 @@
  * again, never taken for a fork; a conflict is kept on the head for a person to settle.
  */
 import type { Crypto } from '../crypto/port.ts'
+import { base64url } from '../protocol/bytes.ts'
 import type { Entry } from '../trust/entry.ts'
 import { parseEntry } from '../trust/entry.ts'
 import type { ConflictKind } from '../trust/log.ts'
@@ -48,6 +49,22 @@ async function keptLog(crypto: Crypto, kept: Snapshot): Promise<Log> {
     throw new StorageError('the kept entries do not end at the kept head')
   }
   return log
+}
+
+/** Whether the scope's kept log speaks against `noise` (base64url) as the key of `machine`: it
+ *  holds that machine with another. Its entries are checked again and nobody is asked; no kept log,
+ *  or no such machine in it, says nothing. A log in conflict still speaks: what was checked before
+ *  the conflict stands. */
+export async function keptAgainst(
+  crypto: Crypto,
+  scope: Scope,
+  machine: string,
+  noise: string,
+): Promise<boolean> {
+  const kept = await snapshot(scope)
+  if (kept === null || kept.entries.length === 0) return false
+  const held = (await keptLog(crypto, kept)).state?.devices.get(machine)
+  return held !== undefined && base64url(held.record.noise) !== noise
 }
 
 async function caughtUp(crypto: Crypto, reach: Reach, from: Log): Promise<Log> {

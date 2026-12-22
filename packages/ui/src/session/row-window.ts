@@ -3,7 +3,7 @@
  * the person reads up. A chat of thousands of rows drawn whole makes the browser walk every row on
  * each frame (its layout and its visibility checks), so a key typed in the composer waits on all
  * of them; a window of the last rows keeps each frame the size of what is on screen. The window
- * starts again with each chat.
+ * lives as long as its chat's screen, so each chat opened starts with it again.
  */
 import { useCallback, useMemo, useState } from 'react'
 
@@ -21,16 +21,10 @@ export interface RowWindow<T> {
   readonly grow: () => void
 }
 
-/** The last rows of `rows` for chat `session`, growing upward on `grow`. */
-export function useRowWindow<T>(rows: readonly T[], session: string): RowWindow<T> {
-  const [state, setState] = useState({ session, shown: ROW_WINDOW })
-  const fresh = state.session !== session
-  if (fresh) setState({ session, shown: ROW_WINDOW })
-  const shown = fresh ? ROW_WINDOW : state.shown
+/** The last rows of `rows`, growing upward on `grow`. */
+export function useRowWindow<T>(rows: readonly T[]): RowWindow<T> {
+  const [shown, setShown] = useState(ROW_WINDOW)
   const visible = useMemo(() => (rows.length > shown ? rows.slice(-shown) : rows), [rows, shown])
-  const grow = useCallback(
-    () => setState((now) => ({ session, shown: now.shown + ROW_STEP })),
-    [session],
-  )
+  const grow = useCallback(() => setShown((now) => now + ROW_STEP), [])
   return { rows: visible, hidden: rows.length - visible.length, grow }
 }

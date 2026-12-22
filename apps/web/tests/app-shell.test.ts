@@ -21,7 +21,7 @@ describe('what the platform has', () => {
 
   test('a capability the shell lacks is null, so the page shows nothing of it', () => {
     const desk = tauriPlatform(capabilitiesOf(['links']))
-    expect(desk.links).not.toBeNull()
+    expect(desk.links?.tabs).toBe(false)
     expect(desk.haptics).toBeNull()
     expect(desk.backKey).toBeNull()
     expect(desk.ground).toBeNull()
@@ -37,7 +37,7 @@ describe('what the platform has', () => {
     expect(Object.values(rest).every((one) => one === null)).toBe(true)
     expect(newWindow).not.toBeNull()
     expect(resume).not.toBeNull()
-    expect(links).not.toBeNull()
+    expect(links?.tabs).toBe(true)
     expect(ground).not.toBeNull()
     expect(notices).not.toBeNull()
     expect(tauriPlatform(capabilitiesOf([])).newWindow).toBeNull()

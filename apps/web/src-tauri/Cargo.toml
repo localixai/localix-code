@@ -4,7 +4,7 @@
 # window's bridge, the phone's own servers) is the phone plugin (`plugins/phone`).
 [package]
 name = "localix-code"
-version = "0.17.0"
+version = "0.18.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Localix Code: your coding agents through localixd, on the Mac and the phone"
@@ -44,6 +44,8 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.11"
 sha2 = "=0.11.3"
+# The system's mark on a downloaded file (`src/platform/macos/quarantine.rs`).
+rustix = { version = "=1.1.6", features = ["fs"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
   "NSWorkspace",

@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
+import { follow } from './page-told.ts'
 import { TEST_PAGE } from './test-page.ts'
 
 /** The page entries a test may put on: transport-relay's checks, and the web's host. */
@@ -39,11 +40,13 @@ const bundleOf = (entry: keyof typeof ENTRIES): string => {
   return made
 }
 
-/** `page` at the test page with the entries' functions on it (transport-relay's by default). */
+/** `page` at the test page with the entries' functions on it (transport-relay's by default), what it
+ *  says and asks kept from here on (`page-told.ts`). */
 export async function withRelay(
   page: Page,
   entries: readonly (keyof typeof ENTRIES)[] = ['relay'],
 ): Promise<void> {
+  follow(page)
   if (!page.url().startsWith(TEST_PAGE)) await page.goto(TEST_PAGE)
   for (const entry of entries) await page.addScriptTag({ content: bundleOf(entry) })
 }

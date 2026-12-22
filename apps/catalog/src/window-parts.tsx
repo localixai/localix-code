@@ -107,13 +107,7 @@ export function partsOf(state: ViewState) {
 
 /** What the Mac app's keeper tells in a frame: the copy it keeps, found and up to date. */
 const KEPT_TOLD: KeeperTold = {
-  used: {
-    program: '/Users/ana/.localixd/bin/localixd',
-    shown: '~/.localixd/bin/localixd',
-    version: '0.11.0',
-    from: 'kept up to date by Localix Code',
-    kept: true,
-  },
+  used: { from: 'kept up to date by Localix Code' },
   installing: null,
   failed: null,
   looking: false,
@@ -125,6 +119,5 @@ export const KEEPER: Keeper = {
   watch: () => none,
   install: () => Promise.resolve(KEPT_TOLD),
   update: () => Promise.resolve({ newest: '0.11.0' }),
-  restart: () => Promise.resolve(),
   reveal: () => Promise.resolve(),
 }

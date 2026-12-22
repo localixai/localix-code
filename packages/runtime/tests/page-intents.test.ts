@@ -54,7 +54,7 @@ describe('pageIntents', () => {
 
   test('a pick answers none', () => {
     const { intents, posted } = harness()
-    intents.pick(VIEW, { type: 'pick', request: 7, what: 'folder', session: null, option: null })
+    intents.pick(VIEW, { type: 'pick', request: 7 })
     expect(posted).toEqual([{ type: 'picked', request: 7, value: null }])
   })
 

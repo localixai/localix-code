@@ -111,6 +111,26 @@ describe("the person's Cancel on Chrome's bar", () => {
     expect(attached).toEqual([3, 3])
   })
 
+  test('beside a chat ends it in every tab, a new one too, until their next word', async () => {
+    const { held, end } = made()
+    held.cancelEndsAll()
+    await held.hold(3)
+    end(3, true)
+    expect(await failure(held.hold(4))).toBe(ENDED)
+    expect(() => held.allowed(null)).toThrow(ENDED)
+    held.resume()
+    expect(await held.hold(4)).not.toBeNull()
+  })
+
+  test('with no chat beside keeps the agent out of that tab alone', async () => {
+    const { held, end } = made()
+    await held.hold(3)
+    end(3, true)
+    expect(() => held.allowed(3)).toThrow(ENDED)
+    held.allowed(null)
+    expect(await held.hold(4)).not.toBeNull()
+  })
+
   test('Stop lets go of all at once and takes none until they go on', async () => {
     const { held, detached } = made()
     await held.hold(3)
@@ -131,11 +151,91 @@ describe("the person's Cancel on Chrome's bar", () => {
     expect(detached).toEqual([3])
   })
 
+  test('ends the calls under way in every tab, also once they said to go on', async () => {
+    for (const [how, why] of [
+      ['cancel', ENDED],
+      ['stop', STOPPED],
+    ] as const) {
+      const { held, end } = made()
+      await held.hold(3)
+      const goesOn = held.callBegins()
+      goesOn()
+      if (how === 'cancel') end(3, true)
+      else held.stop()
+      expect(goesOn).toThrow(why)
+      held.resume()
+      expect(goesOn).toThrow(why)
+      // The next call is one they said to make.
+      held.callBegins()()
+    }
+  })
+
   test('is not what a tab that closed or let go by itself is', async () => {
     const { held, end } = made()
     await held.hold(3)
     end(3, false)
     expect(await held.hold(3)).not.toBeNull()
+  })
+})
+
+/** Chrome's giving of a tab, which waits from `shut` to `open`. */
+function gate() {
+  const { promise, resolve: open } = Promise.withResolvers<void>()
+  let closed = false
+  return {
+    until: async () => (closed ? promise : undefined),
+    shut: () => void (closed = true),
+    open,
+  }
+}
+
+describe("the person's word as Chrome is giving a tab", () => {
+  test('Stop leaves the tab not held, and the call goes no further', async () => {
+    for (const [options, left] of [
+      [{}, [3]],
+      [{ refuse: 'Host access is restricted by policy' }, []],
+    ] as const) {
+      const { until, shut, open } = gate()
+      const { held, detached } = made({ ...options, until })
+      shut()
+      const calls = [failure(held.hold(3)), failure(held.hold(3))]
+      held.stop()
+      open()
+      expect(await Promise.all(calls)).toEqual([STOPPED, STOPPED])
+      expect(held.has(3)).toBe(false)
+      expect(detached).toEqual([...left])
+      held.resume()
+      expect(await failure(held.hold(3))).toBe('no error')
+    }
+  })
+
+  test('Stop as a tab lost to another is taken again sends nothing more there', async () => {
+    const { until, shut, open } = gate()
+    const { held, lost, detached, of } = made({ until })
+    const hold = await held.hold(3)
+    shut()
+    lost.add(3)
+    const call = failure(hold?.send('Input.insertText', { text: 'a' }) ?? Promise.resolve())
+    await Bun.sleep(0)
+    held.stop()
+    open()
+    expect(await call).toBe(STOPPED)
+    expect(of('Input.insertText')).toEqual([])
+    // Once by Stop, once for what Chrome gave after it.
+    expect(detached).toEqual([3, 3])
+  })
+
+  test('Cancel in one tab ends the call another is being taken for', async () => {
+    const { until, shut, open } = gate()
+    const { held, end, detached } = made({ until })
+    held.cancelEndsAll()
+    await held.hold(3)
+    shut()
+    const call = failure(held.hold(4))
+    end(3, true)
+    open()
+    expect(await call).toBe(ENDED)
+    expect(detached).toEqual([4])
   })
 })
 

@@ -1,7 +1,6 @@
 /**
- * Subagents and background work in words: the main transcript and a subagent's own items, where
- * a nested subagent stands, phase marks, the step one is on, stepping through
- * them, and each background row's stop.
+ * Subagents and background work in words: the main transcript, where a nested subagent stands,
+ * phase marks, the step one is on, stepping through them, and each background row's stop.
  */
 import { expect, test } from 'bun:test'
 
@@ -10,7 +9,6 @@ import { sessionId } from '@localix-code/contracts'
 
 import {
   currentStep,
-  itemsOf,
   mainItems,
   neighbour,
   PHASES,
@@ -41,10 +39,9 @@ function agent(id: string, fields: Partial<SubagentView> = {}): SubagentView {
 
 const mine = (item: Item, subagent: string): Item => ({ ...item, subagent })
 
-test('the chat keeps its own items; a subagent reads only its own', () => {
+test('the chat keeps its own items', () => {
   const items = [text('a'), mine(tool('x'), 'L1'), mine(tool('y'), 'L2'), text('b')]
   expect(mainItems(items).map((item) => String(item.id))).toEqual(['a', 'b'])
-  expect(itemsOf(items, 'L1').map((item) => String(item.id))).toEqual(['x'])
 })
 
 test('a nested subagent stands under the ones that launched it', () => {

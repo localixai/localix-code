@@ -9,7 +9,7 @@ import type { Persisted, StatusView } from './api.ts'
 import type { CoreState } from './state.ts'
 import type { Tx } from './tx.ts'
 import { effect } from './tx.ts'
-import { worstWindow } from './usage.ts'
+import { shownWindow } from './usage.ts'
 
 const RUNNING: { readonly [K in TurnState]: number } = { idle: 0, running: 1, waiting: 0 }
 const WAITING: { readonly [K in TurnState]: number } = { idle: 0, running: 0, waiting: 1 }
@@ -25,7 +25,7 @@ function statusOf(state: CoreState): StatusView {
     running: count(RUNNING),
     waiting: count(WAITING),
     background: Object.values(state.live).reduce((sum, live) => sum + live.background.length, 0),
-    limit: worstWindow(state),
+    limit: shownWindow(state),
     plans: state.view.limits,
   }
 }

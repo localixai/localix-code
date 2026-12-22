@@ -88,8 +88,7 @@ export default defineConfig(({ command, mode }) => ({
   define: {
     ...(command === 'build' ? { 'process.env.NODE_ENV': JSON.stringify('production') } : {}),
     // Which Localix Account the page signs in to (`src/host/account-place.ts`): `local` the
-    // platform run on this computer; none, id.localix.ai in a browser and no account in the
-    // phone app, until the platform has the app's client.
+    // platform run on this computer; none, id.localix.ai.
     LOCALIX_ACCOUNT: JSON.stringify(process.env['LOCALIX_ACCOUNT'] ?? ''),
     // The Sentry project the page sends its errors to (`src/host/page-errors.ts`), as the build
     // names it in `VITE_SENTRY_DSN` (`app/.env.production`, or the build's own environment); none,

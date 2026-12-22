@@ -14,6 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ReactNode } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
+import { matchesQuery } from '../lib/paths.ts'
 import { useNarrower } from '../lib/use-narrower.ts'
 import { useCoarse, usePhone } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
@@ -64,10 +65,7 @@ function AboutPlace() {
 const BODIES: {
   readonly [P in SettingsPlace]: (props: {
     readonly state: ViewState
-    /** Machines: whether it opens on the machine in use, or on `machine`; `n` remakes it at
-     *  each ask. */
-    readonly here: boolean
-    readonly machine: string | null
+    /** The ask's number: Computers is made anew at each. */
     readonly n: number
   }) => ReactNode
 } = {
@@ -93,11 +91,9 @@ function usePlaces(): readonly SettingsPlace[] {
 
 /** The sections whose name or words hold every word of `query`. */
 function found(places: readonly SettingsPlace[], query: string): readonly SettingsPlace[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return places.filter((place) => {
-    const text = `${PLACE_WORDS[place].label} ${PLACE_WORDS[place].words}`.toLowerCase()
-    return words.every((word) => text.includes(word))
-  })
+  return places.filter((place) =>
+    matchesQuery(query, PLACE_WORDS[place].label, PLACE_WORDS[place].words),
+  )
 }
 
 function Nav(props: {
@@ -173,7 +169,7 @@ export function SettingsSectionPage(props: {
   readonly state: ViewState
   readonly back?: ReactNode
 }) {
-  const { place: at, here, machine, n } = useSettingsAt()
+  const { place: at, n } = useSettingsAt()
   const words = PLACE_WORDS[at]
   // Where no panel frames it, the section's own head says the way down its pages.
   const outer = usePanelHead()
@@ -197,7 +193,7 @@ export function SettingsSectionPage(props: {
   // Rows still on their way wait at their places, never an empty page or an answer said early.
   const body = (
     <SectionBody key={at} waits={sectionWaits(at, props.state, reached)}>
-      {BODIES[at]({ state: props.state, here, machine, n })}
+      {BODIES[at]({ state: props.state, n })}
     </SectionBody>
   )
   return (

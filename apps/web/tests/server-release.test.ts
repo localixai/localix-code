@@ -92,6 +92,10 @@ describe('images', () => {
     expect(job('images').if).toContain("needs.gate.result != 'failure'")
   })
 
+  test("builds on GitHub's machine, whose Docker and layers no other job has touched", () => {
+    expect(job('images')['runs-on']).toBe('ubuntu-24.04')
+  })
+
   test('alone may write packages, and signs what it pushed', () => {
     expect(job('images').permissions).toEqual({
       contents: 'read',

@@ -27,7 +27,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::pages::asks::{Going, MOST_PAGES, Named, Place, Size};
 use crate::pages::geometry::{Host, Rect, fitted, slot_frame};
 use crate::pages::policy;
-use crate::pages::scripts::{FindAsk, find_call, found_of, pick_call};
+use crate::pages::scripts::{FindAsk, UNPICK, find_call, found_of, pick_call};
 use crate::pages::state::Unloaded;
 use teller::{Heeded, Teller};
 
@@ -67,12 +67,7 @@ fn lay(kept: &Kept) {
             zoom: host.zoom,
         };
         let slot = slot_frame(host, place);
-        let (view, layout) = fitted(slot, kept.size);
-        let zoom = if layout.0 > 0.0 {
-            view.width / layout.0
-        } else {
-            1.0
-        };
+        let (view, _, zoom) = fitted(slot, kept.size);
         Shown {
             slot: frame_of(slot),
             view: frame_of(view),
@@ -226,15 +221,21 @@ pub(crate) fn page_pick(id: String, ask: u64) -> Result<(), String> {
     .ok_or_else(|| format!("no page {id}"))
 }
 
+/// Lets go of the pick under way in page `id`, which is told as nothing picked.
+#[tauri::command]
+pub(crate) fn page_unpick(id: String) -> Result<(), String> {
+    main_thread()?;
+    with_page(&id, |kept| kept.page.run(UNPICK, |_| {}));
+    Ok(())
+}
+
 /// Removes and settles every page belonging to window `label` on the main thread.
 fn forget_on_main(label: &str) {
     let gone: Vec<Kept> = PAGES.with_borrow_mut(|pages| {
-        let ids: Vec<String> = pages
-            .iter()
-            .filter(|(_, kept)| kept.label == label)
-            .map(|(id, _)| id.clone())
-            .collect();
-        ids.iter().filter_map(|id| pages.remove(id)).collect()
+        pages
+            .extract_if(|_, kept| kept.label == label)
+            .map(|(_, kept)| kept)
+            .collect()
     });
     for kept in &gone {
         kept.teller.settle("the window was closed");

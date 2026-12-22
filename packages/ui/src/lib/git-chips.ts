@@ -6,6 +6,8 @@
  */
 import type { GitView } from '@localix-code/contracts'
 
+import { plural } from './plural.ts'
+
 interface BranchChip {
   readonly label: string
   readonly ahead: number
@@ -24,8 +26,6 @@ export interface GitChips {
   readonly branch: BranchChip
   readonly changes: ChangesChip | null
 }
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 function syncText(ahead: number, behind: number): string {
   const parts = [

@@ -102,6 +102,12 @@ function localPath(uri: string): { readonly path: string; readonly folder: boole
   }
 }
 
+/** A file or a folder by its path, attached as picking it with @ does. */
+export const pathPart = (path: string, folder: boolean): DraftPart => ({
+  kind: 'ref',
+  ref: folder ? { kind: 'folder', path } : { kind: 'file', path, lines: null },
+})
+
 function refsOf(uris: readonly string[]): DraftPart[] {
   const seen = new Set<string>()
   const parts: DraftPart[] = []
@@ -109,12 +115,7 @@ function refsOf(uris: readonly string[]): DraftPart[] {
     const local = localPath(uri)
     if (!local || seen.has(local.path)) continue
     seen.add(local.path)
-    parts.push({
-      kind: 'ref',
-      ref: local.folder
-        ? { kind: 'folder', path: local.path }
-        : { kind: 'file', path: local.path, lines: null },
-    })
+    parts.push(pathPart(local.path, local.folder))
   }
   return parts
 }
@@ -123,12 +124,7 @@ export function readDrop(source: DropSource): DropRead {
   const ours = readDrag(source)
   if (ours !== null) {
     const entries = 'entries' in ours ? ours.entries : []
-    const parts = entries.map((entry): DraftPart => ({
-      kind: 'ref',
-      ref: entry.folder
-        ? { kind: 'folder', path: absolute(entry) }
-        : { kind: 'file', path: absolute(entry), lines: null },
-    }))
+    const parts = entries.map((entry) => pathPart(absolute(entry), entry.folder))
     return { parts, images: [], others: [] }
   }
   const uris = source.types.flatMap((type) => {

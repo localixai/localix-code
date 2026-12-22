@@ -4,8 +4,8 @@
 //!
 //! The pure parts are built and tested on any machine: the plan of steps and the pins
 //! ([`plan`], [`pins`]), what makes the agents ready ([`ready`]), what a server holds ([`held`]), the prepared system every server is copied from ([`base`], [`copy`]), the progress
-//! ([`progress`]), the unpacking ([`unpack`]), the files written into the system and what is read
-//! back ([`guest`]), the phone's groups named ([`groups`]), this app's device ([`access`]), the proot command ([`proot`]) and the records on disk ([`servers`]). What touches the phone (downloads, processes, the service, the opener's watch) is
+//! ([`progress`]), where each server is, how it moves and what the service says of it ([`live`]), the unpacking ([`unpack`]), the files written into the system and what is read
+//! back ([`guest`]), the app's hand inside a server's system, which follows no link there ([`inside`]), the phone's groups named ([`groups`]), this app's device ([`access`]), the proot command ([`proot`]) and the records on disk ([`servers`]). What touches the phone (downloads, processes, the service, the opener's watch) is
 //! built for Android alone; the page's commands are in `crate::commands`.
 
 // Off Android only the tests use the pure parts; the phone's runtime uses all of them.
@@ -18,6 +18,8 @@ pub mod fetch;
 pub mod groups;
 pub mod guest;
 pub mod held;
+pub mod inside;
+pub mod live;
 pub mod pins;
 pub mod plan;
 pub mod progress;

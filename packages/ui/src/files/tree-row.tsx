@@ -12,7 +12,7 @@ import { FileIcon } from '../controls/file-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { ROW } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
-import { COLLAPSIBLE_MOTION } from '../kit/motion.ts'
+import { CHEVRON_TURN } from '../kit/motion.ts'
 import { gitStateLook } from './git-states.ts'
 import type { GitState } from './shapes.ts'
 import type { EntryRow, NoteRow, TreeNote } from './tree-rows.ts'
@@ -28,7 +28,9 @@ const EXTRA_STEP = 4
 /** The tree's own class: its row height and guides (`files.css`). */
 export const TREE_CLASS = 'files-tree'
 
-function rowIndent(depth: number, file: boolean): number {
+/** Where a row's own parts start: past its guides, and past the chevron's place where it draws none
+ *  (a file, a note, a name being written). */
+export function rowIndent(depth: number, file: boolean): number {
   const guides = Math.min(depth, MAX_GUIDES)
   const extra = Math.max(depth - MAX_GUIDES, 0)
   return guides * INDENT + extra * EXTRA_STEP + BASE + (file ? CHEVRON : 0)
@@ -139,10 +141,7 @@ export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
     >
       <Guides depth={depth} />
       {folder ? (
-        <span
-          aria-hidden="true"
-          className={cn('lx-tree-turn', COLLAPSIBLE_MOTION.chevron, open && 'rotate-90')}
-        >
+        <span aria-hidden="true" className={cn('lx-tree-turn', CHEVRON_TURN, open && 'rotate-90')}>
           <Icon name="chevron-right" size={14} />
         </span>
       ) : null}

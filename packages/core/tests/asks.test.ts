@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import { askId } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { LINK, LINK_DONE, PERMISSION, pageResult, S, update } from './support/fixtures.ts'
+import { IDLE, LINK, LINK_DONE, PERMISSION, pageResult, S, update } from './support/fixtures.ts'
 
 function opened(shown: boolean): Driver {
   const driver = new Driver().ready()
@@ -187,6 +187,36 @@ describe('questions not served, and questions a turn leaves', () => {
     })
     expect(driver.view.open[SID]?.asks).toEqual([])
     expect(driver.state.asks).toEqual({})
+    expect(driver.sent().at(-1)).toMatchObject({
+      id: 41,
+      result: { outcome: { outcome: 'cancelled' } },
+    })
+  })
+
+  test('one the daemon still holds as the turn ends waits on, and the chat is idle after it', () => {
+    const driver = opened(true)
+    driver.line(PERMISSION)
+    driver.line(IDLE())
+    expect(driver.view.open[SID]?.asks).toHaveLength(1)
+    driver.line({ jsonrpc: '2.0', method: '$/cancel_request', params: { requestId: 41 } })
+    expect(driver.view.open[SID]).toMatchObject({ asks: [], turn: { state: 'idle' } })
+  })
+
+  test('one about a call of a subagent marked in the chat starts no turn of the chat', () => {
+    const driver = opened(true)
+    const by = { 'ai.localix/subagent': { parent: 'task-1' } }
+    const step = { sessionUpdate: 'tool_call_update', toolCallId: 'call-1', title: 'Run ls' }
+    driver.line(update({ ...step, _meta: by }))
+    driver.line(IDLE())
+    driver.line(PERMISSION)
+    expect(driver.view.open[SID]?.turn.state).toBe('waiting')
+    driver.intent({
+      type: 'answer',
+      session: SID,
+      ask: must(askId('41')),
+      answer: { kind: 'option', option: 'allow' },
+    })
+    expect(driver.view.open[SID]?.turn).toMatchObject({ state: 'idle', stopReason: 'end_turn' })
   })
 })
 

@@ -27,6 +27,10 @@ export function blankTerminal(terminal: string): TerminalBody {
   return { kind: 'terminal', terminal, command: null, cwd: null, output: '', exit: null }
 }
 
+/** The body of terminal `id` among a call's. */
+export const terminalIn = (body: readonly ToolBody[], id: string): TerminalBody | undefined =>
+  body.find((entry): entry is TerminalBody => 'terminal' in entry && entry.terminal === id)
+
 /** The patch file that is the change at `path`: the same path, or one it ends with. */
 function patchFor(files: readonly PatchFile[], path: string, deleted: boolean): PatchFile | null {
   const same = (candidate: string | null) =>

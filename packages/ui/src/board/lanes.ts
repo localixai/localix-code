@@ -1,17 +1,11 @@
 /**
  * The project's board as localixd keeps it (`_ai.localix/work/*`, TERM-118 E6.6), pure: the six
  * columns in order, each column's cards by the place localixd gives them, a column a later daemon
- * added shown apart after them (never its cards in another), what a card dropped somewhere asks of
- * localixd, the Doing limit, and what a card run in a chat sends first. Archived tasks stay off the
+ * added shown apart after them (never its cards in another), whether a card dropped somewhere moves,
+ * the Doing limit, and what a card run in a chat sends first. Archived tasks stay off the
  * board. Nothing here keeps a copy.
  */
-import type {
-  DraftPart,
-  TaskColumn,
-  TaskIntent,
-  TaskView,
-  TasksView,
-} from '@localix-code/contracts'
+import type { DraftPart, TaskColumn, TaskView, TasksView } from '@localix-code/contracts'
 import { columnPlace, OPERATION_ID, TASK_COLUMNS } from '@localix-code/contracts'
 
 /** What an empty column says: what waits there, one quiet line. */
@@ -103,22 +97,19 @@ export function operationOf(now: number = Date.now()): string {
 }
 
 /**
- * What a card dropped in `column`, before the card `before` (null: at its end), asks of
- * localixd; null when it would stay where it is.
+ * Whether a card dropped in `column`, before the card `before` (null: at its end), moves: not
+ * when it would stay where it is.
  */
-export function movedTo(
+export function moves(
   task: TaskView,
   to: { readonly column: TaskColumn; readonly before: string | null },
   among: readonly TaskView[],
-  operation: string,
-): TaskIntent | null {
-  if (to.before === task.id) return null
-  if (task.column === to.column) {
-    const rest = among.filter((one) => one.id !== task.id)
-    const next = rest[among.findIndex((one) => one.id === task.id)]?.id ?? null
-    if (next === to.before) return null
-  }
-  return { type: 'task.move', operation, task: task.id, column: to.column, before: to.before }
+): boolean {
+  if (to.before === task.id) return false
+  if (task.column !== to.column) return true
+  const rest = among.filter((one) => one.id !== task.id)
+  const next = rest[among.findIndex((one) => one.id === task.id)]?.id ?? null
+  return next !== to.before
 }
 
 /** A card's title as localixd takes it: one line, 1 to 200 characters; null when it says nothing. */

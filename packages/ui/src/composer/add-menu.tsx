@@ -1,6 +1,6 @@
 /**
- * The composer's "+": only what to add to the message (how the agent works is a control of its
- * own, `agent-options.tsx`). Add Context… is the host's own picker (files, symbols, problems)
+ * The composer's "+": only what to add to the message (how the agent works is in the model's chip,
+ * `model/model-chip.tsx`). Add Context… is the host's own picker (files, symbols, problems)
  * where the host has one, else an `@` at the caret with its list; Attach Files or Photos… where
  * the host attaches from disk; Use a Command writes `/` at the start and opens the commands.
  */

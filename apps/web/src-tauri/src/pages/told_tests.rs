@@ -6,7 +6,8 @@
 use serde_json::json;
 
 use super::{PickedOn, Told};
-use crate::pages::evidence::{Box, Evidence, Picked, Viewport};
+use crate::pages::evidence::{Evidence, Picked, Viewport};
+use crate::pages::geometry::Rect;
 use crate::pages::scripts::Found;
 use crate::pages::state::PageState;
 
@@ -64,7 +65,7 @@ fn a_pick_is_told_with_its_evidence_page_and_epoch() {
         selector: Some("#pay".to_owned()),
         text: "Pay".to_owned(),
         html: "<button id=\"pay\">Pay</button>".to_owned(),
-        bounds: Box {
+        bounds: Rect {
             x: 1.0,
             y: 2.0,
             width: 3.0,

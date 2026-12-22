@@ -25,6 +25,20 @@ describe('createPatch', () => {
     expect(applyForward(before, parsePatch(patch)[0] ?? fail())).toBe(after)
   })
 
+  test('each hunk says where it starts in both texts, whatever came before it', () => {
+    const lines = Array.from({ length: 40 }, (_, at) => `line ${at + 1}`)
+    const after = lines.flatMap((line, at) =>
+      at === 4 ? [] : at === 19 ? [line, 'new', 'newer'] : at === 39 ? ['last'] : [line],
+    )
+    const made = createPatch('a.txt', lines.join('\n') + '\n', after.join('\n'))
+    expect(made.patch.match(/^@@ .*$/gm)).toEqual([
+      '@@ -2,7 +2,6 @@',
+      '@@ -18,6 +17,8 @@',
+      '@@ -37,4 +38,4 @@',
+    ])
+    expect([made.added, made.removed]).toEqual([3, 2])
+  })
+
   test('a change between long runs in common is that change alone', () => {
     const common = Array.from({ length: 2000 }, (_, at) => `same ${at}`).join('\n')
     const made = createPatch('a.txt', `${common}\nold\n${common}\n`, `${common}\nnew\n${common}\n`)

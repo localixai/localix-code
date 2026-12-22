@@ -1,20 +1,23 @@
 //! A page's delegate, an object of the app's own class: it decides each navigation the page asks
 //! for by the listener's word (a new window never opens: the listener is told its address), refuses
-//! a file, puts what the page asks the person (`asks.rs`), and tells the listener what the page did: a load started, changed (WebKit's own
-//! observed values: its address, title, loading, Back and Forward), failed, or a post of
-//! Localix's own scripts, which reach it only from Localix's content world (`pages.rs`). Each
-//! document committed is told again to keep the person's selection (`selection.rs`).
+//! a file, puts what the page asks the person (`asks.rs`), and tells the listener what the page
+//! did: a load started, changed (WebKit's own observed values: its address, title, loading, Back
+//! and Forward), failed, its process ended, or a post of Localix's own scripts, which reach it only
+//! from Localix's content world (`pages.rs`). Each
+//! document committed is told again to keep the person's selection (`selection.rs`), and what the
+//! page asks its server for is told as WebKit says it (`requests.rs`).
 
 use std::cell::RefCell;
 use std::ffi::c_void;
 
 use block2::DynBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol};
+use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{
-    NSArray, NSDictionary, NSError, NSString, NSURL, NSURLAuthenticationChallenge, NSURLCredential,
-    NSURLSessionAuthChallengeDisposition, ns_string,
+    NSArray, NSDictionary, NSError, NSKeyValueObservingOptions,
+    NSObjectNSKeyValueObserverRegistration, NSString, NSURL, NSURLAuthenticationChallenge,
+    NSURLCredential, NSURLSessionAuthChallengeDisposition, ns_string,
 };
 use objc2_web_kit::{
     WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
@@ -23,7 +26,7 @@ use objc2_web_kit::{
     WKWebViewConfiguration, WKWindowFeatures,
 };
 
-use super::{Facts, Failure, Heard, Listener, asks};
+use super::{Facts, Failure, Heard, Listener, OBSERVED, asks, requests};
 
 /// The delegate's own state: who hears the page.
 pub(super) struct Ivars {
@@ -121,7 +124,7 @@ define_class!(
                 listener.heard(Heard::Download { url, name });
                 return decide.call((WKNavigationActionPolicy::Cancel,));
             }
-            let policy = if listener.may_load(&address(action), false) {
+            let policy = if listener.may_load(&address(action)) {
                 WKNavigationActionPolicy::Allow
             } else {
                 WKNavigationActionPolicy::Cancel
@@ -157,29 +160,20 @@ define_class!(
 
         #[unsafe(method(webView:didStartProvisionalNavigation:))]
         fn started(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
-            if self.behind(web) {
-                return;
-            }
-            self.ivars().listener.heard(Heard::Started);
-            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+            self.did(web, Some(Heard::Started));
         }
 
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
-            if self.behind(web) {
-                return;
+            if !self.behind(web) {
+                super::selection::keep(web);
             }
-            super::selection::keep(web);
-            self.ivars().listener.heard(Heard::Committed);
-            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+            self.did(web, Some(Heard::Committed));
         }
 
         #[unsafe(method(webView:didFinishNavigation:))]
         fn finished(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
-            if self.behind(web) {
-                return;
-            }
-            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+            self.did(web, None);
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
@@ -189,20 +183,12 @@ define_class!(
             _navigation: Option<&WKNavigation>,
             error: &NSError,
         ) {
-            if self.behind(web) {
-                return;
-            }
-            self.ivars().listener.heard(Heard::Failed(failure(error)));
-            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+            self.did(web, Some(Heard::Failed(failure(error))));
         }
 
         #[unsafe(method(webView:didFailNavigation:withError:))]
         fn failed(&self, web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
-            if self.behind(web) {
-                return;
-            }
-            self.ivars().listener.heard(Heard::Failed(failure(error)));
-            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+            self.did(web, Some(Heard::Failed(failure(error))));
         }
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
@@ -211,13 +197,7 @@ define_class!(
             if self.is_small(web) {
                 return self.close_small();
             }
-            let ended = Failure {
-                domain: "LocalixPages".to_owned(),
-                code: 1,
-                said: "The page stopped working".to_owned(),
-                url: None,
-            };
-            self.ivars().listener.heard(Heard::Failed(ended));
+            self.ivars().listener.heard(Heard::Ended);
             self.ivars().listener.heard(Heard::Changed(self.facts(web)));
         }
 
@@ -310,6 +290,31 @@ define_class!(
         }
     }
 
+    // The view's resource load delegate, whose methods WebKit looks up by name (`requests.rs`).
+    impl PageDelegate {
+        #[unsafe(method(webView:resourceLoad:didSendRequest:))]
+        fn asked(&self, web: &WKWebView, load: Option<&AnyObject>, request: Option<&AnyObject>) {
+            if !self.behind(web)
+                && let Some(heard) = requests::sent(load, request)
+            {
+                self.ivars().listener.heard(heard);
+            }
+        }
+
+        #[unsafe(method(webView:resourceLoad:didCompleteWithError:response:))]
+        fn answered(
+            &self,
+            _web: &WKWebView,
+            load: Option<&AnyObject>,
+            _error: Option<&AnyObject>,
+            _response: Option<&AnyObject>,
+        ) {
+            if let Some(heard) = requests::ended(load) {
+                self.ivars().listener.heard(heard);
+            }
+        }
+    }
+
     /// WebKit's observed values of the page's view changed (`pages.rs`, `OBSERVED`).
     impl PageDelegate {
         #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
@@ -320,10 +325,8 @@ define_class!(
             _change: Option<&NSDictionary<NSString, AnyObject>>,
             _context: *mut c_void,
         ) {
-            if let Some(web) = object.and_then(|object| object.downcast_ref::<WKWebView>())
-                && !self.behind(web)
-            {
-                self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+            if let Some(web) = object.and_then(|object| object.downcast_ref::<WKWebView>()) {
+                self.did(web, None);
             }
         }
     }
@@ -343,11 +346,57 @@ impl PageDelegate {
         let url = address(action);
         // SAFETY: property reads of the features WebKit hands the delegate, on the main thread.
         let sized = unsafe { features.width().is_some() || features.height().is_some() };
-        if sized && self.small().is_none() && (url.is_empty() || listener.may_load(&url, false)) {
+        if sized && self.small().is_none() && (url.is_empty() || listener.may_load(&url)) {
             return self.open_small(web, configuration);
         }
-        listener.may_load(&url, true);
+        listener.heard(Heard::Window { url });
         None
+    }
+
+    /// Tells what `web` did, when a word says it, and what it says now; nothing of the page under a
+    /// small window.
+    fn did(&self, web: &WKWebView, first: Option<Heard>) {
+        if self.behind(web) {
+            return;
+        }
+        let listener = &self.ivars().listener;
+        if let Some(first) = first {
+            listener.heard(first);
+        }
+        listener.heard(Heard::Changed(self.facts(web)));
+    }
+
+    /// Hears `web`, a page's view or its small window's, until `leave`.
+    pub(super) fn follow(&self, web: &WKWebView) {
+        // SAFETY: WebKit's documented set-up of a live view, on the main thread; what is observed
+        // is let go in `leave`, which each view is given before it goes.
+        unsafe {
+            web.setNavigationDelegate(Some(ProtocolObject::from_ref(self)));
+            web.setUIDelegate(Some(ProtocolObject::from_ref(self)));
+            for path in OBSERVED {
+                web.addObserver_forKeyPath_options_context(
+                    self,
+                    &NSString::from_str(path),
+                    NSKeyValueObservingOptions::New,
+                    std::ptr::null_mut::<c_void>(),
+                );
+            }
+        }
+        requests::tell(web, Some(self));
+    }
+
+    /// Hears `web` no more, and stops its load: it is about to go.
+    pub(super) fn leave(&self, web: &WKWebView) {
+        // SAFETY: what `follow` set and observed is taken back, on the main thread.
+        unsafe {
+            for path in OBSERVED {
+                web.removeObserver_forKeyPath(self, &NSString::from_str(path));
+            }
+            web.stopLoading();
+            web.setNavigationDelegate(None);
+            web.setUIDelegate(None);
+        }
+        requests::tell(web, None);
     }
 
     pub(super) fn new(main: MainThreadMarker, listener: Box<dyn Listener>) -> Retained<Self> {

@@ -1,9 +1,10 @@
 /**
  * The composer's foot, the same for a session and a new chat, in every host and width (TERM-150,
  * owner 2026-12-17): "+" for what to add (`add-menu.tsx`), the new chat's folder (when there are
- * several), the model (`model/model-chip.tsx`), one control for how the agent works (the mode,
- * the agent's settings and Remote Access in one menu, `agent-options.tsx`), then the usage ring
- * (this chat pointed at, every plan pressed) and the one round button that sends, queues or stops.
+ * several), one chip for the model, its effort and the mode (`model/model-chip.tsx`; its picker holds
+ * the agent's other settings and Remote Access too), or in its place, for an agent that reports no
+ * model, the control for what options it has (`agent-options.tsx`), then the usage ring (this chat
+ * pointed at, every plan pressed) and the one round button that sends, queues or stops.
  * A quiet placeholder stands in while a new chat's options load. Where the row runs out of room
  * the model's name is cut at its end; nothing else gives way.
  */
@@ -60,16 +61,13 @@ function useCompact(session: SessionView): (() => void) | null {
   const hasCompact = hasItems && session.commands.some((command) => command.name === 'compact')
   return useMemo(() => {
     if (!hasCompact) return null
-    return () => {
-      const key = newPromptKey()
-      if (key)
-        host.post({
-          type: 'prompt',
-          session: session.id,
-          key,
-          parts: [{ kind: 'text', text: '/compact' }],
-        })
-    }
+    return () =>
+      host.post({
+        type: 'prompt',
+        session: session.id,
+        key: newPromptKey(),
+        parts: [{ kind: 'text', text: '/compact' }],
+      })
   }, [hasCompact, host, session.id])
 }
 

@@ -3,6 +3,8 @@
  * =https`): https only, redirects followed only to https (a few at most), a size cap read as the
  * bytes arrive, a deadline, and the person's cancel.
  */
+import { describeError } from '@localix-code/runtime'
+
 import { parseVersion, RELEASES } from './release.ts'
 import { InstallError } from './run-install.ts'
 
@@ -57,9 +59,7 @@ export async function download(
       })
     } catch (error) {
       if (cancel.aborted) throw new InstallError('cancelled: nothing was installed')
-      throw new InstallError(
-        `could not download ${at}: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      throw new InstallError(`could not download ${at}: ${describeError(error)}`)
     }
     const location = response.headers.get('location')
     if (response.status >= 300 && response.status < 400 && location !== null) {

@@ -1,21 +1,20 @@
 /**
  * The person's answer given on a system notice, with the window out of sight (docs/ui.md "Menus,
  * suggestions and notices"): an agent's permission allowed or denied, its question answered
- * (`notice-question.ts`), or a message sent back to a chat that finished. An answer names the question by what it says, not by its number: numbers
- * start over with each connection, so a phone that slept and linked again would otherwise answer
- * another question. Allow is offered only where the notice shows the whole of what is allowed;
- * what is longer is read in the chat. The page may be linking again as the answer comes, so it
+ * (`notice-question.ts`), or a message sent back to a chat that finished. An answer names the
+ * question by what it says, not by its number: numbers start over with each connection, so a phone
+ * that slept and linked again would otherwise answer another question. Allow is offered only where
+ * the notice shows the whole of what is allowed, every argument of the call; what is longer, or
+ * came in part, is read in the chat. The page may be linking again as the answer comes, so it
  * waits, for a bounded time, for its chat; an answer whose question never came is told
  * (`unanswered`), and a message is kept in its chat's field: neither is lost in silence.
  */
 import type { Answer, Ask, SessionId, SessionView, ViewState } from '@localix-code/contracts'
-import { sessionId } from '@localix-code/contracts'
 
-import { askCopy, askTool, changedFiles } from '../lib/ask-words.ts'
-import { basename } from '../lib/paths.ts'
+import { askWords, fileWords } from '../lib/ask-words.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
-import { toolDetail } from '../lib/tool-face.ts'
 import type { PageStore } from '../page/store.ts'
+import { readChatKey } from './event-kinds.ts'
 import type { NoticePick } from './notice-question.ts'
 import { questionAnswer, questionOffer } from './notice-question.ts'
 import type { Later } from './when-linked.ts'
@@ -67,19 +66,19 @@ const formOf = (session: SessionView): FormAsk | null => {
 const optionOf = (ask: PermissionAsk, choice: Choice): string | null =>
   ask.options.find((option) => option.choice === choice)?.id ?? null
 
-/** The question's words, whole, and whether a notice shows all of them. */
+/** The question's words, whole, and whether a notice shows all of what they allow. */
 function wordsOf(session: SessionView, ask: PermissionAsk) {
-  const tool = askTool(session, ask.tool)
-  const files = changedFiles(tool)
-  const copy = askCopy(ask, tool, tool ? toolDetail(tool, session.cwd) : '', files.length)
-  const about = files.length > 0 ? files.map(basename).join(', ') : copy.body
-  const body = about === '' ? copy.title : `${copy.title}\n${about}`
+  const { title, body: said, files, complete } = askWords(session, ask)
+  const named = files.map((file) => fileWords(file, session.cwd))
+  const about = [said, named.join(', ')].filter((line) => line !== '').join('\n')
+  const body = about === '' ? title : `${title}\n${about}`
   const whole =
+    complete &&
     about !== '' &&
     files.length <= WHOLE_FILES &&
     body.length <= WHOLE_CHARS &&
     body.split('\n').length <= WHOLE_LINES
-  return { body, whole, id: `${ask.tool ?? ''}\n${files.join('\n')}\n${copy.title}\n${copy.body}` }
+  return { body, whole, id: `${ask.tool ?? ''}\n${named.join('\n')}\n${title}\n${said}` }
 }
 
 /** A question's words, its choices and whether it takes the person's own. */
@@ -107,12 +106,6 @@ export function askOffer(view: ViewState, id: SessionId): AskOffer | null {
     body: words.body,
     answers: allows ? ['allow', 'refuse'] : ['refuse'],
   }
-}
-
-/** The chat a notice's key is about (`chat:<id>:ask`, `chat:<id>:reply`); null for any other. */
-function chatOfNotice(key: string): SessionId | null {
-  const found = /^chat:(.+):(?:ask|reply)$/.exec(key)
-  return found?.[1] === undefined ? null : sessionId(found[1])
 }
 
 export interface AnswerOptions {
@@ -210,8 +203,8 @@ export function answerNotice(
   press: NoticePress,
   options: AnswerOptions = {},
 ): void {
-  const id = chatOfNotice(press.key)
-  if (id === null) return
+  const id = readChatKey(press.key)?.id
+  if (id === undefined) return
   // Words written back to a question answer it; to a finished chat they are the next message.
   if (press.answer === 'reply' && press.ask === null) return reply(store, id, press, options)
   const given =

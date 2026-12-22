@@ -9,7 +9,7 @@
 import type { Computer } from '@localix-code/contracts'
 
 import type { ComputerList, ComputerListDeps } from '../computer-list.ts'
-import { computerList, sessionAsk } from '../computer-list.ts'
+import { computerList } from '../computer-list.ts'
 import { relayEntry } from '../machine-list.ts'
 
 /** What the phone's account opened onto: its rows then, and its session to watch them. */
@@ -32,7 +32,7 @@ interface AppPage {
 export function phoneComputers(opened: Opened, page: AppPage): ComputerList {
   const list = computerList({
     first: opened.computers,
-    ask: sessionAsk(opened),
+    ask: opened.session.watch,
     shown: page.shown,
     // The phone joins no log: what it knows of a computer beyond its row is nothing.
     entries: (rows) => rows.map((row) => relayEntry(row, { joining: null, tooOld: false })),

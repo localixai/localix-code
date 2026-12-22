@@ -14,9 +14,9 @@ import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 
 import type { GateView, Opened } from '../src/host/account-gate.ts'
-import { WEB_ACCOUNT } from '../src/host/account-place.ts'
+import { ACCOUNT } from '../src/host/account-place.ts'
 import type { ComputerList } from '../src/host/computer-list.ts'
-import { computerList, sessionAsk } from '../src/host/computer-list.ts'
+import { computerList } from '../src/host/computer-list.ts'
 import { computerReach } from '../src/host/computer-reach.ts'
 import {
   followDoubt,
@@ -60,7 +60,7 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
   const facts = () => ({ joining: JOINING[account.gate.view().at], tooOld: false })
   const list = computerList({
     first: opened.computers,
-    ask: sessionAsk(opened),
+    ask: opened.session.watch,
     shown: () => pageShown(window),
     entries: (rows) => accountList(rows, here, 'This Computer', facts),
   })
@@ -73,25 +73,16 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     void list.refresh()
     void opened.session.refresh().catch(() => undefined)
   }
-  const shown = () => {
-    if (pageShown(window)) resetRefresh()
-  }
   const focused = () => {
     void list.refresh()
     void opened.session.refresh().catch(() => undefined)
   }
-  const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) resetRefresh()
-  }
   const unfollowHidden = followHidden(window, list.stop)
   // Mobile and minimized desktop browsers may resume from sleep or switch networks without firing
   // `hidden` first, leaving an old long-poll socket hanging or a session keep deadline overdue:
-  // abort stale long-polls, extend the session deadline, and read fresh on wake.
-  window.addEventListener('online', resetRefresh)
-  window.addEventListener('focus', focused)
-  window.addEventListener('pageshow', onPageShow)
-  document.addEventListener('visibilitychange', shown)
-  document.addEventListener('resume', resetRefresh)
+  // abort stale long-polls, extend the session deadline, and read fresh on wake. Focused alone the
+  // page was not away: the list is read again and the held request goes on.
+  const unfollowWake = followWake(window, resetRefresh, focused)
   if (pageShown(window)) void list.refresh()
   let disposed = false
   const dispose = () => {
@@ -100,11 +91,7 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     list.stop()
     unsubGate()
     unfollowHidden()
-    window.removeEventListener('online', resetRefresh)
-    window.removeEventListener('focus', focused)
-    window.removeEventListener('pageshow', onPageShow)
-    document.removeEventListener('visibilitychange', shown)
-    document.removeEventListener('resume', resetRefresh)
+    unfollowWake()
   }
   return { list, dispose }
 }
@@ -185,7 +172,6 @@ async function openedWindow(
       local,
       ended: () => void list.refresh(),
     }),
-    left: () => location.reload(),
     machines: hub.machines,
     scope: session.scope,
     join: showJoin,
@@ -209,7 +195,7 @@ export function browserWindow(platform: Platform): Promise<ReactNode> {
     if (opened !== null) machines.tokenRefreshed(opened.session.scope)
   }
   // Made first: it reads an answer from the issuer in the address, then puts the address back.
-  const account = webAccount(WEB_ACCOUNT, refreshed, deviceName())
+  const account = webAccount(ACCOUNT, refreshed, deviceName())
   let activeScope: Opened['session']['scope'] | null = null
   let stopOpened: (() => void) | null = null
   const dropOpened = () => {

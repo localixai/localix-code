@@ -19,6 +19,7 @@ import { NOTICE_AFTER_MS, settingsOf, UNTOLD } from '@localix-code/contracts'
 import { changeEntry } from './terminal-entries.ts'
 import { showing } from './terminal-panes.ts'
 import type { Tx } from './tx.ts'
+import { nextSeq } from './tx.ts'
 
 /** The most characters of a note kept: the words are a program's. */
 const NOTE_MOST = 200
@@ -26,13 +27,6 @@ const NOTE_MOST = 200
 /** Whether the person sees terminal `id` now: shown here, in the window they are at. */
 function inSight(tx: Tx, id: string): boolean {
   return tx.state.looking && showing(tx, id).length > 0
-}
-
-/** The next number of the core's one count. */
-function counted(tx: Tx): number {
-  const n = tx.state.seq
-  tx.state = { ...tx.state, seq: n + 1 }
-  return n
 }
 
 function toldOf(tx: Tx, id: string): TerminalTold | null {
@@ -50,14 +44,14 @@ export function onTerminalStep(tx: Tx, params: TerminalsStepNotification): void 
   if (params.step !== 'commandEnded' || params.ranMs === undefined) return
   const after = NOTICE_AFTER_MS[settingsOf(tx.state.prefs).commandNotice]
   if (after === null || params.ranMs < after || inSight(tx, params.terminalId)) return
-  const command = { n: counted(tx), exit: params.exit ?? null, ranMs: params.ranMs }
+  const command = { n: nextSeq(tx), exit: params.exit ?? null, ranMs: params.ranMs }
   tell(tx, params.terminalId, (told) => ({ ...told, command }))
 }
 
 export function onTerminalBell(tx: Tx, params: TerminalsBellNotification): void {
   if (inSight(tx, params.terminalId)) return
   tell(tx, params.terminalId, (told) =>
-    told.bell === null ? { ...told, bell: counted(tx) } : null,
+    told.bell === null ? { ...told, bell: nextSeq(tx) } : null,
   )
 }
 
@@ -66,7 +60,7 @@ export function onTerminalNotice(tx: Tx, params: TerminalsNoticeNotification): v
   const body = plain(params.body)
   const words = title === '' ? body : body === '' ? title : `${title}: ${body}`
   if (words === '') return
-  const note = { n: counted(tx), words: cut(words) }
+  const note = { n: nextSeq(tx), words: cut(words) }
   tell(tx, params.terminalId, (told) => ({ ...told, note }))
 }
 

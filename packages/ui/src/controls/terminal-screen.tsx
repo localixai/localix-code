@@ -23,7 +23,7 @@ import {
   selectedTerminalText,
 } from '../terminals/terminal-copy.ts'
 import type { TerminalLinksConfig } from '../terminals/terminal-interact.ts'
-import { useScreenLinks } from '../terminals/terminal-interact.ts'
+import { pasteFromClipboard, useScreenLinks } from '../terminals/terminal-interact.ts'
 import type { TerminalLink } from '../terminals/terminal-links.ts'
 import { linkTitle } from '../terminals/terminal-links.ts'
 import { charCount, charsOf, handleClipboardShortcut, keyOf } from './terminal-keys.ts'
@@ -189,15 +189,6 @@ function LinkMarks({ link }: { readonly link: TerminalLink | null }) {
 
 const cursorAt = (cursor: TerminalCursor | null, y: number): number | null =>
   cursor?.y === y ? cursor.x : null
-
-/** Reads clipboard text and sends it as one terminal paste event. */
-function pasteFromClipboard(type: (keys: readonly TerminalKey[]) => void): void {
-  if (!navigator.clipboard?.readText) return
-  void navigator.clipboard
-    .readText()
-    .then((text) => (text === '' ? undefined : type([{ type: 'paste', text }])))
-    .catch(() => undefined)
-}
 
 export function TerminalScreen({
   screen,

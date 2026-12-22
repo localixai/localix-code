@@ -20,7 +20,8 @@ import { RemoveServer, RenameServer } from './server-asks.tsx'
 import { ServerKeysPage } from './server-keys.tsx'
 import type { AgentNames } from './server-versions.tsx'
 import { ServerVersions } from './server-versions.tsx'
-import { BUSY, POWER_SHOWN, STEPS_SHOWN, statusOf } from './server-words.ts'
+import { showToast } from '../toast/store.ts'
+import { BUSY, POWER_SHOWN, STEPS_SHOWN, statusOf, whyOf } from './server-words.ts'
 
 type Power = (servers: PhoneServers, id: string) => Promise<void>
 const START: Power = (servers, id) => servers.start(id)
@@ -41,20 +42,14 @@ const POWER: {
 /** Runs an act; what failed shows in the server's own state, which the shell tells. */
 const act = (job: Promise<void>) => void job.catch(() => undefined)
 
+/** Gives server `id` its new name; one refused is said, as nothing of the server's state tells it. */
+const rename = (servers: PhoneServers, id: string, name: string) =>
+  void servers.rename(id, name).catch((error: unknown) => showToast(whyOf(error), 'error'))
+
 /** The server by its id, as the shell tells it now; null once it is gone. */
 export function useServer(servers: PhoneServers, id: string | null): PhoneServer | null {
   const { servers: all } = useSyncExternalStore(servers.subscribe, servers.snapshot)
   return all.find((each) => each.id === id) ?? null
-}
-
-/** Whether localixd's own words say the server's state: only while it runs. */
-const RUNS: { readonly [P in PhonePhase]: boolean } = {
-  stopped: false,
-  installing: false,
-  starting: false,
-  running: true,
-  stopping: false,
-  failed: false,
 }
 
 /**
@@ -66,7 +61,7 @@ const RUNS: { readonly [P in PhonePhase]: boolean } = {
  */
 export function ServerState(props: { readonly server: PhoneServer; readonly running: StatusLine }) {
   const { server } = props
-  if (RUNS[server.phase]) return <>{props.running(statusOf(server))}</>
+  if (server.phase === 'running') return <>{props.running(statusOf(server))}</>
   return (
     <div className="lx-dstatus">
       <span className="lx-dstatus-text">
@@ -156,7 +151,7 @@ export function ServerActs(props: {
       <RenameServer
         open={asked === 'rename'}
         name={server.name}
-        save={(name) => act(servers.rename(server.id, name))}
+        save={(name) => rename(servers, server.id, name)}
         close={() => ask(null)}
       />
       <RemoveServer

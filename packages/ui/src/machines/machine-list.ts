@@ -4,7 +4,7 @@
  * link came); the machine in use says the rest itself (`ViewState.system`, `machine`, `devices`).
  * A host lists them in its own order, this computer (or this phone's own server) first.
  */
-import type { Admission, ComputerPlatform, ComputerState } from '@localix-code/contracts'
+import type { Admission, ComputerState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { ago } from '../home/app-updates.ts'
@@ -53,8 +53,6 @@ export interface MachineEntry {
   readonly state?: ComputerState
   /** How it lets the account's devices in, where the list says. */
   readonly admission?: Admission
-  /** What it runs on, where it said. */
-  readonly platform?: ComputerPlatform
 }
 
 /** localixd's own line on a machine's page, under `word` where its host knows the machine's
@@ -86,15 +84,9 @@ export interface MachinesSlot {
   /** Reads the account's machines again (a computer just joined the account); resolves once the
    *  list is read. None where the host's list follows itself or cannot be read again. */
   readonly refresh?: () => Promise<void>
-  /** Forgets a machine on this device (a pairing undone); none where the host keeps no such
-   *  record of it. Resolves once it is forgotten. */
-  readonly forget?: (id: string) => Promise<void>
-  /** The way to a machine's own sheet (a phone's server: stop, remove, its keys), or null for a
-   *  machine that has none. */
-  readonly manage?: (id: string) => (() => void) | null
   /** What the host itself does to a machine it runs (a phone's own server), as the parts of that
    *  machine's page: `top` under its state (start or stop), `end` after its pages (rename,
-   *  repair, remove last). Null for a machine the host runs none of. Takes `manage`'s place. */
+   *  repair, remove last). Null for a machine the host runs none of. */
   readonly own?: (id: string) => OwnParts | null
   /** What this device is called on the devices list ("This browser", "This Mac"). */
   readonly self?: string

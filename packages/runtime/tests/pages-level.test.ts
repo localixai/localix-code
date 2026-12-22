@@ -12,13 +12,13 @@ import { standIn } from '../src/daemon-files.ts'
 import { mentionLevel } from '../src/mentions/daemon-level.ts'
 import { parseScope } from '../src/mentions/scope.ts'
 
-const request = standIn((method) =>
-  Promise.resolve(
-    method === '_ai.localix/files/list'
-      ? { entries: [{ name: 'src', kind: 'dir' }], truncated: false }
-      : {},
-  ),
-)
+const ANSWERS: Readonly<Record<string, unknown>> = {
+  '_ai.localix/files/list': { entries: [{ name: 'src', kind: 'dir' }], truncated: false },
+  '_ai.localix/files/search': { matches: [], truncated: false },
+  '_ai.localix/work/list': { work: [] },
+}
+
+const request = standIn((method) => Promise.resolve(ANSWERS[method]))
 
 const page = (id: string, url: string, label: string): PageRef => ({
   kind: 'page',

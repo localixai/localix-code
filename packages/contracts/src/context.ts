@@ -34,19 +34,6 @@ export type ContextKind = (typeof CONTEXT_KINDS)[number]
 export const CHANGE_SCOPES = ['working', 'staged'] as const
 export type ChangeScope = (typeof CHANGE_SCOPES)[number]
 
-/**
- * What a chip points at. Paths are absolute. `selection` is read from the open document at send
- * (it may be unsaved); `problems` with a null path are the whole workspace's; `terminal` is the
- * named terminal's last command and its output; `changes` is one repository's diff; `commit` one
- * commit's message and patch; `branch` what the current branch changed since it left `base`;
- * `session` another chat's transcript; `issue` and `pull` a GitHub issue or pull request of
- * `repo` (`owner/name`), read with the editor's GitHub sign-in; `page` a web page, a page of the
- * window or a tab of the browser the chat sits beside, told as its handle (address, title, whether
- * it is still open and what an agent may do with it), its text read only on an agent's ask;
- * `element` the person's note on one element of a page, its evidence taken as it was picked;
- * `card` a card of the chat's project's board by its id, read at send (its column, note and
- * history). `label` is what the chip says.
- */
 /** A live page a ref points at: a page document of the window by its id, or a Chrome tab. */
 export type PageTarget =
   | { readonly kind: 'internal'; readonly id: string }
@@ -90,6 +77,19 @@ export interface ElementEvidence {
   readonly viewport: { readonly width: number; readonly height: number }
 }
 
+/**
+ * What a chip points at. Paths are absolute. `selection` is read from the open document at send
+ * (it may be unsaved); `problems` with a null path are the whole workspace's; `terminal` is the
+ * named terminal's last command and its output; `changes` is one repository's diff; `commit` one
+ * commit's message and patch; `branch` what the current branch changed since it left `base`;
+ * `session` another chat's transcript; `issue` and `pull` a GitHub issue or pull request of
+ * `repo` (`owner/name`), read with the editor's GitHub sign-in; `page` a web page, a page of the
+ * window or a tab of the browser the chat sits beside, told as its handle (address, title, whether
+ * it is still open and what an agent may do with it), its text read only on an agent's ask;
+ * `element` the person's note on one element of a page, its evidence taken as it was picked;
+ * `card` a card of the chat's project's board by its id, read at send (its column, note and
+ * history). `label` is what the chip says.
+ */
 export type ContextRef =
   | { readonly kind: 'file'; readonly path: string; readonly lines: Lines | null }
   | { readonly kind: 'folder'; readonly path: string }
@@ -158,7 +158,6 @@ export const SYMBOL_KINDS = [
 ] as const
 export type SymbolKind = (typeof SYMBOL_KINDS)[number]
 
-export const DRAFT_KINDS = ['text', 'ref', 'image'] as const
 /** One part of what the page sends: typed text, a chip, or a pasted or picked image. */
 export type DraftPart =
   | { readonly kind: 'text'; readonly text: string }

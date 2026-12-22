@@ -7,19 +7,15 @@
  * person's; the board shows what localixd kept, never a copy, and a change refused is said in one
  * quiet line.
  */
-import type { TaskColumn, TaskView } from '@localix-code/contracts'
+import type { TaskView } from '@localix-code/contracts'
 import { useEffect, useRef, useState } from 'react'
 
 import type { PageStore } from '../page/store.ts'
-import { usePageSnapshot } from '../workspace/snapshot.ts'
+import { usePageSelector } from '../workspace/snapshot.ts'
 import { boardActs } from './board-acts.ts'
 import { BoardLane } from './board-lane.tsx'
 import { CardDetail, useOpened } from './card-detail.tsx'
 import { cardsOf, columnsOf, foldedAtFirst, limitOf, readOf, titleOf } from './lanes.ts'
-
-/** The workspace's folder, as localixd knows it: its first. */
-const folderOf = (store: PageStore): string | null =>
-  store.snapshot().view.workspace.folders[0]?.path ?? null
 
 /** Follows the folder's active tasks while the board shows them. */
 function useFollowed(store: PageStore, folder: string | null, ready: boolean): void {
@@ -95,11 +91,16 @@ function problemOf(read: ReturnType<typeof readOf>, problem: string | null): str
 
 export function BoardDoc(props: { readonly store: PageStore }) {
   const { store } = props
-  const { view } = usePageSnapshot(store)
-  const folder = folderOf(store)
-  useFollowed(store, folder, view.connection.phase === 'ready')
+  // The folder is the workspace's as localixd knows it, its first; a word streamed to a chat
+  // changes none of these.
+  const { tasks, folder, ready } = usePageSelector(store, ({ view }) => ({
+    tasks: view.tasks,
+    folder: view.workspace.folders[0]?.path ?? null,
+    ready: view.connection.phase === 'ready',
+  }))
+  useFollowed(store, folder, ready)
   const [folds, setFolds] = useState<Readonly<Record<string, boolean>>>({})
-  const cards = folder === null ? [] : cardsOf(view.tasks, folder)
+  const cards = folder === null ? [] : cardsOf(tasks, folder)
   const opened = useOpened(Object.fromEntries(cards.map((task) => [task.id, task])))
   if (folder === null) {
     return (
@@ -108,18 +109,13 @@ export function BoardDoc(props: { readonly store: PageStore }) {
       </div>
     )
   }
-  const now = Date.now()
-  const base = boardActs(store, folder)
   // A card moved into a folded column opens it, so the card stays in sight.
-  const acts = {
-    ...base,
-    move: (task: Parameters<typeof base.move>[0], column: TaskColumn, before?: string | null) => {
-      setFolds((was) => ({ ...was, [column]: false }))
-      return base.move(task, column, before)
-    },
-  }
-  const read = readOf(view.tasks, folder)
-  const problem = problemOf(read, view.tasks.status.problem)
+  const acts = boardActs(store, folder, (column) =>
+    setFolds((was) => ({ ...was, [column]: false })),
+  )
+  const read = readOf(tasks, folder)
+  const problem = problemOf(read, tasks.status.problem)
+  const limit = limitOf(tasks, folder)
   const open = { open: opened.open }
   return (
     <div
@@ -139,14 +135,13 @@ export function BoardDoc(props: { readonly store: PageStore }) {
         </p>
       )}
       <div className="lx-board-lanes">
-        {columnsOf(view.tasks, folder).map(({ column, cards: inColumn }) => (
+        {columnsOf(tasks, folder).map(({ column, cards: inColumn }) => (
           <BoardLane
             key={column}
             column={column}
             cards={inColumn}
-            byId={view.tasks.byId}
-            now={now}
-            limit={limitOf(view.tasks, folder)}
+            byId={tasks.byId}
+            limit={limit}
             folded={folds[column] ?? foldedAtFirst(column, inColumn.length)}
             fold={(folded) => setFolds((was) => ({ ...was, [column]: folded }))}
             acts={acts}
@@ -160,8 +155,7 @@ export function BoardDoc(props: { readonly store: PageStore }) {
         <CardDetail
           key={opened.task.id}
           task={opened.task}
-          status={view.tasks.status}
-          now={now}
+          status={tasks.status}
           acts={acts}
           mode={opened.mode}
           setMode={opened.setMode}

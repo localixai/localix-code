@@ -21,6 +21,7 @@ import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { inFolders } from '../lib/paths.ts'
+import { sessionTitle } from '../lib/session-facts.ts'
 import { useEdges } from '../lib/use-edges.ts'
 import { useCrumbRows } from './crumbs-face.ts'
 import { chatOf } from './route.ts'
@@ -31,6 +32,7 @@ import { usePlaces } from '../slots.tsx'
 import type { ProjectMenu } from './place-entries.tsx'
 import {
   baseName,
+  distinctDetail,
   machineEntries,
   pickMachine,
   pickProject,
@@ -53,35 +55,6 @@ function Slash() {
       /
     </span>
   )
-}
-
-/** A computer's detail only when it adds information beyond the computer's own name. */
-function distinctDetail(name: string, detail: string): string | undefined {
-  const trimmed = detail.trim()
-  if (trimmed === '' || trimmed.toLowerCase() === name.trim().toLowerCase()) return undefined
-  return trimmed
-}
-
-/** Computer menu entries with redundant details suppressed and consistent leading icons. */
-function serverMenuEntries(props: CrumbsProps, machines: (() => void) | undefined): ListEntry[] {
-  const byId = new Map(props.servers.map((each) => [each.id, each]))
-  return machineEntries(props, machines).map((entry, index) => {
-    const server = byId.get(entry.id)
-    if (server === undefined) {
-      return props.servers.length > 0 && index === props.servers.length
-        ? { ...entry, divided: true }
-        : entry
-    }
-    const detail = distinctDetail(server.name, server.detail)
-    return {
-      id: entry.id,
-      label: entry.label,
-      lead: entry.lead ?? <Icon name="computer" />,
-      ...(entry.checked === undefined ? {} : { checked: entry.checked }),
-      ...(entry.group === undefined ? {} : { group: entry.group }),
-      ...(detail === undefined ? {} : { detail }),
-    }
-  })
 }
 
 /** One step: its name and a chevron, a menu of the step's siblings. */
@@ -139,7 +112,7 @@ function ServerStep(props: CrumbsProps & { readonly last: boolean }) {
       label={current?.name ?? 'No Computer'}
       menuLabel="Computers"
       title={title}
-      entries={serverMenuEntries(props, machines)}
+      entries={machineEntries(props, machines)}
       pick={(id) => pickMachine(props, machines, id)}
       last={props.last}
     />
@@ -188,7 +161,7 @@ function ChatStep(props: {
     { id: NEW_CHAT, label: NEW_WORK_SESSION, lead: <Icon name="plus" />, checked: chosen === null },
     ...mine.slice(0, CHATS).map((row) => ({
       id: row.id,
-      label: row.title.trim() || 'Untitled session',
+      label: sessionTitle(row),
       lead: sessionLead(row, harnesses),
       checked: row.id === chosen,
       group: 'Sessions',

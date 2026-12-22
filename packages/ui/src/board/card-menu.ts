@@ -8,7 +8,7 @@ import { TASK_COLUMN_TITLE, TASK_COLUMNS } from '@localix-code/contracts'
 
 import type { ListEntry } from '../controls/option-list.tsx'
 import type { BoardActs } from './board-acts.ts'
-import { closed, waiting } from './card-facts.ts'
+import { closed, runWords, waiting } from './card-facts.ts'
 
 /** What the board does for a card beyond localixd: open it, to send back or to delete. */
 export interface CardOpen {
@@ -24,7 +24,7 @@ export function menuOf(task: TaskView): readonly ListEntry[] {
     review && { id: 'accept', label: 'Accept' },
     review && { id: 'sendBack', label: 'Send Back…' },
     task.blocked !== null && { id: 'unblock', label: 'Unblock' },
-    waiting(task) && { id: 'run', label: task.chat === null ? 'Run in Chat' : 'Open Chat' },
+    waiting(task) && { id: 'run', label: runWords(task) },
   ]
   const moves: readonly ListEntry[] = TASK_COLUMNS.map((column) => ({
     id: `${MOVE}${column}`,

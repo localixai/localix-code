@@ -27,10 +27,6 @@ export interface Draft {
 export const EMPTY_DRAFT: Draft = { text: '', parts: [] }
 
 /**
- * The host's messages that are not state: they go to whoever listens. `editor` is the one that
- * lasts: a listener that joins later hears the current editor at once.
- */
-/**
  * A screen the host asked the page to show over its route (`show`), counted so the same screen
  * asked again is a new ask. It is kept with the route, so the two are drawn in one pass in the
  * order they came: a route told just before it does not shut it.
@@ -40,6 +36,10 @@ export interface AskedScreen {
   readonly n: number
 }
 
+/**
+ * The host's messages that are not state: they go to whoever listens. `editor` is the one that
+ * lasts: a listener that joins later hears the current editor at once.
+ */
 export type Signal = Exclude<HostMessage, { readonly type: 'ops' | 'route' }>
 
 /**

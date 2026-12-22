@@ -11,6 +11,7 @@ import { useMemo } from 'react'
 
 import { FileTree } from '../files/file-tree.tsx'
 import type { FolderState } from '../files/tree-rows.ts'
+import { keyIn } from '../lib/project-key.ts'
 import type { FolderWay } from './crumbs-props.ts'
 
 /** No Git marks in a folder picker. */
@@ -47,7 +48,7 @@ export function WhereTree(props: {
       {way.note ? <p className="lx-places-none">{way.note}</p> : null}
       <FileTree
         {...readers}
-        project={`where:${start}`}
+        memory={keyIn(list, start)}
         label="Folders"
         pick={NOTHING}
         pickFolder={props.choose}

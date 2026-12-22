@@ -151,16 +151,12 @@ export function ProductPicture({
   product,
   size,
   live = false,
-  className,
 }: {
   readonly product: Product
   readonly size: PictureSize
   readonly live?: boolean
-  readonly className?: string
 }) {
-  const classes = ['lx-pic', `lx-pic-${size}`, live ? 'lx-pic-live' : '', className ?? '']
-    .filter(Boolean)
-    .join(' ')
+  const classes = `lx-pic lx-pic-${size}${live ? ' lx-pic-live' : ''}`
   return (
     <svg className={classes} viewBox={BOXES[product]} aria-hidden="true" focusable="false">
       {PICTURES[product]}

@@ -9,7 +9,8 @@ import { describe, expect, test } from 'bun:test'
 import type { PromptPart } from '@localix-code/contracts'
 import * as fc from 'fast-check'
 
-import { baseName, blocksOf, mergeParts, partOf } from '../src/content.ts'
+import { blocksOf, mergeParts, partOf } from '../src/content.ts'
+import { baseName } from '../src/uris.ts'
 import { promptPart } from './support/parts.ts'
 
 /** A part as the wire carries it: a snippet's label is its file and lines, an image unnamed. */

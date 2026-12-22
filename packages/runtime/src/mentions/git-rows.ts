@@ -84,7 +84,7 @@ export function gitMenuRows(repo: MentionRepo): readonly Suggestion[] {
 }
 
 /** The row that leads to a repository's newest commits. */
-export function commitsRow(folder: string): Suggestion {
+function commitsRow(folder: string): Suggestion {
   return {
     ref: null,
     scope: encodeScope({ level: 'commits', folder }),

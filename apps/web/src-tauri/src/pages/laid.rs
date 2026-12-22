@@ -51,15 +51,10 @@ pub(crate) fn laid(screen: Screen, place: Rect, size: Option<(f64, f64)>) -> Lai
     let slot = slot_frame(host, place);
     let size = size.map(|(width, height)| (width * density, height * density));
     // `fitted` counts the view's place from the slot's bottom, as AppKit does: from its top here.
-    let (view, layout) = fitted(slot, size);
+    let (view, layout, scale) = fitted(slot, size);
     let view = Rect {
         y: slot.height - view.y - view.height,
         ..view
-    };
-    let scale = if layout.0 > 0.0 {
-        view.width / layout.0
-    } else {
-        1.0
     };
     Laid {
         slot,

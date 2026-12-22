@@ -33,7 +33,3 @@ export function current(parts: EditorParts, asked: readonly vscode.Uri[] = []): 
   const byName = new Map([...asked, ...editedIn(parts)].map((uri) => [String(uri), uri] as const))
   return caughtUp([...byName.values()].slice(0, MOST_FILES + asked.length))
 }
-
-/** Whether `doc` is the file at `uri`. */
-export const isAt = (doc: vscode.TextDocument, uri: vscode.Uri): boolean =>
-  String(doc.uri) === String(uri)

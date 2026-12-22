@@ -11,6 +11,7 @@ import { terminalNames } from '@localix-code/view'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { useSelected } from '../editor/selection.ts'
+import { nameOf } from '../lib/paths.ts'
 import type { PageStore } from '../page/store.ts'
 import { usePageSight } from '../web/page-sight.ts'
 import type { Doc } from './docs.ts'
@@ -23,7 +24,7 @@ export function activeEditor(
   selection: ActiveEditor['selection'],
 ): ActiveEditor {
   const whole = `${folder.replace(/\/+$/, '')}/${path}`
-  return { path: whole, label: path.split('/').at(-1) ?? path, language: '', selection }
+  return { path: whole, label: nameOf(path), language: '', selection }
 }
 
 /** The terminal `id` as the chat is told of it: by the name its tab shows. */

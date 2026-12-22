@@ -17,13 +17,13 @@ import type { FailureKind } from './failure.ts'
 import { RETRIES, closeKind, statusKind } from './failure.ts'
 
 /** Why a connection went down; `retryAfter` (s) when the relay asked for a wait. */
-export interface Failure {
+interface Failure {
   readonly kind: FailureKind
   readonly detail: string
   readonly retryAfter: number | null
 }
 
-export type ConnectionStage =
+type ConnectionStage =
   | 'idle'
   | 'checking_trust'
   | 'reaching_local'
@@ -340,10 +340,8 @@ export function stepConnection(
   return on(connection, event, now)
 }
 
-/** The one moment the shell's timer is armed for: the admission's while admitting, the local
- *  port's while reaching it, the answer's while handshaking. */
-/** The one moment the live attempt waits for, if any; an attempt that ended waits for none, so
- *  no timer outlives it. */
+/** The one moment the live attempt waits for, if any: the admission's while admitting, else the
+ *  local port's or the answer's. An attempt that ended waits for none, so no timer outlives it. */
 export const connectionDue = (connection: Connection): number | null => {
   if (!LIVE.has(connection.stage)) return null
   return ADMITTING.has(connection.stage) ? admissionDue(connection.admission) : connection.answerDue

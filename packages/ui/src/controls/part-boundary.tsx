@@ -11,7 +11,6 @@ import { Button } from './button.tsx'
 export interface PartBoundaryProps {
   readonly resetKey?: unknown
   readonly label?: string
-  readonly onError?: (error: unknown) => void
   readonly children: ReactNode
 }
 
@@ -24,10 +23,6 @@ export class PartBoundary extends Component<PartBoundaryProps, PartBoundaryState
 
   static getDerivedStateFromError(): PartBoundaryState {
     return { failed: true }
-  }
-
-  override componentDidCatch(error: unknown): void {
-    this.props.onError?.(error)
   }
 
   override componentDidUpdate(prevProps: PartBoundaryProps): void {

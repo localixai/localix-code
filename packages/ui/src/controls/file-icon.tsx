@@ -96,16 +96,13 @@ export interface FileIconProps {
   readonly size?: number
   /** A folder shown open. */
   readonly open?: boolean
-  /** Drawn when there is no theme or it has no icon for the path; vscode-icons' glyph if absent. */
-  readonly fallback?: ReactNode
 }
 
 export function FileIcon(props: FileIconProps) {
-  const { path, folder = false, open = false, size = 14, fallback } = props
+  const { path, folder = false, open = false, size = 14 } = props
   const index = useContext(ThemeContext)
   const icon = useMemo(() => (index ? iconFor(index, path, folder) : null), [index, path, folder])
   if (!icon) {
-    if (fallback !== undefined) return fallback
     const name = path.split('/').at(-1) ?? path
     return <FileGlyph name={name} folder={folder} open={open} size={size} />
   }

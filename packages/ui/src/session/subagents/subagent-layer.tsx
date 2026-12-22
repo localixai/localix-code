@@ -33,9 +33,9 @@ const theirs = (target: EventTarget | null): boolean =>
     /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
     target.closest('.lx-composer') !== null)
 
-/** Escape goes up, ← and → step through the session's subagents. */
 function noLayer(): void {}
 
+/** Escape goes up, ← and → step through the session's subagents. */
 function useLayerKeys(keys: Readonly<Record<string, (() => void) | null>>) {
   const latest = useRef(keys)
   latest.current = keys

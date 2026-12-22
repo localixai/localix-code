@@ -4,29 +4,27 @@
  * is under it: the screen stays as it was, out of reach until the dialog closes. Laid out as a
  * desktop dialog: a head (its glyph, the question, Close), a body between two hairlines (one
  * sentence of what happens, then what it asks), and its buttons at the right of its foot, Cancel
- * and the act, the act the one accent (red when it cannot be undone). Escape is Cancel, Return in its field the act; a host
- * with a layer stack (the phone's Back) is told it opened (`Slots.useLayer`). What the act needs
- * picked first (a folder to open) stands under the sentence as the dialog's `body`; one choice
- * beside the act (Do Not Ask Again) is its `option`, a row with a switch. A dialog that announces
- * or guides rather than asks (a computer to add, this browser to allow) tells it with a `picture`,
- * the product's own line pictures in motion (`ProductPicture` live): then it stands as a story,
- * the picture over its title and sentence, all centred, the buttons centred under them, and no
- * head row (Escape and its buttons close it).
+ * and the act, the act the one accent (red when it cannot be undone). Escape is Cancel, Return in
+ * its field the act; the layer and the veil it stands in are `dialog-shell.tsx`'s. What the act
+ * needs picked first (a folder to open) stands under the sentence as the dialog's `body`; one
+ * choice beside the act (Do Not Ask Again) is its `option`, a row with a switch. A dialog that
+ * announces or guides rather than asks (a computer to add, this browser to allow) tells it with a
+ * `picture`, the product's own line pictures in motion (`ProductPicture` live): then it stands as a
+ * story, the picture over its title and sentence, all centred, the buttons centred under them, and
+ * no head row (Escape and its buttons close it).
  */
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode, RefObject } from 'react'
-import { createPortal } from 'react-dom'
 
 import { Icon } from '../icons/icon.tsx'
 import { feelTouch } from '../lib/feel.ts'
 import type { IconName } from '../lib/icon-names.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
-import { MOTION } from '../motion/transitions.ts'
-import { useSlots } from '../slots.tsx'
 import { IconButton } from './button.tsx'
 import { CodeCells } from './code-cells.tsx'
-import { noLayer, useEscape, useFirstFocus } from './dialog-hooks.ts'
+import { useEscape, useFirstFocus } from './dialog-hooks.ts'
+import { cardMotion, DialogShell, DialogVeil } from './dialog-shell.tsx'
 import { SwitchMark } from './switch.tsx'
 
 /**
@@ -79,17 +77,10 @@ export interface DialogProps {
 }
 
 export function Dialog(props: DialogProps) {
-  const slots = useSlots()
-  const useLayer = slots.useLayer ?? noLayer
-  useLayer(props.open, props.onClose)
-  if (typeof document === 'undefined') return null
-  if (slots.frameDialog) {
-    if (!props.open) return null
-    return slots.frameDialog(<Card {...props} />, props.onClose)
-  }
-  return createPortal(
-    <AnimatePresence>{props.open ? <Card key="dialog" {...props} /> : null}</AnimatePresence>,
-    document.body,
+  return (
+    <DialogShell open={props.open} close={props.onClose}>
+      <Card key="dialog" {...props} />
+    </DialogShell>
   )
 }
 
@@ -245,14 +236,6 @@ function Acts(props: {
   )
 }
 
-function cardMotion(still: boolean, phone: boolean) {
-  return {
-    initial: still ? { opacity: 0 } : { opacity: 0, y: phone ? 16 : -4, scale: phone ? 1 : 0.98 },
-    animate: { opacity: 1, y: 0, scale: 1, transition: still ? MOTION.fade : MOTION.in },
-    exit: { opacity: 0, transition: MOTION.out },
-  }
-}
-
 function Card(props: DialogProps) {
   const { tone, field, body, option, busy, onYes } = props
   const [text, setText] = useState(field?.value ?? '')
@@ -263,8 +246,7 @@ function Card(props: DialogProps) {
   const id = useId()
   const titleId = `${id}-title`
   const detailId = `${id}-detail`
-  const phone = usePhoneWindow()
-  const motionProps = cardMotion(useReducedMotion() ?? false, phone)
+  const motionProps = cardMotion(useReducedMotion() ?? false, usePhoneWindow())
   useFirstFocus(form, tone === 'danger' ? cancel : act, input)
   useEscape(props.onClose)
   useEffect(() => {
@@ -287,14 +269,7 @@ function Card(props: DialogProps) {
   )
   const story = props.picture !== undefined
   return (
-    <motion.div
-      className="lx-dialog lx-ground"
-      data-phone={phone || undefined}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: MOTION.in }}
-      exit={{ opacity: 0, transition: MOTION.out }}
-      onPointerDown={(event) => event.stopPropagation()}
-    >
+    <DialogVeil>
       <motion.form
         ref={form}
         className="lx-dialog-card"
@@ -315,6 +290,6 @@ function Card(props: DialogProps) {
         )}
         <Acts dialog={props} off={off} cancel={cancel} act={act} />
       </motion.form>
-    </motion.div>
+    </DialogVeil>
   )
 }

@@ -1,10 +1,9 @@
 //! The keeper as the page reads and asks it: what it tells (`keeper_told`, and the `keeper`
 //! event each time that changes), an update (`keeper_update`), an install when there is no copy
-//! (`keeper_install`), a restart of the shared daemon (`keeper_restart`, the repair: `localixd
-//! stop`, so the next connection starts `serve` anew) and the copy shown in the Finder
-//! (`keeper_reveal`). All but the first run on a blocking thread, never the window's. As the app
-//! starts, `begin` looks for the copy on a thread of its own: it never installs and never starts
-//! anything, then checks for an update only where the copy used is the one the app keeps.
+//! (`keeper_install`) and the copy shown in the Finder (`keeper_reveal`). All but the first run on
+//! a blocking thread, never the window's. As the app starts, `begin` looks for the copy on a thread
+//! of its own: it never installs and never starts anything, then checks for an update only where
+//! the copy used is the one the app keeps.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -19,7 +18,7 @@ use super::run::within;
 use super::{Keeper, Origin, Told, Updated, warn};
 use crate::platform::macos::machine::login_path;
 
-/// How long `localixd stop` and the Finder's `open -R` may take.
+/// How long the Finder's `open -R` may take.
 const ASKED_MOST: Duration = Duration::from_secs(20);
 
 /// The copy used, as the page reads it.
@@ -172,19 +171,6 @@ fn used(keeper: &Keeper) -> Result<std::path::PathBuf, String> {
         .or_else(|| keeper.look(path().as_deref()));
     let used = used.ok_or("there is no localixd on this Mac yet")?;
     Ok(used.program)
-}
-
-/// The shared daemon of the copy used stopped (`localixd stop`), so the next connection starts
-/// `serve` anew; the connections open now end and the page links again.
-#[tauri::command]
-pub(crate) async fn keeper_restart(keeper: State<'_, Arc<Keeper>>) -> Result<(), String> {
-    let keeper = Arc::clone(&keeper);
-    blocking(move || {
-        let mut stop = Command::new(used(&keeper)?);
-        stop.arg("stop");
-        within(stop, ASKED_MOST, &|| {}).map_err(|why| format!("localixd did not stop: {why}"))
-    })
-    .await?
 }
 
 /// The copy used shown in the Finder.

@@ -10,14 +10,12 @@
  */
 import type { DevicePlatform } from '@localix-code/transport-relay'
 import type { AccountConfig } from './account-config.ts'
-import { accountComputers, forgetComputer, seenComputers } from './account-computers.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
 import { pageSessionDeps } from './page-session.ts'
 import type { TabStore } from './session.ts'
 import { carriesAnswer } from './sign-in.ts'
-import { ownDevice, renewSockets } from './relay-renew.ts'
-import { tokenWay } from './token-account.ts'
+import { RELAY_COMPUTERS, tokenWay } from './token-account.ts'
 
 /** The app's own scheme: where the issuer sends the person back, `ai.localix.code:/`. */
 export const APP_SCHEME = 'ai.localix.code:'
@@ -62,12 +60,7 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
     config: deps.config,
     // The app holds its own tokens: the session of `session.ts`, kept in the host's store.
     way: (hooks) =>
-      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, {
-        list: (relay, token) => accountComputers(relay, token),
-        watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
-        forget: (relay, token, device) => forgetComputer(relay, token, device),
-        renew: async (relay, token, scope) => renewSockets(relay, token, await ownDevice(scope)),
-      }),
+      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, RELAY_COMPUTERS),
     go: (address) =>
       void deps.browse(address).catch((error: unknown) => {
         deps.warn(`opening the sign-in: ${String(error)}`)

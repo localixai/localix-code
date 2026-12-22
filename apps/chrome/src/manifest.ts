@@ -17,7 +17,8 @@
  * (titles and addresses only, nothing read inside), and the group "Localix" that holds the tabs an
  * agent with no chat beside opens for itself; `contextMenus` the page's right-click items that ask
  * the chat about the page or its selection; `storage` the selection kept in the session's memory
- * until the panel opening for it reads it (`src/asks.ts`).
+ * until the panel opening for it reads it (`src/asks.ts`), and there too the numbers of the tabs
+ * the worker holds, so that its next run lets go of them (`src/hands/leftovers.ts`).
  * Hosts: every page, so a tab the chat sits beside can be read after it moved on from the page the
  * panel opened on, its picture taken (`captureVisibleTab` asks for every page), and a tab's address
  * and title seen as they change, with no `tabs` permission (Chrome tells them to an extension that

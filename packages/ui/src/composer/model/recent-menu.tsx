@@ -36,7 +36,13 @@ export function RecentMenu({ session, face, recents, close }: RecentMenuProps) {
   const prefix = useId()
   const panel = useRef<HTMLDivElement>(null)
   const models = recentEntries(face, recents)
-  const [active, setActive] = useState(0)
+  // The first that can run takes the keys, as every menu's first does.
+  const [active, setActive] = useState(() =>
+    Math.max(
+      0,
+      models.findIndex((entry) => entry.tab.available),
+    ),
+  )
   useEffect(() => panel.current?.focus({ preventScroll: true }), [])
   const entries: ListEntry[] = models.map((entry) => ({
     id: entry.value,
@@ -48,13 +54,15 @@ export function RecentMenu({ session, face, recents, close }: RecentMenuProps) {
   }))
   const pick = (index: number) => {
     const entry = models[index]
-    if (entry && entry.value !== face.entry?.value) {
+    if (!entry?.tab.available) return
+    if (entry.value !== face.entry?.value) {
       host.post({ type: 'option', session, option: face.option.id, value: entry.value })
     }
     close()
   }
   const onKeyDown = (event: KeyboardEvent) => {
-    if (listKey(event, { count: entries.length, active, setActive, pick, close })) {
+    const disabled = (index: number) => entries[index]?.disabled === true
+    if (listKey(event, { count: entries.length, active, setActive, pick, close, disabled })) {
       event.preventDefault()
     }
   }

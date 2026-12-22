@@ -1,12 +1,7 @@
 package ai.localix.code.phone
 
-import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
-import android.os.Build
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 
@@ -37,18 +32,13 @@ class LocalServers(private val activity: Activity) {
     return answer
   }
 
-  /** Keeps the foreground service on with `text`, or lets it go with none. */
-  fun keep(text: String?) {
-    KeepAliveService.hold(activity, KeepAliveService.SERVERS, text)
+  /** Keeps the foreground service on with the words `now`, or lets it go with none. */
+  fun keep(now: KeptWords?) {
+    KeepAliveService.hold(activity, KeepAliveService.SERVERS, now)
   }
 
   /** Asks for the notifications' permission once, where the phone asks for it (Android 13+). */
   fun askNotifications() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) !=
-      PackageManager.PERMISSION_GRANTED
-    ) {
-      ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
-    }
+    if (!mayNotify(activity)) askToNotify(activity, 7)
   }
 }

@@ -4,7 +4,8 @@
  * (⌘F), undo, and ⌘S to save. The text is the draft's: what is typed goes up through `type`, and
  * a text that changes from outside (a reload, the disk followed) is applied as the one stretch
  * that differs, so the cursor and the undo history stay. Lines asked from outside (`go-to.ts`)
- * are selected and scrolled to. Each file is its own editor: the caller keys it by path.
+ * are selected and scrolled to. Each file is its own editor, and so is a file of the same path in
+ * another project: the caller keys it by `id` (`lib/project-key.ts`).
  */
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -44,6 +45,9 @@ import { loadLanguage } from './languages.ts'
 import { searchPanel } from './search-panel.ts'
 
 export interface CodeEditorProps {
+  /** What tells the file from every other, another project's of the same path too: its editor's
+   *  state is kept under it. */
+  readonly id: string
   /** The file's path in the project: its name tells the language and whether lines wrap. */
   readonly path: string
   readonly text: string
@@ -71,7 +75,8 @@ interface KeptEditor {
   languageLoaded: boolean
 }
 
-/** Preserves CodeMirror EditorState (undo stack, selection, search, scroll) across tab switches. */
+/** Preserves CodeMirror EditorState (undo stack, selection, search, scroll) across tab switches,
+ *  by the editor's `id`. */
 const editorCache = new LruMap<string, KeptEditor>(8)
 
 /** What the editor of one file is made with: what a person expects of a code editor, the
@@ -79,12 +84,8 @@ const editorCache = new LruMap<string, KeptEditor>(8)
 function extensionsFor(
   name: string,
   unit: string,
-  slots: { readonly grammar: Compartment; readonly scheme: Compartment; readonly dark: boolean },
-  on: {
-    readonly save: () => void
-    readonly type: (text: string) => void
-    readonly select: (lines: Lines | null) => void
-  },
+  slots: { readonly grammar: Compartment; readonly scheme: Compartment },
+  on: EditorCallbacks,
 ): Extension[] {
   return [
     lineNumbers(),
@@ -108,7 +109,7 @@ function extensionsFor(
     EditorState.tabSize.of(unit === '\t' ? 4 : unit.length),
     EDITOR_THEME,
     EDITOR_PHRASES,
-    slots.scheme.of(EditorView.darkTheme.of(slots.dark)),
+    slots.scheme.of([]),
     EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
     Prec.highest(keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (on.save(), true) }])),
     keymap.of([
@@ -129,43 +130,31 @@ function extensionsFor(
 }
 
 function acquireEditorEntry(args: {
+  readonly id: string
   readonly path: string
   readonly name: string
   readonly first: string
-  readonly dark: boolean
   readonly latest: { readonly current: CodeEditorProps }
   readonly lastTyped: { current: string | null }
 }): KeptEditor {
-  const { path, name, first, dark, latest, lastTyped } = args
-  const onType = (next: string) => {
-    lastTyped.current = next
-    latest.current.type(next)
+  const { id, path, name, first, latest, lastTyped } = args
+  const callbacks: EditorCallbacks = {
+    save: () => latest.current.save(),
+    type: (next) => {
+      lastTyped.current = next
+      latest.current.type(next)
+    },
+    select: (lines) => selected(path, lines),
   }
-  const existing = editorCache.get(path)
+  const existing = editorCache.get(id)
   if (existing) {
-    existing.callbacks.save = () => latest.current.save()
-    existing.callbacks.type = onType
-    existing.callbacks.select = (lines) => selected(path, lines)
+    Object.assign(existing.callbacks, callbacks)
     return existing
   }
   const language = languageOf(name, first)
   const grammar = new Compartment()
   const scheme = new Compartment()
-  const callbacks: EditorCallbacks = {
-    save: () => latest.current.save(),
-    type: onType,
-    select: (lines) => selected(path, lines),
-  }
-  const extensions = extensionsFor(
-    name,
-    indentOf(first, language),
-    { grammar, scheme, dark },
-    {
-      save: () => callbacks.save(),
-      type: (next) => callbacks.type(next),
-      select: (lines) => callbacks.select(lines),
-    },
-  )
+  const extensions = extensionsFor(name, indentOf(first, language), { grammar, scheme }, callbacks)
   const made: KeptEditor = {
     state: EditorState.create({ doc: first, extensions }),
     grammar,
@@ -175,12 +164,12 @@ function acquireEditorEntry(args: {
     scrollLeft: 0,
     languageLoaded: false,
   }
-  editorCache.set(path, made)
+  editorCache.set(id, made)
   return made
 }
 
 export function CodeEditor(props: CodeEditorProps) {
-  const { path, text } = props
+  const { id, path, text } = props
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const lastTyped = useRef<string | null>(null)
@@ -194,24 +183,27 @@ export function CodeEditor(props: CodeEditorProps) {
     const { text: first } = latest.current
     const name = path.split('/').at(-1) ?? path
     const system = matchMedia(DARK)
-    const dark = () => pageDark(preferences(), system.matches)
-    const kept = acquireEditorEntry({ path, name, first, dark: dark(), latest, lastTyped })
+    const kept = acquireEditorEntry({ id, path, name, first, latest, lastTyped })
     const made = new EditorView({ parent, state: kept.state })
     view.current = made
     const currentText = made.state.doc.toString()
     if (currentText !== first) made.dispatch({ changes: spliceOf(currentText, first) })
-    made.dispatch({ effects: kept.scheme.reconfigure(EditorView.darkTheme.of(dark())) })
+    const follow = () => {
+      const dark = pageDark(preferences(), system.matches)
+      made.dispatch({ effects: kept.scheme.reconfigure(EditorView.darkTheme.of(dark)) })
+    }
+    follow()
     made.scrollDOM.scrollTop = kept.scrollTop
     made.scrollDOM.scrollLeft = kept.scrollLeft
     let live = true
     if (!kept.languageLoaded) {
       void loadLanguage(languageOf(name, first)).then((extension) => {
+        // An editor gone meanwhile takes no language: the next one of the file asks for it again.
+        if (!live) return
         kept.languageLoaded = true
-        if (live) made.dispatch({ effects: kept.grammar.reconfigure(extension) })
+        made.dispatch({ effects: kept.grammar.reconfigure(extension) })
       })
     }
-    const follow = () =>
-      made.dispatch({ effects: kept.scheme.reconfigure(EditorView.darkTheme.of(dark())) })
     system.addEventListener('change', follow)
     const unwatch = watchPreferences(follow)
     return () => {
@@ -223,14 +215,14 @@ export function CodeEditor(props: CodeEditorProps) {
       kept.callbacks.save = NOOP
       kept.callbacks.type = NOOP
       kept.callbacks.select = NOOP
-      editorCache.set(path, kept)
+      editorCache.set(id, kept)
       system.removeEventListener('change', follow)
       unwatch()
       made.destroy()
       view.current = null
       selected(path, null)
     }
-  }, [path])
+  }, [id, path])
   useEffect(() => {
     if (text === lastTyped.current) {
       lastTyped.current = null
@@ -242,7 +234,7 @@ export function CodeEditor(props: CodeEditorProps) {
     const now = made.state.doc.toString()
     if (now !== text) made.dispatch({ changes: spliceOf(now, text) })
   }, [text])
-  useShowLines(view, useGoTo(path))
+  useShowLines(view, useGoTo(id))
   return <div ref={host} className={cn('lx-code-editor h-full min-h-0', props.className)} />
 }
 

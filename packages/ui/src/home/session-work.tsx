@@ -1,8 +1,8 @@
 /**
  * The session list as a workspace's side holds it, as the app's side does: a band with the search
  * in the band itself (no box; its line shows while typed in) and New Work Session at its end, then
- * one flat list of the project's sessions, the one shown filled and framed. A row's second line
- * says only what waits or works, and a quiet session leads with the chat's glyph, not its harness.
+ * one flat list of the project's sessions, the one shown filled and framed. A row leads
+ * with its harness's mark, a spinner while it works, and says a second line only while it waits.
  */
 import { NEW_WORK_SESSION } from '../workspace/keys.ts'
 import type { RefObject } from 'react'

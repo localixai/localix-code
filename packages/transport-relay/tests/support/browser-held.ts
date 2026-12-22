@@ -6,13 +6,16 @@
 import { connect } from '@localix-ai/localixd-sdk'
 import type { Transport } from '@localix-ai/localixd-sdk'
 
+import { syncLog } from '../../src/browser/log-sync.ts'
 import { webCrypto } from '../../src/browser/webcrypto.ts'
+import { base64url } from '../../src/protocol/bytes.ts'
 import { relayTransport } from '../../src/transport/relay-transport.ts'
 import type { Rig } from './rig-scope.ts'
 import { rigScope } from './rig-scope.ts'
 
-/** The rig, and which of its machines a call is for (its first when none). */
-type Aimed = Rig & { readonly to?: string }
+/** The rig, which of its machines a call is for (its first when none), and the Noise key the
+ *  relay's list gives for it where the machine admits by the account. */
+type Aimed = Rig & { readonly to?: string; readonly listed?: string }
 
 interface Held {
   connection: Awaited<ReturnType<typeof connect>> | null
@@ -37,6 +40,7 @@ export async function relayOpen(rig: Aimed): Promise<boolean> {
     scope: rigScope(rig),
     machine,
     local: null,
+    ...(rig.listed === undefined ? {} : { byAccount: { noise: rig.listed } }),
   }
   // The transport's own end is kept as it says it: a connection refused before `initialize` is
   // answered tells the SDK only that the peer closed.
@@ -77,6 +81,13 @@ export async function relayHeld(to?: string): Promise<{ ended: string | null; an
       )
     : false
   return { ended: kept?.ended ?? null, answers }
+}
+
+/** The Noise key (base64url) the page's checked log holds for the rig's machine; null for none. */
+export async function relayLogKey(rig: Rig): Promise<string | null> {
+  const log = await syncLog(webCrypto, { relay: rig.relay, token: rig.token }, rigScope(rig))
+  const machine = log.state?.devices.get(rig.machine)
+  return machine ? base64url(machine.record.noise) : null
 }
 
 /** Closes a kept connection as a page leaving it does; it stays listed with its end. */

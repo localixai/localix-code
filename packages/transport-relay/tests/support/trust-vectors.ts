@@ -8,7 +8,8 @@ import vectors from '../../../../localixd/crates/trust/tests/fixtures/vectors.js
 
 import type { Crypto } from '../../src/crypto/port.ts'
 import { hex, unhex } from '../../src/protocol/bytes.ts'
-import { keyId, parseEntry, unsignedBytes } from '../../src/trust/entry.ts'
+import { deviceId } from '../../src/protocol/identity.ts'
+import { parseEntry, unsignedBytes } from '../../src/trust/entry.ts'
 import type { Entry } from '../../src/trust/entry.ts'
 import { Log } from '../../src/trust/log.ts'
 import {
@@ -48,7 +49,7 @@ async function checkEntries(engine: Crypto): Promise<string[]> {
   const { first, second, out } = await chains(engine)
   const a = await seededSigningKey(seed(vectors.keys.A.signSeed))
   const b = await seededSigningKey(seed(vectors.keys.B.signSeed))
-  const [idA, idB] = [await keyId(engine, a.public), await keyId(engine, b.public)]
+  const [idA, idB] = [await deviceId(engine, a.public), await deviceId(engine, b.public)]
   const one = await Log.of(engine, first)
   const state = one.state
   if (!state || state.seq !== 4n || state.devices.size !== 1 || !state.devices.has(idA))
@@ -56,8 +57,8 @@ async function checkEntries(engine: Crypto): Promise<string[]> {
   if (!state?.removed.has(idB)) out.push('first chain: B not removed')
   const two = (await Log.of(engine, second)).state
   const enrolKey = await seededSigningKey(seed(vectors.keys.enrollKey.seed))
-  const enrolment = two?.enrolments.get(await keyId(engine, enrolKey.public))
-  if (two?.devices.get(idB)?.addedBy !== (await keyId(engine, enrolKey.public)))
+  const enrolment = two?.enrolments.get(await deviceId(engine, enrolKey.public))
+  if (two?.devices.get(idB)?.addedBy !== (await deviceId(engine, enrolKey.public)))
     out.push('second chain: B added by')
   if (enrolment?.consumedBy !== idB) out.push('second chain: key not consumed by B')
   return out

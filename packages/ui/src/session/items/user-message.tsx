@@ -91,34 +91,32 @@ function ContextChip(props: {
   )
 }
 
-const contextOf = (part: PromptPart): ContextPart | null =>
-  'source' in part && 'label' in part ? part : null
+const isContext = (part: PromptPart): part is ContextPart => 'source' in part && 'label' in part
 
 function Attached({ parts }: { readonly parts: readonly PromptPart[] }) {
   const scope = useSessionScope()
   const [shown, setShown] = useState<number | null>(null)
   const at = shown === null ? undefined : parts[shown]
-  const opened = at ? contextOf(at) : null
+  const opened = at && isContext(at) ? at : null
   return (
     <>
       <div className="lx-user-parts">
-        {parts.map((part, index) => {
-          const context = contextOf(part)
+        {parts.map((part, index) =>
           // Parts of one sent message never reorder: the position is their identity.
-          return context ? (
+          isContext(part) ? (
             <ContextChip
               // oxlint-disable-next-line react/no-array-index-key
               key={index}
-              part={context}
+              part={part}
               open={shown === index}
               toggle={() => setShown(shown === index ? null : index)}
               post={scope.post}
             />
           ) : (
             // oxlint-disable-next-line react/no-array-index-key
-            <PartChip key={index} part={part} cwd={scope.cwd} post={scope.post} />
-          )
-        })}
+            <PartChip key={index} part={part} post={scope.post} />
+          ),
+        )}
       </div>
       <Collapse open={opened !== null}>
         {opened ? <pre className="lx-user-context">{opened.text}</pre> : null}

@@ -69,8 +69,8 @@ async function write(
   log: Log,
 ): Promise<SettledEvent | null> {
   const { git, connect, personal } = deps
-  const staged = (await git.diff(target.folder, true)) ?? ''
-  const diff = staged.trim() === '' ? ((await git.diff(target.folder, false)) ?? '') : staged
+  const staged = await git.diff(target.folder, true)
+  const diff = staged.trim() === '' ? await git.diff(target.folder, false) : staged
   if (diff.trim() === '') {
     return ended('There are no changes to describe.')
   }

@@ -5,9 +5,10 @@
  * first message is its chip (going into Doing), and once localixd has made that chat the task is
  * given it; a card with a chat opens it; a card opened shows its note, result and history, and
  * Accept, Send Back, Comment and the note are the person's changes; a comment refused for meeting
- * another change keeps its words.
+ * another change keeps its words. How long ago a card moved goes on by itself: the words alone, by
+ * one timer, none once the board is closed.
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, jest, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -23,6 +24,10 @@ afterAll(() => page.close())
 // The store tells the page once a frame; here at once, so what it received is drawn. No frame is
 // left waiting (null), so every message after the first is drawn too.
 Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => (run(), null) })
+
+afterEach(() => {
+  jest.useRealTimers()
+})
 
 const task = (id: string, over: Partial<TaskView> = {}): TaskView => ({
   id,
@@ -214,4 +219,71 @@ test('a comment is sent as the person’s and kept when refused, emptied when ta
   tell({ answered: [again.operation] })
   expect(field.value).toBe('')
   act(() => root.unmount())
+})
+
+test('Run in Chat opens a folded Doing, so the card stays in sight', () => {
+  const { box, root } = mounted([task('a')])
+  act(() => button(box, 'Fold Doing').click())
+  expect(button(box, 'Show Doing, 0')).not.toBeNull()
+  act(() => button(box, 'Run in Chat').click())
+  expect(button(box, 'Fold Doing')).not.toBeNull()
+  act(() => root.unmount())
+})
+
+test('Send Back opens a folded Todo, where the card goes', () => {
+  const { box, posted, root } = mounted([task('a', { column: 'review', result: 'Done' })])
+  act(() => button(box, 'Fold Todo').click())
+  act(() => (box.querySelector('[data-task="a"]') as HTMLElement).click())
+  const said = (words: string) =>
+    [...box.querySelectorAll('aside button')].find((one) => one.textContent === words) as
+      | HTMLElement
+      | undefined
+  act(() => said('Send Back…')?.click())
+  const field = box.querySelector('aside textarea[aria-label^="The agent reads this;"]')
+  act(() => typeInto(field as HTMLTextAreaElement, 'The other form too'))
+  act(() => said('Send Back')?.click())
+  expect(posted.at(-1)).toMatchObject({ type: 'task.sendBack', task: 'a' })
+  expect(button(box, 'Fold Todo')).not.toBeNull()
+  act(() => root.unmount())
+})
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const NOW = 1_800_000_000_000
+const after = (ms: number) => act(() => void jest.advanceTimersByTime(ms))
+
+test('ages go on by themselves, and only their words are drawn again', () => {
+  jest.useFakeTimers({ now: NOW })
+  let drawn = 0
+  const counted = (one: TaskView): TaskView =>
+    Object.defineProperty(one, 'title', { get: () => ((drawn += 1), `Task ${one.id}`) })
+  const { box, root } = mounted([
+    counted(task('new', { createdAt: NOW - 30_000 })),
+    counted(task('old', { createdAt: NOW - 2 * HOUR - 10 * MINUTE })),
+  ])
+  const age = (id: string) => box.querySelector(`[data-task="${id}"] .lx-board-age`)?.textContent
+  expect([age('new'), age('old')]).toEqual(['just now', '2 h ago'])
+  const once = drawn
+  expect(jest.getTimerCount()).toBe(1)
+  after(31_000)
+  expect([age('new'), age('old')]).toEqual(['1 min ago', '2 h ago'])
+  after(50 * MINUTE)
+  expect([age('new'), age('old')]).toEqual(['51 min ago', '3 h ago'])
+  expect(jest.getTimerCount()).toBe(1)
+  expect(drawn).toBe(once)
+  act(() => root.unmount())
+  expect(jest.getTimerCount()).toBe(0)
+})
+
+test('the history of an open card goes on too', () => {
+  jest.useFakeTimers({ now: NOW })
+  const steps = [{ at: NOW, by: 'person', device: 'mac', to: 'todo', text: null }]
+  const { box, root } = mounted([task('a', { steps })])
+  act(() => (box.querySelector('[data-task="a"]') as HTMLElement).click())
+  const line = () => box.querySelector('.lx-card-history li')?.textContent
+  expect(line()).toBe('You moved it to Todo · just now')
+  after(5 * MINUTE + 1000)
+  expect(line()).toBe('You moved it to Todo · 5 min ago')
+  act(() => root.unmount())
+  expect(jest.getTimerCount()).toBe(0)
 })

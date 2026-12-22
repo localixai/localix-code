@@ -10,11 +10,15 @@
 import type { Notice } from './reading.ts'
 
 /** The probe's calls that change the page. */
-const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'settled', 'give'])
+const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'give'])
 
 /** What a call that changes the page fails with when its page went away before it answered. */
 export const unknownOutcome = (name: string): string =>
   `the page went on to another document while \`${name}\` ran, so whether it took effect is unknown; it is not done again: read the page before acting again`
+
+/** How many times over what an act had a page ask its server for may have it ask for more, and
+ *  still be waited for. */
+export const ANSWER_ROUNDS = 3
 
 const NO_PROBE = 'the page has no probe: it went on to another document'
 

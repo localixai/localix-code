@@ -20,10 +20,10 @@ import type {
   TerminalFindStep,
   TerminalKey,
 } from '@localix-code/contracts'
-import { blankScreen, MAIN_PANE, shownId } from '@localix-code/contracts'
+import { blankScreen, shownId } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
-import type { TermAction } from './state.ts'
+import type { TermCall } from './state.ts'
 import { without } from './state.ts'
 import { onTerminalExited, onTerminalFrame } from './sign-in-terminal.ts'
 import { changeEntry, dropEntry, titleOf } from './terminal-entries.ts'
@@ -52,7 +52,7 @@ import {
 import { typedIn } from './terminal-told.ts'
 import { frameOf, keyOf } from './terminal-wire.ts'
 import type { Tx } from './tx.ts'
-import { emit, log } from './tx.ts'
+import { emit, log, nextSeq } from './tx.ts'
 import { obj, str } from './wire.ts'
 
 export function listTerminals(tx: Tx): void {
@@ -62,14 +62,10 @@ export function listTerminals(tx: Tx): void {
 export function newTerminal(tx: Tx, pane: string, cwd: string, size: CellSize): void {
   const { cols, rows } = size
   letGo(tx, pane)
-  const openSeq = tx.state.seq
-  tx.state = {
-    ...tx.state,
-    seq: openSeq + 1,
-    paneOpens: { ...tx.state.paneOpens, [pane]: openSeq },
-  }
+  const openSeq = nextSeq(tx)
+  tx.state = { ...tx.state, paneOpens: { ...tx.state.paneOpens, [pane]: openSeq } }
   show(tx, pane, { ...viewing(null, cols, rows), state: opening(tx) })
-  const params = { source: { kind: 'shell' }, cwd, cols, rows }
+  const params = { source: { kind: 'shell' as const }, cwd, cols, rows }
   ask(tx, '_ai.localix/terminals/open', params, { action: 'open', pane, openSeq })
 }
 
@@ -100,21 +96,21 @@ function runningIn(tx: Tx, pane: string): { readonly id: string; shown: ShownTer
 
 export function typeIntoTerminal(tx: Tx, pane: string, keys: readonly TerminalKey[]): void {
   const running = runningIn(tx, pane)
-  if (running === null || keys.length === 0) return
+  const [first, ...rest] = keys.map(keyOf)
+  if (running === null || first === undefined) return
   typedIn(tx, running.id)
-  const events = keys.map(keyOf)
   ask(
     tx,
     '_ai.localix/terminals/input',
-    { terminalId: running.id, events },
-    { action: 'other', pane },
+    { terminalId: running.id, events: [first, ...rest] },
+    { action: 'other' },
   )
 }
 
 function flushPendingSize(tx: Tx, pane: string): void {
   const pending = tx.state.panePendingSize[pane]
   if (pending === undefined) return
-  tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, pane) }
+  clearPendingSize(tx, pane)
   resizeTerminal(tx, pane, pending.cols, pending.rows)
 }
 
@@ -144,46 +140,34 @@ export function scrollTerminal(tx: Tx, pane: string, by: number | null): void {
   queueScroll(tx, pane, id, by)
 }
 
-/** Settles an in-flight scroll or resize for `id`, flushing any coalesced work. */
-export function onTermSettled(
-  tx: Tx,
-  action: TermAction,
-  pane: string = MAIN_PANE,
-  id?: string,
-): void {
-  if (id === undefined) return
-  if (action === 'scroll') onScrollSettled(tx, pane, id)
-  else if (action === 'resize') onResizeSettled(tx, pane, id)
+/** Settles an in-flight scroll or resize, flushing any coalesced work. */
+export function onTermSettled(tx: Tx, on: TermCall): void {
+  if (on.action === 'scroll') onScrollSettled(tx, on.pane, on.id)
+  else if (on.action === 'resize') onResizeSettled(tx, on.pane, on.id)
 }
 
 /** A step of the find in pane `pane`'s terminal; the frames that follow carry where it stands. */
 export function findInTerminal(tx: Tx, pane: string, step: TerminalFindStep): void {
   const id = shownId(shownOf(tx, pane))
   if (id === null) return
-  ask(tx, '_ai.localix/terminals/find', { terminalId: id, find: step }, { action: 'other', pane })
+  ask(tx, '_ai.localix/terminals/find', { terminalId: id, find: step }, { action: 'other' })
 }
 
 export function closeTerminal(tx: Tx, id: string): void {
   for (const pane of showing(tx, id)) {
     show(tx, pane, null)
-    tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, pane) }
+    clearPendingSize(tx, pane)
   }
   dropTermFlow(tx, id)
   ask(tx, '_ai.localix/terminals/close', { terminalId: id }, { action: 'other' })
   listTerminals(tx)
 }
 
-export function onTermOpened(
-  tx: Tx,
-  result: unknown,
-  pane: string = MAIN_PANE,
-  openSeq?: number,
-): void {
+export function onTermOpened(tx: Tx, result: unknown, pane: string, openSeq: number): void {
   const id = str(obj(result), 'terminalId')
   const shown = shownOf(tx, pane)
   if (id === null) return log(tx, 'warn', 'a terminal came with no id')
-  const currentSeq = tx.state.paneOpens[pane]
-  if ((openSeq !== undefined && currentSeq !== openSeq) || shown?.state.at !== 'opening') {
+  if (tx.state.paneOpens[pane] !== openSeq || shown?.state.at !== 'opening') {
     ask(tx, '_ai.localix/terminals/close', { terminalId: id }, { action: 'other' })
     return
   }
@@ -193,21 +177,12 @@ export function onTermOpened(
   listTerminals(tx)
 }
 
-export function onTermFailed(
-  tx: Tx,
-  tag: {
-    readonly action: TermAction
-    readonly pane?: string
-    readonly id?: string
-    readonly openSeq?: number
-  },
-  error: CallError,
-): void {
-  const pane = tag.pane ?? MAIN_PANE
-  log(tx, 'warn', `a terminal's ${tag.action} failed: ${error.message}`)
-  onTermSettled(tx, tag.action, pane, tag.id)
-  if (tag.action === 'open') {
-    if (tag.openSeq !== undefined && tx.state.paneOpens[pane] !== tag.openSeq) return
+export function onTermFailed(tx: Tx, on: TermCall, error: CallError): void {
+  log(tx, 'warn', `a terminal's ${on.action} failed: ${error.message}`)
+  onTermSettled(tx, on)
+  if (on.action === 'open') {
+    const { pane, openSeq } = on
+    if (tx.state.paneOpens[pane] !== openSeq) return
     tx.state = {
       ...tx.state,
       paneOpens: without(tx.state.paneOpens, pane),
@@ -219,12 +194,11 @@ export function onTermFailed(
     }
     return
   }
-  if (tag.action !== 'attach') return
-  const targets = tag.id !== undefined ? showing(tx, tag.id) : [pane]
-  for (const each of targets) {
+  if (on.action !== 'attach') return
+  for (const each of showing(tx, on.id)) {
     const shown = shownOf(tx, each)
-    if (shown === null || (tag.id !== undefined && shownId(shown) !== tag.id)) continue
-    tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, each) }
+    if (shown === null) continue
+    clearPendingSize(tx, each)
     if (shown.state.at === 'recovering') notReached(tx, each, shown, error)
     else show(tx, each, { ...shown, state: { at: 'failed', why: failedWhy(error) } })
   }

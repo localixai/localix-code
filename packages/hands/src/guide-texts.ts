@@ -131,10 +131,14 @@ Presses and keys are real, as a person's. While you act Chrome shows a bar that 
 Cancel is the person's way to stop you. An alert is read to you; a confirm or a prompt is refused
 unless the call says \`dialog\`: "accept", or the text a prompt is given. A tab the page opens is
 yours: its key and its page are in the answer. \`upload\` gives files of this computer to a file
-field, the button that asks for one, or a place to drop them, by their whole paths.`
+field, the button that asks for one, or a place to drop them, by their whole paths. In a tab you
+are told Chrome lets nobody press in, what a press asks the site's server for is not waited for:
+give \`wait_for\` the words it brings.`
 
 const WINDOWS = `A dialog the page opens itself (an alert, a confirm) is the person's to answer: a call that
-waits on one ends with no answer; ask them.`
+waits on one ends with no answer; ask them. An older macOS may not say what a page asks its server
+for, and then it is not waited for: when what a press should bring is not in the answer, give
+\`wait_for\` its words before you press again.`
 
 /** A page's topic: reading by the outline, acting by refs, waiting, and what is untrusted; with
  *  what only Chrome's hands do where they are Chrome's. */

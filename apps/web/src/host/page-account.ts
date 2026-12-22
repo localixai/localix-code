@@ -78,7 +78,6 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
   }
   let asked = false
   let asks = 0
-  let opened: Opened | null = null
   // The issuer's answer while the gate reads it; the page's own address carries none.
   let answer = globalThis.location.href
   const way = deps.way({
@@ -104,10 +103,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     wake: (again) => followWake(globalThis.window, again),
   })
   const pass = () => void gate.open().finally(() => (answer = globalThis.location.href))
-  gate.subscribe(() => {
-    opened = gate.current()
-    tell()
-  })
+  gate.subscribe(tell)
   // Where a person is stuck on the way in, Sentry hears its kind (where the build names a project).
   followStuck(gate)
   let answered = false
@@ -129,7 +125,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     expected,
     asked: () => asked,
     asks: () => asks,
-    opened: () => opened,
+    opened: () => gate.current(),
     view: () =>
       accountViewOf({
         view: gate.view(),

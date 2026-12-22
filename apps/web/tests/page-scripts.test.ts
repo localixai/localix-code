@@ -36,6 +36,10 @@ describe("the page's scripts, as the shell calls them", () => {
       expect(parses(`${read('pick.js')}(7, ${read('evidence.js')}, ${post})`)).toBe(true)
   })
 
+  test('letting go of a pick parses', () => {
+    expect(parses(read('unpick.js'))).toBe(true)
+  })
+
   test('find in page parses', () => {
     expect(parses(`${read('find.js')}(${JSON.stringify({ type: 'close' })})`)).toBe(true)
   })

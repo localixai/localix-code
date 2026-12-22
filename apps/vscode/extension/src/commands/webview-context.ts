@@ -5,14 +5,7 @@
  * message or a code block carries `text`, a code block also `language`.
  */
 import type { Lines } from '@localix-code/contracts'
-
-type Json = Readonly<Record<string, unknown>>
-
-function object(value: unknown): Json | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Json)
-    : null
-}
+import { object } from '@localix-code/contracts'
 
 function positive(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null

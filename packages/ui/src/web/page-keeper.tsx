@@ -14,10 +14,12 @@ import { useWebPages } from './web-context.ts'
 let titles: ReadonlyMap<string, string> = new Map()
 const heard = new Set<() => void>()
 
-function titled(id: string, title: string | null): void {
+/** Keeps page `id`'s title: null once the page is gone, '' while it has none. */
+function titled(id: string, said: string | null): void {
+  const title = said === '' ? null : said
   if ((titles.get(id) ?? null) === title) return
   const next = new Map(titles)
-  if (title === null || title === '') next.delete(id)
+  if (title === null) next.delete(id)
   else next.set(id, title)
   titles = next
   for (const listener of heard) listener()
@@ -36,13 +38,13 @@ export const pageTitles = (): ReadonlyMap<string, string> => titles
 export const usePageTitles = (): ReadonlyMap<string, string> =>
   useSyncExternalStore(subscribe, () => titles)
 
-/** The address of every page some session has open, by id. */
-function livePages(docs: DocsStore): ReadonlyMap<string, string> {
-  const live = new Map<string, string>()
+/** The ids of the pages some session has open. */
+function livePages(docs: DocsStore): ReadonlySet<string> {
+  const live = new Set<string>()
   for (const work of docs.every())
     for (const doc of work.docs) {
       const page = pageOf(doc)
-      if (page !== null) live.set(page.id, page.url)
+      if (page !== null) live.add(page.id)
     }
   return live
 }
@@ -61,7 +63,7 @@ export function PageKeeper({ docs }: { readonly docs: DocsStore }) {
         pages.close(id)
         titled(id, null)
       }
-      for (const id of live.keys()) {
+      for (const id of live) {
         if (followed.has(id)) continue
         const stop = pages.follow(id, (state) => {
           titled(id, state.title)

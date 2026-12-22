@@ -19,6 +19,9 @@ import { tasksLost } from './tasks/index.ts'
 
 const STDERR_TAIL = 2000
 
+/** What an ended connection leaves: nothing greeted, alive or doubted. */
+const DOWN = { greeted: false, greetedAt: null, alive: false, doubted: null } as const
+
 type Exited = Extract<HostEvent, { kind: 'exited' }>
 
 /**
@@ -32,14 +35,7 @@ function handedOver(tx: Tx, event: Exited): boolean {
 
 function reconnect(tx: Tx): void {
   log(tx, 'info', 'localixd handed over; connecting again')
-  setConn(tx, {
-    greeted: false,
-    greetedAt: null,
-    restarting: false,
-    alive: false,
-    doubted: null,
-    exhausted: false,
-  })
+  setConn(tx, { ...DOWN, restarting: false, exhausted: false })
   setConnection(tx, { phase: 'starting', problem: null })
   effect(tx, { kind: 'spawn' })
 }
@@ -53,29 +49,14 @@ function processEnded(tx: Tx, event: Exited): void {
   const wait = LOCAL_BACKOFF[attempts]
   const detail = tail.length > 0 ? tail : `It ended with ${how}.`
   if (wait === undefined) {
-    setConn(tx, {
-      greeted: false,
-      greetedAt: null,
-      restarting: false,
-      alive: false,
-      doubted: null,
-      exhausted: true,
-    })
+    setConn(tx, { ...DOWN, restarting: false, exhausted: true })
     effect(tx, { kind: 'timer', at: null })
     return setConnection(tx, {
       phase: 'failed',
       problem: { title: 'localixd keeps stopping', detail, actions: ['retry', 'logs'] },
     })
   }
-  setConn(tx, {
-    greeted: false,
-    greetedAt: null,
-    restarting: true,
-    alive: false,
-    doubted: null,
-    exhausted: false,
-    attempts: attempts + 1,
-  })
+  setConn(tx, { ...DOWN, restarting: true, exhausted: false, attempts: attempts + 1 })
   effect(tx, { kind: 'timer', at: tx.now + wait * 1000 })
   setConnection(tx, {
     phase: 'stopped',
@@ -101,14 +82,15 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended, doubted: boolean): voi
   const attempts = climbed(tx)
   const asked = { attempts, ended, online: tx.state.conn.online, detail, doubted }
   const plan = remotePlan(asked)
-  const down = {
-    greeted: false,
-    alive: false,
-    greetedAt: null,
-    doubted: null,
-    exhausted: false,
-    attempts,
-  } as const
+  const down = { ...DOWN, exhausted: false, attempts }
+  const waitFor = (awaiting: 'network' | 'token', title: string) => {
+    setConn(tx, { ...down, restarting: false, awaiting })
+    effect(tx, { kind: 'timer', at: null })
+    setConnection(tx, {
+      phase: 'stopped',
+      problem: { title, detail, actions: ['retry'], passing: true },
+    })
+  }
   const waits: { readonly [K in Plan['kind']]: (plan: Extract<Plan, { kind: K }>) => void } = {
     after: ({ wait }) => {
       if (wait <= 0) {
@@ -130,32 +112,8 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended, doubted: boolean): voi
         },
       })
     },
-    on_network: () => {
-      setConn(tx, { ...down, restarting: false, awaiting: 'network' })
-      effect(tx, { kind: 'timer', at: null })
-      setConnection(tx, {
-        phase: 'stopped',
-        problem: {
-          title: 'Offline; connecting again once the network is back',
-          detail,
-          actions: ['retry'],
-          passing: true,
-        },
-      })
-    },
-    on_token: () => {
-      setConn(tx, { ...down, restarting: false, awaiting: 'token' })
-      effect(tx, { kind: 'timer', at: null })
-      setConnection(tx, {
-        phase: 'stopped',
-        problem: {
-          title: 'Refreshing connection…',
-          detail,
-          actions: ['retry'],
-          passing: true,
-        },
-      })
-    },
+    on_network: () => waitFor('network', 'Offline; connecting again once the network is back'),
+    on_token: () => waitFor('token', 'Refreshing connection…'),
     stop: ({ phase, problem }) => {
       setConn(tx, { ...down, restarting: false, awaiting: null })
       effect(tx, { kind: 'timer', at: null })
@@ -175,14 +133,7 @@ export function onExited(tx: Tx, event: Exited): void {
   setConnection(tx, { recovering: false })
   setConn(tx, { listStage: null })
   if (tx.state.conn.replacing) {
-    setConn(tx, {
-      greeted: false,
-      greetedAt: null,
-      alive: false,
-      replacing: false,
-      doubted: null,
-      attempts: climbed(tx),
-    })
+    setConn(tx, { ...DOWN, replacing: false, attempts: climbed(tx) })
     if (hadDoubt) effect(tx, { kind: 'timer', at: null })
     return effect(tx, { kind: 'spawn' })
   }

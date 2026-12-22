@@ -6,8 +6,9 @@
  */
 import type { GivenFile } from '@localix-code/contracts'
 import type { DialogAnswer, PagePort } from '@localix-code/hands'
-import { placed, readActed, readPressed, readSettled } from '@localix-code/hands'
+import { ANSWER_ROUNDS, placed, readActed, readPressed, readSettled } from '@localix-code/hands'
 
+import { field } from './field.ts'
 import type { Held, HeldTabs } from './held-tabs.ts'
 import type { ProbeLink } from './probe-link.ts'
 import { carryOut } from './real-acts.ts'
@@ -28,20 +29,18 @@ export interface PageParts {
 /** The most keys one call presses. */
 const MOST_KEYS = 500
 
-/** How many times over a page's answer may ask its server for more and still be waited for. */
-const ROUNDS = 3
-
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** Whether the probe says the page is in sight; one that does not answer is taken to be. */
-const inSight = (value: unknown): boolean =>
-  typeof value !== 'object' || value === null || !('seen' in value) || value.seen !== false
+const inSight = (value: unknown): boolean => field(value, 'seen') !== false
 
-/** A page out of sight held, so that it draws while it is read. */
+/** A page out of sight held, so that it draws while it is read; none is once the person ended the
+ *  agent's work in it. */
 export async function awake(
   tab: number,
   { link, held }: Pick<PageParts, 'link' | 'held'>,
 ): Promise<void> {
+  held.allowed(tab)
   if (held.has(tab) || inSight(await link.call(tab, 'ready', null).catch(() => null))) return
   await held.hold(tab)
 }
@@ -62,12 +61,12 @@ interface After {
   readonly args: unknown
 }
 
-/** The acts of a page's port, and how the running call answers the page's dialogs. */
-export interface Acting extends Pick<PagePort, 'act' | 'type' | 'keys'> {
-  readonly armed: () => DialogAnswer | null
-}
-
-export function acting(tab: number, parts: PageParts, armed: () => DialogAnswer | null): Acting {
+/** The acts of a page's port; `armed` is how the running call answers the page's dialogs. */
+export function acting(
+  tab: number,
+  parts: PageParts,
+  armed: () => DialogAnswer | null,
+): Pick<PagePort, 'act' | 'type' | 'keys'> {
   const { link, held, mac, files } = parts
 
   /** What follows an act: the page quiet, its requests answered, its load followed. */
@@ -78,7 +77,7 @@ export function acting(tab: number, parts: PageParts, armed: () => DialogAnswer 
     if (first.strayed !== null)
       throw new Error(`covered: ${first.strayed} came in the way as it was pressed`)
     let { navigating } = first
-    for (let round = 0; round < ROUNDS && !navigating; round++) {
+    for (let round = 0; round < ANSWER_ROUNDS && !navigating; round++) {
       if (hold === null || !(await hold.watch.quiet(from))) break
       navigating = (await settle()).navigating
     }
@@ -117,7 +116,6 @@ export function acting(tab: number, parts: PageParts, armed: () => DialogAnswer 
   }
 
   return {
-    armed,
     act: (act) => {
       const { frame, ref, epoch } = placed(act)
       const bare = { ...act, ref, epoch }

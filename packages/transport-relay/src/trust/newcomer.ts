@@ -12,11 +12,12 @@
  * it returns, and arms one timer for `nextDue`.
  */
 import type { AgreementKey, Crypto, SigningKey } from '../crypto/port.ts'
-import { unhex } from '../protocol/bytes.ts'
+import { same, unhex } from '../protocol/bytes.ts'
 import { recordPopMessage } from './entry.ts'
 import type { Frame, HeldStage, Reason, Request } from './frames.ts'
 import { accMessage, code, commitment, sasPopMessage, transcriptHash } from './sas.ts'
 import type { State } from './state.ts'
+import { holdsKeys } from './state.ts'
 
 /** The whole enrolment and each step, as the relay holds them too. */
 export const WHOLE_MS = 5 * 60_000
@@ -38,15 +39,13 @@ export type Out =
   | { readonly kind: 'until'; readonly at: number }
   | { readonly kind: 'show'; readonly code: number; readonly until: number }
   | { readonly kind: 'joined' }
-  /** Another key took this page's name in the log while it waited: someone else's device. */
-  | { readonly kind: 'impostor'; readonly id: string }
   | { readonly kind: 'ended'; readonly reason: Reason; readonly retryAfterMs?: number }
 
 /** `checking` holds while an `acc` is verified: a second `acc` then is not looked at, and a
  *  cancel or a deadline that comes meanwhile wins over the check's late result. */
 type Stage = 'asked' | 'checking' | 'showing' | 'joining' | 'ended'
 
-export interface NewcomerDevice {
+interface NewcomerDevice {
   readonly key: SigningKey
   readonly noise: Uint8Array
   readonly name: string
@@ -67,9 +66,6 @@ export interface Start {
 
 /** The stages a `done` may come in: the machine may write the entry before the code shows. */
 const DONE_FROM: ReadonlySet<Stage> = new Set(['asked', 'checking', 'showing'])
-
-const same = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length && a.every((byte, at) => byte === b[at])
 
 const sameAcc = (a: Accepted, b: Accepted) =>
   a.signer === b.signer && same(a.eph, b.eph) && same(a.sig, b.sig)
@@ -187,20 +183,11 @@ export class Newcomer {
     }
   }
 
-  /** The log grew: this page is in it (joined), or another key under its name (an impostor). */
+  /** The log grew: this page has joined once it holds both its keys. */
   logGrew(state: State): Out[] {
-    const out: Out[] = []
-    for (const [id, { record }] of state.devices) {
-      if (same(record.sign, this.request.sign) && same(record.noise, this.request.noise)) {
-        if (!this.ended) {
-          this.stage = 'ended'
-          out.push({ kind: 'joined' })
-        }
-      } else if (record.name === this.request.name && !same(record.sign, this.request.sign)) {
-        out.push({ kind: 'impostor', id })
-      }
-    }
-    return out
+    if (this.ended || !holdsKeys(state, this.request.sign, this.request.noise)) return []
+    this.stage = 'ended'
+    return [{ kind: 'joined' }]
   }
 
   /** The deadline passed: the relay ends the request at the same moment, so nothing is sent. */

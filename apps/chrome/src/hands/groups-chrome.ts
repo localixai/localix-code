@@ -1,6 +1,6 @@
 /**
  * The groups' port over Chrome's `tabs` and `tabGroups`, for the window of the tab the chat is
- * beside (or the panel's own window when it is beside none).
+ * beside.
  */
 import type { GroupInfo, TabInfo, WindowTabsPort } from '@localix-code/hands'
 
@@ -8,12 +8,9 @@ type Ids = [number, ...number[]]
 
 const listOf = (ids: readonly number[]): Ids => [...ids] as Ids
 
-export function chromeWindowTabs(beside: number | null): WindowTabsPort {
+export function chromeWindowTabs(beside: number): WindowTabsPort {
   return {
-    window: async () =>
-      beside === null
-        ? ((await chrome.windows.getCurrent()).id ?? chrome.windows.WINDOW_ID_CURRENT)
-        : (await chrome.tabs.get(beside)).windowId,
+    window: async () => (await chrome.tabs.get(beside)).windowId,
     tabs: async (windowId) =>
       (await chrome.tabs.query({ windowId })).flatMap((tab): TabInfo[] =>
         tab.id === undefined

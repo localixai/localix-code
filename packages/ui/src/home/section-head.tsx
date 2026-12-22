@@ -6,18 +6,7 @@
  * Where a panel's own head says the way down, the section is headed by the page shown alone.
  */
 import { CrumbPath } from '../controls/crumb-path.tsx'
-import type { CrumbStep } from '../controls/crumb-path.tsx'
-import type { PanelHead } from './panel-head.tsx'
-
-/** The section, then each page down to the one shown; a step above the last goes back to it by
- *  the back of the step under it. */
-function sectionPath(title: string, path: readonly PanelHead[]): CrumbStep[] {
-  return [title, ...path.map((step) => step.title)].map((label, at) => ({
-    key: `step-${at}`,
-    label,
-    go: path[at]?.back ?? null,
-  }))
-}
+import { crumbSteps, type PanelHead } from './panel-head.tsx'
 
 export function SectionHead(props: {
   readonly title: string
@@ -44,7 +33,7 @@ export function SectionHead(props: {
   return (
     <header className="lx-prefs-head" data-path="">
       <CrumbPath
-        steps={sectionPath(title, path)}
+        steps={crumbSteps(title, path)}
         back={path.at(-1)?.back ?? null}
         label={`Where ${title} stands`}
       />

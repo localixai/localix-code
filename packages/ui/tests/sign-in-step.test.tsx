@@ -15,7 +15,9 @@ import { SignInRunning } from '../src/home/sign-in-run.tsx'
 import { HostProvider, type UiHost } from '../src/host.tsx'
 import type { MachineEntry } from '../src/machines/machine-list.ts'
 import { SlotsProvider } from '../src/slots.tsx'
+import { toastNow } from '../src/toast/store.ts'
 import { openPage } from './support/page.ts'
+import { until } from './support/until.ts'
 
 const page = openPage()
 Object.assign(globalThis, {
@@ -108,6 +110,13 @@ test('a program that asks to open a page is a step with a button, not a wall of 
   // The address is the program's own, whole across the rows it wrapped over.
   expect(link()?.getAttribute('href')).toBe(AUTHORIZE)
   expect(link()?.getAttribute('target')).toBe('_blank')
+  expect(link()?.hasAttribute('data-lx-asked')).toBe(true)
+  expect(link()?.className).toBe('lx-button lx-button-ink')
+  // Pressed once, it opens the page again, the quieter for it.
+  page.document.addEventListener('click', (event) => event.preventDefault(), { once: true })
+  await act(async () => (link() as unknown as HTMLElement | null)?.click())
+  expect(link()?.textContent).toBe('Open Again')
+  expect(link()?.className).toBe('lx-button lx-button-quiet')
   // Nothing invites keys the program does not read: its screen is one step away.
   expect(page.document.querySelector('[aria-label="Keys"]')).toBeNull()
   expect(text()).toContain('Show the Program')
@@ -186,7 +195,12 @@ test('an agent that cannot say how it stands is not checked forever', async () =
 
 test('an agent that still says it is signed out offers the same way again', async () => {
   const shown = await draw(program(['Done.'], ended('said')))
-  expect(text()).toContain('the agent still says it is signed out')
+  // The sentence, then the program's own words folded, then what to press.
+  const [said, details, acts] = page.document.querySelector('.lx-agents-ask')?.children ?? []
+  expect(said?.textContent).toBe('The program finished, but the agent still says it is signed out.')
+  expect(said?.getAttribute('role')).toBe('status')
+  expect(details?.classList.contains('lx-signin-details')).toBe(true)
+  expect(acts?.textContent).toBe('Try AgainDone')
   await act(async () => button('Try Again')?.click())
   expect(shown.posted).toEqual([{ type: 'agent.signin', id: COPILOT, method: 'login' }])
   await shown.end()
@@ -197,5 +211,20 @@ test('while the agent is asked, the place says it is checking and only Cancel st
   expect(text()).toContain('Checking the sign-in')
   expect(button('Try Again')).toBeUndefined()
   expect(button('Cancel')).not.toBeUndefined()
+  await shown.end()
+})
+
+test('Ctrl+Shift+V that may not read the clipboard says so, as a terminal’s pane does', async () => {
+  Object.defineProperty(page.navigator, 'clipboard', {
+    configurable: true,
+    value: { readText: () => Promise.reject(new Error('NotAllowedError')) },
+  })
+  const shown = await draw(program(['Provider', '> OpenAI'], RUNNING))
+  const screen = page.document.querySelector('[aria-label="Sign-in program"]')
+  const chord = { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true }
+  await act(async () => void screen?.dispatchEvent(new page.KeyboardEvent('keydown', chord)))
+  await until(() => toastNow() !== null, 'the refusal')
+  expect(toastNow()?.text).toContain('Nothing pasted')
+  expect(shown.posted).toEqual([])
   await shown.end()
 })

@@ -19,24 +19,22 @@ export interface StripProps {
   readonly meta?: ReactNode
   readonly open: boolean
   readonly setOpen: (open: boolean) => void
-  /** The unfolded list's rows; none makes the line plain, with no fold. */
-  readonly children?: ReactNode
+  /** The unfolded list's rows. */
+  readonly children: ReactNode
 }
 
 export function Strip(props: StripProps) {
   const { label, mark, summary, meta, open, setOpen, children } = props
   const list = useId()
   const still = useReducedMotion() ?? false
-  const folds = children !== undefined && children !== null
   return (
-    <section className="lx-strip" aria-label={label} data-open={(open && folds) || undefined}>
+    <section className="lx-strip" aria-label={label} data-open={open || undefined}>
       <div className="lx-strip-line">
         <button
           type="button"
           className="lx-strip-head"
-          aria-expanded={folds ? open : undefined}
-          aria-controls={folds ? list : undefined}
-          disabled={!folds}
+          aria-expanded={open}
+          aria-controls={list}
           onClick={() => setOpen(!open)}
         >
           <span className="lx-strip-mark" aria-hidden="true">
@@ -44,11 +42,11 @@ export function Strip(props: StripProps) {
           </span>
           <span className="lx-strip-summary">{summary}</span>
           {meta ? <span className="lx-strip-meta">{meta}</span> : null}
-          {folds ? <Icon name="chevron-down" size={12} className="lx-strip-chevron" /> : null}
+          <Icon name="chevron-down" size={12} className="lx-strip-chevron" />
         </button>
       </div>
       <AnimatePresence initial={false}>
-        {open && folds ? (
+        {open ? (
           <motion.div
             id={list}
             className="lx-strip-fold"

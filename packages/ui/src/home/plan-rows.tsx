@@ -19,7 +19,7 @@ import {
 } from '@localix-code/view'
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { RollingNumber } from '../motion/rolling-number.tsx'
-import { Group } from './daemon-rows.tsx'
+import { Group, Words } from './daemon-rows.tsx'
 
 /** A share as a whole number of the window, 0 to 100. */
 const whole = (percent: number): number => Math.round(Math.min(100, Math.max(0, percent)))
@@ -39,14 +39,7 @@ function WindowRow({ window, now }: { readonly window: PlanWindow; readonly now:
   const { level: tone, under, used } = said(window, now)
   return (
     <div className="lx-setting lx-quota-row" data-level={tone} data-two={under ? true : undefined}>
-      {under ? (
-        <span className="lx-setting-name lx-setting-stack">
-          <span className="lx-setting-line">{title}</span>
-          <span className="lx-setting-detail">{under}</span>
-        </span>
-      ) : (
-        <span className="lx-setting-name">{title}</span>
-      )}
+      <Words name={title} detail={under || undefined} />
       {used === null ? (
         <span className="lx-quota-share" aria-label="Not known since its reset">
           —

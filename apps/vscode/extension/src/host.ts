@@ -86,7 +86,6 @@ function chatOf(parts: Parts): Chat {
       feed({ kind: 'retry' })
     },
     showLogs: () => log.show(),
-    openSettings,
     dispose: async () => {
       updates.dispose()
       timer.dispose()
@@ -259,7 +258,7 @@ export function startHost(
     feed,
   }
   const pages = pagesOf(context, hub, route, chatView)
-  const { picks, icons } = pagePorts({ context, hub, pages, features, feed, log })
+  const { picks, icons } = pagePorts({ hub, pages, features, log })
   chatPlacement({ context, log, pages })
   titlesOf({ context, hub, pages, features, feed })
   const chat = chatOf({ hub, pages, daemon, updates, timer, log, feed })

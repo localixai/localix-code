@@ -4,16 +4,16 @@
  * its lines), taken against the folder the chat ran in, and found in a listing of the folder
  * that holds it (`files/list`, each folder listed once per ask). Only paths inside the chat's
  * folder are looked for: a listing elsewhere (the person's Documents, another app's data) could
- * make the system ask the person on the daemon's behalf. A path that is not there, is outside, or
- * whose folder cannot be listed, is no link.
+ * make the system ask the person on the daemon's behalf. Each folder is asked for as a path under
+ * the chat's own, never as a root, so localixd refuses one that a symlink leads outside. A path
+ * that is not there, is outside, or whose folder cannot be listed, is no link.
  */
 import type { LinkHit } from '@localix-code/contracts'
 
 import type { Request } from '../daemon-files.ts'
+import { placeIn } from '../daemon-files.ts'
+import { isFolder } from '../entry-kind.ts'
 import { parseLink } from '../parse-link.ts'
-
-/** The kinds of a listed entry that are folders (`files/list`). */
-const FOLDERS: ReadonlySet<string> = new Set(['dir'])
 
 /** `path` taken against `base`, `.` and `..` read, in full; null when it climbs past the top. */
 export function fullPath(base: string, path: string): string | null {
@@ -35,14 +35,20 @@ export async function linkHits(
   candidates: readonly string[],
 ): Promise<LinkHit[]> {
   const listed = new Map<string, Promise<ReadonlyMap<string, boolean>>>()
-  /** The entries of `dir` by name, each with whether it is a folder; none when it is unreadable. */
+  /** The entries of `dir`, inside `base`, by name, each with whether it is a folder; none when it
+   *  is unreadable or leads outside. */
   const entries = (dir: string) => {
     let known = listed.get(dir)
     if (known === undefined) {
-      known = request('_ai.localix/files/list', { root: dir, path: '' }).then(
-        (answer) => new Map(answer.entries.map((entry) => [entry.name, FOLDERS.has(entry.kind)])),
-        () => new Map<string, boolean>(),
-      )
+      const place = placeIn([base], dir)
+      const none = new Map<string, boolean>()
+      known =
+        place === null
+          ? Promise.resolve(none)
+          : request('_ai.localix/files/list', { root: place.root, path: place.path }).then(
+              (answer) => new Map(answer.entries.map((entry) => [entry.name, isFolder(entry)])),
+              () => none,
+            )
       listed.set(dir, known)
     }
     return known

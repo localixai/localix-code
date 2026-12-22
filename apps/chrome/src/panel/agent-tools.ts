@@ -28,14 +28,15 @@ const none = (instructions: string): Toolbox => ({
   call: async (name) => ({ text: `${name} is not a tool here: use \`window\`.`, isError: true }),
 })
 
-/** The server to name in each session, and the tools behind it. */
-export function agentTools(
-  hands: WindowHost,
+/** The server a panel names in each session. */
+export const panelServer = (
   id: () => string = () => crypto.randomUUID(),
-  beside = true,
-): { readonly server: McpServerAcp & { readonly type: 'acp' }; readonly tools: Toolbox } {
-  return {
-    server: { type: 'acp', name: SERVER_NAME, serverId: `chrome-${id()}` },
-    tools: withWindow(windowTool(hands), none(beside ? INSTRUCTIONS.beside : INSTRUCTIONS.own)),
-  }
-}
+): McpServerAcp & { readonly type: 'acp' } => ({
+  type: 'acp',
+  name: SERVER_NAME,
+  serverId: `chrome-${id()}`,
+})
+
+/** The tools an agent is served, told `where` they act. */
+export const agentTools = (hands: WindowHost, where: keyof typeof INSTRUCTIONS): Toolbox =>
+  withWindow(windowTool(hands), none(INSTRUCTIONS[where]))

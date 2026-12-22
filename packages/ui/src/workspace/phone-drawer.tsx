@@ -29,7 +29,7 @@ import { usePageSelector } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import type { DocsStore } from './docs-store.ts'
-import { CloseDrawer, CrumbsInRows } from './crumbs-face.ts'
+import { CloseDrawer } from './crumbs-face.ts'
 import { afterBack } from './phone-back.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
 import type { SideProps, SideView } from './side.tsx'
@@ -99,9 +99,7 @@ function DrawerHead(props: {
   return (
     <div className="lx-nav-head">
       <div className="lx-nav-places">
-        <CloseDrawer.Provider value={props.close}>
-          <CrumbsInRows.Provider value>{props.places}</CrumbsInRows.Provider>
-        </CloseDrawer.Provider>
+        <CloseDrawer.Provider value={props.close}>{props.places}</CloseDrawer.Provider>
       </div>
       <div ref={props.acts} className="lx-nav-acts" />
     </div>

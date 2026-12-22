@@ -1,8 +1,8 @@
 /**
- * localixd itself on its panel: at the top, its name and version, its state and uptime, and one
- * action, Restart (the daemon restarts itself, `daemon.restart`, where it can; else the host's own
- * restart, if it has one). What it says of itself (its folder, program, who updates it, where it
- * listens, its store) is `factsOf`'s, read on About This Computer.
+ * localixd itself on its panel: at the top, its state and uptime, and one action: Restart where the
+ * daemon can restart itself (`daemon.restart`), else Try Again where the host offers it. What it says
+ * of itself (its version, folder, program, who updates it, where it listens, its store) is
+ * `factsOf`'s, read on About This Computer.
  */
 import type { MachineView, ViewState } from '@localix-code/contracts'
 

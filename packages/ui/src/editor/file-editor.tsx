@@ -17,6 +17,7 @@ import { FileFallback } from '../files/file-fallback.tsx'
 import { FileText } from '../files/file-text.tsx'
 import { hasTextWay } from '../files/media.ts'
 import { MediaView } from '../files/media-view.tsx'
+import { keyIn } from '../lib/project-key.ts'
 import { onMac, pressedIs } from '../workspace/keys.ts'
 import { CodeEditor } from './code-editor.tsx'
 import { textShown, useGoTo, useTextAsked } from './go-to.ts'
@@ -58,6 +59,7 @@ function NoticeRow(props: {
 
 /** The file itself: being read, why there is no text, the Markdown drawn, or the editor. */
 function FileBody(props: {
+  readonly id: string
   readonly entry: DraftEntry | undefined
   readonly path: string
   readonly preview: boolean
@@ -65,7 +67,7 @@ function FileBody(props: {
   readonly files: FilesPort
   readonly changed: unknown
 }) {
-  const { entry, path, drafts } = props
+  const { id, entry, path, drafts } = props
   if (props.preview && hasTextWay(path)) {
     return <MediaView files={props.files} path={path} changed={props.changed} />
   }
@@ -90,7 +92,8 @@ function FileBody(props: {
   }
   return (
     <CodeEditor
-      key={path}
+      key={id}
+      id={id}
       path={path}
       text={entry.draft.text}
       type={(text) => drafts.type(path, text)}
@@ -107,16 +110,17 @@ export function FileEditor(props: {
 }) {
   const { files, path, changed } = props
   const drafts = draftsOf(files)
+  const id = keyIn(files, path)
   const entry = useFileDraft(files, path)
-  const view = useFileView(path)
-  const asked = useGoTo(path)
-  const text = useTextAsked(path)
+  const view = useFileView(id)
+  const asked = useGoTo(id)
+  const text = useTextAsked(id)
   // Lines asked of a drawn file are shown in its text, where they can be selected; Open as Text
   // asks for the text alone.
   useEffect(() => {
-    if (asked !== null || text) showAs(path, 'code')
-    if (text) textShown(path)
-  }, [asked, text, path])
+    if (asked !== null || text) showAs(id, 'code')
+    if (text) textShown(id)
+  }, [asked, text, id])
   useEffect(() => void drafts.open(path), [drafts, path, changed])
   const drawn = isDrawn(path)
   const draft = draftOf(entry)
@@ -127,7 +131,7 @@ export function FileEditor(props: {
         // ⇧⌘V turns a drawn file (Markdown, a page, an svg) between drawn and its text.
         if (!drawn || !pressedIs(TURN_KEYS, event, onMac())) return
         event.preventDefault()
-        turn(path)
+        turn(id)
       }}
     >
       {draft?.notice ? (
@@ -135,6 +139,7 @@ export function FileEditor(props: {
       ) : null}
       <div className="relative min-h-0 flex-1">
         <FileBody
+          id={id}
           entry={entry}
           path={path}
           preview={drawn && view === 'preview'}

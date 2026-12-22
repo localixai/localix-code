@@ -7,6 +7,7 @@
  * Pure.
  */
 import type { HarnessRef, HarnessView, OptionView } from '@localix-code/contracts'
+import { harnessRuns } from '@localix-code/contracts'
 
 import { stateSaid } from '../../home/harness-state.ts'
 
@@ -78,8 +79,6 @@ export function standsFor(short: string, description: string | null): string {
   return names ? line : short
 }
 
-const READY = 'ready'
-
 function tabOf(
   group: { readonly id: string | null; readonly name: string | null },
   harnesses: readonly HarnessView[],
@@ -88,7 +87,7 @@ function tabOf(
   const id = group.id ?? own?.id ?? 'models'
   const harness = harnesses.find((each) => each.id === id)
   const name = harness?.name ?? group.name ?? own?.name ?? 'Models'
-  const available = harness ? harness.state === READY : true
+  const available = harness ? harnessRuns(harness) : true
   return {
     id,
     name,

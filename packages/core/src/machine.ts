@@ -74,7 +74,8 @@ const kept = (lines: readonly LogLineView[]): readonly LogLineView[] =>
 
 export function askMachine(tx: Tx): void {
   call(tx, '_ai.localix/daemon/info', {}, { kind: 'machine' })
-  // A screen that followed the log before the link went follows it again.
+  // A screen that followed the log before the link went follows it again, from its start: the
+  // last lines are read anew, with those shown before among them.
   if (tx.state.view.log.following) follow(tx)
 }
 
@@ -95,7 +96,9 @@ export function onMachineFailed(tx: Tx, error: CallError): void {
   refused(tx, 'localixd did not say what it is', null, error)
 }
 
+/** The log read from its last lines and followed; what was shown of it before goes. */
 function follow(tx: Tx): void {
+  showLog(tx, { ...NO_LOG, following: true })
   call(tx, '_ai.localix/daemon/logs', { lines: FIRST_LINES }, { kind: 'logs' })
   call(tx, '_ai.localix/daemon/logs/follow', { on: true }, { kind: 'follow' })
 }
@@ -105,10 +108,7 @@ export function onLogIntent(
   intent: Extract<CoreIntent, { readonly type: 'daemon.log' }>,
 ): void {
   if (intent.on === tx.state.view.log.following) return
-  if (intent.on) {
-    showLog(tx, { ...NO_LOG, following: true })
-    return follow(tx)
-  }
+  if (intent.on) return follow(tx)
   showLog(tx, NO_LOG)
   call(tx, '_ai.localix/daemon/logs/follow', { on: false }, { kind: 'follow' })
 }

@@ -7,7 +7,9 @@
 const lastSeparator = (path: string): number =>
   Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
 
-const trimmed = (path: string): string => (path.length > 1 ? path.replace(/[\\/]+$/, '') : path)
+/** `path` without its closing separators; a root keeps its own. */
+export const trimmed = (path: string): string =>
+  path.length > 1 ? path.replace(/[\\/]+$/, '') : path
 
 /** The last part of `path`: `a.ts` of `/w/src/a.ts`. */
 export function basename(path: string): string {

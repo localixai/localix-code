@@ -49,7 +49,7 @@ test("the window's look has its inks, its coats and its frame in the token sheet
     '--lx-coat-standard: light-dark(rgb(247 247 247 / 0.6), rgb(7 7 7 / 0.7));',
   )
   expect(TOKENS).toContain('--lx-coat-high: light-dark(rgb(247 247 247 / 0.3), rgb(7 7 7 / 0.4));')
-  for (const measure of ['bar: 38px', 'tabs: 32px', 'tools: 40px', 'status: 24px', 'buttons: 78px'])
+  for (const measure of ['bar: 38px', 'tabs: 32px', 'tools: 40px', 'buttons: 78px'])
     expect(TOKENS).toContain(`--lx-frame-${measure};`)
 })
 

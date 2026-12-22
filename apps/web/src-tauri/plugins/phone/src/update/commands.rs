@@ -45,9 +45,7 @@ fn updater(app: &AppHandle<Wry>) -> Answer<Arc<Updater>> {
     let manager = manager(app)?;
     let made = Arc::new(Updater::new(app.clone(), &manager.paths.files));
     app.manage(Arc::clone(&made));
-    app.try_state::<Arc<Updater>>()
-        .map(|state| Arc::clone(&state))
-        .ok_or_else(|| "the updater could not be stored".to_owned())
+    Ok(made)
 }
 
 /// Runs `work` off the async threads with the updater and the servers' manager.

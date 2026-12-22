@@ -101,15 +101,6 @@ pub fn answered(payload: &serde_json::Value) -> Option<Answered> {
     })
 }
 
-/// Maps a notice category to its Android notification channel id.
-pub fn channel_of(category: Option<&str>) -> &'static str {
-    match category {
-        Some("ask" | "access") => "agent_questions",
-        Some("terminal" | "error") => "terminals",
-        _ => "agent_replies",
-    }
-}
-
 /// Extracts a non-empty notice key from a Kotlin tap channel payload.
 pub fn tap_key(payload: &serde_json::Value) -> Option<String> {
     payload
@@ -122,41 +113,29 @@ pub fn tap_key(payload: &serde_json::Value) -> Option<String> {
 
 #[cfg(target_os = "android")]
 mod android {
-    use std::sync::atomic::{AtomicBool, Ordering};
-
     use tauri::ipc::{Channel, InvokeResponseBody};
-    use tauri::{AppHandle, Emitter as _, Manager as _, Wry};
+    use tauri::{AppHandle, Emitter as _, Wry};
 
-    use super::{Notice, Work, answered, tap_key};
-    use crate::local::bridge::Bridge;
+    use super::{Notice, answered, tap_key};
+    use crate::local::bridge::{Bridge, BridgeError};
 
-    type Answer<T> = Result<T, String>;
-
-    /// Tracks whether the Kotlin notification tap channel has been wired for this app lifetime.
-    #[derive(Default)]
-    pub(crate) struct NoticeListener(AtomicBool);
-
-    impl NoticeListener {
-        fn clear(&self) {
-            self.0.store(false, Ordering::Release);
+    /// Syncs `now`, then gives Kotlin a channel for the presses where it has none: at the first
+    /// sync, and at the first after the activity was made anew. A press that waited goes out then;
+    /// a channel that was not taken is given again at the next sync.
+    pub(super) fn sync(
+        app: AppHandle<Wry>,
+        bridge: &Bridge<Wry>,
+        now: &[Notice],
+    ) -> Result<(), BridgeError> {
+        if !bridge.sync_notices(now)? {
+            drop(bridge.listen_notices(presses(app)));
         }
+        Ok(())
     }
 
-    fn clear_listening(app: &AppHandle<Wry>) {
-        if let Some(state) = app.try_state::<NoticeListener>() {
-            state.clear();
-        }
-    }
-
-    fn ensure_listening(app: &AppHandle<Wry>, bridge: &Bridge<Wry>) {
-        let Some(state) = app.try_state::<NoticeListener>() else {
-            return;
-        };
-        if state.0.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let target = app.clone();
-        let channel = Channel::new(move |body| {
+    /// A channel that tells the page each press on a notice, or the answer given on it.
+    fn presses(app: AppHandle<Wry>) -> Channel<serde_json::Value> {
+        Channel::new(move |body| {
             let value = match body {
                 InvokeResponseBody::Json(raw) => {
                     serde_json::from_str::<serde_json::Value>(&raw).ok()
@@ -165,48 +144,14 @@ mod android {
             };
             let Some(value) = value else { return Ok(()) };
             if let Some(answer) = answered(&value) {
-                drop(target.emit_to("main", "notice-answer", answer));
+                drop(app.emit_to("main", "notice-answer", answer));
             } else if let Some(key) = tap_key(&value) {
-                drop(target.emit_to("main", "notice", key));
+                drop(app.emit_to("main", "notice", key));
             }
             Ok(())
-        });
-        if bridge.listen_notices(channel).is_err() {
-            state.clear();
-        }
-    }
-
-    pub(crate) fn work(app: &AppHandle<Wry>, now: Option<&Work>) -> Answer<()> {
-        app.try_state::<Bridge<Wry>>()
-            .ok_or_else(|| "the phone plugin is not ready yet".to_owned())?
-            .work(now)
-            .map_err(|error| error.to_string())
-    }
-
-    pub(crate) fn sync(app: &AppHandle<Wry>, now: &[Notice]) -> Answer<()> {
-        let bridge = app
-            .try_state::<Bridge<Wry>>()
-            .ok_or_else(|| "the phone plugin is not ready yet".to_owned())?;
-        ensure_listening(app, &bridge);
-        match bridge.sync_notices(now) {
-            Ok(listening) => {
-                if !listening {
-                    // The activity was recreated and detached its previous channel: re-wire now.
-                    clear_listening(app);
-                    ensure_listening(app, &bridge);
-                }
-                Ok(())
-            }
-            Err(error) => {
-                clear_listening(app);
-                Err(error.to_string())
-            }
-        }
+        })
     }
 }
-
-#[cfg(target_os = "android")]
-pub(crate) use android::NoticeListener;
 
 #[cfg(target_os = "android")]
 #[tauri::command]
@@ -214,9 +159,8 @@ pub(crate) async fn notices(
     app: tauri::AppHandle<tauri::Wry>,
     now: Vec<Notice>,
 ) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || android::sync(&app, &now))
-        .await
-        .map_err(|error| error.to_string())?
+    let told = app.clone();
+    crate::local::bridge::run(app, move |bridge| android::sync(told, bridge, &now)).await
 }
 
 /// Takes what the agents do now, shown while the person is away.
@@ -226,16 +170,14 @@ pub(crate) async fn working(
     app: tauri::AppHandle<tauri::Wry>,
     now: Option<Work>,
 ) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || android::work(&app, now.as_ref()))
-        .await
-        .map_err(|error| error.to_string())?
+    crate::local::bridge::run(app, move |bridge| bridge.work(now.as_ref())).await
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::{Notice, Steps, Work, answered, channel_of, drawn, tap_key};
+    use super::{Notice, Steps, Work, answered, drawn, tap_key};
 
     #[test]
     fn an_answer_is_read_whole_and_a_press_alone_is_none() {
@@ -271,16 +213,6 @@ mod tests {
         assert_eq!(of(39, 40), (11, 12));
         assert_eq!(of(40, 40), (12, 12));
         assert_eq!(of(0, 40), (0, 12));
-    }
-
-    #[test]
-    fn maps_categories_to_android_channels() {
-        assert_eq!(channel_of(Some("ask")), "agent_questions");
-        assert_eq!(channel_of(Some("access")), "agent_questions");
-        assert_eq!(channel_of(Some("terminal")), "terminals");
-        assert_eq!(channel_of(Some("error")), "terminals");
-        assert_eq!(channel_of(Some("reply")), "agent_replies");
-        assert_eq!(channel_of(None), "agent_replies");
     }
 
     #[test]

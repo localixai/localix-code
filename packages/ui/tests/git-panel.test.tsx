@@ -52,7 +52,6 @@ const entry = (path: string, status: Entry['status']): Entry => ({
   path,
   from: null,
   status,
-  picture: null,
   added: 3,
   removed: 1,
 })

@@ -71,10 +71,6 @@
   }
 }
 
-.lx-composer-input:focus-visible {
-  outline: none;
-}
-
 .lx-composer-input::placeholder {
   color: var(--lx-field-placeholder);
 }
@@ -118,8 +114,7 @@
     transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-foot-chip[aria-expanded='true'],
-.lx-foot-chip[aria-pressed='true'] {
+.lx-foot-chip[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
 }
@@ -171,10 +166,6 @@
   }
 }
 
-.lx-usage-button[data-high] {
-  color: var(--lx-warning);
-}
-
 .lx-ring {
   transform: rotate(-90deg);
 }
@@ -182,10 +173,6 @@
 .lx-ring circle {
   fill: none;
   stroke-width: 2;
-}
-
-.lx-ring-track {
-  stroke: var(--lx-veil-4);
 }
 
 .lx-ring-fill {
@@ -321,10 +308,6 @@ button.lx-chip-main {
     text-decoration-color: var(--lx-line-strong);
     text-underline-offset: 2px;
   }
-}
-
-button.lx-chip-main:focus-visible {
-  border-radius: var(--lx-radius-1);
 }
 
 .lx-chip-name {

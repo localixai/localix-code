@@ -32,6 +32,19 @@ fn a_run_that_fails_says_its_last_line_and_a_late_one_is_stopped() {
 }
 
 #[test]
+fn what_a_run_printed_is_read_by_way_of_a_file_of_the_persons_alone() {
+    let sh = |line: &str| {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", line]);
+        said(command, Duration::from_secs(10))
+    };
+    // The mode of the file it writes to.
+    assert_eq!(sh("stat -f %Lp <&1"), Ok("600\n".to_owned()));
+    let failed = sh("echo half; echo why >&2; exit 1");
+    assert_eq!(failed, Err("sh failed: why".to_owned()));
+}
+
+#[test]
 fn each_token_is_new() {
     assert_ne!(token(), token());
 }

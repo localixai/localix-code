@@ -57,12 +57,16 @@ export type Quick =
   | { readonly label: string; readonly icon: IconName; readonly move: TaskColumn }
   | { readonly label: string; readonly icon: IconName; readonly act: 'unblock' | 'run' }
 
+/** What takes a card to its chat: a run in a new one, or the chat it has. */
+export const runWords = (task: TaskView): string =>
+  task.chat === null ? 'Run in Chat' : 'Open Chat'
+
 export function quickOf(task: TaskView): Quick | null {
   if (task.column === 'done') return { label: 'Reopen', icon: 'undo', move: 'todo' }
   if (task.column === 'backlog') return { label: 'Move to Todo', icon: 'arrow-right', move: 'todo' }
   if (task.blocked !== null) return { label: 'Unblock', icon: 'check', act: 'unblock' }
   if (task.column === 'todo') {
-    return { label: task.chat === null ? 'Run in Chat' : 'Open Chat', icon: 'chat', act: 'run' }
+    return { label: runWords(task), icon: 'chat', act: 'run' }
   }
   return null
 }

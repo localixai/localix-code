@@ -59,7 +59,6 @@ async function buttons(can: readonly HostAbility[], posted: Intent[]): Promise<s
     id: session as NonNullable<typeof session>,
     cwd: '/w',
     asked: new Set<never>(),
-    busy: false,
     showThoughts: false,
     post: (intent: Intent) => posted.push(intent),
   }

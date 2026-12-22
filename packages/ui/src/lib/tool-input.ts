@@ -34,6 +34,8 @@ const SUBJECT_KEYS: readonly string[] = [
   'toolsummary',
 ]
 
+const COMMAND_KEYS: ReadonlySet<string> = new Set(['command', 'commandline', 'cmd', 'script'])
+
 /** Keys whose string value names a file path rather than a command or query. */
 const FILE_KEYS: ReadonlySet<string> = new Set([
   'filepath',
@@ -160,6 +162,33 @@ function parseToolInput(input: string | null): ParsedInput {
   }
 }
 
+/** Every field of a call's `input` as it came, and whether that is all of it: an input cut at
+ *  core's bound no longer reads as JSON, and what it lost is not known. */
+export function inputFields(input: string | null): {
+  readonly fields: readonly (readonly [name: string, value: unknown])[]
+  readonly whole: boolean
+} {
+  if (!input) return { fields: [], whole: true }
+  try {
+    const parsed: unknown = JSON.parse(input)
+    const named = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    return { fields: named ? Object.entries(parsed) : [['input', parsed]], whole: true }
+  } catch {
+    return { fields: [], whole: false }
+  }
+}
+
+/** Whether a field's name is one a call's subject is taken from (`inputSubjectMatch`). */
+export const namesSubject = (name: string): boolean => SUBJECT_KEYS.includes(norm(name))
+
+/** Whether the `fields` of a call's input give the command it runs, as a text or word by word. */
+export const givesCommand = (fields: readonly (readonly [string, unknown])[]): boolean =>
+  fields.some(
+    ([name, value]) =>
+      COMMAND_KEYS.has(norm(name)) &&
+      [value].flat().some((word) => typeof word === 'string' && word.trim() !== ''),
+  )
+
 /** The best subject key/value pair from `input`, or null when none is present. */
 export function inputSubjectMatch(input: string | null): {
   readonly key: string
@@ -171,6 +200,12 @@ export function inputSubjectMatch(input: string | null): {
     if (value !== undefined && value.trim() !== '') return { key, value }
   }
   return null
+}
+
+/** The command `input` gives, when that is its subject; else null. */
+export function inputCommand(input: string | null): string | null {
+  const match = inputSubjectMatch(input)
+  return match && COMMAND_KEYS.has(match.key) ? match.value : null
 }
 
 function titlePath(tool: ToolItem): string | null {

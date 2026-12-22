@@ -7,12 +7,13 @@
  * is in the frame; a kind adds its own keys (an option's number). It takes the focus when it
  * appears unless the person is typing somewhere else.
  */
-import type { Ask, SessionView } from '@localix-code/contracts'
+import type { Answer, Ask, SessionView } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import { useHost } from '../host.tsx'
 import { MOTION } from '../motion/transitions.ts'
 
 const TYPING = 'textarea, input, select, [contenteditable="true"]'
@@ -31,6 +32,13 @@ export interface AskViewProps<A extends Ask = Ask> {
   readonly ask: A
   readonly session: SessionView
   readonly place: AskPlace
+}
+
+/** Sends the person's answer to the question. */
+export function useAnswer({ ask, session }: Pick<AskViewProps, 'ask' | 'session'>) {
+  const host = useHost()
+  return (answer: Answer): void =>
+    host.post({ type: 'answer', session: session.id, ask: ask.id, answer })
 }
 
 export interface AskFrameProps {

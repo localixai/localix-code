@@ -1,15 +1,16 @@
 /**
  * The `window` tool over a host's port: one definition every host serves (`contracts`'
- * `window-tool.json`), the host saying only what it has. `list` is the tool's own: the host's
+ * `window-tool.ts`), the host saying only what it has. `list` is the tool's own: the host's
  * state lines, then its tabs, under the shared versions (`listing.ts`); every other action is the
  * host's, by name, and an action it does not have is neither in its schema nor answered.
  */
 import { WINDOW_LISTING, WINDOW_TOOL, windowSchema } from '@localix-code/contracts'
 
-import type { ToolInfo } from '../mcp/tool-info.ts'
+import { describeError } from '../log.ts'
+import type { ToolImage, ToolInfo, ToolOutput } from '../mcp/tool-info.ts'
 import { UPFRONT } from '../mcp/tool-info.ts'
 import type { Entry } from './listing.ts'
-import { Listings } from './listing.ts'
+import { Listing } from './listing.ts'
 
 /** A tab of the host's window, as the listing says it. */
 export interface WindowTab {
@@ -23,16 +24,8 @@ export interface WindowTab {
 
 type Input = Readonly<Record<string, unknown>>
 
-/** A picture an action gives back: base64 with no `data:` prefix, and its type. */
-export interface WindowImage {
-  readonly data: string
-  readonly mimeType: string
-}
-
 /** What an action answers: its text, or its text with pictures (a screenshot). */
-export type WindowAnswer =
-  | string
-  | { readonly text: string; readonly images: readonly WindowImage[] }
+export type WindowAnswer = string | { readonly text: string; readonly images: readonly ToolImage[] }
 
 /** One action of the host's: its answer, or an `Error` the agent reads. */
 export type WindowAct = (input: Input) => Promise<WindowAnswer>
@@ -50,24 +43,15 @@ export interface WindowHost {
   readonly fields?: Readonly<Record<string, object>>
 }
 
-interface WindowOutput {
-  readonly text: string
-  readonly isError: boolean
-  readonly images?: readonly WindowImage[]
-}
-
-const outputOf = (answer: WindowAnswer): WindowOutput =>
+const outputOf = (answer: WindowAnswer): ToolOutput =>
   typeof answer === 'string'
     ? { text: answer, isError: false }
     : { text: answer.text, isError: false, images: answer.images }
 
 export interface WindowTool {
   readonly info: ToolInfo
-  readonly call: (input: Input) => Promise<WindowOutput>
+  readonly call: (input: Input) => Promise<ToolOutput>
 }
-
-/** The caller every listing of this host is kept for: the agents of one window share it. */
-const CALLER = 'window'
 
 const tabEntry = (tab: WindowTab): Entry => ({
   section: 'Open:',
@@ -78,15 +62,11 @@ const tabEntry = (tab: WindowTab): Entry => ({
 const nothingOpen: Entry = { section: '', key: '', line: WINDOW_LISTING.nothing_open }
 
 export function windowTool(host: WindowHost): WindowTool {
-  const listings = new Listings()
+  const listing = new Listing()
   const list: WindowAct = async (input) => {
     const since = typeof input['since'] === 'number' ? input['since'] : null
     const tabs = host.tabs().map(tabEntry)
-    return listings.answer(
-      CALLER,
-      [...host.state(), ...(tabs.length > 0 ? tabs : [nothingOpen])],
-      since,
-    )
+    return listing.answer([...host.state(), ...(tabs.length > 0 ? tabs : [nothingOpen])], since)
   }
   const acts: Readonly<Record<string, WindowAct>> = { list, ...host.acts }
   const actions = Object.keys(acts)
@@ -113,7 +93,7 @@ export function windowTool(host: WindowHost): WindowTool {
       try {
         return outputOf(await act(input))
       } catch (error) {
-        return { text: error instanceof Error ? error.message : String(error), isError: true }
+        return { text: describeError(error), isError: true }
       }
     },
   }

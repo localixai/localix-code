@@ -3,21 +3,14 @@
  * serves a language, which file has the editor start one, and whether an empty answer is one, or
  * is to be asked again since the server may not have read the project yet.
  */
-
-const has = <K extends string>(of: unknown, key: K): of is Readonly<Record<K, unknown>> =>
-  typeof of === 'object' && of !== null && key in of
-
-/** A manifest's list under `key`, empty for anything else: a manifest is anyone's. */
-const listed = (of: unknown, key: string): readonly unknown[] =>
-  has(of, key) && Array.isArray(of[key]) ? of[key] : []
+import { contributed, has, listed } from '../manifest-parts.ts'
 
 /** Whether the extension of `manifest` runs code of its own once `language` is opened. */
 export function servesLanguage(manifest: unknown, language: string): boolean {
   if (!has(manifest, 'main') && !has(manifest, 'browser')) return false
-  const contributes = has(manifest, 'contributes') ? manifest.contributes : null
   return (
     listed(manifest, 'activationEvents').includes(`onLanguage:${language}`) ||
-    listed(contributes, 'languages').some((one) => has(one, 'id') && one.id === language)
+    contributed(manifest, 'languages').some((one) => has(one, 'id') && one.id === language)
   )
 }
 
@@ -25,8 +18,7 @@ export function servesLanguage(manifest: unknown, language: string): boolean {
 export function languagesByEnding(manifests: readonly unknown[]): ReadonlyMap<string, string> {
   const found = new Map<string, string>()
   for (const manifest of manifests) {
-    const contributes = has(manifest, 'contributes') ? manifest.contributes : null
-    for (const one of listed(contributes, 'languages')) {
+    for (const one of contributed(manifest, 'languages')) {
       if (!has(one, 'id') || typeof one.id !== 'string') continue
       for (const ending of listed(one, 'extensions'))
         if (typeof ending === 'string' && !found.has(ending)) found.set(ending, one.id)

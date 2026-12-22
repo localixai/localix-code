@@ -8,7 +8,6 @@ import type { WorkspaceKeyId } from './keys.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
-import { useMemo } from 'react'
 
 import { inFolders } from '../lib/paths.ts'
 import { usePageSelector } from './snapshot.ts'
@@ -50,49 +49,47 @@ const command = ({
   return keys === '' ? said : { ...said, keys }
 }
 
-function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
+/** What the palette does of the workspace's own. */
+function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
   const { store, showSide, terminal, reopen } = props
-  return useMemo(
-    () => [
-      command({
-        id: 'new-chat',
-        title: NEW_WORK_SESSION,
-        icon: 'plus',
-        key: 'new-work-session',
-        run: () => store.host.navigate({ kind: 'home' }),
-      }),
-      command({
-        id: 'terminal',
-        title: 'Show Terminal',
-        icon: 'terminal',
-        key: 'show-terminal',
-        run: terminal.show,
-      }),
-      command({
-        id: 'new-terminal',
-        title: 'New Terminal',
-        icon: 'terminal',
-        key: 'new-terminal',
-        run: terminal.add,
-      }),
-      command({
-        id: 'sessions',
-        title: 'Show Sessions',
-        icon: 'history',
-        run: () => showSide('sessions'),
-      }),
-      command({ id: 'files', title: 'Show Files', icon: 'file', run: () => showSide('files') }),
-      command({ id: 'git', title: 'Show Git', icon: 'branch', run: () => showSide('git') }),
-      command({
-        id: 'reopen-tab',
-        title: 'Reopen Closed Tab',
-        icon: 'history',
-        key: 'reopen-tab',
-        run: reopen,
-      }),
-    ],
-    [store, showSide, terminal, reopen],
-  )
+  return [
+    command({
+      id: 'new-chat',
+      title: NEW_WORK_SESSION,
+      icon: 'plus',
+      key: 'new-work-session',
+      run: () => store.host.navigate({ kind: 'home' }),
+    }),
+    command({
+      id: 'terminal',
+      title: 'Show Terminal',
+      icon: 'terminal',
+      key: 'show-terminal',
+      run: terminal.show,
+    }),
+    command({
+      id: 'new-terminal',
+      title: 'New Terminal',
+      icon: 'terminal',
+      key: 'new-terminal',
+      run: terminal.add,
+    }),
+    command({
+      id: 'sessions',
+      title: 'Show Sessions',
+      icon: 'history',
+      run: () => showSide('sessions'),
+    }),
+    command({ id: 'files', title: 'Show Files', icon: 'file', run: () => showSide('files') }),
+    command({ id: 'git', title: 'Show Git', icon: 'branch', run: () => showSide('git') }),
+    command({
+      id: 'reopen-tab',
+      title: 'Reopen Closed Tab',
+      icon: 'history',
+      key: 'reopen-tab',
+      run: reopen,
+    }),
+  ]
 }
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
@@ -102,35 +99,29 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
     harnesses: snap.view.connection.harnesses,
     projects: snap.view.projects,
   }))
-  const commands = useCommands(props)
-  const sources = useMemo<PaletteSources>(
-    () => ({
-      folder,
-      sessions: sessions
-        .filter((row) => inFolders(row.cwd, [folder]))
-        .map((row) => ({
-          id: row.id,
-          title: row.title,
-          updatedAt: row.updatedAt,
-          agent: row.harness && {
-            name: row.harness.name,
-            svg: harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null,
-          },
-        })),
-      projects,
-      commands,
-      openSession: (id) =>
-        store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),
-      openProject,
-      openFile,
-    }),
-    [folder, sessions, harnesses, projects, commands, store, openProject, openFile],
-  )
+  const sources: PaletteSources = {
+    folder,
+    sessions: sessions
+      .filter((row) => inFolders(row.cwd, [folder]))
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        updatedAt: row.updatedAt,
+        agent: row.harness && {
+          name: row.harness.name,
+          svg: harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null,
+        },
+      })),
+    projects,
+    commands: commandsOf(props),
+    openSession: (id) => store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),
+    openProject,
+    openFile,
+  }
   return (
     <Palette
       // A new body each time it opens on another scope, so ⌃⌘P while it is open on All moves it.
       key={find.scope}
-      open={find.open}
       close={() => find.set(null)}
       anchor={find.finder}
       scope={find.scope}

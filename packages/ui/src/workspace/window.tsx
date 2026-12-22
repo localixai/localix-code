@@ -1,4 +1,4 @@
-/** Window landmarks. Native binds its controls at the named mounts, Web supplies React slots. */
+/** The window's landmarks: its bar and the side's head, each with slots for what stands in it. */
 import type { ReactNode, KeyboardEvent } from 'react'
 const allViews = [
   { id: 'ss', panel: 'session-view', name: 'Sessions', view: 'sessions' },
@@ -65,54 +65,10 @@ export function SidebarViews(props: {
 export function WindowBar(props: { lead?: ReactNode; search?: ReactNode; actions?: ReactNode }) {
   return (
     <div id="bar">
-      <div id="lead">{props.lead ?? <nav id="cr" aria-label="Project and session"></nav>}</div>
+      <div id="lead">{props.lead}</div>
       <div id="sx">{props.search}</div>
       <div id="end">
-        <div className="grp">
-          {props.actions ?? (
-            <>
-              <button
-                type="button"
-                className="btn plain ico b"
-                id="nt"
-                title="Create"
-                aria-label="Create"
-                aria-haspopup="menu"
-              ></button>
-              <span className="b" id="ev" title="Show events">
-                <svg viewBox="0 0 16 16">
-                  <path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0" />
-                </svg>
-                <span className="d" hidden></span>
-                <span className="wk" hidden></span>
-              </span>
-              <button
-                type="button"
-                className="btn plain ico b"
-                id="mo"
-                aria-label="More Window Actions"
-                title="More Window Actions"
-                aria-haspopup="menu"
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" />
-                </svg>
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-/** A window with its bar and one page in its body, nothing else: what stands in a workspace's
- *  place while its machine cannot be reached. The workspace's own frame, drawn the same way. */
-export function WindowPage(props: { readonly lead?: ReactNode; readonly children: ReactNode }) {
-  return (
-    <div className="lx-window">
-      <WindowBar lead={props.lead} actions={<></>} />
-      <div className="lx-window-body">
-        <div className="lx-window-page">{props.children}</div>
+        <div className="grp">{props.actions}</div>
       </div>
     </div>
   )
@@ -124,13 +80,7 @@ export function SideHead(props: { views?: ReactNode; fold?: ReactNode }) {
       <div id="side-views" className="lx-side-views">
         {props.views}
       </div>
-      {props.fold ?? (
-        <span className="b" id="sc" title="Hide the sidebar">
-          <svg viewBox="0 0 16 16">
-            <path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10" />
-          </svg>
-        </span>
-      )}
+      {props.fold}
     </div>
   )
 }

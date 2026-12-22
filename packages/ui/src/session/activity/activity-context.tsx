@@ -2,7 +2,7 @@
  * What an open session remembers of its chains' steps: which long code bodies the person asked
  * to see whole, kept per body, so a chain folded and unfolded again shows them as left.
  */
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 
 import { LruMap } from '../../lib/lru.ts'
 
@@ -24,11 +24,9 @@ function useActivity(): ActivityControl | null {
 }
 
 /** The transcript's side: one memory for the session's chains, preserved across switches. */
-export function useActivityHost(session?: string): ActivityControl {
-  const local = useRef(new Set<string>())
+export function useActivityHost(session: string): ActivityControl {
   return useMemo<ActivityControl>(() => {
     const bag = () => {
-      if (!session) return local.current
       let set = expandedBySession.get(session)
       if (!set) {
         set = new Set<string>()

@@ -15,11 +15,15 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::plan::{Agent, PREPARE, Step};
+
+/// A server's record in its folder.
+const RECORD: &str = "server.json";
 
 /// One server as kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,10 +86,16 @@ impl Shelf {
         if !valid_id(id) {
             return None;
         }
-        let text = fs::read_to_string(self.dir(id).join("server.json")).ok()?;
+        let text = fs::read_to_string(self.dir(id).join(RECORD)).ok()?;
         serde_json::from_str::<Record>(&text)
             .ok()
             .filter(|record| record.id == id)
+    }
+
+    /// One server's record, or that there is none.
+    pub fn known(&self, id: &str) -> io::Result<Record> {
+        self.read(id)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such server"))
     }
 
     /// Writes a record, its folder made when new.
@@ -96,7 +106,7 @@ impl Shelf {
         let dir = self.dir(&record.id);
         fs::create_dir_all(&dir)?;
         let text = serde_json::to_string_pretty(record).map_err(io::Error::other)?;
-        write_whole(&dir.join("server.json"), text.as_bytes(), false)
+        write_whole(&dir.join(RECORD), text.as_bytes(), false)
     }
 
     /// A new server: an id no other has (made from `seed`), its name and agents.
@@ -153,13 +163,23 @@ impl Shelf {
         remove_tree(&self.dir(id).join("done"))
     }
 
-    /// Removes a server and everything it holds; how many bytes that freed.
+    /// Removes a server and everything it holds; how many bytes that freed. Its record goes last,
+    /// so a removal cut short leaves it on the list, to be removed again.
     pub fn remove(&self, id: &str) -> io::Result<u64> {
         if !valid_id(id) {
             return Err(invalid_id(id));
         }
         let dir = self.dir(id);
         let size = size_of(&dir);
+        // A link in the folder's place is taken away alone, as `remove_tree` does.
+        if fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
+            for entry in fs::read_dir(&dir)? {
+                let entry = entry?;
+                if entry.file_name() != RECORD {
+                    remove_tree(&entry.path())?;
+                }
+            }
+        }
         remove_tree(&dir)?;
         Ok(size)
     }
@@ -224,9 +244,8 @@ pub(crate) fn write_whole(path: &Path, bytes: &[u8], secret: bool) -> io::Result
     fs::rename(aside, path)
 }
 
-#[cfg(unix)]
-fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
+/// Sets a path's permission bits.
+pub(crate) fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
     fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 

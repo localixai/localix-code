@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import { harnessId } from '@localix-code/contracts'
 
 import { Driver, must, plain } from './support/driver.ts'
+import { GRANT } from './support/fixtures.ts'
 
 const OTHER = must(harnessId('other-agent'))
 const CLAUDE = must(harnessId('claude-acp'))
@@ -109,6 +110,12 @@ describe('the agents panel', () => {
     expect(driver.view.agents.catalogError).toBe(
       'The ACP registry could not be read. An agent can still be added by its command.',
     )
+    // Where the command itself would be refused, it is not said.
+    const access = { device: 'web-1', name: 'Web', decisions: { ...GRANT, 'mcp.local': 'deny' } }
+    driver.line({ jsonrpc: '2.0', method: '_ai.localix/access/changed', params: { access } })
+    driver.intent({ type: 'agents.catalog' })
+    driver.fail('_ai.localix/harnesses/available', -32603, 'Internal error')
+    expect(driver.view.agents.catalogError).toBe('The ACP registry could not be read.')
   })
 })
 

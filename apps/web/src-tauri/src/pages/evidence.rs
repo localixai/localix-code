@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::geometry::Rect;
+
 /// The contract's limits, in characters (`ELEMENT_LIMITS`; held to it by a test).
 pub(crate) struct Limits {
     pub(crate) text: usize,
@@ -26,15 +28,6 @@ pub(crate) const LIMITS: Limits = Limits {
 const URL_MOST: usize = 2000;
 const TITLE_MOST: usize = 300;
 
-/// A box in the page's viewport, in CSS pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Box {
-    pub(crate) x: f64,
-    pub(crate) y: f64,
-    pub(crate) width: f64,
-    pub(crate) height: f64,
-}
-
 /// The viewport's size, in CSS pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Viewport {
@@ -50,8 +43,9 @@ pub(crate) struct Evidence {
     pub(crate) selector: Option<String>,
     pub(crate) text: String,
     pub(crate) html: String,
+    /// Its box in the page's viewport, in CSS pixels.
     #[serde(rename = "box")]
-    pub(crate) bounds: Box,
+    pub(crate) bounds: Rect,
     pub(crate) viewport: Viewport,
 }
 

@@ -23,7 +23,7 @@ import { offerCaret } from '../lib/caret.ts'
 import { MOTION } from '../motion/transitions.ts'
 import type { PageStore } from '../page/store.ts'
 import type { AppPage } from '../slots.tsx'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector, usePageSnapshot } from './snapshot.ts'
 import { SideHead } from './window.tsx'
 
 const SIDE_LAYERS = ['settings'] as const
@@ -50,13 +50,6 @@ followRoute(() => {
   shownLayer = next
   tell()
 })
-
-/** Puts `layer` on top of the side, where its own way in leaves it; one on top makes room again. */
-export function pushSide(layer: SideLayer): void {
-  asks += 1
-  if (shownLayer !== layer) askSettingsFor('settings')
-  tell()
-}
 
 /** Takes the top layer off: the one under it, or the side's own views, show again. */
 export function popSide(): void {
@@ -151,7 +144,9 @@ export function LayerSide(props: { readonly layer: SideLayer; readonly fold: () 
 
 /** A chat the window is told to show (⌘P, a link) takes the layer off. */
 function useLeaving(top: SideLayer | null, store: PageStore) {
-  const { route } = usePageSnapshot(store)
+  // The record, not the route itself, which the selector would compare by its fields: the same
+  // chat picked again is a new route, and takes the layer off too.
+  const { route } = usePageSelector(store, (snap) => ({ route: snap.route }))
   const was = useRef(route)
   useEffect(() => {
     // A chat the address itself named (Back, Forward) comes with the place it stands in.

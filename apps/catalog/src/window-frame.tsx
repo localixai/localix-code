@@ -28,7 +28,7 @@ import { createRoot } from 'react-dom/client'
 import type { AwayName } from './away-frame.tsx'
 import { AwayWindow, isAway } from './away-frame.tsx'
 import { ChatWindow } from './chat-frame.tsx'
-import { play } from './frame.tsx'
+import { drawn, play } from './frame.tsx'
 import type { ComputerState } from './window-parts.tsx'
 import { computersSlot, HOUR, KEEPER, none, partsOf, READERS } from './window-parts.tsx'
 
@@ -194,7 +194,7 @@ export type WindowState =
 
 export function drawWindow(root: HTMLElement, name: string, query: URLSearchParams): void {
   root.className = 'lx-ground lx-viewport'
-  const drawn =
+  const shown =
     name === 'skeleton' ? (
       <WindowSkeleton />
     ) : name === 'skeleton-kept' ? (
@@ -206,19 +206,13 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
     ) : (
       <Framed name={name} query={query} />
     )
-  createRoot(root).render(drawn)
+  createRoot(root).render(shown)
   void (name === 'no-project-folded' ? foldSide() : Promise.resolve()).then(() => play(query, []))
 }
-
-/** Two frames: what was asked is drawn. */
-const settled = (): Promise<void> =>
-  new Promise((done) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => done()))
-  })
 
 /** Puts the side away where it stands beside the panes, as its button does; a phone's window
  *  has its side in a drawer, shut already. */
 async function foldSide(): Promise<void> {
-  await settled()
+  await drawn()
   document.querySelector<HTMLButtonElement>('button[aria-label="Hide the sidebar"]')?.click()
 }

@@ -1,11 +1,11 @@
 /**
- * Reading `AgentsView.busy`, what is being done to each agent, as the ui draws it: an agent's own
- * change, and the one install or removal the daemon runs at a time (a button that would start a
- * second waits for it).
+ * What an agent is at now, read one way by the core and the ui: whether it runs, whether it is
+ * signed out, and what is being done to it (`AgentsView.busy`): its own change, and the one install
+ * or removal the daemon runs at a time (a button that would start a second waits for it).
  */
 import type { HarnessId } from './brand.ts'
 import { harnessId } from './brand.ts'
-import type { AgentAction, AgentsView } from './state.ts'
+import type { AgentAction, AgentsView, HarnessView } from './state.ts'
 
 /** Which changes the daemon runs one at a time across agents. */
 const INSTALLS: { readonly [A in AgentAction]: boolean } = {
@@ -14,6 +14,15 @@ const INSTALLS: { readonly [A in AgentAction]: boolean } = {
   signin: false,
   signout: false,
 }
+
+const RUNS: ReadonlySet<string> = new Set(['ready', 'outdated'])
+
+/** Whether an agent starts, and so can be asked: one `outdated` only wants an update. */
+export const harnessRuns = (harness: HarnessView): boolean => RUNS.has(harness.state)
+
+/** Whether `id` said it is signed out; one that did not say how it stands is not. */
+export const signedOut = (agents: AgentsView, id: HarnessId): boolean =>
+  agents.signedIn[id] === 'unauthenticated'
 
 /** What is being done to `id` now; null when nothing is. */
 export function busyWith(agents: AgentsView, id: HarnessId): AgentAction | null {

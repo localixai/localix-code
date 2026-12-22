@@ -23,7 +23,7 @@ import { transcriptText } from './transcript-text.ts'
 import type { Tx } from './tx.ts'
 import { call, liveOf, log, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { child, metaOf, obj, str } from './wire.ts'
+import { child, metaOf, obj, sessionOf, str } from './wire.ts'
 
 function fill(tx: Tx, hole: Hole, text: (label: string) => string): void {
   const held = liveOf(tx, hole.session)?.held
@@ -65,9 +65,10 @@ export function onPeekResult(tx: Tx, chat: SessionId, result: unknown): void {
   if (!peek) return
   tx.state = { ...tx.state, peeks: without(tx.state.peeks, chat) }
   const page = metaOf('ResumeSessionResponse', obj(result), 'ai.localix/page')
+  // A subagent's own steps and state are not what the chat said, nor whether its turn runs.
   const updates = (page?.updates ?? []).flatMap((params): Obj[] => {
     const update = child(obj(params), 'update')
-    return update ? [update] : []
+    return update && sessionOf(obj(params)) === chat ? [update] : []
   })
   const base = freshView(chat, { title: '', cwd: '', harness: null }, 'live')
   // A view that opened the chat meanwhile holds it already, and more of it.

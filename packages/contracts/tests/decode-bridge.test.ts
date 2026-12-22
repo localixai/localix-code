@@ -70,15 +70,12 @@ describe('decodeIntent', () => {
     expect(decodeIntent({ type: 'attach.file', name: 'a.pdf' })).toBeNull()
   })
 
-  test('takes what a chip asks to show: a ref, an image, sent text', () => {
+  test('takes what a chip asks to show: a ref, an image', () => {
     const ref = { kind: 'issue' as const, repo: 'a/b', number: 7, label: '#7' }
     expect(decodeIntent({ type: 'ref.show', ref })).toEqual({ type: 'ref.show', ref })
     expect(
       decodeIntent({ type: 'image.open', mime: 'image/png', data: 'AAA', name: null }),
     ).toMatchObject({ type: 'image.open', name: null })
-    expect(decodeIntent({ type: 'text.show', title: 'Problems', text: 'x' })).toMatchObject({
-      title: 'Problems',
-    })
     expect(decodeIntent({ type: 'ref.show', ref: { kind: 'nothing' } })).toBeNull()
   })
 
@@ -201,6 +198,16 @@ test('what the host says over the composer is its words, nothing else', () => {
   expect(decodeHostMessage({ type: 'said', text: 3 })).toBeNull()
 })
 
+const wheel = (by: number, x: number) =>
+  decodeIntent({ type: 'term.keys', pane: null, keys: [{ type: 'wheel', by, x, y: 0 }] })
+const size = (cols: unknown) => decodeIntent({ type: 'term.size', pane: null, cols, rows: 24 })
+const find = (text: string) =>
+  decodeIntent({
+    type: 'term.find',
+    pane: null,
+    find: { type: 'query', text, case: false },
+  })
+
 describe('a terminal key', () => {
   test('a wheel over a terminal cell decodes, its rows whole', () => {
     const intent = {
@@ -211,5 +218,23 @@ describe('a terminal key', () => {
     expect(decodeIntent(intent) as unknown).toEqual(intent)
     const half = { ...intent, keys: [{ type: 'wheel', by: 0.5, x: 4, y: 10 }] }
     expect(decodeIntent(half)).toBeNull()
+  })
+
+  test('a wheel stays within a thousand rows and its cell on the screen', () => {
+    for (const by of [-1000, 1000]) expect(wheel(by, 999)).not.toBeNull()
+    for (const by of [-1001, 1001]) expect(wheel(by, 0)).toBeNull()
+    for (const x of [-1, 1000, 1.5]) expect(wheel(1, x)).toBeNull()
+  })
+})
+
+describe('what the daemon would refuse of a terminal is refused here', () => {
+  test('a size is 1 to 1000 whole cells', () => {
+    for (const cols of [1, 1000]) expect(size(cols)).not.toBeNull()
+    for (const cols of [0, 1001, 80.5, '80']) expect(size(cols)).toBeNull()
+  })
+
+  test('a find looks for 1 to 1024 characters, counted as a person counts them', () => {
+    for (const text of ['a', ' ', '😀'.repeat(1024)]) expect(find(text)).not.toBeNull()
+    for (const text of ['', 'a'.repeat(1025), '😀'.repeat(1025)]) expect(find(text)).toBeNull()
   })
 })

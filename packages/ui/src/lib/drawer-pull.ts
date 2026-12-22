@@ -14,6 +14,7 @@ import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 import { feelTouch } from './feel.ts'
+import { reducedMotion } from './screen.ts'
 import { holdKeepsFinger } from './use-hold.ts'
 import { glideMs, reach, SETTLE_EASE, settlesOpen, track, velocity, type Sample } from './fling.ts'
 import { type Point, shutOf, shuttable, swipeable, swipeOf } from './swipe.ts'
@@ -35,8 +36,6 @@ export interface PullAt {
   /** The drawer stays in the page while shut: it is swiped shut here too, its styles given back. */
   readonly kept: boolean
 }
-
-const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * How far left the shut drawer waits under the chat, as a share of its width, and how dim: it
@@ -87,7 +86,7 @@ interface Release {
 function glide({ parts, drag, speed, open }: Release, done: () => void): number | null {
   const { sheet, pushed } = parts
   const shown = Math.min(drag.width, drag.shown)
-  const ms = glideMs((open ? drag.width : 0) - shown, speed, reduced())
+  const ms = glideMs((open ? drag.width : 0) - shown, speed, reducedMotion())
   if (!sheet || ms === 0) {
     done()
     return null
@@ -141,12 +140,12 @@ export function dragFrom(start: Point, base: number, width: number, at = 0): Dra
   return { start, base, decided: false, samples, shown: base, width, stays: base > 0, frame: 0 }
 }
 
-/** A drag that may become the drawer's, from a finger come down on `target`; null: none. */
 /** A page over the chat (Settings) takes a swipe to the right as its Back, never the drawer's
  *  (`workspace/use-page-swipe.ts`): the drawer opens from the chat alone. */
 const onPage = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('.lx-layer-main') !== null
 
+/** A drag that may become the drawer's, from where the finger of `event` came down; null: none. */
 function dragOf(event: TouchEvent, at: PullAt): Drag | null {
   const touch = event.touches[0]
   if (event.touches.length !== 1 || !touch) return null

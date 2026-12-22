@@ -1,7 +1,8 @@
 /**
  * What the machines screen says of the machine in use, each a name and its value, from what the
  * machine said of itself (`ViewState.system`, `machine`, `connection`, `projects`) and the way the
- * host reaches it. What the machine did not say is left out, never guessed.
+ * host reaches it. What the machine did not say is left out, never guessed. Its agents are not among
+ * them: they have a page of their own.
  */
 import type { ViewState } from '@localix-code/contracts'
 
@@ -10,14 +11,23 @@ import { machineSaid } from '../home/machine-words.ts'
 import type { MachineEntry } from './machine-list.ts'
 import { FAR_WAYS, WAY_WORDS } from './machine-list.ts'
 
-/** The system as a person names it: its own name for its release, else the kernel's family. */
+/** Each system by its own name. */
 const SYSTEM_NAMES: Readonly<Record<string, string>> = {
   darwin: 'macOS',
   macos: 'macOS',
   linux: 'Linux',
   windows: 'Windows',
+  ios: 'iOS',
   android: 'Android',
 }
+
+/** A system as a person names it; as it was said where it has no name here. */
+export const systemOf = (platform: string): string => SYSTEM_NAMES[platform] ?? platform
+
+/** The machine's system and its chip: its own name for its release, else the system's; empty where
+ *  it did not say. */
+export const systemSaid = (system: ViewState['system']): string =>
+  system ? [system.osName ?? systemOf(system.os), system.arch].filter(Boolean).join(' · ') : ''
 
 /** Memory as it is sold: whole gigabytes past one, else as a size. */
 const memorySaid = (bytes: number): string =>
@@ -42,14 +52,7 @@ export function machineFacts(
   const up = Number.isNaN(started) ? '' : `, up ${spanOf((now - started) / 1000)}`
   const facts: Array<readonly [string, string]> = [
     ['Connection', `${machineSaid(state, FAR_WAYS[entry.way]).link} · ${WAY_WORDS[entry.way]}`],
-    [
-      'System',
-      system
-        ? [system.osName ?? SYSTEM_NAMES[system.os] ?? system.os, system.arch]
-            .filter(Boolean)
-            .join(' · ')
-        : '',
-    ],
+    ['System', systemSaid(system)],
     ['Host Name', system?.hostname ?? ''],
     [
       'Hardware',
@@ -57,7 +60,6 @@ export function machineFacts(
     ],
     ['Version', version === '' ? '' : `${version}${up}`],
     ['Projects', projectsSaid(state.projects.map((project) => project.name))],
-    ['Agents', connection.harnesses.map((harness) => harness.name).join(', ')],
   ]
   return facts.filter(([, value]) => value !== '')
 }

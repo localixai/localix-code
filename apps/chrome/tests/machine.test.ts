@@ -116,6 +116,37 @@ describe('the machine’s browser', () => {
   })
 })
 
+/** What a try came to over a transport of its own, and how often that was closed. */
+const tried = async (connect: () => Promise<Connection>) => {
+  let closed = 0
+  const outcome = await serveMachine({
+    transport: { ...transport, close: () => (closed += 1) },
+    connect,
+    tools,
+    serverId: 'chrome-machine-1',
+    version: '0.1.0',
+    log: () => undefined,
+  }).catch((error: unknown) => error)
+  return { outcome, closed }
+}
+
+describe('a localixd that refuses', () => {
+  test('the connection is ended with it: its port closed, the reason told on', async () => {
+    const why = new Error('initialize was refused')
+    expect(await tried(() => Promise.reject(why))).toEqual({ outcome: why, closed: 1 })
+  })
+
+  test('the browser is ended with it, though it took the connection', async () => {
+    const why = new Error('browser/serve was refused')
+    const connect = async () =>
+      ({
+        ...(await daemon(true).connect({} as ConnectOptions)),
+        localix: { request: () => Promise.reject(why) },
+      }) as unknown as Connection
+    expect(await tried(connect)).toEqual({ outcome: why, closed: 1 })
+  })
+})
+
 describe('the machine’s browser’s callers', () => {
   test('each caller the daemon names is answered by its own tools', async () => {
     const lxd = daemon(true)

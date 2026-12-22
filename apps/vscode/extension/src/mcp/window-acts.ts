@@ -15,7 +15,7 @@ import type { TerminalCapture } from '../context/terminal-capture.ts'
 import { executionText } from '../context/terminal-ring.ts'
 import { relativePath, workspaceUriOf } from '../workspace-path.ts'
 import { answerTo } from './window-parts.ts'
-import type { WindowTabs } from './window-tabs.ts'
+import type { FileTab, WindowTabs } from './window-tabs.ts'
 import { UNSAVED } from './window-tabs.ts'
 
 type Input = Readonly<Record<string, unknown>>
@@ -80,6 +80,13 @@ export class WindowActs {
     return `${key} (terminal): ${await this.typeInto(terminal, `${command}\n`, input)}`
   }
 
+  /** The file tab of `key`; an `Error` when there is none. */
+  private fileOf(key: string): FileTab {
+    const file = this.tabs.file(key)
+    if (file === null) throw new Error(`no tab ${key}: \`list\` says what is open`)
+    return file
+  }
+
   private async interact(input: Input): Promise<string> {
     const key = textOf(input, 'tab') ?? ''
     const terminal = this.tabs.terminal(key)
@@ -91,9 +98,7 @@ export class WindowActs {
       }
       return `${key}: ${await this.typeInto(terminal, typing, input)}`
     }
-    const file = this.tabs.file(key)
-    if (file === null) throw new Error(`no tab ${key}: \`list\` says what is open`)
-    return this.show(file.uri, lineOf(input))
+    return this.show(this.fileOf(key).uri, lineOf(input))
   }
 
   private async screenshot(input: Input): Promise<string> {
@@ -101,8 +106,7 @@ export class WindowActs {
     const terminal = this.tabs.terminal(key)
     if (terminal !== null)
       return this.terminals.lastText(terminal) ?? `${key}: no command was heard in it yet`
-    const file = this.tabs.file(key)
-    if (file === null) throw new Error(`no tab ${key}: \`list\` says what is open`)
+    const file = this.fileOf(key)
     await caughtUp([file.uri])
     const doc = await vscode.workspace.openTextDocument(file.uri)
     const text = doc.getText()
@@ -118,8 +122,7 @@ export class WindowActs {
       terminal.dispose()
       return `closed ${key}`
     }
-    const file = this.tabs.file(key)
-    if (file === null) throw new Error(`no tab ${key}: \`list\` says what is open`)
+    const file = this.fileOf(key)
     // Closed now it would ask the person to save, and the call wait on their answer.
     if (file.tabs.some((tab) => tab.isDirty))
       throw new Error(`${key} holds changes the person has not saved: it is theirs to close`)
@@ -130,14 +133,13 @@ export class WindowActs {
   private async show(uri: vscode.Uri, line: number | null): Promise<string> {
     await caughtUp([uri])
     const at = line === null ? null : new vscode.Position(line - 1, 0)
-    await vscode.window.showTextDocument(uri, {
+    const { document } = await vscode.window.showTextDocument(uri, {
       preview: false,
       preserveFocus: true,
       ...(at === null ? {} : { selection: new vscode.Range(at, at) }),
     })
     const where = line === null ? '' : `, line ${line} in sight`
-    const doc = vscode.workspace.textDocuments.find((one) => one.uri.toString() === uri.toString())
-    const unsaved = doc?.isDirty === true ? `; ${UNSAVED}` : ''
+    const unsaved = document.isDirty ? `; ${UNSAVED}` : ''
     return `${this.tabs.fileKey(uri)} (file): ${relativePath(uri.fsPath)}${where}${unsaved}`
   }
 

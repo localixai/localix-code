@@ -3,16 +3,7 @@
  * `config/layers.cjs`, depends only on lower workspaces it lists in `uses`, and only on the npm
  * packages it lists in `npm`. The imports are dependency-cruiser's half (`.dependency-cruiser.cjs`).
  */
-import { createRequire } from 'node:module'
-
-import { WORKSPACE, workspaceFiles } from './files.ts'
-
-interface Place {
-  readonly dir: string
-  readonly layer: number
-  readonly uses: readonly string[]
-  readonly npm: readonly string[] | '*'
-}
+import { layers, report, WORKSPACE, workspaceFiles } from './files.ts'
 
 interface Manifest {
   readonly name?: string
@@ -20,7 +11,6 @@ interface Manifest {
   readonly devDependencies?: Record<string, string>
 }
 
-const layers = createRequire(import.meta.url)('../config/layers.cjs') as Record<string, Place>
 const MANIFEST = new RegExp(`${WORKSPACE.source}package\\.json$`)
 const manifests = workspaceFiles().filter((file) => MANIFEST.test(file))
 
@@ -57,8 +47,4 @@ for (const [name, place] of Object.entries(layers)) {
   }
 }
 
-if (found.length > 0) {
-  console.error(`check-layers:\n${found.join('\n')}`)
-  process.exit(1)
-}
-console.log(`check-layers ok: ${manifests.length} workspaces, each in its layer`)
+report('check-layers', found, `${manifests.length} workspaces, each in its layer`)

@@ -9,6 +9,7 @@ import { basename } from 'node:path'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
+import { describeError } from '@localix-code/runtime'
 import type { Execution } from './terminal-ring.ts'
 import { executionText, TerminalRing } from './terminal-ring.ts'
 
@@ -152,9 +153,7 @@ export class TerminalCapture {
     const execution = this.ring.start(terminal, event.execution.commandLine.value)
     this.running.set(event.execution, execution)
     void this.read(terminal, execution, event.execution.read()).catch((error: unknown) =>
-      this.log.debug(
-        `reading ${terminal.name}'s output: ${error instanceof Error ? error.message : String(error)}`,
-      ),
+      this.log.debug(`reading ${terminal.name}'s output: ${describeError(error)}`),
     )
   }
 

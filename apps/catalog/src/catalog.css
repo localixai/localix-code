@@ -207,7 +207,6 @@ body {
   border-radius: var(--lx-radius-3);
 }
 
-/* A flow shown as the dialog it would stand in: the dialog's width, its padding. */
 /* The events a story's dialog is told, over its veil, so each can be pressed. */
 .catalog-events {
   position: fixed;

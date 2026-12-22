@@ -12,6 +12,10 @@ import type {
   PhoneStepState,
 } from '@localix-code/contracts'
 
+/** Why the shell refused an act, in its own words. */
+export const whyOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
 const WORDS: { readonly [P in PhonePhase]: string } = {
   stopped: 'Stopped',
   installing: 'Installing',

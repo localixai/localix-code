@@ -128,10 +128,6 @@
   font-size: var(--lx-text-xs);
 }
 
-/* The row's acts at its end, in two columns kept in every row of every agents list: the one act it
-   needs now (Sign In, Add) in words, then its menu ("⋯", Sign Out and Remove), so each act's
-   words end at one edge down the page and the menus stand in one column. The menu shows when its
-   row is pointed at or holds the keys, and always under a finger. */
 /* The row's actions at its end: what shows at rest (Sign In, Add) at the row's edge, and the
    row's menu (⋯), shown when the row is pointed at, before it; a row with the menu alone has it
    at the edge. */
@@ -347,24 +343,10 @@
   margin: 0;
 }
 
-/* Under a finger the fold is a row as every other: its words on the edge, its chevron at the end.
-   Add's words end where the heading's own act does. */
+/* Under a finger Add's words end where the heading's own act does. */
 @media (pointer: coarse) {
   .lx-agents-top {
     margin-block: calc(-1 * var(--lx-space-3)) calc(-1 * var(--lx-space-2));
-  }
-
-  .lx-agents-more {
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    width: 100%;
-    min-height: var(--lx-touch);
-    margin: 0;
-    color: var(--lx-fg);
-  }
-
-  .lx-agents-more > .lx-icon {
-    color: var(--lx-fg-faint);
   }
 
   .lx-agents-shelf .lx-agents-actions > .lx-button {
@@ -404,6 +386,22 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-md);
   font-weight: 500;
+}
+
+/* Under a finger the fold is a row as every other: its words on the edge, its chevron at the end. */
+@media (pointer: coarse) {
+  .lx-agents-more {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    width: 100%;
+    min-height: var(--lx-touch);
+    margin: 0;
+    color: var(--lx-fg);
+  }
+
+  .lx-agents-more > .lx-icon {
+    color: var(--lx-fg-faint);
+  }
 }
 
 /* What an agent asks while it signs in, under its row: the page to open or a key to give. */

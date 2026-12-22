@@ -9,8 +9,7 @@ import type { KeyboardEvent } from 'react'
 import {
   charCount,
   charsOf,
-  isCopyChord,
-  isPasteChord,
+  handleClipboardShortcut,
   keyOf,
 } from '../src/controls/terminal-keys.ts'
 import { joinSelectedRows } from '../src/terminals/terminal-copy.ts'
@@ -20,7 +19,7 @@ import {
   isSizeMismatch,
   measureFittedSize,
 } from '../src/terminals/terminal-pad.ts'
-import { scrollClamped } from '../src/terminals/terminal-wheel.ts'
+import { scrollClamped } from '../src/terminals/terminal-scroll-math.ts'
 
 describe('terminal text copy joins wrapped lines cleanly', () => {
   test('concatenates wrapped rows without artificial line breaks and trims non-wrapped rows', () => {
@@ -43,38 +42,51 @@ describe('terminal text copy joins wrapped lines cleanly', () => {
   })
 })
 
-const chord = (
-  code: string,
-  mods: Partial<Record<'meta' | 'ctrl' | 'alt' | 'shift', boolean>>,
-) => ({
-  code,
-  meta: false,
-  ctrl: false,
-  alt: false,
-  shift: false,
-  ...mods,
-})
+type Mods = Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>>
 
-const macMetaEvent = (key: string, code: string) =>
+const keyEvent = (key: string, code: string, mods: Mods) =>
   ({
     key,
     code,
-    metaKey: true,
+    metaKey: false,
     ctrlKey: false,
     altKey: false,
     shiftKey: false,
     nativeEvent: { isComposing: false },
+    preventDefault: () => undefined,
+    ...mods,
   }) as unknown as KeyboardEvent
 
+const macMetaEvent = (key: string, code: string) => keyEvent(key, code, { metaKey: true })
+
 describe('terminal clipboard chords and fast ASCII char counting', () => {
-  test('recognizes Cmd+C/V on Mac and Ctrl+Shift+C/V everywhere without hijacking Ctrl+C', () => {
-    expect(isCopyChord(chord('KeyC', { meta: true }), true)).toBe(true)
-    expect(isCopyChord(chord('KeyC', { ctrl: true, shift: true }), true)).toBe(true)
-    expect(isCopyChord(chord('KeyC', { ctrl: true, shift: true }), false)).toBe(true)
-    expect(isCopyChord(chord('KeyC', { ctrl: true }), true)).toBe(false)
-    expect(isCopyChord(chord('KeyC', { ctrl: true }), false)).toBe(false)
-    expect(isPasteChord(chord('KeyV', { meta: true }), true)).toBe(true)
-    expect(isPasteChord(chord('KeyV', { ctrl: true, shift: true }), false)).toBe(true)
+  test('Ctrl+Shift+C and V copy and paste; Ctrl+C is the program’s, ⌘C and ⌘V the system’s', () => {
+    const did: string[] = []
+    const hands = {
+      selected: false,
+      copy: () => (did.push('copy'), 'text'),
+      paste: () => void did.push('paste'),
+    }
+    const both = { ctrlKey: true, shiftKey: true }
+    const copies = keyEvent('C', 'KeyC', both)
+    const pastes = keyEvent('V', 'KeyV', both)
+    expect([copies, pastes].map((event) => handleClipboardShortcut(event, hands))).toEqual([
+      true,
+      true,
+    ])
+    expect(did).toEqual(['copy', 'paste'])
+    const others = [
+      keyEvent('c', 'KeyC', { ctrlKey: true }),
+      keyEvent('c', 'KeyC', { metaKey: true }),
+      keyEvent('v', 'KeyV', { metaKey: true }),
+      keyEvent('C', 'KeyC', { ...both, altKey: true }),
+      keyEvent('X', 'KeyX', both),
+    ]
+    expect(others.some((event) => handleClipboardShortcut(event, hands))).toBe(false)
+    expect(did).toEqual(['copy', 'paste'])
+    // What the page keeps is never typed into the program.
+    const typed = [copies, pastes, ...others].map((event) => keyOf(event)?.type ?? null)
+    expect(typed).toEqual([null, null, 'key', null, null, 'key', 'key'])
   })
 
   test('maps macOS Cmd+Backspace and Cmd+Left/Right to Ctrl+U / Ctrl+A / Ctrl+E', () => {

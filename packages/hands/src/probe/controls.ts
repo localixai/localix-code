@@ -50,6 +50,15 @@ const custom = (e: Loose): boolean => {
 }
 export const isControl = (e: Loose): boolean => e.matches(SELECTOR) || custom(e)
 
+// The role of the browser's own controls that go by one role each.
+const TAG_ROLES: { readonly [tag: string]: string | undefined } = {
+  BUTTON: 'button',
+  SUMMARY: 'button',
+  A: 'link',
+  SELECT: 'combobox',
+  TEXTAREA: 'textbox',
+}
+
 // The role of an input by its type; any other type is a text box.
 const INPUT_ROLES: { readonly [type: string]: string | null | undefined } = {
   __proto__: null,
@@ -65,16 +74,18 @@ const INPUT_ROLES: { readonly [type: string]: string | null | undefined } = {
   file: 'file',
 }
 
+/** The role a control goes by; none for what is no control, or for one that takes no act. */
 export const roleOf = (e: Loose): string | null => {
+  const listed = e.matches(SELECTOR)
+  if (!listed && !custom(e)) return null
   const explicit = e.getAttribute('role')
   if (explicit !== null && ROLES.includes(explicit)) return explicit
   const tag = e.tagName
-  if (tag === 'BUTTON' || tag === 'SUMMARY') return 'button'
-  if (tag === 'A') return 'link'
-  if (tag === 'SELECT') return 'combobox'
-  if (tag === 'TEXTAREA' || e.isContentEditable) return 'textbox'
+  const own = TAG_ROLES[tag]
+  if (own !== undefined) return own
+  if (e.isContentEditable) return 'textbox'
   if (tag !== 'INPUT') {
-    if (!custom(e)) return null
+    if (listed) return null
     return e.getAttribute('draggable') === 'true' ? 'draggable' : 'button'
   }
   return INPUT_ROLES[e.type ?? ''] ?? 'textbox'
@@ -141,7 +152,7 @@ function offer(e: Loose, at: Frame | null, whole: boolean): Offer | null {
   if (at && !whole && outside(own, at.frame)) return null
   const box = shifted(own, at)
   if (!whole && !near(box)) return null
-  if (!isControl(e) || secret(e) || !present(e)) return null
+  if (secret(e) || !present(e)) return null
   const role = roleOf(e)
   if (!role) return null
   if (role === 'gridcell' && e.querySelector('button,[role="button"]')) return null

@@ -6,7 +6,7 @@
  * shows the same picture while the page lives (`previewAt`).
  */
 import type { Attaching } from '@localix-code/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useHost } from '../host.tsx'
 import { listenTo } from './signals.ts'
@@ -27,7 +27,8 @@ export interface OnTheirWay {
   readonly cancel: (id: string) => void
 }
 
-/** The files on their way into the draft `key`; `go` sends once those waited for are in it. */
+/** The files on their way into the draft `key`; `go` sends once those waited for are in it. One
+ *  object until something of it changes: the chips' row is not drawn again at each key typed. */
 export function useAttaching(key: string, go: () => void): OnTheirWay {
   const host = useHost()
   const [files, setFiles] = useState(NONE)
@@ -55,13 +56,16 @@ export function useAttaching(key: string, go: () => void): OnTheirWay {
     setWaited(null)
     if ([...waited].every((id) => arrived.current.has(id))) latest.current()
   }, [waited, files])
-  return {
-    files,
-    waiting: waited !== null,
-    wait: () => setWaited(new Set(files.map((file) => file.id))),
-    cancel: (id) => {
-      setWaited((now) => (now === null ? now : new Set([...now].filter((each) => each !== id))))
-      host.post({ type: 'attach.cancel', id })
-    },
-  }
+  return useMemo(
+    () => ({
+      files,
+      waiting: waited !== null,
+      wait: () => setWaited(new Set(files.map((file) => file.id))),
+      cancel: (id) => {
+        setWaited((now) => (now === null ? now : new Set([...now].filter((each) => each !== id))))
+        host.post({ type: 'attach.cancel', id })
+      },
+    }),
+    [files, waited, host],
+  )
 }

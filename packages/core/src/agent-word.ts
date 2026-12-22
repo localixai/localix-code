@@ -13,18 +13,15 @@ import type { AccountView, AgentsView, HarnessId, SignInState } from '@localix-c
 
 import { harnessViews } from './daemon.ts'
 import { harnessesChanged } from './draft.ts'
-import { askSignIn } from './sign-in.ts'
+import { askSignIn, mayAsk, requestStatus } from './sign-in.ts'
 import { onSignInChecked } from './sign-in-terminal.ts'
 import type { Answers } from './answers.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, child, list, obj, str } from './wire.ts'
+import { bool, list, metaOf, obj, str } from './wire.ts'
 import { harnessId } from '@localix-code/contracts'
 
-const LOGIN = 'agents.login'
-/** The daemon's states in which a harness starts: `ready`, and `outdated`, which still runs. */
-const RUNS: readonly string[] = ['ready', 'outdated']
 const SIGNED: Readonly<Record<string, SignInState>> = {
   authenticated: 'authenticated',
   unauthenticated: 'unauthenticated',
@@ -37,16 +34,9 @@ function put(tx: Tx, change: Partial<AgentsView>): void {
   emit(tx, { op: 'agents', agents: { ...agents(tx), ...change } })
 }
 
-/** `_meta` naming the harness a sign-in call is for. */
-const about = (id: HarnessId) => ({ _meta: { 'ai.localix/harness': { id } } })
-
 /** Asks `id` how it stands, where this device may sign it in and it runs. */
 function askStatus(tx: Tx, id: HarnessId): void {
-  if (tx.state.view.connection.denied.includes(LOGIN)) return
-  const harness = tx.state.view.connection.harnesses.find((each) => each.id === id)
-  if (harness && RUNS.includes(harness.state)) {
-    call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
-  }
+  if (mayAsk(tx, id)) requestStatus(tx, id)
 }
 
 /**
@@ -149,7 +139,8 @@ function onSignInUnsaid(tx: Tx, id: HarnessId, message: string): void {
 /** What a harness said of its sign-in unasked, named by the daemon. */
 export function onSignInChanged(tx: Tx, params: unknown): void {
   const said = obj(params)
-  const id = harnessId(str(child(child(said, '_meta'), 'ai.localix/harness'), 'id') ?? '')
+  const named = metaOf('AuthStatusUpdateNotification', said, 'ai.localix/harness')
+  const id = harnessId(named?.id ?? '')
   if (!id) return log(tx, 'debug', 'a sign-in update for no harness')
   signed(tx, id, said)
 }

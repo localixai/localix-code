@@ -6,7 +6,6 @@
  * new chat would be while it stands stopped, the agents it may still take, and Install where its
  * localixd is older than the page needs: `too-old.ts`).
  */
-import type { Scope } from '@localix-code/transport-relay'
 import {
   feelTouch,
   followEvents,
@@ -16,20 +15,14 @@ import {
   takeShared,
   usePageSelector,
 } from '@localix-code/ui'
-import type {
-  AppSettings,
-  MachinesSlot,
-  MachineWay,
-  PageStore,
-  NoticeTeller,
-} from '@localix-code/ui'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { AppSettings, MachinesSlot, PageStore, NoticeTeller } from '@localix-code/ui'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
-import type { Machines } from '../src/host/machines.ts'
-import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
-import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
+import type { Hub } from '../src/host/machines.ts'
+import { inPlaceRoutePort } from '../src/host/window-pool.ts'
+import type { ListedMachine } from '../src/host/phone/machines.ts'
 import { listMachines } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { machineBrowse } from '../src/host/machine-browse.ts'
@@ -42,6 +35,7 @@ import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
 import type { Sheets } from './phone-sheets.tsx'
 import { ownParts, useSheets } from './phone-sheets.tsx'
+import { useWarmWindows } from './warm-windows.ts'
 
 const none = () => () => undefined
 const nothing = () => null
@@ -51,7 +45,7 @@ export function machinesNow(reaches: Reaches): ListedMachine[] {
   const { servers } = reaches.servers.snapshot()
   return listMachines({
     phone: servers.map((each) => ({ id: each.id, name: each.name, status: statusOf(each) })),
-    account: reaches.computers?.rows() ?? [],
+    account: reaches.computers?.now() ?? [],
   })
 }
 
@@ -59,34 +53,34 @@ export function machinesNow(reaches: Reaches): ListedMachine[] {
 function useMachines(reaches: Reaches): ListedMachine[] {
   useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
   useSyncExternalStore(reaches.account?.subscribe ?? none, reaches.account?.opened ?? nothing)
-  useSyncExternalStore(reaches.computers?.subscribe ?? none, reaches.computers?.rows ?? nothing)
+  useSyncExternalStore(reaches.computers?.subscribe ?? none, reaches.computers?.now ?? nothing)
   return machinesNow(reaches)
 }
 
-export function LivePhoneMachine(props: {
+interface PhoneWindow {
   readonly reaches: Reaches
-  readonly hub: { readonly machines: Machines; readonly scope: Scope | null }
+  readonly hub: Hub
+  /** What the app adds to Settings of its own: its updates, the hand's touches, About. */
   readonly app: AppSettings
+  /** Watches the active store for reply/done/ask haptic cues. */
   readonly cues?: ((store: PageStore) => () => void) | undefined
+  /** Delivers waiting notices to the native Android shell when the app is away. */
   readonly notices?: NoticeTeller | null | undefined
   /** Hears what other apps share into this one. */
   readonly shared?: Platform['shared'] | undefined
   /** The app's icon: its menu names the last chats, and opens the app by its links. */
   readonly icon?: IconMenu | undefined
-}) {
-  const { reaches, hub, app, cues, notices, shared, icon } = props
+}
+
+export function LivePhoneMachine(props: PhoneWindow) {
+  const { reaches, hub } = props
   const list = useMachines(reaches)
-  const poolRef = useRef<WarmWindowPool | null>(null)
-  if (poolRef.current === null) poolRef.current = new WarmWindowPool()
-  const [, setTick] = useState(0)
-  const reroute = useCallback(() => setTick((n) => n + 1), [])
-  useEffect(() => () => poolRef.current?.dispose(), [])
+  const { pool, reroute } = useWarmWindows()
   if (list.length === 0) return null
   const location = machineLocation(list, inPlaceHere(reroute))
-  const { machine, folder, kept, closed } = location
+  const { machine, at } = location
   const port = inPlaceRoutePort(reroute)
-  const at = { id: machine.id, name: machine.name, folder, kept, closed }
-  const built = poolRef.current.acquire({
+  const built = pool.acquire({
     at,
     route: location.route,
     port,
@@ -101,8 +95,6 @@ export function LivePhoneMachine(props: {
         route: { ...location.route, port },
         connect: reachOf(machine, reaches),
         ...(machine.kind === 'phone' ? { actions: { install } } : {}),
-        signOut: () =>
-          void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
         acts: reaches.account,
         missed: () => feelTouch('error'),
         hub,
@@ -112,62 +104,42 @@ export function LivePhoneMachine(props: {
   })
   const browse = machineBrowse({
     list,
-    pool: poolRef.current,
+    pool,
     hub,
     window: (other, where) =>
       machineWindow({
         at: where,
         connect: reachOf(other, reaches),
-        signOut: () =>
-          void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
         acts: reaches.account,
         hub,
         quiet: true,
       }),
     openOn: location.openOn,
   })
-  const parts = { ...built, machine, location, chat: built.host, browse }
-  return (
-    <Machine
-      reaches={reaches}
-      parts={parts}
-      app={app}
-      cues={cues}
-      notices={notices}
-      shared={shared}
-      icon={icon}
-    />
-  )
+  const parts = { ...built, machine, location, browse }
+  return <Machine {...props} parts={parts} list={list} />
 }
 
 type Parts = ReturnType<typeof machineWindow> & {
   readonly machine: ListedMachine
   readonly location: ReturnType<typeof machineLocation<ListedMachine>>
-  readonly chat: ReturnType<typeof machineWindow>['host']
   readonly browse: ReturnType<typeof machineBrowse>
 }
-
-/** How each kind of the phone's machines is reached, as the machines screen says it. */
-const WAYS: { readonly [K in MachineKind]: MachineWay } = { phone: 'phone', account: 'relay' }
 
 /** The machines screen of the phone: its own servers first, the account's after; another one
  *  opens in this window (`location.select`, reached by its kind through `reachOf`). */
 function machinesOf(
   list: readonly ListedMachine[],
   parts: Parts,
-  sheets: Pick<Sheets, 'add' | 'adding' | 'manage'>,
+  sheets: Pick<Sheets, 'add' | 'adding'>,
   own: (id: string) => ReturnType<typeof ownParts>,
 ): MachinesSlot {
   return {
-    list: list.map((each) => ({ ...each, way: WAYS[each.kind] })),
+    list,
     current: parts.machine.id,
     pick: parts.location.select,
     add: () => sheets.add(),
     adding: sheets.adding,
-    manage: (id) => {
-      const found = list.find((each) => each.id === id)
-      return found?.kind === 'phone' ? () => sheets.manage(found.own) : null
-    },
     own: (id) => {
       const found = list.find((each) => each.id === id)
       return found?.kind === 'phone' ? own(found.own) : null
@@ -177,27 +149,15 @@ function machinesOf(
   }
 }
 
-function Machine(props: {
-  readonly reaches: Reaches
-  readonly parts: Parts
-  /** What the app adds to Settings of its own: its updates, the hand's touches, About. */
-  readonly app: AppSettings
-  /** Watches the active store for reply/done/ask haptic cues. */
-  readonly cues?: ((store: PageStore) => () => void) | undefined
-  /** Delivers waiting notices to the native Android shell when the app is away. */
-  readonly notices?: NoticeTeller | null | undefined
-  /** Hears what other apps share into this one. */
-  readonly shared?: Platform['shared'] | undefined
-  /** The app's icon: its menu names the last chats, and opens the app by its links. */
-  readonly icon?: IconMenu | undefined
-}) {
-  const { reaches, parts, cues, notices, shared, icon } = props
-  const list = useMachines(reaches)
-  const { servers } = useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
+function Machine(
+  props: PhoneWindow & { readonly parts: Parts; readonly list: readonly ListedMachine[] },
+) {
+  const { reaches, parts, list, cues, notices, shared, icon } = props
+  const { servers } = reaches.servers.snapshot()
   // The connection alone: the phone's whole window under this is not drawn again by a word
   // streamed into a chat (TERM-152).
   const connection = usePageSelector(parts.store, (snap) => snap.view.connection)
-  const { machine, location, store, chat } = parts
+  const { machine, location, store, host } = parts
   useEffect(() => cues?.(store), [cues, store])
   useEffect(() => (notices ? followEvents(store, notices) : undefined), [notices, store])
   useEffect(() => shared?.((each) => takeShared(store, each)), [shared, store])
@@ -205,21 +165,20 @@ function Machine(props: {
   const server =
     machine.kind === 'phone' ? servers.find((each) => each.id === machine.own) : undefined
   const sheets = useSheets(reaches, server !== undefined && !server.installed ? server.id : null)
-  const shown = list.find((each) => each.id === machine.id) ?? machine
   const stopped = server?.phase === 'stopped' || server?.phase === 'failed'
   // A too-old localixd the app has no newer one for: the problem says so, and offers no Install.
   const failed = connection.phase === 'failed' ? connection.problem : null
   const way = tooOldWay(server, failed)
   useEffect(() => {
-    if (way === 'none-newer') chat.hostEvent({ kind: 'newest', said: NO_NEWER })
-  }, [way, chat])
+    if (way === 'none-newer') host.hostEvent({ kind: 'newest', said: NO_NEWER })
+  }, [way, host])
   const manage = machine.kind === 'phone' ? () => sheets.manage(machine.own) : null
   const cover = (
     <StoppedCover
       servers={reaches.servers}
       id={machine.own}
       connection={connection.phase}
-      reconnect={() => chat.act({ type: 'daemon', action: 'retry' })}
+      reconnect={() => host.act({ type: 'daemon', action: 'retry' })}
     />
   )
   return (
@@ -230,15 +189,15 @@ function Machine(props: {
         docs: parts.docs,
         layout: parts.layout,
         asks: parts.asks,
-        folder: location.folder,
-        machine: shown,
+        folder: location.at.folder,
+        machine,
         list,
         select: location.select,
         add: () => Promise.resolve(sheets.add()),
         addAlways: true,
-        closed: location.closed,
+        closed: location.at.closed,
         closeProject: () => location.openProject(''),
-        request: chat.request,
+        request: host.request,
         openProject: location.openProject,
         ...(manage === null ? {} : { manageServer: manage }),
         // Stopped, the window stays whole (its drawer, Settings, the other machines): the cover

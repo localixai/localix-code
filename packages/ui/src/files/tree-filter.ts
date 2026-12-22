@@ -1,9 +1,10 @@
 /**
- * Filter-as-you-type over the folders read so far, by the one matcher the highlight uses
- * (`match-positions.ts`: exact, prefix, substring, then the query's letters in order), so the
- * letters lit in a row are why it is shown. Folders that only hold matches open; a folder whose
+ * Filter-as-you-type over the folders read so far: an entry matches when its name holds what is
+ * typed, whatever the case and the accents. Folders that only hold matches open; a folder whose
  * own name matches shows all under it.
  */
+import { joinPath } from '../lib/paths.ts'
+
 export interface TreeFilter {
   /** Paths to draw: a match, or a folder above one. */
   readonly visible: ReadonlySet<string>
@@ -11,8 +12,6 @@ export interface TreeFilter {
   readonly expand: ReadonlySet<string>
   /** Folders whose own name matched: all read under them is drawn. */
   readonly showAllUnder: ReadonlySet<string>
-  /** Entries whose own name matched. */
-  readonly matchCount: number
 }
 
 /** A name as the filter compares it: no case, no accents. */
@@ -44,12 +43,10 @@ export function treeFilter(
   const visible = new Set<string>()
   const expand = new Set<string>()
   const showAllUnder = new Set<string>()
-  let matchCount = 0
   for (const [dir, folder] of Object.entries(folders)) {
     for (const entry of folder?.entries ?? []) {
       if (!fold(entry.name).includes(wanted)) continue
-      const path = dir === '' ? entry.name : `${dir}/${entry.name}`
-      matchCount += 1
+      const path = joinPath(dir, entry.name)
       visible.add(path)
       showAllUnder.add(path)
       for (const folderAbove of above(path)) {
@@ -58,10 +55,5 @@ export function treeFilter(
       }
     }
   }
-  // Everything read under a folder whose own name matched is drawn too.
-  for (const dir of Object.keys(folders))
-    if ([...showAllUnder].some((shown) => dir.startsWith(`${shown}/`) || dir === shown))
-      for (const entry of folders[dir]?.entries ?? [])
-        visible.add(dir === '' ? entry.name : `${dir}/${entry.name}`)
-  return { visible, expand, showAllUnder, matchCount }
+  return { visible, expand, showAllUnder }
 }

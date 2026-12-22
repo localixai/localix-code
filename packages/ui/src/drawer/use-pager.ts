@@ -30,6 +30,7 @@ import {
   pagesDrawn,
   takenAt,
 } from '../lib/pager.ts'
+import { reducedMotion } from '../lib/screen.ts'
 import { keepFromSheet } from '../lib/sheet-owner.ts'
 import { moreToTheRight, scrollsSideways } from '../lib/swipe.ts'
 
@@ -62,9 +63,6 @@ function lay(
 
 const STILL = { ms: 0, rest: false } as const
 const REST = { ms: 0, rest: true } as const
-
-const reduced = (): boolean =>
-  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** A part between the finger and the row that scrolls sideways itself and can still move `dx`'s way. */
 function innerClaims(target: EventTarget | null, row: Element, dx: number): boolean {
@@ -169,7 +167,7 @@ function listen(
       ? at
       : pageAfter({ index: at, count: pages, moved: done.moved, speed, width })
     const left = Math.abs(-next * width - offsetAt(at, pages, done.moved, width))
-    hands.current.land(next, glideMs(left, speed, reduced()))
+    hands.current.land(next, glideMs(left, speed, reducedMotion()))
   }
   const lift = end(false)
   const cancel = end(true)
@@ -241,7 +239,7 @@ export function usePager(
     const distance = Math.abs(page - live.current.index) * width
     live.current.index = page
     setIndex(page)
-    place({ page }, now ? 0 : glideMs(distance, 0, reduced()))
+    place({ page }, now ? 0 : glideMs(distance, 0, reducedMotion()))
   }
   // Stands on its page as it is first drawn and whenever the pages change, with no glide.
   useLayoutEffect(() => {

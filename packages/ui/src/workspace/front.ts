@@ -47,17 +47,12 @@ const DEFAULT_FRONT: FrontState = { chatOpen: true, chatFront: true }
 /**
  * What is in front, and how it changes. `shut` puts away the side over the panes; a document that
  * comes in front shuts it too unless `docsOver` (a phone, whose document is a sheet over the
- * drawer it came from). Each session remembers its own `{ chatOpen, chatFront }` in a bounded LRU
- * so returning to a session restores its pane layout instead of resetting it.
+ * drawer it came from). Going to a session brings its chat open and in front.
  */
 export function useFront(work: Work, route: Route, shut: () => void, docsOver = false): Front {
   const [state, setState] = useState<FrontState>(DEFAULT_FRONT)
   const [lastRoute, setLastRoute] = useState(route)
   const [lastSession, setLastSession] = useState(work.session)
-
-  const commit = (next: FrontState) => {
-    setState(next)
-  }
 
   let shown = state
   const switched = route !== lastRoute || work.session !== lastSession
@@ -71,15 +66,15 @@ export function useFront(work: Work, route: Route, shut: () => void, docsOver = 
   }
 
   const toDoc = () => {
-    commit({ chatOpen: shown.chatOpen, chatFront: false })
+    setState({ chatOpen: shown.chatOpen, chatFront: false })
     if (!docsOver) shut()
   }
   return {
     chatOpen: shown.chatOpen,
     chatFront: shown.chatFront,
-    closeChat: () => commit({ chatOpen: false, chatFront: false }),
+    closeChat: () => setState({ chatOpen: false, chatFront: false }),
     showChat: () => {
-      commit({ chatOpen: true, chatFront: true })
+      setState({ chatOpen: true, chatFront: true })
       shut()
     },
     open: (doc) => {
@@ -91,8 +86,15 @@ export function useFront(work: Work, route: Route, shut: () => void, docsOver = 
       toDoc()
     },
     toDoc,
-    toChat: () => commit({ chatOpen: true, chatFront: true }),
+    toChat: () => setState({ chatOpen: true, chatFront: true }),
   }
+}
+
+/** Starts a new session: the new chat's route, its chat in front and the keys in its field. */
+export function startSession(store: PageStore, front: Pick<Front, 'showChat'>): void {
+  store.host.navigate({ kind: 'home' })
+  front.showChat()
+  store.receive({ type: 'focus' })
 }
 
 /** What the workspace does with its terminals. */

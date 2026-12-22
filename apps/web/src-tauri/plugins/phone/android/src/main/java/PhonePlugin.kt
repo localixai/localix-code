@@ -69,12 +69,12 @@ class DownloadOpenArgs {
 /** What the foreground service shows; no text stops it. */
 @InvokeArg
 class KeepArgs {
-  var text: String? = null
+  var now: KeptWords? = null
 }
 
-/** The channel Kotlin uses to emit tapped notification keys back to Rust (`Notices`). */
+/** The channel Kotlin tells Rust on: the notices tapped (`Notices`), or the presses of Stop. */
 @InvokeArg
-class NoticeListenArgs {
+class ListenArgs {
   lateinit var events: Channel
 }
 
@@ -146,9 +146,11 @@ class NoticesArgs {
  * person's Back away along that edge, and Android allows it only along a part of the edge.
  * The page takes Back through `BackFollow`, which tells it the gesture as it goes.
  *
- * Its commands are the Rust side's, for the servers this phone runs (`LocalServers`) and the app's
- * own update (`AppInstaller`), and the Keystore that seals the page's kept secrets (`KeptSeal`):
- * the page has no permission for any of them.
+ * Its commands are the Rust side's: the servers this phone runs (`LocalServers`), the app's own
+ * update (`AppInstaller`), the Keystore that seals the page's kept secrets (`KeptSeal`), the saved
+ * files (`Downloads`), the notices and what the agents do (`Notices`), what other apps share
+ * (`SharedIn`) and the last chats in the icon's menu (`Shortcuts`). The page has no permission for
+ * any of them.
  */
 @TauriPlugin
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
@@ -226,15 +228,15 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     )
   }
 
+  override fun onPause(activity: AppCompatActivity) {
+    notices.setForeground(false)
+  }
+
   /**
    * Back from another app (the browser, after a sign-in), the web view may show what it drew
    * before or nothing at all until a touch moves something: it is asked to lay itself out and
    * draw again once the window is back.
    */
-  override fun onPause(activity: AppCompatActivity) {
-    notices.setForeground(false)
-  }
-
   override fun onResume(activity: AppCompatActivity) {
     notices.setForeground(true)
     web?.post {
@@ -249,7 +251,6 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   override fun onDestroy(activity: AppCompatActivity) {
-    KeepAliveService.stopWaiter = null
     web?.removeJavascriptInterface("LocalixWindow")
     activity.findViewById<View>(android.R.id.content)?.let { content ->
       ViewCompat.setOnApplyWindowInsetsListener(content, null)
@@ -273,7 +274,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun keep(invoke: Invoke) {
-    servers.keep(invoke.parseArgs(KeepArgs::class.java).text)
+    servers.keep(invoke.parseArgs(KeepArgs::class.java).now)
     invoke.resolve()
   }
 
@@ -286,7 +287,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /** Registers the channel used to report tapped Android notifications back to Rust. */
   @Command
   fun noticeListen(invoke: Invoke) {
-    notices.listen(invoke.parseArgs(NoticeListenArgs::class.java).events)
+    notices.listen(invoke.parseArgs(ListenArgs::class.java).events)
     invoke.resolve()
   }
 
@@ -324,11 +325,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   fun installApk(invoke: Invoke) {
     val path = invoke.parseArgs(ApkArgs::class.java).path
     // Writing a large APK into the session takes a moment: never on the main thread.
-    try {
-      io.execute { installer.install(path, invoke) }
-    } catch (_: RejectedExecutionException) {
-      invoke.reject("the app is closing")
-    }
+    inTurn(invoke) { installer.install(path, invoke) }
   }
 
   /** Answered with what came of an update the installer asked the person about. */
@@ -341,28 +338,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun seal(invoke: Invoke) {
     val text = invoke.parseArgs(SealArgs::class.java).text
-    sealed(invoke) { KeptSeal.seal(text) }
+    invoke.answer { JSObject().put("text", KeptSeal.seal(text)) }
   }
 
   /** A sealed text opened by the same key; rejected when this phone's key does not open it. */
   @Command
   fun open(invoke: Invoke) {
     val text = invoke.parseArgs(SealArgs::class.java).text
-    sealed(invoke) { KeptSeal.open(text) }
+    invoke.answer { JSObject().put("text", KeptSeal.open(text)) }
   }
 
-  private fun sealed(invoke: Invoke, work: () -> String) {
-    try {
-      invoke.resolve(JSObject().put("text", work()))
-    } catch (error: Exception) {
-      invoke.reject(error.message ?: error.javaClass.simpleName)
-    }
-  }
-
-  /** Answered when the person presses Stop in the service's notification. */
+  /** Tells Rust each press of Stop in the service's notification from now on. */
   @Command
-  fun waitStop(invoke: Invoke) {
-    KeepAliveService.stopWaiter = invoke
+  fun stopListen(invoke: Invoke) {
+    KeepAliveService.stops = invoke.parseArgs(ListenArgs::class.java).events
+    invoke.resolve()
   }
 
   /** Starts a streaming save into `Downloads/Localix Code` (`Downloads`). */
@@ -403,9 +393,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun downloadOpen(invoke: Invoke) {
     val args = invoke.parseArgs(DownloadOpenArgs::class.java)
-    sealed(invoke) {
+    invoke.answer {
       downloads.open(args.uri, args.mime)
-      ""
+      JSObject()
     }
   }
 
@@ -413,21 +403,19 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun downloadShare(invoke: Invoke) {
     val args = invoke.parseArgs(DownloadOpenArgs::class.java)
-    sealed(invoke) {
+    invoke.answer {
       downloads.share(args.uri, args.mime, args.name)
-      ""
+      JSObject()
     }
   }
 
-  private fun runInTurn(invoke: Invoke, work: () -> JSObject) {
+  /** Answers with what `work` gives, done on the background worker in turn. */
+  private fun runInTurn(invoke: Invoke, work: () -> JSObject) = inTurn(invoke) { invoke.answer(work) }
+
+  /** Hands `work` to the background worker, or says that the app is closing. */
+  private fun inTurn(invoke: Invoke, work: () -> Unit) {
     try {
-      io.execute {
-        try {
-          invoke.resolve(work())
-        } catch (error: Exception) {
-          invoke.reject(error.message ?: error.javaClass.simpleName)
-        }
-      }
+      io.execute(work)
     } catch (_: RejectedExecutionException) {
       invoke.reject("the app is closing")
     }

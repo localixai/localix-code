@@ -33,7 +33,7 @@ function port(answer: Bytes | null): FilesPort {
     rename: refused,
     remove: refused,
     search: async () => ({ matches: [], more: false }),
-    ...(answer === null ? {} : { bytes: async () => answer }),
+    ...(answer === null ? {} : { bytes: async () => answer, download: async () => answer }),
   }
 }
 
@@ -75,4 +75,33 @@ test('too large for the read shows centered fallback with Download; gone or no b
   expect(big.querySelector('button')?.textContent).toBe('Download')
   expect((await draw('a.png', { gone: true })).textContent).toBe('This file is no longer there.')
   expect((await draw('a.png', null)).querySelector('img')).toBeNull()
+})
+
+test('a film goes on playing as the project changes, and is drawn anew once its own bytes do', async () => {
+  let bytes = new Uint8Array([1, 2, 3])
+  let reads = 0
+  const files = {
+    ...port(null),
+    bytes: async (): Promise<Bytes> => ((reads += 1), { data: Uint8Array.from(bytes) }),
+  }
+  const node = document.createElement('div')
+  document.body.append(node)
+  root = createRoot(node)
+  const told = (changed: number) =>
+    act(async () => root?.render(<MediaView files={files} path="clip.mp4" changed={changed} />))
+  const film = () => node.querySelector('video')?.getAttribute('src')
+  await told(0)
+  const first = film()
+  expect(first?.startsWith('blob:')).toBe(true)
+  await told(1)
+  expect(reads).toBe(2)
+  expect(film()).toBe(first)
+  // The address still leads to the bytes: a player reads more of them as it goes.
+  expect(await (await fetch(first ?? '')).bytes()).toEqual(bytes)
+  bytes = new Uint8Array([1, 2, 4])
+  await told(2)
+  expect(film()?.startsWith('blob:')).toBe(true)
+  expect(film()).not.toBe(first)
+  // The one before is let go of: nothing keeps a film nobody sees.
+  expect(await fetch(first ?? '').catch(() => 'gone')).toBe('gone')
 })

@@ -12,6 +12,8 @@ const own = Object.getOwnPropertyDescriptor(globalThis.crypto, 'randomUUID')
 
 afterEach(() => {
   if (own) Object.defineProperty(globalThis.crypto, 'randomUUID', own)
+  // Where it is the prototype's, what the test put over it goes.
+  else Reflect.deleteProperty(globalThis.crypto, 'randomUUID')
 })
 
 describe('newPromptKey', () => {

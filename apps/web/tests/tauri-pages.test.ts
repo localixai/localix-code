@@ -143,6 +143,24 @@ describe('tauriPages', () => {
   })
 })
 
+describe('a pick let go', () => {
+  test('a pick let go is ended in the page, and answers as given up at once', async () => {
+    const { pages, asked, tell } = fakeShell()
+    const picked = pages.pick('p')
+    const other = pages.pick('q')
+    pages.unpick('p')
+    expect(await picked).toBeNull()
+    expect(asked.map(({ command, args }) => [command, args])).toEqual([
+      ['page_pick', { id: 'p', ask: 1 }],
+      ['page_pick', { id: 'q', ask: 2 }],
+      ['page_unpick', { id: 'p' }],
+    ])
+    // Another page's pick waits on.
+    tell({ kind: 'picked', id: 'q', ask: 2, picked: PAY })
+    expect(await other).toEqual(PAY)
+  })
+})
+
 describe('the pages live', () => {
   test('the pages live are those opened and not closed, in the order opened', () => {
     const { pages, tell } = fakeShell()

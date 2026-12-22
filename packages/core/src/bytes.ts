@@ -5,9 +5,10 @@
  */
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-const VALUE: Readonly<Record<string, number>> = Object.fromEntries(
-  Array.from(ALPHABET, (char, at) => [char, at]),
-)
+/** The six bits each character stands for, by its code; `=` stands for none. */
+const VALUE = new Uint8Array(128)
+for (let at = 0; at < ALPHABET.length; at += 1) VALUE[ALPHABET.charCodeAt(at)] = at
+const bitsAt = (data: string, at: number): number => VALUE[data.charCodeAt(at)] ?? 0
 const SHAPE = /^[A-Za-z0-9+/]*={0,2}$/
 const REPLACEMENT = 0xfffd
 
@@ -16,9 +17,11 @@ export function fromBase64(data: string): number[] | null {
   if (data.length % 4 !== 0 || !SHAPE.test(data)) return null
   const bytes: number[] = []
   for (let at = 0; at < data.length; at += 4) {
-    const quad = Array.from(data.slice(at, at + 4), (char) => VALUE[char] ?? 0)
-    const [a = 0, b = 0, c = 0, d = 0] = quad
-    const bits = (a << 18) | (b << 12) | (c << 6) | d
+    const bits =
+      (bitsAt(data, at) << 18) |
+      (bitsAt(data, at + 1) << 12) |
+      (bitsAt(data, at + 2) << 6) |
+      bitsAt(data, at + 3)
     bytes.push((bits >> 16) & 0xff)
     if (data[at + 2] !== '=') bytes.push((bits >> 8) & 0xff)
     if (data[at + 3] !== '=') bytes.push(bits & 0xff)
@@ -109,5 +112,5 @@ function text(points: readonly number[]): string {
 export function decodeOutput(data: string, carry: readonly number[]): Read {
   const bytes = fromBase64(data)
   if (bytes === null) return { text: data, rest: [] }
-  return utf8([...carry, ...bytes])
+  return utf8(carry.length === 0 ? bytes : [...carry, ...bytes])
 }

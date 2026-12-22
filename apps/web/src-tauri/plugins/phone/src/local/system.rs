@@ -1,44 +1,28 @@
 //! The steps that make a server's system: preparing the phone's shared one (Ubuntu unpacked, its
 //! packages, Node.js, localixd; `base`) and copying it into the server (`copy`). One server at a
-//! time does these, under a lock, so two servers made together prepare it once.
+//! time does these ([`Hold`](super::live::Hold)), so two servers made together prepare it once.
 
 use std::fs;
 use std::io;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use flate2::read::GzDecoder;
 
 use super::base::{self, Base};
 use super::copy;
 use super::fetch::fetch;
-use super::files::{layout_at, set_mode, write_system_files};
+use super::files::{layout_at, write_system_files};
 use super::guest;
 use super::manager::Manager;
 use super::pins::{self, Download};
 use super::plan::Step;
 use super::proot;
 use super::run::{Teller, shell_in};
-
-/// Held while the prepared system is made or copied.
-static SYSTEM: Mutex<()> = Mutex::new(());
+use super::servers::set_mode;
 
 /// How many files are copied at once.
 const COPIERS: usize = 4;
-
-/// Takes the lock, telling the step that it waits when another server holds it.
-pub(super) fn hold(teller: &mut Teller<'_>) -> MutexGuard<'static, ()> {
-    match SYSTEM.try_lock() {
-        Ok(guard) => guard,
-        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-        Err(TryLockError::WouldBlock) => {
-            teller.tell(None, "Waiting for another server's setup");
-            SYSTEM
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-        }
-    }
-}
 
 fn base(manager: &Manager) -> Base {
     Base::new(Path::new(&manager.paths.files))
@@ -77,11 +61,17 @@ pub(super) fn verify(manager: &Manager, teller: &mut Teller<'_>) -> io::Result<(
     teller.tell(None, "Checking the prepared system");
     let mut env = proot::guest_env();
     env.push(("HOME".to_owned(), "/tmp".to_owned()));
-    let ran = base.ready()
-        && layout_at(manager, base.dir(), base.root())
-            .and_then(|layout| shell_in(&layout, &env, base::CHECK, teller))
-            .is_ok();
-    if ran { Ok(()) } else { base.remove() }
+    if !base.ready() {
+        return base.remove();
+    }
+    let ran = layout_at(manager, base.dir(), base.root())
+        .and_then(|layout| shell_in(&layout, &env, base::CHECK, teller));
+    match ran {
+        Ok(()) => Ok(()),
+        // Cut short by the removal of the server it was checked for: it may be as good as before.
+        Err(error) if error.kind() == io::ErrorKind::Interrupted => Err(error),
+        Err(_) => base.remove(),
+    }
 }
 
 /// Takes one of the system's steps for server `id`.
@@ -129,10 +119,13 @@ pub(super) fn take(
 
 /// Unpacks a gzip'd program into `target`, made executable.
 pub fn gunzip(file: &Path, target: &Path) -> io::Result<()> {
-    let mut out = fs::File::create(target)?;
-    io::copy(&mut GzDecoder::new(fs::File::open(file)?), &mut out)?;
-    drop(out);
-    set_mode(target, 0o755)
+    gunzip_into(file, fs::File::create(target)?)
+}
+
+/// Unpacks a gzip'd program into the new file `target`, made executable.
+pub fn gunzip_into(file: &Path, mut target: fs::File) -> io::Result<()> {
+    io::copy(&mut GzDecoder::new(fs::File::open(file)?), &mut target)?;
+    target.set_permissions(fs::Permissions::from_mode(0o755))
 }
 
 /// Copies the prepared system into a server's root, telling the bytes.
@@ -152,6 +145,7 @@ fn copy_into(base: &Base, into: &Path, teller: &mut Teller<'_>) -> io::Result<()
             Some((have, of)),
             &format!("Copying {} of {} MB", mb(have), mb(of)),
         );
+        teller.go()
     })
 }
 
@@ -170,7 +164,7 @@ fn tools(manager: &Manager, base: &Base, teller: &mut Teller<'_>) -> io::Result<
     )?;
     teller.tell(None, "Reading the package lists");
     let layout = layout_at(manager, base.dir(), root)?;
-    shell_in(&layout, &proot::guest_env(), guest::TOOLS, teller).map(drop)
+    shell_in(&layout, &proot::guest_env(), guest::TOOLS, teller)
 }
 
 /// Downloads into the cache; the download is `share` of the step.
@@ -188,6 +182,7 @@ pub(super) fn download(
             Some((scaled, of)),
             &format!("Downloading {} of {} MB", mb(have), mb(of)),
         );
+        teller.go()
     })
 }
 
@@ -203,6 +198,6 @@ pub(super) fn unpack(
     let base = (size as f64 * before / (1.0 - before)) as u64;
     super::unpack::unpack(fs::File::open(file)?, into, strip, &mut |read| {
         teller.tell(Some((base + read, base + size)), "Unpacking");
-    })?;
-    Ok(())
+        teller.go()
+    })
 }

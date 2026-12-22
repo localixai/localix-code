@@ -121,10 +121,11 @@ v<version>` says beforehand what the gate will say of the version.
 1. `gate`: the tag is on `main` and names that version. The daemon is not part of the gate, so
    the Mac build starts at once.
 2. `macos`, on GitHub's Mac in the `release` environment (its Apple secrets): `bun run tauri build
-   --bundles app,dmg` in `apps/web`, the app signed with the Developer ID, notarized and stapled
-   by Tauri, the disk image signed, notarized and stapled after it, then both checked as
-   Gatekeeper would. Run by hand (`gh workflow run release.yml --ref main`) it stops here, a dry
-   run whose files stay on the run.
+   --no-bundle` in `apps/web` builds the page and the program before any secret is on the machine,
+   then `bun run tauri bundle --bundles app,dmg` packs that program and builds nothing, the app
+   signed with the Developer ID, notarized and stapled by Tauri, the disk image signed, notarized
+   and stapled after it, then both checked as Gatekeeper would. Run by hand (`gh workflow run
+   release.yml --ref main`) it stops here, a dry run whose files stay on the run.
 3. `release`: first waits up to 90 minutes, asking every 30 seconds, until the localixd the app
    needs (the version of `localixd/sdk`) is on dl.localix.ai and npm (`daemon-released.sh --wait
    90`, the extension's check), so **the daemon is out before the app**; then `SHA256SUMS`, a
@@ -134,8 +135,15 @@ v<version>` says beforehand what the gate will say of the version.
    (`https://dl.localix.ai/localix-code/app/manifest.json`, `apps/web/scripts/update-manifest.mjs`),
    made from the released app with its zip beside it, signed with `LOCALIXD_RELEASE_KEY` (the key
    localixd's releases are signed by) under the namespace `localix-code-update`, refused when the
-   key's public half is not `apps/web/src-tauri/update/src/trust.rs`'s, and uploaded last. An app
-   before 0.10.0 takes the release from releases/latest, as it always did.
+   key's public half is not `apps/web/src-tauri/update/src/trust.rs`'s. The job that has the key
+   installs no package of a registry. An app before 0.10.0 takes the release from releases/latest,
+   as it always did.
+5. `upload`, on a machine of its own: the zip, then the signed manifest last, to dl.localix.ai.
+
+What uploads there (this job, the daemon's release and `localixd-ghostty.yml`) runs the wrangler of
+`.github/wrangler`, installed from its lockfile with no install script (`npm ci --ignore-scripts`).
+To raise it: the version in its `package.json`, then `npm install --package-lock-only
+--ignore-scripts` in that folder, and commit both files.
 
 ### The server's images
 
@@ -147,7 +155,7 @@ is there), for linux/amd64, the platform's servers. The version is `server/Cargo
 above passed on that tree, `git tag server-v<version> && git push origin server-v<version>`.
 
 1. `gate`: the tag is on `main` and names that version.
-2. `images`, on the lab's `docker` runners, side by side:
+2. `images`, each on a machine GitHub makes for it alone, side by side:
    `ghcr.io/localixai/localix-code-server` from `server/Dockerfile`, and
    `ghcr.io/localixai/localix-code-web` from `apps/web/Dockerfile` after `bun install
    --frozen-lockfile` and `bun run build:app` (no `LOCALIX_ACCOUNT`: Localix ID and the relay at
@@ -170,5 +178,8 @@ beside the daemon's release, and each publishes only once its daemon is on dl.lo
 a daemon not out within the 90 minutes fails that release's publishing job with the reason, and
 `gh run rerun <id> --failed` takes it up again once the daemon is out.
 
-The workflows run on pushes, tags and by hand only, never on a pull request: the Linux jobs run on the
-project's self-hosted runners, which a fork's code must never reach.
+The workflows run on pushes, tags and by hand only, never on a pull request: some Linux jobs run on
+the project's self-hosted runners, which a fork's code must never reach. Those runners share one
+host and its Docker among the jobs of every repository, so nothing of a localixd release and no
+server image is made or published there, and no job here takes the release key or the Cloudflare
+token there: the site's deploy, which uses the token the releases upload with, runs on GitHub's.

@@ -12,13 +12,7 @@ import { CryptoError } from '../../src/crypto/port.ts'
 import { base64url, hex, unhex, utf8 } from '../../src/protocol/bytes.ts'
 import { CipherState } from '../../src/noise/cipher.ts'
 import { DEFAULT_OPTIONS, FrameError, Opener, Sealer } from '../../src/noise/frames.ts'
-import {
-  deviceId,
-  fingerprint,
-  pairingCode,
-  pairingKeys,
-  proofMessage,
-} from '../../src/protocol/identity.ts'
+import { deviceId, fingerprint, proofMessage } from '../../src/protocol/identity.ts'
 
 /** A vector's hex as bytes WebCrypto takes as they are. */
 const bytes = (text: string): Uint8Array<ArrayBuffer> => {
@@ -66,20 +60,6 @@ const checkLowOrder = async (engine: Crypto): Promise<string[]> => {
       ? []
       : [`refused as ${String(error)}`]
   }
-}
-
-const checkCodes = async (engine: Crypto): Promise<string[]> => {
-  const out: string[] = []
-  for (const one of vectors.codes.parsed) {
-    const read = pairingCode(one.text)
-    if (read !== one.code) out.push(`${JSON.stringify(one.text)} read as ${read}`)
-  }
-  for (const one of vectors.codes.keys) {
-    const keys = await pairingKeys(engine, one.code)
-    if (hex(keys.nameplate) !== one.nameplate || hex(keys.psk) !== one.psk)
-      out.push(`${one.code}: keys`)
-  }
-  return out
 }
 
 const checkProof = async (engine: Crypto, facts: Facts): Promise<string[]> => {
@@ -168,7 +148,6 @@ export async function runVectors(
   const groups: Record<string, Group> = {
     identities: checkIdentities,
     low_order: checkLowOrder,
-    codes: checkCodes,
     proof: checkProof,
     rekey: checkRekey,
     decode: checkDecode,

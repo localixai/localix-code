@@ -34,7 +34,6 @@ export class WorkspaceWatch implements vscode.Disposable {
   private sent: string | null = null
   private pending: ReturnType<typeof setTimeout> | undefined
   private disposed = false
-  /** The Git read asked last: an older one answering later is not taken. */
   private readonly disposables: vscode.Disposable[] = []
 
   constructor(

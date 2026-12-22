@@ -4,38 +4,22 @@
  * a field per value with its title and description, Send once every required one has a value
  * (Enter). Escape, the close and Skip decline.
  */
-import type { Ask, FieldValue } from '@localix-code/contracts'
+import type { FieldValue } from '@localix-code/contracts'
 import { useId, useMemo, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { useHost } from '../host.tsx'
 import { questionSteps, sendable } from '../lib/question-steps.ts'
 import type { AskViewProps } from './ask-frame.tsx'
-import { AskFrame } from './ask-frame.tsx'
+import { AskFrame, useAnswer } from './ask-frame.tsx'
 import { complete, FIELDS, initialValues } from './form-fields.tsx'
+import type { FormAsk, Values } from './question-ask.tsx'
 import { QuestionAsk } from './question-ask.tsx'
-
-type FormAsk = Extract<Ask, { kind: 'form' }>
-type Values = Record<string, FieldValue>
-
-function useAnswer({ ask, session }: AskViewProps<FormAsk>) {
-  const host = useHost()
-  return {
-    send: (values: Values) =>
-      host.post({
-        type: 'answer',
-        session: session.id,
-        ask: ask.id,
-        answer: { kind: 'form', values: sendable(values) },
-      }),
-    skip: () =>
-      host.post({ type: 'answer', session: session.id, ask: ask.id, answer: { kind: 'decline' } }),
-  }
-}
 
 function WholeForm(props: AskViewProps<FormAsk>) {
   const { ask, place } = props
-  const { send, skip } = useAnswer(props)
+  const answer = useAnswer(props)
+  const send = (now: Values) => answer({ kind: 'form', values: sendable(now) })
+  const skip = () => answer({ kind: 'decline' })
   const prefix = useId()
   const [values, setValues] = useState<Values>(() => initialValues(ask.fields))
   const ready = complete(ask.fields, values)

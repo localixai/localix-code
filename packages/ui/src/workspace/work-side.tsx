@@ -9,6 +9,7 @@ import { PlacesProvider } from '../slots.tsx'
 import type { AskedShows } from './asks.ts'
 import { frontOf, pathOf, renamed } from './docs.ts'
 import type { Front, Terminals, Work } from './front.ts'
+import { startSession } from './front.ts'
 import { PhoneDrawer } from './phone-drawer.tsx'
 import type { SideProps, SideView } from './side.tsx'
 import { Side } from './side.tsx'
@@ -108,11 +109,7 @@ export function WorkSide(props: WorkSideProps) {
     openProject: parts.openProject,
     reveal: props.asked.revealed,
     branchMenu: props.asked.branchMenu,
-    newSession: () => {
-      store.host.navigate({ kind: 'home' })
-      front.showChat()
-      store.receive({ type: 'focus' })
-    },
+    newSession: () => startSession(store, front),
   }
   const { phone } = props
   if (phone !== null)

@@ -6,20 +6,24 @@
 //! hands call (`hands.rs`) and picture (`shot.rs`) came to. A failure is kept until the next load
 //! starts, so every state told meanwhile says it. The hands' calls are kept while they wait: a
 //! navigation committed meanwhile tells each lost, and the page's end tells each why, so nothing
-//! waits on a page gone.
+//! waits on a page gone. It keeps what the page asks its own site for too (`crate::pages::requests`),
+//! and answers a call that waits for the answers of an act.
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Instant;
 
-use localix_macos::pages::{Facts as NativeFacts, Failure, Heard, Listener};
+use localix_macos::pages::{Facts as NativeFacts, Heard, Listener, after};
+use objc2::MainThreadMarker;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::hands::{Outcome, reply_of};
+use super::hands::{Answers, Outcome, reply_of};
 use super::shot::Shooting;
 use super::waits::Waits;
 use crate::pages::evidence::{Picked, Posted, posted_of};
-use crate::pages::policy::{Navigation, navigation};
+use crate::pages::policy::{allowed, openable};
+use crate::pages::requests::Requests;
 use crate::pages::scripts::Found;
 use crate::pages::seen::Seen;
 use crate::pages::state::{Facts, Unloaded, failure_sentence};
@@ -58,6 +62,8 @@ pub(crate) struct Teller {
     seen: RefCell<Seen>,
     /// The hands' calls and pictures that wait, by ask.
     waits: RefCell<Waits>,
+    /// What the page asks its own site for.
+    requests: RefCell<Requests>,
 }
 
 impl Teller {
@@ -68,6 +74,7 @@ impl Teller {
             id: id.to_owned(),
             seen: RefCell::new(Seen::default()),
             waits: RefCell::new(Waits::default()),
+            requests: RefCell::new(Requests::default()),
         })
     }
 
@@ -153,6 +160,44 @@ impl Teller {
         self.tell_all(told);
     }
 
+    /// An act of the hands begins.
+    pub(crate) fn acting(&self) {
+        self.requests.borrow_mut().acting(Instant::now());
+    }
+
+    /// Call `ask` waits for what the last act had the page ask its own site for: told once it came,
+    /// at its longest, as the page goes on, or as the page ends.
+    pub(crate) fn answers(self: &Rc<Self>, main: MainThreadMarker, ask: u64) {
+        self.calling(ask);
+        let longest = self.requests.borrow_mut().wait(ask, Instant::now());
+        let Some(longest) = longest else {
+            return self.answered(ask, Answers::None.into());
+        };
+        let teller = Rc::downgrade(self);
+        after(main, longest, move || {
+            if let Some(teller) = teller.upgrade()
+                && teller.requests.borrow_mut().late(ask)
+            {
+                teller.answered(ask, Answers::Came.into());
+            }
+        });
+    }
+
+    /// The page asked for something.
+    fn asked(&self, load: u64, method: &str, url: &str) {
+        let seen = self.seen.borrow();
+        self.requests
+            .borrow_mut()
+            .sent(seen.url(), load, (method, url), Instant::now());
+    }
+
+    /// Each of `asks`, whose wait for the page's answers is over, told how.
+    fn over(&self, asks: Vec<u64>, how: Answers) {
+        for ask in asks {
+            self.answered(ask, how.into());
+        }
+    }
+
     /// A picture `ask` is being taken.
     pub(crate) fn shooting(&self, ask: u64) {
         let evicted = self.waits.borrow_mut().shot(&self.id, ask);
@@ -173,6 +218,8 @@ impl Teller {
 
     /// A navigation committed: a new load, and every call made on another one told lost.
     fn committed(&self) {
+        let waited = self.requests.borrow_mut().committed();
+        self.over(waited, Answers::Gone);
         self.seen.borrow_mut().committed();
         let told = self.waits.borrow_mut().committed(&self.id);
         self.tell_all(told);
@@ -203,16 +250,8 @@ impl Teller {
 pub(crate) struct Heeded(pub(crate) Rc<Teller>);
 
 impl Listener for Heeded {
-    fn may_load(&self, url: &str, new_window: bool) -> bool {
-        match navigation(url, new_window) {
-            Navigation::Here => true,
-            Navigation::NewTab(url) => {
-                let id = self.0.id.clone();
-                self.0.tell(&Told::Page(PageTold::New { id, url }));
-                false
-            }
-            Navigation::Refused => false,
-        }
+    fn may_load(&self, url: &str) -> bool {
+        allowed(url)
     }
 
     fn heard(&self, heard: Heard) {
@@ -225,34 +264,31 @@ impl Listener for Heeded {
                 teller.tell_state();
             }
             Heard::Failed(failure) => {
-                let crashed = crash_reason(&failure).map(str::to_owned);
                 let why = Unloaded::Error {
                     domain: failure.domain,
                     code: failure.code,
                     said: failure.said,
                 };
                 teller.failed(failure.url, why);
-                if let Some(why) = crashed {
-                    teller.settle(&why);
+            }
+            Heard::Ended => {
+                teller.failed(None, Unloaded::Ended);
+                teller.settle("The page stopped working");
+            }
+            Heard::Window { url } => {
+                if openable(&url) {
+                    let id = teller.id.clone();
+                    teller.tell(&Told::Page(PageTold::New { id, url }));
                 }
             }
             Heard::Download { url, name } => teller.file(url, name),
+            Heard::Asked { load, method, url } => teller.asked(load, &method, &url),
+            Heard::Answered { load } => {
+                let waited = teller.requests.borrow_mut().ended(load, Instant::now());
+                teller.over(waited, Answers::Came);
+            }
             Heard::Posted(body) => teller.posted(&body),
         }
-    }
-}
-
-/// Returns the settlement message when a `Heard::Failed` reports a WebContent process crash
-/// (`plugins/macos/src/pages/delegate.rs`, `webViewWebContentProcessDidTerminate:`).
-fn crash_reason(failure: &Failure) -> Option<&str> {
-    if failure.domain == "LocalixPages" && failure.code == 1 {
-        Some(if failure.said.is_empty() {
-            "the page stopped working"
-        } else {
-            failure.said.as_str()
-        })
-    } else {
-        None
     }
 }
 

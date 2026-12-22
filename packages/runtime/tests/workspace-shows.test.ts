@@ -16,14 +16,21 @@ import { projectPath, workspaceAnswers, workspacePorts } from '../src/loopback/w
 const ROOT = '/work/shop'
 const VIEW = 'web' as ViewId
 
-/** A daemon whose folders hold `tree` (each folder's entries, a trailing `/` for a folder). */
-function daemon(tree: Readonly<Record<string, readonly string[]>>) {
+/** A daemon whose folders hold `tree` (each folder's entries, a trailing `/` for a folder). Like
+ *  localixd it judges where a path really leads: `leaving`'s folders are symlinks out of the
+ *  project, listed as a root of their own and refused as a path under another. */
+function daemon(
+  tree: Readonly<Record<string, readonly string[]>>,
+  leaving: readonly string[] = [],
+) {
   const listed: string[] = []
   const request = standIn(async (method, params) => {
-    const { root } = params as { readonly root: string }
+    const { root, path } = params as { readonly root: string; readonly path: string }
     if (method !== '_ai.localix/files/list') return {}
-    listed.push(root)
-    const names = tree[root]
+    listed.push(`${root}|${path}`)
+    const dir = path === '' ? root : `${root}/${path}`
+    if (path !== '' && leaving.includes(dir)) throw new Error('outside the root')
+    const names = tree[dir]
     if (names === undefined) throw new Error('no such folder')
     const entries = names.map((name) => ({
       name: name.replace(/\/$/, ''),
@@ -87,7 +94,29 @@ describe('links in a reply', () => {
       { text: 'src/gone.ts', path: null, lines: null, folder: false },
       { text: 'a word', path: null, lines: null, folder: false },
     ])
-    expect(listed).toEqual([`${ROOT}/src`])
+    expect(listed).toEqual([`${ROOT}|src`])
+  })
+
+  test('a path under a symlink that leaves the project is no link, its folder never a root', async () => {
+    const { request, listed } = daemon({ [`${ROOT}/out`]: ['a.txt'] }, [`${ROOT}/out`])
+    const hits = await linkHits(request, `${ROOT}/`, ['out/a.txt'])
+    expect(listed).toEqual([`${ROOT}|out`])
+    expect(hits).toEqual([{ text: 'out/a.txt', path: null, lines: null, folder: false }])
+  })
+
+  test('a written path to a link that leads to a folder is a folder', async () => {
+    const request = standIn(async () => ({
+      entries: [
+        { name: 'docs', kind: 'link', target: 'dir', modified: 0 },
+        { name: 'notes', kind: 'link', target: 'file', modified: 0 },
+      ],
+      truncated: false,
+    }))
+    const hits = await linkHits(request, ROOT, ['./docs', './notes'])
+    expect(hits.map((hit) => [hit.path, hit.folder])).toEqual([
+      [`${ROOT}/docs`, true],
+      [`${ROOT}/notes`, false],
+    ])
   })
 
   test("a path outside the chat's folder is never listed", async () => {

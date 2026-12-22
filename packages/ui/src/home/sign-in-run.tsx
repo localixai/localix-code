@@ -236,7 +236,7 @@ const ENDED: { readonly [A in SignInAsked]: ReactNode } = {
   silent: 'The sign-in finished. This agent can’t say who is signed in.',
 }
 
-/** Whether the ended program's place still waits, and so only Cancel stands under it. */
+/** Whether the agent is still being asked, and so only Cancel stands under it. */
 const WAITS: { readonly [A in SignInAsked]: boolean } = {
   none: false,
   asked: true,
@@ -244,27 +244,38 @@ const WAITS: { readonly [A in SignInAsked]: boolean } = {
   silent: false,
 }
 
-/** The program ended well: the agent is asked, or what came of it once it is not. */
-function Ended({ run, agent }: { readonly run: SignInTerminal; readonly agent: SignInAsked }) {
+/** A sign-in of agent `id` by way `method` that ended: the agent is asked how it stands, or what
+ *  came of it once it is not, with the way offered again. */
+export function SignInEnded(props: {
+  readonly id: HarnessId
+  readonly method: string
+  /** Where the asking stands. */
+  readonly asked: SignInAsked
+  readonly say: ReactNode
+  /** What the way itself says, once there is something to do about it. */
+  readonly hint?: string | null
+  /** What stands under the words: what the program said. */
+  readonly under?: ReactNode
+}) {
+  const { id, method, hint } = props
   const host = useHost()
-  const away = () => host.post({ type: 'agent.signin.cancel', id: run.id })
+  const waits = WAITS[props.asked]
+  const away = () => host.post({ type: 'agent.signin.cancel', id })
   return (
     <div className="lx-agents-ask">
-      <p className="lx-agents-ask-say" role={WAITS[agent] ? undefined : 'status'}>
-        {ENDED[agent]}
+      <p className="lx-agents-ask-say" role={waits ? undefined : 'status'}>
+        {props.say}
+        {hint && !waits ? <span className="lx-signin-hint">{hint}</span> : null}
       </p>
-      <RunDetails lines={screenText(run)} />
+      {props.under}
       <div className="lx-agents-ask-actions">
-        {WAITS[agent] ? (
+        {waits ? (
           <Button look="quiet" onClick={away}>
             Cancel
           </Button>
         ) : (
           <>
-            <Button
-              look="quiet"
-              onClick={() => host.post({ type: 'agent.signin', id: run.id, method: run.method })}
-            >
+            <Button look="quiet" onClick={() => host.post({ type: 'agent.signin', id, method })}>
               Try Again
             </Button>
             <Button look="ink" onClick={away}>
@@ -280,7 +291,13 @@ function Ended({ run, agent }: { readonly run: SignInTerminal; readonly agent: S
 /** The program under way, or ended well while the agent is asked. */
 export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
   const host = useHost()
-  if (run.state.at === 'ended') return <Ended run={run} agent={run.state.agent} />
+  if (run.state.at === 'ended') {
+    const asked = run.state.agent
+    const under = <RunDetails lines={screenText(run)} />
+    return (
+      <SignInEnded id={run.id} method={run.method} asked={asked} say={ENDED[asked]} under={under} />
+    )
+  }
   const running = run.state.at === 'running'
   const read = running ? readSignIn(screenLines(run.screen)) : { page: null, code: null }
   const cancel = () => host.post({ type: 'agent.signin.cancel', id: run.id })

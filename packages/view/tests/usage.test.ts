@@ -1,7 +1,7 @@
 /**
  * Usage in words: tokens, costs, how long until a window resets, how old figures are, a window's
- * level and the ring's tone, the worst window, the warning over the composer, the chip's words
- * and a turn's tokens as rows and as one line.
+ * level and the ring's tone, the worst window, the warning over the composer and a
+ * turn's tokens as rows and as one line.
  */
 import { expect, test } from 'bun:test'
 
@@ -10,14 +10,12 @@ import type { HarnessId, PlanUsage, PlanWindow } from '@localix-code/contracts'
 import {
   agoText,
   silentText,
-  chipText,
   formatCost,
   formatTokens,
   lapsed,
   level,
   resetText,
   ringLevel,
-  shortLabel,
   staleText,
   turnMetrics,
   updatedText,
@@ -116,12 +114,6 @@ test('levels, the ring tone, the worst window and the warning', () => {
   )
 })
 
-test('chip words and short labels', () => {
-  const usage = plan([win('5h', 42, { label: '5-hour' }), win('week', 17, { label: 'Weekly' })])
-  expect(chipText(usage)).toBe('42% 5h · 17% wk')
-  expect(shortLabel(win('x', 1, { label: 'Opus weekly' }))).toBe('Opus weekly')
-})
-
 test('a turn shows only the token kinds the agent gave', () => {
   const tokens = { total: 1500, input: 1000, output: 400, thought: 100 }
   expect(turnMetrics({ ...tokens, cachedRead: null, cachedWrite: null })).toBe(
@@ -140,7 +132,7 @@ test('harnesses that report nothing fold into one line', () => {
   )
 })
 
-test('a window past its own reset says no figure and warns of nothing', () => {
+test('a window past its own reset is not the worst one and warns of nothing', () => {
   const old = win('Weekly', 88, {
     resetsAt: NOW - 3 * 24 * 60 * MIN,
     seenAt: NOW - 4 * 24 * 60 * MIN,
@@ -153,5 +145,4 @@ test('a window past its own reset says no figure and warns of nothing', () => {
   expect(worstWindow(stale, NOW)?.label).toBe('5-hour')
   expect(warningWindow(stale, NOW)).toBeNull()
   expect(warningWindow(plan([old], { state: 'stale' }), NOW)).toBeNull()
-  expect(chipText(stale, NOW)).toBe('— wk · 20% 5h')
 })

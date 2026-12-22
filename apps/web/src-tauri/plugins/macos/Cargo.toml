@@ -1,9 +1,10 @@
 # What on macOS can only be said to the system by an object of the app's own class, or only
 # through calls the bindings mark `unsafe`: the answer to a press on one of the app's notices
-# (`src/clicks.rs`), the menu of the app's icon in the Dock (`src/dock.rs`), and the in-app browser's pages, each a WebKit view of its own over the
-# window's page (`src/pages`). Apart from the shell so that the shell keeps `unsafe_code`
-# forbidden; here `unsafe` is denied everywhere but those two modules, where each block says why
-# it holds.
+# (`src/clicks.rs`), the system's wake and display changes (`src/wake.rs`), the menu of the app's
+# icon in the Dock (`src/dock.rs`), the app's registered defaults (`src/defaults.rs`), and the
+# in-app browser's pages, each a WebKit view of its own over the window's page (`src/pages`).
+# Apart from the shell so that the shell keeps `unsafe_code` forbidden; here `unsafe` is denied
+# everywhere but those five modules, where each block says why it holds.
 [package]
 name = "localix-macos"
 version = "0.1.0"
@@ -29,6 +30,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSKeyValueObserving",
   "NSNotification",
   "NSOperation",
+  "NSTimer",
   "NSURL",
   "NSURLAuthenticationChallenge",
   "NSURLCredential",
@@ -72,6 +74,8 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = [
   "block2",
   "objc2-app-kit",
   "objc2-core-foundation",
+  "WKBackForwardList",
+  "WKBackForwardListItem",
   "WKContentWorld",
   "WKFrameInfo",
   "WKNavigation",

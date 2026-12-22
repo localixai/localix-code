@@ -275,7 +275,7 @@ class PageView(
     say(
       "changed",
       JSObject()
-        .put("url", top.url ?: going ?: "")
+        .put("url", shownUrl(top.url, going, small != null))
         .put("title", top.title ?: "")
         .put("loading", loading)
         .put("back", small != null || web.canGoBack())

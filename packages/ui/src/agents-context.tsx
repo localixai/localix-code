@@ -20,7 +20,11 @@ export interface AgentsFacts {
   readonly favourites: readonly string[]
   /** The computer's own name for itself (`ViewState.system`), for a host that lists no computers. */
   readonly computer?: string | null
+  /** What this device may not do on the computer (`ViewState.connection.denied`). */
+  readonly denied?: readonly string[]
 }
+
+const NOTHING: readonly string[] = []
 
 const AgentsContext = createContext<AgentsFacts>({
   agents: EMPTY_STATE.agents,
@@ -28,14 +32,16 @@ const AgentsContext = createContext<AgentsFacts>({
   draftModel: null,
   favourites: [],
   computer: null,
+  denied: NOTHING,
 })
 
 export function AgentsProvider(props: AgentsFacts & { readonly children: ReactNode }) {
   const { agents, harnesses, draftModel, favourites, children } = props
   const computer = props.computer ?? null
+  const denied = props.denied ?? NOTHING
   const value = useMemo(
-    () => ({ agents, harnesses, draftModel, favourites, computer }),
-    [agents, harnesses, draftModel, favourites, computer],
+    () => ({ agents, harnesses, draftModel, favourites, computer, denied }),
+    [agents, harnesses, draftModel, favourites, computer, denied],
   )
   return <AgentsContext.Provider value={value}>{children}</AgentsContext.Provider>
 }

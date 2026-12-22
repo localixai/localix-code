@@ -18,7 +18,7 @@ use crate::pages::geometry::Rect;
 use crate::pages::heard::{Heard, heard_on, ran};
 use crate::pages::laid::{Screen, laid};
 use crate::pages::policy::{self, ALLOWED};
-use crate::pages::scripts::{FindAsk, find_call, pick_call};
+use crate::pages::scripts::{FindAsk, UNPICK, find_call, pick_call};
 use crate::pages::state::{ANDROID_DOMAIN, Unloaded};
 use crate::pages::told::{EVENT, Told};
 use crate::pages::watch::Watch;
@@ -57,6 +57,9 @@ pub(super) enum Job {
     Pick {
         id: String,
         ask: u64,
+    },
+    Unpick {
+        id: String,
     },
     /// A word of a page's view, as Kotlin sent it.
     Heard(String),
@@ -161,6 +164,11 @@ impl Keeper {
             Job::Go { id, to } => self.go(native, &id, to),
             Job::Find { id, find, ask } => self.find(native, &id, &find, ask),
             Job::Pick { id, ask } => self.pick(native, &id, ask),
+            Job::Unpick { id } => {
+                if self.kept.contains_key(&id) {
+                    drop(native.run(&id, UNPICK));
+                }
+            }
             Job::Heard(text) => {
                 let Some((id, heard)) = heard_on(&text) else {
                     return;

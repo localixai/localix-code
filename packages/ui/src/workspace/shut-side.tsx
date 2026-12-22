@@ -10,8 +10,7 @@ import type { LocalixAccountView } from '@localix-code/contracts'
 import { AccountButton } from '../home/account-foot.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
-import type { WorkspaceKeyId } from './key-table.ts'
-import { keyWords } from './keys.ts'
+import { withKeys } from './keys.ts'
 import type { SideLayer } from './side-stack.tsx'
 import { shownView, type SideView } from './side.tsx'
 
@@ -21,11 +20,6 @@ const VIEW_JUMP: {
   sessions: { icon: 'chat', label: 'Sessions' },
   files: { icon: 'folder', label: 'Files' },
   git: { icon: 'branch', label: 'Git' },
-}
-
-const titleOf = (label: string, id: WorkspaceKeyId): string => {
-  const shortcut = keyWords(id)
-  return shortcut === '' ? label : `${label} (${shortcut})`
 }
 
 interface ShutSideProps {
@@ -55,7 +49,7 @@ export function ShutSide(props: ShutSideProps) {
         type="button"
         className="lx-shut-tile"
         aria-label="Show the sidebar"
-        title={titleOf('Show the sidebar', 'sidebar')}
+        title={withKeys('Show the sidebar', 'sidebar')}
         onClick={props.open}
       >
         <Icon name="sidebar" size={16} />
@@ -83,7 +77,7 @@ export function ShutSide(props: ShutSideProps) {
             type="button"
             className="lx-shut-tile"
             aria-label="Show Terminal"
-            title={titleOf('Show Terminal', 'show-terminal')}
+            title={withKeys('Show Terminal', 'show-terminal')}
             onClick={props.terminal}
           >
             <Icon name="terminal" size={16} />
@@ -96,7 +90,7 @@ export function ShutSide(props: ShutSideProps) {
           className="lx-shut-tile"
           data-on={props.layer === 'settings' ? '' : undefined}
           aria-label="Settings"
-          title={titleOf('Settings', 'settings')}
+          title={withKeys('Settings', 'settings')}
           onClick={props.settings}
         >
           <Icon name="gear" size={16} />

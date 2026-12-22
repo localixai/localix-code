@@ -40,9 +40,12 @@ import {
 } from './machine-hooks.ts'
 import { useSlots } from '../slots.tsx'
 import { PlaceRow } from './places-parts.tsx'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector, usePageSnapshot } from './snapshot.ts'
 import { closeWhere, useWhere, useWhereMount } from './where.ts'
 import { WherePlace } from './where-place.tsx'
+
+type Devices = ViewState['account']['devices']
+const NO_DEVICES: Devices = []
 
 /** A computer the window is not on, read from the host's own connection to it. */
 function Browsed(props: {
@@ -182,10 +185,10 @@ function Tools(props: CrumbsProps & { readonly shown: MachineRow | undefined }) 
   )
 }
 
-function Sheet(props: CrumbsProps & { readonly view: ViewState | null }) {
-  const { work, view } = props
+function Sheet(props: CrumbsProps & { readonly devices: Devices }) {
+  const { work } = props
   const open = useWhere()
-  const rows = useMachineRows(props, view)
+  const rows = useMachineRows(props, props.devices)
   const current = useCurrentMachine(props)
   const pick = useSwitchMachine(props)
   const { at, turn, shown, drawn } = useShown(open, rows, current)
@@ -232,17 +235,18 @@ function Sheet(props: CrumbsProps & { readonly view: ViewState | null }) {
   )
 }
 
-function WithView(props: CrumbsProps & { readonly work: CrumbWork }) {
-  const { view } = usePageSnapshot(props.work.store)
-  return <Sheet {...props} view={view} />
+/** The sheet over the account's devices alone: it is mounted in every window, shut too. */
+function WithDevices(props: CrumbsProps & { readonly work: CrumbWork }) {
+  const devices = usePageSelector(props.work.store, (snap) => snap.view.account.devices)
+  return <Sheet {...props} devices={devices} />
 }
 
 /** The sheet, mounted once beside the window's crumbs; `openWhere` shows it. */
 export function WhereSheet(props: CrumbsProps) {
   useWhereMount()
   return props.work === null ? (
-    <Sheet {...props} view={null} />
+    <Sheet {...props} devices={NO_DEVICES} />
   ) : (
-    <WithView {...props} work={props.work} />
+    <WithDevices {...props} work={props.work} />
   )
 }

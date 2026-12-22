@@ -14,7 +14,7 @@ import { SwitchMark } from '../controls/switch.tsx'
 import { PRESS } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
 import { feelTouch } from '../lib/feel.ts'
-import { megabytes } from './server-words.ts'
+import { megabytes, whyOf } from './server-words.ts'
 
 /** Each agent's own mark as an SVG document, where the host has one. */
 export type AgentMarks = { readonly [A in PhoneAgent]?: string }
@@ -97,7 +97,7 @@ export function ServerNew({ servers, only, act, done, base, marks }: ServerNewPr
     done(offered.filter((agent) => chosen.has(agent.id)).map((agent) => agent.id)).catch(
       (error: unknown) => {
         setBusy(false)
-        setSaid(error instanceof Error ? error.message : String(error))
+        setSaid(whyOf(error))
         feelTouch('error')
       },
     )

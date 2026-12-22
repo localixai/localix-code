@@ -1,6 +1,7 @@
 /**
  * Paths as the chat shows them: the file's name, its folder, and a path made relative to the
  * session's folder when it lies inside it. Both separators are read, so a Windows path reads too.
+ * A path inside a project is localixd's, with `/` alone, and is cut and joined at it.
  */
 
 const SEPARATOR = /[\\/]/
@@ -16,6 +17,16 @@ export function dirname(path: string): string {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return cut <= 0 ? '' : path.slice(0, cut)
 }
+
+/** The folder of a project's path (`/`-separated, as localixd gives it); '' for the project's own. */
+export const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+
+/** The last name of a project's path. */
+export const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+/** `name` inside the project's folder `dir` ('' for the project). */
+export const joinPath = (dir: string, name: string): string =>
+  dir === '' ? name : `${dir}/${name}`
 
 const DRIVE_PREFIX = /^\/?([A-Za-z]):(?=[\\/]|$)/
 
@@ -42,13 +53,13 @@ export function relativeTo(path: string, root: string | null): string {
   return normalized.slice(prefix.length)
 }
 
-/** A folder's own name, for a session row or the new-chat picker. */
 /** Shortens a POSIX home prefix (`/Users/name/...`, `/home/name/...`) to `~/...` for calm display. */
 export function homePath(path: string): string {
   const shortened = path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
   return shortened === '' ? path : shortened
 }
 
+/** A folder's own name, for a session row or the new-chat picker. */
 export function folderName(path: string): string {
   return basename(path) || path
 }
@@ -72,7 +83,9 @@ export function isTemporary(path: string): boolean {
   return TEMPORARY.test(comparablePath(path))
 }
 
-/** Rows whose title or folder holds every word of the query, in their order. */
+/** Whether `fields` together hold every word of the query, in any order and any case; an empty
+ *  query is held by all. A search that tells no accents apart gives it both sides folded
+ *  (`fold.ts`). */
 export function matchesQuery(query: string, ...fields: readonly string[]): boolean {
   const words = query
     .toLowerCase()

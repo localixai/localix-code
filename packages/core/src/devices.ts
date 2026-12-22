@@ -5,7 +5,7 @@
  * `devices/revoke`, `devices/set`), or changed by another device (`devices/changed`, told to the
  * devices that manage the machine). The list is read when it is looked at, never on a timer.
  */
-import type { CoreIntent, DeviceRow, ShellRule, SystemView } from '@localix-code/contracts'
+import type { CoreIntent, DeviceRow, SystemView } from '@localix-code/contracts'
 import { SHELL_RULES } from '@localix-code/contracts'
 
 import type { Answers } from './answers.ts'
@@ -13,7 +13,7 @@ import { refused } from './errors.ts'
 import { call, emit } from './tx.ts'
 import type { Tx } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, list, num, obj, str } from './wire.ts'
+import { bool, list, num, obj, str, within } from './wire.ts'
 
 /** What the machine said of its system; null for an answer that is not one. */
 function systemOf(payload: unknown): SystemView | null {
@@ -32,10 +32,6 @@ function systemOf(payload: unknown): SystemView | null {
   }
 }
 
-/** A shell rule as localixd says it; a word not known here is the least, `deny`. */
-const shellOf = (said: string | null): ShellRule =>
-  SHELL_RULES.find((rule) => rule === said) ?? 'deny'
-
 /** One row of the list; null for one with no id. */
 function deviceOf(row: Obj): DeviceRow | null {
   const id = str(row, 'id')
@@ -44,7 +40,8 @@ function deviceOf(row: Obj): DeviceRow | null {
     id,
     name: str(row, 'name') ?? id,
     profile: str(row, 'profile'),
-    shell: shellOf(str(row, 'shell')),
+    // A rule this client does not know reads as the least.
+    shell: within(SHELL_RULES, str(row, 'shell'), 'deny'),
     here: bool(row, 'here') === true,
     manages: bool(row, 'manages') === true,
     fingerprint: str(row, 'fingerprint'),

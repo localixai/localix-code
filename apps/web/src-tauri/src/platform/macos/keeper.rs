@@ -1,6 +1,6 @@
 //! localixd's keeper on this Mac: the copy a connection starts, found where the person keeps it,
-//! installed into its own home when it is nowhere (as a connection asks for it or the person
-//! does, never at the app's start), and kept up to date there. A copy the person put elsewhere (a
+//! installed into its own home when it is nowhere (as the app starts localixd, as a connection asks
+//! for it or as the person does), and kept up to date there. A copy the person put elsewhere (a
 //! package, a build of their own, `LOCALIX_CODE_LOCALIXD`) is theirs and never changed.
 //!
 //! `Keeper` is the one owner of which copy is used, of the install under way and of the last
@@ -19,11 +19,11 @@ mod fetched;
 mod find;
 mod kept;
 pub(crate) mod run;
-mod version;
+pub(crate) mod version;
 
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 pub(crate) use find::{Found, Origin};
@@ -51,8 +51,8 @@ pub(crate) struct Given {
     pub(crate) releases: String,
     /// The release key's public half, as an SSH public key line.
     pub(crate) key: String,
-    /// This system as a release names it; none where there is no build.
-    pub(crate) system: Option<&'static str>,
+    /// This system as a release names it.
+    pub(crate) system: &'static str,
     /// `LOCALIX_CODE_LOCALIXD`: a copy the person names, used as it is.
     pub(crate) named: Option<OsString>,
     /// The oldest localixd the page speaks to: [`NEEDS`] for this app.
@@ -85,7 +85,7 @@ pub(crate) enum Updated {
     NotKept,
 }
 
-/// A part told each time what the keeper tells changes.
+/// The part told each time what the keeper tells changes.
 type Listener = Arc<dyn Fn() + Send + Sync>;
 
 /// localixd as the app finds, installs and keeps it.
@@ -95,13 +95,13 @@ pub(crate) struct Keeper {
     told: Mutex<Told>,
     /// Held while an install or an update runs.
     installing: Mutex<()>,
-    changed: Mutex<Vec<Listener>>,
+    changed: OnceLock<Listener>,
     /// When a newer release was last looked for.
     checked: Mutex<Option<Instant>>,
 }
 
 /// `mutex` held, also after a panicked holder: what it guards is whole between changes.
-fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -117,7 +117,7 @@ impl Keeper {
             versions: find::Versions::default(),
             told: Mutex::new(Told::default()),
             installing: Mutex::new(()),
-            changed: Mutex::new(Vec::new()),
+            changed: OnceLock::new(),
             checked: Mutex::new(None),
         }
     }
@@ -128,15 +128,15 @@ impl Keeper {
             home: std::env::var_os("HOME").map(PathBuf::from),
             releases: RELEASES.to_string(),
             key: RELEASE_KEY.to_string(),
-            system: fetched::system(std::env::consts::OS, std::env::consts::ARCH),
+            system: fetched::THIS_MAC,
             named: std::env::var_os("LOCALIX_CODE_LOCALIXD").filter(|named| !named.is_empty()),
             needs: NEEDS,
         })
     }
 
-    /// `changed` is called whenever what [`Keeper::told`] answers changed.
+    /// `changed`, the one listener, is called whenever what [`Keeper::told`] answers changed.
     pub(crate) fn on_change(&self, changed: Listener) {
-        held(&self.changed).push(changed);
+        let _ = self.changed.set(changed);
     }
 
     /// What the keeper says of itself now.
@@ -169,7 +169,7 @@ impl Keeper {
         }
     }
 
-    /// `change` made to what is told; the listeners told when it changed anything.
+    /// `change` made to what is told; the listener told when it changed anything.
     fn tell(&self, change: impl FnOnce(&mut Told)) {
         let changed = {
             let mut told = held(&self.told);
@@ -177,11 +177,8 @@ impl Keeper {
             change(&mut told);
             *told != before
         };
-        if changed {
-            let listeners = held(&self.changed).clone();
-            for listener in listeners {
-                listener();
-            }
+        if changed && let Some(listener) = self.changed.get() {
+            listener();
         }
     }
 

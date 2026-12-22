@@ -45,13 +45,10 @@ import { settleIds } from './settled-ids.ts'
 /** Ids present when the screen opened, come with the chat's page or read in above: they do not
  *  rise in (`settled-ids.ts`). */
 function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
-  const settled = useRef<{ id: string; open: OpenState; ids: Set<ItemId> } | null>(null)
-  if (settled.current?.id !== session.id) {
-    settled.current = {
-      id: session.id,
-      open: session.open,
-      ids: new Set(session.items.map((item) => item.id)),
-    }
+  const settled = useRef<{ open: OpenState; ids: Set<ItemId> } | null>(null)
+  settled.current ??= {
+    open: session.open,
+    ids: new Set(session.items.map((item) => item.id)),
   }
   const opening = session.open !== 'live' || settled.current.open !== 'live'
   settleIds(settled.current.ids, session.items, opening)
@@ -211,7 +208,7 @@ export function Transcript(props: {
   const launches = useMemo(() => new Set(subagents.byId.keys()), [subagents.byId])
   const all = useRows(own.items, launches, own.anchors)
   const answer = useMemo(() => lastAnswer(all), [all])
-  const shown = useRowWindow(all, session.id)
+  const shown = useRowWindow(all)
   const rows = shown.rows
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
