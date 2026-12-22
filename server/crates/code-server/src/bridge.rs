@@ -25,51 +25,49 @@ impl InProcessRelay {
     }
 }
 
-fn map_err<T>(err: Refused) -> Relayed<T> {
-    match err {
-        Refused::Status(code) => Relayed::Refused(code),
-        Refused::Unavailable => Relayed::Unreachable,
-    }
+/// One call: what the relay says, as the session service hears it.
+fn call<'a, T: 'a>(
+    said: impl Future<Output = Result<T, Refused>> + Send + 'a,
+) -> UpstreamCall<'a, Relayed<T>> {
+    Box::pin(async move {
+        match said.await {
+            Ok(answer) => Relayed::Answer(answer),
+            Err(Refused::Status(code)) => Relayed::Refused(code),
+            Err(Refused::Unavailable) => Relayed::Unreachable,
+        }
+    })
 }
 
-fn to_relay_device(device: &DeviceId) -> Option<relay_domain::DeviceId> {
-    relay_domain::DeviceId::parse(device.as_str())
+/// `400`: what the page sent names nothing the relay has.
+const MALFORMED: Refused = Refused::Status(400);
+
+fn to_relay_device(device: &DeviceId) -> Result<relay_domain::DeviceId, Refused> {
+    relay_domain::DeviceId::parse(device.as_str()).ok_or(MALFORMED)
 }
 
-fn to_relay_purpose(purpose: &Purpose) -> Option<relay_domain::Purpose> {
+fn to_relay_purpose(purpose: &Purpose) -> Result<relay_domain::Purpose, Refused> {
     match purpose {
-        Purpose::Enroll => Some(relay_domain::Purpose::Enroll),
-        Purpose::Connect(dev) => Some(relay_domain::Purpose::Connect(to_relay_device(dev)?)),
+        Purpose::Enroll => Ok(relay_domain::Purpose::Enroll),
+        Purpose::Connect(dev) => Ok(relay_domain::Purpose::Connect(to_relay_device(dev)?)),
     }
 }
 
+/// Each call is the relay's own, for the account whose page token it admits first.
 impl session_application::Relay for InProcessRelay {
     fn machines<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Relayed<Vec<u8>>> {
-        Box::pin(async move {
-            let admitted = match self.relay.admit_page_token(token).await {
-                Ok(a) => a,
-                Err(e) => return map_err(e),
-            };
-            self.relay
-                .machines_of(&admitted)
-                .await
-                .map_or_else(map_err, |body| Relayed::Answer(body.into_bytes()))
+        call(async move {
+            let admitted = self.relay.admit_page_token(token).await?;
+            let body = self.relay.machines_of(&admitted).await?;
+            Ok(body.into_bytes())
         })
     }
 
     fn log<'a>(&'a self, token: &'a str, after: &'a str) -> UpstreamCall<'a, Relayed<Vec<u8>>> {
-        Box::pin(async move {
-            let Ok(after_seq) = after.parse::<u64>() else {
-                return Relayed::Refused(400);
-            };
-            let admitted = match self.relay.admit_page_token(token).await {
-                Ok(a) => a,
-                Err(e) => return map_err(e),
-            };
-            self.relay
-                .log_page(&admitted, after_seq)
-                .await
-                .map_or_else(map_err, |body| Relayed::Answer(body.into_bytes()))
+        call(async move {
+            let after = after.parse::<u64>().map_err(|_not_a_number| MALFORMED)?;
+            let admitted = self.relay.admit_page_token(token).await?;
+            let body = self.relay.log_page(&admitted, after).await?;
+            Ok(body.into_bytes())
         })
     }
 
@@ -78,39 +76,20 @@ impl session_application::Relay for InProcessRelay {
         token: &'a str,
         purpose: &'a Purpose,
     ) -> UpstreamCall<'a, Relayed<(String, u64)>> {
-        Box::pin(async move {
-            let Some(relay_purpose) = to_relay_purpose(purpose) else {
-                return Relayed::Refused(400);
-            };
-            let admitted = match self.relay.admit_page_token(token).await {
-                Ok(a) => a,
-                Err(e) => return map_err(e),
-            };
-            match self
-                .relay
-                .issue_ticket(&admitted, relay_purpose, &self.origin)
-                .await
-            {
-                Ok((bytes, expires_in)) => {
-                    Relayed::Answer((URL_SAFE_NO_PAD.encode(bytes), expires_in))
-                }
-                Err(e) => map_err(e),
-            }
+        call(async move {
+            let purpose = to_relay_purpose(purpose)?;
+            let admitted = self.relay.admit_page_token(token).await?;
+            let issued = self.relay.issue_ticket(&admitted, purpose, &self.origin);
+            let (bytes, expires_in) = issued.await?;
+            Ok((URL_SAFE_NO_PAD.encode(bytes), expires_in))
         })
     }
 
     fn renew<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<u64>> {
-        Box::pin(async move {
-            let Some(relay_device) = to_relay_device(device) else {
-                return Relayed::Refused(400);
-            };
-            let admitted = match self.relay.admit_page_token(token).await {
-                Ok(a) => a,
-                Err(e) => return map_err(e),
-            };
-            self.relay
-                .renew(&admitted, &relay_device)
-                .map_or_else(map_err, Relayed::Answer)
+        call(async move {
+            let device = to_relay_device(device)?;
+            let admitted = self.relay.admit_page_token(token).await?;
+            self.relay.renew(&admitted, &device)
         })
     }
 
@@ -119,34 +98,22 @@ impl session_application::Relay for InProcessRelay {
         token: &'a str,
         wait: Option<&'a str>,
     ) -> UpstreamCall<'a, Relayed<Listed>> {
-        Box::pin(async move {
-            let admitted = match self.relay.admit_page_token(token).await {
-                Ok(a) => a,
-                Err(e) => return map_err(e),
-            };
-            match self.relay.computers_of(&admitted, wait).await {
-                Ok(list) => Relayed::Answer(Listed {
-                    revision: Some(list.revision),
-                    body: list.body.map(String::into_bytes),
-                }),
-                Err(e) => map_err(e),
-            }
+        call(async move {
+            let admitted = self.relay.admit_page_token(token).await?;
+            let list = self.relay.computers_of(&admitted, wait).await?;
+            Ok(Listed {
+                revision: Some(list.revision),
+                body: list.body.map(String::into_bytes),
+            })
         })
     }
 
     fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>> {
-        Box::pin(async move {
-            let Some(relay_device) = to_relay_device(device) else {
-                return Relayed::Refused(400);
-            };
-            let admitted = match self.relay.admit_page_token(token).await {
-                Ok(a) => a,
-                Err(e) => return map_err(e),
-            };
-            self.relay
-                .forget_computer(&admitted.account, &relay_device)
-                .await
-                .map_or_else(map_err, Relayed::Answer)
+        call(async move {
+            let device = to_relay_device(device)?;
+            let admitted = self.relay.admit_page_token(token).await?;
+            let forgotten = self.relay.forget_computer(&admitted.account, &device);
+            forgotten.await
         })
     }
 }

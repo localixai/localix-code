@@ -46,4 +46,4 @@ pub use guest::Peer;
 pub use ops::{ComputersList, Refused};
 pub use proxy::TrustedProxies;
 pub use relay::{Phase, Relay, RelayPorts, Settings, WatchSettings};
-pub use serve::{connection, connection_with_permit};
+pub use serve::connection;

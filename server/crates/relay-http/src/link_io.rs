@@ -6,7 +6,7 @@ use crate::enroll::on_text;
 use crate::fate::Watch;
 use crate::link::{due, heard};
 use crate::relay::{LinkCmd, Phase, Relay, Who};
-use crate::socket::{Step, Ws, until, write_raced};
+use crate::socket::{Step, Ws, signal_stop, until, write_raced};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt as _, StreamExt as _};
 use relay_domain::{Close, ConnId, Liveness, Moment};
@@ -33,17 +33,6 @@ enum Event {
     Due,
     Fate(Close),
     Stopped,
-}
-
-fn signal_stop(tx: &watch::Sender<Option<Close>>, why: Close) {
-    tx.send_if_modified(|cur| {
-        if cur.is_none() {
-            *cur = Some(why);
-            true
-        } else {
-            false
-        }
-    });
 }
 
 /// Runs split reader/control and writer halves concurrently, then reunites the WebSocket.

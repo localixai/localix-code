@@ -12,7 +12,7 @@ use crate::fate::Watch;
 use crate::pump::{Bye, Ends, ends};
 use crate::pump_flow::Flow;
 use crate::relay::{Phase, Relay};
-use crate::socket::Ws;
+use crate::socket::{Ws, signal_stop};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt as _, StreamExt as _};
 use relay_domain::{Bucket, Close, DeviceId, Liveness, Moment};
@@ -224,16 +224,4 @@ where
         _ = writing.changed() => false,
         done = tokio::time::timeout(within, op) => matches!(done, Ok(Ok(()))),
     }
-}
-
-/// Records the first ending reason; the other direction's kept wait wakes on it.
-pub(crate) fn signal_stop(tx: &Stop, reason: Ends) {
-    tx.send_if_modified(|cur| {
-        if cur.is_none() {
-            *cur = Some(reason);
-            true
-        } else {
-            false
-        }
-    });
 }

@@ -1,6 +1,6 @@
 //! A relay's WebSocket and the few things done to every one: a frame sent within a deadline, a
-//! close with the relay's code and reason (the closing handshake of RFC 6455 section 5.5.1), and a
-//! wait until a moment of the relay's clock.
+//! close with the relay's code and reason (the closing handshake of RFC 6455 section 5.5.1), a
+//! wait until a moment of the relay's clock, and the word that stops its two halves.
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use hyper::upgrade::Upgraded;
@@ -9,6 +9,7 @@ use relay_application::Ticks;
 use relay_domain::{Close, Moment};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::sync::watch;
 use tokio::time::{Instant, timeout, timeout_at};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
@@ -108,7 +109,7 @@ pub(crate) async fn act(ws: &mut Ws, step: Step, within: Duration) -> Option<Clo
 pub(crate) async fn write_raced<F, T, E>(
     op: F,
     deadline: Duration,
-    stop_rx: &mut tokio::sync::watch::Receiver<Option<T>>,
+    stop_rx: &mut watch::Receiver<Option<T>>,
 ) -> bool
 where
     F: Future<Output = Result<(), E>>,
@@ -118,4 +119,16 @@ where
         _ = stop_rx.changed() => true,
         res = timeout(deadline, op) => matches!(res, Ok(Ok(()))),
     }
+}
+
+/// Records why a socket's or a stream's halves stop: the first reason found is the one, and
+/// whoever waits on `stop` wakes to it.
+pub(crate) fn signal_stop<T>(stop: &watch::Sender<Option<T>>, why: T) {
+    stop.send_if_modified(|found| {
+        let first = found.is_none();
+        if first {
+            *found = Some(why);
+        }
+        first
+    });
 }
