@@ -32,8 +32,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/places-dark.jpg" width="860" alt="Localix Code on the Mac, in VS Code, in Chrome's side panel and on an Android phone"><br>
-  <sub>One project on the Mac, in VS Code, on Android and in Chrome</sub>
+  <img src="assets/pair-dark.jpg" width="860" alt="The same Localix Code session in the Mac app, beside the diff of its changes, and in the Android app"><br>
+  <sub>One session on the Mac and on the phone</sub>
 </p>
 
 ## Why Localix Code

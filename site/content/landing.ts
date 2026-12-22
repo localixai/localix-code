@@ -13,7 +13,7 @@ const SHOT = { width: 1920, height: 1200 };
 const PLACE = { width: 1720, height: 1134 };
 const SHOTS = {
   window:
-    'A Localix Code window on a shop’s project: the project’s files on the left, cart.ts open in the centre with the agent’s promo code on line 20, and on the right the chat where Claude Code read three files, edited two and ran the tests',
+    'The Localix Code app on a Mac, on a shop’s project: the project’s files on the left, cart.ts open in the centre with the agent’s promo code on line 20, and on the right the chat where Claude Code read three files, edited two and ran the tests',
   chat: 'A work session’s chat: Claude Code searched the cart’s code, read three files, edited two and ran the tests, then said what changed, with the two changed files and their lines under its answer',
   board: 'The project’s board: cards in Backlog, Todo, Doing, Review and Done, with the agent’s chat beside it',
   git: 'Git beside the chat: the branch’s two changed files on the left and cart.ts’s diff in a tab, the agent’s promo code added to total()',
@@ -21,7 +21,7 @@ const SHOTS = {
     'A travel site’s cancellation rules in Chrome, with the Localix Code side panel explaining that a Suite booked 10 days out can still be cancelled for free and that today is the last day to move the dates for free',
   phone: 'Localix Code on an Android phone: the same work session, with the agent’s edits, the test run and the two changed files',
   mobile:
-    'Three Android screens of Localix Code: switching to another computer with the projects below, the agent’s finished answer with its tests, and the review of the cart’s changes',
+    'Three screens of the Localix Code Android app: the shop’s changed files in Git, the agent’s finished answer with its tests, and the review of the cart’s changes',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
   computers:
     'The Computers page of Localix Code: two computers online, the MacBook Pro in use with its projects and a build server to switch to',
@@ -88,10 +88,10 @@ const landing: LandingContent = {
       { label: 'Open in a browser', href: 'https://code.localix.ai' },
     ],
     picture: {
-      src: '/shots/places.webp',
-      alt: 'Localix Code on the Mac, in VS Code and on an Android phone, on the same shop’s project, where the agent added a promo code, edited two files and ran the tests, and in Chrome beside a travel site’s cancellation rules',
+      src: '/shots/pair.webp',
+      alt: 'Localix Code on a Mac and on an Android phone: the same session on both, where the agent added a promo code to a shop’s cart, edited two files and ran the tests; the Mac shows the change’s diff beside it',
       width: 2400,
-      height: 1500,
+      height: 1320,
     },
   },
   places: {

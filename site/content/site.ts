@@ -68,7 +68,7 @@ const site: SiteConfig = {
     softwareVersion: '0.15.1',
     downloadUrl: `${RELEASE}/Localix-Code-macos.dmg`,
     sameAs: GITHUB,
-    screenshot: 'https://localix.ai/code/shots/places.webp',
+    screenshot: 'https://localix.ai/code/shots/pair.webp',
     publisher: { '@type': 'Organization', name: 'Localix Lab', url: 'https://localix.ai' },
     license: 'https://opensource.org/licenses/MIT',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
