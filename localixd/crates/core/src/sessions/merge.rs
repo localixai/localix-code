@@ -1,15 +1,18 @@
-//! Chunk merge: adjacent text chunks of one message (same kind, same `messageId`, plain text, no
-//! `_meta`) arriving within [`MERGE_MS`] go as one update. Anything else first sends what waits, so
-//! nothing is ever reordered. One due moment at most per session, armed when a chunk starts waiting
-//! and disarmed when it goes (E5): the merger only says so, the machine arms it.
+//! Chunk merge: text goes to a session's clients at most every [`MERGE_MS`]. A chunk after a pause
+//! goes at once, so the first word of an answer and each word of a slow one are seen as they are
+//! said; those that follow sooner wait for that moment, and the adjacent ones of one message (same
+//! kind, same `messageId`, plain text, no `_meta`) go as one update then. Anything else first
+//! sends what waits, so nothing is ever reordered. One due moment at most per session, armed when
+//! a chunk starts waiting and disarmed when it goes (E5): the merger only says so, the machine
+//! arms it.
 
 use localixd_contracts::time::Now;
 use serde_json::Value;
 
 use super::kinds::Kind;
 
-/// How long text chunks of one message may wait to go as one: under a frame at 60 Hz, so a
-/// person sees no delay, while a harness that sends a word at a time sends a few updates a frame.
+/// How soon after text went more of it may go: under a frame at 60 Hz, so a person sees no
+/// delay, while a harness that sends a word at a time sends an update a frame, not one a word.
 pub(crate) const MERGE_MS: u64 = 12;
 
 /// What a chunk merges by: its kind and its message.
@@ -34,6 +37,8 @@ struct Pending {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Merger {
     pending: Option<Pending>,
+    /// When text last went.
+    sent: Option<Now>,
 }
 
 /// What an offer asks of the machine: these updates go now, in order; and the merger's due
@@ -95,28 +100,38 @@ impl Merger {
                 due: Some(pending.due),
             };
         }
-        let mut out = self.flush();
-        match key {
-            None => {
-                out.push((note, at));
-                Offered { out, due: None }
+        let mut out = self.flush(now);
+        let Some(key) = key else {
+            out.push((note, at));
+            return Offered { out, due: None };
+        };
+        let due = (self.sent).map(|sent| Now::from_millis(sent.as_millis().saturating_add(ms)));
+        if let Some(due) = due.filter(|due| *due > now) {
+            self.pending = Some(Pending { note, at, key, due });
+            Offered {
+                out,
+                due: Some(due),
             }
-            Some(key) => {
-                let due = Now::from_millis(now.as_millis().saturating_add(ms));
-                self.pending = Some(Pending { note, at, key, due });
-                Offered {
-                    out,
-                    due: Some(due),
-                }
-            }
+        } else {
+            self.sent = Some(now);
+            out.push((note, at));
+            Offered { out, due: None }
         }
     }
 
     /// What waits, to go now: before anything that must follow it (a question, a turn's end).
-    pub(crate) fn flush(&mut self) -> Vec<(Value, u64)> {
-        self.pending
-            .take()
-            .map_or_default(|pending| vec![(pending.note, pending.at)])
+    pub(crate) fn flush(&mut self, now: Now) -> Vec<(Value, u64)> {
+        let Some(pending) = self.pending.take() else {
+            return Vec::new();
+        };
+        self.sent = Some(now);
+        vec![(pending.note, pending.at)]
+    }
+
+    /// Whether it has nothing to remember: no chunk waits, and the next goes at once.
+    pub(crate) fn at_rest(&self, now: Now, ms: u64) -> bool {
+        self.pending.is_none()
+            && (self.sent).is_none_or(|sent| sent.as_millis().saturating_add(ms) <= now.as_millis())
     }
 
     /// When the chunk waiting must go, if one waits.
@@ -147,27 +162,66 @@ mod tests {
 
     const NOW: Now = Now::from_millis(100);
 
-    #[test]
-    fn chunks_of_one_message_go_as_one_after_the_wait() {
+    /// A merger whose last text went at [`NOW`].
+    fn after_text() -> Merger {
         let mut merger = Merger::default();
         let first = merger.offer(chunk("agent_message_chunk", "m", "Hel"), 1, NOW, 12);
+        let went = vec![(chunk("agent_message_chunk", "m", "Hel"), 1)];
         assert_eq!(
             first,
+            Offered {
+                out: went,
+                due: None
+            }
+        );
+        merger
+    }
+
+    #[test]
+    fn the_first_chunk_goes_at_once_and_those_that_follow_as_one_after_the_wait() {
+        let mut merger = after_text();
+        let soon = Now::from_millis(104);
+        let waits = merger.offer(chunk("agent_message_chunk", "m", "lo "), 2, soon, 12);
+        assert_eq!(
+            waits,
             Offered {
                 out: vec![],
                 due: Some(Now::from_millis(112))
             }
         );
-        let second = merger.offer(chunk("agent_message_chunk", "m", "lo"), 2, NOW, 12);
-        assert_eq!(second.out, Vec::new());
-        let sent = merger.flush();
-        assert_eq!(sent, vec![(chunk("agent_message_chunk", "m", "Hello"), 1)]);
+        let more = merger.offer(chunk("agent_message_chunk", "m", "you"), 3, soon, 12);
+        assert_eq!(more.out, Vec::new());
+        let sent = merger.flush(Now::from_millis(112));
+        assert_eq!(sent, vec![(chunk("agent_message_chunk", "m", "lo you"), 2)]);
         assert_eq!(merger.due(), None);
+    }
+
+    /// Each word of a model that says one a frame or slower is sent as it comes, and one that
+    /// follows the wait's end waits for the next moment, so text never goes more often.
+    #[test]
+    fn text_goes_as_it_is_said_but_never_more_often_than_the_wait() {
+        let mut merger = after_text();
+        let word = |merger: &mut Merger, at: u64| {
+            merger.offer(
+                chunk("agent_message_chunk", "m", "w"),
+                at,
+                Now::from_millis(at),
+                12,
+            )
+        };
+        assert_eq!(word(&mut merger, 112).out.len(), 1);
+        assert_eq!(word(&mut merger, 140).out.len(), 1);
+        assert_eq!(word(&mut merger, 141).due, Some(Now::from_millis(152)));
+        assert_eq!(merger.flush(Now::from_millis(152)).len(), 1);
+        assert_eq!(word(&mut merger, 153).due, Some(Now::from_millis(164)));
+        merger.flush(Now::from_millis(164));
+        assert!(!merger.at_rest(Now::from_millis(175), 12));
+        assert!(merger.at_rest(Now::from_millis(176), 12));
     }
 
     #[test]
     fn anything_else_sends_what_waits_first_so_nothing_is_reordered() {
-        let mut merger = Merger::default();
+        let mut merger = after_text();
         merger.offer(chunk("agent_message_chunk", "m", "a"), 1, NOW, 12);
         let other = merger.offer(chunk("agent_thought_chunk", "m", "t"), 2, NOW, 12);
         assert_eq!(other.out, vec![(chunk("agent_message_chunk", "m", "a"), 1)]);
@@ -182,7 +236,7 @@ mod tests {
 
     #[test]
     fn a_chunk_with_meta_or_more_than_text_or_another_message_is_not_merged() {
-        let mut merger = Merger::default();
+        let mut merger = after_text();
         merger.offer(chunk("agent_message_chunk", "m", "a"), 1, NOW, 12);
         let other_message = merger.offer(chunk("agent_message_chunk", "n", "b"), 2, NOW, 12);
         assert_eq!(other_message.out.len(), 1);

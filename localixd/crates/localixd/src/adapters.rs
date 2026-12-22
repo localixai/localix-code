@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use localixd_acp::{Deliver, Inbound, Outbox, ToClient, ToHarness};
+use localixd_acp::{Deliver, Inbound, ToClient, ToHarness};
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{ClientEvent, ConnId, Effect, HarnessConn, HarnessEvent, Input, TerminalEvent};
 use localixd_transport::Lines as LinePair;
@@ -14,22 +14,27 @@ use tokio::task::JoinSet;
 
 mod client;
 mod harness;
+mod lane;
 mod owed;
 mod revocations;
+mod serving;
 mod tasks;
 mod terminals;
+mod toward;
 mod wire;
 
-pub use wire::SLOW_CLIENT;
+pub use toward::{LATEST, MOST_BEHIND, STANDS_STILL};
 
 use crate::files::FilesLink;
 use crate::git::GitShell;
 use crate::log::Logger;
 use crate::shell::{Arrived, Executor, Mail};
 use crate::store::StoreLink;
-use crate::watch::{AccessFollow, WatchLink};
+use crate::watch::WatchLink;
+use lane::Lane;
 use revocations::Revocations;
 use terminals::TerminalsLink;
+use toward::Toward;
 
 /// A client connection a listener accepted: its lines and its device's grant.
 pub struct Accepted {
@@ -81,16 +86,19 @@ impl Deliver for ToCore<HarnessConn> {
     }
 }
 
-/// A harness process: its connection's outbox, and the word that stops it.
+/// A harness process: what is said to it, and the word that stops it.
 struct Harness {
-    outbox: Outbox<ToHarness>,
+    toward: Toward<ToHarness>,
     stop: Option<oneshot::Sender<()>>,
 }
 
 /// Every adapter the shell reaches.
 pub struct Adapters {
     mailbox: Mailbox,
-    clients: BTreeMap<ConnId, Outbox<ToClient>>,
+    /// What the harnesses say, and what the terminals do.
+    from_harnesses: Lane,
+    from_terminals: Lane,
+    clients: BTreeMap<ConnId, Toward<ToClient>>,
     /// What a revocation tells and counts ([`Executor::settled`] says it).
     revocations: Revocations,
     harnesses: BTreeMap<HarnessConn, Harness>,
@@ -133,12 +141,15 @@ impl Adapters {
     /// Adapters that send their outcomes to `mailbox`.
     #[must_use]
     pub fn new(mailbox: Mailbox, store: StoreLink, log: Logger) -> Self {
+        let from_terminals = Lane::new();
         Self {
             watch: WatchLink::start(mailbox.clone()),
             devices: crate::devices::DevicesLink::new(mailbox.clone(), log),
             account: crate::account::AccountLink::new(mailbox.clone()),
-            terminals: TerminalsLink::new(mailbox.clone(), log),
+            terminals: TerminalsLink::new(from_terminals.post.clone(), log),
             mailbox,
+            from_harnesses: Lane::new(),
+            from_terminals,
             clients: BTreeMap::new(),
             revocations: Revocations::default(),
             harnesses: BTreeMap::new(),
@@ -157,70 +168,11 @@ impl Adapters {
         }
     }
 
-    /// Starts the MCP bridge (`crate::mcp`): the base of its addresses, for the core; none when
-    /// it could not listen.
-    pub async fn serve_mcp(&mut self) -> Option<String> {
-        let (link, base) =
-            crate::mcp::start(&mut self.tasks, self.mailbox.clone(), self.log).await?;
-        self.mcp = Some(link);
-        Some(base)
-    }
-
-    /// Follows `access.toml` from now on: each change reaches the core as each device's grant.
-    pub async fn follow_access(&self, follow: AccessFollow) {
-        self.watch.follow_access(follow).await;
-    }
-
-    /// Follows the daemon's program from now on: replaced, the core is told to retire.
-    pub async fn follow_binary(&self, follow: crate::watch::BinaryFollow) {
-        self.watch.follow_binary(follow).await;
-    }
-
-    /// Carries out the core's git calls from now on with `git` (built once at start), and the
-    /// files calls, whose search runs git from the same environment and never walks below the
-    /// person's `home` (`crate::boot::person_home`).
-    pub fn serve_git(&mut self, mut git: GitShell, home: Option<std::sync::Arc<std::path::Path>>) {
-        git.person.clone_from(&home);
-        self.files = Some(FilesLink::start(git.base(), home));
-        self.git = Some(git);
-    }
-
-    /// Checks the harnesses against the machine again with `catalog` from now on, on a client's
-    /// `_ai.localix/harnesses/refresh`.
-    pub fn serve_harnesses(&mut self, catalog: std::sync::Arc<crate::catalog::Catalog>) {
-        self.catalog = Some(catalog);
-    }
-
-    /// Reads the daemon's own facts and log with `itself` from now on.
-    pub fn serve_itself(&mut self, itself: crate::itself::Itself) {
-        self.itself = Some(std::sync::Arc::new(itself));
-    }
-
-    /// Serves the devices calls with `keeper` from now on (`localixd serve`).
-    pub fn serve_devices(&mut self, keeper: crate::devices::DevicesKeeper) {
-        self.devices.serve(keeper);
-    }
-
-    /// Serves the account calls with `keeper`, and the machines' and the trust log's with the
-    /// relay's client and the trust keeper while the relay is on, from now on (`localixd serve`).
-    pub fn serve_account(
-        &mut self,
-        keeper: crate::account::AccountKeeper,
-        relay: Option<crate::account::RelayParts>,
-    ) {
-        self.account.serve(keeper, relay, &mut self.tasks);
-    }
-
-    /// Keeps each harness's process group with `groups` from now on (`crate::groups`).
-    pub fn keep_groups(&mut self, groups: crate::groups::Keeper) {
-        self.groups = groups;
-    }
-
     /// Once the shell has ended: flushes client connections, closes open terminals and drains
     /// background tasks so PTY process groups and harness-group files clean up before runtime
     /// shutdown (S3, S6, D3), then closes the store.
     pub async fn flush(&mut self) {
-        client::flush(self.clients.values(), &mut self.connections).await;
+        client::flush(self.clients.values_mut(), &mut self.connections).await;
         self.terminals.close_all();
         self.tasks.abort_all();
         drop(
@@ -240,17 +192,17 @@ impl Executor for Adapters {
     async fn execute(&mut self, effect: Effect) {
         match effect {
             // A connection gone drops what is sent to it; its close comes back as mail.
-            Effect::Client(conn, frame) => self.carry_client(conn, frame).await,
+            Effect::Client(conn, frame) => self.carry_client(conn, frame),
             // The core closes a connection only when its device is revoked: said first, then the
             // connection is cut, so nothing it was sent before is still written (S1, S6).
             Effect::CloseClient(conn) => {
                 self.revocations.revoke(conn);
-                if let Some(outbox) = self.clients.remove(&conn) {
-                    outbox.cut();
+                if let Some(toward) = self.clients.remove(&conn) {
+                    toward.cut();
                 }
             }
             Effect::Spawn(spawn) => self.spawn(*spawn),
-            Effect::Harness(conn, frame) => self.carry_harness(conn, frame).await,
+            Effect::Harness(conn, frame) => self.carry_harness(conn, frame),
             Effect::Stop(conn) => {
                 if let Some(stop) = self
                     .harnesses
@@ -304,7 +256,7 @@ impl Executor for Adapters {
         self.next_conn = self.next_conn.saturating_add(1);
         let (outbox, inbox) = localixd_acp::outbox();
         self.wires.open_client(conn);
-        self.clients.insert(conn, outbox.clone());
+        self.clients.insert(conn, Toward::new(outbox.clone()));
         let listener = accepted.listener.then(|| accepted.grant.device.clone());
         self.revocations.opened(conn, accepted.revoke, listener);
         let deliver = ToCore {
@@ -322,8 +274,8 @@ impl Executor for Adapters {
         Input::Client(conn, ClientEvent::Opened(Box::new(accepted.grant)))
     }
 
-    async fn arrived(&mut self, frame: Arrived) {
-        self.take_frame(frame).await;
+    fn arrived(&mut self, frame: Arrived) {
+        self.take_frame(frame);
     }
 
     fn made(&mut self) -> Option<Input> {
@@ -332,16 +284,33 @@ impl Executor for Adapters {
 
     async fn waiting(&mut self) -> Input {
         loop {
-            tokio::select! {
+            if let Some(input) = self.made() {
+                return input;
+            }
+            let mail = tokio::select! {
                 input = self.store.answered() => return input,
-                () = self.terminals.flush() => {}
+                mail = self.from_harnesses.next() => mail,
+                mail = self.from_terminals.next() => mail,
+                () = self.terminals.flush() => continue,
+                () = toward::room(self.clients.values()) => {
+                    self.go_on();
+                    continue;
+                }
+                () = toward::room(self.harnesses.values().map(|harness| &harness.toward)) => {
+                    self.go_on();
+                    continue;
+                }
+            };
+            match mail {
+                Mail::Input(input) => return input,
+                Mail::Open(accepted) => return self.open(accepted),
+                Mail::Frame(frame) => self.arrived(frame),
             }
         }
     }
 
     fn settled(&mut self) {
         self.revocations.settle(self.log);
-        self.wires.settled();
         client::reap(&mut self.tasks, self.log);
         client::reap(&mut self.connections, self.log);
     }

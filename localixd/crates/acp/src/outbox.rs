@@ -1,14 +1,11 @@
-//! A connection's one bounded channel: the shell's frames for it, the responders the SDK hands
-//! over, the requests settled, and the shell's word to close, in the order they were sent. Beside
-//! it, the connection's credits (`credit`): how far it may run ahead of its transport, and the
-//! shell's cut, which ends it at once with nothing more written.
+//! A connection's one bounded channel from the shell: the core's frames for it and the shell's
+//! word to close, in the order they were sent. Beside it, its [`Gate`]: how many lines went out
+//! to its transport, and the shell's cut, which ends it at once with nothing more written.
 
-use agent_client_protocol::{RawJsonRpcId, Responder};
-use localixd_contracts::frame::{AskId, ReqId};
-use tokio::sync::{mpsc, oneshot};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::credit::Credits;
-use crate::owed::Kind;
+use tokio::sync::{mpsc, watch};
 
 /// How many messages a connection's outbox holds before its sender waits (S6).
 pub const OUTBOX: usize = 256;
@@ -28,31 +25,60 @@ pub enum Busy<F> {
 }
 
 /// What reaches a connection's task.
+#[derive(Debug)]
 pub(crate) enum Msg<F> {
     /// A frame of the core's.
     Frame(F),
-    /// The responder of a request the SDK just handed over, kept by the adapter's number (raw:
-    /// the connection is version-neutral, its version the shell's), and what kind of request it answers.
-    Keep(ReqId, Box<Responder<serde_json::Value>>, Kind),
-    /// A request of the core's was answered.
-    Settled(AskId),
-    /// The core's number for the request the peer knows by this wire id, if one of the core's
-    /// is still in flight under it (a harness's `elicitation/create` tied to a request, `ids`).
-    Lookup(RawJsonRpcId, oneshot::Sender<Option<AskId>>),
-    /// The adapter's number for the peer's own request it knows by this wire id, while the
-    /// connection still owes its answer (the peer's `$/cancel_request`, `ids`).
-    Owed(RawJsonRpcId, oneshot::Sender<Option<ReqId>>),
     /// The shell closes the connection.
     Close,
 }
 
+/// What the shell and a connection's task share beside the channel.
+#[derive(Debug, Clone)]
+pub(crate) struct Gate {
+    cut: watch::Sender<bool>,
+    /// How many lines the transport has taken: whether a full connection still moves.
+    written: Arc<AtomicU64>,
+}
+
+impl Gate {
+    pub(crate) fn new() -> Self {
+        Self {
+            cut: watch::Sender::new(false),
+            written: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    /// The transport took a line.
+    pub(crate) fn passed(&self) {
+        self.written.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub(crate) fn is_cut(&self) -> bool {
+        *self.cut.borrow()
+    }
+
+    /// Waits until the connection is cut.
+    pub(crate) async fn cut_off(&self) {
+        let mut cut = self.cut.subscribe();
+        // The sender lives in `self`, so the wait ends only with the cut.
+        let _cut = cut.wait_for(|cut| *cut).await;
+    }
+}
+
 /// The sending half of a connection's channel, cloned freely; `F` is the frame type of its
 /// direction ([`ToClient`](crate::ToClient) or [`ToHarness`](crate::ToHarness)).
-pub struct Outbox<F>(pub(crate) mpsc::Sender<Msg<F>>, pub(crate) Credits);
+pub struct Outbox<F> {
+    frames: mpsc::Sender<Msg<F>>,
+    gate: Gate,
+}
 
 impl<F> Clone for Outbox<F> {
     fn clone(&self) -> Self {
-        Self(self.0.clone(), self.1.clone())
+        Self {
+            frames: self.frames.clone(),
+            gate: self.gate.clone(),
+        }
     }
 }
 
@@ -68,7 +94,10 @@ impl<F> Outbox<F> {
     /// # Errors
     /// [`Gone`] when the connection has ended.
     pub async fn send(&self, frame: F) -> Result<(), Gone> {
-        self.0.send(Msg::Frame(frame)).await.map_err(|_closed| Gone)
+        self.frames
+            .send(Msg::Frame(frame))
+            .await
+            .map_err(|_closed| Gone)
     }
 
     /// Sends the connection a frame if its outbox has room, without waiting.
@@ -77,13 +106,12 @@ impl<F> Outbox<F> {
     /// [`Busy::Full`] with the frame when the outbox is full, [`Busy::Gone`] when the connection
     /// has ended.
     pub fn try_send(&self, frame: F) -> Result<(), Busy<F>> {
-        self.0
+        self.frames
             .try_send(Msg::Frame(frame))
             .map_err(|error| match error {
                 mpsc::error::TrySendError::Full(Msg::Frame(frame)) => Busy::Full(frame),
-                mpsc::error::TrySendError::Full(_) | mpsc::error::TrySendError::Closed(_) => {
-                    Busy::Gone
-                }
+                mpsc::error::TrySendError::Full(Msg::Close)
+                | mpsc::error::TrySendError::Closed(_) => Busy::Gone,
             })
     }
 
@@ -92,35 +120,30 @@ impl<F> Outbox<F> {
     /// # Errors
     /// [`Gone`] when the connection has ended.
     pub async fn room(&self) -> Result<(), Gone> {
-        self.0.reserve().await.map(drop).map_err(|_closed| Gone)
-    }
-
-    /// Reserves a guaranteed slot in the outbox so the caller can send without losing its slot to
-    /// concurrent senders.
-    ///
-    /// # Errors
-    /// [`Gone`] when the connection has ended.
-    pub async fn reserve(&self) -> Result<Permit<'_, F>, Gone> {
-        self.0.reserve().await.map(Permit).map_err(|_closed| Gone)
+        self.frames
+            .reserve()
+            .await
+            .map(drop)
+            .map_err(|_closed| Gone)
     }
 
     /// How many lines the connection's transport has taken: a full connection whose count moves
     /// is slow, one whose count stands still has stopped reading.
     #[must_use]
     pub fn written(&self) -> u64 {
-        self.1.written()
+        self.gate.written.load(Ordering::Relaxed)
     }
 
-    /// Ends the connection now: what waits in its outbox and in the SDK is dropped, never
-    /// written, and its transport closes. A client connection's task ends at once; one whose
+    /// Ends the connection now: what waits in its outbox and before its transport is dropped,
+    /// never written, and its transport closes. The connection's task ends at once; one whose
     /// transport takes nothing more is the shell's to let go.
     pub fn cut(&self) {
-        self.1.cut();
+        self.gate.cut.send_replace(true);
     }
 
     /// Waits until the connection is cut ([`Outbox::cut`]).
     pub async fn cut_off(&self) {
-        self.1.cut_off().await;
+        self.gate.cut_off().await;
     }
 
     /// Closes the connection once what was sent before is out.
@@ -128,33 +151,16 @@ impl<F> Outbox<F> {
     /// # Errors
     /// [`Gone`] when it has ended already.
     pub async fn close(&self) -> Result<(), Gone> {
-        self.0.send(Msg::Close).await.map_err(|_closed| Gone)
-    }
-
-    pub(crate) async fn keep(&self, msg: Msg<F>) -> bool {
-        self.0.send(msg).await.is_ok()
-    }
-}
-
-/// A reserved slot in an [`Outbox`] that cannot be stolen before sending.
-pub struct Permit<'a, F>(mpsc::Permit<'a, Msg<F>>);
-
-impl<F> std::fmt::Debug for Permit<'_, F> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Permit")
-    }
-}
-
-impl<F> Permit<'_, F> {
-    /// Sends `frame` into the reserved outbox slot without waiting.
-    pub fn send(self, frame: F) {
-        self.0.send(Msg::Frame(frame));
+        self.frames.send(Msg::Close).await.map_err(|_closed| Gone)
     }
 }
 
 /// The receiving half, handed to [`serve_client`](crate::serve_client) or
 /// [`drive_harness`](crate::drive_harness).
-pub struct Inbox<F>(pub(crate) mpsc::Receiver<Msg<F>>, pub(crate) Credits);
+pub struct Inbox<F> {
+    pub(crate) frames: mpsc::Receiver<Msg<F>>,
+    pub(crate) gate: Gate,
+}
 
 impl<F> std::fmt::Debug for Inbox<F> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -166,6 +172,14 @@ impl<F> std::fmt::Debug for Inbox<F> {
 #[must_use]
 pub fn outbox<F>() -> (Outbox<F>, Inbox<F>) {
     let (send, receive) = mpsc::channel(OUTBOX);
-    let credits = Credits::new();
-    (Outbox(send, credits.clone()), Inbox(receive, credits))
+    let gate = Gate::new();
+    let outbox = Outbox {
+        frames: send,
+        gate: gate.clone(),
+    };
+    let inbox = Inbox {
+        frames: receive,
+        gate,
+    };
+    (outbox, inbox)
 }

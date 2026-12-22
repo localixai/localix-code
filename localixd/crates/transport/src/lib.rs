@@ -4,8 +4,8 @@
 //! (`wss://`); and
 //! ACP on stdio, newline-delimited, for `localixd acp`, or in Chromium's native messaging for a
 //! browser that starts `localixd` (`native`). Each is lines in, lines out, bounded (32
-//! MiB a message from a client, S6): [`Lines`] is what the ACP SDK's `Lines` is made of, so the
-//! shell hands it to `localixd-acp` as it comes.
+//! MiB a message from a client, S6): [`Lines`] is what `localixd-acp` serves a connection over, so
+//! the shell hands it on as it comes.
 //!
 //! The modules: stdio, a child's pipes (a harness), the Unix socket (`socket`), the link out
 //! (`wss`: the relay's admission, the link's socket and its streams, the 4 MiB held toward a

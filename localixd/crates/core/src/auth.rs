@@ -209,9 +209,8 @@ impl Machine for Auth {
                 meta.insert(HARNESS.to_owned(), json!({ "id": harness.as_str() }));
             }
         }
-        for conn in signers(world, &harness) {
-            world.notify(conn, "auth/status_update", params.clone());
-        }
+        let signers = signers(world, &harness);
+        world.tell(signers, "auth/status_update", &params);
     }
 
     fn answered(&mut self, world: &mut World, waiting: Waiting, reply: Reply) {
@@ -247,11 +246,9 @@ fn signers(world: &World, harness: &HarnessId) -> Vec<ConnId> {
             harness: Some(harness.clone()),
         },
     };
-    (world.peers().iter())
-        .filter(|(_, peer)| peer.initialized())
-        .filter(|(_, peer)| decision_for(peer.grant(), &need, false) != Decision::Deny)
-        .map(|(conn, _)| conn)
-        .collect()
+    world.peers().matching(|peer| {
+        peer.initialized() && decision_for(peer.grant(), &need, false) != Decision::Deny
+    })
 }
 
 #[cfg(test)]

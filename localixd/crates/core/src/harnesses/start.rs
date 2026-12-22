@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 
+use super::superseded::Started;
 use super::{Due, Event, Phase, Queued, Running, Waiting, states};
 use crate::HarnessConn;
 use crate::effect::{Effect, Spawn};
@@ -128,13 +129,14 @@ impl World {
 
     /// Starts `harness`'s process as `conn` and asks it `initialize`.
     fn launch(&mut self, harness: &HarnessId, conn: HarnessConn) {
-        let Some(launch) = self
+        let Some((launch, started)) = self
             .pool
             .entry(harness)
-            .and_then(|entry| entry.launch.clone())
+            .and_then(|entry| Some((entry.launch.clone()?, Started::of(entry))))
         else {
             return;
         };
+        self.pool.launched.insert(conn, started);
         self.out.push(Effect::Spawn(Box::new(Spawn {
             conn,
             harness: harness.clone(),

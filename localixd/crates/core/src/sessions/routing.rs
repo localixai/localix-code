@@ -14,9 +14,10 @@ use serde_json::{Value, json};
 use super::call::{HarnessNote, Update};
 use super::kinds::Kind;
 use super::live::Replay;
+use super::stream::Sent;
 use super::{Event, Sessions, subagents};
 use crate::machine;
-use crate::{HarnessConn, World};
+use crate::{ConnId, HarnessConn, World};
 
 impl Sessions {
     /// A harness's `session/update`, with the `_meta` its update came with before the boundary's
@@ -144,7 +145,7 @@ impl Sessions {
             let placed = self.streams.counted(id, |stream| stream.record(message));
             // A tail's replay is held whole and cut at its end: only its newest part is sent.
             if let (Some(placed), None) = (placed, tail) {
-                world.notify(to, super::feed::UPDATE, placed);
+                self.send_placed(world, id, to, placed);
             }
             return;
         }
@@ -180,7 +181,7 @@ impl Sessions {
                     live.harness.clone()
                 });
                 if let Some(harness) = harness {
-                    self.learn(world, &harness, update.get("configOptions"));
+                    self.learn_from_session(world, &harness, update.get("configOptions"));
                 }
                 let options = self.state_of(world, id)["configOptions"].take();
                 json!({ "sessionUpdate": "config_option_update", "configOptions": options })
@@ -277,12 +278,18 @@ impl Sessions {
             .get(&to)
             .is_some_and(|sessions| sessions.contains_key(id));
         if let Some(placed) = placed
-            && !self.add_to_page(id, to, &placed)
+            && !self.add_to_page(world, id, to, &placed)
             && watching
         {
-            world.notify(to, super::feed::UPDATE, placed);
+            self.send_placed(world, id, to, placed);
         }
         true
+    }
+
+    /// Sends the client a replay is for one of its updates.
+    fn send_placed(&self, world: &mut World, id: &SessionId, to: ConnId, placed: Sent) {
+        let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
+        super::feed::send(world, to, &folder, placed);
     }
 }
 

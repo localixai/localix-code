@@ -5,6 +5,7 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::sessions::SessionOp;
 use localixd_contracts::frame::ToClient;
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::json::Json;
 use localixd_contracts::stream::Cursor;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
@@ -107,7 +108,7 @@ fn only_subscribed_peers_in_scope_receive_the_same_change() {
         None,
     );
     let replay = index.changes(&mut world).since(&zero, |_| true);
-    let expected = serde_json::to_value(&replay.changes[0]).unwrap();
+    let expected = Json::of(&replay.changes[0]).unwrap();
     let told: Vec<_> = world
         .out
         .iter()

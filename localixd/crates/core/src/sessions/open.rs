@@ -9,6 +9,10 @@
 //!    it and either a turn runs or its files are followed and say nothing changed; else the
 //!    harness replays it to this client alone, the replay recorded as the next book.
 //! 3. Else from now on, with the running turn from its start.
+//!
+//! A session its harness has not open is opened there first, unless the daemon remembers it whole
+//! (`remembered.rs`) or the harness reads its history back (`read_back.rs`): then the client is
+//! answered as if it were, and the harness opens it behind.
 
 use localixd_contracts::acp::{Error, ReplayFrom, ResumeSessionRequest};
 use localixd_contracts::ids::SessionId;
@@ -21,10 +25,20 @@ use serde_json::{Map, Value, json};
 use super::book::Bounds;
 use super::feed::JoinFrom;
 use super::live::{How, Live, Work};
+use super::stream::Sent;
 use super::{Sessions, Wait, Waiting};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 use crate::{ConnId, World};
+
+/// Where a client is brought into a session it opens.
+enum Start {
+    /// After update `seq` of the stream: up to there it has `seen` them all, or it asked for
+    /// what comes from now on.
+    After { seq: u64, seen: bool },
+    /// With the history, or its newest part within the bounds.
+    History(Option<Bounds>),
+}
 
 /// Where a resume starts, from its `replayFrom`, and whether its history comes in the answer
 /// (`page.rs`); any other type is refused, as ACP asks.
@@ -139,6 +153,7 @@ impl Sessions {
                 return self.fail_work(world, &id, &work, error);
             };
             let mut live = Live::new(record.harness, record.harness_session, record.cwd);
+            self.recall_said(&id, &mut live);
             live.kept = record.kept;
             live.switchable = !record.kept;
             live.person_title = record.title;
@@ -168,12 +183,15 @@ impl Sessions {
             return self.check(world, id, path);
         }
         self.ensure_stream(world, id);
-        let (open, running, turn_from) = match self.live.get(id) {
-            Some(live) => (live.open, live.running, live.turn_from),
-            None => return,
+        let Some(open) = self.live.get(id).map(|live| live.open) else {
+            return;
         };
         let Work::Open {
-            from, how, page, ..
+            from,
+            how,
+            cwd,
+            mcp,
+            page,
         } = &work
         else {
             if open {
@@ -183,60 +201,68 @@ impl Sessions {
             }
             return;
         };
-        let (from, how, page) = (*from, how.clone(), *page);
-        let resumed = match &how {
-            How::After(cursor, _) => self.streams.get(id).map(|stream| stream.resume(cursor)),
-            How::Now | How::Start(_) => None,
-        };
-        let tail = match &how {
-            How::Start(tail) | How::After(_, tail) => *tail,
-            How::Now => None,
-        };
-        match resumed {
-            Some(Ok(seq)) if open && page => {
-                let after = self.page_after(world, id, from.conn, seq);
-                self.answer_page(world, id, from, after);
+        let (from, page) = (*from, *page);
+        let behind = (self.remembered(world, id)).then(|| (cwd.clone(), mcp.clone()));
+        match self.start_of(world, id, (from.conn, page), how) {
+            Start::After { .. } if !open && behind.is_none() => {
+                self.reopen(world, id, work, false);
             }
-            Some(Ok(seq)) if open => {
-                self.join(
-                    world,
-                    id,
-                    from.conn,
-                    &JoinFrom::After {
-                        after: seq,
-                        replay_complete: true,
-                        older: None,
-                    },
-                );
+            Start::After { seq, seen: true } if page => {
+                let since = self.page_after(world, id, from.conn, seq);
+                self.answer_page(world, id, from, &since);
+            }
+            Start::After { seq, seen } => {
+                let after = JoinFrom::After {
+                    after: seq,
+                    replay_complete: seen,
+                    older: None,
+                };
+                self.join(world, id, from.conn, &after);
                 self.answer_state(world, id, from);
             }
-            Some(Ok(_)) => self.reopen(world, id, work, false),
-            // A page says itself that it takes the place of what the client held.
+            Start::History(tail) => self.with_history(world, id, work, tail),
+        }
+        if let Some(asked) = behind {
+            self.open_behind(world, id, asked);
+        }
+    }
+
+    /// Where a client that asks `how` is brought in; one whose cursor cannot be resumed is told
+    /// why, but for a page, which says itself that it takes the place of what the client held.
+    fn start_of(
+        &self,
+        world: &mut World,
+        id: &SessionId,
+        (conn, page): (ConnId, bool),
+        how: &How,
+    ) -> Start {
+        let (cursor, tail) = match how {
+            How::Now => {
+                let seq = self.now_of(id);
+                return Start::After { seq, seen: false };
+            }
+            How::Start(tail) => return Start::History(*tail),
+            How::After(cursor, tail) => (cursor, *tail),
+        };
+        match self.streams.get(id).map(|stream| stream.resume(cursor)) {
+            Some(Ok(seq)) => Start::After { seq, seen: true },
             Some(Err(reason)) => {
                 if !page {
-                    Self::tell_gap(world, from.conn, id, reason);
+                    Self::tell_gap(world, conn, id, reason);
                 }
-                self.with_history(world, id, work, tail);
+                Start::History(tail)
             }
-            None if how == How::Now && open => {
-                let last = self.streams.get(id).map_or(0, super::stream::Stream::last);
-                let start = turn_from.unwrap_or(last + 1).saturating_sub(1);
-                let after = if running { start } else { last };
-                self.join(
-                    world,
-                    id,
-                    from.conn,
-                    &JoinFrom::After {
-                        after,
-                        replay_complete: false,
-                        older: None,
-                    },
-                );
-                self.answer_state(world, id, from);
-            }
-            None if how == How::Now => self.reopen(world, id, work, false),
-            None => self.with_history(world, id, work, tail),
+            None => Start::History(tail),
         }
+    }
+
+    /// The place in the stream a client joins at that asks for no history: now, or a running
+    /// turn's start.
+    pub(super) fn now_of(&self, id: &SessionId) -> u64 {
+        let last = self.streams.get(id).map_or(0, super::stream::Stream::last);
+        (self.live.get(id).filter(|live| live.running))
+            .and_then(|live| live.turn_from)
+            .map_or(last, |from| from.saturating_sub(1))
     }
 
     /// The history from the book when it may be given without the harness, else replayed.
@@ -247,19 +273,19 @@ impl Sessions {
         work: Work,
         tail: Option<Bounds>,
     ) {
-        let from = work.from();
-        let kept = self.live.get(id).is_some_and(|live| {
+        let Work::Open { from, page, .. } = &work else {
+            return;
+        };
+        let (from, page) = (*from, *page);
+        let held = self.live.get(id).is_some_and(|live| {
             live.open && (live.running || self.follows.contains(&live.harness))
-        }) && self
-            .streams
-            .get(id)
-            .is_some_and(super::stream::Stream::whole);
-        if !kept {
-            return self.reopen(world, id, work, true);
+        }) && self.whole(id);
+        if !held && !self.remembered(world, id) {
+            return self.history_there(world, id, work);
         }
-        if let (Work::Open { page: true, .. }, Some(bounds)) = (&work, tail) {
+        if let (true, Some(bounds)) = (page, tail) {
             let newest = self.cut_page(world, id, from.conn, bounds);
-            return self.answer_page(world, id, from, newest);
+            return self.answer_page(world, id, from, &newest);
         }
         self.join_book(world, id, from.conn, tail);
         self.answer_state(world, id, from);
@@ -293,17 +319,12 @@ impl Sessions {
             );
         };
         let start = kept.history.start_before(kept.history.len(), bounds);
-        let notes: Vec<Value> = kept
-            .history
-            .notes(start, kept.history.len())
-            .filter_map(|json| serde_json::from_str(json).ok())
-            .collect();
+        let notes: Vec<Sent> = kept.history.told(start, kept.history.len()).collect();
         let older = super::tail::older_of(stream.epoch(), &kept.history, start, Some(kept.number));
         let after = kept.at;
         let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
         for note in notes {
-            let note = super::picker::note_for(world, conn, &folder, &note);
-            world.notify(conn, super::feed::UPDATE, note);
+            super::feed::send(world, conn, &folder, note);
         }
         self.join(
             world,

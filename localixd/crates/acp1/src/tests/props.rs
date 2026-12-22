@@ -140,12 +140,12 @@ proptest! {
         let mut harness = rig::harness(json!({}));
         for change in changes {
             let params = rig::update("s1", change.clone());
-            let down = client.to_client(ToClient::Notify { method: "session/update", params });
+            let down = client.to_client(ToClient::notify("session/update", &params));
             rig::checked_to_client(&down, None);
             let mut back = Vec::new();
             for frame in down.on {
                 let ToClient::Notify { method, params } = frame else { continue };
-                let up = harness.from_harness(note(method, params));
+                let up = harness.from_harness(note(method, params.value()));
                 rig::checked_from_harness(&up, None);
                 back.extend(rig::updates_to_core(&up.on));
             }

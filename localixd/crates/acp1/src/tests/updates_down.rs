@@ -6,10 +6,7 @@ use serde_json::{Value, json};
 
 /// The v1 updates one v2 update becomes, each checked against v1's schema.
 fn said(client: &mut crate::ClientV1, change: Value) -> (Vec<Value>, usize) {
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update("s1", change),
-    });
+    let step = client.to_client(ToClient::notify("session/update", &update("s1", change)));
     rig::checked_to_client(&step, None);
     (rig::updates_to_client(&step.on), step.lost.len())
 }
@@ -191,10 +188,7 @@ fn what_v1_lacks_or_was_not_advertised_is_not_said() {
 
 /// A v2 update of session `session` said to a v1 client, as the v1 updates it becomes.
 fn said_of(client: &mut crate::ClientV1, session: &str, change: Value) -> Vec<Value> {
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update(session, change),
-    });
+    let step = client.to_client(ToClient::notify("session/update", &update(session, change)));
     rig::checked_to_client(&step, None);
     rig::updates_to_client(&step.on)
 }

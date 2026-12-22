@@ -94,13 +94,13 @@ impl Rig {
                     self.got
                         .entry(conn)
                         .or_default()
-                        .push(Got::Answer(req, result));
+                        .push(Got::Answer(req, result.map(|json| json.value())));
                 }
                 Effect::Client(conn, ToClient::Notify { method, params }) => {
                     self.got
                         .entry(conn)
                         .or_default()
-                        .push(Got::Note(method, params));
+                        .push(Got::Note(method, params.value()));
                 }
                 Effect::Store(ask, StoreCall::SetPref { key, value }) => {
                     let answer = self.write(key, value);

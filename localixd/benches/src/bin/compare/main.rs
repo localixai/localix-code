@@ -2,12 +2,13 @@
 //! binary, started as `localixd acp --embedded` with the test kit's fake agent as its one harness
 //! (`fake-agent bench`: its sessions made up front, no model, no network). It measures resident
 //! memory at rest and with sessions of a long history held, the start, a prompt's round trip, a
-//! session opened from its tail, the list of many sessions, the executable's size and CPU at
-//! rest; writes the figures with the machine and the versions to `benches/results/` (D8) as JSON
+//! new chat, what a streamed update costs with one watcher and with several and how late a word
+//! comes, a session opened from its harness and again, the list of many sessions, the executable's
+//! size and CPU at rest; writes the figures with the machine and the versions to `benches/results/` (D8) as JSON
 //! and Markdown; and fails when a median is over its absolute budget
 //! (`benches/compare-budgets.json`).
 //!
-//! `benches/compare.sh [--runs N] [--quick]` builds the release and runs it;
+//! `benches/compare.sh [--runs N] [--quick] [--only <workloads>]` builds the release and runs it;
 //! `compare --gate <results.json>` judges a results file again without running anything.
 
 mod args;
@@ -15,6 +16,7 @@ mod client;
 mod daemon;
 mod gate;
 mod home;
+mod process;
 mod report;
 mod stats;
 mod workloads;
@@ -74,6 +76,18 @@ pub(crate) struct Plan {
     pub(crate) idle: Duration,
     /// How long it settles before that.
     pub(crate) settle: Duration,
+    /// Chats made after the first.
+    pub(crate) chats: usize,
+    /// Updates of each kind streamed.
+    pub(crate) updates: u32,
+    /// The bytes of output each tool call streamed carries.
+    pub(crate) update_bytes: usize,
+    /// Clients watching one session where several do.
+    pub(crate) watchers: usize,
+    /// Words whose way to the client is timed.
+    pub(crate) words: u32,
+    /// How far apart they are said.
+    pub(crate) gap: Duration,
 }
 
 impl Plan {
@@ -84,9 +98,34 @@ impl Plan {
             "historyBytes": self.history_bytes, "rounds": self.rounds,
             "warmTurns": self.warm_turns, "listed": self.listed, "walks": self.walks,
             "idleSeconds": self.idle.as_secs(), "settleSeconds": self.settle.as_secs(),
+            "chats": self.chats, "updates": self.updates, "updateBytes": self.update_bytes,
+            "watchers": self.watchers, "words": self.words, "gapMs": millis_of(self.gap),
         })
     }
 }
+
+/// A span in whole milliseconds, as a results file has it.
+fn millis_of(span: Duration) -> u64 {
+    u64::try_from(span.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// One workload: its name on the command line (`--only`) and what runs it.
+type Workload = (
+    &'static str,
+    fn(&Subject, &Plan, &mut Runs) -> Result<(), Failure>,
+);
+
+/// Every workload, in the order they run.
+const WORKLOADS: [Workload; 8] = [
+    ("start", workloads::start),
+    ("prompt", workloads::prompt),
+    ("chats", workloads::chats::chats),
+    ("cost", workloads::flow::cost),
+    ("lag", workloads::flow::lag),
+    ("beside", workloads::flow::beside),
+    ("list", workloads::list::list),
+    ("held", workloads::held::held),
+];
 
 /// Says a line of progress on stderr; a line that does not reach it changes no figure.
 fn say(line: &str) {
@@ -126,12 +165,15 @@ fn run() -> Result<bool, Failure> {
     let mut runs: Runs = BTreeMap::new();
     for run in 0..args.plan.runs {
         say(&format!("run {} of {}", run + 1, args.plan.runs));
-        workloads::start(&subject, &args.plan, &mut runs).map_err(|f| f.during("start"))?;
-        workloads::prompt(&subject, &args.plan, &mut runs).map_err(|f| f.during("prompt"))?;
-        workloads::list(&subject, &args.plan, &mut runs).map_err(|f| f.during("list"))?;
-        workloads::held(&subject, &args.plan, &mut runs).map_err(|f| f.during("held"))?;
+        for (name, work) in WORKLOADS {
+            if args.wants(name) {
+                work(&subject, &args.plan, &mut runs).map_err(|f| f.during(name))?;
+            }
+        }
     }
-    sizes(&subject, &mut runs);
+    if args.only.is_none() {
+        sizes(&subject, &mut runs);
+    }
     let figures: report::Figures = runs
         .into_iter()
         .filter_map(|(metric, values)| Some((metric.to_owned(), stats::Figure::of(values)?)))
@@ -140,6 +182,7 @@ fn run() -> Result<bool, Failure> {
         .iter()
         .map(|(metric, figure)| (metric.clone(), figure.median))
         .collect();
+    let rules = args.judged(rules, &medians);
     let verdicts = gate::judge(&medians, &rules);
     let results = report::results(&figures, &verdicts, head, &args.plan);
     if let Some(out) = &args.out {

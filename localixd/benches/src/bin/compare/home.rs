@@ -1,13 +1,26 @@
 //! A daemon's folder for one run (`LOCALIXD_HOME`), made fresh and removed after
 //! (test-fixture-raii), with one harness: the test kit's fake agent as `fake-agent bench`, its
-//! store made up front; the built-in harnesses are hidden so the machine's own agents never enter
-//! a run.
+//! sessions made up front, and the daemon's own store naming each of them as a session it made
+//! for a client and the person wrote in, since those are the ones a daemon lists (AGENTS.md D5);
+//! the built-in harnesses are hidden so the machine's own agents never enter a run.
 
 use crate::Failure;
+use localixd_store::SqliteStore;
+use rusqlite::{Connection, params};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static MADE: AtomicU64 = AtomicU64::new(0);
+static LOGS: AtomicU64 = AtomicU64::new(0);
+
+/// 2026-11-22T00:00:00Z, from which the kept sessions' moments count a minute each, as the fake
+/// agent's do.
+const KEPT_FROM_MS: i64 = 1_795_305_600_000;
+
+/// One session the daemon made, its harness keeps and the person wrote in.
+const KEEP: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin, \
+     auto_title, created_at, prompted_at, message_at) \
+     values (?1, 'fake', ?2, ?3, 1, 'made', ?4, ?5, ?5, ?5)";
 
 /// Narrows the daemon's folder to its owner (S4): 0700 on Unix; on Windows a folder in the
 /// user's own temporary folder is the user's already, and the daemon puts its access list on it.
@@ -81,12 +94,42 @@ impl Home {
             argv.join(", ")
         );
         std::fs::write(home.daemon().join("harnesses.toml"), harnesses).map_err(io)?;
+        if store.sessions > 0 {
+            home.keep(store.sessions)?;
+        }
         Ok(home)
     }
 
-    /// The parent of the run's folders, where the daemon's stderr is kept.
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
+    /// Writes the daemon's store with `sessions` sessions, the fake agent's own ids behind ours:
+    /// the file and its tables are the store's to make, the rows go in one transaction.
+    fn keep(&self, sessions: u32) -> Result<(), Failure> {
+        let refused = |e: rusqlite::Error| Failure::new(format!("the kept sessions: {e}"));
+        let path = self.daemon().join("daemon.db");
+        SqliteStore::open(&path)
+            .and_then(SqliteStore::close)
+            .map_err(|e| Failure::new(format!("the daemon's store: {e}")))?;
+        let work = self.work().display().to_string();
+        let mut store = Connection::open(&path).map_err(refused)?;
+        let kept = store.transaction().map_err(refused)?;
+        {
+            let mut insert = kept.prepare(KEEP).map_err(refused)?;
+            for index in 1..=sessions {
+                let id = format!("00000000-0000-4000-8000-{index:012}");
+                let at = KEPT_FROM_MS + i64::from(index) * 60_000;
+                let theirs = format!("bench-{index}");
+                let title = format!("bench {index}");
+                insert
+                    .execute(params![id, theirs, work, title, at])
+                    .map_err(refused)?;
+            }
+        }
+        kept.commit().map_err(refused)
+    }
+
+    /// A file of its own for the stderr of the next program started here.
+    pub(crate) fn log(&self) -> PathBuf {
+        let next = LOGS.fetch_add(1, Ordering::Relaxed);
+        self.root.join(format!("program-{next}.log"))
     }
 
     /// The daemon's own folder.

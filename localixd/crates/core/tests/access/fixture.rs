@@ -188,7 +188,7 @@ impl Daemon {
                 && *to == conn
                 && *of == req
             {
-                found.push(result.clone());
+                found.push(result.clone().map(|json| json.value()));
                 return false;
             }
             true

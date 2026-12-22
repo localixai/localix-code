@@ -21,18 +21,22 @@ mod close;
 mod commands;
 mod delete;
 mod elicit;
+mod event;
 mod feed;
 mod folder;
+mod fresh;
 mod held;
 mod held_at;
 mod initial;
 mod kinds;
 mod learning;
+mod let_go;
 mod live;
 mod made;
 mod merge;
 mod moves;
 mod narrowed;
+mod note;
 mod open;
 mod opening;
 mod options;
@@ -44,7 +48,10 @@ mod picker;
 mod places;
 mod pool;
 mod prompt_keys;
+mod read_back;
+mod recorded;
 mod remade;
+mod remembered;
 mod replay;
 mod replies;
 mod routing;
@@ -74,13 +81,13 @@ mod subagent_props;
 use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::time::Now;
 use serde_json::Value;
 
 /// The bridge's servers a harness is sent, by what it advertised (the pool's sends).
 pub(crate) use bridge::for_harness;
 pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
+pub use event::Event;
 pub use made::Making;
 pub use opening::OPEN_MS;
 pub use outside::OWN_WRITES_MS;
@@ -90,7 +97,7 @@ pub(crate) use streams::epoch_of;
 pub use turn_state::Shown;
 
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::{ConnId, HarnessConn, World, index};
+use crate::{ConnId, HarnessConn, World, auth, index};
 use asks::Asks;
 use commands::Commands;
 use folder::Then;
@@ -122,59 +129,15 @@ pub enum Due {
     Settle,
 }
 
-/// What the sessions tell the other machines.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Event {
-    /// A session was made in a harness and has the daemon's id; its `session/new` is answered
-    /// once the list has it (`index::Event::Listed`). Raised again, with the same id, when a
-    /// session with no turn yet moved to another harness (`moves.rs`).
-    Created {
-        /// The daemon's id.
-        session: SessionId,
-        /// Its harness.
-        harness: HarnessId,
-        /// The harness's own id of it.
-        harness_session: String,
-        /// The folder, as the client gave it.
-        cwd: String,
-        /// A client's `session/new`, or the same session raised again.
-        making: Making,
-    },
-    /// The turn as a list shows it changed: an edge, never a repeat.
-    Turned {
-        /// The session.
-        session: SessionId,
-        /// Its turn now.
-        shown: Shown,
-        /// When, on the core's clock.
-        at: Now,
-    },
-    /// The harness gave a live session a title.
-    Titled {
-        /// The session.
-        session: SessionId,
-        /// The title.
-        title: String,
-    },
-    /// A session was deleted in its harness and forgotten.
-    Deleted {
-        /// The daemon's id.
-        session: SessionId,
-        /// Its harness.
-        harness: HarnessId,
-        /// The harness's own id of it.
-        harness_session: String,
-        /// Its folder.
-        cwd: String,
-    },
-}
-
 /// The sessions' machine.
 #[derive(Debug, Default)]
 pub struct Sessions {
     live: Table,
     streams: Streams,
     mergers: BTreeMap<SessionId, Merger>,
+    /// The openings that wait for their harness to start and say whether it reads a session back
+    /// (`read_back.rs`).
+    starting: BTreeSet<SessionId>,
     prompts: PromptKeys,
     held: Held,
     /// Where each connection is in each session it watches: the last update it was sent.
@@ -195,8 +158,11 @@ pub struct Sessions {
     asks: Asks,
     /// The harnesses whose session files are compared at use: their sessions are held when left.
     follows: BTreeSet<HarnessId>,
-    /// What is seen of each live session's file (`outside.rs`).
+    /// What is seen of each session's file (`outside.rs`).
     seen: BTreeMap<SessionId, outside::Seen>,
+    /// The processes to be stopped as idle once their sessions' files were compared
+    /// (`let_go.rs`).
+    stopping: BTreeMap<HarnessConn, let_go::Stopping>,
     /// What each harness's definition says the sessions read by path (`rules.rs`).
     rules: BTreeMap<HarnessId, Rules>,
     /// The MCP bridge: the client's own (`acp`) servers each harness reaches (`bridge.rs`).
@@ -230,6 +196,12 @@ impl Sessions {
     #[must_use]
     pub fn holds(&self, harness: &HarnessId) -> bool {
         self.live.holds(harness) || self.spares.holds(harness)
+    }
+
+    /// Whether a session of `harness` works in its process now (a turn, work beside one, a
+    /// question, an opening): one only watched does not.
+    pub(crate) fn works(&self, harness: &HarnessId) -> bool {
+        self.live.works(harness)
     }
 
     /// Whether any session has a turn running, work beside one or a question waiting.
@@ -266,10 +238,10 @@ impl Sessions {
                 }
             }
             machine::Event::Pool(event) => self.on_pool(world, event),
+            machine::Event::Auth(auth::Event::Signed(harness)) => self.signed(world, harness),
             machine::Event::Sessions(_)
             | machine::Event::Access(_)
             | machine::Event::Peer(_)
-            | machine::Event::Auth(_)
             | machine::Event::Projects(_) => {}
         }
     }
@@ -289,7 +261,9 @@ impl Machine for Sessions {
             Call::Resume(request) => Self::work_folder(world, from, Then::Resume(request)),
             Call::Prompt(request, raw) => self.prompt(world, from, &request, raw),
             Call::Close(request) => self.close(world, from, &ours(&request.session_id)),
-            Call::Configure(request, raw) => self.configure(world, from, &request, raw),
+            Call::Configure(request, raw) => {
+                self.configure(world, from, ours(&request.session_id), raw);
+            }
             Call::Delete(request) => Self::delete(world, from, &ours(&request.session_id)),
             Call::History(request) => self.history(world, from, &request),
             Call::Options(request) => Self::work_folder(world, from, Then::Options(request)),

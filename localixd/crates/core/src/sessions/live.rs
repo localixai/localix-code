@@ -52,12 +52,32 @@ pub(crate) enum Work {
         /// Its resend key, if it had one.
         key: Option<String>,
     },
+    /// An option set in a session its harness has not open now: opened, then set.
+    Configure {
+        /// Who asked.
+        from: Caller,
+        /// The request's params as sent.
+        raw: Value,
+    },
+    /// Opened behind clients already answered from memory (`remembered.rs`): nobody waits for it.
+    Behind {
+        /// The folder its client asked with.
+        cwd: String,
+        /// The MCP servers its client asked with.
+        mcp: Value,
+        /// The session's state as its client was told it.
+        told: Value,
+    },
 }
 
 impl Work {
-    pub(crate) const fn from(&self) -> Caller {
+    /// Who waits for it.
+    pub(crate) const fn from(&self) -> Option<Caller> {
         match self {
-            Self::Open { from, .. } | Self::Prompt { from, .. } => *from,
+            Self::Open { from, .. } | Self::Prompt { from, .. } | Self::Configure { from, .. } => {
+                Some(*from)
+            }
+            Self::Behind { .. } => None,
         }
     }
 }
@@ -174,13 +194,19 @@ impl Live {
         self.running || self.background > 0
     }
 
-    /// Nothing needs it open: nobody watches, nothing runs, nothing asks, nobody opens it.
+    /// Something of it is under way: a turn, work beside one, a question, an opening (its file's
+    /// comparing before one too), a move, or what waits for that.
+    pub(crate) fn works(&self) -> bool {
+        self.busy()
+            || !self.asks.is_empty()
+            || self.opening
+            || self.moving
+            || !self.queue.is_empty()
+    }
+
+    /// Nothing needs it open: nobody watches it and nothing of it is under way.
     pub(crate) fn unneeded(&self) -> bool {
-        self.peers.is_empty()
-            && !self.busy()
-            && self.asks.is_empty()
-            && !self.opening
-            && !self.moving
+        self.peers.is_empty() && !self.works()
     }
 }
 
@@ -288,16 +314,20 @@ impl Table {
         })
     }
 
-    /// Whether a session of the harness keeps its process running: one watched, turning, with work
-    /// beside a turn, or asking. A session held open after its last watcher left does not.
+    /// Whether a session of the harness keeps its process running: one watched, or with something
+    /// under way. A session held open after its last watcher left does not.
     pub(crate) fn holds(&self, harness: &HarnessId) -> bool {
-        self.by_harness.get(harness).is_some_and(|entries| {
-            entries.values().any(|id| {
-                self.by_id.get(id).is_some_and(|live| {
-                    !live.peers.is_empty() || live.busy() || !live.asks.is_empty()
-                })
-            })
-        })
+        self.any_of(harness, |live| !live.unneeded())
+    }
+
+    /// Whether a session of the harness needs its process as it is: one with something under way.
+    pub(crate) fn works(&self, harness: &HarnessId) -> bool {
+        self.any_of(harness, Live::works)
+    }
+
+    fn any_of(&self, harness: &HarnessId, is: impl Fn(&Live) -> bool) -> bool {
+        (self.by_harness.get(harness))
+            .is_some_and(|ids| ids.values().filter_map(|id| self.by_id.get(id)).any(is))
     }
 
     /// Whether any session has a turn running, work beside one or a question waiting: what a

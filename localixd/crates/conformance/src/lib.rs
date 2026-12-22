@@ -27,6 +27,7 @@ mod schema;
 pub mod serve;
 pub mod sign_in;
 mod stdio;
+mod texts;
 mod trace;
 
 /// The SDK's stable ACP v1 types (`agent-client-protocol-schema` 1.22.0), which a v1 case and

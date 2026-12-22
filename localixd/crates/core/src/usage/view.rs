@@ -76,14 +76,7 @@ impl Usage {
                     .is_some_and(|peer| may_see(peer.grant(), harness))
             })
             .collect();
-        if hearing.is_empty() {
-            return;
-        }
-        let Ok(params) = world.serialized(&UsageChanged { usage: vec![usage] }) else {
-            return;
-        };
-        for conn in hearing {
-            world.notify(conn, "_ai.localix/usage/changed", params.clone());
-        }
+        let changed = UsageChanged { usage: vec![usage] };
+        world.tell(hearing, "_ai.localix/usage/changed", &changed);
     }
 }

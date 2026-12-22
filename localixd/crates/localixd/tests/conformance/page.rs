@@ -7,6 +7,8 @@
 use localixd_conformance::{Daemon, Outcome, ensure};
 use serde_json::{Value, json};
 
+use crate::reopen::turn;
+
 /// What of these cases' traces is noise and what is an id or a temporary folder, renamed by first
 /// appearance; `None` for the cases of other files.
 pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
@@ -57,15 +59,6 @@ fn begin(daemon: &mut Daemon) -> Result<(Value, String), localixd_conformance::F
     Ok((made["result"]["sessionId"].clone(), cwd))
 }
 
-fn say(daemon: &mut Daemon, id: &Value, text: &str) -> Outcome {
-    let prompt =
-        json!({ "sessionId": id, "prompt": [{ "type": "text", "text": format!("say {text}") }] });
-    let answer = daemon.request("session/prompt", &prompt)?;
-    ensure(answer.get("result").is_some(), || {
-        format!("not said: {answer}")
-    })
-}
-
 fn open_page(
     daemon: &mut Daemon,
     id: &Value,
@@ -112,7 +105,7 @@ fn history_updates(daemon: &Daemon) -> usize {
 pub(crate) fn session_open_as_page(daemon: &mut Daemon) -> Outcome {
     let (id, cwd) = begin(daemon)?;
     for text in ["one", "two", "three"] {
-        say(daemon, &id, text)?;
+        turn(daemon, &id, &format!("say {text}"))?;
     }
     daemon.request("session/close", &json!({ "sessionId": id }))?;
     let page = open_page(
@@ -139,14 +132,14 @@ pub(crate) fn session_open_as_page(daemon: &mut Daemon) -> Outcome {
 /// answer holds what came after, `after`, and nothing of before.
 pub(crate) fn session_page_after_cursor(daemon: &mut Daemon) -> Outcome {
     let (id, cwd) = begin(daemon)?;
-    say(daemon, &id, "one")?;
+    turn(daemon, &id, "say one")?;
     let first = open_page(
         daemon,
         &id,
         &cwd,
         &json!({ "type": "_ai.localix/page", "turns": 1 }),
     )?;
-    say(daemon, &id, "two")?;
+    turn(daemon, &id, "say two")?;
     let from = json!({ "type": "_ai.localix/page", "turns": 1, "after": first["cursor"] });
     let page = open_page(daemon, &id, &cwd, &from)?;
     ensure(page["from"] == "after", || format!("from: {page}"))?;

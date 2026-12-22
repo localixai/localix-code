@@ -65,25 +65,21 @@ impl Sessions {
         }
     }
 
-    /// A prompt whose session is open: its client joins from now on if it does not watch yet,
-    /// then the prompt is put.
+    /// What waited for its session to open: an option is set; a prompt's client joins from now
+    /// on if it does not watch yet, then the prompt is put.
     pub(super) fn put_ready(&mut self, world: &mut World, id: &SessionId, work: Work) {
-        let from = work.from();
+        if let Work::Configure { from, raw } = work {
+            return self.configure(world, from, id.clone(), raw);
+        }
+        let Some(from) = work.from() else {
+            return;
+        };
         let watching = self
             .watching
             .get(&from.conn)
             .is_some_and(|sessions| sessions.contains_key(id));
         if !watching {
-            let (running, turn_from) = self
-                .live
-                .get(id)
-                .map_or((false, None), |live| (live.running, live.turn_from));
-            let last = self.streams.get(id).map_or(0, super::stream::Stream::last);
-            let after = if running {
-                turn_from.unwrap_or(last + 1).saturating_sub(1)
-            } else {
-                last
-            };
+            let after = self.now_of(id);
             self.join(
                 world,
                 id,
@@ -107,7 +103,9 @@ impl Sessions {
         work: &Work,
         error: Error,
     ) {
-        let from = work.from();
+        let Some(from) = work.from() else {
+            return self.not_opened_behind(world, id, &error);
+        };
         if let Work::Prompt { key: Some(key), .. } = work {
             let result = Err(error.clone());
             for waiter in self.prompts.answered(id, key, &result) {

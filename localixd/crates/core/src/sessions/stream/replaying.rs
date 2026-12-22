@@ -3,9 +3,8 @@
 
 use serde_json::Value;
 
-use super::Stream;
+use super::{Note, Sent, Stream};
 use crate::sessions::book::History;
-use crate::sessions::kinds::Kind;
 
 impl Stream {
     /// A replay begins: its updates are placed from the stream's own sequence and recorded.
@@ -14,15 +13,16 @@ impl Stream {
     }
 
     /// Records an update of the replay under way, placed; answers it as its peer is sent it.
-    pub(crate) fn record(&mut self, mut note: Value) -> Value {
+    pub(crate) fn record(&mut self, mut note: Value) -> Sent {
         let Some(replay) = self.replay.as_mut() else {
-            return note;
+            return Sent::told(&Note::of(&note));
         };
         replay.places.place(&mut self.ids, &mut note);
-        let person = Kind::of(&note["update"]).by_person();
-        replay.append(note.to_string().into(), person);
+        let note = Note::of(&note);
+        let sent = Sent::told(&note);
+        replay.append(note);
         replay.bound(self.limits.updates, self.limits.bytes);
-        note
+        sent
     }
 
     /// The replay under way ends: kept as the book, in place of any before; answers the book's
@@ -49,13 +49,17 @@ impl Stream {
 
     /// History the harness sent after its replay's end: placed as the live updates are, and
     /// kept at the end of the book while the stream is whole.
-    pub(crate) fn extend_history(&mut self, mut note: Value) -> Value {
+    pub(crate) fn extend_history(&mut self, mut note: Value) -> Sent {
         self.live.place(&mut self.ids, &mut note);
-        if self.whole() {
-            let person = Kind::of(&note["update"]).by_person();
-            self.append(note.to_string().into(), person);
+        let note = Note::of(&note);
+        let sent = Sent::told(&note);
+        if self.whole()
+            && let Some(kept) = self.kept.as_mut()
+        {
+            self.bytes += note.bytes();
+            kept.history.append(note);
             self.bound();
         }
-        note
+        sent
     }
 }

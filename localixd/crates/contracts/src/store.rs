@@ -138,6 +138,13 @@ pub struct HarnessFacts {
     /// The version of the harness's command when `options` were learned.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options_at: Option<String>,
+    /// The build of the harness `options` were learned of (`Launched::build`): the same version
+    /// of an adapter may run another build of its agent, which offers other models.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options_build: Option<String>,
+    /// When the harness last said `options`, in milliseconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options_said_ms: Option<u64>,
     /// How the harness signs in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_methods: Option<Vec<AuthMethod>>,
@@ -175,6 +182,10 @@ pub struct Launched {
     pub version: Option<String>,
     /// Its command, as it is run.
     pub argv: Vec<String>,
+    /// Which files it runs, as the check of the machine stamped them (its own program and the
+    /// ones it is pointed at); another stamp is another build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
 }
 
 /// A harness's slash commands as it last offered them: per folder, since a project adds commands

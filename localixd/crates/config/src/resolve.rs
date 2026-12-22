@@ -164,6 +164,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
             .as_ref()
             .map(|modes| modes.items().to_vec()),
         sessions_dir: sessions_dir(definition, &machine.env, machine.home.as_ref()),
+        build: None,
     }
 }
 

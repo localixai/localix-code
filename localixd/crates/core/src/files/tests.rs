@@ -81,7 +81,7 @@ fn answers(effects: &[Effect]) -> Vec<(u64, Result<Value, Error>)> {
             let Effect::Client(_, ToClient::Answer { req, result }) = effect else {
                 return None;
             };
-            Some((req.get(), result.clone()))
+            Some((req.get(), result.clone().map(|json| json.value())))
         })
         .collect()
 }
@@ -273,8 +273,8 @@ fn one_watch_per_root_told_to_followers_allowed_and_gone_with_the_last() {
             };
             assert_eq!(*method, "_ai.localix/files/changed");
             assert_eq!(
-                params,
-                &json!({ "root": "/work", "dirs": [""], "git": false })
+                params.value(),
+                json!({ "root": "/work", "dirs": [""], "git": false })
             );
             Some(*conn)
         })

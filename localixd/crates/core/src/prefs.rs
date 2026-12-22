@@ -31,7 +31,7 @@ use crate::files::given;
 use crate::input::StoreAnswer;
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
-use crate::{ConnId, HarnessConn, Level, Log, World};
+use crate::{ConnId, HarnessConn, Level, Log, Peer, World};
 
 /// A client's request of the settings.
 #[derive(Debug, PartialEq)]
@@ -199,18 +199,8 @@ fn tell(world: &mut World, kept: &Map) {
     let told = PrefsChanged {
         prefs: kept.clone(),
     };
-    let Ok(params) = world.serialized(&told) else {
-        return;
-    };
-    let hearers: Vec<ConnId> = world
-        .peers()
-        .iter()
-        .filter(|(_, peer)| peer.initialized())
-        .map(|(conn, _)| conn)
-        .collect();
-    for conn in hearers {
-        world.notify(conn, PrefsChangedNote::NAME, params.clone());
-    }
+    let hearers = world.peers().matching(Peer::initialized);
+    world.tell(hearers, PrefsChangedNote::NAME, &told);
 }
 
 impl Machine for Prefs {

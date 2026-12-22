@@ -1,36 +1,35 @@
-//! The ACP SDK's seam, layer 2 (AGENTS.md R3): the only crate that depends on the SDK's
-//! connection machinery (`agent-client-protocol`, by revision of its main). It serves a client's
-//! connection as the SDK's agent and drives a harness's as its client, both raw (the SDK's
-//! `Builder::new`: no version guard) over [`Lines`]: one JSON message per line or WebSocket text
-//! frame, whatever carries it (`localixd-transport`). Which ACP version a connection speaks is the
-//! shell's to negotiate and translate (`crates/localixd/src/versions.rs`, D3): the frames here are
-//! as the wire carried them. What a request means is the core's; this crate turns what the SDK
-//! hands its handlers into
-//! [`Inbound`] frames for the shell, and the core's frames ([`ToClient`], [`ToHarness`]) into SDK
-//! calls. The envelope stays here: the SDK's request ids, its responders and cancellation.
+//! The JSON-RPC edge, layer 2 (AGENTS.md R3): one connection's lines on one side, the shell's
+//! frames on the other. It serves a client's connection and drives a harness's, both raw, one
+//! JSON message per line or WebSocket text frame, whatever carries it (`localixd-transport`).
+//! Which ACP version a connection speaks is the shell's to negotiate and translate
+//! (`crates/localixd/src/versions.rs`, D3), and what a message means is the core's: the frames
+//! here are as the wire carried them, [`Inbound`] for the shell, [`ToClient`] and [`ToHarness`]
+//! from the core, the envelope taken off and put on. The envelope stays here: the ids of each
+//! end's requests, which of them are still owed an answer, and the cancelling of one.
 //!
-//! One connection is one task of the SDK's and an [`Outbox`]: everything the shell sends a
-//! connection, and every responder the SDK hands over, goes through that one bounded channel, so
-//! a responder is always kept before the core's answer to it is taken (one order, no lock, P2).
+//! One connection is one task (`connection`) and an [`Outbox`]: everything the shell sends a
+//! connection goes through that one bounded channel, in order.
 
-mod client;
-mod credit;
-mod harness;
+mod connection;
+pub mod envelope;
 mod ids;
 mod outbox;
 mod owed;
+mod writer;
 
-pub use agent_client_protocol::Lines;
-pub use client::serve_client;
-pub use credit::BACKLOG;
-pub use harness::drive_harness;
+pub use connection::BACKLOG;
 pub use localixd_contracts::frame::{Inbound, ToClient, ToHarness};
-pub use outbox::{Busy, Gone, Inbox, OUTBOX, Outbox, Permit, outbox};
+pub use outbox::{Busy, Gone, Inbox, OUTBOX, Outbox, outbox};
 
 use std::future::Future;
+use std::io;
+
+use connection::Peer;
+use futures::{Sink, Stream};
+use tokio::sync::oneshot;
 
 /// Where a connection's frames go: the shell's mailbox, tagged with the connection's number.
-pub trait Deliver: Clone + Send + Sync + 'static {
+pub trait Deliver: Send + Sync {
     /// Hands one frame over, waiting while the mailbox is full (S6); `false` when the shell is
     /// gone and the connection is to end.
     fn deliver(&self, frame: Inbound) -> impl Future<Output = bool> + Send;
@@ -39,7 +38,58 @@ pub trait Deliver: Clone + Send + Sync + 'static {
 /// Why a connection ended other than by closing.
 #[derive(Debug, thiserror::Error)]
 pub enum AcpError {
-    /// The SDK ended the connection with this error.
-    #[error("the ACP connection failed: {0}")]
-    Connection(#[source] agent_client_protocol::Error),
+    /// Its transport broke, or the peer sent a line longer than the transport takes.
+    #[error("the connection could not be read: {0}")]
+    Read(#[source] io::Error),
+    /// The peer took no more of what was written.
+    #[error("the connection could not be written: {0}")]
+    Write(#[source] io::Error),
+}
+
+/// Serves one client's connection over the transport's `lines` (its sink of lines and its stream)
+/// until it closes, the shell closes it or the shell cuts it ([`Outbox::cut`]), then delivers
+/// [`Inbound::Closed`]. `inbox` is the receiving half of the connection's [`outbox`].
+///
+/// When the client's input ends, every request it sent is answered first, but for turns, which
+/// only an ACP v1 client waits on (D3, D6): once nothing else is owed, a connection given `quiet`
+/// (the one the daemon ends with) tells it and stays until the shell closes it, and any other
+/// ends.
+///
+/// # Errors
+/// [`AcpError`] when the transport failed.
+pub async fn serve_client<O, I, D>(
+    lines: (O, I),
+    deliver: D,
+    inbox: Inbox<ToClient>,
+    quiet: Option<oneshot::Sender<()>>,
+) -> Result<(), AcpError>
+where
+    O: Sink<String, Error = io::Error> + Send + Unpin,
+    I: Stream<Item = io::Result<String>> + Send,
+    D: Deliver,
+{
+    let peer = Peer::Client {
+        stays: quiet.is_some(),
+        quiet,
+    };
+    connection::run(lines, &deliver, inbox, peer).await
+}
+
+/// Drives one harness's connection over `lines` until its output ends, the shell closes it, or
+/// the shell cuts it ([`Outbox::cut`]), then delivers [`Inbound::Closed`]. A harness that closes
+/// its input first is heard to its end, and what is asked of it meanwhile fails at once.
+///
+/// # Errors
+/// [`AcpError`] when the transport failed.
+pub async fn drive_harness<O, I, D>(
+    lines: (O, I),
+    deliver: D,
+    inbox: Inbox<ToHarness>,
+) -> Result<(), AcpError>
+where
+    O: Sink<String, Error = io::Error> + Send + Unpin,
+    I: Stream<Item = io::Result<String>> + Send,
+    D: Deliver,
+{
+    connection::run(lines, &deliver, inbox, Peer::Harness).await
 }

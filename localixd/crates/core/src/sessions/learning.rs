@@ -1,6 +1,6 @@
 //! What each harness offers, learned before any session: once a check of the machine finds a
 //! harness that can run here whose options were never learned, or were learned of another version
-//! of it, its process is started (`harnesses/warm.rs`) and asked once what a new session would
+//! or build of it, or a person looks at a picker (`fresh.rs`), its process is started (`harnesses/warm.rs`) and asked once what a new session would
 //! start with, in an empty folder of the daemon's (`Boot::learn_in`): its models, modes and switches, learned
 //! for every picker (`picker.rs`), and its commands. One that advertises `session.options` is
 //! asked that, and makes no session. Any other is asked by a trial session: a `session/new` there,
@@ -17,11 +17,10 @@
 //! deadline move it. What is learned reaches every session that may still move to another harness
 //! (`config_option_update`), so a client's picker fills in where it is drawn.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use localixd_contracts::acp::Error;
-use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, Launched};
@@ -30,8 +29,11 @@ use serde_json::{Value, json};
 
 use super::{Due, Sessions, Wait, Waiting};
 use crate::effect::StoreCall;
-use crate::harnesses::HarnessEntry;
 use crate::{Level, Log, World, machine};
+
+mod known;
+
+use known::{Built, launched};
 
 /// How long one harness may take to start and answer what a session of it would offer.
 pub(crate) const LEARN_MS: u64 = 120_000;
@@ -57,20 +59,20 @@ pub(super) struct Learning {
     home: Option<String>,
     /// The harnesses asked now.
     now: BTreeMap<HarnessId, Asking>,
-    /// The version of each harness its options were learned at (its facts' `options_at`).
-    at: BTreeMap<HarnessId, Option<String>>,
+    /// What each harness was when its options were learned (its facts' `options_at` and
+    /// `options_build`).
+    at: BTreeMap<HarnessId, Built>,
+    /// When each harness last said its options, on the wall clock (its facts' `options_said_ms`).
+    pub(super) said: BTreeMap<HarnessId, u64>,
+    /// The models the daemon's own asking last heard of each harness, or a client was last told
+    /// of at the start: what a change is told against (`fresh.rs`).
+    pub(super) heard: BTreeMap<HarnessId, Option<Value>>,
+    /// The harnesses to ask again although they are known (`fresh.rs`).
+    pub(super) wanted: BTreeSet<HarnessId>,
     /// The launch each harness's trial session failed at (its facts' `unlearned`).
     unlearned: BTreeMap<HarnessId, Launched>,
-    /// The version each harness had when it was last tried this run.
-    tried: BTreeMap<HarnessId, Option<String>>,
-}
-
-/// `entry` as it is launched now.
-fn launched(entry: &HarnessEntry) -> Launched {
-    Launched {
-        version: entry.checked.found.clone(),
-        argv: (entry.launch.as_ref()).map_or_else(Vec::new, |launch| launch.argv.clone()),
-    }
+    /// What each harness was when it was last tried this run.
+    tried: BTreeMap<HarnessId, Built>,
 }
 
 impl Learning {
@@ -83,51 +85,33 @@ impl Learning {
             .filter_map(|(harness, facts)| Some((harness.clone(), facts.unlearned.clone()?)));
         Self {
             at: at
-                .map(|(harness, facts)| (harness.clone(), facts.options_at.clone()))
+                .map(|(harness, facts)| {
+                    let built = Built {
+                        version: facts.options_at.clone(),
+                        build: facts.options_build.clone(),
+                    };
+                    (harness.clone(), built)
+                })
+                .collect(),
+            said: (facts.iter())
+                .filter_map(|(harness, facts)| Some((harness.clone(), facts.options_said_ms?)))
+                .collect(),
+            heard: (facts.iter())
+                .filter_map(|(harness, facts)| {
+                    let options = serde_json::to_value(facts.options.as_ref()?).ok()?;
+                    let models = super::picker::models_of(options.as_array()?).cloned();
+                    Some((harness.clone(), models))
+                })
                 .collect(),
             unlearned: unlearned.collect(),
             ..Self::default()
         }
     }
-
-    /// Whether `entry` needs no learning: its options known for the version it has now, or its
-    /// trial failed at its command now and that version. A version not known yet (one a check could
-    /// not read, said only by the harness's `initialize`) is taken as the one known.
-    fn known(&self, entry: &HarnessEntry) -> bool {
-        let id = &entry.summary.id;
-        let found = &entry.checked.found;
-        let same = |version: &Option<String>| version == found || found.is_none();
-        let learned = self.at.get(id).is_some_and(same);
-        let now = launched(entry);
-        let unlearned = (self.unlearned.get(id))
-            .is_some_and(|kept| kept.argv == now.argv && same(&kept.version));
-        learned || unlearned
-    }
-
-    /// The next harness to learn: one that can run here, needing it, not asked now and not tried
-    /// at its version this run.
-    fn next(&self, entries: &[HarnessEntry]) -> Option<(HarnessId, Option<String>)> {
-        entries
-            .iter()
-            .filter(|entry| entry.launch.is_some())
-            .filter(|entry| {
-                matches!(
-                    entry.summary.state.get(),
-                    Some(HarnessStateKind::Ready | HarnessStateKind::Outdated)
-                )
-            })
-            .filter(|entry| !self.known(entry) && !self.now.contains_key(&entry.summary.id))
-            .find(|entry| self.tried.get(&entry.summary.id) != Some(&entry.checked.found))
-            .map(|entry| (entry.summary.id.clone(), entry.checked.found.clone()))
-    }
 }
 
-/// The version `harness` has now, as the pool knows it.
-fn found(world: &World, harness: &HarnessId) -> Option<String> {
-    world
-        .pool()
-        .entry(harness)
-        .and_then(|entry| entry.checked.found.clone())
+/// What `harness` is now, as the pool knows it.
+fn found(world: &World, harness: &HarnessId) -> Built {
+    (world.pool().entry(harness)).map_or_else(Built::default, Built::of)
 }
 
 impl Sessions {
@@ -150,11 +134,12 @@ impl Sessions {
     }
 
     /// Starts learning harnesses, up to [`AT_ONCE`] at a time.
-    pub(super) fn learn_next(&mut self, world: &mut World) {
+    pub(crate) fn learn_next(&mut self, world: &mut World) {
         while self.learning.folder.is_some() && self.learning.now.len() < AT_ONCE {
-            let Some((harness, version)) = self.learning.next(world.pool().entries()) else {
+            let Some((harness, version)) = self.learning.next(world.pool()) else {
                 return;
             };
+            self.learning.wanted.remove(&harness);
             self.learning.tried.insert(harness.clone(), version);
             let due = world.now().after(Duration::from_millis(LEARN_MS));
             let ours = world.pool().running(&harness).is_none();
@@ -289,7 +274,7 @@ impl Sessions {
             .and_then(|answer| answer.get("sessionId").cloned());
         match answer {
             Ok(answer) => {
-                self.learn(world, harness, answer.get("configOptions"));
+                self.learn_telling(world, harness, answer.get("configOptions"));
                 if let Some(folder) = self.learning.folder.clone() {
                     let commands = answer.get("availableCommands");
                     self.learn_commands(world, (harness, &folder), commands);
@@ -336,10 +321,15 @@ impl Sessions {
         self.learn_next(world);
     }
 
-    /// Options learned of `harness` at its version now: what tells whether they are known.
-    pub(super) fn learned_at(&mut self, world: &World, harness: &HarnessId) -> Option<String> {
-        let version = found(world, harness);
-        self.learning.at.insert(harness.clone(), version.clone());
-        version
+    /// Options learned of `harness` now: of the build that answered, which is an older one while
+    /// a process of it still works.
+    pub(super) fn learned_at(&mut self, world: &World, harness: &HarnessId) -> Built {
+        let built = Built {
+            build: world.pool().build_of(harness),
+            ..found(world, harness)
+        };
+        self.learning.at.insert(harness.clone(), built.clone());
+        (self.learning.said).insert(harness.clone(), world.wall_millis());
+        built
     }
 }

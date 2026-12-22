@@ -74,6 +74,7 @@ impl Rig {
         for effect in effects {
             match effect {
                 Effect::Client(_, ToClient::Answer { req, result }) => {
+                    let result = result.map(|json| json.value());
                     self.answers
                         .insert(req, result.map_err(|error| i32::from(error.code)));
                 }
@@ -84,7 +85,7 @@ impl Rig {
                         params,
                     },
                 ) => {
-                    self.notes.entry(conn).or_default().push(params);
+                    self.notes.entry(conn).or_default().push(params.value());
                 }
                 Effect::Read(ask, call) => self.reads.push((ask, call)),
                 Effect::FollowLog(on) => self.follow.push(on),

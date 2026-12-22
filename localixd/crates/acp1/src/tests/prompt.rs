@@ -14,10 +14,7 @@ fn idle(stop: Value) -> ToClient {
     if let Value::Object(fields) = stop {
         state.as_object_mut().unwrap().extend(fields);
     }
-    ToClient::Notify {
-        method: "session/update",
-        params: update("s1", state),
-    }
+    ToClient::notify("session/update", &update("s1", state))
 }
 
 #[test]
@@ -28,25 +25,19 @@ fn a_v1_prompt_is_answered_at_idle_with_its_stop_reason() {
     assert!(
         matches!(step.on.as_slice(), [Inbound::Request { method, .. }] if method == "session/prompt")
     );
-    let inserted = client.to_client(ToClient::Answer {
-        req: req(5),
-        result: Ok(json!({ "messageId": "m" })),
-    });
+    let inserted = client.to_client(ToClient::answer(req(5), Ok(json!({ "messageId": "m" }))));
     assert!(
         inserted.on.is_empty(),
         "the insertion is held back: {inserted:?}"
     );
     let running = json!({ "sessionUpdate": "state_update", "state": "running" });
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update("s1", running),
-    });
+    let step = client.to_client(ToClient::notify("session/update", &update("s1", running)));
     assert!(step.on.is_empty(), "a state is not said to v1: {step:?}");
     let step = client.to_client(idle(json!({ "stopReason": "end_turn" })));
     rig::checked_to_client(&step, Some("session/prompt"));
     assert_eq!(
         rig::answer_of(&step.on),
-        Some(&Ok(json!({ "stopReason": "end_turn" })))
+        Some(Ok(json!({ "stopReason": "end_turn" })))
     );
     let again = client.to_client(idle(json!({ "stopReason": "end_turn" })));
     assert!(again.on.is_empty(), "answered once: {again:?}");
@@ -56,16 +47,10 @@ fn a_v1_prompt_is_answered_at_idle_with_its_stop_reason() {
 fn a_refused_prompt_is_answered_at_once_and_a_failed_turn_with_its_error() {
     let mut client = rig::client(json!({}));
     let _ = client.from_client(request(5, "session/prompt", prompt_params()));
-    let refused = client.to_client(ToClient::Answer {
-        req: req(5),
-        result: Err(Error::invalid_params()),
-    });
+    let refused = client.to_client(ToClient::answer(req(5), Err(Error::invalid_params())));
     assert_eq!(code(rig::answer_of(&refused.on)), Some(-32602));
     let _ = client.from_client(request(6, "session/prompt", prompt_params()));
-    let _ = client.to_client(ToClient::Answer {
-        req: req(6),
-        result: Ok(json!({ "messageId": "m" })),
-    });
+    let _ = client.to_client(ToClient::answer(req(6), Ok(json!({ "messageId": "m" }))));
     let error = json!({ "code": -32603, "message": "Internal error" });
     let step = client.to_client(idle(json!({ "stopReason": "error", "error": error })));
     rig::checked_to_client(&step, Some("session/prompt"));
@@ -81,15 +66,12 @@ fn an_idle_without_a_reason_v1_has_ends_the_turn_and_cancelled_stays() {
     ] {
         let mut client = rig::client(json!({}));
         let _ = client.from_client(request(5, "session/prompt", prompt_params()));
-        let _ = client.to_client(ToClient::Answer {
-            req: req(5),
-            result: Ok(json!({ "messageId": "m" })),
-        });
+        let _ = client.to_client(ToClient::answer(req(5), Ok(json!({ "messageId": "m" }))));
         let step = client.to_client(idle(stop));
         rig::checked_to_client(&step, Some("session/prompt"));
         assert_eq!(
             rig::answer_of(&step.on),
-            Some(&Ok(json!({ "stopReason": said })))
+            Some(Ok(json!({ "stopReason": said })))
         );
     }
 }
@@ -98,16 +80,10 @@ fn an_idle_without_a_reason_v1_has_ends_the_turn_and_cancelled_stays() {
 fn an_idle_of_another_session_answers_nothing() {
     let mut client = rig::client(json!({}));
     let _ = client.from_client(request(5, "session/prompt", prompt_params()));
-    let _ = client.to_client(ToClient::Answer {
-        req: req(5),
-        result: Ok(json!({ "messageId": "m" })),
-    });
+    let _ = client.to_client(ToClient::answer(req(5), Ok(json!({ "messageId": "m" }))));
     let other =
         json!({ "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn" });
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update("s2", other),
-    });
+    let step = client.to_client(ToClient::notify("session/update", &update("s2", other)));
     assert!(step.on.is_empty(), "{step:?}");
 }
 
@@ -217,26 +193,14 @@ fn closing_or_deleting_a_v1_session_cancels_pending_prompts() {
     for method in ["session/close", "session/delete"] {
         let mut client = rig::client(json!({}));
         let _ = client.from_client(request(5, "session/prompt", prompt_params()));
-        let _ = client.to_client(ToClient::Answer {
-            req: req(5),
-            result: Ok(json!({ "messageId": "m" })),
-        });
+        let _ = client.to_client(ToClient::answer(req(5), Ok(json!({ "messageId": "m" }))));
         let _ = client.from_client(request(6, method, json!({ "sessionId": "s1" })));
-        let step = client.to_client(ToClient::Answer {
-            req: req(6),
-            result: Ok(json!({})),
-        });
+        let step = client.to_client(ToClient::answer(req(6), Ok(json!({}))));
         assert_eq!(
             step.on,
             vec![
-                ToClient::Answer {
-                    req: req(5),
-                    result: Ok(json!({ "stopReason": "cancelled" })),
-                },
-                ToClient::Answer {
-                    req: req(6),
-                    result: Ok(json!({})),
-                },
+                ToClient::answer(req(5), Ok(json!({ "stopReason": "cancelled" }))),
+                ToClient::answer(req(6), Ok(json!({}))),
             ],
             "{method} must drain pending v1 prompts before answering"
         );

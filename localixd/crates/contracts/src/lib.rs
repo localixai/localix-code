@@ -13,7 +13,8 @@
 //!   type-newtype-ids), and the one clock value the core is given (P1).
 //! - [`archive`]: a build's archive as its members are listed before any is written.
 //! - [`store`]: the store port and its records; [`frame`]: one ACP message as it crosses between
-//!   the `acp` adapter and the core, its envelope taken off.
+//!   the `acp` adapter and the core, its envelope taken off; [`json`]: a value written once, what
+//!   many clients are told.
 //!
 //! The contract's JSON Schema (`tests/fixtures/ai.localix.schema.json`) is the source of truth:
 //! `tests/schema.rs` holds every type here to that schema both ways, and `tests/acp_drift.rs`
@@ -28,6 +29,7 @@ pub mod archive;
 pub mod ext;
 pub mod frame;
 pub mod ids;
+pub mod json;
 pub mod link_e2e;
 pub mod meta;
 pub mod protocol;

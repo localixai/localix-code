@@ -9,10 +9,7 @@ use serde_json::{Value, json};
 
 /// What one v2 update of `session` becomes for `client`, each frame held to its schema.
 fn sent(client: &mut crate::ClientV1, session: &str, change: Value) -> (Vec<ToClient>, usize) {
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update(session, change),
-    });
+    let step = client.to_client(ToClient::notify("session/update", &update(session, change)));
     rig::checked_to_client(&step, None);
     (step.on, step.lost.len())
 }
@@ -20,10 +17,7 @@ fn sent(client: &mut crate::ClientV1, session: &str, change: Value) -> (Vec<ToCl
 fn state(session: &str, params: Value) -> ToClient {
     let mut params = params;
     params["sessionId"] = session.into();
-    ToClient::Notify {
-        method: "_ai.localix/session/state",
-        params,
-    }
+    ToClient::notify("_ai.localix/session/state", &params)
 }
 
 /// A turn that ended with a command, a monitor and a subagent still running.
@@ -73,10 +67,7 @@ fn the_session_update_s_own_meta_goes_with_it() {
         json!({ "sessionUpdate": "state_update", "state": "running" }),
     );
     params["_meta"] = json!({ "ai.localix/cursor": "e1:4" });
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params,
-    });
+    let step = client.to_client(ToClient::notify("session/update", &params));
     assert_eq!(
         step.on,
         vec![state(
@@ -95,19 +86,19 @@ fn an_idle_snapshot_still_answers_the_prompt_it_ends() {
         json!({ "sessionId": "s1", "prompt": [{ "type": "text", "text": "hi" }] }),
     );
     let _ = client.from_client(prompt);
-    let _ = client.to_client(ToClient::Answer {
-        req: rig::req(7),
-        result: Ok(json!({ "messageId": "m" })),
-    });
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update("s1", idle_with_work()),
-    });
+    let _ = client.to_client(ToClient::answer(
+        rig::req(7),
+        Ok(json!({ "messageId": "m" })),
+    ));
+    let step = client.to_client(ToClient::notify(
+        "session/update",
+        &update("s1", idle_with_work()),
+    ));
     rig::checked_to_client(&step, Some("session/prompt"));
     let on = step.on;
     assert_eq!(
         rig::answer_of(&on),
-        Some(&Ok(json!({ "stopReason": "end_turn" })))
+        Some(Ok(json!({ "stopReason": "end_turn" })))
     );
     assert!(on.iter().any(|frame| matches!(
         frame,

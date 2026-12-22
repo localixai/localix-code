@@ -10,6 +10,9 @@
     reason = "test code: a broken expectation is the test's failure"
 )]
 
+#[path = "sessions/chats.rs"]
+#[allow(dead_code, reason = "shared by several targets, each using part of it")]
+mod chats;
 #[path = "sessions/rig.rs"]
 #[allow(
     dead_code,
@@ -29,30 +32,12 @@ mod seen;
 )]
 mod updates;
 
+use chats::{DIR, file, print};
+use localixd_core::ConnId;
 use localixd_core::sessions::OWN_WRITES_MS;
-use localixd_core::{ConnId, Print};
 use rig::Rig;
 use serde_json::json;
 use updates::{person, said, state, text};
-
-const DIR: &str = "/sessions";
-const NAME: &str = "work/h-1.jsonl";
-/// The session's file, `DIR` and `NAME` joined as this system joins a path.
-fn file() -> String {
-    std::path::Path::new(DIR)
-        .join(NAME)
-        .to_string_lossy()
-        .into_owned()
-}
-
-fn print(size: u64) -> Print {
-    Print {
-        dev: 1,
-        ino: 7,
-        size,
-        tail: [u8::try_from(size % 256).unwrap(); 32],
-    }
-}
 
 /// A session made and given one turn, its file written by the harness meanwhile; the clock past
 /// `OWN_WRITES_MS`, so its file is looked up and printed. `one` still watches it.
@@ -63,7 +48,7 @@ fn quiet() -> (Rig, ConnId, String) {
     rig.update("h-1", &person("u1", "hello"));
     rig.update("h-1", &state("running"));
     rig.update("h-1", &said("a1", "hi there"));
-    rig.prints.insert(file(), print(100));
+    rig.prints.insert(file("h-1"), print(100));
     rig.update("h-1", &state("idle"));
     assert!(
         rig.found.is_empty(),
@@ -108,14 +93,18 @@ fn an_idle_reopen_of_an_unchanged_file_is_served_from_the_book_with_nothing_aske
         "the harness was asked {:?}",
         rig.asked
     );
-    assert_eq!(rig.printed, [file()], "the file is printed again at use");
+    assert_eq!(
+        rig.printed,
+        [file("h-1")],
+        "the file is printed again at use"
+    );
     assert!(texts.iter().any(|text| text == "hi there"), "{texts:?}");
 }
 
 #[test]
 fn a_file_written_outside_is_noticed_only_at_use() {
     let (mut rig, id) = held();
-    rig.prints.insert(file(), print(180));
+    rig.prints.insert(file("h-1"), print(180));
     rig.tick(60_000);
     assert!(
         rig.asked.is_empty() && rig.printed.is_empty(),
@@ -131,7 +120,7 @@ fn a_file_written_outside_is_noticed_only_at_use() {
 #[test]
 fn a_file_found_changed_at_use_drops_the_book_closes_the_session_and_replays_it() {
     let (mut rig, id) = held();
-    rig.prints.insert(file(), print(240));
+    rig.prints.insert(file("h-1"), print(240));
     let (two, texts) = reopen(&mut rig, &id);
     assert!(
         texts.is_empty(),
@@ -152,7 +141,7 @@ fn a_file_found_changed_at_use_drops_the_book_closes_the_session_and_replays_it(
 #[test]
 fn a_prompt_to_a_session_continued_outside_reopens_it_from_its_file_first() {
     let (mut rig, one, id) = quiet();
-    rig.prints.insert(file(), print(300));
+    rig.prints.insert(file("h-1"), print(300));
     let params = json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "go on" }] });
     rig.request(one, "session/prompt", params);
     let methods: Vec<&str> = rig.asked.iter().map(|asked| asked.method).collect();
@@ -174,7 +163,7 @@ fn a_prompt_to_an_unchanged_session_goes_straight_to_its_harness() {
     rig.request(one, "session/prompt", params);
     let methods: Vec<&str> = rig.asked.iter().map(|asked| asked.method).collect();
     assert_eq!(methods, ["session/prompt"]);
-    assert_eq!(rig.printed, [file()]);
+    assert_eq!(rig.printed, [file("h-1")]);
 }
 
 #[test]
@@ -184,7 +173,7 @@ fn a_session_used_while_its_own_work_is_fresh_is_not_printed() {
     let id = rig.new_session(one, "h-1");
     rig.update("h-1", &state("running"));
     rig.update("h-1", &said("a1", "hi there"));
-    rig.prints.insert(file(), print(100));
+    rig.prints.insert(file("h-1"), print(100));
     rig.update("h-1", &state("idle"));
     let params = json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "again" }] });
     rig.request(one, "session/prompt", params);

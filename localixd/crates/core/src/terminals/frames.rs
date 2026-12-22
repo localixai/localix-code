@@ -7,6 +7,7 @@
 
 use std::time::Duration;
 
+use localixd_contracts::json::Json;
 use localixd_contracts::time::Now;
 use localixd_vt::{Engine, View};
 
@@ -32,7 +33,7 @@ struct GroupFrame {
     drawn: bool,
     ended: Option<TerminalEnd>,
     share: bool,
-    cached: Option<(TerminalFrame, serde_json::Value)>,
+    cached: Option<(TerminalFrame, Json)>,
 }
 
 impl Terminal {
@@ -127,7 +128,7 @@ impl Terminal {
             && *prev == message
         {
             params.clone()
-        } else if let Ok(params) = world.serialized(&message) {
+        } else if let Ok(params) = world.written(&message) {
             if pass.share {
                 pass.cached = Some((message, params.clone()));
             }

@@ -9,7 +9,8 @@
 //! that session would give: a live one's options and commands, else its harness's as last learned
 //! in its folder, `-32002` for a session the daemon does not know. Each device is shown the picker
 //! it may use (S1). Answered for a new session, a harness with no process is started after the
-//! answer (`harnesses/warm.rs`), so the `session/new` that follows finds it ready; the gate let the
+//! answer (`harnesses/warm.rs`), so the `session/new` that follows finds it ready, and is asked
+//! what it offers now once it runs (`fresh.rs`); the gate let the
 //! call through only for a device that may start a session there (`sessions.start`).
 
 use localixd_contracts::acp::{Error, SessionOptionsRequest};
@@ -66,6 +67,7 @@ impl Sessions {
             // The `session/new` this composer leads to finds the harness started (`warm.rs`)
             // and, where spares are kept, a session made ahead in this folder (`spare.rs`).
             world.warm(&harness);
+            self.drafted(world, &harness);
             return self.keep_spare(world, &harness, &cwd);
         }
         let waiting = Wait::Optioned {
@@ -95,6 +97,10 @@ impl Sessions {
         self.learn_commands(world, (harness, cwd), answer.get("availableCommands"));
         let answer = self.offered(world, from.conn, (harness, cwd), true);
         world.answer(from.conn, from.req, Ok(answer));
+        // The spare made of older models was let go as this was learned: another is made.
+        if !self.spares.holds(harness) {
+            self.keep_spare(world, harness, cwd);
+        }
     }
 
     /// A session not live: its harness's options as last learned, the picker offering others

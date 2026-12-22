@@ -467,12 +467,20 @@ here whose options it has not learned, or learned of another version of it, two 
 starts its process and, when the harness advertises `session.options` (the ACP adapters of
 Claude Code and Codex do), asks it once what a new session would start with. The answer (its
 models, modes, reasoning levels, switches and slash commands) is kept in `daemon.db` with the
-version it was learned at, so the next run asks nothing until the agent is upgraded. Every
+version it was learned at and a stamp of the files it runs (the adapter, and the agent it is
+pointed at), so the next run asks nothing until one of them is upgraded. Every
 picker (`session/new`, `session/options`, a session with no turn yet) then lists that agent's
 models, and a session with no turn yet is sent its picker again (`config_option_update`) as each
 answer comes, so a menu already drawn fills in. The agent's own modes and switches are read with
 `session/options` and the agent named in `_meta` `ai.localix/harness`, without a session.
 
+- It is asked again as a person looks at it, never on a timer: when a client refreshes the
+  harnesses (a model picker opened) or shows a new chat. An agent that runs is asked at once (it
+  answers in a moment; not twice within five seconds), one that must be started for it, or has no
+  `session.options`, when its last word is ten minutes old; after a sign-in, at once. Models that
+  changed (a provider added one, another account signed in) are told to every client as
+  `_ai.localix/harnesses/changed`, which asks `session/options` again. What an open session says
+  of its own options is the list of the moment it was made, and changes nothing here.
 - It is asked in an empty folder of the daemon's, `localixd/learn` in your cache folder
   (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere), never in your home:
   an agent may look through its folder as a session starts, and in an empty one it reads nothing
@@ -513,6 +521,10 @@ learn = false
   is left once the harness has ended, or 3 s later if it has not. A daemon killed with SIGKILL leaves the groups
   it started to the next one on the same folder, which stops them (`harness-groups/` in the
   daemon's folder).
+- An agent upgraded while it runs (its adapter, or the program the adapter runs) gives way to
+  the new build as soon as nothing works in it: no turn, question or request (`harness.replaced`
+  in the log). A chat only open does not hold it, and goes on in the new process at its next use
+  (a prompt, or an option set). The same build put in again is no upgrade.
 - Every wait on a harness but a turn has a deadline, and a message from a harness is at most
   64 MiB.
 
@@ -529,7 +541,11 @@ The daemon is a v2 client of each harness. To run well behind it, an agent:
   harness id;
 - reports its turn with `state_update` (v2) or answers the prompt with its stop reason (v1);
 - asks permission with `session/request_permission`, which the daemon puts to the clients;
-- keeps a session once it has a message, so `session/resume` finds it later.
+- keeps a session once it has a message, so `session/resume` finds it later;
+- reads a session's history back without opening the session, if it can: it says
+  `"_meta": { "sessionRead": { "supported": true } }` in its `initialize` answer and serves
+  `_session/read` (`sessionId`, `cwd`, `replayFrom` `{"type": "start"}`), which sends the updates a
+  replay would and then answers. A chat is then shown before the agent's program has started.
 
 A harness that asks the client for files or a terminal (`fs/*`, `terminal/*`) is answered
 `-32601`. A read of `session/list` answered `-32601` is not asked again while the harness is

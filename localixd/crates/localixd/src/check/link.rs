@@ -76,14 +76,12 @@ impl Link {
             stdout,
             life,
         } = localixd_process::launch(&Launch::new(program)).await?;
-        let (sink, stream) = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
+        let lines = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
         let (outbox, inbox) = localixd_acp::outbox();
         let (said, heard) = mpsc::channel(HEARD);
-        let driven = outbox.clone();
         tokio::spawn(async move {
             // How the connection ended is what the check hears: a close, or no answer.
-            let _ended =
-                localixd_acp::drive_harness((sink, stream), Heard(said), driven, inbox).await;
+            let _ended = localixd_acp::drive_harness(lines, Heard(said), inbox).await;
         });
         let (stop, stopped) = oneshot::channel::<()>();
         let life = tokio::spawn(life.run(async move { drop(stopped.await) }));

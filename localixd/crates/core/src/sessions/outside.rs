@@ -31,18 +31,23 @@ use crate::{World, machine};
 pub const OWN_WRITES_MS: u64 = 3_000;
 
 /// A live session's file as the daemon last knew it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Seen {
     /// Its path, once found.
-    path: Option<String>,
+    pub(super) path: Option<String>,
     /// Its print once the daemon's own work in it went quiet; none while that work runs or
     /// before the file was found.
-    print: Option<Print>,
+    pub(super) print: Option<Print>,
     /// When its print is due: a moment after the daemon's own work in it went quiet.
-    settle_at: Option<Now>,
+    pub(super) settle_at: Option<Now>,
     /// When it was last found unchanged at use: the work queued behind that check goes on in
     /// the same step without printing it again.
     checked: Option<Now>,
+    /// Whether it was found unchanged as its harness is told to let the session go: what is
+    /// written until that is done is the harness's own (`let_go.rs`).
+    pub(super) let_go: bool,
+    /// What its harness said of the session, once it is no longer served (`remembered.rs`).
+    pub(super) said: super::remembered::Said,
 }
 
 /// Something of the daemon's own runs in the session, or ran a moment ago: its file is still
@@ -87,12 +92,13 @@ impl Sessions {
         let at = world.now().after(Duration::from_millis(OWN_WRITES_MS));
         let seen = self.seen.entry(id.clone()).or_default();
         seen.print = None;
+        seen.let_go = false;
         seen.settle_at = Some(at);
         self.arm_settle(world);
     }
 
     /// One timer for the nearest print due, or none.
-    fn arm_settle(&self, world: &mut World) {
+    pub(super) fn arm_settle(&self, world: &mut World) {
         let next = self.seen.values().filter_map(|seen| seen.settle_at).min();
         let due = machine::Due::Sessions(Due::Settle);
         match next {
@@ -106,7 +112,13 @@ impl Sessions {
     /// The nearest print came due: each session's due by now is taken.
     pub(super) fn settle_due(&mut self, world: &mut World) {
         let now = world.now();
-        self.seen.retain(|id, _| self.live.get(id).is_some());
+        // Of a session no longer served, a file once found stays while its history does
+        // (`remembered.rs`).
+        let (live, streams) = (&self.live, &self.streams);
+        self.seen.retain(|id, seen| {
+            let whole = || streams.get(id).is_some_and(super::stream::Stream::whole);
+            live.get(id).is_some() || (seen.path.is_some() && whole())
+        });
         let due: Vec<SessionId> = (self.seen.iter())
             .filter(|(_, seen)| seen.settle_at.is_some_and(|at| at <= now))
             .map(|(id, _)| id.clone())
@@ -121,7 +133,17 @@ impl Sessions {
     /// (then a moment after that) or runs (then once it goes quiet).
     fn settle(&mut self, world: &mut World, id: &SessionId) {
         let now = world.now();
-        let (Some(live), Some(seen)) = (self.live.get(id), self.seen.get_mut(id)) else {
+        let Some(seen) = self.seen.get_mut(id) else {
+            return;
+        };
+        let Some(live) = self.live.get(id) else {
+            // No longer served: what its harness wrote as it let it go is all that was to come.
+            seen.settle_at = None;
+            if let Some(path) = seen.path.clone() {
+                let wait = Wait::Settled { id: id.clone() };
+                let waiting = machine::Waiting::Sessions(Waiting(wait));
+                world.read(ReadCall::Print(path), waiting);
+            }
             return;
         };
         if live.busy() || !live.asks.is_empty() {
@@ -155,7 +177,7 @@ impl Sessions {
             return;
         };
         // Work that spoke since the print was asked makes it stale: another is due then.
-        if seen.settle_at.is_some() || self.live.get(id).is_none_or(Live::busy) {
+        if seen.settle_at.is_some() || self.live.get(id).is_some_and(Live::busy) {
             return;
         }
         if path.is_some() {
@@ -171,19 +193,33 @@ impl Sessions {
         self.printed(id, path, print);
     }
 
-    /// Whether the session's file must be compared before an open, idle session is used again:
-    /// its print is known, nothing of the daemon's own runs in it, and it was not just found
-    /// unchanged in this step.
+    /// Whether the session's file must be compared before an idle session, open in its harness or
+    /// remembered whole, is used again: its print is known, nothing of the daemon's own runs in
+    /// it, and it was not just found unchanged in this step.
     pub(super) fn to_check(&self, world: &World, id: &SessionId) -> Option<String> {
         let now = world.now();
         self.live
             .get(id)
-            .filter(|live| live.open && !own_now(live, now))?;
+            .filter(|live| (live.open || self.remembers(id)) && !own_now(live, now))?;
         let seen = self.seen.get(id)?;
         if seen.settle_at.is_some() || seen.print.is_none() || seen.checked == Some(now) {
             return None;
         }
         seen.path.clone()
+    }
+
+    /// Whether a print of the session's file is known to compare.
+    pub(super) fn printed_file(&self, id: &SessionId) -> bool {
+        self.seen.get(id).is_some_and(|seen| {
+            seen.settle_at.is_none() && seen.print.is_some() && seen.path.is_some()
+        })
+    }
+
+    /// Whether the session's file was found unchanged in this very step.
+    pub(super) fn just_checked(&self, id: &SessionId, now: Now) -> bool {
+        self.seen
+            .get(id)
+            .is_some_and(|seen| seen.checked == Some(now))
     }
 
     /// Prints the session's file again before what waits for it is brought in; its queue holds
@@ -242,7 +278,10 @@ impl Sessions {
         live.open = false;
         let params = json!({ "sessionId": live.harness_session });
         let harness = live.harness.clone();
-        let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed { from: None }));
+        let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed {
+            from: None,
+            id: None,
+        }));
         // A harness not running holds nothing open: there is nothing to close.
         let _not_running = world.ask_harness(&harness, "session/close", params, waiting);
     }

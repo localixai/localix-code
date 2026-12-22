@@ -13,6 +13,10 @@ criterion.workspace = true
 # does (`_ai.localix/*` reaches only a client that advertises it), read from here so it never
 # drifts from the daemon's.
 localixd-contracts = { path = "../crates/contracts" }
+# `compare` starts a daemon that knows many sessions already: its store is made by the store's own
+# code, so its format is never a copy here, and the rows go in one transaction.
+localixd-store = { path = "../crates/store" }
+rusqlite.workspace = true
 # `compare` (V8): the daemon's messages and the results file, and its one error type.
 serde_json.workspace = true
 thiserror.workspace = true

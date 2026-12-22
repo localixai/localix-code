@@ -8,13 +8,16 @@
 //! replay's end is added to it.
 
 use localixd_contracts::ids::SessionId;
-use localixd_contracts::meta::MetaKey;
-use localixd_contracts::stream::PageFrom;
+use localixd_contracts::json::Json;
+use localixd_contracts::stream::{Cursor, PageFrom};
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::Sessions;
 use super::book::Bounds;
 use super::feed::JoinFrom;
+use super::picker::shown;
+use super::stream::Sent;
 use crate::machine::Caller;
 use crate::{ConnId, World};
 
@@ -26,11 +29,39 @@ pub(crate) struct Page {
     /// Whether it replaces what the client held or follows it.
     pub(crate) from: PageFrom,
     /// The updates, as that client is sent them, oldest first.
-    pub(crate) updates: Vec<Value>,
+    pub(crate) updates: Vec<Json>,
     /// The stream's place the page ends at: the live updates are those after it.
     pub(crate) after: u64,
     /// `older` and `complete`, as `ai.localix/history` says them.
     pub(crate) history: Value,
+}
+
+/// The answer that opens the session, the page in its `_meta`: the updates go in as the texts
+/// they are.
+#[derive(Serialize)]
+struct Opened<'a> {
+    #[serde(flatten)]
+    state: &'a Map<String, Value>,
+    #[serde(rename = "_meta")]
+    meta: OpenedMeta<'a>,
+}
+
+#[derive(Serialize)]
+struct OpenedMeta<'a> {
+    #[serde(flatten)]
+    meta: &'a Map<String, Value>,
+    /// [`MetaKey::Page`](localixd_contracts::meta::MetaKey::Page), as `PageMeta` has it.
+    #[serde(rename = "ai.localix/page")]
+    page: Told<'a>,
+}
+
+#[derive(Serialize)]
+struct Told<'a> {
+    #[serde(flatten)]
+    history: &'a Value,
+    from: PageFrom,
+    updates: &'a [Json],
+    cursor: Option<Cursor>,
 }
 
 impl Sessions {
@@ -49,22 +80,16 @@ impl Sessions {
         };
         let Some(kept) = stream.book() else {
             return Page {
-                updates: notes(world, conn, &folder, stream.after(0)),
+                updates: updates(world, conn, &folder, stream.after(0)),
                 ..empty(conn, stream.last())
             };
         };
         let start = kept.history.start_before(kept.history.len(), bounds);
-        let mut updates = notes(
-            world,
-            conn,
-            &folder,
-            kept.history.notes(start, kept.history.len()),
-        );
-        updates.extend(notes(world, conn, &folder, stream.after(kept.at)));
+        let newest = kept.history.told(start, kept.history.len());
         Page {
             conn,
             from: PageFrom::Newest,
-            updates,
+            updates: updates(world, conn, &folder, newest.chain(stream.after(kept.at))),
             after: stream.last(),
             history: super::tail::older_of(stream.epoch(), &kept.history, start, Some(kept.number)),
         }
@@ -78,7 +103,7 @@ impl Sessions {
         };
         Page {
             from: PageFrom::After,
-            updates: notes(world, conn, &folder, stream.after(seq)),
+            updates: updates(world, conn, &folder, stream.after(seq)),
             ..empty(conn, stream.last())
         }
     }
@@ -91,23 +116,23 @@ impl Sessions {
         world: &mut World,
         id: &SessionId,
         from: Caller,
-        page: Page,
+        page: &Page,
     ) {
-        let mut state = self.state_for(world, id, from.conn);
-        let cursor = self
-            .streams
-            .get(id)
-            .and_then(|stream| stream.cursor(page.after))
-            .map(|cursor| cursor.to_string());
-        let mut meta = page.history.as_object().cloned().unwrap_or_default();
-        meta.insert("from".to_owned(), json!(page.from));
-        meta.insert("updates".to_owned(), Value::Array(page.updates));
-        meta.insert("cursor".to_owned(), cursor.map_or(Value::Null, Value::from));
-        if !state["_meta"].is_object() {
-            state["_meta"] = Value::Object(Map::new());
-        }
-        state["_meta"][MetaKey::Page.as_str()] = Value::Object(meta);
-        world.answer(from.conn, from.req, Ok(state));
+        let mut state = object(self.state_for(world, id, from.conn));
+        let meta = state.shift_remove("_meta").map_or_default(object);
+        let opened = Opened {
+            state: &state,
+            meta: OpenedMeta {
+                meta: &meta,
+                page: Told {
+                    history: &page.history,
+                    from: page.from,
+                    updates: &page.updates,
+                    cursor: (self.streams.get(id)).and_then(|stream| stream.cursor(page.after)),
+                },
+            },
+        };
+        world.answer_with(from.conn, from.req, &opened);
         let after = JoinFrom::After {
             after: page.after,
             replay_complete: false,
@@ -118,16 +143,20 @@ impl Sessions {
 
     /// History the harness sent after its replay's end while the page for `conn` waits for the
     /// harness's answer: it goes at the page's end. False when no page waits for `conn`.
-    pub(super) fn add_to_page(&mut self, id: &SessionId, conn: ConnId, placed: &Value) -> bool {
-        let Some(page) = self
-            .live
-            .get_mut(id)
-            .and_then(|live| live.page.as_mut())
-            .filter(|page| page.conn == conn)
-        else {
+    pub(super) fn add_to_page(
+        &mut self,
+        world: &World,
+        id: &SessionId,
+        conn: ConnId,
+        placed: &Sent,
+    ) -> bool {
+        let Some(live) = self.live.get_mut(id) else {
             return false;
         };
-        page.updates.push(placed.clone());
+        let Some(page) = live.page.as_mut().filter(|page| page.conn == conn) else {
+            return false;
+        };
+        (page.updates).push(shown(world, conn, &live.cwd, placed.clone()));
         true
     }
 }
@@ -143,14 +172,25 @@ fn empty(conn: ConnId, after: u64) -> Page {
     }
 }
 
-/// Kept updates as `conn` is sent them (its picker narrowed to what its device may use).
-fn notes<'a>(
+/// Kept updates as `conn` is sent them (its picker narrowed to what its device may use); the
+/// session's options and commands are the answer's own to say, as they are now.
+fn updates(
     world: &World,
     conn: ConnId,
     folder: &str,
-    kept: impl Iterator<Item = &'a str>,
-) -> Vec<Value> {
-    kept.filter_map(|json| serde_json::from_str::<Value>(json).ok())
-        .map(|note| super::picker::note_for(world, conn, folder, &note))
+    kept: impl Iterator<Item = Sent>,
+) -> Vec<Json> {
+    kept.filter(|sent| !sent.kind.whole_state())
+        .map(|sent| shown(world, conn, folder, sent))
         .collect()
+}
+
+/// An object's members; none for any other value.
+fn object(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(members) => members,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            Map::new()
+        }
+    }
 }

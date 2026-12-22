@@ -108,7 +108,7 @@ impl Watches {
     /// The shell said a root changed: each follower allowed `files.read` there now is told; a
     /// root dropped is forgotten by every follower (they watch it again to follow it).
     pub(crate) fn changed(&mut self, world: &mut World, change: &FilesChanged) {
-        let followers: Vec<ConnId> = self
+        let mut followers: Vec<ConnId> = self
             .by_conn
             .iter()
             .filter(|(_, roots)| roots.contains(&change.root))
@@ -123,14 +123,8 @@ impl Watches {
             }
             self.by_conn.retain(|_, roots| !roots.is_empty());
         }
-        let Ok(params) = world.serialized(change) else {
-            return;
-        };
-        for conn in followers {
-            if may_read(world, conn, &change.root) {
-                world.notify(conn, FilesChangedNote::NAME, params.clone());
-            }
-        }
+        followers.retain(|conn| may_read(world, *conn, &change.root));
+        world.tell(followers, FilesChangedNote::NAME, change);
     }
 
     /// A held root's change: its listing stale when a file or folder changed (a change under

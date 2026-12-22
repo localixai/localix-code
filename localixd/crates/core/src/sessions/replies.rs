@@ -28,9 +28,10 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::OptionsOf { from, .. }
         | Wait::Folder { from, .. } => Some(*from),
         Wait::Initial(initial) => Some(initial.making.0),
-        Wait::Found { work, .. } => Some(work.from()),
-        Wait::Closed { from } => *from,
+        Wait::Found { work, .. } => work.from(),
+        Wait::Closed { from, .. } => *from,
         Wait::Resumed { .. }
+        | Wait::Read { .. }
         | Wait::Remade { .. }
         | Wait::Reset(_)
         | Wait::Written
@@ -40,6 +41,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Tied { .. }
         | Wait::Settled { .. }
         | Wait::Checked { .. }
+        | Wait::LetGo { .. }
         | Wait::Mcp { .. } => None,
     }
 }
@@ -83,6 +85,7 @@ impl Sessions {
             (Wait::Resumed { id, replay }, Reply::Rpc(result)) => {
                 self.resumed(world, &id, replay, result);
             }
+            (Wait::Read { id }, Reply::Rpc(result)) => self.read(world, &id, &result),
             (
                 Wait::Remade {
                     id,
@@ -95,7 +98,10 @@ impl Sessions {
             (wait @ Wait::Prompted(_), Reply::Rpc(result)) => {
                 self.prompted(world, wait, result);
             }
-            (Wait::Closed { from }, Reply::Rpc(_)) => {
+            (Wait::Closed { from, id }, Reply::Rpc(_)) => {
+                if let Some(id) = id {
+                    self.went(world, &id);
+                }
                 if let Some(from) = from {
                     world.answer(from.conn, from.req, Ok(serde_json::json!({})));
                 }
@@ -125,6 +131,9 @@ impl Sessions {
             (Wait::Settled { id }, Reply::Read(ReadAnswer::Found(found))) => {
                 self.found_file(&id, found);
             }
+            (Wait::LetGo { id, then }, Reply::Read(ReadAnswer::Print(print))) => {
+                self.compared(world, &id, then, print.as_ref());
+            }
             (Wait::Checked { id }, Reply::Read(ReadAnswer::Print(print))) => {
                 self.checked(world, &id, print);
             }
@@ -144,6 +153,8 @@ impl Sessions {
         } else if let Wait::Checked { id } = wait {
             // A file that could not be printed is not known unchanged.
             self.checked(world, &id, None);
+        } else if let Wait::LetGo { id, then } = wait {
+            self.compared(world, &id, then, None);
         } else if let Some(from) = caller(&wait) {
             world.answer(from.conn, from.req, Err(error));
         }

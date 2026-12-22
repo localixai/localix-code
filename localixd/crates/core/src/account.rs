@@ -31,7 +31,7 @@ use crate::io::{AccountAnswer, AccountAsk};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::world::Dest;
-use crate::{ConnId, Effect, HarnessConn, World};
+use crate::{ConnId, Effect, HarnessConn, Peer, World};
 
 mod trust;
 
@@ -155,20 +155,12 @@ impl Account {
     /// The keeper's report of where the sign-in stands, told to every client; a device that may
     /// not manage the account hears it without the attempt that waits.
     pub(crate) fn changed(world: &mut World, snapshot: &AuthSnapshot) {
-        let Ok(whole) = world.serialized(snapshot) else {
-            return;
-        };
-        let Ok(state) = world.serialized(&without_attempt(snapshot.clone())) else {
-            return;
-        };
-        let hearers: Vec<(ConnId, bool)> = (world.peers().iter())
-            .filter(|(_, peer)| peer.initialized())
-            .map(|(conn, _)| (conn, manages(world, conn)))
-            .collect();
-        for (conn, manager) in hearers {
-            let params = if manager { &whole } else { &state };
-            world.notify(conn, AuthChangedNote::NAME, params.clone());
-        }
+        let hearers = world.peers().matching(Peer::initialized);
+        let (managers, others): (Vec<ConnId>, Vec<ConnId>) =
+            (hearers.into_iter()).partition(|conn| manages(world, *conn));
+        world.tell(managers, AuthChangedNote::NAME, snapshot);
+        let state = without_attempt(snapshot.clone());
+        world.tell(others, AuthChangedNote::NAME, &state);
     }
 }
 

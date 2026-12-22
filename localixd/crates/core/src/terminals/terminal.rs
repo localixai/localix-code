@@ -24,7 +24,7 @@ use super::view::{Look, Viewer};
 use super::waits::Waits;
 use crate::access::{Need, decision_for};
 use crate::input::Ended;
-use crate::{ConnId, World};
+use crate::{ConnId, Peer, World};
 
 /// `_ai.localix/terminals/exited`.
 const EXITED: &str = "_ai.localix/terminals/exited";
@@ -210,12 +210,8 @@ impl Terminal {
     /// that follows the terminals (`_ai.localix/terminals/follow`); each still only while it may
     /// reach it (S1), which the teller checks.
     pub(super) fn hearers(&self, world: &World) -> Vec<ConnId> {
-        let following = world
-            .peers()
-            .iter()
-            .filter(|(_, peer)| peer.follows_terminals());
         let mut hearers: Vec<ConnId> = self.viewers.keys().copied().collect();
-        for (conn, _) in following {
+        for conn in world.peers().matching(Peer::follows_terminals) {
             if !hearers.contains(&conn) {
                 hearers.push(conn);
             }
@@ -238,8 +234,6 @@ impl Terminal {
             signal: end.signal,
             closed: closed.then_some(True),
         };
-        if let Ok(params) = world.serialized(&exited) {
-            world.notify(conn, EXITED, params);
-        }
+        world.tell([conn], EXITED, &exited);
     }
 }

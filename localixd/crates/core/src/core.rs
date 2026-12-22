@@ -113,6 +113,17 @@ impl Core {
             self.world.shut_down();
             self.settle_events();
         }
+        // A process whose harness was upgraded gives way once nothing works in it, and what the
+        // new build offers is learned.
+        let sessions = &self.sessions;
+        if self
+            .world
+            .let_superseded_go(|harness| sessions.works(harness))
+        {
+            self.settle_events();
+            self.sessions.learn_next(&mut self.world);
+            self.settle_events();
+        }
         // After the step and all it raised: each ready harness nothing holds gets its idle stop.
         let sessions = &self.sessions;
         self.world.settle_idle(|harness| sessions.holds(harness));

@@ -15,7 +15,7 @@
 //! Blocking calls of std's file system only: an async caller runs them where it may block. On
 //! Windows the module `windows` also holds the safe pieces the adapters' own Windows sides are
 //! made of (a job, a pseudo console, an owner-only pipe), so the system's raw calls are written
-//! in one place (P5).
+//! in one place (P5); on Unix `sockets` holds the one such piece std has no call for.
 
 mod files;
 mod machine;
@@ -43,6 +43,8 @@ pub use trash::Trash;
 /// Every port as this system implements it, chosen once, here.
 #[cfg(unix)]
 pub use unix::Unix as Native;
+#[cfg(unix)]
+pub use unix::sockets;
 /// Every port as this system implements it, chosen once, here.
 #[cfg(windows)]
 pub use windows::Windows as Native;

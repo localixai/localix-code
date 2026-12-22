@@ -1,14 +1,17 @@
-//! What a client asks of a daemon in the workloads, as the web asks it: `initialize`, a page of
-//! the list and the whole of it, a session opened from its tail, a prompt's turn to its end.
+//! What a client asks of a daemon in the workloads, as the product's page asks it: `initialize`,
+//! a page of the list and the whole of it, a session opened from its tail or with its newest turns
+//! in the answer, an older page of it, a prompt's turn to its end.
 
 use crate::Failure;
 use crate::daemon::Daemon;
 use serde_json::{Value, json};
 use std::path::Path;
 
+/// The newest turns a chat opens with in the product's page, and the most bytes of them.
+const PAGE: (u32, u32) = (6, 384 * 1024);
+
 /// `initialize` in ACP v2, advertising the extension as the daemon's clients do: without it the
-/// daemon sends a plain ACP client no `_ai.localix/*` notification, and the list's
-/// `_ai.localix/sessions/pending` is one the workloads wait for.
+/// daemon sends a plain ACP client no `_ai.localix/*` notification.
 pub(crate) fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
     let params = json!({
         "protocolVersion": 2,
@@ -18,27 +21,6 @@ pub(crate) fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
         },
     });
     daemon.request("initialize", &params).map(drop)
-}
-
-/// Waits until the daemon has read its harness's whole list (`_ai.localix/sessions/pending`
-/// with nothing pending, or a first page that names nothing pending).
-pub(crate) fn listed(daemon: &mut Daemon) -> Result<(), Failure> {
-    let first = daemon.request("session/list", &json!({}))?;
-    if pending(&first["_meta"]["ai.localix/list"]) {
-        daemon
-            .wait(|message| {
-                message["method"] == "_ai.localix/sessions/pending" && !pending(&message["params"])
-            })
-            .map_err(|f| f.during("_ai.localix/sessions/pending, nothing pending"))?;
-    }
-    Ok(())
-}
-
-/// Whether a list's state names a harness still being read.
-fn pending(state: &Value) -> bool {
-    state["pending"]
-        .as_array()
-        .is_some_and(|names| !names.is_empty())
 }
 
 /// Every session of the list, page by page, newest first: their ids.
@@ -76,6 +58,57 @@ pub(crate) fn open_tail(daemon: &mut Daemon, session: &str, cwd: &Path) -> Resul
     answered_and(daemon, id, "session/resume", |message| {
         update_of(message, session) == Some("replay_complete")
     })
+}
+
+/// Opens a session as the product's page does, its newest turns in the answer or, with `after`,
+/// what came since that cursor: the page (`ai.localix/page`).
+pub(crate) fn open_page(
+    daemon: &mut Daemon,
+    session: &str,
+    cwd: &Path,
+    after: Option<&str>,
+) -> Result<Value, Failure> {
+    let (turns, bytes) = PAGE;
+    let mut from = json!({ "type": "_ai.localix/page", "turns": turns, "bytes": bytes });
+    if let Some(cursor) = after {
+        from["after"] = cursor.into();
+    }
+    let params = json!({
+        "sessionId": session,
+        "cwd": cwd.display().to_string(),
+        "mcpServers": [],
+        "replayFrom": from,
+    });
+    let answer = daemon.request("session/resume", &params)?;
+    let page = &answer["_meta"]["ai.localix/page"];
+    if page["cursor"].is_string() {
+        Ok(page.clone())
+    } else {
+        Err(Failure::new(format!("a resume with no page: {answer}")))
+    }
+}
+
+/// The page of a session's history before `mark`, as a person who scrolls up reads it: the mark
+/// the next one starts from, none at the history's start.
+pub(crate) fn older(
+    daemon: &mut Daemon,
+    session: &str,
+    mark: &str,
+) -> Result<Option<String>, Failure> {
+    let (turns, bytes) = PAGE;
+    let params = json!({ "sessionId": session, "before": mark, "turns": turns, "bytes": bytes });
+    let page = daemon.request("_ai.localix/session/history", &params)?;
+    if page["expired"] == true {
+        return Err(Failure::new("the history's mark expired"));
+    }
+    Ok(page["older"].as_str().map(str::to_owned))
+}
+
+/// Stops watching a session.
+pub(crate) fn close(daemon: &mut Daemon, session: &str) -> Result<(), Failure> {
+    daemon
+        .request("session/close", &json!({ "sessionId": session }))
+        .map(drop)
 }
 
 /// A new session in `cwd`: its id.
@@ -123,7 +156,7 @@ fn answered_and(
 }
 
 /// The kind of a `session/update` of `session`, when `message` is one.
-fn update_of<'a>(message: &'a Value, session: &str) -> Option<&'a str> {
+pub(crate) fn update_of<'a>(message: &'a Value, session: &str) -> Option<&'a str> {
     let params = &message["params"];
     (message["method"] == "session/update" && params["sessionId"] == session)
         .then(|| params["update"]["sessionUpdate"].as_str())
@@ -143,12 +176,5 @@ mod tests {
         assert_eq!(update_of(&message, "s-1"), Some("replay_complete"));
         assert_eq!(update_of(&message, "s-2"), None);
         assert_eq!(update_of(&json!({ "id": 1 }), "s-1"), None);
-    }
-
-    #[test]
-    fn a_list_is_pending_while_it_names_a_harness() {
-        assert!(pending(&json!({ "pending": ["fake"] })));
-        assert!(!pending(&json!({ "pending": [] })));
-        assert!(!pending(&json!({ "cursor": "c" })));
     }
 }

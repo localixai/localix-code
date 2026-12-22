@@ -7,6 +7,7 @@ use agent_client_protocol_schema::v2;
 use localixd_conformance::{Direction, acp_mismatches, acp_v1_mismatches};
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
+use localixd_contracts::json::Json;
 use serde_json::{Value, json};
 
 pub(super) const fn req(n: u64) -> ReqId {
@@ -60,11 +61,16 @@ fn clean(found: &[String], frame: &dyn std::fmt::Debug) {
     assert!(found.is_empty(), "{found:#?}\nin {frame:#?}");
 }
 
+/// An answer to a client as it is read.
+fn read(result: &Result<Json, Error>) -> Result<Value, Error> {
+    result.clone().map(|json| json.value())
+}
+
 /// A frame for a v1 client: v1's schema, the daemon as its agent.
 pub(super) fn v1_to_client(frame: &ToClient, answering: Option<&str>) {
     let message = match frame {
-        ToClient::Answer { req, result } => response(req.get(), result),
-        ToClient::Notify { method, params } => message(None, method, params),
+        ToClient::Answer { req, result } => response(req.get(), &read(result)),
+        ToClient::Notify { method, params } => message(None, method, &params.value()),
         ToClient::Ask {
             ask,
             method,
@@ -147,9 +153,9 @@ pub(super) fn v2_from_client(frame: &Inbound, answering: Option<&str>) {
 }
 
 /// The result of the one answer in `frames`.
-pub(super) fn answer_of(frames: &[ToClient]) -> Option<&Result<Value, Error>> {
+pub(super) fn answer_of(frames: &[ToClient]) -> Option<Result<Value, Error>> {
     frames.iter().find_map(|frame| match frame {
-        ToClient::Answer { result, .. } => Some(result),
+        ToClient::Answer { result, .. } => Some(read(result)),
         ToClient::Notify { .. } | ToClient::Ask { .. } | ToClient::Withdraw(_) => None,
     })
 }
@@ -162,7 +168,7 @@ pub(super) fn updates_to_client(frames: &[ToClient]) -> Vec<Value> {
             ToClient::Notify {
                 method: "session/update",
                 params,
-            } => Some(params["update"].clone()),
+            } => Some(params.value()["update"].take()),
             ToClient::Notify { .. }
             | ToClient::Answer { .. }
             | ToClient::Ask { .. }
@@ -188,7 +194,7 @@ pub(super) fn updates_to_core(frames: &[Inbound]) -> Vec<Value> {
 }
 
 /// The code of an error answer.
-pub(super) fn code(result: Option<&Result<Value, Error>>) -> Option<i32> {
+pub(super) fn code(result: Option<Result<Value, Error>>) -> Option<i32> {
     match result? {
         Ok(_) => None,
         Err(error) => Some(error.code.into()),
@@ -218,10 +224,7 @@ pub(super) fn client(caps: Value) -> crate::ClientV1 {
     params["clientCapabilities"] = caps;
     let step = client.from_client(request(0, "initialize", params));
     assert_eq!(step.on.len(), 1, "{step:?}");
-    let step = client.to_client(ToClient::Answer {
-        req: req(0),
-        result: Ok(core_initialized()),
-    });
+    let step = client.to_client(ToClient::answer(req(0), Ok(core_initialized())));
     assert_eq!(step.on.len(), 1, "{step:?}");
     client
 }
@@ -285,13 +288,7 @@ fn the_v1_check_refuses_what_v1_rejects() {
         "s1",
         json!({ "sessionUpdate": "tool_call", "toolCallId": "t" }),
     );
-    v1_to_client(
-        &ToClient::Notify {
-            method: "session/update",
-            params: update,
-        },
-        None,
-    );
+    v1_to_client(&ToClient::notify("session/update", &update), None);
 }
 
 /// The checks are not vacuous: a v2 chunk without its `messageId` fails v2's schema.

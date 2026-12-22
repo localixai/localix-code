@@ -1,14 +1,15 @@
 //! One ACP message as it crosses between the `acp` adapter and the core: the JSON-RPC envelope
-//! taken off (ids, the version rule, cancellation are the SDK's), what is left named by our own
+//! taken off (the wire's ids and their cancelling are the adapter's), what is left named by our own
 //! numbers. A frame is what the wire carried, so its method is the wire's text; the core turns it
 //! into a closed call at its edge (`localixd_core::route`) and never branches on the text.
 //!
 //! Two numbers stand for requests, each never reused within a connection: [`ReqId`] for a request
-//! the peer sent (the adapter keeps its responder), [`AskId`] for one the core sent (the core
+//! the peer sent (the adapter keeps its id on the wire), [`AskId`] for one the core sent (the core
 //! keeps what it waits for). Frames toward a client ([`ToClient`]) and toward a harness
 //! ([`ToHarness`]) are separate types: a harness is never sent a client's frame (P3).
 
 use crate::acp::{Error, InitializeRequest};
+use crate::json::Json;
 
 /// A request a peer sent on one connection, numbered by the adapter in the order it came.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -69,7 +70,7 @@ pub enum Inbound {
     Answer {
         /// The core's number for the request.
         ask: AskId,
-        /// Its result, or the error the peer (or the SDK, for a connection gone) gave.
+        /// Its result, or the error the peer gave (the adapter, for a connection gone).
         result: Result<serde_json::Value, Error>,
     },
     /// The connection is closed: nothing more comes in, nothing more can go out.
@@ -79,19 +80,20 @@ pub enum Inbound {
 /// A frame the core sends a client.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ToClient {
-    /// The answer to the client's request `req`.
+    /// The answer to the client's request `req`, written already.
     Answer {
         /// The request answered.
         req: ReqId,
         /// The result, or the error.
-        result: Result<serde_json::Value, Error>,
+        result: Result<Json, Error>,
     },
-    /// A notification (`session/update`, `_ai.localix/*`).
+    /// A notification (`session/update`, `_ai.localix/*`), written already: what several clients
+    /// are told is one text they share.
     Notify {
         /// The method.
         method: &'static str,
         /// Its params.
-        params: serde_json::Value,
+        params: Json,
     },
     /// A request the client is to answer (a permission, a form, an access question).
     Ask {
@@ -105,6 +107,26 @@ pub enum ToClient {
     /// A request sent before that is no longer wanted (`$/cancel_request`): another client
     /// answered it first.
     Withdraw(AskId),
+}
+
+impl ToClient {
+    /// The answer to `req`, its result written.
+    #[must_use]
+    pub fn answer(req: ReqId, result: Result<serde_json::Value, Error>) -> Self {
+        Self::Answer {
+            req,
+            result: result.map(Json::from),
+        }
+    }
+
+    /// The notification `method`, its params written.
+    #[must_use]
+    pub fn notify(method: &'static str, params: &serde_json::Value) -> Self {
+        Self::Notify {
+            method,
+            params: params.into(),
+        }
+    }
 }
 
 /// A frame the core sends a harness.

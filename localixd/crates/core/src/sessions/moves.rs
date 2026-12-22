@@ -268,7 +268,10 @@ impl Sessions {
 /// Ends a harness's session the daemon no longer serves; nobody waits for the answer.
 pub(super) fn close_in(world: &mut World, harness: &HarnessId, theirs: &str) {
     let params = json!({ "sessionId": theirs });
-    let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed { from: None }));
+    let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed {
+        from: None,
+        id: None,
+    }));
     // A harness that cannot be asked has nothing open to end.
     let _ended = world.ask_harness(harness, "session/close", params, waiting);
 }

@@ -256,5 +256,5 @@ fn answer_back(
     req: ReqId,
     result: Result<Value, localixd_contracts::acp::Error>,
 ) -> Step<Inbound, ToClient> {
-    Step::back(ToClient::Answer { req, result })
+    Step::back(ToClient::answer(req, result))
 }

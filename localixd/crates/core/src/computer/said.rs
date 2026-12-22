@@ -70,9 +70,7 @@ impl Computer {
             })
             .collect();
         for (conn, grant) in hearers {
-            if let Ok(params) = world.serialized(&self.status(&grant)) {
-                world.notify(conn, ComputerChangedNote::NAME, params);
-            }
+            world.tell([conn], ComputerChangedNote::NAME, &self.status(&grant));
         }
     }
 

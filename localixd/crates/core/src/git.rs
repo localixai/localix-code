@@ -8,7 +8,7 @@ mod parse;
 
 use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::git::GitCommitResult;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::access::touches::{Touched, Touches};
 use crate::files::{given, said};
@@ -112,20 +112,20 @@ impl Machine for Git {
             }
             (Waiting::Ran(from), Reply::Git(GitAnswer::Ended(ended))) => {
                 let answer = match ended {
-                    Ok(GitDone::Status(result)) => world.serialized(&result),
-                    Ok(GitDone::Diff(result)) => world.serialized(&result),
-                    Ok(GitDone::Branches(result)) => world.serialized(&result),
-                    Ok(GitDone::Log(result)) => world.serialized(&result),
-                    Ok(GitDone::Patch(result)) => world.serialized(&result),
-                    Ok(GitDone::Show(result)) => world.serialized(&result),
-                    Ok(GitDone::Repositories(result)) => world.serialized(&result),
-                    Ok(GitDone::Changed) => Ok(Value::Object(serde_json::Map::new())),
+                    Ok(GitDone::Status(result)) => world.written(&result),
+                    Ok(GitDone::Diff(result)) => world.written(&result),
+                    Ok(GitDone::Branches(result)) => world.written(&result),
+                    Ok(GitDone::Log(result)) => world.written(&result),
+                    Ok(GitDone::Patch(result)) => world.written(&result),
+                    Ok(GitDone::Show(result)) => world.written(&result),
+                    Ok(GitDone::Repositories(result)) => world.written(&result),
+                    Ok(GitDone::Changed) => Ok(json!({}).into()),
                     Ok(GitDone::Committed(commit)) => {
-                        world.serialized(&GitCommitResult { commit, meta: None })
+                        world.written(&GitCommitResult { commit, meta: None })
                     }
                     Err(failure) => Err(said::git_failure(&failure)),
                 };
-                world.answer(from.conn, from.req, answer);
+                world.answer_written(from.conn, from.req, answer);
             }
             (Waiting::Root { from, .. } | Waiting::Ran(from), Reply::Rpc(Err(error))) => {
                 world.answer(from.conn, from.req, Err(error));

@@ -170,7 +170,8 @@ impl Rig {
         for effect in effects {
             match effect {
                 Effect::Client(conn, ToClient::Answer { req, result }) => {
-                    let result = result.map_err(|error| i32::from(error.code));
+                    let result =
+                        (result.map(|json| json.value())).map_err(|error| i32::from(error.code));
                     self.got
                         .entry(conn)
                         .or_default()
@@ -180,7 +181,7 @@ impl Rig {
                     self.got
                         .entry(conn)
                         .or_default()
-                        .push(Got::Note(method, params));
+                        .push(Got::Note(method, params.value()));
                 }
                 Effect::Spawn(spawn) => self.harness = Some(spawn.conn),
                 Effect::Harness(conn, ToHarness::Initialize { ask, .. }) => {

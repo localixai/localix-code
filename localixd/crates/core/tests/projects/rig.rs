@@ -136,11 +136,11 @@ impl Rig {
         for effect in effects {
             match effect {
                 Effect::Client(conn, ToClient::Answer { req, result }) => {
-                    let got = Got::Answer(req, result);
+                    let got = Got::Answer(req, result.map(|json| json.value()));
                     self.got.entry(conn).or_default().push(got);
                 }
                 Effect::Client(conn, ToClient::Notify { method, params }) => {
-                    let got = Got::Note(method, params);
+                    let got = Got::Note(method, params.value());
                     self.got.entry(conn).or_default().push(got);
                 }
                 Effect::Store(ask, StoreCall::SetProjects(projects)) => {

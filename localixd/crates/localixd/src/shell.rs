@@ -2,8 +2,10 @@
 //! bounded mailbox (async-bounded-channel: an adapter that outpaces the core waits, S6), arms one
 //! timer, for the moment [`Core::next_due`] names and no other, and hands every effect to the
 //! [`Executor`], which reaches the adapters. Nothing else touches the core, so nothing locks.
-//! While it waits for mail it also does the executor's waiting work ([`Executor::waiting`]): an
-//! adapter's answers on a lane of its own, and calls that waited for room in an adapter's channel.
+//! While it waits for mail it also does the executor's waiting work ([`Executor::waiting`]): what
+//! an adapter says on a lane of its own (the store's answers, the harnesses' messages, the
+//! terminals' output), and what waited for room in an adapter's channel or a connection's outbox.
+//! The two are taken in turn, so neither holds the other back for more than a message or two.
 //! A connection a listener accepted is mail too: the executor registers it and the core hears
 //! it opened before any of its frames, which come later through the same mailbox. A frame comes
 //! as the wire carried it ([`Mail::Frame`]): the executor speaks the connection's ACP version
@@ -58,17 +60,18 @@ pub trait Executor {
 
     /// Takes a frame a connection delivered: the inputs it makes are kept for [`Self::made`], and
     /// what its version answers at once is sent back to the connection.
-    fn arrived(&mut self, frame: Arrived) -> impl Future<Output = ()>;
+    fn arrived(&mut self, frame: Arrived);
 
     /// The next input made of frames (arrived, or answered by a translation while the core's
     /// frames went out), in order; none when nothing waits.
     fn made(&mut self) -> Option<Input>;
 
-    /// What the shell does while it waits for its next mail (LXD-048): it reads the answers an
-    /// adapter gives on a lane of its own (the store's), so that adapter never waits on the mailbox
-    /// the shell may be waiting to empty, and sends on what waited for room in an adapter's
-    /// channel (a terminal's typing), so the shell itself never waits on one. Resolves with an
-    /// answer; pending while none comes. Safe to drop at any await.
+    /// What the shell does while it waits for its next mail (LXD-048): it reads what an adapter
+    /// says on a lane of its own (the store's answers, so the store never waits on the mailbox the
+    /// shell may be waiting to empty; the harnesses' and the terminals' words, so a client never
+    /// waits on theirs), and sends on what waited for room in an adapter's channel (a terminal's
+    /// typing, a slow connection's frames), so the shell itself never waits on one. Resolves with
+    /// an input; pending while none comes. Safe to drop at any await.
     fn waiting(&mut self) -> impl Future<Output = Input>;
 
     /// Called once every effect of one input is carried out: what is said once for many of them
@@ -115,7 +118,7 @@ pub async fn run<X: Executor>(
                         Some(Mail::Input(input)) => input,
                         Some(Mail::Open(connection)) => executor.open(connection),
                         Some(Mail::Frame(frame)) => {
-                            executor.arrived(frame).await;
+                            executor.arrived(frame);
                             continue;
                         }
                         None => return core,

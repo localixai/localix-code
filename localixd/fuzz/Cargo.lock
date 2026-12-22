@@ -615,10 +615,46 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
+name = "futures"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
+name = "futures-channel"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+dependencies = [
+ "futures-core",
+ "futures-sink",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+
+[[package]]
+name = "futures-io"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
+
+[[package]]
+name = "futures-sink"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
 
 [[package]]
 name = "futures-task"
@@ -632,8 +668,12 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
+ "futures-channel",
  "futures-core",
+ "futures-io",
+ "futures-sink",
  "futures-task",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
@@ -979,7 +1019,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "localixd-account"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "localixd-e2e",
@@ -988,11 +1028,24 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "thiserror",
+ "zeroize",
+]
+
+[[package]]
+name = "localixd-acp"
+version = "0.14.0"
+dependencies = [
+ "futures",
+ "localixd-contracts",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
 name = "localixd-acp1"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "agent-client-protocol-schema",
  "localixd-contracts",
@@ -1001,8 +1054,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "localixd-channels"
+version = "0.14.0"
+dependencies = [
+ "miniz_oxide",
+ "thiserror",
+]
+
+[[package]]
 name = "localixd-config"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "localixd-harness",
@@ -1015,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-contracts"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "agent-client-protocol-schema",
  "serde",
@@ -1025,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-core"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "localixd-vt",
@@ -1035,7 +1096,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-e2e"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1052,7 +1113,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-files"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "thiserror",
@@ -1064,7 +1125,9 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "localixd-account",
+ "localixd-acp",
  "localixd-acp1",
+ "localixd-channels",
  "localixd-config",
  "localixd-contracts",
  "localixd-core",
@@ -1081,7 +1144,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-git"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "thiserror",
@@ -1089,7 +1152,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-harness"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "serde",
@@ -1099,7 +1162,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-link"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "serde",
@@ -1109,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-registry"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "localixd-contracts",
  "localixd-harness",
@@ -1120,7 +1183,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-trust"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "hkdf",
  "localixd-contracts",
@@ -1133,7 +1196,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-vt"
-version = "0.11.0"
+version = "0.14.0"
 dependencies = [
  "ghostty-vt-sys",
  "localixd-contracts",
@@ -1863,6 +1926,27 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "tokio"
+version = "1.54.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
+dependencies = [
+ "pin-project-lite",
+ "tokio-macros",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "toml"

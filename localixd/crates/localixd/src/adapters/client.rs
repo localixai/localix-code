@@ -19,6 +19,7 @@ use localixd_transport::Lines as LinePair;
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
+use super::toward::Toward;
 use super::{Mailbox, ToCore};
 use crate::log::Logger;
 use crate::shell::{Arrived, Mail};
@@ -46,22 +47,21 @@ pub(super) struct Serving {
 /// ends it has nothing left but turns, or has ended.
 pub(super) async fn serve(serving: Serving) {
     let Serving {
-        lines: (sink, stream),
+        lines,
         deliver,
-        outbox,
+        outbox: closer,
         inbox,
         ends_daemon,
         log,
     } = serving;
     let (mailbox, conn) = (deliver.mailbox.clone(), deliver.conn);
-    let closer = outbox.clone();
     let (quiet, quieted) = if ends_daemon {
         let (tx, rx) = oneshot::channel();
         (Some(tx), Some(rx))
     } else {
         (None, None)
     };
-    let served = localixd_acp::serve_client((sink, stream), deliver, outbox, inbox, quiet);
+    let served = localixd_acp::serve_client(lines, deliver, inbox, quiet);
     tokio::pin!(served);
     let mut shut_down = false;
     let outcome = tokio::select! {
@@ -111,10 +111,10 @@ async fn shut_down_daemon(mailbox: &Mailbox) {
 /// Closes every client concurrently once what was sent to it is out, and waits for each to be
 /// written, at most [`FLUSH_WITHIN`], so one stalled client cannot starve healthy ones (D3, S6).
 pub(super) async fn flush<'a>(
-    clients: impl Iterator<Item = &'a Outbox<ToClient>>,
+    clients: impl Iterator<Item = &'a mut Toward<ToClient>>,
     connections: &mut JoinSet<()>,
 ) {
-    let closing = futures::future::join_all(clients.map(Outbox::close));
+    let closing = futures::future::join_all(clients.map(Toward::close));
     let written = tokio::time::timeout(FLUSH_WITHIN, async {
         futures::future::join(closing, async {
             while connections.join_next().await.is_some() {}

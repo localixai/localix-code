@@ -1,5 +1,5 @@
 {
-  "about": "The gate of `compare` (AGENTS.md V8): for each metric, lower is better, and the daemon's median over the runs may be at most `most`, in the metric's `unit`. The ceilings are fixed limits on the same workloads (50 sessions of 21 MB held, 10,000 listed, 200 prompts, 60 s at rest): a change that crosses one fails.",
+  "about": "The gate of `compare` (AGENTS.md V8): for each metric, lower is better, and the daemon's median over the runs may be at most `most`, in the metric's `unit`. The ceilings are fixed limits on the same workloads (`full_plan`: 50 sessions of 21 MB held, 10,000 listed, 200 prompts, 20,000 updates streamed, 20 s at rest): a change that crosses one fails. Those of (8) to (11) are the highest figures of 2026-12-22 on a quiet machine and about half as much again, or the time the design allows where that is more; a machine busy with other work may cross them.",
   "rules": [
     { "item": "(1)", "metric": "idle_rss_mb", "most": 81.313, "unit": "MiB", "why": "resident memory at rest after the start" },
     { "item": "(1)", "metric": "held_rss_mb", "most": 906.391, "unit": "MiB", "why": "resident memory with 50 sessions of 21 MB held" },
@@ -8,11 +8,24 @@
     { "item": "(3)", "metric": "prompt_p50_ms", "most": 1.651, "unit": "ms", "why": "a prompt's round trip, p50" },
     { "item": "(3)", "metric": "prompt_p99_ms", "most": 2.496, "unit": "ms", "why": "a prompt's round trip, p99" },
     { "item": "(4)", "metric": "tail_open_p50_ms", "most": 158.804, "unit": "ms", "why": "a 21 MB session opened from its tail, p50" },
+    { "item": "(4)", "metric": "page_open_p50_ms", "most": 143, "unit": "ms", "why": "the same session opened again, as a person who comes back to it does, p50" },
+    { "item": "(4)", "metric": "history_page_p50_ms", "most": 1, "unit": "ms", "why": "an older page of its history, from memory, p50" },
+    { "item": "(5)", "metric": "list_first_page_ms", "most": 90, "unit": "ms", "why": "from the start to the first page of the 10,000 sessions kept" },
     { "item": "(5)", "metric": "list_all_p50_ms", "most": 49.683, "unit": "ms", "why": "`session/list` of all 10,000 sessions" },
-    { "item": "(5)", "metric": "list_first_read_ms", "most": 1462.92, "unit": "ms", "why": "reading the harness's 10,000 sessions the first time (each list page's new ids kept in one transaction)" },
-    { "item": "(7)", "metric": "idle_cpu_ms", "most": 60, "unit": "ms", "why": "about zero: no timers (E5); 60 ms in 60 s is 0.1% of one core, `ps` counts in 10 ms" },
-    { "item": "(7)", "metric": "held_cpu_ms", "most": 60, "unit": "ms", "why": "the same with the sessions held" },
+    { "item": "(7)", "metric": "idle_cpu_ms", "most": 20, "unit": "ms", "why": "about zero: no timers (E5); 20 ms in 20 s is 0.1% of one core, `ps` counts in 10 ms" },
+    { "item": "(7)", "metric": "held_cpu_ms", "most": 20, "unit": "ms", "why": "the same with the sessions held" },
     { "item": "(7)", "metric": "idle_messages", "most": 0, "unit": "messages", "why": "a daemon at rest says nothing" },
-    { "item": "(7)", "metric": "held_messages", "most": 0, "unit": "messages", "why": "nor with sessions held" }
+    { "item": "(7)", "metric": "held_messages", "most": 0, "unit": "messages", "why": "nor with sessions held" },
+    { "item": "(8)", "metric": "new_first_ms", "most": 10, "unit": "ms", "why": "the first new chat, its harness's process started for it" },
+    { "item": "(8)", "metric": "new_p50_ms", "most": 1, "unit": "ms", "why": "a new chat after it, p50: what the daemon adds to its harness's own work" },
+    { "item": "(9)", "metric": "text_cpu_us", "most": 20, "unit": "µs", "why": "what a streamed chunk of text costs the daemon" },
+    { "item": "(9)", "metric": "tool_cpu_us", "most": 31, "unit": "µs", "why": "a streamed tool call of 1000 B: read once, written once" },
+    { "item": "(9)", "metric": "tool_cpu_many_us", "most": 60, "unit": "µs", "why": "the same with 4 clients watching: they share the one text" },
+    { "item": "(9)", "metric": "turn_end_ms", "most": 1, "unit": "ms", "why": "a turn's end waits for nothing, however long the turn was" },
+    { "item": "(9)", "metric": "return_ms", "most": 55, "unit": "ms", "why": "a client back at its cursor, a turn of 5,000 tool calls behind" },
+    { "item": "(10)", "metric": "word_alone_p50_ms", "most": 1, "unit": "ms", "why": "a word said alone goes at once" },
+    { "item": "(10)", "metric": "word_p50_ms", "most": 12, "unit": "ms", "why": "words said 5 ms apart wait for one update's moment (12 ms) at most" },
+    { "item": "(10)", "metric": "word_p99_ms", "most": 20, "unit": "ms", "why": "and no longer than that, with the machine's own delay" },
+    { "item": "(11)", "metric": "beside_p99_ms", "most": 3, "unit": "ms", "why": "another client's request waits behind a message or two of a long turn, never behind the turn" }
   ]
 }

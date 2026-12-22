@@ -42,11 +42,16 @@ impl Tcp {
     }
 
     /// The next connection and its peer's address, its request not read yet
-    /// (`served::read_request`).
+    /// (`served::read_request`). What is written to it goes at once: a message is written whole,
+    /// so there is no more of it to wait for, and one held back until the peer acknowledged the
+    /// one before would come up to a delayed acknowledgement late.
     ///
     /// # Errors
     /// What the system said of the accept.
     pub async fn accept(&self) -> io::Result<(TcpStream, SocketAddr)> {
-        self.listener.accept().await
+        let (stream, peer) = self.listener.accept().await?;
+        // A peer gone since is found out by reading its request.
+        let _gone = stream.set_nodelay(true);
+        Ok((stream, peer))
     }
 }

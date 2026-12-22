@@ -115,6 +115,8 @@ pub enum Reason {
     OverBound,
     /// The frame was not of the shape its version gives that message.
     Malformed,
+    /// History a v1 `session/load` replays, of a v2 resume that asked for none.
+    Unasked,
 }
 
 impl fmt::Display for Reason {
@@ -132,6 +134,7 @@ impl fmt::Display for Reason {
             Self::IdempotencyKey => "an idempotency key v1 does not have",
             Self::OverBound => "a bound was reached",
             Self::Malformed => "not of its version's shape",
+            Self::Unasked => "history nobody asked for",
         })
     }
 }

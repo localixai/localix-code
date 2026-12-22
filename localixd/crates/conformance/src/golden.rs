@@ -3,7 +3,8 @@
 //! for an intended change of the contract: `LOCALIXD_CONFORMANCE_RECORD=1` writes the run's trace
 //! instead of comparing it, in the change that says why. A run that differs is fixed in the
 //! daemon or the fake agent, never by recording. One thing is not the contract and is not
-//! compared: into how many frames a terminal's output was cut (`frames.rs`).
+//! compared: into how many pieces the machine's speed cut a stretch of output, a terminal's into
+//! frames (`frames.rs`) or a message's text into chunks (`texts.rs`).
 
 use crate::{Failure, Outcome};
 use std::path::{Path, PathBuf};

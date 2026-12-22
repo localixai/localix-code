@@ -17,8 +17,8 @@ use super::book::Book;
 use super::change::invalid;
 use super::receipt::{Answered, Checked, body_of};
 use super::{Work, may, reads};
+use crate::World;
 use crate::access::refusal;
-use crate::{ConnId, World};
 
 impl Work {
     /// A limit checked: the write to make, or the answer given here.
@@ -127,17 +127,10 @@ fn tell_project(
     cursor: &Cursor,
 ) {
     let root = project.root.as_str().to_owned();
-    let hearers: Vec<ConnId> = (world.peers().iter())
-        .filter(|(_, peer)| peer.speaks_extension() && reads(peer.grant(), &root))
-        .map(|(conn, _)| conn)
-        .collect();
+    let hearers = world.peers().matching(|peer| reads(peer.grant(), &root));
     let told = WorkProjectChanged {
         project,
         cursor: cursor.clone(),
     };
-    if let Ok(params) = world.serialized(&told) {
-        for conn in hearers {
-            world.notify(conn, WorkProjectChangedNote::NAME, params.clone());
-        }
-    }
+    world.tell(hearers, WorkProjectChangedNote::NAME, &told);
 }

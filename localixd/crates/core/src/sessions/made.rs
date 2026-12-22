@@ -92,13 +92,16 @@ impl Sessions {
             return;
         };
         self.learned.insert(harness.clone(), options.clone());
-        let options_at = self.learned_at(world, harness);
+        let built = self.learned_at(world, harness);
+        self.spare_offers(world, harness);
         let Ok(options) = serde_json::from_value(Value::Array(options.clone())) else {
             return;
         };
         let change = HarnessFacts {
             options: Some(options),
-            options_at,
+            options_at: built.version,
+            options_build: built.build,
+            options_said_ms: Some(world.wall_millis()),
             ..HarnessFacts::default()
         };
         let call = StoreCall::SaveFacts {

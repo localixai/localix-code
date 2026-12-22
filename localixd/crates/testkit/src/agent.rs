@@ -14,6 +14,7 @@ mod error;
 pub mod fault;
 mod handlers;
 mod lane;
+mod load;
 pub mod login;
 mod mcp;
 mod options;

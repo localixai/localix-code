@@ -4,10 +4,14 @@
 //! was cut from, so a mark into a history replaced or dropped since is answered `expired`. Pages
 //! are read from memory, never from the harness.
 
+use localixd_contracts::json::Json;
 use localixd_contracts::stream::{Epoch, HistoryMark};
+use serde::Serialize;
+use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::book::{Bounds, History};
+use super::note::Note;
 use super::stream::Stream;
 
 /// `ai.localix/history` for a client given `history` from note `start` on: where older history
@@ -23,10 +27,19 @@ pub(crate) fn older_of(epoch: &Epoch, history: &History, start: usize, book: Opt
     }
 }
 
+/// A page of older history as it is answered (`SessionHistoryResult`), its updates the texts they
+/// are.
+#[derive(Serialize)]
+struct Older<'a> {
+    #[serde(flatten)]
+    history: Value,
+    updates: Vec<&'a RawValue>,
+}
+
 /// `_ai.localix/session/history`'s answer: the page of the book before `before`, oldest first,
 /// each update as the replay had it (no cursor); `expired` when the mark is not into the book
 /// the stream keeps now.
-pub(crate) fn page(stream: Option<&Stream>, before: &HistoryMark, bounds: Bounds) -> Value {
+pub(crate) fn page(stream: Option<&Stream>, before: &HistoryMark, bounds: Bounds) -> Json {
     let kept = stream.and_then(|stream| Some((stream, stream.book()?)));
     let valid = kept.filter(|(stream, kept)| {
         before.epoch() == stream.epoch()
@@ -34,20 +47,17 @@ pub(crate) fn page(stream: Option<&Stream>, before: &HistoryMark, bounds: Bounds
             && usize::try_from(before.index()).is_ok_and(|index| index <= kept.history.len())
     });
     let Some((stream, kept)) = valid else {
-        return json!({ "complete": false, "updates": [], "expired": true });
+        return json!({ "complete": false, "updates": [], "expired": true }).into();
     };
     let end = usize::try_from(before.index()).unwrap_or(0);
     let start = kept.history.start_before(end, bounds);
-    let updates: Vec<Value> = kept
-        .history
-        .notes(start, end)
-        .filter_map(|json| serde_json::from_str::<Value>(json).ok())
-        .map(|mut note| note["update"].take())
-        .collect();
-    let older = older_of(stream.epoch(), &kept.history, start, Some(kept.number));
-    let mut answer = older.as_object().cloned().unwrap_or_default();
-    answer.insert("updates".to_owned(), Value::Array(updates));
-    Value::Object(answer)
+    let older = Older {
+        history: older_of(stream.epoch(), &kept.history, start, Some(kept.number)),
+        updates: (kept.history.notes(start, end))
+            .filter_map(Note::update)
+            .collect(),
+    };
+    Json::of(&older).unwrap_or_else(|_never| Value::Null.into())
 }
 
 impl super::Sessions {
@@ -63,7 +73,7 @@ impl super::Sessions {
             &request.before,
             Bounds::of(request.bounds),
         );
-        world.answer(from.conn, from.req, Ok(page));
+        world.answer_written(from.conn, from.req, Ok(page));
     }
 }
 
@@ -103,11 +113,11 @@ mod tests {
         assert_eq!(start, 4);
         let meta = older_of(stream.epoch(), &book.history, start, Some(book.number));
         let mark: HistoryMark = serde_json::from_value(meta["older"].clone()).unwrap();
-        let first = page(Some(&stream), &mark, one_turn());
+        let first = page(Some(&stream), &mark, one_turn()).value();
         assert_eq!(first["updates"].as_array().unwrap().len(), 2);
         assert_eq!(first["complete"], true);
         let next: HistoryMark = serde_json::from_value(first["older"].clone()).unwrap();
-        let last = page(Some(&stream), &next, one_turn());
+        let last = page(Some(&stream), &next, one_turn()).value();
         assert_eq!(
             last,
             json!({ "updates": last["updates"].clone(), "complete": true })
@@ -118,7 +128,7 @@ mod tests {
     #[test]
     fn a_mark_into_another_book_or_epoch_or_past_the_end_is_expired() {
         let stream = turns(1);
-        let expired = json!({ "complete": false, "updates": [], "expired": true });
+        let expired = Json::from(json!({ "complete": false, "updates": [], "expired": true }));
         let other_book = HistoryMark::new(stream.epoch().clone(), 2, 0).unwrap();
         assert_eq!(page(Some(&stream), &other_book, one_turn()), expired);
         let other_epoch = HistoryMark::new(epoch_of(5, 5), 1, 0).unwrap();

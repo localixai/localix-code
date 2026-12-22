@@ -53,7 +53,7 @@ fn answered(said: u32) -> (Value, Value) {
         .on(Now::from_millis(2), Input::from_client(conn, initialize))
         .find_map(|effect| {
             if let Effect::Client(_, ToClient::Answer { result, .. }) = effect {
-                Some(result.unwrap())
+                Some(result.unwrap().value())
             } else {
                 None
             }

@@ -1,5 +1,5 @@
 //! Lines in, lines out, over any pair of byte streams (stdio, a harness's pipes): one JSON
-//! message a line, each bounded, as the ACP SDK's `Lines` takes them.
+//! message a line, each bounded.
 
 use std::io;
 use std::pin::Pin;

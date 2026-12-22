@@ -231,7 +231,7 @@ impl Daemon {
                 && *to == conn
                 && *named == method
             {
-                found.push(params.clone());
+                found.push(params.value());
                 return false;
             }
             true
@@ -266,7 +266,7 @@ impl Daemon {
                 && *to == conn
                 && *of == req
             {
-                found.push(result.clone());
+                found.push(result.clone().map(|json| json.value()));
                 return false;
             }
             true

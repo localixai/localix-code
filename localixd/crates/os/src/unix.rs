@@ -9,6 +9,7 @@ mod machine;
 mod moves;
 mod places;
 mod shell;
+pub mod sockets;
 mod tools;
 mod trash;
 

@@ -21,9 +21,10 @@ impl Rig {
                     self.refusals.insert(req, data);
                     self.said.insert(req, error.message.clone());
                 }
+                let result = result.map(|json| json.value());
                 Got::Answer(req, result.map_err(|error| i32::from(error.code)))
             }
-            ToClient::Notify { method, params } => Got::Note(method, params),
+            ToClient::Notify { method, params } => Got::Note(method, params.value()),
             ToClient::Ask {
                 ask,
                 method,
@@ -104,6 +105,12 @@ impl Rig {
                 if change.options_at.is_some() {
                     facts.options_at = change.options_at;
                 }
+                if change.options_build.is_some() {
+                    facts.options_build = change.options_build;
+                }
+                if change.options_said_ms.is_some() {
+                    facts.options_said_ms = change.options_said_ms;
+                }
                 if change.unlearned.is_some() {
                     facts.unlearned = change.unlearned;
                 }
@@ -138,6 +145,8 @@ impl Rig {
         let mut again = Self::booted(self.harnesses, self.facts);
         again.records = self.records;
         again.store_ids = self.store_ids;
+        again.harness_caps = self.harness_caps;
+        again.harness_meta = self.harness_meta;
         again
     }
 
@@ -164,6 +173,25 @@ impl Rig {
                 params,
             },
         ));
+    }
+
+    /// The machine answers every print it held, in order, and holds no more.
+    pub(crate) fn release_prints(&mut self) {
+        for (ask, call) in self.prints_held.take().unwrap_or_default() {
+            if let Some(answer) = self.read(call) {
+                self.feed(Input::Read(ask, answer));
+            }
+        }
+    }
+
+    /// Every answer among what a client was sent.
+    pub(crate) fn answers(got: &[Got]) -> Vec<&Result<Value, i32>> {
+        (got.iter())
+            .filter_map(|got| match got {
+                Got::Answer(_, result) => Some(result),
+                Got::Note(..) | Got::Ask(..) | Got::Withdraw(_) => None,
+            })
+            .collect()
     }
 
     /// The store answers every call it held, in order, and holds no more.

@@ -12,6 +12,7 @@ use crate::step::{Loss, Reason, Step};
 use crate::updates_down;
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient};
+use localixd_contracts::json::Json;
 use serde_json::{Value, json};
 
 impl ClientV1 {
@@ -19,11 +20,12 @@ impl ClientV1 {
     pub(crate) fn answer(
         &mut self,
         req: ReqId,
-        result: Result<Value, Error>,
+        result: Result<Json, Error>,
     ) -> Step<ToClient, Inbound> {
         let asked = self.requests.remove(&req).unwrap_or(Asked::Pass);
-        let Ok(result) = result else {
-            return Step::on(ToClient::Answer { req, result });
+        let result = match result {
+            Ok(result) if !matches!(asked, Asked::Pass) => result.value(),
+            result => return Step::on(ToClient::Answer { req, result }),
         };
         let mut lost = Vec::new();
         let mut on = Vec::new();
@@ -32,18 +34,12 @@ impl ClientV1 {
             Asked::Initialize => {
                 let (answer, mut gone) = init::answer_down(&result);
                 lost.append(&mut gone);
-                on.push(ToClient::Answer {
-                    req,
-                    result: Ok(answer),
-                });
+                on.push(ToClient::answer(req, Ok(answer)));
             }
             Asked::Setup(id) => {
                 let said = session::answer_down(&result, self.caps.booleans, &mut lost);
                 let id = id.or_else(|| json::text(&result, "sessionId").map(str::to_owned));
-                on.push(ToClient::Answer {
-                    req,
-                    result: Ok(said.answer),
-                });
+                on.push(ToClient::answer(req, Ok(said.answer)));
                 if let Some(id) = id {
                     self.session(&id, &mut lost).options = said.options;
                     // A setup answer replaces the client's commands (v2 "Slash commands"); v1
@@ -70,10 +66,7 @@ impl ClientV1 {
                 let said = config::options_down(&options, self.caps.booleans, &mut lost);
                 self.session(&id, &mut lost).options = options;
                 if set_mode {
-                    on.push(ToClient::Answer {
-                        req,
-                        result: Ok(json!({})),
-                    });
+                    on.push(ToClient::answer(req, Ok(json!({}))));
                     let update =
                         json!({ "sessionUpdate": "config_option_update", "configOptions": said });
                     on.push(update_frame(&id, update));
@@ -81,23 +74,14 @@ impl ClientV1 {
                     let mut answer = Object::new();
                     answer.insert("configOptions".into(), said.into());
                     json::carry(&result, &mut answer, "_meta");
-                    on.push(ToClient::Answer {
-                        req,
-                        result: Ok(Value::Object(answer)),
-                    });
+                    on.push(ToClient::answer(req, Ok(Value::Object(answer))));
                 }
             }
             Asked::End(id) => {
                 self.cancel_inserted(&id, &mut on);
-                on.push(ToClient::Answer {
-                    req,
-                    result: Ok(result),
-                });
+                on.push(ToClient::answer(req, Ok(result)));
             }
-            Asked::Pass => on.push(ToClient::Answer {
-                req,
-                result: Ok(result),
-            }),
+            Asked::Pass => on.push(ToClient::answer(req, Ok(result))),
         }
         Step {
             on,
@@ -109,24 +93,17 @@ impl ClientV1 {
     /// Drains any pending v1 prompts for `id` with `cancelled` and drops its translator state.
     fn cancel_inserted(&mut self, id: &str, on: &mut Vec<ToClient>) {
         let ended = self.inserted.take_where(|_, session| session == id);
-        let cancelled = Ok(json!({ "stopReason": "cancelled" }));
-        for (prompt_req, _) in ended {
-            on.push(ToClient::Answer {
-                req: prompt_req,
-                result: cancelled.clone(),
-            });
+        for (req, _) in ended {
+            let cancelled = json!({ "stopReason": "cancelled" });
+            on.push(ToClient::answer(req, Ok(cancelled)));
         }
         self.sessions.remove(&id.to_owned());
     }
 
     /// A notification of the core's for the client.
-    pub(crate) fn notify(
-        &mut self,
-        method: &'static str,
-        params: Value,
-    ) -> Step<ToClient, Inbound> {
+    pub(crate) fn notify(&mut self, method: &'static str, params: Json) -> Step<ToClient, Inbound> {
         match method {
-            "session/update" => self.update(&params),
+            "session/update" => self.update(&params.value()),
             "elicitation/complete" if !self.caps.elicitation => {
                 Step::lost("elicitation/complete", Reason::NoCapability)
             }
@@ -148,10 +125,7 @@ impl ClientV1 {
             let outcome = stop(&update, &mut lost);
             let ended = self.inserted.take_where(|_, session| *session == id);
             for (req, _) in ended {
-                on.push(ToClient::Answer {
-                    req,
-                    result: outcome.clone(),
-                });
+                on.push(ToClient::answer(req, outcome.clone()));
             }
         }
         let caps = self.caps;
@@ -182,10 +156,7 @@ impl ClientV1 {
         for said in updates_down::update_down(session, caps, update, &mut lost) {
             let mut map = json::object(params.clone());
             map.insert("update".into(), said);
-            on.push(ToClient::Notify {
-                method: "session/update",
-                params: Value::Object(map),
-            });
+            on.push(ToClient::notify("session/update", &Value::Object(map)));
         }
         Step {
             on,
@@ -242,10 +213,7 @@ fn update_frame(session: &str, update: Value) -> ToClient {
     let mut params = Object::new();
     params.insert("sessionId".into(), session.into());
     params.insert("update".into(), update);
-    ToClient::Notify {
-        method: "session/update",
-        params: Value::Object(params),
-    }
+    ToClient::notify("session/update", &Value::Object(params))
 }
 
 /// What an `idle` update answers v1's pending prompts with ("Foreground signal" table): its stop

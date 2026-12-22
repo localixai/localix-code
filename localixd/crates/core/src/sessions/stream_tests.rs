@@ -5,16 +5,15 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::stream::Cursor;
 use serde_json::{Value, json};
 
-use super::stream::Stream;
+use super::stream::{Sent, Stream};
 use super::streams::{Limits, STREAM_LIMITS, Streams, epoch_of};
 
 fn note(text: &str) -> Value {
     json!({ "sessionId": "s", "update": { "sessionUpdate": "agent_message_chunk", "messageId": "m", "content": { "type": "text", "text": text } } })
 }
 
-fn text_of(json: &str) -> String {
-    let note: Value = serde_json::from_str(json).unwrap();
-    note["update"]["content"]["text"]
+fn text_of(sent: &Sent) -> String {
+    sent.json.value()["update"]["content"]["text"]
         .as_str()
         .unwrap()
         .to_owned()
@@ -31,10 +30,10 @@ fn cursor(stream: &Stream, seq: u64) -> Cursor {
 #[test]
 fn numbers_each_update_from_1_and_stamps_its_cursor_and_when_it_was_seen() {
     let mut stream = stream(STREAM_LIMITS, true);
-    let first = stream.push(note("a"), 1000);
-    let second = stream.push(note("b"), 2000);
+    let first = stream.push(note("a"), 1000).unwrap();
+    let second = stream.push(note("b"), 2000).unwrap();
     assert_eq!([first.seq, second.seq], [1, 2]);
-    let stamped = &second.note["_meta"];
+    let stamped = &second.note.json().value()["_meta"];
     assert_eq!(stamped["ai.localix/cursor"], cursor(&stream, 2).to_string());
     assert_eq!(stamped["ai.localix/at"], 2000);
     assert_eq!(stream.last(), 2);
@@ -57,7 +56,7 @@ fn resumes_after_a_cursor_it_holds_says_restart_or_expired_when_it_cannot() {
     assert_eq!(stream.floor(), 3);
     assert!(!stream.whole());
     assert_eq!(stream.resume(&cursor(&stream, 2)), Ok(2));
-    let after: Vec<String> = stream.after(2).map(text_of).collect();
+    let after: Vec<String> = stream.after(2).map(|sent| text_of(&sent)).collect();
     assert_eq!(after, ["c", "d", "e"]);
     assert_eq!(stream.resume(&cursor(&stream, 1)), Err(Expired));
     assert_eq!(stream.resume(&cursor(&stream, 6)), Err(Restart));
@@ -130,13 +129,17 @@ fn a_replay_kept_is_the_start_of_the_whole_history_the_updates_after_it_follow()
     assert_eq!(replayed(&mut stream, &["h1", "a"]), Some(1));
     stream.push(note("b"), 0);
     assert!(stream.whole());
-    let all: Vec<String> = stream.whole_history().into_iter().map(text_of).collect();
+    let all: Vec<String> = stream
+        .whole_history()
+        .into_iter()
+        .map(|sent| text_of(&sent))
+        .collect();
     assert_eq!(all, ["h1", "a", "b"]);
-    let after: Vec<String> = stream.after(1).map(text_of).collect();
+    let after: Vec<String> = stream.after(1).map(|sent| text_of(&sent)).collect();
     assert_eq!(after, ["b"]);
     stream.forget_history();
     assert!(!stream.whole());
-    assert_eq!(stream.whole_history(), Vec::<&str>::new());
+    assert_eq!(stream.whole_history(), Vec::new());
 }
 
 #[test]
@@ -156,7 +159,7 @@ fn past_its_limits_the_updates_the_history_holds_go_first_then_the_history() {
     assert_eq!(stream.floor(), 2);
     stream.push(note("d"), 0);
     assert!(!stream.whole());
-    let after: Vec<String> = stream.after(0).map(text_of).collect();
+    let after: Vec<String> = stream.after(0).map(|sent| text_of(&sent)).collect();
     assert_eq!(after, ["b", "c", "d"]);
 }
 
@@ -188,7 +191,7 @@ fn a_turn_folded_into_the_book_keeps_what_was_said_without_cursors() {
     let book = stream.book().unwrap();
     assert_eq!(book.at, 2);
     assert_eq!(book.history.len(), 1);
-    let folded: Value = serde_json::from_str(book.history.note(0).unwrap()).unwrap();
+    let folded = book.history.told(0, 1).next().unwrap().json.value();
     assert_eq!(folded["_meta"], json!({ "ai.localix/at": 5 }));
     assert_eq!(folded["update"]["_meta"]["ai.localix/place"]["turn"], "1");
     assert!(stream.whole());

@@ -51,10 +51,9 @@ fn served() -> Served {
         Ok::<_, io::Error>(to_client)
     });
     let stream = futures::stream::poll_fn(move |context| from_client.poll_recv(context));
-    let connection = out.clone();
     let served = tokio::spawn(async move {
         let lines = (Box::pin(sink), stream);
-        let _ended = serve_client(lines, Shell(deliver), connection, inbox, Some(quiet)).await;
+        let _ended = serve_client(lines, Shell(deliver), inbox, Some(quiet)).await;
     });
     Served {
         to_daemon,
@@ -127,15 +126,9 @@ async fn drive_harness_enforces_credits_and_cut_on_stalled_transport() {
     let stream = futures::stream::poll_fn(move |ctx| from_harness.poll_recv(ctx));
     let (out, inbox) = outbox::<localixd_acp::ToHarness>();
     let (deliver, mut shell) = mpsc::channel(16);
-    let connection = out.clone();
     let task = tokio::spawn(async move {
-        let _ended = localixd_acp::drive_harness(
-            (Box::pin(sink), stream),
-            Shell(deliver),
-            connection,
-            inbox,
-        )
-        .await;
+        let lines = (Box::pin(sink), stream);
+        let _ended = localixd_acp::drive_harness(lines, Shell(deliver), inbox).await;
     });
 
     // Sending more than BACKLOG + OUTBOX notifications must eventually report Busy::Full
@@ -179,16 +172,9 @@ async fn quiet_client_with_full_outbox_exits_without_deadlock() {
     let stream = futures::stream::poll_fn(move |ctx| from_client.poll_recv(ctx));
     let (out, inbox) = outbox::<ToClient>();
     let (deliver, mut shell) = mpsc::channel(16);
-    let connection = out.clone();
     let task = tokio::spawn(async move {
-        let _ended = serve_client(
-            (Box::pin(sink), stream),
-            Shell(deliver),
-            connection,
-            inbox,
-            None,
-        )
-        .await;
+        let lines = (Box::pin(sink), stream);
+        let _ended = serve_client(lines, Shell(deliver), inbox, None).await;
     });
 
     // Negotiate ACP v1 so `session/prompt` is tracked as a turn (`owed.only_turns()`).
@@ -197,10 +183,10 @@ async fn quiet_client_with_full_outbox_exits_without_deadlock() {
     let Some(Inbound::Request { req: init_req, .. }) = shell.recv().await else {
         panic!("initialize did not reach shell");
     };
-    out.try_send(ToClient::Answer {
-        req: init_req,
-        result: Ok(serde_json::json!({ "protocolVersion": 1 })),
-    })
+    out.try_send(ToClient::answer(
+        init_req,
+        Ok(serde_json::json!({ "protocolVersion": 1 })),
+    ))
     .unwrap();
     assert!(written.recv().await.is_some());
 
@@ -211,10 +197,7 @@ async fn quiet_client_with_full_outbox_exits_without_deadlock() {
 
     // Saturate credits + outbox so `out.close()` would block if called on the same task.
     for _ in 0..(localixd_acp::BACKLOG + localixd_acp::OUTBOX + 8) {
-        let note = ToClient::Notify {
-            method: "session/update",
-            params: serde_json::json!({}),
-        };
+        let note = ToClient::notify("session/update", &serde_json::json!({}));
         if matches!(out.try_send(note), Err(localixd_acp::Busy::Full(_))) {
             break;
         }
@@ -246,23 +229,13 @@ async fn cut_stalled_client_exits_promptly() {
     let stream = futures::stream::poll_fn(move |ctx| from_client.poll_recv(ctx));
     let (out, inbox) = outbox::<ToClient>();
     let (deliver, mut shell) = mpsc::channel(16);
-    let connection = out.clone();
     let task = tokio::spawn(async move {
-        let _ended = serve_client(
-            (Box::pin(sink), stream),
-            Shell(deliver),
-            connection,
-            inbox,
-            None,
-        )
-        .await;
+        let lines = (Box::pin(sink), stream);
+        let _ended = serve_client(lines, Shell(deliver), inbox, None).await;
     });
 
     for _ in 0..(localixd_acp::BACKLOG + localixd_acp::OUTBOX + 8) {
-        let note = ToClient::Notify {
-            method: "session/update",
-            params: serde_json::json!({}),
-        };
+        let note = ToClient::notify("session/update", &serde_json::json!({}));
         if matches!(out.try_send(note), Err(localixd_acp::Busy::Full(_))) {
             break;
         }

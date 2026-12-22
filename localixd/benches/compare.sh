@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the daemon and the test kit's fake agent as they are released and runs the bench
-# (AGENTS.md V8) with the arguments given (`--runs N`, `--quick`, `--note <text>`). Results go to
+# (AGENTS.md V8) with the arguments given (`--runs N`, `--quick`, `--only <workload>,...`,
+# `--note <text>`; all of them in `benches/src/bin/compare/args.rs`). Results go to
 # `benches/results/` (D8); the gate is `benches/compare-budgets.json`. A full run takes about a
 # quarter of an hour: it leaves the daemon at rest for a minute twice a run.
 set -eu

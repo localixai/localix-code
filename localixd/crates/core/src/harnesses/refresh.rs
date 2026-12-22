@@ -63,6 +63,7 @@ impl Pool {
                 None => self.entries.push(entry),
             }
         }
+        self.note_superseded();
         self.entries
             .iter()
             .filter(|entry| {

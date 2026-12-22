@@ -23,6 +23,9 @@ pub(crate) struct HarnessSession {
     pub(crate) modes: bool,
     /// The session's commands as v2 says them, for the setup answer.
     pub(crate) commands: Vec<Value>,
+    /// It is being loaded for a resume that asked for no history: what the harness replays until
+    /// its answer goes nowhere.
+    pub(crate) unasked: bool,
 }
 
 impl HarnessSession {
@@ -38,7 +41,18 @@ impl HarnessSession {
     }
 }
 
-/// One v1 update for v2, `None` when it cannot be said.
+/// The v1 updates that say what was said and done, not how the session stands now.
+const HISTORY: &[&str] = &[
+    "user_message_chunk",
+    "agent_message_chunk",
+    "agent_thought_chunk",
+    "tool_call",
+    "tool_call_update",
+    "plan",
+    "plan_update",
+];
+
+/// One v1 update for v2, `None` when it cannot be said, or was not asked for.
 pub(crate) fn update_up(
     session: &mut HarnessSession,
     ids: &mut Ids,
@@ -48,6 +62,10 @@ pub(crate) fn update_up(
     let kind = json::text(&update, "sessionUpdate")
         .unwrap_or_default()
         .to_owned();
+    if session.unasked && HISTORY.contains(&kind.as_str()) {
+        lost.push(Loss::new("history", Reason::Unasked));
+        return None;
+    }
     if !kind.ends_with("_chunk") || kind == "compaction_summary_chunk" {
         session.chunk = None;
     }

@@ -51,7 +51,7 @@ impl Executor for Fake {
     }
 
     /// The fake world speaks v2 alone: a frame becomes the core's input as it came.
-    async fn arrived(&mut self, frame: Arrived) {
+    fn arrived(&mut self, frame: Arrived) {
         self.made.push_back(match frame {
             Arrived::Client(conn, frame) => Input::from_client(conn, frame),
             Arrived::Harness(conn, frame) => Input::from_harness(conn, frame),

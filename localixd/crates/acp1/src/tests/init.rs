@@ -78,10 +78,7 @@ fn version_zero_is_unsupported_and_a_broken_version_invalid() {
 fn the_core_answer_is_said_as_v1_with_the_v1_markers_read_backwards() {
     let mut client = ClientV1::new();
     let _ = client.from_client(request(1, "initialize", json!({ "protocolVersion": 1 })));
-    let step = client.to_client(ToClient::Answer {
-        req: rig::req(1),
-        result: Ok(core_initialized()),
-    });
+    let step = client.to_client(ToClient::answer(rig::req(1), Ok(core_initialized())));
     rig::checked_to_client(&step, Some("initialize"));
     let Some(Ok(answer)) = rig::answer_of(&step.on) else {
         panic!("{step:?}");
@@ -126,10 +123,7 @@ fn the_extension_advertisement_crosses_both_ways() {
     assert_eq!(params["capabilities"]["_meta"], advertised);
     let mut answer = core_initialized();
     answer["capabilities"]["_meta"] = advertised.clone();
-    let step = client.to_client(ToClient::Answer {
-        req: rig::req(1),
-        result: Ok(answer),
-    });
+    let step = client.to_client(ToClient::answer(rig::req(1), Ok(answer)));
     rig::checked_to_client(&step, Some("initialize"));
     let Some(Ok(answer)) = rig::answer_of(&step.on) else {
         panic!("{step:?}");
@@ -147,10 +141,7 @@ fn auth_methods_change_form_both_ways() {
           "env": [{ "name": "A", "value": "1" }] },
         { "type": "_custom", "methodId": "c", "name": "C" },
     ]);
-    let step = client.to_client(ToClient::Answer {
-        req: rig::req(1),
-        result: Ok(answer),
-    });
+    let step = client.to_client(ToClient::answer(rig::req(1), Ok(answer)));
     rig::checked_to_client(&step, Some("initialize"));
     let Some(Ok(answer)) = rig::answer_of(&step.on) else {
         panic!("{step:?}");

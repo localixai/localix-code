@@ -54,11 +54,13 @@ impl Trace {
 
     /// As [`Trace::lines`], and each array found at `unordered` (a pointer into a message) is
     /// sorted by its elements' text after the noise and the ids are written: for an array whose
-    /// order the contract leaves open, such as sessions of one moment in a list.
+    /// order the contract leaves open, such as sessions of one moment in a list. A message's text
+    /// is written as one chunk, however many carried it (`texts.rs`).
     #[must_use]
     pub fn lines_unordered(&self, noise: &[&str], ids: &[&str], unordered: &[&str]) -> String {
+        let messages = crate::texts::joined(&self.messages);
         let mut names: Vec<String> = Vec::new();
-        for (_, message) in &self.messages {
+        for (_, message) in &messages {
             for pointer in ids {
                 if let Some(Value::String(found)) = message.pointer(pointer)
                     && !names.contains(found)
@@ -68,8 +70,7 @@ impl Trace {
             }
         }
         let mut text = String::new();
-        for (direction, message) in &self.messages {
-            let mut message = message.clone();
+        for (direction, mut message) in messages {
             for pointer in noise {
                 if let Some(value) = message.pointer_mut(pointer) {
                     *value = Value::String("<noise>".into());

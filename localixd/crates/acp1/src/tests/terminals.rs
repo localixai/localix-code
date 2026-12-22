@@ -8,10 +8,7 @@ use serde_json::{Value, json};
 
 /// What one v2 update of session `s1` becomes for `client`, each frame held to its schema.
 fn sent(client: &mut crate::ClientV1, change: Value) -> (Vec<ToClient>, usize) {
-    let step = client.to_client(ToClient::Notify {
-        method: "session/update",
-        params: update("s1", change),
-    });
+    let step = client.to_client(ToClient::notify("session/update", &update("s1", change)));
     rig::checked_to_client(&step, None);
     (step.on, step.lost.len())
 }
@@ -44,10 +41,10 @@ fn a_client_that_takes_terminals_gets_them_unchanged_as_ours() {
         let (on, lost) = sent(&mut client, change.clone());
         assert_eq!(
             on,
-            vec![ToClient::Notify {
-                method: "_ai.localix/session/terminal",
-                params: json!({ "sessionId": "s1", "update": change }),
-            }]
+            vec![ToClient::notify(
+                "_ai.localix/session/terminal",
+                &json!({ "sessionId": "s1", "update": change })
+            )]
         );
         assert_eq!(lost, 0);
     }

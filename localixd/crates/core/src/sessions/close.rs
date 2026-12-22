@@ -7,9 +7,10 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
-use super::{Sessions, Wait, Waiting};
+use super::Sessions;
+use super::let_go::LetGo;
 use crate::World;
-use crate::machine::{self, Caller};
+use crate::machine::Caller;
 
 impl Sessions {
     /// The client stops watching. The last one to: its turn is cancelled when its device may
@@ -79,20 +80,21 @@ impl Sessions {
         let Some(mut live) = self.live.remove(id) else {
             return;
         };
+        self.keep_said(id, &live);
         self.fail_queued(world, id, &mut live);
-        let params = json!({ "sessionId": live.harness_session });
-        let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed { from }));
-        if live.open
-            && world
-                .ask_harness(&live.harness, "session/close", params, waiting)
-                .is_ok()
-        {
-            return;
+        if live.open {
+            let close = LetGo::Close {
+                harness: live.harness,
+                theirs: live.harness_session,
+                from,
+            };
+            return self.close_in_harness(world, id, close);
         }
         if let Some(from) = from {
             world.answer(from.conn, from.req, Ok(json!({})));
         }
     }
+
     /// Answers any queued opening/prompt waiters left on a removed live session so no client
     /// request or duplicate prompt waiter is ever dropped unanswered (D3, LXD-047).
     pub(super) fn fail_queued(

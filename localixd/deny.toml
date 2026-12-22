@@ -61,8 +61,5 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The ACP SDK at a revision of its main (owner, 2026-11-28) and the lab's own crates.
-allow-git = [
-  "https://github.com/agentclientprotocol/rust-sdk",
-  "https://github.com/localixai/flowschema",
-]
+# The lab's own crates.
+allow-git = ["https://github.com/localixai/flowschema"]

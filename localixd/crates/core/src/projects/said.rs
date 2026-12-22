@@ -16,7 +16,7 @@ use super::PinRefused;
 use crate::files::may_read;
 use crate::io::FolderRead;
 use crate::machine::Caller;
-use crate::{ConnId, World};
+use crate::{ConnId, Peer, World};
 
 /// `-32602` for a folder that is not one, by the path as the call named it (S2).
 pub(super) fn refused(world: &mut World, from: Caller, asked: &str, read: FolderRead) {
@@ -94,19 +94,11 @@ pub(super) fn answer_made(world: &mut World, from: Caller, root: &str, repo: boo
 /// `_ai.localix/projects/changed` to every client that said `initialize` (the world sends it
 /// only to those that advertised the extension), each with the projects its device may read.
 pub(super) fn tell(world: &mut World, records: &[ProjectRecord]) {
-    let hearers: Vec<ConnId> = world
-        .peers()
-        .iter()
-        .filter(|(_, peer)| peer.initialized())
-        .map(|(conn, _)| conn)
-        .collect();
-    for conn in hearers {
+    for conn in world.peers().matching(Peer::initialized) {
         let told = ProjectsChanged {
             projects: visible(world, conn, records),
         };
-        if let Ok(params) = world.serialized(&told) {
-            world.notify(conn, ProjectsChangedNote::NAME, params);
-        }
+        world.tell([conn], ProjectsChangedNote::NAME, &told);
     }
 }
 

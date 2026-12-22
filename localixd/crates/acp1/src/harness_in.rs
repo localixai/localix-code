@@ -145,12 +145,19 @@ impl HarnessV1 {
         let mut on = Vec::new();
         let mut back = Vec::new();
         match (sent, result) {
-            // Closed (or not: the load says why then), the replay goes on as the load it is.
-            (Sent::Reopen(id, params), _) => {
-                self.open.remove(&id);
+            // Closed (or not: the load says why then), it goes on as the load it is.
+            (
+                Sent::Reopen {
+                    session,
+                    params,
+                    replay,
+                },
+                _,
+            ) => {
+                self.open.remove(&session);
                 let sent = Sent::Setup {
-                    session: Some(id),
-                    resume: Some(true),
+                    session: Some(session),
+                    resume: Some(replay),
                 };
                 self.sent.insert(ask, sent);
                 back.push(ToHarness::Request {
@@ -177,6 +184,13 @@ impl HarnessV1 {
             ) => {
                 self.set_up(ask, id, resume, &answer, &mut on, &mut lost);
             }
+            (Sent::Setup { session, .. }, Err(error)) => {
+                if let Some(id) = &session {
+                    self.session(id, &mut lost).unasked = false;
+                }
+                let result = Err(error);
+                on.push(Inbound::Answer { ask, result });
+            }
             (Sent::SetMode(id, value), Ok(_)) => {
                 let state = self.session(&id, &mut lost);
                 config::set_value(&mut state.options, MODE_ID, value);
@@ -187,33 +201,38 @@ impl HarnessV1 {
                 });
             }
             (Sent::SetConfig(id), Ok(answer)) => {
-                let mut options = config::options_up(
-                    answer.get("configOptions").unwrap_or(&Value::Null),
-                    &mut lost,
-                );
-                let state = self.session(&id, &mut lost);
-                if state.modes && config::mode_option(&options).is_none() {
-                    let made = state
-                        .options
-                        .iter()
-                        .find(|option| json::text(option, "configId") == Some(MODE_ID))
-                        .cloned();
-                    options.extend(made);
-                }
-                state.options.clone_from(&options);
-                let mut said = Object::new();
-                said.insert("configOptions".into(), options.into());
-                json::carry(&answer, &mut said, "_meta");
+                let said = self.configured(&id, &answer, &mut lost);
                 on.push(Inbound::Answer {
                     ask,
-                    result: Ok(Value::Object(said)),
+                    result: Ok(said),
                 });
             }
-            (Sent::Setup { .. } | Sent::SetMode(..) | Sent::SetConfig(_) | Sent::Pass, result) => {
+            (Sent::SetMode(..) | Sent::SetConfig(_) | Sent::Pass, result) => {
                 on.push(Inbound::Answer { ask, result });
             }
         }
         Step { on, back, lost }
+    }
+
+    /// v1's answer to an option set, as v2's: the options it leaves, the one made from `modes`
+    /// among them, kept.
+    fn configured(&mut self, id: &str, answer: &Value, lost: &mut Vec<Loss>) -> Value {
+        let mut options =
+            config::options_up(answer.get("configOptions").unwrap_or(&Value::Null), lost);
+        let state = self.session(id, lost);
+        if state.modes && config::mode_option(&options).is_none() {
+            let made = state
+                .options
+                .iter()
+                .find(|option| json::text(option, "configId") == Some(MODE_ID))
+                .cloned();
+            options.extend(made);
+        }
+        state.options.clone_from(&options);
+        let mut said = Object::new();
+        said.insert("configOptions".into(), options.into());
+        json::carry(answer, &mut said, "_meta");
+        Value::Object(said)
     }
 
     /// v1's answer at the end of a turn as v2's `idle` update.
@@ -266,6 +285,7 @@ impl HarnessV1 {
         if let Some(id) = &id {
             self.open.insert(id.clone(), ());
             let state = self.session(id, lost);
+            state.unasked = false;
             state.set_options(options, made.is_some());
             state.turn();
             if let Some(replay) = resume {

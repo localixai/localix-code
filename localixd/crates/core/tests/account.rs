@@ -98,14 +98,14 @@ impl Rig {
         for effect in effects {
             match effect {
                 Effect::Client(_, ToClient::Answer { req, result }) => {
-                    let result = result.map_err(|error| {
+                    let result = result.map(|json| json.value()).map_err(|error| {
                         let data = serde_json::to_value(&error).unwrap()["data"].clone();
                         (i32::from(error.code), error.message, data)
                     });
                     self.answers.insert(req, result);
                 }
                 Effect::Client(conn, ToClient::Notify { method, params }) if method == CHANGED => {
-                    self.notes.entry(conn).or_default().push(params);
+                    self.notes.entry(conn).or_default().push(params.value());
                 }
                 Effect::Client(conn, ToClient::Notify { method, params })
                     if method.starts_with("_ai.localix/trust/") =>
@@ -113,7 +113,7 @@ impl Rig {
                     self.trust_notes
                         .entry(conn)
                         .or_default()
-                        .push((method.to_owned(), params));
+                        .push((method.to_owned(), params.value()));
                 }
                 Effect::Account(ask, call) => {
                     let answer = self.keep(&call);

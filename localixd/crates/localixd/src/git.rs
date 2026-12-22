@@ -220,7 +220,7 @@ impl GitShell {
             underway,
             pushing,
         } = parts;
-        let (files, staged, changed, ignored, underway, pushing) = futures::join!(
+        let (files, staged, changed, ignored, underway, pushing) = tokio::join!(
             self.drive(files),
             self.asked(staged),
             self.asked(changed),

@@ -53,10 +53,7 @@ impl ClientWire {
         }
         let refuse = |error: Error| Step {
             on: Vec::new(),
-            back: vec![ToClient::Answer {
-                req,
-                result: Err(error),
-            }],
+            back: vec![ToClient::answer(req, Err(error))],
             lost: Vec::new(),
         };
         let Some(requested) = requested(params) else {

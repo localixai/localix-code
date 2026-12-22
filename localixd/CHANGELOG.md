@@ -6,6 +6,60 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- The daemon works far less for each update of a turn, and answers sooner while agents work. It
+  writes an update once and sends every client that same text, puts what waits for a connection
+  into one write, and speaks JSON-RPC to clients and agents itself, where each message went
+  through a library's queues and copies before. Figures: `benches/results/`.
+- The first words of an answer, and each word of a slow one, reach clients as the agent says
+  them; every piece of text waited 12 ms before. Pieces that follow each other faster still go as
+  one update.
+- A chat the daemon remembers opens at once. Its agent's program stops ten minutes after nobody
+  used it, and a chat opened after that waited seconds for the program to start and read the chat
+  back. The daemon now shows it from memory, once the agent's file says nothing changed, and the
+  program starts behind it; so does a chat opened again after its agent's program ended, or one
+  past the eight kept open.
+- Any other chat of Claude Code or Codex opens sooner too, the first after the daemon started
+  included: their adapters read a chat's history from disk, and the daemon shows it before it has
+  the agent's program open the chat.
+- A chat opened again is told its agent's options and commands once, in the answer that opens it.
+  A page also held every list of them the agent had said since the chat's last turn, and a client
+  that came back another way was sent them all.
+- A turn's end is told at once however long the turn was: the daemon wrote the whole turn anew
+  for its history before it said so.
+- A request is answered beside a turn at full speed: what agents and terminals say comes to the
+  daemon's core apart from clients' requests, which waited behind hundreds of their messages.
+- A slow connection holds nobody else for any time. What it has not read waits for it alone, and
+  it is closed (`client.too_slow`) once it took nothing for 10 seconds or is a minute behind;
+  before, every client waited up to a second for one full connection, and up to eight for an
+  agent's, and a phone on a slow network was closed within that second.
+- A page of a chat's history reaches a client on the same Mac in one or two writes. A Unix socket
+  holds 8 KiB there unless told otherwise, so a page took dozens, each waiting for the client to
+  be scheduled and read; on the TCP port a message no longer waits for the one before it to be
+  acknowledged.
+
+### Fixed
+
+- An agent that sends faster than the daemon works is held back to the daemon's speed. What it
+  sent was read into memory without a bound.
+- A request whose answer cannot be read (neither one result nor one error) fails at once; it
+  waited until its deadline, and a prompt, which has none, for good.
+- What an agent said last before it ended is no longer lost when the daemon was writing to it at
+  that moment.
+- A prompt reaches an ACP v1 agent that opens a session only by loading it (`loadSession` without
+  `resume`) after its program was started again; it was refused.
+- A line that is not JSON is answered with its first 200 characters, not with all of it, and a
+  request with a wrong envelope is refused under its own id where that can be read.
+- New models show up without restarting the daemon, for every agent. What an agent offers is
+  asked again when a client opens its model picker (`_ai.localix/harnesses/refresh`) or shows a
+  new chat, and after a sign-in; before, only another version of its adapter did it, so a new
+  model, another account or an upgraded `claude` or `codex` stayed unseen. When the models
+  changed, every client is told (`_ai.localix/harnesses/changed`).
+- An older session or spare no longer brings an agent's old models back into the picker.
+- An agent upgraded while it ran is replaced by its new build once no turn works in it; a spare
+  session kept the old process for as long as the daemon ran.
+
 ### Removed
 
 - The Intel macOS build (`darwin-x64`): a release is for Macs with Apple silicon, as the app is.

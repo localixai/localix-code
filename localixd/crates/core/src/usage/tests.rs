@@ -89,6 +89,7 @@ fn told(world: &mut World) -> Vec<Vec<(String, f64)>> {
             let Effect::Client(_, ToClient::Notify { params, .. }) = effect else {
                 return None;
             };
+            let params = params.value();
             let windows = params["usage"][0]["windows"].as_array()?.iter();
             let window = |window: &serde_json::Value| {
                 let id = window["id"].as_str().unwrap().to_owned();
@@ -151,7 +152,7 @@ fn a_reset_is_armed_while_someone_watches_and_told_when_it_comes() {
     let sent = std::mem::take(&mut world.out);
     let stale = sent.iter().any(|effect| {
         matches!(effect, Effect::Client(_, ToClient::Notify { params, .. })
-            if params["usage"][0]["stale"] == json!(true))
+            if params.value()["usage"][0]["stale"] == json!(true))
     });
     assert!(stale, "the watcher hears the figure went stale: {sent:?}");
     usage.call(&mut world, me, super::Call::Unwatch);

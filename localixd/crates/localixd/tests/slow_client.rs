@@ -1,11 +1,11 @@
 //! A slow client beside a fast one (LXD-044, section 2; S6, P2, S1, D6): the real shell and
 //! adapters over in-memory transports, on tokio's paused clock. The store's blocking thread holds
 //! that clock still, so the test moves it while it waits ([`ticking`]) by the time that really
-//! passed: the shell's bounded waits come due as they would, and a slow machine's store writes
-//! cost the paused clock what they cost the wall's. Clients that stopped reading are sent every
-//! settings change a fast client makes. Checked: the fast client is answered and told every
-//! change; a revoked client, reading or not, is sent nothing of what waited for it; a client that
-//! stopped reading is cut once it is a bounded way behind, and never holds the others for long.
+//! passed: the shell's due moments come as they would, and a slow machine's store writes cost the
+//! paused clock what they cost the wall's. Clients that stopped reading are sent every settings
+//! change a fast client makes. Checked: the fast client is answered and told every change; a
+//! revoked client, reading or not, is sent nothing of what waited for it; a client that stopped
+//! reading is cut once it is a bounded way behind, and never holds the others at all.
 //! Run with `--nocapture` for the figures (`benches/results/`, D8).
 
 #![allow(
@@ -18,7 +18,7 @@
 use std::future::Future;
 use std::time::{Duration, Instant};
 
-use localixd::adapters::{Accepted, Adapters};
+use localixd::adapters::{Accepted, Adapters, STANDS_STILL};
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
 use localixd::store::StoreLink;
@@ -40,8 +40,11 @@ const KEYS: usize = 8;
 const VALUE: usize = 2 * 1024;
 /// Changes before the revocation: fewer than a client may be behind, so no one is cut for it.
 const BEFORE: usize = 100;
-/// Changes after it, far more than a stalled client may be behind.
+/// Changes after it, far more than an outbox holds.
 const AFTER: usize = 900;
+/// How much longer than with no stalled client a change may take on the paused clock: what a slow
+/// machine's store writes differ by, less than any wait for a client would be.
+const HELD: Duration = Duration::from_millis(250);
 
 /// Runs `future` while moving the paused clock between its polls by the wall time that passed.
 /// A fixed step per poll made the clock run ahead of the wall while the store's thread wrote: on a
@@ -240,6 +243,8 @@ async fn scenario(stalled: usize) -> Report {
     report.after_revoke = after_revoke;
 
     changes(&mut fast, &mut report, told).await;
+    // What they never read has waited long enough.
+    tokio::time::advance(STANDS_STILL).await;
     for client in &mut slow {
         let (got, ended) = client.drain(usize::MAX).await;
         assert!(ended, "a client that stopped reading is cut");
@@ -257,6 +262,7 @@ fn percentile(sorted: &[Duration], at: usize) -> Duration {
 
 #[tokio::test(flavor = "current_thread", start_paused = true)]
 async fn a_stalled_client_is_cut_and_holds_no_one() {
+    let mut alone = None;
     for stalled in [0, 1, 2, 8] {
         let mut report = scenario(stalled).await;
         report.waits.sort_unstable();
@@ -273,13 +279,14 @@ async fn a_stalled_client_is_cut_and_holds_no_one() {
             "a revoked client got {} changes that waited for it",
             report.after_revoke
         );
-        // Clients that stopped together cost the fast one a single shared wait, not one each.
+        // Nothing waits for a stalled client: what is left is the store's own writes.
+        let alone = *alone.get_or_insert(report.held);
         assert!(
-            report.held < localixd::adapters::SLOW_CLIENT * 2,
+            report.held < alone + HELD,
             "the fast client was held {:?}",
             report.held
         );
-        // A stalled client is cut once its outbox and the SDK's credits are full.
+        // A stalled client is cut once it took nothing for too long, nothing of that written.
         assert!(
             report.stalled_got < OUTBOX + BACKLOG,
             "a stalled client got {} changes",

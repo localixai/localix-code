@@ -324,6 +324,7 @@ impl Sessions {
             self.streams
                 .counted(&id, super::stream::Stream::drop_replay);
             self.turned(world, &id);
+            self.went(world, &id);
             if was_background > 0 {
                 self.settled(world, &id);
             }

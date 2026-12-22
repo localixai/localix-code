@@ -1,7 +1,8 @@
 //! What happens on a harness process's connection, routed: its requests and notifications to the
 //! family that serves them, its answers to what waits for them, its end to the pool (what was
 //! asked of it fails after the step, in `Core::on`). What an update or answer said in its own
-//! `_meta` goes to usage, after the frame itself is routed.
+//! `_meta` goes to usage, after the frame itself is routed; what its `initialize` answer says there
+//! of reading sessions, to the pool.
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
@@ -9,8 +10,10 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Meta;
 
 use super::Core;
+use crate::access::boundary;
+use crate::harnesses;
 use crate::input::HarnessEvent;
-use crate::machine::{HarnessCaller, Machine, Reply};
+use crate::machine::{HarnessCaller, Machine, Reply, Waiting};
 use crate::route::{HarnessCall, HarnessNote};
 use crate::world::Dest;
 use crate::{HarnessConn, Level, Log};
@@ -47,15 +50,21 @@ impl Core {
                 self.said(conn, said.as_deref());
             }
             HarnessEvent::Answered { ask, result, said } => {
-                if self
-                    .world
-                    .asks
-                    .get(&ask)
-                    .is_some_and(|asked| asked.to == Dest::Harness(conn))
-                {
-                    self.reply(ask, Reply::Rpc(result));
-                    self.said(conn, said.as_deref());
+                let Some(asked) = self.world.asks.get(&ask) else {
+                    return;
+                };
+                if asked.to != Dest::Harness(conn) {
+                    return;
                 }
+                if matches!(
+                    asked.waiting,
+                    Waiting::Pool(harnesses::Waiting::Initialize(_))
+                ) {
+                    let reads = boundary::reads_sessions(said.as_deref());
+                    self.world.pool.says_it_reads(conn, reads);
+                }
+                self.reply(ask, Reply::Rpc(result));
+                self.said(conn, said.as_deref());
             }
             HarnessEvent::Ignored | HarnessEvent::Closed => {}
             HarnessEvent::Ended(ended) => {

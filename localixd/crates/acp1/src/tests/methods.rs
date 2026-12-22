@@ -60,10 +60,7 @@ fn a_v1_session_new_and_its_answer() {
         "sessionId": "s1", "configOptions": mode_options(),
         "availableCommands": [{ "type": "command", "name": "plan", "description": "Plan", "input": { "type": "text", "hint": "what" } }],
     });
-    let step = client.to_client(ToClient::Answer {
-        req: req(1),
-        result: Ok(answer),
-    });
+    let step = client.to_client(ToClient::answer(req(1), Ok(answer)));
     rig::checked_to_client(&step, Some("session/new"));
     let Some(Ok(answer)) = rig::answer_of(&step.on) else {
         panic!("{step:?}")
@@ -103,10 +100,10 @@ fn a_v1_load_is_a_resume_with_replay_and_set_mode_a_config_option() {
         (method.as_str(), &params["replayFrom"]),
         ("session/resume", &json!({ "type": "start" }))
     );
-    let step = client.to_client(ToClient::Answer {
-        req: req(1),
-        result: Ok(json!({ "configOptions": mode_options() })),
-    });
+    let step = client.to_client(ToClient::answer(
+        req(1),
+        Ok(json!({ "configOptions": mode_options() })),
+    ));
     rig::checked_to_client(&step, Some("session/load"));
     let Some(Ok(answer)) = rig::answer_of(&step.on) else {
         panic!("{step:?}")
@@ -131,12 +128,12 @@ fn a_v1_load_is_a_resume_with_replay_and_set_mode_a_config_option() {
     );
     let mut options = mode_options();
     options[0]["currentValue"] = json!("code");
-    let step = client.to_client(ToClient::Answer {
-        req: req(2),
-        result: Ok(json!({ "configOptions": options })),
-    });
+    let step = client.to_client(ToClient::answer(
+        req(2),
+        Ok(json!({ "configOptions": options })),
+    ));
     rig::checked_to_client(&step, Some("session/set_mode"));
-    assert_eq!(rig::answer_of(&step.on), Some(&Ok(json!({}))));
+    assert_eq!(rig::answer_of(&step.on), Some(Ok(json!({}))));
     let step = client.from_client(request(
         3,
         "session/set_mode",

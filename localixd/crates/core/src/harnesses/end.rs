@@ -59,6 +59,7 @@ impl World {
         self.deadlines
             .disarm(&machine::Due::Pool(Due::Initialize(running.conn)));
         self.forget_idle(running.conn);
+        self.pool.superseded.remove(&running.conn);
         if !matches!(running.phase, Phase::Waiting(_)) {
             self.out.push(Effect::Stop(running.conn));
         }
@@ -97,6 +98,7 @@ impl World {
             return;
         };
         self.forget_idle(conn);
+        self.pool.launched.remove(&conn);
         if self
             .pool
             .running

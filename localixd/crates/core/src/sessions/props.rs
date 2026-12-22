@@ -4,9 +4,10 @@
 //! a cursor exactly where the model's window of kept updates says.
 
 use proptest::prelude::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::book::{Bounds, History};
+use super::note::Note;
 use super::stream::Stream;
 use super::streams::Limits;
 use super::streams::epoch_of;
@@ -34,10 +35,15 @@ fn model_start(notes: &[(bool, usize)], end: usize, bounds: Bounds) -> usize {
 fn history_of(notes: &[(bool, usize)]) -> History {
     let mut history = History::default();
     for (at, (person, size)) in notes.iter().enumerate() {
-        let json = format!("{at:0>width$}", width = (*size).max(4));
-        history.append(json.into(), *person);
+        // The note's place, quoted: `size` bytes in all.
+        let json = format!("\"{at:0>width$}\"", width = size.saturating_sub(2));
+        history.append(Note::sized(&json, *person));
     }
     history
+}
+
+fn text_of(note: &Note) -> String {
+    note.json().as_str().to_owned()
 }
 
 fn notes() -> impl Strategy<Value = Vec<(bool, usize)>> {
@@ -48,8 +54,63 @@ fn bounds() -> impl Strategy<Value = Bounds> {
     (1..6_usize, 4..200_usize).prop_map(|(turns, bytes)| Bounds { turns, bytes })
 }
 
+/// What may happen to a stream, in any order.
+#[derive(Debug, Clone)]
+enum Step {
+    /// An update of this many bytes of text, of history or of the turn's state.
+    Push(usize, bool),
+    /// A turn's end.
+    Fold,
+    /// A replay of so many updates, kept.
+    Replay(usize),
+    /// The session opened anew in its harness.
+    Forget,
+    /// What matters least given up.
+    Shed,
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        6 => (1..200_usize, any::<bool>()).prop_map(|(size, said)| Step::Push(size, said)),
+        2 => Just(Step::Fold),
+        1 => (0..6_usize).prop_map(Step::Replay),
+        1 => Just(Step::Forget),
+        1 => Just(Step::Shed),
+    ]
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 512, ..ProptestConfig::default() })]
+
+    /// A text the book and the updates share is held once, and counted once, whatever is folded,
+    /// replayed, forgotten or given up.
+    #[test]
+    fn a_stream_counts_every_text_it_holds_once(
+        steps in prop::collection::vec(step(), 0..60),
+        updates in 2..40_usize,
+        bytes in 400..8_000_usize,
+    ) {
+        let limits = Limits { updates, bytes, total_bytes: usize::MAX };
+        let mut stream = Stream::new(epoch_of(3, 4), limits, true);
+        let note = |size: usize, said: bool| {
+            let tag = if said { "agent_message" } else { "state_update" };
+            json!({ "sessionId": "s", "update": { "sessionUpdate": tag, "text": "x".repeat(size) } })
+        };
+        for step in steps {
+            match step {
+                Step::Push(size, said) => drop(stream.push(note(size, said), 0)),
+                Step::Fold => stream.fold(),
+                Step::Replay(count) => {
+                    stream.begin_replay();
+                    (0..count).for_each(|size| drop(stream.record(note(size, true))));
+                    stream.keep_replay();
+                }
+                Step::Forget => stream.forget_history(),
+                Step::Shed => drop(stream.shed()),
+            }
+            prop_assert_eq!(stream.bytes(), stream.weighed());
+        }
+    }
 
     #[test]
     fn paging_back_gives_every_note_once_in_order_each_page_where_the_model_starts_it(
@@ -68,11 +129,11 @@ proptest! {
             let start = history.start_before(end, bounds);
             prop_assert_eq!(start, model_start(&notes, end, bounds));
             prop_assert!(start < end, "a page always moves back");
-            let page: Vec<String> = history.notes(start, end).map(str::to_owned).collect();
+            let page: Vec<String> = history.notes(start, end).map(text_of).collect();
             read.splice(0..0, page);
             end = start;
         }
-        let all: Vec<String> = history.notes(0, history.len()).map(str::to_owned).collect();
+        let all: Vec<String> = history.notes(0, history.len()).map(text_of).collect();
         prop_assert_eq!(read, all);
     }
 
@@ -88,9 +149,8 @@ proptest! {
         let mut kept: Vec<(u64, usize)> = Vec::new();
         for (at, size) in sizes.iter().enumerate() {
             let note = json!({ "update": { "sessionUpdate": "tool_call_update", "text": "x".repeat(*size) } });
-            let numbered = stream.push(note, u64::try_from(at).unwrap());
-            let len = serde_json::to_string(&numbered.note).unwrap().len();
-            kept.push((numbered.seq, len));
+            let numbered = stream.push(note, u64::try_from(at).unwrap()).unwrap();
+            kept.push((numbered.seq, numbered.note.bytes()));
         }
         // The model: the newest updates that fit both limits (and, while the stream is whole,
         // nothing older goes before the empty book does).
@@ -107,8 +167,8 @@ proptest! {
             if want.is_ok() {
                 let seqs: Vec<u64> = stream
                     .after(seq)
-                    .map(|json| serde_json::from_str::<Value>(json).unwrap())
-                    .map(|note| {
+                    .map(|sent| {
+                        let note = sent.json.value();
                         let cursor = note["_meta"]["ai.localix/cursor"].as_str().unwrap().to_owned();
                         cursor.rsplit(':').next().unwrap().parse::<u64>().unwrap()
                     })

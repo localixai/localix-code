@@ -87,6 +87,10 @@ pub struct CheckedCommand {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedHarness {
+    /// Which files it runs, as one stamp that changes when any is replaced; the machine's reader
+    /// fills it in, none when they could not be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
     /// What a client may learn.
     pub info: HarnessInfo,
     /// Whether it can run.

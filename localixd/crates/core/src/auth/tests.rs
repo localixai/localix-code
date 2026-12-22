@@ -108,9 +108,12 @@ fn told(world: &mut World) -> Vec<(ConnId, String, Value)> {
                 return None;
             };
             if let ToClient::Notify { method, params } = frame {
-                Some((conn, method.to_owned(), params))
+                Some((conn, method.to_owned(), params.value()))
             } else if let ToClient::Answer { req, result } = frame {
-                let said = result.unwrap_or_else(|error| json!({ "code": i32::from(error.code) }));
+                let said = result.map_or_else(
+                    |error| json!({ "code": i32::from(error.code) }),
+                    |json| json.value(),
+                );
                 Some((conn, format!("answer {}", req.get()), said))
             } else {
                 None

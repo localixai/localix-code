@@ -71,6 +71,7 @@ impl Index {
                 // Raised for every title: the sessions hold its update until the list has it.
                 world.emit(machine::Event::Index(Event::Retitled(session.clone())));
             }
+            sessions::Event::Offers(_) => {}
             sessions::Event::Deleted {
                 session,
                 harness,

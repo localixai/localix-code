@@ -1,7 +1,8 @@
 //! What a turn does, by its prompt's first word (TypeScript `fake-script.ts`): `say`, `think`,
 //! `tool`, `permit`, `background [ms]`, `ask`, `link`, `slow [n] [gapMs]`, `edit`, `plan`,
 //! `notice [title]`, `meta`, `usage`, `limit <window> <used> [resets]`, `subagent`,
-//! `mcp <name> <method>`, `crash`, `fail`; anything else is echoed. An error is the turn's failure, which its runner reports in the idle
+//! `mcp <name> <method>`, `crash`, `fail`, and a bench's `flood <n> <bytes>` and
+//! `stamps <n> <gapMs>` (`load.rs`); anything else is echoed. An error is the turn's failure, which its runner reports in the idle
 //! `state_update`.
 
 use super::background::background;
@@ -97,6 +98,11 @@ pub(super) async fn run(turn: &Turn, text: &str) -> Result<Stop, RpcError> {
         "limit" => limit(turn, rest).await,
         "subagent" => super::subagent::subagent(turn).await,
         "mcp" => super::mcp::mcp(turn, rest).await,
+        "flood" => super::load::flood(turn, whole(rest.first()), whole(rest.get(1))).await,
+        "stamps" => {
+            let gap = Duration::from_millis(whole(rest.get(1)));
+            super::load::stamps(turn, whole(rest.first()), gap).await
+        }
         "crash" => {
             // A process exits 3 mid-turn: nothing more of this turn is sent.
             turn.agent.crashed.abort();
@@ -236,6 +242,11 @@ fn meta(turn: &Turn) -> Value {
 /// A word as JavaScript's `Number` reads it, `default` when absent (NaN when not a number).
 fn number(word: Option<&&str>, default: f64) -> f64 {
     word.map_or(default, |word| word.parse().unwrap_or(f64::NAN))
+}
+
+/// A word as a whole number, 0 when it is none.
+fn whole<N: std::str::FromStr + Default>(word: Option<&&str>) -> N {
+    word.and_then(|word| word.parse().ok()).unwrap_or_default()
 }
 
 /// `text.split(/(?<= )/)`: pieces that each end after a space, the last what is left (one empty

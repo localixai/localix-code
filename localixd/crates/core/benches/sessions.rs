@@ -287,7 +287,8 @@ fn open_tail(rig: &mut Rig, conn: u64, history: &[Value]) -> ConnId {
 fn older(rig: &Rig) -> Value {
     let marks = rig.told.iter().rev().find_map(|(_, frame)| match frame {
         ToClient::Notify { params, .. } => {
-            params["_meta"]["ai.localix/history"].get("older").cloned()
+            let meta = params.value()["_meta"].take();
+            meta["ai.localix/history"].get("older").cloned()
         }
         ToClient::Answer { .. } | ToClient::Ask { .. } | ToClient::Withdraw(_) => None,
     });

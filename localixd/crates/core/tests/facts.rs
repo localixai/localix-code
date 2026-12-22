@@ -66,6 +66,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
     for effect in effects {
         let next = match effect {
             Effect::Client(_, ToClient::Answer { req, result }) => {
+                let result = result.map(|json| json.value());
                 answers.push((req, result.map_err(|error| i32::from(error.code))));
                 continue;
             }

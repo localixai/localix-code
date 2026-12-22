@@ -84,6 +84,7 @@ pub(super) fn apply(
             if *method != SessionsChangedNote::NAME {
                 return None;
             }
+            let params = params.value();
             let op = serde_json::from_value(params["op"].clone()).ok()?;
             Some((op, params["sessionId"].as_str()?.to_owned()))
         })

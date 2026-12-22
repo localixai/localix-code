@@ -21,7 +21,7 @@ use crate::files::given;
 use crate::io::{HarnessChange, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
-use crate::{ConnId, HarnessConn, World, harnesses};
+use crate::{ConnId, HarnessConn, World, harnesses, sessions};
 
 mod check;
 mod installs;
@@ -179,10 +179,8 @@ fn tell(world: &mut World, changed: &[HarnessId]) {
             (!changed.is_empty()).then_some((conn, HarnessesChanged { harnesses, changed }))
         })
         .collect();
-    for (conn, params) in told {
-        if let Ok(params) = world.serialized(&params) {
-            world.notify(conn, HarnessesChangedNote::NAME, params);
-        }
+    for (conn, changed) in told {
+        world.tell([conn], HarnessesChangedNote::NAME, &changed);
     }
 }
 
@@ -230,7 +228,10 @@ impl Machine for Host {
                     machine::Waiting::Host(Waiting::Info(from)),
                 );
             }
-            Call::HarnessesRefresh(_) => self.refresh(from),
+            Call::HarnessesRefresh(_) => {
+                world.emit(machine::Event::Pool(harnesses::Event::Looked));
+                self.refresh(from);
+            }
             Call::HarnessesAvailable(_) => Self::available(world, from),
             Call::HarnessesAdd(asked) => {
                 let change = match asked.command {
@@ -286,6 +287,9 @@ impl Machine for Host {
             harnesses::Event::Unsupported(harness) | harnesses::Event::SignIn(harness),
         ) = event
         {
+            tell(world, std::slice::from_ref(harness));
+        } else if let machine::Event::Sessions(sessions::Event::Offers(harness)) = event {
+            // A model picker drawn from what it offered before is asked for again.
             tell(world, std::slice::from_ref(harness));
         } else if let machine::Event::Pool(harnesses::Event::NotStarted(_)) = event {
             // It may have been uninstalled or broken: the machine is checked again, as for a change

@@ -100,7 +100,9 @@ impl Core {
     /// A due moment to the family that armed it.
     pub(super) fn due(&mut self, due: Due) {
         match due {
-            Due::Pool(harnesses::Due::Idle(conn)) => self.world.idle_due(conn),
+            Due::Pool(harnesses::Due::Idle(conn)) => {
+                self.sessions.stop_idle(&mut self.world, conn);
+            }
             Due::Pool(harnesses::Due::Initialize(conn)) => self.world.initialize_due(conn),
             Due::Pool(harnesses::Due::Ask(ask)) => self.harness_ask_due(ask),
             Due::Sessions(due) => self.sessions.due(&mut self.world, due),

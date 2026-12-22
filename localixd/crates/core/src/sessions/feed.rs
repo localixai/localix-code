@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use super::Sessions;
 use super::epoch_of;
 use super::merge::MERGE_MS;
+use super::stream::Sent;
 use crate::machine;
 use crate::{ConnId, World};
 
@@ -46,13 +47,11 @@ fn covers(world: &World, conn: ConnId, folder: &str, harness: &HarnessId) -> boo
         .is_some_and(|peer| crate::index::may_list(peer.grant(), Some(folder), harness))
 }
 
-/// Sends a client a kept update as it was kept, its picker as the client's device may use it
-/// (`picker::narrow_note`) in the session's `folder`.
-fn send_kept(world: &mut World, conn: ConnId, folder: &str, json: &str) {
-    if let Ok(mut note) = serde_json::from_str::<Value>(json) {
-        super::picker::narrow_note(world, conn, folder, &mut note);
-        world.notify(conn, UPDATE, note);
-    }
+/// Sends a client an update, its picker as the client's device may use it (`picker::shown`) in
+/// the session's `folder`.
+pub(super) fn send(world: &mut World, conn: ConnId, folder: &str, sent: Sent) {
+    let note = super::picker::shown(world, conn, folder, sent);
+    world.notify(conn, UPDATE, note);
 }
 
 impl Sessions {
@@ -86,12 +85,12 @@ impl Sessions {
         let Some(stream) = self.streams.get(id) else {
             return;
         };
-        let notes: Vec<&str> = match from {
+        let notes: Vec<Sent> = match from {
             JoinFrom::After { after, .. } => stream.after(*after).collect(),
             JoinFrom::Whole => stream.whole_history(),
         };
-        for json in notes {
-            send_kept(world, conn, &folder, json);
+        for note in notes {
+            send(world, conn, &folder, note);
         }
         let complete = match from {
             JoinFrom::After {
@@ -165,9 +164,9 @@ impl Sessions {
         self.emit(world, id, note, except);
     }
 
-    /// An update of a session for its watchers. Text chunks may wait a few milliseconds to go
-    /// as one; one that skips a client (whose own change it reports) goes at once, after what
-    /// waits.
+    /// An update of a session for its watchers. Text that follows other text too soon waits a few
+    /// milliseconds to go as one (`merge.rs`); an update that skips a client (whose own change it
+    /// reports) goes at once, after what waits.
     pub(super) fn emit(
         &mut self,
         world: &mut World,
@@ -199,7 +198,8 @@ impl Sessions {
 
     /// Sends what waits in the session's merger now: before a question, or a turn's end.
     pub(super) fn flush(&mut self, world: &mut World, id: &SessionId) {
-        let waiting = self.mergers.get_mut(id).map(super::merge::Merger::flush);
+        let now = world.now();
+        let waiting = (self.mergers.get_mut(id)).map(|merger| merger.flush(now));
         for (note, at) in waiting.into_iter().flatten() {
             self.publish(world, id, note, at, None);
         }
@@ -223,7 +223,9 @@ impl Sessions {
 
     /// The one merge moment armed: the earliest chunk's, or none.
     fn rearm(&mut self, world: &mut World) {
-        self.mergers.retain(|_, merger| merger.due().is_some());
+        let now = world.now();
+        self.mergers
+            .retain(|_, merger| !merger.at_rest(now, MERGE_MS));
         let next = self
             .mergers
             .values()
@@ -269,10 +271,7 @@ impl Sessions {
                         .is_some_and(|sessions| sessions.contains_key(id))
             })
             .collect();
-        let Some((&last, rest)) = peers.split_last() else {
-            return;
-        };
-        for &conn in rest {
+        for conn in peers {
             if let Some(seq) = self
                 .watching
                 .get_mut(&conn)
@@ -280,18 +279,7 @@ impl Sessions {
             {
                 *seq = numbered.seq;
             }
-            let note = super::picker::note_for(world, conn, &folder, &numbered.note);
-            world.notify(conn, UPDATE, note);
+            send(world, conn, &folder, Sent::live(&numbered.note));
         }
-        if let Some(seq) = self
-            .watching
-            .get_mut(&last)
-            .and_then(|sessions| sessions.get_mut(id))
-        {
-            *seq = numbered.seq;
-        }
-        let mut note = numbered.note;
-        super::picker::narrow_note(world, last, &folder, &mut note);
-        world.notify(last, UPDATE, note);
     }
 }

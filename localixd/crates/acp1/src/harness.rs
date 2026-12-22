@@ -15,6 +15,7 @@ use crate::init;
 use crate::json::{self, Object};
 use crate::step::{Loss, Reason, Step};
 use crate::updates_up::HarnessSession;
+use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToHarness};
 use serde_json::{Value, json};
 
@@ -34,12 +35,11 @@ pub enum Unsayable {
 pub(crate) enum Sent {
     /// `session/prompt`: its session and the user message id given the core.
     Prompt(String),
-    /// `session/new` (no session yet) or a resume said as `session/load` (`replay`) or
-    /// `session/resume`.
+    /// `session/new` (no session yet) or a resume, said as `session/load` or `session/resume`.
     Setup {
         /// The session resumed.
         session: Option<String>,
-        /// Whether the answer ends a resume, and with a replay.
+        /// Whether the answer ends a resume, and one asked for the history.
         resume: Option<bool>,
     },
     /// `session/set_config_option` of the mode option made from `modes`, said as
@@ -49,9 +49,16 @@ pub(crate) enum Sent {
     SetConfig(String),
     /// `session/close` of a session; once answered, the harness no longer holds it open.
     Close(String),
-    /// A replay of a session the harness holds open, said as `session/close` first: once
-    /// answered, the `session/load` (its params here) goes on under the same request.
-    Reopen(String, Value),
+    /// A load of a session the harness holds open, said as `session/close` first: once answered,
+    /// the `session/load` goes on under the same request.
+    Reopen {
+        /// The session.
+        session: String,
+        /// The load's params.
+        params: Value,
+        /// Whether the history was asked for.
+        replay: bool,
+    },
     /// Anything whose answer passes as it is.
     Pass,
 }
@@ -118,10 +125,10 @@ impl HarnessV1 {
             // reopen stops after its close rather than starting a load the core already dropped.
             ToHarness::Initialize { .. } => Step::on(frame),
             ToHarness::Withdraw(ask) => {
-                if matches!(self.sent.get(&ask), Some(Sent::Reopen(..)))
-                    && let Some(Sent::Reopen(id, _)) = self.sent.remove(&ask)
+                if matches!(self.sent.get(&ask), Some(Sent::Reopen { .. }))
+                    && let Some(Sent::Reopen { session, .. }) = self.sent.remove(&ask)
                 {
-                    self.sent.insert(ask, Sent::Close(id));
+                    self.sent.insert(ask, Sent::Close(session));
                 }
                 Step::on(ToHarness::Withdraw(ask))
             }
@@ -201,31 +208,10 @@ impl HarnessV1 {
                 };
                 (method, sent, crate::session::setup_down(&params, &mut lost))
             }
-            "session/resume" => {
-                let replay = params.get("replayFrom").filter(|replay| !replay.is_null());
-                // No silent fallback between the two (v2 session setup, "replayFrom": an
-                // unsupported cursor is `-32602`).
-                let v1 = match replay.map(|replay| json::text(replay, "type")) {
-                    None if self.caps.resume => "session/resume",
-                    Some(Some("start")) if self.caps.load => "session/load",
-                    Some(_) | None => return refuse(json::invalid_params("replayFrom")),
-                };
-                let params = crate::session::setup_down(&params, &mut lost);
-                // v1's load is refused for a session the harness holds open ("already loaded"):
-                // it is closed there first, and loaded once that is answered (`harness_in.rs`).
-                if let Some(id) = session.as_ref().filter(|id| {
-                    v1 == "session/load" && self.caps.close && self.open.get(id).is_some()
-                }) {
-                    let close = json!({ "sessionId": id });
-                    ("session/close", Sent::Reopen(id.clone(), params), close)
-                } else {
-                    let sent = Sent::Setup {
-                        session,
-                        resume: Some(replay.is_some()),
-                    };
-                    (v1, sent, params)
-                }
-            }
+            "session/resume" => match self.resume(&params, session, &mut lost) {
+                Ok(said) => said,
+                Err(error) => return refuse(error),
+            },
             "session/prompt" => return self.prompt(ask, params),
             "session/set_config_option" => match self.set_config(&params) {
                 Ok((v1, sent, params)) => (v1, sent, params),
@@ -245,6 +231,50 @@ impl HarnessV1 {
             params,
         })
         .with_lost(lost)
+    }
+
+    /// The core's resume, as this harness opens a session: `session/resume`, or `session/load`.
+    ///
+    /// # Errors
+    /// `-32602` for a cursor v1 has not, never another in its place (v2 session setup,
+    /// "replayFrom"), and for a harness that opens no session again.
+    fn resume(
+        &mut self,
+        params: &Value,
+        session: Option<String>,
+        lost: &mut Vec<Loss>,
+    ) -> Result<(&'static str, Sent, Value), Error> {
+        let replay = params.get("replayFrom").filter(|replay| !replay.is_null());
+        // A resume without history v2 requires of every agent: one that can only load is loaded,
+        // and the history it sends then dropped (`HarnessSession::unasked`).
+        let v1 = match replay.map(|replay| json::text(replay, "type")) {
+            None if self.caps.resume => "session/resume",
+            None | Some(Some("start")) if self.caps.load => "session/load",
+            Some(_) | None => return Err(json::invalid_params("replayFrom")),
+        };
+        let replay = replay.is_some();
+        let params = crate::session::setup_down(params, lost);
+        if let Some(id) = &session {
+            self.session(id, lost).unasked = v1 == "session/load" && !replay;
+        }
+        // v1's load is refused for a session the harness holds open ("already loaded"): it is
+        // closed there first, and loaded once that is answered (`harness_in.rs`).
+        let held =
+            |id: &String| v1 == "session/load" && self.caps.close && self.open.get(id).is_some();
+        if let Some(id) = session.clone().filter(held) {
+            let close = json!({ "sessionId": id });
+            let sent = Sent::Reopen {
+                session: id,
+                params,
+                replay,
+            };
+            return Ok(("session/close", sent, close));
+        }
+        let sent = Sent::Setup {
+            session,
+            resume: Some(replay),
+        };
+        Ok((v1, sent, params))
     }
 
     /// The core's prompt: on to the harness as v1, its insertion said back at once.

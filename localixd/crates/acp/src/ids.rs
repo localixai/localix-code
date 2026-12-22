@@ -10,15 +10,16 @@
 //! its question) names its own wire id of the request, which the core reads as the adapter's
 //! number for it ([`ReqId`]), or [`UNKNOWN`] for none owed.
 
-use agent_client_protocol::RawJsonRpcId;
 use localixd_contracts::frame::{AskId, ReqId};
-use serde_json::Value;
+use serde_json::{Value, json};
+
+use crate::envelope::Id;
 
 /// The method whose params may carry a request's id.
 const TIED: &str = "elicitation/create";
 
 /// ACP's cancel of a request, named by the id its sender gave it.
-const CANCEL: &str = "$/cancel_request";
+pub(crate) const CANCEL: &str = "$/cancel_request";
 
 /// What stands for a request a harness named that the core has not sent it or no longer waits
 /// on.
@@ -31,11 +32,11 @@ fn tied(method: &str, params: &Value) -> bool {
 }
 
 /// The wire id a harness's tied question names, when it is one.
-pub(crate) fn named_by_harness(method: &str, params: &Value) -> Option<RawJsonRpcId> {
+pub(crate) fn named_by_harness(method: &str, params: &Value) -> Option<Id> {
     if !tied(method, params) {
         return None;
     }
-    serde_json::from_value(params["requestId"].clone()).ok()
+    Id::read(params["requestId"].clone())
 }
 
 /// The harness's tied question as the core reads it: the core's number for the request, or
@@ -46,11 +47,16 @@ pub(crate) fn for_core(params: &mut Value, ask: Option<AskId>) {
 
 /// The wire id of its own request a peer's `$/cancel_request` names, when it is one: a client
 /// cancelling its call, a harness withdrawing its question.
-pub(crate) fn cancelled_by_peer(method: &str, params: &Value) -> Option<RawJsonRpcId> {
+pub(crate) fn cancelled_by_peer(method: &str, params: &Value) -> Option<Id> {
     if method != CANCEL {
         return None;
     }
-    serde_json::from_value(params.get("requestId")?.clone()).ok()
+    Id::read(params.get("requestId")?.clone())
+}
+
+/// The params of the core's cancel of a request it sent as `id`.
+pub(crate) fn cancel(id: &Id) -> Value {
+    json!({ "requestId": id })
 }
 
 /// The peer's cancel as the core reads it: the adapter's number for the request, or [`UNKNOWN`]
@@ -68,8 +74,8 @@ pub(crate) fn named_by_core(method: &str, params: &Value) -> Option<ReqId> {
 }
 
 /// The core's tied question as the client reads it: its own wire id of its call.
-pub(crate) fn for_client(params: &mut Value, id: &RawJsonRpcId) {
-    params["requestId"] = serde_json::to_value(id).unwrap_or(Value::Null);
+pub(crate) fn for_client(params: &mut Value, id: &Id) {
+    params["requestId"] = json!(id);
 }
 
 #[cfg(test)]
@@ -80,11 +86,11 @@ mod tests {
     #[test]
     fn only_a_question_scoped_to_a_request_names_one() {
         let tied = json!({ "requestId": 7, "mode": "url" });
-        assert_eq!(named_by_harness(TIED, &tied), Some(RawJsonRpcId::Number(7)));
+        assert_eq!(named_by_harness(TIED, &tied), Some(Id::Number(7)));
         let by_text = json!({ "requestId": "a-7", "mode": "form" });
         assert_eq!(
             named_by_harness(TIED, &by_text),
-            Some(RawJsonRpcId::Str("a-7".into()))
+            Some(Id::Text("a-7".into()))
         );
         let in_session = json!({ "sessionId": "s", "mode": "url" });
         assert_eq!(named_by_harness(TIED, &in_session), None);
@@ -98,7 +104,7 @@ mod tests {
         let mut params = json!({ "requestId": "c-3" });
         assert_eq!(
             cancelled_by_peer(CANCEL, &params),
-            Some(RawJsonRpcId::Str("c-3".into()))
+            Some(Id::Text("c-3".into()))
         );
         assert_eq!(cancelled_by_peer("session/cancel", &params), None);
         assert_eq!(cancelled_by_peer(CANCEL, &json!({})), None);
@@ -115,9 +121,9 @@ mod tests {
         assert_eq!(params["requestId"], 42);
         for_core(&mut params, None);
         assert_eq!(params["requestId"], UNKNOWN);
-        for_client(&mut params, &RawJsonRpcId::Str("c-3".into()));
+        for_client(&mut params, &Id::Text("c-3".into()));
         assert_eq!(params["requestId"], "c-3");
-        for_client(&mut params, &RawJsonRpcId::Number(3));
+        for_client(&mut params, &Id::Number(3));
         assert_eq!(params["requestId"], 3);
     }
 }

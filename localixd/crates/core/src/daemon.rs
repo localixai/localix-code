@@ -188,12 +188,7 @@ impl Daemon {
                 .collect(),
             missed: (missed > 0).then(|| Count::new(missed).ok()).flatten(),
         };
-        let Ok(params) = world.serialized(&told) else {
-            return;
-        };
-        for conn in &self.following {
-            world.notify(*conn, DaemonLogNote::NAME, params.clone());
-        }
+        world.tell(self.following.iter().copied(), DaemonLogNote::NAME, &told);
     }
 
     fn answered_info(&self, world: &mut World, reply: Reply) -> Result<Value, Error> {

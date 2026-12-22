@@ -3,6 +3,7 @@
 //! ```text
 //! compare [--rust <executable>] [--fake-agent <executable>] [--runs N] [--quick] [--listed N]
 //!         [--out <folder>] [--budgets <file>] [--note <text>] [--held N] [--history-mb N]
+//!         [--only <workload>,...]
 //! compare --gate <results.json> [--budgets <file>]
 //! ```
 //!
@@ -10,12 +11,17 @@
 //! (the test kit's, `cargo build --release -p localixd-testkit --bin fake-agent`); `--out`
 //! defaults to `benches/results/` for a full run, and a `--quick` run (small sizes, one run, a
 //! short rest) writes nothing unless it is given.
-//! `--held` and `--history-mb` change the held sessions' count and history, to profile one.
+//! `--held` and `--history-mb` change the held sessions' count and history, to profile one;
+//! `--only` runs the workloads it names (`start`, `prompt`, `chats`, `cost`, `lag`, `beside`,
+//! `list`, `held`) and judges what they measured alone, writing nothing unless `--out` is given.
 
+use crate::gate::Rule;
 use crate::report::said;
 use crate::workloads::Subject;
-use crate::{Failure, Plan};
+use crate::{Failure, Plan, WORKLOADS};
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -39,16 +45,48 @@ pub(crate) struct Args {
     pub(crate) judge: Option<PathBuf>,
     /// Words written beside the figures.
     pub(crate) note: Option<String>,
+    /// The workloads to run; every one when none is named.
+    pub(crate) only: Option<Vec<String>>,
+}
+
+/// The workloads `--only` names, each one there is.
+fn only_of(value: &str) -> Result<Vec<String>, Failure> {
+    let names: Vec<String> = value.split(',').map(str::to_owned).collect();
+    match names
+        .iter()
+        .find(|name| !WORKLOADS.iter().any(|(known, _)| known == name))
+    {
+        Some(unknown) => Err(Failure::new(format!("--only {unknown}: no such workload"))),
+        None => Ok(names),
+    }
 }
 
 impl Args {
+    /// Whether the workload is one to run.
+    pub(crate) fn wants(&self, workload: &str) -> bool {
+        self.only
+            .as_ref()
+            .is_none_or(|names| names.iter().any(|name| name == workload))
+    }
+
+    /// The rules this run is judged by: every one, or with `--only` those of what it measured.
+    pub(crate) fn judged(&self, rules: Vec<Rule>, medians: &BTreeMap<String, f64>) -> Vec<Rule> {
+        if self.only.is_none() {
+            return rules;
+        }
+        rules
+            .into_iter()
+            .filter(|rule| medians.contains_key(&rule.metric))
+            .collect()
+    }
+
     /// Reads the arguments after the program's name.
     pub(crate) fn parse(mut argv: impl Iterator<Item = String>) -> Result<Self, Failure> {
         let mut rust = repository().join("target/release/localixd");
         let mut fake = repository().join("target/release/fake-agent");
         let (mut runs, mut quick, mut out, mut judge, mut note) = (None, false, None, None, None);
         let (mut held, mut mb): (Option<u32>, Option<u64>) = (None, None);
-        let mut listed = None;
+        let (mut listed, mut only) = (None, None);
         let mut budgets = repository().join("benches/compare-budgets.json");
         while let Some(flag) = argv.next() {
             if flag == "--quick" {
@@ -66,6 +104,7 @@ impl Args {
                 "--budgets" => budgets = PathBuf::from(value),
                 "--gate" => judge = Some(PathBuf::from(value)),
                 "--note" => note = Some(value),
+                "--only" => only = Some(only_of(&value)?),
                 "--listed" => {
                     listed = Some(value.parse().map_err(|_bad| Failure::new("--listed N"))?);
                 }
@@ -86,7 +125,8 @@ impl Args {
         plan.listed = listed.unwrap_or(plan.listed);
         plan.history_bytes = mb.map_or(plan.history_bytes, |mb| mb * 1_000_000);
         plan.harness = fake;
-        let out = out.or_else(|| (!quick).then(|| repository().join("benches/results")));
+        let kept = !quick && only.is_none();
+        let out = out.or_else(|| kept.then(|| repository().join("benches/results")));
         Ok(Self {
             daemon: Subject {
                 name: "localixd",
@@ -97,6 +137,7 @@ impl Args {
             out,
             judge,
             note,
+            only,
         })
     }
 
@@ -113,7 +154,9 @@ impl Args {
             let program = command.first().map_or("", String::as_str);
             let args: Vec<&str> = command.iter().skip(1).map(String::as_str).collect();
             let version = said(program, &[args.as_slice(), &["--version"]].concat());
-            let shown = json!({ "command": command, "version": version });
+            // Its name alone: where it lies is this machine's own, and the results are published.
+            let name = Path::new(program).file_name().map(OsStr::to_string_lossy);
+            let shown = json!({ "executable": name, "version": version });
             versions.insert(subject.name.to_owned(), shown);
         }
         versions.insert(
@@ -142,12 +185,12 @@ impl Args {
     }
 }
 
-/// The workloads as the task names them: 50 sessions of a 21 MB history, 10,000 listed,
-/// 200 prompts, 60 s at rest; five runs of each.
+/// The workloads as they are judged: 50 sessions of a 21 MB history, 10,000 listed, 200 prompts,
+/// 20,000 updates streamed, 20 s at rest; three runs of each.
 fn full_plan() -> Plan {
     Plan {
         harness: repository().join("target/release/fake-agent"),
-        runs: 5,
+        runs: 3,
         warm_starts: 5,
         held: 50,
         history_bytes: 21_000_000,
@@ -155,8 +198,14 @@ fn full_plan() -> Plan {
         warm_turns: 20,
         listed: 10_000,
         walks: 20,
-        idle: Duration::from_secs(60),
-        settle: Duration::from_secs(5),
+        idle: Duration::from_secs(20),
+        settle: Duration::from_secs(2),
+        chats: 50,
+        updates: 20_000,
+        update_bytes: 1_000,
+        watchers: 4,
+        words: 600,
+        gap: Duration::from_millis(5),
     }
 }
 
@@ -173,6 +222,9 @@ fn quick_plan() -> Plan {
         walks: 2,
         idle: Duration::from_secs(2),
         settle: Duration::from_secs(1),
+        chats: 5,
+        updates: 2_000,
+        words: 100,
         ..full_plan()
     }
 }

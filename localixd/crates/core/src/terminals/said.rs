@@ -115,9 +115,7 @@ impl Terminal {
             terminal_id: self.id.clone(),
             text,
         };
-        if let Ok(params) = world.serialized(&copy) {
-            world.notify(conn, "_ai.localix/terminals/clipboard", params);
-        }
+        world.tell([conn], "_ai.localix/terminals/clipboard", &copy);
     }
 
     /// A step its shell reported: a prompt, a command started, the command it started ended.
@@ -199,14 +197,9 @@ impl Terminal {
 
     /// Sends `method` to every viewer and follower that may reach the terminal now.
     pub(super) fn tell(&self, world: &mut World, method: &'static str, value: &impl Serialize) {
-        let Ok(params) = world.serialized(value) else {
-            return;
-        };
-        for conn in self.hearers(world) {
-            if self.reachable(world, conn) {
-                world.notify(conn, method, params.clone());
-            }
-        }
+        let mut hearers = self.hearers(world);
+        hearers.retain(|conn| self.reachable(world, *conn));
+        world.tell(hearers, method, value);
     }
 }
 

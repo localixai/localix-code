@@ -105,6 +105,15 @@ impl Peers {
         self.open.iter().map(|(conn, peer)| (*conn, peer))
     }
 
+    /// The connections of the clients `wanted` picks, in the order they opened: whom a family
+    /// tells what changed (`World::tell`).
+    pub fn matching(&self, wanted: impl Fn(&Peer) -> bool) -> Vec<ConnId> {
+        self.iter()
+            .filter(|(_, peer)| wanted(peer))
+            .map(|(conn, _)| conn)
+            .collect()
+    }
+
     /// How many are open.
     #[must_use]
     pub fn len(&self) -> usize {

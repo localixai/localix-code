@@ -13,9 +13,9 @@ use localixd_contracts::ext::trust::{
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::World;
 use crate::io::TrustAsk;
 use crate::route::{Parsed, params};
-use crate::{ConnId, World};
 
 /// A client's call of the trust log.
 #[derive(Debug, PartialEq)]
@@ -102,19 +102,11 @@ impl Call {
 
 /// Tells `value` as the notification `method` to every client that manages devices now.
 fn to_managers(world: &mut World, method: &'static str, value: &impl Serialize) {
-    let Ok(params) = world.serialized(value) else {
-        return;
-    };
-    let hearers: Vec<ConnId> = (world.peers().iter())
-        .filter(|(_, peer)| {
-            peer.initialized()
-                && peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow
-        })
-        .map(|(conn, _)| conn)
-        .collect();
-    for conn in hearers {
-        world.notify(conn, method, params.clone());
-    }
+    let hearers = world.peers().matching(|peer| {
+        peer.initialized()
+            && peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow
+    });
+    world.tell(hearers, method, value);
 }
 
 /// The keeper's report of a changed log.

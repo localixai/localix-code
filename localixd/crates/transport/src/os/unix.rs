@@ -3,7 +3,6 @@
 //! shorter of the two systems'.
 
 use std::fs::FileType;
-use std::future::Future;
 use std::io;
 use std::os::unix::fs::{FileTypeExt as _, PermissionsExt as _};
 use std::path::Path;
@@ -14,6 +13,16 @@ use super::Endpoint;
 
 /// One connection to the daemon's socket.
 pub type Stream = UnixStream;
+
+/// How much a connection holds each way before a write waits for its reader: an update or a page
+/// of a chat's history whole, most times.
+const ROOM: usize = 256 * 1024;
+
+/// `stream` with [`ROOM`]; one the system gave less is served as well, only slower.
+fn roomy(stream: UnixStream) -> UnixStream {
+    let _as_given = localixd_os::sockets::give_room(&stream, ROOM);
+    stream
+}
 
 /// The Unix endpoint ([`Endpoint`]).
 #[derive(Debug, Clone, Copy)]
@@ -36,10 +45,10 @@ impl Endpoint for Unix {
     }
 
     async fn accept(listener: &UnixListener) -> io::Result<UnixStream> {
-        listener.accept().await.map(|(stream, _)| stream)
+        listener.accept().await.map(|(stream, _)| roomy(stream))
     }
 
-    fn dial(path: &Path) -> impl Future<Output = io::Result<UnixStream>> + Send {
-        UnixStream::connect(path.to_owned())
+    async fn dial(path: &Path) -> io::Result<UnixStream> {
+        UnixStream::connect(path).await.map(roomy)
     }
 }

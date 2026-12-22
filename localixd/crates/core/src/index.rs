@@ -241,6 +241,7 @@ impl Machine for Index {
             machine::Event::Peer(_)
             | machine::Event::Pool(
                 harnesses::Event::Checked
+                | harnesses::Event::Looked
                 | harnesses::Event::NotStarted(_)
                 | harnesses::Event::Ready(_)
                 | harnesses::Event::Ended(_)

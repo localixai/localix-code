@@ -218,3 +218,70 @@ fn a_withdrawn_load_still_tracks_open_if_harness_answers_ok() {
         ["session/close"]
     );
 }
+
+fn quiet_resume() -> Value {
+    json!({ "sessionId": "s1", "cwd": "/w", "mcpServers": [] })
+}
+
+fn says(harness: &mut crate::HarnessV1, update: Value) -> Vec<Value> {
+    let step = harness.from_harness(rig::note("session/update", rig::update("s1", update)));
+    rig::checked_from_harness(&step, None);
+    rig::updates_to_core(&step.on)
+}
+
+/// v2 requires of every agent a resume that replays nothing; of v1's, one with `loadSession` alone
+/// opens a session only by replaying it. The core that asked for no history is told none.
+#[test]
+fn a_resume_without_history_is_a_load_whose_replay_is_dropped_where_that_is_all_there_is() {
+    let mut harness = harness(false);
+    let on = sent(&mut harness, 2, "session/resume", quiet_resume());
+    assert_eq!(methods(&on), ["session/load"]);
+    let text = |text: &str| json!({ "type": "text", "text": text });
+    for replayed in [
+        json!({ "sessionUpdate": "user_message_chunk", "content": text("hello") }),
+        json!({ "sessionUpdate": "agent_thought_chunk", "content": text("hm") }),
+        json!({ "sessionUpdate": "agent_message_chunk", "content": text("hi") }),
+        json!({ "sessionUpdate": "tool_call", "toolCallId": "t1", "title": "Run ls" }),
+        json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed" }),
+        json!({ "sessionUpdate": "plan", "entries": [] }),
+    ] {
+        assert_eq!(says(&mut harness, replayed), Vec::<Value>::new());
+    }
+    // What the session is now is not its history.
+    let commands = json!({ "sessionUpdate": "available_commands_update", "availableCommands": [] });
+    assert_eq!(says(&mut harness, commands).len(), 1);
+    // Opened: no replay's end is said, as none was asked for, and what comes after is live.
+    let step = answer(&mut harness, 2, json!({}));
+    rig::checked_from_harness(&step, Some("session/resume"));
+    assert_eq!(
+        rig::updates_to_core(&step.on),
+        [json!({ "sessionUpdate": "state_update", "state": "idle" })]
+    );
+    let live = json!({ "sessionUpdate": "agent_message_chunk", "content": text("now") });
+    assert_eq!(says(&mut harness, live).len(), 1);
+}
+
+#[test]
+fn a_load_that_fails_drops_nothing_of_the_next_one() {
+    let mut harness = harness(false);
+    sent(&mut harness, 2, "session/resume", quiet_resume());
+    harness.from_harness(Inbound::Answer {
+        ask: ask(2),
+        result: Err(localixd_contracts::acp::Error::internal_error()),
+    });
+    sent(&mut harness, 3, "session/resume", replay());
+    let replayed = json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "hi" } });
+    assert_eq!(says(&mut harness, replayed).len(), 1);
+}
+
+#[test]
+fn a_harness_that_opens_no_session_is_asked_nothing() {
+    let mut harness = rig::harness(json!({}));
+    let step = harness.to_harness(ToHarness::Request {
+        ask: ask(2),
+        method: "session/resume",
+        params: quiet_resume(),
+    });
+    assert!(step.on.is_empty(), "{step:?}");
+    assert_eq!(step.back.len(), 1);
+}

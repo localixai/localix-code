@@ -9,16 +9,19 @@
 //!
 //! Each client is shown the picker its device may use (S1): another harness's group only where
 //! the gate would let it start a session (`sessions.start` there, in the session's folder), so a
-//! value it is offered is never refused `-32003` (`shown_to`, `note_for`).
+//! value it is offered is never refused `-32003` (`shown_to`, `shown`).
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::{AskTarget, Capability, Decision};
 use localixd_contracts::ids::HarnessId;
+use localixd_contracts::json::Json;
 use localixd_contracts::meta::{HARNESS, MetaKey};
 use localixd_contracts::store::HarnessFacts;
 use serde_json::{Value, json};
 
+use super::kinds::Kind;
+use super::stream::Sent;
 use crate::access::{Need, decision_for};
 use crate::harnesses::Pool;
 use crate::{ConnId, World};
@@ -49,6 +52,11 @@ impl super::Sessions {
 /// A harness's own model choice: the select it marks `model`, or one named so with no category.
 pub(crate) fn model_option(options: &[Value]) -> Option<&Value> {
     model_of(options)
+}
+
+/// The models among `options`, whichever is chosen: what tells one list from another.
+pub(crate) fn models_of(options: &[Value]) -> Option<&Value> {
+    model_of(options).map(|model| &model["options"])
 }
 
 fn model_of(options: &[Value]) -> Option<&Value> {
@@ -216,18 +224,13 @@ pub(crate) fn shown_to(world: &World, conn: ConnId, folder: &str, options: &mut 
     });
 }
 
-/// Narrows `note` in place as `conn`'s device is shown it: a `config_option_update`'s picker as
-/// [`shown_to`] narrows it, any other update as it is.
-pub(crate) fn narrow_note(world: &World, conn: ConnId, folder: &str, note: &mut Value) {
-    if note["update"]["sessionUpdate"] == "config_option_update" {
-        shown_to(world, conn, folder, &mut note["update"]["configOptions"]);
-    }
-}
-
 /// A session update as `conn`'s device is shown it: a `config_option_update`'s picker as
-/// [`shown_to`] narrows it, any other update as it is.
-pub(crate) fn note_for(world: &World, conn: ConnId, folder: &str, note: &Value) -> Value {
-    let mut note = note.clone();
-    narrow_note(world, conn, folder, &mut note);
-    note
+/// [`shown_to`] narrows it, any other kind the one text every client shares.
+pub(crate) fn shown(world: &World, conn: ConnId, folder: &str, sent: Sent) -> Json {
+    if sent.kind != Kind::Options {
+        return sent.json;
+    }
+    let mut note = sent.json.value();
+    shown_to(world, conn, folder, &mut note["update"]["configOptions"]);
+    note.into()
 }

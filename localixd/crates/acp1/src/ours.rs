@@ -15,10 +15,7 @@ pub(crate) fn said(caps: ClientCaps, params: &Value, update: &Value) -> Option<T
     match json::text(update, "sessionUpdate") {
         // Carried unchanged: the update is ours to say whole.
         Some("terminal_update" | "terminal_output_chunk") if caps.terminals => {
-            Some(ToClient::Notify {
-                method: SessionTerminalNote::NAME,
-                params: params.clone(),
-            })
+            Some(ToClient::notify(SessionTerminalNote::NAME, params))
         }
         Some("state_update") if caps.state => state(params, update),
         Some(_) | None => None,
@@ -49,8 +46,6 @@ fn state(params: &Value, update: &Value) -> Option<ToClient> {
     if let Some(meta) = json::get(params, "_meta").filter(|meta| meta.is_object()) {
         said.insert("_meta".into(), meta.clone());
     }
-    Some(ToClient::Notify {
-        method: SessionStateNote::NAME,
-        params: Value::Object(said),
-    })
+    let said = Value::Object(said);
+    Some(ToClient::notify(SessionStateNote::NAME, &said))
 }

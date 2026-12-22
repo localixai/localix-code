@@ -25,14 +25,40 @@ pub(crate) fn label(metric: &str, plan: &Plan) -> String {
         "prompt_p99_ms" => "(3) a prompt's round trip, p99, ms".to_owned(),
         "tail_open_p50_ms" => format!("(4) a {mb} MB session opened from its tail, p50, ms"),
         "tail_open_max_ms" => format!("(4) a {mb} MB session opened from its tail, slowest, ms"),
-        "list_first_read_ms" => format!("(5) the harness's {} sessions read, ms", plan.listed),
+        "page_open_p50_ms" => format!("(4) a {mb} MB session opened again, p50, ms"),
+        "history_page_p50_ms" => "(4) an older page of its history, p50, ms".to_owned(),
+        "list_first_page_ms" => format!(
+            "(5) spawn to the first page of {} sessions kept, ms",
+            plan.listed
+        ),
         "list_all_p50_ms" => format!("(5) `session/list` of all {} sessions, ms", plan.listed),
         "binary_mib" => "(6) the executable, MiB".to_owned(),
         "binary_gz_mib" => "(6) the executable gzipped (-9), MiB".to_owned(),
         "idle_cpu_ms" => format!("(7) CPU in {idle} s at rest after the start, ms"),
         "held_cpu_ms" => format!("(7) CPU in {idle} s at rest, {held} sessions held, ms"),
+        "new_first_ms" => "(8) the first new chat, its harness started for it, ms".to_owned(),
+        "new_p50_ms" => "(8) a new chat after it, p50, ms".to_owned(),
         "idle_messages" => format!("messages sent in {idle} s at rest"),
         "held_messages" => format!("messages sent in {idle} s at rest, sessions held"),
+        other => flow_label(other, plan),
+    }
+}
+
+/// What a metric of a streaming turn is, in words.
+fn flow_label(metric: &str, plan: &Plan) -> String {
+    let (watchers, gap) = (plan.watchers, plan.gap.as_millis());
+    let size = plan.update_bytes;
+    match metric {
+        "text_cpu_us" => "(9) CPU a streamed text chunk takes, µs".to_owned(),
+        "tool_cpu_us" => format!("(9) CPU a streamed {size} B tool call takes, µs"),
+        "tool_cpu_many_us" => format!("(9) the same with {watchers} clients watching, µs"),
+        "turn_end_ms" => "(9) a turn's last update to its end, ms".to_owned(),
+        "return_ms" => "(9) a client back at its cursor, a turn behind, ms".to_owned(),
+        "word_alone_p50_ms" => "(10) a word said alone, agent to client, p50, ms".to_owned(),
+        "word_p50_ms" => format!("(10) words said {gap} ms apart, agent to client, p50, ms"),
+        "word_p99_ms" => format!("(10) words said {gap} ms apart, agent to client, p99, ms"),
+        "beside_p99_ms" => "(11) another client's request during a long turn, p99, ms".to_owned(),
+        "beside_max_ms" => "(11) another client's request during a long turn, slowest, ms".into(),
         other => other.to_owned(),
     }
 }

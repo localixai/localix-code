@@ -18,7 +18,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Print,
+    Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Print, ReadCall,
 };
 use serde_json::{Value, json};
 
@@ -70,6 +70,8 @@ pub(crate) struct Rig {
     pub(crate) refusals: BTreeMap<ReqId, Value>,
     /// The message of each error a client was answered, by its request.
     pub(crate) said: BTreeMap<ReqId, String>,
+    /// While set, the prints of files asked of the machine wait here (`Rig::release_prints`).
+    pub(crate) prints_held: Option<Vec<(AskId, ReadCall)>>,
     /// While set, the store's calls wait here unanswered (`Rig::release_store`).
     pub(crate) store_held: Option<Vec<(AskId, localixd_core::StoreCall)>>,
     /// Whether the core said `Effect::Exit`.
@@ -78,6 +80,10 @@ pub(crate) struct Rig {
     pub(crate) stops: usize,
     /// The `capabilities` the harness answers `initialize` with (none when null).
     pub(crate) harness_caps: Value,
+    /// The `_meta` of that answer (none when null).
+    pub(crate) harness_meta: Value,
+    /// While set, the harness does not answer `initialize`.
+    pub(crate) silent: bool,
     /// What the core answered the harness's own requests, by their number.
     pub(crate) harness_answers: BTreeMap<ReqId, Result<Value, i32>>,
     /// What the core answered the messages posted to its MCP bridge, in order.
@@ -148,10 +154,13 @@ impl Rig {
             facts,
             refusals: BTreeMap::new(),
             said: BTreeMap::new(),
+            prints_held: None,
             store_held: None,
             exited: false,
             stops: 0,
             harness_caps: Value::Null,
+            harness_meta: Value::Null,
+            silent: false,
             harness_answers: BTreeMap::new(),
             mcp: Vec::new(),
             computer: Vec::new(),
@@ -200,13 +209,9 @@ impl Rig {
                     self.spawned
                         .insert(spawn.conn, spawn.harness.as_str().to_owned());
                 }
+                Effect::Harness(_, ToHarness::Initialize { .. }) if self.silent => {}
                 Effect::Harness(conn, ToHarness::Initialize { ask, .. }) => {
-                    let mut answer =
-                        json!({ "protocolVersion": 2, "info": { "name": "fake", "version": "0" } });
-                    if !self.harness_caps.is_null() {
-                        answer["capabilities"] = self.harness_caps.clone();
-                    }
-                    let result = Ok(answer);
+                    let result = Ok(self.initialized());
                     stored.push(Input::from_harness(conn, Inbound::Answer { ask, result }));
                 }
                 Effect::Harness(
@@ -243,7 +248,9 @@ impl Rig {
                 }
                 Effect::Stop(_) => self.stops += 1,
                 Effect::Read(ask, call) => {
-                    if let Some(answer) = self.read(call) {
+                    if let (Some(held), ReadCall::Print(_)) = (&mut self.prints_held, &call) {
+                        held.push((ask, call));
+                    } else if let Some(answer) = self.read(call) {
                         stored.push(Input::Read(ask, answer));
                     }
                 }

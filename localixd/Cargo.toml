@@ -7,7 +7,7 @@
 #   1  pure        sans-IO state machines and parsers, each knowing only `contracts`:
 #                  core, link, e2e, files, git, registry, harness, config, acp1, mcp
 #   2  adapters    one vendor each behind a port, each knowing only `contracts` (and `os`):
-#                  acp (the SDK), transport, store, fs, process, http
+#                  acp (the JSON-RPC edge), transport, store, fs, process, http
 #      system      `os`: private files, the person's places, their shell, one implementation per
 #                  system; with each adapter's own `os` module, the one place a system is named (R6)
 #   3  app         `localixd`: the command line, the shell that drives the core, the assembly
@@ -30,13 +30,10 @@ publish = false
 
 # Exact pins (D7). A pin is raised in its own change, with the conformance suite run.
 [workspace.dependencies]
-# The ACP SDK, by revision of its main (v5.6.1, 2026-11-25), only in `acp`; no transport
-# feature of its own (they use async-io; we feed it tokio streams through `Lines`).
-agent-client-protocol = { git = "https://github.com/agentclientprotocol/rust-sdk", rev = "4656755a625c6747ecde84b3358a0a9e8af9f9b0", default-features = false, features = [
-  "unstable_protocol_v2",
-  "unstable_session_options",
-] }
-# The schema crate that revision pins exactly (=1.22.0), so Cargo.lock holds one copy. Of the
+# ACP's own types, both versions, generated with its schema: the protocol as its authors write it
+# (D3). The connection over them is ours (`localixd-acp`). Lost: the runtime of ACP's Rust SDK
+# (v5.6.1): half of the daemon's work under a stream of updates was its queues, tasks and handler
+# chain (map LXD-053), it wrote each message by itself, and what it queued had no bound. Of the
 # draft's unstable pieces, exactly those `contracts/src/protocol/` calls done: `session/options`
 # and initial `configOptions` (`unstable_session_options`, advertised at `initialize`), and the
 # sign-in calls passed through to a harness (`auth/status` and its updates, `providers/*`), and
@@ -50,8 +47,8 @@ agent-client-protocol-schema = { version = "=1.22.0", default-features = false, 
 ] }
 flowschema = { git = "https://github.com/localixai/flowschema", rev = "76bd12f977e11f17ed22c748a3c6e3293953846a" }
 serde = { version = "=1.0.230", features = ["derive"] }
-# The `Sink` and `Stream` traits the ACP SDK's `Lines` is made of (`localixd-acp`, and the
-# transports that make lines): the copy the SDK already links, no feature of its own beyond std.
+# The `Sink` and `Stream` traits a connection's lines are made of (`localixd-acp`, and the
+# transports that make lines): the copy tokio-util and tokio-tungstenite already link.
 futures = { version = "=0.3.34", default-features = false, features = ["std"] }
 serde_json = "=1.0.157"
 # The terminal library behind crates/vt (AGENTS.md P5, R2): libghostty-vt 1.0.1 through its raw
@@ -74,13 +71,12 @@ snow = { version = "=0.10.3", default-features = false, features = [
   "risky-raw-split",
 ] }
 tokio = { version = "=1.54.1", default-features = false }
-# Lines over byte streams (stdio, a harness's pipes) as the `Sink` and `Stream` the ACP SDK's
-# `Lines` takes: `LinesCodec` with a bound on a line (S6). Lost: the SDK's `ByteStreams` (no bound
-# on a line, so one endless line holds all of memory) and our own line splitter.
+# Lines over byte streams (stdio, a harness's pipes) as a `Sink` and a `Stream`: `LinesCodec` with
+# a bound on a line (S6). Lost: our own line splitter.
 tokio-util = { version = "=0.7.18", default-features = false, features = ["codec"] }
 # The one wire, ACP over WebSocket, one text frame per message (plan section 5): the Unix socket
 # now, the loopback port and the link with their waves. Lost: fastwebsockets (faster, but through
-# hyper's upgrade and younger), the SDK's `-http` (axum and async-tungstenite).
+# hyper's upgrade and younger), the ACP SDK's `-http` (axum and async-tungstenite).
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 # A process group signalled as one (`localixd-process`, P5): `kill_process_group` and
 # `test_kill_process_group` are safe calls, and tokio's `process_group(0)` puts each child at the

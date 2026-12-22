@@ -125,9 +125,10 @@ fn sent(world: &mut World) -> Vec<(ConnId, String, Value)> {
                 return None;
             };
             if let ToClient::Notify { method, params } = frame {
-                Some((conn, method.to_owned(), params))
+                Some((conn, method.to_owned(), params.value()))
             } else if let ToClient::Answer { req, result } = frame {
-                Some((conn, format!("answer {}", req.get()), result.unwrap()))
+                let answer = result.unwrap().value();
+                Some((conn, format!("answer {}", req.get()), answer))
             } else {
                 None
             }

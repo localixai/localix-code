@@ -119,7 +119,7 @@ fn reply(effect: Effect) -> Option<Value> {
         },
     ) = effect
     {
-        Some(value)
+        Some(value.value())
     } else {
         None
     }

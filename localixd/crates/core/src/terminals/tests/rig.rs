@@ -246,10 +246,11 @@ impl Rig {
                             .answered(&mut self.world, waiting, Reply::Read(read));
                     }
                     Effect::Client(_, ToClient::Answer { result, .. }) => {
+                        let result = result.map(|json| json.value());
                         answers.push(result.map_err(|error| i32::from(error.code)));
                     }
                     Effect::Client(conn, ToClient::Notify { method, params }) => {
-                        self.heard(conn, method, &params);
+                        self.heard(conn, method, &params.value());
                     }
                     Effect::Terminal(TerminalCall::Open(open)) => {
                         assert_eq!(open.cwd, "/real/w");

@@ -12,7 +12,9 @@
 //!
 //! A spare holds its process (the idle stop waits for none, `idle.rs`): the harness stays started
 //! for the chat to come. Its answer also teaches what a session of the harness offers (its models,
-//! modes and commands), as learning does (`learning.rs`). It ends with its process. Spares are kept
+//! modes and commands), as learning does (`learning.rs`). One whose models are no longer those the
+//! harness offers is let go (`spare_offers`). It ends with its process, and does not keep a
+//! process its harness was upgraded past (`harnesses/superseded.rs`). Spares are kept
 //! only where options are learned ahead (`Boot::learn_in`): never in the tests that do not ask.
 
 use std::collections::BTreeMap;
@@ -22,7 +24,7 @@ use localixd_contracts::ids::HarnessId;
 use serde_json::{Value, json};
 
 use super::wait::SparedWait;
-use super::{Sessions, Wait, Waiting};
+use super::{Sessions, Wait, Waiting, picker};
 use crate::{Level, Log, World, machine};
 
 /// A spare being made, or made: the harness's whole `session/new` answer.
@@ -173,6 +175,22 @@ impl Sessions {
         }
     }
 
+    /// `harness` was just learned: a spare made while it offered other models is let go, so a new
+    /// chat never starts with a list older than the picker it was chosen from.
+    pub(super) fn spare_offers(&mut self, world: &mut World, harness: &HarnessId) {
+        let Some(State::Made(made)) = self.spares.kept.get(harness).map(|spare| &spare.state)
+        else {
+            return;
+        };
+        let known = self.learned.get(harness).map_or(&[][..], Vec::as_slice);
+        let its = made["configOptions"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice);
+        if picker::models_of(known) != picker::models_of(its) {
+            self.let_spare_go(world, harness);
+        }
+    }
+
     /// `harness` keeps no spare from now: one made is closed in it.
     fn let_spare_go(&mut self, world: &mut World, harness: &HarnessId) {
         if let Some(Spare {
@@ -199,7 +217,10 @@ pub(super) fn close(world: &mut World, harness: &HarnessId, session: &Value) {
     {
         return;
     }
-    let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed { from: None }));
+    let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed {
+        from: None,
+        id: None,
+    }));
     let params = json!({ "sessionId": session });
     let _not_running = world.ask_harness(harness, "session/close", params, waiting);
 }

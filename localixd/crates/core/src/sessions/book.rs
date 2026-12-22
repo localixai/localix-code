@@ -11,7 +11,9 @@ use std::collections::VecDeque;
 
 use localixd_contracts::stream::{MOST_TAIL_TURNS, TAIL_BYTES, TailBounds};
 
+use super::note::Note;
 use super::places::PlaceState;
+use super::stream::Sent;
 
 /// How much of a history a tail or a page holds, nothing left unsaid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +43,7 @@ impl Bounds {
 /// A history: its notes, the turns they open, and whether it is all of it.
 #[derive(Debug, Clone)]
 pub(crate) struct History {
-    notes: VecDeque<Box<str>>,
+    notes: VecDeque<Note>,
     /// The positions of the notes that open a turn, counted from the first note ever written.
     turns: VecDeque<usize>,
     /// How many notes were dropped from the front: positions above are less this.
@@ -83,36 +85,34 @@ impl History {
         self.complete
     }
 
-    /// The note at `index` (0 the oldest held).
-    pub(crate) fn note(&self, index: usize) -> Option<&str> {
-        self.notes.get(index).map(AsRef::as_ref)
-    }
-
     /// The notes from `start` to `end`, oldest first.
-    pub(crate) fn notes(&self, start: usize, end: usize) -> impl Iterator<Item = &str> {
-        self.notes
-            .range(start.min(end)..end.min(self.notes.len()))
-            .map(AsRef::as_ref)
+    pub(crate) fn notes(&self, start: usize, end: usize) -> impl Iterator<Item = &Note> {
+        self.notes.range(start.min(end)..end.min(self.notes.len()))
     }
 
-    /// Appends a note; `person` when it is a person's message, which opens a turn after anything
-    /// else.
-    pub(crate) fn append(&mut self, json: Box<str>, person: bool) {
+    /// The same notes on their way to a client, as history tells them.
+    pub(crate) fn told(&self, start: usize, end: usize) -> impl Iterator<Item = Sent> {
+        self.notes(start, end).map(Sent::told)
+    }
+
+    /// Appends a note; a person's message opens a turn after anything else.
+    pub(crate) fn append(&mut self, note: Note) {
+        let person = note.kind().by_person();
         if person && !self.person_last {
             self.turns.push_back(self.dropped + self.notes.len());
         }
         self.person_last = person;
-        self.bytes += json.len();
-        self.notes.push_back(json);
+        self.bytes += note.bytes();
+        self.notes.push_back(note);
     }
 
     /// Drops the oldest note: the history is no longer complete. False when none is left.
     pub(crate) fn drop_oldest(&mut self) -> bool {
-        let Some(json) = self.notes.pop_front() else {
+        let Some(note) = self.notes.pop_front() else {
             return false;
         };
         self.dropped += 1;
-        self.bytes -= json.len();
+        self.bytes -= note.bytes();
         self.complete = false;
         while self.turns.front().is_some_and(|at| *at < self.dropped) {
             self.turns.pop_front();
@@ -146,7 +146,7 @@ impl History {
         let mut best: Option<usize> = None;
         let mut opening = self.openings_before(end);
         for index in (0..end).rev() {
-            bytes += self.note(index).map_or(0, str::len);
+            bytes += self.notes.get(index).map_or(0, Note::told_bytes);
             if bytes > bounds.bytes {
                 return best.unwrap_or_else(|| (index + 1).min(end.saturating_sub(1)));
             }
@@ -171,7 +171,7 @@ mod tests {
     fn written(notes: &[(&str, bool)]) -> History {
         let mut history = History::default();
         for (json, person) in notes {
-            history.append((*json).into(), *person);
+            history.append(Note::sized(json, *person));
         }
         history
     }
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn a_turn_opens_at_a_persons_message_after_anything_else() {
-        let history = written(&[("u1", true), ("u2", true), ("a1", false), ("u3", true)]);
+        let history = written(&[("1", true), ("2", true), ("3", false), ("4", true)]);
         assert_eq!(history.turns, [0, 3]);
         assert_eq!(history.start_before(4, Bounds { turns: 1, ..WIDE }), 3);
         assert_eq!(history.start_before(3, Bounds { turns: 1, ..WIDE }), 0);
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn a_turn_larger_than_the_bytes_is_cut_between_notes_and_a_page_always_moves_back() {
-        let history = written(&[("u", true), ("aaaa", false), ("bbbb", false)]);
+        let history = written(&[("1", true), ("2222", false), ("3333", false)]);
         let tight = Bounds { turns: 5, bytes: 5 };
         assert_eq!(history.start_before(3, tight), 2);
         let tiny = Bounds { turns: 5, bytes: 1 };
@@ -202,11 +202,12 @@ mod tests {
 
     #[test]
     fn dropping_the_oldest_keeps_the_newest_and_says_it_is_not_complete() {
-        let mut history = written(&[("u1", true), ("a1", false), ("u2", true), ("a2", false)]);
+        let mut history = written(&[("11", true), ("22", false), ("33", true), ("44", false)]);
         history.bound(3, usize::MAX);
         assert!(!history.complete());
         assert_eq!(history.len(), 3);
-        assert_eq!(history.note(0), Some("a1"));
+        let oldest = history.notes(0, 1).next().map(|note| note.json().as_str());
+        assert_eq!(oldest, Some("22"));
         assert_eq!(history.start_before(3, Bounds { turns: 1, ..WIDE }), 1);
         history.bound(1, usize::MAX);
         assert_eq!(history.start_before(1, WIDE), 0);

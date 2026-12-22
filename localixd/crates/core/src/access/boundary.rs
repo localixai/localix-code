@@ -160,6 +160,14 @@ pub fn said(frame: &Inbound) -> Option<Meta> {
     carrier.get("_meta")?.as_object().cloned()
 }
 
+/// Whether a harness's `initialize` answer, whose own `_meta` was `said`, says it reads a
+/// session's history back without opening the session (`_session/read`): for the daemon to ask it
+/// that, and never passed on.
+#[must_use]
+pub fn reads_sessions(said: Option<&Meta>) -> bool {
+    said.and_then(|meta| meta.get("sessionRead")?.get("supported")?.as_bool()) == Some(true)
+}
+
 /// [`crossing`] on an owned value.
 #[must_use]
 pub fn crossed(mut value: Value) -> Value {

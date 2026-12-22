@@ -26,7 +26,11 @@ impl Waiting {
     pub(crate) const fn has_own_deadline(&self) -> bool {
         matches!(
             self.0,
-            Wait::Resumed { .. } | Wait::Remade { .. } | Wait::Learned { .. } | Wait::Prompted(_)
+            Wait::Resumed { .. }
+                | Wait::Read { .. }
+                | Wait::Remade { .. }
+                | Wait::Learned { .. }
+                | Wait::Prompted(_)
         )
     }
 }
@@ -114,10 +118,21 @@ pub(super) enum Wait {
     Found { id: SessionId, work: Box<Work> },
     /// The harness's answer to `session/resume`.
     Resumed { id: SessionId, replay: bool },
+    /// The end of the history it was asked to read back (`read_back.rs`).
+    Read { id: SessionId },
     /// The harness's answer to `session/prompt`.
     Prompted(Box<PromptedWait>),
-    /// The harness's answer to `session/close`; the client's close is answered with it.
-    Closed { from: Option<Caller> },
+    /// The harness's answer to `session/close`; the client's close is answered with it. `id` a
+    /// session of the daemon's list, none for a spare or one moved away.
+    Closed {
+        from: Option<Caller>,
+        id: Option<SessionId>,
+    },
+    /// The session's file printed before its harness lets it go (`let_go.rs`).
+    LetGo {
+        id: SessionId,
+        then: super::let_go::LetGo,
+    },
     /// The harness's answer to `session/set_config_option`.
     Configured { from: Caller, id: SessionId },
     /// The new harness's answer to `session/new` for a session moving to it (`moves.rs`).

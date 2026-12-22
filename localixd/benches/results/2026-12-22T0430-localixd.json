@@ -1,0 +1,507 @@
+{
+  "at": "2026-12-22T04:28:07Z",
+  "machine": {
+    "cpu": "Apple M5",
+    "cores": "10",
+    "memoryGiB": 24,
+    "os": "macOS 26.6.2",
+    "kernel": "Darwin 25.6.0"
+  },
+  "versions": {
+    "localixd": {
+      "executable": "localixd-final",
+      "version": "0.14.0"
+    },
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "commit": {
+      "head": "unknown",
+      "changedFiles": 1
+    }
+  },
+  "plan": {
+    "runs": 2,
+    "warmStarts": 5,
+    "held": 50,
+    "historyBytes": 21000000,
+    "rounds": 200,
+    "warmTurns": 20,
+    "listed": 10000,
+    "walks": 20,
+    "idleSeconds": 20,
+    "settleSeconds": 2,
+    "chats": 50,
+    "updates": 20000,
+    "updateBytes": 1000,
+    "watchers": 4,
+    "words": 600,
+    "gapMs": 5
+  },
+  "note": "the daemon after its updates became one text each and its connections its own (2026-12-22-fast-core.md has the series before and after)",
+  "figures": {
+    "beside_max_ms": {
+      "median": 0.55,
+      "min": 0.538,
+      "max": 0.55,
+      "runs": [
+        0.55,
+        0.538
+      ],
+      "label": "(11) another client's request during a long turn, slowest, ms"
+    },
+    "beside_p99_ms": {
+      "median": 0.253,
+      "min": 0.249,
+      "max": 0.253,
+      "runs": [
+        0.249,
+        0.253
+      ],
+      "label": "(11) another client's request during a long turn, p99, ms"
+    },
+    "binary_gz_mib": {
+      "median": 8.868,
+      "min": 8.868,
+      "max": 8.868,
+      "runs": [
+        8.868
+      ],
+      "label": "(6) the executable gzipped (-9), MiB"
+    },
+    "binary_mib": {
+      "median": 18.595,
+      "min": 18.595,
+      "max": 18.595,
+      "runs": [
+        18.595
+      ],
+      "label": "(6) the executable, MiB"
+    },
+    "held_cpu_ms": {
+      "median": 10.0,
+      "min": 0.0,
+      "max": 10.0,
+      "runs": [
+        0.0,
+        10.0
+      ],
+      "label": "(7) CPU in 20 s at rest, 50 sessions held, ms"
+    },
+    "held_messages": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "runs": [
+        0.0,
+        0.0
+      ],
+      "label": "messages sent in 20 s at rest, sessions held"
+    },
+    "held_rss_mb": {
+      "median": 343.625,
+      "min": 343.563,
+      "max": 343.625,
+      "runs": [
+        343.625,
+        343.563
+      ],
+      "label": "(1) resident memory, 50 sessions of 21 MB held, MiB"
+    },
+    "history_page_p50_ms": {
+      "median": 0.076,
+      "min": 0.072,
+      "max": 0.076,
+      "runs": [
+        0.076,
+        0.072
+      ],
+      "label": "(4) an older page of its history, p50, ms"
+    },
+    "idle_cpu_ms": {
+      "median": 10.0,
+      "min": 10.0,
+      "max": 10.0,
+      "runs": [
+        10.0,
+        10.0
+      ],
+      "label": "(7) CPU in 20 s at rest after the start, ms"
+    },
+    "idle_messages": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "runs": [
+        0.0,
+        0.0
+      ],
+      "label": "messages sent in 20 s at rest"
+    },
+    "idle_rss_mb": {
+      "median": 16.891,
+      "min": 16.797,
+      "max": 16.891,
+      "runs": [
+        16.891,
+        16.797
+      ],
+      "label": "(1) resident memory at rest after the start, MiB"
+    },
+    "list_all_p50_ms": {
+      "median": 29.713,
+      "min": 28.871,
+      "max": 29.713,
+      "runs": [
+        29.713,
+        28.871
+      ],
+      "label": "(5) `session/list` of all 10000 sessions, ms"
+    },
+    "list_first_page_ms": {
+      "median": 36.049,
+      "min": 35.869,
+      "max": 36.049,
+      "runs": [
+        35.869,
+        36.049
+      ],
+      "label": "(5) spawn to the first page of 10000 sessions kept, ms"
+    },
+    "new_first_ms": {
+      "median": 2.237,
+      "min": 1.986,
+      "max": 2.237,
+      "runs": [
+        2.237,
+        1.986
+      ],
+      "label": "(8) the first new chat, its harness started for it, ms"
+    },
+    "new_p50_ms": {
+      "median": 0.29,
+      "min": 0.255,
+      "max": 0.29,
+      "runs": [
+        0.29,
+        0.255
+      ],
+      "label": "(8) a new chat after it, p50, ms"
+    },
+    "page_open_p50_ms": {
+      "median": 98.647,
+      "min": 94.073,
+      "max": 98.647,
+      "runs": [
+        94.073,
+        98.647
+      ],
+      "label": "(4) a 21 MB session opened again, p50, ms"
+    },
+    "prompt_p50_ms": {
+      "median": 0.154,
+      "min": 0.137,
+      "max": 0.154,
+      "runs": [
+        0.154,
+        0.137
+      ],
+      "label": "(3) a prompt's round trip, p50, ms"
+    },
+    "prompt_p99_ms": {
+      "median": 0.297,
+      "min": 0.236,
+      "max": 0.297,
+      "runs": [
+        0.297,
+        0.236
+      ],
+      "label": "(3) a prompt's round trip, p99, ms"
+    },
+    "return_ms": {
+      "median": 38.264,
+      "min": 33.015,
+      "max": 38.264,
+      "runs": [
+        38.264,
+        33.015
+      ],
+      "label": "(9) a client back at its cursor, a turn behind, ms"
+    },
+    "start_cold_ms": {
+      "median": 49.833,
+      "min": 42.308,
+      "max": 49.833,
+      "runs": [
+        49.833,
+        42.308
+      ],
+      "label": "(2) spawn to the `initialize` answer, cold, ms"
+    },
+    "start_warm_ms": {
+      "median": 5.063,
+      "min": 4.547,
+      "max": 6.53,
+      "runs": [
+        6.53,
+        5.568,
+        4.682,
+        5.063,
+        5.106,
+        5.909,
+        4.998,
+        4.547,
+        4.653,
+        4.652
+      ],
+      "label": "(2) spawn to the `initialize` answer, warm, ms"
+    },
+    "tail_open_max_ms": {
+      "median": 142.106,
+      "min": 136.85,
+      "max": 142.106,
+      "runs": [
+        136.85,
+        142.106
+      ],
+      "label": "(4) a 21 MB session opened from its tail, slowest, ms"
+    },
+    "tail_open_p50_ms": {
+      "median": 100.479,
+      "min": 97.185,
+      "max": 100.479,
+      "runs": [
+        97.185,
+        100.479
+      ],
+      "label": "(4) a 21 MB session opened from its tail, p50, ms"
+    },
+    "text_cpu_us": {
+      "median": 13.5,
+      "min": 13.5,
+      "max": 13.5,
+      "runs": [
+        13.5,
+        13.5
+      ],
+      "label": "(9) CPU a streamed text chunk takes, µs"
+    },
+    "tool_cpu_many_us": {
+      "median": 44.0,
+      "min": 34.0,
+      "max": 44.0,
+      "runs": [
+        34.0,
+        44.0
+      ],
+      "label": "(9) the same with 4 clients watching, µs"
+    },
+    "tool_cpu_us": {
+      "median": 20.5,
+      "min": 19.5,
+      "max": 20.5,
+      "runs": [
+        20.5,
+        19.5
+      ],
+      "label": "(9) CPU a streamed 1000 B tool call takes, µs"
+    },
+    "turn_end_ms": {
+      "median": 0.012,
+      "min": 0.012,
+      "max": 0.012,
+      "runs": [
+        0.012,
+        0.012
+      ],
+      "label": "(9) a turn's last update to its end, ms"
+    },
+    "word_alone_p50_ms": {
+      "median": 0.298,
+      "min": 0.268,
+      "max": 0.298,
+      "runs": [
+        0.298,
+        0.268
+      ],
+      "label": "(10) a word said alone, agent to client, p50, ms"
+    },
+    "word_p50_ms": {
+      "median": 7.763,
+      "min": 7.727,
+      "max": 7.763,
+      "runs": [
+        7.727,
+        7.763
+      ],
+      "label": "(10) words said 5 ms apart, agent to client, p50, ms"
+    },
+    "word_p99_ms": {
+      "median": 14.592,
+      "min": 14.175,
+      "max": 14.592,
+      "runs": [
+        14.175,
+        14.592
+      ],
+      "label": "(10) words said 5 ms apart, agent to client, p99, ms"
+    }
+  },
+  "gate": [
+    {
+      "metric": "idle_rss_mb",
+      "limit": 81.313,
+      "pass": true,
+      "why": "16.891 <= 81.313 MiB"
+    },
+    {
+      "metric": "held_rss_mb",
+      "limit": 906.391,
+      "pass": true,
+      "why": "343.625 <= 906.391 MiB"
+    },
+    {
+      "metric": "start_cold_ms",
+      "limit": 89.362,
+      "pass": true,
+      "why": "49.833 <= 89.362 ms"
+    },
+    {
+      "metric": "start_warm_ms",
+      "limit": 84.824,
+      "pass": true,
+      "why": "5.063 <= 84.824 ms"
+    },
+    {
+      "metric": "prompt_p50_ms",
+      "limit": 1.651,
+      "pass": true,
+      "why": "0.154 <= 1.651 ms"
+    },
+    {
+      "metric": "prompt_p99_ms",
+      "limit": 2.496,
+      "pass": true,
+      "why": "0.297 <= 2.496 ms"
+    },
+    {
+      "metric": "tail_open_p50_ms",
+      "limit": 158.804,
+      "pass": true,
+      "why": "100.479 <= 158.804 ms"
+    },
+    {
+      "metric": "page_open_p50_ms",
+      "limit": 143.0,
+      "pass": true,
+      "why": "98.647 <= 143 ms"
+    },
+    {
+      "metric": "history_page_p50_ms",
+      "limit": 1.0,
+      "pass": true,
+      "why": "0.076 <= 1 ms"
+    },
+    {
+      "metric": "list_first_page_ms",
+      "limit": 90.0,
+      "pass": true,
+      "why": "36.049 <= 90 ms"
+    },
+    {
+      "metric": "list_all_p50_ms",
+      "limit": 49.683,
+      "pass": true,
+      "why": "29.713 <= 49.683 ms"
+    },
+    {
+      "metric": "idle_cpu_ms",
+      "limit": 20.0,
+      "pass": true,
+      "why": "10.000 <= 20 ms"
+    },
+    {
+      "metric": "held_cpu_ms",
+      "limit": 20.0,
+      "pass": true,
+      "why": "10.000 <= 20 ms"
+    },
+    {
+      "metric": "idle_messages",
+      "limit": 0.0,
+      "pass": true,
+      "why": "0.000 <= 0 messages"
+    },
+    {
+      "metric": "held_messages",
+      "limit": 0.0,
+      "pass": true,
+      "why": "0.000 <= 0 messages"
+    },
+    {
+      "metric": "new_first_ms",
+      "limit": 10.0,
+      "pass": true,
+      "why": "2.237 <= 10 ms"
+    },
+    {
+      "metric": "new_p50_ms",
+      "limit": 1.0,
+      "pass": true,
+      "why": "0.290 <= 1 ms"
+    },
+    {
+      "metric": "text_cpu_us",
+      "limit": 20.0,
+      "pass": true,
+      "why": "13.500 <= 20 µs"
+    },
+    {
+      "metric": "tool_cpu_us",
+      "limit": 31.0,
+      "pass": true,
+      "why": "20.500 <= 31 µs"
+    },
+    {
+      "metric": "tool_cpu_many_us",
+      "limit": 48.0,
+      "pass": true,
+      "why": "44.000 <= 48 µs"
+    },
+    {
+      "metric": "turn_end_ms",
+      "limit": 1.0,
+      "pass": true,
+      "why": "0.012 <= 1 ms"
+    },
+    {
+      "metric": "return_ms",
+      "limit": 55.0,
+      "pass": true,
+      "why": "38.264 <= 55 ms"
+    },
+    {
+      "metric": "word_alone_p50_ms",
+      "limit": 1.0,
+      "pass": true,
+      "why": "0.298 <= 1 ms"
+    },
+    {
+      "metric": "word_p50_ms",
+      "limit": 12.0,
+      "pass": true,
+      "why": "7.763 <= 12 ms"
+    },
+    {
+      "metric": "word_p99_ms",
+      "limit": 20.0,
+      "pass": true,
+      "why": "14.592 <= 20 ms"
+    },
+    {
+      "metric": "beside_p99_ms",
+      "limit": 3.0,
+      "pass": true,
+      "why": "0.253 <= 3 ms"
+    }
+  ],
+  "pass": true
+}

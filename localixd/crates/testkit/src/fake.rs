@@ -176,11 +176,13 @@ impl FakeWorld {
             params,
         } = &frame
         {
-            let cursor = params["cursor"].as_str().unwrap_or("").to_owned();
+            let cursor = params.value()["cursor"].as_str().unwrap_or("").to_owned();
             self.log.list_cursors.entry(conn).or_default().push(cursor);
         }
         if let ToClient::Answer { req, result } = frame {
-            let answer = result.map_err(|error| i32::from(error.code));
+            let answer = result
+                .map(|json| json.value())
+                .map_err(|error| i32::from(error.code));
             self.log
                 .answers
                 .entry((conn, req))

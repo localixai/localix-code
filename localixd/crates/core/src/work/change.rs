@@ -189,12 +189,11 @@ impl Work {
             let Some(work) = self.book.entry(task, &grant) else {
                 continue;
             };
-            if let Ok(params) = world.serialized(&WorkChanged {
+            let changed = WorkChanged {
                 work,
                 cursor: cursor.clone(),
-            }) {
-                world.notify(conn, WorkChangedNote::NAME, params);
-            }
+            };
+            world.tell([conn], WorkChangedNote::NAME, &changed);
         }
     }
 }
@@ -222,17 +221,10 @@ fn answer_gone(world: &mut World, from: Caller, gone: &WorkGone) {
 /// `_ai.localix/work/deleted` to every client that speaks the extension and may read the task's
 /// project, the one that deleted it included.
 fn tell_gone(world: &mut World, gone: &WorkGone, cursor: &localixd_contracts::stream::Cursor) {
-    let hearers: Vec<ConnId> = (world.peers().iter())
-        .filter(|(_, peer)| peer.speaks_extension() && reads(peer.grant(), gone.root.as_str()))
-        .map(|(conn, _)| conn)
-        .collect();
+    let hearers = (world.peers()).matching(|peer| reads(peer.grant(), gone.root.as_str()));
     let told = WorkDeleted {
         deleted: gone.clone(),
         cursor: cursor.clone(),
     };
-    if let Ok(params) = world.serialized(&told) {
-        for conn in hearers {
-            world.notify(conn, WorkDeletedNote::NAME, params.clone());
-        }
-    }
+    world.tell(hearers, WorkDeletedNote::NAME, &told);
 }

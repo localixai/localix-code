@@ -37,19 +37,12 @@ impl Core {
             self.client(conn, ClientEvent::Closed);
         }
         // The managers read the list again (`_ai.localix/devices/changed`, B8).
-        let managers: Vec<ConnId> = (self.world.peers().iter())
-            .filter(|(_, peer)| {
-                peer.speaks_extension()
-                    && peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow
-            })
-            .map(|(conn, _)| conn)
-            .collect();
-        if let Ok(params) = self.world.serialized(&DevicesChanged::default()) {
-            for conn in managers {
-                self.world
-                    .notify(conn, DevicesChangedNote::NAME, params.clone());
-            }
-        }
+        let managers = self.world.peers().matching(|peer| {
+            peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow
+        });
+        let changed = DevicesChanged::default();
+        self.world
+            .tell(managers, DevicesChangedNote::NAME, &changed);
         // A shell its opener's device is refused now closes.
         self.terminals.regranted(&mut self.world, grants);
         // A permit whose device may no longer hold it ends (LXD-043).

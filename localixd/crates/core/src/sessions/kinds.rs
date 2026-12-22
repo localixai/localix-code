@@ -99,6 +99,12 @@ impl Kind {
         )
     }
 
+    /// The whole of a state said anew: the last of its kind says all, and one before it, told
+    /// after the fact, would only put back what is no longer so.
+    pub(crate) const fn whole_state(self) -> bool {
+        matches!(self, Self::Options | Self::Commands)
+    }
+
     /// A chunk of text of one message, which may go merged with the next (`merge.rs`).
     pub(crate) const fn text_chunk(self) -> bool {
         matches!(
@@ -123,6 +129,8 @@ mod tests {
         assert!(!kind("agent_message").by_person());
         assert!(kind("tool_call_update").of_history());
         assert!(!kind("state_update").of_history());
+        assert!(kind("config_option_update").whole_state());
+        assert!(!kind("session_info_update").whole_state());
         assert!(kind("agent_thought_chunk").text_chunk());
         assert!(!kind("agent_message").text_chunk());
     }

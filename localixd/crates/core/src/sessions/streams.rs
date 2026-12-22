@@ -143,7 +143,7 @@ impl Streams {
 
     /// Numbers and keeps an update; none when the session has no stream (`ensure` first).
     pub(crate) fn push(&mut self, id: &SessionId, note: Value, at: u64) -> Option<Numbered> {
-        self.counted(id, |stream| stream.push(note, at))
+        self.counted(id, |stream| stream.push(note, at)).flatten()
     }
 
     /// A change to one stream, its bytes counted in the total, within the budget after.

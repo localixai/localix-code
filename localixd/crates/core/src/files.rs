@@ -176,11 +176,11 @@ impl Machine for Files {
             Waiting::Ran { from, write } => {
                 let answer = match reply {
                     Reply::Read(ReadAnswer::Files(Ok(done))) => match done {
-                        FilesDone::Listed(result) => world.serialized(&result),
-                        FilesDone::Read(result) => world.serialized(&result),
-                        FilesDone::Written(result) => world.serialized(&result),
-                        FilesDone::Found(result) => world.serialized(&result),
-                        FilesDone::Changed => Ok(empty()),
+                        FilesDone::Listed(result) => world.written(&result),
+                        FilesDone::Read(result) => world.written(&result),
+                        FilesDone::Written(result) => world.written(&result),
+                        FilesDone::Found(result) => world.written(&result),
+                        FilesDone::Changed => Ok(empty().into()),
                     },
                     Reply::Read(ReadAnswer::Files(Err(failure))) => {
                         Err(said::files_failure(&failure))
@@ -189,7 +189,7 @@ impl Machine for Files {
                         Err(unexpected(&other))
                     }
                 };
-                world.answer(from.conn, from.req, answer);
+                world.answer_written(from.conn, from.req, answer);
                 if let Some(key) = write {
                     self.next(world, key);
                 }

@@ -22,10 +22,8 @@ impl Host {
             .map(|(conn, peer)| (conn, seen_by(&preparing, peer.grant())))
             .collect();
         self.preparing = (!preparing.done || failed).then_some(preparing);
-        for (conn, params) in told {
-            if let Ok(params) = world.serialized(&params) {
-                world.notify(conn, HarnessesPreparingNote::NAME, params);
-            }
+        for (conn, seen) in told {
+            world.tell([conn], HarnessesPreparingNote::NAME, &seen);
         }
     }
 

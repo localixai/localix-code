@@ -48,14 +48,7 @@ impl Terminals {
             signal: None,
             closed: Some(True),
         };
-        let Ok(params) = world.serialized(&gone) else {
-            return;
-        };
-        for conn in terminal.hearers(world) {
-            if terminal.reachable(world, conn) {
-                world.notify(conn, EXITED, params.clone());
-            }
-        }
+        terminal.tell(world, EXITED, &gone);
     }
 }
 

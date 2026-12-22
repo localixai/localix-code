@@ -75,22 +75,23 @@ impl World {
     }
 
     /// The idle stop of `conn` is due: the process still serving its harness is let go, its
-    /// sessions opened again in a new one on the next use.
-    pub(crate) fn idle_due(&mut self, conn: HarnessConn) {
+    /// sessions opened again in a new one on the next use. Whether it was: one held again, or no
+    /// longer the harness's, is not.
+    pub(crate) fn idle_due(&mut self, conn: HarnessConn) -> bool {
         if !self.pool.idle.remove(&conn) {
-            return;
+            return false;
         }
         let Some(harness) = self.pool.by_conn.get(&conn).cloned() else {
-            return;
+            return false;
         };
         let serving =
             self.pool.running.get(&harness).is_some_and(|running| {
                 running.conn == conn && matches!(running.phase, Phase::Ready)
             });
-        if !serving {
-            return;
+        if serving {
+            self.log(Log::new(Level::Info, "harness.parked").with("harness", harness.as_str()));
+            self.let_go(&harness, &super::end::gone());
         }
-        self.log(Log::new(Level::Info, "harness.parked").with("harness", harness.as_str()));
-        self.let_go(&harness, &super::end::gone());
+        serving
     }
 }

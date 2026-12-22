@@ -337,7 +337,7 @@ learned in its folder; `-32002` for one the daemon does not know. It needs `sess
 that folder and harness.
 
 What the daemon learned of a harness does not wait for a session of it: after each check of the
-harnesses it asks, once per version, each harness in an empty folder of its own (never the
+harnesses it asks, once per version and build, and again as a person looks at it, each harness in an empty folder of its own (never the
 person's home): `session/options` where the
 harness offers it, else a trial `session/new` it never lists
 ([harnesses.md](harnesses.md#what-each-agent-offers-learned-before-any-session)). So the model
@@ -667,7 +667,22 @@ twice. `from` says whether the page takes the place of what the client held (`ne
 newest turns, a running turn's updates so far included) or follows it (`after`: the cursor was
 resumed). A cursor the daemon cannot resume from is answered with the newest page, with no
 `_ai.localix/session/gap`. When the harness replays the session first, the answer waits for its
-answer. Older history is read with `_ai.localix/session/history`, `before` set to `older`.
+answer. The session's options and commands are the answer's own (`configOptions`,
+`availableCommands`), so a page has no `config_option_update` and no `available_commands_update`;
+a client that comes back any other way is sent the last of each alone. Older history is read with
+`_ai.localix/session/history`, `before` set to `older`.
+
+A session the daemon remembers is answered at once, however it is asked for, also when its
+harness does not have it open: a harness's process stops after a while nobody used it, and takes
+seconds to start and open a session again. The daemon remembers a session while its whole history
+is in memory and the file its harness keeps it in is as the daemon's own work left it. The harness
+then opens it behind the client: a prompt or an option set meanwhile waits for that, options or
+commands it says otherwise than the answer did follow as `config_option_update` and
+`available_commands_update`, and a harness that cannot open it (it is signed out) says so to the
+next prompt. A session the daemon does not remember is answered the same way, a page or a tail of
+it, when its harness reads a session back without opening it
+([What the daemon asks of an agent](harnesses.md#what-the-daemon-asks-of-an-agent)); its options
+and commands are then told once the harness has it open.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":7,"method":"session/resume","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","mcpServers":[],"replayFrom":{"type":"_ai.localix/page","turns":6,"bytes":393216}}}
@@ -812,10 +827,14 @@ A device whose grant narrows keeps its connections, is told `_ai.localix/access/
 leaves every session the new grant does not cover: it is sent none of their updates or
 questions from then on.
 
-A client that stops reading holds no one else. The daemon keeps a bounded number of messages for
-each connection: past that, a message waits at most 250 ms for room, and a connection whose
-transport took nothing in that time is closed. Its turns go on; the client reconnects and resumes
-from its cursors as after any close.
+A client that reads slowly, or stops reading, holds no one else: what it has not read waits for it
+alone. A connection is closed when something waits for it and its transport took nothing for 10
+seconds, when what it is to read next has waited a minute, or when 64 MiB wait. Its turns go on;
+the client reconnects and resumes from its cursors as after any close.
+
+An answer's text is sent as the harness says it. Pieces of one message that follow each other
+within 12 milliseconds are sent as one update, so a harness that sends a word at a time costs a
+client an update a frame at most.
 
 ### Asks
 
@@ -2046,7 +2065,8 @@ outside the daemon. `session` is the entry as `session/list` would give it now, 
 }
 ```
 
-`_ai.localix/harnesses/changed`: a harness was installed, upgraded, removed or found missing.
+`_ai.localix/harnesses/changed`: a harness was installed, upgraded, removed or found missing, or offers other
+models than it did (its models are asked with `session/options`).
 It carries every harness the device may use, as `harnesses/list` gives them, and the ids that
 changed.
 

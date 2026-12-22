@@ -7,7 +7,7 @@
 use std::pin::pin;
 use std::time::Duration;
 
-use futures::poll;
+use futures::future::poll_immediate;
 use localixd_core::FilesFailure;
 
 use super::Files;
@@ -34,12 +34,12 @@ async fn a_write_past_its_deadline_holds_its_file_until_it_really_ends() {
     // The next write of that file asks, and is not let run while the first still does.
     let (root, path) = file("a.txt");
     let mut next = pin!(files.0.hold(root, path));
-    assert!(poll!(&mut next).is_pending());
+    assert!(poll_immediate(&mut next).await.is_none());
     let (root, path) = file("b.txt");
     let other = files.0.hold(root, path).await;
     assert!(other.is_some(), "another file is not held by it");
     assert!(
-        poll!(&mut next).is_pending(),
+        poll_immediate(&mut next).await.is_none(),
         "two writes of one file ran at once"
     );
 
@@ -56,16 +56,16 @@ async fn writes_of_one_file_run_in_the_order_asked() {
     let (root, path) = file("a.txt");
     let first = files.0.hold(root.clone(), path.clone()).await;
     let mut second = pin!(files.0.hold(root.clone(), path.clone()));
-    assert!(poll!(&mut second).is_pending());
+    assert!(poll_immediate(&mut second).await.is_none());
     let mut third = pin!(files.0.hold(root, path));
-    assert!(poll!(&mut third).is_pending());
+    assert!(poll_immediate(&mut third).await.is_none());
     drop(first);
     let second = second.await;
     assert!(second.is_some());
     let (root, path) = file("b.txt");
     drop(files.0.hold(root, path).await);
     assert!(
-        poll!(&mut third).is_pending(),
+        poll_immediate(&mut third).await.is_none(),
         "the third ran beside the second"
     );
     drop(second);

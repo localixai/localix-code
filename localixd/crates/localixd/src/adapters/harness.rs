@@ -29,12 +29,16 @@ impl Adapters {
         }
         let (outbox, inbox) = localixd_acp::outbox();
         let (stop, stopped) = oneshot::channel::<()>();
-        let (mailbox, log, groups) = (self.mailbox.clone(), self.log, self.groups.clone());
+        let (mailbox, log, groups) = (
+            self.from_harnesses.post.clone(),
+            self.log,
+            self.groups.clone(),
+        );
         self.wires.open_harness(conn);
         self.harnesses.insert(
             conn,
             Harness {
-                outbox: outbox.clone(),
+                toward: super::toward::Toward::new(outbox.clone()),
                 stop: Some(stop),
             },
         );
@@ -104,16 +108,13 @@ async fn run_harness(
     }
     log.write(&line);
     groups.started(life.id()).await;
-    let (sink, stream) = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
+    let lines = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
     let deliver = ToCore {
         conn,
         mailbox: mailbox.clone(),
     };
-    let cut = outbox.clone();
     let pump = tokio::spawn(async move {
-        if let Err(error) =
-            localixd_acp::drive_harness((sink, stream), deliver, outbox, inbox).await
-        {
+        if let Err(error) = localixd_acp::drive_harness(lines, deliver, inbox).await {
             log.write(&Log::new(Level::Warn, "harness.connection_failed").with("error", error));
         }
     });
@@ -134,7 +135,7 @@ async fn run_harness(
     // Let `drive_harness` drain final stdout frames and deliver `Inbound::Closed` before
     // `HarnessEvent::Ended` tears down the wire (D3, S6).
     if tokio::time::timeout(DRAIN_AFTER_EXIT, pump).await.is_err() {
-        cut.cut();
+        outbox.cut();
     }
     drop(
         mailbox

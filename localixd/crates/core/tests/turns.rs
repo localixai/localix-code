@@ -86,14 +86,21 @@ fn a_prompt_sent_again_with_its_key_is_answered_as_the_first_and_its_message_sai
     );
 }
 
+/// The first word of an answer is seen as it is said; what follows it within the merge moment goes
+/// as one update then.
 #[test]
-fn text_chunks_of_one_message_go_as_one_after_the_merge_moment() {
+fn text_goes_at_once_and_what_follows_too_soon_as_one_after_the_merge_moment() {
     let mut rig = Rig::new();
     let one = rig.client();
     rig.new_session(one, "h-1");
+    let said =
+        |rig: &mut Rig| -> Vec<String> { Rig::updates(&rig.drain(one)).iter().map(text).collect() };
     rig.update("h-1", &chunk("a", "Hel"));
-    rig.update("h-1", &chunk("a", "lo"));
-    assert_eq!(Rig::updates(&rig.drain(one)), Vec::<Value>::new());
+    assert_eq!(said(&mut rig), ["Hel"]);
+    assert_eq!(rig.core.next_due(), None, "nothing waits");
+    rig.update("h-1", &chunk("a", "lo "));
+    rig.update("h-1", &chunk("a", "you"));
+    assert_eq!(said(&mut rig), Vec::<String>::new());
     assert_eq!(
         rig.core
             .next_due()
@@ -101,8 +108,7 @@ fn text_chunks_of_one_message_go_as_one_after_the_merge_moment() {
         Some(12)
     );
     rig.tick(12);
-    let sent = Rig::updates(&rig.drain(one));
-    assert_eq!(sent.iter().map(text).collect::<Vec<_>>(), ["Hello"]);
+    assert_eq!(said(&mut rig), ["lo you"]);
     assert_eq!(rig.core.next_due(), None, "no timer once nothing waits");
 }
 

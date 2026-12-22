@@ -37,12 +37,8 @@ pub(crate) fn may_list(grant: &DeviceGrant, folder: Option<&str>, harness: &Harn
 /// Select recipients before serializing. Both list notifications require the extension.
 /// Only connection IDs survive the borrow, even for devices with large grants.
 fn listeners(world: &World, folder: Option<&str>, harness: &HarnessId) -> Vec<ConnId> {
-    world
-        .peers()
-        .iter()
-        .filter(|(_, peer)| peer.speaks_extension() && may_list(peer.grant(), folder, harness))
-        .map(|(conn, _)| conn)
-        .collect()
+    (world.peers())
+        .matching(|peer| peer.speaks_extension() && may_list(peer.grant(), folder, harness))
 }
 
 impl Index {
@@ -169,17 +165,7 @@ impl Index {
     ) {
         let hearing = listeners(world, Some(&at.folder), &at.harness);
         let changed = self.changes(world).add(at, op, id, entry);
-        let Some((last, others)) = hearing.split_last() else {
-            return;
-        };
-        let Ok(params) = world.serialized(&changed) else {
-            return;
-        };
-        // Move the JSON into the last notification. A single listener needs no copy.
-        for &conn in others {
-            world.notify(conn, SessionsChangedNote::NAME, params.clone());
-        }
-        world.notify(*last, SessionsChangedNote::NAME, params);
+        world.tell(hearing, SessionsChangedNote::NAME, &changed);
     }
 }
 
