@@ -38,11 +38,11 @@ The page the chat is beside is offered to the message as a chip: its address, it
 
 ## The agent in the page
 
-The panel's agent reads the page as an outline where each control has a ref. It clicks, fills forms, picks options and waits for the text that shows something worked, by those refs or by a control's name. Versions after 0.1 also open menus that show on hover, drag, attach a file, answer the page's own dialogs, work in frames of other sites and go on when you switch to another tab. It loads addresses in the tab the chat is beside, so you see each page it opens. When a second page helps, it opens one beside yours, in Chrome's split view where your Chrome has it, and closes it when done.
+The panel's agent reads the page as an outline where each control has a ref. It clicks, fills forms, picks options and waits for the text that shows something worked, by those refs or by a control's name. It loads addresses in the tab the chat is beside, so you see each page it opens. When a second page helps, it opens one beside yours, in Chrome's split view where your Chrome has it, and closes it when done.
 
 Ask it to tidy your tabs and it sees their titles and addresses, nothing inside them, and groups, names, folds or closes the ones you asked about. It never closes the tab the chat is beside.
 
-Versions after 0.1 give the page real clicks and keys through Chrome's debugger. While the agent acts, Chrome shows a bar at the top of its windows, "Localix Code started debugging this browser", and takes it away when the agent's turn ends. Cancel on the bar stops the agent in your browser until you write to it again. Reading the page in front of you shows no bar. When you update from 0.1, Chrome turns the extension off until you accept the new permission; it asks in its menu and on `chrome://extensions`. Version 0.1 has no such permission and shows no bar.
+It needs no debugger permission, so Chrome shows no warning bar while it works, and it can do only what your own clicks and typing could.
 
 ## Its own chats
 
