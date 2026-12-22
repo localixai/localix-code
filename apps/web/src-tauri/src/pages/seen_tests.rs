@@ -38,7 +38,7 @@ fn each_navigation_committed_is_a_load_of_its_own() {
 #[test]
 fn a_failure_is_said_until_the_next_load_starts() {
     let mut seen = Seen::default();
-    seen.failed(Unloaded::Download);
+    seen.failed(Unloaded::Download("a.zip".to_owned()));
     seen.changed(facts("https://a.test/", false));
     let said = seen.state();
     assert_eq!(said.url, "https://a.test/");
@@ -74,6 +74,58 @@ fn an_address_not_loaded_is_shown_with_why() {
 fn a_load_that_did_not_come_is_loading_no_more() {
     let mut seen = Seen::default();
     seen.changed(facts("https://a.test/", true));
-    seen.failed(Unloaded::Download);
+    seen.failed(Unloaded::Download("a.zip".to_owned()));
     assert!(!seen.state().loading);
+}
+
+#[test]
+fn a_file_is_why_no_page_came_and_leaves_one_that_did() {
+    let mut fresh = Seen::default();
+    fresh.changed(facts("https://a.test/app.apk", true));
+    assert!(!fresh.file("https://a.test/app.apk", "app.apk"));
+    let said = fresh.state();
+    assert_eq!(said.file.as_deref(), Some("app.apk"));
+    assert!(said.failed.is_some());
+    assert!(!said.loading);
+
+    let mut shown = Seen::default();
+    shown.committed();
+    shown.changed(facts("https://a.test/", true));
+    assert!(shown.file("https://a.test/app.apk", "app.apk"));
+    let kept = shown.state();
+    assert_eq!((kept.failed, kept.file), (None, None));
+    assert_eq!(kept.url, "https://a.test/");
+    assert!(!kept.loading);
+}
+
+#[test]
+fn a_load_that_failed_is_shown_at_its_own_address_while_the_view_keeps_the_one_before() {
+    let mut seen = Seen::default();
+    seen.committed();
+    seen.changed(facts("https://a.test/", false));
+    let gone = Some("https://gone.test/".to_owned());
+    seen.failed_at(gone, Unloaded::NotWeb);
+    seen.changed(facts("https://a.test/", false));
+    assert_eq!(seen.state().url, "https://gone.test/");
+    assert!(seen.state().back, "to the page the view still holds");
+    assert!(seen.returns());
+    assert!(!seen.returns(), "then Back is the view's own");
+    assert_eq!(seen.state().failed, None);
+    assert_eq!(seen.state().url, "https://a.test/");
+}
+
+#[test]
+fn a_page_keeps_its_title_until_another_load_takes_its_place() {
+    let untitled = Facts {
+        title: String::new(),
+        ..facts("https://a.test/", false)
+    };
+    let mut seen = Seen::default();
+    seen.committed();
+    seen.changed(facts("https://a.test/", false));
+    seen.changed(untitled.clone());
+    assert_eq!(seen.state().title, "T");
+    seen.committed();
+    seen.changed(untitled);
+    assert_eq!(seen.state().title, "");
 }

@@ -81,8 +81,9 @@ export type HostMessage =
       readonly crumbs: readonly Crumb[]
       readonly partial: boolean
     }
-  /** Put these into the composer: text where the caret is, refs and images as chips. */
-  | { readonly type: 'insert'; readonly parts: readonly DraftPart[] }
+  /** Put these into the composer: text where the caret is, refs and images as chips. The page's
+   *  store names the chat they are `into` by its draft's key; a host never does. */
+  | { readonly type: 'insert'; readonly parts: readonly DraftPart[]; readonly into?: string }
   | { readonly type: 'focus' }
   /** The focused text editor changed, or its selection did; null when none is focused. */
   | { readonly type: 'editor'; readonly editor: ActiveEditor | null }

@@ -9,17 +9,6 @@
   }
 }
 
-/* Used by the Shimmer text component: pure CSS, no JS. */
-@keyframes text-shimmer {
-  from {
-    background-position: 100% center;
-  }
-
-  to {
-    background-position: 0% center;
-  }
-}
-
 /* `animate-appear-late` (theme.css): hidden through its delay, then a fade; no transform. */
 @keyframes appear-late {
   from {
@@ -28,55 +17,6 @@
 
   to {
     opacity: 1;
-  }
-}
-
-@keyframes app-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes app-panel-in {
-  from {
-    opacity: 0.85;
-    transform: translateX(-0.5rem);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes app-soft-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translateX(-18%);
-  }
-
-  50% {
-    opacity: 0.85;
-    transform: translateX(18%);
-  }
-}
-
-/* `animate-mount-glow` (theme.css): the mount's pastel glow drifting slowly across its shell. */
-@keyframes mount-glow-drift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
   }
 }
 
@@ -146,32 +86,6 @@
 }
 
 /*
- * `DropFrame` (shared/ui/drop-frame.tsx): a dashed border that marches while the frame is active.
- * One dash period (12px) per cycle, so the loop is seamless; paused while inactive (a paused CSS
- * animation costs nothing) and still under reduced motion.
- */
-@keyframes drop-frame-march {
-  to {
-    stroke-dashoffset: -12;
-  }
-}
-
-.lx-drop-frame-rect {
-  stroke-dasharray: 6 6;
-  animation: drop-frame-march 600ms linear infinite paused;
-}
-
-[data-active='true'] .lx-drop-frame-rect {
-  animation-play-state: running;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lx-drop-frame-rect {
-    animation: none;
-  }
-}
-
-/*
  * `scroll-edge-fade` (a vertical scroller): the first and last 20px fade out while there is more
  * above or below, and not at all while the list fits or sits at its end. Driven by the scroller's
  * own scroll position (no script); a browser without scroll timelines shows the list unfaded.
@@ -191,19 +105,19 @@
 @keyframes scroll-edge-fade {
   0% {
     --edge-top: 0px;
-    --edge-bottom: 20px;
+    --edge-bottom: var(--lx-space-6);
   }
 
   4% {
-    --edge-top: 20px;
+    --edge-top: var(--lx-space-6);
   }
 
   96% {
-    --edge-bottom: 20px;
+    --edge-bottom: var(--lx-space-6);
   }
 
   100% {
-    --edge-top: 20px;
+    --edge-top: var(--lx-space-6);
     --edge-bottom: 0px;
   }
 }

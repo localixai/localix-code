@@ -28,10 +28,7 @@
 }
 /* The row scrolls sideways, so it clips what stands outside a step: the keyboard's ring is drawn
    inside the step, whole, never cut to two bars at its sides. */
-.lx-walk-step:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: -2px;
-}
+
 @media (hover: hover) {
   .lx-walk-step:hover {
     background: var(--lx-veil-2);

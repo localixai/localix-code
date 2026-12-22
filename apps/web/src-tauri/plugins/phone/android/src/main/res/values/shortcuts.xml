@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app icon's ground (`ic_launcher_background`). -->
+    <color name="shortcut_ground">#0e0e10</color>
+</resources>

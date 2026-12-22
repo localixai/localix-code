@@ -6,11 +6,13 @@
  * arrives, is shown. A window whose address names no place inside (the app opened afresh, a new
  * tab) opens on the chat it showed last (`kept-place.ts`); a tab carried in goes in front. A chat
  * named that the machine's whole list no longer holds (deleted elsewhere) gives way to a new
- * chat, quietly, the address corrected and Settings left as it stands.
+ * chat, quietly, the address corrected and Settings left as it stands. A window with no machine
+ * holds its place the same way, though Settings is all it can name.
  */
 import type { Route, WindowRoute } from '@localix-code/contracts'
+import { NO_PLACE, readRoute } from '@localix-code/contracts'
 import type { PageStore, RoutePort } from '@localix-code/ui'
-import { followRoute, goTo, routeNow, routeStart, startRoute } from '@localix-code/ui'
+import { followRoute, goTo, routeNow, routeStart, startRoute, stopRoute } from '@localix-code/ui'
 
 export interface WindowRouteParts {
   readonly store: PageStore
@@ -61,6 +63,19 @@ export function openWindowRoute(parts: WindowRouteParts): () => void {
     for (const each of stops.splice(0)) each()
   }
   return stop
+}
+
+/**
+ * Starts the route of a window with no machine: Settings and its pages are then steps of the tab's
+ * history as they are in every other window, so Back leaves them for the window and not the app.
+ * The returned call stops it, unless another window's route has started since.
+ */
+export function openBareRoute(port: RoutePort): () => void {
+  startRoute(port, { ...NO_PLACE, settings: readRoute(port.read())?.settings ?? null })
+  const mine = routeStart()
+  return () => {
+    if (routeStart() === mine) stopRoute()
+  }
 }
 
 /** A chat named from before that the machine's whole list no longer holds gives way to a new

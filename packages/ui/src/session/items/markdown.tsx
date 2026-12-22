@@ -9,6 +9,7 @@
  * Inside a session, a settled text also works with the editor (`markdown-parts.tsx`): paths become
  * file links and code blocks get their actions. While a reply streams it is flowdown's own, so its
  * growing code block keeps its fast path; the links arrive with the last word, never one by one.
+ * A picture is drawn, or its words lead to it, in both (`picture.tsx`).
  */
 import { highlight } from '@localix-ai/flowdown/highlight'
 import { defaultUrlTransform, Markdown as Flowdown } from '@localix-ai/flowdown/react'
@@ -17,6 +18,7 @@ import { memo } from 'react'
 import { useMaybeSessionScope } from '../session-context.tsx'
 import { INTERACTIVE_COMPONENTS, INTERACTIVE_EXTENSIONS, Interactive } from './interactive.tsx'
 import { LINKED_COMPONENTS, urlTransform } from './markdown-parts.tsx'
+import { Picture } from './picture.tsx'
 
 /** The math stage, fetched once for every reply the first time one holds a formula. */
 const loadMath = () => import('@localix-ai/flowdown/math')
@@ -29,7 +31,8 @@ export interface MarkdownProps {
   readonly reply?: string
 }
 
-const LINKED = { ...INTERACTIVE_COMPONENTS, ...LINKED_COMPONENTS }
+const PLAIN = { ...INTERACTIVE_COMPONENTS, img: Picture }
+const LINKED = { ...PLAIN, ...LINKED_COMPONENTS }
 
 export const Markdown = memo(function Markdown({
   text,
@@ -49,7 +52,7 @@ export const Markdown = memo(function Markdown({
         mermaid
         extensions={INTERACTIVE_EXTENSIONS}
         urlTransform={linked ? urlTransform : defaultUrlTransform}
-        components={linked ? LINKED : INTERACTIVE_COMPONENTS}
+        components={linked ? LINKED : PLAIN}
       >
         {text}
       </Flowdown>

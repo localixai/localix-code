@@ -3,11 +3,11 @@
  * frame, given a stand-in for the platform's pages that lays a drawn site where the native view
  * would lie (`place`), so the bar, its rows and the page's place are seen as the Mac shows them.
  * Each state is reached as a person reaches it, by pressing the bar's controls and typing; `working`
- * is a page an agent acts in; `browser` is the tab where the platform shows no pages.
+ * is a page an agent acts in; on a phone's width it stands under its sheet's head; `browser` is the tab where the platform shows no pages.
  */
 import type { FindAsk, Found, PagePlace, PageState, WebPages } from '@localix-code/ui'
 import { HostProvider, WebPagesContext, createPageStore, pageWorkBegins } from '@localix-code/ui'
-import { WebDoc } from '@localix-code/ui/catalog'
+import { PageHead, SheetHeadRow, WebDoc } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { SITE } from './page-site.ts'
@@ -45,9 +45,25 @@ const STATES: Readonly<Record<string, PageFrame>> = {
   failed: {
     state: {
       ...loaded,
-      failed: 'Nothing answered at localhost:5173. Start its server, then Reload.',
+      title: '',
+      failed: 'No server answered at this address.',
     },
   },
+  file: {
+    state: {
+      ...loaded,
+      url: 'http://192.168.1.20:8099/localix-code.apk',
+      title: '',
+      failed: 'localix-code.apk is a file. Your browser can download it.',
+      file: 'localix-code.apk',
+    },
+  },
+  offer: {
+    state: { ...loaded, offer: { url: `${AT}/export.csv`, name: 'export-december.csv' } },
+  },
+  'not-encrypted': { state: { ...loaded, url: 'http://192.168.1.20:3000/', title: 'Shop' } },
+  more: { state: loaded, press: ['More'] },
+  'address-edited': { state: loaded, press: ['localhost'] },
   'size-menu': { state: loaded, press: ['Page Size'] },
   sized: { state: loaded, press: ['Page Size', 'Phone'] },
   find: { state: loaded, press: ['Find'], typed: 'save' },
@@ -162,16 +178,27 @@ async function play(frame: PageFrame): Promise<void> {
 }
 
 export function drawPage(root: HTMLElement, name: string): void {
-  root.className = 'catalog-frame'
+  root.className = 'catalog-frame catalog-web'
   const frame = STATES[name] ?? { state: loaded }
   const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
   const pages = frame.state === null ? null : standIn({ ...frame, state: frame.state })
+  // Under 40rem the page is a phone's: its name is the sheet's head, its bar at the foot.
+  const phone = matchMedia('(max-width: 39.99rem)').matches
   // The frame's page stays worked in for as long as it is shown.
   if (frame.working === true) pageWorkBegins('p1')
   createRoot(root).render(
     <HostProvider value={store.host}>
       <WebPagesContext.Provider value={pages}>
-        <WebDoc id="p1" url={AT} />
+        {phone ? (
+          <SheetHeadRow
+            title=""
+            head={{ name: <PageHead id="p1" url={AT} /> }}
+            close={() => undefined}
+          />
+        ) : null}
+        <div className="catalog-web-doc">
+          <WebDoc id="p1" url={AT} />
+        </div>
       </WebPagesContext.Provider>
     </HostProvider>,
   )

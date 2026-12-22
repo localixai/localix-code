@@ -21,6 +21,11 @@ export interface PaletteCommand {
   readonly run: () => void
 }
 
+interface PaletteAgent {
+  readonly name: string
+  readonly svg: string | null
+}
+
 export interface PaletteSources {
   /** The project open, on localixd's machine. */
   readonly folder: string
@@ -29,6 +34,8 @@ export interface PaletteSources {
     readonly id: string
     readonly title: string
     readonly updatedAt: number
+    /** The agent it is with, and its mark; null before one has it. */
+    readonly agent: PaletteAgent | null
   }[]
   readonly projects: readonly { readonly path: string; readonly name: string }[]
   readonly commands: readonly PaletteCommand[]
@@ -38,8 +45,11 @@ export interface PaletteSources {
   readonly openFile: (path: string) => void
 }
 
-/** How an entry is drawn: a glyph, or a file's picture by its path. */
-type PaletteLook = { readonly icon: IconName } | { readonly file: string }
+/** How an entry is drawn: a glyph, a file's picture by its path, or a chat's agent. */
+type PaletteLook =
+  | { readonly icon: IconName }
+  | { readonly file: string }
+  | { readonly agent: PaletteAgent | null }
 
 export interface PaletteEntry {
   readonly id: string
@@ -66,7 +76,7 @@ export function syncEntries(sources: PaletteSources): PaletteEntry[] {
       scope: 'Sessions' as const,
       title: row.title.trim() || 'Untitled session',
       detail: '',
-      look: { icon: 'sparkle' as const },
+      look: { agent: row.agent },
       run: () => sources.openSession(row.id),
     }))
   const commands = sources.commands.map((command) => ({

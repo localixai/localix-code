@@ -13,7 +13,7 @@ import type { SessionRow as Row, TurnState } from '@localix-code/contracts'
 import { memo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { HarnessIcon } from '../controls/harness-icon.tsx'
+import { SessionMark } from '../controls/session-mark.tsx'
 import { useOptionalHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { folderName } from '../lib/paths.ts'
@@ -23,12 +23,9 @@ import { useHold } from '../lib/use-hold.ts'
 import type { SessionManage } from './session-manage.tsx'
 import { RenameField, SessionMenu } from './session-manage.tsx'
 
-const agentMark = (row: Row, icon: string | null): ReactNode =>
-  row.harness ? (
-    <HarnessIcon svg={icon} name={row.harness.name} size={14} />
-  ) : (
-    <Icon name="chat" size={14} />
-  )
+const agentMark = (row: Row, icon: string | null): ReactNode => (
+  <SessionMark harness={row.harness} svg={icon} />
+)
 
 const LEAD: {
   readonly [S in TurnState]: (row: Row, now: number, icon: string | null) => ReactNode

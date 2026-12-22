@@ -22,7 +22,7 @@ use crate::pages::evidence::{Picked, Posted, posted_of};
 use crate::pages::policy::{Navigation, navigation};
 use crate::pages::scripts::Found;
 use crate::pages::seen::Seen;
-use crate::pages::state::{Facts, Unloaded};
+use crate::pages::state::{Facts, Unloaded, failure_sentence};
 use crate::pages::told::{EVENT, PickedOn, Told as PageTold};
 
 /// One thing a page tells its window: a kind every system tells, or one of the hands'.
@@ -89,10 +89,34 @@ impl Teller {
         self.tell_state();
     }
 
+    /// Back, answered here while the view still holds the page before a load that failed.
+    pub(crate) fn returns(&self) -> bool {
+        let returned = self.seen.borrow_mut().returns();
+        if returned {
+            self.tell_state();
+        }
+        returned
+    }
+
     /// The page did not come, and why: said until the next load starts.
-    fn failed(&self, why: Unloaded) {
-        self.seen.borrow_mut().failed(why);
+    fn failed(&self, url: Option<String>, why: Unloaded) {
+        // A load only stopped (a file refused ends its load so) is no failure: the page shown stays.
+        if failure_sentence(&why).is_some() {
+            self.seen.borrow_mut().failed_at(url, why);
+        } else {
+            self.seen.borrow_mut().stopped();
+        }
         self.tell_state();
+    }
+
+    /// The view came to a file: why no page came, or told beside the page it shows.
+    fn file(&self, url: String, name: String) {
+        let beside = self.seen.borrow_mut().file(&url, &name);
+        self.tell_state();
+        if beside {
+            let id = self.id.clone();
+            self.tell(&Told::Page(PageTold::File { id, url, name }));
+        }
     }
 
     /// Where a find stands.
@@ -202,16 +226,17 @@ impl Listener for Heeded {
             }
             Heard::Failed(failure) => {
                 let crashed = crash_reason(&failure).map(str::to_owned);
-                teller.failed(Unloaded::Error {
+                let why = Unloaded::Error {
                     domain: failure.domain,
                     code: failure.code,
                     said: failure.said,
-                });
+                };
+                teller.failed(failure.url, why);
                 if let Some(why) = crashed {
                     teller.settle(&why);
                 }
             }
-            Heard::Download => teller.failed(Unloaded::Download),
+            Heard::Download { url, name } => teller.file(url, name),
             Heard::Posted(body) => teller.posted(&body),
         }
     }

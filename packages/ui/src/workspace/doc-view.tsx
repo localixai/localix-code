@@ -91,7 +91,7 @@ export function DiffDoc(props: {
           </div>
         </MachineWait>
       ) : null}
-      {note !== null ? <p className="lx-diff-doc-note text-sm text-text-faint">{note}</p> : null}
+      {note !== null ? <p className="lx-diff-doc-note">{note}</p> : null}
       {read !== null && 'diff' in read && read.diff !== null && note === null ? (
         <DiffHunks file={read.diff} whole />
       ) : null}
@@ -128,20 +128,17 @@ export function CompareDoc(props: { readonly id: string }) {
   return (
     <div className="lx-diff-doc">
       {files === null ? (
-        <p className="lx-diff-doc-note text-sm text-text-faint">
+        <p className="lx-diff-doc-note">
           These changes are shown from the chat: open them there again.
         </p>
       ) : (
         files.map((file) => (
           <section key={file.path} aria-label={file.path} className="lx-diff-doc-section">
-            <h3
-              className="lx-diff-doc-title truncate text-xs font-medium text-text-soft"
-              title={file.path}
-            >
+            <h3 className="lx-diff-doc-title" title={file.path}>
               {file.path}
             </h3>
             {file.hunks.length === 0 ? (
-              <p className="lx-diff-doc-note text-sm text-text-faint">No changes in this file.</p>
+              <p className="lx-diff-doc-note">No changes in this file.</p>
             ) : (
               <DiffHunks file={file} whole />
             )}

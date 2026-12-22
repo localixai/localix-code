@@ -42,6 +42,101 @@
   outline-color: var(--lx-error);
 }
 
+/* While the page loads: a line two pixels high in a place it always has, so nothing moves. */
+.lx-web-loading {
+  flex: none;
+  height: var(--lx-space-0);
+}
+
+.lx-web-loading > .lx-install-bar {
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* A page that did not come: why, its address and what to press, in the middle of its place. */
+.lx-web-failed {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-3);
+  min-width: 0;
+  padding: var(--lx-space-6);
+  text-align: center;
+}
+
+.lx-web-failed > p {
+  max-width: 26rem;
+}
+
+.lx-web-failed > .lx-web-failed-at {
+  color: var(--lx-fg-faint);
+}
+
+/* A web page's name in the phone's sheet (`page-head.tsx`): the title over its site, one press. */
+.lx-web-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-hair);
+  min-width: 0;
+  /* Its ground, once pressed, stands a little out of its words, which start on the head's line. */
+  margin-left: calc(-1 * var(--lx-space-2));
+  padding: var(--lx-space-1) var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.lx-web-title,
+.lx-web-host {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-web-title {
+  color: var(--lx-fg);
+  font-size: var(--lx-type-row, var(--lx-text-md));
+  font-weight: 600;
+}
+
+.lx-web-host {
+  color: var(--lx-type-meta-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-meta, var(--lx-text-xs));
+}
+
+.lx-sheet-head > .lx-web-address {
+  height: var(--lx-touch);
+  margin-inline: 0;
+  font-size: var(--lx-text-md);
+}
+
+/* The page's bar on a phone, at the foot: each control a finger's square, spread along it. */
+.lx-web-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--lx-space-1) var(--lx-space-4);
+}
+
+.lx-web-foot .lx-icon-button {
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+}
+
+.lx-web-foot .lx-icon {
+  width: var(--lx-glyph-lg);
+  height: var(--lx-glyph-lg);
+}
+
 /* The rows under the bar: their words start where the bar's first glyph does. */
 .lx-web-comment {
   display: flex;
@@ -67,6 +162,18 @@
   flex: 1;
   min-width: 0;
   font-size: var(--lx-text-sm);
+}
+
+/* On a phone the note has the row to itself, what it is about over it and its buttons under. */
+.lx-web-doc[data-phone] .lx-web-comment {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: var(--lx-space-3) var(--lx-space-4);
+}
+
+.lx-web-doc[data-phone] :is(.lx-web-comment-on, .lx-web-comment-field) {
+  flex: 1 0 100%;
+  max-width: none;
 }
 
 .lx-web-slot {
@@ -105,6 +212,16 @@
   padding: 0 var(--lx-space-4);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
+}
+
+/* A file the page led to: its name, cut if it must be, then what to do with it. */
+.lx-web-offered {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lx-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lx-web-slot > .lx-web-said {

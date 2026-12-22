@@ -24,11 +24,10 @@ import type { IconName } from '../lib/icon-names.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { useSlots } from '../slots.tsx'
+import { IconButton } from './button.tsx'
 import { CodeCells } from './code-cells.tsx'
 import { noLayer, useEscape, useFirstFocus } from './dialog-hooks.ts'
 import { SwitchMark } from './switch.tsx'
-
-export { useEscape }
 
 /**
  * A field the dialog asks to fill: its name for assistive tools and what it holds at first; with
@@ -160,15 +159,13 @@ function Head(props: {
       <h2 id={props.titleId} className="lx-dialog-title">
         {props.title}
       </h2>
-      <button
-        type="button"
+      <IconButton
+        icon="cross"
+        label="Close"
+        size="sm"
         className="lx-dialog-x"
-        aria-label="Close"
-        title="Close"
         onClick={props.close}
-      >
-        <Icon name="cross" size={14} />
-      </button>
+      />
     </header>
   )
 }

@@ -41,7 +41,9 @@
   color: var(--lx-warning);
 }
 
+/* Every word of the picker starts on one edge: a row's name, a pane's words, an option's. */
 .lx-model-panel {
+  --lx-picker-edge: var(--lx-space-4);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -74,7 +76,7 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-2);
-  height: 34px;
+  height: var(--lx-row-lg);
   padding: 0 var(--lx-space-3);
   border: 0;
   border-bottom: 1px solid var(--lx-line);
@@ -154,7 +156,7 @@
   align-items: center;
   gap: var(--lx-space-2);
   flex: none;
-  height: 28px;
+  height: var(--lx-row-md);
   padding: 0 var(--lx-space-2);
   border-radius: var(--lx-radius-2);
   cursor: pointer;
@@ -224,16 +226,7 @@
 }
 
 .lx-model-star {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
   margin-left: auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
   color: var(--lx-fg-faint);
   opacity: 0;
 }
@@ -250,26 +243,19 @@
   }
 }
 
-@media (hover: hover) {
-  .lx-model-star:hover {
-    background: var(--lx-veil-3);
-    color: var(--lx-fg);
-  }
-}
-
 .lx-model-empty {
-  padding: var(--lx-space-3);
+  padding: var(--lx-space-3) var(--lx-picker-edge, var(--lx-space-3));
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
 }
 
 /* The recent models. */
 .lx-popover.lx-recent-pop {
-  width: 260px;
+  width: var(--lx-pop-width);
 }
 
 .lx-recent-title {
-  padding: var(--lx-space-1) var(--lx-space-3) 2px;
+  padding: var(--lx-space-1) var(--lx-space-3) var(--lx-space-0);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
 }
@@ -277,7 +263,7 @@
 /* The agent's options menu: a panel of a fixed width whose height is what it holds; a select's
    values, or Remote Access's acts, take the rows' place in it. */
 .lx-popover.lx-settings-pop {
-  width: 280px;
+  width: var(--lx-pop-width);
 }
 
 .lx-settings-panel {
@@ -285,6 +271,7 @@
   flex-direction: column;
   min-width: 0;
   max-height: min(360px, 60vh);
+  outline: none;
   font-size: var(--lx-text-md);
 }
 
@@ -306,7 +293,7 @@
   flex-direction: column;
   gap: var(--lx-space-3);
   min-height: 0;
-  padding: var(--lx-space-3);
+  padding: var(--lx-space-3) var(--lx-picker-edge);
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
@@ -330,7 +317,7 @@
   margin: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   overflow-wrap: anywhere;
 }
 
@@ -343,6 +330,8 @@
 .lx-model-pane-manage {
   align-self: flex-start;
   margin-top: var(--lx-space-3);
+  /* A quiet button has no box at rest: its words, not its edge, stand on the pane's. */
+  margin-inline-start: calc(-1 * var(--lx-space-4));
 }
 
 /* What a sign-in asks sits under a row in the agents panel; in a pane it takes the full width. */
@@ -371,7 +360,7 @@
   align-items: center;
   gap: var(--lx-space-2);
   min-width: 0;
-  height: 36px;
+  height: var(--lx-row-lg);
   padding: 0 var(--lx-space-3);
   border: 1px solid var(--lx-field-border);
   border-radius: var(--lx-radius-2);
@@ -422,7 +411,7 @@
 .lx-model-side-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--lx-space-hair);
 }
 
 .lx-model-side-row {
@@ -431,7 +420,7 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-2);
-  height: 30px;
+  height: var(--lx-control-lg);
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-1);
@@ -470,8 +459,8 @@
 }
 
 .lx-model-side-row[data-focused] {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
 }
 
 /* An agent that cannot run here (not installed): its words in the faint ink, its mark faded; it
@@ -488,7 +477,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 16px;
+  width: var(--lx-glyph-row);
   color: var(--lx-fg-soft);
 }
 
@@ -522,10 +511,10 @@
 .lx-model-fresh {
   flex: none;
   margin: 0;
-  padding: var(--lx-space-2) var(--lx-space-3) 0;
+  padding: var(--lx-space-2) var(--lx-picker-edge) 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
 }
 
 /* The chosen agent's providers over its models: the composer's row of chips (composer-context.css),
@@ -541,7 +530,7 @@
   align-items: center;
   gap: var(--lx-space-2);
   max-width: 200px;
-  height: 26px;
+  height: var(--lx-control-md);
   padding: 0 var(--lx-space-3);
   border: 1px solid var(--lx-line);
   border-radius: var(--lx-radius-2);
@@ -593,7 +582,7 @@
 }
 
 .lx-model-drawer .lx-model-row {
-  height: 32px;
+  height: var(--lx-space-8);
 }
 
 /* Effort and unguarded-mode tags beside the model name in the unified composer chip. */
@@ -619,22 +608,28 @@
 .lx-model-options {
   flex: none;
   border-top: 1px solid var(--lx-line-soft);
-  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-0);
 }
 
-.lx-model-drawer .lx-model-panel.lx-settings-panel {
+/* A choice's own page inside the picker: it fills the picker, its words on the picker's edge. */
+:is(.lx-model-drawer, .lx-picker-over) .lx-model-panel.lx-settings-panel {
+  max-height: none;
   padding: var(--lx-space-2);
 }
 
-/* Under a finger the picker is a sheet as the composer's menus are: as tall as what it holds, on
-   the sheet's ground, a round search field 44 high, the agents' and providers' chips 36, models
+.lx-model-panel .lx-option-back {
+  padding-inline: var(--lx-space-2);
+}
+
+.lx-model-panel .lx-option-values {
+  padding-inline: 0;
+}
+
+/* Under a finger the picker is a sheet that keeps its height (`picker-frame.tsx`), on the sheet's
+   ground, a round search field 44 high, the agents' and providers' chips 36, models
    in rows of 52 at the body's size with no row lit before a touch (the check says which is
    chosen), and each provider's name small and soft rather than shouted. */
 @media (pointer: coarse) {
-  .lx-drawer.lx-model-drawer {
-    height: auto;
-  }
-
   .lx-model-drawer .lx-model-head {
     padding: 0 var(--lx-space-5) var(--lx-space-3);
     border-bottom: 0;
@@ -668,9 +663,13 @@
     padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-4);
   }
 
+  .lx-model-drawer .lx-model-panel {
+    --lx-picker-edge: var(--lx-space-6);
+  }
+
   .lx-model-drawer .lx-model-options {
     border-top: 0;
-    padding: var(--lx-space-2) var(--lx-space-3)
+    padding: var(--lx-space-2) var(--lx-space-1)
       calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
   }
 
@@ -679,8 +678,7 @@
   }
 
   .lx-model-drawer .lx-model-panel.lx-settings-panel {
-    max-height: var(--lx-sheet-first);
-    padding: 0 var(--lx-space-2) calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--lx-space-3) calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
   }
 
   .lx-model-drawer .lx-setting {
@@ -702,7 +700,7 @@
   }
 
   .lx-model-drawer .lx-option-values {
-    padding: var(--lx-space-2) var(--lx-space-1);
+    padding: var(--lx-space-2) 0;
   }
 
   /* No pointer to show it: the star stays, a finger's size, so a touch never stars unseen. */
@@ -714,7 +712,11 @@
 
   /* An agent's own pane (sign in, add) on the sheet's edges, its words where the search's are. */
   .lx-model-drawer .lx-model-pane {
-    padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-6);
+    padding: var(--lx-space-3) var(--lx-picker-edge) var(--lx-space-6);
+  }
+
+  .lx-model-drawer .lx-model-pane-manage {
+    margin-inline-start: calc(-1 * var(--lx-space-5));
   }
 
   .lx-model-drawer .lx-model-row {
@@ -860,7 +862,7 @@
   }
 
   .lx-model-side-list {
-    --lx-fade: 20px;
+    --lx-fade: var(--lx-space-6);
     flex-direction: row;
     gap: var(--lx-space-1);
     overflow-x: auto;

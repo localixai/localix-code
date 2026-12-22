@@ -24,7 +24,9 @@
     max(var(--lx-space-5), env(safe-area-inset-right))
     max(var(--lx-space-8), env(safe-area-inset-bottom))
     max(var(--lx-space-5), env(safe-area-inset-left));
-  overflow-y: auto;
+  /* Never sideways: a step slides in from the side, and the room its slide took would be left to
+     scroll, which would take a swipe across the screen from the drawer. */
+  overflow: hidden auto;
   color: var(--lx-fg);
 }
 
@@ -275,7 +277,7 @@
 
 /* Nothing settled yet: the note breathes while the first try runs. */
 .lx-first[data-at='starting'] .lx-first-note {
-  animation: lx-first-breathe 1.6s ease-in-out infinite;
+  animation: lx-first-breathe var(--lx-loop-breathe) ease-in-out infinite;
 }
 
 @keyframes lx-first-breathe {
@@ -288,19 +290,6 @@
   .lx-first[data-at='starting'] .lx-first-note {
     animation: none;
   }
-}
-
-/* A form's actions stand at the screen's foot, where an answer grows up into the empty space and
-   the main button stays under the finger. */
-.lx-first-foot {
-  margin-top: auto;
-}
-
-.lx-first-back:focus-visible,
-.lx-where-way:focus-visible,
-.lx-first-row:focus-visible {
-  outline: var(--lx-space-0) solid var(--lx-focus);
-  outline-offset: calc(-1 * var(--lx-space-0));
 }
 
 /* A step's top: the back arrow at the left, the title centred over the step. */
@@ -457,31 +446,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The way to a computer: the command, the code's field, and Connect at the foot. */
-.lx-first-form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--lx-space-4);
-}
-
-.lx-first-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
-}
-
-.lx-first-label {
-  font-weight: 600;
-}
-
-/* A field a finger types into is a finger tall. */
-.lx-first-field .lx-input {
-  height: calc(var(--lx-space-8) + var(--lx-space-5));
-  font-size: var(--lx-first-large);
-  letter-spacing: 0.08em;
-}
-
 /* Under a mouse (a browser, a computer's app) there is no thumb to reach: the ways stand in one
    centred column at a reading width, each step as tall as it is, its action right under its
    field, never at the window's foot. */
@@ -492,12 +456,10 @@
 
   .lx-first-step,
   .lx-first-top,
-  .lx-first-form,
   .lx-first-new {
     flex: none;
   }
 
-  .lx-first-foot,
   .lx-first-new > .lx-button-block {
     margin-top: 0;
   }

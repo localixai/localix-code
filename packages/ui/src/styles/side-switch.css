@@ -2,10 +2,10 @@
 .lx-side-views {
   min-width: 0;
   container: side-tabs / inline-size;
-  --tab-type: var(--lx-text-sm, 12px);
-  --tab-gap: var(--lx-space-1, 4px);
-  --tab-small: var(--lx-space-0, 2px);
-  --tab-height: var(--lx-space-7, 24px);
+  --tab-type: var(--lx-text-sm);
+  --tab-gap: var(--lx-space-1);
+  --tab-small: var(--lx-space-0);
+  --tab-height: var(--lx-row-sm);
 }
 .lx-side-switch {
   display: grid;
@@ -32,11 +32,18 @@
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
+/* Pointed at, a tab is lighter than the chosen one: the two are never one look. */
+@media (hover: hover) and (pointer: fine) {
+  .lx-side-switch .btn:hover:not([aria-selected='true']) {
+    background: var(--lx-veil-1);
+    color: var(--lx-fg);
+  }
+}
 .lx-side-switch .btn:active {
   background: var(--lx-veil-4);
 }
 .lx-side-switch .btn:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--lx-ring-in);
 }
 @container side-tabs (max-width:204px) {
   .lx-side-switch {

@@ -99,6 +99,8 @@ export interface WorkspaceProps {
   readonly agentsOffer?: ReactNode
   readonly keeper?: Keeper
   readonly agentWindow?: true
+  /** The page is in a browser's tab: Settings asks its permission for alerts. */
+  readonly browserAlerts?: true
   /** The machines the window can reach: Settings' Machines and the crumbs' Machines…. */
   readonly machines?: MachinesSlot
   /** What a new chat shows where no machine answers. */

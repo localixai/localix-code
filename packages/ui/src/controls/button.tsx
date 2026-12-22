@@ -167,12 +167,15 @@ export function LinkButton({
   icon,
   look = 'quiet',
   block,
+  asked,
   children,
 }: {
   readonly href: string
   readonly icon?: IconName | undefined
   readonly look?: ButtonLook
   readonly block?: boolean
+  /** The person chose the browser by its words: the link asks no more (`page/link-leave.tsx`). */
+  readonly asked?: boolean
   readonly children: ReactNode
 }) {
   const classes = block ? `${LOOK_CLASS[look]} lx-button-block` : LOOK_CLASS[look]
@@ -180,7 +183,12 @@ export function LinkButton({
   // with no empty tab left behind.
   const web = /^https?:/.test(href)
   return (
-    <a className={classes} href={href} {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}>
+    <a
+      className={classes}
+      href={href}
+      data-lx-asked={asked ? '' : undefined}
+      {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}
+    >
       {icon ? <Icon name={icon} /> : null}
       <span className="lx-button-label">{children}</span>
     </a>
@@ -201,7 +209,9 @@ export function Key({ hint }: { readonly hint: string }) {
 }
 
 export interface IconButtonProps extends Native {
-  readonly icon: IconName
+  /** The line glyph it is, or `mark`: a glyph of another set (the picker's star). */
+  readonly icon?: IconName
+  readonly mark?: ReactNode
   readonly label: string
   readonly size?: 'sm' | 'md'
   /** A state that is on, said by the glyph in the text's ink at rest rather than the soft one
@@ -210,7 +220,7 @@ export interface IconButtonProps extends Native {
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, size = 'md', lit, className, ...rest },
+  { icon, mark, label, size = 'md', lit, className, ...rest },
   ref,
 ) {
   const base = `lx-icon-button lx-icon-button-${size}`
@@ -224,7 +234,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       data-lit={lit ? 'true' : undefined}
       {...rest}
     >
-      <Icon name={icon} />
+      {icon ? <Icon name={icon} /> : mark}
     </button>
   )
 })

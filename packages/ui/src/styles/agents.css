@@ -3,7 +3,7 @@
    last button on the right. A section's heading sits close over what it heads and far from the
    section before. A row's mark and buttons are centred on its first line, its name. */
 .lx-agents {
-  --lx-agents-line: 20px;
+  --lx-agents-line: var(--lx-space-6);
   display: flex;
   flex-direction: column;
 }
@@ -13,7 +13,7 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-weight: 500;
-  line-height: 16px;
+  line-height: var(--lx-leading-tight);
 }
 
 .lx-agents > .lx-agents-head:first-of-type {
@@ -176,7 +176,7 @@
   margin: 0;
   color: var(--lx-error);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   overflow-wrap: anywhere;
 }
 
@@ -228,10 +228,10 @@
 .lx-install-bar {
   position: relative;
   display: block;
-  height: 3px;
+  height: var(--lx-space-1);
   margin-top: var(--lx-space-2);
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--lx-radius-round);
   background: var(--lx-line);
 }
 
@@ -267,7 +267,7 @@
 
 .lx-install-bar:not([data-known]) .lx-install-fill {
   width: 32%;
-  animation: lx-install-stripe 1.4s var(--lx-ease-soft) infinite;
+  animation: lx-install-stripe var(--lx-loop-breathe) var(--lx-ease-soft) infinite;
 }
 
 @keyframes lx-install-stripe {
@@ -311,14 +311,14 @@
   flex: 1 0 100%;
   flex-direction: column;
   gap: var(--lx-space-2);
-  margin: var(--lx-space-1) 0 var(--lx-space-2) calc(16px + var(--lx-space-3));
+  margin: var(--lx-space-1) 0 var(--lx-space-2) calc(var(--lx-space-5) + var(--lx-space-3));
 }
 
 .lx-agents-ask-say {
   margin: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
 }
 
 .lx-agents-ask-actions {
@@ -341,10 +341,10 @@
 /* The quiet second line under a sign-in's state: what the person does next. */
 .lx-signin-hint {
   display: block;
-  margin-top: 2px;
+  margin-top: var(--lx-space-0);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
 }
 
 /* What a way of signing in needs that the person may not expect (it ends on the machine
@@ -361,7 +361,7 @@
   margin: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   overflow-wrap: anywhere;
 }
 
@@ -374,7 +374,7 @@
   margin: 0;
   color: var(--lx-error);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   overflow-wrap: anywhere;
 }
 
@@ -397,7 +397,7 @@
   align-items: center;
   gap: var(--lx-space-3);
   width: 100%;
-  min-height: 44px;
+  min-height: var(--lx-touch);
   padding: var(--lx-space-2) var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);
@@ -418,11 +418,6 @@
   background: var(--lx-veil-3);
 }
 
-.lx-signin-way:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
 .lx-signin-way-text {
   display: flex;
   flex: 1;
@@ -440,7 +435,7 @@
 .lx-signin-way-about {
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   overflow-wrap: anywhere;
 }
 
@@ -507,7 +502,7 @@
   left: calc(var(--lx-mark-x) * 1ch);
   width: calc(var(--lx-mark-w) * 1ch);
   height: 1.3em;
-  border-radius: 2px;
+  border-radius: var(--lx-space-0);
   background: var(--lx-match);
   pointer-events: none;
 }
@@ -573,21 +568,21 @@
 
 .lx-signin-keys .lx-button {
   flex: 1;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--lx-touch);
+  min-height: var(--lx-touch);
   justify-content: center;
   font-family: var(--lx-mono);
 }
 
 /* A sign-in program's own lines, folded under Details. */
 .lx-signin-lines {
-  max-height: 160px;
+  max-height: var(--lx-well-sm);
   margin: 0;
   overflow: auto;
   color: var(--lx-fg-soft);
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
-  line-height: 16px;
+  line-height: var(--lx-leading-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

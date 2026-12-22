@@ -45,10 +45,7 @@ function NoticeRow(props: {
 }) {
   const { notice } = props
   return (
-    <div
-      role="status"
-      className="flex h-9 shrink-0 items-center gap-1 border-b border-border bg-surface-raised pr-1.5 pl-3 text-xs text-text-soft"
-    >
+    <div role="status" className="lx-file-notice">
       <span className="min-w-0 flex-1 truncate">{notice.words}</span>
       {notice.actions.map((action) => (
         <Button key={action} look="quiet" small onClick={() => props.answer(action)}>
@@ -75,7 +72,7 @@ function FileBody(props: {
   if (entry === undefined || 'loading' in entry) {
     return (
       <MachineWait>
-        <div className="px-3 py-3">
+        <div className="lx-file-wait">
           <SkeletonRows count={8} />
         </div>
       </MachineWait>

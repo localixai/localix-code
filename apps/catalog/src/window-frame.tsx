@@ -15,7 +15,8 @@
  * off and on (Settings › This Computer, the composer's quick switch), `this-signed-out` and
  * `this-signing-in` the same with its Localix Account signed out and signing in, `first-run` the same before
  * its first-run step was answered (TERM-150); `project-…` and `chat-…` a project's new chat and an
- * open chat while their computer cannot answer (`away-frame.tsx`); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
+ * open chat while their computer cannot answer (`away-frame.tsx`); `chat` a story's chat open in
+ * a project (`chat-frame.tsx`); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
  * story's are (`frame.tsx`).
  */
 import { CWD, listState, story } from '@localix-code/fixtures'
@@ -26,6 +27,7 @@ import { createRoot } from 'react-dom/client'
 
 import type { AwayName } from './away-frame.tsx'
 import { AwayWindow, isAway } from './away-frame.tsx'
+import { ChatWindow } from './chat-frame.tsx'
 import { play } from './frame.tsx'
 import type { ComputerState } from './window-parts.tsx'
 import { computersSlot, HOUR, KEEPER, none, partsOf, READERS } from './window-parts.tsx'
@@ -187,6 +189,7 @@ export type WindowState =
   | 'this-signed-out'
   | 'this-signing-in'
   | 'first-run'
+  | 'chat'
   | AwayName
 
 export function drawWindow(root: HTMLElement, name: string, query: URLSearchParams): void {
@@ -198,6 +201,8 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
       <WindowSkeleton at={{ machine: MACHINE, project: CWD.split('/').at(-1) ?? null }} />
     ) : isAway(name) ? (
       <AwayWindow name={name} />
+    ) : name === 'chat' ? (
+      <ChatWindow story={query.get('story') ?? 'long'} />
     ) : (
       <Framed name={name} query={query} />
     )

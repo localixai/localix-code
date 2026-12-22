@@ -11,23 +11,39 @@ use super::state::{Facts, PageState, Unloaded, state_of};
 pub(crate) struct Seen {
     facts: Facts,
     unloaded: Option<Unloaded>,
+    /// The address that did not load, where it is another than the view's: the Mac's keeps the page
+    /// before's.
+    at: Option<String>,
+    /// Whether the view still holds the page before the load that failed: Back returns to it.
+    beside: bool,
     epoch: Option<String>,
+    /// The title of the load it shows: WebKit's view forgets it as another load begins, which may
+    /// come to nothing.
+    title: String,
 }
 
 impl Seen {
     /// A load starts: what kept the last one from coming is said no more.
     pub(crate) fn started(&mut self) {
         self.unloaded = None;
+        self.at = None;
+        self.beside = false;
     }
 
     /// A navigation committed: the page shows a load of its own.
     pub(crate) fn committed(&mut self) {
         self.epoch = Some(epoch::next());
+        self.title.clear();
     }
 
     /// What the view says of the page now.
     pub(crate) fn changed(&mut self, facts: Facts) {
         self.facts = facts;
+        if self.facts.title.is_empty() {
+            self.title.clone_into(&mut self.facts.title);
+        } else {
+            self.facts.title.clone_into(&mut self.title);
+        }
     }
 
     /// The last load did not come, and why: it loads no more.
@@ -36,22 +52,55 @@ impl Seen {
         self.unloaded = Some(why);
     }
 
+    /// The load of `url` did not come, and why.
+    #[cfg(any(target_os = "macos", test))]
+    pub(crate) fn failed_at(&mut self, url: Option<String>, why: Unloaded) {
+        self.at = url.filter(|url| !url.is_empty());
+        self.beside = self.at.is_some() && self.epoch.is_some();
+        self.failed(why);
+    }
+
+    /// Back, asked while a load that failed is said over the page the view still holds: that page
+    /// is shown again, with no step of the view's; false when there is none.
+    #[cfg(any(target_os = "macos", test))]
+    pub(crate) fn returns(&mut self) -> bool {
+        let beside = self.beside;
+        if beside {
+            self.started();
+        }
+        beside
+    }
+
     /// The load was stopped, with nothing to say of it: it loads no more.
-    #[cfg(any(target_os = "android", test))]
     pub(crate) fn stopped(&mut self) {
         self.facts.loading = false;
     }
 
     /// `url` was not loaded at all, and why: shown as the page's address, not loading.
     pub(crate) fn unloaded(&mut self, url: &str, why: Unloaded) {
-        url.clone_into(&mut self.facts.url);
+        self.at = Some(url.to_owned());
+        self.failed(why);
+    }
+
+    /// The view came to a file at `url`: why no page came where it shows none yet, else true, the
+    /// page it shows staying as it is, no longer loading.
+    pub(crate) fn file(&mut self, url: &str, name: &str) -> bool {
         self.facts.loading = false;
-        self.unloaded = Some(why);
+        if self.epoch.is_some() && self.unloaded.is_none() {
+            return true;
+        }
+        self.unloaded(url, Unloaded::Download(name.to_owned()));
+        false
     }
 
     /// The state the ui is told.
     pub(crate) fn state(&self) -> PageState {
-        state_of(&self.facts, self.unloaded.as_ref(), self.epoch.as_deref())
+        let mut state = state_of(&self.facts, self.unloaded.as_ref(), self.epoch.as_deref());
+        if let Some(at) = self.at.as_ref().filter(|_| self.unloaded.is_some()) {
+            at.clone_into(&mut state.url);
+        }
+        state.back |= self.beside;
+        state
     }
 
     /// The load the page shows; none before its first commits (Android reads it with the state).
@@ -63,7 +112,7 @@ impl Seen {
     /// The address the page shows.
     #[cfg(any(target_os = "android", test))]
     pub(crate) fn url(&self) -> &str {
-        &self.facts.url
+        self.at.as_ref().unwrap_or(&self.facts.url)
     }
 }
 

@@ -31,4 +31,7 @@ permissions = [
   "allow-download-open",
   "allow-download-share",
   "allow-notices",
+  "allow-working",
+  "allow-shared",
+  "allow-recents",
 ]

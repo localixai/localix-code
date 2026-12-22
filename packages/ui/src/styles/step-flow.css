@@ -67,7 +67,7 @@
   background: var(--lx-ok);
   content: '';
   opacity: 0;
-  transition: opacity 500ms var(--lx-ease-soft);
+  transition: opacity var(--lx-duration-page) var(--lx-ease-soft);
 }
 
 .lx-flow-disc[data-face='done']::before {
@@ -101,7 +101,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.2;
-  animation: lx-flow-draw 350ms var(--lx-ease-soft) 120ms forwards;
+  animation: lx-flow-draw var(--lx-duration-section) var(--lx-ease-soft) var(--lx-t-out) forwards;
 }
 
 @keyframes lx-flow-draw {
@@ -161,7 +161,7 @@
   background: var(--lx-ok);
   content: '';
   opacity: 0;
-  transition: opacity 500ms var(--lx-ease-soft);
+  transition: opacity var(--lx-duration-page) var(--lx-ease-soft);
 }
 
 .lx-flow-caption[data-face='done'] .lx-flow-caption-dot::after {
@@ -174,7 +174,7 @@
 
 /* The bodies: one open at a time, the old folding as the new opens, at the flow's pace. */
 .lx-collapse.lx-flow-part {
-  transition-duration: 550ms, 300ms;
+  transition-duration: var(--lx-duration-page), var(--lx-duration-section);
 }
 
 .lx-flow-well {
@@ -183,14 +183,14 @@
   background: var(--lx-veil-1);
 }
 
-.lx-flow-well > :is(.lx-add-machine, .lx-join) {
+.lx-flow-well > .lx-join {
   display: flex;
   flex-direction: column;
   margin-top: 0;
   gap: var(--lx-space-3);
 }
 
-.lx-flow-well :is(.lx-add-machine > .lx-quiet, .lx-join-said) {
+.lx-flow-well .lx-join-said {
   margin: 0;
   font-size: var(--lx-type-second, var(--lx-text-sm));
   line-height: var(--lx-leading-hint);
@@ -237,7 +237,7 @@
 .lx-flow-step-label {
   min-width: 0;
   font-size: var(--lx-text-sm);
-  transition: color 500ms var(--lx-ease-soft);
+  transition: color var(--lx-duration-page) var(--lx-ease-soft);
 }
 
 .lx-flow-step[data-state='queued'] .lx-flow-step-label {
@@ -282,7 +282,7 @@
   height: var(--lx-space-3);
   border-radius: var(--lx-radius-round);
   background: var(--lx-ok);
-  animation: lx-flow-dot-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: lx-flow-dot-in var(--lx-duration-page) var(--lx-ease-pop);
 }
 
 @keyframes lx-flow-dot-in {

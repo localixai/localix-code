@@ -1,19 +1,33 @@
 /**
  * Settings' rows line up (owner 2026-12-17, Settings › Appearance and Plan Usage on a phone:
  * "everything is uneven"). On a phone's width and a desktop's: what stands at a row's end ends on
- * the column's edge, a value never stands in from it; a row's second line keeps the hint's gap
+ * the column's edge, a value never stands in from it, and in a wide window at the row's middle; a
+ * row's second line keeps the hint's gap
  * under its name and whole-pixel lines (the terminal's sample too). On a phone (docs/ui.md, "A
  * phone's type"): a value at a row's end is one look, the choice's (the Second role, no frame),
  * the stepper's number too; and a plan's row is the settings row's size, its share never larger
- * than its name.
+ * than its name. A row a finger holds there dims, with no fill
+ * under it; a mouse's takes one veil, on the ground that reaches past its words.
  */
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+/** Settings opened at one of its places, by its name in the list. */
+const at = (place: string) =>
+  `/?window=no-project&appearance=dark&press=Settings&press=${encodeURIComponent(place)}`
+
 const PAGES = {
-  Appearance: '/?window=no-project&appearance=dark&press=Settings&press=Appearance',
+  'Localix Account': at('Localix Account'),
+  Computers: '/?window=computers&appearance=dark&press=Settings&press=Computers',
+  'A computer':
+    '/?window=this-on&appearance=dark&press=Settings&press=Computers&press=StudioIn%20use',
+  Agents: at('Agents'),
   'Plan Usage':
     '/?window=no-project&story=usage-warning&appearance=dark&press=Settings&press=Plan%20Usage',
+  General: at('General'),
+  Appearance: at('Appearance'),
+  Terminal: at('Terminal'),
+  Keyboard: at('Keyboard'),
 } as const
 
 async function open(page: Page, width: number, url: string): Promise<void> {
@@ -77,6 +91,22 @@ async function unevenLines(page: Page): Promise<string[]> {
   })
 }
 
+/** In a wide window: what stands at a row's end off the row's middle. */
+async function offMiddle(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    return Array.from(
+      document.querySelectorAll('.lx-settings-rows > .lx-setting > :not(.lx-setting-name)'),
+    ).flatMap((part) => {
+      const row = part.parentElement
+      const [box, whole] = [part.getBoundingClientRect(), row?.getBoundingClientRect()]
+      const off = whole ? (box.top + box.bottom - whole.top - whole.bottom) / 2 : 0
+      return Math.abs(off) > 1
+        ? [`${row?.textContent}: ${part.getAttribute('class')} ${off.toFixed(1)}px off the middle`]
+        : []
+    })
+  })
+}
+
 /** On a phone: values at a row's end drawn two ways, and a plan's figures out of the roles. */
 async function phoneFaults(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -107,6 +137,49 @@ for (const [place, url] of Object.entries(PAGES))
     test(`${place}'s rows line up at ${width} px`, async ({ page }) => {
       await open(page, width, url)
       const faults = [...(await shortEnds(page)), ...(await unevenLines(page))]
-      if (width < 640) faults.push(...(await phoneFaults(page)))
+      faults.push(...(await (width < 640 ? phoneFaults(page) : offMiddle(page))))
       expect(faults).toEqual([])
     })
+
+const CLEAR = 'rgba(0, 0, 0, 0)'
+
+/** The rows of Settings that lead somewhere: its list of places, and a page's own rows. */
+const LEADING = {
+  'a place': ['/?window=no-project&appearance=dark&press=Settings', '.lx-settings-place'],
+  'a computer': [
+    '/?window=computers&appearance=dark&press=Settings&press=Computers',
+    '.lx-settings-rows > button.lx-setting',
+  ],
+} as const
+
+for (const [kind, [url, selector]] of Object.entries(LEADING))
+  test(`${kind} held by a finger dims, with no fill under it`, async ({ page }) => {
+    await open(page, 390, url)
+    const row = page.locator(selector).first()
+    await row.hover()
+    await page.mouse.down()
+    const held = await row.evaluate((node) => {
+      const { opacity, backgroundColor } = getComputedStyle(node)
+      const ground = getComputedStyle(node, '::before').backgroundColor
+      return { dimmed: Number(opacity) < 1, fills: [backgroundColor, ground] }
+    })
+    expect(held.dimmed).toBe(true)
+    expect(held.fills).toEqual([CLEAR, CLEAR])
+  })
+
+test('a settings row held by a mouse is one shape, not a box in a box', async ({ page }) => {
+  await open(
+    page,
+    1024,
+    '/?window=this-on&appearance=dark&press=Settings&press=Computers&press=StudioIn%20use',
+  )
+  const row = page.locator('.lx-settings-rows > button.lx-setting').first()
+  await row.hover()
+  await page.mouse.down()
+  const [box, ground] = await row.evaluate((node) => [
+    getComputedStyle(node).backgroundColor,
+    getComputedStyle(node, '::before').backgroundColor,
+  ])
+  expect(box).toBe(CLEAR)
+  expect(ground).not.toBe(CLEAR)
+})

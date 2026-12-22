@@ -353,3 +353,14 @@ body {
 .catalog-field {
   width: 12rem;
 }
+
+/* A web page's frame: on a phone's width its head over it, as in the sheet. */
+.catalog-web {
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-web-doc {
+  flex: 1;
+  min-height: 0;
+}

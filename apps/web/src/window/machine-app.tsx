@@ -97,7 +97,8 @@ const ownParts = (parts: MachineAppParts, add: () => void) => ({
   ...(parts.agentsOffer ? { agentsOffer: parts.agentsOffer } : {}),
   ...(parts.keeper ? { keeper: parts.keeper } : {}),
   ...(parts.onDisk ? { onDisk: parts.onDisk } : {}),
-  ...(parts.app ? { app: parts.app } : {}),
+  // Only an app adds Settings of its own: with none, the page is in a browser's tab.
+  ...(parts.app ? { app: parts.app } : { browserAlerts: true as const }),
   ...(parts.agentWindow ? { agentWindow: true as const } : {}),
   ...(parts.newWindow ? { newWindow: parts.newWindow } : {}),
   ...(parts.machines ? { machines: { ...parts.machines, add } } : {}),

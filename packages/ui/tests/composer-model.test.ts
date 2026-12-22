@@ -175,7 +175,10 @@ test('a search spans every harness, names that start with it first, each with it
     'claude/sonnet',
     'opencode/anthropic/sonnet',
   ])
-  expect(found.groups[0]?.rows.map((row) => row.suffix)).toEqual(['Claude Code', 'Anthropic'])
+  expect(found.groups[0]?.rows.map((row) => row.suffix)).toEqual([
+    'Claude Code',
+    'OpenCode · Anthropic',
+  ])
   expect(rowsFor(catalog, 'claude', 'gemini pro', []).models.map((e) => e.value)).toEqual([
     'opencode/google/pro',
   ])

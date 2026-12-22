@@ -1,8 +1,9 @@
 /**
  * The in-app browser over the macOS shell (TERM-136, `pages`; `src-tauri/src/platform/macos/
  * pages`): the ui's `WebPages` as the shell's commands, and what each page tells this window as
- * the shell's one event, `page`, of four kinds: its state, an address it asked a window for
- * (opened here as a page tab of its own, `openInside`), where a find stands and what a pick came
+ * the shell's one event, `page`, of five kinds: its state, an address it asked a window for
+ * (opened here as a page tab of its own, `openInside`), a file it led to (offered in
+ * its state to the person's own browser), where a find stands and what a pick came
  * to (each matched to its ask by a number: the element's evidence, the page's address and title,
  * and the load it was picked on). A page's state is kept as told, with the load it shows
  * (`epoch`, new at each navigation the page commits), so a follower hears the last one at once;
@@ -17,6 +18,12 @@ type Picked = PickedElement | null
 export type Told =
   | { readonly kind: 'state'; readonly id: string; readonly state: PageState }
   | { readonly kind: 'new'; readonly id: string; readonly url: string }
+  | {
+      readonly kind: 'file'
+      readonly id: string
+      readonly url: string
+      readonly name: string
+    }
   | { readonly kind: 'found'; readonly id: string; readonly ask: number; readonly found: Found }
   | { readonly kind: 'picked'; readonly id: string; readonly ask: number; readonly picked: Picked }
 
@@ -86,13 +93,23 @@ export function tauriPages(shell: PagesShell): WebPages {
     })
   const quiet = (command: string, args: Record<string, unknown>) =>
     void call(command, args).catch(() => undefined)
+  const tell = (id: string, state: PageState) => {
+    if (!opened.has(id)) return
+    states.set(id, state)
+    for (const follower of followers.get(id) ?? []) follower(state)
+  }
   const hearers: { readonly [K in Told['kind']]: (told: Extract<Told, { kind: K }>) => void } = {
     state: ({ id, state }) => {
-      if (!opened.has(id)) return
-      states.set(id, state)
-      for (const follower of followers.get(id) ?? []) follower(state)
+      // A file offered beside a page stays offered while that same load is shown.
+      const before = states.get(id)
+      const kept = before?.offer !== undefined && before.epoch === state.epoch && !state.loading
+      tell(id, kept ? { ...state, offer: before.offer } : state)
     },
     new: ({ url }) => shell.openTab(url),
+    file: ({ id, url, name }) => {
+      const now = states.get(id)
+      if (now !== undefined) tell(id, { ...now, offer: { url, name } })
+    },
     found: ({ ask, found }) => finds.answer(ask, found),
     picked: ({ ask, picked }) => picks.answer(ask, picked),
   }

@@ -50,7 +50,7 @@ describe('opening', () => {
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error' })
     const said = last && 'text' in last ? last.text : ''
-    expect(said).toMatch(/not found.*Start a new chat/)
+    expect(said).toMatch(/no longer has this chat.*Start a new chat/)
     expect(driver.of('log').some((e) => 'text' in e && e.text.includes('-32002'))).toBe(true)
   })
 
@@ -61,7 +61,7 @@ describe('opening', () => {
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error' })
     const said = last && 'text' in last ? last.text : ''
-    expect(said).toContain('cannot open this chat again')
+    expect(said).toContain('cannot reopen this chat')
     expect(said).not.toContain('not offered')
   })
 })
@@ -204,7 +204,7 @@ describe('a failed reply', () => {
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: null })
     expect(last && 'text' in last ? last.text : '').toBe(
-      'The agent cannot open this chat again: it does not reopen chats after it restarts. Start a new chat to go on.',
+      'Its agent cannot reopen this chat. Start a new chat to go on.',
     )
   })
 

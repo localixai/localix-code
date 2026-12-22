@@ -12,6 +12,7 @@ import type { SessionView, ViewState } from '@localix-code/contracts'
 import { itemId, sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { HistoryProvider } from '../src/home/history.tsx'
 import { EMPTY_DRAFT, HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { SessionScreen } from '../src/session/session-screen.tsx'
@@ -126,4 +127,26 @@ test('a previously live session keeps its items steady while reconnecting instea
   await draw(sessionOf('opening', true))
   expect(node.querySelector('.lx-session-opening')).toBeNull()
   expect(node.textContent).toContain('Hello')
+})
+
+test('a chat started and never written to offers what a new one does', async () => {
+  const node = document.createElement('div')
+  document.body.append(node)
+  const root = createRoot(node)
+  roots.push(root)
+  await act(async () =>
+    root.render(
+      <HostProvider value={host}>
+        <HistoryProvider state={EMPTY_STATE} route={{ kind: 'home' }}>
+          <SessionScreen state={stateWith(sessionOf('live', false))} id={ID} />
+        </HistoryProvider>
+      </HostProvider>,
+    ),
+  )
+  const rows = [...node.querySelectorAll('.lx-empty-draft .lx-start-row')]
+  expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+    'Add Context…',
+    'Commands',
+    'Session History',
+  ])
 })

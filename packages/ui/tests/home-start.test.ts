@@ -47,12 +47,12 @@ test('every row that applies, in order, with what it inserts', () => {
     agent: true,
   })
   expect(rows.map((row) => row.label)).toEqual([
-    'Ask about x.ts',
-    'Fix 3 errors and 2 warnings',
-    'Review 4 changes',
-    'Add context…',
+    'Ask About x.ts',
+    'Fix 3 Errors and 2 Warnings',
+    'Review 4 Changes',
+    'Add Context…',
     'Commands',
-    'Session history',
+    'Session History',
   ])
   expect(rows.map((row) => row.action).slice(0, 3)).toEqual(['insert', 'fix', 'review'])
   expect(rows[0]?.parts).toEqual([
@@ -62,8 +62,8 @@ test('every row that applies, in order, with what it inserts', () => {
 })
 
 test('the problems label names only the kinds there are', () => {
-  expect(problemsLabel(1, 0)).toBe('Fix 1 error')
-  expect(problemsLabel(0, 2)).toBe('Fix 2 warnings')
+  expect(problemsLabel(1, 0)).toBe('Fix 1 Error')
+  expect(problemsLabel(0, 2)).toBe('Fix 2 Warnings')
 })
 
 test('keycaps read as the system draws them', () => {

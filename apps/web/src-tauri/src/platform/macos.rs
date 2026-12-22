@@ -7,7 +7,8 @@
 //! one keeper the app holds (`keeper.rs`); the app's menu bar made from the page's shortcut table
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
-//! (`notices.rs`); the app's own updates from the product's one channel, made ready as the
+//! (`notices.rs`); the last chats in the menu of the app's icon in the Dock (`dock.rs`); the one
+//! shortcut that works in any app (`anywhere.rs`); the app's own updates from the product's one channel, made ready as the
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
@@ -18,6 +19,8 @@
 //! Localix Account comes back from it by the app's scheme (`ai.localix.code:`, RFC 8252's
 //! private-use scheme, `tauri.macos.conf.json`), as on the phone.
 
+mod anywhere;
+mod dock;
 mod downloads;
 mod drop;
 mod keeper;
@@ -26,6 +29,7 @@ mod machine;
 mod menu;
 mod menu_off;
 mod menu_symbols;
+mod notice_answers;
 mod notices;
 mod open;
 mod pages;
@@ -53,10 +57,13 @@ impl Platform for Macos {
         builder
             .plugin(told::plugin())
             .plugin(tauri_plugin_deep_link::init())
+            .plugin(anywhere::plugin())
             .manage(machine::Lines::default())
             .manage(drop::Dropped::default())
             .manage(downloads::MacDownloads::default())
             .manage(notices::Told::default())
+            .manage(dock::Told::default())
+            .manage(presence::Leaving::default())
             .manage(Arc::new(keeper::Keeper::of_this_app()))
             .setup(|app| {
                 // The keeper's first look, on a thread of its own: it installs and starts nothing.
@@ -76,6 +83,8 @@ impl Platform for Macos {
                 }
                 // The bar before the page says its shortcuts: the app's menu, Edit and Window.
                 menu::install(app.handle())?;
+                // The menu of the app's icon: New Session until a page names its last chats.
+                dock::install(app.handle());
                 // A press on a notice heard from the start, even the one that opened the app.
                 notices::follow(app.handle());
                 // System sleep/display wake wakes every WebView so daemon streams verify liveness.
@@ -83,6 +92,12 @@ impl Platform for Macos {
                 localix_macos::follow_wake(Box::new(move || {
                     let _ = wake_app.emit("shell://wake", ());
                 }));
+                let left = app.handle().clone();
+                localix_macos::follow_full_screen_left(Box::new(move || {
+                    presence::left_full_screen(&left);
+                }));
+                let seen = app.handle().clone();
+                localix_macos::follow_display(Box::new(move || told::tell_all(&seen)));
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![
@@ -97,6 +112,8 @@ impl Platform for Macos {
                 keeper::commands::keeper_restart,
                 keeper::commands::keeper_reveal,
                 menu::menu,
+                dock::recents,
+                anywhere::anywhere,
                 menu_off::menu_off,
                 notices::notices,
                 drop::dropped,
@@ -142,6 +159,10 @@ impl Platform for Macos {
                 {
                     placement::keep(&window.app_handle().clone(), &[window]);
                 }
+                // The last window is put away, not closed: only Quit ends the app.
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    presence::closing(window.app_handle(), window.label(), api);
+                }
                 if told::changes(event) {
                     told::tell(window);
                 }
@@ -174,6 +195,8 @@ impl Platform for Macos {
         "menu-bar",
         "computer-files",
         "notices",
+        "recents",
+        "anywhere-key",
         "on-disk",
         "updates",
         "windows",

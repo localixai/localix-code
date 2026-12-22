@@ -12,16 +12,18 @@ import {
   createLayoutStore,
   createPageStore,
   createWorkspaceAsks,
+  PAGE_ROUTE_PORT,
 } from '@localix-code/ui'
 import type { AppSettings, MachinesSlot } from '@localix-code/ui'
 import type { ReactNode } from 'react'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { accountLens } from '../src/host/account-view.ts'
 import type { MachineSource } from '../src/host/machine-list.ts'
 import { NO_MACHINES } from '../src/host/machine-list.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { actOf } from '../src/host/page-acts.ts'
+import { openBareRoute } from '../src/host/window-route.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 
 /** The machine the window stands for: none, named so in the top line and the machine's menu. */
@@ -89,6 +91,7 @@ export function NoMachine(props: NoMachineProps) {
   const source = others?.source ?? NO_MACHINES
   const list = useSyncExternalStore(source.subscribe, source.now)
   const { account, ...parts } = props.parts
+  useEffect(() => openBareRoute(PAGE_ROUTE_PORT), [])
   const machines: MachinesSlot = {
     list,
     current: NO_MACHINE.id,

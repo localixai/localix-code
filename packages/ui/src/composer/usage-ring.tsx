@@ -5,7 +5,9 @@
  * shows this chat: `69% context used` over `176K / 256K tokens`, the last turn and this chat's
  * totals, and `Compact Now` when the agent offers that command. Pressed, it opens the usage
  * panel, every agent's plan windows; drawn alone (no panels), a press keeps the card open.
- * Under a finger a tap opens the card as the ui's bottom sheet, Plan Usage a row in it.
+ * Under a finger a tap alone opens the card, as the ui's bottom sheet, Plan Usage a row in it: a
+ * tap elsewhere leaves the browser's pointer where it was, and what comes to stand under it (the
+ * ring, as the drawer slides away) is then hovered with nobody pointing at it.
  * Escape or a press outside closes the card.
  */
 import type { UsageView } from '@localix-code/contracts'
@@ -51,8 +53,9 @@ function Ring({ share }: { readonly share: number }) {
   )
 }
 
-/** Opens on hover or keyboard focus, stays open after a click until closed. */
-function useCardOpen() {
+/** Opens on hover or keyboard focus where `pointed` says there is one, stays open after a click
+ * until closed. */
+function useCardOpen(pointed: boolean) {
   const [hover, setHover] = useState(false)
   const [pinned, setPinned] = useState(false)
   const close = useCallback(() => {
@@ -63,7 +66,7 @@ function useCardOpen() {
     open: hover || pinned,
     close,
     toggle: () => setPinned((value) => !value),
-    enter: () => setHover(true),
+    enter: () => setHover(pointed),
     leave: () => setHover(false),
   }
 }
@@ -75,9 +78,9 @@ export interface UsageRingProps {
 }
 
 export const UsageRing = memo(function UsageRing({ usage, compact = null }: UsageRingProps) {
-  const card = useCardOpen()
-  const showUsage = useShowUsage()
   const finger = useCoarse()
+  const card = useCardOpen(!finger)
+  const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)
   const label = share === null ? 'Usage' : `${Math.round(share)}% context used`
@@ -94,7 +97,16 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
       }
     : null
   return (
-    <div ref={root} className="lx-usage" onMouseEnter={card.enter} onMouseLeave={card.leave}>
+    <div
+      ref={root}
+      className="lx-usage"
+      onMouseEnter={card.enter}
+      onMouseLeave={card.leave}
+      // Tab goes from the ring into its card, which stays for it.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) card.leave()
+      }}
+    >
       <button
         type="button"
         className="lx-usage-button"
@@ -110,7 +122,6 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
           showUsage()
         }}
         onFocus={(event) => (event.target.matches(':focus-visible') ? card.enter() : undefined)}
-        onBlur={card.leave}
       >
         <Ring share={share ?? 0} />
       </button>

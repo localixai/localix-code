@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A web page the person opens inside the app may be plain HTTP, as in any browser: a server of
+     their network, an old site. Android has one setting for every web view of an app, so plain HTTP
+     is let through here, and the app's own page is held to loopback by its CSP (connect-src in
+     tauri.conf.json), the native side speaking no HTTP by Java at all. A test holds both
+     (android_res_tests.rs). An XML comment holds no double hyphen, so no command's flags are
+     written here. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -86,6 +86,40 @@ class NoticeArg {
   lateinit var body: String
   var category: String? = null
   var group: String? = null
+  /** What the person may answer on the notice itself (`NoticeAnswers`). */
+  var answers: List<String> = emptyList()
+  /** A question's choices, a button each. */
+  var picks: List<PickArg> = emptyList()
+  var ask: String? = null
+}
+
+/** One choice of a question (`NoticePick`). */
+@InvokeArg
+class PickArg {
+  lateinit var value: String
+  lateinit var label: String
+}
+
+/** What the agents do now (`WorkNow`); no title: nothing. */
+@InvokeArg
+class WorkArgs {
+  var title: String? = null
+  var detail: String = ""
+  var done: Int = 0
+  var all: Int = 0
+}
+
+/** One of the last chats, for the icon's menu (`Shortcuts`). */
+@InvokeArg
+class RecentArg {
+  lateinit var id: String
+  lateinit var title: String
+  lateinit var link: String
+}
+
+@InvokeArg
+class RecentsArgs {
+  var now: List<RecentArg> = emptyList()
 }
 
 /** The active waiting notices list synced from the page (`Notices`). */
@@ -124,6 +158,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   private val installer = AppInstaller(activity)
   private val downloads = Downloads(activity)
   private val notices = Notices(activity)
+  private val shortcuts = Shortcuts(activity.applicationContext)
+  private val shared = SharedIn(activity) {
+    // The page may not be there yet: it asks once by itself as it opens.
+    web?.evaluateJavascript("window.dispatchEvent(new Event('localix-shared'))", null)
+  }
   private val back = (activity as? ComponentActivity)?.let { BackFollow(it) { web } }
   /** Single background worker so download chunks and APK installs run strictly in order. */
   private val io: ExecutorService = Executors.newSingleThreadExecutor()
@@ -166,6 +205,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     webView.setBackgroundColor(first)
     webView.addJavascriptInterface(Bridge(), "LocalixWindow")
     notices.handleIntent(activity.intent)
+    shared.handleIntent(activity.intent)
+    shortcuts.begin()
   }
 
   /**
@@ -204,10 +245,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   override fun onNewIntent(intent: Intent) {
     notices.handleIntent(intent)
+    shared.handleIntent(intent)
   }
 
   override fun onDestroy(activity: AppCompatActivity) {
-    LocalServerService.stopWaiter = null
+    KeepAliveService.stopWaiter = null
     web?.removeJavascriptInterface("LocalixWindow")
     activity.findViewById<View>(android.R.id.content)?.let { content ->
       ViewCompat.setOnApplyWindowInsetsListener(content, null)
@@ -256,6 +298,27 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve(JSObject().put("listening", listening))
   }
 
+  /** Takes what the agents do now, shown while the person is away (`KeepAliveService`). */
+  @Command
+  fun working(invoke: Invoke) {
+    val now = invoke.parseArgs(WorkArgs::class.java)
+    notices.working(now.title?.let { Work(it, now.detail, now.done, now.all) })
+    invoke.resolve()
+  }
+
+  /** Shows the project's last chats in the menu of the app's icon (`Shortcuts`). */
+  @Command
+  fun recents(invoke: Invoke) {
+    shortcuts.show(invoke.parseArgs(RecentsArgs::class.java).now)
+    invoke.resolve()
+  }
+
+  /** Gives the page what other apps shared into this one (`SharedIn`). */
+  @Command
+  fun takeShared(invoke: Invoke) {
+    runInTurn(invoke) { shared.take() }
+  }
+
   /** Hands the app's checked update to Android's installer (`AppInstaller`). */
   @Command
   fun installApk(invoke: Invoke) {
@@ -299,21 +362,21 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /** Answered when the person presses Stop in the service's notification. */
   @Command
   fun waitStop(invoke: Invoke) {
-    LocalServerService.stopWaiter = invoke
+    KeepAliveService.stopWaiter = invoke
   }
 
   /** Starts a streaming save into `Downloads/Localix Code` (`Downloads`). */
   @Command
   fun downloadBegin(invoke: Invoke) {
     val args = invoke.parseArgs(DownloadBeginArgs::class.java)
-    runDownload(invoke) { JSObject().put("id", downloads.begin(args.name, args.mime)) }
+    runInTurn(invoke) { JSObject().put("id", downloads.begin(args.name, args.mime)) }
   }
 
   /** Appends one Base64 chunk to an open save session. */
   @Command
   fun downloadWrite(invoke: Invoke) {
     val args = invoke.parseArgs(DownloadWriteArgs::class.java)
-    runDownload(invoke) {
+    runInTurn(invoke) {
       downloads.write(args.id, args.data)
       JSObject()
     }
@@ -323,14 +386,14 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun downloadFinish(invoke: Invoke) {
     val args = invoke.parseArgs(DownloadIdArgs::class.java)
-    runDownload(invoke) { downloads.finish(args.id) }
+    runInTurn(invoke) { downloads.finish(args.id) }
   }
 
   /** Aborts an open download session and deletes its pending row or partial file. */
   @Command
   fun downloadAbort(invoke: Invoke) {
     val args = invoke.parseArgs(DownloadIdArgs::class.java)
-    runDownload(invoke) {
+    runInTurn(invoke) {
       downloads.abort(args.id)
       JSObject()
     }
@@ -356,7 +419,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  private fun runDownload(invoke: Invoke, work: () -> JSObject) {
+  private fun runInTurn(invoke: Invoke, work: () -> JSObject) {
     try {
       io.execute {
         try {

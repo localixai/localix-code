@@ -10,15 +10,17 @@
 //! it. Its delegate (`delegate.rs`) asks the listener before each navigation and tells it what the
 //! page does. It keeps the person's selection when it loses the keyboard (`selection.rs`). Every call is on the main thread, as AppKit and WebKit ask.
 
+mod asks;
 mod delegate;
 mod selection;
 mod shot;
+mod small;
 
 use std::ffi::c_void;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, ClassType, MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{NSApplication, NSView};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -56,6 +58,8 @@ pub struct Failure {
     pub code: i64,
     /// WebKit's own words for it.
     pub said: String,
+    /// The address it was at, where the error says one.
+    pub url: Option<String>,
 }
 
 /// What a page tells the app.
@@ -69,8 +73,13 @@ pub enum Heard {
     Changed(Facts),
     /// A load ended without the page.
     Failed(Failure),
-    /// A download was refused.
-    Download,
+    /// It came to a file, which is not taken here: its address and its name.
+    Download {
+        /// Where the file is.
+        url: String,
+        /// What it is called; empty when nothing said.
+        name: String,
+    },
     /// One of Localix's own scripts posted this, from Localix's content world.
     Posted(String),
 }
@@ -121,6 +130,8 @@ pub struct Shown {
 
 /// The pages' data store's identifier: one store for every page, apart from the app's own.
 const STORE: &str = "6C0F4A52-8C3B-4E8D-9D7A-1C9E5B2F7A31";
+/// What the pages' view adds to its name (`User-Agent`), as Safari does.
+const BROWSER: &str = "Version/18.0 Safari/605.1.15";
 /// Localix's content world's name, and its message handler's.
 const WORLD: &str = "localix";
 const HANDLER: &str = "localixPages";
@@ -199,6 +210,13 @@ impl Page {
             let world = WKContentWorld::worldWithName(&name, main);
             let configuration = WKWebViewConfiguration::new(main);
             configuration.setWebsiteDataStore(&store(main));
+            // Named as the system's own browser is: sites that read the name give a bare WebKit
+            // view their oldest page, or refuse to sign in there.
+            configuration.setApplicationNameForUserAgent(Some(&NSString::from_str(BROWSER)));
+            let preferences = configuration.preferences();
+            if preferences.respondsToSelector(sel!(setElementFullscreenEnabled:)) {
+                preferences.setElementFullscreenEnabled(true);
+            }
             configuration
                 .userContentController()
                 .addScriptMessageHandler_contentWorld_name(
@@ -282,9 +300,14 @@ impl Page {
             return self.slot.setHidden(true);
         };
         self.slot.setFrame(rect(shown.slot));
-        self.web.setFrame(rect(shown.view));
-        // SAFETY: a property write of the page's view, on the main thread.
-        unsafe { self.web.setPageZoom(shown.zoom) };
+        for view in [Some(self.web.clone()), self.delegate.small()]
+            .into_iter()
+            .flatten()
+        {
+            view.setFrame(rect(shown.view));
+            // SAFETY: a property write of the page's view, on the main thread.
+            unsafe { view.setPageZoom(shown.zoom) };
+        }
         self.slot.setHidden(false);
     }
 
@@ -303,11 +326,17 @@ impl Page {
         }
     }
 
+    /// What the person sees and acts on: the small window while there is one, else the page.
+    fn top(&self) -> Retained<WKWebView> {
+        self.delegate.small().unwrap_or_else(|| self.web.clone())
+    }
+
     /// Loads `url`; false when it is no address at all.
     pub fn load(&self, url: &str) -> bool {
         let Some(url) = NSURL::URLWithString(&NSString::from_str(url)) else {
             return false;
         };
+        self.delegate.close_small();
         // SAFETY: a load of the page's own view, on the main thread.
         unsafe { self.web.loadRequest(&NSURLRequest::requestWithURL(&url)) };
         true
@@ -315,14 +344,19 @@ impl Page {
 
     /// Back, Forward, Reload or Stop.
     pub fn go(&self, step: Step) {
+        let top = self.top();
+        // SAFETY: a property read of the page's own view, on the main thread.
+        if step == Step::Back && self.delegate.is_small(&top) && !unsafe { top.canGoBack() } {
+            return self.delegate.close_small();
+        }
         // SAFETY: the page's own view's navigation, on the main thread; each answers a navigation
         // or none, which nothing here needs.
         unsafe {
             match step {
-                Step::Back => drop(self.web.goBack()),
-                Step::Forward => drop(self.web.goForward()),
-                Step::Reload => drop(self.web.reload()),
-                Step::Stop => self.web.stopLoading(),
+                Step::Back => drop(top.goBack()),
+                Step::Forward => drop(top.goForward()),
+                Step::Reload => drop(top.reload()),
+                Step::Stop => top.stopLoading(),
             }
         }
     }
@@ -346,7 +380,7 @@ impl Page {
         });
         // SAFETY: an evaluation in the page's own view and Localix's world, on the main thread.
         unsafe {
-            self.web
+            self.top()
                 .evaluateJavaScript_inFrame_inContentWorld_completionHandler(
                     &NSString::from_str(script),
                     None,
@@ -373,6 +407,7 @@ pub enum Step {
 impl Drop for Page {
     fn drop(&mut self) {
         self.give_back_keys();
+        self.delegate.let_go();
         // SAFETY: the page's own view and controller, on the main thread: what was observed and
         // registered is taken back, the load stopped and the delegates let go before it goes.
         unsafe {

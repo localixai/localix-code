@@ -8,7 +8,7 @@
   width: 100%;
   max-width: calc(var(--lx-measure) + 2 * var(--lx-gutter));
   margin: 0 auto;
-  padding: var(--lx-space-1) calc(var(--lx-gutter) - 4px) var(--lx-space-3);
+  padding: var(--lx-space-1) calc(var(--lx-gutter) - var(--lx-space-1)) var(--lx-space-3);
 }
 
 .lx-plan {
@@ -47,7 +47,7 @@
   margin: 0;
   padding: var(--lx-space-1) 0 var(--lx-space-2);
   list-style: none;
-  max-height: 180px;
+  max-height: var(--lx-well-sm);
   overflow-y: auto;
 }
 
@@ -73,14 +73,14 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 14px;
-  height: 17px;
+  width: var(--lx-glyph-md);
+  height: var(--lx-leading-hint);
   color: var(--lx-fg-soft);
 }
 
 .lx-plan-ring {
-  width: 10px;
-  height: 10px;
+  width: var(--lx-glyph-xs);
+  height: var(--lx-glyph-xs);
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--lx-line-strong);
 }
@@ -88,7 +88,7 @@
 .lx-queue {
   display: flex;
   flex-direction: column;
-  padding: 2px var(--lx-space-1);
+  padding: var(--lx-space-0) var(--lx-space-1);
 }
 
 .lx-queue-rows {
@@ -107,7 +107,7 @@
   display: flex;
   align-items: center;
   gap: var(--lx-space-1);
-  min-height: 26px;
+  min-height: var(--lx-control-md);
   padding: 0 0 0 var(--lx-space-2);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-xs);
@@ -135,7 +135,7 @@
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  min-height: 26px;
+  min-height: var(--lx-control-md);
   padding: 0 var(--lx-space-2);
   color: var(--lx-warning);
   font-size: var(--lx-text-xs);
@@ -262,8 +262,9 @@
   flex-direction: column;
   gap: var(--lx-space-2);
   min-height: 0;
-  margin: var(--lx-space-2) calc(-1 * var(--lx-space-2)) 0;
-  padding: 0 var(--lx-space-2);
+  /* It reaches past what it holds and pads it back, so a ring at its edge is drawn whole. */
+  margin: var(--lx-space-2) calc(-1 * var(--lx-space-2)) calc(-1 * var(--lx-space-1));
+  padding: 0 var(--lx-space-2) var(--lx-space-1);
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -313,7 +314,7 @@
   align-items: center;
   gap: var(--lx-space-2);
   min-width: 0;
-  height: 26px;
+  height: var(--lx-control-md);
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);
@@ -389,7 +390,7 @@
 .lx-choices {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--lx-space-hair);
 }
 
 .lx-choice {
@@ -397,7 +398,7 @@
   align-items: center;
   gap: var(--lx-space-3);
   min-width: 0;
-  min-height: 30px;
+  min-height: var(--lx-control-lg);
   padding: var(--lx-space-1) var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);
@@ -419,11 +420,6 @@
   }
 }
 
-.lx-choice:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
 .lx-choice[data-quiet] .lx-choice-label {
   color: var(--lx-fg-soft);
 }
@@ -439,8 +435,8 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--lx-mark-sm);
+  height: var(--lx-mark-sm);
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
@@ -449,7 +445,7 @@
 }
 
 .lx-choice[data-many] .lx-choice-key {
-  border-radius: 4px;
+  border-radius: var(--lx-radius-1);
 }
 
 .lx-choice[aria-checked='true'] .lx-choice-key {
@@ -461,7 +457,7 @@
 .lx-choice-text {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--lx-space-hair);
   min-width: 0;
 }
 
@@ -569,8 +565,8 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-1);
-  height: 22px;
-  padding: 0 7px 0 5px;
+  height: var(--lx-chip);
+  padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);
   background: transparent;
@@ -579,7 +575,7 @@
   font-size: var(--lx-text-sm);
   font-variant-numeric: tabular-nums;
   /* The chips' line, the host's (`--lx-chip-line`: the window's 15, a phone's 22 for its 14). */
-  line-height: var(--lx-chip-line, 15px);
+  line-height: var(--lx-chip-line, var(--lx-leading-tight));
   white-space: nowrap;
   transition:
     box-shadow var(--lx-duration-micro) var(--lx-ease-standard),
@@ -595,13 +591,10 @@
 .lx-git-chip:active {
   background: var(--lx-veil-1);
 }
-.lx-git-chip:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: -2px;
-}
+
 .lx-git-chip-name {
   min-width: 0;
-  max-width: 240px;
+  max-width: var(--lx-column-md);
   overflow: hidden;
   text-overflow: ellipsis;
 }

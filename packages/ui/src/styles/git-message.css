@@ -13,7 +13,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: var(--git-12);
+  gap: var(--lx-space-4);
 }
 .lx-git .git-quiet .empty {
   flex: none;
@@ -21,13 +21,4 @@
 }
 :where(.lx-git) .git-init.btn {
   flex: none;
-}
-:where(.lx-git) .git-root {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--git-4);
-  padding: 0 var(--git-4);
-  white-space: nowrap;
-  font-weight: 500;
 }

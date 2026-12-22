@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 
 import { FileIcon } from '../controls/file-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { FOCUS, ICON_BUTTON, ROW } from '../kit/classes.ts'
+import { FOCUS, ICON_BUTTON } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
 import type { IconName } from '../lib/icon-names.ts'
 import type { DocDrag } from './doc-drag.tsx'
@@ -202,7 +202,7 @@ export function DocTab(props: {
         aria-haspopup={props.menu ? 'menu' : undefined}
         title={pathOf(doc) ?? label}
         onClick={props.show}
-        className={cn(FOCUS, 'flex min-w-0 items-center gap-1.5 rounded')}
+        className={cn(FOCUS, 'lx-doc-tab-name')}
       >
         <TabGlyph doc={doc} />
         <span className="truncate">{label}</span>
@@ -222,10 +222,7 @@ export function DocTab(props: {
       className={cn(
         'relative',
         dragged.before && 'lx-drop-before',
-        ROW.base,
-        ROW.hover,
-        front ? ROW.chosen : 'text-muted-foreground',
-        'lx-doc-tab flex h-(--lx-control-md) shrink-0 items-center gap-1 pr-0.5 pl-2',
+        'lx-doc-tab',
         (parts === undefined || parts.length < 2) && 'max-w-[14rem]',
       )}
     >

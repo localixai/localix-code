@@ -1,0 +1,76 @@
+/* The Files tree's rows (`files/tree-row.tsx`) and what stands among them: a row being named, a
+   note, the two acts over the tree. Every one is the tree's one row, a finger's height under a
+   finger (`--tree-row`); what a folder holds is moved in by the row's own indent. */
+.lx-tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: var(--tree-row);
+  padding-inline-end: var(--lx-space-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-body);
+  cursor: default;
+  user-select: none;
+}
+
+.lx-tree-row[aria-selected='true'] {
+  color: var(--lx-fg);
+}
+
+/* A file's change letter reads as Git's (`git.css`, `.gr-letter`): the page's face, its colour
+   saying the change. */
+.lx-tree-letter {
+  font-size: var(--lx-type-meta, var(--lx-text-xs));
+  font-weight: var(--lx-type-meta-weight, 700);
+  line-height: var(--lx-leading-tight);
+}
+
+/* A folder's chevron, a step nearer its folder than the row's parts are to each other. */
+.lx-tree-turn {
+  display: flex;
+  flex: none;
+  margin-inline-end: calc(-1 * var(--lx-space-0));
+  color: var(--lx-fg-faint);
+}
+
+@media (hover: hover) {
+  .lx-tree-row[role='treeitem']:hover {
+    color: var(--lx-fg);
+  }
+  .lx-tree-row:hover > .lx-tree-turn {
+    color: var(--lx-fg-soft);
+  }
+}
+
+/* What a folder says in place of its files. */
+.lx-tree-row[data-aside] {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-style: italic;
+}
+
+/* The name being typed fills its row's height, never more, and lines up with the names. */
+.lx-tree-row > .lx-input {
+  flex: 1;
+  min-width: 0;
+  height: min(100%, var(--lx-space-8));
+  padding-inline: var(--lx-space-2);
+}
+
+/* As the rows' names under a mouse; a finger's field keeps the size every field has there
+   (`phone.css`). */
+@media (pointer: fine) {
+  .lx-tree-row > .lx-input {
+    font-size: inherit;
+  }
+}
+
+.lx-tree-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lx-space-0);
+  padding-inline: var(--lx-space-1);
+}

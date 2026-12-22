@@ -6,18 +6,27 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { NotificationMode, Phase, Route, SessionRow } from '@localix-code/contracts'
+import type { Intent, NotificationMode, Phase, Route, SessionRow } from '@localix-code/contracts'
 import { DEFAULT_SETTINGS, sessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../src/page/store.ts'
 import { createPageStore } from '../src/page/store.ts'
-import type { WaitingNotice } from '../src/workspace/follow-events.ts'
+import type { NoticeTeller, WaitingNotice } from '../src/workspace/follow-events.ts'
 import { followEvents } from '../src/workspace/follow-events.ts'
+import type { NoticePress } from '../src/workspace/notice-answers.ts'
 import { MIN_REPLY_MS } from '../src/workspace/notification-policy.ts'
+
+/** A host whose notices only lead back. */
+const told = (tell: NoticeTeller['tell']): NoticeTeller => ({ tell, answered: null, working: null })
 
 /** A page whose chats, route, phase, and settings are driven by the test. */
 function pageWith(initial?: { readonly phase?: Phase; readonly notifications?: NotificationMode }) {
-  const real = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+  const posted: Intent[] = []
+  const real = createPageStore({
+    post: (intent) => posted.push(intent),
+    saved: null,
+    save: () => undefined,
+  })
   let sessions: readonly SessionRow[] = []
   let phase: Phase = initial?.phase ?? 'starting'
   let notifications: NotificationMode = initial?.notifications ?? DEFAULT_SETTINGS.notifications
@@ -46,6 +55,7 @@ function pageWith(initial?: { readonly phase?: Phase; readonly notifications?: N
   }
   return {
     store,
+    posted,
     set: (next: readonly SessionRow[]) => {
       sessions = next
       emit()
@@ -83,7 +93,10 @@ const row = (raw: string, turn: SessionRow['turn']): SessionRow => {
 test('only what wants the person is told, as a notice reads it, and only when it changes', () => {
   const { store, set } = pageWith()
   const heard: (readonly WaitingNotice[])[] = []
-  const stop = followEvents(store, (now) => heard.push(now))
+  const stop = followEvents(
+    store,
+    told((now) => heard.push(now)),
+  )
   expect(heard).toEqual([[]])
   set([row('s1', 'running')])
   expect(heard).toHaveLength(1)
@@ -112,14 +125,18 @@ test('emits completed reply notices while away and auto-retracts when focusing t
   let focused = false
   const focusListeners = new Set<() => void>()
   const heard: (readonly WaitingNotice[])[] = []
-  const stop = followEvents(store, (now) => heard.push(now), {
-    now: () => time,
-    isFocused: () => focused,
-    watchFocus: (changed) => {
-      focusListeners.add(changed)
-      return () => focusListeners.delete(changed)
+  const stop = followEvents(
+    store,
+    told((now) => heard.push(now)),
+    {
+      now: () => time,
+      isFocused: () => focused,
+      watchFocus: (changed) => {
+        focusListeners.add(changed)
+        return () => focusListeners.delete(changed)
+      },
     },
-  })
+  )
   const id = sessionId('s1')
   if (id === null) throw new Error('s1')
   setRoute({ kind: 'session', session: id })
@@ -145,12 +162,66 @@ test('emits completed reply notices while away and auto-retracts when focusing t
 test('respects settings.notifications changes dynamically', () => {
   const { store, set, setNotifications } = pageWith({ phase: 'ready' })
   const heard: (readonly WaitingNotice[])[] = []
-  const stop = followEvents(store, (now) => heard.push(now))
+  const stop = followEvents(
+    store,
+    told((now) => heard.push(now)),
+  )
   set([row('s1', 'waiting')])
   expect(heard.at(-1)?.map((n) => n.key)).toEqual(['chat:s1:ask'])
   setNotifications('off')
   expect(heard.at(-1)).toEqual([])
   setNotifications('waiting')
   expect(heard.at(-1)?.map((n) => n.key)).toEqual(['chat:s1:ask'])
+  stop()
+})
+
+test('a host that takes answers is given them, and what was not answered is told again', () => {
+  const { store, set, setPhase } = pageWith({ phase: 'ready' })
+  const heard: (readonly WaitingNotice[])[] = []
+  let press: ((told: NoticePress) => void) | null = null
+  const teller: NoticeTeller = {
+    tell: (now) => heard.push(now),
+    answered: (listen) => {
+      press = listen
+      return () => {
+        press = null
+      }
+    },
+    working: (work) => worked.push(work?.title ?? null),
+  }
+  const worked: (string | null)[] = []
+  let time = 0
+  const stop = followEvents(store, teller, { now: () => time, isFocused: () => false })
+  set([row('s1', 'running')])
+  time = MIN_REPLY_MS
+  set([row('s1', 'idle')])
+  expect(heard.at(-1)?.[0]?.answers).toEqual(['reply'])
+  // The page holds no question of this chat: its notice leads there and offers no answer.
+  set([row('s1', 'waiting')])
+  expect(heard.at(-1)?.[0]?.answers).toBeUndefined()
+  setPhase('ready')
+  const before = heard.length
+  expect(press).not.toBeNull()
+  stop()
+  expect(press).toBeNull()
+  expect(heard).toHaveLength(before)
+  // At work, done, waiting, and let go with the page.
+  expect(worked).toEqual(['Fix the cart', null, 'Fix the cart', null])
+})
+
+test('a chat that asks while the person is away is opened once, so its notice can say what it asks', () => {
+  const { store, set, posted } = pageWith({ phase: 'ready' })
+  let focused = true
+  const teller: NoticeTeller = { ...told(() => undefined), answered: () => () => undefined }
+  const stop = followEvents(store, teller, {
+    isFocused: () => focused,
+    watchFocus: () => () => undefined,
+  })
+  set([row('s1', 'waiting')])
+  expect(posted).toEqual([])
+  focused = false
+  set([row('s1', 'waiting')])
+  set([row('s1', 'waiting'), row('s2', 'running')])
+  expect(posted).toEqual([{ type: 'session.open', id: row('s1', 'idle').id }])
   stop()
 })

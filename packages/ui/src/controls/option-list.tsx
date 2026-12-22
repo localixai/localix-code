@@ -12,6 +12,8 @@ export interface ListEntry {
   readonly label: ReactNode
   readonly detail?: ReactNode
   readonly lead?: ReactNode
+  /** The keys that do the same, at the row's end as a menu shows them. */
+  readonly keys?: string
   /** The entry is the current value of a picker. */
   readonly checked?: boolean
   readonly disabled?: boolean
@@ -114,6 +116,7 @@ export function OptionList(props: OptionListProps) {
               {entry.label}
             </span>
             {entry.detail ? <span className="lx-list-detail">{entry.detail}</span> : null}
+            {entry.keys ? <span className="lx-list-keys">{entry.keys}</span> : null}
           </div>
         </div>
       ))}

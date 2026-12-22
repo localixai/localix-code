@@ -63,7 +63,7 @@ function Leaf(props: {
       data-pane-focus={focused || undefined}
       data-glide=""
       className={cn(
-        'absolute overflow-hidden',
+        'absolute overflow-clip',
         props.rect === null && 'inset-0',
         hidden && 'invisible',
       )}

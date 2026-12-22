@@ -12,10 +12,11 @@ import type {
   ToolStatus,
 } from '@localix-code/contracts'
 import type { FC, ReactNode } from 'react'
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { useEscape } from '../../controls/dialog.tsx'
+import { noLayer, useEscape, useFirstFocus } from '../../controls/dialog-hooks.ts'
+import { useSlots } from '../../slots.tsx'
 import { Fold } from '../../controls/fold.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import { toolCode } from '../../lib/code-text.ts'
@@ -74,18 +75,25 @@ function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' 
 }
 
 function ShotLightbox({ src, close }: { readonly src: string; readonly close: () => void }) {
+  const useLayer = useSlots().useLayer ?? noLayer
+  const card = useRef<HTMLDivElement>(null)
+  const shut = useRef<HTMLButtonElement>(null)
+  useLayer(true, close)
   useEscape(close)
+  useFirstFocus(card, shut)
   return createPortal(
-    <div className="lx-tool-shot-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot">
-      <button
-        type="button"
-        className="lx-tool-shot-backdrop"
-        aria-label="Close screenshot"
-        onClick={close}
-      />
+    <div
+      ref={card}
+      className="lx-tool-shot-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Screenshot"
+    >
+      <div className="lx-tool-shot-backdrop" aria-hidden="true" onClick={close} />
       <div className="lx-tool-shot-stage">
         <img className="lx-tool-shot-full" src={src} alt="Screenshot" />
         <button
+          ref={shut}
           type="button"
           className="lx-tool-shot-close"
           aria-label="Close screenshot"

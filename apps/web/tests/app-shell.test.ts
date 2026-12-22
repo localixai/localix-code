@@ -89,8 +89,8 @@ describe('notices routing', () => {
     try {
       const android = tauriPlatform(capabilitiesOf(['notices']))
       const mac = tauriPlatform(capabilitiesOf(['notices', 'on-disk']))
-      android.notices?.([])
-      mac.notices?.([])
+      android.notices?.tell([])
+      mac.notices?.tell([])
       expect(invoked).toContain('plugin:localix-phone|notices')
       expect(invoked).toContain('notices')
     } finally {

@@ -13,9 +13,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
+import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { PRESS } from '../kit/classes.ts'
-import { cn } from '../kit/cn.ts'
 import type { IconName } from '../lib/icon-names.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { LEAVE_MS, useLeaveAfter } from './leave.ts'
@@ -37,15 +36,12 @@ type Look = (typeof LOOKS)[ToastLook]
 
 function CloseToast({ id }: { readonly id: number }) {
   return (
-    <button
-      type="button"
-      aria-label="Close"
-      title="Close"
+    <IconButton
+      icon="cross"
+      label="Close"
+      className="lx-toast-close"
       onClick={() => dismissToast(id)}
-      className={cn('lx-toast-close', PRESS.icon)}
-    >
-      <Icon name="cross" size={13} />
-    </button>
+    />
   )
 }
 

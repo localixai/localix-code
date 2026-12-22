@@ -19,7 +19,7 @@ import { useArrives } from '../controls/skeleton.tsx'
 import { subagentsOf } from '../lib/subagents.ts'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
-import { useHost } from '../host.tsx'
+import { HostProvider, useHost } from '../host.tsx'
 import { BUSY } from '../lib/session-facts.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
@@ -28,7 +28,9 @@ import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
 import { SubagentsProvider } from './subagents/subagents-context.tsx'
 import { Transcript } from './transcript.tsx'
+import { EmptyDraft } from '../home/empty-draft.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
+import { useWatchedDraft } from '../home/watched-draft.ts'
 
 const EMPTY_ASKED: ReadonlySet<ItemId> = new Set()
 const EMPTY_LIMITS: readonly PlanUsage[] = []
@@ -88,9 +90,18 @@ function openingTitle(
   return session?.title || row?.title || 'Opening chat'
 }
 
+/** The plan limits of the chat's agent. */
+function useLimits(all: readonly PlanUsage[], harness: PlanUsage['harness'] | null) {
+  return useMemo(
+    () => (harness === null ? EMPTY_LIMITS : all.filter((limit) => limit.harness === harness)),
+    [all, harness],
+  )
+}
+
 function SessionBody({ state, id }: { readonly state: ViewState; readonly id: SessionId }) {
   const host = useHost()
   const slot = useComposerSlot()
+  const draft = useWatchedDraft(host, id)
   const row = state.sessions.find((entry) => entry.id === id)
   const live = state.open[id]
   useOpenOnce(id, live !== undefined, row !== undefined)
@@ -129,13 +140,7 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
   const harness = session.harness
   const harnessId = harness?.id ?? null
   const icon = state.connection.harnesses.find((h) => h.id === harnessId)?.icon ?? null
-  const limits = useMemo(
-    () =>
-      harnessId === null
-        ? EMPTY_LIMITS
-        : state.limits.filter((limit) => limit.harness === harnessId),
-    [state.limits, harnessId],
-  )
+  const limits = useLimits(state.limits, harnessId)
   return (
     <SessionScopeProvider value={scope}>
       <DropZone slot={slot} className="lx-session">
@@ -147,17 +152,26 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
               </MachineWait>
             </div>
           ) : (
-            <Transcript session={session} icon={icon} className={arrives} />
+            <Transcript
+              session={session}
+              icon={icon}
+              className={arrives}
+              empty={
+                <EmptyDraft workspace={state.workspace} slot={slot} quiet={!draft.empty} agent />
+              }
+            />
           )}
-          <Dock
-            workspace={state.workspace}
-            session={session}
-            settings={state.settings}
-            harnesses={state.connection.harnesses}
-            signedIn={state.agents.signedIn}
-            busy={state.agents.busy}
-            limits={limits}
-          />
+          <HostProvider value={draft.host}>
+            <Dock
+              workspace={state.workspace}
+              session={session}
+              settings={state.settings}
+              harnesses={state.connection.harnesses}
+              signedIn={state.agents.signedIn}
+              busy={state.agents.busy}
+              limits={limits}
+            />
+          </HostProvider>
         </SubagentsProvider>
       </DropZone>
     </SessionScopeProvider>

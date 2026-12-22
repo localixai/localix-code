@@ -61,11 +61,11 @@ export const canStartChat = (harnesses: readonly HarnessView[]): boolean =>
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** `Fix 3 errors and 2 warnings`, or only the kind there is. */
+/** `Fix 3 Errors and 2 Warnings`, or only the kind there is. */
 export function problemsLabel(errors: number, warnings: number): string {
   const kinds = [
-    errors > 0 ? plural(errors, 'error') : '',
-    warnings > 0 ? plural(warnings, 'warning') : '',
+    errors > 0 ? plural(errors, 'Error') : '',
+    warnings > 0 ? plural(warnings, 'Warning') : '',
   ]
   return `Fix ${kinds.filter(Boolean).join(' and ')}`
 }
@@ -88,7 +88,7 @@ export function startRows(facts: StartFacts): readonly StartRow[] {
       row({
         id: 'ask',
         glyph: 'comment-discussion',
-        label: `Ask about ${label}`,
+        label: `Ask About ${label}`,
         action: 'insert',
         parts: [{ kind: 'ref', ref: editor }],
         binding: 'localix.addSelection',
@@ -105,19 +105,19 @@ export function startRows(facts: StartFacts): readonly StartRow[] {
       row({
         id: 'review',
         glyph: 'git-compare',
-        label: `Review ${plural(workspace.changes, 'change')}`,
+        label: `Review ${plural(workspace.changes, 'Change')}`,
         action: 'review',
       }),
     )
   }
   rows.push(
-    row({ id: 'context', glyph: 'mention', label: 'Add context…', action: 'mention', keys: ['@'] }),
+    row({ id: 'context', glyph: 'mention', label: 'Add Context…', action: 'mention', keys: ['@'] }),
     row({ id: 'commands', glyph: 'terminal', label: 'Commands', action: 'command', keys: ['/'] }),
-    row({ id: 'history', glyph: 'history', label: 'Session history', action: 'history' }),
+    row({ id: 'history', glyph: 'history', label: 'Session History', action: 'history' }),
   )
   if (!facts.inEditor && can.includes('chat.pop')) {
     rows.push(
-      row({ id: 'editor', glyph: 'link-external', label: 'Open chat in editor', action: 'editor' }),
+      row({ id: 'editor', glyph: 'link-external', label: 'Open Chat in Editor', action: 'editor' }),
     )
   }
   if (!facts.agent) {

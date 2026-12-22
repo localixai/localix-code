@@ -14,7 +14,7 @@
  */
 import type { HistoryState, Item, ItemId, OpenState, SessionView } from '@localix-code/contracts'
 import { AnimatePresence, motion } from 'motion/react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
@@ -96,7 +96,7 @@ function placed(changes: TurnChanges | undefined) {
 /**
  * What a chat with `rows` shown says around them: the earlier messages alone in the middle while
  * nothing else is there to read (`alone`), and the invitation to ask in a chat with all its
- * history, nothing said and no turn under way (`ask`).
+ * history, nothing said and no turn under way (`ask`), drawn as a new chat's.
  */
 export function emptyFace(
   rows: number,
@@ -183,6 +183,8 @@ export function Transcript(props: {
   readonly session: SessionView
   readonly icon: string | null
   readonly className?: string | undefined
+  /** What a chat with nothing said shows in its middle (a new chat's own start). */
+  readonly empty: ReactNode
 }) {
   const { session, icon, className } = props
   const scroller = useRef<HTMLDivElement>(null)
@@ -220,7 +222,7 @@ export function Transcript(props: {
               grow={shown.grow}
               count={rows.length}
             />
-            {face.ask ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
+            {face.ask ? props.empty : null}
             {rows.map((row) => (
               <Fragment key={row.id}>
                 {placed(changes.get(row.id))}

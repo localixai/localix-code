@@ -17,6 +17,7 @@ import type { ListEntry } from '../controls/option-list.tsx'
 import { entryId, OptionList } from '../controls/option-list.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { Segmented } from '../controls/segmented.tsx'
+import { SessionMark } from '../controls/session-mark.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useCoarse } from '../lib/screen.ts'
 import type { PaletteEntry, PaletteScope, PaletteSources } from './palette-entries.ts'
@@ -70,21 +71,21 @@ function useMatches(search: PaletteProps['search'], query: string): Matches {
   return matches
 }
 
-const leadOf = (entry: PaletteEntry) =>
-  'file' in entry.look ? (
-    <FileIcon path={entry.look.file} size={16} />
-  ) : (
-    <Icon name={entry.look.icon} />
-  )
+function leadOf({ look }: PaletteEntry) {
+  if ('file' in look) return <FileIcon path={look.file} size={16} />
+  if ('agent' in look)
+    return <SessionMark harness={look.agent} svg={look.agent?.svg ?? null} size={16} />
+  return <Icon name={look.icon} />
+}
 
 function listed(entry: PaletteEntry, group: string): ListEntry {
-  const detail = [entry.detail, entry.keys].filter(Boolean).join('  ')
   return {
     id: entry.id,
     label: entry.title,
     lead: leadOf(entry),
     group,
-    ...(detail === '' ? {} : { detail }),
+    ...(entry.detail === '' ? {} : { detail: entry.detail }),
+    ...(entry.keys === undefined ? {} : { keys: entry.keys }),
   }
 }
 

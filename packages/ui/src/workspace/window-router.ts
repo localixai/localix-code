@@ -123,6 +123,16 @@ export function goTo(next: WindowRoute, how: 'step' | 'place'): void {
   tell()
 }
 
+/** Goes to `next` wherever it is, a step the person can go Back from: another machine or project
+ *  is another window, which the page loads. */
+export function goAcross(next: WindowRoute): void {
+  if (next.machine === route.machine && next.project === route.project) return goTo(next, 'step')
+  if (port === null) return
+  const { lxIndex = 0 } = marksOf(port.state())
+  port.push(writeRoute(next), { lxLoad: load, lxIndex: lxIndex + 1 })
+  port.reload()
+}
+
 /** Goes up from a step to `next`: the tab's Back where this page made the step, else a write. */
 export function goUp(next: WindowRoute): void {
   const marks = port === null ? {} : marksOf(port.state())

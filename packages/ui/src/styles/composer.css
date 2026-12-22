@@ -88,26 +88,12 @@
   padding: var(--lx-space-1) var(--lx-space-2) var(--lx-space-2);
 }
 
-.lx-foot-spacer {
-  flex: 1;
-  min-width: 0;
-}
-
 .lx-pickers {
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: 2px;
+  gap: var(--lx-space-0);
   min-width: 0;
-}
-
-.lx-picker {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.lx-picker .lx-foot-chip {
-  max-width: none;
 }
 
 .lx-foot-chip {
@@ -224,21 +210,6 @@
   color: var(--lx-fg);
 }
 
-.lx-meter {
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--lx-veil-2);
-}
-
-.lx-meter-fill {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--lx-fg-soft);
-}
-
 /* The send button: quiet until there is something to do, then ink. Round by default; a host may
    make it the window's square push button (`--lx-send-size`, `--lx-send-radius`), as the web's
    window does. Its glyph is sized with it (`--lx-send-glyph`), Stop's square a step smaller. */
@@ -247,8 +218,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--lx-send-size, 26px);
-  height: var(--lx-send-size, 26px);
+  width: var(--lx-send-size, var(--lx-control-md));
+  height: var(--lx-send-size, var(--lx-control-md));
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -285,7 +256,7 @@
 }
 
 .lx-send .lx-icon {
-  --lx-glyph: var(--lx-send-glyph, 14px);
+  --lx-glyph: var(--lx-send-glyph, var(--lx-glyph-md));
 }
 
 .lx-send-arrow .lx-icon {
@@ -293,7 +264,7 @@
 }
 
 .lx-send-stop .lx-icon {
-  --lx-glyph: calc(var(--lx-send-glyph, 14px) - var(--lx-space-0));
+  --lx-glyph: calc(var(--lx-send-glyph, var(--lx-glyph-md)) - var(--lx-space-0));
 }
 
 .lx-send-stop {
@@ -307,7 +278,7 @@
   align-items: center;
   gap: var(--lx-space-1);
   max-width: min(100%, var(--lx-column-md));
-  height: 22px;
+  height: var(--lx-chip);
   padding: 0 var(--lx-space-1);
   border-radius: var(--lx-radius-2);
   box-shadow: inset 0 0 0 1px var(--lx-composer-border);
@@ -353,8 +324,6 @@ button.lx-chip-main {
 }
 
 button.lx-chip-main:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: 1px;
   border-radius: var(--lx-radius-1);
 }
 
@@ -375,8 +344,8 @@ button.lx-chip-main:focus-visible {
 }
 
 .lx-chip-thumb {
-  width: 18px;
-  height: 18px;
+  width: var(--lx-mark-sm);
+  height: var(--lx-mark-sm);
   border-radius: var(--lx-radius-1);
   object-fit: cover;
 }
@@ -384,8 +353,8 @@ button.lx-chip-main:focus-visible {
 .lx-chip-remove {
   display: inline-grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: var(--lx-glyph-row);
+  height: var(--lx-glyph-row);
   padding: 0;
   border: 0;
   border-radius: var(--lx-radius-1);
@@ -411,7 +380,7 @@ button.lx-chip-main:focus-visible {
 /* An attached image, larger, over its chip while the chip is pointed at or focused. */
 .lx-chip-preview {
   position: absolute;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + var(--lx-space-2));
   left: 0;
   z-index: var(--lx-z-popover);
   display: none;
@@ -426,7 +395,7 @@ button.lx-chip-main:focus-visible {
 .lx-chip-preview img {
   display: block;
   max-width: 220px;
-  max-height: 160px;
+  max-height: var(--lx-well-sm);
   border-radius: var(--lx-radius-1);
   object-fit: contain;
 }

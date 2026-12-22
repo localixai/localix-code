@@ -1,66 +1,19 @@
 /**
  * The bar over a web page (TERM-136): Back, Forward, Reload (Stop while it loads), the address,
  * then the page's tools: its size, find, a comment for the agent, and Open in Browser. The tools
- * are icons alone, their words in their tooltips; the address is the one field. A typed address
- * goes where `typedAddress` says (a bare local host over http, any other over https); words that
- * are no address are marked and stay in the field. Escape gives the field back its page's address.
+ * are icons alone, their words in their tooltips; the address is the one field
+ * (`address-field.tsx`). A phone's sheet has its own (`page-head.tsx`, `web-foot.tsx`).
  */
-import { useState } from 'react'
-
 import { IconButton } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { AddressField } from './address-field.tsx'
 import type { NamedSize } from './page-address.ts'
-import { PAGE_SIZES, typedAddress } from './page-address.ts'
+import { PAGE_SIZES } from './page-address.ts'
+import type { Going } from './web-pages.ts'
 import { stopPageWork, usePageWorking } from './page-work.ts'
 import type { PageState } from './web-pages.ts'
-
-export type Going = 'back' | 'forward' | 'reload' | 'stop' | { readonly url: string }
-
-/** The address field: the page's address at rest, the person's words while they type. */
-function AddressField(props: { readonly url: string; readonly go: (where: Going) => void }) {
-  const [typed, setTyped] = useState<string | null>(null)
-  const [wrong, setWrong] = useState(false)
-  return (
-    <input
-      className="lx-input lx-web-address"
-      aria-label="Address"
-      aria-invalid={wrong || undefined}
-      placeholder="Address"
-      value={typed ?? props.url}
-      spellCheck={false}
-      autoComplete="off"
-      autoCapitalize="off"
-      inputMode="url"
-      onFocus={(event) => event.currentTarget.select()}
-      onBlur={() => {
-        setTyped(null)
-        setWrong(false)
-      }}
-      onChange={(event) => {
-        setTyped(event.currentTarget.value)
-        setWrong(false)
-      }}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          setTyped(null)
-          setWrong(false)
-          event.currentTarget.blur()
-        } else if (event.key === 'Enter') {
-          event.preventDefault()
-          const url = typedAddress(typed ?? props.url)
-          if (url === null) return setWrong(true)
-          props.go({ url })
-          setTyped(null)
-          event.currentTarget.blur()
-        }
-      }}
-    />
-  )
-}
 
 const FIT = 'fit'
 
@@ -121,9 +74,21 @@ export interface WebBarProps {
 }
 
 /** Stop the Agent, while an agent acts in page `page`; nothing otherwise. */
-function StopAgent({ page }: { readonly page: string }) {
+export function StopAgent({ page }: { readonly page: string }) {
   if (!usePageWorking(page)) return null
   return <IconButton icon="stop" label="Stop the Agent" onClick={() => stopPageWork(page)} />
+}
+
+/** Reload, or Stop while the page loads. */
+export function ReloadStop(props: {
+  readonly loading: boolean
+  readonly go: (where: Going) => void
+}) {
+  return props.loading ? (
+    <IconButton icon="stop" label="Stop" onClick={() => props.go('stop')} />
+  ) : (
+    <IconButton icon="retry" label="Reload" onClick={() => props.go('reload')} />
+  )
 }
 
 export function WebBar(props: WebBarProps) {
@@ -142,11 +107,7 @@ export function WebBar(props: WebBarProps) {
         disabled={!state.forward}
         onClick={() => go('forward')}
       />
-      {state.loading ? (
-        <IconButton icon="stop" label="Stop" onClick={() => go('stop')} />
-      ) : (
-        <IconButton icon="retry" label="Reload" onClick={() => go('reload')} />
-      )}
+      <ReloadStop loading={state.loading} go={go} />
       <AddressField url={state.url} go={go} />
       <StopAgent page={props.page} />
       <SizeMenu size={props.size} sized={props.sized} />

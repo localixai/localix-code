@@ -19,6 +19,9 @@ import { sessionId } from '@localix-code/contracts'
 import { folderName } from '../lib/paths.ts'
 import type { EventKind, EventLead, WindowEvent } from './event-kinds.ts'
 import { eventsOf, LOOKS } from './events.ts'
+import type { NoticeAnswer } from './notice-answers.ts'
+import { askOffer } from './notice-answers.ts'
+import type { NoticePick } from './notice-question.ts'
 
 /** What kind of system notice this is, used by platforms for channels and grouping. */
 const NOTICE_CATEGORIES = ['ask', 'reply', 'error', 'terminal', 'access'] as const
@@ -31,6 +34,12 @@ export interface WaitingNotice {
   readonly body: string
   readonly category?: NoticeCategory
   readonly group?: string
+  /** What the person may answer on the notice itself; none where the shell draws no buttons. */
+  readonly answers?: readonly NoticeAnswer[]
+  /** The question's choices, a button each (`answers` has `pick`). */
+  readonly picks?: readonly NoticePick[]
+  /** The question it shows, given back with the answer (`notice-answers.ts`). */
+  readonly ask?: string
 }
 
 /** One point-in-time snapshot of the page for notification evaluation. */
@@ -38,6 +47,8 @@ export interface NoticeSnapshot {
   readonly view: ViewState
   readonly activeSession: string | null
   readonly focused: boolean
+  /** Whether the shell takes answers on its notices. */
+  readonly answers?: boolean
 }
 
 /** Turns shorter than this are suppressed to avoid instant-reply noise. */
@@ -110,6 +121,13 @@ const LEAD_GROUP: LeadGroup = {
   restart: () => 'app',
 }
 
+/** An ask's notice with its question's own words and answers, where this page holds the question. */
+function askedNotice(event: WindowEvent, view: ViewState): WaitingNotice {
+  const notice = urgentNotice(event)
+  const offer = event.lead.to === 'chat' ? askOffer(view, event.lead.id) : null
+  return offer === null ? notice : { ...notice, ...offer }
+}
+
 const groupOf = (lead: EventLead): string =>
   (LEAD_GROUP[lead.to] as (lead: EventLead) => string)(lead)
 
@@ -133,6 +151,8 @@ function replyNotice(row: SessionRow): WaitingNotice {
     group: `chat:${row.id}`,
   }
 }
+
+const REPLY: readonly NoticeAnswer[] = ['reply']
 
 interface TurnRecord {
   readonly turn: TurnState
@@ -178,9 +198,13 @@ export class NotificationTracker {
     }
     if (!ALLOWS_REPLY[mode]) this.pendingReplies.clear()
     if (!ALLOWS_URGENT[mode]) return []
-    const urgent = urgentEventsOf(view)
+    const urgent = urgentEventsOf(view, snapshot.answers === true)
     if (!ALLOWS_REPLY[mode] || this.pendingReplies.size === 0) return urgent
-    return [...urgent, ...this.pendingReplies.values()]
+    const replies = [...this.pendingReplies.values()]
+    return [
+      ...urgent,
+      ...(snapshot.answers ? replies.map((each) => ({ ...each, answers: REPLY })) : replies),
+    ]
   }
 
   private seedBaseline(sessions: readonly SessionRow[], at: number): void {
@@ -246,7 +270,7 @@ export class NotificationTracker {
   }
 }
 
-function urgentEventsOf(view: ViewState): WaitingNotice[] {
+function urgentEventsOf(view: ViewState, answers: boolean): WaitingNotice[] {
   return eventsOf({
     sessions: view.sessions,
     terminals: view.terminals.list,
@@ -258,5 +282,5 @@ function urgentEventsOf(view: ViewState): WaitingNotice[] {
     outdated: view.connection.outdated ?? null,
   })
     .filter((event) => LOOKS[event.kind].urgent)
-    .map(urgentNotice)
+    .map((event) => (answers ? askedNotice(event, view) : urgentNotice(event)))
 }

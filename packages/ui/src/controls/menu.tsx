@@ -1,7 +1,8 @@
 /**
  * A trigger that opens a list to pick from: the session's overflow menu, the model and mode
- * pickers. The panel takes focus when it opens and the keys move through it; picking or Escape
- * closes it and gives focus back to the trigger. A long list (a daemon's seventy models) gets a
+ * pickers. The panel takes focus when it opens and the keys move through it; picking, Escape or
+ * the window giving way to another closes it and gives focus back to the trigger, and Tab closes it
+ * and goes on from there. A long list (a daemon's seventy models) gets a
  * filter field on top that keeps the focus: typing narrows, the arrows move, Enter picks, and
  * each value stays under its group's name. A place outside the trigger may open it (`openAsk`):
  * the composer's branch chip opens the Git view's branch menu so. Under a finger the panel is the
@@ -135,6 +136,8 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
     disabled: (index: number) => Boolean(shown[index]?.disabled),
   }
   const onKeyDown = (event: KeyboardEvent) => {
+    // The focus goes back first, so the browser's own Tab steps from the trigger.
+    if (event.key === 'Tab') return shut()
     setKeyed(true)
     if (listKey(event, keys)) event.preventDefault()
     else typeahead(event)
@@ -199,6 +202,11 @@ export function Menu(props: MenuProps) {
     setOpen(false)
     button.current?.focus()
   }, [])
+  useEffect(() => {
+    if (!open || sheet) return undefined
+    globalThis.addEventListener('blur', shut)
+    return () => globalThis.removeEventListener('blur', shut)
+  }, [open, sheet, shut])
   const choose = (entry: ListEntry) => {
     shut()
     pick(entry)

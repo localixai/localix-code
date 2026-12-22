@@ -36,6 +36,8 @@ tauri-plugin-clipboard-manager = "=2.5.0"
 # system's accessibility settings read as the window's told states.
 [target.'cfg(target_os = "macos")'.dependencies]
 base64 = "0.23.1"
+# The one shortcut that works in any app (`src/platform/macos/anywhere.rs`).
+tauri-plugin-global-shortcut = "=2.4.1"
 # What the page reads of localixd's keeper (`src/platform/macos/keeper`), and the checksum each
 # release it installs is held to.
 serde = { version = "=1.0.230", features = ["derive"] }
@@ -60,6 +62,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "std",
+  "NSSet",
   "NSString",
   "NSArray",
   "NSURL",
@@ -80,6 +83,8 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
   "UNNotificationRequest",
   "UNNotificationContent",
   "UNNotificationTrigger",
+  "UNNotificationAction",
+  "UNNotificationCategory",
 ] }
 
 # What the updater's tests sign their manifests with.

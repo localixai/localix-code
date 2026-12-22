@@ -211,7 +211,7 @@
         "@iconify-icons/vscode-icons": "2.0.36",
         "@iconify/types": "2.0.0",
         "@lezer/highlight": "1.2.5",
-        "@localix-ai/flowdown": "0.11.5",
+        "@localix-ai/flowdown": "0.12.1",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/ui-kit": "workspace:*",
         "@localix-code/view": "workspace:*",
@@ -467,7 +467,7 @@
 
     "@localix-ai/flowapi": ["@localix-ai/flowapi@0.5.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-n4dsg3k5WZkrqXJlNbr90UPdnnkOMfxDbqPdef8r/CG/b3Yf0tDkEdhtvFSVEMdI9irSiXWV9tUd2zTSyl7dkw=="],
 
-    "@localix-ai/flowdown": ["@localix-ai/flowdown@0.11.5", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-/Ysvux2lLclrfJuoYfVNbcoWWLm16AXxBwzwXJi8wJ3Is4lq5LGAikEit71Ixb2xxTYLcTP/5i0PQM7kfuthDQ=="],
+    "@localix-ai/flowdown": ["@localix-ai/flowdown@0.12.1", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-FJfvUbyDMF83O/lPSmO1XQqBp15SROJadSCPEXLnrH/VPKaGoPiXtJ7jXZuXRUzr9dEojURDap3z704R1UST/A=="],
 
     "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@workspace:localixd/sdk"],
 

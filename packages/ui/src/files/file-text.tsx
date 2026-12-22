@@ -40,16 +40,16 @@ export function FileText({ path, shown, view = 'preview' }: FileTextProps) {
   if (shown === null)
     return (
       <MachineWait>
-        <div className="px-3 py-3">
+        <div className="lx-file-wait">
           <SkeletonRows count={8} />
         </div>
       </MachineWait>
     )
-  if ('note' in shown) return <p className="px-4 py-3 text-sm text-text-faint">{shown.note}</p>
+  if ('note' in shown) return <p className="lx-doc-note">{shown.note}</p>
   if (page) return <PageView path={path} text={shown.text} />
   if (preview || code === null) {
     return (
-      <div className="lx-file-preview mx-auto max-w-[720px] px-4 py-3">
+      <div className="lx-file-preview">
         <Markdown text={shown.text} />
       </div>
     )

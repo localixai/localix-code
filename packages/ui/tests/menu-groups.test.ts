@@ -6,7 +6,7 @@
 import { afterEach, expect, test } from 'bun:test'
 
 import { menuGroups } from '../src/workspace/menu-groups.ts'
-import { WORKSPACE_KEYS } from '../src/workspace/key-table.ts'
+import { isAnywhere, WORKSPACE_KEYS } from '../src/workspace/key-table.ts'
 import { bindings, bindKey, resetKeys } from '../src/workspace/shortcuts.ts'
 import { menuFired } from '../src/workspace/use-workspace-keys.ts'
 
@@ -22,7 +22,9 @@ test('each group of the table is a menu, in its order, with every shortcut once'
     'Window',
     'Localix Code',
   ])
-  expect(groups.flatMap((group) => group.items).length).toBe(WORKSPACE_KEYS.length)
+  expect(groups.flatMap((group) => group.items).length).toBe(
+    WORKSPACE_KEYS.filter((key) => !isAnywhere(key)).length,
+  )
   expect(groups.at(-1)?.items).toEqual([
     { id: 'settings', title: 'Settings…', keys: 'cmd+,' },
     { id: 'quit', title: 'Quit Localix Code', keys: 'cmd+q' },

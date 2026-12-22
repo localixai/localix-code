@@ -213,7 +213,7 @@ export function TreeEditRow(props: { readonly row: EditRow; readonly hands: Tree
         : 'Name of the new file'
   return (
     <div
-      className="mx-1 flex h-(--tree-row) items-center gap-1.5 pr-1"
+      className="lx-tree-row"
       style={{ paddingLeft: row.depth * 12 + 8 + (edit.folder ? 0 : 18) }}
     >
       <FileIcon path={edit.from ?? 'new'} folder={edit.folder} open={false} size={16} />
@@ -226,7 +226,7 @@ export function TreeEditRow(props: { readonly row: EditRow; readonly hands: Tree
         spellCheck={false}
         autoCapitalize="off"
         autoComplete="off"
-        className="lx-input h-6 min-w-0 flex-1 px-1.5 text-xs pointer-coarse:h-8 pointer-coarse:text-base"
+        className="lx-input"
         onFocus={(event) => {
           // What stands before the last dot is the name; its ending stays as it was.
           const dot = from.lastIndexOf('.')
@@ -264,11 +264,7 @@ export function TreeTools(props: {
           { id: 'new-folder', label: 'New Folder' },
         ]}
         pick={(entry) => hands.act(entry.id === 'new-file' ? 'new-file' : 'new-folder', '', true)}
-        trigger={(trigger) => (
-          <button type="button" className="lx-icon-button" {...trigger} aria-label="Folder Actions">
-            <Icon name="dots" />
-          </button>
-        )}
+        trigger={(trigger) => <IconButton icon="dots" label="Folder Actions" {...trigger} />}
       />
     )
     if (acts !== undefined) return acts ? createPortal(menu, acts) : null
@@ -280,7 +276,7 @@ export function TreeTools(props: {
     )
   }
   return (
-    <div className="flex items-center justify-end gap-0.5 px-1">
+    <div className="lx-tree-tools">
       <IconButton
         icon="file-plus"
         label="New File"

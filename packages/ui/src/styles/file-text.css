@@ -13,6 +13,41 @@
   box-shadow: inset -1px 0 0 var(--lx-line-soft);
 }
 
+/* A Markdown file drawn (`FileText`): its column in the middle of the pane, as wide as the chat's. */
+.lx-file-preview {
+  max-width: var(--lx-measure);
+  margin-inline: auto;
+  padding: var(--lx-space-4) var(--lx-space-5);
+}
+
+/* A file's lines while it is read, and why a file has none to show. */
+.lx-file-wait {
+  padding: var(--lx-space-4);
+}
+
+.lx-doc-note {
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-space-5);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
+}
+
+/* What the disk asks of the typed text (`editor/file-editor.tsx`): one row over the editor, its
+   answers at the end. */
+.lx-file-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: var(--lx-row-lg);
+  padding-inline: var(--lx-space-4) var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
 /* A picture, a film or a sound in a tab (`files/media-view.tsx`): centred on the editor's ground,
    as large as it is and never larger than its pane, the browser's own controls under a film. */
 .lx-media {

@@ -39,19 +39,19 @@ const OPTION_WORDS = {
 /** Which events trigger native system notifications outside the window. */
 const NOTIFICATION_WORDS: Choices = [
   ['all', 'All'],
-  ['waiting', 'Questions only'],
+  ['waiting', 'Questions Only'],
   ['off', 'Off'],
 ]
 
 /**
- * Notifications: which events send native system notices when away from a chat (completed
+ * Alerts: which events send native system notices when away from a chat (completed
  * replies, questions and terminals; questions only; or off). Shared by localixd across clients.
  */
 export function NotificationsSetting({ value }: { readonly value: NotificationMode }) {
   const host = useHost()
   return (
     <Choice
-      title="Notifications"
+      title="Alerts"
       note="System notices when you are away from a chat: finished replies, questions and terminals."
       value={value}
       initial={DEFAULT_SETTINGS.notifications}
@@ -63,16 +63,17 @@ export function NotificationsSetting({ value }: { readonly value: NotificationMo
 
 /**
  * Browser notification permission row: lets web/PWA users grant browser Notification permission
- * directly from Settings when Notifications are enabled. Hidden in native shells or where the
- * browser has no `Notification` API.
+ * directly from Settings when alerts are on. Only where the page is in a browser that asks for it
+ * (`Slots.browserAlerts`): an app's notices are its system's.
  */
 export function BrowserAlertsSetting({ mode }: { readonly mode: NotificationMode }) {
   const available =
     typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function'
+  const { browserAlerts } = useSlots()
   const [permission, setPermission] = useState<NotificationPermission>(() =>
     available ? Notification.permission : 'denied',
   )
-  if (!available || mode === 'off') return null
+  if (browserAlerts !== true || !available || mode === 'off') return null
   const ask = () => {
     void Promise.resolve(Notification.requestPermission()).then(
       (next) => setPermission(next),

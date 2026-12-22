@@ -6,7 +6,7 @@ import type { Intent } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
 import { consoleLog } from '@localix-code/runtime'
 import type { PageStore } from '@localix-code/ui'
-import { followEvents, goTo, routeNow } from '@localix-code/ui'
+import { followEvents, followRecents, goTo, routeNow } from '@localix-code/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import { followAppLinks } from '../src/host/app-links.ts'
@@ -75,9 +75,15 @@ export function useWindowSubscriptions(
     return followEvents(store, platform.notices)
   }, [platform.notices, store])
   useEffect(() => {
+    if (platform.recents === null || store === null) return undefined
+    return followRecents(store, platform.recents)
+  }, [platform.recents, store])
+  useEffect(() => {
     if (linksFollowed.current || machine === null || platform.returns === null) return
     if (windowOf(location.search) !== null) return
     linksFollowed.current = true
-    followAppLinks(platform.returns, (settings) => goTo({ ...routeNow(), settings }, 'step'))
+    followAppLinks(platform.returns, {
+      settings: (settings) => goTo({ ...routeNow(), settings }, 'step'),
+    })
   }, [platform, machine])
 }

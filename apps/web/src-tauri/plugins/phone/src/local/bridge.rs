@@ -103,6 +103,15 @@ struct NoticeListen {
     events: tauri::ipc::Channel<serde_json::Value>,
 }
 
+/// What the agents do now, as Kotlin's `WorkArgs` reads it; no title is nothing.
+#[derive(Serialize)]
+struct WorkShown<'a> {
+    title: Option<&'a str>,
+    detail: &'a str,
+    done: u32,
+    all: u32,
+}
+
 #[derive(Debug, Serialize)]
 struct NoticeSync<'a> {
     now: &'a [crate::notices::Notice],
@@ -112,6 +121,16 @@ struct NoticeSync<'a> {
 struct NoticeSyncReply {
     #[serde(default)]
     listening: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct RecentsShown<'a> {
+    now: &'a [crate::recents::Recent],
+}
+
+#[derive(Debug, Deserialize)]
+struct SharedReply {
+    items: Vec<crate::shared::Shared>,
 }
 
 /// The Kotlin side, kept in the app's state as the plugin loads (`crate::init`).
@@ -243,6 +262,39 @@ impl<R: Runtime> Bridge<R> {
         self.0
             .run_mobile_plugin::<serde_json::Value>("noticeListen", NoticeListen { events })?;
         Ok(())
+    }
+
+    /// Passes on what the agents do now, for the notification shown while the person is away.
+    pub fn work(&self, now: Option<&crate::notices::Work>) -> Result<(), BridgeError> {
+        let steps = now
+            .and_then(|work| work.steps)
+            .map(crate::notices::drawn)
+            .unwrap_or(crate::notices::Steps { done: 0, all: 0 });
+        self.0.run_mobile_plugin::<serde_json::Value>(
+            "working",
+            WorkShown {
+                title: now.map(|work| work.title.as_str()),
+                detail: now.map_or("", |work| work.detail.as_str()),
+                done: steps.done,
+                all: steps.all,
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Shows the last chats in the menu of the app's icon.
+    pub fn show_recents(&self, now: &[crate::recents::Recent]) -> Result<(), BridgeError> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("recents", RecentsShown { now })?;
+        Ok(())
+    }
+
+    /// Takes what other apps shared into this one, their files read whole.
+    pub fn take_shared(&self) -> Result<Vec<crate::shared::Shared>, BridgeError> {
+        Ok(self
+            .0
+            .run_mobile_plugin::<SharedReply>("takeShared", ())?
+            .items)
     }
 
     /// Syncs the page's waiting notices with Android's native notification manager and reports

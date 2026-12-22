@@ -1,32 +1,39 @@
 //! A page's delegate, an object of the app's own class: it decides each navigation the page asks
 //! for by the listener's word (a new window never opens: the listener is told its address), refuses
-//! a download, and tells the listener what the page did: a load started, changed (WebKit's own
+//! a file, puts what the page asks the person (`asks.rs`), and tells the listener what the page did: a load started, changed (WebKit's own
 //! observed values: its address, title, loading, Back and Forward), failed, or a post of
 //! Localix's own scripts, which reach it only from Localix's content world (`pages.rs`). Each
 //! document committed is told again to keep the person's selection (`selection.rs`).
 
+use std::cell::RefCell;
 use std::ffi::c_void;
 
 use block2::DynBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
+use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_foundation::{NSDictionary, NSError, NSString};
+use objc2_foundation::{
+    NSArray, NSDictionary, NSError, NSString, NSURL, NSURLAuthenticationChallenge, NSURLCredential,
+    NSURLSessionAuthChallengeDisposition, ns_string,
+};
 use objc2_web_kit::{
-    WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
-    WKNavigationResponse, WKNavigationResponsePolicy, WKScriptMessage, WKScriptMessageHandler,
-    WKUIDelegate, WKUserContentController, WKWebView, WKWebViewConfiguration, WKWindowFeatures,
+    WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
+    WKNavigationResponse, WKNavigationResponsePolicy, WKOpenPanelParameters, WKScriptMessage,
+    WKScriptMessageHandler, WKUIDelegate, WKUserContentController, WKWebView,
+    WKWebViewConfiguration, WKWindowFeatures,
 };
 
-use super::{Facts, Failure, Heard, Listener};
+use super::{Facts, Failure, Heard, Listener, asks};
 
 /// The delegate's own state: who hears the page.
 pub(super) struct Ivars {
     pub(super) listener: Box<dyn Listener>,
+    /// The small window the page's script opened (`small.rs`); none most of the time.
+    pub(super) small: RefCell<Option<Retained<WKWebView>>>,
 }
 
 /// What a page's view says now.
-fn facts(web: &WKWebView) -> Facts {
+pub(super) fn facts(web: &WKWebView) -> Facts {
     // SAFETY: each is a property read of a live view on the main thread, where this runs.
     unsafe {
         Facts {
@@ -55,12 +62,24 @@ fn address(action: &WKNavigationAction) -> String {
         .unwrap_or_default()
 }
 
+/// What the file at `url` is called: its address's last part.
+fn named(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    path.rsplit('/').next().unwrap_or_default().to_owned()
+}
+
 /// WebKit's error as the listener takes it.
 fn failure(error: &NSError) -> Failure {
     Failure {
         domain: error.domain().to_string(),
         code: i64::try_from(error.code()).unwrap_or(i64::MIN),
         said: error.localizedDescription().to_string(),
+        url: error
+            .userInfo()
+            .objectForKey(ns_string!("NSErrorFailingURLKey"))
+            .and_then(|url| url.downcast::<NSURL>().ok())
+            .and_then(|url| url.absoluteString())
+            .map(|url| url.to_string()),
     }
 }
 
@@ -92,12 +111,17 @@ define_class!(
                 )
             };
             let listener = &self.ivars().listener;
+            if new_window && !download {
+                // Where it goes is settled as WebKit asks for its window (`new_window`).
+                return decide.call((WKNavigationActionPolicy::Allow,));
+            }
             if download {
-                listener.heard(Heard::Download);
+                let url = address(action);
+                let name = named(&url);
+                listener.heard(Heard::Download { url, name });
                 return decide.call((WKNavigationActionPolicy::Cancel,));
             }
-            let may = listener.may_load(&address(action), new_window);
-            let policy = if may && !new_window {
+            let policy = if listener.may_load(&address(action), false) {
                 WKNavigationActionPolicy::Allow
             } else {
                 WKNavigationActionPolicy::Cancel
@@ -117,27 +141,45 @@ define_class!(
             if shown {
                 return decide.call((WKNavigationResponsePolicy::Allow,));
             }
-            // A file the page cannot show is a download, which pages do not do.
-            self.ivars().listener.heard(Heard::Download);
+            // A file the page cannot show is told, for the person's own browser to take.
+            // SAFETY: property reads of the response WebKit hands the delegate.
+            let file = unsafe { response.response() };
+            let url = file.URL().and_then(|url| url.absoluteString());
+            self.ivars().listener.heard(Heard::Download {
+                url: url.map(|url| url.to_string()).unwrap_or_default(),
+                name: file
+                    .suggestedFilename()
+                    .map(|name| name.to_string())
+                    .unwrap_or_default(),
+            });
             decide.call((WKNavigationResponsePolicy::Cancel,));
         }
 
         #[unsafe(method(webView:didStartProvisionalNavigation:))]
         fn started(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            if self.behind(web) {
+                return;
+            }
             self.ivars().listener.heard(Heard::Started);
-            self.ivars().listener.heard(Heard::Changed(facts(web)));
+            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
         }
 
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            if self.behind(web) {
+                return;
+            }
             super::selection::keep(web);
             self.ivars().listener.heard(Heard::Committed);
-            self.ivars().listener.heard(Heard::Changed(facts(web)));
+            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
         }
 
         #[unsafe(method(webView:didFinishNavigation:))]
         fn finished(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
-            self.ivars().listener.heard(Heard::Changed(facts(web)));
+            if self.behind(web) {
+                return;
+            }
+            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
@@ -147,25 +189,46 @@ define_class!(
             _navigation: Option<&WKNavigation>,
             error: &NSError,
         ) {
+            if self.behind(web) {
+                return;
+            }
             self.ivars().listener.heard(Heard::Failed(failure(error)));
-            self.ivars().listener.heard(Heard::Changed(facts(web)));
+            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
         }
 
         #[unsafe(method(webView:didFailNavigation:withError:))]
         fn failed(&self, web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
+            if self.behind(web) {
+                return;
+            }
             self.ivars().listener.heard(Heard::Failed(failure(error)));
-            self.ivars().listener.heard(Heard::Changed(facts(web)));
+            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
         }
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
         fn ended(&self, web: &WKWebView) {
+            // The small window's alone: the page under it goes on.
+            if self.is_small(web) {
+                return self.close_small();
+            }
             let ended = Failure {
                 domain: "LocalixPages".to_owned(),
                 code: 1,
-                said: "The page stopped working. Reload loads it again".to_owned(),
+                said: "The page stopped working".to_owned(),
+                url: None,
             };
             self.ivars().listener.heard(Heard::Failed(ended));
-            self.ivars().listener.heard(Heard::Changed(facts(web)));
+            self.ivars().listener.heard(Heard::Changed(self.facts(web)));
+        }
+
+        #[unsafe(method(webView:didReceiveAuthenticationChallenge:completionHandler:))]
+        fn challenged(
+            &self,
+            web: &WKWebView,
+            challenge: &NSURLAuthenticationChallenge,
+            done: &DynBlock<dyn Fn(NSURLSessionAuthChallengeDisposition, *mut NSURLCredential)>,
+        ) {
+            asks::sign_in(web, challenge, done);
         }
     }
 
@@ -174,14 +237,64 @@ define_class!(
         #[unsafe(method_id(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:))]
         fn new_window(
             &self,
-            _web: &WKWebView,
-            _configuration: &WKWebViewConfiguration,
+            web: &WKWebView,
+            configuration: &WKWebViewConfiguration,
             action: &WKNavigationAction,
-            _features: &WKWindowFeatures,
+            features: &WKWindowFeatures,
         ) -> Option<Retained<WKWebView>> {
-            // `window.open`: the listener asks the ui for a page tab; no window of WebKit's.
-            self.ivars().listener.may_load(&address(action), true);
-            None
+            self.window_for(web, configuration, action, features)
+        }
+
+        #[unsafe(method(webViewDidClose:))]
+        fn closed(&self, web: &WKWebView) {
+            if self.is_small(web) {
+                self.close_small();
+            }
+        }
+
+        #[unsafe(method(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:))]
+        fn alerted(
+            &self,
+            web: &WKWebView,
+            message: &NSString,
+            frame: &WKFrameInfo,
+            done: &DynBlock<dyn Fn()>,
+        ) {
+            asks::alert(web, frame, message, done);
+        }
+
+        #[unsafe(method(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:))]
+        fn confirmed(
+            &self,
+            web: &WKWebView,
+            message: &NSString,
+            frame: &WKFrameInfo,
+            done: &DynBlock<dyn Fn(Bool)>,
+        ) {
+            asks::confirm(web, frame, message, done);
+        }
+
+        #[unsafe(method(webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:))]
+        fn prompted(
+            &self,
+            web: &WKWebView,
+            message: &NSString,
+            first: Option<&NSString>,
+            frame: &WKFrameInfo,
+            done: &DynBlock<dyn Fn(*mut NSString)>,
+        ) {
+            asks::prompt(web, frame, message, first, done);
+        }
+
+        #[unsafe(method(webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:))]
+        fn files(
+            &self,
+            web: &WKWebView,
+            wanted: &WKOpenPanelParameters,
+            _frame: &WKFrameInfo,
+            done: &DynBlock<dyn Fn(*mut NSArray<NSURL>)>,
+        ) {
+            asks::files(web, wanted, done);
         }
     }
 
@@ -207,16 +320,41 @@ define_class!(
             _change: Option<&NSDictionary<NSString, AnyObject>>,
             _context: *mut c_void,
         ) {
-            if let Some(web) = object.and_then(|object| object.downcast_ref::<WKWebView>()) {
-                self.ivars().listener.heard(Heard::Changed(facts(web)));
+            if let Some(web) = object.and_then(|object| object.downcast_ref::<WKWebView>())
+                && !self.behind(web)
+            {
+                self.ivars().listener.heard(Heard::Changed(self.facts(web)));
             }
         }
     }
 );
 
 impl PageDelegate {
+    /// The view for a window the page asks for: a small one of its script's own (`small.rs`), one at
+    /// a time; any other is a page tab the listener asks the ui for, and none of WebKit's.
+    fn window_for(
+        &self,
+        web: &WKWebView,
+        configuration: &WKWebViewConfiguration,
+        action: &WKNavigationAction,
+        features: &WKWindowFeatures,
+    ) -> Option<Retained<WKWebView>> {
+        let listener = &self.ivars().listener;
+        let url = address(action);
+        // SAFETY: property reads of the features WebKit hands the delegate, on the main thread.
+        let sized = unsafe { features.width().is_some() || features.height().is_some() };
+        if sized && self.small().is_none() && (url.is_empty() || listener.may_load(&url, false)) {
+            return self.open_small(web, configuration);
+        }
+        listener.may_load(&url, true);
+        None
+    }
+
     pub(super) fn new(main: MainThreadMarker, listener: Box<dyn Listener>) -> Retained<Self> {
-        let this = Self::alloc(main).set_ivars(Ivars { listener });
+        let this = Self::alloc(main).set_ivars(Ivars {
+            listener,
+            small: RefCell::new(None),
+        });
         // SAFETY: `init` is NSObject's designated initializer, called once on a fresh allocation.
         unsafe { msg_send![super(this), init] }
     }

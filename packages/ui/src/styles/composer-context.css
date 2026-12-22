@@ -5,7 +5,7 @@
 
 /* One line of chips that scrolls sideways; an edge with more past it fades. */
 .lx-chip-row {
-  --lx-fade: 20px;
+  --lx-fade: var(--lx-space-6);
   display: flex;
   align-items: center;
   gap: var(--lx-space-1);
@@ -44,7 +44,7 @@
 
 .lx-chip-row .lx-chip {
   max-width: 220px;
-  padding-right: 2px;
+  padding-right: var(--lx-space-0);
 }
 
 .lx-chip-row .lx-chip-main {
@@ -68,7 +68,7 @@
 
 /* Waiting shows only when it lasts, so a fast answer never flashes it. */
 .lx-suggest-wait {
-  animation: lx-late-in var(--lx-duration-item) var(--lx-ease-soft) 180ms both;
+  animation: lx-late-in var(--lx-duration-item) var(--lx-ease-soft) var(--lx-duration-micro) both;
 }
 
 @keyframes lx-late-in {
@@ -151,7 +151,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--lx-radius-4);
   background: color-mix(in srgb, var(--lx-bg) 84%, transparent);
   backdrop-filter: blur(2px);
   pointer-events: none;
@@ -196,9 +196,9 @@
 .lx-drop-tile {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: var(--lx-mark-lg);
+  height: var(--lx-mark-lg);
+  border-radius: var(--lx-radius-4);
   background: var(--lx-veil-2);
   color: var(--lx-fg);
   transition:
@@ -212,8 +212,8 @@
 }
 
 .lx-drop-cloud {
-  width: 22px;
-  height: 22px;
+  width: var(--lx-glyph-lg);
+  height: var(--lx-glyph-lg);
 }
 
 .lx-drop-words {
@@ -251,24 +251,4 @@
 .lx-drop-note > span {
   flex: 1;
   min-width: 0;
-}
-
-.lx-drop-note-close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: var(--lx-fg-faint);
-}
-
-@media (hover: hover) {
-  .lx-drop-note-close:hover {
-    background: var(--lx-veil-2);
-    color: var(--lx-fg);
-  }
 }

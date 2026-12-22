@@ -32,6 +32,9 @@ What the app's window allows the page of the phone plugin: the servers on this p
 - `allow-download-open`
 - `allow-download-share`
 - `allow-notices`
+- `allow-working`
+- `allow-shared`
+- `allow-recents`
 
 ## Permission Table
 
@@ -669,6 +672,58 @@ Denies the notices command without any pre-configured scope.
 <tr>
 <td>
 
+`localix-phone:allow-recents`
+
+</td>
+<td>
+
+Enables the recents command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-recents`
+
+</td>
+<td>
+
+Denies the recents command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-shared`
+
+</td>
+<td>
+
+Enables the shared command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-shared`
+
+</td>
+<td>
+
+Denies the shared command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `localix-phone:allow-update-app`
 
 </td>
@@ -766,6 +821,32 @@ Enables the update_state command without any pre-configured scope.
 <td>
 
 Denies the update_state command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-working`
+
+</td>
+<td>
+
+Enables the working command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-working`
+
+</td>
+<td>
+
+Denies the working command without any pre-configured scope.
 
 </td>
 </tr>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A chat's shortcut: a speech bubble on the app icon's own ground, where Android has no adaptive icons. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/shortcut_ground" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_shortcut_chat_glyph" />
+</layer-list>

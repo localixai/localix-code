@@ -2,7 +2,7 @@
  * The layout ratchet (`scripts/check-styles.ts`, docs/client-architecture.md, TERM-119): a sheet
  * of the shared stack that is new starts at zero, so a raw px space, a width media query or a
  * literal `z-index` in it fails the workspace's check, while what the rules allow (tokens, a 1px
- * line, a query on input) passes. A host's sheet that restyles a ui class, or an app's component
+ * line, a query on input) passes. A size kept under a sheet's own name fails too. A host's sheet that restyles a ui class, or an app's component
  * that writes a ui control's class by hand, fails too: what the catalogue shows is what every
  * product draws. Each probe is put in place for one run of the check and taken out.
  */
@@ -48,6 +48,17 @@ test('a new sheet on the tokens passes', () => {
   )
   expect(said).toContain('check-styles ok')
   expect(code).toBe(0)
+})
+
+test('a sheet that keeps sizes of its own under its own names fails; one that names tokens passes', () => {
+  const own = checked('.a { --a-8: 8px; --a-line: calc(1em + 3px); gap: var(--a-8) }\n')
+  expect(own.code).toBe(1)
+  expect(own.said).toContain('own-scale: packages/ui/src/styles/ratchet-probe-')
+  expect(own.said).toContain('has 2, the baseline allows 0')
+  const named = checked(
+    '.a { --a-gap: var(--lx-space-3); --a-ring: inset 0 0 0 1px var(--lx-line); --a-end: 0px; gap: var(--a-gap) }\n',
+  )
+  expect(named.said).toContain('check-styles ok')
 })
 
 test('a host sheet that restyles a ui class fails; one that sets tokens passes', () => {

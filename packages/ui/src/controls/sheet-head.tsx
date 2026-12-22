@@ -13,6 +13,8 @@ import { Icon } from '../icons/icon.tsx'
 
 /** What a sheet's head holds beside its title. */
 export interface SheetHead {
+  /** In the title's place, a name that does more than say it (a web page's, with its address). */
+  readonly name?: ReactNode
   /** Before the name: a document's glyph. */
   readonly lead?: ReactNode
   /** After the name, before Close: a diff's steps, a file's view. */
@@ -35,10 +37,12 @@ export function SheetHeadRow(props: {
           <Icon name="back" size={18} />
         </button>
       ) : null}
-      <span className="lx-sheet-name" aria-hidden={back ? undefined : 'true'}>
-        {head.lead}
-        <span>{title}</span>
-      </span>
+      {head.name ?? (
+        <span className="lx-sheet-name" aria-hidden={back ? undefined : 'true'}>
+          {head.lead}
+          <span>{title}</span>
+        </span>
+      )}
       {head.tools}
       {close ? (
         <button type="button" className="lx-line-button" aria-label="Close" onClick={close}>

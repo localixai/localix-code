@@ -21,7 +21,7 @@
   pointer-events: none;
   /* Only the alpha masks: the ink token is opaque enough to show the bright letters whole. */
   mask-image: linear-gradient(90deg, transparent, var(--lx-fg) 50%, transparent);
-  animation: lx-band var(--lx-shimmer-duration, 1.8s) linear infinite;
+  animation: lx-band var(--lx-shimmer-duration, var(--lx-loop-band)) linear infinite;
   will-change: transform;
 }
 
@@ -35,7 +35,7 @@
   color: var(--lx-fg);
   white-space: inherit;
   text-overflow: inherit;
-  animation: lx-band-back var(--lx-shimmer-duration, 1.8s) linear infinite;
+  animation: lx-band-back var(--lx-shimmer-duration, var(--lx-loop-band)) linear infinite;
   will-change: transform;
 }
 
@@ -66,12 +66,12 @@
 .lx-spinner {
   display: inline-block;
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: var(--lx-glyph-xs);
+  height: var(--lx-glyph-xs);
   border-radius: 50%;
   border: 1.5px solid var(--lx-veil-4);
   border-top-color: var(--lx-fg-soft);
-  animation: lx-turn 0.8s linear infinite;
+  animation: lx-turn var(--lx-loop-turn) linear infinite;
 }
 
 @keyframes lx-turn {
@@ -85,7 +85,7 @@
   max-width: 100%;
   border-radius: var(--lx-radius-1);
   background: var(--lx-veil-2);
-  animation: lx-breathe 1.6s var(--lx-ease-standard) infinite alternate;
+  animation: lx-breathe var(--lx-loop-breathe) var(--lx-ease-standard) infinite alternate;
 }
 
 /* A list's skeleton waits one entrance before it shows, so a thing that comes within a frame or
@@ -163,8 +163,12 @@
     opacity var(--lx-duration-micro) var(--lx-ease-standard);
 }
 
+/* The cut is a step outside the content on every side, so the keyboard's ring round a button at
+   its edge is whole; the step takes no room of its own. */
 .lx-collapse-inner {
   min-height: 0;
+  margin: calc(-1 * var(--lx-space-1));
+  padding: var(--lx-space-1);
   overflow: hidden;
 }
 
@@ -224,7 +228,7 @@
 }
 
 .lx-shake {
-  animation: lx-shake 400ms var(--lx-ease-soft);
+  animation: lx-shake var(--lx-duration-page) var(--lx-ease-soft);
 }
 
 /* A check that draws itself, stroke first (`pathLength` 1): an act's done mark. */
@@ -236,7 +240,7 @@
 
 .lx-drawn {
   stroke-dasharray: 1;
-  animation: lx-draw 350ms 120ms var(--lx-ease-soft) both;
+  animation: lx-draw var(--lx-duration-section) var(--lx-t-out) var(--lx-ease-soft) both;
 }
 
 /* A digit typed into a code's cell settles into it from a little below. */
@@ -292,7 +296,7 @@
 }
 
 .lx-roll-word[data-rolled] {
-  animation: lx-roll-in 350ms var(--lx-ease-soft) both;
+  animation: lx-roll-in var(--lx-duration-section) var(--lx-ease-soft) both;
 }
 
 @keyframes lx-roll-in {

@@ -19,6 +19,14 @@ export function axisOf(dx: number, dy: number): 'x' | 'y' | null {
   return Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
 }
 
+/**
+ * Where the row takes the finger that came down at `from` and is at `now` as its axis is fixed:
+ * past the pixels the axis took, so the row does not jump by them, and no further, so a finger
+ * first heard of far along (a busy page) still counts for its whole way.
+ */
+export const takenAt = (from: number, now: number): number =>
+  from + Math.sign(now - from) * Math.min(AXIS_PX, Math.abs(now - from))
+
 /** Whether a sideways move `dx` on page `index` of `count` turns the row: it has a page that way. */
 export function pagerTakes(index: number, count: number, dx: number): boolean {
   return dx < 0 ? index < count - 1 : index > 0

@@ -12,6 +12,7 @@ import {
   project,
   rubber,
   settlesOpen,
+  lifted,
   track,
   velocity,
 } from '../src/lib/fling.ts'
@@ -24,6 +25,19 @@ describe('velocity', () => {
     samples = track(samples, { at: 1032, x: 50 + 80 })
     expect(samples.every((each) => 1032 - each.at <= RECENT_MS)).toBe(true)
     expect(velocity(samples)).toBeGreaterThan(FLICK)
+  })
+
+  test('a finger heard of twice, long apart, has the speed of the way between', () => {
+    const flick = track([{ at: 0, x: 0 }], { at: 160, x: 200 })
+    expect(velocity(flick)).toBeGreaterThan(FLICK)
+    const pause = track([{ at: 0, x: 0 }], { at: 900, x: 12 })
+    expect(velocity(pause)).toBeLessThan(FLICK)
+  })
+
+  test('a lift counts as the last move, and one where the last move was adds nothing', () => {
+    const samples = [{ at: 0, x: 0 }]
+    expect(velocity(lifted(samples, { at: 120, x: 90 }))).toBeGreaterThan(FLICK)
+    expect(lifted(samples, { at: 120, x: 0 })).toEqual(samples)
   })
 
   test('a finger that stopped before letting go has no speed', () => {

@@ -27,7 +27,7 @@ const CHECK: &str = "check-updates";
 const SUPPORT: &str = "support";
 const SUPPORT_URL: &str = "https://buymeacoffee.com/localix";
 /// The event a picked item is told to the page by.
-const FIRED: &str = "menu";
+pub(super) const FIRED: &str = "menu";
 
 /// One shortcut the page lists: what it fires, its title, and its chord in the table's grammar
 /// (`cmd+shift+]`, a row of places `cmd+digit`), none where the person took it off.

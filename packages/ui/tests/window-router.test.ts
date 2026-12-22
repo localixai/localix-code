@@ -12,6 +12,7 @@ import { NO_PLACE } from '@localix-code/contracts'
 
 import {
   followRoute,
+  goAcross,
   goTo,
   goUp,
   routeNow,
@@ -59,6 +60,20 @@ test('Back and Forward put the window where the entry names', () => {
   tab.entries.push({ address: '#/machines/m2', state: null })
   tab.arrive(1)
   expect(tab.asked).toContain('reload')
+})
+
+test('going across to another machine or project is a step into another window', () => {
+  const tab = standInTab()
+  startRoute(tab.port, HOME)
+  const chat = 's9' as WindowRoute['chat']
+  goAcross({ ...HOME, chat })
+  expect(tab.asked).toEqual(['push'])
+  expect(routeNow()).toEqual({ ...HOME, chat })
+  goAcross({ ...HOME, project: 'p2', chat })
+  expect(tab.asked).toEqual(['push', 'push', 'reload'])
+  expect(tab.addresses().at(-1)).toBe('#/machines/m1/projects/p2/chats/s9')
+  // The window that leaves is not turned to the other's chat.
+  expect(routeNow().project).toBe('p1')
 })
 
 test('going up from a step this page made is the tab’s Back; from one before it, a write', () => {

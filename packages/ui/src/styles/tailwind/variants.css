@@ -1,26 +1,7 @@
 /*
  * The variants and utilities drawers, menus and sheets are styled with: `data-open:`, `data-closed:`
- * and the other data-state variants, the accordion's keyframes, scroll fades and shimmer text.
+ * and the other data-state variants, scroll fades and shimmer text.
  */
-@theme inline {
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--radix-accordion-content-height, var(--accordion-panel-height, auto));
-    }
-  }
-
-  @keyframes accordion-up {
-    from {
-      height: var(--radix-accordion-content-height, var(--accordion-panel-height, auto));
-    }
-    to {
-      height: 0;
-    }
-  }
-}
 
 /* Custom variants */
 @custom-variant data-open {
@@ -546,7 +527,7 @@
 }
 
 @utility shimmer {
-  --_spread: var(--shimmer-spread, calc(3ch + 40px));
+  --_spread: var(--shimmer-spread, calc(3ch + var(--lx-space-8) + var(--lx-space-3)));
   --_base: currentColor;
   --_highlight: var(--shimmer-color, color-mix(in srgb, currentColor 20%, transparent));
 

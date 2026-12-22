@@ -10,6 +10,7 @@ import {
   dragFrom,
   follow,
   liftedAt,
+  liftOff,
   placesAt,
   restsAfterCancel,
   restsOpen,
@@ -68,12 +69,30 @@ describe('a pull from the page', () => {
     const at = drawer()
     const drag = dragFrom({ x: 76, y: 400 }, 0, WIDTH)
     for (const [stamp, x] of MOVES) follow(drag, { x, y: 400 }, stamp, at)
-    // Short of half with no move after: shut.
+    // Slowed short of half, with no move after: shut.
+    follow(drag, { x: 236, y: 400 }, 470, at)
     expect(restsOpen(drag)).toBe(false)
     const lift = liftedAt([{ clientX: 341, clientY: 400 }])
     if (lift === null) throw new Error('no lift')
     follow(drag, lift, 508, at)
     expect(restsOpen(drag)).toBe(true)
+  })
+
+  test('a flick whose moves never came is decided by its lift, at the speed of its whole way', () => {
+    const at = drawer()
+    const drag = dragFrom({ x: 114, y: 400 }, 0, WIDTH, 1000)
+    expect(liftOff(drag, { x: 214, y: 404 }, 1120, at)).toBe(true)
+    expect(at.shown).toBe(1)
+    expect(restsOpen(drag)).toBe(true)
+  })
+
+  test('a tap, or a finger that went down the page, lifts as nothing of the drawer’s', () => {
+    const at = drawer()
+    const tap = dragFrom({ x: 114, y: 400 }, 0, WIDTH, 1000)
+    expect(liftOff(tap, { x: 117, y: 402 }, 1080, at)).toBe(false)
+    const scroll = dragFrom({ x: 114, y: 400 }, 0, WIDTH, 1000)
+    expect(liftOff(scroll, { x: 130, y: 120 }, 1200, at)).toBe(false)
+    expect(at.shown).toBe(0)
   })
 
   test('a lift with no point reads as none', () => {

@@ -62,6 +62,11 @@ const rowOf = (away: boolean | undefined, been: boolean, phone: boolean) => ({
   inert: away === true && phone,
 })
 
+/** Whether the documents have the middle, or share it with the chat. On a phone they rise over it in
+ *  a sheet instead: with no project, where no chat is, the choice of one stays behind them. */
+export const takesMiddle = (work: Pick<Work, 'docs'>, project: boolean, phone: boolean): boolean =>
+  work.docs.docs.length > 0 && (project || !phone)
+
 /** Whether the panes have been away under a layer: back from it, they fade in where they stood. */
 function useBeenAway(away: boolean | undefined): boolean {
   const [been, setBeen] = useState(false)
@@ -103,7 +108,7 @@ export function Panes(props: {
   // A tab another window took is closed here on its word, where the page has other windows.
   useTakenAway(work, props.tabWays?.session !== undefined)
   const slots = useChatSlots(props.places)
-  const hasDocs = work.docs.docs.length > 0
+  const hasDocs = takesMiddle(work, props.project, phone)
   const chatTab = chatTabOf(props.title, merged, front)
   const chatOpen = props.project && front.chatOpen
   const beside = hasDocs && !merged && chatOpen
@@ -113,7 +118,7 @@ export function Panes(props: {
       {!props.project && !hasDocs ? <ProjectChoice store={store} /> : null}
       {props.project && !hasDocs && !chatOpen && <EmptyWindow acts={props.starts} />}
       <div
-        className={cn('min-w-0 flex-1 flex-col overflow-hidden', hasDocs ? 'flex' : 'hidden')}
+        className={cn('min-h-0 min-w-0 flex-1 flex-col overflow-clip', hasDocs ? 'flex' : 'hidden')}
         data-glide="inner"
       >
         <Center

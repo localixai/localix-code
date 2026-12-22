@@ -45,7 +45,7 @@
   align-self: center;
   width: 8rem;
   min-width: 3rem;
-  height: 6px;
+  height: var(--lx-space-2);
   overflow: hidden;
   border-radius: var(--lx-radius-round);
   background: var(--lx-veil-3);
@@ -126,7 +126,7 @@
   flex-direction: column;
   gap: var(--lx-space-3);
   min-width: 220px;
-  width: min(280px, calc(100vw - 32px));
+  width: min(var(--lx-pop-width), calc(100vw - var(--lx-space-8)));
   padding: var(--lx-space-2) var(--lx-space-3);
   font-size: var(--lx-text-sm);
 }
@@ -135,26 +135,26 @@
 .lx-usage-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--lx-space-0);
 }
 
 .lx-usage-top {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--lx-space-0);
 }
 
 .lx-usage-headline {
   margin: 0;
   color: var(--lx-fg);
-  font-size: 12px;
+  font-size: var(--lx-text-sm);
   font-weight: 500;
 }
 
 .lx-usage-detail {
   margin: 0;
   color: var(--lx-fg-faint);
-  font-size: 11px;
+  font-size: var(--lx-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -188,10 +188,6 @@
   .lx-usage-plans:hover {
     color: var(--lx-fg);
   }
-}
-
-.lx-usage-plans:active {
-  color: var(--lx-fg);
 }
 
 /* Under a finger the card is a bottom sheet (`usage-ring.tsx`): the sheet's width, its words
@@ -259,7 +255,7 @@
   align-items: center;
   gap: var(--lx-space-2);
   margin: 0;
-  padding: 0 calc(1px + var(--lx-space-2));
+  padding: 0 calc(var(--lx-space-hair) + var(--lx-space-2));
   color: var(--lx-fg);
   font-size: var(--lx-text-sm);
 }

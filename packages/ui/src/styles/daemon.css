@@ -39,13 +39,13 @@
   /* A phone's page is named by its top line: the state is a row's words there. */
   font-size: var(--lx-type-row, var(--lx-text-lg));
   font-weight: var(--lx-type-row-weight, 600);
-  line-height: var(--lx-leading-row, 20px);
+  line-height: var(--lx-leading-row);
 }
 
 .lx-dstatus-said {
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
 }
 
 .lx-dstatus-name[data-phase='failed'],
@@ -103,7 +103,7 @@
   margin: 0;
   font-size: var(--lx-text-base);
   font-weight: 600;
-  line-height: 20px;
+  line-height: var(--lx-leading-row);
 }
 
 .lx-dpage-said {
@@ -160,7 +160,7 @@
   list-style: none;
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
-  line-height: 20px;
+  line-height: var(--lx-leading-row);
 }
 
 .lx-dlog-line {
@@ -224,11 +224,4 @@
   border-radius: var(--lx-radius-1);
   background: var(--lx-match);
   color: inherit;
-}
-
-/* A page's own buttons under its groups (the account's Sign Out), at its right edge. */
-.lx-dpage-acts {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--lx-space-2);
 }

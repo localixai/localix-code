@@ -14,6 +14,8 @@
 pub mod kept;
 pub mod local;
 pub mod notices;
+pub mod recents;
+pub mod shared;
 pub mod update;
 
 #[cfg(test)]

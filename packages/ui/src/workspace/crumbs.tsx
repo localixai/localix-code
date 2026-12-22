@@ -16,7 +16,7 @@ import type { HarnessView, SessionRow } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
-import { HarnessIcon } from '../controls/harness-icon.tsx'
+import { SessionMark } from '../controls/session-mark.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -166,9 +166,9 @@ function ProjectStep(props: ProjectMenu) {
 
 /** A session's leading glyph: its agent's mark once started, else the neutral session glyph. */
 function sessionLead(row: SessionRow | undefined, harnesses: readonly HarnessView[]): ReactNode {
-  if (row?.harness === undefined || row.harness === null) return <Icon name="chat" size={13} />
-  const svg = harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null
-  return <HarnessIcon svg={svg} name={row.harness.name} size={13} />
+  const harness = row?.harness ?? null
+  const svg = harnesses.find((each) => each.id === harness?.id)?.icon ?? null
+  return <SessionMark harness={harness} svg={svg} size={13} />
 }
 
 function ChatStep(props: {
@@ -271,7 +271,7 @@ function CrumbLine(props: CrumbsProps) {
     <nav
       ref={row}
       aria-label="Where you are"
-      className="lx-across min-w-0 flex-1 gap-0.5"
+      className="lx-across lx-bar-steps"
       data-fade-start={edges.start || undefined}
       data-fade-end={edges.end || undefined}
     >
@@ -285,7 +285,7 @@ function CrumbLine(props: CrumbsProps) {
       {props.place === undefined ? null : (
         <>
           <Slash />
-          <span className="truncate px-1.5 text-sm text-foreground">{props.place}</span>
+          <span className="lx-bar-place">{props.place}</span>
         </>
       )}
     </nav>

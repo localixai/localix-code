@@ -72,6 +72,16 @@
 
 /* A slider takes the keyboard's ring every control has: the text's colour around its rail. */
 .lx-markdown.flowdown .fd-ui-slider-rail:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 2px;
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-out);
+}
+
+/* A figure whose picture did not come is a line of words like any other: at the text's edge, with
+   a paragraph's room round it, not centred under nothing. */
+.lx-markdown.flowdown .fd-figure:not(:has(img)) {
+  margin: 0.65rem 0;
+  text-align: start;
+}
+.lx-markdown.flowdown .fd-figure:not(:has(img)) > figcaption {
+  text-align: start;
 }

@@ -1,7 +1,7 @@
 /* A browser window has the strip's three bands and an optional rail beside the workspace. */
 .lx-window {
   --lx-inset: inset 0 0 0 1px var(--lx-line);
-  --lx-out: 100ms;
+  --lx-out: var(--lx-duration-fast);
   --lx-ease: ease-out;
   --red: var(--lx-error);
   --green: var(--lx-ok);
@@ -13,7 +13,7 @@
   --lx-work-button: calc(var(--lx-space-7) + var(--lx-space-1));
   /* The window's text on whole-pixel lines, the system's Body (13/16); the chat inside it keeps
      the chat's own measure, as it reads in every host. */
-  --lx-line-body: 16px;
+  --lx-line-body: var(--lx-leading-body);
   line-height: var(--lx-line-body);
   display: flex;
   flex-direction: column;
@@ -58,7 +58,7 @@
 }
 .lx-window-search,
 .lx-window-action,
-.lx-work-side .btn:not([role='tab']):not(.git-commit) {
+.lx-work-side .btn:not([role='tab'], .git-commit, .ico) {
   height: var(--lx-work-button);
   border-radius: var(--lx-radius-2);
   font-weight: 500;
@@ -68,6 +68,13 @@
   width: var(--lx-work-button);
   justify-content: center;
   position: relative;
+}
+/* A side's icon buttons are the size of the fold button over them, so their glyphs stand in one
+   column with it; a finger's are the touch size. */
+.lx-work-side .btn.ico {
+  width: var(--lx-side-ico, var(--lx-control-md));
+  height: var(--lx-side-ico, var(--lx-control-md));
+  border-radius: var(--lx-radius-2);
 }
 .lx-window-action[data-alert]::after {
   content: '';
@@ -143,7 +150,7 @@ html[data-contrast] .lx-window-search {
   color: var(--lx-fg);
 }
 @media (hover: hover) and (pointer: fine) {
-  .lx-window :is(.lx-window-action, .lx-window-search, .btn.plain):hover:enabled {
+  .lx-window :is(.lx-window-action, .lx-window-search, .btn.plain:not([role='tab'])):hover:enabled {
     background: var(--lx-veil-3);
     color: var(--lx-fg);
   }
@@ -174,15 +181,17 @@ html[data-contrast] .lx-window-search {
 .lx-side-content {
   flex-direction: column;
 }
+/* The window's frame cuts and never scrolls: a box that hides its overflow is still scrolled by
+   code that brings a row into view, and would slide the side and the tabs under the title bar. */
 .lx-window-page {
-  overflow: hidden;
+  overflow: clip;
 }
 .lx-window .lx-chat-stack {
   line-height: var(--lx-leading);
 }
 .lx-work-row {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 .lx-work-side {
   background: var(--lx-side-bg, var(--lx-bg));
@@ -196,7 +205,7 @@ html[data-contrast] .lx-window-search {
   padding: 0 var(--lx-space-3);
 }
 .lx-side-content#git-view {
-  overflow: hidden;
+  overflow: clip;
 }
 .lx-window #sh,
 .lx-work-tabs {
@@ -205,7 +214,9 @@ html[data-contrast] .lx-window-search {
   align-items: center;
   gap: var(--lx-space-1);
   height: var(--lx-tab-band);
-  padding: 0 var(--lx-space-3);
+  /* The line under the band takes its last pixel; the same over the tabs keeps their middle, and
+     so their words, on whole pixels and on one line across the side and the panes. */
+  padding: var(--lx-space-hair) var(--lx-space-3) 0;
   border-bottom: 1px solid var(--lx-line);
 }
 .lx-window #side-views {
@@ -249,7 +260,7 @@ html[data-contrast] .lx-window-search {
 }
 .lx-files-band {
   justify-content: space-between;
-  padding-left: var(--lx-space-1);
+  padding-left: var(--lx-space-3);
 }
 .lx-files-band strong {
   overflow: hidden;
@@ -280,6 +291,7 @@ html[data-contrast] .lx-window-search {
 @media (pointer: coarse) {
   .lx-window {
     --lx-tab-band: var(--lx-touch);
+    --lx-side-ico: var(--lx-touch);
     --lx-work-button: var(--lx-touch);
     --lx-window-band: var(--lx-touch);
   }
@@ -368,6 +380,31 @@ html[data-buttons]:not([data-full]) .lx-window :is(#bar, .lx-title-line) {
    accent, selection, ring and lines are the tokens' (`data-inactive`). */
 html[data-inactive] .lx-window :is(#bar, .lx-work-side, .lx-shut-side, .lx-work-tabs) svg {
   opacity: 0.6;
+}
+/* The side beside the panes, and in a narrow window over them, on its own ground, the panes dimmed
+   under it. */
+.lx-side-frame {
+  position: relative;
+  display: flex;
+  flex: none;
+  border-inline-end: 1px solid var(--lx-line);
+}
+.lx-side-over {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: var(--lx-z-overlay);
+  background: var(--lx-bg);
+  box-shadow: var(--lx-shadow-pop);
+}
+.lx-side-veil {
+  position: absolute;
+  inset: 0;
+  z-index: var(--lx-z-overlay);
+  border: 0;
+  background: color-mix(in srgb, var(--lx-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(var(--lx-space-1));
+  backdrop-filter: blur(var(--lx-space-1));
 }
 
 /* The side put away beside the panes: it slides out to the left, fading, as the panes glide into

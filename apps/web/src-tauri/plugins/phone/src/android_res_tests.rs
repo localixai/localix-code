@@ -45,51 +45,73 @@ fn no_xml_comment_holds_a_double_hyphen() -> io::Result<()> {
     Ok(())
 }
 
-/// The hosts a release build may speak plain HTTP to, as its network config lists them.
-fn cleartext_hosts(config: &str) -> Vec<String> {
-    let Some(start) = config.find("<domain-config cleartextTrafficPermitted=\"true\">") else {
+/// The plain addresses the app's own page may reach, by its CSP's `connect-src` in `config`.
+fn plain_sources(config: &str) -> Vec<String> {
+    let Some(start) = config.find("\"connect-src\": \"") else {
         return Vec::new();
     };
-    let block = &config[start
-        ..config[start..]
-            .find("</domain-config>")
-            .map_or(config.len(), |end| start + end)];
-    block
-        .split("<domain ")
-        .skip(1)
-        .filter_map(|domain| {
-            let name = &domain[domain.find('>')? + 1..];
-            Some(name[..name.find('<')?].trim().to_owned())
-        })
+    let rest = &config[start + "\"connect-src\": \"".len()..];
+    rest[..rest.find('"').unwrap_or(rest.len())]
+        .split_whitespace()
+        .filter(|source| source.starts_with("http:") || source.starts_with("ws:"))
+        .map(str::to_owned)
         .collect()
 }
 
-/// A release build speaks plain HTTP to this phone's own loopback alone, and to every loopback
-/// host the page is built to reach: the local account's issuer (`LOCAL_STACK` of the page's
-/// `account-config.ts`, `http://localhost:8787` through `adb reverse`) as well as the phone's own
-/// servers on 127.0.0.1. A host missing here fails the sign-in with `ERR_CLEARTEXT_NOT_PERMITTED`.
+/// A page the person opens may be plain HTTP, and Android's setting is one for every web view of
+/// the app: the app's own page is held to loopback by its CSP instead, and nothing of the native
+/// side opens a connection by Java, which the setting would let through as well.
 #[test]
-fn a_release_build_speaks_plain_http_to_loopback_alone() -> io::Result<()> {
+fn plain_http_is_a_web_pages_and_never_the_apps_own() -> io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let config = fs::read_to_string(root.join("android/src/release/res/xml/loopback_only.xml"))?;
-    assert!(config.contains("<base-config cleartextTrafficPermitted=\"false\" />"));
-    let hosts = cleartext_hosts(&config);
-    assert_eq!(hosts, ["127.0.0.1", "localhost"]);
+    let network = fs::read_to_string(root.join("android/src/release/res/xml/network.xml"))?;
+    assert!(network.contains("<base-config cleartextTrafficPermitted=\"true\" />"));
 
-    let page = fs::read_to_string(root.join("../../../src/host/account-config.ts"))?;
-    let local = &page[page.find("LOCAL_STACK").expect("LOCAL_STACK is declared")..];
-    let issuer = local
-        .split("issuer: '")
-        .nth(1)
-        .and_then(|rest| rest.split('\'').next());
-    let host = issuer
-        .and_then(|url| url.strip_prefix("http://"))
-        .and_then(|rest| rest.split([':', '/']).next())
-        .expect("the local issuer is a plain-http address");
-    assert!(
-        hosts.iter().any(|known| known == host),
-        "{host} is not permitted"
+    let config = fs::read_to_string(root.join("../../tauri.conf.json"))?;
+    assert_eq!(
+        plain_sources(&config),
+        [
+            "http://ipc.localhost",
+            "http://127.0.0.1:*",
+            "ws://127.0.0.1:*"
+        ]
     );
+    for file in fs::read_dir(root.join("android/src/main/java"))? {
+        let path = file?.path();
+        let text = fs::read_to_string(&path)?;
+        for opens in ["openConnection", "HttpURLConnection", "OkHttp"] {
+            assert!(!text.contains(opens), "{}: {opens}", path.display());
+        }
+    }
+    Ok(())
+}
+
+/// The app's one activity is never made anew while the app runs: the plugins hold the activity they
+/// were made with, and a new one left the web pages, the haptics and the bars' colours with none. A
+/// change of the wallpaper's colours, the font's size or the screen's density is taken in place.
+#[test]
+fn a_change_of_the_systems_look_never_makes_the_activity_anew() -> io::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest = root.join("../../gen/android/app/src/main/AndroidManifest.xml");
+    let manifest = fs::read_to_string(manifest)?;
+    let taken = manifest
+        .split("android:configChanges=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default();
+    let taken: Vec<&str> = taken.split('|').collect();
+    for change in [
+        "uiMode",
+        "orientation",
+        "screenSize",
+        "density",
+        "fontScale",
+        "locale",
+        "layoutDirection",
+        "assetsPaths",
+    ] {
+        assert!(taken.contains(&change), "{change} makes the activity anew");
+    }
     Ok(())
 }
 

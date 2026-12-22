@@ -8,6 +8,7 @@ import { SettingsSection } from '@localix-code/ui-kit'
 import { Fragment, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { hostKeys } from '../workspace/anywhere.ts'
 import type { WorkspaceKey } from '../workspace/key-table.ts'
 import { onMac, WORKSPACE_KEYS } from '../workspace/key-table.ts'
 import { keyLabel } from '../workspace/keys.ts'
@@ -81,7 +82,7 @@ function Foot(props: { readonly changed: boolean }) {
 
 /** The shortcuts the search shows; the one asked about stays, though the search hides it. */
 function shownKeys(query: string, bound: Bindings, mac: boolean, asked: string | null) {
-  return WORKSPACE_KEYS.filter((key) => {
+  return hostKeys().filter((key) => {
     const keys = bound[key.id]
     const written = keys === null ? '' : keyLabel(keys, mac)
     return key.id === asked || keyFound(query, { key, keys, written }, mac)

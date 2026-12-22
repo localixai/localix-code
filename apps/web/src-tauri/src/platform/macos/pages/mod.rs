@@ -171,6 +171,7 @@ pub(crate) fn page_go(id: String, to: Going) -> Result<(), String> {
     main_thread()?;
     with_page(&id, |kept| match to {
         Going::Address { url } => load(kept, &url),
+        Going::Step(Named::Back) if kept.teller.returns() => {}
         Going::Step(step) => kept.page.go(match step {
             Named::Back => Step::Back,
             Named::Forward => Step::Forward,

@@ -4,7 +4,8 @@
  * table, inline code and a long link, code blocks (one with a line far wider than a phone), a
  * diagram fence, math, and a folded section. `?story=markdown`. And a reply the person works
  * (`?story=interactive`): a release checklist that fills its bar, a quiz, a choice sent back to the
- * agent, and a slider that recounts a figure.
+ * agent, and a slider that recounts a figure. And one that shows
+ * pictures (`?story=pictures`), of the computer's disk and of the web, and links a file mid-sentence.
  */
 import { listState, session, text, user } from './fixtures.ts'
 import type { Story } from './story-types.ts'
@@ -114,6 +115,14 @@ const WORKED = `Before the release, three things to settle.
 Waits spread out, so a server that comes back is not hit by every client at once.
 \`\`\``
 
+const PICTURED = `The build is installed, and the picker opens at one height for every agent.
+
+![The model picker on the phone](/tmp/shots/picker-phone.png)
+
+![The picker before](https://pictures.invalid/picker-before.png)
+
+What to take: [the new build](/tmp/build/app-universal-debug.apk), [its log](/tmp/build/log.txt). The sizes are in /tmp/build/sizes.json.`
+
 export const MARKDOWN_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   markdown: (now) => {
     const view = session('s1', [
@@ -130,6 +139,17 @@ export const MARKDOWN_STORIES: Readonly<Record<string, (now: number) => Story>> 
     const view = session('s1', [
       user('u1', 'What is left before the release?', now - 60_000),
       text('a1', WORKED),
+    ])
+    return {
+      state: { ...listState(now), open: { [view.id]: view } },
+      route: { kind: 'session', session: view.id },
+      beats: [],
+    }
+  },
+  pictures: (now) => {
+    const view = session('s1', [
+      user('u1', 'Show me the picker, and give me the build.', now - 60_000),
+      text('a1', PICTURED),
     ])
     return {
       state: { ...listState(now), open: { [view.id]: view } },

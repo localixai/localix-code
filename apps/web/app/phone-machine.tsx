@@ -13,6 +13,7 @@ import {
   PhoneAgentsOffer,
   statusOf,
   StoppedCover,
+  takeShared,
   usePageSelector,
 } from '@localix-code/ui'
 import type {
@@ -20,7 +21,7 @@ import type {
   MachinesSlot,
   MachineWay,
   PageStore,
-  WaitingNotice,
+  NoticeTeller,
 } from '@localix-code/ui'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -34,7 +35,9 @@ import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { machineBrowse } from '../src/host/machine-browse.ts'
 import { NO_NEWER, tooOldWay, updateLocalixd } from '../src/host/phone/too-old.ts'
 import { OPENS_AT } from '../src/host/account-place.ts'
+import type { Platform } from '../src/host/platform/port.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
+import type { IconMenu } from './phone-icon.ts'
 import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
 import type { Sheets } from './phone-sheets.tsx'
@@ -65,9 +68,13 @@ export function LivePhoneMachine(props: {
   readonly hub: { readonly machines: Machines; readonly scope: Scope | null }
   readonly app: AppSettings
   readonly cues?: ((store: PageStore) => () => void) | undefined
-  readonly notices?: ((now: readonly WaitingNotice[]) => void) | null | undefined
+  readonly notices?: NoticeTeller | null | undefined
+  /** Hears what other apps share into this one. */
+  readonly shared?: Platform['shared'] | undefined
+  /** The app's icon: its menu names the last chats, and opens the app by its links. */
+  readonly icon?: IconMenu | undefined
 }) {
-  const { reaches, hub, app, cues, notices } = props
+  const { reaches, hub, app, cues, notices, shared, icon } = props
   const list = useMachines(reaches)
   const poolRef = useRef<WarmWindowPool | null>(null)
   if (poolRef.current === null) poolRef.current = new WarmWindowPool()
@@ -120,7 +127,17 @@ export function LivePhoneMachine(props: {
     openOn: location.openOn,
   })
   const parts = { ...built, machine, location, chat: built.host, browse }
-  return <Machine reaches={reaches} parts={parts} app={app} cues={cues} notices={notices} />
+  return (
+    <Machine
+      reaches={reaches}
+      parts={parts}
+      app={app}
+      cues={cues}
+      notices={notices}
+      shared={shared}
+      icon={icon}
+    />
+  )
 }
 
 type Parts = ReturnType<typeof machineWindow> & {
@@ -168,9 +185,13 @@ function Machine(props: {
   /** Watches the active store for reply/done/ask haptic cues. */
   readonly cues?: ((store: PageStore) => () => void) | undefined
   /** Delivers waiting notices to the native Android shell when the app is away. */
-  readonly notices?: ((now: readonly WaitingNotice[]) => void) | null | undefined
+  readonly notices?: NoticeTeller | null | undefined
+  /** Hears what other apps share into this one. */
+  readonly shared?: Platform['shared'] | undefined
+  /** The app's icon: its menu names the last chats, and opens the app by its links. */
+  readonly icon?: IconMenu | undefined
 }) {
-  const { reaches, parts, cues, notices } = props
+  const { reaches, parts, cues, notices, shared, icon } = props
   const list = useMachines(reaches)
   const { servers } = useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
   // The connection alone: the phone's whole window under this is not drawn again by a word
@@ -179,6 +200,8 @@ function Machine(props: {
   const { machine, location, store, chat } = parts
   useEffect(() => cues?.(store), [cues, store])
   useEffect(() => (notices ? followEvents(store, notices) : undefined), [notices, store])
+  useEffect(() => shared?.((each) => takeShared(store, each)), [shared, store])
+  useEffect(() => icon?.follow(store), [icon, store])
   const server =
     machine.kind === 'phone' ? servers.find((each) => each.id === machine.own) : undefined
   const sheets = useSheets(reaches, server !== undefined && !server.installed ? server.id : null)

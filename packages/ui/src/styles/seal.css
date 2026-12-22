@@ -11,7 +11,7 @@
   fill: var(--lx-ok);
   transform-box: view-box;
   transform-origin: 50% 50%;
-  animation: lx-seal-in 700ms cubic-bezier(0.34, 1.7, 0.64, 1) 150ms both;
+  animation: lx-seal-in var(--lx-duration-fill) var(--lx-ease-pop) var(--lx-t-fade) both;
 }
 
 @keyframes lx-seal-in {
@@ -28,7 +28,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 7;
-  animation: lx-flow-draw 350ms var(--lx-ease-soft) 470ms forwards;
+  animation: lx-flow-draw var(--lx-duration-section) var(--lx-ease-soft) 470ms forwards;
 }
 
 /* The burst: strokes draw outwards and fade; dots go out and fade. Once, then gone. */
@@ -40,7 +40,7 @@
   stroke-width: 3;
   transform-box: view-box;
   transform-origin: 50% 50%;
-  animation: lx-seal-spark 800ms var(--lx-ease-soft) both;
+  animation: lx-seal-spark var(--lx-duration-fill) var(--lx-ease-soft) both;
 }
 
 @keyframes lx-seal-spark {
@@ -68,7 +68,7 @@
   fill: var(--lx-ok);
   transform-box: view-box;
   transform-origin: 50% 50%;
-  animation: lx-seal-dot 900ms var(--lx-ease-soft) both;
+  animation: lx-seal-dot var(--lx-duration-fill) var(--lx-ease-soft) both;
 }
 
 @keyframes lx-seal-dot {

@@ -10,7 +10,13 @@ use crate::pages::state::Facts;
 fn each_kind_the_view_says_is_read() {
     assert_eq!(heard_of(r#"{"kind":"started"}"#), Some(Heard::Started));
     assert_eq!(heard_of(r#"{"kind":"committed"}"#), Some(Heard::Committed));
-    assert_eq!(heard_of(r#"{"kind":"download"}"#), Some(Heard::Download));
+    assert_eq!(
+        heard_of(r#"{"kind":"download","url":"https://a.test/a.zip","name":"a.zip"}"#),
+        Some(Heard::Download {
+            url: "https://a.test/a.zip".to_owned(),
+            name: "a.zip".to_owned(),
+        })
+    );
     assert_eq!(heard_of(r#"{"kind":"gone"}"#), Some(Heard::Gone));
     assert_eq!(
         heard_of(concat!(

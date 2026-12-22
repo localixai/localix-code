@@ -3,17 +3,18 @@
  * start opens (its chat in front, Settings over it), a window whose address names no place opens
  * on the chat it showed last, a tab carried in goes in front; a chat the person picks writes the
  * address in place and takes Settings off; Back and Forward bring the chat an entry names; a chat
- * named that the machine no longer has gives way to a new chat, the address corrected.
+ * named that the machine no longer has gives way to a new chat, the address corrected. A window
+ * with no machine holds Settings in the history too.
  */
 import { afterEach, expect, test } from 'bun:test'
 
 import type { Route, WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE } from '@localix-code/contracts'
 import type { RoutePort } from '@localix-code/ui'
-import { createPageStore, routeNow, stopRoute } from '@localix-code/ui'
+import { createPageStore, goTo, routeNow, stopRoute } from '@localix-code/ui'
 import { EMPTY_STATE } from '@localix-code/view'
 
-import { openWindowRoute } from '../src/host/window-route.ts'
+import { openBareRoute, openWindowRoute } from '../src/host/window-route.ts'
 
 Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => (run(), null) })
 afterEach(() => stopRoute())
@@ -172,4 +173,25 @@ test('a link or Back that names a deleted chat in the open window gives way the 
   browser.arrive(0)
   expect(shown()).toBeNull()
   expect(browser.address()).toBe('#/machines/m1/projects/p1')
+})
+
+test('with no machine Settings is a step Back leaves for the window, not for another app', () => {
+  const bare = tab()
+  const stop = openBareRoute(bare.port)
+  goTo({ ...NO_PLACE, settings: { section: null, machine: null, here: false } }, 'step')
+  expect(bare.address()).toBe('#/settings')
+  bare.arrive(-1)
+  expect(routeNow()).toEqual(NO_PLACE)
+
+  // A machine joined: its window's route started before this one was told to stop, and stays.
+  openWindowRoute({
+    store: window().store,
+    first: HERE,
+    named: true,
+    carried: null,
+    kept: null,
+    port: tab().port,
+  })
+  stop()
+  expect(routeNow()).toEqual(HERE)
 })

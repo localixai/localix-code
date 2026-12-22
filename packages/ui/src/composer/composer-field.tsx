@@ -11,6 +11,7 @@ import type { ClipboardEvent, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { slashToken } from '../lib/composer-text.ts'
+import { useNarrower } from '../lib/use-narrower.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { imageParts } from './read-input.ts'
 import { SlashMirror } from './slash-mirror.tsx'
@@ -25,8 +26,8 @@ const PLACEHOLDERS = {
   queue: 'Type to queue…',
 } as const
 
-/** The field's placeholder: a new chat's (`short` on a phone), one under way's, or while the agent
- *  works. */
+/** The field's placeholder: a new chat's (`short` on a phone and in a panel too narrow for the
+ *  whole of it), one under way's, or while the agent works. */
 export function placeholderOf(at: {
   readonly busy: boolean
   readonly underWay: boolean
@@ -45,6 +46,9 @@ export function sizerText(text: string): string {
   if (text === '') return ' '
   return text.endsWith('\n') ? `${text} ` : text
 }
+
+/** The field's width in root ems the whole invitation needs. */
+const WHOLE_REM = 20
 
 export interface ComposerFieldProps {
   readonly c: ReturnType<typeof useComposer>
@@ -104,6 +108,7 @@ function useSyncedField(
 
 export function ComposerField({ c, commands, activeId, underWay }: ComposerFieldProps) {
   const phone = usePhoneWindow()
+  const narrow = useNarrower(c.input, WHOLE_REM)
   const text = c.draft.text
   const painted = slashToken(text, commands) !== null
   const { composing, record } = useSyncedField(c.input, text, c.type)
@@ -129,7 +134,7 @@ export function ComposerField({ c, commands, activeId, underWay }: ComposerField
         rows={1}
         enterKeyHint={phone ? 'enter' : 'send'}
         defaultValue={initial}
-        placeholder={placeholderOf({ busy: c.busy, underWay, short: phone })}
+        placeholder={placeholderOf({ busy: c.busy, underWay, short: phone || narrow })}
         aria-label="Message"
         aria-autocomplete="list"
         aria-expanded={c.suggest.open !== null}

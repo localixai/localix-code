@@ -1,7 +1,8 @@
 //! What a page tells the window that shows it (TERM-136), on every system: one event, `page`, of
-//! four kinds the window's page reads (`tauri-pages.ts`, `Told`): the page's state as the ui reads
+//! five kinds the window's page reads (`tauri-pages.ts`, `Told`): the page's state as the ui reads
 //! it (`state.rs`) with the load it shows (`epoch.rs`), an address the page asked a window for (the
-//! ui opens it as a page tab), where a find stands, and what was picked to comment on with the
+//! ui opens it as a page tab), a file a page it shows led to (the person's browser can take it),
+//! where a find stands, and what was picked to comment on with the
 //! load it was picked on. A system whose pages carry the agent's hands tells their kinds beside
 //! these (the Mac's `teller.rs`). Pure.
 
@@ -30,6 +31,12 @@ pub(crate) enum Told {
     State { id: String, state: PageState },
     /// It asked for a window at `url`: the ui opens a page tab there.
     New { id: String, url: String },
+    /// The page it shows led to a file, which pages do not keep: the page stays as it is.
+    File {
+        id: String,
+        url: String,
+        name: String,
+    },
     /// Where the find `ask` stands.
     Found { id: String, ask: u64, found: Found },
     /// What the pick `ask` came to.

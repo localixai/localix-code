@@ -104,11 +104,6 @@
   background: var(--lx-veil-3);
 }
 
-.lx-board-rail:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: -2px;
-}
-
 .lx-board-rail-name {
   writing-mode: vertical-rl;
   font-weight: 600;
@@ -143,10 +138,6 @@
     background: var(--lx-veil-2);
     color: var(--lx-fg);
   }
-}
-
-.lx-board-limit:focus-visible {
-  outline: 2px solid var(--lx-focus);
 }
 
 /* Where a dragged card would land. */
@@ -234,8 +225,8 @@
 }
 
 .lx-board-card:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: -2px;
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
 }
 
 /* A closed card (accepted or given up) sits lower: no lift, its title softer. */

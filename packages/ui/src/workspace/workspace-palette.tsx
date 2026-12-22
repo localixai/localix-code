@@ -4,7 +4,8 @@
  * a document, a command shows a side's view or the project's terminal, another project is the
  * host's to open. The palette itself is `palette/palette.tsx`.
  */
-import { NEW_WORK_SESSION } from './keys.ts'
+import type { WorkspaceKeyId } from './keys.ts'
+import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useMemo } from 'react'
@@ -40,22 +41,55 @@ export interface WorkspacePaletteProps {
   readonly reopen: () => void
 }
 
+/** A command with the chord in effect for `key`, where the table has one for it. */
+const command = ({
+  key,
+  ...said
+}: Omit<PaletteCommand, 'keys'> & { readonly key?: WorkspaceKeyId }): PaletteCommand => {
+  const keys = key === undefined ? '' : keyWords(key)
+  return keys === '' ? said : { ...said, keys }
+}
+
 function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
   const { store, showSide, terminal, reopen } = props
   return useMemo(
     () => [
-      {
+      command({
         id: 'new-chat',
         title: NEW_WORK_SESSION,
         icon: 'plus',
+        key: 'new-work-session',
         run: () => store.host.navigate({ kind: 'home' }),
-      },
-      { id: 'terminal', title: 'Show Terminal', icon: 'terminal', run: terminal.show },
-      { id: 'new-terminal', title: 'New Terminal', icon: 'terminal', run: terminal.add },
-      { id: 'sessions', title: 'Show Sessions', icon: 'history', run: () => showSide('sessions') },
-      { id: 'files', title: 'Show Files', icon: 'file', run: () => showSide('files') },
-      { id: 'git', title: 'Show Git', icon: 'branch', run: () => showSide('git') },
-      { id: 'reopen-tab', title: 'Reopen Closed Tab', icon: 'history', run: reopen },
+      }),
+      command({
+        id: 'terminal',
+        title: 'Show Terminal',
+        icon: 'terminal',
+        key: 'show-terminal',
+        run: terminal.show,
+      }),
+      command({
+        id: 'new-terminal',
+        title: 'New Terminal',
+        icon: 'terminal',
+        key: 'new-terminal',
+        run: terminal.add,
+      }),
+      command({
+        id: 'sessions',
+        title: 'Show Sessions',
+        icon: 'history',
+        run: () => showSide('sessions'),
+      }),
+      command({ id: 'files', title: 'Show Files', icon: 'file', run: () => showSide('files') }),
+      command({ id: 'git', title: 'Show Git', icon: 'branch', run: () => showSide('git') }),
+      command({
+        id: 'reopen-tab',
+        title: 'Reopen Closed Tab',
+        icon: 'history',
+        key: 'reopen-tab',
+        run: reopen,
+      }),
     ],
     [store, showSide, terminal, reopen],
   )
@@ -63,8 +97,9 @@ function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
   const { find, store, folder, openFile, openProject } = props
-  const { sessions, projects } = usePageSelector(store, (snap) => ({
+  const { sessions, harnesses, projects } = usePageSelector(store, (snap) => ({
     sessions: snap.view.sessions,
+    harnesses: snap.view.connection.harnesses,
     projects: snap.view.projects,
   }))
   const commands = useCommands(props)
@@ -73,7 +108,15 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
       folder,
       sessions: sessions
         .filter((row) => inFolders(row.cwd, [folder]))
-        .map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt })),
+        .map((row) => ({
+          id: row.id,
+          title: row.title,
+          updatedAt: row.updatedAt,
+          agent: row.harness && {
+            name: row.harness.name,
+            svg: harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null,
+          },
+        })),
       projects,
       commands,
       openSession: (id) =>
@@ -81,7 +124,7 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
       openProject,
       openFile,
     }),
-    [folder, sessions, projects, commands, store, openProject, openFile],
+    [folder, sessions, harnesses, projects, commands, store, openProject, openFile],
   )
   return (
     <Palette

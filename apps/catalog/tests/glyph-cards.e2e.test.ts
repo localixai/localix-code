@@ -1,0 +1,36 @@
+/**
+ * A card a glyph shows opens as the pointer allows: pointed at with a mouse, tapped with a finger. Under a finger a hover opens nothing: the pointer a tap leaves behind comes to stand on
+ * the ring as the drawer slides away, and a sheet nobody asked for covered Settings.
+ */
+import { expect, test } from '@playwright/test'
+
+const CHAT = '/?story=long&appearance=dark'
+const RING = '.lx-usage-button'
+
+test.describe('under a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a hover opens nothing, a tap the sheet', async ({ page }) => {
+    await page.goto(CHAT)
+    const ring = page.locator(RING)
+    await ring.hover()
+    await page.waitForTimeout(300)
+    await expect(page.locator('.lx-drawer')).toHaveCount(0)
+    await ring.tap()
+    await expect(page.locator('.lx-usage-sheet')).toBeVisible()
+  })
+
+  test('a tap on a turn’s tokens opens their card and leaves it open', async ({ page }) => {
+    await page.goto(CHAT)
+    await page.locator('.lx-turn-metrics-button').last().tap()
+    await page.waitForTimeout(300)
+    await expect(page.locator('.lx-turn-metrics-card')).toBeVisible()
+  })
+})
+
+test('under a mouse a hover opens the card', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(CHAT)
+  await page.locator(RING).hover()
+  await expect(page.locator('.lx-popover')).toBeVisible()
+})

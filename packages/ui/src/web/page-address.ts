@@ -50,12 +50,31 @@ export interface NamedSize extends PageSize {
   readonly name: string
 }
 
+/** Whether what a page at `url` sends and gets can be read on the way: plain http, but for this
+ *  device's own servers, whose words never leave it. */
+export function openlySent(url: string): boolean {
+  return /^http:/i.test(url) && !onThisDevice(url)
+}
+
+/** Whether `url` is a server of the device the window is on. */
+export function onThisDevice(url: string): boolean {
+  try {
+    const { hostname } = new URL(url)
+    return /^(localhost|.+\.localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])$/i.test(hostname)
+  } catch {
+    return false
+  }
+}
+
+/** The size a phone lays a page out at for Desktop Size. */
+export const DESKTOP_SIZE: NamedSize = { name: 'Laptop', width: 1280, height: 800 }
+
 /** The sizes a page is laid out at besides its pane's: two phones, a tablet, two screens. */
 export const PAGE_SIZES: readonly NamedSize[] = [
   { name: 'Small Phone', width: 375, height: 667 },
   { name: 'Phone', width: 393, height: 852 },
   { name: 'Large Phone', width: 412, height: 915 },
   { name: 'Tablet', width: 768, height: 1024 },
-  { name: 'Laptop', width: 1280, height: 800 },
+  DESKTOP_SIZE,
   { name: 'Desktop', width: 1440, height: 900 },
 ]

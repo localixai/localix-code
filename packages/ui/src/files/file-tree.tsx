@@ -277,12 +277,7 @@ export function FileTree(props: FileTreeProps) {
         ref={box}
         role="tree"
         aria-label={props.label ?? 'Files'}
-        className={[
-          TREE_CLASS,
-          'py-1',
-          whole.over !== null && hovered === '' && 'lx-drop-into',
-          className,
-        ]
+        className={[TREE_CLASS, whole.over !== null && hovered === '' && 'lx-drop-into', className]
           .filter(Boolean)
           .join(' ')}
         {...whole.props}

@@ -7,8 +7,11 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Message
 import android.view.View
+import android.webkit.HttpAuthHandler
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -27,14 +30,18 @@ import kotlin.math.roundToInt
  * One web page inside the window (TERM-136): a `WebView` of its own in a slot laid over the
  * page's place (`show`), above the app's web view, and what it says told to the shell as it goes
  * (`say`, each word naming the page): a load started and committed, its facts (address, title,
- * loading, Back, Forward), why its main frame failed, a download refused, an address it asked a
- * new window for, and the pick's post.
+ * loading, Back, Forward), why its main frame failed, a file it came to, an address it asked a
+ * new window for, and the pick's post. What it asks the person (files, a name and password, a video
+ * over the whole screen) is `PageAsks`'.
  *
  * A page reaches nothing of the app: no interface of the app's is added to it, it has no file or
  * content access, no mixed content, its cookies and storage are a profile of their own where the
  * phone's web view has profiles, and it loads only the schemes the shell names (anything else,
  * such as `intent:` or `file:`, is refused). A new window is never made: its address goes to the
- * shell, which opens it as a page tab, and only when a person's tap asked for it. The app's
+ * shell, which opens it as a page tab, and only when a person's tap asked for it. One the page's
+ * script opens as a small window (a site's sign-in) is a view over the page in its own place, held
+ * to the same rules and tied to the page as the web ties them, so the sign-in comes back to it:
+ * while it stands it is the page (`top`), and it goes as it closes itself or by Back. The app's
  * scripts (find, pick) run in the page's own world, since Android has no world of their own, so
  * the page's own scripts share it and can post a pick of their own. The pick answers through a
  * listener (`localixPages`) heard from the main frame alone, once, while a pick of the app's is
@@ -53,6 +60,10 @@ class PageView(
   /** The page's place: it clips the view, which may be laid out larger and scaled down. */
   val slot = FrameLayout(activity)
   private val web = WebView(activity)
+  /** The small window the page's script opened, over the page; none most of the time. */
+  private var small: WebView? = null
+  /** What the person sees and acts on: the small window while there is one, else the page. */
+  private val top get() = small ?: web
   /** Whether the pick's post can come back: the phone's web view has the listener. */
   val messages: Boolean
   private var loading = false
@@ -63,11 +74,23 @@ class PageView(
   private var ended = false
   /** Whether a pick of the app's is under way: a post is heard only then, once. */
   private var picking = false
+  private val asks = PageAsks(activity)
 
   init {
+    messages = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
     ownProfile(web)
-    web.settings.apply {
+    dress(web)
+    slot.clipChildren = true
+    slot.visibility = View.GONE
+    slot.addView(web, FrameLayout.LayoutParams(0, 0))
+  }
+
+  /** The rules every view of the page is held to, the page's own and its small window's. */
+  private fun dress(view: WebView) {
+    view.settings.apply {
       javaScriptEnabled = true
+      // Named as the phone's own browser is: by the web view's mark some sites refuse a sign-in.
+      userAgentString = userAgentString.replace("; wv)", ")").replace(VERSION_MARK, "")
       domStorageEnabled = true
       allowFileAccess = false
       allowContentAccess = false
@@ -80,31 +103,76 @@ class PageView(
       builtInZoomControls = true
       displayZoomControls = false
     }
-    messages = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
     if (messages) {
       // Every origin gets the object, since a page goes anywhere; what it carries is held to the
       // page's own origin by the shell, and a frame's post is never heard.
-      WebViewCompat.addWebMessageListener(web, "localixPages", setOf("*")) {
-          _, message, origin, main, _ ->
+      WebViewCompat.addWebMessageListener(view, "localixPages", setOf("*")) {
+          from, message, origin, main, _ ->
         val body = message.data
         // Only one post of the main frame while a pick is under way, never one too long to read:
         // the rest is no flood the shell hears. The shell holds what comes to the pick's ask.
-        if (main && picking && body != null && body.length <= MOST_POSTED) {
+        if (from === top && main && picking && body != null && body.length <= MOST_POSTED) {
           picking = false
           say("posted", JSObject().put("body", body).put("origin", origin.toString()))
         }
       }
     }
-    web.webViewClient = Client()
-    web.webChromeClient = Chrome()
-    web.setDownloadListener { _, _, _, _, _ -> say("download") }
-    slot.clipChildren = true
-    slot.visibility = View.GONE
-    slot.addView(web, FrameLayout.LayoutParams(0, 0))
+    view.webViewClient = Client()
+    view.webChromeClient = Chrome()
+    view.setDownloadListener { url, _, disposition, mime, _ ->
+      val name = URLUtil.guessFileName(url, disposition, mime)
+      say("download", JSObject().put("url", url).put("name", name))
+    }
+  }
+
+  /** The page's script opens a small window: a view over the page, laid as the page is. */
+  private fun openSmall(result: Message) {
+    val view = WebView(activity)
+    ownProfile(view)
+    dress(view)
+    small = view
+    slot.addView(view, web.layoutParams)
+    like(view)
+    (result.obj as? WebView.WebViewTransport)?.webView = view
+    result.sendToTarget()
+  }
+
+  /** The small window goes, and the page under it is told as it is now. */
+  private fun closeSmall() {
+    val view = small ?: return
+    small = null
+    slot.removeView(view)
+    undress(view)
+    // Not under the view's own call, which may be what closed it.
+    slot.post { view.destroy() }
+    failed = null
+    loading = false
+    picking = false
+    say("started")
+    say("committed")
+    facts()
+  }
+
+  /** Lets go of what the view tells. */
+  private fun undress(view: WebView) {
+    view.stopLoading()
+    if (messages) WebViewCompat.removeWebMessageListener(view, "localixPages")
+    view.webViewClient = WebViewClient()
+    view.webChromeClient = null
+    view.setDownloadListener(null)
+  }
+
+  /** Draws the small window at the page's own scale. */
+  private fun like(view: WebView) {
+    view.pivotX = 0f
+    view.pivotY = 0f
+    view.scaleX = web.scaleX
+    view.scaleY = web.scaleY
   }
 
   /** Loads `url`, which the shell let through. */
   fun load(url: String) {
+    closeSmall()
     starting(url)
     web.loadUrl(url)
   }
@@ -112,10 +180,13 @@ class PageView(
   /** Back, Forward, Reload or Stop. */
   fun go(step: String) {
     when (step) {
-      "back" -> if (web.canGoBack()) { starting(null); web.goBack() }
-      "forward" -> if (web.canGoForward()) { starting(null); web.goForward() }
-      "reload" -> { starting(web.url); web.reload() }
-      "stop" -> { web.stopLoading(); loading = false; facts() }
+      "back" -> when {
+        top.canGoBack() -> { starting(null); top.goBack() }
+        else -> closeSmall()
+      }
+      "forward" -> if (top.canGoForward()) { starting(null); top.goForward() }
+      "reload" -> { starting(top.url); top.reload() }
+      "stop" -> { top.stopLoading(); loading = false; facts() }
     }
   }
 
@@ -124,7 +195,7 @@ class PageView(
   fun run(script: String, pick: Boolean, done: (String?) -> Unit) {
     if (ended) return done(null)
     if (pick) picking = true
-    web.evaluateJavascript(script, done)
+    top.evaluateJavascript(script, done)
   }
 
   /** Lays the page as the shell worked it out, or hides it with nothing. */
@@ -146,30 +217,32 @@ class PageView(
     web.pivotY = 0f
     web.scaleX = shown.scale.toFloat()
     web.scaleY = shown.scale.toFloat()
+    small?.let { it.layoutParams = web.layoutParams; like(it) }
     slot.visibility = View.VISIBLE
   }
 
   /** Pauses this page's WebView while the hosting activity is backgrounded. */
   fun pause() {
-    if (!ended) web.onPause()
+    if (ended) return
+    web.onPause()
+    small?.onPause()
   }
 
   /** Resumes this page's WebView when the hosting activity returns to the foreground. */
   fun resume() {
-    if (!ended) web.onResume()
+    if (ended) return
+    web.onResume()
+    small?.onResume()
   }
 
   /** The page ends: its view and what it holds go. */
   fun end() {
     if (ended) return
     ended = true
-    web.stopLoading()
-    if (messages) WebViewCompat.removeWebMessageListener(web, "localixPages")
-    web.webViewClient = WebViewClient()
-    web.webChromeClient = null
-    web.setDownloadListener(null)
+    asks.end()
     slot.removeAllViews()
-    web.destroy()
+    listOfNotNull(small, web).forEach { undress(it); it.destroy() }
+    small = null
   }
 
   private fun px(value: Double): Int = value.roundToInt().coerceAtLeast(0)
@@ -195,18 +268,18 @@ class PageView(
     say(
       "changed",
       JSObject()
-        .put("url", web.url ?: going ?: "")
-        .put("title", web.title ?: "")
+        .put("url", top.url ?: going ?: "")
+        .put("title", top.title ?: "")
         .put("loading", loading)
-        .put("back", web.canGoBack())
-        .put("forward", web.canGoForward()),
+        .put("back", small != null || web.canGoBack())
+        .put("forward", top.canGoForward()),
     )
   }
 
   private inner class Client : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
       if (!allowed(request.url)) return true
-      if (request.isForMainFrame) {
+      if (view === top && request.isForMainFrame) {
         failed = null
         going = request.url.toString()
       }
@@ -216,6 +289,8 @@ class PageView(
     /** The main frame's navigation committed: a document of its own. An error page commits too,
      * at the address that failed, with no new load started. */
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+      if (!allowed(Uri.parse(url))) return view.stopLoading()
+      if (view !== top) return
       loading = true
       // The pick went with the document it ran in.
       picking = false
@@ -228,20 +303,23 @@ class PageView(
     }
 
     override fun onPageFinished(view: WebView, url: String) {
+      if (view !== top) return
       loading = false
       facts()
     }
 
     /** A step in the history, a same-document one too (a hash, `history.pushState`): the
      * address, Back and Forward as they are now. */
-    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = facts()
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+      if (view === top) facts()
+    }
 
     override fun onReceivedError(
       view: WebView,
       request: WebResourceRequest,
       error: WebResourceError,
     ) {
-      if (!request.isForMainFrame) return
+      if (view !== top || !request.isForMainFrame) return
       failed = request.url.toString()
       loading = false
       val said = error.description.toString()
@@ -249,10 +327,17 @@ class PageView(
       facts()
     }
 
+    override fun onReceivedHttpAuthRequest(
+      view: WebView,
+      handler: HttpAuthHandler,
+      host: String,
+      realm: String,
+    ) = if (slot.visibility == View.VISIBLE) asks.signIn(host, handler) else handler.cancel()
+
     /** A certificate the system does not trust is refused, never passed over. */
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
       handler.cancel()
-      if (error.url != going && error.url != view.url) return
+      if (view !== top || (error.url != going && error.url != view.url)) return
       failed = error.url
       loading = false
       val words = JSObject().put("code", ERROR_FAILED_SSL_HANDSHAKE)
@@ -263,6 +348,11 @@ class PageView(
     /** The page's renderer ended: the shell is told the page is gone, and it is taken away as a
      * closed page is; the app goes on. */
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+      // The small window's alone: the page under it goes on.
+      if (view === small) {
+        closeSmall()
+        return true
+      }
       say("gone")
       gone()
       return true
@@ -270,19 +360,38 @@ class PageView(
   }
 
   private inner class Chrome : WebChromeClient() {
-    override fun onReceivedTitle(view: WebView, title: String?) = facts()
+    /** The small window closed itself, its work done. */
+    override fun onCloseWindow(window: WebView) {
+      if (window === small) closeSmall()
+    }
+
+    override fun onShowFileChooser(
+      view: WebView,
+      done: ValueCallback<Array<Uri>>,
+      wanted: FileChooserParams,
+    ): Boolean = asks.files(wanted, done)
+
+    override fun onShowCustomView(view: View, done: CustomViewCallback) = asks.full(view, done)
+
+    override fun onHideCustomView() = asks.windowed()
+
+    override fun onReceivedTitle(view: WebView, title: String?) {
+      if (view === top) facts()
+    }
 
     /** The main frame's load is whole at 100: the backstop for an `onPageFinished` that does not
      * come (a load the view ends on its own). */
     override fun onProgressChanged(view: WebView, progress: Int) {
-      if (progress < 100 || !loading) return
+      if (view !== top || progress < 100 || !loading) return
       loading = false
       facts()
     }
 
     /**
-     * A link or a script asks for a new window: none is made. A view of no window's takes the
-     * first address the new window would load, which the shell opens as a page tab, and ends.
+     * A link or a script asks for a new window. A small one of the page's script (`dialog`, a
+     * site's sign-in) is a view over the page, one at a time. For any other none is made: a view of
+     * no window's takes the first address the new window would load, which the shell opens as a
+     * page tab, and ends.
      */
     override fun onCreateWindow(
       view: WebView,
@@ -291,6 +400,10 @@ class PageView(
       result: Message,
     ): Boolean {
       if (!gesture) return false
+      if (dialog && small == null) {
+        openSmall(result)
+        return true
+      }
       val catcher = WebView(activity)
       ownProfile(catcher)
       val done = AtomicBoolean(false)
@@ -329,6 +442,9 @@ class PageView(
   private companion object {
     /** The longest pick's post heard, as the shell's own bound (`watch.rs`, `MOST_POSTED`). */
     const val MOST_POSTED = 64 * 1024
+
+    /** What the web view adds to its name and the phone's browser does not. */
+    val VERSION_MARK = Regex("Version/[\\d.]+ ")
 
     /** The profile every page shares, apart from the app's own. */
     const val PROFILE = "localix-pages"

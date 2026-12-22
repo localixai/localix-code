@@ -22,11 +22,22 @@ const DECELERATION = 0.0025
 /** The speed, in pixels per millisecond, past which a release is a flick whatever the place. */
 export const FLICK = 0.5
 
-/** Keeps the samples of the last `RECENT_MS`, `next` added. */
+/**
+ * Keeps the samples of the last `RECENT_MS`, `next` added. With none that recent the last one known
+ * stays: a page too busy to be told the moves between hears only that the finger went from there
+ * to here, and the way between is its speed.
+ */
 export function track(samples: readonly Sample[], next: Sample): Sample[] {
-  const kept = samples.filter((each) => next.at - each.at <= RECENT_MS)
-  return [...kept, next]
+  const recent = samples.filter((each) => next.at - each.at <= RECENT_MS)
+  return [...(recent.length > 0 ? recent : samples.slice(-1)), next]
 }
+
+/**
+ * The samples once the finger lifts at `lift`, which may carry the last stretch, or all of it. A
+ * lift where the last move was adds nothing: the finger is let go as its moves left it.
+ */
+export const lifted = (samples: readonly Sample[], lift: Sample): Sample[] =>
+  lift.x === samples.at(-1)?.x ? [...samples] : track(samples, lift)
 
 /** The finger's speed at its last sample, in pixels per millisecond (signed along the axis). */
 export function velocity(samples: readonly Sample[]): number {

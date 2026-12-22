@@ -4,7 +4,7 @@
  * choice that needs room (the model picker, a server of the phone). A click on the veil or Escape
  * closes it (Escape is its content's to handle, so a field inside can take it first); a host with
  * a layer stack (the phone's Back) is told it opened (`Slots.useLayer`). Its content keeps the
- * focus it takes; closing gives it back to the opener.
+ * focus it takes, Tab stays inside, and closing gives the focus back to the opener.
  *
  * Where the main pointer is a finger it is the same sheet moved by the hand (`touch-sheet.tsx`):
  * dragged down to shut, with its stops when it has them (`stops`), its list scrolling first; a
@@ -13,13 +13,13 @@
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useCoarse } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { useSlots } from '../slots.tsx'
-import { noLayer, useEscape } from './dialog-hooks.ts'
+import { noLayer, useEscape, useFirstFocus } from './dialog-hooks.ts'
 import type { SheetHead } from './sheet-head.tsx'
 import { SheetHeadRow } from './sheet-head.tsx'
 import { TouchSheet } from './touch-sheet.tsx'
@@ -57,15 +57,7 @@ function DesktopDrawer(props: {
   const still = useReducedMotion() ?? false
   const sheet = useRef<HTMLElement>(null)
   useEscape(close)
-  useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    if (!sheet.current?.contains(document.activeElement)) {
-      sheet.current?.focus({ preventScroll: true })
-    }
-    return () => {
-      before?.focus({ preventScroll: true })
-    }
-  }, [])
+  useFirstFocus(sheet, sheet)
   return (
     <motion.div
       className="lx-app lx-drawer-layer"

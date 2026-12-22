@@ -1,5 +1,6 @@
 //! What Localix Code's app does on macOS with the system's own objects, where the bindings ask
 //! `unsafe`: a press on one of its notices, told back by the notice's key (`follow_clicks`), the
+//! menu of its icon in the Dock (`dock`), the
 //! app's registered defaults (`defaults`), and the in-app browser's pages, each a WebKit view of
 //! its own over the window's page (`pages`).
 //! Elsewhere nothing.
@@ -17,12 +18,19 @@ pub use clicks::follow_clicks;
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,
-    reason = "observing NSWorkspace wake notifications requires unsafe AppKit/Foundation calls"
+    reason = "observing the system's notifications requires unsafe AppKit/Foundation calls"
 )]
 mod wake;
 
 #[cfg(target_os = "macos")]
-pub use wake::follow_wake;
+pub use wake::{follow_display, follow_full_screen_left, follow_wake};
+
+#[cfg(target_os = "macos")]
+#[allow(
+    unsafe_code,
+    reason = "the Dock asks the app's delegate for its menu, a method added to its class by `unsafe`"
+)]
+pub mod dock;
 
 #[cfg(target_os = "macos")]
 #[allow(

@@ -90,8 +90,8 @@ ground (`page.css`). The page is clear over it.
 ## What the pages are told
 
 The shell tells the page the window's state through attributes on `<html>` (the macOS strategy's
-`told.rs`): before the page draws, as it loads, and again on every change of focus or size, so a
-page loaded again has them back. A page never infers these from its own events.
+`told.rs`): before the page draws, as it loads, and again on every change of focus, size or the system's
+accessibility settings, whichever app is in front, so a page loaded again has them back. A page never infers these from its own events.
 
 | Attribute       | Meaning                                                                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -245,8 +245,9 @@ define colours of its own beyond its `--lx-ground`.
 - **Every size names its line** in whole points, from the table (a control that holds one line
   may take its box's height). Never a ratio: `1.35` of 13 pt is 17.55 pt, and a column of such
   lines drifts off the pixel grid. `scripts/check-styles.ts` holds every size and line in px to
-  the token sheets. Headings and short blocks of words balance their lines (`text-wrap`), and a
-  face is never faked bold or italic (`font-synthesis:none`).
+  the token sheets, a sheet's own custom property included (`own-scale`). Headings and short
+  blocks of words balance their lines (`text-wrap`), and a face is never faked bold or italic
+  (`font-synthesis:none`).
 - Nothing under 10 pt. Avoid Light, Thin and Ultralight. Hierarchy is weight, size and ink,
   together.
 - A long address or path truncates in the middle, and its whole text is in a tooltip.
@@ -319,6 +320,12 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   it shows changes and fits its first height again (Back to a short page): the person raises a
   sheet, never the sheet itself. Raised whole, a sheet stops under the system's status bar and is
   opaque, its own colour with nothing under it showing (owner, 2026-12-20).
+  The model picker is a choice of many parts (agents, a search, options with pages of their own),
+  so it opens at a document's height and keeps it: nothing in it jumps under the finger. Every
+  word in it starts on one edge (`--lx-picker-edge`, `model-picker.e2e.test.ts`).
+- **The window's frame never scrolls.** Its boxes cut what is past them with `overflow: clip`, never
+  `hidden`, which code bringing a row into view still scrolls; a list holds what is placed inside
+  it (`position: relative`), words for a screen reader too (`window-still.e2e.test.ts`).
 - **A sheet goes deeper in place.** A row that leads to a choice of its own (Open Folder, a
   server's Keys, a place to add a computer) opens the sheet's next page (`SheetStack`) rather than
   a second sheet or another screen: it comes in from the trailing side under the sheet's head with
@@ -532,7 +539,11 @@ weight goes no further than 500 on a control and 600 on a title.
   words stream. A path found reads as the file it names, not as a link's words: a quiet chip
   (`--lx-veil-1`, a hairline, `--lx-radius-1`) with the file's picture (13 pt), its name and its line in
   `--lx-fg-soft`, lighter under the pointer (`--lx-veil-3`), monospaced when it was written as code; the
-  path from the session's folder is its tooltip. A Markdown link's own words keep a link's look.
+  path from the session's folder is its tooltip. A Markdown link's own words keep a link's look
+  and run with the sentence: they break between lines as text does, and the mark after a link or
+  a chip never starts the next line (`answer-wrap`). A picture an answer shows is drawn, or its
+  own words are the link to it: to the web when it does not load, to the file when it is on the
+  computer's disk; the browser's mark for a broken picture never shows (`session/items/picture.tsx`).
   A diff names its file by such a chip, its folder after it in `--lx-fg-faint`; a tool's locations
   are chips with no ground until pointed at. A tool's row that worked on a file names it as a
   short chip after its name: the file's picture, its folder's name and its own (`src/cart.ts`),
@@ -624,10 +635,14 @@ weight goes no further than 500 on a control and 600 on a title.
   glass.
 - **Radii** are tokens (`--lx-radius-1` 4, `--lx-radius-2` 6, `--lx-radius-3` 8, `--lx-radius-4` 12, `--lx-radius-round`). Nested shapes are
   concentric: the inner radius is the outer radius minus the padding between them, never more.
-  A capsule's radius is half its height.
+  A capsule's radius is half its height. A row of a list 32 tall or less has 6, a taller one 8.
+- **The side's heads** stand on one grid (`side-heads.e2e`): what Sessions, Files and Git each
+  start with is 16 from the window's edge, the icon button at the end is under the fold button,
+  and their words are on one middle line. The tabs of the side and of the panes share a line too,
+  and the rail's fold button is on it. A tab pointed at is lighter than the chosen one.
 - **Hairlines** are 0.5 pt at 2×: `--sh-hair` round a floating surface, `--hair-in` inside a
-  control or a row. Both turn a full point under Increase Contrast and lighten in an inactive
-  window.
+  control or a row. Both turn a full point under Increase Contrast, where what floats (a menu, a
+  card) has a firm edge as any framed control, and lighten in an inactive window.
 - **Spacing** keeps a 4 pt grid: 8 between related things, 12 to 20 between groups.
 - **A row that holds more than fits scrolls sideways** (`.across`): it has no bar of its own,
   an edge with more past it fades over 24 pt, a wheel turned up and down moves it, and the
@@ -704,9 +719,14 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
   colour moves. Rows in a list don't otherwise move on hover. Every `:hover` rule stands inside
   `@media (hover: hover)` (or `pointer: fine`): a touch screen keeps the last tapped control
   "hovered", and its pointing look would stick there (`check-styles`, `touch-hover`). What also
-  holds without a pointer (an open menu's `[aria-expanded]`, a focus) stays outside it.
-- **Press.** Every custom button has a pressed state, shown at once: `--lx-veil-1` inside a framed
-  one, `--lx-veil-3` for an icon alone.
+  holds without a pointer (an open menu's `[aria-expanded]`, a focus) stays outside it. What code
+  opens on a hover is a mouse's alone: a finger's tap leaves a pointer behind, and what comes to
+  stand under it would open unasked (`glyph-cards`).
+- **Press.** Every custom button has a pressed state, shown at once (`styles-press.test.ts`):
+  `--lx-veil-1` inside a framed one; `--lx-veil-3` for an icon, a row or a word on the ground;
+  `--lx-veil-4` where it has a fill of its own; and `--lx-press-opacity` for words read inside a
+  line and for a picture, which have no ground to darken. A phone's settings rows dim too, with no veil. The one list
+  is `base.css`.
 - **Selection:**
   - The shown tab's row is a neutral fill with a hairline, as a browser's tab list is.
   - The keyboard's pick in a list (the side's arrows, the tree's) is the row in the keyboard's
@@ -727,8 +747,10 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
   it for every page (the kit's `tokens.css`: `--lx-focus`), and a page says only where a ring
   sits differently.
   - **The keyboard's ring** shows for the keyboard only (`:focus-visible`): one firm line of
-    the text's colour at half strength (2 points, a point off the control; inside a row or a
-    bar's button), round buttons, links and rows. A pointer's click never draws it.
+    the text's colour at half strength (`--lx-ring`: 2 points, 2 off the control; inside a row,
+    a bar's button or one packed beside others), round buttons, links and rows. It follows the control's corners, the smallest radius where
+    it has none; a settings row's stands on the ground that reaches past its words. A pointer's
+    click never draws it.
   - **A field typed in and a pop-up chosen from take no ring**: their own hairline is a step
     firmer (a full point, the text's colour at about a third) while they have the focus,
     however they came by it. Recording a shortcut looks the same, since it is typed in.
@@ -740,7 +762,14 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
   - Tab and Shift-Tab move through the controls;
   - the arrow keys move inside a list or a menu;
   - Return and Space act;
-  - Esc closes a menu and gives focus back to what opened it.
+  - Esc closes a menu and gives focus back to what opened it;
+  - Tab in a menu closes it and goes on from its button; past a card's last control it closes
+    the card; in a dialog, a drawer or a picture it goes round inside;
+  - a menu closes as its window gives way to another;
+  - the focus is never lost to the page: what opens a place has it back as the place shuts, and
+    a control is never hidden while it has it (`apps/catalog/tests/focus.e2e.test.ts` walks every
+    story);
+  - a menu opened by a mouse shows no ring until a key moves in it.
 - Standard text editing works in every field: ⌘A, ⌘C, ⌘V, ⌘X, ⌘Z, and Option and Command with
   the arrows.
 - The arrow cursor is used over controls and rows, the I-beam over editable text, and the
@@ -785,7 +814,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   collapses to a borderless icon button below `52rem`, and takes
   what is typed in that field; its list drops under it drawn as a
   menu is: the window's own glass under it (`glass`, as the open list's), 28 pt rows with the
-  picture of each type (the side's own: a session's glyph or file picture, a command's
+  picture of each type (the side's own: a session's agent or file picture, a command's
   glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
   pick in the selection's grey. It is the one list that moves, as the owner asked (2026-11-30): the pick
   glides from row to row, the scopes' fill slides and their counts roll, rows rise into place, the
@@ -819,14 +848,42 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   it, and Dismiss alone, since nothing there would make room. It goes when a terminal opens in
   that project again.
 - **What waits for the person** has one list, the Event Center, plus completed-reply tracking
-  (`notification-policy.ts`) governed by Settings → Work → Notifications (`desktop.notifications`:
-  All, Questions only, or Off). System notices run through each platform's own strategy (macOS
+  (`notification-policy.ts`) governed by Settings → General → Alerts (`desktop.notifications`:
+  All, Questions Only, or Off). System notices run through each platform's own strategy (macOS
   `UNUserNotificationCenter` with `threadIdentifier` grouping and Dock badge, Android
   `NotificationManagerCompat` with per-category channels and tap routing, browser badge/title plus
   opt-in Web Notifications while hidden). Anti-spam rules suppress notices for the active focused
   chat, ignore baseline/reconnect snapshots, require a minimum turn duration for routine replies,
   apply per-session cooldown, and retract notices automatically as soon as the person views the
   session or answers. None of them animates or takes the focus.
+- **A notice is answered where it is read** (`notice-answers.ts`; macOS and Android draw the
+  buttons, a browser's notices only lead back). A permission has Allow (once) and Deny (once), a
+  finished chat Reply with a field. A question (`notice-question.ts`) is said with all its choices,
+  numbered, as the system cuts a button's words: up to three are a button each, Reply beside them while a button is left; more than three are
+  listed with Reply alone, and several questions, or several answers to one, are answered in the
+  chat. A chat that asks while the person is away is opened then, so its notice says what it asks.
+  Allow is offered only where the notice shows the whole of what
+  is allowed (240 characters, 5 lines, 3 files); else Deny alone, and the rest is read in the
+  chat. All but Deny ask for the device to be unlocked. An answer names its
+  question by what it says, never by its number, which another question has after a new link. One
+  that reached nobody in 30 s is said again, a message written kept in its chat's field.
+- **An agent at work is shown while the person is away** on a phone (`work-notice.ts`): the chat's
+  title, the step of its plan and the steps done, or how many sessions work; one quiet
+  notification, the system's live one where there is such, gone as the app is opened or the work
+  ends. The service under it (`KeepAliveService.kt`) is what keeps the phone linked meanwhile.
+- **What another app shares** (Android's Share, `shared-in.ts`) goes into the field of a new
+  session, after what is typed there: a page's title over its address, files as the paper clip
+  attaches them. Nothing is sent by it. Files wait 30 s for the computer; what did not go is one
+  toast with its name and why. Parts put into a chat whose field is not on the screen wait in its
+  draft (`page/drafts.ts`), and a field on its way out takes none.
+- **The app's icon has a menu** (`recent-chats.ts`; the Mac's Dock, a long press on Android): New
+  Session, then the project's last three chats by title, the last written first. A chat's row
+  brings the window in front on it; one that is gone gives way to a new session. The list is the
+  window's in front, and is emptied as the person signs out.
+- **One shortcut works in any app** (`anywhere.ts`, the Mac): New Session from Any App, ⌃⌥⌘N, in
+  the one shortcut table and changed or taken off in Settings › Keyboard as any other. It is
+  listed only where the host takes it from the system, and is in no menu: in the window New
+  Session is its item. Chords another app holds are said when the person chooses them.
 - **A program at work**, by its own report (OSC 7501), is a still ring of 8 pt on its tab's
   icon, in the dot's corner: the share it says it has done in `--lx-fg-soft`, the rest in `--lx-fg-faint`,
   as two arcs that meet and never overlap; with no share told, the whole ring in `--lx-fg-soft`. It
@@ -952,7 +1009,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   its key as Settings sets it, quiet until pointed at. A phone's window shows no key on any start
   row (`StartList`): it has no keyboard to press it on. A computer that cannot answer leads the
   window's middle with why and its one thing to do, never Open Folder… above it.
-- **The second is a new chat with nothing in it.** Its conversation offers what to start with:
+- **The second is a chat with nothing in it**, new or started and never written to. Its conversation offers what to start with:
   the lab's mark (the product's file, as it is, 64 pt), and 20 pt under it a column of 248 pt
   of 28 pt rows, each a 16 pt glyph in `--lx-fg-soft`, its words and, at the trailing side in
   `--lx-fg-faint`, the key that does the same (`@`, `/`); quiet until pointed at, as the window's.
@@ -1066,6 +1123,11 @@ wait.
   other height that eases is a touch sheet's between its first height and the whole screen
   (`controls/sheet-stops.ts`): the list inside it is laid out at the height it comes to, so a
   transform would only stretch it.
+- **A duration and an ease are tokens** (`tokens.css`), never numbers in a sheet: a change of
+  colour `--lx-duration-fast`, a small part `micro`, a row `item`, a section `section`, a page
+  `page`, a bar `fill`. What goes on until its work ends has three paces and no fourth: a turn
+  (`--lx-loop-turn`), a breath (`--lx-loop-breathe`) and the band over words being made
+  (`--lx-loop-band`). Only a check just earned overshoots (`--lx-ease-pop`).
 - **A phone's drawer lies under the chat.** Opened by a finger, a press or Back, the chat (its top
   line with it) slides right off the screen, under a finger one to one, while the drawer comes in
   beneath it from a third of its width to the left, dimmed, at a third of that pace, and clears;
@@ -1089,7 +1151,7 @@ wait.
 - **One motion for each kind of change, owned once, in every place** (from the lab's motion
   study, TERM-123):
   - a push button gives under a press (`scale(0.97)`), an icon button a little more (`0.92`);
-  - words that change roll into their line (`RollingWords`: up a line, 0.35 s, the soft ease):
+  - words that change roll into their line (`RollingWords`: up a line, 0.3 s, the soft ease):
     every `Button`'s words, a step's state, a flow's status line; the first words stand still;
   - a number that changes rolls its digits (`RollingNumber`), each on the words' baseline beside
     it: a context share, a plan window's percent, a step count;

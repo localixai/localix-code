@@ -1,6 +1,6 @@
 /**
  * A panel floating from its trigger: above or below it, aligned to its start or end, closed by
- * Escape, by a press outside, or by the caller. It arrives in 160ms from a few pixels off its
+ * Escape, by a press outside, by the focus going elsewhere on the page, or by the caller. It arrives in 160ms from a few pixels off its
  * anchor and leaves faster, on the lab's eases; reduced motion fades only. It stays inside the
  * page's width, so a narrow side bar never cuts it. A `fixed` panel is drawn in the page's one
  * floating layer (`body > .lx-float-layer`), out of every row and frame that could clip or shift it.
@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { MOTION } from '../motion/transitions.ts'
+import { onFloating } from './dialog-hooks.ts'
 
 const SIDES = ['top', 'bottom'] as const
 export type Side = (typeof SIDES)[number]
@@ -64,7 +65,7 @@ export interface PanelPlace {
 
 const OFFSET: { readonly [S in Side]: number } = { top: 4, bottom: -4 }
 
-/** Escape and a press outside close the panel while it is open. */
+/** Escape, a press outside and the focus gone elsewhere close the panel while it is open. */
 function useDismiss(at: {
   readonly open: boolean
   readonly close: () => void
@@ -82,6 +83,13 @@ function useDismiss(at: {
       if (anchor.current?.contains(target) || panel.current?.contains(target)) return
       close()
     }
+    // Tab past its last control: the keys are the page's again. A menu or a dialog opened over the
+    // panel has the focus as part of it.
+    const onFocus = (event: FocusEvent) => {
+      const target = event.target
+      if (!(target instanceof Element) || onFloating(target)) return
+      if (!anchor.current?.contains(target)) close()
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       // A panel that takes Escape itself hears it only from inside: with the focus elsewhere (a
@@ -92,7 +100,9 @@ function useDismiss(at: {
     }
     document.addEventListener('pointerdown', onPointer, true)
     document.addEventListener('keydown', onKey, true)
+    document.addEventListener('focusin', onFocus)
     return () => {
+      document.removeEventListener('focusin', onFocus)
       document.removeEventListener('pointerdown', onPointer, true)
       document.removeEventListener('keydown', onKey, true)
     }

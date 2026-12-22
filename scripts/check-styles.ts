@@ -6,6 +6,10 @@
  *   raw-px          a size or a space in px outside the token sheets: space, size, position, type
  *                   and radii come from `--lx-*`. A space is a token even at 1px; a 1px line (a
  *                   rule's width or height, a border, an outline) and zero are not counted
+ *   own-scale       a custom property of the ui's own sheet that holds a size in px
+ *                   (`--git-8: 8px`): a second scale beside the tokens, which no theme, text size
+ *                   or phone reaches. A part's name for a token (`--row: var(--lx-row-sm)`) and a
+ *                   1px line are not counted
  *   width-media     a media query on the viewport's width or height: a component adapts to the
  *                   room it is given (`@container`); media queries are for input and preferences
  *   z-index         a literal `z-index`: layers come from the `--lx-z-*` scale
@@ -89,6 +93,15 @@ function rawPx(css: string): number {
   return count
 }
 
+/** A custom property and its value, as a sheet declares it. */
+const OWN_PROPERTY = /(?:^|[;{\s])--[\w-]+\s*:([^;}]*)/g
+
+/** The custom properties of a sheet that hold a size in px: zero and a 1px line aside. */
+const ownScale = (css: string): number =>
+  [...css.matchAll(OWN_PROPERTY)].filter(([, value]) =>
+    [...(value ?? '').matchAll(PX)].some(([, number]) => Number(number) > 1),
+  ).length
+
 /** The sheets of the ui itself: the one owner of every `.lx-` and `.fd-` class's look. */
 const UI_SHEETS = /^packages\/(?:ui|ui-kit)\//
 /** The editor's development page imitates a side bar narrower than its window: not a product. */
@@ -120,6 +133,7 @@ for (const file of repoFiles()) {
   if (file.endsWith('.css') && !TOKEN_SHEETS.has(file)) {
     const css = withoutComments(await Bun.file(file).text())
     add('raw-px', file, rawPx(css))
+    if (UI_SHEETS.test(file)) add('own-scale', file, ownScale(css))
     add('width-media', file, css.match(WIDTH_MEDIA)?.length ?? 0)
     add('z-index', file, css.match(Z_LITERAL)?.length ?? 0)
     add('touch-hover', file, touchHover(css))

@@ -51,12 +51,12 @@ impl Page {
     /// The page's zoom: points of its view per CSS pixel.
     pub fn zoom(&self) -> f64 {
         // SAFETY: a property read of the page's own view, on the main thread.
-        unsafe { self.web.pageZoom() }
+        unsafe { self.top().pageZoom() }
     }
 
     /// The size of the page's view, in points.
     pub fn size(&self) -> (f64, f64) {
-        let frame = self.web.frame();
+        let frame = self.top().frame();
         (frame.size.width, frame.size.height)
     }
 
@@ -75,7 +75,7 @@ impl Page {
         width: f64,
         done: impl Fn(Result<Snapshot, String>) + 'static,
     ) {
-        let main = self.web.mtm();
+        let main = self.top().mtm();
         let shown = !self.slot.isHidden();
         // SAFETY: WebKit's own configuration, made and set on the main thread before it is used.
         let configuration = unsafe {
@@ -103,7 +103,7 @@ impl Page {
         // SAFETY: a snapshot of the page's own view, on the main thread, with a configuration
         // made here and a completion that lives as long as WebKit keeps it.
         unsafe {
-            self.web
+            self.top()
                 .takeSnapshotWithConfiguration_completionHandler(Some(&configuration), &drawn);
         }
     }

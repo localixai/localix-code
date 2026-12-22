@@ -40,7 +40,8 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.9.0")
+    // The live notification of Android 16 (`KeepAliveService.kt`) is in 1.17 and later.
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.appcompat:appcompat:1.6.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     // Web pages inside the window (`PageView.kt`): the pick's listener scoped to a page, and a

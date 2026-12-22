@@ -23,6 +23,7 @@ fn a_state_is_told_with_its_epoch() {
         back: false,
         forward: false,
         failed: None,
+        file: None,
         epoch: Some("e-1".to_owned()),
     };
     assert_eq!(

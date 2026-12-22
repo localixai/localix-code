@@ -17,6 +17,7 @@ interface Offered {
   readonly keeper?: Keeper
   readonly app?: AppSettings
   readonly agentWindow?: true
+  readonly browserAlerts?: true
   readonly machines?: MachinesSlot
   readonly noDaemon?: ReactNode
   readonly openProject?: ((path: string) => void) | undefined
@@ -31,6 +32,7 @@ export const offerSlots = (props: Offered, useLayer: Slots['useLayer']): Slots =
   ...(props.keeper ? { keeper: props.keeper } : {}),
   ...(props.app ? { app: props.app } : {}),
   ...(props.agentWindow ? { agentWindow: true } : {}),
+  ...(props.browserAlerts ? { browserAlerts: true } : {}),
   ...(props.machines ? { machines: props.machines } : {}),
   ...(props.noDaemon ? { noDaemon: props.noDaemon } : {}),
   ...(props.openProject ? { openProject: props.openProject } : {}),

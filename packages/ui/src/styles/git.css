@@ -2,37 +2,22 @@
    then the changes as one tree whose rows are the Files tree's: 24 pt, a 16 pt chevron place, a
    16 pt picture, the name, 12 pt further in for each level. */
 .lx-git {
-  --git-2: 2px;
-  --git-4: 4px;
-  --git-6: 6px;
-  --git-8: 8px;
-  --git-11: 11px;
-  --git-12: 12px;
-  --git-13: 13px;
-  --git-14: 14px;
-  --git-leading: 3px;
-  --git-16: 16px;
-  --git-20: 20px;
-  --git-24: 24px;
-  --git-28: 28px;
-  --git-128: 128px;
-  --git-168: 168px;
   /* Its words by the phone's text roles (docs/ui.md), its own sizes elsewhere. */
-  --git-text: var(--lx-type-row, var(--git-13));
-  --git-text-second: var(--lx-type-second, var(--git-12));
-  --git-text-meta: var(--lx-type-meta, var(--git-11));
+  --git-text: var(--lx-type-row, var(--lx-text-md));
+  --git-text-second: var(--lx-type-second, var(--lx-text-sm));
+  --git-text-meta: var(--lx-type-meta, var(--lx-text-xs));
   font-size: var(--git-text);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--git-8);
+  gap: var(--lx-space-3);
 }
 .lx-git .glyph {
   flex: none;
-  width: var(--git-16);
-  height: var(--git-16);
+  width: var(--lx-glyph-row);
+  height: var(--lx-glyph-row);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.4;
@@ -48,7 +33,7 @@ html[data-inactive] .lx-git .gr .fi {
 }
 /* The band under the side's tabs is the view's first row; the rows under it keep their own gap. */
 .lx-git > .side-band {
-  margin-bottom: calc(-1 * var(--git-4));
+  margin-bottom: calc(-1 * var(--lx-space-1));
 }
 /* The repository picked (when the project holds several) and the branch: the sideways row
    (`.across`), as tall as the band so nothing is clipped, each name whole at its own width; where
@@ -60,39 +45,39 @@ html[data-inactive] .lx-git .gr .fi {
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--git-4);
+  gap: var(--lx-space-1);
 }
 :where(.lx-git) .git-names .btn {
   flex: none;
-  height: var(--git-28);
-  gap: var(--git-4);
-  padding: 0 var(--git-8) 0 var(--git-4);
+  height: var(--lx-row-md);
+  gap: var(--lx-space-1);
+  padding: 0 var(--lx-space-3);
   color: var(--lx-fg);
   white-space: nowrap;
 }
 :where(.lx-git) .git-names .btn:focus-visible {
-  outline-offset: calc(-1 * var(--git-2));
+  outline-offset: var(--lx-ring-in);
 }
 :where(.lx-git) .git-branch-doing {
   flex: none;
   color: var(--lx-fg-soft);
-  font-size: var(--lx-type-second, var(--git-11));
-  line-height: calc(1em + var(--git-leading));
+  font-size: var(--lx-type-second, var(--lx-text-xs));
+  line-height: var(--lx-leading-tight);
   font-weight: 400;
 }
 :where(.lx-git) .git-sync.btn {
   flex: none;
-  height: var(--git-28);
-  gap: var(--git-4);
-  padding: 0 var(--git-6);
+  height: var(--lx-row-md);
+  gap: var(--lx-space-1);
+  padding: 0 var(--lx-space-2);
   font-size: var(--git-text-second);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
   font-variant-numeric: tabular-nums;
 }
 :where(.lx-git) .git-sync-count {
   display: inline-flex;
   align-items: center;
-  gap: var(--git-2);
+  gap: var(--lx-space-0);
 }
 :where(.lx-git) .git-view-mode.btn,
 :where(.lx-git) .git-more.btn {
@@ -104,7 +89,7 @@ html[data-inactive] .lx-git .gr .fi {
   }
 }
 :where(.lx-git) .git-turning {
-  animation: git-turn 1s linear infinite;
+  animation: git-turn var(--lx-loop-turn) linear infinite;
 }
 /* One calm, frosted commit bar: inline message and compact Commit button at rest, wrapping
    cleanly with no interior divider when narrow or multi-line; solid under reduced transparency
@@ -114,9 +99,9 @@ html[data-inactive] .lx-git .gr .fi {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  column-gap: var(--git-2);
+  column-gap: var(--lx-space-0);
   row-gap: 0;
-  padding: var(--git-4);
+  padding: var(--lx-space-1);
   border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-4);
   background: var(--lx-veil-1);
@@ -160,17 +145,17 @@ html[data-contrast] :where(.lx-git) .git-compose {
 }
 :where(.lx-git) .git-field.field {
   display: flex;
-  flex: 1 1 var(--git-128);
+  flex: 1 1 var(--lx-column-sm);
   min-width: 0;
   height: auto;
-  min-height: var(--git-28);
+  min-height: var(--lx-row-md);
   box-sizing: border-box;
   align-items: center;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  padding: var(--git-6) var(--git-6) var(--git-6) var(--git-8);
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-3);
 }
 :where(.lx-git) .git-compose[data-multi] .git-field.field {
   flex-basis: 100%;
@@ -182,8 +167,8 @@ html[data-contrast] :where(.lx-git) .git-compose {
 :where(.lx-git) .git-field textarea {
   flex: 1;
   min-width: 0;
-  height: calc(1em + var(--git-leading));
-  min-height: calc(1em + var(--git-leading));
+  height: var(--lx-leading-tight);
+  min-height: var(--lx-leading-tight);
   margin: 0;
   padding: 0;
   border: 0;
@@ -193,7 +178,7 @@ html[data-contrast] :where(.lx-git) .git-compose {
   color: inherit;
   font-family: inherit;
   font-size: var(--git-text);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
   overflow-y: auto;
   user-select: text;
   -webkit-user-select: text;
@@ -212,8 +197,8 @@ html[data-contrast] :where(.lx-git) .git-compose {
   align-items: center;
   flex: none;
   margin-left: auto;
-  width: var(--git-28);
-  height: var(--git-28);
+  width: var(--lx-row-md);
+  height: var(--lx-row-md);
   padding: 0;
   justify-content: center;
   border: 0;
@@ -234,8 +219,8 @@ html[data-contrast] :where(.lx-git) .git-compose {
   cursor: progress;
 }
 .lx-git .git-compose .git-commit.btn:focus-visible {
-  outline: var(--git-2) solid var(--lx-focus);
-  outline-offset: calc(-1 * var(--git-2));
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
 }
 @media (pointer: coarse) {
   :where(.lx-git) .git-field.field {
@@ -279,24 +264,24 @@ html[data-contrast] :where(.lx-git) .git-compose {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
-  margin-top: var(--git-4);
+  margin-top: var(--lx-space-1);
   outline: 0;
 }
 :where(.lx-git) .gr {
-  --gr-indent: var(--git-12);
-  height: var(--git-24);
+  --gr-indent: var(--lx-space-4);
+  height: var(--lx-row-sm);
   content-visibility: auto;
-  contain-intrinsic-size: auto var(--git-24);
+  contain-intrinsic-size: auto var(--lx-row-sm);
   display: flex;
   align-items: center;
-  gap: var(--git-4);
-  padding-left: calc(var(--git-4) + var(--gr-depth, 0) * var(--gr-indent));
-  padding-right: var(--git-4);
+  gap: var(--lx-space-1);
+  padding-left: calc(var(--lx-space-1) + var(--gr-depth, 0) * var(--gr-indent));
+  padding-right: var(--lx-space-1);
   box-sizing: border-box;
   border-radius: var(--lx-radius-2);
   color: var(--lx-fg);
   font-size: var(--git-text);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
   white-space: nowrap;
   cursor: default;
   user-select: none;
@@ -315,16 +300,16 @@ html[data-contrast] :where(.lx-git) .git-compose {
 }
 :where(.lx-git) .gr .ch {
   flex: none;
-  width: var(--git-16);
-  height: var(--git-16);
+  width: var(--lx-glyph-row);
+  height: var(--lx-glyph-row);
   display: grid;
   place-items: center;
   color: var(--lx-fg-soft);
   transition: rotate var(--lx-out) var(--lx-ease);
 }
 :where(.lx-git) .gr .ch svg {
-  width: var(--git-12);
-  height: var(--git-12);
+  width: var(--lx-glyph-sm);
+  height: var(--lx-glyph-sm);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.4;
@@ -336,14 +321,14 @@ html[data-contrast] :where(.lx-git) .git-compose {
 }
 :where(.lx-git) .gr .fi {
   flex: none;
-  width: var(--git-16);
-  height: var(--git-16);
+  width: var(--lx-glyph-row);
+  height: var(--lx-glyph-row);
   display: grid;
   color: var(--lx-fg-soft);
 }
 :where(.lx-git) .gr .fi svg {
-  width: var(--git-16);
-  height: var(--git-16);
+  width: var(--lx-glyph-row);
+  height: var(--lx-glyph-row);
 }
 :where(.lx-git) .gr-name {
   flex: 0 1 auto;
@@ -352,10 +337,10 @@ html[data-contrast] :where(.lx-git) .git-compose {
   text-overflow: ellipsis;
 }
 :where(.lx-git) .gr-group {
-  margin-bottom: var(--git-2);
+  margin-bottom: var(--lx-space-0);
 }
 :where(.lx-git) .gr-group:not(:first-child) {
-  margin-top: var(--git-8);
+  margin-top: var(--lx-space-3);
 }
 :where(.lx-git) .gr-title {
   color: var(--lx-type-section-ink, var(--lx-fg-soft));
@@ -378,32 +363,32 @@ html[data-contrast] :where(.lx-git) .git-compose {
   text-align: left;
   color: var(--lx-fg-soft);
   font-size: var(--git-text-meta);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
 }
 :where(.lx-git) .gr-end {
   flex: none;
   display: flex;
   margin-left: auto;
-  padding-left: var(--git-8);
+  padding-left: var(--lx-space-3);
 }
 :where(.lx-git) .gr-count {
   color: var(--lx-fg-faint);
   font-size: var(--git-text-meta);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
   font-variant-numeric: tabular-nums;
 }
 :where(.lx-git) .gr-group .gr-count {
-  padding: 0 var(--git-6);
+  padding: 0 var(--lx-space-2);
   border-radius: var(--lx-radius-round);
   background: var(--lx-veil-1);
   color: var(--lx-fg-soft);
 }
 :where(.lx-git) .gr-letter {
   flex: none;
-  width: var(--git-14);
+  width: var(--lx-glyph-md);
   text-align: center;
   font-size: var(--git-text-meta);
-  line-height: calc(1em + var(--git-leading));
+  line-height: var(--lx-leading-tight);
   /* A phone draws it in the meta role, its colour saying the change. */
   font-weight: var(--lx-type-meta-weight, 700);
 }
@@ -414,10 +399,11 @@ html[data-contrast] :where(.lx-git) .git-compose {
   display: none;
   margin-left: auto;
 }
-:where(.lx-git) .gr-acts .btn.ico {
-  width: var(--git-20);
-  height: var(--git-20);
-  border-radius: var(--lx-radius-1);
+/* In a 24px row they are smaller than a band's. */
+@media (pointer: fine) {
+  :where(.lx-git) .gr-acts {
+    --lx-side-ico: var(--lx-control-sm);
+  }
 }
 :where(.lx-git) .git-tree:focus .gr[data-pick] .gr-acts {
   display: flex;
@@ -441,11 +427,11 @@ html[data-contrast] :where(.lx-git) .git-compose {
   background: var(--lx-veil-3);
 }
 :where(.lx-git) .git-tree:focus-visible .gr[data-pick] {
-  outline: var(--git-2) solid var(--lx-focus);
-  outline-offset: calc(-1 * var(--git-2));
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
 }
 :where(.lx-git) .gr-more {
-  padding-left: var(--git-24);
+  padding-left: var(--lx-row-sm);
   color: var(--lx-fg-soft);
   pointer-events: none;
 }

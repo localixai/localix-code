@@ -142,10 +142,6 @@
   }
 }
 
-.lx-tree-note-undo:focus-visible {
-  outline: 1px solid var(--lx-focus);
-}
-
 /* A tab carried over a pane (`workspace/pane-drop.tsx`): the half it would take, on the side
    whose edge the pointer is nearest, in the veil a terminal shows under a carried path. */
 .lx-drop-half {

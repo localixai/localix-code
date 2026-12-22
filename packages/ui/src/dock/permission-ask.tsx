@@ -7,12 +7,13 @@
  * once. An option that quotes the command again (allow the commands that start with `…`) quotes
  * only its start, since the command stands whole above it; its whole words stay its name.
  */
-import type { Ask, ItemId, SessionView, ToolItem } from '@localix-code/contracts'
+import type { Ask, ItemId, SessionView } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { basename, relativeTo } from '../lib/paths.ts'
-import { KIND_FACES, toolDetail } from '../lib/tool-face.ts'
+import { askCopy, askTool, changedFiles } from '../lib/ask-words.ts'
+import { toolDetail } from '../lib/tool-face.ts'
 import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import type { AskViewProps } from './ask-frame.tsx'
@@ -31,20 +32,6 @@ const REFUSES: { readonly [C in Option['choice']]: boolean } = {
   reject_always: true,
 }
 
-function findTool(session: SessionView, id: ItemId | null): ToolItem | null {
-  if (id === null) return null
-  const item = session.items.find((entry) => entry.id === id)
-  return item && 'status' in item ? item : null
-}
-
-/** The files a call would change, from its diffs. */
-function changedFiles(tool: ToolItem | null): readonly string[] {
-  if (!tool) return []
-  return tool.body.flatMap((body) => ('files' in body ? body.files.map((file) => file.path) : []))
-}
-
-const LONG_TITLE = 72
-
 /** A quoted command in an option's words longer than this is cut to its start. */
 const LONG_QUOTE = 32
 const QUOTE_START = 24
@@ -61,30 +48,6 @@ function optionWords(name: string): string {
   return name.replace(/`([^`]+)`/g, (whole, code: string) =>
     code.length > LONG_QUOTE ? `\`${quoteStart(code)}\`` : whole,
   )
-}
-
-/** Whether an ask title is a command or long payload rather than a short question. */
-function isPayloadTitle(title: string, detail: string, tool: ToolItem | null): boolean {
-  if (title.includes('\n') || title.length > LONG_TITLE) return true
-  if (tool?.tool === 'execute' && detail === '' && !title.endsWith('?') && !/^Run\s/i.test(title))
-    return true
-  return detail !== '' && (title.includes(detail) || detail.includes(title))
-}
-
-/** Short question for the card header and the full command/payload for the scrolling body. */
-function askCopy(ask: PermissionAsk, tool: ToolItem | null, detail: string, files: number) {
-  const title = ask.title.trim()
-  const payload = isPayloadTitle(title, detail, tool)
-  if (!title || payload) {
-    const face = tool ? KIND_FACES[tool.tool] : null
-    const question = face
-      ? files > 1
-        ? `${face.verb} ${files} ${face.unit}s?`
-        : `${face.verb} this ${face.unit}?`
-      : 'Allow this?'
-    return { title: question, body: detail || (payload ? title : '') }
-  }
-  return { title, body: detail }
 }
 
 function Files(props: { session: SessionView; tool: ItemId; files: readonly string[] }) {
@@ -126,7 +89,7 @@ function Files(props: { session: SessionView; tool: ItemId; files: readonly stri
 
 export function PermissionAskCard({ ask, session, place }: AskViewProps<PermissionAsk>) {
   const host = useHost()
-  const tool = findTool(session, ask.tool)
+  const tool = askTool(session, ask.tool)
   const detail = tool ? toolDetail(tool, session.cwd) : ''
   const files = changedFiles(tool)
   const copy = askCopy(ask, tool, detail, files.length)

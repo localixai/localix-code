@@ -5,7 +5,8 @@
  * are the side's layer, whose page takes the screen as the drawer shuts (`side-fold.ts`). A
  * document's sheet has a head that names it with its glyph, a diff's steps beside the name
  * ("‹ 2 of 4 ›", a split's panes the same) or a file's own actions (`file-actions.tsx`: Save while
- * it holds typed text, a drawn file's turn to its text), and Close. A swipe down (once the text under the
+ * it holds typed text, a drawn file's turn to its text), and Close; a web page's name there is its
+ * address too (`web/page-head.tsx`). A swipe down (once the text under the
  * finger is scrolled to its top), a tap above the sheet, Close and Back shut it; a terminal's
  * screen keeps every drag for its own history and keys, so its sheet moves by its head alone. The document is drawn as a pane draws it, in a pane
  * of its own (`SHEET_PANE`), so a terminal is sized to the sheet; the last one stays in the sheet
@@ -20,8 +21,9 @@ import { Icon } from '../icons/icon.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { Front, Work } from './front.ts'
 import { labelOf, TabGlyph } from './doc-tab.tsx'
-import { byKind, fileOf } from './docs.ts'
+import { byKind, fileOf, pageOf } from './docs.ts'
 import type { Doc } from './docs.ts'
+import { PageHead } from '../web/page-head.tsx'
 import { PaneBody } from './pane-body.tsx'
 import type { DiffSteps, PhonePage } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
@@ -92,6 +94,7 @@ export function PhoneSheet(props: PhoneSheetProps) {
   const { doc, steps } = shown
   const kind = kindOf(doc)
   const file = fileOf(doc)
+  const web = pageOf(doc)
   const tools =
     steps !== null ? (
       <Steps steps={steps} />
@@ -112,6 +115,7 @@ export function PhoneSheet(props: PhoneSheetProps) {
             head: {
               lead: <TabGlyph doc={doc} />,
               tools,
+              ...(web === null ? {} : { name: <PageHead id={web.id} url={web.url} /> }),
             },
           })}
     >

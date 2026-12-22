@@ -4,7 +4,8 @@
  * revision that grows, so a late one is dropped. A native view lies over everything the page draws,
  * so while a dialog, a menu or a list stands over the slot, or the slot is out of sight (its tab
  * behind another), the view is hidden and the page keeps running behind it. A layer that holds the
- * slot (the sheet a page opens in on a phone) is the page's own place, not over it. A motion of the
+ * slot (the sheet a page opens in on a phone) is the page's own place, not over it, and neither is
+ * a sheet that one rose over. A motion of the
  * ui that moves the slot (the sheet rising) is no resize: the end of a motion of what holds the
  * slot, or of what is in it, tells the place again.
  */
@@ -20,12 +21,24 @@ const OVER = '[aria-modal="true"]:not([inert]), [role="menu"], [role="listbox"],
 const meet = (a: DOMRect, b: DOMRect): boolean =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
+const MODAL = '[aria-modal="true"]'
+
+/** Whether modal `layer` lies under the one that holds the slot: each rises over those before it. */
+const under = (layer: Element, holder: Element | null): boolean =>
+  holder !== null &&
+  layer.matches(MODAL) &&
+  (layer.compareDocumentPosition(holder) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
 /** Whether something of the ui stands over `slot` (neither inside it nor holding it). */
 function covered(slot: Element): boolean {
   const own = slot.getBoundingClientRect()
+  const holder = slot.closest(MODAL)
   return [...document.querySelectorAll(OVER)].some(
     (layer) =>
-      !slot.contains(layer) && !layer.contains(slot) && meet(layer.getBoundingClientRect(), own),
+      !slot.contains(layer) &&
+      !layer.contains(slot) &&
+      !under(layer, holder) &&
+      meet(layer.getBoundingClientRect(), own),
   )
 }
 

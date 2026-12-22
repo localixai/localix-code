@@ -5,13 +5,14 @@
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createRef } from 'react'
+import { act, createRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { SessionView } from '@localix-code/contracts'
 import { itemId, sessionId } from '@localix-code/contracts'
 
 import { ComposerField, sizerText } from '../src/composer/composer-field.tsx'
-import type { useComposer } from '../src/composer/use-composer.ts'
+import type { useComposer as Composer } from '../src/composer/use-composer.ts'
+import { useCaret } from '../src/composer/use-composer.ts'
 import { type DockProps, sameDock } from '../src/dock/dock.tsx'
 
 const page = new Window()
@@ -58,7 +59,7 @@ test('ComposerField sizes via CSS grid mirror with zero JS reflow or inline styl
       type: () => undefined,
       attach: () => undefined,
       onKeyDown: () => undefined,
-    }) as unknown as ReturnType<typeof useComposer>
+    }) as unknown as ReturnType<typeof Composer>
 
   const host = document.createElement('div')
   document.body.append(host)
@@ -127,7 +128,7 @@ test('ComposerField preserves active IME composition and still applies external 
       type: () => undefined,
       attach: () => undefined,
       onKeyDown: () => undefined,
-    }) as unknown as ReturnType<typeof useComposer>
+    }) as unknown as ReturnType<typeof Composer>
 
   const host = document.createElement('div')
   document.body.append(host)
@@ -227,7 +228,7 @@ test("typing never rewrites the field's own text node: React holds no value of i
       type: () => undefined,
       attach: () => undefined,
       onKeyDown: () => undefined,
-    }) as unknown as ReturnType<typeof useComposer>
+    }) as unknown as ReturnType<typeof Composer>
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -246,6 +247,30 @@ test("typing never rewrites the field's own text node: React holds no value of i
   }
   expect(field?.defaultValue).toBe('h')
   expect(field?.value).toBe('hello')
+  await act(async () => root.unmount())
+  host.remove()
+})
+
+test('a field opened on a kept draft has its caret after the last word', async () => {
+  const input = createRef<HTMLTextAreaElement>()
+  function Field(props: { readonly text: string }) {
+    useCaret(input, { text: props.text, parts: [] })
+    // A browser opens a field with its caret before the first word.
+    const opened = (field: HTMLTextAreaElement | null) => {
+      if (field && input.current !== field) field.setSelectionRange(0, 0)
+      input.current = field
+    }
+    return <textarea ref={useCallback(opened, [])} value={props.text} readOnly />
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => root.render(<Field text="Fix the cart" />))
+  expect(input.current?.selectionStart).toBe(12)
+  // What is typed or moved after that is the person's: a new drawing leaves the caret alone.
+  input.current?.setSelectionRange(3, 3)
+  await act(async () => root.render(<Field text="Fix the cart" />))
+  expect(input.current?.selectionStart).toBe(3)
   await act(async () => root.unmount())
   host.remove()
 })

@@ -47,7 +47,8 @@ fn a_load_stopped_is_no_failure() {
 #[test]
 fn a_download_and_a_refused_address_say_why() {
     assert!(
-        failure_sentence(&Unloaded::Download).is_some_and(|said| said.contains("download nothing"))
+        failure_sentence(&Unloaded::Download("app.apk".to_owned()))
+            .is_some_and(|said| said.starts_with("app.apk is a file"))
     );
     assert!(
         failure_sentence(&Unloaded::NotWeb).is_some_and(|said| said.contains("http and https"))
@@ -83,7 +84,7 @@ fn the_state_carries_the_facts_and_the_failure() {
     assert_eq!(
         serde_json::to_value(&failed).ok(),
         Some(serde_json::json!({
-            "url": "https://example.com/", "title": "Example", "loading": false,
+            "url": "https://example.com/", "title": "", "loading": false,
             "back": true, "forward": false, "failed": "No server answered at this address.",
             "epoch": "e-2"
         }))

@@ -9,6 +9,7 @@
 import type { BackgroundWork, Item, SessionView } from '@localix-code/contracts'
 import { useState } from 'react'
 
+import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { BACKGROUND, backgroundOf, stopWork } from '../lib/subagents.ts'
 import { duration } from '../lib/time.ts'
@@ -49,15 +50,12 @@ function WorkRow(props: {
           ) : null}
         </button>
         {stop ? (
-          <button
-            type="button"
-            className="lx-strip-stop"
-            aria-label={`Stop ${work.title}`}
-            title={`Stop ${work.title}`}
+          <IconButton
+            icon="stop"
+            label={`Stop ${work.title}`}
+            size="sm"
             onClick={() => scope.post(stop)}
-          >
-            <Icon name="stop" size={12} />
-          </button>
+          />
         ) : null}
       </div>
       {open && body ? (

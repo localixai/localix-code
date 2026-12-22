@@ -3,7 +3,7 @@
  * row's 16 sits on a 22 line and every second line's 14 on a 20, a section's name is in the text's
  * ink, figures that change are tabular, and the chat's running text is 16 on 24, the person's and
  * the agent's alike. The three inks step 92, 64 and 50 in the dark, and each keeps 4.5 to 1 as
- * words on every ground it is read on (the page, a menu's raised ground), dark and light, and with
+ * words on every ground it is read on (the page, a menu's raised ground, a chosen row), dark and light, and with
  * more contrast asked.
  */
 import { expect, test } from '@playwright/test'
@@ -68,7 +68,7 @@ test('the chat’s running text is 16 on 24 on a phone, the person’s and the a
 /** Each ink's contrast as words on each ground it is read on, and the inks' own alphas. */
 async function contrasts(page: Page): Promise<Record<string, number>> {
   const read = await page.evaluate(() =>
-    ['--lx-ground', '--lx-raised'].flatMap((ground) =>
+    ['--lx-ground', '--lx-raised', '--lx-veil-2'].flatMap((ground) =>
       ['--lx-fg', '--lx-fg-soft', '--lx-fg-faint'].map((ink) => {
         const node = document.createElement('span')
         node.style.setProperty('color', `var(${ink})`)
@@ -84,7 +84,14 @@ async function contrasts(page: Page): Promise<Record<string, number>> {
   const out: Record<string, number> = {}
   for (const { ink, ground, color, under } of read) {
     const [r, g, b, a] = channels(color)
-    const [gr, gg, gb] = channels(under)
+    // A chosen row's fill is a veil: what is seen under the words is the page through it.
+    const [vr, vg, vb, va] = channels(under)
+    const base = channels(read[0]?.under ?? '')
+    const [gr, gg, gb] = [
+      vr * va + base[0] * (1 - va),
+      vg * va + base[1] * (1 - va),
+      vb * va + base[2] * (1 - va),
+    ]
     const seen = [r * a + gr * (1 - a), g * a + gg * (1 - a), b * a + gb * (1 - a)] as const
     const [hi, lo] = [luminance(seen), luminance([gr, gg, gb])].toSorted((x, y) => y - x)
     out[`${ink} on ${ground}`] = Math.round((((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05)) * 100) / 100

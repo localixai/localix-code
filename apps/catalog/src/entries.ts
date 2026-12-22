@@ -85,6 +85,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'links',
     'markdown',
     'interactive',
+    'pictures',
     'changes',
     'history-loading',
     'history-more',

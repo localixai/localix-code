@@ -22,7 +22,7 @@ import { useComposerSlot } from '../composer/composer-handle.tsx'
 import { useSlots } from '../slots.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
 import { Dock } from '../dock/dock.tsx'
-import type { Draft, UiHost } from '../host.tsx'
+import type { UiHost } from '../host.tsx'
 import { HostProvider, useHost } from '../host.tsx'
 import { draftCommands } from '../lib/draft-commands.ts'
 import { denies, limitsFor } from '../lib/session-facts.ts'
@@ -38,8 +38,9 @@ import { canStartChat } from './start-rows.ts'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { FirstPrompt } from './use-first-prompt.ts'
 import { useFirstPrompt } from './use-first-prompt.ts'
+import { useWatchedDraft } from './watched-draft.ts'
 import type { Alert } from '../dock/alert.ts'
-import { NEW_CHAT_DRAFT, blankDraft } from '../workspace/new-work.ts'
+import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import { ComposerWaiting } from '../workspace/window-skeleton.tsx'
 import { MachineWait } from './machine-wait.tsx'
 
@@ -78,8 +79,7 @@ function draftView(
 
 /** The host as the draft's composer sees it: its prompt starts the chat, nothing else of it is sent. */
 function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolean } {
-  const host = useHost()
-  const [empty, setEmpty] = useState(() => blankDraft(host.readDraft(DRAFT ?? NEW_CHAT_DRAFT)))
+  const { host, empty } = useWatchedDraft(useHost(), DRAFT ?? NEW_CHAT_DRAFT)
   const draftHost = useMemo(() => {
     const post = (intent: Intent) => {
       if (!('session' in intent) || intent.session !== DRAFT) return host.post(intent)
@@ -91,11 +91,7 @@ function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolea
       if ('parts' in intent && 'key' in intent) start(intent.key, intent.parts)
       return undefined
     }
-    const writeDraft = (key: string, draft: Draft) => {
-      host.writeDraft(key, draft)
-      if (key === DRAFT) setEmpty(blankDraft(draft))
-    }
-    return { ...host, post, writeDraft }
+    return { ...host, post }
   }, [host, start])
   return { host: draftHost, empty }
 }

@@ -69,7 +69,8 @@
   --lx-selection: var(--vscode-editor-selectionBackground, var(--lx-veil-4));
   --lx-error: var(--vscode-errorForeground, #f2706a);
   --lx-warning: var(--vscode-editorWarning-foreground, #e2b450);
-  --lx-ok: var(--vscode-testing-iconPassed, #72c48b);
+  /* The theme's green for words: a passed test's is a glyph's, one pale green in light and dark. */
+  --lx-ok: var(--vscode-gitDecoration-addedResourceForeground, #72c48b);
   --lx-info: var(--vscode-notificationsInfoIcon-foreground, #4aa3ff);
   --lx-added: var(--vscode-gitDecoration-addedResourceForeground, #72c48b);
   --lx-removed: var(--vscode-gitDecoration-deletedResourceForeground, #e5736a);

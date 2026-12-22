@@ -5,7 +5,7 @@
  * to the previously active element when the surface unmounts.
  */
 import type { RefObject } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -14,23 +14,34 @@ const FOCUSABLE =
 export function noLayer(): void {}
 
 /**
- * Focuses `input` (selecting its text) or `first` on mount, traps Tab/Shift+Tab and focusin
- * inside `card`, and returns focus to the element that was focused before opening.
+ * Whether `target` is on a surface that floats over the ones under it: a menu's panel, or another
+ * modal. What opened it lets it have the focus.
+ */
+export const onFloating = (target: Element): boolean =>
+  target.closest('.lx-popover, [aria-modal="true"]') !== null
+
+/**
+ * Focuses `input` (selecting its text) or `first` on mount, unless the content took the focus
+ * itself, traps Tab/Shift+Tab and focusin inside `card`, and returns focus to the element that was
+ * focused before opening.
  */
 export function useFirstFocus(
   card: RefObject<HTMLElement | null>,
   first: RefObject<HTMLElement | null>,
   input?: RefObject<HTMLInputElement | null>,
 ): void {
+  // Read as it is drawn: by its effect, what it holds may have the focus already.
+  const [before] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  )
   useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const take = () =>
       (input?.current ?? first.current ?? card.current)?.focus({ preventScroll: true })
-    take()
+    if (!card.current?.contains(document.activeElement)) take()
     input?.current?.select()
     const keep = (event: FocusEvent) => {
-      if (event.target instanceof Node && card.current?.contains(event.target)) return
-      take()
+      if (!(event.target instanceof Element) || card.current?.contains(event.target)) return
+      if (!onFloating(event.target)) take()
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || !card.current) return
@@ -58,7 +69,7 @@ export function useFirstFocus(
       document.removeEventListener('keydown', onKey)
       before?.focus({ preventScroll: true })
     }
-  }, [card, first, input])
+  }, [card, first, input, before])
 }
 
 /** LIFO stack of open modal Escape handlers so stacked surfaces close top-first and inner fields

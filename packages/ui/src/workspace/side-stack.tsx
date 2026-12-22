@@ -11,7 +11,7 @@
  */
 import type { ReactNode, RefObject } from 'react'
 import { motion } from 'motion/react'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { askSettingsFor } from '../home/settings-at.ts'
@@ -19,6 +19,7 @@ import { chatOf } from './route.ts'
 import { followRoute, goUp, routeHeld, routeNow } from './window-router.ts'
 import { SettingsNav, SettingsPage, SettingsSectionPage } from '../home/settings-page.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { offerCaret } from '../lib/caret.ts'
 import { MOTION } from '../motion/transitions.ts'
 import type { PageStore } from '../page/store.ts'
 import type { AppPage } from '../slots.tsx'
@@ -148,13 +149,8 @@ export function LayerSide(props: { readonly layer: SideLayer; readonly fold: () 
   )
 }
 
-/** Escape takes the layer off, but a field's own (its text cleared first) or a dialog's; a chat the
- *  window is told to show (⌘P, a link) takes it off too. The keys are the layer's while it stands. */
-function useLeaving(
-  top: SideLayer | null,
-  store: PageStore,
-  box: RefObject<HTMLDivElement | null>,
-) {
+/** A chat the window is told to show (⌘P, a link) takes the layer off. */
+function useLeaving(top: SideLayer | null, store: PageStore) {
   const { route } = usePageSnapshot(store)
   const was = useRef(route)
   useEffect(() => {
@@ -163,8 +159,26 @@ function useLeaving(
     if (was.current !== route && top !== null && !named) popSide()
     was.current = route
   }, [route, top])
+}
+
+/** Whether nothing on the page has the keys. */
+const keysFree = (): boolean =>
+  document.activeElement === null || document.activeElement === document.body
+
+/** The keys go back to what opened the layer, and to the chat's field where that is gone (a card
+ *  that shut behind it) or is itself out of sight; what took them meanwhile keeps them. */
+function giveKeysBack(opener: Element | null): void {
+  if (!keysFree()) return
+  if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+  if (keysFree()) offerCaret(document.querySelector<HTMLElement>('.lx-composer-input'))
+}
+
+/** The keys are the layer's while it stands. Escape takes it off, but a field's own (its text
+ *  cleared first) or a dialog's. */
+function useLayerKeys(box: RefObject<HTMLDivElement | null>) {
+  // Read as it is drawn, before what opened it may leave the page.
+  const [opener] = useState(() => document.activeElement)
   useEffect(() => {
-    if (top === null) return undefined
     box.current?.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -172,8 +186,21 @@ function useLeaving(
       if (!field?.value) popSide()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [top, box])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      giveKeysBack(opener)
+    }
+  }, [box, opener])
+}
+
+function LayerPage(props: { readonly children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useLayerKeys(box)
+  return (
+    <div ref={box} className="lx-layer-main" tabIndex={-1}>
+      {props.children}
+    </div>
+  )
 }
 
 /** The main place while a layer is on top (the panes hidden beside it); `nav`: the side is not
@@ -183,14 +210,13 @@ export function LayerMain(props: {
   readonly store: PageStore
   readonly nav: boolean
 }) {
-  const box = useRef<HTMLDivElement>(null)
-  useLeaving(props.layer, props.store, box)
+  useLeaving(props.layer, props.store)
   if (props.layer === null) return null
   const { Main } = LAYERS[props.layer]
   return (
-    <div ref={box} className="lx-layer-main" tabIndex={-1}>
+    <LayerPage key={props.layer}>
       <Main store={props.store} nav={props.nav} />
-    </div>
+    </LayerPage>
   )
 }
 

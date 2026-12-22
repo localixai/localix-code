@@ -40,6 +40,12 @@ impl Watch {
         }
     }
 
+    /// The address the page shows (Android makes a page anew at it).
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn url(&self) -> &str {
+        self.seen.url()
+    }
+
     /// The person or the ui asks a load: a failure is said no more.
     pub(crate) fn going(&mut self) {
         self.seen.started();
@@ -109,9 +115,14 @@ impl Watch {
                 }
                 vec![self.state()]
             }
-            Heard::Download => {
-                self.seen.failed(Unloaded::Download);
-                vec![self.state()]
+            Heard::Download { url, name } => {
+                let beside = self.seen.file(&url, &name);
+                let mut told = vec![self.state()];
+                if beside {
+                    let id = self.id.clone();
+                    told.push(Told::File { id, url, name });
+                }
+                told
             }
             Heard::Window { url } => match navigation(&url, true) {
                 Navigation::NewTab(url) => vec![Told::New {

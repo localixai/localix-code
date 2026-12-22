@@ -13,8 +13,23 @@ import type { RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { gestureEdges, inLeftEdge, inRightEdge } from '../lib/edges.ts'
-import { glideMs, SETTLE_EASE, track as tracked, velocity, type Sample } from '../lib/fling.ts'
-import { axisOf, offsetAt, pageAfter, pagerTakes, pagesAt, pagesDrawn } from '../lib/pager.ts'
+import {
+  glideMs,
+  lifted,
+  SETTLE_EASE,
+  track as tracked,
+  velocity,
+  type Sample,
+} from '../lib/fling.ts'
+import {
+  axisOf,
+  offsetAt,
+  pageAfter,
+  pagerTakes,
+  pagesAt,
+  pagesDrawn,
+  takenAt,
+} from '../lib/pager.ts'
 import { moreToTheRight, scrollsSideways } from '../lib/swipe.ts'
 
 /**
@@ -80,6 +95,21 @@ interface Hands {
   land: (next: number, ms: number) => void
 }
 
+/** Fixes whose the touch is by the finger's place now; whether it is the row's. */
+function claim(
+  touch: Touch,
+  finger: globalThis.Touch,
+  row: Element,
+  { index, count }: { readonly index: number; readonly count: number },
+): boolean {
+  const dx = finger.clientX - touch.from.x
+  const axis = axisOf(dx, finger.clientY - touch.from.y)
+  if (axis === null) return false
+  touch.owned = axis === 'x' && pagerTakes(index, count, dx) && !innerClaims(touch.target, row, dx)
+  if (touch.owned) touch.from.x = takenAt(touch.from.x, finger.clientX)
+  return touch.owned
+}
+
 /** Reads one finger at a time on the row and moves the track under it; gives back the unlisten. */
 function listen(
   element: HTMLElement,
@@ -100,7 +130,7 @@ function listen(
             target: event.target,
             owned: null,
             moved: 0,
-            samples: [],
+            samples: [{ at: event.timeStamp, x: finger.clientX }],
             frame: 0,
           }
         : null
@@ -108,16 +138,8 @@ function listen(
   const move = (event: TouchEvent) => {
     const finger = event.touches[0]
     if (!touch || !finger || touch.owned === false) return
-    const dx = finger.clientX - touch.from.x
     if (touch.owned === null) {
-      const axis = axisOf(dx, finger.clientY - touch.from.y)
-      if (axis === null) return
-      const { index: at, count: pages } = live.current
-      touch.owned =
-        axis === 'x' && pagerTakes(at, pages, dx) && !innerClaims(touch.target, element, dx)
-      if (!touch.owned) return
-      // The row starts from here, so it does not jump by the pixels the axis took to fix.
-      touch.from.x = finger.clientX
+      if (!claim(touch, finger, element, live.current)) return
     }
     if (event.cancelable) event.preventDefault()
     touch.moved = finger.clientX - touch.from.x
@@ -129,9 +151,14 @@ function listen(
       hands.current.place({ offset: offsetAt(at, pages, held.moved, element.clientWidth) }, 0)
     })
   }
-  const end = (cancelled: boolean) => () => {
+  const end = (cancelled: boolean) => (event: TouchEvent) => {
     const done = touch
     touch = null
+    const lift = cancelled ? undefined : event.changedTouches[0]
+    if (done && lift && (done.owned ?? claim(done, lift, element, live.current))) {
+      done.moved = lift.clientX - done.from.x
+      done.samples = lifted(done.samples, { at: event.timeStamp, x: lift.clientX })
+    }
     if (!done?.owned) return
     cancelAnimationFrame(done.frame)
     const { index: at, count: pages } = live.current

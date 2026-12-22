@@ -1,6 +1,6 @@
 //! What Android's page view says (TERM-136; `PageView.kt`, sent over the channel the shell gave it
-//! as each page opened): a load started and committed, its facts now, why it failed, a download
-//! refused, an address it asked a new window for, and a post of the pick, with the origin of the
+//! as each page opened): a load started and committed, its facts now, why it failed, a file it
+//! came to, an address it asked a new window for, and a post of the pick, with the origin of the
 //! document that posted it. Also the answer of a script the view ran (`evaluateJavascript`, which
 //! answers the script's value as JSON) and the origin of an address, which a post is held to.
 //! A page whose renderer ended says it is gone.
@@ -22,8 +22,13 @@ pub(crate) enum Heard {
     Changed(Facts),
     /// The main frame's load failed: `WebViewClient`'s code and the network stack's words.
     Failed { code: i64, said: String },
-    /// The page asked to download a file, which pages do not do.
-    Download,
+    /// The page came to a file, which pages do not keep: its address and its name.
+    Download {
+        #[serde(default)]
+        url: String,
+        #[serde(default)]
+        name: String,
+    },
     /// A link or a script asked for a new window at `url`.
     Window { url: String },
     /// The pick posted `body` from a document of `origin` (main frame only).

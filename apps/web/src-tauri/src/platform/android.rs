@@ -3,7 +3,8 @@
 //! servers this phone runs for itself (the phone plugin's `local_*` commands), and the account's
 //! sign-in coming back from the phone's browser by the app's own scheme (`ai.localix.code:`,
 //! RFC 8252's private-use scheme; `tauri.android.conf.json`), the page's few secrets kept in the
-//! app's private files (the phone plugin's `kept_*` commands), and web pages inside the window
+//! app's private files (the phone plugin's `kept_*` commands), what other apps share into this one
+//! (the phone plugin's `shared`), and web pages inside the window
 //! (`pages`, the capability `pages`; the agent's hands in them are the Mac's alone).
 
 mod pages;
@@ -45,6 +46,8 @@ impl Platform for Android {
         "returns",
         "kept",
         "notices",
+        "shared",
+        "recents",
         "pages",
         "downloads",
     ];

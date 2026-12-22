@@ -48,7 +48,20 @@ export interface PageState {
    *  on one load is told apart from the page gone on; null before the first, or where the
    *  platform does not tell. */
   readonly epoch: string | null
+  /** The file the address was, by its name, where that is why no page came. */
+  readonly file?: string
+  /** A file the page shown led to, which pages do not keep: offered until the page moves on. */
+  readonly offer?: FileOffer
 }
+
+/** A file for the person's own browser: where it is, and its name (empty when nothing said). */
+export interface FileOffer {
+  readonly url: string
+  readonly name: string
+}
+
+/** Where a page's own bar sends it. */
+export type Going = 'back' | 'forward' | 'reload' | 'stop' | { readonly url: string }
 
 /** Find in page: matches drawn over the text, the page's own document never changed. */
 export interface Found {
@@ -79,10 +92,7 @@ export interface WebPages {
   /** Lays page `id` over `place`, or hides it with null. */
   readonly place: (id: string, place: PagePlace | null) => void
   /** Back, forward, reload, stop loading, or a typed address. */
-  readonly go: (
-    id: string,
-    where: 'back' | 'forward' | 'reload' | 'stop' | { readonly url: string },
-  ) => void
+  readonly go: (id: string, where: Going) => void
   /** Hears page `id`'s state as it changes, the last told at once (nothing for a page not live,
    *  so a reader asks what a page is now by following and stopping); returns the way to stop. */
   readonly follow: (id: string, heard: (state: PageState) => void) => () => void

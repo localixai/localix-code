@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The new session's shortcut: a plus on the app icon's own ground, where Android has no adaptive icons. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/shortcut_ground" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_shortcut_new_glyph" />
+</layer-list>

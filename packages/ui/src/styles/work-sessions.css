@@ -14,7 +14,7 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-1);
-  padding: var(--lx-space-1) 0 var(--lx-space-2);
+  padding: var(--lx-space-2) 0;
 }
 
 .lx-work-search {
@@ -70,7 +70,7 @@
    28px tile. */
 /* A day's name starts where the rows' glyphs do. */
 .lx-sessions[data-look='work'] {
-  --lx-glyph-inset: calc((var(--lx-space-7) + var(--lx-space-1) - 14px) / 2);
+  --lx-glyph-inset: calc((var(--lx-space-7) + var(--lx-space-1) - var(--lx-glyph-md)) / 2);
 }
 
 .lx-sessions[data-look='work'] .lx-group-label {
@@ -87,7 +87,6 @@
   align-items: center;
   gap: var(--lx-space-3);
   padding: var(--lx-space-1) var(--lx-space-3);
-  border-radius: var(--lx-radius-4);
   color: var(--lx-fg);
 }
 
@@ -96,11 +95,6 @@
     background: var(--lx-veil-1);
     transition: none;
   }
-}
-
-.lx-sessions[data-look='work'] .lx-session-button:active {
-  background: var(--lx-veil-3);
-  transition: none;
 }
 
 .lx-sessions[data-look='work'] .lx-session-row[data-on] > .lx-session-button {

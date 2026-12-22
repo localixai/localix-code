@@ -135,9 +135,10 @@ export interface Drag {
   frame: number
 }
 
-/** A drag from `start` with the drawer `base` pixels out of `width`: not decided yet. */
-export function dragFrom(start: Point, base: number, width: number): Drag {
-  return { start, base, decided: false, samples: [], shown: base, width, stays: base > 0, frame: 0 }
+/** A drag from `start`, down `at`, the drawer `base` pixels out of `width`: not decided yet. */
+export function dragFrom(start: Point, base: number, width: number, at = 0): Drag {
+  const samples = [{ at, x: start.x }]
+  return { start, base, decided: false, samples, shown: base, width, stays: base > 0, frame: 0 }
 }
 
 /** A drag that may become the drawer's, from a finger come down on `target`; null: none. */
@@ -155,7 +156,8 @@ function dragOf(event: TouchEvent, at: PullAt): Drag | null {
     ? at.kept && sheet !== null && shuttable(event.target, sheet)
     : swipeable(event.target) && !onPage(event.target)
   if (!takes) return null
-  return dragFrom({ x: touch.clientX, y: touch.clientY }, at.open ? width : 0, width)
+  const start = { x: touch.clientX, y: touch.clientY }
+  return dragFrom(start, at.open ? width : 0, width, event.timeStamp)
 }
 
 /**
@@ -194,6 +196,16 @@ export function follow(drag: Drag, now: Point, stamp: number, at: PullAt): boole
   cancelAnimationFrame(drag.frame)
   drag.frame = requestAnimationFrame(() => place(at.parts(), drag.shown, drag.width))
   return true
+}
+
+/**
+ * The drag as the finger lifts at `lift`; whether it is the drawer's. A page too busy to be told a
+ * quick flick's moves hears only where the finger came down and where it left: the lift decides
+ * then, and the way between the two gives the flick its speed.
+ */
+export function liftOff(drag: Drag, lift: Point | null, stamp: number, at: PullAt): boolean {
+  if (lift && lift.x !== drag.samples.at(-1)?.x && !follow(drag, lift, stamp, at)) return false
+  return drag.decided
 }
 
 /**
@@ -265,11 +277,9 @@ export function useDrawerPull(at: PullAt): void {
     const end = (event: TouchEvent): void => {
       const done = drag
       drag = null
-      if (!done?.decided) return
+      if (!done || (!done.decided && holdKeepsFinger())) return
       const lift = liftedAt(event.changedTouches)
-      if (lift && lift.x !== done.samples.at(-1)?.x)
-        follow(done, lift, event.timeStamp, latest.current)
-      settle(done)
+      if (liftOff(done, lift, event.timeStamp, latest.current)) settle(done)
     }
     const cancel = (): void => {
       const done = drag

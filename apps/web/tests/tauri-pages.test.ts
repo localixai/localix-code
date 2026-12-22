@@ -160,3 +160,18 @@ describe('the pages live', () => {
     stop()
   })
 })
+
+test('a file a page led to is offered beside it, until the page moves on', () => {
+  const { pages, tell } = fakeShell()
+  const heard: PageState[] = []
+  pages.open('p', STATE.url)
+  pages.follow('p', (state) => heard.push(state))
+  tell({ kind: 'state', id: 'p', state: STATE })
+  const offer = { url: 'https://example.com/a.zip', name: 'a.zip' }
+  tell({ kind: 'file', id: 'p', ...offer })
+  expect(heard.at(-1)).toEqual({ ...STATE, offer })
+  tell({ kind: 'state', id: 'p', state: { ...STATE, title: 'Example, renamed' } })
+  expect(heard.at(-1)?.offer).toEqual(offer)
+  tell({ kind: 'state', id: 'p', state: { ...STATE, epoch: 'a1b2-4' } })
+  expect(heard.at(-1)?.offer).toBeUndefined()
+})

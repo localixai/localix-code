@@ -6,7 +6,7 @@
  * back (`menuFired`), so a key, a menu item and a button never do different things. Pure.
  */
 import type { Bindings } from './shortcuts.ts'
-import { WORKSPACE_KEYS } from './key-table.ts'
+import { isAnywhere, WORKSPACE_KEYS } from './key-table.ts'
 
 export interface MenuItemAsked {
   readonly id: string
@@ -22,7 +22,8 @@ export interface MenuGroup {
 /** The table's groups as menus, with the chords `bound`. */
 export function menuGroups(bound: Bindings): readonly MenuGroup[] {
   const groups = new Map<string, MenuItemAsked[]>()
-  for (const key of WORKSPACE_KEYS) {
+  // A key of any app is no menu's: in the window New Session is its item.
+  for (const key of WORKSPACE_KEYS.filter((each) => !isAnywhere(each))) {
     const items = groups.get(key.group) ?? []
     items.push({ id: key.id, title: key.title, keys: bound[key.id] })
     groups.set(key.group, items)

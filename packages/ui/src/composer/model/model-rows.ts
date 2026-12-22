@@ -3,7 +3,7 @@
  * their providers' names (when it says them), or one provider's alone when one is chosen
  * (`providersOf` lists them with their counts); on the Favourites tab the starred
  * models in the order starred; and with a query, the matches from every harness, each with its
- * provider's or harness's name as a dim suffix. `models` is the list in reading order, the keys
+ * harness's name, and its provider's, as a dim suffix. `models` is the list in reading order, the keys
  * move along it. Pure.
  */
 import type { Catalog, ModelEntry } from './model-catalog.ts'
@@ -27,8 +27,10 @@ export interface ModelRows {
   readonly models: readonly ModelEntry[]
 }
 
-/** Where a row comes from, in a mixed list: its provider when it names one, else its harness. */
-const origin = (entry: ModelEntry): string => entry.provider ?? entry.tab.name
+/** Where a row comes from, in a mixed list: its harness, then its provider when it names one, as
+ *  two harnesses may offer the same model of the same provider. */
+const origin = ({ tab, provider }: ModelEntry): string =>
+  provider === null || provider === tab.name ? tab.name : `${tab.name} · ${provider}`
 
 const mixed = (entries: readonly ModelEntry[]): ModelRows => ({
   groups:

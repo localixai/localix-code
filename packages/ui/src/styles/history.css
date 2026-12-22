@@ -36,8 +36,8 @@
 .lx-empty-mark {
   /* The mark is fine particles that melt into a smudge when faded, so it is drawn at whole
      pixels in the full text colour: small and quiet by size, not by transparency. */
-  width: 48px;
-  height: 48px;
+  width: var(--lx-mark-lg);
+  height: var(--lx-mark-lg);
   margin-bottom: var(--lx-space-3);
   background: var(--lx-fg);
   mask: url('./localix-mark.svg') center / 48px 48px no-repeat;
@@ -108,14 +108,14 @@
   display: flex;
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
 }
 
 /* The start rows, like the editor's empty-editor page: glyph, label, keycaps on the right. */
 .lx-start {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--lx-space-hair);
   width: min(100%, 300px);
   margin: 0;
   padding: 0;
@@ -134,7 +134,7 @@
   align-items: center;
   gap: var(--lx-space-3);
   width: 100%;
-  height: 28px;
+  height: var(--lx-row-md);
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-1);
@@ -153,8 +153,6 @@
 }
 
 .lx-start-row:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
@@ -204,7 +202,7 @@
 .lx-start-keys {
   display: flex;
   flex: none;
-  gap: 3px;
+  gap: var(--lx-space-1);
 }
 
 /* One key in a rounded box, as the editor draws keybindings. */
@@ -218,9 +216,9 @@
 .lx-keycap {
   display: inline-grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
+  min-width: var(--lx-mark-sm);
+  height: var(--lx-mark-sm);
+  padding: 0 var(--lx-space-1);
   border: 1px solid var(--lx-line-strong);
   border-bottom-width: 2px;
   border-radius: var(--lx-radius-1);
@@ -318,28 +316,14 @@ img.lx-file-icon {
   object-fit: contain;
 }
 
-/* ─── A new chat's first prompt that did not start: why, in the error colour, and a Retry ─── */
-.lx-launch-failed {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--lx-space-2);
-  margin: 0;
-  text-align: center;
-}
-
-.lx-launch-reason {
-  color: var(--lx-error);
-}
-
 /* ─── A session row: how its turn stands in front, title and meta beside it ─── */
 .lx-row-lead {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 18px;
+  width: var(--lx-glyph-row);
+  height: var(--lx-leading-hint);
   color: var(--lx-icon-fg);
 }
 
@@ -347,7 +331,7 @@ img.lx-file-icon {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--lx-space-hair);
   min-width: 0;
 }
 
@@ -364,7 +348,7 @@ img.lx-file-icon {
   align-items: center;
   gap: var(--lx-space-2);
   color: var(--lx-icon-fg);
-  font-size: 11px;
+  font-size: var(--lx-text-xs);
 }
 
 .lx-turn-footer-time {
@@ -381,8 +365,8 @@ img.lx-file-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: var(--lx-mark-sm);
+  height: var(--lx-mark-sm);
   padding: 0;
   border: 0;
   border-radius: var(--lx-radius-2);
@@ -406,9 +390,9 @@ img.lx-file-icon {
   margin: 0;
   padding: var(--lx-space-2) var(--lx-space-3);
   color: var(--lx-fg-soft);
-  font-size: 11px;
+  font-size: var(--lx-text-xs);
   font-variant-numeric: tabular-nums;
-  max-width: min(260px, calc(100vw - 32px));
+  max-width: min(var(--lx-pop-width), calc(100vw - var(--lx-space-8)));
 }
 
 /* The Localix Account at the foot of the chats, under the list as the app's side has it: one
@@ -426,7 +410,7 @@ img.lx-file-icon {
   align-items: center;
   gap: var(--lx-space-3);
   width: 100%;
-  min-height: 36px;
+  min-height: var(--lx-row-lg);
   padding: var(--lx-space-1) var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-3);
@@ -449,11 +433,6 @@ img.lx-file-icon {
   background: var(--lx-veil-3);
 }
 
-.lx-acct:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
 .lx-acct > .codicon {
   flex: none;
   color: var(--lx-fg-soft);
@@ -464,8 +443,8 @@ img.lx-file-icon {
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--lx-row-sm);
+  height: var(--lx-row-sm);
   border-radius: var(--lx-radius-round);
   object-fit: cover;
 }
@@ -549,8 +528,8 @@ img.lx-file-icon {
   gap: var(--lx-space-2);
   width: auto;
   max-width: 14rem;
-  min-height: 24px;
-  height: 24px;
+  min-height: var(--lx-row-sm);
+  height: var(--lx-row-sm);
   padding: 0 var(--lx-space-2);
   border-radius: var(--lx-radius-2);
   color: var(--lx-fg-soft);

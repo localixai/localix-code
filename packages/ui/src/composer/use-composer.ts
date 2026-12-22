@@ -22,9 +22,10 @@ import { useSuggest } from './use-suggest.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
 
-/** Puts the caret where an edit left it, once the field shows the edit. */
-function useCaret(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
-  const caret = useRef<number | null>(null)
+/** Puts the caret where an edit left it, once the field shows the edit; a field opened on a kept
+ *  draft has it after the last word, where the next one goes. */
+export function useCaret(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
+  const caret = useRef<number | null>(draft.text.length)
   useLayoutEffect(() => {
     if (caret.current === null || !input.current) return
     input.current.setSelectionRange(caret.current, caret.current)

@@ -7,40 +7,6 @@
   animation: lx-fade var(--lx-duration-section) var(--lx-ease-soft) both;
 }
 
-.lx-new-chat {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--lx-space-3) var(--lx-space-4);
-  padding: var(--lx-space-4);
-  border: 1px solid var(--lx-composer-border);
-  border-radius: var(--lx-radius-4);
-  background: var(--lx-composer-bg);
-}
-
-.lx-new-chat-skeleton {
-  justify-content: space-between;
-}
-
-.lx-new-line {
-  display: flex;
-  flex: 1 1 200px;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--lx-space-1);
-  min-width: 0;
-  margin: 0;
-  color: var(--lx-fg-soft);
-}
-
-.lx-new-word {
-  white-space: nowrap;
-}
-
-.lx-new-note {
-  flex-basis: 100%;
-}
-
 .lx-sessions {
   margin-top: var(--lx-space-5);
 }
@@ -187,11 +153,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible)) .lx-row-menu {
+  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible, .lx-row-menu:focus)) .lx-row-menu {
     visibility: inherit;
   }
 
-  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible))
+  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible, .lx-row-menu:focus))
     .lx-row-main
     > :is(.lx-row-time, .lx-row-waiting) {
     visibility: hidden;
@@ -371,12 +337,6 @@
 .lx-setup > .lx-install-bar {
   width: calc(var(--lx-space-8) * 5);
   margin-top: var(--lx-space-3);
-}
-
-/* The app's one page, Settings, as a tab of the centre: the whole tab, its list and its section
-   each scrolling on their own (`settings-page.tsx`, prefs.css). */
-.lx-page-doc-body {
-  height: 100%;
 }
 
 /* Why a place that reads the computer has nothing yet (TERM-150, `home/machine-wait.tsx`): its

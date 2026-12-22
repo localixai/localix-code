@@ -10,7 +10,7 @@
   gap: var(--lx-space-2);
   width: calc(100% + 2 * var(--lx-space-2));
   min-width: 0;
-  min-height: 24px;
+  min-height: var(--lx-row-sm);
   margin: 0 calc(-1 * var(--lx-space-2));
   padding: var(--lx-space-0) var(--lx-space-2);
   border: 0;
@@ -18,7 +18,7 @@
   background: none;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   text-align: left;
   transition:
     background-color var(--lx-duration-fast) var(--lx-ease-soft),

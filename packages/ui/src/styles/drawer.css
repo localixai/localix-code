@@ -150,7 +150,7 @@
 /* Pressed and open, it dims as the switch beside it does: no box on the line. */
 .lx-nav-acts .lx-icon-button:is(:active, [aria-expanded='true']):not(:disabled) {
   background: transparent;
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
   transform: none;
 }
 
@@ -217,7 +217,7 @@
    is drawn around words that stand alone. */
 .lx-nav-place:active,
 .lx-nav-place[aria-expanded='true'] {
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
 }
 
 .lx-nav-place-name {
@@ -305,7 +305,7 @@
 
 .lx-places-item > .lx-icon-button:active {
   background: transparent;
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
   transform: none;
 }
 
@@ -361,7 +361,7 @@
 }
 
 .lx-places-row:active {
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
 }
 
 .lx-places-words {
@@ -746,14 +746,6 @@
   grid-area: letter;
 }
 
-/* A file's change letter on a phone reads as Git's: the meta role in the page's face, its colour
-   saying the change. */
-.lx-window[data-phone] .lx-nav-glass .lx-tree-letter {
-  font-family: inherit;
-  font-size: var(--lx-type-meta);
-  font-weight: var(--lx-type-meta-weight);
-}
-
 /* The foot floats over the pages: the primary action at the left, the capsule at the right, or
    the search field and its stop while searching; the pages fade out cleanly behind it. */
 .lx-nav-foot {
@@ -812,6 +804,8 @@
 }
 
 .lx-nav-capsule {
+  /* One size for every glyph in it, the account's too, whoever draws it. */
+  --lx-glyph: var(--lx-space-6);
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -838,6 +832,11 @@
   transition: background-color var(--lx-duration-item) var(--lx-ease-soft);
 }
 
+/* The person's glyph in the ink of the glyphs beside it. */
+.lx-nav-capsule .lx-acct-glyph {
+  color: inherit;
+}
+
 .lx-nav-round {
   width: var(--lx-nav-pill);
   height: var(--lx-nav-pill);
@@ -845,17 +844,10 @@
 }
 
 .lx-nav-capsule > button:active,
+.lx-nav-capsule .lx-acct[data-size='rail']:active,
 .lx-nav-round:active {
   background: var(--lx-veil-3);
   transform: scale(0.95);
-}
-
-.lx-nav-new:focus-visible,
-.lx-nav-capsule > button:focus-visible,
-.lx-nav-round:focus-visible,
-.lx-nav-tab:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 2px;
 }
 
 .lx-nav-search {
@@ -901,6 +893,7 @@
 
   .lx-nav-new:active,
   .lx-nav-capsule > button:active,
+  .lx-nav-capsule .lx-acct[data-size='rail']:active,
   .lx-nav-round:active {
     transform: none;
   }

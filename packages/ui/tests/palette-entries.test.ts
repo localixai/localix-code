@@ -14,7 +14,12 @@ import {
 const none = () => undefined
 const sources: PaletteSources = {
   folder: '/w/shop',
-  sessions: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `s${n}`, title: `Cart fix ${n}`, updatedAt: n })),
+  sessions: [1, 2, 3, 4, 5, 6].map((n) => ({
+    id: `s${n}`,
+    title: `Cart fix ${n}`,
+    updatedAt: n,
+    agent: n === 6 ? { name: 'Codex', svg: '<svg/>' } : null,
+  })),
   projects: [
     { path: '/w/shop', name: 'shop' },
     { path: '/w/blog', name: 'blog' },
@@ -38,6 +43,12 @@ describe('the palette', () => {
       ['Sessions', ['Cart fix 6', 'Cart fix 5', 'Cart fix 4', 'Cart fix 3', 'Cart fix 2']],
       ['Start', ['New Chat', 'New Terminal', 'Show Files']],
     ])
+  })
+
+  test('a chat is drawn by its agent’s mark, and as a plain chat before one has it', () => {
+    const [first, second] = all.filter((entry) => entry.scope === 'Sessions')
+    expect(first?.look).toEqual({ agent: { name: 'Codex', svg: '<svg/>' } })
+    expect(second?.look).toEqual({ agent: null })
   })
 
   test('the project open is no project to go to', () => {

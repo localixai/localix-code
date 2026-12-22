@@ -119,5 +119,7 @@ if (platform.thisMachine !== null) {
     haptics: platform.haptics !== null,
     cues: started.cues,
     notices: platform.notices,
+    shared: platform.shared,
+    recents: platform.recents,
   }).then(show, fallBack("this phone's machines"))
 else browserWindow(platform).then(show, fallBack('this computer'))

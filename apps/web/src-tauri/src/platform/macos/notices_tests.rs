@@ -1,9 +1,9 @@
 //! What a change of the Event Center's list does outside the window: new things posted only while
 //! the person is in another app, and what no longer waits taken back.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use super::{Notice, all, change, owner};
+use super::{Listed, Notice, all, change, owner};
 
 fn notice(key: &str) -> Notice {
     Notice {
@@ -12,11 +12,27 @@ fn notice(key: &str) -> Notice {
         body: "Programs Say · Needs you".to_string(),
         category: None,
         group: None,
+        answers: vec![],
+        picks: vec![],
+        ask: None,
     }
 }
 
-fn keys(keys: &[&str]) -> HashSet<String> {
-    keys.iter().map(|key| key.to_string()).collect()
+fn keys(keys: &[&str]) -> Listed {
+    keys.iter()
+        .map(|key| (key.to_string(), notice(key).said()))
+        .collect()
+}
+
+#[test]
+fn a_question_known_by_its_words_only_later_is_posted_anew() {
+    let mut asked = notice("chat:a:ask");
+    asked.body = "Run this command? bun test".to_string();
+    asked.ask = Some("t1".to_string());
+    let now = [asked];
+    let changed = change(&keys(&["chat:a:ask"]), &now, true);
+    assert_eq!(changed.post, vec![&now[0]]);
+    assert!(changed.take.is_empty());
 }
 
 #[test]
@@ -52,7 +68,7 @@ fn what_no_longer_waits_is_taken_back_wherever_the_person_is() {
     }
 }
 
-fn held(windows: &[(&str, &[&str])]) -> HashMap<String, HashSet<String>> {
+fn held(windows: &[(&str, &[&str])]) -> HashMap<String, Listed> {
     windows
         .iter()
         .map(|(label, listed)| ((*label).to_string(), keys(listed)))

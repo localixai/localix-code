@@ -11,8 +11,10 @@ import type {
   HandTouch,
   Keeper,
   LinkActions,
+  NoticeTeller,
   OnDisk,
-  WaitingNotice,
+  RecentChat,
+  SharedIn,
   WebPages,
 } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
@@ -52,6 +54,9 @@ export interface Platform {
   readonly keeper: Keeper | null
   /** The app's menu bar, made from the page's shortcut table (macOS); null where there is none. */
   readonly menuBar: ((keeper: Keeper | null) => void) | null
+  /** Takes a chord from the system for the shortcut that works in any app (macOS), none with null;
+   *  rejects where another app has it. Null where the page hears only its own keys. */
+  readonly anywhereKey: ((keys: string | null) => Promise<unknown>) | null
   /** Files dropped from the computer with their real places (macOS); null where a drop brings
    *  only the browser's files. */
   readonly computerFiles: ComputerFiles | null
@@ -62,9 +67,16 @@ export interface Platform {
    *  token, the other machines' tokens, Android); null where the page keeps its own. */
   readonly kept: KeptShell | null
   /** Says what waits for the person outside the window: the system's notices while they are in
-   *  another app or tab (macOS, Android, browser), and the Dock/app badge count; null where
-   *  nothing is said outside the page. */
-  readonly notices: ((now: readonly WaitingNotice[]) => void) | null
+   *  another app or tab (macOS, Android, browser), the answers given on them where the system
+   *  draws buttons (macOS, Android), and the Dock/app badge count; null where nothing is said
+   *  outside the page. */
+  readonly notices: NoticeTeller | null
+  /** Hears what other apps share into this one (Android's Share), what waited since before the
+   *  page included, until stopped; null where nothing can be shared in. */
+  readonly shared: ((heard: (shared: SharedIn) => void) => () => void) | null
+  /** Names the project's last chats in the menu of the app's icon, after New Session (the Mac's
+   *  Dock, a long press on Android); null where the page has no icon of its own. */
+  readonly recents: ((now: readonly RecentChat[]) => void) | null
   /** Shows this computer's files in the Finder and opens them in their own app (macOS, where the
    *  localixd it reaches runs here); null where a path is not this computer's. */
   readonly onDisk: OnDisk | null

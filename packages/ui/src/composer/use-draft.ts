@@ -33,16 +33,25 @@ export function useDraft(key: string, input: RefObject<HTMLTextAreaElement | nul
     [host, key],
   )
   const clear = useCallback(() => update(() => EMPTY_DRAFT), [update])
+  // What came between this field's first drawing and its listening is in the kept draft already.
+  useEffect(() => {
+    const kept = host.readDraft(key)
+    if (kept === latest.current) return
+    latest.current = kept
+    setDraft(kept)
+  }, [host, key])
   useEffect(
     () =>
       listenTo(host, {
         insert: (signal) => {
+          // On its way off the screen: the words are for the chat that takes its place.
+          if (signal.into !== undefined && signal.into !== key) return
           update((now) => insertParts(now, signal.parts))
           offerCaret(input.current)
         },
         focus: () => offerCaret(input.current),
       }),
-    [host, update, input],
+    [host, key, update, input],
   )
   return { draft, update, clear }
 }

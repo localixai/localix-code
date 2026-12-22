@@ -99,6 +99,9 @@ export interface Slots {
    * Agents › Agent access. None where it serves none.
    */
   readonly agentWindow?: true
+  /** The page is in a browser's tab, whose own permission its alerts need: Settings asks for it.
+   *  None in an app, whose notices are the system's, and in an editor's panel. */
+  readonly browserAlerts?: true
   /** The machines the window can reach and what the host can do with them, for the machines
    *  screen; none where the host knows only the machine it is on. */
   readonly machines?: MachinesSlot

@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react'
 
+import { IconButton } from '../../controls/button.tsx'
 import { Codicon } from '../../icons/icon.tsx'
 import type { ModelEntry } from './model-catalog.ts'
 import type { ModelRows } from './model-rows.ts'
@@ -79,21 +80,19 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
         {where ? <span className="lx-model-suffix">{where}</span> : null}
       </div>
       {list.star ? (
-        <button
-          type="button"
+        <IconButton
+          mark={<Codicon name={starred ? 'star-full' : 'star-empty'} size={13} />}
+          label={starred ? 'Remove from favourites' : 'Add to favourites'}
+          size="sm"
           tabIndex={-1}
           className="lx-model-star"
           data-on={starred ? '' : undefined}
-          aria-label={starred ? 'Remove from favourites' : 'Add to favourites'}
-          title={starred ? 'Remove from favourites' : 'Add to favourites'}
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.stopPropagation()
             list.star?.(entry, !starred)
           }}
-        >
-          <Codicon name={starred ? 'star-full' : 'star-empty'} size={13} />
-        </button>
+        />
       ) : null}
     </div>
   )

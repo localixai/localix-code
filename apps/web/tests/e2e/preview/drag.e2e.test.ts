@@ -154,7 +154,7 @@ test('a tab dropped before another moves there', async ({ page, browserName }) =
 test('a file dropped on a terminal is typed at its prompt', async ({ page, browserName }) => {
   test.setTimeout(60_000)
   await files(page)
-  await page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await page.getByRole('button', { name: 'Show Terminal' }).click()
   const screen = page.locator('.lx-tty-body').first()
   await expect(screen).toBeVisible({ timeout: 15000 })
   await dragWithPause(page, row(page, 'README.md'), screen, ['tree-to-terminal', browserName])

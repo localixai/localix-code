@@ -130,8 +130,8 @@
   display: flex;
   flex: none;
   justify-content: flex-end;
-  gap: 2px;
-  padding: 6px 8px 0;
+  gap: var(--lx-space-0);
+  padding: var(--lx-space-2) var(--lx-space-3) 0;
 }
 
 /* A layer gone down into from the chat (a panel, a subagent's steps) has the top line to itself:
@@ -163,16 +163,124 @@
   outline: none;
 }
 
+/* The keyboard's one ring, a gap of the ground between it and what it rings, which reads on any
+   ground, where a ring touching an edge blurs into it. A row, or a button packed beside others,
+   turns it in (`--lx-ring-in`); a field shows its own frame instead (`--lx-ring-field`). */
 :where(.lx-app, .lx-ground) :focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: 1px;
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-out);
+  /* Brought into view with its ring, never with the ring under the list's edge. */
+  scroll-margin: var(--lx-space-1);
 }
 
-/* A button under the keyboard: a firmer ring with a gap of the ground between it and the button,
-   which reads on any ground, where a ring touching the button's edge blurs into it. */
-:where(.lx-app, .lx-ground) :where(.lx-button, .lx-icon-button):focus-visible {
-  outline-width: 2px;
-  outline-offset: 2px;
+/* The ring follows the control's own corners. One that has none (a word, a row with no ground)
+   takes the smallest while it is ringed, so no ring is a bare box; any corner it sets wins. */
+:where(.lx-app, .lx-ground) :where(:focus-visible) {
+  border-radius: var(--lx-radius-1);
+}
+
+/* A row across its list, and what is packed beside others in a bar, a card or a strip: the ring
+   stands inside, where neither the list's edge cuts it nor it covers a neighbour. */
+:where(.lx-app, .lx-ground)
+  :is(
+    .lx-icon-button,
+    .lx-button-quiet,
+    .lx-line-button,
+    .lx-ghost-button,
+    .lx-session-button,
+    .lx-tree-row,
+    .lx-start-row,
+    .lx-acct,
+    .lx-option-back,
+    .lx-model-side-row,
+    .lx-activity-line,
+    .lx-turn-toggle,
+    .lx-strip-head,
+    .lx-strip-main,
+    .lx-chip-main,
+    .lx-chip-remove,
+    .lx-git-chip,
+    .lx-choice,
+    .lx-ask-file,
+    .lx-segment,
+    .lx-crumb,
+    .lx-crumb-back,
+    .lx-bar-step,
+    .lx-walk-step,
+    .lx-signin-way,
+    .lx-first-back,
+    .lx-first-row,
+    .lx-where-way,
+    .lx-board-rail,
+    .lx-shut-tile,
+    .lx-toast-action,
+    .lx-web-name
+  ):focus-visible {
+  outline-offset: var(--lx-ring-in);
+}
+
+/* Pressed, at once and on every control, a finger's included, where nothing is ever pointed at.
+   A row, a glyph or a word on the ground takes a veil deeper than the one it is pointed at with;
+   what has a fill of its own a deeper one still; words read inside a line, and a picture, have
+   no ground to darken and dim instead. */
+:is(.lx-app, .lx-ground)
+  :is(
+    .lx-ghost-button,
+    .lx-session-button,
+    .lx-settings-place,
+    .lx-settings-leave,
+    .lx-pref-chord,
+    .lx-board-limit,
+    .lx-tab-part-name,
+    .lx-side-back,
+    .lx-walk-step,
+    .lx-start-row,
+    .lx-crumb,
+    .lx-crumb-back,
+    .lx-tree-note-undo,
+    .lx-strip-main,
+    .lx-strip-head,
+    .lx-choice,
+    .lx-ask-file,
+    .lx-turn-metrics-button,
+    .lx-turn-toggle,
+    .lx-activity-line,
+    .lx-web-name
+  ):is(button, [role='button']):active:not(:disabled) {
+  background: var(--lx-veil-3);
+  transition: none;
+}
+
+:is(.lx-app, .lx-ground)
+  :is(.lx-toast-action, .lx-file-link, .lx-chip-remove, .lx-tool-shot-close):active:not(:disabled) {
+  background: var(--lx-veil-4);
+  transition: none;
+}
+
+:is(.lx-app, .lx-ground)
+  :is(
+    .lx-link-button,
+    .lx-term-inline-link,
+    .lx-usage-plans,
+    .lx-agents-more,
+    .lx-nav-tab,
+    .lx-settings-back,
+    .lx-dialog-option,
+    .lx-switch-field,
+    .lx-segment,
+    .lx-install-line,
+    .lx-mode,
+    .lx-tool-shot-trigger
+  ):active:not(:disabled),
+:is(.lx-app, .lx-ground) button.lx-chip-main:active:not(:disabled) {
+  opacity: var(--lx-press-opacity);
+  transition: none;
+}
+
+/* A dialog or a drawer holds the focus until something in it takes it: it is a place, not a
+   control, and draws no ring. */
+:where(.lx-app, .lx-ground) :is([role='dialog'], [role='alertdialog']):focus-visible {
+  outline: none;
 }
 
 /* Said to screen readers, not drawn. */

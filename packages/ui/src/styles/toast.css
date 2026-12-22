@@ -133,11 +133,6 @@ html[data-contrast] .lx-toast {
   }
 }
 
-.lx-toast-action:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
 @media (pointer: coarse) {
   .lx-toast-action {
     height: var(--lx-space-8);
@@ -147,45 +142,6 @@ html[data-contrast] .lx-toast {
     position: absolute;
     inset: 50% auto auto 50%;
     width: max(100%, var(--lx-touch));
-    height: var(--lx-touch);
-    transform: translate(-50%, -50%);
-  }
-}
-
-/* Close: an icon alone, quiet at rest; on a touch screen a 44px target centred on the glyph. */
-.lx-toast-close {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--lx-space-7);
-  height: var(--lx-space-7);
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: transparent;
-  color: var(--lx-fg-faint);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .lx-toast-close:hover {
-    background: var(--lx-veil-2);
-    color: var(--lx-fg);
-  }
-}
-
-.lx-toast-close:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
-@media (pointer: coarse) {
-  .lx-toast-close::before {
-    content: '';
-    position: absolute;
-    inset: 50% auto auto 50%;
-    width: var(--lx-touch);
     height: var(--lx-touch);
     transform: translate(-50%, -50%);
   }

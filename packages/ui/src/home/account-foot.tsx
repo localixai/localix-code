@@ -21,7 +21,8 @@ import type { ListEntry } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useSlots } from '../slots.tsx'
-import { beginSignIn, openPage, useSignInPage } from './sign-in-page.ts'
+import { openPage } from '../lib/open-page.ts'
+import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
 /** Who is signed in, by the first of the name, the login and the email that says anything. */
 export function shownName(account: LocalixAccountView): string | null {

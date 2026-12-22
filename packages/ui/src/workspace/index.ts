@@ -36,6 +36,7 @@ export { createWorkspaceAsks } from './asks.ts'
 export type { WorkspaceAsks } from './asks.ts'
 export {
   followRoute,
+  goAcross,
   goTo,
   PAGE_ROUTE_PORT,
   routeNow,

@@ -18,20 +18,20 @@ between them and the hosts; it does not repeat them.
 
 ## Packages and what each may use
 
-| Layer | Package                                     | Owns                                                                                                                                                          | May use                                              |
-| ----- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 0     | `@localix-ai/localixd-sdk` (`localixd/sdk`) | The protocol: ACP v2 and `_ai.localix/*` types, method tables, decoders, `connect`, the JSON-RPC peer, the `Transport` interface                              | nothing of ours                                      |
-| 0     | `packages/contracts`                        | The view model, ops, intents, the bridge between a host and its page, `ContextRef`                                                                            | nothing                                              |
-| 1     | `packages/patch`                            | Unified diffs, sans I/O                                                                                                                                       | nothing                                              |
-| 1     | `packages/view`                             | The view state's reducer and selectors                                                                                                                        | contracts                                            |
-| 1     | `packages/ui-kit`                           | The lab's design tokens (`tokens.css`, `--lx-*`) and the settings primitives every Localix surface shares; React a peer                                       | nothing                                              |
-| 1     | `packages/core`                             | The client, sans I/O: decoded messages, intents and host events in; state, view ops and effects out. Navigation, sync, cursors and recovery                   | contracts, view, patch, the SDK's types and decoders |
-| 2     | `packages/runtime`                          | A host's loop around the core: the effect table over the host's ports, the connection on any `Transport`, the `@` list                                        | contracts, core, the SDK                             |
-| 2     | `packages/transport-relay`                  | The end-to-end transport to a machine through the relay: pairing, the Noise channel, sealed frames, reconnect. Implements the SDK's `Transport`               | contracts, the SDK                                   |
-| 2     | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                                             | contracts, view, ui-kit                              |
+| Layer | Package                                     | Owns                                                                                                                                                                            | May use                                              |
+| ----- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 0     | `@localix-ai/localixd-sdk` (`localixd/sdk`) | The protocol: ACP v2 and `_ai.localix/*` types, method tables, decoders, `connect`, the JSON-RPC peer, the `Transport` interface                                                | nothing of ours                                      |
+| 0     | `packages/contracts`                        | The view model, ops, intents, the bridge between a host and its page, `ContextRef`                                                                                              | nothing                                              |
+| 1     | `packages/patch`                            | Unified diffs, sans I/O                                                                                                                                                         | nothing                                              |
+| 1     | `packages/view`                             | The view state's reducer and selectors                                                                                                                                          | contracts                                            |
+| 1     | `packages/ui-kit`                           | The lab's design tokens (`tokens.css`, `--lx-*`) and the settings primitives every Localix surface shares; React a peer                                                         | nothing                                              |
+| 1     | `packages/core`                             | The client, sans I/O: decoded messages, intents and host events in; state, view ops and effects out. Navigation, sync, cursors and recovery                                     | contracts, view, patch, the SDK's types and decoders |
+| 2     | `packages/runtime`                          | A host's loop around the core: the effect table over the host's ports, the connection on any `Transport`, the `@` list                                                          | contracts, core, the SDK                             |
+| 2     | `packages/transport-relay`                  | The end-to-end transport to a machine through the relay: pairing, the Noise channel, sealed frames, reconnect. Implements the SDK's `Transport`                                 | contracts, the SDK                                   |
+| 2     | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                                                               | contracts, view, ui-kit                              |
 | 2.5   | `packages/hands`                            | A browser's hands with no platform: the in-page probe and its one build, the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts` | runtime (the window tool's types)                    |
-| 2.5   | `packages/fixtures`                         | Made-up typed data of the UI's states and the stories that play them, for development and tests only                                                          | contracts, view, ui (types)                          |
-| 3     | `apps/*`                                    | One host each: composition, the platform's adapters; `apps/catalog` is the stand the shared UI is proven on (TERM-119)                                        | the packages above                                   |
+| 2.5   | `packages/fixtures`                         | Made-up typed data of the UI's states and the stories that play them, for development and tests only                                                                            | contracts, view, ui (types)                          |
+| 3     | `apps/*`                                    | One host each: composition, the platform's adapters; `apps/catalog` is the stand the shared UI is proven on (TERM-119)                                                          | the packages above                                   |
 
 `config/layers.cjs` is the one table of these edges; `scripts/check-layers.ts` and
 dependency-cruiser hold it. A new package takes its row there first.
@@ -156,10 +156,10 @@ daemon's link contract (`localixd/docs/link.md`) and its recorded vectors
 Each of these rules is held by a check, and each check is shown to catch a violation put in on
 purpose before it is trusted; a rule above that is not in this table is held by review:
 
-| Rule                                           | Check                                                                                              |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Package edges, no app-to-app import            | `config/layers.cjs`, `scripts/check-layers.ts`, dependency-cruiser                                 |
-| No DOM, React, network or timers below layer 2 | dependency-cruiser rules per layer; `.oxlintrc.json` restricted globals; `scripts/check-timers.ts` |
-| One owner per UI primitive, no twin components | `packages/ui/tests/one-owner.test.ts`: one plain rule per class                                    |
-| Tokens only                                    | `scripts/check-styles.ts`: a ratchet on raw px, width media queries and literal `z-index`          |
-| Layout geometry and the keyboard               | the state catalogue in a real browser, in CI (`bun run test:layout`, TERM-119)                     |
+| Rule                                           | Check                                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Package edges, no app-to-app import            | `config/layers.cjs`, `scripts/check-layers.ts`, dependency-cruiser                                  |
+| No DOM, React, network or timers below layer 2 | dependency-cruiser rules per layer; `.oxlintrc.json` restricted globals; `scripts/check-timers.ts`  |
+| One owner per UI primitive, no twin components | `packages/ui/tests/one-owner.test.ts`: one plain rule per class                                     |
+| Tokens only                                    | `scripts/check-styles.ts`: a ratchet on raw px, a sheet's own scale, width media queries, `z-index` |
+| Layout geometry and the keyboard               | the state catalogue in a real browser, in CI (`bun run test:layout`, TERM-119)                      |

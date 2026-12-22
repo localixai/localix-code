@@ -16,9 +16,9 @@ import type { DragEvent } from 'react'
 import { useRef, useState } from 'react'
 
 import { useCan, useDropHint } from '../abilities.tsx'
+import { IconButton } from '../controls/button.tsx'
 import { usePageFlag } from '../flags.tsx'
 import { useHost } from '../host.tsx'
-import { Icon } from '../icons/icon.tsx'
 import type { ComposerHandle, Slot } from './composer-handle.tsx'
 import { ComposerSlot } from './composer-handle.tsx'
 import type { Landing } from './drop-overlay.tsx'
@@ -185,14 +185,7 @@ export function DropZone({ slot, className, children }: DropZoneProps) {
         {drop.note ? (
           <p className="lx-drop-note" role="status">
             <span>{drop.note === 'hint' ? drop.hint : NOTE_WORDS[drop.note]}</span>
-            <button
-              type="button"
-              className="lx-drop-note-close"
-              aria-label="Dismiss"
-              onClick={drop.dismiss}
-            >
-              <Icon name="cross" size={12} />
-            </button>
+            <IconButton icon="cross" label="Dismiss" size="sm" onClick={drop.dismiss} />
           </p>
         ) : null}
       </div>

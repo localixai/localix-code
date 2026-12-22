@@ -17,8 +17,8 @@ import { SIDE, SIDE_MIN } from './panes.ts'
 export type SidePlace = 'beside' | 'over' | 'hidden'
 
 const FRAMES: Readonly<Record<SidePlace, string>> = {
-  beside: 'relative flex shrink-0 border-r border-border',
-  over: 'absolute inset-y-0 left-0 z-30 flex animate-in border-r border-border bg-background shadow-xl slide-in-from-left-4 fade-in-0',
+  beside: 'lx-side-frame',
+  over: 'lx-side-frame lx-side-over animate-in slide-in-from-left-4 fade-in-0',
   hidden: 'hidden',
 }
 
@@ -79,7 +79,7 @@ export function SideFrame(props: {
           aria-label="Close the sidebar"
           tabIndex={-1}
           onClick={close}
-          className="absolute inset-0 z-20 border-0 animate-in bg-background/70 backdrop-blur-sm fade-in-0"
+          className="lx-side-veil animate-in fade-in-0"
         />
       ) : null}
       <div

@@ -38,7 +38,7 @@ export const SHOWN: Readonly<Record<string, Shown>> = {
   'composer-few': { label: 'Composer, an agent with few options' },
   list: { label: 'Home' },
   'list-empty': { label: 'Home, nothing to review' },
-  many: { label: 'Sessions, a thousand', press: ['Session history'] },
+  many: { label: 'Sessions, a thousand', press: ['Session History'] },
   'chats-empty': { label: 'Chats, empty workspace' },
   'chats-no-match': { label: 'Chats, no match' },
   'plan-silent': { press: ['Usage'] },

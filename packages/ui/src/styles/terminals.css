@@ -30,7 +30,7 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-2);
-  min-height: 48px;
+  min-height: var(--lx-touch-lg);
   padding: 0 var(--lx-space-2);
   border-bottom: 1px solid var(--lx-line-soft);
 }
@@ -88,7 +88,7 @@
   caret-color: transparent;
   opacity: 0;
   resize: none;
-  font-size: 16px;
+  font-size: var(--lx-field-text-touch);
   pointer-events: none;
 }
 
@@ -140,8 +140,6 @@
 }
 
 .lx-tty-latest:focus-visible {
-  outline: var(--lx-space-0) solid var(--lx-focus);
-  outline-offset: var(--lx-space-0);
   color: var(--lx-fg);
 }
 
@@ -217,7 +215,7 @@ html:is([data-reduced], [data-contrast], [data-level='off']) .lx-tty-fit {
    it fades, so a key is never cut by the screen's edge without a sign there are more. */
 .lx-tty-keys {
   /* A key is near the ground's colour: the fade is wide enough to read as "more past here". */
-  --lx-fade: 32px;
+  --lx-fade: var(--lx-space-8);
   flex: none;
   gap: var(--lx-space-1);
   padding: var(--lx-space-1) var(--lx-space-2) calc(var(--lx-space-1) + env(safe-area-inset-bottom));
@@ -232,8 +230,8 @@ html:is([data-reduced], [data-contrast], [data-level='off']) .lx-tty-fit {
   align-items: center;
   justify-content: center;
   flex: 1 0 44px;
-  min-width: 44px;
-  height: 44px;
+  min-width: var(--lx-touch);
+  height: var(--lx-touch);
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);

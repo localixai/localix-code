@@ -15,6 +15,8 @@
   --lx-text-base: 13px;
   /* The editor's own text size, for what it draws in its font (the suggest list). */
   --lx-editor-text: 13px;
+  /* The smallest text there is: a key's cap. */
+  --lx-text-2xs: 10px;
   --lx-text-xs: 11px;
   --lx-text-sm: 12px;
   --lx-text-md: 13px;
@@ -39,6 +41,12 @@
   /* Running text, a chat's answer and the person's words: its size and 8, a whole pixel (21 on the
      desktop's 13, 24 on a phone's 16). */
   --lx-leading-prose: calc(var(--lx-text-md) + var(--lx-space-3));
+
+  /* One line of a control's or a row's words by the window's table (docs/ui.md, Type): the size
+     and 3, so 13/16, 12/15, 11/14. Its em is the text's it is set on. */
+  --lx-leading-tight: calc(1em + 3px);
+  /* The window's Body line, for what must hold a whole pixel whatever its own size is. */
+  --lx-leading-body: 16px;
 
   /* Ground and ink. */
   --lx-bg: #0b0b0b;
@@ -111,6 +119,12 @@
 
   /* Focus, links, selection. */
   --lx-focus: color-mix(in srgb, var(--lx-fg) 55%, transparent);
+  /* The keyboard's ring: outside what it rings, or turned in where it would be cut or would cover
+     a neighbour; and a field's, its own frame drawn doubled. */
+  --lx-ring: 2px solid var(--lx-focus);
+  --lx-ring-out: 2px;
+  --lx-ring-in: -2px;
+  --lx-ring-field: 1px solid var(--lx-focus);
   --lx-link: var(--lx-fg);
   --lx-link-active: var(--lx-link);
   --lx-selection: var(--lx-veil-4);
@@ -172,6 +186,8 @@
   --lx-ansi-15: #f4f4f2;
 
   /* Space: a 4px scale with the half steps a dense sidebar needs. */
+  /* Between things that all but touch: a list's rows, a name and its second line. */
+  --lx-space-hair: 1px;
   --lx-space-0: 2px;
   --lx-space-1: 4px;
   --lx-space-2: 6px;
@@ -189,8 +205,18 @@
   --lx-radius-2: 6px;
   --lx-radius-3: 8px;
   --lx-radius-4: 12px;
+  /* A glyph's box: a spinner or a ring, a chevron, a mark in a line, a tree row's picture. */
+  --lx-glyph-xs: 10px;
+  --lx-glyph-sm: 12px;
+  --lx-glyph-md: 14px;
+  --lx-glyph-row: 16px;
+  --lx-glyph-lg: 20px;
   /* A list row's leading glyph's place. */
-  --lx-list-lead: 14px;
+  --lx-list-lead: var(--lx-glyph-md);
+  /* What is drawn in a box of its own: a key's cap or a chip's picture, and an empty place's or
+     a drop's large mark. */
+  --lx-mark-sm: 18px;
+  --lx-mark-lg: 48px;
   --lx-radius-round: 999px;
 
   /* Settings (PLT-017): a row of text and its control, and a held thing's mark and its glyph. */
@@ -200,7 +226,6 @@
   --lx-leading-hint: 18px;
   --lx-leading-title: 22px;
   --lx-settings-mark: 40px;
-  --lx-glyph-lg: 20px;
   /* An agent's mark in its row (`HarnessIcon` at 18). */
   --lx-agent-mark: 18px;
 
@@ -210,6 +235,12 @@
   --lx-column-lg: 360px;
   /* Every dialog's card: one width; a line longer than it scrolls sideways inside it. */
   --lx-dialog-width: 444px;
+  /* A card opened by a button (the models, the usage, a turn's numbers): one width. */
+  --lx-pop-width: 280px;
+  /* How tall what scrolls inside a chat grows: a few lines, an output or a list, a diff. */
+  --lx-well-sm: 160px;
+  --lx-well-md: 220px;
+  --lx-well-lg: 340px;
 
   /* Layers, lowest first (docs/client-architecture.md): what sits over what, by its kind, never a
      number of its own (\`check-styles\`, \`z-index\`). A layer counts only inside its stacking
@@ -227,7 +258,19 @@
   --lx-control-md: 26px;
   --lx-control-lg: 30px;
   --lx-touch: 44px;
+  /* A screen's one act under a finger, and a bar that holds such controls. */
+  --lx-touch-lg: 48px;
+  /* A list's row by what it lists: a tree's or a folded line, a menu's or a setting, an account
+     or a search over a list. */
+  --lx-row-sm: 24px;
+  --lx-row-md: 28px;
+  --lx-row-lg: 36px;
+  /* A chip in the composer (a file, the branch), and a row of its `@` and `/` list. */
+  --lx-chip: 22px;
+  --lx-suggest-row: 22px;
   --lx-disabled-opacity: 0.45;
+  /* Words or a picture under a press: nothing behind them to darken, so they dim. */
+  --lx-press-opacity: 0.55;
   /* Everything a person types or picks in (a field, a search, a choice, a stepper): one height. */
   --lx-field-height: 28px;
 
@@ -240,12 +283,19 @@
   --lx-duration-page: 420ms;
   /* How long a button held to confirm (`hold-button.tsx`) takes to fill. */
   --lx-duration-hold: 900ms;
+  /* One round of what repeats while something is waited for: a turning ring, a mark that breathes
+     or a bar with no share yet, and the band of light over words. */
+  --lx-loop-turn: 1s;
+  --lx-loop-breathe: 1.6s;
+  --lx-loop-band: 1.8s;
   --lx-ease-standard: cubic-bezier(0.2, 0.9, 0.32, 1);
   --lx-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --lx-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   /* A bar filling to a share (a plan's window, a flow's step, an install): quick out, long settle. */
   --lx-ease-fill: cubic-bezier(0.5, 1, 0.89, 1);
   --lx-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* A mark that lands with a small overshoot: a step done, a seal. */
+  --lx-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   /* The ease a thing let go settles by, quick from the finger's speed and slow to land: the phone
      drawer's slide, the chat it pushes, and the glide a finger's release starts (`lib/fling.ts`). */
   --lx-ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
@@ -339,15 +389,15 @@
   --lx-side-bg: var(--lx-bg);
   /* The three inks, a clear ladder (owner 2026-12-17, the type read "raw": 90, 78 and 62 made the
      second voice nearly the first): the text 92%, the second voice 64% and the third 50% in the
-     dark; in the light 76% and 64%, where less would fall under 4.5 to 1 on the page and on a
-     menu's white (`apps/catalog/tests/type-roles.e2e.test.ts` holds each). */
+     dark; in the light 76% and 65%, where less would fall under 4.5 to 1 on the page, on a
+     menu's white and on a chosen row (`apps/catalog/tests/type-roles.e2e.test.ts` holds each). */
   --lx-fg: color-mix(in srgb, var(--lx-tone) 92%, transparent);
   --lx-fg-soft: light-dark(
     color-mix(in srgb, #1d1d1f 76%, transparent),
     color-mix(in srgb, #ececec 64%, transparent)
   );
   --lx-fg-faint: light-dark(
-    color-mix(in srgb, #1d1d1f 64%, transparent),
+    color-mix(in srgb, #1d1d1f 65%, transparent),
     color-mix(in srgb, #ececec 50%, transparent)
   );
   --lx-icon-fg: var(--lx-fg-soft);
@@ -515,6 +565,9 @@
     --lx-edge: color-mix(in srgb, var(--lx-tone) 45%, transparent);
     --lx-edge-hover: color-mix(in srgb, var(--lx-tone) 55%, transparent);
     --lx-edge-focus: var(--lx-tone);
+    --lx-popover-border: var(--lx-edge-hover);
+    --lx-suggest-border: var(--lx-popover-border);
+    --lx-shadow-pop: 0 0 0 1px var(--lx-popover-border), 0 10px 28px var(--lx-shadow-color);
     --lx-focus: var(--lx-tone);
     --lx-error: light-dark(#a1121b, #ff9b9b);
     --lx-warning: light-dark(#8a3d00, #ffb46b);
@@ -536,6 +589,9 @@
   --lx-edge: color-mix(in srgb, var(--lx-tone) 45%, transparent);
   --lx-edge-hover: color-mix(in srgb, var(--lx-tone) 55%, transparent);
   --lx-edge-focus: var(--lx-tone);
+  --lx-popover-border: var(--lx-edge-hover);
+  --lx-suggest-border: var(--lx-popover-border);
+  --lx-shadow-pop: 0 0 0 1px var(--lx-popover-border), 0 10px 28px var(--lx-shadow-color);
   --lx-focus: var(--lx-tone);
   --lx-error: light-dark(#a1121b, #ff9b9b);
   --lx-warning: light-dark(#8a3d00, #ffb46b);

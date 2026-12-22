@@ -12,56 +12,9 @@
   flex: none;
   align-items: center;
   gap: var(--lx-space-1);
-  height: 38px;
+  height: var(--lx-frame-bar, calc(var(--lx-space-8) + var(--lx-space-2)));
   padding: 0 var(--lx-space-2);
   border-bottom: 1px solid var(--lx-line-soft);
-}
-
-.lx-header-title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  padding-left: var(--lx-space-1);
-}
-
-.lx-title {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--lx-text-md);
-  font-weight: 600;
-}
-
-.lx-title-field {
-  flex: 1;
-  min-width: 0;
-  height: var(--lx-control-md);
-  padding: 0 var(--lx-space-2);
-  border: 1px solid var(--lx-focus);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-composer-bg);
-  font-weight: 600;
-}
-
-.lx-confirm {
-  position: absolute;
-  inset: 0;
-  z-index: var(--lx-z-sticky);
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
-  background: var(--lx-ground);
-}
-
-.lx-confirm-text {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
 }
 
 .lx-transcript {
@@ -71,7 +24,10 @@
   min-height: 0;
 }
 
+/* It holds what is placed inside it, a step's words for a screen reader too: placed past it, they
+   would give the window's own frame the chat's whole height to be scrolled by. */
 .lx-scroller {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -126,14 +82,8 @@
   /* Nothing to read yet: the waiting line stands in the middle of the chat, as every empty place
      does. */
   height: auto;
-  min-height: 24px;
+  min-height: var(--lx-row-sm);
   margin: auto 0;
-}
-
-.lx-empty-chat {
-  margin: auto;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-sm);
 }
 
 /* The person's words: a card at the right, the ink at a few percent under them. */
@@ -215,7 +165,7 @@
 }
 
 .lx-thought-body {
-  margin: var(--lx-space-1) 0 var(--lx-space-2) 6px;
+  margin: var(--lx-space-1) 0 var(--lx-space-2) var(--lx-space-2);
   padding: var(--lx-space-0) 0 var(--lx-space-0) var(--lx-space-4);
   border-left: 1px dashed var(--lx-line-strong);
   color: var(--lx-fg-soft);
@@ -234,7 +184,7 @@
 
 .lx-notice .lx-icon {
   position: relative;
-  top: 2px;
+  top: var(--lx-space-0);
 }
 
 .lx-notice[data-level='warning'] .lx-icon {
@@ -277,7 +227,7 @@
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  min-height: 22px;
+  min-height: var(--lx-row-sm);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
   animation: lx-fade var(--lx-duration-item) var(--lx-ease-soft) both;
@@ -359,8 +309,6 @@
 }
 
 .lx-jump:focus-visible {
-  outline: var(--lx-space-0) solid var(--lx-focus);
-  outline-offset: var(--lx-space-0);
   color: var(--lx-fg);
 }
 

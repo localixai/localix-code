@@ -1,7 +1,8 @@
 /**
  * The foot of the last finished turn: the harness's mark, the clock time it finished (dim), and a
  * metrics glyph whose card reads `Cache hit 80% · 1K input · 400 output · 4K cached`, from the
- * turn's tokens as the agent gave them. Drawn only once the turn is done and something was said.
+ * turn's tokens as the agent gave them: pointed at with a mouse, or pressed. Drawn only once the
+ * turn is done and something was said.
  */
 import type { TokenUsage, TurnState } from '@localix-code/contracts'
 import { useCallback, useRef, useState } from 'react'
@@ -28,8 +29,10 @@ function Metrics({ tokens }: { readonly tokens: TokenUsage }) {
     <span
       ref={root}
       className="lx-turn-metrics"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={close}
+      // A finger's tap enters and presses at once: only a mouse opens it by pointing, or the
+      // press would shut what the tap had just opened.
+      onPointerEnter={(event) => (event.pointerType === 'mouse' ? setOpen(true) : undefined)}
+      onPointerLeave={(event) => (event.pointerType === 'mouse' ? close() : undefined)}
     >
       <button
         type="button"

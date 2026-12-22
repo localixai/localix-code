@@ -82,10 +82,8 @@ export function refused(tx: Tx, what: string, session: SessionId | null, error: 
  */
 const CANNOT_REOPEN = -32601
 const NOT_FOUND = -32002
-const REOPEN_TEXT =
-  'The agent cannot open this chat again: it does not reopen chats after it restarts. Start a new chat to go on.'
-const NOT_FOUND_TEXT =
-  'This session was not found by the agent: it may have been deleted or moved. Start a new chat to go on.'
+const REOPEN_TEXT = 'Its agent cannot reopen this chat. Start a new chat to go on.'
+const NOT_FOUND_TEXT = 'Its agent no longer has this chat. Start a new chat to go on.'
 
 /** Opening a chat refused: plain words when its agent cannot reopen or no longer has the chat. */
 export function refusedOpen(tx: Tx, session: SessionId, error: CallError): void {

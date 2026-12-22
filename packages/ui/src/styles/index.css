@@ -54,6 +54,7 @@
 @import './terminals.css';
 @import './web-page.css';
 @import './file-text.css';
+@import './tree.css';
 @import './daemon.css';
 @import './activity.css';
 @import './subagents.css';

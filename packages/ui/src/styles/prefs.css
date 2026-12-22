@@ -15,6 +15,11 @@
   gap: var(--lx-space-1);
 }
 
+/* Over a page inside a section, Back's glyph stands on the column's edge, as the words under it. */
+.lx-prefs-head[data-path] > .lx-crumbs > .lx-icon-button {
+  margin-inline-start: calc((var(--lx-glyph-md) - var(--lx-control-md)) / 2);
+}
+
 /* Settings' sections one under another where a part holds several (Settings' Agents, the new
    chat's agents): 32px apart, as the page's own. */
 .lx-settings-stack {
@@ -29,7 +34,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-2);
-  height: 100%;
+  height: var(--lx-row-sm);
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);
@@ -157,6 +162,12 @@
   position: relative;
 }
 
+/* The name takes the row, so the chevron of a narrow place's list stands at its end. */
+.lx-settings-place > span:not(.lx-icon, .lx-settings-here) {
+  flex: 1;
+  min-width: 0;
+}
+
 .lx-settings-place svg {
   flex: none;
   color: var(--lx-icon-fg);
@@ -167,6 +178,10 @@
     background: var(--lx-veil-2);
     color: var(--lx-fg);
   }
+}
+
+.lx-settings-place > .lx-settings-go {
+  color: var(--lx-fg-faint);
 }
 
 .lx-settings-place[aria-current='page'] {
@@ -380,8 +395,7 @@
 }
 
 .lx-mode:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 3px;
+  outline-offset: var(--lx-space-1);
 }
 
 .lx-mini {
@@ -483,12 +497,6 @@
   color: var(--lx-fg-faint);
 }
 
-.lx-pref-path {
-  font-family: var(--lx-mono);
-  font-size: var(--lx-text-sm);
-  overflow-wrap: anywhere;
-}
-
 /* The shortcuts: the shared boxed search over the list, a group's name over its rows, each row's
    chord as keycaps in a chip that records a new one. Hairlines only, as every settings list. */
 .lx-pref-keys-find {
@@ -537,15 +545,12 @@
   }
 }
 
-.lx-pref-chord:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 2px;
-}
-
-/* A chord is its keycaps alone; the chip's box is for None and for recording. */
+/* A chord is its keycaps alone, the last one ending on the column's edge; the chip's box is for
+   None and for recording. */
 .lx-pref-chord[data-state='keys'] {
   min-width: 0;
   padding: var(--lx-space-0);
+  margin-inline-end: calc(-1 * var(--lx-space-0));
   box-shadow: none;
 }
 
@@ -656,33 +661,31 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 /* A quiet button among a section's or a row's actions has no fill at rest, so its words stand on
    the column's edges, as every other line does: its padding reaches past them, where its hover
    fill shows. Wrapped under a section's title it starts where the title does. */
-.lx-settings-actions > .lx-button-quiet:not(.lx-button-small):first-child {
-  margin-inline-start: calc(-1 * var(--lx-space-4));
+.lx-settings-actions > .lx-button-quiet:first-child {
+  margin-inline-start: calc(-1 * var(--lx-button-inset));
 }
 
-.lx-settings-actions > .lx-button-quiet:not(.lx-button-small):last-child {
-  margin-inline-end: calc(-1 * var(--lx-space-4));
+.lx-settings-actions > .lx-button-quiet:last-child {
+  margin-inline-end: calc(-1 * var(--lx-button-inset));
 }
 
 /* The same in a row: where its control stands on the right, a quiet button's words end on the
    column's edge, where a fact's value ends (Manage… under Email). */
-.lx-settings-row[data-inline='true']
-  > .lx-settings-row-control
-  > .lx-button-quiet:not(.lx-button-small):last-child {
-  margin-inline-end: calc(-1 * var(--lx-space-4));
+.lx-settings-row[data-inline='true'] > .lx-settings-row-control > .lx-button-quiet:last-child {
+  margin-inline-end: calc(-1 * var(--lx-button-inset));
 }
 
 @container (min-width: 22rem) {
   .lx-settings-row:not(.lx-settings-row-wide)
     > .lx-settings-row-control
-    > .lx-button-quiet:not(.lx-button-small):last-child {
-    margin-inline-end: calc(-1 * var(--lx-space-4));
+    > .lx-button-quiet:last-child {
+    margin-inline-end: calc(-1 * var(--lx-button-inset));
   }
 }
 
 @container (min-width: 34rem) {
-  .lx-settings-row > .lx-settings-row-control > .lx-button-quiet:not(.lx-button-small):last-child {
-    margin-inline-end: calc(-1 * var(--lx-space-4));
+  .lx-settings-row > .lx-settings-row-control > .lx-button-quiet:last-child {
+    margin-inline-end: calc(-1 * var(--lx-button-inset));
   }
 }
 
@@ -731,7 +734,14 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   font-size: var(--lx-type-second, var(--lx-text-md));
 }
 
-/* The veil comes first, so what the row holds, placed, is drawn over it. */
+/* The section has no edge of its own past the row's words, so a switch ends on it as a value does. */
+.lx-settings-rows > .lx-setting > .lx-switch {
+  margin-right: 0;
+}
+
+/* The row's ground, whatever it answers with (pointed at, pressed, ringed): it reaches past the
+   words, so they keep the section's edge. It comes first, so what the row holds, placed, is drawn
+   over it. */
 .lx-settings-rows > button.lx-setting > * {
   position: relative;
 }
@@ -752,6 +762,24 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   .lx-settings-rows > button.lx-setting:hover::before {
     background: var(--lx-veil-1);
   }
+}
+
+.lx-settings-rows > button.lx-setting:enabled:active {
+  background: transparent;
+}
+
+.lx-settings-rows > button.lx-setting:enabled:active::before {
+  background: var(--lx-veil-3);
+  transition: none;
+}
+
+.lx-settings-rows > button.lx-setting:focus-visible {
+  outline: none;
+}
+
+.lx-settings-rows > button.lx-setting:focus-visible::before {
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
 }
 
 /* An empty section is one quiet line where its rows would start, not a note in the page's middle.

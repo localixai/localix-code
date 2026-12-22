@@ -78,12 +78,15 @@ made with the owner's profile and allowed `terminals.shell` (no profile grants i
 workspace's terminals open in the server's Ubuntu; what localixd prints while it makes the device
 is never told to the install's lines, since it holds the token.
 
-A foreground service (`LocalServerService.kt`, special use, a partial wake lock) keeps the servers
-alive in the background and during an install; its notification has Stop. Programs run under
+A foreground service (`KeepAliveService.kt`, special use, a partial wake lock) keeps the servers
+alive in the background and during an install; its notification has Stop. The same service, with no
+wake lock, keeps the link while an agent works and the app is not open. Programs run under
 proot, shipped as the phone plugin's native libraries (`plugins/phone/android/src/main/jniLibs`,
 made by `scripts/android-proot.sh` from Termux's pinned packages), since Android starts a program
-only from the app's native library folder. A release build speaks plain HTTP and WebSocket to
-`127.0.0.1` alone (`plugins/phone/android/src/release`).
+only from the app's native library folder. A web page opened in the app may be
+plain HTTP (`plugins/phone/android/src/release`, one setting for every web view of an app); the
+app's own page speaks it to `127.0.0.1` alone, by its CSP (`tauri.conf.json`), and a test holds
+both.
 
 ## A Localix Account in a browser
 
@@ -275,8 +278,11 @@ nothing of the app: no Tauri bridge, its cookies and storage in a data store of 
 identifier, kept across launches, on macOS 14 and later; a store that keeps nothing before), and
 the app's own scripts (find, pick) only in a content world of their own, the one world whose
 message handler is registered. It loads only http, https, about and blob addresses; a link or a
-script that asks for a new window opens the address as a page tab instead, and a download is
-refused, the page's state saying so. Find draws its matches with the CSS Custom Highlight API and
+script that asks for a new window opens the address as a page tab instead, a small window of a
+script's own (a sign-in) as a view over the page (`pages/small.rs`), and a file is
+told by its address and name, for the person's own browser to take. What a page asks the person
+(`alert`, `confirm`, `prompt`, files, a name and password) is a sheet of the window naming the site
+(`pages/asks.rs`), and plain HTTP is allowed to web content alone (`Info.plist`). Find draws its matches with the CSS Custom Highlight API and
 leaves the page's DOM as it was; a pick outlines the element under the pointer, takes the click
 from the page and answers it as the hands' outline names a control.
 
@@ -291,8 +297,11 @@ each call to Kotlin waits for Android's main thread, and every page's words come
 channel. A page has no interface of the app's, no file or content access and no mixed content, its
 cookies and storage in a profile of its own where the phone's web view has profiles (else the app's,
 apart from it by origin), and it loads only http, https, about and blob addresses; a link or a
-script that asks for a new window after a tap opens the address as a page tab, and a download is
-refused, the page's state saying so. Android has no world of its own for the app's scripts, so find
+script that asks for a new window after a tap opens the address as a page tab, a small window of a
+script's own (a sign-in) as a view over the page, and a file is
+told by its address and name, for the person's own browser to take. Files, a name and password and
+a video over the whole screen are asked by the system's own means (`PageAsks.kt`). Android has no
+world of its own for the app's scripts, so find
 and the pick run in the page's, whose own scripts share it, see what they do and can send a pick of
 their own: find keeps the page's DOM as it was, and the pick's end is named on no global. A pick
 answers through a listener (`localixPages`) heard from the main frame alone, once while a pick is

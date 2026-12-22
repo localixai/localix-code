@@ -66,7 +66,10 @@ export function PathLink({ text, children, label, code = false }: PathLinkProps)
       : externalFileTarget(text, base)
   if (target === null) return children
   return label === undefined ? (
-    <FileAnchor target={target} code={code} />
+    <>
+      <FileAnchor target={target} code={code} />
+      <span className="lx-file-link-end" />
+    </>
   ) : (
     <FileAnchor target={target} label={label} code={code} />
   )

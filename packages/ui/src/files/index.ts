@@ -9,8 +9,6 @@ export type { ChangeMarks } from './git-states.ts'
 export { DiffHunks } from './diff-hunks.tsx'
 export { FileText, isMarkdown } from './file-text.tsx'
 export type { FileShown, FileTextProps, FileView } from './file-text.tsx'
-export { ChangeRows } from './change-rows.tsx'
-export type { ChangeRowsProps } from './change-rows.tsx'
 export type {
   Bytes,
   DownloadHooks,

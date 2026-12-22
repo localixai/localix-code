@@ -10,7 +10,7 @@ import { memo } from 'react'
 import { SkeletonBar } from '../controls/skeleton.tsx'
 import { FileIcon } from '../controls/file-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { ROW, TYPE } from '../kit/classes.ts'
+import { ROW } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
 import { COLLAPSIBLE_MOTION } from '../kit/motion.ts'
 import { gitStateLook } from './git-states.ts'
@@ -51,7 +51,7 @@ function Guides({ depth }: { readonly depth: number }) {
   )
 }
 
-const MARK_SLOT = 'ml-auto flex w-4 shrink-0 items-center justify-center'
+const MARK_SLOT = 'ml-auto flex w-3.5 shrink-0 items-center justify-center'
 
 function ChangeMark({
   state,
@@ -63,15 +63,7 @@ function ChangeMark({
   if (state) {
     const look = gitStateLook(state)
     return (
-      <span
-        className={cn(
-          MARK_SLOT,
-          'lx-tree-letter font-mono text-3xs font-semibold',
-          TYPE.number,
-          look.tone,
-        )}
-        title={state}
-      >
+      <span className={cn(MARK_SLOT, 'lx-tree-letter', look.tone)} title={state}>
         {look.letter}
         <span className="sr-only">{state}</span>
       </span>
@@ -88,9 +80,7 @@ function ChangeMark({
 
 function rowClass(selected: boolean): string {
   return cn(
-    'group relative mx-1 flex h-(--tree-row) cursor-default items-center gap-1.5 pr-1 text-xs',
-    'text-text-soft outline-none select-none pointer-fine:hover:text-foreground pointer-coarse:text-sm',
-    'focus-visible:shadow-[inset_0_0_0_1px_var(--control-border-focus)]',
+    'lx-tree-row',
     ROW.base,
     selected ? cn(ROW.chosen, 'font-medium') : cn(ROW.hover, ROW.within),
   )
@@ -151,11 +141,7 @@ export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
       {folder ? (
         <span
           aria-hidden="true"
-          className={cn(
-            '-mr-0.5 flex shrink-0 text-text-faint pointer-fine:group-hover:text-text-soft',
-            COLLAPSIBLE_MOTION.chevron,
-            open && 'rotate-90',
-          )}
+          className={cn('lx-tree-turn', COLLAPSIBLE_MOTION.chevron, open && 'rotate-90')}
         >
           <Icon name="chevron-right" size={14} />
         </span>
@@ -191,7 +177,8 @@ export function TreeNoteRow({ row }: { readonly row: NoteRow }) {
     <div
       data-tree-row
       aria-hidden={view.busy ? undefined : true}
-      className="relative mx-1 flex h-(--tree-row) items-center gap-2 pr-2 text-2xs text-text-faint italic pointer-coarse:text-sm"
+      className="lx-tree-row"
+      data-aside
       style={{ paddingLeft: rowIndent(row.depth, true) }}
     >
       <Guides depth={row.depth} />

@@ -9,10 +9,10 @@
 import { useEffect, useRef } from 'react'
 
 import { gestureEdges, inLeftEdge, inRightEdge } from '../lib/edges.ts'
-import { glideMs, SETTLE_EASE, track, velocity, type Sample } from '../lib/fling.ts'
+import { glideMs, lifted, SETTLE_EASE, track, velocity, type Sample } from '../lib/fling.ts'
 import type { PageParts, Under } from '../lib/page-back.ts'
 import { pageGoesBack, pageParts, pageShift, pageUnderNow } from '../lib/page-back.ts'
-import { axisOf } from '../lib/pager.ts'
+import { axisOf, takenAt } from '../lib/pager.ts'
 import { swipeable } from '../lib/swipe.ts'
 
 interface Swipe {
@@ -48,6 +48,18 @@ function startsHere(target: EventTarget | null, x: number): boolean {
   return !inLeftEdge(x, edges) && !inRightEdge(x, edges) && swipeable(target)
 }
 
+/** Fixes whose the touch is by the finger's place now; whether it is the page's. */
+function claim(swipe: Swipe, finger: Touch): boolean {
+  const dx = finger.clientX - swipe.from.x
+  const axis = axisOf(dx, finger.clientY - swipe.from.y)
+  if (axis === null) return false
+  swipe.under = pageUnderNow()
+  swipe.parts = axis === 'x' && dx > 0 ? pageParts(document, swipe.under) : null
+  swipe.owned = swipe.parts !== null
+  if (swipe.owned) swipe.from.x = takenAt(swipe.from.x, finger.clientX)
+  return swipe.owned
+}
+
 /** While `back` is set (a page stands over the chat), a swipe to the right across it runs it. */
 export function usePageSwipe(back: (() => void) | null): void {
   const latest = useRef(back)
@@ -66,7 +78,7 @@ export function usePageSwipe(back: (() => void) | null): void {
               parts: null,
               under: 'chat',
               moved: 0,
-              samples: [],
+              samples: [{ at: event.timeStamp, x: finger.clientX }],
             }
           : null
     }
@@ -74,23 +86,21 @@ export function usePageSwipe(back: (() => void) | null): void {
       const finger = event.touches[0]
       if (!swipe || !finger || swipe.owned === false) return
       if (swipe.owned === null) {
-        const dx = finger.clientX - swipe.from.x
-        const axis = axisOf(dx, finger.clientY - swipe.from.y)
-        if (axis === null) return
-        swipe.under = pageUnderNow()
-        swipe.parts = axis === 'x' && dx > 0 ? pageParts(document, swipe.under) : null
-        swipe.owned = swipe.parts !== null
-        if (!swipe.owned) return
-        swipe.from.x = finger.clientX
+        if (!claim(swipe, finger)) return
       }
       if (event.cancelable) event.preventDefault()
       swipe.moved = finger.clientX - swipe.from.x
       swipe.samples = track(swipe.samples, { at: event.timeStamp, x: finger.clientX })
       if (swipe.parts) place(swipe.parts, pageShift(swipe.moved, innerWidth, swipe.under), 0)
     }
-    const end = (cancelled: boolean) => () => {
+    const end = (cancelled: boolean) => (event: TouchEvent) => {
       const done = swipe
       swipe = null
+      const lift = cancelled ? undefined : event.changedTouches[0]
+      if (done && lift && (done.owned ?? claim(done, lift))) {
+        done.moved = lift.clientX - done.from.x
+        done.samples = lifted(done.samples, { at: event.timeStamp, x: lift.clientX })
+      }
       if (!done?.owned || !done.parts) return
       const parts = done.parts
       const speed = cancelled ? 0 : velocity(done.samples)

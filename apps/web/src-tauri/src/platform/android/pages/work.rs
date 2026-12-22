@@ -94,6 +94,8 @@ struct Kept {
     revision: u64,
     size: Option<(f64, f64)>,
     messages: bool,
+    /// Its renderer ended and Kotlin took the view away: Try Again makes one anew.
+    gone: bool,
 }
 
 /// The pages' thread's own state: every page by id.
@@ -163,17 +165,13 @@ impl Keeper {
                 let Some((id, heard)) = heard_on(&text) else {
                     return;
                 };
-                // A page whose renderer ended is gone: its view was taken away by Kotlin.
                 let gone = matches!(heard, Heard::Gone);
                 let Some(kept) = self.kept.get_mut(&id) else {
                     return;
                 };
                 let told = kept.watch.heard(heard);
                 tell(&self.app, &kept.label, &told);
-                if gone {
-                    self.kept.remove(&id);
-                    super::forget(&id);
-                }
+                kept.gone |= gone;
             }
         }
     }
@@ -193,7 +191,8 @@ impl Keeper {
         }
         let messages = match native.open(&id, loads.then_some(url), &ALLOWED) {
             Ok(opened) => opened.messages,
-            Err(_) => {
+            Err(error) => {
+                eprintln!("a web page's view was not made: {error}");
                 told.push(watch.unloaded(url, unmade()));
                 false
             }
@@ -206,6 +205,7 @@ impl Keeper {
             revision: 0,
             size: None,
             messages,
+            gone: false,
         };
         self.kept.insert(id, kept);
     }
@@ -215,6 +215,13 @@ impl Keeper {
         let Some(kept) = self.kept.get_mut(id) else {
             return;
         };
+        if kept.gone {
+            let url = match to {
+                Going::Address { url } => url,
+                Going::Step(_) => kept.watch.url().to_owned(),
+            };
+            return self.anew(native, id, &url);
+        }
         match to {
             Going::Address { url } if policy::allowed(&url) => {
                 kept.watch.going();
@@ -230,6 +237,20 @@ impl Keeper {
                 }
                 drop(native.go(id, step.word()));
             }
+        }
+    }
+
+    /// Page `id`, whose renderer ended, made anew at `url` where the last one stood.
+    fn anew(&mut self, native: &Native<Wry>, id: &str, url: &str) {
+        let Some(old) = self.kept.remove(id) else {
+            return;
+        };
+        self.open(native, old.label, id.to_owned(), url);
+        if let Some(kept) = self.kept.get_mut(id) {
+            kept.place = old.place;
+            kept.revision = old.revision;
+            kept.size = old.size;
+            lay(native, id, kept);
         }
     }
 

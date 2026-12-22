@@ -192,7 +192,7 @@ function CenterBody(
   if (front !== null) return body(docKey(front), MAIN_PANE)
   // A phone has no side beside the panes and no bar below them: its menu holds them.
   return (
-    <p className="px-6 py-4 text-sm text-muted-foreground">
+    <p className="lx-center-empty">
       {props.phone
         ? 'Open a file, a change or a terminal from the menu.'
         : 'Open a file or a change from the side, or a terminal from the bar below.'}
@@ -233,14 +233,14 @@ export function Center(props: CenterProps) {
   const frontFile = chatFront || front === null ? null : fileOf(front)
   return (
     <section className="flex min-w-0 flex-1 flex-col" aria-label="Session">
-      <div className={cn('shrink-0 border-b border-border px-2', TAB_ROW)}>
+      <div className={TAB_ROW}>
         <div
           ref={row}
           role="tablist"
           aria-label="Open"
           data-fade-start={edges.start || undefined}
           data-fade-end={edges.end || undefined}
-          className="lx-across lx-work-tablist gap-1"
+          className="lx-across lx-work-tablist"
           {...rowDrop}
         >
           <CenterRow

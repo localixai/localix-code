@@ -27,6 +27,7 @@ fn webcontent_crash_settles_pending_waits_while_ordinary_load_errors_do_not() {
         domain: "LocalixPages".to_owned(),
         code: 1,
         said: "The page stopped working. Reload loads it again".to_owned(),
+        url: None,
     };
     assert_eq!(
         crash_reason(&crash),
@@ -36,6 +37,7 @@ fn webcontent_crash_settles_pending_waits_while_ordinary_load_errors_do_not() {
         domain: "NSURLErrorDomain".to_owned(),
         code: -999,
         said: "cancelled".to_owned(),
+        url: None,
     };
     assert_eq!(crash_reason(&cancelled), None);
 }

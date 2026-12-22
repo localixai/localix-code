@@ -9,7 +9,7 @@
  */
 import type { PhoneServer } from '@localix-code/contracts'
 import { consoleLog } from '@localix-code/runtime'
-import type { PageStore, WaitingNotice } from '@localix-code/ui'
+import type { PageStore, NoticeTeller } from '@localix-code/ui'
 import { cueOf, feelTouch, FirstScreen } from '@localix-code/ui'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
@@ -18,6 +18,7 @@ import { appAccount } from '../src/host/app-account.ts'
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import type { KeptShell } from '../src/host/phone/kept.ts'
+import type { Platform } from '../src/host/platform/port.ts'
 import { keptStore } from '../src/host/phone/kept.ts'
 import { firstRun, keepLater } from '../src/host/phone/first-run.ts'
 import type { FirstRun } from '../src/host/phone/first-run.ts'
@@ -38,6 +39,7 @@ import { SignInFirst } from './account-steps.tsx'
 import { LivePhoneMachine, machinesNow } from './phone-machine.tsx'
 import { noneParts } from './no-machine.tsx'
 import { PhoneNoMachine } from './phone-none.tsx'
+import { iconMenu } from './phone-icon.ts'
 import type { Reaches } from './phone-reach.ts'
 import { accountNeed, onThisPhone } from './phone-sheets.tsx'
 
@@ -104,7 +106,11 @@ export interface PhoneDeps {
   /** Watches an active machine store for reply/done/ask haptic cues. */
   readonly cues?: (store: PageStore) => () => void
   /** Delivers waiting notices to Android's native NotificationManager when away. */
-  readonly notices?: ((now: readonly WaitingNotice[]) => void) | null
+  readonly notices?: NoticeTeller | null
+  /** Hears what other apps share into this one (`Platform.shared`). */
+  readonly shared?: Platform['shared']
+  /** Names the last chats in the menu of the app's icon (`Platform.recents`). */
+  readonly recents: Platform['recents']
 }
 
 /** The phone's machines, once the shell said which servers it keeps and the account stood still. */
@@ -178,12 +184,16 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   const kept = keptStore(await deps.kept.read(), deps.kept, warn)
   const machines = new Machines()
   let stopBuilt: (() => void) | null = null
+  const icon = iconMenu(deps)
   const dropBuilt = () => {
     const stop = stopBuilt
     stopBuilt = null
     stop?.()
   }
-  const { account, scope, setRefresh } = setupPhoneAccount(deps, kept, machines, dropBuilt)
+  const { account, scope, setRefresh } = setupPhoneAccount(deps, kept, machines, () => {
+    dropBuilt()
+    icon.clear()
+  })
   followNetwork(window, machines)
   followDoubt(window, machines)
   const build = async (): Promise<ReactNode> => {
@@ -215,6 +225,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
       account: account?.opened()?.computers.length ?? 0,
       storage: localStorage,
     })
+    if (list.length === 0) icon.clear()
     const shown = firstShown(run, reaches)
     if (shown !== null) return <Owned dispose={dispose}>{shown}</Owned>
     const settings = await appSettings({
@@ -237,6 +248,8 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
           app={settings.app}
           cues={deps.cues}
           notices={deps.notices}
+          shared={deps.shared}
+          icon={icon}
         />
       )
     return <Owned dispose={dispose}>{node}</Owned>

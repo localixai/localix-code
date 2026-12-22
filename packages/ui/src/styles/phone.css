@@ -48,11 +48,6 @@
   color: var(--lx-fg);
 }
 
-.lx-line-button:focus-visible {
-  outline: var(--lx-space-0) solid var(--lx-focus);
-  outline-offset: calc(-1 * var(--lx-space-0));
-}
-
 .lx-line-button[data-alert]::after {
   content: '';
   position: absolute;
@@ -538,19 +533,6 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   background: var(--lx-line);
 }
 
-.lx-window[data-phone] .lx-settings-place:active {
-  opacity: 0.55;
-}
-
-.lx-window[data-phone] .lx-settings-place > .lx-settings-go {
-  color: var(--lx-fg-faint);
-}
-
-.lx-window[data-phone] .lx-settings-place > span:not(.lx-icon, .lx-settings-here) {
-  flex: 1;
-  min-width: 0;
-}
-
 .lx-window[data-phone] .lx-settings .lx-settings-place[aria-current='page'] {
   color: var(--lx-fg);
 }
@@ -628,18 +610,25 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 
 .lx-window[data-phone] .lx-settings-page .lx-fold > .lx-fold-line:active {
   background: transparent;
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
 }
 
 .lx-window[data-phone] .lx-settings-page .lx-fold > .lx-fold-line > .lx-fold-chevron {
   opacity: 1;
 }
 
-/* Every row a finger presses says so while pressed: a settings row, the agents' fold, a tab. */
-.lx-window[data-phone] .lx-settings-rows > button.lx-setting:active,
-.lx-window[data-phone] .lx-agents-more:active,
-.lx-window[data-phone] .lx-nav-tab:active {
-  opacity: 0.55;
+/* A settings row a finger presses says so, with no fill under it: a phone's rows have no ground
+   of their own, so the veil a desk's take when pressed (`base.css`) gives way to dimming. */
+.lx-window[data-phone]
+  :is(.lx-settings-place, .lx-settings-rows > .lx-setting):is(button, [role='button']):active:not(
+    :disabled
+  ) {
+  opacity: var(--lx-press-opacity);
+  background: transparent;
+}
+
+.lx-window[data-phone] .lx-settings-rows > button.lx-setting:enabled:active::before {
+  background: transparent;
 }
 
 /* The agents' fold is a row a finger reaches, 44 high, as a phone's rows are: its words on the
@@ -665,12 +654,12 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 
 /* A choice's row, its picker laid over it unseen (`controls.css`): pressed, the row dims. */
 .lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]:active) {
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
 }
 
 @media (pointer: fine) {
   .lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]:focus-visible) {
-    outline: 2px solid var(--lx-focus);
+    outline: var(--lx-ring);
     outline-offset: var(--lx-space-1);
   }
 }
@@ -724,7 +713,7 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 }
 
 .lx-window[data-phone] .lx-settings-row .lx-stepper > button:active:not(:disabled) {
-  opacity: 0.55;
+  opacity: var(--lx-press-opacity);
 }
 
 .lx-window[data-phone] :is(.lx-settings-row, .lx-settings-item-row) {
@@ -759,7 +748,7 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
     border-radius: var(--lx-radius-round);
   }
 
-  :is(.lx-input, .lx-title-field, .lx-palette-field) {
+  :is(.lx-input, .lx-palette-field) {
     height: var(--lx-touch);
     padding-inline: var(--lx-space-4);
     border-radius: var(--lx-radius-3);
@@ -821,11 +810,5 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   .lx-git-chip::before {
     inset: auto auto 0 50%;
     transform: translateX(-50%);
-  }
-
-  /* A focus ring a phone's keyboard shows is 2px, clear of what it rings. */
-  :where(.lx-app, .lx-ground) :focus-visible {
-    outline-width: 2px;
-    outline-offset: 2px;
   }
 }

@@ -9,11 +9,13 @@
  * dev page connects it to a fake host.
  */
 import type { HostMessage, Intent, Route, ViewState } from '@localix-code/contracts'
-import type { AskedScreen, Draft, UiHost } from '../host.tsx'
-import { EMPTY_DRAFT } from '../host.tsx'
+import type { AskedScreen, Draft, Signal, UiHost } from '../host.tsx'
 import { applyAll, EMPTY_STATE } from '@localix-code/view'
 
 import { nextFrame } from '../lib/next-frame.ts'
+import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
+import { chatOf } from '../workspace/route.ts'
+import { createDrafts } from './drafts.ts'
 import { createLinkCache } from './links.ts'
 import { createSignals } from './signals.ts'
 
@@ -47,29 +49,6 @@ export interface StoreOptions {
   readonly post: (intent: Intent) => void
   readonly saved: Saved | null
   readonly save: (saved: Saved) => void
-}
-
-/** How long drafts wait after the last keystroke before they are saved. */
-const SAVE_DELAY = 300
-/** Maximum number of non-empty session drafts retained in memory and persisted storage. */
-const MAX_DRAFTS = 25
-
-function updateDrafts(
-  drafts: Record<string, Draft>,
-  key: string,
-  draft: Draft,
-): Record<string, Draft> {
-  const next: Record<string, Draft> = { ...drafts }
-  delete next[key]
-  if (draft.text !== '' || draft.parts.length > 0) next[key] = draft
-  const keys = Object.keys(next)
-  if (keys.length <= MAX_DRAFTS) return next
-  const trimmed: Record<string, Draft> = {}
-  for (const id of keys.slice(-MAX_DRAFTS)) {
-    const value = next[id]
-    if (value !== undefined) trimmed[id] = value
-  }
-  return trimmed
 }
 
 type Receivers = {
@@ -119,12 +98,10 @@ function makeReceivers(at: {
 
 export function createPageStore({ post, saved, save }: StoreOptions): PageStore {
   let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' }, asked: null }
-  let drafts: Record<string, Draft> = { ...saved?.drafts }
   let currentSave = save
   const listeners = new Set<() => void>()
   const signals = createSignals()
   let due = false
-  let saving: ReturnType<typeof setTimeout> | undefined
   const links = createLinkCache(post)
 
   const notify = () => {
@@ -135,8 +112,13 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       for (const listener of listeners) listener()
     })
   }
-  const persist = () => currentSave({ route: snap.route, drafts })
-  const signal = signals.send
+  const persist = () => currentSave({ route: snap.route, drafts: drafts.all() })
+  const drafts = createDrafts(saved?.drafts ?? {}, persist)
+  const insert = (asked: Extract<Signal, { type: 'insert' }>) => {
+    const into = asked.into ?? chatOf(snap.route) ?? NEW_CHAT_DRAFT
+    drafts.insert(into, asked.parts, () => signals.send({ ...asked, into }))
+  }
+  const signal = (sent: Signal) => ('parts' in sent ? insert(sent) : signals.send(sent))
   const setRoute = (route: Route) => {
     snap = { ...snap, route }
     persist()
@@ -159,22 +141,11 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       setRoute(route)
       post({ type: 'route', route })
     },
-    readDraft: (key) => drafts[key] ?? EMPTY_DRAFT,
-    writeDraft: (key, draft) => {
-      drafts = updateDrafts(drafts, key, draft)
-      clearTimeout(saving)
-      saving = setTimeout(persist, SAVE_DELAY)
-    },
+    readDraft: drafts.read,
+    writeDraft: drafts.write,
     listen: signals.listen,
     signal,
     links: { read: links.read, subscribe: links.subscribe },
-  }
-
-  const flushSave = () => {
-    if (saving === undefined) return
-    clearTimeout(saving)
-    saving = undefined
-    persist()
   }
 
   return {
@@ -189,13 +160,13 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       receive(message)
     },
     rebindSaved: (next) => {
-      flushSave()
+      drafts.flush()
       currentSave = next.save
-      drafts = { ...next.drafts }
+      drafts.replace(next.drafts)
       notify()
     },
     dispose: () => {
-      flushSave()
+      drafts.flush()
       listeners.clear()
     },
   }

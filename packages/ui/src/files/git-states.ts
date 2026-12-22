@@ -82,7 +82,7 @@ const SIDE_OF: {
 }
 
 /** A file's state as the Files tree marks it: the work tree's change, else the index's. */
-export function markOf(file: GitFile): GitState {
+function markOf(file: GitFile): GitState {
   return SIDE_OF.changes.lists(file) ? file.worktree : file.index
 }
 

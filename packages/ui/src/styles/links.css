@@ -9,8 +9,8 @@
   align-items: center;
   gap: var(--lx-space-1);
   max-width: 100%;
-  margin: 0 1px;
-  padding: 0 5px;
+  margin: 0 var(--lx-space-hair);
+  padding: 0 var(--lx-space-1);
   border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-1);
   background: var(--lx-veil-1);
@@ -27,11 +27,6 @@
   .lx-file-link:hover {
     background: var(--lx-veil-3);
   }
-}
-
-.lx-file-link:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: 1px;
 }
 
 .lx-file-link .lx-icon {
@@ -54,6 +49,12 @@
   flex: none;
   color: var(--lx-fg-faint);
   font-variant-numeric: tabular-nums;
+}
+
+/* A line may break after any box in it, even before a full stop: an unseen joiner after the box
+   keeps the mark that follows on its line. Drawn by the sheet, it is not in what is copied. */
+.lx-file-link-end::before {
+  content: '\2060';
 }
 
 /* A Markdown link to a file keeps its words and reads as a link. */
@@ -96,7 +97,7 @@
 .lx-code-actions {
   display: inline-flex;
   flex: none;
-  gap: 1px;
+  gap: var(--lx-space-hair);
   margin-left: auto;
   opacity: 0;
   transition: opacity var(--lx-duration-micro) var(--lx-ease-soft);
@@ -116,29 +117,6 @@
   margin-left: 0;
 }
 
-.lx-code-action {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: var(--lx-fg-soft);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .lx-code-action:hover {
-    background: var(--lx-veil-3);
-    color: var(--lx-fg);
-  }
-}
-
-.lx-code-action:focus-visible {
-  outline: 1px solid var(--lx-focus);
-}
-
 .lx-code .fd-code-title .lx-file-link {
   margin: 0;
   font-size: inherit;
@@ -148,7 +126,7 @@
 .lx-change-actions {
   display: inline-flex;
   flex: none;
-  gap: 1px;
+  gap: var(--lx-space-hair);
 }
 
 .lx-change-actions[data-compact] .lx-ghost-button {
@@ -193,7 +171,7 @@
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  min-height: 30px;
+  min-height: var(--lx-control-lg);
   padding: 0 var(--lx-space-1);
 }
 
@@ -203,7 +181,7 @@
   align-items: center;
   gap: var(--lx-space-2);
   min-width: 0;
-  height: 26px;
+  height: var(--lx-control-md);
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-1);
@@ -232,7 +210,7 @@
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  min-height: 26px;
+  min-height: var(--lx-control-md);
   padding-left: var(--lx-space-1);
   font-size: var(--lx-text-sm);
 }
@@ -274,7 +252,7 @@
 
 /* ─── Context a message sent, opened from its chip ─── */
 .lx-user-context {
-  max-height: 220px;
+  max-height: var(--lx-well-md);
   margin: var(--lx-space-2) 0 0;
   padding: var(--lx-space-2) var(--lx-space-3);
   overflow: auto;

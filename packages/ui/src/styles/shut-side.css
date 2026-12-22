@@ -9,7 +9,8 @@
   align-items: center;
   gap: var(--lx-space-2);
   width: calc(var(--lx-space-8) + var(--lx-space-5));
-  padding: var(--lx-space-1) 0 var(--lx-space-3);
+  /* Its first tile, the fold button, is as tall as the band beside it and stands on its line. */
+  padding: 0 0 var(--lx-space-3);
   border-right: 1px solid var(--lx-line);
 }
 
@@ -76,11 +77,6 @@ html[data-contrast] .lx-shut-tile[data-on] {
   background: var(--lx-veil-4);
   color: var(--lx-fg);
   transition: none;
-}
-
-.lx-shut-tile:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: -2px;
 }
 
 .lx-shut-side .lx-acct[data-size='rail'] {

@@ -37,7 +37,7 @@ export const SURFACE = {
 export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 export const ROW = {
-  base: 'rounded-lg transition-colors duration-(--duration-fast) ease-(--ease-soft) motion-reduce:transition-none',
+  base: 'rounded-md transition-colors duration-(--duration-fast) ease-(--ease-soft) motion-reduce:transition-none',
   hover: 'pointer-fine:hover:bg-[var(--lx-veil-2)]',
   /** A row holding the keyboard focus (or one of its controls) lights as a pointed one does. */
   within: 'focus-within:bg-[var(--lx-veil-2)]',

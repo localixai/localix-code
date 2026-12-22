@@ -12,6 +12,7 @@ import type { PanelPlace } from '../../controls/popover.tsx'
 import { Drawer } from '../../controls/drawer.tsx'
 import { Popover } from '../../controls/popover.tsx'
 import { useCoarse } from '../../lib/screen.ts'
+import { SHEET_STOPS } from '../../lib/sheet-moves.ts'
 import { useSlots } from '../../slots.tsx'
 
 /** The most a picker over the composer stands, and what it leaves free above it. */
@@ -85,7 +86,9 @@ export function PickerFrame(props: {
         close={props.close}
         title={props.title}
         className={props.className}
-        {...(props.drawer ? {} : { fit: true })}
+        // The model picker keeps its height through its agents, its search and its pages: what is
+        // under the finger stays there. A shorter menu is as tall as what it holds.
+        {...(props.drawer ? { stops: SHEET_STOPS.document } : { fit: true })}
       >
         {props.children}
       </Drawer>

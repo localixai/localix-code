@@ -10,8 +10,8 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { Children, isValidElement, useState } from 'react'
 
 import { useCan } from '../../abilities.tsx'
+import { IconButton } from '../../controls/button.tsx'
 import { useHost } from '../../host.tsx'
-import { Icon } from '../../icons/icon.tsx'
 import type { IconName } from '../../lib/icon-names.ts'
 import { isPathLike, splitLines } from '../../lib/linkify.ts'
 import { codeContext } from '../../lib/vscode-context.ts'
@@ -72,17 +72,14 @@ function Action(props: {
   readonly onLeave?: () => void
 }) {
   return (
-    <button
-      type="button"
-      className="lx-code-action"
-      aria-label={props.label}
-      title={props.label}
+    <IconButton
+      icon={props.icon}
+      label={props.label}
+      size="sm"
       onClick={props.run}
       onMouseLeave={props.onLeave}
       onBlur={props.onLeave}
-    >
-      <Icon name={props.icon} size={13} />
-    </button>
+    />
   )
 }
 

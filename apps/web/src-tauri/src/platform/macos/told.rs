@@ -3,13 +3,13 @@
 //! screen), Reduce Transparency (`data-reduced`) and Increase Contrast (`data-contrast`), which
 //! WebKit does not tell a page, full screen (`data-full`), and another window key
 //! (`data-inactive`). Told before the page draws (an init script), as it loads, and again on every
-//! change of focus or size; the system's accessibility settings are read anew each time, so one
-//! changed in System Settings is taken as the window comes back to the front. A press on the
-//! bar's empty part moves the window, and two zoom it, as a title bar's do.
+//! change of focus, size or the system's accessibility settings (`tell_all`), read anew each time,
+//! so one changed in System Settings is seen in the window behind it at once. A press on the bar's
+//! empty part moves the window, and two zoom it, as a title bar's do.
 
 use objc2_app_kit::NSWorkspace;
 use tauri::plugin::TauriPlugin;
-use tauri::{Manager, Window, WindowEvent, Wry};
+use tauri::{AppHandle, Manager, Window, WindowEvent, Wry};
 
 /// The window's state as the page is told it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -83,6 +83,13 @@ pub(super) fn tell(window: &Window) {
     let page = window.app_handle().get_webview_window(window.label());
     if let Some(Err(error)) = page.map(|page| page.eval(told)) {
         eprintln!("the page was not told the window's state: {error}");
+    }
+}
+
+/// Tells every window's page its state now: a setting of the whole system changed.
+pub(super) fn tell_all(app: &AppHandle) {
+    for page in app.webview_windows().values() {
+        tell(&page.as_ref().window());
     }
 }
 

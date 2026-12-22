@@ -92,6 +92,24 @@ describe("a page's place", () => {
     expect(told.at(-1)).toEqual({ x: 0, y: 100, width: 400, height: 700, revision: told.length })
   })
 
+  test('a sheet the page’s own rose over hides nothing, one that rises over it does', async () => {
+    const sheetOver = () => {
+      const other = document.createElement('section')
+      other.setAttribute('role', 'dialog')
+      other.setAttribute('aria-modal', 'true')
+      box(other, [0, 500, 400, 300])
+      document.body.append(other)
+    }
+    sheetOver()
+    const { slot } = mount()
+    box(slot, [0, 100, 400, 700])
+    act(resize)
+    expect(told.at(-1)).toMatchObject({ x: 0, y: 100 })
+    act(sheetOver)
+    act(resize)
+    expect(told.at(-1)).toBeNull()
+  })
+
   test('a menu over the slot hides the page', async () => {
     const { slot } = mount()
     box(slot, [0, 100, 400, 700])

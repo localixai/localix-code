@@ -33,6 +33,9 @@ const COMMANDS: &[&str] = &[
     "download_open",
     "download_share",
     "notices",
+    "working",
+    "shared",
+    "recents",
 ];
 
 fn main() {

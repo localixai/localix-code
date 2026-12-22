@@ -31,19 +31,23 @@ function Panel(props: {
   readonly session: SessionId
   readonly options: readonly OptionView[]
   readonly remote: RemoteAccess | null
+  /** Opened by a key: the keyboard's place is its first row. */
+  readonly keyed: boolean
   readonly close: () => void
   readonly openPhone: () => void
 }) {
-  const { session, options, remote, close } = props
+  const { session, options, remote, keyed, close } = props
   const finger = useCoarse()
   const [page, setPage] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
-  // The rows take the keys as the menu opens and as a page goes back to them, except on touch
-  // where Safari draws a focus ring around a programmatically focused row.
+  // The menu takes the keys as it opens and as a page goes back to it, except on touch: its first
+  // row under the keyboard, the menu itself under a mouse, where a row would show a ring nobody
+  // asked for and Tab still goes to the first.
   useEffect(() => {
-    if (page === null && !finger)
-      box.current?.querySelector<HTMLElement>('.lx-setting')?.focus({ preventScroll: true })
-  }, [page, finger])
+    if (page !== null || finger) return
+    const first = keyed ? box.current?.querySelector<HTMLElement>('.lx-setting') : box.current
+    first?.focus({ preventScroll: true })
+  }, [page, finger, keyed])
   const shown = options.find((option) => option.id === page)
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
@@ -75,6 +79,7 @@ function Panel(props: {
   return (
     <div
       ref={box}
+      tabIndex={-1}
       className="lx-settings-panel"
       role="dialog"
       aria-label="Agent options"
@@ -103,6 +108,7 @@ export function AgentOptions({ session, mode, options, restore }: AgentOptionsPr
   const root = useRef<HTMLDivElement>(null)
   const remote = useRemoteAccess()
   const [open, setOpen] = useState(false)
+  const [keyed, setKeyed] = useState(false)
   const [phone, setPhone] = useState(false)
   const close = useCallback(() => {
     setOpen(false)
@@ -120,7 +126,12 @@ export function AgentOptions({ session, mode, options, restore }: AgentOptionsPr
         aria-haspopup="dialog"
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={(event) => {
+          // A click a key made has no presses to count.
+          setKeyed(event.detail === 0)
+          if (open) close()
+          else setOpen(true)
+        }}
       >
         <Codicon
           name={mode?.look.codicon ?? 'settings'}
@@ -143,6 +154,7 @@ export function AgentOptions({ session, mode, options, restore }: AgentOptionsPr
           session={session}
           options={options}
           remote={remote}
+          keyed={keyed}
           close={close}
           openPhone={() => setPhone(true)}
         />

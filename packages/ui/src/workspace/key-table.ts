@@ -88,6 +88,14 @@ export const WORKSPACE_KEYS = [
   // The app's own window and process: the shell does these itself (a browser keeps both keys).
   { id: 'collapse', title: 'Minimize', group: 'Window', keys: 'cmd+m', kept: true },
   { id: 'settings', title: 'Settings…', group: 'Localix Code', keys: 'cmd+,' },
+  // Pressed in any app: the system gives it to the shell, never to the page (`anywhere.ts`).
+  {
+    id: 'new-anywhere',
+    title: 'New Session from Any App',
+    group: 'Localix Code',
+    keys: 'ctrl+alt+cmd+n',
+    anywhere: true,
+  },
   { id: 'quit', title: 'Quit Localix Code', group: 'Localix Code', keys: 'cmd+q', kept: true },
 ] as const
 
@@ -96,6 +104,9 @@ export type WorkspaceKeyId = WorkspaceKey['id']
 
 /** Whether a browser tab takes this key before the page: an installed app's window has it. */
 export const keptByTab = (key: WorkspaceKey): boolean => 'kept' in key && key.kept
+
+/** Whether a key works in any app, by a shell that takes it from the system. */
+export const isAnywhere = (key: WorkspaceKey): boolean => 'anywhere' in key && key.anywhere
 
 /** Whether a shortcut is a row of places (its chord ends in `digit`): it records a digit only. */
 export const isRow = (key: WorkspaceKey): boolean => key.keys?.endsWith('+digit') === true

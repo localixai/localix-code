@@ -1,6 +1,6 @@
 # What on macOS can only be said to the system by an object of the app's own class, or only
 # through calls the bindings mark `unsafe`: the answer to a press on one of the app's notices
-# (`src/clicks.rs`), and the in-app browser's pages, each a WebKit view of its own over the
+# (`src/clicks.rs`), the menu of the app's icon in the Dock (`src/dock.rs`), and the in-app browser's pages, each a WebKit view of its own over the
 # window's page (`src/pages`). Apart from the shell so that the shell keeps `unsafe_code`
 # forbidden; here `unsafe` is denied everywhere but those two modules, where each block says why
 # it holds.
@@ -30,6 +30,9 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSNotification",
   "NSOperation",
   "NSURL",
+  "NSURLAuthenticationChallenge",
+  "NSURLCredential",
+  "NSURLProtectionSpace",
   "NSURLRequest",
   "NSUUID",
   "NSUserDefaults",
@@ -41,13 +44,24 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 ] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
+  "block2",
   "objc2-core-foundation",
+  "NSAlert",
   "NSApplication",
   "NSBitmapImageRep",
+  "NSButton",
+  "NSControl",
   "NSGraphics",
   "NSImage",
   "NSImageRep",
+  "NSMenu",
+  "NSMenuItem",
+  "NSOpenPanel",
+  "NSPanel",
   "NSResponder",
+  "NSSavePanel",
+  "NSSecureTextField",
+  "NSTextField",
   "NSView",
   "NSWindow",
   "NSWorkspace",
@@ -64,8 +78,11 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = [
   "WKNavigationAction",
   "WKNavigationDelegate",
   "WKNavigationResponse",
+  "WKOpenPanelParameters",
+  "WKPreferences",
   "WKScriptMessage",
   "WKScriptMessageHandler",
+  "WKSecurityOrigin",
   "WKSnapshotConfiguration",
   "WKUIDelegate",
   "WKUserContentController",
@@ -82,6 +99,7 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
   "UNNotification",
   "UNNotificationRequest",
   "UNNotificationResponse",
+  "UNNotificationAction",
 ] }
 
 [lints.rust]

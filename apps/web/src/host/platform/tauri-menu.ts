@@ -10,6 +10,7 @@ import type { Keeper } from '@localix-code/ui'
 import {
   bindings,
   checkForUpdates,
+  eventFired,
   followBindings,
   followMenuOff,
   menuFired,
@@ -39,6 +40,8 @@ export function followMenuBar(keeper: Keeper | null, warn: (text: string) => voi
   window.addEventListener('focus', () => void grey())
   // The shell tells a picked item to the window in front alone (`menu.rs`).
   void getCurrentWebviewWindow().listen<string>('menu', ({ payload }) => {
+    // One of the last chats, from the menu of the app's icon in the Dock (`dock.rs`).
+    if (payload.startsWith('chat:')) return eventFired(`${payload}:reply`)
     if (payload !== CHECK) return menuFired(payload)
     menuFired('settings')
     if (keeper !== null) checkForUpdates(keeper)

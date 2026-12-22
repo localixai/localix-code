@@ -50,6 +50,14 @@ fn loaded(url: &str) -> Watch {
     watch
 }
 
+/// The view came to a file.
+fn apk() -> Heard {
+    Heard::Download {
+        url: "https://shop.test/app.apk".to_owned(),
+        name: "app.apk".to_owned(),
+    }
+}
+
 #[test]
 fn a_change_is_told_as_the_pages_state_on_its_load() {
     let mut watch = Watch::new("p");
@@ -81,12 +89,11 @@ fn a_failure_and_a_download_are_told_until_the_next_load() {
     watch.going();
     let told = said(&watch.heard(at("https://shop.test/")));
     assert_eq!(told[0]["state"]["failed"], Value::Null);
-    let told = said(&watch.heard(Heard::Download));
-    assert!(
-        told[0]["state"]["failed"]
-            .as_str()
-            .unwrap()
-            .contains("download nothing")
+    let told = said(&watch.heard(apk()));
+    assert_eq!(told[0]["state"]["failed"], Value::Null, "the page stays");
+    assert_eq!(
+        told[1],
+        json!({ "kind": "file", "id": "p", "url": "https://shop.test/app.apk", "name": "app.apk" })
     );
 }
 
@@ -190,19 +197,16 @@ fn a_find_is_told_under_its_ask() {
 }
 
 #[test]
-fn a_load_stopped_by_a_refused_download_keeps_saying_why() {
-    let mut watch = loaded("https://shop.test/");
-    watch.heard(Heard::Download);
+fn a_load_stopped_by_a_file_keeps_saying_why() {
+    let mut watch = Watch::new("p");
+    watch.going();
+    watch.heard(apk());
     let told = said(&watch.heard(Heard::Failed {
         code: -1,
         said: "net::ERR_ABORTED".to_owned(),
     }));
-    assert!(
-        told[0]["state"]["failed"]
-            .as_str()
-            .unwrap()
-            .contains("download nothing")
-    );
+    assert_eq!(told[0]["state"]["file"], "app.apk");
+    assert_eq!(told[0]["state"]["url"], "https://shop.test/app.apk");
 }
 
 #[test]
@@ -233,10 +237,7 @@ fn a_page_whose_renderer_ended_is_told_gone_and_its_pick_given_up() {
         told[0],
         json!({ "kind": "picked", "id": "p", "ask": 2, "picked": null })
     );
-    assert_eq!(
-        told[1]["state"]["failed"],
-        "The page stopped working. Close it and open it again."
-    );
+    assert_eq!(told[1]["state"]["failed"], "The page stopped working.");
     assert_eq!(told[1]["state"]["loading"], false);
 }
 
@@ -259,7 +260,7 @@ fn a_load_that_failed_or_was_refused_is_loading_no_more() {
     assert_eq!(told[0]["state"]["loading"], false, "a failed load ends");
     watch.going();
     watch.heard(Heard::Changed(facts.clone()));
-    let told = said(&watch.heard(Heard::Download));
+    let told = said(&watch.heard(apk()));
     assert_eq!(
         told[0]["state"]["loading"], false,
         "a refused download ends its load"
@@ -272,4 +273,11 @@ fn a_load_that_failed_or_was_refused_is_loading_no_more() {
         told[0]["state"]["back"], true,
         "a step in the same document moves Back"
     );
+}
+
+#[test]
+fn a_page_whose_renderer_ended_keeps_the_address_it_is_made_anew_at() {
+    let mut watch = loaded("https://shop.test/cart");
+    watch.heard(Heard::Gone);
+    assert_eq!(watch.url(), "https://shop.test/cart");
 }

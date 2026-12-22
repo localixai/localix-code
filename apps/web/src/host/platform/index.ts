@@ -7,6 +7,7 @@ import {
   setComputerFiles,
   setFileSaver,
   setClipboardReader,
+  takeAnywhereKeys,
   setTouchPlayer,
   watchCues,
   watchLinks,
@@ -45,6 +46,7 @@ export function startPlatform(platform: Platform): {
   if (look !== null) followGround(look)
   resume?.()
   platform.menuBar?.(keeper)
+  if (platform.anywhereKey !== null) takeAnywhereKeys(platform.anywhereKey)
   platform.followTitle?.()
   if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
   setFileSaver(platform.saveFile)

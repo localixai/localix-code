@@ -56,10 +56,23 @@ turn's changes, the project's board and web pages, each a document with a key of
   Page Size, Find (the terminal's row, read from the top) and Comment on an Element, which puts
   one chip into the composer, the way a file is attached: the element as the page showed it and
   the person's note (`page-comment.tsx`). The page in front is offered as the message's context,
-  and any open page is attached from `@` › Pages, as the same chip. Anything drawn over a page (a menu, a dialog) hides its view while it is up. On the Mac the
+  and any open page is attached from `@` › Pages, as the same chip. Anything drawn over a page (a menu, a dialog) hides its view while it is up, and nothing of it
+  shows before its first load comes. A thin line runs under the bar while it loads. A page that did
+  not come leaves why, its address, Try Again and Open in Browser in the middle of its place
+  (`page-failed.tsx`); an address of this device (`localhost`) opened beside another computer says
+  whose it is. In a phone's sheet the head is the page's title over its site, which turns into the
+  address once pressed (`page-head.tsx`), and the bar is at the foot, under the thumb: Back,
+  Forward, Reload, Comment and a menu with the rest (`web-foot.tsx`). On the Mac the
   view is WebKit's own, laid over the slot beside the app's web view and apart from the app (no
   bridge, a data store of its own, the app's scripts in a world of their own); a page that asks
-  for a window gets a page tab instead, and a download is refused (`apps/web/README.md`, This Mac).
+  for a window gets a page tab instead, but for a small one its script opens (a site's sign-in):
+  that stands over the page in its own place, tied to it as the web ties them, and goes as it
+  closes itself or by Back. A file is not kept here: it is offered to the person's own
+  browser, in a row over the page that led to it or in the place of one that never came. What a page asks
+  the person (`alert`, `confirm`, `prompt`, files, a name and password) is put by the system's own
+  means, and a page out of sight on the Mac asks nothing. A page may be plain `http`, as in any
+  browser, and a phone's head says so (`Not Encrypted`); the app's own page is held to loopback by
+  its CSP (`apps/web/README.md`, This Mac).
 - **A link asks where it opens**, every time (`page/link-leave.tsx`): the ui's menu at the link,
   the address as a small line with Copy at its end, then Open in Localix Code (a page tab of the
   session in front, where the window shows pages) and Open in Browser; a mail link has Open.
@@ -247,6 +260,9 @@ New Window (⌘N) opens the page again in another window, and a tab is in one wi
   channel the page's windows share (a `BroadcastChannel` of the origin), and the window it came
   from closes it on that word alone.
 
+On the Mac the last window's close button puts it away as Minimize does (`presence.rs`), so the app
+stays open with its chats linked: only Quit ends it. Any other window closes.
+
 Opening a window is the host's: a browser's new window, or on the Mac a window of the shell
 (`apps/web/src-tauri/src/platform/macos/windows.rs`), which opens where it was last left
 (`placement.rs`, `window.json` in the app's data) when enough of that is still on a screen, else a
@@ -268,7 +284,10 @@ Each part is optional, in that order: `#/machines/m1` is a machine at its last p
 `…/settings/agents` a section, `…/settings/computers/m7` a computer's page in Computers and
 `…/settings/computers/this` the page of the computer in use (an old `…/settings/machines/…` reads
 as Computers and is written anew). On the Mac, `ai.localix.code://settings/remote` opens the
-window there, on This Computer (TERM-150). A project is named by the opaque key
+window there, on This Computer (TERM-150); on a phone the menu of the app's icon opens it by
+`ai.localix.code://new` (a new session) and `ai.localix.code://window#/machines/…/chats/…`, the
+address above (`apps/web` `app-links.ts`). A link shows a place and does nothing else, since any
+page or app may open one. A project is named by the opaque key
 the browser minted for it, never its folder, so no path of the person's is in an address; a key
 another browser minted is dropped and the machine opens at its start (`machine-location.ts`).
 The query keeps only what configures the window, not a place: its name (`?window=`), a tab

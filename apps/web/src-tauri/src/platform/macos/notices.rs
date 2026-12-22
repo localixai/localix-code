@@ -5,7 +5,8 @@
 //! (`notices`), read from the center's one list, so the notices and the Dock never disagree with
 //! it. A notice is only posted by the app's bundle, as the system gives notices to an app it can
 //! name; run outside one, the Dock's count alone is kept. A press on a notice leads to its event
-//! (`follow`).
+//! (`follow`); an answer given on its buttons (`notice_answers.rs`) goes to the page with the
+//! window left where it is.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -20,6 +21,8 @@ use objc2_user_notifications::{
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
+use super::notice_answers::{self, Answered, Buttons, Pick};
+
 /// One thing that waits for the person, as the page tells it.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub(crate) struct Notice {
@@ -33,30 +36,67 @@ pub(crate) struct Notice {
     /// Optional grouping identifier so notices from the same chat or terminal stack together.
     #[serde(default)]
     group: Option<String>,
+    /// What the person may answer on the notice itself (`notice_answers.rs`).
+    #[serde(default)]
+    answers: Vec<String>,
+    /// A question's choices, a button each.
+    #[serde(default)]
+    picks: Vec<Pick>,
+    /// The question it shows, given back with its answer.
+    #[serde(default)]
+    ask: Option<String>,
 }
 
-/// The keys each window's page told last (by the window's label), and whether the system was
+/// What a notice said when it was last told: a change of it is news under the same key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Said {
+    body: String,
+    ask: Option<String>,
+    buttons: Buttons,
+}
+
+/// The notices one window listed, by key.
+pub(super) type Listed = HashMap<String, Said>;
+
+impl Notice {
+    fn buttons(&self) -> Buttons {
+        Buttons::of(&self.answers, &self.picks)
+    }
+
+    fn said(&self) -> Said {
+        Said {
+            body: self.body.clone(),
+            ask: self.ask.clone(),
+            buttons: self.buttons(),
+        }
+    }
+}
+
+/// What each window's page told last (by the window's label), and whether the system was
 /// asked to allow notices yet. Each window tells its own list; what is posted, taken back and
 /// counted is what any window lists, so one window's list never takes back another's notice.
 #[derive(Debug, Default)]
 pub(crate) struct Told {
-    keys: Mutex<HashMap<String, HashSet<String>>>,
+    listed: Mutex<HashMap<String, Listed>>,
     asked: Mutex<bool>,
 }
 
-/// Every key any window lists.
-pub(super) fn all(held: &HashMap<String, HashSet<String>>) -> HashSet<String> {
-    held.values().flatten().cloned().collect()
+/// Every notice any window lists.
+pub(super) fn all(held: &HashMap<String, Listed>) -> Listed {
+    held.values()
+        .flatten()
+        .map(|(key, said)| (key.clone(), said.clone()))
+        .collect()
 }
 
 /// The window a press on notice `key` goes to: the one in front when it lists the key, else the
 /// first (by label) that lists it; none when no window lists it.
 pub(super) fn owner(
-    held: &HashMap<String, HashSet<String>>,
+    held: &HashMap<String, Listed>,
     key: &str,
     front: Option<&str>,
 ) -> Option<String> {
-    let lists = |label: &str| held.get(label).is_some_and(|keys| keys.contains(key));
+    let lists = |label: &str| held.get(label).is_some_and(|keys| keys.contains_key(key));
     if let Some(front) = front.filter(|front| lists(front)) {
         return Some(front.to_owned());
     }
@@ -73,19 +113,20 @@ pub(super) struct Change<'a> {
 }
 
 /// The change from `before` to `now`: what is new is posted only while the person is `away` (in
-/// another app), and what no longer waits is taken back. A thing that came while they looked is
+/// another app), a notice that says something else under its key too, and what no longer waits is
+/// taken back. A thing that came while they looked is
 /// known from then on, so coming back later posts nothing old.
-pub(super) fn change<'a>(before: &HashSet<String>, now: &'a [Notice], away: bool) -> Change<'a> {
+pub(super) fn change<'a>(before: &Listed, now: &'a [Notice], away: bool) -> Change<'a> {
     let keys: HashSet<&str> = now.iter().map(|notice| notice.key.as_str()).collect();
     let post = match away {
         true => now
             .iter()
-            .filter(|notice| !before.contains(&notice.key))
+            .filter(|notice| before.get(&notice.key) != Some(&notice.said()))
             .collect(),
         false => vec![],
     };
     let mut take: Vec<String> = before
-        .iter()
+        .keys()
         .filter(|key| !keys.contains(key.as_str()))
         .cloned()
         .collect();
@@ -127,8 +168,12 @@ fn post(center: &UNUserNotificationCenter, notice: &Notice) {
     if let Some(group) = notice.group.as_deref().filter(|value| !value.is_empty()) {
         content.setThreadIdentifier(&NSString::from_str(group));
     }
-    if let Some(category) = notice.category.as_deref().filter(|value| !value.is_empty()) {
-        content.setCategoryIdentifier(&NSString::from_str(category));
+    if let Some(category) = notice
+        .buttons()
+        .category()
+        .or_else(|| notice.category.clone())
+    {
+        content.setCategoryIdentifier(&NSString::from_str(&category));
     }
     let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
         &NSString::from_str(&notice.key),
@@ -164,11 +209,12 @@ pub(super) fn follow(app: &AppHandle) {
     let app = app.clone();
     localix_macos::follow_clicks(
         &center,
-        Box::new(move |key| {
+        Box::new(move |press| {
+            let key = press.key;
             // The window whose page listed it (the one in front first), else the first window.
             let front = super::windows::in_front(&app).map(|window| window.label().to_owned());
             let told = app.state::<Told>();
-            let label = (told.keys.lock().ok())
+            let label = (told.listed.lock().ok())
                 .and_then(|held| owner(&held, &key, front.as_deref()))
                 .or_else(|| {
                     let windows = app.webview_windows();
@@ -180,6 +226,18 @@ pub(super) fn follow(app: &AppHandle) {
             let Some(label) = label else {
                 return;
             };
+            if let Some((answer, picked)) = notice_answers::answer(&press.action) {
+                let answer = Answered {
+                    ask: taken(&told, &key).and_then(|said| said.ask),
+                    key,
+                    answer,
+                    text: picked.or(press.text),
+                };
+                if let Err(error) = app.emit_to(label.as_str(), "notice-answer", answer) {
+                    eprintln!("a notice's answer was not told to the page: {error}");
+                }
+                return;
+            }
             let _ = app.show();
             if let Some(window) = app.get_webview_window(&label) {
                 let _ = window.unminimize();
@@ -195,6 +253,15 @@ pub(super) fn follow(app: &AppHandle) {
     );
 }
 
+/// Takes notice `key` off every window's list, as the person answered it: the system took it off the
+/// screen, and what the page still tells under this key is news again.
+fn taken(told: &Told, key: &str) -> Option<Said> {
+    let mut held = told.listed.lock().ok()?;
+    held.values_mut()
+        .filter_map(|listed| listed.remove(key))
+        .last()
+}
+
 /// The page tells everything that waits for the person now.
 #[tauri::command]
 pub(crate) fn notices(window: WebviewWindow, told: State<'_, Told>, now: Vec<Notice>) {
@@ -206,22 +273,25 @@ pub(crate) fn notices(window: WebviewWindow, told: State<'_, Told>, now: Vec<Not
     // Away is out of the app: no window of it in front, not only this one.
     let app = window.app_handle();
     let away = (app.webview_windows().values()).all(|each| !each.is_focused().unwrap_or(false));
-    let Ok(mut held) = told.keys.lock() else {
+    let Ok(mut held) = told.listed.lock() else {
         return;
     };
     let before = all(&held);
     held.insert(
         window.label().to_owned(),
-        now.iter().map(|notice| notice.key.clone()).collect(),
+        now.iter()
+            .map(|notice| (notice.key.clone(), notice.said()))
+            .collect(),
     );
     let after = all(&held);
     let made = change(&before, &now, away);
     let gone: Vec<String> = made
         .take
         .into_iter()
-        .filter(|key| !after.contains(key))
+        .filter(|key| !after.contains_key(key))
         .collect();
     if let Some(center) = center.as_deref() {
+        notice_answers::tell(center, after.values().map(|said| &said.buttons));
         made.post.iter().for_each(|notice| post(center, notice));
         take(center, &gone);
     }
@@ -234,7 +304,7 @@ pub(crate) fn notices(window: WebviewWindow, told: State<'_, Told>, now: Vec<Not
 /// A window closed: its list goes, and what no other window lists is taken back.
 pub(super) fn forget(app: &AppHandle, label: &str) {
     let told = app.state::<Told>();
-    let Ok(mut held) = told.keys.lock() else {
+    let Ok(mut held) = told.listed.lock() else {
         return;
     };
     let Some(mine) = held.remove(label) else {
@@ -242,8 +312,8 @@ pub(super) fn forget(app: &AppHandle, label: &str) {
     };
     let after = all(&held);
     let mut gone: Vec<String> = mine
-        .into_iter()
-        .filter(|key| !after.contains(key))
+        .into_keys()
+        .filter(|key| !after.contains_key(key))
         .collect();
     gone.sort();
     if let Some(center) = center() {

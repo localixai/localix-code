@@ -23,7 +23,16 @@
 }
 .lx-work-tablist {
   flex: 1;
+  gap: var(--lx-space-1);
   align-self: stretch;
+}
+/* No tab open: one quiet line of what would be here. */
+.lx-center-empty {
+  margin: 0;
+  padding: var(--lx-space-5) var(--lx-space-6);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-row);
 }
 .lx-file-actions {
   display: flex;
@@ -57,7 +66,12 @@
 }
 /* A document's tab sits beside the chat tab at the same height, radius, and fill steps. */
 .lx-doc-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
   height: var(--lx-control-md);
+  padding-inline: var(--lx-space-3) var(--lx-space-0);
   border-radius: var(--lx-radius-3);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
@@ -71,11 +85,28 @@
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
+.lx-doc-tab-name {
+  appearance: none;
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  align-items: center;
+  gap: var(--lx-space-2);
+  border-radius: var(--lx-radius-1);
+}
 .lx-chat-tab span {
   max-width: 14rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A tab held down is drawn as the front one it is about to be. */
+:is(.lx-chat-tab, .lx-doc-tab):active {
+  background: var(--lx-veil-3);
 }
 /* A split tab (`doc-tab.tsx`): the hairline between two of its panes' names, and the quiet mark
    after the pane a zoom draws alone, the fill glyph and how many panes are put by. */

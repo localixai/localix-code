@@ -3,17 +3,18 @@
  * `--tree-guide`); rows skip layout and paint while off screen (a folder can list 500 rows).
  */
 :root {
-  --tree-row: 24px;
+  --tree-row: var(--lx-row-sm);
 }
 
 /* A finger gets 44px rows at any width (input capability): the tree's and the changes' rows. */
 @media (pointer: coarse) {
   :root {
-    --tree-row: 44px;
+    --tree-row: var(--lx-touch);
   }
 }
 
 .files-tree {
+  padding-block: var(--lx-space-1);
   --tree-guide: color-mix(in oklch, var(--border) 85%, transparent);
 }
 

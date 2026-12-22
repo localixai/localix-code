@@ -39,7 +39,7 @@ class LocalServers(private val activity: Activity) {
 
   /** Keeps the foreground service on with `text`, or lets it go with none. */
   fun keep(text: String?) {
-    LocalServerService.hold(activity, LocalServerService.SERVERS, text)
+    KeepAliveService.hold(activity, KeepAliveService.SERVERS, text)
   }
 
   /** Asks for the notifications' permission once, where the phone asks for it (Android 13+). */

@@ -48,18 +48,12 @@ function stateOf(now: number): ViewState {
   }
 }
 
-export function AwayWindow(props: { readonly name: AwayName }) {
-  const at = AWAY_WINDOWS[props.name]
-  const [{ store, docs, layout }] = useState(() => {
-    const state = stateOf(Date.now())
-    const parts = partsOf(state)
-    const first = state.sessions[0]
-    // An open chat restored from the address: its route names it, its history not read yet.
-    if (at.chat && first)
-      parts.store.receive({ type: 'route', route: { kind: 'session', session: first.id } })
-    return parts
-  })
-  const machines = computersSlot(at.state)
+/** The whole window on the project, over the store and the panes `parts` hold. */
+export function ProjectWindow(props: {
+  readonly parts: ReturnType<typeof partsOf>
+  readonly machines: ReturnType<typeof computersSlot>
+}) {
+  const { store, docs, layout } = props.parts
   const work = { store, folder: CWD, openProject: none, closeProject: none }
   return (
     <Workspace
@@ -69,7 +63,7 @@ export function AwayWindow(props: { readonly name: AwayName }) {
       docs={docs}
       layout={layout}
       openProject={none}
-      machines={machines}
+      machines={props.machines}
       lead={
         <Crumbs
           servers={[{ id: 'm1', name: 'Studio', detail: '' }]}
@@ -81,4 +75,18 @@ export function AwayWindow(props: { readonly name: AwayName }) {
       }
     />
   )
+}
+
+export function AwayWindow(props: { readonly name: AwayName }) {
+  const at = AWAY_WINDOWS[props.name]
+  const [parts] = useState(() => {
+    const state = stateOf(Date.now())
+    const made = partsOf(state)
+    const first = state.sessions[0]
+    // An open chat restored from the address: its route names it, its history not read yet.
+    if (at.chat && first)
+      made.store.receive({ type: 'route', route: { kind: 'session', session: first.id } })
+    return made
+  })
+  return <ProjectWindow parts={parts} machines={computersSlot(at.state)} />
 }

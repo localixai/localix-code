@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import { FLICK } from '../src/lib/fling.ts'
 import {
   AXIS_PX,
+  takenAt,
   axisOf,
   offsetAt,
   pageAfter,
@@ -86,4 +87,10 @@ describe('the pages drawn', () => {
     expect(pagesDrawn(-0.2, 0, 4)).toEqual({ lo: 0, hi: 0 })
     expect(pagesDrawn(3, 3.1, 4)).toEqual({ lo: 3, hi: 3 })
   })
+})
+
+test('the row takes the finger past the axis’ own pixels, however far along it is first heard of', () => {
+  expect(takenAt(300, 290)).toBe(300 - AXIS_PX)
+  expect(takenAt(300, 100)).toBe(300 - AXIS_PX)
+  expect(takenAt(100, 104)).toBe(104)
 })

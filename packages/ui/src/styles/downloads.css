@@ -32,7 +32,7 @@
 }
 
 .lx-dl-ring[data-indeterminate] {
-  animation: lx-dl-spin 1.1s linear infinite;
+  animation: lx-dl-spin var(--lx-loop-turn) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

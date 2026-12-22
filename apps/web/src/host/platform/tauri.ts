@@ -5,7 +5,7 @@
  * again on resume, the app's own updates by the shell's commands, web pages inside the window.
  */
 import { consoleLog } from '@localix-code/runtime'
-import type { OnDisk, WaitingNotice } from '@localix-code/ui'
+import type { NoticeTeller, OnDisk } from '@localix-code/ui'
 import { eventFired, openInside } from '@localix-code/ui'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -21,7 +21,10 @@ import { tauriComputerFiles } from './tauri-drops.ts'
 import { createTauriFileSaver } from './tauri-downloads.ts'
 import { tauriKept } from './tauri-kept.ts'
 import { tauriKeeper } from './tauri-keeper.ts'
+import { tauriNotices } from './tauri-notices.ts'
 import { followMenuBar } from './tauri-menu.ts'
+import { tauriRecents } from './tauri-recents.ts'
+import { tauriShared } from './tauri-shared.ts'
 import { tauriReturns } from './tauri-returns.ts'
 import { tauriHands } from './tauri-hands.ts'
 import type { Told } from './tauri-pages.ts'
@@ -53,18 +56,23 @@ const lookWindow = (light: boolean): void =>
     warn(`the window's look: ${String(error)}`),
   )
 
-/** The notices' teller; a press on one of them leads to its event (`eventFired`). */
-function followNotices(command: string): (now: readonly WaitingNotice[]) => void {
-  // The shell tells a notice's press to the window whose page listed it (`notices.rs` on macOS,
-  // `plugins/phone/src/notices.rs` on Android).
-  void getCurrentWebviewWindow()
-    .listen<string>('notice', ({ payload }) => eventFired(payload))
-    .catch((error: unknown) => warn(`a press on a notice: ${String(error)}`))
-  return (now) =>
-    void invoke(command, { now }).catch((error: unknown) =>
-      warn(`what waits, told outside the window: ${String(error)}`),
-    )
-}
+/** The chord that works in any app, taken from the system by the shell (macOS's `anywhere`). */
+const anywhereKey = (keys: string | null): Promise<unknown> =>
+  invoke('anywhere', { keys }).catch((error: unknown) => {
+    warn(`the key of any app: ${String(error)}`)
+    throw error
+  })
+
+/** The system's notices, told by the shell's `command`; what the agents do by `work`, if any. */
+const followNotices = (command: string, work: string | null): NoticeTeller =>
+  tauriNotices({
+    tell: (now) => invoke(command, { now }),
+    work: work === null ? null : (now) => invoke(work, { now }),
+    listen: (name, heard) =>
+      getCurrentWebviewWindow().listen<unknown>(name, ({ payload }) => heard(payload)),
+    fired: eventFired,
+    warn,
+  })
 
 /** This computer's files shown in the Finder and opened in their own app, through the opener. */
 const onDisk: OnDisk = {
@@ -136,8 +144,13 @@ function watchShellWake(heard: () => void): () => void {
 
 function shellNotices(has: (one: ShellCapability) => boolean) {
   if (!has('notices')) return null
-  return followNotices(has('on-disk') ? 'notices' : 'plugin:localix-phone|notices')
+  return has('on-disk')
+    ? followNotices('notices', null)
+    : followNotices('plugin:localix-phone|notices', 'plugin:localix-phone|working')
 }
+
+const shellRecents = (has: (one: ShellCapability) => boolean) =>
+  has('recents') ? tauriRecents(has('menu-bar')) : null
 
 function shellSaver(has: (one: ShellCapability) => boolean) {
   if (!has('downloads')) return null
@@ -180,10 +193,13 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     servers: has('servers') ? phoneServersShell : null,
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
+    anywhereKey: given('anywhere-key', anywhereKey),
     computerFiles: given('computer-files', tauriComputerFiles),
     returns: given('returns', tauriReturns),
     kept: given('kept', tauriKept),
     notices: shellNotices(has),
+    shared: given('shared', tauriShared),
+    recents: shellRecents(has),
     onDisk: given('on-disk', onDisk),
     updates: given('updates', shellCommands),
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,

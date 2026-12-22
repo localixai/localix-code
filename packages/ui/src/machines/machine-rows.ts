@@ -25,10 +25,6 @@ export interface MachineRow {
   readonly status: MachineStatus
   /** Semantic status dot tone: healthy green, attention warning, refused error, or offline hollow. */
   readonly tone: MachineTone
-  /** Whether the user can switch directly to this computer right now (reachable and not current). */
-  readonly canSwitch: boolean
-  /** OS platform when known (`macos`, `linux`, `windows`, `android`). */
-  readonly platform?: string | null
   /** Its status in a word: In use, Online, Offline. */
   readonly word: string
   /** Its line under the name: how it is reached, or that it cannot be now. */
@@ -84,19 +80,10 @@ function computerRow(entry: MachineEntry, current: string, now: number): Machine
     name: entry.name,
     status: here ? 'here' : STATE_STATUS[state.kind],
     tone: here ? 'ok' : STATE_TONE[state.kind],
-    canSwitch: reachable && entry.id !== current,
-    ...(entry.platform !== undefined ? { platform: entry.platform } : {}),
     word: here ? STATUS_WORDS.here : STATE_WORD[state.kind],
     said: seen,
     entry,
   }
-}
-
-/** Whether a status is the machine in use's. */
-export const IN_USE: { readonly [S in MachineStatus]: boolean } = {
-  here: true,
-  online: false,
-  offline: false,
 }
 
 export function machineRows(
@@ -120,8 +107,6 @@ export function machineRows(
       name: entry.name,
       status,
       tone: 'ok',
-      canSwitch: entry.id !== current,
-      ...(entry.platform !== undefined ? { platform: entry.platform } : {}),
       word: STATUS_WORDS[status],
       said: entrySaid(entry, now),
       entry,
@@ -137,8 +122,6 @@ export function machineRows(
       name: device.name,
       status: 'offline',
       tone: 'offline',
-      canSwitch: false,
-      platform: device.platform,
       word: STATUS_WORDS.offline,
       said: 'Not reachable now',
     }))

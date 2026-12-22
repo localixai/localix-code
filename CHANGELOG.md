@@ -9,8 +9,7 @@
   on working when you switch to another tab. The answer to an act says what the page did: a request
   that failed, a dialog, a download, a new tab. On a set of 86 hard cases in a real Chrome all pass;
   of the 29 the version before was tried on, it did 11 with the tab in front and 10 behind another.
-- This comes with the extension's next version, which is not in the Chrome Web Store yet; the one
-  there, 0.1, works as before.
+- This comes with the extension's next version, which is not in the Chrome Web Store yet.
 - For that the extension asks Chrome for a new permission, the debugger. While an agent acts, Chrome
   shows a bar that says so, and Cancel on it stops the agent. Updating the extension from 0.1, Chrome
   turns it off until you accept the permission.
@@ -20,6 +19,94 @@
 - In VS Code an agent asks the editor and gets the truth about the code as it is now: the problems
   after its last edit, with the calls it broke in other files, a rename everywhere at once, and
   the output of the command it ran (its CHANGELOG has the list).
+- An agent's question can be answered on its notification, on Android and on the Mac: Allow and
+  Deny, with the command or the files it is about. Allow is there only when the notification shows
+  the whole of it; a longer one is read in the chat. A question is shown with its choices, up to
+  three as buttons, and Reply takes an answer of your own. A finished chat's notification has
+  Reply. An answer that could not go out is not lost: the notification comes back, and what you
+  wrote waits in the chat's field.
+- While an agent works and the app is not open, Android shows the chat, the step of its plan and
+  how many are done, as a live notification on Android 16. The app stays linked to the computer
+  meanwhile, so its questions and replies arrive: Android used to freeze it seconds after you left.
+- Localix Code is in Android's Share: a link, words, a picture or files shared from another app go
+  into a new session's field. Nothing is sent until you send it. What was shared before the
+  computer answered waits for it, and a file that did not go is named, with why.
+- The app's icon has a menu, a long press on Android and the Dock on the Mac: New Session and the
+  project's last chats.
+- On the Mac ⌃⌥⌘N starts a new session from any app. Change it or take it off in Settings ›
+  Keyboard, New Session from Any App.
+- On the Mac closing the last window no longer quits Localix Code: the window is put away, as other
+  Mac apps do, and agents' questions, the Dock's menu and ⌃⌥⌘N keep working. The Dock's icon brings
+  it back as it was; Quit is ⌘Q.
+- What is added to a chat while its field is not on the screen is no longer lost: it waits in the
+  field.
+- Settings › Computers is a list again, one row per computer with its state at the end, as every
+  other page of Settings. The cards are gone; Open in This Window is on the computer's own page.
+- Sessions, Files and Git start on one left edge and end on one right edge, their heads at one
+  height; the tabs over them and over the chat are on one line. A changed file's letter is the same
+  in Files and in Git. The "⋯" of Files is as large as the other buttons: it was 14px.
+- Pointed at, a tab of the side is lighter than the chosen one: the two looked the same.
+- A chat opened on a kept draft has its caret after the last word, not before the first.
+- In a narrow panel (VS Code, Chrome) the field's invitation is no longer cut in the middle, and the
+  arrows of the Settings list stand at the rows' ends.
+- In Settings a switch stands at its row's middle and ends on the same edge as the values around it.
+- The keyboard reaches what it could not: a session row's actions, the usage card's Plan Usage and
+  Compact Now. Tab closes a menu and goes on from its button, stays inside a drawer and an opened
+  picture, and Settings gives the keys back to where they were. A menu opened by a mouse no longer
+  shows the keyboard's ring, and one left open closes when you go to another app.
+- The browser inside Localix Code opens plain http pages: a server of your network, such as
+  `http://192.168.1.20:3000`, showed "The page could not be loaded." on Android and was blocked on
+  the Mac.
+- On a phone the browser is laid out anew: the page's title and site at the top, a tap on them
+  edits the address; Back, Forward, Reload, a comment for the agent and the rest are at the foot,
+  under the thumb. Desktop Size lays a page out as a laptop has it.
+- On Android a change of the wallpaper's colours, the font's size or the display's size while the app
+  is open no longer restarts its screen, after which no page opened in the browser.
+- A page opened from a sheet on a phone (Download for Mac) is no longer blank, and closing it with no
+  computer added yet no longer leaves an empty screen.
+- A page that did not load says why in the middle of its place, with Try Again and Open in
+  Browser. A link to a file offers it to your own browser and leaves the page as it is.
+- A site's sign-in that opens a small window works in the browser: the window stands over its page and
+  the sign-in comes back to it. A link that opens another page on a phone opens that page, not the one
+  shown before.
+- Pages in the browser can ask: `alert`, `confirm` and `prompt` on the Mac, choosing files and a
+  site's name and password on both systems, video over the whole screen. A page whose process
+  ended on Android is opened again by Try Again.
+- Search (⌘P) shows each session's agent and the keys of its commands.
+- A chat started and never written to looks as a new one, with the same rows to start from.
+- An error of a chat its agent no longer has, or cannot reopen, is short enough to read on a phone.
+- On the Mac, Settings no longer asks to "allow this browser": the app's alerts are the system's.
+- With Increase Contrast menus and cards have a firm edge, and turning it off brings the glass back
+  at once. In the light theme a chosen row's time and "New" are darker.
+- In VS Code the green of a light theme is readable.
+- In replies `<mark>` and `<u>` are drawn, a wide diagram scrolls on a phone at a size its words can be
+  read at, and two tables in a row no longer draw a double line (flowdown 0.12.1).
+- A notification opens its chat even when Android had closed the app.
+- Every button shows that it is pressed, under a mouse and under a finger. About fifty kinds did
+  not: a session's row, a crumb, a link in a line, a settings place, Show More.
+- The keyboard's ring is one, 2px, on every control, and is no longer cut at the edge of a list, a
+  bar or a card. The file tree's rows had a thinner line of their own. It is rounded everywhere:
+  the sign-in's ways, a link in a line and Settings' rows had a square one.
+- Opening the model picker in a long chat no longer slides the whole window up under the title bar
+  and leaves it there. The window's frame cannot be scrolled by anything inside it.
+- On a phone the model picker keeps its height as you turn through agents, search and open an
+  option. Its words start on one edge, and a search says which agent a model belongs to: two agents
+  offering the same model looked the same.
+- A picture in an answer that cannot be loaded is a link with its own words, instead of the
+  browser's broken picture. One on the computer's disk opens as the file, drawn in a tab.
+- On the Mac and in Safari the full stop after a link to a file stays with the link; it used to
+  start the next line. A long link breaks between its words.
+- On a phone Plan Usage no longer rises by itself over Settings, and a tap on the tokens under an
+  answer leaves their card open.
+- A quick swipe on a busy phone is no longer lost: the drawer, its pages and a page's Back take it
+  even when the phone told the app only where the finger came down and where it left.
+- On a phone with no computer added yet, Back from Settings returns to the window. It used to leave
+  the app, and a swipe back did nothing. A swipe across the first screen opens the drawer again.
+- On a phone the account's glyph at the drawer's foot is as large and as bright as Search and
+  Settings beside it.
+- Small sizes that differed by a pixel or two between screens are the same everywhere, and text
+  that a phone drew at a fixed size now follows Text Size. What turns or breathes while you wait
+  does so at one pace.
 
 ## 0.16.0
 

@@ -96,8 +96,8 @@
 }
 
 .lx-welcome-cards:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
 }
 
 .lx-welcome-card {
@@ -154,11 +154,6 @@
   }
 }
 
-.lx-welcome-get:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: 2px;
-}
-
 .lx-welcome-foot {
   display: flex;
   align-items: center;
@@ -188,7 +183,7 @@
 
 .lx-welcome-mark {
   width: var(--lx-space-4);
-  height: 2px;
+  height: var(--lx-space-0);
   border-radius: var(--lx-radius-1);
   background: var(--lx-line-strong);
   transition: background var(--lx-duration-fast) var(--lx-ease-standard);
@@ -203,7 +198,7 @@
 @media (pointer: coarse) {
   .lx-welcome .lx-button,
   .lx-welcome-offer {
-    min-height: 44px;
+    min-height: var(--lx-touch);
   }
 }
 
