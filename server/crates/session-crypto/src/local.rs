@@ -25,15 +25,13 @@ impl Clock for SystemClock {
     }
 }
 
-/// `n` random bytes from the operating system.
-pub(crate) fn random_bytes(n: usize) -> Vec<u8> {
-    let mut bytes = vec![0u8; n];
+/// Fills `bytes` with random ones from the operating system.
+pub(crate) fn fill(bytes: &mut [u8]) {
     // The source does not fail on the systems the service runs on once the process started; were
     // it to, an all-zero value would be a guessable cookie, so the process stops instead.
-    if let Err(error) = getrandom::fill(&mut bytes) {
+    if let Err(error) = getrandom::fill(bytes) {
         no_entropy(error);
     }
-    bytes
 }
 
 #[expect(
@@ -50,14 +48,14 @@ pub struct OsRandomness;
 
 impl Randomness for OsRandomness {
     fn token(&self, bytes: usize) -> String {
-        URL_SAFE_NO_PAD.encode(random_bytes(bytes))
+        let mut token = vec![0; bytes];
+        fill(&mut token);
+        URL_SAFE_NO_PAD.encode(token)
     }
 
     fn session_id(&self) -> SessionId {
-        let mut id = [0u8; 16];
-        id.iter_mut()
-            .zip(random_bytes(16))
-            .for_each(|(slot, b)| *slot = b);
+        let mut id = [0; 16];
+        fill(&mut id);
         SessionId::from_bytes(id)
     }
 }

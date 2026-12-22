@@ -93,8 +93,7 @@ fn listed_answer(listed: Listed) -> Response<Body> {
         Some(body) => json(StatusCode::OK, body),
         None => json(StatusCode::NOT_MODIFIED, Vec::new()),
     };
-    let value = listed.revision.and_then(|r| HeaderValue::from_str(&r).ok());
-    if let Some(value) = value {
+    if let Ok(value) = HeaderValue::from_str(&listed.revision) {
         answer.headers_mut().insert("revision", value);
     }
     answer

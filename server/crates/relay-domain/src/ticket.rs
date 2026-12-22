@@ -1,10 +1,9 @@
 //! A page's tickets (docs/RELAY.md, "Pages"): a browser's WebSocket cannot carry `Authorization`,
 //! so a page asks for a ticket with its bearer and opens one socket with it. The relay keeps only
-//! the ticket's SHA-256, with the account, the SHA-256 of the bearer, what it opens and the origin
-//! that asked; it lives 30 seconds or to the bearer's end, whichever is first, and is taken out on
+//! the ticket's SHA-256, with the bearer as it was admitted, what it opens and the origin that
+//! asked; it lives 30 seconds or to the bearer's end, whichever is first, and is taken out on
 //! its first use whatever comes of it. Expired tickets go when the next one is issued: no sweep.
 
-use crate::Sub;
 use crate::{DeviceId, Moment, Span};
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -23,22 +22,6 @@ pub enum Purpose {
     Enroll,
 }
 
-/// The bearer a ticket was issued for: its account, its SHA-256 (the proof is bound to it) and
-/// its `exp` in Unix seconds.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Bearer {
-    /// The account it speaks for.
-    pub account: Sub,
-    /// SHA-256 of the token.
-    pub token_digest: [u8; 32],
-    /// Its `exp`.
-    pub exp: u64,
-    /// Its `gid`: the sign-in it was issued under.
-    pub grant: Option<String>,
-    /// Its `client_id`: the pages' client it is of.
-    pub client: String,
-}
-
 /// Why a ticket opens nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TicketRefusal {
@@ -50,17 +33,25 @@ pub enum TicketRefusal {
 
 /// One ticket held.
 #[derive(Clone, Debug)]
-struct Held {
-    bearer: Bearer,
+struct Held<T> {
+    bearer: T,
     purpose: Purpose,
     origin: String,
     until: Moment,
 }
 
-/// The tickets issued and not yet used, by the SHA-256 of each.
-#[derive(Debug, Default)]
-pub struct Tickets {
-    held: BTreeMap<[u8; 32], Held>,
+/// The tickets issued and not yet used, by the SHA-256 of each; `T` is a bearer as it was admitted.
+#[derive(Debug)]
+pub struct Tickets<T> {
+    held: BTreeMap<[u8; 32], Held<T>>,
+}
+
+impl<T> Default for Tickets<T> {
+    fn default() -> Self {
+        Self {
+            held: BTreeMap::new(),
+        }
+    }
 }
 
 /// How long a ticket for a bearer ending at `exp` lives from `now` (both Unix seconds): at most
@@ -71,13 +62,13 @@ pub fn ticket_life(exp: u64, now: u64) -> Option<Span> {
     (secs > 0).then(|| Span::from_secs(secs))
 }
 
-impl Tickets {
+impl<T> Tickets<T> {
     /// Keeps the ticket whose SHA-256 is `digest` for `bearer`, `purpose` and `origin`, living
     /// `life` from `now`; false when [`TICKETS_MOST`] are held even after the expired ones went.
     pub fn issue(
         &mut self,
         digest: [u8; 32],
-        (bearer, purpose, origin): (Bearer, Purpose, String),
+        (bearer, purpose, origin): (T, Purpose, String),
         now: Moment,
         life: Span,
     ) -> bool {
@@ -108,7 +99,7 @@ impl Tickets {
         purpose: &Purpose,
         origin: Option<&str>,
         now: Moment,
-    ) -> Result<Bearer, TicketRefusal> {
+    ) -> Result<T, TicketRefusal> {
         let held = self.held.remove(digest).ok_or(TicketRefusal::Unknown)?;
         if held.until.has_passed(now) {
             return Err(TicketRefusal::Unknown);

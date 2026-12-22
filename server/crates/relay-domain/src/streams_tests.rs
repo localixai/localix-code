@@ -3,7 +3,7 @@
 //! must answer: offline for a machine away or of another account, limited at either limit, the
 //! spare taken before an `open`, a replaced link handed back with its spare and waiting clients.
 
-use super::{Refused, Route};
+use super::{Party, Refused, Route};
 use crate::Sub;
 use crate::{Arrival, ConnId, DeviceId, Handles, Hello, Limits, Registry, StreamId};
 use alloc::collections::BTreeMap;
@@ -66,14 +66,14 @@ fn step() -> impl Strategy<Value = Step> {
     ]
 }
 
-/// What the registry should hold, as plain values.
+/// What the registry should hold, as plain values; streams by (account, device).
 #[derive(Default)]
 struct Model {
     /// Device to (account, link connection).
     linked: BTreeMap<u8, (u8, u64)>,
     spares: BTreeMap<u8, u64>,
-    streams: BTreeMap<u8, u32>,
-    open: Vec<(u8, u8)>,
+    streams: BTreeMap<(u8, u8), u32>,
+    open: Vec<(u8, u8, u8)>,
     pending: Vec<(u8, StreamId, u64)>,
 }
 
@@ -83,6 +83,10 @@ fn device(n: u8) -> DeviceId {
 
 fn account(n: u8) -> Sub {
     Sub::new(format!("account-{n}"))
+}
+
+fn party((a, d): (u8, u8)) -> Party {
+    Party::Member(account(a), device(d))
 }
 
 fn hello() -> Hello {
@@ -170,7 +174,7 @@ impl Run {
         let routed =
             self.registry
                 .connect(&account(a), (&device(m), &device(c)), id.clone(), self.next);
-        let count = |d: u8| self.model.streams.get(&d).copied().unwrap_or(0);
+        let count = |d: u8| self.model.streams.get(&(a, d)).copied().unwrap_or(0);
         let both = if m == c { 2 } else { 1 };
         let expected = if self.model.linked.get(&m).is_none_or(|(acc, _)| *acc != a) {
             Err(Refused::Offline)
@@ -183,22 +187,23 @@ impl Run {
             (Err(got), Err(want)) => prop_assert_eq!(got, want),
             (Ok(Route::Spare(spare)), Ok(Some(want))) => {
                 prop_assert_eq!(spare, want);
-                self.open_pairing(m, c);
+                self.open_pairing(a, m, c);
             }
             (Ok(Route::Open(link)), Ok(None)) => {
                 prop_assert_eq!(Some(link), self.model.linked.get(&m).map(|l| l.1));
                 self.model.pending.push((m, id, self.next));
-                self.open_pairing(m, c);
+                self.open_pairing(a, m, c);
             }
             (Ok(_) | Err(_), _) => prop_assert!(false, "connect answered otherwise than the model"),
         }
         Ok(())
     }
 
-    fn open_pairing(&mut self, m: u8, c: u8) {
-        *self.model.streams.entry(m).or_default() += 1;
-        *self.model.streams.entry(c).or_default() += 1;
-        self.model.open.push((m, c));
+    fn open_pairing(&mut self, a: u8, m: u8, c: u8) {
+        for d in [m, c] {
+            *self.model.streams.entry((a, d)).or_default() += 1;
+        }
+        self.model.open.push((a, m, c));
     }
 }
 
@@ -223,17 +228,17 @@ proptest! {
                 }
                 Step::Release { pick } => {
                     if !run.model.open.is_empty() {
-                        let (m, c) = run.model.open.remove(pick % run.model.open.len());
-                        run.registry.release(&device(m), &device(c));
+                        let (a, m, c) = run.model.open.remove(pick % run.model.open.len());
+                        run.registry.release(&party((a, m)), &party((a, c)));
                         for d in [m, c] {
-                            *run.model.streams.entry(d).or_default() -= 1;
+                            *run.model.streams.entry((a, d)).or_default() -= 1;
                         }
                     }
                 }
             }
-            for d in 0..5u8 {
-                let want = run.model.streams.get(&d).copied().unwrap_or(0);
-                prop_assert_eq!(run.registry.streams_of(&device(d)), want);
+            for counted in (0..3u8).flat_map(|a| (0..5u8).map(move |d| (a, d))) {
+                let want = run.model.streams.get(&counted).copied().unwrap_or(0);
+                prop_assert_eq!(run.registry.streams_of(&party(counted)), want);
                 prop_assert!(want <= 3);
             }
             for a in 0..3u8 {
@@ -243,4 +248,32 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_device_s_streams_count_in_each_account_apart() {
+    let mut registry = Registry::<Plain>::new(LIMITS);
+    for (a, m) in [(0, 0), (1, 1)] {
+        let arrival = Arrival {
+            grant: None,
+            account: account(a),
+            device: device(m),
+            conn: ConnId::new(u64::from(m)),
+            hello: hello(),
+            since: 0,
+            link: u64::from(m),
+        };
+        assert!(registry.link(arrival).is_ok());
+    }
+    let shared = device(4);
+    let mut connect = |a: u8, n: u8| {
+        let id = StreamId::from_random(&[n; 16]);
+        let pair = (&device(a), &shared);
+        registry.connect(&account(a), pair, id, 0).err()
+    };
+    for n in 0..3 {
+        assert_eq!(connect(0, n), None);
+    }
+    assert_eq!(connect(0, 3), Some(Refused::Limited));
+    assert_eq!(connect(1, 4), None, "another account's streams are its own");
 }

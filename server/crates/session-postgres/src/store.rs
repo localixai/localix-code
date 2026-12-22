@@ -57,15 +57,6 @@ impl PgStore {
         lock
     }
 
-    async fn end_tx(
-        &self,
-        sql: &'static str,
-        a: &str,
-        b: Option<&str>,
-    ) -> Result<Vec<Revoked>, StoreDown> {
-        ended::end(&self.pool, sql, a, b).await
-    }
-
     async fn leased(
         &self,
         id: &SessionId,
@@ -239,20 +230,19 @@ impl SessionStore for PgStore {
 
     fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Revoked>> {
         self.call(async move {
-            Ok(self
-                .end_tx(
-                    "DELETE FROM session.sessions WHERE id = $1 RETURNING id, sub, grant_digest",
-                    id.as_str(),
-                    None,
-                )
-                .await?
-                .into_iter()
-                .next())
+            let ended = ended::end(
+                &self.pool,
+                "DELETE FROM session.sessions WHERE id = $1 RETURNING id, sub, grant_digest",
+                id.as_str(),
+                None,
+            );
+            Ok(ended.await?.into_iter().next())
         })
     }
 
     fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<Revoked>> {
-        self.call(self.end_tx(
+        self.call(ended::end(
+            &self.pool,
             "DELETE FROM session.sessions WHERE issuer = $1 AND sid = $2 RETURNING id, sub, grant_digest",
             issuer,
             Some(sid.as_str()),
@@ -260,7 +250,8 @@ impl SessionStore for PgStore {
     }
 
     fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<Revoked>> {
-        self.call(self.end_tx(
+        self.call(ended::end(
+            &self.pool,
             "DELETE FROM session.sessions WHERE issuer = $1 AND sub = $2 RETURNING id, sub, grant_digest",
             issuer,
             Some(sub.as_str()),

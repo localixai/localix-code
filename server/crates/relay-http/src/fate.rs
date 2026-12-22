@@ -9,9 +9,11 @@
 //! `DeviceId`, new `gid`) never overwrites the first session's grant: renewing `G2` moves only
 //! `G2`'s sockets, revoking `G1` ends only `G1`'s sockets (`4401 token`), and renewing with a
 //! grant that holds no open socket while another grant does returns `OtherGrant` (`403 grant`).
+//! A grant that ended is remembered for [`ENDED_KEPT`], so a socket still opening under it then
+//! (its ticket not used yet, or its proof not given) is held to that end as an open one is.
 //! Every deadline is one timer per socket on the moment it names, never a sweep (LS-EVT-1).
 
-use relay_domain::{ConnId, DeviceId, Sub};
+use relay_domain::{ConnId, DeviceId, Moment, Span, Sub};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::watch;
@@ -42,6 +44,11 @@ struct GrantState {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct OtherGrant;
 
+/// How long a grant's end is remembered: far past the longest a page's socket may take to open
+/// after it (a ticket request in flight, the ticket's 30 s, the proof's deadline). The issuer
+/// never gives another sign-in the same grant, so a longer memory refuses nobody.
+const ENDED_KEPT: Span = Span::from_secs(600);
+
 type DeviceKey = (Sub, DeviceId);
 type GrantKey = (Sub, DeviceId, Option<[u8; 32]>);
 
@@ -63,6 +70,8 @@ impl<T: Default> Entry<T> {
 struct State {
     devices: BTreeMap<DeviceKey, Entry<DeviceState>>,
     grants: BTreeMap<GrantKey, Entry<GrantState>>,
+    /// The grants that ended lately, and until when each is remembered.
+    ended: BTreeMap<(Sub, [u8; 32]), Moment>,
 }
 
 /// The fates of the devices and page grants with an open socket.
@@ -90,7 +99,7 @@ impl Fates {
 
     /// A watch for a page's socket of `device` opened under `grant` (SHA-256 digest when present),
     /// admitted by a token expiring at `own_exp`. Never overwrites another grant's state on the
-    /// same device.
+    /// same device. Under a grant that ended already the watch is revoked from the start.
     pub(crate) fn granted(
         &self,
         account: &Sub,
@@ -101,12 +110,16 @@ impl Fates {
         let grant_key = (account.clone(), device.clone(), grant);
         let mut state = self.lock();
         let (device_rx, removals) = subscribe_device(&mut state, &device_key);
+        let ended = grant.is_some_and(|g| state.ended.contains_key(&(account.clone(), g)));
         let grant_rx = {
             let entry = state
                 .grants
                 .entry(grant_key.clone())
                 .or_insert_with(Entry::new);
             entry.refs += 1;
+            if ended {
+                entry.tx.send_modify(|s| s.revoked = true);
+            }
             entry.tx.subscribe()
         };
         Watch {
@@ -161,9 +174,15 @@ impl Fates {
 
     /// Revokes every open page socket of `account` opened under `grant` (SHA-256 digest), or,
     /// for a session that named no grant, those opened under none: another session's sockets
-    /// are never touched.
-    pub(crate) fn revoke(&self, account: &Sub, grant: Option<&[u8; 32]>) -> usize {
-        let state = self.lock();
+    /// are never touched. The grant's end is remembered from `now`, for the sockets still opening
+    /// under it; a session that named none has nothing to be remembered by.
+    pub(crate) fn revoke(&self, account: &Sub, grant: Option<&[u8; 32]>, now: Moment) -> usize {
+        let mut state = self.lock();
+        state.ended.retain(|_, until| !until.has_passed(now));
+        if let Some(digest) = grant {
+            let until = now.after(ENDED_KEPT);
+            state.ended.insert((account.clone(), *digest), until);
+        }
         let mut count = 0;
         for ((sub, _, g), entry) in &state.grants {
             if sub == account && g.as_ref() == grant {

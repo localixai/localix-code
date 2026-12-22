@@ -5,6 +5,7 @@
 //! again from those fields, so a frame passed on is never a device's own text. Unknown members of
 //! a step are read past and not passed on. An enrollment frame is at most `ENROLL_MOST` bytes.
 
+use crate::bytes::fixed;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use relay_domain::{CancelReason, DeviceId, LogField, LogText, Rid, Stage};
@@ -74,20 +75,6 @@ pub enum Step {
         /// Why.
         reason: CancelReason,
     },
-}
-
-impl Step {
-    /// The request it belongs to.
-    #[must_use]
-    pub const fn rid(&self) -> &Rid {
-        match self {
-            Self::Request(r) => &r.rid,
-            Self::Accept { rid, .. }
-            | Self::Reveal { rid, .. }
-            | Self::Done { rid, .. }
-            | Self::Cancel { rid, .. } => rid,
-        }
-    }
 }
 
 /// A frame a device sends on its link.
@@ -214,11 +201,6 @@ fn request(r: &Req) -> Option<Step> {
     }))
 }
 
-/// Exactly `N` bytes of base64url without padding.
-fn fixed<const N: usize>(text: &str) -> Option<[u8; N]> {
-    URL_SAFE_NO_PAD.decode(text).ok()?.try_into().ok()
-}
-
 fn b64(bytes: &[u8]) -> Value {
     Value::String(URL_SAFE_NO_PAD.encode(bytes))
 }
@@ -275,12 +257,12 @@ pub fn held_frame(rid: &Rid, stage: Stage, left_ms: u64) -> String {
         .to_string()
 }
 
-/// The stage label and the milliseconds left of a `held` frame the relay wrote.
+/// The stage and the milliseconds left of a `held` frame the relay wrote.
 #[must_use]
-pub fn read_held(frame: &str) -> Option<(String, u64)> {
+pub fn read_held(frame: &str) -> Option<(Stage, u64)> {
     let value: Value = serde_json::from_str(frame).ok()?;
     let held = value.get("enroll")?.get("held")?;
-    let stage = held.get("stage")?.as_str()?.to_owned();
+    let stage = Stage::parse(held.get("stage")?.as_str()?)?;
     Some((stage, held.get("leftMs")?.as_u64()?))
 }
 

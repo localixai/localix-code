@@ -10,17 +10,18 @@
 mod computers;
 mod enrolling;
 mod gate;
+mod keys;
 mod pages;
 mod ports;
 mod presence;
 mod trust;
 
 pub use computers::Computers;
-pub use enrolling::{Asked, Changed, Enrolling};
+pub use enrolling::{Asked, Cancelling, Changed, Enrolling};
 pub use gate::{Admitted, Gate, GateConfig, GatePorts};
 pub use pages::{NoTicket, Pages};
 pub use ports::{
-    Appended, Clock, Entropy, IssuerKey, IssuerKeys, KeysCall, Place, StoreCall, StoreDown, Ticks,
+    Appended, Clock, Entropy, IssuerKey, IssuerKeys, KeysTaken, Place, StoreCall, StoreDown, Ticks,
     TokenRead, TokenReader, TrustStore, ready,
 };
 pub use presence::Presence;

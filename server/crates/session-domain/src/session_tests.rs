@@ -46,8 +46,7 @@ fn a_profile_is_stale_after_its_period() {
 }
 
 #[test]
-fn an_id_is_hex_and_its_short_form_is_eight_characters() {
+fn an_id_is_its_bytes_in_hex() {
     let id = SessionId::from_bytes([0xab; 16]);
-    assert_eq!(id.as_str().len(), 32);
-    assert_eq!(id.short(), "abababab");
+    assert_eq!(id.as_str(), "ab".repeat(16));
 }

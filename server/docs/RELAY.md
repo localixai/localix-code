@@ -54,11 +54,14 @@ an id of another form, is `404`.
 2. **The bearer token.** `Authorization: Bearer <access token>`: an RS256 JWT of the configured
    issuer (RFC 9068, `typ: at+jwt`, a `kid` the issuer publishes) with `iss` the issuer, `aud`
    the relay's address (a string, or an array holding it), `client_id` on the configured list,
-   and `exp` not passed. The signature is checked locally against the issuer's JWKS, read from
-   its discovery at start and again when a token names a `kid` the relay does not hold, at most
-   once per `keys_refetch`. A missing token is `401` with `WWW-Authenticate: Bearer`; a refused
-   one `401` with `Bearer error="invalid_token"`. While no key of the issuer has been read the
-   answer is `503`. The token's `exp` is the socket's deadline ("Token renewal" below).
+   and `exp` not passed (an MCP resource's token is taken for less: "MCP servers"). The signature
+   is checked locally against the issuer's JWKS, read from its discovery at start, again when a
+   token names a `kid` the relay does not hold, and again before a token is judged once the keys
+   held are 10 minutes old, so a key the issuer withdraws is refused soon after; at most once per
+   `keys_refetch`. An issuer that does not answer leaves the keys held standing until they are an
+   hour old. A missing token is `401` with `WWW-Authenticate: Bearer`; a refused one `401` with
+   `Bearer error="invalid_token"`. While the relay holds no key it may judge by, the answer is
+   `503`. The token's `exp` is the socket's deadline ("Token renewal" below).
 3. **The proof.** The relay's first frame is text, `{"challenge":"<base64url, 32 bytes>"}`. The
    device answers in one text frame `{"proof":{"key":"<base64url Ed25519 public key>","sig":
    "<base64url signature>"}}` (no padding, no other field), signing
@@ -88,9 +91,9 @@ by it.
 
 `GET /v1/log?after=<seq>` (`after` absent is 0) answers `200`, `Cache-Control: no-store`,
 `{"logId":"<hex, 16 bytes>","seq":N,"head":"<hex, 32 bytes>","entries":["<base64url>",…],
-"more":bool}`: the entries after `after`, at most 256, `more` when others follow, `seq` and
-`head` the log's tip. An account with no log answers `{"seq":0,"entries":[]}`. An `after` that is
-not a number is `400 {"error":"malformed"}`.
+"more":bool}`: the entries after `after`, at most 256 and none past `seq`, `more` when others
+follow, `seq` and `head` the log's tip. An account with no log answers `{"seq":0,"entries":[]}`.
+An `after` that is not a number is `400 {"error":"malformed"}`.
 
 `POST /v1/log` with `{"entry":"<base64url>"}`, or `{"entry","rid"}` for the add that finishes an
 enrollment ("Enrollment"; `rid` 16 bytes as base64url), no other field, at most 4 KiB, answers:
@@ -106,6 +109,16 @@ enrollment ("Enrollment"; `rid` 16 bytes as base64url), no other field, at most 
 - `409 {"seq":N,"head":"<hex>"}`: the entry was built on a tip that is no longer the log's; the
   body is the tip it missed. Of two entries racing for one place, one is `201` and the other `409`.
 - `503` while the store cannot be reached; `401` for a token as above.
+
+An entry once posted is taken to its end, whether or not its sender is still there to be answered.
+When the store's answer to the write is lost, the relay reads the log back: an entry it holds is
+taken, `201` as any. When that cannot be told, the answer is `503`, the relay judges by nothing it
+read before, and the next read of the log that succeeds does what follows the entry if it was
+written ("Admission by the log"): the tip to every link, a removed device's sockets ended. Posted
+again, an entry that was written is `409` with the tip. An entry can come to the log later still,
+after it was read back without it (the relay's connection to the database lost while a commit was
+under way): the relay then judges by the log without it until the next entry is posted, which is
+`409`, and what follows the late entry is done then. A sender answered `503` should post again.
 
 The head of an empty log is 64 zeros wherever a head is sent.
 
@@ -252,7 +265,7 @@ comes back late is told rather than left waiting:
 | Reason | Said by | When |
 | --- | --- | --- |
 | `done` (the step) | A | A posted N's add; the relay holds the entry in the log before it passes `done` |
-| `denied`, `mismatch`, `commitment` | A | a person said no; the code typed was not the one shown; N's key did not match its commitment |
+| `denied`, `mismatch`, `commitment` | A | a person said no; the code typed was not the one shown; N's key did not match its commitment (N says `commitment` too, when A's `acc` does not hold) |
 | `user` | N | N's person gave up (a `cancel` N sent, never a socket that went) |
 | `busy` | A | this device is in another enrollment now; told to N only when no other trusted device holds a link that has not declined |
 | `timeout` | relay | not done within `enroll_request` (5 minutes) of the `req`, or no `rev` within `enroll_reveal` (60 s) of the `acc`; once N revealed, the person typing the code has the rest of the 5 minutes |
@@ -266,16 +279,18 @@ A `busy` or `unavailable` from a trusted device before any accept declines the r
 device alone: it is not sent the request again, and the request ends with that reason only when
 every trusted device holding a link has declined. Any other `cancel` from a trusted device before
 an accept (`denied`, `mismatch`, `commitment`) ends the request; after the accept only A's ends
-it. N's `cancel` ends it whatever its stage. Every end is kept for `enroll_outcome` and the store
+it. N's `cancel` ends it whatever its stage, and both sides are told the reason N gave. A `cancel`
+from any other pending device is dropped. Every end is kept for `enroll_outcome` and the store
 forgets the request after that; nothing sweeps it.
 
 **Bounds**, kept in the store (`relay.enroll_bounds`) and judged when a request comes: a `rid`
 lives `enroll_request`; an account makes at most `enroll_requests` (10) *new* requests in
 `enroll_window` (10 minutes) and one device at most `enroll_requests_per_device` (5), a request
-resumed counting nothing; `enroll_refusals` (3) refusals (`denied`, `mismatch`, `commitment`) in
-the window block the account's new requests for `enroll_block` (1 hour), each refusal counted
-once, when it ends its request. `user`, `timeout`, `limited`, the reasons a device declines with
-and a socket that went count as nothing. A request past the bounds is answered `cancel limited`
+resumed counting nothing; `enroll_refusals` (3) refusals by a trusted device (`denied`,
+`mismatch`, `commitment`) in the window block the account's new requests for `enroll_block`
+(1 hour), each refusal counted once, when it ends its request. A `cancel` N sent, whatever its
+reason, `user`, `timeout`, `limited`, the reasons a device declines with and a socket that went
+count as nothing. A request past the bounds is answered `cancel limited`
 with `retryAfterMs`, and is not kept.
 
 ## Pages
@@ -331,7 +346,8 @@ could not ask with no `Origin` at all).
   request's own, never restarted by a new socket; a `done` or a `cancel` closes the socket
   `1000`. A page's socket that goes with its request in flight (a reload, a
   closed tab) cancels nothing: the request is kept ("Enrollment"), and the page takes it up again
-  on a new socket with the same `req`.
+  on a new socket with the same `req`. A page holds one such socket: a newer one of the same device
+  closes the older `4409 replaced`.
 - **A page's deadline.** A page's socket ends at the `exp` of the token its ticket was issued
   for (`4401 expired`), and a page holds no link to renew on. `POST /v1/renew` with the pages'
   bearer, the same account's, and `{"device":"<32 hex>"}` moves the deadline of every socket that
@@ -342,7 +358,11 @@ could not ask with no `Origin` at all).
   grant's id, Localix ID's `docs/CONTRACT.md` section 5). A ticket keeps the `gid` of the bearer
   it was issued for, and a page's socket opened by it is held to that grant: `POST /v1/renew`
   with a token of another grant for a device whose sockets were opened under one is
-  `403 {"error":"grant"}` and moves nothing. A token without `gid` binds nothing.
+  `403 {"error":"grant"}` and moves nothing. When the session of a grant ends (its person signs
+  out, or the issuer says so), every socket opened under it closes `4401 token`, and so does one
+  still opening then: a ticket not used yet, or a proof not given, is answered with that close
+  once the proof is given, and the machine is asked nothing. Another sign-in is another grant. A
+  token without `gid` binds nothing.
 
 ### A bound token (planned, not served yet)
 
@@ -381,12 +401,40 @@ proof; the relay sends it no challenge:
 - `GET /v1/reach/<device>` is routed to that machine while it holds its link, else `4404 offline`.
 
 Either is then a client's stream to the machine as in [Streams](#streams): its spare, or `open` on
-its link and its dial, and the machine's end is held to the log as any. The machine is told
-first that the client is `{"client":"guest"}`. The machine's own
-handshake is the guest's whole admission: it lets in only a key it holds a device for, or a
-pairing that proves the code. The relay learns the nameplate and nothing of the code. A guest's
-streams and bytes count under its address (the connection's peer, an IPv4 address mapped into
-IPv6), as a device's under its key, so `streams_per_device` and the byte budget bound guests too.
+its link and its dial, and the machine's end is held to the log as any. The machine is told first
+that the client is `{"client":"guest"}`. The machine's own handshake is the guest's whole
+admission: it lets in only a key it holds a device for, or a pairing that proves the code. The
+relay learns the nameplate and nothing of the code. A guest's streams and bytes count under its
+address (an IPv4 address mapped into IPv6) on that machine, as a device's under its key, so
+`streams_per_device` and the byte budget bound guests too; what an address does on one machine
+uses up nothing of it on another, since many people may come from one address. The address is the
+connection's peer or, when that is one of `trusted_proxies`, what the proxy says: the one address
+in `client_ip_header` when that is set (the peer when the header is absent, repeated or not one
+address), else the rightmost address of `X-Forwarded-For` that is not a trusted proxy's. A header
+from any other peer is ignored. The server speaks no TLS, so with an https `url` a proxy stands in
+front and must be named, or its address would stand for every guest's: `trusted_proxies` empty
+then stops the start. The header named must be one the proxy sets itself on every request, over
+whatever a client sent. Anyone may dial as a guest, so a machine takes one only while it holds
+fewer than three quarters of its `streams_per_device` (24 of 32): the last quarter waits for the
+devices of its account, which guests can never keep out. A guest past that is `4429 limited`.
+
+## MCP servers
+
+An MCP server (localixd's `code-mcp`) acts for a person on their computers. The person approves an
+MCP client at the issuer for the server's own address, and the client's token names that address
+as its `aud`, not the relay's; the server passes it on to reach the person's machines. With
+`[relay.mcp]` the relay takes a token whose `aud` is one of `resources`, of any client the issuer
+registered and whose `sub` is a person, for these alone:
+
+- `GET /v1/machines` and `GET /v1/computers`, by the bearer.
+- `GET /v1/connect/<device>`, when the device that gives the proof is one of `devices`: the MCP
+  servers' own. From any other device it closes `4403 untrusted`, before the machine is asked
+  anything: the token says what the person let the server do, and one who merely holds it, the
+  client included, is not the server.
+
+`code-mcp` prints its device id when it starts (`device <id>`). The id is that of the key made from
+`MCP_SERVER_KEY` (32 bytes in hexadecimal); without that variable the key, and so the id, is new at
+every start, so a server named here has it set. `resources` with no `devices` stops the start.
 
 ## Machines
 
@@ -476,12 +524,18 @@ frame closes `1001 silent`. A stream's two ends are watched apart.
 
 ## Limits
 
-- `streams_per_device` (32): streams a device is an end of, a stream waiting for its machine
-  included; one more closes the new socket `4429 limited`. The machine and the client both count.
+- `streams_per_device` (32): streams a device of an account is an end of, a stream waiting for its
+  machine included; one more closes the new socket `4429 limited`. The machine and the client both
+  count. A device signed in to several accounts at once (a server that acts for many people)
+  counts in each apart: its streams and its bytes in one account never use up another's. A guest
+  is of no account and counts under its address on each machine apart, and a machine's last quarter of places is never
+  a guest's ([Guests](#guests)).
 - `machines_per_account` (16): links of one account; one more closes `4429 limited`. It also
-  bounds the account's computers' rows ([Computers](#computers)).
-- `bytes_per_second` (8 MiB) and `burst_bytes` (32 MiB): a token bucket per device over the bytes
-  it sends on its streams. A frame always passes whole; one the bucket cannot cover leaves the
+  bounds the account's computers' rows ([Computers](#computers)), and the pages of one account
+  enrolling at once: `/v1/enroll` of one device more closes `4429 limited`, while a device that
+  holds such a socket takes its own place again.
+- `bytes_per_second` (8 MiB) and `burst_bytes` (32 MiB): a token bucket per device of an
+  account, or per guest, over the bytes it sends on its streams. A frame always passes whole; one the bucket cannot cover leaves the
   device in debt, and the relay reads none of its streams again until the debt is paid. The first
   time in an episode (until the bucket is full again) its link, if it has one, gets `throttled`
   with the wait.
@@ -508,7 +562,7 @@ seconds, what is left is closed `1012` and the process exits 0.
 | HTTP 409 | | an entry built on a stale tip; `DELETE /v1/computers/<device>` of a machine on its link |
 | HTTP 426 | | not a WebSocket upgrade offering `localix-relay.v2` |
 | HTTP 429 | | past `computers_held` requests for the computers held at once |
-| HTTP 503 | | the issuer's keys not read yet, `connections` reached, a drain, the store down |
+| HTTP 503 | | the issuer's keys not read yet, or over an hour ago, `connections` reached, a drain, the store down |
 | 1000 | | the other end of a stream went; a spare replaced, let go or sent data |
 | 1000, 4000–4999 | as sent | the other end of a stream closed with this code and reason, passed on |
 | 1001 | `silent` | nothing heard for `silence` seconds |
@@ -518,15 +572,15 @@ seconds, what is left is closed `1012` and the process exits 0.
 | 1012 | `restarting` | the relay restarts |
 | 1013 | `unavailable` | the store cannot be read |
 | 4400 | `enroll` | a page's enrollment socket sent a frame it may not |
-| 4401 | `token` | a renewing token refused |
+| 4401 | `token` | a renewing token refused; the session a page's socket was opened under ended |
 | 4401 | `expired` | the deadline of the device's latest token passed |
 | 4403 | `proof` | the proof is wrong or late |
-| 4403 | `untrusted` | a stream of a device the log does not hold, to a machine that does not admit by the account |
+| 4403 | `untrusted` | a stream of a device the log does not hold, to a machine that does not admit by the account; a stream asked with an MCP resource's token from a device that is not a named MCP server's |
 | 4404 | `offline` | a trusted machine away; an id not this device's; a guest's machine not on its link |
 | 4404 | `no_pairing` | no link holds a guest's nameplate now |
 | 4410 | `removed` | the log removed the device |
-| 4409 | `replaced` | a newer link of the device |
-| 4429 | `limited` | streams per device or machines per account |
+| 4409 | `replaced` | a newer link of the device, or a newer enrollment socket of the page |
+| 4429 | `limited` | streams per device of an account or per guest, a machine's places open to guests, machines per account, or pages of an account enrolling at once |
 
 Every close is the closing handshake of RFC 6455 (section 5.5.1): the relay sends its close frame and
 holds the connection, reading and dropping what comes, until the peer answers with its own close
@@ -541,7 +595,8 @@ It sees the account, device ids, public keys, the hello's names, the trust log (
 naming devices, keys and their names), the enrollment steps (never the code), the account's
 computers and the grant (`gid`) each machine's link opened with, frame sizes and times, and IP
 addresses; never what a stream carries. Logs carry the endpoint, the first 8 characters of an id,
-close codes and refusal reasons, never a hello, a token, a ticket or a frame. A bearer token
+close codes and refusal reasons, never a hello, a token, a ticket or a frame; a guest that got no
+stream is named by its endpoint alone (`pair`, `reach`). A bearer token
 refused names the endpoint and the reason, and, when a key the relay holds signed it (an expired
 token, another client's), the client it was issued to and the device whose link is up under its
 grant, as the relay holds it in memory (no device when none is up): a refused request never costs
@@ -584,7 +639,8 @@ metrics_bind = "127.0.0.1:9464"         # loopback only; both contexts' metrics
 [relay]
 url = "https://code.localix.ai/relay"   # the address: the tokens' aud, the proof's binding, the endpoints' prefix
 clients = ["localixd"]                  # client_id allow-list
-trusted_proxies = []                    # optional: addresses whose X-Forwarded-For is believed
+trusted_proxies = ["10.0.0.0/16"]       # addresses and CIDRs of the proxy in front, whose word on a guest's address is taken; required with an https url
+client_ip_header = "CF-Connecting-IP"   # optional: the header it names the client in, one address; without it X-Forwarded-For
 
 [[relay.pages]]                         # optional, one per pages' client: without any no page is served
 client = "code-web"                     # the session service's client, never one of `clients`
@@ -594,8 +650,9 @@ origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopba
 client = "localix-web"                  # the installed app's own sign-in
 origins = ["https://tauri.localhost", "tauri://localhost"]
 
-[relay.mcp]                             # optional: MCP resource URLs admitted on read/connect endpoints
+[relay.mcp]                             # optional: MCP resource URLs admitted on read/connect endpoints ("MCP servers")
 resources = ["https://mcp.localix.ai/computer"]
+devices = ["34750f98bd59fcfc946da45aaabe933b"]  # required with resources: the device ids of the servers behind them
 
 [session]                               # SESSION.md, "Configuration"
 client = "code-web"

@@ -17,7 +17,7 @@ fn row(n: u8, seen: u64) -> Computer {
 }
 
 #[test]
-fn admission_is_one_of_two_words_and_absent_means_log() {
+fn admission_is_one_of_two_words() {
     let read: Vec<_> = ["account", "log", "Account", ""]
         .into_iter()
         .map(Admission::parse)
@@ -26,7 +26,6 @@ fn admission_is_one_of_two_words_and_absent_means_log() {
         read,
         [Some(Admission::Account), Some(Admission::Log), None, None]
     );
-    assert_eq!(Admission::default(), Admission::Log);
     let back: Vec<_> = [Admission::Log, Admission::Account]
         .into_iter()
         .map(|a| Admission::parse(a.label()))

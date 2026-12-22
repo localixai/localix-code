@@ -17,7 +17,11 @@ fn only_three_parts_of_json_objects_parse() {
     assert!(parse("a.b").is_none());
     assert!(parse("a.b.c.d").is_none());
     assert!(parse(&token(&json!({"alg": "RS256"}))).is_some());
-    assert!(parse(&token(&json!([1]))).is_none());
+    for other in ["[1]", "null", "\"{}\"", "7", "{} {}"] {
+        let part = URL_SAFE_NO_PAD.encode(other);
+        assert!(parse(&format!("{part}.e30.c2ln")).is_none(), "{other}");
+        assert!(parse(&format!("e30.{part}.c2ln")).is_none(), "{other}");
+    }
 }
 
 #[test]

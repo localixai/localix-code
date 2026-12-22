@@ -5,6 +5,7 @@
 //! thousands of sockets open, fails on some systems.
 
 use crate::issuer::{Issuer, PAGES};
+use crate::socket::Failed;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use std::net::SocketAddr;
@@ -32,8 +33,6 @@ pub(crate) struct Server {
     /// The origin its pages are served from.
     pub(crate) origin: String,
 }
-
-type Failed = Box<dyn std::error::Error + Send + Sync>;
 
 /// A free loopback port.
 async fn free_port() -> std::io::Result<u16> {

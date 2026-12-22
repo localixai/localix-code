@@ -1,6 +1,6 @@
 //! Who a session is for: the issuer's account (`iss`, `sub`), the issuer's session it was signed
-//! into (`sid`), and the session's own id here, which names it in the store, in the log (its first
-//! characters) and as the sealed refresh token's associated data.
+//! into (`sid`), and the session's own id here, which names it in the store and as the sealed
+//! refresh token's associated data.
 
 use alloc::string::String;
 
@@ -60,12 +60,6 @@ impl SessionId {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// Its first 8 characters: what a log line names.
-    #[must_use]
-    pub fn short(&self) -> &str {
-        self.0.get(..8).unwrap_or(&self.0)
     }
 }
 

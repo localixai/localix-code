@@ -2,14 +2,14 @@
 //! `GET /v1/log` and `POST /v1/ticket` alone; an origin the relay does not serve refused `403`
 //! (a plain request, a preflight, an upgrade) and a served one named in the answer; a ticket that
 //! opens one socket, `401` when unknown or used, `403` for another purpose or origin; and a page
-//! of the log reaching a machine through it.
+//! of the log reaching a machine through it. A sign-in that ended opens no socket after it.
 
 use super::frames::closed;
 use super::harness::{Device, Lab, OTHER_PAGE, PAGE, next_binary, next_text};
 use super::page::{ENROLL, connect_to};
 use super::trust::idle;
 use futures_util::SinkExt as _;
-use relay_domain::{ClientId, Timestamp};
+use relay_domain::{ClientId, Crypto as _, Timestamp};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::http::StatusCode;
 
@@ -258,4 +258,41 @@ async fn a_spare_paired_page_stream_keeps_its_grant_enforcement() {
         .page_call(("POST", "/v1/renew"), Some(&token_g1), None, &body)
         .await;
     assert_eq!(ok.status, 200, "{}", ok.head);
+}
+
+#[tokio::test]
+async fn a_socket_whose_grant_ended_before_its_proof_closes_4401_and_asks_the_machine_nothing() {
+    let lab = Lab::start().await;
+    let (machine, browser) = (Device::new(1), Device::new(2));
+    let _link = lab.link("a", &machine, "desk").await;
+    lab.trust("a", &browser).await;
+    let mut spare = lab.spare("a", &machine).await;
+    let ended = lab.page_token_grant("a", "grant-1");
+    let to = connect_to(&machine);
+    let path = format!("/v1/connect/{}", machine.id());
+    // One socket waits for its proof, two tickets are not used yet, when the sign-in ends.
+    let ticket = lab.ticket(&ended, PAGE, &to).await;
+    let enrol = lab.ticket(&ended, PAGE, ENROLL).await;
+    let first = format!("{path}?ticket={}", lab.ticket(&ended, PAGE, &to).await);
+    let mut proving = lab.dial_page(&first, PAGE).await.unwrap();
+    let challenge = next_text(&mut proving).await;
+    let grant = relay_crypto::Ed25519Sha256.sha256(b"grant-1");
+    let _open = lab.relay.revoke_session("a", Some(&grant));
+    let proof = browser.prove(&lab.origin, &challenge, &ended);
+    proving.send(Message::text(proof)).await.unwrap();
+    assert_eq!(closed(&mut proving).await, (4401, "token".into()));
+    for late in [
+        format!("{path}?ticket={ticket}"),
+        format!("/v1/enroll?ticket={enrol}"),
+    ] {
+        let mut ws = lab.dial_page(&late, PAGE).await.unwrap();
+        let proof = browser.prove(&lab.origin, &next_text(&mut ws).await, &ended);
+        ws.send(Message::text(proof)).await.unwrap();
+        assert_eq!(closed(&mut ws).await, (4401, "token".into()), "{late}");
+    }
+    // The spare, which a stream takes before any `open`, still waits, and the same person's next sign-in takes it.
+    let next = lab.page_token_grant("a", "grant-2");
+    let mut page = lab.page_socket((&path, &to), &next, &browser, PAGE).await;
+    page.send(Message::binary(vec![5])).await.unwrap();
+    assert_eq!(next_binary(&mut spare).await, vec![5]);
 }

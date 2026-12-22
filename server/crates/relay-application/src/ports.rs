@@ -1,9 +1,8 @@
 //! The ports the relay's use cases take (LS-CORE-4): the wall clock and the relay's own clock,
 //! randomness, the reading of an access token against a key set, the issuer's published keys,
-//! which are fetched (a boxed future, as the store answers), and the store of the trust logs, of
-//! the enrollments kept beside them and of the account's computers. The cryptography is the
-//! domain's own port,
-//! `relay_domain::Crypto`.
+//! whose fetch goes on without whoever asked for it, and the store of the trust logs, of the
+//! enrollments kept beside them and of the account's computers (boxed futures). The cryptography
+//! is the domain's own port, `relay_domain::Crypto`.
 
 use relay_domain::{
     Bounds, Computer, DeviceId, Enrollment, Moment, Rid, Sub, Timestamp, TokenClaims,
@@ -17,8 +16,9 @@ pub trait Clock: Send + Sync {
     fn now(&self) -> Timestamp;
 }
 
-/// The store could not be reached or failed: nothing was decided, and the request cannot be
-/// served now (the interface answers `503`, a socket that needs the log closes `1013`).
+/// The store could not be reached or failed, and the request cannot be served now (the interface
+/// answers `503`, a socket that needs the log closes `1013`). From a write it says nothing of
+/// whether the write was made: the answer alone may be what was lost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StoreDown;
 
@@ -70,13 +70,15 @@ pub trait TokenReader: Send + Sync {
     fn read(&self, token: &str, keys: &[IssuerKey]) -> TokenRead;
 }
 
-/// The issuer's keys, or none when they could not be fetched.
-pub type KeysCall<'a> = Pin<Box<dyn Future<Output = Option<Vec<IssuerKey>>> + Send + 'a>>;
+/// What takes the issuer's keys once they are fetched, or none when they could not be.
+pub type KeysTaken = Box<dyn FnOnce(Option<Vec<IssuerKey>>) + Send>;
 
 /// The issuer's published keys.
 pub trait IssuerKeys: Send + Sync {
-    /// Fetches them: discovery, then its `jwks_uri`.
-    fn fetch(&self) -> KeysCall<'_>;
+    /// Starts a fetch of them, discovery and then its `jwks_uri`, and returns at once. `taken` is
+    /// told what came of it within a bounded while, whether or not the request it was started for
+    /// is still there: nobody ends a fetch by hanging up.
+    fn fetch(&self, taken: KeysTaken);
 }
 
 /// What came of writing an entry at its `seq`.

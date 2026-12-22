@@ -12,7 +12,7 @@ use crate::enroll_tell::{online, tell_end, tell_held, to_device, to_trusted};
 use crate::relay::{Relay, Who};
 use crate::socket::Step as Act;
 use crate::trust::state;
-use relay_application::{Asked, Changed};
+use relay_application::{Asked, Cancelling, Changed};
 use relay_domain::{
     CancelReason, Close, ConnId, DeviceId, Ending, LogState, Rid, Stage, StepRefused,
 };
@@ -81,7 +81,7 @@ impl Sender<'_> {
             Step::Request(request) => self.request(request, &frame).await,
             Step::Accept { rid, signer, .. } => self.accept(rid, signer, frame).await,
             Step::Reveal { rid, .. } => self.reveal(rid, frame).await,
-            Step::Done { rid, seq } => self.done(rid, *seq).await,
+            Step::Done { rid, seq } => self.done(rid, *seq, frame).await,
             Step::Cancel { rid, reason } => self.cancel(rid, *reason).await,
         }
     }
@@ -124,11 +124,9 @@ impl Sender<'_> {
         if !self.trusted || signer != self.me() {
             return Ok(false);
         }
-        let me = self.me().clone();
-        let acc = frame.clone();
         let changed = self
-            .change(rid, move |e, rules, now| {
-                e.accept(rules, (&me, acc.clone()), now)
+            .change(rid, |e, rules, now| {
+                e.accept(rules, (self.me(), frame.clone()), now)
             })
             .await?;
         match changed {
@@ -159,42 +157,41 @@ impl Sender<'_> {
         if self.trusted {
             return Ok(false);
         }
-        let me = self.me().clone();
         let changed = self
-            .change(rid, move |e, _, _| e.reveal(&me, frame.clone()))
+            .change(rid, |e, _, _| e.reveal(self.me(), frame.clone()))
             .await?;
-        Ok(self.passed(changed, |e| e.accepter().cloned(), |e| e.revealed.clone()))
+        Ok(self.passed(changed, relay_domain::Enrollment::accepter, frame))
     }
 
     /// The accepter added N without naming the request in its post: passed once the log holds N.
-    async fn done(&self, rid: &Rid, seq: u64) -> Result<bool, Down> {
+    async fn done(&self, rid: &Rid, seq: u64, frame: String) -> Result<bool, Down> {
         if !self.trusted {
             return Ok(false);
         }
-        let (me, state) = (self.me().clone(), self.state);
-        let changed = self.change(rid, move |e, rules, now| {
-            if !e.finishable_by(&me) || !state.trusts(&e.from) {
+        let changed = self.change(rid, |e, rules, now| {
+            if !e.finishable_by(self.me()) || !self.state.trusts(&e.from) {
                 return Err(StepRefused::Dropped);
             }
             e.end(rules, Ending::Done(seq), now);
             Ok(())
         });
-        Ok(self.passed(
-            changed.await?,
-            |e| Some(e.from.clone()),
-            crate::enroll_tell::outcome_frame,
-        ))
+        Ok(self.passed(changed.await?, |e| Some(&e.from), frame))
     }
 
     /// Either side stops; a trusted device's `busy` or `unavailable` before an accept declines
     /// for itself alone.
     async fn cancel(&self, rid: &Rid, reason: CancelReason) -> Result<bool, Down> {
-        let me = self.me().clone();
         let present = online(self.relay, self.state, self.account());
-        let changed = self.change(rid, move |e, rules, now| {
-            e.cancel(rules, (&me, reason), &present, now)
-        });
-        match changed.await? {
+        let cancelling = Cancelling {
+            by: self.me(),
+            trusted: self.trusted,
+            reason,
+        };
+        let changed = self
+            .relay
+            .enrolling
+            .cancel(self.account(), rid, cancelling, &present);
+        match changed.await.map_err(|_down| Down)? {
             Changed::Taken(e) => {
                 tell_end(self.relay, self.state, self.account(), &e, Some(self.me()));
                 Ok(true)
@@ -207,17 +204,17 @@ impl Sender<'_> {
         }
     }
 
-    /// The frame `what` of a taken change passed to `whom`; a request that lapsed told both sides.
+    /// `frame`, the step of a taken change, passed to `whom`; a request that lapsed told both sides.
     fn passed(
         &self,
         changed: Changed,
-        whom: impl Fn(&relay_domain::Enrollment) -> Option<DeviceId>,
-        what: impl Fn(&relay_domain::Enrollment) -> Option<String>,
+        whom: impl Fn(&relay_domain::Enrollment) -> Option<&DeviceId>,
+        frame: String,
     ) -> bool {
         match changed {
             Changed::Taken(e) => {
-                if let (Some(to), Some(frame)) = (whom(&e), what(&e)) {
-                    to_device(self.relay, &to, frame);
+                if let Some(to) = whom(&e) {
+                    to_device(self.relay, to, frame);
                 }
                 true
             }

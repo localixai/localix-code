@@ -1,7 +1,9 @@
-//! Trusted reverse proxies for guest IP extraction: `X-Forwarded-For` is consulted only when the
-//! TCP peer is inside the configured trusted IP/CIDR list, walking right-to-left to pick the
-//! rightmost untrusted client address so spoofed leftmost headers cannot bypass guest limits.
+//! Trusted reverse proxies for guest IP extraction: a header is consulted only when the TCP peer
+//! is inside the configured trusted IP/CIDR list. By default that is `X-Forwarded-For`, walked
+//! right-to-left to pick the rightmost untrusted client address so spoofed leftmost headers cannot
+//! bypass guest limits; or the one header the proxy is configured to name the client in.
 
+use axum::http::{HeaderMap, HeaderName};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 /// A single IP address or CIDR block.
@@ -81,9 +83,13 @@ const fn normalize(ip: IpAddr) -> IpAddr {
     }
 }
 
-/// Configured trusted proxy IPs and CIDRs. Empty by default, which never trusts `X-Forwarded-For`.
+/// Configured trusted proxy IPs and CIDRs, and the header they name the client in when it is not
+/// `X-Forwarded-For`. Empty by default, which never trusts a header.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct TrustedProxies(Vec<IpNet>);
+pub struct TrustedProxies {
+    nets: Vec<IpNet>,
+    header: Option<HeaderName>,
+}
 
 impl TrustedProxies {
     /// Parses a list of IP addresses or CIDR ranges (`"127.0.0.1"`, `"10.0.0.0/8"`, `"::1/128"`).
@@ -95,13 +101,41 @@ impl TrustedProxies {
             .iter()
             .map(|e| IpNet::parse(e.trim()))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Self(nets))
+        Ok(Self { nets, header: None })
+    }
+
+    /// The same proxies, which name the client alone in the header `name`, one address.
+    ///
+    /// # Errors
+    /// A static message when `name` is not a header's name.
+    pub fn naming_client_in(self, name: &str) -> Result<Self, &'static str> {
+        let header = name
+            .parse()
+            .map_err(|_bad| "client_ip_header: not a header's name")?;
+        let header = Some(header);
+        Ok(Self { header, ..self })
+    }
+
+    /// The address of the client whose request came from `tcp_peer` with `headers`: what a trusted
+    /// proxy says of it, else the peer's own. A configured header that is absent, repeated or not
+    /// one address says nothing.
+    #[must_use]
+    pub fn client_of(&self, tcp_peer: IpAddr, headers: &HeaderMap) -> IpAddr {
+        let Some(name) = &self.header else {
+            let xff = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok());
+            return self.client_ip(tcp_peer, xff);
+        };
+        let mut said = headers.get_all(name).iter();
+        let only = said.next().filter(|_| said.next().is_none());
+        only.filter(|_| self.contains(tcp_peer))
+            .and_then(|v| v.to_str().ok()?.trim().parse().ok())
+            .unwrap_or(tcp_peer)
     }
 
     /// Whether `ip` belongs to any configured trusted proxy range.
     #[must_use]
     pub fn contains(&self, ip: IpAddr) -> bool {
-        self.0.iter().any(|net| net.contains(ip))
+        self.nets.iter().any(|net| net.contains(ip))
     }
 
     /// Resolves the effective client IP for a connection from `tcp_peer` with optional

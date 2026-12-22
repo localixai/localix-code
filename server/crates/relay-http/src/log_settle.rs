@@ -7,7 +7,7 @@
 //! both sides.
 
 use crate::enroll_tell::{outcome_frame, tell_end, to_device};
-use crate::log::json;
+use crate::log::{created, not_taken};
 use crate::relay::Relay;
 use crate::trust;
 use crate::upgrade::status;
@@ -15,7 +15,6 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use relay_application::{Changed, NotTaken};
 use relay_domain::{CancelReason, Change, DeviceId, Ending, Entry, Rid, Sub};
-use relay_wire::{log_error_json, log_tip_json};
 
 /// Takes `entry` into `account`'s log as the add that finishes the request `rid`.
 pub(crate) async fn append(
@@ -40,31 +39,19 @@ pub(crate) async fn append(
         e.revision = e.revision.saturating_add(1);
         Some(e)
     };
-    let appended = relay.trust.append_settled(account, entry, settled).await;
-    let label = match appended {
+    match relay.trust.append_settled(account, entry, settled).await {
         Ok((taken, done)) => {
             trust::taken(relay, account, &taken).await;
             if let Some(frame) = outcome_frame(&done) {
                 to_device(relay, &done.from, frame);
             }
-            return json(
-                StatusCode::CREATED,
-                log_tip_json(taken.state.seq(), taken.state.head()),
-            );
+            created(&taken.state)
         }
-        Err(NotTaken::Conflict { seq, head }) => {
-            return json(StatusCode::CONFLICT, log_tip_json(seq, &head));
+        Err(why) => {
+            refused(relay, (account, rid), (entry, accepter.as_ref()), why).await;
+            not_taken(why)
         }
-        Err(NotTaken::Down) => return status(StatusCode::SERVICE_UNAVAILABLE),
-        Err(NotTaken::Enrollment) => {
-            lapsed(relay, account, rid).await;
-            return json(StatusCode::BAD_REQUEST, log_error_json("enrollment"));
-        }
-        Err(NotTaken::Refused(refusal)) => refusal.label(),
-        Err(NotTaken::Expired) => "expired",
-    };
-    refused(relay, (account, rid), entry, accepter.as_ref()).await;
-    json(StatusCode::BAD_REQUEST, log_error_json(label))
+    }
 }
 
 /// An add refused because the request was no longer live: one whose deadline came is ended
@@ -82,18 +69,25 @@ async fn lapsed(relay: &Relay, account: &Sub, rid: &Rid) {
     }
 }
 
-/// An add the log refused: from the device that accepted, it ends the request.
+/// What an add that was not taken does to its request: one no longer live is judged again, one the
+/// log refused ends it when it came from the device that accepted.
 async fn refused(
     relay: &Relay,
     (account, rid): (&Sub, &Rid),
-    entry: &[u8],
-    accepter: Option<&DeviceId>,
+    (entry, accepter): (&[u8], Option<&DeviceId>),
+    why: NotTaken,
 ) {
-    let signer = Entry::parse(entry)
-        .ok()
-        .map(|e| e.unsigned().signer.device());
-    if signer.is_some() && signer.as_ref() == accepter {
-        conflict(relay, account, rid).await;
+    match why {
+        NotTaken::Enrollment => lapsed(relay, account, rid).await,
+        NotTaken::Refused(_) | NotTaken::Expired => {
+            let signer = Entry::parse(entry)
+                .ok()
+                .map(|e| e.unsigned().signer.device());
+            if signer.is_some() && signer.as_ref() == accepter {
+                conflict(relay, account, rid).await;
+            }
+        }
+        NotTaken::Conflict { .. } | NotTaken::Down => {}
     }
 }
 

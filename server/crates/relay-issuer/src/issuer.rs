@@ -1,10 +1,12 @@
 //! The relay's view of the issuer (docs/RELAY.md, "Admission"): its discovery document,
 //! whose `issuer` must be the one configured (OpenID Connect Discovery 4.3), then the RSA keys of
-//! its `jwks_uri`. Fetched only when the relay asks, which it does on first use and on a `kid` it
-//! does not know, at most once per gap; a failure is logged with its cause and answered as none.
+//! its `jwks_uri`. Fetched only when the relay asks: on first use, on a `kid` it does not know and
+//! once the keys it holds are ten minutes old, at most once per gap. A fetch runs to its end in a
+//! task of its own, so a request that hangs up does not end it; a failure is logged with its cause
+//! and answered as none.
 
 use crate::jwks::Jwks;
-use relay_application::{IssuerKey, IssuerKeys, KeysCall};
+use relay_application::{IssuerKey, IssuerKeys, KeysTaken};
 use reqwest::redirect::Policy;
 use serde::Deserialize;
 use std::time::Duration;
@@ -83,7 +85,7 @@ struct Discovery {
 }
 
 /// The issuer's published keys, over HTTPS.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct IssuerJwks {
     http: reqwest::Client,
     issuer: String,
@@ -141,15 +143,17 @@ impl IssuerJwks {
 }
 
 impl IssuerKeys for IssuerJwks {
-    fn fetch(&self) -> KeysCall<'_> {
-        Box::pin(async move {
-            match self.keys().await {
+    fn fetch(&self, taken: KeysTaken) {
+        let issuer = self.clone();
+        // Bounded by the client's deadline on each of its two requests.
+        tokio::spawn(async move {
+            taken(match issuer.keys().await {
                 Ok(keys) => Some(keys),
                 Err(error) => {
                     tracing::error!(%error, "the issuer's keys could not be fetched");
                     None
                 }
-            }
-        })
+            });
+        });
     }
 }

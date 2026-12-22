@@ -8,15 +8,48 @@ use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-/// The endpoints counted.
-pub(crate) const ENDPOINTS: [&str; 7] = [
-    "link", "spare", "stream", "connect", "enroll", "pair", "reach",
-];
+/// An endpoint of WebSockets, counted apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Endpoint {
+    Link,
+    Spare,
+    Stream,
+    Connect,
+    Enroll,
+    Pair,
+    Reach,
+}
+
+impl Endpoint {
+    /// Every endpoint, in the order of the enum and of the text.
+    const ALL: [Self; 7] = [
+        Self::Link,
+        Self::Spare,
+        Self::Stream,
+        Self::Connect,
+        Self::Enroll,
+        Self::Pair,
+        Self::Reach,
+    ];
+
+    /// Its name in the metrics and the log.
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Link => "link",
+            Self::Spare => "spare",
+            Self::Stream => "stream",
+            Self::Connect => "connect",
+            Self::Enroll => "enroll",
+            Self::Pair => "pair",
+            Self::Reach => "reach",
+        }
+    }
+}
 
 /// The relay's counters.
 #[derive(Default)]
 pub(crate) struct Metrics {
-    connections: [AtomicU64; 7],
+    connections: [AtomicU64; Endpoint::ALL.len()],
     open: AtomicU64,
     refusals: Mutex<BTreeMap<&'static str, u64>>,
     bytes: AtomicU64,
@@ -26,9 +59,9 @@ pub(crate) struct Metrics {
 }
 
 impl Metrics {
-    /// A WebSocket of `endpoint` (an index of `ENDPOINTS`) was upgraded.
-    pub(crate) fn connected(&self, endpoint: usize) {
-        if let Some(count) = self.connections.get(endpoint) {
+    /// A WebSocket of `endpoint` was upgraded.
+    pub(crate) fn connected(&self, endpoint: Endpoint) {
+        if let Some(count) = self.connections.get(endpoint as usize) {
             count.fetch_add(1, Ordering::Relaxed);
         }
         self.open.fetch_add(1, Ordering::Relaxed);
@@ -76,10 +109,10 @@ impl Metrics {
                 let _w = writeln!(out, "{name}{labels} {value}");
             }
         };
-        let by_endpoint: Vec<_> = ENDPOINTS
+        let by_endpoint: Vec<_> = Endpoint::ALL
             .iter()
             .zip(&self.connections)
-            .map(|(e, c)| (format!("{{endpoint=\"{e}\"}}"), load(c)))
+            .map(|(e, c)| (format!("{{endpoint=\"{}\"}}", e.label()), load(c)))
             .collect();
         line(
             "relay_connections_total",

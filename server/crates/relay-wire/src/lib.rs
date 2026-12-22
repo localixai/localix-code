@@ -6,6 +6,7 @@
 //! challenges travel as base64url without padding. A frame of another shape reads as nothing; the
 //! adapter decides what nothing costs (a proof that does not read is a wrong proof).
 
+mod bytes;
 mod computers;
 mod enroll;
 mod frames;

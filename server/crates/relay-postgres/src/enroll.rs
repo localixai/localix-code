@@ -29,13 +29,6 @@ fn device(text: &str) -> Result<DeviceId, StoreDown> {
     DeviceId::parse(text).ok_or(StoreDown)
 }
 
-fn stage(text: &str) -> Result<Stage, StoreDown> {
-    [Stage::Waiting, Stage::Accepted, Stage::Revealed]
-        .into_iter()
-        .find(|s| s.label() == text)
-        .ok_or(StoreDown)
-}
-
 fn ending(label: Option<&str>, seq: Option<i64>) -> Result<Option<Ending>, StoreDown> {
     match (label, seq) {
         (None, _) => Ok(None),
@@ -46,10 +39,13 @@ fn ending(label: Option<&str>, seq: Option<i64>) -> Result<Option<Ending>, Store
     }
 }
 
-/// The request of a row of `COLUMNS`, with its account.
+/// The request of a row of `COLUMNS`, with its account. `get` and `num` read the columns that may
+/// be null.
 pub(crate) fn row_of(row: &PgRow) -> Result<(Sub, Enrollment), StoreDown> {
     let get = |name: &str| row.try_get::<Option<String>, _>(name).map_err(down);
+    let text = |name: &str| row.try_get::<String, _>(name).map_err(down);
     let num = |name: &str| row.try_get::<Option<i64>, _>(name).map_err(down);
+    let count = |name: &str| unsigned(row.try_get(name).map_err(down)?);
     let rid: Vec<u8> = row.try_get("rid").map_err(down)?;
     let accepted = match (get("accepter")?, get("accepted")?) {
         (Some(by), Some(frame)) => Some((device(&by)?, frame)),
@@ -58,12 +54,12 @@ pub(crate) fn row_of(row: &PgRow) -> Result<(Sub, Enrollment), StoreDown> {
     let declined: Vec<String> = row.try_get("declined").map_err(down)?;
     let e = Enrollment {
         rid: Rid::try_from(rid.as_slice()).map_err(|_short| StoreDown)?,
-        from: device(&get("requester")?.unwrap_or_default())?,
-        request: get("request")?.unwrap_or_default(),
-        stage: stage(&get("stage")?.unwrap_or_default())?,
+        from: device(&text("requester")?)?,
+        request: text("request")?,
+        stage: Stage::parse(&text("stage")?).ok_or(StoreDown)?,
         accepted,
         revealed: get("revealed")?,
-        expires: Timestamp::from_secs(unsigned(num("expires")?.unwrap_or_default())?),
+        expires: Timestamp::from_secs(count("expires")?),
         reveal_by: num("reveal_by")?
             .map(unsigned)
             .transpose()?
@@ -73,10 +69,10 @@ pub(crate) fn row_of(row: &PgRow) -> Result<(Sub, Enrollment), StoreDown> {
             .map(|d| device(d))
             .collect::<Result<_, _>>()?,
         ending: ending(get("ending")?.as_deref(), num("done_seq")?)?,
-        kept_until: Timestamp::from_secs(unsigned(num("kept_until")?.unwrap_or_default())?),
-        revision: unsigned(num("revision")?.unwrap_or_default())?,
+        kept_until: Timestamp::from_secs(count("kept_until")?),
+        revision: count("revision")?,
     };
-    Ok((Sub::new(get("account")?.unwrap_or_default()), e))
+    Ok((Sub::new(text("account")?), e))
 }
 
 /// Writes `e` of `account` over the revision before it; whether a row changed.

@@ -35,12 +35,6 @@ pub struct Parsed {
 }
 
 impl Parsed {
-    /// Decoded JSON object header.
-    #[must_use]
-    pub fn header(&self) -> &Map<String, Value> {
-        &self.header
-    }
-
     /// Decoded JSON object payload.
     #[must_use]
     pub fn claims(&self) -> &Map<String, Value> {
@@ -93,10 +87,7 @@ pub fn parse(token: &str) -> Option<Parsed> {
     }
     let object = |text: &str| -> Option<Map<String, Value>> {
         let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
-        serde_json::from_slice::<Value>(&bytes)
-            .ok()?
-            .as_object()
-            .cloned()
+        serde_json::from_slice(&bytes).ok()
     };
     Some(Parsed {
         header: object(h)?,

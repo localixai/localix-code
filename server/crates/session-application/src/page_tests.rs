@@ -116,12 +116,12 @@ fn the_computers_are_the_relays_body_as_it_came() {
         .unwrap()
         .push(tokens("relay-1", "rt-1", 1000));
     let listed = Listed {
-        revision: Some(String::from("r1")),
+        revision: String::from("r1"),
         body: Some(b"[]".to_vec()),
     };
     assert_eq!(now_of(s.computers(Some(&cookie), None)), Ok(listed));
     let unchanged = Listed {
-        revision: Some(String::from("r1")),
+        revision: String::from("r1"),
         body: None,
     };
     assert_eq!(

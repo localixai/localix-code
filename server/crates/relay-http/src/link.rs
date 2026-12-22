@@ -10,7 +10,7 @@ use crate::relay::{LinkCmd, Relay, Who};
 use crate::socket::{Step, Ws, close, instant, send};
 use crate::{trail, trust};
 use futures_util::StreamExt as _;
-use relay_domain::{Arrival, Close, ConnId, Due, Hello, Liveness, Refused};
+use relay_domain::{Arrival, Close, ConnId, Due, Hello, Liveness};
 use relay_wire::{log_frame, read_hello, restarting_frame};
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,8 +70,7 @@ async fn ended(relay: &Relay, ws: Option<Ws>, (who, conn): (&Who, ConnId), why: 
     if let Some(mut ws) = ws {
         if why == Close::Restarting {
             let delay = relay.presence.restart_delay(relay.settings.restart_spread);
-            let write = Duration::from_millis(relay.settings.liveness.silence.millis())
-                .min(Duration::from_secs(5));
+            let write = relay.write_limit().min(Duration::from_secs(5));
             let _sent = send(&mut ws, Message::text(restarting_frame(delay)), write).await;
         }
         close(ws, why).await;
@@ -121,13 +120,9 @@ fn place(
             Ok(())
         }
         Ok(None) => Ok(()),
-        Err(refused @ (Refused::Limited | Refused::Offline)) => {
+        Err(refused) => {
             relay.metrics.refused("limited");
-            Err(if refused == Refused::Limited {
-                Close::Limited
-            } else {
-                Close::Offline
-            })
+            Err(refused.into())
         }
     }
 }
@@ -135,7 +130,7 @@ fn place(
 /// The log's tip, then, to a trusted device, the requests waiting for it and N's `rev`.
 async fn greet(relay: &Relay, ws: &mut Ws, who: &Who) -> Result<(), Close> {
     let state = trust::state(relay, &who.proven.account).await?;
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
+    let write = relay.write_limit();
     let tip = Message::text(log_frame(state.seq(), state.head()));
     if !send(ws, tip, write).await {
         return Err(Close::Normal);

@@ -25,11 +25,15 @@ pub(crate) async fn wait(span: Duration) {
     let _waited = tokio::time::timeout(span, std::future::pending::<()>()).await;
 }
 
-/// The `p`th percentile (0 to 100) of `samples`, sorted in place; zero when there are none.
-pub(crate) fn percentile(samples: &mut [Duration], p: usize) -> Duration {
+/// The `per_mille`th part of a thousand (500 the median, 1000 the most) of `samples`, sorted in
+/// place; zero when there are none.
+pub(crate) fn percentile(samples: &mut [Duration], per_mille: usize) -> Duration {
     samples.sort_unstable();
     let last = samples.len().saturating_sub(1);
-    samples.get(last * p / 100).copied().unwrap_or_default()
+    samples
+        .get(last * per_mille / 1000)
+        .copied()
+        .unwrap_or_default()
 }
 
 /// `a / b` as a float, for a report: zero over zero is zero.

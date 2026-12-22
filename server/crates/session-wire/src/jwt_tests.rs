@@ -23,6 +23,9 @@ fn an_id_tokens_audience_is_a_string_or_an_array() {
     let many = id_claims(&token(&json!({"aud":["a","code-web"]}))).unwrap();
     assert_eq!(many.aud, ["a", "code-web"]);
     assert!(id_claims("not.a.jwt").is_none());
+    for other in [json!([1]), json!(null), json!("{}")] {
+        assert!(id_claims(&token(&other)).is_none(), "{other}");
+    }
 }
 
 #[test]

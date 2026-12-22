@@ -1,9 +1,10 @@
 //! Unit tests of enrollment over the in-test store: a request kept with its count before it is
 //! told it waits, resumed by the same device with the same frame and refused otherwise, the first
 //! accept winning by the revision, a deadline judged on the wall clock however often a request is
-//! resumed, refusals counted with the request they end, and the outcome kept.
+//! resumed, a trusted device's refusal counted with the request it ends and the new device's own
+//! cancel never, and the outcome kept.
 
-use super::{Asked, Changed, Enrolling};
+use super::{Asked, Cancelling, Changed, Enrolling};
 use crate::Clock;
 use crate::ports::tests::{Store, now_of};
 use relay_domain::{
@@ -130,18 +131,41 @@ fn a_request_resumed_past_its_deadline_has_ended_timeout() {
     assert!(matches!(accept(&e, 1, 1), Changed::Refused(r, _) if r == timeout));
 }
 
+fn cancel(e: &Enrolling, rid: u8, (by, trusted): (u8, bool), reason: CancelReason) -> Changed {
+    let by = &device(by);
+    let said = Cancelling {
+        by,
+        trusted,
+        reason,
+    };
+    now_of(e.cancel(&account(), &[rid; 16], said, &[])).unwrap()
+}
+
 #[test]
-fn a_refusal_is_counted_with_the_request_it_ends() {
+fn a_refusal_by_a_trusted_device_is_counted_with_the_request_it_ends() {
     let (e, store, _) = enrolling();
     asked(&e, 1);
-    let deny = |k: &mut Enrollment, rules: &EnrollRules, now| {
-        k.cancel(rules, (&device(1), CancelReason::Denied), &[], now)
-    };
-    assert!(matches!(
-        now_of(e.change(&account(), &[1; 16], deny)).unwrap(),
-        Changed::Taken(_)
-    ));
+    let denied = cancel(&e, 1, (1, true), CancelReason::Denied);
+    assert!(matches!(denied, Changed::Taken(_)));
     assert_eq!(store.bounds.lock().unwrap()[&account()].refused.len(), 1);
+}
+
+#[test]
+fn a_new_device_s_own_cancel_keeps_its_reason_and_counts_as_nothing() {
+    let (e, store, _) = enrolling();
+    asked(&e, 1);
+    let reason = CancelReason::Commitment;
+    let gone = cancel(&e, 1, (9, false), reason);
+    assert!(matches!(gone, Changed::Taken(k) if k.ending == Some(Ending::Cancelled(reason))));
+    assert_eq!(store.bounds.lock().unwrap()[&account()].refused.len(), 0);
+}
+
+#[test]
+fn a_cancel_of_a_pending_device_with_no_part_in_the_request_is_dropped() {
+    let (e, _, _) = enrolling();
+    asked(&e, 1);
+    let other = cancel(&e, 1, (8, false), CancelReason::User);
+    assert!(matches!(other, Changed::Refused(StepRefused::Dropped, k) if k.ending.is_none()));
 }
 
 #[test]

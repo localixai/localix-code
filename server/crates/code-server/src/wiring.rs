@@ -7,8 +7,8 @@ use crate::config::Config;
 use crate::store::Stores;
 use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog};
 use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
-use relay_domain::{Address, ClientId, EnrollRules, Limits, Policy, Rate, Span, Timing};
-use relay_http::{Relay, RelayPorts, Settings as RelaySettings, TrustedProxies, WatchSettings};
+use relay_domain::{Address, ClientId, DeviceId, EnrollRules, Limits, Policy, Rate, Span, Timing};
+use relay_http::{Relay, RelayPorts, Settings as RelaySettings, WatchSettings};
 use relay_issuer::IssuerJwks;
 use session_application::{Ports, SessionService, Settings as SessionSettings};
 use session_crypto::{OsRandomness, Seal, Sha256Digests, SystemClock as SessionClock};
@@ -117,8 +117,7 @@ fn build_relay(config: &Config, stores: &Stores) -> Result<Arc<Relay>, Box<dyn s
         wait: Span::from_secs(t.computers_wait),
         per_account: config.limits.computers_held,
     };
-    let proxies = TrustedProxies::parse(&r.trusted_proxies)
-        .map_err(|why| format!("relay.trusted_proxies was checked when read: {why}"))?;
+    let proxies = r.proxies()?;
     Ok(Relay::configured(settings, ports, watch, proxies))
 }
 
@@ -132,12 +131,19 @@ fn relay_policy(config: &Config) -> Result<Policy, Box<dyn std::error::Error>> {
         .iter()
         .map(|u| Address::parse(u).ok_or("mcp.resources was checked when read"))
         .collect::<Result<_, _>>()?;
+    let mcp_devices = r
+        .mcp
+        .devices
+        .iter()
+        .map(|d| DeviceId::parse(d).ok_or("mcp.devices was checked when read"))
+        .collect::<Result<_, _>>()?;
     Ok(Policy {
         issuer: config.issuer.clone(),
         address,
         clients,
         pages: r.pages.iter().map(|p| ClientId::new(&p.client)).collect(),
         mcp_resources,
+        mcp_devices,
     })
 }
 

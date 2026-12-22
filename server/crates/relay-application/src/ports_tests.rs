@@ -1,6 +1,7 @@
 //! The in-test store the use cases' unit tests share: the trust logs and the enrollments in maps,
 //! each write a compare on its place or revision as the adapters' are, the account's computers by
-//! device, a switch that makes it answer as down, and the wait-free runner of its answers.
+//! device, a switch that makes it answer as down, one that loses the answer of an entry it wrote,
+//! and the wait-free runner of its answers.
 
 use crate::ports::{Appended, Place, TrustStore};
 use crate::{StoreCall, StoreDown, ready};
@@ -28,6 +29,8 @@ type Log = Vec<(Vec<u8>, [u8; 32])>;
 pub(crate) struct Store {
     pub(crate) logs: Mutex<BTreeMap<Sub, Log>>,
     pub(crate) down: Mutex<bool>,
+    /// An entry is written and its answer lost.
+    pub(crate) lost: Mutex<bool>,
     pub(crate) enrolled: Mutex<BTreeMap<Rid, (Sub, Enrollment)>>,
     pub(crate) bounds: Mutex<BTreeMap<Sub, Bounds>>,
     pub(crate) computers: Mutex<BTreeMap<(Sub, DeviceId), Computer>>,
@@ -93,6 +96,9 @@ impl TrustStore for Store {
         entry: &'a [u8],
     ) -> StoreCall<'a, Appended> {
         if self.log_write(account, at, entry, true) {
+            if *self.lost.lock().unwrap() {
+                return Box::pin(async { Err(StoreDown) });
+            }
             ready(Appended::Written)
         } else {
             ready(Appended::Taken)

@@ -1,7 +1,6 @@
 //! The in-process bridge between `session-application` and `relay-http`:
 //! - `InProcessRelay` implements `session_application::Relay` by calling `Relay`'s direct methods
-//!   in memory (no HTTPS, no Cloudflare loop, no `HELD` margin hack) while still enforcing every
-//!   bearer, grant, origin, and trust check.
+//!   in memory, each with every bearer, grant, origin and trust check of its HTTP endpoint.
 //! - `RelayEvents` implements `session_application::SessionEvents` so sign-out, back-channel
 //!   logout, and `invalid_grant` immediately close matching browser WebSockets in this process.
 
@@ -102,7 +101,7 @@ impl session_application::Relay for InProcessRelay {
             let admitted = self.relay.admit_page_token(token).await?;
             let list = self.relay.computers_of(&admitted, wait).await?;
             Ok(Listed {
-                revision: Some(list.revision),
+                revision: list.revision,
                 body: list.body.map(String::into_bytes),
             })
         })

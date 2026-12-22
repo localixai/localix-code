@@ -1,11 +1,12 @@
 //! Who may use the relay (docs/RELAY.md, "Admission"): an access token of the configured issuer
 //! (RFC 9068), its signature checked by an adapter against the issuer's published keys, whose
 //! claims name the relay's own address as their audience (RFC 8707), a client on the allow-list
-//! and a time not yet passed. The issuer's keys are read again on a token signed by a key the
-//! relay does not know, at most once per gap: a token can make the relay ask, never make it ask
-//! often (LS-EVT-1: an event, never a period).
+//! and a time not yet passed. The issuer's keys are read at start, again on a token signed by a
+//! key the relay does not know and before a token is judged once they are ten minutes old, at most
+//! once per gap: a token can make the relay ask, never make it ask often (LS-EVT-1: an event, never
+//! a period).
 
-use crate::{ClientId, Sub, Timestamp};
+use crate::{ClientId, DeviceId, Sub, Timestamp};
 use crate::{Moment, Span};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -166,6 +167,9 @@ pub struct Policy {
     /// MCP resource addresses whose user access tokens are admitted for listing computers and
     /// connecting to machines (`GET /v1/machines`, `GET /v1/computers`, `GET /v1/connect/<device>`).
     pub mcp_resources: Vec<Address>,
+    /// The devices of the servers behind those addresses: the only ones that may open a stream
+    /// with such a token (docs/RELAY.md, "MCP servers").
+    pub mcp_devices: Vec<DeviceId>,
 }
 
 impl Policy {
@@ -211,6 +215,13 @@ impl Policy {
             return Err(Refusal::Expired);
         }
         Ok(Sub::new(claims.sub.as_str()))
+    }
+
+    /// Whether `device`, proven, may open a stream with an MCP resource's token: the server the
+    /// token is meant for acts on it, and nobody who only holds one.
+    #[must_use]
+    pub fn is_mcp_server(&self, device: &DeviceId) -> bool {
+        self.mcp_devices.contains(device)
     }
 
     /// The claims judged in order, the client already found on the list or not.

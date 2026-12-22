@@ -5,9 +5,10 @@
 //! device. A frame read holds exactly one member; a `hello` is at most `HELLO_MOST` bytes and may
 //! carry members it does not know, so a newer daemon can say more.
 
+use crate::bytes::fixed;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use relay_domain::{Admission, Challenge, Hello, Platform, Span, StreamId};
+use relay_domain::{Admission, Challenge, ClientWord, Hello, Platform, Span, StreamId};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -33,10 +34,13 @@ pub fn restarting_frame(within: Span) -> String {
 }
 
 /// `{"client":"member"}` or `{"client":"guest"}`: the relay's first frame to a machine's end of a
-/// stream, when its hello named an admission (docs/RELAY.md, "Streams").
+/// stream (docs/RELAY.md, "Streams").
 #[must_use]
-pub fn client_frame(member: bool) -> String {
-    let who = if member { "member" } else { "guest" };
+pub fn client_frame(word: ClientWord) -> String {
+    let who = match word {
+        ClientWord::Member => "member",
+        ClientWord::Guest => "guest",
+    };
     json!({ "client": who }).to_string()
 }
 
@@ -80,8 +84,9 @@ struct HelloBody {
     hostname: String,
     version: String,
     noise: String,
-    /// `"account"` or `"log"`; absent or null is `log`, another word a bad hello.
-    admission: Option<String>,
+    /// `"account"` or `"log"`: every machine says how it admits (docs/RELAY.md, "The link"), so
+    /// none, null or another word is a bad hello.
+    admission: String,
     /// `"macos"`, `"linux"`, `"windows"` or `"android"`; another word is not said.
     platform: Option<serde_json::Value>,
 }
@@ -94,8 +99,7 @@ pub fn read_hello(text: &str) -> Option<Hello> {
     }
     let frame: HelloFrame = serde_json::from_str(text).ok()?;
     let h = frame.hello;
-    // Every machine says how it admits (docs/RELAY.md, "The link"): no word is a bad hello.
-    let admission = Admission::parse(h.admission.as_deref()?)?;
+    let admission = Admission::parse(&h.admission)?;
     let platform = h
         .platform
         .as_ref()
@@ -103,11 +107,6 @@ pub fn read_hello(text: &str) -> Option<Hello> {
         .and_then(Platform::parse);
     let hello = Hello::new(&h.name, &h.hostname, &h.version, fixed::<32>(&h.noise)?).ok()?;
     Some(hello.admitting(admission, platform))
-}
-
-/// Exactly `N` bytes of base64url without padding.
-fn fixed<const N: usize>(text: &str) -> Option<[u8; N]> {
-    URL_SAFE_NO_PAD.decode(text).ok()?.try_into().ok()
 }
 
 #[cfg(test)]

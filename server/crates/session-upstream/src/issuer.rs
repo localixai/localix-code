@@ -3,7 +3,7 @@
 //! one configured; the authorization address; the code and refresh grants with
 //! `client_secret_basic`; UserInfo; revocation; and its tokens' signatures checked.
 
-use crate::keys::{Keys, read_jwks};
+use crate::keys::{Ages, Keys, read_jwks};
 use crate::trail;
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
@@ -80,11 +80,8 @@ impl HttpIssuer {
         let mut kept = self.discovery.lock().await;
         if kept.is_none() {
             let url = format!("{}/.well-known/openid-configuration", self.config.issuer);
-            let read = self
-                .body(self.http.get(url))
-                .await
-                .and_then(|(status, b)| status.is_success().then(|| read_discovery(&b)).flatten());
-            match read {
+            let read = self.good_body(self.http.get(url)).await;
+            match read.and_then(|body| read_discovery(&body)) {
                 Some(d) if d.issuer == self.config.issuer => *kept = Some(d),
                 Some(d) => trail::other_issuer(&d.issuer),
                 None => {}
@@ -93,14 +90,21 @@ impl HttpIssuer {
         kept.clone()
     }
 
+    /// The bounded body of `request`, when it answered with a success.
+    async fn good_body(&self, request: RequestBuilder) -> Option<Vec<u8>> {
+        let (status, body) = self.body(request).await?;
+        status.is_success().then_some(body)
+    }
+
     /// The status and bounded body of `request`; none when it did not answer or exceeded the cap.
     async fn body(&self, request: RequestBuilder) -> Option<(StatusCode, Vec<u8>)> {
         let answer = request.send().await;
         let mut response = answer.map_err(|error| trail::issuer_silent(&error)).ok()?;
         let status = response.status();
-        if response.content_length().is_some_and(|n| {
-            usize::try_from(n).is_ok_and(|n| n > MAX_BODY) || usize::try_from(n).is_err()
-        }) {
+        if response
+            .content_length()
+            .is_some_and(|n| usize::try_from(n).map_or(true, |n| n > MAX_BODY))
+        {
             trail::issuer_too_large();
             return None;
         }
@@ -124,7 +128,7 @@ impl HttpIssuer {
     }
 
     /// The token endpoint asked with `form` as this client.
-    async fn token(&self, form: &[(&str, &str)]) -> Refreshed {
+    async fn token(&self, form: Vec<(&str, &str)>) -> Refreshed {
         let endpoint = self
             .discovery()
             .await
@@ -134,7 +138,7 @@ impl HttpIssuer {
             .http
             .post(endpoint)
             .basic_auth(&self.config.client, Some(&self.config.secret))
-            .form(form);
+            .form(&form);
         let (status, body) = self.body(request).await.ok_or(TokenFailure::Unavailable)?;
         if status.is_success() {
             let t = read_tokens(&body).ok_or(TokenFailure::Unavailable)?;
@@ -165,10 +169,10 @@ impl HttpIssuer {
         let kid = parsed.rs256_kid(expected)?;
         let fetch = || async {
             let uri = self.discovery().await?.jwks_uri;
-            let (status, body) = self.body(self.http.get(uri)).await?;
-            status.is_success().then(|| read_jwks(&body)).flatten()
+            read_jwks(&self.good_body(self.http.get(uri)).await?)
         };
-        let key = self.keys.key(kid, self.config.keys_refetch, fetch).await?;
+        let ages = Ages::new(self.config.keys_refetch);
+        let key = self.keys.key(kid, ages, fetch).await?;
         parsed.signed_by(&key).then_some(token)
     }
 
@@ -204,7 +208,7 @@ impl Issuer for HttpIssuer {
 
     fn exchange<'a>(&'a self, code: &'a str, verifier: &'a str) -> UpstreamCall<'a, Refreshed> {
         let redirect = self.config.redirect_uri.as_str();
-        Box::pin(self.token_owned(vec![
+        Box::pin(self.token(vec![
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", redirect),
@@ -219,19 +223,14 @@ impl Issuer for HttpIssuer {
     ) -> UpstreamCall<'a, Refreshed> {
         let mut form = vec![("grant_type", "refresh_token"), ("refresh_token", refresh)];
         form.extend(resource.map(|r| ("resource", r)));
-        Box::pin(self.token_owned(form))
+        Box::pin(self.token(form))
     }
 
     fn userinfo<'a>(&'a self, access: &'a str) -> UpstreamCall<'a, Option<UserInfo>> {
         Box::pin(async move {
             let endpoint = self.discovery().await?.userinfo_endpoint;
-            let (status, body) = self
-                .body(self.http.get(endpoint).bearer_auth(access))
-                .await?;
-            let (sub, profile) = status
-                .is_success()
-                .then(|| read_userinfo(&body))
-                .flatten()?;
+            let request = self.http.get(endpoint).bearer_auth(access);
+            let (sub, profile) = read_userinfo(&self.good_body(request).await?)?;
             Some(UserInfo { sub, profile })
         })
     }
@@ -259,12 +258,6 @@ impl Issuer for HttpIssuer {
         Box::pin(async move {
             session_wire::logout_claims(self.verified(token, TokenKind::Logout).await?)
         })
-    }
-}
-
-impl HttpIssuer {
-    async fn token_owned(&self, form: Vec<(&str, &str)>) -> Refreshed {
-        self.token(&form).await
     }
 }
 

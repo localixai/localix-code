@@ -2,13 +2,34 @@
 //! asks for a machine of its own account that is on the link gets the machine's spare when one
 //! waits, or else the machine's link to send `{"open":"<id>"}` on, while the registry keeps where
 //! to hand the stream the machine dials for that id. Anything else is `4404 offline`, the same
-//! for a machine that is away and one of another account. Each device, machine or client, holds
-//! at most `streams_per_device` streams; a pairing counts on both and is released once, when it
-//! ends, whichever way it ended.
+//! for a machine that is away and one of another account. Each party, a device of an account or a
+//! guest, holds at most `streams_per_device` streams; a pairing counts on both and is released
+//! once, when it ends, whichever way it ended.
 
-use crate::Sub;
-use crate::{DeviceId, Handles, Registry, StreamId};
+use crate::{ClientWord, Close, DeviceId, Handles, Registry, StreamId, Sub};
 use alloc::vec::Vec;
+
+/// Whom a stream and its bytes count under. One device may be signed in to several accounts at
+/// once (a server that acts for many people is), so it counts in each of them apart: what it
+/// does for one account never uses up another's.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Party {
+    /// A device of this account, a machine or a client.
+    Member(Sub, DeviceId),
+    /// A guest, which is of no account, under its key.
+    Guest(DeviceId),
+}
+
+impl Party {
+    /// The client `device` of a stream in `account`, which the machine is told is `word`.
+    #[must_use]
+    pub fn client(account: &Sub, device: &DeviceId, word: ClientWord) -> Self {
+        match word {
+            ClientWord::Member => Self::Member(account.clone(), device.clone()),
+            ClientWord::Guest => Self::Guest(device.clone()),
+        }
+    }
+}
 
 /// Where a client's stream goes.
 pub enum Route<H: Handles> {
@@ -27,9 +48,18 @@ pub enum Refused {
     Limited,
 }
 
+impl From<Refused> for Close {
+    fn from(refused: Refused) -> Self {
+        match refused {
+            Refused::Offline => Self::Offline,
+            Refused::Limited => Self::Limited,
+        }
+    }
+}
+
 impl<H: Handles> Registry<H> {
-    /// `client` of `account` asks for a stream `id` to `machine`. On success it is counted on both
-    /// devices until `release`.
+    /// The device `client` of `account` asks for a stream `id` to `machine`. On success it is
+    /// counted on both devices until `release`.
     ///
     /// # Errors
     /// `Offline` for a machine that is away or another account's; `Limited` for a device at its
@@ -41,9 +71,21 @@ impl<H: Handles> Registry<H> {
         id: StreamId,
         deliver: H::Deliver,
     ) -> Result<Route<H>, Refused> {
+        let client = Party::Member(account.clone(), client.clone());
+        self.pair(account, (machine, &client), id, deliver)
+    }
+
+    /// `client` asks for a stream `id` to `machine` of `account`, counted on both until `release`.
+    pub(crate) fn pair(
+        &mut self,
+        account: &Sub,
+        (machine, client): (&DeviceId, &Party),
+        id: StreamId,
+        deliver: H::Deliver,
+    ) -> Result<Route<H>, Refused> {
         let most = self.limits.streams_per_device;
         let over =
-            |device: &DeviceId, adding: u32| self.streams_of(device).saturating_add(adding) > most;
+            |party: &Party, adding: u32| self.streams_of(party).saturating_add(adding) > most;
         let mine = self
             .machines
             .get(machine)
@@ -51,8 +93,9 @@ impl<H: Handles> Registry<H> {
         if !mine {
             return Err(Refused::Offline);
         }
-        let both = if machine == client { 2 } else { 1 };
-        if over(machine, both) || over(client, 1) {
+        let served = Party::Member(account.clone(), machine.clone());
+        let both = if served == *client { 2 } else { 1 };
+        if over(&served, both) || over(client, 1) {
             return Err(Refused::Limited);
         }
         let entry = self.machines.get_mut(machine).ok_or(Refused::Offline)?;
@@ -62,7 +105,7 @@ impl<H: Handles> Registry<H> {
             entry.pending.insert(id, deliver);
             Route::Open(entry.link.clone())
         };
-        self.add(machine);
+        self.add(&served);
         self.add(client);
         Ok(route)
     }
@@ -80,13 +123,13 @@ impl<H: Handles> Registry<H> {
             .is_some()
     }
 
-    /// A pairing of `machine` and `client` ended. The devices that now hold no stream are named,
+    /// A pairing of `machine` and `client` ended. The parties that now hold no stream are named,
     /// so their budgets may go.
-    pub fn release(&mut self, machine: &DeviceId, client: &DeviceId) -> Vec<DeviceId> {
+    pub fn release(&mut self, machine: &Party, client: &Party) -> Vec<Party> {
         self.lose(machine);
         self.lose(client);
-        let idle = |d: &&DeviceId| self.streams_of(d) == 0;
-        let mut out: Vec<DeviceId> = [machine, client]
+        let idle = |p: &&Party| self.streams_of(p) == 0;
+        let mut out: Vec<Party> = [machine, client]
             .into_iter()
             .filter(idle)
             .cloned()
@@ -95,23 +138,23 @@ impl<H: Handles> Registry<H> {
         out
     }
 
-    /// The streams `device` holds.
+    /// The streams `party` holds.
     #[must_use]
-    pub fn streams_of(&self, device: &DeviceId) -> u32 {
-        self.streams.get(device).copied().unwrap_or(0)
+    pub fn streams_of(&self, party: &Party) -> u32 {
+        self.streams.get(party).copied().unwrap_or(0)
     }
 
-    /// One more stream on `device`.
-    fn add(&mut self, device: &DeviceId) {
-        let next = self.streams_of(device).saturating_add(1);
-        self.streams.insert(device.clone(), next);
+    /// One more stream on `party`.
+    fn add(&mut self, party: &Party) {
+        let next = self.streams_of(party).saturating_add(1);
+        self.streams.insert(party.clone(), next);
     }
 
-    /// One stream fewer on `device`; an entry at zero goes.
-    fn lose(&mut self, device: &DeviceId) {
-        match self.streams_of(device).saturating_sub(1) {
-            0 => self.streams.remove(device),
-            next => self.streams.insert(device.clone(), next),
+    /// One stream fewer on `party`; an entry at zero goes.
+    fn lose(&mut self, party: &Party) {
+        match self.streams_of(party).saturating_sub(1) {
+            0 => self.streams.remove(party),
+            next => self.streams.insert(party.clone(), next),
         };
     }
 }

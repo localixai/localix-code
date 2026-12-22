@@ -74,14 +74,6 @@ impl Bucket {
         }
     }
 
-    /// Whether the bucket is full at `now`: the device has sent nothing it has not paid for.
-    #[must_use]
-    pub fn is_full(&self, now: Moment) -> bool {
-        let mut later = *self;
-        later.fill(now);
-        later.owed == 0 && later.available == later.rate.burst
-    }
-
     /// What the time since the last fill earned: the debt first, then the bucket up to `burst`.
     fn fill(&mut self, now: Moment) {
         let earned = self.earned(now.since(self.at));

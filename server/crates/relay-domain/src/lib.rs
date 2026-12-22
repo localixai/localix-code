@@ -40,13 +40,13 @@ pub use crypto::Crypto;
 pub use enroll::{CancelReason, Ending, EnrollRules, Enrollment, Rid, Stage, StepRefused, later};
 pub use enroll_bounds::Bounds;
 pub use hello::{BadHello, Hello};
-pub use ids::{ConnId, DeviceId, StreamId};
+pub use ids::{ConnId, DeviceId, StreamId, hex};
 pub use liveness::{Due, Liveness, Timing};
-pub use pairing::{NAMEPLATES_MOST, Nameplate, guest_key};
+pub use pairing::{NAMEPLATES_MOST, Nameplate};
 pub use proof::{Challenge, Challenged, PROOF_DOMAIN, Proven, proof_message};
 pub use registry::{Arrival, Handles, Left, Limits, MachineView, Registry};
-pub use streams::{Refused, Route};
-pub use ticket::{Bearer, Purpose, TICKET_SECS, TICKETS_MOST, TicketRefusal, Tickets, ticket_life};
+pub use streams::{Party, Refused, Route};
+pub use ticket::{Purpose, TICKET_SECS, TICKETS_MOST, TicketRefusal, Tickets, ticket_life};
 pub use time::{Moment, Span};
 pub use trust::{
     Body, Change, DEVICES_MOST, DeviceEntry, DeviceRecord, ENTRY_MOST, EnrollKey, Entry, KeyId,

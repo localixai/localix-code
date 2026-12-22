@@ -51,8 +51,7 @@ pub(crate) async fn serve(
     served: Served,
     drain: Duration,
 ) -> Result<(), Lost> {
-    let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let (stop_accept_tx, stop_accept_rx) = watch::channel(false);
+    let (stop_tx, stop_rx) = watch::channel(false);
     let tracker = Arc::new(ConnTracker::default());
     let relay = Arc::clone(&served.relay);
     let metrics = metrics::router(Arc::clone(&served.relay), Arc::clone(&served.session));
@@ -61,15 +60,11 @@ pub(crate) async fn serve(
     let dispatch = dispatch_of(&served.relay, &served.session, served.auth_path);
     let stop = async {
         let why = stopped(held).await;
-        wind_down(&relay, &tracker, (&shutdown_tx, &stop_accept_tx), drain).await;
+        wind_down(&relay, &tracker, &stop_tx, drain).await;
         why
     };
     let ((), why) = tokio::join!(
-        accept(
-            &listeners,
-            (dispatch, metrics, most),
-            (&tracker, stop_accept_rx, shutdown_rx)
-        ),
+        accept(&listeners, (dispatch, metrics, most), (&tracker, stop_rx)),
         stop,
     );
     why
@@ -90,7 +85,7 @@ fn dispatch_of(relay: &Arc<Relay>, session: &Arc<App>, auth_path: String) -> Dis
 async fn wind_down(
     relay: &Relay,
     tracker: &ConnTracker,
-    (shutdown_tx, stop_accept_tx): (&watch::Sender<bool>, &watch::Sender<bool>),
+    stop: &watch::Sender<bool>,
     drain: Duration,
 ) {
     trail::draining();
@@ -98,8 +93,7 @@ async fn wind_down(
     let drained = timeout(drain, relay.idle()).await.is_ok();
     relay.enter(Phase::Closing);
     let closed = drained || timeout(CLOSING, relay.idle()).await.is_ok();
-    stop_accept_tx.send_replace(true);
-    shutdown_tx.send_replace(true);
+    stop.send_replace(true);
     let tasks_done = timeout(CLOSING, tracker.wait_idle()).await.is_ok();
     trail::stopped(drained, closed && tasks_done);
 }
@@ -113,9 +107,9 @@ enum Got {
 }
 
 /// The next connection on any listener, or the stop.
-async fn next(listeners: &Listeners, stop_accept: &mut watch::Receiver<bool>) -> Got {
+async fn next(listeners: &Listeners, stop: &mut watch::Receiver<bool>) -> Got {
     let got = tokio::select! {
-        _ = stop_accept.changed() => return Got::Stop,
+        _ = stop.changed() => return Got::Stop,
         got = listeners.public.accept() => got.map(|(s, f)| Got::Conn(s, f)),
         got = listeners.metrics.accept() => got.map(|(s, _from)| Got::Metrics(s)),
     };
@@ -125,18 +119,14 @@ async fn next(listeners: &Listeners, stop_accept: &mut watch::Receiver<bool>) ->
 async fn accept(
     listeners: &Listeners,
     (dispatch, metrics, most): (Dispatch, Router, usize),
-    (tracker, mut stop_accept, shutdown): (
-        &Arc<ConnTracker>,
-        watch::Receiver<bool>,
-        watch::Receiver<bool>,
-    ),
+    (tracker, mut stop): (&Arc<ConnTracker>, watch::Receiver<bool>),
 ) {
     let limits = (
         Arc::new(Semaphore::new(most)),
         Arc::new(Semaphore::new(METRICS_CONNECTIONS)),
     );
-    while !*stop_accept.borrow() {
-        match next(listeners, &mut stop_accept).await {
+    while !*stop.borrow() {
+        match next(listeners, &mut stop).await {
             Got::Stop => return,
             Got::Conn(stream, from) => {
                 if let Ok(permit) = Arc::clone(&limits.0).try_acquire_owned() {
@@ -144,13 +134,13 @@ async fn accept(
                     let service = service_fn(move |req: hyper::Request<Incoming>| {
                         dispatch.clone().call(req, from.ip())
                     });
-                    conn::spawn(stream, service, (permit, tracker.enter()), shutdown.clone());
+                    conn::spawn(stream, service, (permit, tracker.enter()), stop.clone());
                 }
             }
             Got::Metrics(stream) => {
                 if let Ok(permit) = Arc::clone(&limits.1).try_acquire_owned() {
                     let service = TowerToHyperService::new(metrics.clone());
-                    conn::spawn(stream, service, (permit, tracker.enter()), shutdown.clone());
+                    conn::spawn(stream, service, (permit, tracker.enter()), stop.clone());
                 }
             }
             Got::Failed(error) => refused(&error).await,

@@ -4,6 +4,7 @@
 //! open gauge, or drops a page's grant enforcement.
 
 use crate::fate::Watch;
+use crate::metrics::Endpoint;
 use crate::relay::Relay;
 use crate::socket::{Ws, close};
 use relay_domain::Close;
@@ -16,7 +17,7 @@ pub(crate) struct OpenGuard {
 }
 
 impl OpenGuard {
-    fn new(relay: Arc<Relay>, endpoint: usize) -> Self {
+    fn new(relay: Arc<Relay>, endpoint: Endpoint) -> Self {
         relay.metrics.connected(endpoint);
         Self { relay }
     }
@@ -55,13 +56,14 @@ impl HeldWs {
     }
 
     /// Counts this WebSocket as open for `endpoint` until `HeldWs` (or its `WsGuard`) drops.
-    pub(crate) fn mark_open(&mut self, relay: Arc<Relay>, endpoint: usize) {
+    pub(crate) fn mark_open(&mut self, relay: Arc<Relay>, endpoint: Endpoint) {
         self.guard.open = Some(OpenGuard::new(relay, endpoint));
     }
 
-    /// Holds the page grant watch for the lifetime of this socket.
-    pub(crate) fn hold_grant(&mut self, watch: Watch) {
-        self.guard.grant = Some(watch);
+    /// Holds the page grant watch for the lifetime of this socket; why the socket ends already,
+    /// when its grant ended while it was opening.
+    pub(crate) fn hold_grant(&mut self, watch: Watch) -> Option<Close> {
+        self.guard.grant.insert(watch).verdict()
     }
 
     /// Takes the page grant watch so the socket's task watches grant renewal and revocation itself.

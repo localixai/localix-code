@@ -3,9 +3,9 @@
 
 use super::{Gate, GateConfig, GatePorts};
 use crate::Clock;
-use crate::ports::{Entropy, IssuerKey, IssuerKeys, KeysCall, Ticks, TokenRead, TokenReader};
+use crate::ports::{Entropy, IssuerKey, IssuerKeys, KeysTaken, Ticks, TokenRead, TokenReader};
 use relay_domain::{
-    Address, Close, Crypto, Moment, Policy, Refusal, Span, TokenClaims, proof_message,
+    Address, Close, Crypto, DeviceId, Moment, Policy, Refusal, Span, TokenClaims, proof_message,
 };
 use relay_domain::{ClientId, Timestamp};
 use std::future::Future;
@@ -58,7 +58,7 @@ impl Crypto for Fakes {
 }
 
 impl IssuerKeys for Fakes {
-    fn fetch(&self) -> KeysCall<'_> {
+    fn fetch(&self, taken: KeysTaken) {
         self.fetches.fetch_add(1, Ordering::SeqCst);
         let keys = self.published.lock().unwrap().clone().map(|kids| {
             kids.into_iter()
@@ -69,7 +69,7 @@ impl IssuerKeys for Fakes {
                 })
                 .collect()
         });
-        Box::pin(async move { keys })
+        taken(keys);
     }
 }
 
@@ -110,6 +110,7 @@ fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new("localix-web")],
         mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
+        mcp_devices: vec![DeviceId::of_id(&[1; 16])],
     };
     let config = GateConfig {
         policy,
@@ -306,4 +307,20 @@ fn admit_either_accepts_device_or_page_in_one_pass() {
     assert_eq!(now_of(gate.admit_client(mcp)).unwrap().client, "dyn-1");
     let (listed, is_page) = now_of(gate.admit_list(mcp)).unwrap();
     assert!(!is_page && listed.client == "dyn-1");
+}
+
+#[test]
+fn an_mcp_resources_token_opens_streams_from_its_servers_device_alone() {
+    let (gate, _) = gate(Some(vec!["k1"]));
+    let (server, other) = (DeviceId::of_id(&[1; 16]), DeviceId::of_id(&[2; 16]));
+    let mcp = "k1|https://account|https://mcp.example/computer|dyn-1|2000";
+    for admitted in [
+        now_of(gate.admit_client(mcp)).unwrap(),
+        now_of(gate.admit_list(mcp)).unwrap().0,
+    ] {
+        assert!(gate.opens_streams(&admitted, &server));
+        assert!(!gate.opens_streams(&admitted, &other));
+    }
+    let own = now_of(gate.admit_client(&token("k1"))).unwrap();
+    assert!(gate.opens_streams(&own, &other));
 }

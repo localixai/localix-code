@@ -17,10 +17,7 @@ fn payload(token: &str) -> Option<Map<String, Value>> {
         return None;
     }
     let bytes = URL_SAFE_NO_PAD.decode(claims).ok()?;
-    serde_json::from_slice::<Value>(&bytes)
-        .ok()?
-        .as_object()
-        .cloned()
+    serde_json::from_slice(&bytes).ok()
 }
 
 fn text(c: &Map<String, Value>, k: &str) -> Option<String> {

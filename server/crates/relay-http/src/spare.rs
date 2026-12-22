@@ -17,7 +17,6 @@ use crate::trust;
 use futures_util::StreamExt as _;
 use relay_domain::{Close, ConnId, DeviceId, Liveness, Moment};
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::error::Error;
@@ -77,7 +76,7 @@ async fn hold(
                 device: joining.client,
                 exp: joining.exp,
             };
-            pump(relay, (&proven.account, joining.word), client, machine).await;
+            pump(relay, (&joining.account, joining.word), client, machine).await;
         }
         Err(why) => {
             drop(relay.presence.drop_spare(&device, conn));
@@ -103,7 +102,7 @@ async fn wait(
 ) -> Result<Joining, Close> {
     let mut live = Liveness::new(relay.settings.liveness, relay.ticks.now());
     let mut phase = relay.phase.subscribe();
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
+    let write = relay.write_limit();
     loop {
         if *phase.borrow_and_update() != Phase::Serving {
             return Err(Close::Restarting);

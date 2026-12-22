@@ -2,7 +2,7 @@
 //! order. Each socket is split; each direction (`pump_io.rs`) reads one end and writes straight
 //! into the other's socket, with no queue between them, so what is in flight is bounded by the
 //! sockets' own buffers and a slow reader holds back only the bytes going to it. Each sender
-//! paces against its device's bucket, and both ends keep their `HeldWs` guards alive until the
+//! paces against its party's bucket, and both ends keep their `HeldWs` guards alive until the
 //! closing handshake finishes.
 
 use crate::held::HeldWs;
@@ -11,10 +11,9 @@ use crate::relay::Relay;
 use crate::socket::{Ws, close, close_as, send};
 use crate::trail;
 use futures_util::StreamExt as _;
-use relay_domain::{Admission, ClientWord, Close, DeviceId, Liveness, Passed, Sub};
+use relay_domain::{Admission, ClientWord, Close, DeviceId, Liveness, Party, Passed, Sub};
 use relay_wire::client_frame;
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::sync::watch;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -75,16 +74,18 @@ pub(crate) async fn pump(
         .presence
         .admission_of(account, &machine.device)
         .is_none_or(Admission::heeds_log);
+    let asked = Party::client(account, &client.device, word);
+    let served = Party::Member(account.clone(), machine.device.clone());
     let side_a = make_side(
         &relay,
-        account,
+        (account, &asked),
         (client.device, client.exp),
         (guard_a.take_grant(), heeds, now),
         true,
     );
     let side_b = make_side(
         &relay,
-        account,
+        (account, &served),
         (machine.device, machine.exp),
         (guard_b.take_grant(), heeds, now),
         false,
@@ -95,7 +96,7 @@ pub(crate) async fn pump(
     } else {
         (ends(Close::Normal, Close::Normal), Some(ws_a), Some(ws_b))
     };
-    relay.presence.release(&dev_b, &dev_a);
+    relay.presence.release(&served, &asked);
     relay.metrics.stream(false);
     trail::stream_ended(&dev_a, &dev_b, why_a.why());
     close_both((ws_a, why_a), (ws_b, why_b)).await;
@@ -104,7 +105,7 @@ pub(crate) async fn pump(
 
 fn make_side(
     relay: &Relay,
-    account: &Sub,
+    (account, party): (&Sub, &Party),
     (device, exp): (DeviceId, Option<u64>),
     (grant, heeds, now): (Option<crate::fate::Watch>, bool, relay_domain::Moment),
     is_a: bool,
@@ -114,7 +115,7 @@ fn make_side(
         .heeding(heeds);
     Side {
         fate,
-        bucket: relay.presence.bucket(&device),
+        bucket: relay.presence.bucket(party),
         device,
         live: Liveness::new(relay.settings.liveness, now),
         is_a,
@@ -137,13 +138,8 @@ async fn close_both((ws_a, why_a): (Option<Ws>, Bye), (ws_b, why_b): (Option<Ws>
 
 /// Sends the relay's `{"client":"member"|"guest"}` word before any client byte is read.
 async fn mark(relay: &Relay, machine: &mut End, word: ClientWord) -> bool {
-    let member = match word {
-        ClientWord::Member => true,
-        ClientWord::Guest => false,
-    };
-    let frame = Message::text(client_frame(member));
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
-    send(&mut machine.socket.ws, frame, write).await
+    let frame = Message::text(client_frame(word));
+    send(&mut machine.socket.ws, frame, relay.write_limit()).await
 }
 
 /// Runs both directions, then reunites each socket's halves for the closing handshake.
@@ -152,7 +148,7 @@ async fn run(
     (ws_a, side_a): (Ws, Side),
     (ws_b, side_b): (Ws, Side),
 ) -> (Ends, Option<Ws>, Option<Ws>) {
-    let within = Duration::from_millis(relay.settings.liveness.silence.millis());
+    let within = relay.write_limit();
     let (sink_a, stream_a) = ws_a.split();
     let (sink_b, stream_b) = ws_b.split();
     let (poke_a, poke_b) = (Poke::default(), Poke::default());

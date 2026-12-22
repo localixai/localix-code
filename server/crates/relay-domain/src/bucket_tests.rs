@@ -34,8 +34,6 @@ fn the_burst_passes_then_the_debt_waits_with_one_notice() {
             notice: false
         }
     );
-    assert!(!bucket.is_full(at(5000)));
-    assert!(bucket.is_full(at(5500)));
     assert_eq!(bucket.take(32 * MIB, at(5500)), Pace::Pass);
     assert_eq!(
         bucket.take(1, at(5500)),

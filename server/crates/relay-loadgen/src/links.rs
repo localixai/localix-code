@@ -35,8 +35,8 @@ pub(crate) async fn links(
         ),
         format!(
             "place: p50 {:?} p99 {:?}",
-            percentile(&mut times, 50),
-            percentile(&mut times, 99)
+            percentile(&mut times, 500),
+            percentile(&mut times, 990)
         ),
         format!(
             "memory: idle {} MiB, held {} MiB, {:.1} KiB per link",
@@ -70,9 +70,9 @@ pub(crate) async fn storm(
         ),
         format!(
             "place: p50 {:?} p99 {:?} max {:?}",
-            percentile(&mut times, 50),
-            percentile(&mut times, 99),
-            percentile(&mut times, 100)
+            percentile(&mut times, 500),
+            percentile(&mut times, 990),
+            percentile(&mut times, 1000)
         ),
     ])
 }

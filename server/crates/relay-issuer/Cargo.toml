@@ -19,5 +19,7 @@ reqwest.workspace = true
 serde = { workspace = true, features = ["std"] }
 # Bounded decoding of discovery and JWKS bodies.
 serde_json = { workspace = true, features = ["std"] }
+# A fetch's own task, which outlives the request that asked for it.
+tokio.workspace = true
 # Why a fetch failed, in the log.
 tracing.workspace = true

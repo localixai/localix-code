@@ -56,8 +56,8 @@ pub(crate) async fn run(
         ),
         format!(
             "open: p50 {:?} p99 {:?}",
-            percentile(&mut took, 50),
-            percentile(&mut took, 99)
+            percentile(&mut took, 500),
+            percentile(&mut took, 990)
         ),
         format!(
             "first failure: {}",

@@ -1,8 +1,9 @@
 //! Unit tests of trusted-proxy IP extraction: untrusted TCP peers never use `X-Forwarded-For`,
 //! trusted peers walk right-to-left to pick the rightmost untrusted address, and malformed CIDR
-//! entries are rejected.
+//! entries are rejected; a configured header is read alone, and only from a trusted peer.
 
 use super::TrustedProxies;
+use axum::http::HeaderMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 fn v4(a: u8, b: u8, c: u8, d: u8) -> IpAddr {
@@ -63,4 +64,41 @@ fn invalid_cidrs_are_refused() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn a_configured_header_names_the_client_from_a_trusted_peer_alone() {
+    let proxies = TrustedProxies::parse(&[String::from("10.0.0.0/8")]).unwrap();
+    let named = proxies
+        .clone()
+        .naming_client_in("CF-Connecting-IP")
+        .unwrap();
+    let headers = |said: &[(&'static str, &str)]| {
+        let mut out = HeaderMap::new();
+        for (name, value) in said {
+            out.append(*name, value.parse().unwrap());
+        }
+        out
+    };
+    let (proxy, client, edge) = (v4(10, 1, 2, 3), v4(198, 51, 100, 7), v4(192, 0, 2, 9));
+    let both = headers(&[
+        ("cf-connecting-ip", "198.51.100.7"),
+        ("x-forwarded-for", "192.0.2.9"),
+    ]);
+    assert_eq!(named.client_of(proxy, &both), client);
+    assert_eq!(proxies.client_of(proxy, &both), edge, "unnamed, unread");
+    let stranger = v4(203, 0, 113, 5);
+    assert_eq!(named.client_of(stranger, &both), stranger);
+    // Absent, repeated or not one address: the peer, never another header.
+    for unsaid in [
+        headers(&[("x-forwarded-for", "192.0.2.9")]),
+        headers(&[("cf-connecting-ip", "198.51.100.7, 192.0.2.9")]),
+        headers(&[
+            ("cf-connecting-ip", "198.51.100.7"),
+            ("cf-connecting-ip", "192.0.2.9"),
+        ]),
+    ] {
+        assert_eq!(named.client_of(proxy, &unsaid), proxy);
+    }
+    assert!(proxies.naming_client_in("not a header").is_err());
 }

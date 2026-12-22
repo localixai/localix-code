@@ -134,11 +134,12 @@ pub(crate) fn page_enrol_ended(device: &DeviceId, why: Close) {
     ended("enroll", device, why, "a page's enrolment ended");
 }
 
-/// A client's connect found no stream and closes with `why`.
-pub(crate) fn no_stream(client: &DeviceId, why: Close) {
+/// A client's socket on `endpoint` got no stream and closes with `why`; `device` is none for a
+/// guest, which has no key to name.
+pub(crate) fn no_stream(endpoint: &str, device: Option<&DeviceId>, why: Close) {
     tracing::warn!(
-        endpoint = "connect",
-        device = client.short(),
+        endpoint,
+        device = device.map(DeviceId::short),
         close = why.code(),
         reason = why.reason(),
         "no stream"

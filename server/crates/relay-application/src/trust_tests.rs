@@ -1,6 +1,6 @@
 //! Unit tests of the trust logs over a store in a map: an entry taken and read back in pages, a
-//! refusal and a conflict answered with the tip, a write that lost the store's race, a state
-//! rebuilt from the store, and an enrollment key judged by the wall clock.
+//! refusal and a conflict answered with the tip, a state built from the store, and an enrollment key
+//! judged by the wall clock. What a write that lost the race comes to is `settle_tests.rs`'s.
 
 use super::{NotTaken, PAGE_MOST, TrustLog};
 use crate::ports::tests::{Store, now_of};
@@ -15,7 +15,7 @@ use relay_domain::{Sub, Timestamp};
 use sha2::{Digest as _, Sha256};
 use std::sync::Arc;
 
-struct Real;
+pub(super) struct Real;
 
 impl Crypto for Real {
     fn sha256(&self, bytes: &[u8]) -> [u8; 32] {
@@ -27,7 +27,7 @@ impl Crypto for Real {
     }
 }
 
-struct Wall(u64);
+pub(super) struct Wall(pub(super) u64);
 
 impl Clock for Wall {
     fn now(&self) -> Timestamp {
@@ -35,7 +35,7 @@ impl Clock for Wall {
     }
 }
 
-fn public(seed: u8) -> [u8; 32] {
+pub(super) fn public(seed: u8) -> [u8; 32] {
     SigningKey::from_bytes(&[seed; 32])
         .verifying_key()
         .to_bytes()
@@ -45,7 +45,7 @@ fn sign(seed: u8, message: &[u8]) -> [u8; 64] {
     SigningKey::from_bytes(&[seed; 32]).sign(message).to_bytes()
 }
 
-fn device(seed: u8) -> DeviceEntry {
+pub(super) fn device(seed: u8) -> DeviceEntry {
     let name = LogText::new(LogField::Name, "d").unwrap();
     let platform = LogText::new(LogField::Platform, "linux").unwrap();
     let pop = sign(
@@ -62,7 +62,7 @@ fn device(seed: u8) -> DeviceEntry {
 }
 
 /// The entry at `seq` after the entry hashed `prev`, signed by `seed`.
-fn entry(seq: u64, prev: [u8; 32], seed: u8, body: Body) -> Entry {
+pub(super) fn entry(seq: u64, prev: [u8; 32], seed: u8, body: Body) -> Entry {
     let signer = KeyId::of_key(&Real, &public(seed));
     let unsigned = Unsigned {
         log_id: [7; 16],
@@ -75,13 +75,20 @@ fn entry(seq: u64, prev: [u8; 32], seed: u8, body: Body) -> Entry {
     unsigned.signed(signature)
 }
 
-fn logs(now: u64) -> (TrustLog, Arc<Store>) {
+/// The entry after `tip` that calls the device 1 `name`.
+pub(super) fn rename(tip: &Entry, name: &str) -> Entry {
+    let name = LogText::new(LogField::Name, name).unwrap();
+    let body = Body::Rename(KeyId::of_key(&Real, &public(1)), name);
+    entry(tip.unsigned().seq + 1, tip.hash(&Real), 1, body)
+}
+
+pub(super) fn logs(now: u64) -> (TrustLog, Arc<Store>) {
     let store = Arc::new(Store::default());
     let log = TrustLog::new(Arc::clone(&store) as _, Arc::new(Real), Arc::new(Wall(now)));
     (log, store)
 }
 
-fn account() -> Sub {
+pub(super) fn account() -> Sub {
     Sub::new("user-1")
 }
 
@@ -130,32 +137,6 @@ fn a_refusal_and_a_stale_entry_are_answered() {
         now_of(log.append(&account(), b"short")),
         Err(NotTaken::Refused(LogRefusal::Malformed))
     );
-}
-
-#[test]
-fn a_write_that_lost_the_stores_race_answers_the_winners_tip() {
-    let (log, store) = logs(0);
-    let genesis = entry(1, [0; 32], 1, Body::Genesis(device(1)));
-    now_of(log.append(&account(), genesis.bytes())).unwrap();
-    let head = genesis.hash(&Real);
-    let winner = entry(2, head, 1, Body::AddDevice(device(2)));
-    let at = Place {
-        seq: 2,
-        prev: head,
-        hash: winner.hash(&Real),
-    };
-    now_of(store.append(&account(), at, winner.bytes())).unwrap();
-    let loser = entry(2, head, 1, Body::AddDevice(device(3)));
-    let lost = now_of(log.append(&account(), loser.bytes()));
-    assert_eq!(
-        lost,
-        Err(NotTaken::Conflict {
-            seq: 2,
-            head: winner.hash(&Real)
-        })
-    );
-    let state = now_of(log.state(&account())).unwrap();
-    assert!(state.trusts(&KeyId::of_key(&Real, &public(2)).device()));
 }
 
 #[test]
@@ -213,6 +194,23 @@ fn pages_hold_at_most_256_entries() {
 }
 
 #[test]
+fn a_page_holds_no_entry_past_the_tip_it_names() {
+    let (log, store) = logs(0);
+    let genesis = entry(1, [0; 32], 1, Body::Genesis(device(1)));
+    now_of(log.append(&account(), genesis.bytes())).unwrap();
+    // An entry the store has already and whose writer has not heard so yet.
+    let next = rename(&genesis, "next");
+    let at = Place {
+        seq: 2,
+        prev: genesis.hash(&Real),
+        hash: next.hash(&Real),
+    };
+    now_of(store.append(&account(), at, next.bytes())).unwrap();
+    let page = now_of(log.page(&account(), 0)).unwrap();
+    assert_eq!((page.state.seq(), page.entries.len()), (1, 1));
+}
+
+#[test]
 fn an_enrollment_key_adds_until_its_expiry() {
     let key = EnrollKey {
         key_pub: public(3),
@@ -234,26 +232,4 @@ fn an_enrollment_key_adds_until_its_expiry() {
             assert_eq!(now_of(log.state(&account())).unwrap().seq(), 2);
         }
     }
-}
-
-#[test]
-fn cache_evicts_least_recently_used_account_past_capacity() {
-    let store = Arc::new(Store::default());
-    let log = TrustLog::with_capacity(
-        Arc::clone(&store) as _,
-        Arc::new(Real),
-        Arc::new(Wall(0)),
-        2,
-    );
-    let (a, b, c) = (Sub::new("a"), Sub::new("b"), Sub::new("c"));
-    now_of(log.state(&a)).unwrap();
-    now_of(log.state(&b)).unwrap();
-    // Touch `a` so `b` becomes least-recently used.
-    now_of(log.state(&a)).unwrap();
-    now_of(log.state(&c)).unwrap();
-    let cache = log.cache();
-    assert_eq!(cache.states.len(), 2);
-    assert!(cache.states.contains_key(&a));
-    assert!(cache.states.contains_key(&c));
-    assert!(!cache.states.contains_key(&b));
 }

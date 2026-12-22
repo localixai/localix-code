@@ -101,7 +101,7 @@ pub enum Relayed<T> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
     /// The list's revision, as the relay named it.
-    pub revision: Option<String>,
+    pub revision: String,
     /// The list, as it came; none when it did not change.
     pub body: Option<Vec<u8>>,
 }

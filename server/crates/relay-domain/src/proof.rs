@@ -100,12 +100,6 @@ impl Challenged {
         self.deadline
     }
 
-    /// The account of the token.
-    #[must_use]
-    pub const fn account(&self) -> &Sub {
-        &self.account
-    }
-
     /// The bytes the device must have signed at the relay of `address`.
     #[must_use]
     pub fn message(&self, address: &Address) -> Vec<u8> {

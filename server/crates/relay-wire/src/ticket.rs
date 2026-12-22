@@ -4,6 +4,7 @@
 //! its address, `?ticket=…`, read back into its 32 bytes. And `POST /v1/renew`, which names the
 //! page's own device, `{"device":"<id>"}`, and is answered `{"exp":<unix seconds>}`.
 
+use crate::bytes::fixed;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use relay_domain::{DeviceId, Purpose};
@@ -68,7 +69,7 @@ pub fn read_ticket(query: &str) -> Option<[u8; 32]> {
     let text = query
         .split('&')
         .find_map(|pair| pair.strip_prefix("ticket="))?;
-    URL_SAFE_NO_PAD.decode(text).ok()?.try_into().ok()
+    fixed(text)
 }
 
 #[cfg(test)]

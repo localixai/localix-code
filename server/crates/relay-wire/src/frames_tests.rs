@@ -8,7 +8,7 @@ use super::{
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use proptest::prelude::{prop_assert_eq, proptest};
-use relay_domain::{Admission, Platform};
+use relay_domain::{Admission, ClientWord, Platform};
 use relay_domain::{Challenge, Span, StreamId};
 
 #[test]
@@ -115,6 +115,6 @@ proptest! {
 
 #[test]
 fn the_relays_word_on_a_streams_client_is_member_or_guest() {
-    assert_eq!(client_frame(true), r#"{"client":"member"}"#);
-    assert_eq!(client_frame(false), r#"{"client":"guest"}"#);
+    assert_eq!(client_frame(ClientWord::Member), r#"{"client":"member"}"#);
+    assert_eq!(client_frame(ClientWord::Guest), r#"{"client":"guest"}"#);
 }

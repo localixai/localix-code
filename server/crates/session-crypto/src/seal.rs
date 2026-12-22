@@ -3,7 +3,7 @@
 //! and the session's id as associated data, so a sealed token copied to another session's row
 //! does not open there.
 
-use crate::local::random_bytes;
+use crate::local::fill;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine as _;
@@ -52,18 +52,19 @@ impl Seal {
 
 impl Sealer for Seal {
     fn seal(&self, id: &SessionId, plain: &str) -> Vec<u8> {
-        let nonce_bytes = random_bytes(NONCE);
-        let Ok(nonce) = Nonce::try_from(nonce_bytes.as_slice()) else {
-            return Vec::new();
-        };
+        let mut nonce = [0; NONCE];
+        fill(&mut nonce);
         let payload = Payload {
             msg: plain.as_bytes(),
             aad: id.as_str().as_bytes(),
         };
         // Encryption with a 12-byte nonce and a short message cannot fail; an empty value would
         // not open, and ends the session at its next refresh.
-        let sealed = self.0.encrypt(&nonce, payload).unwrap_or_default();
-        let mut out = nonce_bytes;
+        let sealed = self
+            .0
+            .encrypt(&Nonce::from(nonce), payload)
+            .unwrap_or_default();
+        let mut out = nonce.to_vec();
         out.extend_from_slice(&sealed);
         out
     }

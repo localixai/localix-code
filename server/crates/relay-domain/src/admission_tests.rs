@@ -13,6 +13,7 @@ fn policy() -> Policy {
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new("code-web"), ClientId::new("localix-web")],
         mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
+        mcp_devices: vec![],
     }
 }
 

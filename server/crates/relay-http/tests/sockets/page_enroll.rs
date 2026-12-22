@@ -3,9 +3,9 @@
 //! `1000`; a step not its own, out of turn, a second request or a binary frame closes it
 //! `4400 enroll`; a page gone with its request in flight cancels nothing, and a new socket with
 //! the same `req` is told `held` and the `acc` it missed; a `rev` not sent in time is `cancel
-//! timeout` on both sides.
+//! timeout` on both sides; a newer socket of the page takes the older one's place, closed `4409`.
 
-use super::harness::{Client, Device, Lab, PAGE, closed, next_text, settings};
+use super::harness::{Client, Device, Lab, PAGE, closed, next_text, settings, settled};
 use super::page::ENROLL;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -132,6 +132,23 @@ async fn a_page_gone_with_its_request_in_flight_resumes_it_on_a_new_socket() {
     assert_eq!(step(&mut again, "acc").await["signer"], Device::new(1).id());
     say(&mut again, rev()).await;
     assert_eq!(step(&mut link, "rev").await["entryPop"], b64(&[2; 64]));
+}
+
+#[tokio::test]
+async fn a_newer_socket_of_the_page_closes_the_older_4409_replaced() {
+    let lab = Lab::start().await;
+    let page = Device::new(5);
+    let (_link, mut first) = both(&lab, &page).await;
+    settled(&mut first).await;
+    let token = lab.page_token("a");
+    let mut second = lab
+        .page_socket(("/v1/enroll", ENROLL), &token, &page, PAGE)
+        .await;
+    settled(&mut second).await;
+    assert_eq!(closed(&mut first).await, (4409, "replaced".into()));
+    // The older one's end leaves the newer its place: the page's steps still come to it.
+    say(&mut second, req(&page)).await;
+    assert_eq!(step(&mut second, "held").await["stage"], "waiting");
 }
 
 #[tokio::test]

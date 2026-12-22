@@ -68,9 +68,7 @@ impl Relay {
         let mut list = self.presence.machines(&admitted.account);
         // The log is read only when a machine admits by it.
         if list.iter().any(|m| m.hello.admission() == Admits::Log) {
-            let state = self
-                .trust
-                .state(&admitted.account)
+            let state = trust::state(self, &admitted.account)
                 .await
                 .map_err(|_down| Refused::Unavailable)?;
             list.retain(|m| m.hello.admission() == Admits::Account || state.trusts(&m.device));
@@ -88,6 +86,7 @@ impl Relay {
             .page(&admitted.account, after)
             .await
             .map_err(|_down| Refused::Unavailable)?;
+        trust::settled(self, &admitted.account).await;
         Ok(log_page_json(&page.state, &page.entries, page.more))
     }
 
@@ -165,11 +164,14 @@ impl Relay {
             return Err(Refused::Status(403));
         }
         if let Purpose::Connect(ref machine) = purpose {
-            match trust::reaches(self, &admitted.account, machine, None).await {
-                Ok(_admission) => {}
-                Err(Close::Unavailable) => return Err(Refused::Unavailable),
-                Err(_untrusted) => return Err(Refused::Status(403)),
-            }
+            let reached = trust::reaches(self, &admitted.account, machine, None).await;
+            reached.map_err(|why| {
+                if why == Close::Unavailable {
+                    Refused::Unavailable
+                } else {
+                    Refused::Status(403)
+                }
+            })?;
         }
         let now = self.gate.unix_now();
         self.pages
@@ -200,13 +202,15 @@ impl Relay {
     }
 
     /// Ends at once every open page socket of an ended session of `account`: those opened under
-    /// its grant (`grant_digest`), or under none when it named none.
+    /// its grant (`grant_digest`), or under none when it named none. A socket still opening under
+    /// that grant is closed once its proof is given.
     #[must_use]
     pub fn revoke_session(&self, account: &str, grant_digest: Option<&[u8; 32]>) -> usize {
         if account.is_empty() {
             return 0;
         }
-        self.fates.revoke(&Sub::new(account), grant_digest)
+        self.fates
+            .revoke(&Sub::new(account), grant_digest, self.ticks.now())
     }
 }
 

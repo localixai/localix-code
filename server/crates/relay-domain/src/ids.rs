@@ -7,7 +7,8 @@ use alloc::string::String;
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
 /// `bytes` as lowercase hexadecimal.
-fn hex(bytes: &[u8]) -> String {
+#[must_use]
+pub fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().saturating_mul(2));
     for b in bytes {
         for nibble in [b >> 4, b & 0x0f] {
@@ -118,12 +119,6 @@ impl ConnId {
     #[must_use]
     pub const fn new(n: u64) -> Self {
         Self(n)
-    }
-
-    /// Its number.
-    #[must_use]
-    pub const fn get(self) -> u64 {
-        self.0
     }
 }
 

@@ -1,7 +1,7 @@
 //! The account's computers in Postgres (`relay.computers`): a row read into the domain's
 //! `Computer` and written back whole, `INSERT … ON CONFLICT … DO UPDATE` over its place, and the
-//! rows giving way to a new one deleted in the same transaction. `seen` and `remote` change on
-//! their row alone.
+//! rows giving way to a new one, when any do, deleted in the same transaction. `seen` and `remote`
+//! change on their row alone.
 
 use crate::enroll::bigint;
 use crate::row::down;
@@ -47,13 +47,18 @@ pub(crate) async fn computers(pool: &PgPool, account: &Sub) -> Result<Vec<Comput
     rows.iter().map(computer_of).collect()
 }
 
-/// Writes `c` of `account` over its row and deletes the rows of `giving_way`, in one transaction.
+/// Writes `c` of `account` over its row and deletes the rows of `giving_way`, in one transaction;
+/// with none giving way, as when a machine comes back, the write is one statement and takes none.
 pub(crate) async fn put(
     pool: &PgPool,
     account: &Sub,
     c: &Computer,
     giving_way: &[DeviceId],
 ) -> Result<(), StoreDown> {
+    if giving_way.is_empty() {
+        let mut conn = pool.acquire().await.map_err(down)?;
+        return upsert(&mut conn, account, c).await;
+    }
     let mut tx = pool.begin().await.map_err(down)?;
     let gone: Vec<&str> = giving_way.iter().map(DeviceId::as_str).collect();
     sqlx::query("DELETE FROM relay.computers WHERE account = $1 AND device = ANY($2)")

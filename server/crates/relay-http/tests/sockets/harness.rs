@@ -10,7 +10,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::{Signer as _, SigningKey};
 use futures_util::SinkExt as _;
 use relay_application::Clock as _;
-use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog};
+use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog, TrustStore};
 use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
 use relay_domain::{
     Address, Crypto as _, DeviceId, EnrollRules, Limits, Policy, Rate, Span, Timing, proof_message,
@@ -36,6 +36,9 @@ pub(crate) const PATH: &str = "/relay";
 /// The origins of the pages the relay serves.
 pub(crate) const PAGE: &str = "https://page.example";
 pub(crate) const OTHER_PAGE: &str = "https://other.page.example";
+
+/// The seed of the device of the MCP server the relay is configured with.
+pub(crate) const MCP_SERVER: u8 = 90;
 
 /// A client's socket.
 pub(crate) type Client = WebSocketStream<TcpStream>;
@@ -76,6 +79,11 @@ pub(crate) fn settings() -> Settings {
     }
 }
 
+/// Trust logs in memory.
+fn kept() -> Arc<dyn TrustStore> {
+    Arc::new(MemoryTrust::default())
+}
+
 /// A relay on a loopback port with its issuer.
 pub(crate) struct Lab {
     pub(crate) relay: Arc<Relay>,
@@ -92,14 +100,19 @@ impl Lab {
 
     /// A relay whose issuer signs with the kit's other key: its tokens are no other lab's.
     pub(crate) async fn stranger() -> Self {
-        Self::of(TestIssuer::new(1), settings(), Span::from_secs(1)).await
+        Self::of(TestIssuer::new(1), settings(), Span::from_secs(1), kept()).await
     }
 
     pub(crate) async fn with(settings: Settings, proof: Span) -> Self {
-        Self::of(TestIssuer::new(0), settings, proof).await
+        Self::of(TestIssuer::new(0), settings, proof, kept()).await
     }
 
-    async fn of(issuer: TestIssuer, settings: Settings, proof: Span) -> Self {
+    pub(super) async fn of(
+        issuer: TestIssuer,
+        settings: Settings,
+        proof: Span,
+        store: Arc<dyn TrustStore>,
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let origin = format!("http://127.0.0.1:{port}{PATH}");
@@ -110,6 +123,7 @@ impl Lab {
             clients: vec![ClientId::new("localixd")],
             pages: vec![ClientId::new("code-web")],
             mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
+            mcp_devices: vec![DeviceId::parse(&Device::new(MCP_SERVER).id()).unwrap()],
         };
         let ticks = Arc::new(MonotonicTicks::new());
         let ports = GatePorts {
@@ -145,11 +159,7 @@ impl Lab {
                 ticks,
                 pages,
                 entropy: Arc::new(OsEntropy),
-                trust: TrustLog::new(
-                    Arc::new(MemoryTrust::default()),
-                    Arc::new(Ed25519Sha256),
-                    Arc::new(SystemClock),
-                ),
+                trust: TrustLog::new(store, Arc::new(Ed25519Sha256), Arc::new(SystemClock)),
             },
         );
         assert!(relay.warm().await);

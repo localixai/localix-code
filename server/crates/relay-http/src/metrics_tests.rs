@@ -1,12 +1,12 @@
 //! Unit tests of the metrics' text: every family, labelled as Prometheus reads it.
 
-use super::Metrics;
+use super::{Endpoint, Metrics};
 
 #[test]
 fn every_family_is_written_with_its_type_and_labels() {
     let metrics = Metrics::default();
-    metrics.connected(0);
-    metrics.connected(3);
+    metrics.connected(Endpoint::Link);
+    metrics.connected(Endpoint::Connect);
     metrics.disconnected();
     metrics.refused("proof");
     metrics.refused("proof");

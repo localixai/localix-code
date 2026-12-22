@@ -7,7 +7,7 @@ mod keys;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use relay_application::{IssuerKey, IssuerKeys, KeysCall};
+use relay_application::{IssuerKey, IssuerKeys, KeysTaken};
 use relay_domain::{ClientId, Sub, Timestamp};
 use rsa::pkcs1v15::SigningKey;
 use rsa::sha2::Sha256;
@@ -98,8 +98,7 @@ fn part(value: &Value) -> String {
 pub struct Published(pub Vec<IssuerKey>);
 
 impl IssuerKeys for Published {
-    fn fetch(&self) -> KeysCall<'_> {
-        let keys = self.0.clone();
-        Box::pin(async move { Some(keys) })
+    fn fetch(&self, taken: KeysTaken) {
+        taken(Some(self.0.clone()));
     }
 }

@@ -7,7 +7,7 @@
 use crate::fate::Fates;
 use crate::held::HeldWs;
 use crate::metrics::Metrics;
-use crate::page_enroll::PageSockets;
+use crate::page_sockets::PageSockets;
 use crate::proxy::TrustedProxies;
 use crate::routes;
 use crate::watches::Watches;
@@ -16,8 +16,11 @@ use relay_application::Clock;
 use relay_application::{
     Admitted, Computers, Enrolling, Entropy, Gate, Pages, Presence, Ticks, TrustLog,
 };
-use relay_domain::{DeviceId, EnrollRules, Handles, Limits, Proven, Rate, Span, StreamId, Timing};
+use relay_domain::{
+    DeviceId, EnrollRules, Handles, Limits, Proven, Rate, Span, StreamId, Sub, Timing,
+};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 
 /// The relay's numbers (docs/RELAY.md, "Limits").
@@ -114,6 +117,8 @@ pub(crate) struct Who {
 /// for a guest) and the relay's word on it, decided when the stream was paired.
 pub(crate) struct Joining {
     pub(crate) socket: HeldWs,
+    /// The account the stream was paired in.
+    pub(crate) account: Sub,
     pub(crate) client: DeviceId,
     pub(crate) exp: Option<u64>,
     /// What the machine is told of the client before any of its bytes.
@@ -202,7 +207,7 @@ impl Relay {
             watches: Watches::new(watch.per_account),
             wait: watch.wait,
             pages: ports.pages,
-            page_sockets: PageSockets::default(),
+            page_sockets: PageSockets::new(settings.limits.machines_per_account),
             fates: Fates::default(),
             account_locks: crate::locks::AccountLocks::default(),
             settings,
@@ -240,6 +245,12 @@ impl Relay {
     pub fn metrics_text(&self) -> String {
         self.metrics
             .render(self.presence.machine_count(), self.watches.held())
+    }
+
+    /// The longest one write to a socket may take: a peer that takes no byte for as long as the
+    /// silence is as gone as one that says nothing.
+    pub(crate) const fn write_limit(&self) -> Duration {
+        Duration::from_millis(self.settings.liveness.silence.millis())
     }
 
     /// Whether the trust store answers (`GET /v1/ready`).

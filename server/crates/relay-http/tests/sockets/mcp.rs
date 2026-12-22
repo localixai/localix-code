@@ -1,8 +1,11 @@
 //! MCP resource tokens on the relay (docs/RELAY.md): admitted on `GET /v1/machines`,
 //! `GET /v1/computers` and `GET /v1/connect/<device>` (for machines admitting by account), and
-//! refused on `/v1/link`, `/v1/log`, `DELETE /v1/computers/<device>` and `PUT /v1/machines/self`.
+//! refused on `/v1/link`, `/v1/log`, `DELETE /v1/computers/<device>` and `PUT /v1/machines/self`;
+//! a stream opened with one only from the device of a configured MCP server.
 
-use super::harness::{Device, Lab, next, next_text, settled};
+use super::harness::{
+    Client, Device, Lab, MCP_SERVER, closed, next, next_binary, next_text, settled,
+};
 use axum::http::StatusCode;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -18,23 +21,47 @@ fn account_hello(name: &str) -> String {
     )
 }
 
-#[tokio::test]
-async fn mcp_token_lists_and_connects_to_account_machines_and_is_refused_elsewhere() {
-    let lab = Lab::start().await;
-    let machine = Device::new(1);
-    let bridge = Device::new(2);
-    let mut link = lab.pending("/v1/link", "ada", &machine).await;
+/// A machine of `ada` that admits by the account, on its link with a spare: both sockets.
+async fn studio(lab: &Lab, machine: &Device) -> (Client, Client) {
+    let mut link = lab.pending("/v1/link", "ada", machine).await;
     link.send(Message::text(account_hello("studio")))
         .await
         .unwrap();
     settled(&mut link).await;
-    let mut spare = lab.pending("/v1/stream/spare", "ada", &machine).await;
+    let mut spare = lab.pending("/v1/stream/spare", "ada", machine).await;
     settled(&mut spare).await;
+    (link, spare)
+}
 
-    let mcp = lab.token_with("ada", |c| {
+/// An access token of `ada` for the MCP resource, held by a client registered at the issuer.
+fn mcp_token(lab: &Lab) -> String {
+    lab.token_with("ada", |c| {
         c.aud = "https://mcp.example/computer".into();
         c.client_id = ClientId::new("dyn-agent");
-    });
+    })
+}
+
+#[tokio::test]
+async fn an_mcp_token_opens_a_stream_only_from_an_mcp_servers_device() {
+    let lab = Lab::start().await;
+    let (machine, other) = (Device::new(1), Device::new(3));
+    let (_link, mut spare) = studio(&lab, &machine).await;
+    let path = format!("/v1/connect/{}", machine.id());
+    let mut held = lab.as_token(&path, &mcp_token(&lab), &other).await;
+    assert_eq!(closed(&mut held).await, (4403, "untrusted".into()));
+    // The same device with the account's own token is a client as any, and takes the spare.
+    let mut own = lab.pending(&path, "ada", &other).await;
+    own.send(Message::binary(vec![6])).await.unwrap();
+    assert_eq!(next_binary(&mut spare).await, vec![6]);
+}
+
+#[tokio::test]
+async fn mcp_token_lists_and_connects_to_account_machines_and_is_refused_elsewhere() {
+    let lab = Lab::start().await;
+    let machine = Device::new(1);
+    let bridge = Device::new(MCP_SERVER);
+    let (_link, mut spare) = studio(&lab, &machine).await;
+    let mcp = mcp_token(&lab);
 
     // Allowed: list machines & computers.
     let (status, list) = lab.call("GET", "/v1/machines", &mcp, "").await;

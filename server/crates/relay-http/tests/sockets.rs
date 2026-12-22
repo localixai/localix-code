@@ -7,6 +7,7 @@
 mod sockets {
     mod admission;
     mod book;
+    mod doubt;
     mod enroll;
     mod frames;
     mod guests;
@@ -19,6 +20,7 @@ mod sockets {
     mod pages;
     mod presence;
     mod restart;
+    mod store;
     mod streams;
     mod trust;
 }

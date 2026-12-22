@@ -1,13 +1,13 @@
 //! Presence, pairing and budgets behind their locks (docs/RELAY.md, "The link", "Streams",
 //! "Limits"). Every socket's task calls in here; a lock is held for one rule's step and never
 //! across an await, and what the step hands back (a replaced link, a spare, a waiting client) is
-//! acted on after the lock is let go. A device's byte budget lives while it holds a stream.
+//! acted on after the lock is let go. A party's byte budget lives while it holds a stream.
 
 use crate::ports::{Entropy, Ticks};
 use relay_domain::Sub;
 use relay_domain::{
-    Admission, Arrival, Bucket, ClientWord, ConnId, DeviceId, Handles, Left, Limits, MachineView,
-    Nameplate, Pace, Rate, Refused, Registry, Route, Span, StreamId, restart_delay,
+    Admission, Arrival, Bucket, ConnId, DeviceId, Handles, Left, Limits, MachineView, Nameplate,
+    Pace, Party, Rate, Refused, Registry, Route, Span, StreamId, restart_delay,
 };
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 /// The relay's machines, streams and budgets.
 pub struct Presence<H: Handles> {
     registry: Mutex<Registry<H>>,
-    budgets: Mutex<BTreeMap<DeviceId, Arc<Mutex<Bucket>>>>,
+    budgets: Mutex<BTreeMap<Party, Arc<Mutex<Bucket>>>>,
     rate: Rate,
     ticks: Arc<dyn Ticks>,
     entropy: Arc<dyn Entropy>,
@@ -99,8 +99,7 @@ impl<H: Handles> Presence<H> {
         self.registry().drop_spare(device, conn)
     }
 
-    /// A client of `account` asks for a stream to `machine`: its route, and the word the machine
-    /// is told of the client, decided under the same lock, while the machine holds its link.
+    /// A client of `account` asks for a stream to `machine`: its route.
     ///
     /// # Errors
     /// `Offline` or `Limited`.
@@ -110,11 +109,8 @@ impl<H: Handles> Presence<H> {
         pair: (&DeviceId, &DeviceId),
         id: StreamId,
         deliver: H::Deliver,
-    ) -> Result<(Route<H>, ClientWord), Refused> {
-        let mut registry = self.registry();
-        let route = registry.connect(account, pair, id, deliver)?;
-        let word = registry.client_word(account, pair.0, true);
-        Ok((route, word.ok_or(Refused::Offline)?))
+    ) -> Result<Route<H>, Refused> {
+        self.registry().connect(account, pair, id, deliver)
     }
 
     /// `device`'s link holds an invite under `nameplate` for `span` from now; whether it is held.
@@ -153,8 +149,7 @@ impl<H: Handles> Presence<H> {
         self.registry().account_of(machine).cloned()
     }
 
-    /// A guest asks for a stream to `machine`, counted under `guest`: its route, and the word
-    /// the machine is told, decided under the same lock.
+    /// A guest asks for a stream to `machine`, counted under `guest`: its route.
     ///
     /// # Errors
     /// `Offline` or `Limited`.
@@ -163,15 +158,8 @@ impl<H: Handles> Presence<H> {
         (machine, guest): (&DeviceId, &DeviceId),
         id: StreamId,
         deliver: H::Deliver,
-    ) -> Result<(Route<H>, ClientWord), Refused> {
-        let mut registry = self.registry();
-        let route = registry.connect_guest(machine, guest, id, deliver)?;
-        let account = registry
-            .account_of(machine)
-            .cloned()
-            .ok_or(Refused::Offline)?;
-        let word = registry.client_word(&account, machine, false);
-        Ok((route, word.ok_or(Refused::Offline)?))
+    ) -> Result<Route<H>, Refused> {
+        self.registry().connect_guest(machine, guest, id, deliver)
     }
 
     /// A machine dialled `id`: where its stream goes.
@@ -184,29 +172,29 @@ impl<H: Handles> Presence<H> {
         self.registry().abandon(machine, id)
     }
 
-    /// A pairing ended; the budgets of the devices it left with no stream go.
-    pub fn release(&self, machine: &DeviceId, client: &DeviceId) {
+    /// A pairing ended; the budgets of the parties it left with no stream go.
+    pub fn release(&self, machine: &Party, client: &Party) {
         let idle = self.registry().release(machine, client);
         let mut budgets = self.budgets();
-        for device in idle {
-            budgets.remove(&device);
+        for party in idle {
+            budgets.remove(&party);
         }
     }
 
-    /// The per-device byte bucket for `device`, acquired once per stream to avoid taking the
+    /// The byte bucket of `party`, acquired once per stream to avoid taking the
     /// global budgets lock or allocating on every frame.
-    pub fn bucket(&self, device: &DeviceId) -> Arc<Mutex<Bucket>> {
+    pub fn bucket(&self, party: &Party) -> Arc<Mutex<Bucket>> {
         let now = self.ticks.now();
         let mut budgets = self.budgets();
-        if let Some(bucket) = budgets.get(device) {
+        if let Some(bucket) = budgets.get(party) {
             return Arc::clone(bucket);
         }
         let bucket = Arc::new(Mutex::new(Bucket::new(self.rate, now)));
-        budgets.insert(device.clone(), Arc::clone(&bucket));
+        budgets.insert(party.clone(), Arc::clone(&bucket));
         bucket
     }
 
-    /// Accounts `bytes` against an already-acquired per-device `bucket`.
+    /// Accounts `bytes` against an already-acquired `bucket`.
     pub fn pace_bucket(&self, bucket: &Mutex<Bucket>, bytes: usize) -> Pace {
         let now = self.ticks.now();
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
@@ -214,12 +202,6 @@ impl<H: Handles> Presence<H> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take(bytes, now)
-    }
-
-    /// `device` sent `bytes` on a stream.
-    pub fn pace(&self, device: &DeviceId, bytes: usize) -> Pace {
-        let bucket = self.bucket(device);
-        self.pace_bucket(&bucket, bytes)
     }
 
     /// What reaches `device`'s link, when it holds one.
@@ -235,14 +217,6 @@ impl<H: Handles> Presence<H> {
             .collect()
     }
 
-    /// What reaches every link.
-    pub fn links(&self) -> Vec<H::Link> {
-        self.registry()
-            .links()
-            .map(|(_, link)| link.clone())
-            .collect()
-    }
-
     /// How many machines are on the link.
     pub fn machine_count(&self) -> usize {
         self.registry().machine_count()
@@ -252,7 +226,7 @@ impl<H: Handles> Presence<H> {
         self.registry.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn budgets(&self) -> MutexGuard<'_, BTreeMap<DeviceId, Arc<Mutex<Bucket>>>> {
+    fn budgets(&self) -> MutexGuard<'_, BTreeMap<Party, Arc<Mutex<Bucket>>>> {
         self.budgets.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

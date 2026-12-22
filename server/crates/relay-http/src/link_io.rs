@@ -43,7 +43,7 @@ pub(crate) async fn run(
     (who, conn): (&Who, ConnId),
     fate: &mut Watch,
 ) -> (Close, Option<Ws>) {
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
+    let write = relay.write_limit();
     let (sink, stream) = ws.split();
     let (tx_out, rx_out) = mpsc::channel(OUT_QUEUE);
     let (stop_tx, stop_rx) = watch::channel(None);

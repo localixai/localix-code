@@ -41,14 +41,15 @@ pub trait SessionStore: Send + Sync {
         profile: Profile,
         at: Timestamp,
     ) -> StoreCall<'a, ()>;
-    /// Forgets the session `id`, recording a durable revocation at `at`.
+    /// Forgets the session `id`: what it was, for its sockets to be closed; none when it had
+    /// already ended.
     fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Revoked>>;
-    /// Forgets every session of the issuer's session `sid`, recording revocations at `at`.
+    /// Forgets every session of the issuer's session `sid`: what they were.
     fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<Revoked>>;
-    /// Forgets every session of the account `sub`, recording revocations at `at`.
+    /// Forgets every session of the account `sub`: what they were.
     fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<Revoked>>;
     /// Records the back-channel logout token `jti` of `issuer` as seen until `until`; whether it
-    /// was not seen (or its last sighting ended) before `now`. Shared by every process.
+    /// was not seen (or its last sighting ended) before `now`.
     fn first_sight<'a>(
         &'a self,
         issuer: &'a str,
@@ -115,8 +116,8 @@ pub trait Lease: Send {
         sealed: Vec<u8>,
         grant: Option<[u8; 32]>,
     ) -> StoreCall<'static, Settled>;
-    /// Ends the session while the lease is still held (the issuer refused it as gone), recording
-    /// its revocation at `at`; none when the lease was lost or the session already ended.
+    /// Ends the session while the lease is still held (the issuer refused it as gone): what it
+    /// was; none when the lease was lost or the session already ended.
     fn forget(self: Box<Self>) -> StoreCall<'static, Option<Revoked>>;
     /// Lets the lease go with nothing changed.
     fn release(self: Box<Self>) -> StoreCall<'static, ()>;

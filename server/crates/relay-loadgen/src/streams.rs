@@ -85,24 +85,15 @@ fn summary(
         ),
         format!(
             "round trip: p50 {:?} p99 {:?} p99.9 {:?}",
-            percentile(rtts, 50),
-            percentile(rtts, 99),
-            percentile_milli(rtts, 999)
+            percentile(rtts, 500),
+            percentile(rtts, 990),
+            percentile(rtts, 999)
         ),
         format!(
             "server: {cores:.2} cores busy, {rss} MiB resident, {:.0} MiB/s per core",
             mib_s / cores.max(0.01)
         ),
     ]
-}
-
-fn percentile_milli(samples: &mut [Duration], per_mille: usize) -> Duration {
-    samples.sort_unstable();
-    let last = samples.len().saturating_sub(1);
-    samples
-        .get(last * per_mille / 1000)
-        .copied()
-        .unwrap_or_default()
 }
 
 /// Sends and reads on one stream until `load.secs` have passed since `base`.

@@ -141,6 +141,14 @@ pub enum Stage {
 }
 
 impl Stage {
+    /// The stage a `held` frame or the store names.
+    #[must_use]
+    pub fn parse(label: &str) -> Option<Self> {
+        [Self::Waiting, Self::Accepted, Self::Revealed]
+            .into_iter()
+            .find(|stage| stage.label() == label)
+    }
+
     /// The stage as `held` names it.
     #[must_use]
     pub const fn label(self) -> &'static str {

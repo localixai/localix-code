@@ -1,8 +1,9 @@
 //! Unit tests for `Fates`: separate grants on the same `(Sub, DeviceId)` do not overwrite each
-//! other, renewals stay scoped to their grant, and revocation ends only the targeted grant.
+//! other, renewals stay scoped to their grant, revocation ends only the targeted grant, and
+//! a grant that ended is remembered for the sockets still opening under it.
 
-use super::{Fates, OtherGrant};
-use relay_domain::{DeviceId, Sub};
+use super::{ENDED_KEPT, Fates, OtherGrant};
+use relay_domain::{Close, DeviceId, Moment, Sub};
 
 fn sub(s: &str) -> Sub {
     Sub::new(s)
@@ -57,11 +58,12 @@ fn a_revoked_session_ends_only_its_own_sockets() {
     let bare = fates.granted(&a, &dev(4), (100, None));
     let wb = fates.granted(&b, &d, (100, Some(g1)));
 
-    assert_eq!(fates.revoke(&a, Some(&g1)), 1);
+    let now = Moment::from_millis(0);
+    assert_eq!(fates.revoke(&a, Some(&g1), now), 1);
     assert!(revoked(&w1) && !revoked(&w2) && !revoked(&bare) && !revoked(&wb));
 
     // A session that named no grant ends the sockets opened under none, not another session's.
-    assert_eq!(fates.revoke(&a, None), 1);
+    assert_eq!(fates.revoke(&a, None, now), 1);
     assert!(revoked(&bare) && !revoked(&w2) && !revoked(&wb));
 }
 
@@ -93,4 +95,24 @@ fn dropping_watches_cleans_entries_only_after_last_drop() {
     let state = fates.lock();
     assert!(state.devices.is_empty());
     assert!(state.grants.is_empty());
+}
+
+#[test]
+fn a_grant_that_ended_ends_the_sockets_still_opening_under_it_and_no_other() {
+    let fates = Fates::default();
+    let (a, b, d) = (sub("acct-a"), sub("acct-b"), dev(5));
+    let (g1, g2) = ([1_u8; 32], [2_u8; 32]);
+    let verdict = |account: &Sub, grant| fates.granted(account, &d, (100, grant)).verdict();
+    let now = Moment::from_millis(0);
+
+    assert_eq!(fates.revoke(&a, Some(&g1), now), 0);
+    assert_eq!(fates.revoke(&a, None, now), 0);
+    assert_eq!(verdict(&a, Some(g1)), Some(Close::Token));
+    for (account, grant) in [(&a, Some(g2)), (&a, None), (&b, Some(g1))] {
+        assert_eq!(verdict(account, grant), None);
+    }
+
+    // The next end past its time lets it go: what is remembered stays small.
+    fates.revoke(&b, Some(&g2), now.after(ENDED_KEPT));
+    assert_eq!(fates.lock().ended.len(), 1);
 }

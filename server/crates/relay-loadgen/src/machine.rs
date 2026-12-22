@@ -71,20 +71,7 @@ pub(crate) fn machines(issuer: &Issuer, relay: &str, n: usize, now: u64) -> Vec<
 /// Opens `machine`'s link and sends its hello; resolves once the relay placed it (the log's tip
 /// comes right after the hello).
 pub(crate) async fn link(rig: &Rig, machine: &Machine) -> Result<Ws, Failed> {
-    let dial = Dial {
-        at: rig.at,
-        path: "/relay/v1/link",
-        bearer: Some(&machine.account.token),
-        origin: None,
-    };
-    let mut ws = open(&dial).await?;
-    prove(
-        &mut ws,
-        &machine.device,
-        &rig.relay,
-        &machine.account.digest,
-    )
-    .await?;
+    let mut ws = proven(rig, "/relay/v1/link", (&machine.device, &machine.account)).await?;
     let hello = json!({"hello": {
         "name": "rig", "hostname": "rig", "version": "0", "admission": "account",
         "noise": URL_SAFE_NO_PAD.encode(machine.device.public()),
@@ -126,20 +113,7 @@ fn cut(ws: &Ws) {
 /// The machine's end of stream `id`: every binary frame sent back as it came.
 async fn echo(rig: &Rig, machine: &Machine, id: &str) -> Result<(), Failed> {
     let path = format!("/relay/v1/stream/{id}");
-    let dial = Dial {
-        at: rig.at,
-        path: &path,
-        bearer: Some(&machine.account.token),
-        origin: None,
-    };
-    let mut ws = open(&dial).await?;
-    prove(
-        &mut ws,
-        &machine.device,
-        &rig.relay,
-        &machine.account.digest,
-    )
-    .await?;
+    let mut ws = proven(rig, &path, (&machine.device, &machine.account)).await?;
     while let Some(message) = ws.next().await {
         match message? {
             Message::Binary(bytes) => ws.send(Message::Binary(bytes)).await?,
@@ -153,19 +127,22 @@ async fn echo(rig: &Rig, machine: &Machine, id: &str) -> Result<(), Failed> {
 /// A client's stream to `machine`, proven as its client device.
 pub(crate) async fn connect(rig: &Rig, machine: &Machine) -> Result<Ws, Failed> {
     let path = format!("/relay/v1/connect/{}", machine.device.id);
+    proven(rig, &path, (&machine.client, &machine.account)).await
+}
+
+/// A socket on `path`, by `account`'s token, proven as `device`.
+async fn proven(
+    rig: &Rig,
+    path: &str,
+    (device, account): (&Device, &Account),
+) -> Result<Ws, Failed> {
     let dial = Dial {
         at: rig.at,
-        path: &path,
-        bearer: Some(&machine.account.token),
+        path,
+        bearer: Some(&account.token),
         origin: None,
     };
     let mut ws = open(&dial).await?;
-    prove(
-        &mut ws,
-        &machine.client,
-        &rig.relay,
-        &machine.account.digest,
-    )
-    .await?;
+    prove(&mut ws, device, &rig.relay, &account.digest).await?;
     Ok(ws)
 }

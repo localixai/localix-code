@@ -3,19 +3,19 @@
 //! or proof. A nameplate is routed to the machine whose link holds it now, and taken: a code pairs
 //! once; none held is `4404 no_pairing`. A device id is routed to that machine while it holds its
 //! link, else `4404 offline`. The stream is then a client's stream as any (`stream.rs`), counted
-//! under the guest's address ([`Peer`]); the machine's own handshake decides whether the guest
-//! gets anything through it. What a machine says of its invites on its link is kept here too.
+//! under the guest's address ([`Peer`]) on that machine; the machine's own handshake decides
+//! whether the guest gets anything through it. What a machine says of its invites on its link is kept here too.
 
 use crate::held::HeldWs;
-use crate::metrics::ENDPOINTS;
+use crate::metrics::Endpoint;
 use crate::relay::{Relay, Who};
 use crate::socket::Step;
-use crate::stream::{Asker, Client, refuse, route};
+use crate::stream::{Client, refuse, route};
 use crate::trail;
 use crate::upgrade::{accept_guest, switch};
 use axum::body::Body;
 use axum::http::{Request, Response};
-use relay_domain::{Close, DeviceId, Nameplate, Sub, guest_key};
+use relay_domain::{ClientWord, Close, DeviceId, Nameplate, Sub};
 use relay_wire::Pairing;
 use std::net::{IpAddr, Ipv6Addr};
 use std::sync::Arc;
@@ -39,18 +39,16 @@ pub(crate) fn socket(relay: &Arc<Relay>, mut req: Request<Body>, asked: Asked) -
         .extensions()
         .get::<Peer>()
         .map_or(IpAddr::V6(Ipv6Addr::UNSPECIFIED), |p| p.0);
-    let xff = req
-        .headers()
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok());
-    let effective = relay.trusted_proxies.client_ip(tcp_peer, xff);
-    let guest = guest_key(octets(effective));
+    let effective = relay.trusted_proxies.client_of(tcp_peer, req.headers());
+    let address = octets(effective);
     let accepted = match accept_guest(relay, &mut req) {
         Ok(accepted) => accepted,
         Err(turned) => return turned.answer(),
     };
     let task = Arc::clone(relay);
-    switch(relay, accepted, move |ws, ()| serve(task, ws, asked, guest))
+    switch(relay, accepted, move |ws, ()| {
+        serve(task, ws, asked, address)
+    })
 }
 
 /// The guest's address as sixteen bytes, an IPv4 one mapped into IPv6.
@@ -61,26 +59,34 @@ const fn octets(ip: IpAddr) -> [u8; 16] {
     }
 }
 
-async fn serve(relay: Arc<Relay>, mut ws: HeldWs, asked: Asked, guest: DeviceId) {
+async fn serve(relay: Arc<Relay>, mut ws: HeldWs, asked: Asked, address: [u8; 16]) {
     let endpoint = match asked {
-        Asked::Pair(_) => 5,
-        Asked::Reach(_) => 6,
+        Asked::Pair(_) => Endpoint::Pair,
+        Asked::Reach(_) => Endpoint::Reach,
     };
     ws.mark_open(Arc::clone(&relay), endpoint);
-    let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
     match machine_of(&relay, asked) {
         Ok((machine, account)) => {
-            trail::guest(name);
+            trail::guest(endpoint.label());
             let client = Client {
                 account,
-                device: guest,
+                device: guest_at(&relay, &machine, address),
                 exp: None,
-                asker: Asker::Guest,
+                word: ClientWord::Guest,
+                endpoint,
             };
             route(Arc::clone(&relay), ws, client, machine).await;
         }
-        Err(why) => refuse(&relay, ws, &guest, why).await,
+        Err(why) => refuse(&relay, ws, (endpoint, None), why).await,
     }
+}
+
+/// The key a guest of `address` counts under on `machine`: one of its own for each machine, so
+/// what guests do on one machine never uses up their places on another, also where many people
+/// come from one address (a carrier's, a proxy's).
+fn guest_at(relay: &Relay, machine: &DeviceId, address: [u8; 16]) -> DeviceId {
+    let both = [machine.id_bytes(), address].concat();
+    DeviceId::of_key_digest(&relay.gate.sha256(&both))
 }
 
 /// The machine a guest goes to, and its account, or why none.

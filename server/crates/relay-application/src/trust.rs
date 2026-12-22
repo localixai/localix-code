@@ -1,16 +1,22 @@
 //! The trust logs (docs/RELAY.md, "Trust log"): an entry is taken by the domain's `apply` against
 //! the account's state, then written at its `seq` by the store's compare-and-swap, so of two
 //! writers racing for one `seq` one wins and the other is answered with the log's tip. The store
-//! is the truth; the state of each account is kept in memory, built from the store's entries on
-//! first use and moved forward by each write. A build that raced a write is not kept (an epoch
-//! counts the writes), so the memory never falls behind a write it saw.
+//! is the truth; the state of each account is kept in memory (`trust/cache.rs`), built from the
+//! store's entries on first use and moved forward by each write. A writer that lost the race reads
+//! only the entries after the state its own was checked against, so a stale entry costs what it
+//! missed and never the whole log; the log is read whole again only when the store no longer holds
+//! that state's last entry.
 
-use crate::ports::{Appended, Place, TrustStore};
+use crate::ports::{Place, TrustStore};
 use crate::{Clock, StoreDown};
 use relay_domain::{Change, Crypto, DeviceId, Enrollment, Entry, LogRefusal, LogState};
 use relay_domain::{Sub, Timestamp};
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+mod cache;
+mod settle;
+
+use cache::Cache;
 
 /// The most entries one read of the log answers.
 pub const PAGE_MOST: usize = 256;
@@ -61,47 +67,6 @@ pub enum NotTaken {
 
 /// The log before an entry, after it, what it changes and the device that signed it.
 type Next = (Arc<LogState>, LogState, Change, DeviceId);
-
-/// The states in memory (bounded by LRU) and the count of writes, which tells a build that raced a write.
-struct Cache {
-    epoch: u64,
-    tick: u64,
-    max: usize,
-    states: BTreeMap<Sub, (Arc<LogState>, u64)>,
-}
-
-impl Cache {
-    fn new(max: usize) -> Self {
-        Self {
-            epoch: 0,
-            tick: 0,
-            max,
-            states: BTreeMap::new(),
-        }
-    }
-
-    fn get(&mut self, account: &Sub) -> Option<Arc<LogState>> {
-        let entry = self.states.get_mut(account)?;
-        self.tick = self.tick.wrapping_add(1);
-        entry.1 = self.tick;
-        Some(Arc::clone(&entry.0))
-    }
-
-    fn put(&mut self, account: Sub, state: Arc<LogState>) {
-        if !self.states.contains_key(&account)
-            && self.states.len() >= self.max
-            && let Some(oldest) = self
-                .states
-                .iter()
-                .min_by_key(|(_, (_, used))| *used)
-                .map(|(k, _)| k.clone())
-        {
-            self.states.remove(&oldest);
-        }
-        self.tick = self.tick.wrapping_add(1);
-        self.states.insert(account, (state, self.tick));
-    }
-}
 
 /// The accounts' trust logs.
 pub struct TrustLog {
@@ -155,15 +120,19 @@ impl TrustLog {
         self.store.entries(&Sub::new(""), 0, 1).await.map(drop)
     }
 
-    /// The entries of `account`'s log after `after`, at most `PAGE_MOST`.
+    /// The entries of `account`'s log after `after`, at most `PAGE_MOST` and none past the state's
+    /// `seq`.
     ///
     /// # Errors
     /// `StoreDown`.
     pub async fn page(&self, account: &Sub, after: u64) -> Result<Page, StoreDown> {
         let mut entries = self.store.entries(account, after, PAGE_MOST + 1).await?;
+        let state = self.state(account).await?;
+        // An entry whose writer has not heard it was written is past the tip named: not told yet.
+        let known = state.seq().saturating_sub(after);
+        entries.truncate(usize::try_from(known).unwrap_or(usize::MAX));
         let more = entries.len() > PAGE_MOST;
         entries.truncate(PAGE_MOST);
-        let state = self.state(account).await?;
         Ok(Page {
             state,
             entries,
@@ -183,7 +152,8 @@ impl TrustLog {
             hash: *after.head(),
         };
         let appended = self.store.append(account, place, bytes).await;
-        self.settle(account, appended, after, change).await
+        self.settle(account, appended, (&before, after), change)
+            .await
     }
 
     /// Takes `bytes` into `account`'s log together with the request it finishes: `settled` gives
@@ -209,7 +179,8 @@ impl TrustLog {
             .store
             .append_settled(account, place, bytes, &done)
             .await;
-        match self.settle(account, appended, after, change).await {
+        let settled = self.settle(account, appended, (&before, after), change);
+        match settled.await {
             Ok(taken) => Ok((taken, done)),
             Err(NotTaken::Conflict { seq, .. }) if seq == before.seq() => Err(NotTaken::Enrollment),
             Err(other) => Err(other),
@@ -243,31 +214,19 @@ impl TrustLog {
         Ok((before, after, change, entry.unsigned().signer.device()))
     }
 
-    /// What a write of `after` came to: taken, or the tip it missed.
-    async fn settle(
-        &self,
-        account: &Sub,
-        appended: Result<Appended, StoreDown>,
-        after: LogState,
-        change: Change,
-    ) -> Result<Taken, NotTaken> {
-        match appended.map_err(|_down| NotTaken::Down)? {
-            Appended::Written => Ok(Taken {
-                state: self.written(account, after),
-                change,
-            }),
-            Appended::Taken => {
-                self.forget(account);
-                let fresh = self.build(account).await.map_err(|_down| NotTaken::Down)?;
-                Err(conflict(&fresh))
-            }
-        }
+    /// Builds the state from all the store's entries.
+    async fn build(&self, account: &Sub) -> Result<Arc<LogState>, StoreDown> {
+        self.build_from(account, LogState::empty()).await
     }
 
-    /// Builds the state from the store's entries; kept unless a write came meanwhile.
-    async fn build(&self, account: &Sub) -> Result<Arc<LogState>, StoreDown> {
-        let epoch = self.cache().epoch;
-        let mut state = LogState::empty();
+    /// Builds the state from `state` and the store's entries after it, and keeps it as the cache
+    /// allows.
+    async fn build_from(
+        &self,
+        account: &Sub,
+        mut state: LogState,
+    ) -> Result<Arc<LogState>, StoreDown> {
+        let epoch = self.cache().epoch();
         loop {
             let entries = self.store.entries(account, state.seq(), BUILD_PAGE).await?;
             for bytes in &entries {
@@ -280,35 +239,7 @@ impl TrustLog {
                 break;
             }
         }
-        let state = Arc::new(state);
-        let mut cache = self.cache();
-        if cache.epoch == epoch {
-            cache.put(account.clone(), Arc::clone(&state));
-        }
-        Ok(state)
-    }
-
-    /// Moves the kept state forward by a write, when it is the state the write followed.
-    fn written(&self, account: &Sub, after: LogState) -> Arc<LogState> {
-        let after = Arc::new(after);
-        let mut cache = self.cache();
-        cache.epoch = cache.epoch.wrapping_add(1);
-        let follows = cache
-            .states
-            .get(account)
-            .is_some_and(|(kept, _)| kept.seq().saturating_add(1) == after.seq());
-        if follows {
-            cache.put(account.clone(), Arc::clone(&after));
-        } else {
-            cache.states.remove(account);
-        }
-        after
-    }
-
-    fn forget(&self, account: &Sub) {
-        let mut cache = self.cache();
-        cache.epoch = cache.epoch.wrapping_add(1);
-        cache.states.remove(account);
+        Ok(self.cache().built(account, Arc::new(state), epoch))
     }
 
     fn cache(&self) -> MutexGuard<'_, Cache> {

@@ -7,7 +7,8 @@
 
 use crate::Sub;
 use crate::pairing::Held;
-use crate::{Admission, ClientWord, ConnId, DeviceId, Hello, Moment, Nameplate, Refused, StreamId};
+use crate::streams::Party;
+use crate::{Admission, ConnId, DeviceId, Hello, Moment, Nameplate, Refused, StreamId};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -25,7 +26,7 @@ pub trait Handles {
 /// The registry's bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
-    /// Streams one device may have open, as a machine or a client.
+    /// Streams one device of an account, or one guest, may have open, as a machine or a client.
     pub streams_per_device: u32,
     /// Machines one account may have on the link.
     pub machines_per_account: u32,
@@ -65,8 +66,6 @@ pub struct Arrival<L> {
 pub struct Left<H: Handles> {
     /// The link that went.
     pub link: H::Link,
-    /// Its connection.
-    pub conn: ConnId,
     /// Its unused spare.
     pub spare: Option<H::Spare>,
     /// The clients that waited on it.
@@ -88,12 +87,12 @@ pub(crate) struct Machine<H: Handles> {
     pub(crate) nameplates: BTreeMap<Nameplate, Moment>,
 }
 
-/// Every machine on the link and every device's open streams.
+/// Every machine on the link and every party's open streams.
 pub struct Registry<H: Handles> {
     pub(crate) limits: Limits,
     pub(crate) machines: BTreeMap<DeviceId, Machine<H>>,
     pub(crate) accounts: BTreeMap<Sub, BTreeSet<DeviceId>>,
-    pub(crate) streams: BTreeMap<DeviceId, u32>,
+    pub(crate) streams: BTreeMap<Party, u32>,
     /// The invites the links hold, by nameplate (`pairing.rs`).
     pub(crate) nameplates: BTreeMap<Nameplate, Held>,
 }
@@ -172,25 +171,6 @@ impl<H: Handles> Registry<H> {
         (machine.account == *account).then(|| machine.hello.admission())
     }
 
-    /// The word `device`, on a link of `account`, is told of a stream's client (`member` or a
-    /// guest): none while it holds no such link, since then it cannot be decided.
-    #[must_use]
-    pub fn client_word(
-        &self,
-        account: &Sub,
-        device: &DeviceId,
-        member: bool,
-    ) -> Option<ClientWord> {
-        self.machines
-            .get(device)
-            .filter(|m| m.account == *account)?;
-        Some(if member {
-            ClientWord::Member
-        } else {
-            ClientWord::Guest
-        })
-    }
-
     /// The machine of `account` whose link opened with a token of `grant`, while it holds it.
     #[must_use]
     pub fn device_of_grant(&self, account: &Sub, grant: &str) -> Option<DeviceId> {
@@ -230,11 +210,6 @@ impl<H: Handles> Registry<H> {
         None
     }
 
-    /// What reaches every link, to say the relay restarts.
-    pub fn links(&self) -> impl Iterator<Item = (&DeviceId, &H::Link)> {
-        self.machines.iter().map(|(device, m)| (device, &m.link))
-    }
-
     /// What reaches each link of `account`, by device.
     pub fn account_links(&self, account: &Sub) -> impl Iterator<Item = (&DeviceId, &H::Link)> {
         let devices = self.accounts.get(account).into_iter().flatten();
@@ -258,13 +233,7 @@ impl<H: Handles> Registry<H> {
         let machine = self.machines.remove(device)?;
         // A link's invites go with it: O(NAMEPLATES_MOST) removal instead of scanning all links.
         for nameplate in machine.nameplates.keys() {
-            if self
-                .nameplates
-                .get(nameplate)
-                .is_some_and(|held| held.device == *device)
-            {
-                self.nameplates.remove(nameplate);
-            }
+            self.nameplates.remove(nameplate);
         }
         if let Some(devices) = self.accounts.get_mut(&machine.account) {
             devices.remove(device);
@@ -274,7 +243,6 @@ impl<H: Handles> Registry<H> {
         }
         Some(Left {
             link: machine.link,
-            conn: machine.conn,
             spare: machine.spare.map(|(_, spare)| spare),
             pending: machine.pending.into_values().collect(),
         })

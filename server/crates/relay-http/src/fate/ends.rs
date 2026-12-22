@@ -36,25 +36,18 @@ impl Watch {
     /// or its deadline comes (`4401 expired`). Cancel-safe.
     pub(crate) async fn ended(&mut self, relay: &Relay) -> Close {
         loop {
-            let device = *self.device_rx.borrow_and_update();
-            let grant = self
-                .grant_rx
-                .as_mut()
-                .map_or_default(|rx| *rx.borrow_and_update());
-            if grant.revoked {
-                return Close::Token;
+            if let Some(why) = self.verdict() {
+                return why;
             }
-            if self.heeds_log && device.removals != self.removals {
-                return Close::Removed;
-            }
-            let exp = deadline(device, grant.renewed, self.own_exp);
+            let exp = self.exp();
             let due = exp.map(|e| moment_of(relay, e));
-            if let Some(close) =
-                wait_change_or_deadline(relay, &mut self.device_rx, self.grant_rx.as_mut(), due)
-                    .await
-                && (close != Close::Expired || self.still_current(exp))
-            {
-                return close;
+            let came = tokio::select! {
+                () = self.changed() => false,
+                () = wait_deadline(relay, due) => true,
+            };
+            // A renewal or an end that came with the deadline is judged before it.
+            if came && self.verdict().is_none() && self.exp() == exp {
+                return Close::Expired;
             }
         }
     }
@@ -69,7 +62,7 @@ impl Watch {
             .is_some_and(|rx| rx.borrow_and_update().revoked);
         if revoked {
             Some(Close::Token)
-        } else if self.heeds_log && device.removals != self.removals {
+        } else if self.lost(device) {
             Some(Close::Removed)
         } else {
             None
@@ -78,9 +71,14 @@ impl Watch {
 
     /// The socket's deadline, as a moment of the relay's clock; none for a guest's.
     pub(crate) fn due(&self, relay: &Relay) -> Option<Moment> {
+        self.exp().map(|exp| moment_of(relay, exp))
+    }
+
+    /// The `exp` that ends the socket as things stand; none for a guest's.
+    fn exp(&self) -> Option<u64> {
         let device = *self.device_rx.borrow();
         let renewed = self.grant_rx.as_ref().and_then(|rx| rx.borrow().renewed);
-        deadline(device, renewed, self.own_exp).map(|exp| moment_of(relay, exp))
+        deadline(device, renewed, self.own_exp)
     }
 
     /// Resolves when the device's or the grant's state changes, never on its own and never on
@@ -97,21 +95,14 @@ impl Watch {
         }
     }
 
-    fn still_current(&mut self, expected_exp: Option<u64>) -> bool {
-        let device = *self.device_rx.borrow_and_update();
-        let grant = self
-            .grant_rx
-            .as_mut()
-            .map_or_default(|rx| *rx.borrow_and_update());
-        if grant.revoked || (self.heeds_log && device.removals != self.removals) {
-            return false;
-        }
-        deadline(device, grant.renewed, self.own_exp) == expected_exp
-    }
-
     /// Whether the device was removed since the watch began.
     pub(crate) fn removed(&self) -> bool {
-        self.heeds_log && self.device_rx.borrow().removals != self.removals
+        self.lost(*self.device_rx.borrow())
+    }
+
+    /// Whether `device` was removed since the watch began, for a socket the removal ends.
+    const fn lost(&self, device: DeviceState) -> bool {
+        self.heeds_log && device.removals != self.removals
     }
 
     /// Resolves once the socket's grant is revoked (never resolves for non-grant sockets).
@@ -126,27 +117,6 @@ impl Watch {
             if rx.changed().await.is_err() {
                 return std::future::pending().await;
             }
-        }
-    }
-}
-
-async fn wait_change_or_deadline(
-    relay: &Relay,
-    device_rx: &mut watch::Receiver<DeviceState>,
-    grant_rx: Option<&mut watch::Receiver<GrantState>>,
-    due: Option<Moment>,
-) -> Option<Close> {
-    let changed = tokio::select! {
-        r = device_rx.changed() => Some(r.is_ok()),
-        r = wait_grant(grant_rx) => Some(r.is_ok()),
-        () = wait_deadline(relay, due) => None,
-    };
-    match changed {
-        None => Some(Close::Expired),
-        Some(true) => None,
-        Some(false) => {
-            wait_deadline(relay, due).await;
-            Some(Close::Expired)
         }
     }
 }

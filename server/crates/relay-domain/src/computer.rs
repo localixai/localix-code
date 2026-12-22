@@ -9,10 +9,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// How a machine admits its clients (docs/RELAY.md, "Admission by the account").
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Admission {
-    /// The account's trust log decides: every machine released before the word existed.
-    #[default]
+    /// The account's trust log decides.
     Log,
     /// Every client whose token is of the machine's own account is let in.
     Account,

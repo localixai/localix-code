@@ -3,7 +3,8 @@
 //! `GET`/`POST /v1/log` and the account's computers (`computers.rs`) take the bearer token
 //! alone. `/v1/machines` lists the machines the account's trust log holds and those that admit
 //! by the account. A page's token (docs/RELAY.md, "Pages") is taken for `GET
-//! /v1/machines`, `GET /v1/log` and `POST /v1/ticket` alone; its sockets, `/v1/connect/<device>`
+//! /v1/machines`, `GET /v1/log`, `GET /v1/computers`, `DELETE /v1/computers/<device>`, `POST
+//! /v1/ticket` and `POST /v1/renew` alone; its sockets, `/v1/connect/<device>`
 //! and `/v1/enroll`, carry a ticket instead; a guest's, `/v1/pair/<nameplate>` and
 //! `/v1/reach/<device>`, carry nothing (`guest.rs`). `GET /v1/ready` is `200` while the trust store answers, `503` while
 //! it does not, for the orchestrator's readiness probe. An id in a path that cannot be one is
@@ -14,7 +15,7 @@ use crate::bearer::admit_list;
 use crate::guest::{self, Asked};
 use crate::held::HeldWs;
 use crate::log::json;
-use crate::metrics::ENDPOINTS;
+use crate::metrics::Endpoint;
 use crate::relay::{Relay, Who};
 use crate::upgrade::{Admission, accept, status, switch};
 use crate::{computers, link, log, page_enroll, renew, spare, stream, ticket, trail};
@@ -24,7 +25,7 @@ use axum::extract::{Path, State};
 use axum::http::{Request, Response, StatusCode};
 use axum::routing::{delete, get, post, put};
 use relay_application::Admitted;
-use relay_domain::{DeviceId, Nameplate, Purpose, StreamId};
+use relay_domain::{Close, DeviceId, Nameplate, Proven, Purpose, StreamId};
 use std::future::Future;
 use std::sync::Arc;
 
@@ -105,13 +106,13 @@ async fn forget_computer(
 }
 
 async fn link_socket(State(relay): Shared, req: Request<Body>) -> Response<Body> {
-    socket(relay, req, (0, Admission::Bearer), link::serve).await
+    socket(relay, req, (Endpoint::Link, Admission::Bearer), link::serve).await
 }
 
 /// A page's enrolment socket, by a ticket for it.
 async fn enroll_socket(State(relay): Shared, req: Request<Body>) -> Response<Body> {
     let how = Admission::Ticket(Purpose::Enroll);
-    socket(relay, req, (4, how), page_enroll::serve).await
+    socket(relay, req, (Endpoint::Enroll, how), page_enroll::serve).await
 }
 
 async fn stream_socket(
@@ -120,7 +121,13 @@ async fn stream_socket(
     req: Request<Body>,
 ) -> Response<Body> {
     if id == "spare" {
-        return socket(relay, req, (1, Admission::Bearer), spare::serve).await;
+        return socket(
+            relay,
+            req,
+            (Endpoint::Spare, Admission::Bearer),
+            spare::serve,
+        )
+        .await;
     }
     let Some(id) = StreamId::parse(&id) else {
         return status(StatusCode::NOT_FOUND);
@@ -128,7 +135,7 @@ async fn stream_socket(
     socket(
         relay,
         req,
-        (2, Admission::Bearer),
+        (Endpoint::Stream, Admission::Bearer),
         move |relay, ws, who: Who| stream::dialled(relay, ws, who, id),
     )
     .await
@@ -149,9 +156,12 @@ async fn connect_socket(
     } else {
         Admission::Client
     };
-    socket(relay, req, (3, how), move |relay, ws, who: Who| {
-        stream::connect(relay, ws, who, machine)
-    })
+    socket(
+        relay,
+        req,
+        (Endpoint::Connect, how),
+        move |relay, ws, who: Who| stream::connect(relay, ws, who, machine),
+    )
     .await
 }
 
@@ -179,20 +189,18 @@ async fn reach_socket(
     }
 }
 
-/// A WebSocket of endpoint `endpoint` (an index of `ENDPOINTS`), admitted as `how`: proven, then
-/// `serve`d.
+/// A WebSocket of `endpoint`, admitted as `how`: proven, then `serve`d.
 async fn socket<S, F>(
     relay: Arc<Relay>,
     mut req: Request<Body>,
-    (endpoint, how): (usize, Admission),
+    (endpoint, how): (Endpoint, Admission),
     serve: S,
 ) -> Response<Body>
 where
     S: FnOnce(Arc<Relay>, HeldWs, Who) -> F + Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
-    let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
-    let accepted = match accept(&relay, &mut req, (name, how)).await {
+    let accepted = match accept(&relay, &mut req, (endpoint.label(), how)).await {
         Ok(accepted) => accepted,
         Err(turned) => return turned.answer(),
     };
@@ -202,24 +210,25 @@ where
     })
 }
 
-async fn run<S, F>(relay: Arc<Relay>, mut ws: HeldWs, admitted: Admitted, endpoint: usize, serve: S)
-where
+async fn run<S, F>(
+    relay: Arc<Relay>,
+    mut ws: HeldWs,
+    admitted: Admitted,
+    endpoint: Endpoint,
+    serve: S,
+) where
     S: FnOnce(Arc<Relay>, HeldWs, Who) -> F,
     F: Future<Output = ()>,
 {
     ws.mark_open(Arc::clone(&relay), endpoint);
-    let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
+    let name = endpoint.label();
     match prove(&relay, &mut ws.ws, admitted.clone()).await {
         Ok(proven) => {
             trail::proved(name, &proven.device);
-            let page = relay.gate.is_page_client(&admitted.client);
-            if page {
-                let digest = admitted
-                    .grant
-                    .as_deref()
-                    .map(|g| relay.gate.sha256(g.as_bytes()));
-                let (account, device) = (&proven.account, &proven.device);
-                ws.hold_grant(relay.fates.granted(account, device, (admitted.exp, digest)));
+            if let Some(why) = hold_grant(&relay, &mut ws, &proven, &admitted) {
+                relay.metrics.refused(why.reason());
+                trail::socket_refused(name, &proven.device, why);
+                return ws.close(why).await;
             }
             serve(Arc::clone(&relay), ws, Who { proven, admitted }).await;
         }
@@ -229,4 +238,18 @@ where
             ws.close(why).await;
         }
     }
+}
+
+/// Holds a page's socket to the grant of its token; why it closes at once, when that grant ended
+/// while it was opening (docs/RELAY.md, "Its grant").
+fn hold_grant(relay: &Relay, ws: &mut HeldWs, who: &Proven, admitted: &Admitted) -> Option<Close> {
+    if !relay.gate.is_page_client(&admitted.client) {
+        return None;
+    }
+    let digest = admitted
+        .grant
+        .as_deref()
+        .map(|g| relay.gate.sha256(g.as_bytes()));
+    let held = (admitted.exp, digest);
+    ws.hold_grant(relay.fates.granted(&who.account, &who.device, held))
 }

@@ -5,7 +5,7 @@ use super::Presence;
 use crate::ports::{Entropy, Ticks};
 use relay_domain::Sub;
 use relay_domain::{
-    Arrival, ClientWord, ConnId, DeviceId, Handles, Hello, Limits, Moment, Pace, Rate, Route, Span,
+    Arrival, ConnId, DeviceId, Handles, Hello, Limits, Moment, Pace, Party, Rate, Route, Span,
 };
 use std::sync::Arc;
 
@@ -80,56 +80,19 @@ fn a_device_s_budget_lasts_while_it_holds_a_stream() {
     };
     presence.link(arrival).unwrap();
     let id = presence.stream_id();
-    let (route, word) = presence
+    let route = presence
         .connect(&account, (&device(1), &device(2)), id, 3)
         .unwrap();
-    assert!(matches!(
-        (route, word),
-        (Route::Open(9), ClientWord::Member)
-    ));
+    assert!(matches!(route, Route::Open(9)));
     assert_eq!(presence.link_of(&device(1)), Some(9));
-    assert_eq!(presence.pace(&device(2), 100), Pace::Pass);
-    assert!(matches!(
-        presence.pace(&device(2), 1),
-        Pace::Wait { notice: true, .. }
-    ));
-    presence.release(&device(1), &device(2));
+    let client = Party::Member(account.clone(), device(2));
+    let pace = |bytes| presence.pace_bucket(&presence.bucket(&client), bytes);
+    assert_eq!(pace(100), Pace::Pass);
+    assert!(matches!(pace(1), Pace::Wait { notice: true, .. }));
+    presence.release(&Party::Member(account, device(1)), &client);
     assert_eq!(
-        presence.pace(&device(2), 100),
+        pace(100),
         Pace::Pass,
         "a new stream starts with a full budget"
-    );
-}
-
-#[test]
-fn a_stream_paired_carries_the_word_decided_under_the_same_lock_member_or_guest() {
-    let presence = presence();
-    let hello = Hello::new("n", "h", "v", [0; 32])
-        .unwrap()
-        .admitting(relay_domain::Admission::Account, None);
-    let account = Sub::new("a");
-    let arrival = Arrival {
-        grant: None,
-        account: account.clone(),
-        device: device(1),
-        conn: ConnId::new(1),
-        hello,
-        since: 0,
-        link: 9,
-    };
-    presence.link(arrival).unwrap();
-    let (_, member) = presence
-        .connect(&account, (&device(1), &device(2)), presence.stream_id(), 3)
-        .unwrap();
-    assert_eq!(member, ClientWord::Member);
-    let (_, guest) = presence
-        .connect_guest((&device(1), &device(4)), presence.stream_id(), 5)
-        .unwrap();
-    assert_eq!(guest, ClientWord::Guest);
-    drop(presence.unlink(&device(1), ConnId::new(1)));
-    let gone = presence.connect(&account, (&device(1), &device(2)), presence.stream_id(), 6);
-    assert!(
-        gone.is_err(),
-        "no stream is paired, so none goes without its word"
     );
 }

@@ -1,5 +1,5 @@
 //! The service: its ports, its settings, the tokens it holds in memory for each session (never
-//! stored), the back-channel's recent `jti`s, and the session a cookie names: an ended one is
+//! stored), and the session a cookie names: an ended one is
 //! deleted when met, a live one is marked used.
 
 use crate::ports::{
@@ -7,7 +7,7 @@ use crate::ports::{
 };
 use crate::tokens::Held;
 use crate::upstream::{Issuer, Relay};
-use session_domain::{Life, Seconds, Session, SessionId, Sub, Timestamp};
+use session_domain::{Life, Seconds, Session, SessionId, Timestamp};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -142,15 +142,6 @@ impl SessionService {
         Ok(Some(session))
     }
 
-    /// The account of the cookie `secret`'s session, read alone: nothing is marked or forgotten.
-    /// Where a page's request belongs in a server of several processes; the owner then reads
-    /// the session as usual.
-    pub async fn account_of(&self, secret: Option<&str>) -> Option<Sub> {
-        let digest = self.ports.digests.digest(secret?);
-        let session = self.ports.store.session(digest).await.ok()??;
-        Some(session.account.sub)
-    }
-
     /// The seconds the cookie of `session` has left now.
     #[must_use]
     pub fn left(&self, session: &Session) -> Seconds {
@@ -168,17 +159,11 @@ impl SessionService {
 
     /// Drops held tokens for `revoked` sessions and notifies listeners.
     pub(crate) fn drop_and_notify(&self, revoked: &[Revoked]) {
-        self.evict(revoked);
+        let ids: Vec<SessionId> = revoked.iter().map(|r| r.id.clone()).collect();
+        self.drop_held(&ids);
         if !revoked.is_empty() {
             self.events.revoked(revoked);
         }
-    }
-
-    /// Lets the tokens held for the `revoked` sessions go: what another process ended, told by
-    /// the store's notice, is forgotten here too.
-    pub fn evict(&self, revoked: &[Revoked]) {
-        let ids: Vec<SessionId> = revoked.iter().map(|r| r.id.clone()).collect();
-        self.drop_held(&ids);
     }
 
     /// Lets the tokens held for `ids` go.

@@ -86,12 +86,13 @@ and its cookie cleared at once, so an answer is read once. The store not answeri
   needed.
 - A `code`: exchanged at the issuer's token endpoint as the client (`client_secret_basic`, the
   flow's verifier). The answer must hold an ID token that verifies: RS256 by a key of the issuer's
-  JWKS, `iss` the issuer, `aud` this client, `nonce` the flow's, `exp` not passed, a `sub`, a
-  `sid`. Then UserInfo is asked once with the access token, and its `sub` must be the ID token's.
-  Any of these failing, or an answer with no refresh token: `303` to the return path with
-  `?signin=failed`, nothing kept. All holding: a session is made (below), its cookie set, and the
-  answer is `303` to the return path. `?signin=` goes before a fragment and after a query the
-  return path already has (`&signin=`).
+  JWKS (read again once 10 minutes old, and when it lacks the token's `kid`; kept to an hour old
+  while the issuer does not answer), `iss` the issuer, `aud` this client, `nonce` the flow's,
+  `exp` not passed, a `sub`, a `sid`. Then UserInfo is asked once with the access token, and its
+  `sub` must be the ID token's. Any of these failing, or an answer with no refresh token: `303` to
+  the return path with `?signin=failed`, nothing kept. All holding: a session is made (below), its
+  cookie set, and the answer is `303` to the return path. `?signin=` goes before a fragment and
+  after a query the return path already has (`&signin=`).
 
 A browser that already holds a live session and signs in again gets a new session; the old one
 ends as by `signout`.
@@ -108,8 +109,8 @@ a refresh the issuer refuses as gone (`invalid_grant`); `idle` (30 days) without
 **The relay's token.** The page needs it only as its digest, and the service needs it to call
 the relay. It is asked by a refresh naming the relay as `resource`, when a request needs one and
 the one held (in memory, never stored) ends within 60 seconds: on use, never by a timer. One
-refresh runs at a time for a session, in this process and across processes: the store's row is
-locked for the exchange and the rotated refresh token is written before the lock goes, so a
+refresh runs at a time for a session, in this process and across processes: the store's row holds
+a lease for the exchange and the rotated refresh token is written before the lease goes, so a
 second request waits and takes the fresh token. A refresh that does not answer (the issuer out of
 reach, an answer that is not a token and not `invalid_grant`) leaves the session as it was and
 answers the request `503`; the client is confidential, so the issuer lets a spent refresh token

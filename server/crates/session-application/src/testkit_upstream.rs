@@ -111,7 +111,7 @@ impl Relay for Fake {
             .note(format!("computers {token} {}", wait.unwrap_or("-")));
         let body = (wait != Some("r1")).then(|| b"[]".to_vec());
         now_call(Relayed::Answer(Listed {
-            revision: Some(String::from("r1")),
+            revision: String::from("r1"),
             body,
         }))
     }

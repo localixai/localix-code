@@ -1,12 +1,12 @@
 //! What the relay keeps for pages (docs/RELAY.md, "Pages"): the origins it serves, each for one
 //! pages' client, and the
 //! tickets a page opens its sockets with, behind one lock, judged at the relay's own clock. A
-//! ticket is 32 fresh random bytes; the relay keeps only their SHA-256, with the bearer's account,
-//! digest and end, what it opens and the origin that asked.
+//! ticket is 32 fresh random bytes; the relay keeps only their SHA-256, with the bearer as it
+//! was admitted, what it opens and the origin that asked.
 
 use crate::gate::Admitted;
 use crate::ports::{Entropy, Ticks};
-use relay_domain::{Bearer, Crypto, Purpose, TicketRefusal, Tickets, ticket_life};
+use relay_domain::{Crypto, Purpose, TicketRefusal, Tickets, ticket_life};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Why no ticket is issued.
@@ -21,7 +21,7 @@ pub enum NoTicket {
 /// The pages' origins, by client, and tickets.
 pub struct Pages {
     origins: Vec<(String, String)>,
-    tickets: Mutex<Tickets>,
+    tickets: Mutex<Tickets<Admitted>>,
     ticks: Arc<dyn Ticks>,
     entropy: Arc<dyn Entropy>,
     crypto: Arc<dyn Crypto>,
@@ -72,14 +72,7 @@ impl Pages {
     ) -> Result<([u8; 32], u64), NoTicket> {
         let life = ticket_life(admitted.exp, unix_now).ok_or(NoTicket::Ended)?;
         let ticket = self.entropy.bytes();
-        let bearer = Bearer {
-            account: admitted.account.clone(),
-            token_digest: admitted.token_digest,
-            exp: admitted.exp,
-            grant: admitted.grant.clone(),
-            client: admitted.client.clone(),
-        };
-        let what = (bearer, purpose, origin.to_owned());
+        let what = (admitted.clone(), purpose, origin.to_owned());
         let digest = self.crypto.sha256(&ticket);
         let kept = self.lock().issue(digest, what, self.ticks.now(), life);
         if kept {
@@ -102,17 +95,10 @@ impl Pages {
     ) -> Result<Admitted, TicketRefusal> {
         let digest = self.crypto.sha256(ticket);
         let now = self.ticks.now();
-        let bearer = self.lock().redeem(&digest, purpose, origin, now)?;
-        Ok(Admitted {
-            account: bearer.account,
-            token_digest: bearer.token_digest,
-            exp: bearer.exp,
-            client: bearer.client,
-            grant: bearer.grant,
-        })
+        self.lock().redeem(&digest, purpose, origin, now)
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Tickets> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Tickets<Admitted>> {
         self.tickets.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

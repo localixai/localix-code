@@ -1,18 +1,15 @@
 //! Admission (docs/RELAY.md, "Admission"): the bearer token read against the issuer's keys kept
-//! in memory (fetched on first use, and again on a `kid` they lack, at most once per gap), its
-//! claims judged by the domain's policy, then the device's proof: a challenge of fresh random
-//! bytes and its answer checked over the exact message the device signed.
+//! in memory (`keys.rs`), its claims judged by the domain's policy, then the device's proof: a
+//! challenge of fresh random bytes and its answer checked over the exact message the device signed.
 
 use crate::Clock;
-use crate::ports::{Entropy, IssuerKey, IssuerKeys, Ticks, TokenRead, TokenReader};
-use core::future::Future;
-use core::pin::Pin;
-use core::task::{Context, Poll, Waker};
+use crate::keys::{HeldKeys, KEYS_KEPT};
+use crate::ports::{Entropy, IssuerKeys, Ticks, TokenRead, TokenReader};
 use relay_domain::Sub;
 use relay_domain::{
-    Challenge, Challenged, Close, Crypto, KeyRefresh, Policy, Proven, Refusal, Span, TokenClaims,
+    Challenge, Challenged, Close, Crypto, DeviceId, Policy, Proven, Refusal, Span, TokenClaims,
 };
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 /// The gate's settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,49 +36,8 @@ pub struct Admitted {
     pub client: String,
     /// Its `gid`: the grant (the sign-in) it was issued under, when the issuer names one.
     pub grant: Option<String>,
-}
-
-/// The issuer's keys as last fetched, when they may be fetched again, and waiters coalesced on an
-/// in-flight fetch.
-struct Keys {
-    known: Option<Arc<[IssuerKey]>>,
-    refresh: KeyRefresh,
-    fetching: bool,
-    waiters: Vec<Waker>,
-}
-
-/// Clears `fetching` and wakes coalesced waiters when a fetch finishes or is cancelled.
-struct FetchGuard<'a>(&'a Mutex<Keys>);
-
-impl Drop for FetchGuard<'_> {
-    fn drop(&mut self) {
-        let waiters = {
-            let mut keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-            keys.fetching = false;
-            std::mem::take(&mut keys.waiters)
-        };
-        for waker in waiters {
-            waker.wake();
-        }
-    }
-}
-
-/// Waits for an in-flight JWKS fetch to finish, returning the keys known afterward.
-struct WaitFetch<'a>(&'a Mutex<Keys>);
-
-impl Future for WaitFetch<'_> {
-    type Output = Option<Arc<[IssuerKey]>>;
-
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if !keys.fetching {
-            return Poll::Ready(keys.known.clone());
-        }
-        if !keys.waiters.iter().any(|w| w.will_wake(cx.waker())) {
-            keys.waiters.push(cx.waker().clone());
-        }
-        Poll::Pending
-    }
+    /// Whether it is an MCP resource's token, not one for the relay itself.
+    pub mcp: bool,
 }
 
 /// Admits connections.
@@ -92,8 +48,7 @@ pub struct Gate {
     entropy: Arc<dyn Entropy>,
     crypto: Arc<dyn Crypto>,
     reader: Arc<dyn TokenReader>,
-    issuer: Arc<dyn IssuerKeys>,
-    keys: Mutex<Keys>,
+    keys: HeldKeys,
 }
 
 /// The gate's ports.
@@ -122,7 +77,7 @@ impl Gate {
     /// A gate with `config` over `ports`; no key is fetched yet.
     #[must_use]
     pub fn new(config: GateConfig, ports: GatePorts) -> Self {
-        let refresh = KeyRefresh::new(config.keys_refetch);
+        let keys = HeldKeys::new(ports.issuer, Arc::clone(&ports.ticks), config.keys_refetch);
         Self {
             config,
             clock: ports.clock,
@@ -130,19 +85,13 @@ impl Gate {
             entropy: ports.entropy,
             crypto: ports.crypto,
             reader: ports.reader,
-            issuer: ports.issuer,
-            keys: Mutex::new(Keys {
-                known: None,
-                refresh,
-                fetching: false,
-                waiters: Vec::new(),
-            }),
+            keys,
         }
     }
 
     /// Fetches the issuer's keys when they may be fetched now; whether keys are known after.
     pub async fn warm(&self) -> bool {
-        self.refetch().await.is_some()
+        self.keys.refetch().await.is_some()
     }
 
     /// The account `token` speaks for.
@@ -187,14 +136,15 @@ impl Gate {
     pub async fn admit_client(&self, token: &str) -> Result<Admitted, Refusal> {
         let claims = self.claims(token).await?;
         let now = self.clock.now();
-        let account = match self.config.policy.admit(&claims, now) {
-            Ok(account) => account,
+        let (account, mcp) = match self.config.policy.admit(&claims, now) {
+            Ok(account) => (account, false),
             Err(Refusal::OtherAudience | Refusal::OtherClient) => {
-                self.config.policy.admit_mcp(&claims, now)?
+                (self.config.policy.admit_mcp(&claims, now)?, true)
             }
             Err(refusal) => return Err(refusal),
         };
-        Ok(self.admitted(token, account, claims))
+        let admitted = self.admitted(token, account, claims);
+        Ok(Admitted { mcp, ..admitted })
     }
 
     /// The account a device's, page's (`true`), or MCP resource's `token` speaks for (used on
@@ -205,17 +155,19 @@ impl Gate {
     pub async fn admit_list(&self, token: &str) -> Result<(Admitted, bool), Refusal> {
         let claims = self.claims(token).await?;
         let now = self.clock.now();
-        let (account, page) = match self.config.policy.admit(&claims, now) {
-            Ok(account) => (account, false),
+        let mcp = |claims| self.config.policy.admit_mcp(claims, now);
+        let (account, page, mcp) = match self.config.policy.admit(&claims, now) {
+            Ok(account) => (account, false, false),
             Err(Refusal::OtherClient) => match self.config.policy.admit_page(&claims, now) {
-                Ok(account) => (account, true),
-                Err(Refusal::OtherClient) => (self.config.policy.admit_mcp(&claims, now)?, false),
+                Ok(account) => (account, true, false),
+                Err(Refusal::OtherClient) => (mcp(&claims)?, false, true),
                 Err(refusal) => return Err(refusal),
             },
-            Err(Refusal::OtherAudience) => (self.config.policy.admit_mcp(&claims, now)?, false),
+            Err(Refusal::OtherAudience) => (mcp(&claims)?, false, true),
             Err(refusal) => return Err(refusal),
         };
-        Ok((self.admitted(token, account, claims), page))
+        let admitted = self.admitted(token, account, claims);
+        Ok((Admitted { mcp, ..admitted }, page))
     }
 
     fn admitted(&self, token: &str, account: Sub, claims: TokenClaims) -> Admitted {
@@ -226,7 +178,15 @@ impl Gate {
             exp: claims.exp,
             client: claims.client_id,
             grant: claims.gid,
+            mcp: false,
         }
+    }
+
+    /// Whether `device`, proven, may open a stream with the token admitted as `admitted`: any may
+    /// with a token for the relay; with an MCP resource's, the configured servers alone.
+    #[must_use]
+    pub fn opens_streams(&self, admitted: &Admitted, device: &DeviceId) -> bool {
+        !admitted.mcp || self.config.policy.is_mcp_server(device)
     }
 
     /// SHA-256 of `bytes`, through the relay's crypto port.
@@ -269,13 +229,9 @@ impl Gate {
 
     /// The claims of `token`, signed by a key of the issuer.
     async fn claims(&self, token: &str) -> Result<TokenClaims, Refusal> {
-        let known = self.known();
-        let keys = match known {
-            Some(keys) => keys,
-            None => self.refetch().await.ok_or(Refusal::KeysUnavailable)?,
-        };
+        let keys = self.keys.current().await.ok_or(Refusal::KeysUnavailable)?;
         let read = match self.reader.read(token, &keys) {
-            TokenRead::UnknownKey => match self.refetch().await {
+            TokenRead::UnknownKey => match self.keys.refetch().await {
                 Some(fresh) => self.reader.read(token, &fresh),
                 None => TokenRead::UnknownKey,
             },
@@ -293,7 +249,7 @@ impl Gate {
     /// key, so a token cannot make the relay ask the issuer for the sake of a log line.
     #[must_use]
     pub fn signed_claims(&self, token: &str) -> Option<TokenClaims> {
-        let keys = self.known()?;
+        let keys = self.keys.held(KEYS_KEPT)?;
         match self.reader.read(token, &keys) {
             TokenRead::Claims(claims) => Some(claims),
             TokenRead::UnknownKey | TokenRead::Bad => None,
@@ -328,44 +284,6 @@ impl Gate {
         let signed = self.crypto.verify(key, &message, signature);
         let key_digest = self.crypto.sha256(key);
         challenged.answered((key, &key_digest), signed, self.ticks.now())
-    }
-
-    /// The keys known now.
-    fn known(&self) -> Option<Arc<[IssuerKey]>> {
-        self.keys
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .known
-            .clone()
-    }
-
-    /// Fetches the keys if the gap allows, coalescing concurrent callers onto an in-flight fetch.
-    async fn refetch(&self) -> Option<Arc<[IssuerKey]>> {
-        let should_fetch = {
-            let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
-            if keys.fetching {
-                None
-            } else if keys.refresh.claim(self.ticks.now()) {
-                keys.fetching = true;
-                Some(true)
-            } else {
-                Some(false)
-            }
-        };
-        match should_fetch {
-            None => WaitFetch(&self.keys).await,
-            Some(false) => None,
-            Some(true) => {
-                let guard = FetchGuard(&self.keys);
-                let fetched = self.issuer.fetch().await.map(Arc::<[IssuerKey]>::from);
-                if fetched.is_some() {
-                    let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
-                    keys.known.clone_from(&fetched);
-                }
-                drop(guard);
-                fetched
-            }
-        }
     }
 }
 

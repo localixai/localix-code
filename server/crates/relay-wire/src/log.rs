@@ -5,28 +5,15 @@
 //! `{"authOk":{"exp"}}`. Entries travel as base64url without padding, the log's id and head as
 //! lowercase hexadecimal.
 
+use crate::bytes::fixed;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use relay_domain::{LogState, Rid};
+use relay_domain::{LogState, Rid, hex};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 /// The largest body `POST /v1/log` reads: an entry of 1 KiB in base64url, with room.
 pub const LOG_BODY_MOST: usize = 4 * 1024;
-
-/// Lowercase hexadecimal of `bytes`.
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        for nibble in [b >> 4, b & 0xf] {
-            out.push(char::from(
-                DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
-            ));
-        }
-    }
-    out
-}
 
 /// The page of `state`'s log holding `entries`, with `more` when entries follow it.
 #[must_use]
@@ -88,7 +75,7 @@ pub fn read_entry_body(body: &[u8]) -> Option<(Vec<u8>, Option<Rid>)> {
     }
     let body: EntryBody = serde_json::from_slice(body).ok()?;
     let rid = match body.rid {
-        Some(rid) => Some(URL_SAFE_NO_PAD.decode(rid).ok()?.try_into().ok()?),
+        Some(rid) => Some(fixed(&rid)?),
         None => None,
     };
     Some((URL_SAFE_NO_PAD.decode(body.entry).ok()?, rid))

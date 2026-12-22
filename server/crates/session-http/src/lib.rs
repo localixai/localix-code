@@ -38,19 +38,6 @@ impl App {
         })
     }
 
-    /// Drops held tokens for `revoked` sessions ended by another process.
-    pub fn evict(&self, revoked: &[session_application::Revoked]) {
-        self.service.evict(revoked);
-    }
-
-    /// The account of the session the request's cookie names, read alone (no mark, no end):
-    /// where the request belongs in a server of several processes.
-    pub async fn account_of(&self, headers: &axum::http::HeaderMap) -> Option<String> {
-        let secret = cookies::read(headers, cookies::SESSION);
-        let sub = self.service.account_of(secret.as_deref()).await?;
-        Some(sub.as_str().to_owned())
-    }
-
     /// Whether the session store answers.
     pub async fn ready(&self) -> bool {
         self.service.ready().await

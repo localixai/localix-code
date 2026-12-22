@@ -11,5 +11,5 @@ mod schema;
 
 pub use error::{ConnectError, MigrationError, SchemaError};
 pub use migrate::migrate;
-pub use pool::connect;
+pub use pool::{STATEMENT_TIMEOUT, connect};
 pub use schema::{Migrations, check_schema};

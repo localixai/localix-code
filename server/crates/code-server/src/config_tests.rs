@@ -11,6 +11,7 @@ metrics_bind = "127.0.0.1:9464"
 [relay]
 url = "https://code.localix.ai/relay"
 clients = ["localixd"]
+trusted_proxies = ["10.0.0.1"]
 
 [session]
 client = "code-web"
@@ -211,19 +212,50 @@ fn pages_name_their_own_client_and_the_origins_served() {
 }
 
 #[test]
-fn trusted_proxies_and_mcp_resources_are_validated_strictly() {
-    let relay = |extra: &str| {
-        with(
-            "clients = [\"localixd\"]",
-            &format!("clients = [\"localixd\"]\n{extra}"),
-        )
-    };
+fn the_proxies_in_front_are_named_and_read_strictly() {
+    let relay = |extra: &str| with("trusted_proxies = [\"10.0.0.1\"]", extra);
     let proxies = relay("trusted_proxies = [\"127.0.0.1\", \"10.0.0.0/8\"]").unwrap();
     assert_eq!(proxies.relay.trusted_proxies.len(), 2);
     let bad = relay("trusted_proxies = [\"not-a-cidr\"]");
     assert!(bad.unwrap_err().starts_with("relay.trusted_proxies"));
-    let mcp = |list: &str| plus(&format!("[relay.mcp]\nresources = [{list}]"));
-    let ok = mcp("\"https://mcp.localix.ai/computer\"").unwrap();
+    // An https relay is behind a proxy, whose address would stand for every guest's.
+    for unnamed in ["", "trusted_proxies = []"] {
+        let why = relay(unnamed).unwrap_err();
+        assert!(why.starts_with("relay.trusted_proxies: required"), "{why}");
+    }
+    let named = |header: &str| {
+        relay(&format!(
+            "trusted_proxies = [\"10.0.0.1\"]\nclient_ip_header = \"{header}\""
+        ))
+    };
+    assert!(named("CF-Connecting-IP").is_ok());
+    let why = named("not a header").unwrap_err();
+    assert!(why.starts_with("relay.client_ip_header"), "{why}");
+}
+
+#[test]
+fn mcp_resources_are_validated_strictly() {
+    let device = "34750f98bd59fcfc946da45aaabe933b";
+    let table = |list: &str, devices: &str| {
+        plus(&format!(
+            "[relay.mcp]\nresources = [{list}]\ndevices = [{devices}]"
+        ))
+    };
+    let one = "\"https://mcp.localix.ai/computer\"";
+    // Without its servers' devices named, any key would open a stream with a resource's token.
+    let short = "\"34750f98\"";
+    let twice = format!("\"{device}\", \"{device}\"");
+    for bad in ["", short, twice.as_str()] {
+        let why = table(one, bad).unwrap_err();
+        assert!(why.starts_with("relay.mcp.devices"), "{bad}: {why}");
+    }
+    assert!(
+        plus("[relay.mcp]").is_ok(),
+        "no resource, no server to name"
+    );
+    let mcp = |list: &str| table(list, &format!("\"{device}\""));
+    let ok = mcp(one).unwrap();
+    assert_eq!(ok.relay.mcp.devices, [device]);
     assert_eq!(
         ok.relay.mcp.resources,
         vec!["https://mcp.localix.ai/computer"]

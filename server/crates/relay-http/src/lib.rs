@@ -25,6 +25,7 @@ mod metrics;
 mod ops;
 mod origin;
 mod page_enroll;
+mod page_sockets;
 mod proxy;
 mod pump;
 mod pump_flow;

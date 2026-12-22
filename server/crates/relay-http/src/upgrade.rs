@@ -8,7 +8,8 @@
 //! the endpoint's task, which starts with the proof (a guest's with its route).
 
 use crate::held::HeldWs;
-use crate::relay::{Phase, Relay};
+use crate::metrics::Endpoint;
+use crate::relay::Relay;
 use crate::trail;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Request, Response, StatusCode, header};
@@ -77,14 +78,7 @@ pub(crate) async fn accept(
     req: &mut Request<Body>,
     (endpoint, how): (&'static str, Admission),
 ) -> Result<Accepted, Turned> {
-    let Some(key) = websocket_key(req.headers()).map(String::from) else {
-        relay.metrics.refused("subprotocol");
-        return Err(Turned::Upgrade);
-    };
-    if *relay.phase.borrow() != Phase::Serving {
-        relay.metrics.refused("unavailable");
-        return Err(Turned::Unavailable);
-    }
+    let key = upgradable(relay, req.headers())?;
     let admitted = match how {
         Admission::Bearer => crate::bearer::admit(relay, endpoint, req.headers()).await?,
         Admission::Client => crate::bearer::admit_client(relay, endpoint, req.headers()).await?,
@@ -96,15 +90,21 @@ pub(crate) async fn accept(
 /// Checks a guest's `req` (docs/RELAY.md, "Guests"): a WebSocket offering the subprotocol, while
 /// the relay serves and has a place; no token, ticket or proof.
 pub(crate) fn accept_guest(relay: &Relay, req: &mut Request<Body>) -> Result<Accepted<()>, Turned> {
-    let Some(key) = websocket_key(req.headers()).map(String::from) else {
+    let key = upgradable(relay, req.headers())?;
+    take(relay, req, &key, ())
+}
+
+/// The key of a WebSocket request offering the subprotocol, while the relay serves.
+fn upgradable(relay: &Relay, headers: &HeaderMap) -> Result<String, Turned> {
+    let Some(key) = websocket_key(headers) else {
         relay.metrics.refused("subprotocol");
         return Err(Turned::Upgrade);
     };
-    if *relay.phase.borrow() != Phase::Serving {
+    if !relay.serving() {
         relay.metrics.refused("unavailable");
         return Err(Turned::Unavailable);
     }
-    take(relay, req, &key, ())
+    Ok(key.into())
 }
 
 /// A place among the open sockets and the request's upgrade, for a request `admitted`.
@@ -138,9 +138,10 @@ fn redeem(relay: &Relay, req: &Request<Body>, purpose: &Purpose) -> Result<Admit
         .and_then(|v| v.to_str().ok());
     let redeemed = ticket.map(|t| relay.pages.redeem(&t, purpose, origin));
     let endpoint = match purpose {
-        Purpose::Connect(_) => "connect",
-        Purpose::Enroll => "enroll",
-    };
+        Purpose::Connect(_) => Endpoint::Connect,
+        Purpose::Enroll => Endpoint::Enroll,
+    }
+    .label();
     match redeemed {
         Some(Ok(admitted)) => Ok(admitted),
         Some(Err(TicketRefusal::Mismatch)) => {

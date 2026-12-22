@@ -4,7 +4,8 @@
 //! `cancel`, passed as a new machine's are (`enroll.rs`). A step that is not the page's, not for
 //! its own request, or out of turn, a second request, a binary frame or any other frame closes
 //! it `4400 enroll`; a frame past `max_frame` closes `1008`; silence ends it `1001`; drain ends
-//! it `1012`; a store outage closes `1013`.
+//! it `1012`; a store outage closes `1013`. A newer enrolment socket of the page takes its place and
+//! closes it `4409`; one past the account's bound is closed `4429` (`page_sockets.rs`).
 
 use crate::enroll::pass;
 use crate::fate::Watch;
@@ -15,10 +16,9 @@ use crate::socket::{Step as Act, Ws, act, until};
 use crate::trail;
 use futures_util::StreamExt as _;
 use relay_application::Changed;
-use relay_domain::{Close, ConnId, DeviceId, Liveness, Moment, Rid, Span};
+use relay_domain::{Close, Liveness, Moment, Rid, Span, Stage};
 use relay_wire::{LinkFrame, Step, read_held, read_link_frame};
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::error::CapacityError;
@@ -26,35 +26,6 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 /// How many frames may wait for one page.
 const QUEUE: usize = 16;
-
-/// The pages' enrolment sockets, by device.
-#[derive(Default)]
-pub(crate) struct PageSockets(Mutex<BTreeMap<DeviceId, (ConnId, mpsc::Sender<LinkCmd>)>>);
-
-impl PageSockets {
-    /// Where the steps for `device`'s page go, while its socket is open.
-    pub(crate) fn of(&self, device: &DeviceId) -> Option<mpsc::Sender<LinkCmd>> {
-        self.lock().get(device).map(|(_, tx)| tx.clone())
-    }
-
-    fn hold(&self, device: &DeviceId, conn: ConnId, tx: mpsc::Sender<LinkCmd>) {
-        self.lock().insert(device.clone(), (conn, tx));
-    }
-
-    /// The socket `conn` of `device` ended; a newer one keeps its place.
-    fn leave(&self, device: &DeviceId, conn: ConnId) {
-        let mut all = self.lock();
-        if all.get(device).is_some_and(|(held, _)| *held == conn) {
-            all.remove(device);
-        }
-    }
-
-    fn lock(
-        &self,
-    ) -> std::sync::MutexGuard<'_, BTreeMap<DeviceId, (ConnId, mpsc::Sender<LinkCmd>)>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
 
 /// Where the page's enrolment stands.
 #[derive(Default)]
@@ -86,7 +57,12 @@ pub(crate) async fn serve(relay: Arc<Relay>, mut ws: HeldWs, who: Who) {
     let (tx, mut rx) = mpsc::channel(QUEUE);
     let conn = relay.presence.conn();
     let device = &who.proven.device;
-    relay.page_sockets.hold(device, conn, tx);
+    let place = (&who.proven.account, device);
+    if let Err(why) = relay.page_sockets.hold(place, conn, tx) {
+        relay.metrics.refused("limited");
+        trail::page_enrol_ended(device, why);
+        return ws.close(why).await;
+    }
     let mut turn = Turn::default();
     let fate = ws.take_grant();
     let why = run(&relay, &mut ws.ws, &who, fate, (&mut rx, &mut turn)).await;
@@ -156,7 +132,9 @@ async fn handle_event(
                 .or_else(|| turn.ended.then_some(Close::Normal))
         }
         Event::Told(Some(LinkCmd::Text(frame))) => relay_said(relay, ws, turn, frame, within).await,
-        Event::Phase | Event::Told(_) => None,
+        // A newer socket of the page holds its place: nothing comes here any more.
+        Event::Told(Some(LinkCmd::Replaced) | None) => Some(Close::Replaced),
+        Event::Phase | Event::Told(Some(LinkCmd::Open(_) | LinkCmd::Throttled(_))) => None,
         Event::Due => on_due(relay, ws, who, turn, live, within).await,
         Event::Fate(why) => Some(why),
     }
@@ -278,13 +256,12 @@ async fn relay_said(
     frame: String,
     within: Duration,
 ) -> Option<Close> {
-    let step = read_link_frame(&frame);
-    let frame_copy = frame.clone();
+    let (held, step) = (read_held(&frame), read_link_frame(&frame));
     if let Some(why) = act(ws, Act::Send(Message::text(frame)), within).await {
         return Some(why);
     }
-    if let Some((stage, left)) = read_held(&frame_copy) {
-        turn.accepted = stage != "waiting";
+    if let Some((stage, left)) = held {
+        turn.accepted = stage != Stage::Waiting;
         turn.due = Some(relay.ticks.now().after(Span::from_millis(left.max(1000))));
         return None;
     }

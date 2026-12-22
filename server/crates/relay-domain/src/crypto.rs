@@ -1,6 +1,6 @@
 //! The cryptography the relay's rules take from outside (LS-CORE-3): SHA-256, and Ed25519 checked
 //! by the strict rules. The proof of a device's key and every entry of an account's trust log are
-//! checked through it; the adapter is `infra-crypto`'s, and a test may bring its own.
+//! checked through it; the adapter is `relay-crypto`'s, and a test may bring its own.
 
 /// SHA-256 and strict Ed25519.
 pub trait Crypto: Send + Sync {

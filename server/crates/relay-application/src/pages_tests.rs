@@ -52,6 +52,7 @@ fn page(exp: u64) -> Admitted {
         exp,
         client: "code-web".into(),
         grant: Some("g1".into()),
+        mcp: false,
     }
 }
 

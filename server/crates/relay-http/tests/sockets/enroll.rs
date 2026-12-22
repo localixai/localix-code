@@ -1,13 +1,14 @@
 //! Enrollment over real sockets: a pending device's `req` passed to every trusted link with its
 //! `from`, the first `acc` passed back and the others told `cancel accepted`, `rev` and `done`
 //! between the two; a `req` naming another key dropped; an account's fourth request in the
-//! window, and any after three refusals, answered `cancel limited` with when to ask again; an
+//! window, and any after three refusals by a trusted device, answered `cancel limited` with when
+//! to ask again; a new device's own cancels, whatever their reason, blocking nothing; an
 //! `acc` for a request past its time answered `cancel timeout`, and an add posted for one past
 //! its time refused with the new device told `cancel timeout`. Every kept request is answered
 //! `held` first.
 
 use super::book::{device_entry, refusal};
-use super::harness::{Client, Device, Lab, next_frame, next_text, settings};
+use super::harness::{Client, Device, Lab, next_frame, next_text, settings, settled};
 use super::trust::{idle, pending_link, tip};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -129,6 +130,43 @@ async fn three_refusals_block_the_account_s_requests() {
     }
     say(&mut new_link, req(4, &new)).await;
     assert_eq!(step(&mut new_link, "cancel").await["reason"], "limited");
+}
+
+#[tokio::test]
+async fn a_new_device_s_own_cancels_block_nothing() {
+    let mut rules = settings();
+    rules.enroll.requests_most = 10;
+    rules.enroll.requests_per_device_most = 10;
+    let lab = Lab::with(rules, Span::from_secs(1)).await;
+    let (mut one, _two, mut new_link, new) = three(&lab).await;
+    for (rid, reason) in [(1, "mismatch"), (2, "denied"), (3, "commitment")] {
+        say(&mut new_link, req(rid, &new)).await;
+        assert_eq!(step(&mut new_link, "held").await["stage"], "waiting");
+        assert_eq!(step(&mut one, "req").await["rid"], b64(&[rid; 16]));
+        say(&mut new_link, cancel(rid, reason)).await;
+        // The trusted side is shown the reason as it was sent.
+        assert_eq!(step(&mut one, "cancel").await["reason"], reason);
+    }
+    say(&mut new_link, req(4, &new)).await;
+    assert_eq!(step(&mut new_link, "held").await["stage"], "waiting");
+}
+
+#[tokio::test]
+async fn a_cancel_from_a_pending_device_with_no_part_in_the_request_is_dropped() {
+    let lab = Lab::start().await;
+    let (mut one, _two, mut new_link, new) = three(&lab).await;
+    let mut stranger = pending_link(&lab, "a", &Device::new(4)).await;
+    assert_eq!(tip(&next_frame(&mut stranger).await), 2);
+    say(&mut new_link, req(1, &new)).await;
+    assert_eq!(step(&mut new_link, "held").await["stage"], "waiting");
+    step(&mut one, "req").await;
+    say(&mut stranger, cancel(1, "user")).await;
+    settled(&mut stranger).await;
+    say(&mut one, acc(1, &Device::new(1))).await;
+    assert_eq!(
+        step(&mut new_link, "acc").await["signer"],
+        Device::new(1).id()
+    );
 }
 
 #[tokio::test]

@@ -2,7 +2,8 @@
 // test issuer's key and JWKS (lib/issuer.mjs) with the endpoints of a whole provider added, each
 // held to what the contract asks of the service: the authorization endpoint (who is signed in
 // there is the case's to set), the token endpoint (client_secret_basic, PKCE S256, the exact
-// redirect URI, refresh tokens rotated, `resource` for the relay's token), UserInfo, RFC 7009
+// redirect URI, refresh tokens rotated, `resource` for the relay's token; each sign-in a grant of
+// its own, its `gid` kept across its refreshes), UserInfo, RFC 7009
 // revocation, and back-channel logout tokens. Every call to the token and revocation endpoints is
 // recorded, and a case can script the next refreshes: refused as gone, failing, or slow.
 import { createHash, randomBytes } from 'node:crypto'
@@ -61,7 +62,7 @@ export async function startOidc({ client, secret }) {
     return { status: 303, headers: { location: back.toString() } }
   }
 
-  const tokens = (mint, who, resource, refresh, gid = who.gid ?? `grant-${who.sid}`) => {
+  const tokens = (mint, { who, gid }, resource, refresh) => {
     const at = mint({ sub: who.sub, aud: resource ?? op.issuer, client_id: client, gid, exp: now() + op.life, iat: now(), jti: token() })
     access.set(at, who)
     return { access_token: at, token_type: 'Bearer', expires_in: op.life, refresh_token: refresh }
@@ -74,8 +75,9 @@ export async function startOidc({ client, secret }) {
       return json(400, { error: 'invalid_grant' })
     }
     const refresh = token()
-    families.set(refresh, { who: grant.who, current: true })
-    const answer = tokens(mint, grant.who, null, refresh)
+    const family = { who: grant.who, gid: grant.who.gid ?? `grant-${token()}`, current: true }
+    families.set(refresh, family)
+    const answer = tokens(mint, family, null, refresh)
     const nonce = op.nonce ?? grant.q.nonce
     op.nonce = null
     answer.id_token = mint({ sub: grant.who.sub, sid: grant.who.sid, aud: client, nonce, iat: now(), exp: now() + 300 }, { typ: 'JWT' })
@@ -91,7 +93,7 @@ export async function startOidc({ client, secret }) {
     held.current = false
     const next = token()
     families.set(next, { ...held, current: true })
-    return json(200, tokens(mint, held.who, op.audience ?? form.get('resource'), next))
+    return json(200, tokens(mint, held, op.audience ?? form.get('resource'), next))
   }
 
   const tokenEndpoint = async (req, body, mint) => {

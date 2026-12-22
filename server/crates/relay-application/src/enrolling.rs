@@ -2,7 +2,7 @@
 //! read, changed by the domain's rules at the wall clock's now, and written back only when the
 //! store still holds the revision it was read at; a writer that lost the race reads again. A new
 //! request and its count toward the bounds are one write, as a refusal and the request it ends
-//! are. Nothing here holds a request in memory, so a restart, or a second relay, loses nothing.
+//! are. Nothing here holds a request in memory, so a restart loses nothing.
 
 use crate::ports::{Appended, Clock, StoreDown, TrustStore};
 use relay_domain::{
@@ -38,6 +38,17 @@ pub enum Changed {
     Refused(StepRefused, Enrollment),
     /// The step was taken; the request after it.
     Taken(Enrollment),
+}
+
+/// A `cancel`: who sent it, whether the log trusts it, and what it says.
+#[derive(Clone, Copy, Debug)]
+pub struct Cancelling<'a> {
+    /// The device that sent it.
+    pub by: &'a DeviceId,
+    /// Whether the account's log holds that device.
+    pub trusted: bool,
+    /// Why.
+    pub reason: CancelReason,
 }
 
 /// The relay's enrollments.
@@ -119,6 +130,46 @@ impl Enrolling {
         rid: &Rid,
         step: impl Fn(&mut Enrollment, &EnrollRules, Timestamp) -> Result<(), StepRefused>,
     ) -> Result<Changed, StoreDown> {
+        self.changed(account, rid, step, |_| false).await
+    }
+
+    /// Cancels the request `rid` of `account`, with `online` the trusted devices holding a link
+    /// now. Only the request's own device or a trusted one may. The reason is kept as it was sent,
+    /// and a refusal counts toward the account's block when a trusted device said it: a new device
+    /// that ends its own request refused nobody.
+    ///
+    /// # Errors
+    /// `StoreDown` when the store cannot answer, or keeps losing the race.
+    pub async fn cancel(
+        &self,
+        account: &Sub,
+        rid: &Rid,
+        cancelling: Cancelling<'_>,
+        online: &[DeviceId],
+    ) -> Result<Changed, StoreDown> {
+        let Cancelling {
+            by,
+            trusted,
+            reason,
+        } = cancelling;
+        let step = |e: &mut Enrollment, rules: &EnrollRules, now| {
+            if !trusted && e.from != *by {
+                return Err(StepRefused::Dropped);
+            }
+            e.cancel(rules, (by, reason), online, now)
+        };
+        let refusal = |e: &Enrollment| e.from != *by && e.ending.is_some() && reason.is_refusal();
+        self.changed(account, rid, step, refusal).await
+    }
+
+    /// `change`, a step that `refusal` finds to be one counted toward the account's block.
+    async fn changed(
+        &self,
+        account: &Sub,
+        rid: &Rid,
+        step: impl Fn(&mut Enrollment, &EnrollRules, Timestamp) -> Result<(), StepRefused>,
+        refusal: impl Fn(&Enrollment) -> bool,
+    ) -> Result<Changed, StoreDown> {
         for _ in 0..TRIES {
             let now = self.now();
             let Some((owner, mut kept)) = self.store.enrollment(rid).await? else {
@@ -140,13 +191,12 @@ impl Enrolling {
             if kept == before {
                 return Ok(Changed::Taken(kept));
             }
-            let bounds = match kept.ending {
-                Some(Ending::Cancelled(reason)) if reason.is_refusal() => {
-                    let mut bounds = self.store.bounds(account).await?;
-                    bounds.refusal(&self.rules, now);
-                    Some(bounds)
-                }
-                Some(Ending::Cancelled(_) | Ending::Done(_)) | None => None,
+            let bounds = if refusal(&kept) {
+                let mut bounds = self.store.bounds(account).await?;
+                bounds.refusal(&self.rules, now);
+                Some(bounds)
+            } else {
+                None
             };
             if self.write(account, &mut kept, bounds).await? {
                 return Ok(Changed::Taken(kept));

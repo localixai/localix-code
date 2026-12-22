@@ -10,6 +10,11 @@ use std::time::Duration;
 /// What a call may take beyond waiting for a connection, before the store counts as down.
 const CALL_BUDGET: Duration = Duration::from_secs(5);
 
+// On a live connection the database ends a statement before its call is given up, so a slow write is
+// rarely made after the log was read back for it. A connection lost or a commit held up is not
+// bounded by it: `relay_application` (`trust/settle.rs`) follows a write that comes later still.
+const _: () = assert!(shared_postgres::STATEMENT_TIMEOUT.as_millis() < CALL_BUDGET.as_millis());
+
 /// `call` as a store answer that gives `StoreDown` once it has taken longer than the pool's
 /// connection wait plus `CALL_BUDGET`.
 pub(crate) fn bounded<'a, T: Send + 'a>(

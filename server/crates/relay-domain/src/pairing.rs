@@ -3,10 +3,11 @@
 //! invite's nameplate, until a moment; a guest's socket on that nameplate takes it (a code pairs
 //! once) and is routed to that machine. A guest that paired before reaches the machine by its
 //! device id. Either way the machine's handshake is the guest's whole admission: the relay never
-//! learns more than the nameplate. A guest's streams count under the key of its address, as a
-//! device's count under its own, so the limits hold for guests too.
+//! learns more than the nameplate. A guest's streams count under a key of its address on that
+//! machine, as a device's count under its own, so the limits hold for guests too; and since anyone may dial as a
+//! guest, a machine's last places are kept for the devices of its account.
 
-use crate::{DeviceId, Handles, Moment, Refused, Registry, Route, StreamId};
+use crate::{DeviceId, Handles, Moment, Party, Refused, Registry, Route, StreamId};
 use alloc::string::String;
 
 /// The most nameplates one machine's link holds at once; one more is not held.
@@ -31,13 +32,6 @@ impl Nameplate {
     }
 }
 
-/// The key a guest's streams and bytes count under: its address, as sixteen bytes (an IPv4
-/// address mapped into IPv6), in a device id's form. A guest holds no key of its own.
-#[must_use]
-pub fn guest_key(address: [u8; 16]) -> DeviceId {
-    DeviceId::of_id(&address)
-}
-
 /// An invite a machine's link holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Held {
@@ -56,25 +50,24 @@ impl<H: Handles> Registry<H> {
         nameplate: Nameplate,
         (until, now): (Moment, Moment),
     ) -> bool {
-        if !self.machines.contains_key(device) {
-            return false;
-        }
-        self.prune_machine_nameplates(device, now);
-        if let Some(existing) = self.nameplates.get(&nameplate)
-            && existing.device != *device
+        if let Some(held) = self.nameplates.get(&nameplate)
+            && held.device != *device
         {
-            if !existing.until.has_passed(now) {
+            if !held.until.has_passed(now) {
                 return false;
             }
-            let prev = existing.device.clone();
-            if let Some(other) = self.machines.get_mut(&prev) {
-                other.nameplates.remove(&nameplate);
-            }
-            self.nameplates.remove(&nameplate);
+            self.take_nameplate(&nameplate, now);
         }
         let Some(machine) = self.machines.get_mut(device) else {
             return false;
         };
+        machine.nameplates.retain(|passed, until| {
+            let live = !until.has_passed(now);
+            if !live {
+                self.nameplates.remove(passed);
+            }
+            live
+        });
         let again = machine.nameplates.contains_key(&nameplate);
         if !again && machine.nameplates.len() >= NAMEPLATES_MOST {
             return false;
@@ -88,28 +81,6 @@ impl<H: Handles> Registry<H> {
             },
         );
         true
-    }
-
-    /// Removes expired nameplates owned by `device` in O(`NAMEPLATES_MOST`).
-    fn prune_machine_nameplates(&mut self, device: &DeviceId, now: Moment) {
-        let expired: alloc::vec::Vec<Nameplate> = self
-            .machines
-            .get(device)
-            .into_iter()
-            .flat_map(|m| m.nameplates.iter())
-            .filter(|(_, until)| until.has_passed(now))
-            .map(|(n, _)| n.clone())
-            .collect();
-        if let Some(machine) = self.machines.get_mut(device) {
-            for n in &expired {
-                machine.nameplates.remove(n);
-            }
-        }
-        for n in &expired {
-            if self.nameplates.get(n).is_some_and(|h| h.device == *device) {
-                self.nameplates.remove(n);
-            }
-        }
     }
 
     /// `device` withdrew the invite under `nameplate`.
@@ -137,10 +108,13 @@ impl<H: Handles> Registry<H> {
         live.then_some(held.device)
     }
 
-    /// A guest's stream `id` to `machine`, counted under `guest` until `release`.
+    /// A guest's stream `id` to `machine`, counted under `guest` until `release`. A guest is taken
+    /// only while the machine holds fewer streams than its most less a quarter, so that quarter
+    /// always waits for its account.
     ///
     /// # Errors
-    /// `Offline` for a machine not on its link; `Limited` for either at its most streams.
+    /// `Offline` for a machine not on its link; `Limited` for a guest at its most streams, or a
+    /// machine that has only its account's places left.
     pub fn connect_guest(
         &mut self,
         machine: &DeviceId,
@@ -154,7 +128,14 @@ impl<H: Handles> Registry<H> {
             .ok_or(Refused::Offline)?
             .account
             .clone();
-        self.connect(&account, (machine, guest), id, deliver)
+        let most = self.limits.streams_per_device;
+        let open_to_guests = most.saturating_sub((most / 4).max(1)).max(1);
+        let served = Party::Member(account.clone(), machine.clone());
+        if self.streams_of(&served) >= open_to_guests {
+            return Err(Refused::Limited);
+        }
+        let guest = Party::Guest(guest.clone());
+        self.pair(&account, (machine, &guest), id, deliver)
     }
 
     /// The account of `machine`, while it holds a link.

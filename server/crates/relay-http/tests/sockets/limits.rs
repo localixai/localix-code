@@ -1,7 +1,11 @@
 //! Limits over real sockets: machines per account and streams per device (`4429 limited`), the
-//! byte budget's one `throttled` notice, and the silence that ends a socket (`1001`).
+//! byte budget's one `throttled` notice, one device's streams and bytes counted in each account
+//! apart, the pages an account enrolls at once, and the silence that ends a socket (`1001`).
 
-use super::harness::{Device, Lab, closed, next_binary, next_text, settings};
+use super::harness::{
+    Client, Device, Lab, PAGE, closed, next_binary, next_text, settings, settled,
+};
+use super::page::ENROLL;
 use futures_util::SinkExt as _;
 use relay_domain::{Limits, Rate, Span};
 use std::time::Duration;
@@ -70,6 +74,81 @@ async fn a_device_over_its_budget_is_told_once_on_its_link() {
             break;
         }
     }
+}
+
+/// The next binary frame of `spare`, `None` when none came in a second.
+async fn soon(spare: &mut Client) -> Option<Vec<u8>> {
+    tokio::time::timeout(Duration::from_secs(1), next_binary(spare))
+        .await
+        .ok()
+}
+
+#[tokio::test]
+async fn a_device_in_two_accounts_spends_neither_s_streams_nor_bytes_on_the_other() {
+    let mut tight = settings();
+    tight.limits.streams_per_device = 1;
+    tight.rate = Rate {
+        per_second: 1024,
+        burst: 1024,
+    };
+    let lab = Lab::with(tight, Span::from_secs(1)).await;
+    let (first, second, shared) = (Device::new(1), Device::new(2), Device::new(3));
+    let _links = (
+        lab.link("a", &first, "desk").await,
+        lab.link("b", &second, "studio").await,
+    );
+    let mut spare_a = lab.spare("a", &first).await;
+    let mut spare_b = lab.spare("b", &second).await;
+    let to_a = format!("/v1/connect/{}", first.id());
+    let mut on_a = lab.proven(&to_a, "a", &shared).await;
+    // Past its budget in `a`: read again there only half a minute later.
+    for sent in [vec![1u8; 32 * 1024], vec![2u8]] {
+        on_a.send(Message::binary(sent)).await.unwrap();
+    }
+    assert_eq!(soon(&mut spare_a).await.map(|b| b.len()), Some(32 * 1024));
+    assert_eq!(soon(&mut spare_a).await, None);
+    let to_b = format!("/v1/connect/{}", second.id());
+    let mut on_b = lab.proven(&to_b, "b", &shared).await;
+    on_b.send(Message::binary(vec![3u8])).await.unwrap();
+    assert_eq!(soon(&mut spare_b).await, Some(vec![3]));
+}
+
+/// An enrolment socket of the page `seed` of `sub`, proven.
+async fn enrolling(lab: &Lab, sub: &str, seed: u8) -> Client {
+    let (token, page) = (lab.page_token(sub), Device::new(seed));
+    lab.page_socket(("/v1/enroll", ENROLL), &token, &page, PAGE)
+        .await
+}
+
+#[tokio::test]
+async fn an_account_past_its_enrolling_pages_is_4429_and_keeps_no_place_from_another() {
+    let mut tight = settings();
+    tight.limits.machines_per_account = 2;
+    // Fewer places than the pages the account opens below.
+    tight.connections = 8;
+    let lab = Lab::with(tight, Span::from_secs(1)).await;
+    let mut first = enrolling(&lab, "a", 10).await;
+    let mut second = enrolling(&lab, "a", 11).await;
+    settled(&mut first).await;
+    settled(&mut second).await;
+    for seed in 20..30 {
+        let mut more = enrolling(&lab, "a", seed).await;
+        assert_eq!(closed(&mut more).await, (4429, "limited".into()));
+    }
+    // A page held already takes its own place again, never a new one.
+    let mut again = enrolling(&lab, "a", 11).await;
+    settled(&mut again).await;
+    assert_eq!(closed(&mut second).await, (4409, "replaced".into()));
+    let mut other = enrolling(&lab, "b", 13).await;
+    settled(&mut other).await;
+    settled(&mut first).await;
+    // A place given back is the account's to use again.
+    for ws in [&mut first, &mut other] {
+        ws.close(None).await.unwrap();
+        while super::harness::next(ws).await.is_some() {}
+    }
+    let mut next = enrolling(&lab, "a", 14).await;
+    settled(&mut next).await;
 }
 
 #[tokio::test]
