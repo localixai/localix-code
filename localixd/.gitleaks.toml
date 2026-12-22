@@ -12,4 +12,5 @@ regexes = [
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
   '''^lt_4f9a2c7e1b8d3f6a0c5e9b2d7f1a4c8e$''',
   '''^lt_9c2e7a4f1b6d8e3a5c0f7b2d4e9a1c6f$''',
+  '''^lxe_AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM\-WqYfTefirvuj3x8Oo\-4q59_s3LmOL5ys7y2AcrZ3_Q$''',
 ]
