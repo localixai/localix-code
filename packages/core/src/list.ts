@@ -153,8 +153,8 @@ export function onChanged(tx: Tx, params: unknown): void {
 }
 
 export function onHarnesses(tx: Tx, params: unknown): void {
-  const harnesses = harnessViews(list(obj(params), 'harnesses'))
-  harnessesChanged(tx, harnesses)
+  const said = obj(params)
+  harnessesChanged(tx, harnessViews(list(said, 'harnesses')), list(said, 'changed'))
 }
 
 /** The device's grant changed: what it may see of the tasks is read again (`tasks/sync.ts`). */

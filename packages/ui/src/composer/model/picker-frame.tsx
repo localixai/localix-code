@@ -15,29 +15,52 @@ import { useCoarse } from '../../lib/screen.ts'
 import { SHEET_STOPS } from '../../lib/sheet-moves.ts'
 import { useSlots } from '../../slots.tsx'
 
-/** The most a picker over the composer stands, and what it leaves free above it. */
+/** The most a picker over the composer stands, the room it keeps at the top of the window when
+ *  no chat pane holds it, and its gap from the composer and from the pane's top. */
 const OVER_HEIGHT = 520
 const OVER_ROOM = 56
 const OVER_GAP = 6
+const OVER_LEAST = 240
 
-/** Over the composer `anchor` is in: its left edge and width, and as tall as there is room for. */
+/**
+ * Over the composer, from the chip's and the composer's boxes and the top of the pane that holds
+ * them: the composer's left edge and width, as tall as the pane leaves room for, so it never
+ * climbs over the pane's tab row or the window's title bar.
+ */
+export function placeOver(
+  at: Pick<DOMRectReadOnly, 'left' | 'top'>,
+  box: Pick<DOMRectReadOnly, 'left' | 'top' | 'width'>,
+  paneTop: number,
+): PanelPlace {
+  const room = box.top - paneTop - 2 * OVER_GAP
+  const height = Math.max(OVER_LEAST, Math.min(OVER_HEIGHT, room))
+  // Its foot a little over the composer's top, so the field stays in sight under it.
+  const above = at.top - box.top + OVER_GAP
+  return { left: box.left - at.left, width: box.width, height, above }
+}
+
+/** Over the composer `anchor` is in, inside the chat pane (`.lx-session`) around it. */
 function overComposer(anchor: HTMLElement): PanelPlace | null {
   const composer = anchor.closest<HTMLElement>('.lx-composer')
   if (!composer) return null
-  const at = anchor.getBoundingClientRect()
-  const box = composer.getBoundingClientRect()
-  const height = Math.min(OVER_HEIGHT, box.top - OVER_ROOM)
-  // Its foot a little over the composer's top, so the field stays in sight under it.
-  const above = at.top - box.top + OVER_GAP
-  return { left: box.left - at.left, width: box.width, height: Math.max(240, height), above }
+  const pane = composer.closest<HTMLElement>('.lx-session')
+  const paneTop = pane ? pane.getBoundingClientRect().top : OVER_ROOM
+  return placeOver(anchor.getBoundingClientRect(), composer.getBoundingClientRect(), paneTop)
 }
 
-/** The place over the composer, measured each time the picker opens. */
+/** The place over the composer, measured as the picker opens and again as the window resizes,
+ *  so a window made smaller or narrower while it is up never leaves it standing past the pane. */
 function useOverComposer(open: boolean, on: boolean, anchor: RefObject<HTMLElement | null>) {
   const [place, setPlace] = useState<PanelPlace | null>(null)
   useLayoutEffect(() => {
-    const node = anchor.current
-    setPlace(open && on && node ? overComposer(node) : null)
+    const measure = () => {
+      const node = anchor.current
+      setPlace(open && on && node ? overComposer(node) : null)
+    }
+    measure()
+    if (!open || !on) return undefined
+    globalThis.addEventListener('resize', measure)
+    return () => globalThis.removeEventListener('resize', measure)
   }, [open, on, anchor])
   return place
 }

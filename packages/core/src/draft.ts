@@ -1,7 +1,7 @@
 /**
  * The new chat's options before it exists: what a session would start with (`session/options`,
  * which makes none) for the workspace's first folder and the harness chosen, asked when the
- * daemon is ready, when the first folder changes, and when the person picks a model of another
+ * daemon is ready, when the first folder changes, each time a new chat is shown, and when the person picks a model of another
  * harness. The person's choices are kept and laid over every answer that still offers them, and
  * the chat starts with them (`configOptions` in `session/new`). Only the last answer counts.
  */
@@ -80,21 +80,28 @@ const running = (harnesses: readonly HarnessView[]): string =>
 
 /**
  * The daemon's harnesses changed (one added from the agents panel, one found or gone): the view
- * takes the list, and when the harnesses that run are others, the new chat's options are asked
- * again. Before the first agent there are none to ask for, and the draft would keep that refusal.
+ * takes the list, and when the harnesses that run are others, or the daemon says which changed
+ * (`changed`: one offers other models now), the new chat's options are asked again. Before the first agent there are none to ask for, and the draft would keep that refusal.
  */
-export function harnessesChanged(tx: Tx, harnesses: readonly HarnessView[]): void {
+export function harnessesChanged(
+  tx: Tx,
+  harnesses: readonly HarnessView[],
+  changed: readonly unknown[] = [],
+): void {
   const before = running(tx.state.view.connection.harnesses)
   emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, harnesses } })
   askEverySignIn(tx)
-  if (running(harnesses) !== before) fetchDraft(tx)
+  if (changed.length > 0 || running(harnesses) !== before) fetchDraft(tx)
 }
 
-/** A page drafts in `cwd`: the options are asked again when that is another folder. */
+/**
+ * A page shows a new chat in `cwd`: its options are asked each time, not only for another folder.
+ * What was read at the connection may be hours old, and an agent's models change meanwhile. What
+ * is known stays drawn until the answer comes.
+ */
 export function onDraftFolder(tx: Tx, intent: Extract<CoreIntent, { type: 'draft.folder' }>): void {
-  const before = draftFolder(tx)
   tx.state = { ...tx.state, draft: { ...tx.state.draft, cwd: intent.cwd } }
-  if (draftFolder(tx) !== before) fetchDraft(tx)
+  fetchDraft(tx)
 }
 
 /** The harness a model select's value belongs to: the id of the group that offers it. */

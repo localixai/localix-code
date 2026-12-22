@@ -164,7 +164,7 @@ describe('the new chat’s options', () => {
 describe('the folder a new chat drafts in', () => {
   test("a page drafting in another of the workspace's folders gets that folder's options", () => {
     // A host with several projects shows each page its own folder: the options a new chat there
-    // starts with are that folder's (a project can set its own model), asked once per change.
+    // starts with are that folder's (a project can set its own model).
     const driver = new Driver().ready()
     driver.event({
       kind: 'workspace',
@@ -181,9 +181,21 @@ describe('the folder a new chat drafts in', () => {
     })
     driver.intent({ type: 'draft.folder', cwd: '/p' })
     expect(driver.last('session/options')?.params).toEqual({ cwd: '/p' })
-    const asked = driver.count('session/options')
-    driver.intent({ type: 'draft.folder', cwd: '/p' })
-    expect(driver.count('session/options')).toBe(asked)
+  })
+
+  test('a new chat shown again takes the models the agent offers by then', () => {
+    // The options read at the connection may be hours old: a model added since must be there the
+    // next time a new chat is shown, with what is known drawn until the answer comes.
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', []))
+    driver.intent({ type: 'draft.folder', cwd: '/w' })
+    expect(JSON.stringify(driver.view.draft.options)).toContain('claude-acp/smart')
+    const newer = JSON.stringify(optionsFor('claude-acp', 'claude-acp/fast', []))
+    driver.answer(
+      'session/options',
+      JSON.parse(newer.replaceAll('claude-acp/smart', 'claude-acp/newest')),
+    )
+    expect(JSON.stringify(driver.view.draft.options)).toContain('claude-acp/newest')
   })
 })
 
@@ -217,6 +229,27 @@ describe('the new chat’s options when an agent comes', () => {
     const before = driver.count('session/options')
     driver.line(harnesses('ready', 'missing'))
     expect(driver.count('session/options')).toBe(before)
+  })
+})
+
+// A provider added a model, or the person signed in with another account: the daemon asked the
+// agent again and says it changed. The picker already drawn takes the new models at once, and
+// the model the person chose stays chosen.
+describe('the new chat’s models when an agent offers others', () => {
+  test('asked again, the chosen model kept', () => {
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', []))
+    driver.intent({ type: 'draft.option', option: 'model', value: 'claude-acp/smart' })
+    const before = driver.count('session/options')
+    const said = harnesses('ready')
+    driver.line({ ...said, params: { ...said.params, changed: ['agent-0'] } })
+    expect(driver.count('session/options')).toBe(before + 1)
+    const answer = plain(optionsFor('claude-acp', 'claude-acp/fast', []))
+    const newer = JSON.stringify(answer).replaceAll('codex-acp/high', 'codex-acp/newest')
+    driver.answer('session/options', JSON.parse(newer))
+    const model = must(driver.view.draft.options[0])
+    expect(model.value).toBe('claude-acp/smart')
+    expect(JSON.stringify(model)).toContain('codex-acp/newest')
   })
 })
 

@@ -96,6 +96,12 @@
 - Small sizes that differed by a pixel or two between screens are the same everywhere, and text
   that a phone drew at a fixed size now follows Text Size. What turns or breathes while you wait
   does so at one pace.
+- New models show up on their own, for every agent: a new chat asks what its agent offers each
+  time it is shown, and an open model picker takes the models an agent added since. Before, the
+  list was the one read when the app connected.
+- The model picker over the composer stays inside its chat pane: in a short window it no longer
+  covers the chat's tabs and the title bar, and it follows the composer when the window is
+  resized while it is open.
 
 ## 0.16.0
 
