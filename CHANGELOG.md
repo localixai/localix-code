@@ -165,9 +165,9 @@
   begins. When a new page was next on its list, it still opened a tab for it.
 - The relay's log says where a guest was refused, `pair` or `reach`: a pairing code that did not work
   stood there as some device's failed `connect`.
-- A permission, on its card and in a system notice, always names the tool, then every argument of
-  the call by its name, each place it touches, and a changed file with its folder; a notice offers
-  Allow only when it shows the whole call, else Deny alone.
+- A permission, on its card and in a system notice, always names the tool, then each changed file with
+  its folder, or, of a call that changes none, every argument by its name and each place it touches.
+  A notice offers Allow only for a call shown so, else Deny alone.
 - A command's call that came without the command is never allowed from a notice.
 - A permission says which of the files it changes would be deleted, on its card and in a notice.
 - A call whose input came in part is shown on the permission card as it came, and is never allowed
