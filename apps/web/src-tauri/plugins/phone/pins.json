@@ -12,10 +12,10 @@
     "size": 63136600
   },
   "localixd": {
-    "version": "0.14.0",
-    "url": "https://dl.localix.ai/localixd/0.14.0/localixd-0.14.0-linux-arm64.gz",
-    "sha256": "fdc471c2095907ac10aafe079c9bcf40851d5799a4be301c6d10b29d93a97a97",
-    "size": 10449727
+    "version": "0.15.0",
+    "url": "https://dl.localix.ai/localixd/0.15.0/localixd-0.15.0-linux-arm64.gz",
+    "sha256": "34d4324e248531790c65589d34a5111b4b7ab83b0fa1e52a5799a64d62be2130",
+    "size": 9993273
   },
   "system": "2"
 }
