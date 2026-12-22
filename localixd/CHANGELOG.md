@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
 ### Changed
 
 - The daemon works far less for each update of a turn, and answers sooner while agents work. It

@@ -21,7 +21,7 @@ members = ["crates/*", "benches"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.14.0"
+version = "0.15.0"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml; MSRV is that toolchain (D7: fresh, exact).
 rust-version = "1.100"
@@ -45,7 +45,7 @@ agent-client-protocol-schema = { version = "=1.22.0", default-features = false, 
   "unstable_protocol_v2",
   "unstable_session_options",
 ] }
-flowschema = { git = "https://github.com/localixai/flowschema", rev = "76bd12f977e11f17ed22c748a3c6e3293953846a" }
+flowschema = { git = "https://github.com/localixai/flowschema", tag = "v0.2.0" }
 serde = { version = "=1.0.230", features = ["derive"] }
 # The `Sink` and `Stream` traits a connection's lines are made of (`localixd-acp`, and the
 # transports that make lines): the copy tokio-util and tokio-tungstenite already link.
