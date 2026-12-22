@@ -13,6 +13,10 @@ describe('a chat with nothing shown yet', () => {
     expect(emptyFace(0, 'complete', 'live', false)).toEqual({ alone: false, ask: true })
   })
 
+  test('a chat whose oldest part is kept no more waits for nothing', () => {
+    expect(emptyFace(0, 'cut', 'live', false)).toEqual({ alone: false, ask: true })
+  })
+
   test('rows above take the earlier-messages line back to the top, and a turn hides the invitation', () => {
     expect(emptyFace(3, 'more', 'live', false)).toEqual({ alone: false, ask: false })
     expect(emptyFace(0, 'complete', 'live', true)).toEqual({ alone: false, ask: false })

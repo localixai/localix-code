@@ -83,6 +83,10 @@ async function project(ask: (command: Said) => Promise<Said>): Promise<string> {
   await write('src/auth/legacy.ts', 'export const enabled = false\n')
   await write('src/auth/login.ts', 'export const attempts = 1\n')
   await write('notes.md', 'first\n')
+  await write(
+    'graph.svg',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#345"/><circle cx="600" cy="300" r="120" fill="#fc6"/></svg>\n',
+  )
   await write('README.md', '# alpha\n\nA project on the preview machine.\n')
   await git('init', '-q', '-b', 'main')
   await git('add', '.')

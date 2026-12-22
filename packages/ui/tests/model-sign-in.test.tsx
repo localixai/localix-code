@@ -150,10 +150,10 @@ test('the wait for the browser says so, opens the page again, and is cancelled h
   const waiting: AgentsView = {
     ...signedOut,
     busy: { [CLI]: 'signin' },
-    waiting: { id: CLI, url: 'https://openrouter.ai/auth?x=1' },
+    waiting: { id: CLI, url: 'https://openrouter.ai/auth?x=1', message: '' },
   }
   const { text, root, button, posted } = picker(waiting)
-  expect(text()).toContain('Finish signing in in the browser')
+  expect(text()).toContain('Waiting for you to finish there')
   const again = [...root.querySelectorAll('a')].find((each) => each.textContent === 'Open Again')
   expect(again?.getAttribute('href')).toBe('https://openrouter.ai/auth?x=1')
   act(() => button('Cancel')?.click())
@@ -288,6 +288,21 @@ test('a program the daemon could not start says why above the ways', () => {
   const failed: SignInRunState = { at: 'failed', why: 'it has not said how it signs in yet' }
   const { root } = shownWith(program([], failed))
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not start')
+})
+
+test('a device code stays on the screen while the agent waits for the browser', () => {
+  const { root, text } = picker({
+    ...signedOut,
+    busy: { [CLI]: 'signin' },
+    waiting: {
+      id: CLI,
+      url: 'https://auth.openai.com/codex/device',
+      message: 'Sign in to ChatGPT and enter this code: FWS7-DY2T0',
+    },
+  })
+  expect(text()).toContain('Enter this code on auth.openai.com.')
+  expect(root.querySelector('.lx-command')?.textContent).toContain('FWS7-DY2T0')
+  expect(root.querySelector('[aria-label="Copy the code"]')).not.toBeNull()
 })
 
 test('Add is the rail’s last tab and offers the registry there', () => {

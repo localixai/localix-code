@@ -7,6 +7,7 @@
 import type { DiffFile } from '@localix-code/contracts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { EnlargingPicture } from '../controls/picture-view.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import { DiffHunks } from '../files/diff-hunks.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
@@ -111,7 +112,7 @@ export function ImageDoc(props: { readonly id: string }) {
       ) : failed ? (
         <p className="lx-media-note">This picture cannot be shown here.</p>
       ) : (
-        <img
+        <EnlargingPicture
           className="lx-media-picture"
           src={`data:${image.mime};base64,${image.data}`}
           alt={name}

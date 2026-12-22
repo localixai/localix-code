@@ -101,7 +101,8 @@ export function onCatalog(tx: Tx): void {
   if (denied(tx, MANAGE)) {
     return put(tx, { catalog: 'failed', catalogError: 'This device may not add agents.' })
   }
-  put(tx, { catalog: 'loading', catalogError: null })
+  // A list read before stays while it is read again: a place opened twice never blinks empty.
+  if (agents(tx).available.length === 0) put(tx, { catalog: 'loading', catalogError: null })
   call(tx, '_ai.localix/harnesses/available', {}, { kind: 'catalog' })
 }
 
@@ -131,6 +132,8 @@ const BARE = new Set(['', 'internal error', 'server error', 'invalid params'])
 export function onCatalogFailed(tx: Tx, error: CallError): void {
   const bare = BARE.has(error.message.trim().toLowerCase())
   const said = error.code === NOT_OFFERED ? TOO_OLD : bare ? UNREAD : error.message
+  if (agents(tx).available.length > 0)
+    return log(tx, 'warn', `the registry was not read again: ${said}`)
   put(tx, { catalog: 'failed', catalogError: said })
 }
 

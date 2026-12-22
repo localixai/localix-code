@@ -3,15 +3,19 @@
  * it offers; greyed with its hint when they cannot be chosen now), then Add Agent. The chosen
  * agent's providers are over its models (`model-providers.tsx`). In a narrow picker (the phone's
  * sheet, a narrow editor) the agents are a strip of chips over the list, scrolled sideways
- * (`model-picker.css`). The keys move along the agents as the rail's tabs (`picker-keys.ts`).
+ * (`model-picker.css`); where the agents are pages a finger turns (`model-pages.tsx`) the mark under
+ * the chosen one and the strip itself move with the pages (`agent-strip.ts`). The keys move along the agents as the rail's tabs (`picker-keys.ts`).
  */
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
 import { Codicon } from '../../icons/icon.tsx'
+import type { StripMove } from './agent-strip.ts'
+import { useStrip } from './agent-strip.ts'
 import type { HarnessTab } from './model-catalog.ts'
 import { FAVOURITES } from './model-rows.ts'
 import { ADD } from './pane.ts'
 import { useEffect, useId, useRef } from 'react'
 
+import { showAcross, showRow } from '../../lib/scroll-own.ts'
 import { useEdges } from '../../lib/use-edges.ts'
 import { ChosenMark } from '../../motion/chosen-mark.tsx'
 
@@ -24,6 +28,8 @@ export interface SidebarProps {
   /** The keys are on the agents. */
   readonly focused: boolean
   readonly select: (index: number) => void
+  /** The pages under the strip, which move its mark; none where nothing turns. */
+  readonly pages?: StripMove | undefined
 }
 
 /** The name of a tab that is no agent's. */
@@ -45,10 +51,14 @@ function AgentRow(
   const count = harness ? counts.get(id) : undefined
   const on = index === selected
   const self = useRef<HTMLButtonElement>(null)
-  // The chosen agent stays in sight, in a narrow picker's strip of chips too.
+  // The chosen agent stays in sight, on the rail and in a narrow picker's strip of chips.
+  const turned = props.pages !== undefined
   useEffect(() => {
-    if (on) self.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [on])
+    const list = self.current?.parentElement
+    if (!on || turned || !self.current || !list) return
+    showAcross(list, self.current, 'middle')
+    if (list.parentElement) showRow(list.parentElement, self.current, 'nearest')
+  }, [on, turned])
   return (
     <button
       ref={self}
@@ -63,7 +73,7 @@ function AgentRow(
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => select(index)}
     >
-      {on ? <ChosenMark group={props.mark} className="lx-model-side-here" /> : null}
+      {on && !turned ? <ChosenMark group={props.mark} className="lx-model-side-here" /> : null}
       <span className="lx-model-side-mark">
         {harness ? <HarnessIcon svg={harness.icon} name={name} size={16} /> : <Mark id={id} />}
       </span>
@@ -80,6 +90,7 @@ export function ModelSidebar(props: SidebarProps) {
   const mark = useId()
   // Measured always; only a narrow picker's strip of chips overflows sideways and fades.
   const edges = useEdges(list)
+  const line = useStrip(list, props.pages, tabs.length)
   return (
     <nav className="lx-model-side" aria-label="Agents">
       <div
@@ -91,6 +102,9 @@ export function ModelSidebar(props: SidebarProps) {
         aria-label="Agents"
         aria-orientation="vertical"
       >
+        {props.pages ? (
+          <span ref={line} aria-hidden="true" className="lx-model-side-glide" />
+        ) : null}
         {tabs.map((id, index) => (
           <AgentRow key={id} {...props} id={id} index={index} mark={mark} />
         ))}

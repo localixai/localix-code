@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react'
 
 import { IconButton } from '../../controls/button.tsx'
 import { Codicon } from '../../icons/icon.tsx'
+import { showRow } from '../../lib/scroll-own.ts'
 import type { ModelEntry } from './model-catalog.ts'
 import type { ModelRows } from './model-rows.ts'
 
@@ -100,12 +101,19 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
 
 export function ModelList(list: ListProps) {
   const box = useRef<HTMLDivElement>(null)
+  const show = (which: string, place: 'middle' | 'nearest') => {
+    const row = box.current?.querySelector(which)
+    if (box.current && row) showRow(box.current, row, place)
+  }
+  // A list the keys come to stays where the person left it; it follows them from there.
+  const before = useRef(list.active)
   useEffect(() => {
-    box.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' })
+    if (before.current >= 0) show('[data-active]', 'nearest')
+    before.current = list.active
   }, [list.active, list.rows])
   // On open the current model is brought to the middle, however far down its harness's list.
   useEffect(() => {
-    box.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'center' })
+    show('[aria-selected="true"]', 'middle')
   }, [])
   if (list.rows.models.length === 0) {
     return <div className="lx-model-empty">{list.empty}</div>

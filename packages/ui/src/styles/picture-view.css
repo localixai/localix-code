@@ -1,0 +1,60 @@
+/* A picture shown large (`controls/picture-view.tsx`): it alone, on the window's own ground, with
+   Close in the corner. Where it is and how strong the ground is are the hand's, written on the
+   elements (`controls/picture-hands.ts`), so nothing here moves them. */
+.lx-picture-view {
+  position: fixed;
+  inset: 0;
+  z-index: var(--lx-z-dialog);
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.lx-picture-ground {
+  position: absolute;
+  inset: 0;
+  background: var(--lx-bg);
+  opacity: 0;
+}
+
+.lx-picture-large {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+}
+
+.lx-picture-bar {
+  position: absolute;
+  top: calc(var(--lx-space-1) + env(safe-area-inset-top));
+  right: calc(var(--lx-space-1) + env(safe-area-inset-right));
+  opacity: 0;
+}
+
+/* The circle is smaller than what a finger may press. */
+.lx-picture-close {
+  display: grid;
+  width: calc(var(--lx-space-8) + var(--lx-space-4));
+  height: calc(var(--lx-space-8) + var(--lx-space-4));
+  padding: var(--lx-space-2);
+  place-items: center;
+  border: 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-media-shade) content-box;
+  color: var(--lx-on-media);
+  cursor: pointer;
+}
+
+/* Two fingers on it are the picture's; one scrolls the page as anywhere. */
+.lx-enlarging,
+.lx-tool-shot-img {
+  touch-action: pan-x pan-y;
+}
+
+.lx-enlarging {
+  cursor: zoom-in;
+}

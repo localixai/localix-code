@@ -72,7 +72,7 @@ function Refused({ why }: { readonly why: string }) {
   return (
     <div className="lx-agents-ask">
       <p className="lx-signin-why" role="alert">
-        {`The sign-in did not go through: ${why}`}
+        {`The sign-in did not go through. ${why}`}
       </p>
     </div>
   )

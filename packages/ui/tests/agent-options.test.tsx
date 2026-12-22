@@ -72,8 +72,8 @@ test('the unified sheet shows Mode, the agent’s own settings, and Remote Acces
   expect(rows()).toEqual([
     'Mode Auto',
     'Effort High',
-    'Fast mode',
-    'Ultracode',
+    'Fast mode Off',
+    'Ultracode On',
     'Agent Default',
     'Remote Access Off',
   ])
@@ -120,7 +120,7 @@ test('“+” only adds: Add Context… (@) and Use a Command (/), attaching whe
 test('the keyboard reaches every agent option row inside the unified sheet', async () => {
   const { element, done } = draw(row(optionsOf('auto')))
   await act(async () => control(element).click())
-  const reached = Array.from(page.document.querySelectorAll('.lx-settings-panel .lx-setting'))
+  const reached = Array.from(page.document.querySelectorAll('.lx-model-options .lx-option-chip'))
   expect(reached.length).toBeGreaterThan(0)
   expect(reached.every((one) => one.getAttribute('tabindex') !== '-1')).toBe(true)
   done()

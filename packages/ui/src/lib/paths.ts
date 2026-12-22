@@ -64,6 +64,14 @@ export function inFolders(path: string, folders: readonly string[]): boolean {
   })
 }
 
+const TEMPORARY =
+  /^(?:(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)|[a-z]:\/users\/[^/]+\/appdata\/local\/temp)\//i
+
+/** Whether `path` lies in a folder a system keeps for what may be cleared at any time. */
+export function isTemporary(path: string): boolean {
+  return TEMPORARY.test(comparablePath(path))
+}
+
 /** Rows whose title or folder holds every word of the query, in their order. */
 export function matchesQuery(query: string, ...fields: readonly string[]): boolean {
   const words = query

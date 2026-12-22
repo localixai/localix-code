@@ -14,7 +14,7 @@ import { blankTerminal, bounded, MAX_TERMINAL } from './tool-content.ts'
 import type { Tx } from './tx.ts'
 import { emit, findItem, liveOf, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { child, num, str } from './wire.ts'
+import { child, metaOf, num, str } from './wire.ts'
 
 interface Place {
   readonly tool: ToolItem | null
@@ -45,6 +45,13 @@ function boundedOrphans(
     if (body !== undefined) kept[key] = body
   }
   return kept
+}
+
+/** Some of the terminal's output was left with the daemon: the call that shows it says so. */
+function leftAway(tx: Tx, session: SessionId, terminal: string): void {
+  const { tool } = place(tx, session, terminal)
+  if (tool) return put(tx, session, { ...tool, rest: 'away' })
+  setLive(tx, session, (live) => ({ partOrphans: { ...live.partOrphans, [terminal]: true } }))
 }
 
 function store(tx: Tx, session: SessionId, { tool, body }: Place): void {
@@ -129,11 +136,14 @@ export const FOLD_TERMINALS: Folds<'terminal_update' | 'terminal_output_chunk'> 
     const at = place(tx, ctx.session, terminal)
     store(tx, ctx.session, { tool: at.tool, body: updated(at.body, update, output) })
     work(tx, ctx.session, terminal, update)
+    if (metaOf('TerminalUpdate', update, 'ai.localix/left')) leftAway(tx, ctx.session, terminal)
   },
   terminal_output_chunk: (tx, ctx, update) => {
     const terminal = str(update, 'terminalId')
     const raw = str(update, 'data')
     if (terminal === null || raw === null || raw.length === 0) return
+    if (metaOf('TerminalOutputChunk', update, 'ai.localix/left'))
+      leftAway(tx, ctx.session, terminal)
     const data = read(tx, ctx.session, { terminal, data: raw, carry: true })
     if (data.length === 0) return
     const at = place(tx, ctx.session, terminal)

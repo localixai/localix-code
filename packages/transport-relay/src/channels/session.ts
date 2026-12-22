@@ -101,6 +101,11 @@ export class Session {
     channel.pendingBytes += bytes.length
   }
 
+  /** How many bytes of channel `id` wait to go; the other side grants room as it takes them. */
+  left(id: number): number {
+    return this.channels.get(id)?.pendingBytes ?? 0
+  }
+
   end(id: number): void {
     const channel = this.channels.get(id)
     if (!channel || channel.ending) throw new Error('no such channel')

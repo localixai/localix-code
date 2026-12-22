@@ -654,15 +654,6 @@
   color: var(--lx-field-fg);
 }
 
-/* Under a finger a search is one soft surface with no frame, at the level of the rows around it;
-   in focus the focus's line still draws it, and more contrast brings the frame back. */
-@media (pointer: coarse) and (not (prefers-contrast: more)) {
-  .lx-search:not(:focus-within) {
-    border-color: transparent;
-    background-color: var(--lx-veil-1);
-  }
-}
-
 /* Its hint in the fields' own ink, as every other field's (the browser's grey read under AA). */
 .lx-input::placeholder {
   color: var(--lx-field-placeholder);
@@ -689,6 +680,68 @@ textarea.lx-input {
 
 .lx-input > input:focus-visible {
   outline: none;
+}
+
+/* A search: the field's frame with its glyph before the words. */
+.lx-search {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  padding: 0 var(--lx-space-3);
+  color: var(--lx-fg-faint);
+}
+
+.lx-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lx-fg);
+}
+
+.lx-search input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+.lx-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Under a finger a field is a finger's height and one soft surface at the level of the rows around
+   it, its line faint until it is typed in: a search is round, as a phone's own search bars are; a
+   field typed into has a large soft corner. This stands after the frame it changes, never in a
+   sheet read before it, where the frame would win (`field-touch.e2e.test.ts`). */
+@media (pointer: coarse) {
+  .lx-input,
+  .lx-search {
+    height: var(--lx-touch);
+    border-color: var(--lx-field-border);
+    background-color: var(--lx-field-bg);
+  }
+
+  .lx-input {
+    padding-inline: var(--lx-space-4);
+    border-radius: var(--lx-radius-4);
+  }
+
+  .lx-search {
+    gap: var(--lx-space-3);
+    padding-inline: var(--lx-space-5);
+    border-radius: var(--lx-radius-round);
+  }
+
+  textarea.lx-input {
+    height: auto;
+    padding-block: var(--lx-space-3);
+  }
+
+  .lx-select,
+  .lx-stepper {
+    border-radius: var(--lx-radius-4);
+  }
 }
 
 /* The settings row, every place's (the model's settings, the localixd panel): a name, then a

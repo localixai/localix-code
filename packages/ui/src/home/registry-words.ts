@@ -24,6 +24,14 @@ const PLAIN: readonly (readonly [RegExp, string])[] = [
 /** The daemon's words for an agent that comes only as a Python package. */
 const PYTHON = / is only a Python package run by uvx/
 
+/** The same in a few words, for a row under a heading that says what to do about it. */
+export const shortWhy = (unavailable: string): string =>
+  PYTHON.test(unavailable)
+    ? 'Comes as a Python package'
+    : LEAD.test(unavailable)
+      ? 'No build that can be verified here'
+      : unavailable
+
 export function plainWhy(unavailable: string): string {
   if (PYTHON.test(unavailable)) {
     return (

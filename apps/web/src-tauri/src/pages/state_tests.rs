@@ -45,6 +45,12 @@ fn a_load_stopped_is_no_failure() {
 }
 
 #[test]
+fn a_device_the_phone_keeps_from_the_app_says_what_to_allow() {
+    let why = error("WebViewClient", -1001, "net::ERR_FAILED");
+    assert!(failure_sentence(&why).is_some_and(|said| said.contains("Nearby devices")));
+}
+
+#[test]
 fn a_download_and_a_refused_address_say_why() {
     assert!(
         failure_sentence(&Unloaded::Download("app.apk".to_owned()))

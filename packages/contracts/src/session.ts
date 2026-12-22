@@ -178,7 +178,7 @@ export interface UsageView {
   readonly seen: { readonly tokens: TokenUsage; readonly turns: number } | null
 }
 
-export const HISTORY_STATES = ['complete', 'more', 'loading'] as const
+export const HISTORY_STATES = ['complete', 'more', 'loading', 'cut'] as const
 /** Whether older turns can be read (`more`), are being read, or are all here. */
 export type HistoryState = (typeof HISTORY_STATES)[number]
 

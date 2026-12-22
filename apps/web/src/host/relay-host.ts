@@ -38,6 +38,7 @@ import type { DocsStore, WebPages } from '@localix-code/ui'
 import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
 import { tellRefused } from './page-errors.ts'
+import { hearLeaving, outgoing } from './outgoing.ts'
 import { pickFiles } from './pick-files.ts'
 
 /** The SDK's transport, as the relay's and the loopback port's both are. */
@@ -160,7 +161,9 @@ export function relayConnect(
   crypto: Crypto = webCrypto,
 ): () => Promise<Transport> {
   return () => {
+    const { leaving, on } = outgoing()
     const transport = relayTransport(crypto, {
+      leaving,
       reach: target.reach(),
       scope: target.scope,
       machine: target.machine,
@@ -169,7 +172,9 @@ export function relayConnect(
     })
     const { opened, ended } = target
     return Promise.resolve(
-      opened || ended ? told(transport, opened ?? quiet, ended ?? (() => undefined)) : transport,
+      on(
+        opened || ended ? told(transport, opened ?? quiet, ended ?? (() => undefined)) : transport,
+      ),
     )
   }
 }
@@ -277,9 +282,11 @@ function machineReaders(deps: MachineHostDeps, request: PageClient['request']) {
   })
 }
 
+type AnswerParts = Parameters<Parameters<typeof createPageClient>[0]['answers']>[0]
+
 function machineAnswers(
   deps: MachineHostDeps,
-  parts: Parameters<Parameters<typeof createPageClient>[0]['answers']>[0],
+  parts: AnswerParts & { readonly live: () => Transport | null },
   forwardPost: (message: HostMessage) => void,
   folder: () => string | null,
 ) {
@@ -302,6 +309,7 @@ function machineAnswers(
           post: forwardPost,
           log,
           pick: pickFiles,
+          leaving: (hear) => hearLeaving(parts.live(), hear),
           said: (text) => {
             forwardPost({ type: 'said', text })
             deps.missed?.()
@@ -355,7 +363,13 @@ export function machineHost(deps: MachineHostDeps): PageClient {
       ...(work ? workspacePorts(() => liveFolder ?? work.folder, work.ask) : {}),
       refused: tellRefused,
     },
-    answers: (parts) => machineAnswers(deps, parts, forwardPost, () => liveFolder),
+    answers: (parts) =>
+      machineAnswers(
+        deps,
+        { ...parts, live: () => activeTransport },
+        forwardPost,
+        () => liveFolder,
+      ),
     readers: (parts) => machineReaders(deps, parts.request),
     daemonActions: pageActions(deps.actions),
     log,

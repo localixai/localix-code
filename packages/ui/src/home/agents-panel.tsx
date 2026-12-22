@@ -1,6 +1,7 @@
 /**
  * The agents panel, over the screen: the harnesses the daemon knows, each signed in or out by its
- * own ways and, when it was added from the ACP registry or by its command, removed; then the
+ * own ways and, when it was added from the ACP registry or by its command, removed; then (under a
+ * finger one step away, on a page of its own, Add an Agent) the
  * host's own way of adding agents (`Slots.agentsOffer`, the phone's), the registry's agents, each
  * added by its button, and, folded at the end, a form that adds one by its command. Opening
  * it asks the daemon for the registry's list and each signing harness's state; what is being
@@ -20,6 +21,7 @@ import type {
   ViewState,
 } from '@localix-code/contracts'
 import { busyWith } from '@localix-code/contracts'
+import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
@@ -30,7 +32,10 @@ import { useHost } from '../host.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { InstallRow, installing } from './agent-install.tsx'
 import { RegistryGroup } from './agent-catalog.tsx'
-import { Group } from './daemon-rows.tsx'
+import { noLayer } from '../controls/dialog-hooks.ts'
+import { useCoarse } from '../lib/screen.ts'
+import { useSlots } from '../slots.tsx'
+import { Group, Page, Row } from './daemon-rows.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import type { AgentRights } from './harness-acts.tsx'
 import { HarnessActs, rightsOf } from './harness-acts.tsx'
@@ -71,6 +76,11 @@ function busyFor(agents: AgentsView, id: HarnessId): string | null {
   return action ? BUSY_WORDS[action] : null
 }
 
+/** Whether the agent was asked how its sign-in stands and could not tell, by a status it does not
+ *  know or by none at all; one not asked yet has nothing to say. */
+const answered = (agents: AgentsView, id: HarnessId): boolean =>
+  agents.cannotSay.includes(id) || agents.signedIn[id] !== undefined
+
 /**
  * What a harness's line says under its name: its state when it is not simply ready, and its
  * account (plan and email) or whether it is signed in. Empty when there is nothing to say.
@@ -84,7 +94,7 @@ export function harnessSaid(harness: HarnessView, agents: AgentsView): string {
   // A sign-in the agent just refused leaves it signed out, whatever it can say of itself.
   const refused = agents.failed?.id === harness.id && agents.failed.action === 'signin'
   const unknown = signed === 'unknown' ? (refused ? SIGNED_WORDS.unauthenticated : null) : null
-  const unsaid = signed === 'unknown' && agents.cannotSay.includes(harness.id) ? CANNOT_SAY : null
+  const unsaid = signed === 'unknown' && answered(agents, harness.id) ? CANNOT_SAY : null
   return [stateWords(harness.state), sign ?? SIGNED_WORDS[signed] ?? unknown ?? unsaid]
     .filter(Boolean)
     .join(' · ')
@@ -138,8 +148,10 @@ function HarnessRow(props: {
   )
 }
 
+/** A step the page shows in its own place: the registry's list waits as a list does. */
+const SHOWN_ELSEWHERE = 'registry'
+
 const STEP_WORDS: Readonly<Record<string, string>> = {
-  registry: 'Reading the ACP registry',
   runtime: 'Getting Node.js',
 }
 
@@ -150,7 +162,8 @@ function stepWords(step: PrepStep): string {
 
 /** The daemon's steps while it makes harnesses ready, and a failed one kept once all ended: the
  *  flow's step list, each with its state and why it failed. */
-function PrepSteps({ steps }: { readonly steps: readonly PrepStep[] }) {
+function PrepSteps(props: { readonly steps: readonly PrepStep[] }) {
+  const steps = props.steps.filter((step) => step.kind !== SHOWN_ELSEWHERE || step.error !== null)
   if (steps.length === 0) return null
   return (
     <div className="lx-flow-well lx-agents-steps" aria-live="polite">
@@ -162,6 +175,46 @@ function PrepSteps({ steps }: { readonly steps: readonly PrepStep[] }) {
           detail: step.error,
         }))}
       />
+    </div>
+  )
+}
+
+/**
+ * The agents here (`children`) and where more are added: the registry under them with a pointer;
+ * under a finger a page of its own one step away, since the agents here are what the page is for
+ * and a hundred others would push them out of sight.
+ */
+function AddingPlace(props: {
+  readonly agents: AgentsView
+  readonly harnesses: readonly HarnessView[]
+  /** Whether this device may add agents on the machine. */
+  readonly manage: boolean
+  readonly children: ReactNode
+}) {
+  const { agents, harnesses, manage, children } = props
+  const paged = useCoarse()
+  const [adds, setAdds] = useState(false)
+  // The system's Back goes up from that page to the agents, as the head's does.
+  const useLayer = useSlots().useLayer ?? noLayer
+  useLayer(paged && adds, () => setAdds(false))
+  if (!manage) return <div className="lx-settings-stack">{children}</div>
+  const registry = <RegistryGroup agents={agents} harnesses={harnesses} paged={paged} />
+  if (paged && adds)
+    return (
+      <Page title="Add an Agent" back={() => setAdds(false)}>
+        {registry}
+      </Page>
+    )
+  return (
+    <div className="lx-settings-stack">
+      {children}
+      {paged ? (
+        <Group>
+          <Row name="Add an Agent" open={() => setAdds(true)} />
+        </Group>
+      ) : (
+        registry
+      )}
     </div>
   )
 }
@@ -189,7 +242,7 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
       favourites={[]}
       computer={state.system?.name ?? null}
     >
-      <div className="lx-settings-stack">
+      <AddingPlace agents={agents} harnesses={harnesses} manage={may.manage}>
         <Group head="On This Computer">
           {harnesses.length === 0 && !adding ? (
             <p className="lx-quiet lx-panel-empty">No agent yet.</p>
@@ -211,8 +264,7 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
           ))}
           {!may.manage && !may.login ? <p className="lx-agents-said">{READ_ONLY}</p> : null}
         </Group>
-        {may.manage ? <RegistryGroup agents={agents} harnesses={harnesses} /> : null}
-      </div>
+      </AddingPlace>
     </AgentsProvider>
   )
 }

@@ -12,6 +12,8 @@ import { complete, FIELDS, initialValues } from '../dock/form-fields.tsx'
 import { useHost } from '../host.tsx'
 import { outsideLink } from '../lib/outside-link.ts'
 import { sendable } from '../lib/question-steps.ts'
+import { codeOf, siteOf } from './sign-in-read.ts'
+import { SignInStep } from './sign-in-step.tsx'
 
 type Values = Record<string, FieldValue>
 
@@ -33,27 +35,39 @@ interface AskedProps<K extends Ask['kind']> {
 
 function LinkAsked({ id, ask }: AskedProps<'link'>) {
   const reply = useReply(ask)
-  const cancel = useCancel(id)
   return (
-    <div className="lx-agents-ask">
-      {ask.message ? <p className="lx-agents-ask-say">{ask.message}</p> : null}
-      <p className="lx-ask-url">{ask.url}</p>
-      <div className="lx-agents-ask-actions">
-        <Button look="quiet" onClick={cancel}>
-          Cancel
-        </Button>
-        <a
-          className="lx-button lx-button-ink"
-          href={outsideLink(ask.url) ?? undefined}
-          target="_blank"
-          rel="noreferrer"
-          data-lx-asked=""
-          onClick={() => reply({ kind: 'accept' })}
-        >
-          <span className="lx-button-label">Open Sign-In Page</span>
-        </a>
-      </div>
-    </div>
+    <SignInLink
+      id={id}
+      url={ask.url}
+      message={ask.message}
+      opened={false}
+      open={() => reply({ kind: 'accept' })}
+    />
+  )
+}
+
+/** A page the agent asks to be opened, before the person went to it and while it waits for them:
+ *  the same step, its code in the same place. */
+export function SignInLink(props: {
+  readonly id: HarnessId
+  readonly url: string
+  readonly message: string
+  readonly opened: boolean
+  readonly open?: () => void
+}) {
+  const { id, url, message, opened, open } = props
+  const code = codeOf(message)
+  return (
+    <SignInStep
+      url={outsideLink(url)}
+      site={siteOf(url)}
+      code={code}
+      say={code === null && message !== '' ? message : null}
+      opened={opened}
+      waits={opened}
+      {...(open ? { open } : {})}
+      cancel={useCancel(id)}
+    />
   )
 }
 

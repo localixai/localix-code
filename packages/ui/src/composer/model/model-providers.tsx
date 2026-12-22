@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react'
 
+import { showAcross } from '../../lib/scroll-own.ts'
 import { useEdges } from '../../lib/use-edges.ts'
 
 import type { ProviderCount } from './model-rows.ts'
@@ -28,7 +29,8 @@ function Chip(props: {
   const { name, count, on, select } = props
   const self = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (on) self.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const strip = self.current?.parentElement
+    if (on && self.current && strip) showAcross(strip, self.current, 'nearest')
   }, [on])
   return (
     <button

@@ -15,9 +15,8 @@ import { useAgents } from '../agents-context.tsx'
 import { Button } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { outsideLink } from '../lib/outside-link.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
-import { SignInAsk } from './sign-in-ask.tsx'
+import { SignInAsk, SignInLink } from './sign-in-ask.tsx'
 import { RunDetails, SignInRunning, screenText, useFarMachine } from './sign-in-run.tsx'
 import type { SignInStage } from './sign-in-stage.ts'
 import { signInStage } from './sign-in-stage.ts'
@@ -29,6 +28,13 @@ const MANY = 6
 /** Whether a way starts here: the agent's own, and its program, which the daemon runs. */
 const STARTS: { readonly [K in SignInKind]: boolean } = {
   agent: true,
+  terminal: true,
+  other: false,
+}
+
+/** Whether a way is the agent's program, run on a terminal here. */
+const PROGRAM: { readonly [K in SignInKind]: boolean } = {
+  agent: false,
   terminal: true,
   other: false,
 }
@@ -65,9 +71,18 @@ function useOwnRun(harness: HarnessView): SignInTerminal | null {
   return run?.id === harness.id ? run : null
 }
 
-/** The ways that start here. */
-export const waysOf = (harness: HarnessView): readonly SignInMethod[] =>
-  harness.signIn.filter((way) => STARTS[way.kind])
+/** A way that asks for a key: most people sign in on a page, so it comes after the others. */
+const byKey = (way: SignInMethod): boolean => /\bapi[- ]?key\b/iu.test(way.name)
+
+/** The ways that start here, in the agent's order, those by a key last. */
+export const waysOf = (harness: HarnessView): readonly SignInMethod[] => {
+  const ways = harness.signIn.filter((way) => STARTS[way.kind])
+  return [...ways.filter((way) => !byKey(way)), ...ways.filter(byKey)]
+}
+
+/** What a way is, in the agent's words; its own program says so where the agent does not. */
+const aboutOf = (way: SignInMethod): string | null =>
+  way.description ?? (PROGRAM[way.kind] ? 'Runs its own sign-in program here' : null)
 
 /** How each way here starts, and which do. */
 export function useWays(harness: HarnessView) {
@@ -128,8 +143,8 @@ function Ways({
               >
                 <span className="lx-signin-way-text">
                   <span className="lx-signin-way-name">{way.name}</span>
-                  {way.description ? (
-                    <span className="lx-signin-way-about">{way.description}</span>
+                  {aboutOf(way) ? (
+                    <span className="lx-signin-way-about">{aboutOf(way)}</span>
                   ) : null}
                 </span>
                 <Icon name="chevron-right" />
@@ -155,21 +170,16 @@ function StartingHint() {
   )
 }
 
-/** A line of what goes on, and Cancel beside the stage's own action. */
-function Under({
-  id,
-  say,
-  action,
-}: Readonly<{ id: HarnessView['id']; say: ReactNode; action?: ReactNode }>) {
+/** A line of what goes on, and Cancel at its end. */
+function Under({ id, say }: Readonly<{ id: HarnessView['id']; say: ReactNode }>) {
   const host = useHost()
   return (
-    <div className="lx-agents-ask">
-      <p className="lx-agents-ask-say">{say}</p>
-      <div className="lx-agents-ask-actions">
+    <div className="lx-agents-ask lx-signin-step">
+      <div className="lx-signin-wait">
+        <p className="lx-agents-ask-say">{say}</p>
         <Button look="quiet" onClick={() => host.post({ type: 'agent.signin.cancel', id })}>
           Cancel
         </Button>
-        {action ?? null}
       </div>
     </div>
   )
@@ -200,21 +210,7 @@ const UNDER_WAY: Draw = {
   ),
   asked: (harness, stage) => <SignInAsk id={harness.id} ask={stage.ask} />,
   waiting: (harness, stage) => (
-    <Under
-      id={harness.id}
-      say={<ShimmerText>Finish signing in in the browser</ShimmerText>}
-      action={
-        <a
-          className="lx-button lx-button-ink"
-          href={outsideLink(stage.url) ?? undefined}
-          target="_blank"
-          rel="noreferrer"
-          data-lx-asked=""
-        >
-          <span className="lx-button-label">Open Again</span>
-        </a>
-      }
-    />
+    <SignInLink id={harness.id} url={stage.url} message={stage.message} opened />
   ),
   signed: () => null,
 }

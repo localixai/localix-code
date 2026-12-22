@@ -218,17 +218,20 @@ export const control = (element: {
   return found
 }
 
-/** What the open menu lists, each row's name and its value. */
+const OPTIONS = '.lx-settings-panel .lx-setting, .lx-model-options .lx-option-chip'
+const NAME = '.lx-setting-name, .lx-option-chip-name'
+
+/** What the open menu or picker offers of the agent's options, each its name and its value. */
 export const rows = (): string[] =>
-  Array.from(document.querySelectorAll('.lx-settings-panel .lx-setting')).map((one) =>
-    [one.querySelector('.lx-setting-name'), one.querySelector('.lx-setting-value')]
+  Array.from(document.querySelectorAll(OPTIONS)).map((one) =>
+    [one.querySelector(NAME), one.querySelector('.lx-setting-value, .lx-option-chip-value')]
       .flatMap((part) => (part?.textContent ? [part.textContent] : []))
       .join(' '),
   )
 
 export const pressRow = async (name: string) => {
-  const found = Array.from(document.querySelectorAll('.lx-settings-panel .lx-setting')).find(
-    (one) => one.querySelector('.lx-setting-name')?.textContent === name,
+  const found = Array.from(document.querySelectorAll(OPTIONS)).find(
+    (one) => one.querySelector(NAME)?.textContent === name,
   ) as unknown as HTMLElement | undefined
   if (found === undefined) throw new Error(`no row ${name}`)
   await act(async () => found.click())

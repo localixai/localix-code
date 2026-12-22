@@ -342,7 +342,7 @@
   + :is(.lx-places-row, .lx-places-item, .lx-hold-row)::before {
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--lx-nav-edge);
   left: var(--lx-nav-edge);
   z-index: var(--lx-z-sticky);
   height: 1px;
@@ -479,7 +479,8 @@
   display: flex;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  /* Clipped, never scrolled: a row brought into sight would pull the pages aside. */
+  overflow: clip;
   touch-action: pan-y;
 }
 

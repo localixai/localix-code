@@ -8,13 +8,20 @@ import { useRef } from 'react'
 
 import { useEdges } from '../lib/use-edges.ts'
 
-export function ChipRow({ children }: { readonly children: ReactNode }) {
+export function ChipRow(props: {
+  readonly children: ReactNode
+  /** What the chips are, for assistive tools, where their place does not say it. */
+  readonly label?: string
+}) {
+  const { children, label } = props
   const row = useRef<HTMLDivElement>(null)
   const edges = useEdges(row)
   return (
     <div
       ref={row}
       className="lx-chip-row"
+      role={label === undefined ? undefined : 'group'}
+      aria-label={label}
       data-fade-start={edges.start ? '' : undefined}
       data-fade-end={edges.end ? '' : undefined}
     >

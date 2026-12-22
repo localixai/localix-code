@@ -21,12 +21,15 @@ import { refreshWork } from './work.ts'
 const PAGE_TURNS = 6
 const PAGE_BYTES = 384 * 1024
 
-/** The page to ask for: after the cursor when the chat holds rows up to it, else the newest. */
+/**
+ * The page to ask for, light (`whole-tool.ts`): after the cursor when the chat holds rows up to it, else the
+ * newest.
+ */
 export function pageFrom(tx: Tx, id: SessionId): ReplayFrom {
   const live = liveOf(tx, id)
   const held = (tx.state.view.open[id]?.items.length ?? 0) > 0
   const after = held && live?.cursor ? { after: live.cursor } : {}
-  return { type: '_ai.localix/page', turns: PAGE_TURNS, bytes: PAGE_BYTES, ...after }
+  return { type: '_ai.localix/page', turns: PAGE_TURNS, bytes: PAGE_BYTES, light: true, ...after }
 }
 
 /** Whether a page follows what the chat holds; any other word takes its place. */
@@ -57,6 +60,7 @@ function blank(view: SessionView, live: Live): { view: SessionView; live: Live }
       rushing: live.rushing,
       held: live.held,
       chosenMode: live.chosenMode,
+      reread: live.reread,
     },
   }
 }
@@ -66,6 +70,17 @@ function asksBut(state: CoreState, id: SessionId): CoreState['asks'] {
   return Object.fromEntries(
     Object.entries(state.asks).filter(([, ask]) => ask.session !== id),
   ) as CoreState['asks']
+}
+
+/** What is left of the history before the page; `held`, as the chat it follows had it. */
+function historyAfter(
+  page: PageMeta,
+  older: string | null,
+  held: SessionView['history'] | null,
+): SessionView['history'] {
+  if (older) return 'more'
+  if (held === null) return page.complete ? 'complete' : 'cut'
+  return held === 'cut' ? held : 'complete'
 }
 
 /**
@@ -108,7 +123,7 @@ export function foldPage(
     if (turn.stopReason === null) meta(scratch, id, { turn: { ...turn, stopReason: 'end_turn' } })
   }
   refreshWork(scratch)
-  commit(tx, scratch, id, older ? 'more' : 'complete')
+  commit(tx, scratch, id, historyAfter(page, older, follows ? view.history : null))
 }
 
 /** The copy's state taken over, and the chat shown from it whole. */

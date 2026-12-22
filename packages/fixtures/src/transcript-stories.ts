@@ -5,7 +5,7 @@
  * end with the files they changed; a harness near its plan limit. `?story=links`, `?story=changes`,
  * `?story=usage-warning`, `?story=plan-silent` (no harness reports plan usage), `?story=long-turn` (`long-turn.ts`), `?story=subagents` (`subagents-story.ts`).
  */
-import type { Item, SessionView } from '@localix-code/contracts'
+import type { Item, SessionView, ToolRest } from '@localix-code/contracts'
 
 import { CWD, listState, session, terminal, text, tool, user } from './fixtures.ts'
 import { planLimits, silentLimits } from './fake-usage.ts'
@@ -55,6 +55,27 @@ cd packages/sync && bun test src/sync/retry.test.ts --timeout 5000
 | src/sync/retry.ts | backoff with a cap |
 | src/sync/options.ts | new options |
 `
+
+/** A command's call opened alone, the rest of its output somewhere else. */
+const ran = (id: string, rest: ToolRest) =>
+  tool(id, {
+    title: 'Run bun test',
+    tool: 'execute',
+    body: [terminal('bun test', TEST_OUTPUT, 0)],
+    rest,
+  })
+
+function restItems(now: number): readonly Item[] {
+  return [
+    user('u1', 'Run the suite again.', now - 90_000),
+    ran('t1', 'loading'),
+    text('a1', 'All of it passes. Once more, to be sure.'),
+    ran('t2', 'failed'),
+    text('a2', 'The same.'),
+    ran('t3', 'gone'),
+    text('a3', 'Three runs, no failure.'),
+  ]
+}
 
 const SEARCH = `src/sync/retry.ts:14:    } catch (error) {
 src/sync/client.ts:48:  } catch (error) {
@@ -185,6 +206,9 @@ export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>
   // A chat opened from the list whose earlier messages are still being read: the line alone.
   'history-loading': (now) => story(now, session('s1', [], { history: 'loading' })),
   'history-more': (now) => story(now, session('s1', [], { history: 'more' })),
+  // A chat whose oldest messages the computer keeps no more, over calls whose output is still
+  // there, did not come, and is gone.
+  'history-cut': (now) => story(now, session('s1', restItems(now), { history: 'cut' })),
   'chat-new': (now) => story(now, session('s1', [], { history: 'complete' })),
   // An agent not signed in: news of its state, offered over the composer before anything fails.
   'sign-in-reply': (now) => {

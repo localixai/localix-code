@@ -137,6 +137,7 @@ describe('a sign-in page the person opened', () => {
     expect(driver.view.agents.waiting).toEqual({
       id: CLAUDE,
       url: 'https://openrouter.ai/auth?x=1',
+      message: 'Sign in to OpenRouter',
     })
   })
 

@@ -66,8 +66,19 @@ const OWN: Readonly<Record<string, readonly OptionView[]>> = {
     toggle('fast', 'Fast mode', true),
     toggle('ultracode', 'Ultracode', false),
     select({ id: 'agent', name: 'Agent', category: null }, 'default', [
-      ['default', 'Default'],
-      ['reviewer', 'Reviewer'],
+      ['default', 'Default', 'The standard agent'],
+      // An agent's own description is written for a model and runs long.
+      [
+        'check-runner',
+        'check-runner',
+        "Runs one repository's checks (tests, types, lint, format) and returns only what failed and why. Use after a change, to keep long test, compiler and linter output out of the main conversation. Give it the repository and either the exact command or the files that changed. It does not fix code.",
+      ],
+      [
+        'test-analyzer',
+        'test-analyzer',
+        'Use this agent when you need to review a pull request for test coverage quality and completeness. It should be invoked after a pull request is created or updated to ensure tests adequately cover new functionality and edge cases.',
+      ],
+      ['reviewer', 'Reviewer', 'Reads a diff against the written rules and cites each it breaks'],
     ]),
   ],
   codex: [

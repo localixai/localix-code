@@ -45,6 +45,7 @@ describe('intent router', () => {
       { type: 'links', base: null, candidates: ['a.ts'] },
       { type: 'attach' },
       { type: 'attach.file', name: 'spec.pdf', data: 'JVBERi0=' },
+      { type: 'attach.cancel', id: 'a1' },
       { type: 'context.pick' },
       ...(s === null || key === null
         ? []

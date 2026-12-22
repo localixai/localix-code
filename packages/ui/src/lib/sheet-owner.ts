@@ -52,3 +52,20 @@ const cutShort = (element: Element): boolean => {
 export function holdsMore(sheet: Element): boolean {
   return Array.from(sheet.querySelectorAll('*')).some(cutShort)
 }
+
+/** The library's own mark on a sheet's element. */
+const SHEET = '[data-vaul-drawer]'
+
+/**
+ * Keeps from the sheet around `part` the moves of a finger that are the part's own (`mine`), or not
+ * yet anyone's: the sheet's library reads the pointer beside the touch, so a swipe across the part
+ * would drag the sheet up and down with it. Outside a sheet nothing is kept: a file held and
+ * dragged out of the drawer's pages is followed by those moves. Gives back the unlisten.
+ */
+export function keepFromSheet(part: Node, mine: () => boolean): () => void {
+  const keep = (event: Event): void => {
+    if (mine() && part instanceof Element && part.closest(SHEET)) event.stopPropagation()
+  }
+  part.addEventListener('pointermove', keep, { passive: true })
+  return () => part.removeEventListener('pointermove', keep)
+}

@@ -78,7 +78,7 @@ async function drawn(pane: Pane, machines?: MachinesSlot, computer: string | nul
             favourites={[]}
             computer={computer}
           >
-            <View pane={pane} models={null} close={() => undefined} query="" />
+            <View pane={pane} models={null} close={() => undefined} query="" inUse />
           </AgentsProvider>
         </SlotsProvider>
       </HostProvider>,

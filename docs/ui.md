@@ -301,7 +301,8 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   line under the word follows; this device's first, the one in use shown first, one out of reach
   faint), with + to add a computer and the gear after them; the gear opens the shown computer's
   own page and is the only way from the sheet to Settings. Each computer's page is one list: a
-  field that finds a project, Open Folder under it, and its projects (the open one first). Open
+  projects (the open one first, unpinned ones in a temporary folder last), under a field that finds one where there are more than eight,
+  over a foot that holds Open Folder. Open
   Folder opens the sheet's next page (below, pages inside a sheet): the computer's folders as the
   Files tree from its home, with the tree's glyphs and a field that narrows it; a folder opens in
   place and is chosen, and the foot's one button names it (Open <folder>), standing there
@@ -326,6 +327,10 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
 - **The window's frame never scrolls.** Its boxes cut what is past them with `overflow: clip`, never
   `hidden`, which code bringing a row into view still scrolls; a list holds what is placed inside
   it (`position: relative`), words for a screen reader too (`window-still.e2e.test.ts`).
+- **What lies side by side is turned by a swipe** (`drawer/use-pager.ts`): the drawer's pages, the
+  computers where the person works, the model picker's agents.
+- **A swipe to the right is Back on every page**: one over the chat and one in a sheet
+  (`lib/side-swipe.ts` reads the finger for both).
 - **A sheet goes deeper in place.** A row that leads to a choice of its own (Open Folder, a
   server's Keys, a place to add a computer) opens the sheet's next page (`SheetStack`) rather than
   a second sheet or another screen: it comes in from the trailing side under the sheet's head with
@@ -357,8 +362,14 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   back with more contrast), no outline round the drawer's capsule: space and the type roles part
   things, never a line (owner, 2026-12-20).
 - **A phone's chat names nothing in its top line.** The line on a chat is the drawer's button and
-  New Chat (the bell while there are events): the person in a chat knows which it is, and the
-  drawer says where it runs. An app's page (Settings, a section) names itself there after Back
+  New Chat (the bell while there are events), 48px under the status bar: the person in a chat
+  knows which it is, and the drawer says where it runs. Reading on down the chat puts the line
+  away and leaves the screen to the words; a move back up brings it, and so does the chat's top
+  (`workspace/use-line-away.ts`). An event waiting for the person keeps it.
+- **A phone's composer starts everything on one edge**, 16px in: what is attached, the words, the +
+  under them, and the project's, the branch's and the changes' words over the frame, which carry no
+  frame of their own. Send stands 10px from the frame's side and foot. The usage ring comes with
+  the chat's first figure. An app's page (Settings, a section) names itself there after Back
   (owner, 2026-12-20).
 - **On a phone nothing goes with a message unasked.** The chat never sits beside a document
   there (a sheet is in front of it or gone), so the composer offers no file, terminal or page of
@@ -389,7 +400,7 @@ the tokens, never a number in a sheet:
 | Push button (`Button`)                | 24 tall, 12/400, radius 6                                                                                                                                   | 44 tall, 14/500; a screen's one act a full-width 48                                  |
 | Send                                  | 28 square                                                                                                                                                   | a round 40                                                                           |
 | Switch                                | 28 × 16                                                                                                                                                     | 46 × 28                                                                              |
-| Field (text, search, choice, stepper) | 28 tall, 13, one frame for all four: a hairline, radius 6, the line firmer when pointed at, the focus's colour in focus; a choice ends in the kit's chevron | 44 tall, 16 (no zoom on focus)                                                       |
+| Field (text, search, choice, stepper) | 28 tall, 13, one frame for all four: a hairline, radius 6, the line firmer when pointed at, the focus's colour in focus; a choice ends in the kit's chevron | 44 tall, 16 (no zoom on focus), on `--lx-field-bg`; radius 12, a search round        |
 | Tab of the side or the drawer         | 24 tall, 12; the chosen one a veil                                                                                                                          | 48 tall, 16/500; the chosen one by its ink and a line under it, never a filled block |
 | Row of a list                         | 36 (a session), 32 (a settings place), 24 (a tree, a menu)                                                                                                  | 52 to 60; a settings row 56 and taller with its hint                                 |
 | Chip (branch, changes, a file)        | 22 tall, 12, radius 6                                                                                                                                       | 22 tall, 14, its press reaching 44                                                   |
@@ -451,10 +462,13 @@ weight goes no further than 500 on a control and 600 on a title.
   exposes options without a model), then the usage ring and Send at the trailing end, and nothing
   else. Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
   a bottom sheet under a finger): the model browser above
-  and the agent's options tucked cleanly underneath (a provider's name a label in the list's flow,
-  never a band of its own that rows scroll under) — Mode ›, Effort ›, each boolean a switch, each other choice ›, and Remote Access ›
-  where the window runs its computer (`composer/remote-page.tsx`); a choice drills into its values
-  in place, each mode with its one-line description, and a pick applies at once. The row
+  (a provider's name a label in the list's flow, never a band of its own that rows scroll under)
+  and under it the agent's options as one row of chips scrolled sideways (`AgentChips`): Mode,
+  Effort, each boolean, each other choice, and Remote Access where the window runs its computer
+  (`composer/remote-page.tsx`), each its name and what it is now. A boolean turns at a press; a
+  choice opens its values, each with its description cut to two lines, and a pick applies at once.
+  On a desk they take the picker's place under "← Mode"; under a finger they are the sheet's next
+  page (`SheetStack`), named by its head, and the system's Back takes one step up. The row
   never wraps and nothing reaches under Send: where room runs out the model's name is cut at its
   end, its mark kept; no other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
@@ -517,6 +531,12 @@ weight goes no further than 500 on a control and 600 on a title.
   out, the crossed eye stays in its picture's place and its name turns `--lx-fg-soft`, until the
   editor's file or selection changes or the message goes; Include takes it back. A chip
   attached for the same file and lines stands in for it. Send works with chips and no words.
+- **A file picked shows at once** (`composer/attaching-chip.tsx`): its chip stands in the row from
+  the pick, a picture or a video by its first frame, dim under a ring that fills with what the
+  computer has taken of it (`leaving`, never a guess; it turns until the first of it has gone),
+  and clears as it arrives in the same place. Files go one after another, each to the chat it was
+  picked in. × takes one back on its way. Send pressed meanwhile waits and goes by itself with
+  every file in it. Under a finger a picture and a video are 56px tiles with no name in sight.
 - **A source of the session is a chip too**: the uncommitted changes ("Changes", then the
   project folder's name), the session's terminal ("Terminal", then its title) and a commit (its
   short name, then its subject), each with its line glyph (14 pt) in the picture's place and the
@@ -548,9 +568,18 @@ weight goes no further than 500 on a control and 600 on a title.
   are chips with no ground until pointed at. A tool's row that worked on a file names it as a
   short chip after its name: the file's picture, its folder's name and its own (`src/cart.ts`),
   the path in its tooltip; a click opens the file and does not fold the row. A picture a tool
-  gave (a screenshot, an image it read) shows as a thumbnail on a hairline, at most 320 × 200;
-  a click opens its file when the tool named one, otherwise it grows to the column's width and
-  back. The chat's page may draw such pictures from their data (`img-src data:`) and loads
+  gave (a screenshot, an image it read) shows as a thumbnail on a hairline, at most 320 × 200,
+  and a press shows it large.
+- **A picture is looked at one way** (`controls/picture-view.tsx`): a tool's, an answer's, one
+  attached, a file's. It comes out of the small one that was pressed, alone on the window's
+  ground, and goes back into it. One finger carries it any way, smaller and its ground fainter the
+  further it goes; let go 88 px out or on a flick, it shuts, else it returns. Two fingers bring it
+  closer around the point between them, a double tap to where it fills the window and back; a
+  closer one is moved within its edges, runs on from a flick, and is never shut by a drag. Pinched
+  under four fifths it shuts. A mouse has the same by its wheel, a trackpad's pinch and `+`, `-`,
+  `0`. A press beside it, Close, Escape and the system's Back shut it. A finger catches it on its
+  way, and under Reduce Motion it fades. Two fingers on the small one, in a chat or in a file's
+  sheet, take it up where it is and go on; a sheet is moved by one finger alone, the first. The chat's page may draw such pictures from their data (`img-src data:`) and loads
   nothing from anywhere.
 - **Nothing in the chat turns.** A step at work keeps its kind's glyph and a band of light sweeps
   across its name (`Shimmer`, 1.8 s a sweep), as across Working under the last reply, a subagent's
@@ -979,6 +1008,12 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   History", "No Matching Tabs" (title case, as a menu's disabled item). An empty board column
   says what its cards are ("Cards ready for an agent"). No glyph tile, dashed frame,
   illustration, logo or motion, and nothing to press: "+" and the menus open what can be.
+- **What is on its way says so, and what is gone says so.** Older messages come over the top of a
+  chat as it is scrolled up, moving nothing; only when they are more than half a second late does
+  "Loading earlier messages" stand there, and where the computer keeps no older ones "Earlier
+  messages are no longer kept" does, so the top of what is shown is never taken for the beginning.
+  A call opened from history shows what is here at once and "Loading the rest" under it; what did
+  not load has Try Again, and what is kept no more is said in the same place.
 - **The ways to sign in are equal rows** (the account gate, `welcome/gate.tsx`): under the lab's
   mark, the product's name and the product's own sentence ("Your coding agents on your
   machines"), each way is a row of the first screens' kind, its mark, "Continue with GitHub", a
@@ -1064,8 +1099,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **An agent's sign-in** is a step, never a terminal to read: where to continue ("Continue on
   github.com."), the code to type there on a line with its copy, the page opened by a button
   (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
-  names no page is answered on its own screen. Once it ended, the place says what came of it:
+  names no page is answered on its own screen. The step is one for every way
+  (`home/sign-in-step.tsx`), in the order it is done, and the code stands until the sign-in ends.
+  Ways by a key come after the others. Once it ended, the place says what came of it:
   checking, cannot say who is signed in, or still signed out, with Try Again.
+- **A long list of things to add accounts for all of them** (`home/registry-list.tsx`): how many
+  there are over it, what is here already and what a person installs themselves on shelves of their
+  own, never left out unsaid; what is said of a whole shelf is said once, at its head. Rare ways in
+  stand over it, where a hundred rows do not hide them. Read again, it stays as it was.
 
 ## Waiting: structure first
 

@@ -203,7 +203,7 @@ export interface SignInTerminal {
 
 /** The size a sign-in program's terminal is opened at: what a phone's width shows whole. */
 export const SIGN_IN_COLS = 60
-export const SIGN_IN_ROWS = 20
+export const SIGN_IN_ROWS = 32
 
 /** A screen of `rows` empty rows. */
 export function blankScreen(cols: number, rows: number): TerminalScreen {

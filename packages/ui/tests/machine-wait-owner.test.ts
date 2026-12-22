@@ -20,6 +20,7 @@ const SKELETONS =
 /** The primitives themselves, and the places that wait on something other than the computer. */
 const NOT_THE_COMPUTER: Readonly<Record<string, string>> = {
   'controls/skeleton.tsx': 'the primitive',
+  'home/agent-catalog.tsx': 'the registry, which the computer in reach reads from the network',
   'controls/start-list.tsx': 'the primitive',
   'session/opening-log.tsx': 'the primitive',
   'catalog.ts': 'exports the primitives to the catalogue',

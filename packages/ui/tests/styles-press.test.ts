@@ -12,8 +12,7 @@ const SRC = join(import.meta.dir, '..', 'src')
 
 /** A press on these is no press of a control. */
 const NOT_A_CONTROL = new Set([
-  // The ground under a picture shown large, or under the side lying over the panes: the way out.
-  'lx-tool-shot-backdrop',
+  // The ground under the side lying over the panes: the way out.
   'lx-side-veil',
   // A row's side held down, and a tab's name: the row and the tab are drawn pressed.
   'lx-hold-row-acts',

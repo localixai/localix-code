@@ -17,6 +17,7 @@ import type { StackTop } from './sheet-stack.tsx'
 import { StackDepth } from './sheet-stack.tsx'
 import {
   useDragOwner,
+  useOneFinger,
   useEscapeOverDialog,
   useFeelOpening,
   useLetGoOfSelection,
@@ -44,6 +45,7 @@ export function TouchSheet(props: TouchSheetProps) {
   const snaps = useStops(stops, open, node)
   const release = useRelease(close)
   useDragOwner(node)
+  useOneFinger(node)
   useFeelOpening(open)
   useLetGoOfSelection(open, node)
   const overDialog = useEscapeOverDialog(open)

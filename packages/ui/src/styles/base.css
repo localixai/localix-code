@@ -252,7 +252,7 @@
 }
 
 :is(.lx-app, .lx-ground)
-  :is(.lx-toast-action, .lx-file-link, .lx-chip-remove, .lx-tool-shot-close):active:not(:disabled) {
+  :is(.lx-toast-action, .lx-file-link, .lx-chip-remove):active:not(:disabled) {
   background: var(--lx-veil-4);
   transition: none;
 }
@@ -270,7 +270,8 @@
     .lx-segment,
     .lx-install-line,
     .lx-mode,
-    .lx-tool-shot-trigger
+    .lx-tool-shot-trigger,
+    .lx-picture-close
   ):active:not(:disabled),
 :is(.lx-app, .lx-ground) button.lx-chip-main:active:not(:disabled) {
   opacity: var(--lx-press-opacity);

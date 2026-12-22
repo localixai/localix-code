@@ -1,16 +1,16 @@
 /**
  * Opening sessions: `session/resume` answered with the chat's history as one page (`page.ts`):
- * its newest turns, or what came after the last cursor folded when it was open here before; older
- * history page by page (`_ai.localix/session/history`); a gap in the stream; and a session gone.
+ * its newest turns, or what came after the last cursor folded when it was open here before (older
+ * history is `older.ts`'s); a gap in the stream; and a session gone.
  * Closing a page never closes a session (S22): nothing here cancels.
  */
 import type { SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
-import type { Item, OptionView, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
+import type { OptionView, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
 import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
-import { refused, refusedOpen } from './errors.ts'
-import { foldInto, onSessionUpdate } from './fold.ts'
+import { refusedOpen } from './errors.ts'
+import { onSessionUpdate } from './fold.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { foldPage, pageFrom } from './page.ts'
 import { harnessOf } from './session-meta.ts'
@@ -21,9 +21,6 @@ import { list, metaOf, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
 import { dropSignInTerminal } from './sign-in-terminal.ts'
 
-/** How many turns and bytes each page of older history reads, as the person scrolls up. */
-const HISTORY_PAGE_TURNS = 12
-const HISTORY_PAGE_BYTES = 512 * 1024
 /** Maximum number of hot open sessions kept in memory before evicting oldest idle unpinned ones. */
 const MAX_OPEN_SESSIONS = 8
 
@@ -84,7 +81,7 @@ export function freshView(id: SessionId, place: Place, open: SessionView['open']
 }
 
 /** Asks for the chat with its history in the answer; what the chat shows stays until then. */
-function resume(tx: Tx, id: SessionId): void {
+export function resume(tx: Tx, id: SessionId): void {
   const live = liveOf(tx, id)
   if (!live) return
   const replayFrom = pageFrom(tx, id)
@@ -181,36 +178,6 @@ export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
   const history = liveOf(tx, id)?.older ? 'more' : 'complete'
   meta(tx, id, { open: 'live', history })
   refusedOpen(tx, id, error)
-}
-
-/** Reads the page of history older than the chat holds, once at a time. */
-export function requestOlder(tx: Tx, id: SessionId): void {
-  const live = liveOf(tx, id)
-  const view = tx.state.view.open[id]
-  if (!live?.older || !view || view.history === 'loading') return
-  meta(tx, id, { history: 'loading' })
-  const params = {
-    sessionId: id,
-    before: live.older,
-    turns: HISTORY_PAGE_TURNS,
-    bytes: HISTORY_PAGE_BYTES,
-  }
-  call(tx, '_ai.localix/session/history', params, { kind: 'history', session: id })
-}
-
-export function onHistory(tx: Tx, id: SessionId, result: unknown): void {
-  const answer = obj(result)
-  const older = str(answer, 'older')
-  if (answer?.['expired'] === true) log(tx, 'info', `older history of ${id} is no longer kept`)
-  const items: readonly Item[] = foldInto(tx, id, list(answer, 'updates'))
-  if (items.length > 0) emit(tx, { op: 'items.prepend', session: id, items })
-  setLive(tx, id, () => ({ older }))
-  meta(tx, id, { history: older ? 'more' : 'complete' })
-}
-
-export function onHistoryFailed(tx: Tx, id: SessionId, error: CallError): void {
-  meta(tx, id, { history: liveOf(tx, id)?.older ? 'more' : 'complete' })
-  refused(tx, 'Older history could not be read', id, error)
 }
 
 /** Forgets a session here: deleted, or gone from the daemon. */

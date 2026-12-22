@@ -198,6 +198,36 @@ async function connectTo(rig: Rig, local: string | null): Promise<Record<string,
   }
 }
 
+/** 64 KB of text that does not pack. */
+const noise = (): string => hex(crypto.getRandomValues(new Uint8Array(32_768)))
+
+/** A request of `bytes` that do not pack, sent to the rig's machine: what was told to wait as it
+ *  went, until it was answered. */
+async function relayLong(rig: Rig, bytes: number): Promise<number[]> {
+  const left: number[] = []
+  const connection = await connect({
+    transport: relayTransport(webCrypto, {
+      reach: { relay: rig.relay, token: rig.token },
+      scope: rigScope(rig),
+      machine: rig.machine,
+      local: null,
+      leaving: (waits) => left.push(waits),
+    }),
+    client: { name: 'localix-web-test', version: '0.0.0' },
+    handlers: {
+      'session/request_permission': () => Promise.resolve({ outcome: { outcome: 'cancelled' } }),
+    },
+  })
+  try {
+    left.length = 0
+    const pad = Array.from({ length: Math.ceil(bytes / 65_536) }, noise).join('')
+    await connection.acp.request('session/list', { _meta: { pad } })
+    return left
+  } finally {
+    connection.close()
+  }
+}
+
 /** What the device machine finds the page to be in the rig's account, once it settles. */
 async function relayStanding(rig: Rig): Promise<string> {
   const settled = Promise.withResolvers<string>()
@@ -230,6 +260,7 @@ Object.assign(globalThis, {
   relayStanding,
   relayEnroll,
   relayKept,
+  relayLong,
   relayStartOver,
   relayVectors: async () => {
     const { results, facts } = await runVectors(webCrypto)

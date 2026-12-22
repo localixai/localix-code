@@ -53,6 +53,9 @@ test('a swipe to the right takes a page back where it came from, never to the dr
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible({
     timeout: 20000,
   })
+  // The ring comes with the chat's first figure.
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('usage')
+  await page.getByRole('button', { name: /^Send/ }).click()
   // Plan Usage from the chat's ring: the chat shows under it mid-swipe, then it is the chat.
   await page.locator('.lx-usage-button').tap()
   await page.getByText('Plan Usage', { exact: true }).first().tap()

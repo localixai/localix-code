@@ -83,6 +83,7 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
   const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)
+  const nothing = finger && share === null
   const label = share === null ? 'Usage' : `${Math.round(share)}% context used`
   const onCompact = compact
     ? () => {
@@ -96,6 +97,9 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
         showUsage()
       }
     : null
+  // On a phone an empty ring by Send reads as a control that does nothing: it comes with its first
+  // figure, and Plan Usage is in Settings meanwhile.
+  if (nothing) return null
   return (
     <div
       ref={root}

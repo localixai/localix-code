@@ -7,7 +7,9 @@
  * over its buttons is in the drawer (Search, the terminals, the board, Settings), so the line has
  * no menu of its own. A document rises over it in a sheet that names it (`phone-sheet.tsx`). No
  * crumbs, no tabs: where the person is lives in the drawer, the branch and the changes in the
- * chips over the composer.
+ * chips over the composer. While the person reads on down a chat the line steps out of the way and
+ * leaves the screen to the words; a move back up, or the chat's top, brings it
+ * (`use-line-away.ts`). An event that waits for the person keeps it.
  */
 import type { RefObject } from 'react'
 
@@ -15,6 +17,7 @@ import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { DownloadsButton } from '../files/downloads-menu.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { useLineAway } from './use-line-away.ts'
 
 /** One event of the bell's sheet: its full Event Center row and what brings it in front. */
 interface LineEvent {
@@ -124,8 +127,13 @@ function Bell(props: { readonly events: readonly LineEvent[]; readonly alert: bo
 
 export function TitleLine(props: TitleLineProps) {
   const { start, events } = props
+  const { away, show } = useLineAway(props.page === null && !props.alert && !props.drawer.open)
   return (
-    <div className="lx-title-line">
+    <div
+      className="lx-title-line"
+      data-away={away ? '' : undefined}
+      onFocus={(event) => (event.target.matches(':focus-visible') ? show() : undefined)}
+    >
       <Lead {...props} />
       <DownloadsButton className="lx-line-button" iconSize={GLYPH} />
       {events.length > 0 ? <Bell events={events} alert={props.alert} /> : null}

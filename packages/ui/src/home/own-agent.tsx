@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { checkOwnAgent } from './own-agent-check.ts'
 
@@ -25,6 +26,8 @@ export function OwnAgent({
   readonly harnesses: readonly HarnessView[]
 }) {
   const host = useHost()
+  // Under a finger each field has its name over it and the act stands under both, full width.
+  const finger = useCoarse()
   const [name, setName] = useState('')
   const [line, setLine] = useState('')
   const [sent, setSent] = useState<HarnessId | null>(null)
@@ -49,23 +52,27 @@ export function OwnAgent({
   }
   return (
     <div className="lx-agents-own">
-      <span className="lx-agents-own-fields">
-        <input
-          className="lx-input lx-agents-own-name"
-          type="text"
-          value={name}
-          placeholder="Name"
-          aria-label="The agent's name"
-          spellCheck={false}
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={onKey}
-        />
-        <span className="lx-agents-own-run">
+      <div className="lx-agents-own-fields">
+        <label className="lx-agents-own-name">
+          <span className="lx-agents-own-label">Name</span>
           <input
-            className="lx-input lx-agents-own-command"
+            className="lx-input"
+            type="text"
+            value={name}
+            placeholder={finger ? 'My agent' : 'Name'}
+            aria-label="The agent's name"
+            spellCheck={false}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={onKey}
+          />
+        </label>
+        <label className="lx-agents-own-command">
+          <span className="lx-agents-own-label">Command</span>
+          <input
+            className="lx-input"
             type="text"
             value={line}
-            placeholder="Command, such as llx acp"
+            placeholder={finger ? 'llx acp' : 'Command, such as llx acp'}
             aria-label="The command that starts the agent"
             spellCheck={false}
             autoCapitalize="off"
@@ -73,11 +80,16 @@ export function OwnAgent({
             onChange={(event) => setLine(event.target.value)}
             onKeyDown={onKey}
           />
-          <Button aria-label="Add this agent" disabled={intent === null} onClick={add}>
-            Add
-          </Button>
-        </span>
-      </span>
+        </label>
+        <Button
+          aria-label="Add this agent"
+          {...(finger ? { block: true, look: 'ink' } : {})}
+          disabled={intent === null}
+          onClick={add}
+        >
+          {finger ? 'Add Agent' : 'Add'}
+        </Button>
+      </div>
       {adding ? (
         <ShimmerText className="lx-agents-said">Adding…</ShimmerText>
       ) : (

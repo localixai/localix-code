@@ -218,6 +218,7 @@ describe('restarts', () => {
       type: '_ai.localix/page',
       turns: 6,
       bytes: 384 * 1024,
+      light: true,
       after: 'Kq3vX9mT2bLw:9',
     })
   })

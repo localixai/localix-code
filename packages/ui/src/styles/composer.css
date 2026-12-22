@@ -348,6 +348,7 @@ button.lx-chip-main:focus-visible {
   height: var(--lx-mark-sm);
   border-radius: var(--lx-radius-1);
   object-fit: cover;
+  transition: opacity var(--lx-duration-section) var(--lx-ease-soft);
 }
 
 .lx-chip-remove {
@@ -366,6 +367,118 @@ button.lx-chip-main:focus-visible {
   .lx-chip-remove:hover {
     background: var(--lx-veil-3);
     color: var(--lx-fg);
+  }
+}
+
+/* A chip's picture, with what stands over it: a video's mark, the ring of a file on its way. */
+.lx-chip-media {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.lx-chip-play {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: var(--lx-on-media);
+  filter: drop-shadow(0 0 2px var(--lx-media-shade));
+}
+
+/* A file on its way comes in from a little smaller; its picture is dim until it has arrived. */
+.lx-chip-attaching {
+  animation: lx-pop var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-chip-attaching .lx-chip-thumb {
+  opacity: 0.45;
+}
+
+.lx-chip-attaching .lx-chip-play {
+  display: none;
+}
+
+.lx-attach-ring {
+  position: absolute;
+  width: var(--lx-glyph-md);
+  height: var(--lx-glyph-md);
+  transform: rotate(-90deg);
+}
+
+.lx-chip-image .lx-attach-ring {
+  color: var(--lx-on-media);
+}
+
+.lx-attach-ring:not([data-begun]) {
+  animation: lx-turn var(--lx-loop-turn) linear infinite;
+}
+
+.lx-attach-ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.lx-attach-ring-track {
+  stroke: var(--lx-veil-4);
+}
+
+.lx-attach-ring-fill {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+/* With no picture the ring stands in the file's glyph's place. */
+.lx-chip-attaching:not(.lx-chip-image) .lx-chip-media > :not(.lx-attach-ring) {
+  visibility: hidden;
+}
+
+/* Under a finger a picture and a video are tiles: what it is, is seen, and its name is its label. */
+@media (pointer: coarse) {
+  .lx-chip.lx-chip-image {
+    height: auto;
+    padding: 0;
+    border-radius: var(--lx-radius-3);
+    box-shadow: none;
+  }
+
+  .lx-chip-image .lx-chip-main {
+    padding: 0;
+  }
+
+  .lx-chip-image .lx-chip-thumb {
+    width: calc(var(--lx-mark-lg) + var(--lx-space-3));
+    height: calc(var(--lx-mark-lg) + var(--lx-space-3));
+    border-radius: var(--lx-radius-3);
+  }
+
+  /* A dark picture on the dark ground still has an edge. */
+  .lx-chip-image .lx-chip-media::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--lx-radius-3);
+    box-shadow: inset 0 0 0 1px var(--lx-composer-border);
+    content: '';
+    pointer-events: none;
+  }
+
+  .lx-chip-image .lx-chip-name {
+    display: none;
+  }
+
+  .lx-chip-image .lx-chip-remove {
+    position: absolute;
+    top: var(--lx-space-1);
+    right: var(--lx-space-1);
+    border-radius: var(--lx-radius-round);
+    background: var(--lx-media-shade);
+    color: var(--lx-on-media);
+  }
+
+  .lx-chip-image .lx-attach-ring {
+    width: var(--lx-space-8);
+    height: var(--lx-space-8);
   }
 }
 

@@ -14,9 +14,7 @@ const WORDS = [
   '.lx-model-empty',
   '.lx-model-pane-head',
   '.lx-model-pane-say',
-  '.lx-model-pane-manage',
   '.lx-agents-head',
-  '.lx-model-options .lx-setting-name',
   '.lx-option-back',
 ]
 

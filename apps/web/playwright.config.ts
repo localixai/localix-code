@@ -88,6 +88,7 @@ export default defineConfig({
         '**/preview/phone-sheet*.e2e.test.ts',
         '**/preview/phone-hold.e2e.test.ts',
         '**/preview/phone-page-swipe.e2e.test.ts',
+        '**/preview/phone-picture.e2e.test.ts',
         '**/preview/phone-page-file.e2e.test.ts',
       ],
     },
@@ -100,10 +101,11 @@ export default defineConfig({
       testIgnore: [
         ...LEFT_OUT,
         '**/preview/phone-sheet-drag.e2e.test.ts',
-        // A long press and a page's swipe are sent through Chromium's own touch input (its
+        // A long press, a page's swipe and a pinch are sent through Chromium's own touch input (its
         // devtools protocol).
         '**/preview/phone-hold.e2e.test.ts',
         '**/preview/phone-page-swipe.e2e.test.ts',
+        '**/preview/phone-picture.e2e.test.ts',
       ],
     },
   ],

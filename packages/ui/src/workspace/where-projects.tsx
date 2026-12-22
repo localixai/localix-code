@@ -7,7 +7,7 @@
 import type { ProjectRow } from '@localix-code/contracts'
 
 import { HoldRow } from '../controls/hold-row.tsx'
-import { homePath } from '../lib/paths.ts'
+import { homePath, isTemporary } from '../lib/paths.ts'
 import { showToast } from '../toast/store.ts'
 import type { CrumbWork } from './crumbs-props.ts'
 import { useLeaveWhere } from './machine-hooks.ts'
@@ -16,10 +16,21 @@ import { projectRows } from './place-entries.tsx'
 import { PlaceRow, PlacesGroup, PlacesMore, placesFound } from './places-parts.tsx'
 import { closeWhere } from './where.ts'
 
-/** The open one first, then the computer's own order: the pinned, then the last opened. */
-function openFirst(folder: string, rows: readonly PlaceProject[]): readonly PlaceProject[] {
-  const open = rows.find((row) => row.path === folder)
-  return open === undefined ? rows : [open, ...rows.filter((row) => row !== open)]
+/** The open one first, then the computer's own order: the pinned, then the last opened; an
+ *  unpinned one in a folder the system clears comes after every other. */
+export function whereOrder(
+  folder: string,
+  projects: readonly ProjectRow[],
+): readonly PlaceProject[] {
+  const rows = projectRows(folder, projects)
+  const pinned = new Set(projects.filter((each) => each.pinned).map((each) => each.path))
+  const last = (row: PlaceProject) => isTemporary(row.path) && !pinned.has(row.path)
+  const rest = rows.filter((row) => row.path !== folder)
+  return [
+    ...rows.filter((row) => row.path === folder),
+    ...rest.filter((row) => !last(row)),
+    ...rest.filter(last),
+  ]
 }
 
 /** A project's row, with Pin (or Unpin) and, for one not open, Remove from the list. */
@@ -72,7 +83,7 @@ export function WhereProjects(props: {
   readonly query: string
 }) {
   const { work, projects, query } = props
-  const all = openFirst(work.folder, projectRows(work.folder, projects))
+  const all = whereOrder(work.folder, projects)
   const found = placesFound(all, query, (row) => `${row.name} ${row.path}`)
   return (
     <PlacesGroup name="Projects">

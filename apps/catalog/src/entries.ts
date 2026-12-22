@@ -89,6 +89,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'changes',
     'history-loading',
     'history-more',
+    'history-cut',
     'queue',
     'queue-held',
     'failed-reply',

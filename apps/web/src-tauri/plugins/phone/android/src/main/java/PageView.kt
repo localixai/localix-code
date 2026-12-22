@@ -75,6 +75,7 @@ class PageView(
   /** Whether a pick of the app's is under way: a post is heard only then, once. */
   private var picking = false
   private val asks = PageAsks(activity)
+  private val network = LocalNetwork(activity)
 
   init {
     messages = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
@@ -174,7 +175,7 @@ class PageView(
   fun load(url: String) {
     closeSmall()
     starting(url)
-    web.loadUrl(url)
+    network.before(url) { if (!ended) web.loadUrl(url) }
   }
 
   /** Back, Forward, Reload or Stop. */
@@ -185,7 +186,12 @@ class PageView(
         else -> closeSmall()
       }
       "forward" -> if (top.canGoForward()) { starting(null); top.goForward() }
-      "reload" -> { starting(top.url); top.reload() }
+      "reload" -> {
+        // The page that did not come is at the address that failed, not at the view's.
+        val url = failed ?: top.url
+        starting(url)
+        network.before(url) { if (!ended) top.reload() }
+      }
       "stop" -> { top.stopLoading(); loading = false; facts() }
     }
   }
@@ -240,6 +246,7 @@ class PageView(
     if (ended) return
     ended = true
     asks.end()
+    network.end()
     slot.removeAllViews()
     listOfNotNull(small, web).forEach { undress(it); it.destroy() }
     small = null
@@ -323,7 +330,9 @@ class PageView(
       failed = request.url.toString()
       loading = false
       val said = error.description.toString()
-      say("failed", JSObject().put("code", error.errorCode).put("said", said))
+      // The phone kept the address from the app: its own word, as the web view's says nothing of it.
+      val code = if (network.closed(failed)) LOCAL_CLOSED else error.errorCode
+      say("failed", JSObject().put("code", code).put("said", said))
       facts()
     }
 
@@ -440,6 +449,9 @@ class PageView(
   }
 
   private companion object {
+    /** A device's address the phone keeps from the app, as the shell reads it (`state.rs`). */
+    const val LOCAL_CLOSED = -1001
+
     /** The longest pick's post heard, as the shell's own bound (`watch.rs`, `MOST_POSTED`). */
     const val MOST_POSTED = 64 * 1024
 

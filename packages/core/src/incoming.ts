@@ -39,7 +39,8 @@ import {
 import { onTerminalBell, onTerminalNotice, onTerminalStep } from './terminal-told.ts'
 import { endRecovery, onAccess, onChanged, onHarnesses, onList } from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
-import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
+import { onHistory, onHistoryFailed } from './older.ts'
+import { onGap, onResumed, onResumeFailed } from './open.ts'
 import { onOptionFailed, onOptionResult } from './options.ts'
 import { onPromptFailed, onPromptResult } from './prompts.ts'
 import { onDraftFailed, onDraftOptions, syncDraftFromRecent } from './draft.ts'
@@ -69,6 +70,7 @@ import { onPrefFailed, onPrefs, onPrefsFailed } from './prefs.ts'
 import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
 import { log, settle } from './tx.ts'
+import { onWhole, onWholeFailed } from './whole-tool.ts'
 
 const quiet = () => undefined
 
@@ -175,6 +177,10 @@ const ANSWERS: Answers = {
   history: {
     ok: (tx, tag, result) => onHistory(tx, tag.session, result),
     fail: (tx, tag, error) => onHistoryFailed(tx, tag.session, error),
+  },
+  step: {
+    ok: (tx, tag, result) => onWhole(tx, tag.session, tag.tool, result),
+    fail: (tx, tag, error) => onWholeFailed(tx, tag.session, tag.tool, error),
   },
   prompt: {
     ok: (tx, tag, result) => {

@@ -13,11 +13,20 @@ import { fullAfter, risesPast, risingHeight, screens, stopHeight } from '../lib/
 import { holdsMore } from '../lib/sheet-owner.ts'
 
 type Pressed = {
+  readonly clientX: number
   readonly clientY: number
   readonly target: EventTarget
   readonly currentTarget: HTMLElement
 }
-type Moved = { readonly clientY: number; readonly currentTarget: HTMLElement }
+type Moved = {
+  readonly clientX: number
+  readonly clientY: number
+  readonly currentTarget: HTMLElement
+}
+
+/** A finger gone further across than up or down: a page's turn under it, never the sheet's rise. */
+const across = (from: { readonly x: number; readonly y: number }, now: Moved): boolean =>
+  Math.abs(now.clientX - from.x) > Math.abs(now.clientY - from.y)
 
 /** Whether a finger came down on a part that keeps its own drags (`data-vaul-no-drag`). */
 const keepsDrags = (target: EventTarget): boolean =>
@@ -104,7 +113,7 @@ export function useStops(
 ) {
   const [full, setFull] = useState(false)
   const fit = useFitHeight(open)
-  const start = useRef<number | null>(null)
+  const start = useRef<{ readonly x: number; readonly y: number } | null>(null)
   const risen = useRef(false)
   const measured = useRef('0px')
   useEffect(() => {
@@ -136,7 +145,7 @@ export function useStops(
         const sheet = event.currentTarget
         risen.current = false
         // A part that keeps its drags (a terminal's screen) never raises the sheet either.
-        start.current = keepsDrags(event.target) ? null : event.clientY
+        start.current = keepsDrags(event.target) ? null : { x: event.clientX, y: event.clientY }
         if (fixed !== null || full) return
         // A sheet that shows all it holds has nothing to rise for.
         if (holdsMore(sheet)) {
@@ -152,8 +161,9 @@ export function useStops(
       onPointerMove: (event: Moved) => {
         const from = start.current
         if (from === null || full) return
-        const up = from - event.clientY
+        const up = from.y - event.clientY
         const sheet = event.currentTarget
+        if (sheet.dataset['rising'] === undefined && across(from, event)) return
         if (up > 0) {
           sheet.dataset['rising'] = ''
           sheet.dataset['grown'] = ''
@@ -170,7 +180,8 @@ export function useStops(
       onPointerUp: (event: Moved) => {
         const from = start.current
         start.current = null
-        const next = from === null ? full : fullAfter(full, event.clientY - from)
+        const stays = from === null || across(from, event)
+        const next = stays ? full : fullAfter(full, event.clientY - from.y)
         settle(event.currentTarget, next)
         setFull(next)
       },

@@ -14,7 +14,9 @@ import type { HarnessId, RegistryAgentView, ViewState } from '@localix-code/cont
 import { harnessId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { AgentCatalog } from '../src/home/agent-catalog.tsx'
 import { AgentsPanel } from '../src/home/agents-panel.tsx'
+import { AHEAD, shelvesOf } from '../src/home/registry-list.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { HostProvider } from '../src/host.tsx'
 import { openPage, typeInto } from './support/page.ts'
@@ -102,14 +104,14 @@ const names = (node: Element) =>
     (each) => each.firstChild?.textContent ?? '',
   )
 
-test('the ranked head is drawn first, the next part once its last row is reached', async () => {
+test('the ranked head is drawn first, the next part some rows before its end', async () => {
   const node = await drawn()
   const first = names(node)
   expect(first[0]).toBe('Agent 1')
   expect(first[1]).toBe('Agent 3')
   expect(first.length).toBeLessThan(39)
   const [last] = watching.at(-1)?.rows ?? []
-  expect(last?.textContent).toContain(first.at(-1) ?? '')
+  expect(last?.textContent).toContain(first.at(-1 - AHEAD) ?? '')
   await act(async () => watching.at(-1)?.seen(true))
   expect(names(node).length).toBeGreaterThan(first.length)
 })
@@ -120,8 +122,10 @@ test('every agent is reached, the one that cannot be installed last, saying why 
   const all = names(node)
   expect(all).toHaveLength(40)
   expect(all.at(-1)).toBe('Agent 2')
-  const why = node.querySelector('.lx-agents-registry li:last-child .lx-agents-how')
-  expect(why?.textContent).toBe(
+  const own = node.querySelector('[aria-label="Install It Yourself"]')
+  const why = own?.querySelector('.lx-agents-how')
+  expect(why?.textContent).toBe('No build that can be verified here')
+  expect(why?.getAttribute('title')).toBe(
     'Can’t be installed here: its build for this computer (darwin-aarch64) has no checksum to ' +
       'verify it, and it has no npm package.',
   )
@@ -133,4 +137,36 @@ test('a search finds an agent past the part drawn', async () => {
   if (!field) throw new Error('no search')
   await act(async () => typeInto(field, 'Agent 37'))
   expect(names(node)).toEqual(['Agent 37'])
+})
+
+test('every agent of the registry is on one shelf: to add, here already, or to install oneself', () => {
+  const shelves = shelvesOf(REGISTRY, (each) => each.name === 'Agent 5')
+  expect(shelves.map((shelf) => [shelf.key, shelf.agents.length])).toEqual([
+    ['add', 38],
+    ['here', 1],
+    ['own', 1],
+  ])
+  expect(shelvesOf([agent(1)], () => false).map((shelf) => shelf.key)).toEqual(['add'])
+})
+
+test('an agent being added keeps its row where it was pressed, with its progress and no Add', async () => {
+  const node = document.createElement('div')
+  document.body.append(node)
+  root = createRoot(node)
+  const agents = {
+    ...EMPTY_STATE.agents,
+    catalog: 'ready' as const,
+    available: [agent(1), agent(3)],
+    busy: { [id('agent-3')]: 'add' as const },
+  }
+  await act(async () =>
+    root?.render(
+      <HostProvider value={{ post: () => undefined } as unknown as UiHost}>
+        <AgentCatalog agents={agents} harnesses={[]} query="" />
+      </HostProvider>,
+    ),
+  )
+  expect(names(node)).toEqual(['Agent 1', 'Agent 3'])
+  expect(node.querySelector('[role="progressbar"]')).not.toBeNull()
+  expect(node.querySelector('[aria-label="Add Agent 3"]')).toBeNull()
 })

@@ -69,6 +69,7 @@ function makeTool(overrides: Partial<Extract<Item, { kind: 'tool' }>> = {}): Ite
     input: null,
     output: null,
     cancellable: false,
+    rest: 'here',
     parent: null,
     subagent: null,
     startedAt: 1,

@@ -93,6 +93,14 @@ function placed(changes: TurnChanges | undefined) {
   ) : null
 }
 
+/** Whether the chat holds all the history there is to have: nothing older is on its way. */
+const ALL_HERE: { readonly [H in HistoryState]: boolean } = {
+  complete: true,
+  cut: true,
+  more: false,
+  loading: false,
+}
+
 /**
  * What a chat with `rows` shown says around them: the earlier messages alone in the middle while
  * nothing else is there to read (`alone`), and the invitation to ask in a chat with all its
@@ -106,8 +114,8 @@ export function emptyFace(
 ): { readonly alone: boolean; readonly ask: boolean } {
   const none = rows === 0
   return {
-    alone: none && history !== 'complete',
-    ask: none && history === 'complete' && open === 'live' && !running,
+    alone: none && !ALL_HERE[history],
+    ask: none && ALL_HERE[history] && open === 'live' && !running,
   }
 }
 
@@ -149,10 +157,15 @@ function Older(props: {
     return () => observer.disconnect()
   }, [more, scroller, hidden])
   if (!local && session.history === 'complete') return null
-  // Only an empty chat waits in words; above rows the older ones arrive with none.
+  if (!local && session.history === 'cut') {
+    if (count === 0) return null
+    return <div className="lx-older lx-older-cut">Earlier messages are no longer kept</div>
+  }
+  // The older rows arrive over the mark; words show above rows only when they are long in coming.
+  const waits = alone || (!local && session.history === 'loading')
   return (
     <div ref={sentinel} className="lx-older" data-alone={alone ? '' : undefined}>
-      {alone ? <ShimmerText>Loading earlier messages</ShimmerText> : null}
+      {waits ? <ShimmerText>Loading earlier messages</ShimmerText> : null}
     </div>
   )
 }

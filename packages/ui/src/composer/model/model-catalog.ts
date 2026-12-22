@@ -65,6 +65,19 @@ export function shortModelName(name: string, harnessName: string): string {
   return rest
 }
 
+/** The longest line taken for a model's name; a sentence about it is longer. */
+const NAME_MOST = 24
+
+/**
+ * What the composer's chip says for a choice that only stands for a model (`Default`): the model
+ * it is now, where the agent's line under it is that model's name (`Opus 5.6`).
+ */
+export function standsFor(short: string, description: string | null): string {
+  const line = description?.trim() ?? ''
+  const names = /^default$/i.test(short) && /\d/.test(line) && line.length <= NAME_MOST
+  return names ? line : short
+}
+
 const READY = 'ready'
 
 function tabOf(
@@ -105,7 +118,7 @@ export function catalogOf(
       entries.push({
         value: choice.value,
         name,
-        short: shortModelName(name, tab.name),
+        short: standsFor(shortModelName(name, tab.name), choice.description),
         description: choice.description,
         provider,
         tab,

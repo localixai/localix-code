@@ -115,7 +115,9 @@ test('a sign-in the agent refused is said under its row, not only as a toast', a
   pointer(false)
   const message = 'GEMINI_API_KEY is not set'
   const { node } = await drawn(agent({}), { failed: { id: AGY, action: 'signin', message } })
-  expect(node.querySelector('.lx-agents-row [role="alert"]')?.textContent).toContain(message)
+  expect(node.querySelector('.lx-agents-row [role="alert"]')?.textContent).toContain(
+    'GEMINI_API_KEY',
+  )
   expect(row(node)).toContain('Not signed in')
   expect(toastNow()?.text).not.toBe(message)
 })

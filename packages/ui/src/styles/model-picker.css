@@ -41,6 +41,15 @@
   color: var(--lx-warning);
 }
 
+.lx-model-dialog {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
 /* Every word of the picker starts on one edge: a row's name, a pane's words, an option's. */
 .lx-model-panel {
   --lx-picker-edge: var(--lx-space-4);
@@ -103,7 +112,7 @@
 }
 
 /* A choice with a line of its own (a mode's): its name over its line, both whole, the line
-   wrapping where the menu is narrow; the check stays beside them. */
+   wrapping to two lines at most, so a list of long ones is still read at a glance. */
 .lx-model-row[data-two] {
   height: auto;
   min-height: calc(var(--lx-space-7) + var(--lx-space-1));
@@ -118,7 +127,11 @@
 }
 
 .lx-choice-words > .lx-model-desc {
-  overflow: visible;
+  display: -webkit-box;
+  flex: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   white-space: normal;
 }
 
@@ -328,10 +341,9 @@
 }
 
 .lx-model-pane-manage {
-  align-self: flex-start;
-  margin-top: var(--lx-space-3);
-  /* A quiet button has no box at rest: its words, not its edge, stand on the pane's. */
-  margin-inline-start: calc(-1 * var(--lx-space-4));
+  flex: none;
+  /* A quiet button has no box at rest: its words, not its edge, end on the pane's. */
+  margin-inline-end: calc(-1 * var(--lx-space-4));
 }
 
 /* What a sign-in asks sits under a row in the agents panel; in a pane it takes the full width. */
@@ -449,6 +461,16 @@
   background: var(--lx-veil-3);
 }
 
+/* Over the agents' pages the veil is one, as long as the strip and cut to the chip it stands under
+   (`agent-strip.ts`). */
+.lx-model-side-glide {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  background: var(--lx-veil-3);
+  pointer-events: none;
+}
+
 .lx-model-side-row:has(> .lx-model-side-here) {
   color: var(--lx-fg);
   font-weight: 500;
@@ -504,6 +526,36 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+/* Under a finger the agents are pages lying on one another in the list's place, each moved beside
+   its neighbour while a finger or a press turns them (`drawer/use-pager.ts`). Each is a layer of
+   its own for as long as the picker is open, and one away waits past the edge already painted: a
+   turn paints nothing anew, and the sheet under it is never painted again for it. Clipped, never
+   scrolled. */
+.lx-model-pages {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+.lx-model-track {
+  position: relative;
+  flex: 1;
+}
+
+.lx-model-track > .lx-model-main {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.lx-model-track > [data-away] {
+  transform: translateX(100%);
 }
 
 /* Over another agent's models in a chat that keeps its agent: one quiet line, as a pane says what
@@ -604,11 +656,34 @@
   white-space: nowrap;
 }
 
-/* Agent options (Mode, Effort, switches, Remote Access) anchored cleanly under the model list. */
+/* The agent's options (Mode, Effort, switches, Remote Access) under the models: one row of chips
+   scrolled sideways, filled where the agents' over the list are not, so what sets and what turns
+   the list read apart. */
 .lx-model-options {
   flex: none;
   border-top: 1px solid var(--lx-line-soft);
-  padding: var(--lx-space-2) var(--lx-space-0);
+}
+
+.lx-model-options > .lx-chip-row {
+  padding: var(--lx-space-2) var(--lx-picker-edge);
+}
+
+.lx-option-chip {
+  gap: var(--lx-space-1);
+  max-width: none;
+  border-color: transparent;
+  background: var(--lx-veil-1);
+}
+
+.lx-option-chip-name {
+  color: var(--lx-fg-soft);
+}
+
+.lx-option-chip-value {
+  max-width: var(--lx-column-md);
+  overflow: hidden;
+  color: var(--lx-fg);
+  text-overflow: ellipsis;
 }
 
 /* A choice's own page inside the picker: it fills the picker, its words on the picker's edge. */
@@ -667,10 +742,32 @@
     --lx-picker-edge: var(--lx-space-6);
   }
 
+  /* Nothing is framed (docs/ui.md, "A phone's surfaces stand on one level"): an agent is its mark
+     and its name, the chosen one on a veil; how many models each has is seen in its list. */
+  .lx-model-drawer :is(.lx-model-side-row, .lx-model-provider) {
+    border-color: transparent;
+  }
+
+  .lx-model-drawer :is(.lx-model-side-count, .lx-model-provider-count) {
+    display: none;
+  }
+
   .lx-model-drawer .lx-model-options {
     border-top: 0;
-    padding: var(--lx-space-2) var(--lx-space-1)
-      calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+    padding: var(--lx-space-1) 0 calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lx-model-drawer .lx-model-options > .lx-chip-row {
+    padding: var(--lx-space-2) var(--lx-space-5);
+  }
+
+  .lx-model-drawer .lx-option-chip {
+    background: var(--lx-veil-2);
+  }
+
+  /* The list runs under its foot in a fade, never cut through a name. */
+  .lx-model-drawer .lx-model-panel:has(.lx-model-options) .lx-model-list {
+    mask-image: linear-gradient(to top, transparent, black var(--lx-space-7));
   }
 
   .lx-model-drawer .lx-model-panel:not(:has(.lx-model-options)) .lx-model-list {
@@ -703,10 +800,30 @@
     padding: var(--lx-space-2) 0;
   }
 
+  /* A choice's page in the sheet: its rows in from the edge as the models' are, their words on the
+     picker's edge, clear of the home bar; no line under its head. */
+  .lx-model-drawer .lx-sheet-head {
+    border-bottom: 0;
+  }
+
+  .lx-model-drawer .lx-sheet-stack-body .lx-option-values {
+    padding: var(--lx-space-1) var(--lx-space-3)
+      calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+    scrollbar-gutter: auto;
+  }
+
+  .lx-model-drawer .lx-sheet-stack-body .lx-menu-said {
+    padding-inline: var(--lx-space-6);
+  }
+
   /* No pointer to show it: the star stays, a finger's size, so a touch never stars unseen. */
   .lx-model-drawer .lx-model-star {
     width: var(--lx-touch);
     height: var(--lx-touch);
+    opacity: 0.5;
+  }
+
+  .lx-model-drawer .lx-model-star[data-on] {
     opacity: 1;
   }
 
@@ -716,7 +833,7 @@
   }
 
   .lx-model-drawer .lx-model-pane-manage {
-    margin-inline-start: calc(-1 * var(--lx-space-5));
+    margin-inline-end: calc(-1 * var(--lx-space-5));
   }
 
   .lx-model-drawer .lx-model-row {
@@ -863,6 +980,7 @@
 
   .lx-model-side-list {
     --lx-fade: var(--lx-space-6);
+    position: relative;
     flex-direction: row;
     gap: var(--lx-space-1);
     overflow-x: auto;

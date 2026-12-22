@@ -51,6 +51,7 @@ export function tool(raw: string, fields: Partial<ToolItem> = {}): ToolItem {
     input: null,
     output: null,
     cancellable: false,
+    rest: 'here',
     parent: null,
     startedAt: null,
     endedAt: null,

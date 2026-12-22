@@ -25,6 +25,7 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useSlots } from '../slots.tsx'
 import type { SignInPage, SignInPaste, SignInRead } from './sign-in-read.ts'
 import { readSignIn } from './sign-in-read.ts'
+import { SignInStep } from './sign-in-step.tsx'
 
 const PASTE_FIELD: {
   readonly [P in SignInPaste]: { readonly placeholder: string; readonly secret: boolean }
@@ -34,17 +35,17 @@ const PASTE_FIELD: {
   secret: { placeholder: 'Paste API key or token', secret: true },
 }
 
-/** The keys a phone's keyboard lacks, by their place on a keyboard. */
+/** The keys a phone's keyboard lacks, those a menu is answered by first. */
 const KEYS = [
+  { label: '↑', name: 'Up', key: pressed('ArrowUp') },
+  { label: '↓', name: 'Down', key: pressed('ArrowDown') },
+  { label: 'Enter', name: 'Enter', key: pressed('Enter', '\r') },
   { label: 'Esc', name: 'Escape', key: pressed('Escape') },
   { label: 'Tab', name: 'Tab', key: pressed('Tab', '\t') },
   { label: '←', name: 'Left', key: pressed('ArrowLeft') },
-  { label: '↑', name: 'Up', key: pressed('ArrowUp') },
-  { label: '↓', name: 'Down', key: pressed('ArrowDown') },
   { label: '→', name: 'Right', key: pressed('ArrowRight') },
   { label: 'Space', name: 'Space', key: pressed('Space', ' ') },
   { label: '⌫', name: 'Backspace', key: pressed('Backspace') },
-  { label: 'Enter', name: 'Enter', key: pressed('Enter', '\r') },
 ] as const
 
 /** The screen's rows down to the last one with text: what a person reads of it. */
@@ -53,6 +54,19 @@ export function screenText(run: SignInTerminal): readonly string[] {
   let end = rows.length
   while (end > 0 && rows[end - 1] === '') end -= 1
   return rows.slice(0, end)
+}
+
+/** The screen down to the last row with text or the cursor: a short program is no tall empty box. */
+function shownOf(screen: SignInTerminal['screen']): SignInTerminal['screen'] {
+  let rows = screen.lines.length
+  const kept = (screen.cursor?.y ?? 0) + 1
+  while (rows > kept && rowText(screen.lines[rows - 1] ?? []) === '') rows -= 1
+  return {
+    ...screen,
+    rows,
+    lines: screen.lines.slice(0, rows),
+    wrapped: screen.wrapped.slice(0, rows),
+  }
 }
 
 /** Sends what the person typed into `id`'s program. */
@@ -129,14 +143,14 @@ function Program(props: {
     <>
       <div ref={screen}>
         <TerminalScreen
-          screen={run.screen}
+          screen={shownOf(run.screen)}
           label="Sign-in program"
           type={running ? type : null}
           tabMoves
         />
       </div>
       {running ? (
-        <div className="lx-signin-keys" role="group" aria-label="Keys">
+        <div className="lx-signin-keys lx-across" role="group" aria-label="Keys">
           {KEYS.map((key) => (
             <Button
               key={key.name}
@@ -177,29 +191,40 @@ function LoopbackNote({ page }: { readonly page: SignInPage }) {
   )
 }
 
-/** The step a program's page is: where to continue, its code, and the program one step away. */
-function PageStep(props: { readonly run: SignInTerminal; readonly read: SignInRead }) {
-  const { page, code, paste } = props.read
-  const type = useType(props.run.id)
-  if (page === null) return null
+/** The step a program's page is: where to continue, its code, what the page gives back, and the
+ *  program one step away. */
+function PageStep(props: {
+  readonly run: SignInTerminal
+  readonly read: SignInRead
+  readonly page: SignInPage
+  readonly cancel: () => void
+}) {
+  const { run, page } = props
+  const { code, paste } = props.read
+  const type = useType(run.id)
+  const [opened, setOpened] = useState(false)
   const field = paste ? PASTE_FIELD[paste] : null
   return (
-    <>
-      <p className="lx-agents-ask-say">
-        {code === null ? `Continue on ${page.site}.` : `Enter this code on ${page.site}.`}
-      </p>
-      {code === null ? null : <CopyCommand command={code} label="Copy the code" />}
-      <LoopbackNote page={page} />
-      {field ? (
-        <TypeField type={type} placeholder={field.placeholder} secret={field.secret} />
-      ) : null}
-      <p className="lx-agents-ask-say">
-        <ShimmerText>Waiting for you to finish there…</ShimmerText>
-      </p>
-      <Fold summary="Show the Program" className="lx-signin-details">
-        <Program run={props.run} focused={false} paste={paste} hideField={field !== null} />
-      </Fold>
-    </>
+    <SignInStep
+      url={page.url}
+      site={page.site}
+      code={code}
+      opened={opened}
+      open={() => setOpened(true)}
+      waits
+      cancel={props.cancel}
+      note={<LoopbackNote page={page} />}
+      field={
+        field ? (
+          <TypeField type={type} placeholder={field.placeholder} secret={field.secret} />
+        ) : null
+      }
+      more={
+        <Fold summary="Show the Program" className="lx-signin-details">
+          <Program run={run} focused={false} paste={paste} hideField={field !== null} />
+        </Fold>
+      }
+    />
   )
 }
 
@@ -258,38 +283,23 @@ export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
   if (run.state.at === 'ended') return <Ended run={run} agent={run.state.agent} />
   const running = run.state.at === 'running'
   const read = running ? readSignIn(screenLines(run.screen)) : { page: null, code: null }
+  const cancel = () => host.post({ type: 'agent.signin.cancel', id: run.id })
+  if (read.page !== null) return <PageStep run={run} read={read} page={read.page} cancel={cancel} />
   return (
-    <div className="lx-agents-ask">
-      {read.page === null ? (
-        <>
-          <p className="lx-agents-ask-say">
-            {running ? (
-              'Answer the program below: the arrows move, Enter picks.'
-            ) : (
-              <ShimmerText>Starting the sign-in…</ShimmerText>
-            )}
-          </p>
-          <Program run={run} focused paste={read.paste} />
-        </>
-      ) : (
-        <PageStep run={run} read={read} />
-      )}
-      <div className="lx-agents-ask-actions">
-        <Button look="quiet" onClick={() => host.post({ type: 'agent.signin.cancel', id: run.id })}>
+    <div className="lx-agents-ask lx-signin-step">
+      <div className="lx-signin-wait">
+        <p className="lx-agents-ask-say">
+          {running ? (
+            'Answer the program below: the arrows move, Enter picks, typing searches.'
+          ) : (
+            <ShimmerText>Starting the sign-in…</ShimmerText>
+          )}
+        </p>
+        <Button look="quiet" onClick={cancel}>
           Cancel
         </Button>
-        {read.page === null ? null : (
-          <a
-            className="lx-button lx-button-ink"
-            href={read.page.url}
-            target="_blank"
-            rel="noreferrer"
-            data-lx-asked=""
-          >
-            <span className="lx-button-label">Open Sign-In Page</span>
-          </a>
-        )}
       </div>
+      <Program run={run} focused paste={read.paste} />
     </div>
   )
 }

@@ -47,6 +47,7 @@ describe('a chat opened with its page', () => {
       type: '_ai.localix/page',
       turns: 6,
       bytes: 384 * 1024,
+      light: true,
     })
     expect(driver.view.open[SID]?.open).toBe('opening')
     const page = pageResult([REPLAYED_USER, RUNNING, ANSWER_CHUNK, IDLE()])
@@ -124,6 +125,7 @@ describe('a chat opened again', () => {
       type: '_ai.localix/page',
       turns: 6,
       bytes: 384 * 1024,
+      light: true,
       after: 'Kq3vX9mT2bLw:9',
     })
     const since = pageResult([RUNNING, ANSWER_CHUNK], { from: 'after', cursor: 'Kq3vX9mT2bLw:12' })

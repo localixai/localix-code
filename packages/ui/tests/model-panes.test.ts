@@ -187,9 +187,15 @@ describe('the sign-in’s stage', () => {
       at: 'asked',
       ask: link,
     })
-    expect(signInStage(agents({ busy, waiting: { id: CLI, url: link.url } }), CLI)).toEqual({
+    expect(
+      signInStage(
+        agents({ busy, waiting: { id: CLI, url: link.url, message: link.message } }),
+        CLI,
+      ),
+    ).toEqual({
       at: 'waiting',
       url: link.url,
+      message: link.message,
     })
   })
 

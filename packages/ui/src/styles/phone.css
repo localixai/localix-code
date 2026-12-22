@@ -10,11 +10,11 @@
    app puts outside its page, and the bottom sheet (`.lx-ground`, in the page's body). */
 :where(.lx-app, .lx-window, .lx-nav-glass, .lx-ground) {
   --lx-touch: calc(var(--lx-space-8) + var(--lx-space-4));
-  --lx-line-band: calc(var(--lx-space-8) + var(--lx-space-7));
+  --lx-line-band: calc(var(--lx-space-8) + var(--lx-space-5));
   --lx-line-target: calc(var(--lx-space-8) + var(--lx-space-5));
 }
 
-/* The top line: 56px under the screen's notch on the page's own ground, no edge under it, as a
+/* The top line: 48px under the screen's notch on the page's own ground, no edge under it, as a
    phone's own bars are: the drawer's button, the chat's name over "project · machine", New Chat
    and the bell at the end. Its buttons are glyphs alone in 48px squares, the name starting 56px
    in. */
@@ -164,26 +164,43 @@ button.lx-line-title {
   pointer-events: none;
   /* Solid behind the buttons, so the chat's words never read through them, then a short fade. */
   background: linear-gradient(
-    to bottom,
-    var(--lx-ground) 0%,
-    var(--lx-ground) 72%,
-    color-mix(in srgb, var(--lx-ground) 70%, transparent) 86%,
-    transparent 100%
+    to top,
+    transparent,
+    var(--lx-ground) var(--lx-space-4),
+    var(--lx-ground)
   );
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(to bottom, var(--lx-fg) 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, var(--lx-fg) 80%, transparent 100%);
+}
+
+/* Reading on down the chat, the line steps up out of the way: its buttons go, its ground stays
+   behind the system's status bar alone, and the words take the room. */
+.lx-window[data-phone] > .lx-title-line > *,
+.lx-window[data-phone] > .lx-title-line::before {
+  transition:
+    transform var(--lx-duration-item) var(--lx-ease-soft),
+    opacity var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-window[data-phone] > .lx-title-line[data-away] > * {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(-1 * var(--lx-line-band)));
+}
+
+.lx-window[data-phone] > .lx-title-line[data-away]::before {
+  transform: translateY(calc(-1 * var(--lx-line-band)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-window[data-phone] > .lx-title-line > *,
+  .lx-window[data-phone] > .lx-title-line::before {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .lx-window[data-phone] > .lx-title-line::before {
     inset: 0;
     background: var(--lx-ground);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 }
 
@@ -192,10 +209,6 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   > .lx-title-line::before {
   inset: 0;
   background: var(--lx-ground);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 /* Content clears the floating top line at rest while still scrolling underneath it. */
@@ -218,13 +231,47 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   display: none;
 }
 
+/* The chips over the composer on a phone are words with their glyph, no frame round each: the
+   composer under them is the one framed thing there. Their first glyph stands on its text's edge. */
+.lx-window[data-phone] .lx-git-chips {
+  gap: var(--lx-space-5);
+  padding-inline: var(--lx-space-5);
+}
+
+.lx-window[data-phone] .lx-git-chip {
+  padding: 0;
+  box-shadow: none;
+}
+
+.lx-window[data-phone] .lx-git-chip:active {
+  background: transparent;
+  color: var(--lx-fg);
+}
+
+/* The line over the composer that asks something starts on the composer's words. */
+.lx-window[data-phone] .lx-alert {
+  padding-inline: var(--lx-space-5);
+}
+
+/* Everything in the composer starts 16px in: what is attached, the words, the + under them. The +
+   and Send stand in slots of 44, so the foot's own padding is what is left of the 16 and the 10
+   round Send, the same at its side and under it. */
+.lx-window[data-phone] .lx-composer :is(.lx-composer-sizer, .lx-composer-input) {
+  padding-inline: var(--lx-space-5);
+}
+
+.lx-window[data-phone] .lx-composer > .lx-chip-row {
+  padding: var(--lx-space-4) var(--lx-space-5) var(--lx-space-1);
+}
+
 /* The composer on a phone, as the phone's app drew it: its foot's controls a finger's 44px, their
    glyphs 18 (`--lx-glyph`; a chooser's chevron 12, Send's arrow its own), the chips' words the
    small text and Send a round 32 (the token sheet's `--lx-chip-*`, `--lx-send-*`). */
 .lx-window[data-phone] .lx-composer-foot {
   --lx-glyph: calc(var(--lx-space-5) + var(--lx-space-0));
-  gap: var(--lx-space-1);
-  padding: 0 var(--lx-space-2) var(--lx-space-2);
+  gap: 0;
+  padding: 0 var(--lx-space-1) var(--lx-space-1)
+    calc(var(--lx-space-5) - (var(--lx-touch) - var(--lx-glyph)) / 2);
 }
 
 .lx-window[data-phone] .lx-composer-foot :is(.lx-foot-icon, .lx-usage-button) {
@@ -634,17 +681,8 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 /* The agents' fold is a row a finger reaches, 44 high, as a phone's rows are: its words on the
    edge in the row's role, its chevron at the row's end. */
 .lx-window[data-phone] .lx-agents-more {
-  flex-direction: row-reverse;
-  justify-content: space-between;
-  width: 100%;
-  min-height: var(--lx-touch);
-  color: var(--lx-fg);
   font-size: var(--lx-type-row);
   font-weight: var(--lx-type-row-weight);
-}
-
-.lx-window[data-phone] .lx-agents-more > .lx-icon {
-  color: var(--lx-fg-faint);
 }
 
 /* In the drawer a chat's day is its group's name: a row says no time of its own. */
@@ -737,21 +775,18 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
     font-size: max(var(--lx-field-text-touch), 1em);
   }
 
-  /* A framed field grows with its words, to a finger's 44px, so the 16px text never touches its
-     frame: a search is round, as the model sheet's is and a phone's own search bars are; a field
-     typed into keeps the field's corner. The top window bar's search stays slim inside the bar
-     (`window.css`) so it never bulges against the bar's edges. */
-  :is(.lx-search, .lx-work-search) {
+  /* The top window bar's search and the palette's field grow as every field does (`controls.css`);
+     the bar's own stays slim inside it (`window.css`). */
+  .lx-work-search {
     height: var(--lx-touch);
     gap: var(--lx-space-3);
     padding-inline: var(--lx-space-5);
     border-radius: var(--lx-radius-round);
   }
 
-  :is(.lx-input, .lx-palette-field) {
+  .lx-palette-field {
     height: var(--lx-touch);
     padding-inline: var(--lx-space-4);
-    border-radius: var(--lx-radius-3);
   }
 
   /* Rows and fields a finger presses are 44px tall, wherever the pointer is coarse (the window,

@@ -49,6 +49,9 @@ export interface Target {
   /** The machine admits every device of its account (TERM-150): its Noise key (base64url) as
    *  the relay's list of computers gives it, never the log's; none: it admits by the log. */
   readonly byAccount?: { readonly noise: string }
+  /** Told how many bytes of what was sent still wait to go, as each message joins them and each
+   *  record leaves: a long message's progress, since the machine grants room as it takes it. */
+  readonly leaving?: (left: number) => void
 }
 
 /** How a connection through the relay ended, as its transport says it: the reason the SDK's
@@ -319,12 +322,16 @@ export class BrowserConnection {
     if (!ciphers || !dialled || !frames) return
     const { attempt, route } = this.state
     for (const text of this.waiting.splice(0)) {
-      this.sending = this.sending.then(() => dialled.send(utf8(text)))
+      this.sending = this.sending.then(async () => {
+        await dialled.send(utf8(text))
+        this.target.leaving?.(dialled.left())
+      })
     }
     this.sending = this.sending
       .then(async () => {
         for (let record = dialled.nextRecord(); record !== null; record = dialled.nextRecord()) {
           frames.socket.send((await ciphers.sealer.seal(record)).slice())
+          this.target.leaving?.(dialled.left())
         }
       })
       .catch(() => {

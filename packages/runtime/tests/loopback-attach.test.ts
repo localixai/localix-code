@@ -19,7 +19,6 @@ import {
   imageMime,
   missedText,
   partOf,
-  partsOf,
   safeName,
   textOf,
 } from '../src/loopback/attach.ts'
@@ -134,18 +133,21 @@ describe('partOf', () => {
   })
 })
 
-describe('partsOf', () => {
-  test('of several files, those that can go go, in order, and the rest are named with why', async () => {
+/** Why a promise that must fail did. */
+const why = (failing: Promise<unknown>): Promise<string> =>
+  failing.then(
+    () => 'it went',
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  )
+
+describe('what cannot go', () => {
+  test('a file over the largest is refused with why', async () => {
     const { given } = deps()
-    const { parts, missed } = await partsOf(given, [
-      { name: 'big.zip', bytes: new Uint8Array(MAX_FILE_BYTES + 1) },
-      { name: 'b.gif', bytes: new Uint8Array([7]) },
-    ])
-    expect(parts).toEqual([{ kind: 'image', mime: 'image/gif', data: 'Bw==', name: 'b.gif' }])
-    expect(missed).toEqual([{ name: 'big.zip', why: 'it is over 20 MB' }])
+    const big = partOf(given, 'big.zip', new Uint8Array(MAX_FILE_BYTES + 1))
+    expect(await why(big)).toBe('it is over 20 MB')
   })
 
-  test('a localixd that writes text alone refuses a PDF, and says so; the image still goes', async () => {
+  test('a localixd that writes text alone refuses a PDF, and says so', async () => {
     const { given } = deps()
     const refusing: AttachDeps = {
       ...given,
@@ -155,20 +157,14 @@ describe('partsOf', () => {
           : given.request(method as '_ai.localix/files/write', params as never),
       ),
     }
-    const { parts, missed } = await partsOf(refusing, [
-      { name: 'brief.pdf', bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0, 1]) },
-      { name: 'b.gif', bytes: new Uint8Array([7]) },
-    ])
-    expect(parts).toHaveLength(1)
-    expect(missed).toEqual([{ name: 'brief.pdf', why: OLD_DAEMON }])
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0, 1])
+    expect(await why(partOf(refusing, 'brief.pdf', pdf))).toBe(OLD_DAEMON)
   })
 
   test('any other failure is told by its own message', async () => {
     const { given } = deps()
     const failing: AttachDeps = { ...given, request: () => Promise.reject(new Error('disk full')) }
-    const { parts, missed } = await partsOf(failing, [{ name: 'a.txt', bytes: utf8('hi') }])
-    expect(parts).toEqual([])
-    expect(missed).toEqual([{ name: 'a.txt', why: 'disk full' }])
+    expect(await why(partOf(failing, 'a.txt', utf8('hi')))).toBe('disk full')
   })
 })
 

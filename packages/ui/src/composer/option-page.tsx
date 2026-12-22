@@ -1,7 +1,9 @@
 /**
- * One page of the agent's options menu in place of its rows (the same box, so nothing moves): a
- * header "← Mode" that goes back, a sentence where the page has one, then the choices in rows of
- * fixed height, each with its one line under its name where it has one, the current one checked.
+ * One page of the agent's options in place of its rows (the same box, so nothing moves): a header
+ * "← Mode" that goes back (in a finger's sheet the sheet's own head names the page and goes back,
+ * `sheet-stack.tsx`), a sentence where the page has one, then the choices, each with what it is
+ * under its name, two lines at most, the current one lit. An agent's own description is written
+ * for a model and runs long: the whole of it is the row's tooltip.
  * ↑↓ move, Enter picks, ← or Escape go back without picking. `OptionPage` is a select setting's
  * values; Remote Access's page (`remote-page.tsx`) is its acts.
  */
@@ -9,6 +11,7 @@ import type { OptionView, SessionId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { useSheetStack } from '../controls/sheet-stack.tsx'
 import { useHost } from '../host.tsx'
 import { Codicon } from '../icons/icon.tsx'
 import { valuesOf } from './agent-rows.tsx'
@@ -36,6 +39,7 @@ const MOVES: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
 
 export function ChoicePage({ title, said, choices, pick, back }: ChoicePageProps) {
   const box = useRef<HTMLDivElement>(null)
+  const headed = useSheetStack() !== null
   const [active, setActive] = useState(() =>
     Math.max(
       0,
@@ -66,16 +70,18 @@ export function ChoicePage({ title, said, choices, pick, back }: ChoicePageProps
       aria-label={title}
       onKeyDown={onKeyDown}
     >
-      <button
-        type="button"
-        tabIndex={-1}
-        className="lx-option-back"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={back}
-      >
-        <Codicon name="arrow-left" size={14} />
-        <span>{title}</span>
-      </button>
+      {headed ? null : (
+        <button
+          type="button"
+          tabIndex={-1}
+          className="lx-option-back"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={back}
+        >
+          <Codicon name="arrow-left" size={14} />
+          <span>{title}</span>
+        </button>
+      )}
       {said === undefined ? null : <p className="lx-menu-said">{said}</p>}
       <div className="lx-option-values">
         {choices.map((choice, index) => (
@@ -87,6 +93,7 @@ export function ChoicePage({ title, said, choices, pick, back }: ChoicePageProps
             data-active={index === active ? '' : undefined}
             data-selected={choice.checked === true ? '' : undefined}
             data-two={choice.line ? '' : undefined}
+            title={choice.line ?? undefined}
             onMouseMove={() => (index === active ? undefined : setActive(index))}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => pickAt(index)}

@@ -140,7 +140,6 @@
   min-width: 0;
   max-width: 24rem;
   margin-right: auto;
-  font-size: var(--lx-text-sm);
 }
 
 .lx-dlog-said {

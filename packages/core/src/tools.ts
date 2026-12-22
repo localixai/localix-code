@@ -4,7 +4,14 @@
  * unknown status `running`); `tool_call_content_chunk` adds to its body. Terminals it shows and
  * the patches of its diffs are remembered for the terminal updates and the diff view.
  */
-import type { ItemId, SessionId, ToolBody, ToolItem, ToolStatus } from '@localix-code/contracts'
+import type {
+  ItemId,
+  SessionId,
+  ToolBody,
+  ToolItem,
+  ToolRest,
+  ToolStatus,
+} from '@localix-code/contracts'
 import { itemId, TOOL_KINDS } from '@localix-code/contracts'
 import type { PatchFile } from '@localix-code/patch'
 
@@ -18,7 +25,7 @@ import { findItem, liveOf, put, setLive } from './tx.ts'
 import { subagentOf } from './subagents.ts'
 import { movedOn } from './fold-turn.ts'
 import type { Obj } from './wire.ts'
-import { child, list, num, pretty, str, within } from './wire.ts'
+import { child, list, metaOf, num, pretty, str, within } from './wire.ts'
 
 const STATUS: Readonly<Record<string, ToolStatus>> = {
   pending: 'pending',
@@ -39,6 +46,19 @@ export const DONE: { readonly [K in ToolStatus]: boolean } = {
   cancelled: true,
 }
 
+/** Whether some of a call is still to be read from the daemon. */
+export const REST_LEFT: { readonly [R in ToolRest]: boolean } = {
+  here: false,
+  away: true,
+  loading: false,
+  failed: true,
+  gone: false,
+}
+
+/** Some of the call was left with the daemon (`ai.localix/left`): it stays so until it is read. */
+const restOf = (carrier: 'ToolCallUpdate' | 'ToolCallContentChunk', update: Obj, prior: ToolRest) =>
+  (metaOf(carrier, update, 'ai.localix/left') ?? 0) > 0 ? 'away' : prior
+
 function blank(id: ItemId, at: number | null): ToolItem {
   return {
     kind: 'tool',
@@ -51,6 +71,7 @@ function blank(id: ItemId, at: number | null): ToolItem {
     input: null,
     output: null,
     cancellable: false,
+    rest: 'here',
     parent: null,
     subagent: null,
     startedAt: at,
@@ -112,6 +133,7 @@ function adopt(
     patches: cappedPatches(live.patches, patches),
     terminals: { ...live.terminals, ...Object.fromEntries(terminals.map((id) => [id, tool])) },
     orphans: terminals.reduce((left, id) => without(left, id), live.orphans),
+    partOrphans: terminals.reduce((left, id) => without(left, id), live.partOrphans),
   }))
   return body
 }
@@ -152,6 +174,7 @@ function merged(prior: ToolItem, update: Obj, at: number | null, made: string | 
     input: 'rawInput' in update ? pretty(update['rawInput']) : prior.input,
     output: 'rawOutput' in update ? pretty(update['rawOutput']) : prior.output,
     cancellable: DONE[status] ? false : capabilities ? 'cancel' in capabilities : prior.cancellable,
+    rest: restOf('ToolCallUpdate', update, prior.rest),
     ...lineageOf(prior, update, made),
     endedAt: DONE[status] && !DONE[prior.status] ? at : prior.endedAt,
   }
@@ -172,10 +195,12 @@ export function mergeTool(
   const content = Array.isArray(update['content'])
     ? list(update, 'content').flatMap((entry) => shownOf(entry) ?? [])
     : null
+  const part = liveOf(tx, ctx.session)?.partOrphans ?? {}
   const body = content
     ? adopt(tx, { session: ctx.session, tool: id }, content, prior.body)
     : prior.body
-  put(tx, ctx.session, { ...next, body })
+  const away = content?.some(({ body: entry }) => 'terminal' in entry && entry.terminal in part)
+  put(tx, ctx.session, { ...next, body, rest: away ? 'away' : next.rest })
   return id
 }
 
@@ -199,6 +224,7 @@ export const FOLD_TOOLS: Folds<'tool_call_update' | 'tool_call_content_chunk'> =
     if (!id || !shown) return
     const prior = toolOf(tx, ctx.session, id, ctx.at)
     const [entry] = adopt(tx, { session: ctx.session, tool: id }, [shown], prior.body)
-    if (entry) put(tx, ctx.session, { ...prior, body: appendBody(prior.body, entry) })
+    const rest = restOf('ToolCallContentChunk', update, prior.rest)
+    if (entry) put(tx, ctx.session, { ...prior, rest, body: appendBody(prior.body, entry) })
   },
 }

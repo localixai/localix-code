@@ -94,6 +94,11 @@ const INVALID_PARAMS = -32602
 export const OLD_DAEMON =
   'this localixd writes text files only; a newer localixd takes PDFs and any other file'
 
+/** Refuses a file over the largest one message carries, with why in its message. */
+export function checkSize(size: number): void {
+  if (size > MAX_FILE_BYTES) throw new Error(`it is over ${MAX_FILE_BYTES / 1024 / 1024} MB`)
+}
+
 /**
  * One file as a draft part: an image, or a file written on localixd's machine. Refused, with why
  * in its message, when it is over the largest file one message carries.
@@ -107,9 +112,7 @@ export async function partOf(
   if (mime !== null && bytes.length <= MAX_IMAGE_BYTES) {
     return { kind: 'image', mime, data: base64Of(bytes), name }
   }
-  if (bytes.length > MAX_FILE_BYTES) {
-    throw new Error(`it is over ${MAX_FILE_BYTES / 1024 / 1024} MB`)
-  }
+  checkSize(bytes.length)
   const text = textOf(bytes)
   try {
     const path = await written(deps, name, text === null ? { data: base64Of(bytes) } : { text })
@@ -130,25 +133,10 @@ export interface Missed {
   readonly why: string
 }
 
-/** The parts of `files` that could go, in order, and those that could not, each with why. */
-export async function partsOf(
-  deps: AttachDeps,
-  files: readonly { readonly name: string; readonly bytes: Uint8Array }[],
-): Promise<{ readonly parts: readonly DraftPart[]; readonly missed: readonly Missed[] }> {
-  const outcomes = await Promise.all(
-    files.map((file) =>
-      partOf(deps, file.name, file.bytes).then(
-        (part) => ({ part, missed: null }),
-        (error: unknown) => ({ part: null, missed: { name: file.name, why: whyOf(error) } }),
-      ),
-    ),
-  )
-  const parts = outcomes.flatMap((outcome) => (outcome.part === null ? [] : [outcome.part]))
-  const missed = outcomes.flatMap((outcome) => (outcome.missed === null ? [] : [outcome.missed]))
-  return { parts, missed }
-}
-
-const whyOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+export const missedOf = (name: string, error: unknown): Missed => ({
+  name,
+  why: error instanceof Error ? error.message : String(error),
+})
 
 /** What a person is told of the files that did not go: their names, then why. */
 export function missedText(missed: readonly Missed[]): string {

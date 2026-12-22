@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The servers this app runs on the phone and the agents at work elsewhere: the foreground
          service that keeps the app alive for them, its notification (a live one on Android 16), the wake lock that lets a turn go on with the screen off, the network's
-         resolvers written into each server's system, and package install permission for APK
-         downloads and updates. -->
+         resolvers written into each server's system, package install permission for APK
+         downloads and updates, and the devices on the person's own network, which a page they
+         open may be on (`LocalNetwork`). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -11,6 +12,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application>
         <service

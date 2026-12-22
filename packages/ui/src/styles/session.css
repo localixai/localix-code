@@ -69,13 +69,25 @@
 }
 
 .lx-older {
-  /* Above rows it is only the mark the reader nears; older rows arrive over it with no words. */
+  /* Above rows it is only the mark the reader nears: it takes no height, so nothing moves as its
+     words come and go. */
   display: flex;
   align-items: center;
   justify-content: center;
   height: 1px;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
+}
+
+.lx-older:not([data-alone]) > .lx-shimmer {
+  /* Rows a moment away need no words: they show only when the reader has waited. */
+  flex: none;
+  animation: lx-late-in var(--lx-duration-section) var(--lx-ease-soft) 600ms both;
+}
+
+.lx-older-cut {
+  height: auto;
+  min-height: var(--lx-row-sm);
 }
 
 .lx-older[data-alone] {

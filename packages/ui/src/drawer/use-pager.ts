@@ -30,6 +30,7 @@ import {
   pagesDrawn,
   takenAt,
 } from '../lib/pager.ts'
+import { keepFromSheet } from '../lib/sheet-owner.ts'
 import { moreToTheRight, scrollsSideways } from '../lib/swipe.ts'
 
 /**
@@ -176,7 +177,9 @@ function listen(
   element.addEventListener('touchmove', move, { passive: false })
   element.addEventListener('touchend', lift, { passive: true })
   element.addEventListener('touchcancel', cancel, { passive: true })
+  const free = keepFromSheet(element, () => touch !== null && touch.owned !== false)
   return () => {
+    free()
     element.removeEventListener('touchstart', begin)
     element.removeEventListener('touchmove', move)
     element.removeEventListener('touchend', lift)

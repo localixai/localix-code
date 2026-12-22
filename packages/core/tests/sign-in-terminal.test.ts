@@ -71,7 +71,7 @@ describe('an agent’s sign-in program on the daemon’s terminal', () => {
     expect(driver.last('_ai.localix/terminals/open')?.params).toEqual({
       source: { kind: 'signIn', harnessId: 'localix-cli', methodId: 'cli' },
       cols: 60,
-      rows: 20,
+      rows: 32,
     })
     expect(driver.count('auth/login')).toBe(0)
     expect(driver.view.agents.terminal?.state).toEqual({ at: 'opening' })

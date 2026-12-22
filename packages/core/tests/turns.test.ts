@@ -35,7 +35,13 @@ describe('opening', () => {
     const driver = opened()
     driver.intent({ type: 'history.older', session: SID })
     expect(driver.view.open[SID]?.history).toBe('loading')
-    const older = { sessionId: SID, before: 'Kq3vX9mT2bLw.1.0', turns: 12, bytes: 512 * 1024 }
+    const older = {
+      sessionId: SID,
+      before: 'Kq3vX9mT2bLw.1.0',
+      turns: 12,
+      bytes: 512 * 1024,
+      light: true,
+    }
     expect(driver.last('_ai.localix/session/history')?.params).toEqual(older)
     driver.answer('_ai.localix/session/history', HISTORY_RESULT)
     const session = driver.view.open[SID]

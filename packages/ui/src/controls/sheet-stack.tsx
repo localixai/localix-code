@@ -3,7 +3,8 @@
  * computer's Open Folder, a server's Keys, a way to add a computer) opens the next page over it,
  * coming in from the trailing side under a head that names it with Back; Back takes it away the
  * same way and the page under it is as it was left (its scroll, its field, its chosen tab). The
- * system's Back (`Slots.useLayer`) and Escape take one step up too, before they shut the sheet;
+ * system's Back (`Slots.useLayer`), Escape and, under a finger, a swipe to the right across the page
+ * (`stack-swipe.ts`) take one step up too, before they shut the sheet;
  * a swipe down shuts the sheet from any page. The pages under the top stay drawn and out of reach
  * (`inert`). A sheet with stops keeps its height across pages; one that fits what it holds takes
  * the tallest page's, so a page coming back never makes it jump. Under Reduce Motion a page fades.
@@ -13,7 +14,15 @@
  */
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import type { PanelHead } from '../home/panel-head.tsx'
 import { PanelHeadContext } from '../home/panel-head.tsx'
@@ -21,6 +30,8 @@ import { MOTION } from '../motion/transitions.ts'
 import { useSlots } from '../slots.tsx'
 import { noLayer, useEscape } from './dialog-hooks.ts'
 import { SheetHeadRow } from './sheet-head.tsx'
+import type { StackPlace } from './stack-swipe.ts'
+import { useStackPlace, useStackSwipe } from './stack-swipe.ts'
 
 /** A page opened over the one shown: its name in its head, what goes beside it, what it holds. */
 interface StackPage {
@@ -89,8 +100,11 @@ function Opened(props: {
   readonly back: () => void
   /** Where the top page's Back goes now, for the sheet's own Escape (`StackTop`). */
   readonly top: RefObject<(() => void) | null>
+  /** Where every page stands, by its depth: a swipe moves the one under it too. */
+  readonly stand: RefObject<StackPlace[]>
+  readonly depth: number
 }) {
-  const { page, covered, back, top } = props
+  const { page, covered, back, top, stand, depth } = props
   const still = useReducedMotion() === true
   const present = useIsPresent()
   const node = useRef<HTMLDivElement>(null)
@@ -102,9 +116,22 @@ function Opened(props: {
     if (!covered && present) top.current = step.back
   })
   const at = places(still)
+  const place = useStackPlace(at.away.x, 0)
+  useLayoutEffect(() => {
+    stand.current[depth] = place
+  })
+  useStackSwipe(!covered && present, {
+    node,
+    place,
+    under: stand.current[depth - 1] ?? null,
+    shift: SHIFT,
+    inner: path.length > 0,
+    back: step.back,
+  })
   return (
     <motion.div
       ref={node}
+      style={place}
       className="lx-sheet-stack-page"
       role="group"
       aria-label={page.title}
@@ -136,6 +163,8 @@ export function SheetStack(props: { readonly children: ReactNode }) {
   // The top page's Back as it stands (one of its own steps first), told by the page itself.
   const top = useRef<(() => void) | null>(null)
   const at = places(useReducedMotion() === true)
+  const first = useStackPlace(0, 1)
+  const stand = useRef<StackPlace[]>([first])
   const { way, pop } = useMemo(() => {
     const take = (id?: number): void =>
       setPages((now) => {
@@ -170,6 +199,7 @@ export function SheetStack(props: { readonly children: ReactNode }) {
       <div className="lx-sheet-stack" data-depth={pages.length}>
         <motion.div
           className="lx-sheet-stack-page"
+          style={first}
           inert={covered}
           initial={false}
           animate={covered ? at.under : at.shown}
@@ -184,6 +214,8 @@ export function SheetStack(props: { readonly children: ReactNode }) {
               covered={index < pages.length - 1}
               back={() => pop(page.id)}
               top={top}
+              stand={stand}
+              depth={index + 1}
             />
           ))}
         </AnimatePresence>

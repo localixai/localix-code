@@ -11,10 +11,14 @@ import { sessionId } from '@localix-code/contracts'
 import type { FC, KeyboardEvent } from 'react'
 
 import { useCan } from '../abilities.tsx'
+import { useEnlarged } from '../controls/picture-view.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import { fileContext } from '../lib/vscode-context.ts'
 import type { RefFace } from './ref-face.ts'
 import { refFace } from './ref-face.ts'
+import { AttachThumb } from './attaching-chip.tsx'
+import { previewAt } from './use-attaching.ts'
 import { RefGlyph } from './ref-glyph.tsx'
 
 interface ChipProps {
@@ -60,6 +64,12 @@ function contextOf(target: ContextRef, face: RefFace): string | undefined {
   return undefined
 }
 
+/** What a file attached from this device looks like, while the page that picked it lives. */
+const previewOf = (target: ContextRef) =>
+  'path' in target && target.path !== null && 'lines' in target && target.lines === null
+    ? previewAt(target.path)
+    : null
+
 function RefBody({
   target,
   face,
@@ -72,9 +82,16 @@ function RefBody({
   readonly remove?: () => void
 }) {
   const open = face.open
+  const preview = previewOf(target)
   const body = (
     <>
-      <RefGlyph glyph={face.glyph} size={13} path={'path' in target ? target.path : null} />
+      {preview ? (
+        <span className="lx-chip-media">
+          <AttachThumb preview={preview} />
+        </span>
+      ) : (
+        <RefGlyph glyph={face.glyph} size={13} path={'path' in target ? target.path : null} />
+      )}
       <span className="lx-chip-name">
         {face.label}
         {face.suffix ? <span className="lx-chip-range">{face.suffix}</span> : null}
@@ -116,7 +133,10 @@ const VIEWS: Views = {
   ref: ({ part, post, remove }) => {
     const face = refFace(part.ref)
     return (
-      <span className="lx-chip" data-vscode-context={contextOf(part.ref, face)}>
+      <span
+        className={previewOf(part.ref) ? 'lx-chip lx-chip-image' : 'lx-chip'}
+        data-vscode-context={contextOf(part.ref, face)}
+      >
         <RefBody target={part.ref} face={face} post={post} remove={remove} />
         <Remove remove={remove} name={face.label} />
       </span>
@@ -125,26 +145,32 @@ const VIEWS: Views = {
   image: function ImageChip({ part, post, remove }) {
     const opens = useCan('image.open')
     const name = part.name ?? 'Pasted image'
+    const src = `data:${part.mime};base64,${part.data}`
+    const large = useEnlarged(src, name)
+    const byHand = useCoarse()
     // A button either way: it is where the keyboard removes the chip.
     return (
       <span className="lx-chip lx-chip-image">
         <button
           type="button"
           className="lx-chip-main"
-          title={opens ? `Open ${name}` : name}
+          title={`Open ${name}`}
           onClick={
-            opens
+            opens && !byHand
               ? () =>
                   post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
-              : undefined
+              : large.open
           }
           onKeyDown={(event) => removeKey(event, remove)}
         >
-          <img className="lx-chip-thumb" src={`data:${part.mime};base64,${part.data}`} alt="" />
+          <span className="lx-chip-media">
+            <img ref={large.small} className="lx-chip-thumb" src={src} alt="" />
+          </span>
           <span className="lx-chip-name">{name}</span>
         </button>
         <ImagePreview mime={part.mime} data={part.data} />
         <Remove remove={remove} name={name} />
+        {large.view}
       </span>
     )
   },

@@ -73,17 +73,15 @@ export function shuttable(target: EventTarget | null, drawer: Element): boolean 
   return true
 }
 
-/** Whether a swipe that starts on `target` is the page's, not the element's own. */
-export function swipeable(target: EventTarget | null): boolean {
+/** Whether a swipe that starts on `target` is the page's, not the element's own; `within` is a page
+ *  inside a sheet, whose swipe is its own. */
+export function swipeable(target: EventTarget | null, within: Element | null = null): boolean {
   if (!(target instanceof Element)) return false
-  if (
-    target.closest(
-      'input, textarea, [contenteditable], [data-vaul-no-drag], [role="dialog"], .lx-drawer-veil',
-    )
-  )
-    return false
+  if (target.closest('input, textarea, [contenteditable], [data-vaul-no-drag]')) return false
+  if (within === null && target.closest('[role="dialog"], .lx-drawer-veil')) return false
   for (let element: Element | null = target; element; element = element.parentElement) {
     if (scrollsSideways(element)) return false
+    if (element === within) break
   }
   return true
 }

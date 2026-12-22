@@ -9,16 +9,16 @@ import type {
   ToolItem,
   ToolKind,
   ToolLocation,
+  ToolRest,
   ToolStatus,
 } from '@localix-code/contracts'
 import type { FC, ReactNode } from 'react'
-import { memo, useCallback, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { memo, useEffect, useRef } from 'react'
 
-import { noLayer, useEscape, useFirstFocus } from '../../controls/dialog-hooks.ts'
-import { useSlots } from '../../slots.tsx'
 import { Fold } from '../../controls/fold.tsx'
+import { useEnlarged } from '../../controls/picture-view.tsx'
 import { Icon } from '../../icons/icon.tsx'
+import { ShimmerText } from '../../motion/shimmer-text.tsx'
 import { toolCode } from '../../lib/code-text.ts'
 import { toolSubject } from '../../lib/tool-face.ts'
 import { toolPlaces } from '../../lib/tool-input.ts'
@@ -74,59 +74,24 @@ function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' 
   return <Markdown className="lx-tool-text" text={body.markdown} />
 }
 
-function ShotLightbox({ src, close }: { readonly src: string; readonly close: () => void }) {
-  const useLayer = useSlots().useLayer ?? noLayer
-  const card = useRef<HTMLDivElement>(null)
-  const shut = useRef<HTMLButtonElement>(null)
-  useLayer(true, close)
-  useEscape(close)
-  useFirstFocus(card, shut)
-  return createPortal(
-    <div
-      ref={card}
-      className="lx-tool-shot-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Screenshot"
-    >
-      <div className="lx-tool-shot-backdrop" aria-hidden="true" onClick={close} />
-      <div className="lx-tool-shot-stage">
-        <img className="lx-tool-shot-full" src={src} alt="Screenshot" />
-        <button
-          ref={shut}
-          type="button"
-          className="lx-tool-shot-close"
-          aria-label="Close screenshot"
-          onClick={close}
-        >
-          <Icon name="cross" size={14} />
-          <span>Close</span>
-        </button>
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
-/** A screenshot returned by a tool call: inline preview with click-to-expand lightbox view. */
+/** A picture a tool gave: small in the row, large at a press (`controls/picture-view.tsx`). */
 function ImageBody({ body }: BodyProps<Extract<Body, { kind: 'image' }>>) {
-  const [expanded, setExpanded] = useState(false)
-  const close = useCallback(() => setExpanded(false), [])
   const src = `data:${body.mime};base64,${body.data}`
+  const { small, shown, open, view } = useEnlarged(src, 'Screenshot')
+  // A picture still with the daemon: the line under the call says so (`Rest`).
+  if (body.data === '') return null
   return (
     <div className="lx-tool-shot">
       <button
         type="button"
         className="lx-tool-shot-trigger"
-        aria-expanded={expanded}
+        aria-expanded={shown}
         aria-label="Expand screenshot"
-        onClick={() => setExpanded(true)}
+        onClick={open}
       >
-        <img className="lx-tool-shot-img" src={src} alt="Screenshot" />
+        <img ref={small} className="lx-tool-shot-img" src={src} alt="Screenshot" />
       </button>
-      {expanded && typeof document !== 'undefined' ? (
-        <ShotLightbox src={src} close={close} />
-      ) : null}
+      {view}
     </div>
   )
 }
@@ -182,6 +147,35 @@ function placesToList(tool: ToolItem): readonly ToolLocation[] {
   return tool.body.some((body) => 'files' in body) ? [] : toolPlaces(tool)
 }
 
+/**
+ * The rest of a call whose pictures and long output are still with the daemon, read as the call
+ * is opened: what is here shows meanwhile, and a line under it says where the rest is.
+ */
+function Rest({ tool }: { readonly tool: ToolItem }) {
+  const scope = useSessionScope()
+  const { rest, id } = tool
+  const read = useRef(() => undefined as void)
+  read.current = () => scope.post({ type: 'tool.whole', session: scope.id, tool: id })
+  useEffect(() => {
+    if (rest === 'away') read.current()
+  }, [rest])
+  const lines: { readonly [R in ToolRest]: ReactNode } = {
+    here: null,
+    away: <ShimmerText>Loading the rest</ShimmerText>,
+    loading: <ShimmerText>Loading the rest</ShimmerText>,
+    failed: (
+      <>
+        The rest did not load
+        <button type="button" className="lx-ghost-button" onClick={() => read.current()}>
+          Try Again
+        </button>
+      </>
+    ),
+    gone: 'The rest is no longer kept',
+  }
+  return lines[rest] ? <div className="lx-tool-rest">{lines[rest]}</div> : null
+}
+
 export const ToolBody = memo(function ToolBody(props: {
   readonly tool: ToolItem
   readonly nested?: readonly ToolItem[]
@@ -201,6 +195,7 @@ export const ToolBody = memo(function ToolBody(props: {
       {places.length > 0 ? <Places places={places} /> : null}
       {nested.length > 0 && renderNested ? renderNested(nested) : null}
       {plain ? <Raw label="Output" text={tool.output} /> : null}
+      <Rest tool={tool} />
       {tool.input ? (
         <Fold className="lx-tool-details" summary={<span>Input</span>}>
           <Raw label="Input" text={tool.input} />

@@ -68,6 +68,11 @@ export class Dialled {
     this.session.send(this.acp, await writeMessage(this.crypto, body, true))
   }
 
+  /** How many bytes of the client's messages wait to go to the machine. */
+  left(): number {
+    return this.session.left(this.acp)
+  }
+
   /** Opens a byte stream to `service` (a port: `tcp`, `{"port": N}`); its id, answered later. */
   openStream(service: string, params: Uint8Array): number {
     return this.session.open(service, params, 'bulk')

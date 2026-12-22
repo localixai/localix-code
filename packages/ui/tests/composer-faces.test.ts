@@ -3,6 +3,7 @@
  * ref, and that no chip is ever empty.
  */
 import { expect, test } from 'bun:test'
+import { standsFor } from '../src/composer/model/model-catalog.ts'
 
 import type { OptionView } from '@localix-code/contracts'
 
@@ -134,4 +135,11 @@ test("the model's tooltip names an effort only when one is chosen, not the harne
     effort: null,
   })
   expect(toolbarPlan([model, effortOf('high')], none).model?.effort).toBe('High')
+})
+
+test('a default that names its model is said by that model; a sentence about it is not', () => {
+  expect(standsFor('Default', 'Opus 5.6')).toBe('Opus 5.6')
+  expect(standsFor('Default', 'Opus 5.5 for up to half of usage, then Sonnet 5.5')).toBe('Default')
+  expect(standsFor('Default', 'Recommended')).toBe('Default')
+  expect(standsFor('Opus 5.5', 'Opus 5.6')).toBe('Opus 5.5')
 })

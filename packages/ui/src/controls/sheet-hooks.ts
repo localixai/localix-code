@@ -88,6 +88,38 @@ export function useDragOwner(sheet: HTMLElement | null): void {
 }
 
 /**
+ * One finger moves a sheet: the first. Its library and its heights read every pointer alike, so a
+ * second finger's place would throw the sheet between the two; from the moment a second is down
+ * the sheet stands, until all are lifted.
+ */
+export function useOneFinger(sheet: HTMLElement | null): void {
+  useEffect(() => {
+    if (!sheet) return undefined
+    let many = false
+    const down = (event: PointerEvent): void => {
+      many = !event.isPrimary
+      if (many) event.stopPropagation()
+    }
+    const move = (event: PointerEvent): void => {
+      if (many) event.stopPropagation()
+    }
+    const up = (event: PointerEvent): void => {
+      if (!event.isPrimary) event.stopPropagation()
+    }
+    sheet.addEventListener('pointerdown', down)
+    sheet.addEventListener('pointermove', move)
+    sheet.addEventListener('pointerup', up)
+    sheet.addEventListener('pointercancel', up)
+    return () => {
+      sheet.removeEventListener('pointerdown', down)
+      sheet.removeEventListener('pointermove', move)
+      sheet.removeEventListener('pointerup', up)
+      sheet.removeEventListener('pointercancel', up)
+    }
+  }, [sheet])
+}
+
+/**
  * A sheet that opens is a choice the hand feels; one already open as the page starts (a server
  * being set up) is no touch of the person's.
  */

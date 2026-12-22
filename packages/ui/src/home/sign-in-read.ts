@@ -50,19 +50,28 @@ function comesBackHere(url: URL): boolean {
   }
 }
 
+/** The site of an address, as a person reads it; the address itself where it names none. */
+export function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./u, '') || url
+  } catch {
+    return url
+  }
+}
+
 function pageOf(text: string): SignInPage | null {
   const said = text.replace(TAIL, '')
   try {
     const url = new URL(said)
     if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return null
-    return { url: said, site: url.hostname.replace(/^www\./u, ''), loopback: comesBackHere(url) }
+    return { url: said, site: siteOf(said), loopback: comesBackHere(url) }
   } catch {
     return null
   }
 }
 
 /** The code on a line that says it is one. */
-function codeOf(line: string): string | null {
+export function codeOf(line: string): string | null {
   if (!/\bcode\b/iu.test(line)) return null
   return CODE.exec(line)?.[0] ?? null
 }

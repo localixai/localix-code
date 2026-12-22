@@ -17,6 +17,7 @@ import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import { chatOf } from '../workspace/route.ts'
 import { createDrafts } from './drafts.ts'
 import { createLinkCache } from './links.ts'
+import { createPicked } from './picked.ts'
 import { createSignals } from './signals.ts'
 
 /** What the page keeps across a reload of the webview. */
@@ -79,6 +80,7 @@ function makeReceivers(at: {
     editor: signal,
     sight: signal,
     tips: signal,
+    attaching: signal,
     said: signal,
     icons: signal,
     launch: signal,
@@ -114,11 +116,17 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
   }
   const persist = () => currentSave({ route: snap.route, drafts: drafts.all() })
   const drafts = createDrafts(saved?.drafts ?? {}, persist)
+  const picked = createPicked()
+  const chatNow = () => chatOf(snap.route) ?? NEW_CHAT_DRAFT
   const insert = (asked: Extract<Signal, { type: 'insert' }>) => {
-    const into = asked.into ?? chatOf(snap.route) ?? NEW_CHAT_DRAFT
+    const into = asked.into ?? picked.chatOf(asked.attached) ?? chatNow()
     drafts.insert(into, asked.parts, () => signals.send({ ...asked, into }))
   }
-  const signal = (sent: Signal) => ('parts' in sent ? insert(sent) : signals.send(sent))
+  const signal = (sent: Signal) => {
+    if ('parts' in sent) insert(sent)
+    else if ('files' in sent) signals.send(picked.place(sent, chatNow()))
+    else signals.send(sent)
+  }
   const setRoute = (route: Route) => {
     snap = { ...snap, route }
     persist()

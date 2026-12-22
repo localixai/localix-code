@@ -73,6 +73,7 @@ const item: fc.Arbitrary<Item> = fc.oneof(
     locations: fc.constant([]),
     input: fc.constant(null),
     output: fc.constant(null),
+    rest: fc.constant('here' as const),
     cancellable: fc.boolean(),
     parent: fc.constant(null),
     subagent,

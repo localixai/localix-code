@@ -195,7 +195,7 @@ test('what an agent asks while it signs in is shown under it and answered with n
     posted,
   )
   expect(element.textContent).toContain('Sign in to OpenRouter')
-  expect(element.textContent).toContain('https://openrouter.ai/auth?code=1')
+  expect(element.textContent).toContain('Continue on openrouter.ai.')
   const link = (
     element as unknown as { querySelector: (s: string) => HTMLAnchorElement | null }
   ).querySelector('a[data-lx-asked]')
@@ -297,7 +297,7 @@ test('the install bar fills by the steps done, and moves before the first', asyn
   await act(async () => before.root.unmount())
 })
 
-test('adding an agent by its command is folded at the end, after the registry', async () => {
+test('adding an agent by its command is one row over the registry, its form folded', async () => {
   const posted: Intent[] = []
   const { element, root } = await drawn(stateWith({}), posted)
   const text = element.textContent ?? ''

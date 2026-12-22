@@ -1,7 +1,7 @@
 /* The sheet of where the person works (`workspace/where-sheet.tsx`): the drawer's grid (rows'
    words on a 16px edge, a pressed row's fill 8px in), the computers as the drawer's own tabs with
    + and the gear after them, and under them each computer's page: one list that scrolls (the
-   field with Open Folder, the projects). Open Folder's page (the sheet's stack) is the same list
+   projects) over its foot. Open Folder's page (the sheet's stack) is the same list
    of the folders' tree over a foot that holds Open <folder>. The sheet's height is its stops',
    so a page fills what is left and never moves it. */
 .lx-where {
@@ -61,15 +61,6 @@
 .lx-where-scroll .lx-places-find {
   flex: none;
   margin: 0 var(--lx-nav-edge);
-}
-
-/* The field and Open Folder are one block, finding a project or opening another: the row sits
-   under the field as a list's first row does, the projects a group's space below. */
-.lx-where-top {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--lx-space-1);
 }
 
 /* A computer that cannot show its places: why, as every place says it, under the tabs. */

@@ -21,6 +21,7 @@ import type {
 } from './context.ts'
 import type { FieldValue } from './session.ts'
 import type { PromptPart } from './transcript.ts'
+import type { WorkIntent } from './work-intents.ts'
 
 export const HOST_MESSAGES = [
   'ops',
@@ -38,6 +39,7 @@ export const HOST_MESSAGES = [
   'setup',
   'tips',
   'said',
+  'attaching',
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
 
@@ -51,6 +53,24 @@ export interface HostTip {
   readonly text: string
   readonly label: string
   readonly url: string
+}
+
+/**
+ * A file the person picked, from the moment they picked it until it is a chip of the draft: what
+ * the composer shows meanwhile. A preview is an address of the page's own (a picture, a video's
+ * first frame), good while the page lives.
+ */
+export interface Attaching {
+  readonly id: string
+  readonly name: string
+  readonly size: number
+  readonly preview: { readonly kind: 'image' | 'video'; readonly url: string } | null
+  /** How much of it the computer has taken, 0 to 1. */
+  readonly sent: number
+  /** Where it lies on the computer, once it is there. */
+  readonly path: string | null
+  /** The chat it was picked in, by its draft's key: the page's store says it, a host never. */
+  readonly into?: string
 }
 
 export const SCREENS = ['history', 'settings', 'agents', 'usage', 'daemon'] as const
@@ -83,7 +103,15 @@ export type HostMessage =
     }
   /** Put these into the composer: text where the caret is, refs and images as chips. The page's
    *  store names the chat they are `into` by its draft's key; a host never does. */
-  | { readonly type: 'insert'; readonly parts: readonly DraftPart[]; readonly into?: string }
+  | {
+      readonly type: 'insert'
+      readonly parts: readonly DraftPart[]
+      readonly into?: string
+      /** The file on its way (`attaching`) these parts are: they go where it was picked. */
+      readonly attached?: string
+    }
+  /** The files on their way into a draft, the whole list each time one comes, moves or goes. */
+  | { readonly type: 'attaching'; readonly files: readonly Attaching[] }
   | { readonly type: 'focus' }
   /** The focused text editor changed, or its selection did; null when none is focused. */
   | { readonly type: 'editor'; readonly editor: ActiveEditor | null }
@@ -153,6 +181,7 @@ export const INTENTS = [
   'answer',
   'option',
   'tool.cancel',
+  'tool.whole',
   'subagent.stop',
   'terminal.cancel',
   'diff.open',
@@ -171,6 +200,7 @@ export const INTENTS = [
   'links',
   'attach',
   'attach.file',
+  'attach.cancel',
   'context.pick',
   'code.insert',
   'code.file',
@@ -265,11 +295,7 @@ export type Intent =
       readonly option: string
       readonly value: string | boolean
     }
-  | { readonly type: 'tool.cancel'; readonly session: SessionId; readonly tool: ItemId }
-  /** Stop a subagent that runs as its own session (`SubagentView.stop` is `session`). */
-  | { readonly type: 'subagent.stop'; readonly session: SessionId; readonly subagent: string }
-  /** Stop one background terminal alone (`terminal/cancel`); the turn and the rest go on. */
-  | { readonly type: 'terminal.cancel'; readonly session: SessionId; readonly terminal: string }
+  | WorkIntent
   /**
    * Open one file's change in the editor's diff view: from before the first of these tool calls
    * to after the last (one call's change, or a whole turn's to that file).
@@ -340,6 +366,8 @@ export type Intent =
    * name, kept by the host as a file the agent can read and attached as a chip.
    */
   | { readonly type: 'attach.file'; readonly name: string; readonly data: string }
+  /** Takes back a file on its way (`attaching`): it never becomes a chip. */
+  | { readonly type: 'attach.cancel'; readonly id: string }
   /** The editor's own picker of context (files, symbols, problems, terminals, changes). */
   | { readonly type: 'context.pick' }
   /** A code block's text: at the caret of the editor in focus, into a new file, into a terminal. */

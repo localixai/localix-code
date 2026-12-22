@@ -110,6 +110,7 @@ function tool(
     output: null,
     subagent: null,
     cancellable: false,
+    rest: 'here',
     parent: null,
     startedAt: null,
     endedAt: null,

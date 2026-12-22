@@ -141,6 +141,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     value: anyOf<string | boolean>([string, boolean]),
   }),
   'tool.cancel': fields({ type: literal('tool.cancel'), session, tool: branded(itemId) }),
+  'tool.whole': fields({ type: literal('tool.whole'), session, tool: branded(itemId) }),
   'subagent.stop': fields({ type: literal('subagent.stop'), session, subagent: string }),
   'terminal.cancel': fields({ type: literal('terminal.cancel'), session, terminal: string }),
   'diff.open': fields({
@@ -210,6 +211,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     return parsed.kind === null ? { type: 'attach' } : { type: 'attach', kind: parsed.kind }
   },
   'attach.file': fields({ type: literal('attach.file'), name: string, data: string }),
+  'attach.cancel': fields({ type: literal('attach.cancel'), id: string }),
   'context.pick': fields({ type: literal('context.pick') }),
   'code.insert': fields({ type: literal('code.insert'), text: string }),
   'code.file': fields({ type: literal('code.file'), text: string, language: orNull(string) }),

@@ -15,6 +15,7 @@ import { feelTouch } from '../lib/feel.ts'
 import { BUSY } from '../lib/session-facts.ts'
 import { addParts, draftParts, dropLast, insertParts } from './draft-parts.ts'
 import { keyHandler } from './composer-keys.ts'
+import { useAttaching } from './use-attaching.ts'
 import { useDraft } from './use-draft.ts'
 import { useImplicit } from './use-implicit.ts'
 import { useRowPicks } from './use-row-picks.ts'
@@ -86,8 +87,10 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
 
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
-  const ready = parts.length > 0 && session.open === 'live'
-  const stops = busy && parts.length === 0
+  const way = useAttaching(session.id, () => send())
+  const going = way.files.length > 0
+  const ready = (parts.length > 0 || going) && session.open === 'live' && !way.waiting
+  const stops = busy && parts.length === 0 && !going
   const edit = (next: Draft & { caret: number }) => {
     caret.current = next.caret
     update(() => ({ text: next.text, parts: next.parts }))
@@ -96,6 +99,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const send = () => {
     const key = newPromptKey()
     if (!ready || !key) return
+    if (going) return way.wait()
     feelTouch('send')
     host.post({ type: 'prompt', session: session.id, key, parts })
     setSent((value) => value + 1)
@@ -138,6 +142,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     implicit,
     busy,
     ready,
+    way,
     stops,
     sent,
     pick,

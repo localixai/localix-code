@@ -205,7 +205,7 @@ test('Open Folder opens the folders as the next page; a folder chosen opens; Bac
   const opened: string[] = []
   const store = storeOf([project('/Users/me/app')], '/Users/me')
   await draw({ store, folder: '', openProject: (path) => opened.push(path), folders: way })
-  await press(row(panel('RSARYEV'), 'Open Folder'))
+  await press(button('Open Folder'))
   await until(() => item(foldersPage(), 'work') !== undefined)
   // The projects' page under it is out of reach while the folders stand over it.
   expect(document.querySelector('.lx-sheet-stack-page[inert]')).toBeTruthy()
@@ -217,7 +217,7 @@ test('Open Folder opens the folders as the next page; a folder chosen opens; Bac
   await until(() => document.querySelector('.lx-sheet-stack-page[inert]') === null)
   expect(tab('RSARYEV')?.getAttribute('aria-selected')).toBe('true')
   expect(row(panel('RSARYEV'), 'app')).toBeTruthy()
-  await press(row(panel('RSARYEV'), 'Open Folder'))
+  await press(button('Open Folder'))
   await until(() => item(foldersPage(), 'work') !== undefined)
   await press(item(foldersPage(), 'work'))
   await until(() => item(foldersPage(), 'shop') !== undefined)

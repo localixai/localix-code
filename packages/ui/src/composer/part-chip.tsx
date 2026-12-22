@@ -10,7 +10,9 @@ import type { Intent, PromptPart } from '@localix-code/contracts'
 import type { FC, ReactNode } from 'react'
 
 import { useCan } from '../abilities.tsx'
+import { useEnlarged } from '../controls/picture-view.tsx'
 import { basename } from '../lib/paths.ts'
+import { useCoarse } from '../lib/screen.ts'
 import { fileContext } from '../lib/vscode-context.ts'
 import type { Glyph } from './ref-face.ts'
 import { fileGlyph, linesSuffix, SOURCE_GLYPHS } from './ref-face.ts'
@@ -114,32 +116,28 @@ const CHIPS: ChipViews = {
   },
   image: function ImageChip({ part, post }) {
     const opens = useCan('image.open')
+    const byHand = useCoarse()
     const name = part.name ?? 'Image'
-    const face = (
-      <>
-        <img className="lx-chip-thumb" src={`data:${part.mime};base64,${part.data}`} alt="" />
-        <span className="lx-chip-name">{name}</span>
-      </>
-    )
+    const src = `data:${part.mime};base64,${part.data}`
+    const large = useEnlarged(src, name)
     return (
       <span className="lx-chip lx-chip-image">
-        {opens ? (
-          <button
-            type="button"
-            className="lx-chip-main"
-            title={`Open ${name}`}
-            onClick={() =>
-              post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
-            }
-          >
-            {face}
-          </button>
-        ) : (
-          <span className="lx-chip-main" title={name}>
-            {face}
-          </span>
-        )}
+        <button
+          type="button"
+          className="lx-chip-main"
+          title={`Open ${name}`}
+          onClick={
+            opens && !byHand
+              ? () =>
+                  post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
+              : large.open
+          }
+        >
+          <img ref={large.small} className="lx-chip-thumb" src={src} alt="" />
+          <span className="lx-chip-name">{name}</span>
+        </button>
         <ImagePreview mime={part.mime} data={part.data} />
+        {large.view}
       </span>
     )
   },

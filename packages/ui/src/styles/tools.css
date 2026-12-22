@@ -137,6 +137,15 @@
   font-size: var(--lx-text-xs);
 }
 
+.lx-tool-rest {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-control-sm);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
 .lx-tool-details .lx-tool-raw-label {
   display: none;
 }
@@ -395,7 +404,7 @@
   margin-left: 0;
 }
 
-/* A screenshot returned by a tool call: inline preview and click-to-expand lightbox. */
+/* A screenshot returned by a tool call: small in the row, large at a press (`picture-view.css`). */
 .lx-tool-shot {
   width: 100%;
 }
@@ -420,69 +429,8 @@
   object-fit: contain;
 }
 
-.lx-tool-shot-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: var(--lx-z-dialog);
-  display: grid;
-  place-items: center;
-  padding: var(--lx-space-5);
-}
-
-.lx-tool-shot-backdrop {
-  position: fixed;
-  inset: 0;
-  border: 0;
-  padding: 0;
-  background: var(--lx-scrim);
-  cursor: zoom-out;
-}
-
-.lx-tool-shot-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--lx-space-2);
-  max-width: 94vw;
-  max-height: 90dvh;
-}
-
-.lx-tool-shot-full {
-  display: block;
-  max-width: 94vw;
-  max-height: 82dvh;
-  width: auto;
-  height: auto;
-  border: 1px solid var(--lx-line-strong);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-bg);
-  box-shadow: var(--lx-shadow-pop);
-  object-fit: contain;
-}
-
-.lx-tool-shot-close {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-  height: var(--lx-control-md);
-  padding: 0 var(--lx-space-3);
-  border: 1px solid var(--lx-line-strong);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-popover-bg);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
-  color: var(--lx-fg);
-  font-size: var(--lx-text-xs);
-  cursor: pointer;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .lx-tool-shot-trigger:hover {
     border-color: var(--lx-line-strong);
-  }
-
-  .lx-tool-shot-close:hover {
-    background: var(--lx-popover-hover);
   }
 }

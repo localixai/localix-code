@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 
+import { EnlargingPicture } from '../controls/picture-view.tsx'
 import { sizeOf } from '../home/machine-section.tsx'
 import { FileFallback } from './file-fallback.tsx'
 import type { FilesPort } from './files-port.ts'
@@ -62,7 +63,7 @@ function Played(props: {
 }) {
   const { kind, url, name, failed } = props
   if (kind === 'picture')
-    return <img className="lx-media-picture" src={url} alt={name} onError={failed} />
+    return <EnlargingPicture className="lx-media-picture" src={url} alt={name} onError={failed} />
   if (kind === 'video') {
     return (
       // A film's own controls keep their drags: a phone's sheet does not move under them.

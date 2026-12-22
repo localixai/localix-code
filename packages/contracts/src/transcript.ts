@@ -194,6 +194,14 @@ export interface ToolLocation {
   readonly line: number | null
 }
 
+export const TOOL_RESTS = ['here', 'away', 'loading', 'failed', 'gone'] as const
+/**
+ * Where the heavy parts of a call are (its pictures, its long output): all of it `here`; `away`,
+ * still with the daemon and read when the call is opened, `loading` then, `failed` when that did
+ * not come; or `gone`, kept by the daemon no more.
+ */
+export type ToolRest = (typeof TOOL_RESTS)[number]
+
 export interface ToolItem {
   readonly kind: 'tool'
   readonly id: ItemId
@@ -208,6 +216,7 @@ export interface ToolItem {
   readonly input: string | null
   readonly output: string | null
   readonly cancellable: boolean
+  readonly rest: ToolRest
   /** The tool call this one runs under (a subagent's), when the agent says so. */
   readonly parent: ItemId | null
   readonly startedAt: number | null

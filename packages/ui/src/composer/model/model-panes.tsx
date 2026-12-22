@@ -30,6 +30,8 @@ export interface PaneProps<K extends Pane['kind']> {
   readonly close: () => void
   /** What the picker's one field holds: on Add Agent it searches the registry. */
   readonly query: string
+  /** The page is the one in use, not one beside it. */
+  readonly inUse: boolean
 }
 
 /** Where an agent comes from says whether adding it again reinstalls it. */
@@ -48,28 +50,34 @@ function Head({ name, icon }: { readonly name: string; readonly icon: string | n
   )
 }
 
-function Add({ close, query }: PaneProps<'add'>) {
+function Add({ close, query, inUse }: PaneProps<'add'>) {
   const host = useHost()
   const { agents, harnesses } = useAgents()
   const showAgents = useShowAgents()
   useEffect(() => {
-    host.post({ type: 'agents.catalog' })
-  }, [host])
+    if (inUse) host.post({ type: 'agents.catalog' })
+  }, [host, inUse])
   return (
     <div className="lx-model-pane lx-agents">
-      <AgentCatalog agents={agents} harnesses={harnesses} query={query} />
-      {showAgents ? (
-        <Button
-          look="quiet"
-          className="lx-model-pane-manage"
-          onClick={() => {
-            close()
-            showAgents()
-          }}
-        >
-          Manage Agents
-        </Button>
-      ) : null}
+      <AgentCatalog
+        agents={agents}
+        harnesses={harnesses}
+        query={query}
+        manage={
+          showAgents ? (
+            <Button
+              look="quiet"
+              className="lx-model-pane-manage"
+              onClick={() => {
+                close()
+                showAgents()
+              }}
+            >
+              Manage Agents
+            </Button>
+          ) : null
+        }
+      />
     </div>
   )
 }

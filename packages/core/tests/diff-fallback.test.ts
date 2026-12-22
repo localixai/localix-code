@@ -44,6 +44,7 @@ function sessionWithDiff(): SessionView {
         input: null,
         output: null,
         cancellable: false,
+        rest: 'here',
         parent: null,
         subagent: null,
         startedAt: 1,

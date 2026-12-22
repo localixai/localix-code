@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+- A long chat reads back to its first message. Its pictures and long output, most of its weight, no
+  longer come with the history: they load when you open the step they are in. Scrolling up brings
+  far more at a time, on a phone's network too. It takes localixd's next release on the computer;
+  with an earlier one a chat opens as it did.
+- Older messages that are slow to come say so at the top of the chat, and a chat whose oldest
+  messages the computer no longer keeps says that, where both looked like the chat's beginning.
+- An answer or a step cut between two parts of the history is whole again; the part above was lost.
+- The model picker keeps its room for models: Mode, Effort, the switches and Remote Access are one
+  row at its foot that scrolls sideways. On a phone the agents have no frames and no counts, and
+  the empty stars are fainter.
+- A choice's page (Mode, Agent) opens as the sheet's next page on a phone, with the sheet's own
+  Back, and the phone's Back goes up from it instead of shutting the sheet. A long description is
+  cut to two lines, so a list of agents is read at a glance.
+- On a phone the chat has more room: the top line is lower and steps away as you read on down, back
+  as you move up. The project, the branch and the changes over the message are words with no frames.
+- The message field on a phone starts everything on one edge: what you attached, your words, the +.
+  The usage ring shows once there is something to show.
+- A file, a photo or a video you attach shows at once, with its picture and a ring that fills as
+  your computer takes it. You can stop one on its way, and Send waits for the rest and goes by
+  itself. A file goes to the chat you picked it in, even if you open another meanwhile.
+- Settings › Agents on a phone shows the agents on the computer alone; Add an Agent is a page of its
+  own. The registry's rows say what an agent is in two lines, without how it is packed, and the ⋯
+  menus stand in one column.
+- Where you pick a project, Open Folder is at the foot under your thumb, and the field that finds a
+  project comes with more than eight. Projects in temporary folders come last.
+- A picture opens large out of its small one, and your fingers move it: drag it any way and let go to
+  close it, pinch or double-tap to come closer, flick to look around. It is the same for a
+  screenshot an agent took, a picture in an answer, one you attached and a picture's file.
+- Pinch a picture where it stands, in a chat or an open file, and it comes closer under your fingers;
+  before, an open file's sheet jumped and buzzed. Two fingers never move a sheet now.
+- A swipe to the right goes back inside a sheet too: from Mode or Agent to the models, from Open
+  Folder to the projects.
+- On a phone a swipe across the models turns to the next agent, its models following your finger.
+- On Android 17 a page of a device on your own network (a server on your computer, a router) opens in
+  the app: the phone asks once whether the app may reach nearby devices. Refused, the page says so
+  and what to allow.
+- Adding an agent shows the whole ACP registry: how many there are to add, those already here, and
+  those you install yourself, each group under its own name. The list stays as you left it instead
+  of loading again, and Add by command and Manage Agents are at its top. An agent being added keeps
+  its row, with its progress.
+- Every field on a phone is a finger's height with a soft corner and 16 px words; most were a desk's
+  28 px, square, by a mistake in the styles. Adding an agent by its command has its fields named, one
+  under another, with the button under both.
+- Signing in to an agent is one step, the same for every way: where to go, the code with its copy,
+  the button, then a field for what the page gives back. The code stays until the sign-in ends;
+  before, it was gone once the page opened.
+- A sign-in that needs a key says which one and where, and stands after the ways that need none. An
+  agent's own sign-in program shows its whole menu, with ↑, ↓ and Enter first in the row of keys.
+- An agent that cannot tell whether it is signed in says so on Settings › Agents.
+- The model's button says which model the default is, where the agent says it.
+
 ## 0.17.0
 
 - Takes localixd 0.15.0: a chat it remembers opens at once while its agent starts behind it, the

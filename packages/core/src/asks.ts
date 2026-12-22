@@ -264,6 +264,6 @@ export function onAnswer(tx: Tx, intent: Extract<CoreIntent, { type: 'answer' }>
   // A sign-in's page the person went to: its agent now waits for the browser to come back.
   if (signing?.ask.id !== intent.ask || !('url' in signing.ask) || !OPENS[intent.answer.kind])
     return
-  const waiting = { id: signing.id, url: signing.ask.url }
+  const waiting = { id: signing.id, url: signing.ask.url, message: signing.ask.message ?? '' }
   emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, waiting } })
 }

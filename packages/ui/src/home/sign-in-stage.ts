@@ -8,11 +8,13 @@
 import type { AgentAction, AgentsView, Ask, HarnessId, SignInState } from '@localix-code/contracts'
 import { busyWith } from '@localix-code/contracts'
 
+import { plainRefusal } from './sign-in-words.ts'
+
 export type SignInStage =
   | { readonly at: 'ways'; readonly why: string | null }
   | { readonly at: 'starting' }
   | { readonly at: 'asked'; readonly ask: Ask }
-  | { readonly at: 'waiting'; readonly url: string }
+  | { readonly at: 'waiting'; readonly url: string; readonly message: string }
   | { readonly at: 'signed' }
 
 const SIGNING: { readonly [A in AgentAction]: boolean } = {
@@ -33,10 +35,14 @@ export function signInStage(agents: AgentsView, id: HarnessId): SignInStage {
   const action = busyWith(agents, id)
   if (action !== null && SIGNING[action]) {
     if (agents.asking?.id === id) return { at: 'asked', ask: agents.asking.ask }
-    if (agents.waiting?.id === id) return { at: 'waiting', url: agents.waiting.url }
+    if (agents.waiting?.id === id)
+      return { at: 'waiting', url: agents.waiting.url, message: agents.waiting.message }
     return { at: 'starting' }
   }
   if (SIGNED[agents.signedIn[id] ?? 'unknown']) return { at: 'signed' }
   const failed = agents.failed
-  return { at: 'ways', why: failed?.id === id && SIGNING[failed.action] ? failed.message : null }
+  return {
+    at: 'ways',
+    why: failed?.id === id && SIGNING[failed.action] ? plainRefusal(failed.message) : null,
+  }
 }

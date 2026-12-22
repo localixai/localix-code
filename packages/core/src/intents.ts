@@ -35,7 +35,9 @@ import { onRetry } from './ended.ts'
 import { onChangesOpen } from './changes.ts'
 import { onDiffOpen } from './diff.ts'
 import { onDraftFolder, onDraftOption, syncDraftModel } from './draft.ts'
-import { openSession, requestOlder } from './open.ts'
+import { requestOlder } from './older.ts'
+import { openSession } from './open.ts'
+import { requestWhole } from './whole-tool.ts'
 import { onOptionIntent } from './options.ts'
 import {
   onCancel,
@@ -101,6 +103,7 @@ const INTENTS: Intents = {
     }
   },
   'tool.cancel': (tx, _view, intent) => onToolCancel(tx, intent.session, intent.tool),
+  'tool.whole': (tx, _view, intent) => requestWhole(tx, intent.session, intent.tool),
   'subagent.stop': (tx, _view, intent) => onSubagentStop(tx, intent.session, intent.subagent),
   'terminal.cancel': (tx, _view, intent) => onTerminalCancel(tx, intent.session, intent.terminal),
   'diff.open': (tx, _view, intent) => onDiffOpen(tx, intent),
@@ -142,6 +145,7 @@ const INTENTS: Intents = {
   links: hosts,
   attach: hosts,
   'attach.file': hosts,
+  'attach.cancel': hosts,
   'context.pick': hosts,
   'code.insert': hosts,
   'code.file': hosts,

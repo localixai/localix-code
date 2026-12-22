@@ -11,34 +11,6 @@
   margin-top: var(--lx-space-5);
 }
 
-/* A search: the field's frame (`controls.css`) with its glyph before the words. */
-.lx-search {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  padding: 0 var(--lx-space-3);
-  color: var(--lx-fg-faint);
-}
-
-.lx-search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--lx-fg);
-}
-
-.lx-search input::placeholder {
-  color: var(--lx-field-placeholder);
-}
-
-.lx-search input::-webkit-search-cancel-button {
-  display: none;
-}
-
 .lx-session-group {
   margin-top: var(--lx-space-4);
 }

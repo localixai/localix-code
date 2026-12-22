@@ -164,6 +164,13 @@
   font-size: var(--lx-text-sm);
 }
 
+/* Under a finger no smaller than any field's words, or the page zooms to it. */
+@media (pointer: coarse) {
+  .lx-web-comment-field {
+    font-size: var(--lx-field-text-touch);
+  }
+}
+
 /* On a phone the note has the row to itself, what it is about over it and its buttons under. */
 .lx-web-doc[data-phone] .lx-web-comment {
   flex-wrap: wrap;

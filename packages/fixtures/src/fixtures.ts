@@ -279,6 +279,7 @@ export function tool(
     input: null,
     output: null,
     cancellable: false,
+    rest: 'here',
     parent: null,
     startedAt: null,
     endedAt: null,

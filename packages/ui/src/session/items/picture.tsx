@@ -7,6 +7,7 @@
 import type { ComponentPropsWithoutRef } from 'react'
 import { useState } from 'react'
 
+import { EnlargingPicture } from '../../controls/picture-view.tsx'
 import { linkTarget } from '../../lib/linkify.ts'
 import { basename } from '../../lib/paths.ts'
 import { PathLink } from '../links/path-link.tsx'
@@ -32,6 +33,7 @@ export function Picture({ node: _node, src, alt = '', ...props }: PictureProps) 
       words
     )
   }
-  if (failed !== src) return <img src={src} alt={alt} onError={() => setFailed(src)} {...props} />
+  if (failed !== src)
+    return <EnlargingPicture {...props} src={src} alt={alt} onError={() => setFailed(src)} />
   return ON_THE_WEB.test(src) ? <a href={src}>{alt === '' ? src : alt}</a> : alt
 }

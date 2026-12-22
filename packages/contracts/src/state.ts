@@ -208,9 +208,14 @@ export interface AgentsView {
   readonly asking: { readonly id: HarnessId; readonly ask: Ask } | null
   /**
    * The sign-in page the person opened, while its agent waits for the browser to come back: shown
-   * as waiting, and opened again from there. Null when no sign-in waits on a page.
+   * as waiting, and opened again from there, with what the agent said of it (the code to type
+   * there is among its words). Null when no sign-in waits on a page.
    */
-  readonly waiting: { readonly id: HarnessId; readonly url: string } | null
+  readonly waiting: {
+    readonly id: HarnessId
+    readonly url: string
+    readonly message: string
+  } | null
   /**
    * The agent's own sign-in program (a `terminal` way) the daemon runs on a terminal of its own,
    * its screen as it stands; null when none runs or is shown.
@@ -373,6 +378,7 @@ export interface DraftView {
 export const OPTIONAL_HOST_INTENTS = [
   'attach',
   'attach.file',
+  'attach.cancel',
   'context.pick',
   'image.open',
   'text.show',

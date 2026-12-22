@@ -8,30 +8,21 @@
  * The frame's top holds the strips about the session's live work (`head`), and a question to the
  * person takes the field's place (`instead`). The behaviour is `use-composer.ts`; this draws it.
  */
-import type {
-  DraftPart,
-  HarnessView,
-  Intent,
-  SessionView,
-  SettingsView,
-} from '@localix-code/contracts'
+import type { DraftPart, HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
 import type { ReactNode, RefObject } from 'react'
-import { memo, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { entryId } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { FolderSlot } from './folder-button.tsx'
 import type { DraftSlot } from './toolbar.tsx'
-import { ChipRow } from './chip-row.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
-import { attachedAlready } from './draft-parts.ts'
-import { ImplicitChip, RefChip } from './ref-chip.tsx'
+import { DraftChips } from './draft-chips.tsx'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
-import type { Implicit } from './use-implicit.ts'
 import { offerCaret } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
 import { entersSend } from './composer-keys.ts'
@@ -57,38 +48,6 @@ export interface ComposerProps {
    */
   readonly instead?: ReactNode
 }
-
-interface ChipsProps {
-  readonly implicit: Implicit
-  readonly parts: readonly DraftPart[]
-  readonly detach: (index: number) => void
-  readonly post: (intent: Intent) => void
-}
-
-/**
- * The row of chips: the implicit editor first, then what was attached; none when empty. The
- * editor's chip steps aside when the same lines are attached already, so one thing is one chip.
- */
-const Chips = memo(function Chips({ implicit, parts, detach, post }: ChipsProps) {
-  const editor = attachedAlready(implicit.ref, parts) ? null : implicit.ref
-  if (editor === null && parts.length === 0) return null
-  return (
-    <ChipRow>
-      {editor ? (
-        <ImplicitChip
-          target={editor}
-          included={implicit.included}
-          toggle={implicit.toggle}
-          post={post}
-        />
-      ) : null}
-      {parts.map((part, index) => (
-        // oxlint-disable-next-line react/no-array-index-key
-        <RefChip key={index} part={part} post={post} remove={() => detach(index)} />
-      ))}
-    </ChipRow>
-  )
-})
 
 function AskWaitingStrip(props: { readonly count: number; readonly review: () => void }) {
   const label = props.count === 1 ? 'Question waiting' : `${props.count} questions waiting`
@@ -153,6 +112,25 @@ function useRestoreOnClear(active: boolean, input: RefObject<HTMLTextAreaElement
   }, [active, input])
 }
 
+/** The `@` and `/` list over the field, while it is open. */
+function Suggestions(props: {
+  readonly c: ReturnType<typeof useComposer>
+  readonly idPrefix: string
+}) {
+  const { suggest, pick, jump } = props.c
+  if (!suggest.open) return null
+  return (
+    <SuggestPopup
+      open={suggest.open}
+      active={suggest.active}
+      setActive={suggest.setActive}
+      pick={pick}
+      jump={jump}
+      idPrefix={props.idPrefix}
+    />
+  )
+}
+
 export function Composer(props: ComposerProps) {
   const { session, settings, harnesses, draft, folder, head, ask, askCount = 0, instead } = props
   const host = useHost()
@@ -196,17 +174,14 @@ export function Composer(props: ComposerProps) {
     <div className="lx-composer">
       {head}
       {showAskStrip ? <AskWaitingStrip count={askCount} review={() => setDeferred(false)} /> : null}
-      {open ? (
-        <SuggestPopup
-          open={open}
-          active={c.suggest.active}
-          setActive={c.suggest.setActive}
-          pick={c.pick}
-          jump={c.jump}
-          idPrefix={prefix}
-        />
-      ) : null}
-      <Chips implicit={c.implicit} parts={c.draft.parts} detach={c.detach} post={host.post} />
+      <Suggestions c={c} idPrefix={prefix} />
+      <DraftChips
+        way={c.way}
+        implicit={c.implicit}
+        parts={c.draft.parts}
+        detach={c.detach}
+        post={host.post}
+      />
       <ComposerField
         c={c}
         commands={session.commands}

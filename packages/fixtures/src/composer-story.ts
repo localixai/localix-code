@@ -204,7 +204,11 @@ export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> 
   'picker-waiting': (now) =>
     signInStory(now, {
       busy: { [LLX]: 'signin' },
-      waiting: { id: LLX, url: 'https://openrouter.ai/auth?callback_url=http://127.0.0.1:53121' },
+      waiting: {
+        id: LLX,
+        url: 'https://openrouter.ai/auth?callback_url=http://127.0.0.1:53121',
+        message: '',
+      },
     }),
   'picker-failed': (now) =>
     signInStory(now, {

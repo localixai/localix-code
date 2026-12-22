@@ -133,6 +133,8 @@ export type Tag =
     }
   | { readonly kind: 'resume'; readonly session: SessionId }
   | { readonly kind: 'history'; readonly session: SessionId }
+  /** A call read whole (`whole-tool.ts`). */
+  | { readonly kind: 'step'; readonly session: SessionId; readonly tool: ItemId }
   | { readonly kind: 'prompt'; readonly session: SessionId; readonly key: PromptKey }
   | { readonly kind: 'option'; readonly session: SessionId }
   | { readonly kind: 'delete'; readonly session: SessionId }
@@ -177,8 +179,12 @@ export interface Live {
   readonly rushing: boolean
   /** A terminal's id → the tool item showing it. */
   readonly terminals: Readonly<Record<string, ItemId>>
+  /** Its older history was found gone and the chat opened anew for it (`older.ts`). */
+  readonly reread: boolean
   /** Terminals heard of before a tool showed them. */
   readonly orphans: Readonly<Record<string, TerminalBody>>
+  /** Orphans whose output is partly with the daemon (`ToolItem.rest`). */
+  readonly partOrphans: Readonly<Record<string, true>>
   /** A terminal's id → the bytes of a character its last chunk of output did not finish. */
   readonly tails: Readonly<Record<string, readonly number[]>>
   /** Each tool's patch per file, `tool \0 path`, for the diff view. */
@@ -396,7 +402,9 @@ export function newLive(cwd: string): Live {
     cancelled: false,
     rushing: false,
     terminals: {},
+    reread: false,
     orphans: {},
+    partOrphans: {},
     tails: {},
     patches: {},
     planId: null,
