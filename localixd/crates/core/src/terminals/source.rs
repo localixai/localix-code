@@ -119,37 +119,33 @@ pub(crate) fn run_of(
     if asked.flow.is_some() && !matches!(source, TerminalSource::SignIn { .. }) {
         return Err(refused("a flow is given for a sign-in alone", source));
     }
-    let (argv, mut base, flow) = run_alone(source, asked, pool, shell)?;
-    if argv.is_empty() {
+    let mut run = run_alone(source, asked, pool, shell)?;
+    if run.argv.is_empty() {
         return Err(refused("an empty command", source));
     }
     if let Some(vars) = asked.env {
         if !matches!(source, TerminalSource::Shell { .. }) {
             return Err(refused("variables are given for a shell alone", source));
         }
-        base = given(vars).map_err(|reason| refused(&reason, source))?;
+        run.env = given(vars).map_err(|reason| refused(&reason, source))?;
     }
     if let (TerminalSource::Shell { command: None }, Some(shell)) = (source, shell) {
-        shell.marks.apply(&mut base);
+        shell.marks.apply(&mut run.env);
     }
-    terminal_own(&mut base, shell.and_then(|shell| shell.locale.as_deref()));
-    Ok(Run {
-        argv,
-        env: base,
-        flow,
-    })
+    terminal_own(
+        &mut run.env,
+        shell.and_then(|shell| shell.locale.as_deref()),
+    );
+    Ok(run)
 }
 
-/// A source's argv, the environment its own definition gives it, and a sign-in's flow.
-type Program = (Vec<String>, BTreeMap<String, String>, Option<AuthFlow>);
-
-/// What `source` runs, the environment its own definition gives it, and a sign-in's flow.
+/// What `source` runs with the environment its own definition gives it alone.
 fn run_alone(
     source: &TerminalSource,
     asked: Asked<'_>,
     pool: &Pool,
     shell: Option<&Shell>,
-) -> Result<Program, Error> {
+) -> Result<Run, Error> {
     let (argv, env) = match source {
         TerminalSource::Harness { harness_id } => {
             let (entry, launch) = runnable(pool, harness_id, source)?;
@@ -172,7 +168,11 @@ fn run_alone(
                 .map_err(|reason| refused(reason, source))?;
             let mut env = launch.env.clone();
             env.extend(program.env.iter().map(|(k, v)| (k.clone(), v.clone())));
-            return Ok((program.argv.clone(), env, flow));
+            return Ok(Run {
+                argv: program.argv.clone(),
+                env,
+                flow,
+            });
         }
         TerminalSource::Shell { command } => {
             let shell = shell.ok_or_else(|| refused("no shell is known here", source))?;
@@ -193,11 +193,15 @@ fn run_alone(
             }
         }
     };
-    Ok((argv, env, None))
+    Ok(Run {
+        argv,
+        env,
+        flow: None,
+    })
 }
 
-/// What opening a terminal of `source` in `folder` needs, and what reaching it later needs of a
-/// device that did not open it: `harness` (the access row's, `sessions.start`) for a harness's
+/// What opening a terminal of `source` in `folder` needs, and what reaching it later needs of any
+/// device, the one that opened it passing on an `ask` too (`Terminal::reachable`): `harness` (the access row's, `sessions.start`) for a harness's
 /// command in the folder, `agents.login` for a sign-in, `terminals.shell` for a shell in the
 /// folder.
 #[must_use]

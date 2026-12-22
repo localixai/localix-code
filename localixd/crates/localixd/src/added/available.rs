@@ -12,13 +12,8 @@ use localixd_contracts::ext::manage::RegistryAgent;
 use localixd_contracts::ids::HarnessId;
 
 use super::{AddError, agents as agents_folder, entries, read_installed};
+use crate::listing::pad_end;
 use crate::registry::{Source, this_platform};
-
-/// `text` padded with spaces to `width` characters, as `padEnd` counts them.
-fn pad_end(text: &str, width: usize) -> String {
-    let short = width.saturating_sub(text.encode_utf16().count());
-    format!("{text}{}", " ".repeat(short))
-}
 
 fn how_here(entry: &Entry, platform: Option<Platform>, agents: &str) -> String {
     match definition_for(entry, platform, crate::access::paths(), agents) {

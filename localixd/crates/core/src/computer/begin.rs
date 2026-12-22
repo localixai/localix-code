@@ -45,11 +45,7 @@ impl Computer {
             return world.answer(from.conn, from.req, Err(refused(ComputerReason::Version)));
         }
         self.listeners.insert(from.conn);
-        let Some(grant) = world
-            .peers()
-            .get(from.conn)
-            .map(|peer| peer.grant().clone())
-        else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         if let Err(reason) = self.check(&grant, &asked, place) {
@@ -60,12 +56,8 @@ impl Computer {
             );
             return world.answer(from.conn, from.req, Err(refused(reason)));
         }
-        let turn = self
-            .turns
-            .get(&asked.session_id)
-            .map_or(0, |turn| turn.count);
         self.used
-            .insert((asked.session_id.clone(), turn, asked.tool_call_id.clone()));
+            .insert((asked.session_id.clone(), asked.tool_call_id.clone()));
         self.seq = self.seq.wrapping_add(1);
         let id = PermitId::new(format!("c-{:016x}", world.random()));
         let now = world.now();
@@ -125,21 +117,13 @@ impl Computer {
         if !component.apps.contains(&asked.app) {
             return Err(ComputerReason::App);
         }
-        let Some(turn) = self
-            .turns
-            .get(&asked.session_id)
-            .filter(|turn| turn.running)
-        else {
+        if !self.running.contains(&asked.session_id) {
             return Err(ComputerReason::NoTurn);
-        };
+        }
         if self.permit.is_some() || self.closing.is_some() {
             return Err(ComputerReason::Busy);
         }
-        let key = (
-            asked.session_id.clone(),
-            turn.count,
-            asked.tool_call_id.clone(),
-        );
+        let key = (asked.session_id.clone(), asked.tool_call_id.clone());
         if self.used.contains(&key) {
             return Err(ComputerReason::Repeated);
         }

@@ -49,25 +49,15 @@ pub fn answer(
     let size = Count::new(file.size)?;
     let want_data = bytes && !too_large;
     let want_text = !binary && !too_large;
-    let (data, text) = match (want_data, want_text) {
-        (true, true) => {
-            let data = Some(Base64::new(file.bytes.clone()));
-            let text = Some(match String::from_utf8(file.bytes) {
-                Ok(text) => text,
-                Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
-            });
-            (data, text)
-        }
-        (true, false) => (Some(Base64::new(file.bytes)), None),
-        (false, true) => (
-            None,
-            Some(match String::from_utf8(file.bytes) {
-                Ok(text) => text,
-                Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
-            }),
-        ),
-        (false, false) => (None, None),
-    };
+    let mut kept = file.bytes;
+    let text = want_text.then(|| {
+        decoded(if want_data {
+            kept.clone()
+        } else {
+            std::mem::take(&mut kept)
+        })
+    });
+    let data = want_data.then(|| Base64::new(kept));
     Ok(FilesReadResult {
         size,
         modified,
@@ -78,6 +68,12 @@ pub fn answer(
         data,
         meta: None,
     })
+}
+
+/// `bytes` as text, a byte that is not UTF-8 replaced.
+fn decoded(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
 /// `files/read`'s answer for a slice of a file of `size` bytes, modified at `modified`: the

@@ -961,6 +961,50 @@
         },
         "in": ["MessageMcpRequest"]
       }
+    ],
+    "ai.localix/chat": [
+      {
+        "on": "a session/request_permission or an elicitation/create a subagent asks in a session of its own: the chat it works in, whose watchers the question is put to (sessionId stays the subagent's); not on a chat's own question",
+        "schema": {
+          "$ref": "#/$defs/ChatMeta"
+        },
+        "in": ["RequestPermissionRequest", "CreateElicitationRequest"]
+      }
+    ],
+    "ai.localix/session": [
+      {
+        "on": "an update of _ai.localix/session/history that is a subagent's: the session it is of, which a session/update names in its sessionId; not on the chat's own",
+        "schema": {
+          "$ref": "#/$defs/SessionMeta"
+        },
+        "in": [
+          "ContentChunk",
+          "UserMessage",
+          "AgentMessage",
+          "AgentThought",
+          "RunningStateUpdate",
+          "IdleStateUpdate",
+          "RequiresActionStateUpdate",
+          "UnknownStateUpdate",
+          "ToolCallContentChunk",
+          "ToolCallUpdate",
+          "TerminalUpdate",
+          "TerminalOutputChunk",
+          "PlanUpdate",
+          "PlanRemoved",
+          "AvailableCommandsUpdate",
+          "SessionInfoUpdate",
+          "UsageUpdate",
+          "Notice",
+          "CompactionUpdate",
+          "CompactionSummaryChunk",
+          "PromptSuggestionsUpdate",
+          "CursorUpdate",
+          "SubagentUpdate",
+          "SessionMessage",
+          "SessionMessageChunk"
+        ]
+      }
     ]
   },
   "x-errors": {
@@ -1341,6 +1385,13 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
+    },
+    "ChatMeta": {
+      "type": "string"
+    },
+    "SessionMeta": {
+      "type": "string",
+      "minLength": 1
     },
     "CallerMeta": {
       "type": "integer",

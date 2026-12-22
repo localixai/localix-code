@@ -58,7 +58,7 @@ fn text_of(term: vt::Terminal, data: vt::TerminalData::Type) -> String {
 ///
 /// # Safety
 /// `userdata` is null or the core's `Heard`, alive through the call.
-unsafe fn tell(userdata: *mut c_void, said: Said) {
+pub(super) unsafe fn tell(userdata: *mut c_void, said: Said) {
     // SAFETY: as the caller says.
     if let Some(heard) = unsafe { heard(userdata) } {
         heard.told.borrow_mut().push(said);
@@ -145,37 +145,17 @@ pub(super) fn listen(core: &Core) -> Result<(), Refused> {
     let note: vt::TerminalDesktopNotificationFn = Some(noted);
     let status: vt::TerminalProgramStatusFn = Some(reported);
     let resets: vt::TerminalResetFn = Some(reset);
-    let callbacks = [
-        (
-            vt::TerminalOption::TITLE_CHANGED,
-            title.map(|f| f as *const c_void),
-        ),
-        (
-            vt::TerminalOption::PWD_CHANGED,
-            folder.map(|f| f as *const c_void),
-        ),
-        (
-            vt::TerminalOption::DESKTOP_NOTIFICATION,
-            note.map(|f| f as *const c_void),
-        ),
-        (
-            vt::TerminalOption::PROGRAM_STATUS,
-            status.map(|f| f as *const c_void),
-        ),
-        (
-            vt::TerminalOption::RESET,
-            resets.map(|f| f as *const c_void),
-        ),
-    ];
-    let set = (callbacks.into_iter())
-        .all(|(option, callback)| set_fn(core, option, callback.unwrap_or(std::ptr::null())));
-    if set {
-        Ok(())
-    } else {
-        Err(Refused {
-            what: "to tell what a program says beyond its screen",
-        })
-    }
+    let what = "to tell what a program says beyond its screen";
+    let option = vt::TerminalOption::TITLE_CHANGED;
+    set_fn(core, option, title.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::PWD_CHANGED;
+    set_fn(core, option, folder.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::DESKTOP_NOTIFICATION;
+    set_fn(core, option, note.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::PROGRAM_STATUS;
+    set_fn(core, option, status.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::RESET;
+    set_fn(core, option, resets.map(|f| f as *const c_void), what)
 }
 
 impl Core {

@@ -9,33 +9,23 @@ use localixd_contracts::stream::TailBounds;
 use super::Sessions;
 use super::book::Bounds;
 use super::feed::JoinFrom;
-use super::live::{How, Replay, Work};
-use super::stream::Stream;
+use super::live::{How, Opened, Replay};
+use super::stream::{Sent, Stream};
 use crate::machine::Caller;
 use crate::{ConnId, World};
 
 impl Sessions {
-    /// The harness is about to give the session's history, for the client `work` is of: what it
-    /// sends of the session until the end of that is recorded as the next book.
-    pub(super) fn expect_replay(&mut self, id: &SessionId, work: &Work) {
+    /// The harness is about to give the session's history, for the client that `opened` it: what
+    /// it sends of the session until the end of that is recorded as the next book.
+    pub(super) fn expect_replay(&mut self, id: &SessionId, opened: &Opened) {
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
-        let tail = match work {
-            Work::Open {
-                how: How::Start(tail) | How::After(_, tail),
-                ..
-            } => *tail,
-            Work::Open { how: How::Now, .. }
-            | Work::Prompt { .. }
-            | Work::Configure { .. }
-            | Work::Behind { .. } => None,
-        };
         live.trailing = None;
         live.replay = Some(Replay {
-            to: work.from().map(|from| from.conn),
-            tail,
-            page: matches!(work, Work::Open { page: true, .. }),
+            to: Some(opened.from.conn),
+            tail: opened.how.tail(),
+            page: opened.page,
         });
         live.replay_joined = false;
         self.streams.counted(id, Stream::begin_replay);
@@ -53,7 +43,7 @@ impl Sessions {
         page: bool,
     ) {
         self.flush(world, id);
-        let book = self.streams.counted(id, Stream::keep_replay).flatten();
+        self.streams.counted(id, Stream::keep_replay);
         if let Some(live) = self.live.get_mut(id) {
             live.trailing = if live.busy() { None } else { Some(conn) };
             live.replay_joined = true;
@@ -70,21 +60,58 @@ impl Sessions {
             }
             return;
         }
-        if let (Some(bounds), Some(_)) = (tail, book) {
-            self.join_book(world, id, conn, Some(bounds));
+        if tail.is_some() {
+            self.join_book(world, id, conn, tail);
         } else {
-            let after = self.streams.get(id).map_or(0, Stream::last);
-            self.join(
-                world,
-                id,
-                conn,
-                &JoinFrom::After {
-                    after,
-                    replay_complete: true,
-                    older: None,
-                },
-            );
+            let last = self.streams.get(id).map_or(0, Stream::last);
+            self.join(world, id, conn, &JoinFrom::after(last, true));
         }
+    }
+
+    /// Joins a client with the book, whole or its tail, then the stream's updates after it.
+    pub(super) fn join_book(
+        &mut self,
+        world: &mut World,
+        id: &SessionId,
+        conn: ConnId,
+        tail: Option<Bounds>,
+    ) {
+        let Some(bounds) = tail else {
+            return self.join(world, id, conn, &JoinFrom::Whole);
+        };
+        if !self.covered(world, id, conn) {
+            return;
+        }
+        if bounds.light {
+            // What a running turn did so far is history to this client, and light as the rest.
+            self.streams.counted(id, Stream::cover);
+        }
+        let Some(stream) = self.streams.get(id) else {
+            return;
+        };
+        let Some(kept) = stream.book() else {
+            let last = stream.last();
+            return self.join(world, id, conn, &JoinFrom::after(last, true));
+        };
+        let (start, newest) = kept.history.newest_before(kept.history.len(), bounds);
+        let newest = newest.iter().map(Sent::told);
+        let notes: Vec<Sent> = newest.chain(stream.beside()).collect();
+        let older = super::tail::older_of(stream.epoch(), kept, start);
+        let after = kept.at;
+        let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
+        for note in notes {
+            super::feed::send(world, conn, &folder, note);
+        }
+        self.join(
+            world,
+            id,
+            conn,
+            &JoinFrom::After {
+                after,
+                replay_complete: true,
+                older: Some(older),
+            },
+        );
     }
 
     /// The opening of a client that takes its history as a page is answered: with the page cut
@@ -102,23 +129,11 @@ impl Sessions {
             .get_mut(id)
             .and_then(|live| live.page.take())
             .filter(|page| page.conn == from.conn);
-        let resumed = match how {
-            How::After(cursor, _) => self
-                .streams
-                .get(id)
-                .and_then(|stream| stream.resume(cursor).ok()),
-            How::Now | How::Start(_) => None,
-        };
-        let page = match (waiting, resumed) {
+        let page = match (waiting, self.resumed_at(id, how)) {
             (Some(page), _) => page,
             (None, Some(seq)) => self.page_after(world, id, from.conn, seq),
             (None, None) => {
-                let bounds = match how {
-                    How::Start(Some(bounds)) | How::After(_, Some(bounds)) => *bounds,
-                    How::Now | How::Start(None) | How::After(_, None) => {
-                        Bounds::of(TailBounds::default())
-                    }
-                };
+                let bounds = how.tail().unwrap_or(Bounds::of(TailBounds::default()));
                 self.cut_page(world, id, from.conn, bounds)
             }
         };

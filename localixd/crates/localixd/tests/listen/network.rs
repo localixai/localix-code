@@ -2,9 +2,11 @@
 //! `daemon.toml`, and the start's log says where each came from; this machine connects to a port
 //! other machines reach, as the allow list always lets it in; and protected mode refuses such a
 //! port at start, before the socket is claimed, unless both an allow list and `--insecure` are
-//! given, saying what to add.
+//! given, saying what to add. And whoever holds a port's connections open holds up nobody on the
+//! socket.
 
 use std::process::Output;
+use std::time::{Duration, Instant};
 
 use crate::support::{WITHIN, daemon, free_port, open, stop, tcp};
 use localixd_conformance::Home;
@@ -18,7 +20,7 @@ async fn serve_with(home: &Home, args: &[&str]) -> Child {
     let socket = home.path().join("daemon.sock");
     tokio::time::timeout(WITHIN, async {
         while Socket::dial(&socket).await.is_err() {
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
     .await
@@ -122,4 +124,29 @@ async fn protected_mode_refuses_a_network_port_without_an_allow_list_and_insecur
         no_allow.contains("add --allow") && !no_allow.contains("add --insecure"),
         "{no_allow}"
     );
+}
+
+/// "connections to a port that say nothing hold up no program of the person's own": more of them
+/// than may be read at once, and each new one on the socket is still answered at once (S6)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn silent_connections_to_the_port_hold_up_no_one_on_the_socket() {
+    let home = Home::new();
+    let port = free_port();
+    let serve = serve_with(&home, &["--listen", &format!("127.0.0.1:{port}")]).await;
+    let mut silent = Vec::new();
+    for _ in 0..130 {
+        silent.push(tcp(port).await);
+    }
+    // Long enough to be accepted, far less than the 10 seconds a silent one is waited for.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let started = Instant::now();
+    for _ in 0..3 {
+        let socket = home.path().join("daemon.sock");
+        let stream = Socket::dial(&socket).await.unwrap();
+        drop(open(stream, "ws://localhost/acp", &[]).await);
+    }
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(5), "three took {took:?}");
+    drop(silent);
+    stop(serve).await;
 }

@@ -8,16 +8,15 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder};
+use std::fs;
 use std::io;
-use std::os::unix::fs::DirBuilderExt as _;
 use std::path::Path;
 
 use super::Unix;
+#[cfg(target_os = "macos")]
+use crate::files::PrivateFiles as _;
 use crate::trash::Trash;
 
-/// A trash folder: its owner's alone, as the specification asks.
-const TRASH_FOLDER: u32 = 0o700;
 /// How many entries of one name a trash takes before a delete is refused.
 const SAME_NAME: u32 = 1000;
 
@@ -33,12 +32,6 @@ fn home(env: &BTreeMap<String, String>) -> io::Result<&Path> {
     (env.get("HOME").filter(|home| !home.is_empty()))
         .map(Path::new)
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no home is named, so no trash"))
-}
-
-/// `folder`, made with the folders above it, each its owner's alone when made.
-fn made(folder: &Path) -> io::Result<()> {
-    let mut builder = DirBuilder::new();
-    builder.recursive(true).mode(TRASH_FOLDER).create(folder)
 }
 
 /// `path`'s name in a trash, the `n`th of that name: the name itself, then `name.2`, `name.3`…
@@ -59,7 +52,7 @@ fn nth(path: &Path, n: u32) -> io::Result<OsString> {
 /// `path` moved into the folder `trash`, under its name or the first `name.N` free there.
 #[cfg(target_os = "macos")]
 fn into_folder(path: &Path, trash: &Path) -> io::Result<()> {
-    made(trash)?;
+    Unix::private_folders(trash)?;
     for n in 1..=SAME_NAME {
         let at = trash.join(nth(path, n)?);
         if fs::symlink_metadata(&at).is_ok() {
@@ -112,29 +105,26 @@ mod system {
     use std::fs::{self, OpenOptions};
     use std::io::{self, Write as _};
     use std::os::unix::ffi::OsStrExt as _;
-    use std::os::unix::fs::OpenOptionsExt as _;
     use std::path::{Path, PathBuf};
 
-    /// A trash's note of an entry: its owner's alone.
-    const NOTE: u32 = 0o600;
+    use super::Unix;
+    use crate::files::PrivateFiles as _;
 
     pub(super) fn trash(path: &Path, env: &BTreeMap<String, String>) -> io::Result<()> {
         let trash = freedesktop(env)?;
         let (files, info) = (trash.join("files"), trash.join("info"));
-        super::made(&files)?;
-        super::made(&info)?;
+        // Its owner's alone, the notes too, as the specification asks.
+        Unix::private_folders(&files)?;
+        Unix::private_folders(&info)?;
         let note = note(&std::path::absolute(path)?, std::time::SystemTime::now());
         for n in 1..=super::SAME_NAME {
             let name = super::nth(path, n)?;
             let mut info_name = name.clone();
             info_name.push(".trashinfo");
             let at = info.join(info_name);
-            let mut file = match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(NOTE)
-                .open(&at)
-            {
+            let mut options = OpenOptions::new();
+            options.write(true).create_new(true);
+            let mut file = match Unix::open_private(&mut options, &at) {
                 Ok(file) => file,
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(error) => return Err(error),

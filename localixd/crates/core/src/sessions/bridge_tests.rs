@@ -9,6 +9,7 @@ use localixd_contracts::frame::ReqId;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
+use super::super::bridge_given::for_harness;
 use super::*;
 
 const BASE: &str = "http://127.0.0.1:9/mcp/s";
@@ -79,9 +80,9 @@ fn the_bridges_servers_reach_only_a_harness_that_advertised_http_ones() {
 fn a_chat_being_made_is_its_session_once_the_store_names_it_with_what_was_declared_for_it() {
     let mut bridge = Bridge::default();
     let from = caller(1, 1);
-    let chat = bridge.new_chat(from, 0xab);
+    let chat = bridge.new_chat(from, 0xab, AskTarget::default());
     assert_eq!(chat, Chat::New(0xab));
-    bridge.declare(&chat, from.conn, true, &acp("b", "x-1"));
+    bridge.declare(&chat, from.conn, Place::Desktop, &acp("b", "x-1"));
     let given = bridge.servers(Some(BASE), &chat, &acp("b", "x-1"));
     assert_eq!(given[0]["url"], format!("{BASE}/new-00000000000000ab/b"));
     assert_eq!(
@@ -126,8 +127,13 @@ fn a_remote_resume_does_not_steal_window_from_a_local_holder() {
     let chat = Chat::Session(SessionId::new("s-1".into()));
     let desktop = ConnId::new(1);
     let phone = ConnId::new(2);
-    bridge.declare(&chat, desktop, true, &acp("window", "window/s-1"));
-    bridge.declare(&chat, phone, false, &acp("window", "window/s-1-phone"));
+    bridge.declare(&chat, desktop, Place::Desktop, &acp("window", "window/s-1"));
+    bridge.declare(
+        &chat,
+        phone,
+        Place::Away,
+        &acp("window", "window/s-1-phone"),
+    );
     let held = bridge.holder(&chat, "window", |_| true);
     assert_eq!(
         held.map(|it| (it.conn, it.server.0.to_string())),
@@ -141,8 +147,8 @@ fn closing_a_holder_falls_back_to_the_previous_live_holder() {
     let chat = Chat::Session(SessionId::new("s-1".into()));
     let first = ConnId::new(1);
     let second = ConnId::new(2);
-    bridge.declare(&chat, first, true, &acp("browser", "srv-1"));
-    bridge.declare(&chat, second, true, &acp("browser", "srv-2"));
+    bridge.declare(&chat, first, Place::Desktop, &acp("browser", "srv-1"));
+    bridge.declare(&chat, second, Place::Desktop, &acp("browser", "srv-2"));
     assert_eq!(
         bridge.holder(&chat, "browser", |_| true).map(|it| it.conn),
         Some(second)
@@ -167,7 +173,7 @@ fn a_remote_session_routes_window_to_a_local_window_host_and_falls_back_when_it_
     bridge.declare(
         &desktop_chat,
         desktop,
-        true,
+        Place::Desktop,
         &acp("window", "window/s-desktop"),
     );
 
@@ -175,7 +181,7 @@ fn a_remote_session_routes_window_to_a_local_window_host_and_falls_back_when_it_
     bridge.declare(
         &remote_chat,
         phone,
-        false,
+        Place::Away,
         &acp("window", "window/s-remote-phone"),
     );
 
@@ -264,9 +270,10 @@ proptest! {
         for step in steps {
             match step {
                 Step::Declare { chat, conn, name, id } => {
-                    let local = conn <= 2;
+                    let place = [Place::Away, Place::Desktop, Place::Here][usize::try_from(conn % 3).unwrap()];
+                    let local = place.on_machine();
                     let server = acp(&format!("n{name}"), &format!("id{id}"));
-                    bridge.declare(&Chat::New(u64::from(chat)), ConnId::new(conn), local, &server);
+                    bridge.declare(&Chat::New(u64::from(chat)), ConnId::new(conn), place, &server);
                     let stack = model.entry((chat, name)).or_default();
                     stack.retain(|(c, _, _)| *c != conn);
                     stack.push((conn, format!("id{id}"), local));

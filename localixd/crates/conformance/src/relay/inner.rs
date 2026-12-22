@@ -7,7 +7,7 @@ use super::Options;
 use crate::Failure;
 use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog, TrustStore};
 use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
-use relay_domain::{Address, ClientId, EnrollRules, Limits, Policy, Rate, Span, Timing};
+use relay_domain::{Address, ClientId, DeviceId, EnrollRules, Limits, Policy, Rate, Span, Timing};
 use relay_http::{Peer, Relay, RelayPorts, Settings};
 use relay_memory::MemoryTrust;
 use relay_testkit::Published;
@@ -27,7 +27,9 @@ fn settings(options: &Options) -> Settings {
     Settings {
         limits: Limits {
             streams_per_device: 32,
-            machines_per_account: 16,
+            // Twice the relay's own: it bounds an account's enrolling pages too, and a case fills a
+            // machine's 16 requests with pages and asks once more.
+            machines_per_account: 32,
         },
         rate: Rate {
             per_second: 8 * 1024 * 1024,
@@ -63,12 +65,17 @@ fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Ar
     let address = Address::parse(address)
         .ok_or_else(|| Failure(format!("not a relay address: {address}")))?;
     let mcp_resources: Vec<Address> = options
-        .mcp_resources
+        .mcp_servers
         .iter()
-        .map(|url| {
+        .map(|(url, _)| {
             Address::parse(url)
                 .ok_or_else(|| Failure(format!("not an mcp resource address: {url}")))
         })
+        .collect::<Result<_, _>>()?;
+    let mcp_devices: Vec<DeviceId> = options
+        .mcp_servers
+        .iter()
+        .map(|(_, id)| DeviceId::parse(id).ok_or_else(|| Failure(format!("not a device id: {id}"))))
         .collect::<Result<_, _>>()?;
     let policy = Policy {
         issuer: options.issuer.clone(),
@@ -76,6 +83,7 @@ fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Ar
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new(PAGES)],
         mcp_resources,
+        mcp_devices,
     };
     let ticks = Arc::new(MonotonicTicks::new());
     let ports = GatePorts {

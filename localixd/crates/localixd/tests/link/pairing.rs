@@ -3,10 +3,10 @@
 //! code, the key it pinned opens every later stream, a code pairs once, and a revoked device is
 //! closed.
 
-use crate::browser::Browser;
+use crate::browser::{Attempt, Browser, WITHIN};
 use crate::rig::{Rig, is_web_device, ran_ok};
-use localixd_conformance::{Outcome, ensure};
-use localixd_e2e::Psk;
+use localixd_conformance::{Failure, Outcome, ensure, serve};
+use localixd_e2e::{PairingCode, Psk};
 
 /// Signed in, the machine links with its proof and hello; a browser invited by `devices add`
 /// pairs as `web-<8 hex>` with the profile `owner`; a second stream opens with `IK` as the same
@@ -169,4 +169,83 @@ pub(crate) fn link_access_log(rig: &mut Rig) -> Outcome {
         shape.len() >= 4 && shape[..3] == want[..3] && shape.contains(&want[3].to_owned()),
         || format!("access.log of {device}: {shape:?}\n{text}"),
     )
+}
+
+/// S1: a code a device made with `_ai.localix/devices/invite` pairs while that device may manage
+/// devices, and is no invite once it was revoked: the pairing closes `4403 no_invite`.
+pub(crate) fn link_a_code_ends_with_the_device_that_made_it(rig: &mut Rig) -> Outcome {
+    let (_browser, mut giver) = rig.paired()?;
+    let mut made = || -> Result<PairingCode, Failure> {
+        let code = PairingCode::generate().map_err(|error| Failure(error.to_string()))?;
+        let keys = code.keys();
+        let hex = |byte: &u8| [byte >> 4, byte & 15].map(|half| char::from_digit(half.into(), 16));
+        let psk: Option<String> = keys.psk.as_bytes().iter().flat_map(hex).collect();
+        let invite = serde_json::json!({
+            "nameplate": keys.nameplate.to_string(), "psk": psk, "profile": "owner",
+        });
+        let answer = giver.request("_ai.localix/devices/invite", &invite)?;
+        ensure(answer["result"]["until"].is_string(), || {
+            format!("devices/invite: {answer}")
+        })?;
+        Ok(code)
+    };
+    let (first, second) = (made()?, made()?);
+    let served = Browser::new()?
+        .pair(rig.relay.stream()?, &first)?
+        .served()?;
+    ensure(is_web_device(served.device().as_deref()), || {
+        format!("the giver in place: {}", served.initialized)
+    })?;
+    let device = giver.device().unwrap_or_default();
+    ran_ok(
+        &rig.command(&["devices", "revoke", &device])?,
+        "devices revoke",
+    )?;
+    let closed = Browser::new()?
+        .pair(rig.relay.stream()?, &second)?
+        .closed()?;
+    ensure(closed.code == 4403 && closed.reason == "no_invite", || {
+        format!("the giver revoked: {closed:?}")
+    })
+}
+
+/// S1: a browser that paired and has not opened its `acp` channel is let in by the files as they
+/// are when it does: revoked meanwhile it is closed `4403 revoked`, lowered it has its new role.
+pub(crate) fn link_a_silent_pairing_opens_by_the_grant_as_it_is_then(rig: &mut Rig) -> Outcome {
+    rig.linked()?;
+    let paired = |change: &dyn Fn(&str) -> Vec<String>| {
+        let code = rig.invite()?;
+        let mut browser = Browser::new()?;
+        let silent = browser.pair_silently(rig.relay.stream()?, &code)?;
+        browser.pinned = Some(silent.daemon);
+        // The pairing is done once the browser's key opens a second stream.
+        let mut second = None;
+        let paired = serve::eventually(WITHIN, || {
+            let opened = rig.relay.stream().and_then(|stream| browser.open(stream));
+            second = opened.and_then(Attempt::served).ok();
+            second.is_some()
+        });
+        ensure(paired, || "the browser never paired".to_owned())?;
+        let mut second = second.ok_or_else(|| Failure("no second stream".into()))?;
+        let args = change(&second.device().unwrap_or_default());
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        ran_ok(&rig.command(&args)?, "devices")?;
+        // The change's last write reached the core: it held on the stream the core knows.
+        if args.contains(&"revoke") {
+            second.closed()?;
+        } else {
+            second.told("_ai.localix/access/changed")?;
+        }
+        silent.speak()
+    };
+    let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect();
+    let revoked = paired(&|id| words(&["devices", "revoke", id]))?.closed()?;
+    ensure(revoked.code == 4403 && revoked.reason == "revoked", || {
+        format!("revoked before it spoke: {revoked:?}")
+    })?;
+    let lowered = paired(&|id| words(&["devices", "set", id, "--profile", "viewer"]))?.served()?;
+    let access = &lowered.initialized["result"]["_meta"]["ai.localix/daemon"]["access"];
+    ensure(access["decisions"]["devices.manage"] == "deny", || {
+        format!("lowered to viewer before it spoke: {access}")
+    })
 }

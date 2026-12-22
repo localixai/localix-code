@@ -4,7 +4,7 @@ Data, committed: the contract this crate is held to (V4, V5). The tests read it;
 
 | File            | Holds                                                                                                                                                                                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recorded.json` | answers on seeded, generated files: `harnesses.toml` read, merged and resolved on six machines; definitions read; `access.toml` read and edited; `daemon.toml` read (and its old link set); link and page URLs; icons and their problems; joined paths; `devices.json`; version lines |
+| `recorded.json` | answers on seeded, generated files: `harnesses.toml` read, merged and resolved on six machines; definitions read; `access.toml` read and edited; `daemon.toml` read (and its old link set); link and page URLs; icons and their problems; `devices.json`; version lines |
 | `added.json`    | the two harnesses the record had installed before its own `added` (a short icon; a plain command, since resolution only carries it): the record's input. The record called them presets; their `source` reads `installed` since the daemon has none of its own (2026-11-28) |
 
 `tests/config/recorded.rs` replays `recorded.json` and counts, per section, the cases where this

@@ -4,6 +4,7 @@
 //! marks. The trash is the system's on macOS (Finder's, put back from there) and the
 //! freedesktop.org one elsewhere.
 
+mod checked;
 mod files;
 mod machine;
 mod moves;

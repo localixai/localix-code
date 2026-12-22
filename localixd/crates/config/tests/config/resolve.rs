@@ -2,7 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use localixd_config::resolve::{HarnessState, Machine, older, resolve_harness};
+use localixd_config::merge::Sourced;
+use localixd_config::resolve::{self, HarnessState, Machine, ResolvedHarness, older};
+use localixd_contracts::access::PathFlavor;
+use localixd_contracts::ext::harnesses::HarnessSource;
 use localixd_harness::definition::{HarnessDefinition, Version};
 use serde_json::json;
 
@@ -28,6 +31,7 @@ fn machine(installed: &[(&str, &str)], env: &[(&str, &str)]) -> Machine {
     Machine {
         home: all.get("HOME").cloned(),
         env: all,
+        paths: PathFlavor::Posix,
         base: crate::support::BASE,
         found,
         versions,
@@ -44,6 +48,16 @@ fn claude() -> HarnessDefinition {
         "bind": { "CLAUDE_CODE_EXECUTABLE": "claude" },
         "requires": [{ "command": "claude", "versionArgs": ["--version"], "tested": "2.1.330" }],
     }))
+}
+
+/// `definition` as the person's own entry, checked against `machine`.
+fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> ResolvedHarness {
+    let sourced = Sourced {
+        definition: definition.clone(),
+        source: HarnessSource::Config,
+        removable: true,
+    };
+    resolve::resolve_harness(&sourced, machine)
 }
 
 fn state(definition: &HarnessDefinition, machine: &Machine) -> serde_json::Value {
@@ -104,6 +118,47 @@ fn finds_the_folder_its_sessions_are_kept_in_the_variable_it_names_else_its_home
     );
     let plain = resolve_harness(&claude(), &machine(&[("claude", "2.1.330")], &[]));
     assert_eq!(plain.sessions_dir, None);
+}
+
+#[test]
+fn finds_the_folder_its_sessions_are_kept_in_as_windows_writes_it() {
+    let found = |sessions_at: serde_json::Value, env: &[(&str, &str)]| {
+        let mut kept = claude();
+        kept.sessions_at = Some(serde_json::from_value(sessions_at).unwrap());
+        let given = Machine {
+            home: Some(r"C:\Users\me".to_owned()),
+            paths: PathFlavor::Windows,
+            ..machine(&[("claude", "2.1.330")], env)
+        };
+        resolve_harness(&kept, &given).sessions_dir
+    };
+    let claude = json!({ "env": "CLAUDE_CONFIG_DIR", "home": "~/.claude", "under": "projects" });
+    let cases = [
+        (None, r"C:\Users\me\.claude\projects"),
+        (Some(r"D:\work\claude\"), r"D:\work\claude\projects"),
+        (Some("d:/work/claude"), r"D:\work\claude\projects"),
+        (Some(r"\\srv\share\claude"), r"\\srv\share\claude\projects"),
+        (Some("//srv/share/claude"), r"\\srv\share\claude\projects"),
+        // Not absolute here: a drive's current folder, a root of no drive.
+        (Some("C:claude"), r"C:\Users\me\.claude\projects"),
+        (Some("/work/claude"), r"C:\Users\me\.claude\projects"),
+    ];
+    for (named, folder) in cases {
+        let env: Vec<_> = named
+            .map(|named| ("CLAUDE_CONFIG_DIR", named))
+            .into_iter()
+            .collect();
+        assert_eq!(
+            found(claude.clone(), &env).as_deref(),
+            Some(folder),
+            "{named:?}"
+        );
+    }
+    let alone = |home: &str| found(json!({ "home": home }), &[]);
+    assert_eq!(alone("~").as_deref(), Some(r"C:\Users\me"));
+    assert_eq!(alone(r"~\.x").as_deref(), Some(r"C:\Users\me\.x"));
+    assert_eq!(alone(r"C:\agent").as_deref(), Some(r"C:\agent"));
+    assert_eq!(alone("agent"), None);
 }
 
 #[test]
@@ -245,9 +300,7 @@ fn carrying(own: bool) -> HarnessDefinition {
 
 #[test]
 fn an_adapter_with_its_own_copy_runs_unbound_until_the_persons_program_is_found() {
-    let terminal = |resolved: &localixd_config::resolve::ResolvedHarness| {
-        serde_json::to_value(&resolved.terminal).unwrap()
-    };
+    let terminal = |resolved: &ResolvedHarness| serde_json::to_value(&resolved.terminal).unwrap();
     let unbound = resolve_harness(&carrying(true), &machine(&[], &[]));
     assert_eq!(unbound.state, HarnessState::Ready);
     assert!(!unbound.env.contains_key("CLAUDE_CODE_EXECUTABLE"));

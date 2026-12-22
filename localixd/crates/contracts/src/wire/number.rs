@@ -1,6 +1,6 @@
-//! The numbers and literals of the wire, each taking exactly what zod takes: whole numbers within
-//! what a JavaScript number holds, written as JSON writes them, and fields that are only ever
-//! `true` or only ever `false`.
+//! The numbers and literals of the wire, each taking exactly what the schema takes: whole numbers
+//! within what a JavaScript number holds, written as JSON writes them, and fields that are only
+//! ever `true` or only ever `false`.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -47,7 +47,7 @@ impl serde::de::Visitor<'_> for WholeVisitor {
     }
 }
 
-/// A whole number from `MIN` to `MAX`, both included: zod's `int().min(MIN).max(MAX)`.
+/// A whole number from `MIN` to `MAX`, both included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(into = "u64")]
 pub struct Whole<const MIN: u64, const MAX: u64>(u64);
@@ -66,6 +66,12 @@ impl<const MIN: u64, const MAX: u64> Whole<MIN, MAX> {
         } else {
             Err(WireError::new("a whole number in range", &value))
         }
+    }
+
+    /// `value`, or the end of the range it is past.
+    #[must_use]
+    pub fn capped(value: u64) -> Self {
+        Self(value.clamp(MIN, MAX))
     }
 
     /// `VALUE`, checked when the program is built: a default or a constant of the contract.
@@ -129,42 +135,22 @@ impl<'de, const MIN: i64, const MAX: i64> Deserialize<'de> for Signed<MIN, MAX> 
     }
 }
 
+impl<const MIN: i64, const MAX: i64> TryFrom<i64> for Signed<MIN, MAX> {
+    type Error = WireError;
+
+    fn try_from(value: i64) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
 impl<const MIN: i64, const MAX: i64> From<Signed<MIN, MAX>> for i64 {
     fn from(value: Signed<MIN, MAX>) -> Self {
         value.0
     }
 }
 
-/// A whole number of either sign a JavaScript number holds: zod's bare `int()`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
-#[serde(into = "i64")]
-pub struct SafeInt(i64);
-
-impl<'de> Deserialize<'de> for SafeInt {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(WholeVisitor).map(Self)
-    }
-}
-
-impl SafeInt {
-    /// The number.
-    #[must_use]
-    pub const fn get(self) -> i64 {
-        self.0
-    }
-}
-
-impl TryFrom<i64> for SafeInt {
-    type Error = WireError;
-
-    fn try_from(value: i64) -> Result<Self, Self::Error> {
-        if value.unsigned_abs() <= MAX_SAFE {
-            Ok(Self(value))
-        } else {
-            Err(WireError::new("a safe whole number", &value))
-        }
-    }
-}
+/// A whole number of either sign a JavaScript number holds.
+pub type SafeInt = Signed<{ -MAX_SAFE.cast_signed() }, { MAX_SAFE.cast_signed() }>;
 
 /// An `i32` (a JSON-RPC error code) is always within what a JavaScript number holds.
 impl From<i32> for SafeInt {
@@ -173,14 +159,7 @@ impl From<i32> for SafeInt {
     }
 }
 
-impl From<SafeInt> for i64 {
-    fn from(value: SafeInt) -> Self {
-        value.0
-    }
-}
-
-/// A number from `0` up, fractions included: zod's `number().nonnegative()` (a moment in
-/// milliseconds, as a file system gives it).
+/// A number from `0` up, fractions included (a moment in milliseconds, as a file system gives it).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(try_from = "f64", into = "f64")]
 pub struct NonNegative(f64);
@@ -242,8 +221,8 @@ impl From<Percent> for f64 {
     }
 }
 
-/// A field that is only ever `true` when it is there (`z.literal(true).optional()`): absent is
-/// its other state, so `false` is refused rather than kept as a third.
+/// A field that is only ever `true` when it is there: absent is its other state, so `false` is
+/// refused rather than kept as a third.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct True;
 
@@ -279,7 +258,14 @@ literal!(False, false);
 
 #[cfg(test)]
 mod tests {
-    use super::NonNegative;
+    use super::{Count, MAX_SAFE, NonNegative, Whole};
+
+    #[test]
+    fn a_number_past_its_range_is_capped_to_the_end_it_is_past() {
+        assert_eq!(Count::capped(7).get(), 7);
+        assert_eq!(Count::capped(u64::MAX).get(), MAX_SAFE);
+        assert_eq!(Whole::<2, 5>::capped(1).get(), 2);
+    }
 
     #[test]
     fn non_negative_rejects_non_finite_and_negative() {

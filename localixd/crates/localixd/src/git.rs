@@ -12,19 +12,21 @@ use localixd_os::{Places as _, Tools as _};
 use std::sync::Arc;
 
 use localixd_contracts::ext::files::{EntryPath, Root};
-use localixd_contracts::ext::git::{GitErrorKind, GitRefusal, GitStatusResult};
+use localixd_contracts::ext::git::{GitErrorKind, GitRefusal};
 use localixd_contracts::frame::AskId;
 use localixd_core::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPaths, Input};
 use localixd_git::{
     Answer, Apply, Asking, Branches, Checkout, Commit, Diff, Discard, Everything, Exit as GitExit,
-    GitError, GitPath, Hide, Log, Making, Once, Op, Parts, Patch, Plan, Reach, Remote, Said, Show,
-    Shown, Stage, Step, Uncommit, Unstage, Whole, joined, status,
+    GitError, GitPath, Hide, Log, Making, Once, Op, Patch, Plan, Reach, Remote, Show, Shown, Stage,
+    Step, Uncommit, Unstage, Whole,
 };
 use localixd_process::{Ended, Exit, ProcessError, Program, Run};
 
 mod repositories;
+mod status;
 
 use crate::adapters::Mailbox;
+use crate::own::Own;
 use crate::shell::Mail;
 
 /// How much of the end of git's error output is kept: a refusal quotes its last six lines and a
@@ -38,6 +40,8 @@ const ERROR_BYTES: usize = 64 * 1024;
 #[derive(Debug, Clone)]
 pub struct GitShell {
     hide: Hide,
+    /// The daemon's own folder and the links it goes by to it, what `hide` hides.
+    own: Arc<Own>,
     base: Arc<[(OsString, OsString)]>,
     /// The file git is run as (`localixd_os::Tools::git`), found once.
     program: Arc<OsStr>,
@@ -49,15 +53,17 @@ pub struct GitShell {
 impl GitShell {
     /// Git for a daemon whose own folder is `home` and whose environment is `env`.
     ///
-    /// The whole of `home` is hidden, by its real path: the folder itself covers every entry, made
+    /// The whole of `home` is hidden, by its real path, and each link to it ([`Own`]): the folder itself covers every entry, made
     /// now or later, with no read of its entries at each call. (Its entries and the folder hide the
     /// same files: the core's gate already refuses a root in the daemon's own folder, so a
     /// repository that holds the folder is the only one it touches.)
     #[must_use]
     pub fn new(home: &Path, env: &BTreeMap<String, String>) -> Self {
-        let home = real_path(home).to_string_lossy().into_owned();
+        let own = Own::new(home);
+        let hidden = (own.places()).map(|place| place.to_string_lossy().into_owned());
         Self {
-            hide: Hide::new([home], crate::access::paths()),
+            hide: Hide::new(hidden, crate::access::paths()),
+            own: own.into(),
             base: env
                 .iter()
                 .map(|(name, value)| (OsString::from(name), OsString::from(value)))
@@ -73,6 +79,18 @@ impl GitShell {
         Arc::clone(&self.base)
     }
 
+    /// The file git is run as.
+    #[must_use]
+    pub fn program(&self) -> Arc<OsStr> {
+        Arc::clone(&self.program)
+    }
+
+    /// The daemon's own folder, as no call reaches it.
+    #[must_use]
+    pub fn own(&self) -> Arc<Own> {
+        Arc::clone(&self.own)
+    }
+
     /// Carries out `call` to its end: what it ended with, or why not.
     pub async fn call(&self, call: GitCall) -> GitAnswer {
         GitAnswer::Ended(self.ended(&call.root, call.op).await)
@@ -82,7 +100,7 @@ impl GitShell {
         let hide = &self.hide;
         match op {
             GitOp::Status { counts, ignored } => self
-                .status(status(root, hide, Asking { counts, ignored }))
+                .status(root, Asking { counts, ignored })
                 .await
                 .map(|status| GitDone::Status(Box::new(status))),
             GitOp::Diff {
@@ -210,42 +228,6 @@ impl GitShell {
         Ok(GitDone::Changed)
     }
 
-    /// A status's parts run side by side, then joined: as long as the slowest part takes.
-    async fn status(&self, parts: Parts) -> Result<GitStatusResult, GitFailure> {
-        let Parts {
-            files,
-            staged,
-            changed,
-            ignored,
-            underway,
-            pushing,
-        } = parts;
-        let (files, staged, changed, ignored, underway, pushing) = tokio::join!(
-            self.drive(files),
-            self.asked(staged),
-            self.asked(changed),
-            self.asked(ignored),
-            self.drive(underway),
-            self.drive(pushing),
-        );
-        Ok(joined(Said {
-            files: files?,
-            staged: staged?,
-            changed: changed?,
-            ignored: ignored?,
-            underway: underway?,
-            pushing: pushing?,
-        }))
-    }
-
-    /// A part driven when it was asked for.
-    async fn asked<O: Op>(&self, step: Option<Step<O>>) -> Result<Option<O::Output>, GitFailure> {
-        match step {
-            Some(step) => self.drive(step).await.map(Some),
-            None => Ok(None),
-        }
-    }
-
     /// `localixd_git::drive` written around awaits: each run named, run, its answer handed back.
     async fn drive<O: Op>(&self, mut step: Step<O>) -> Result<O::Output, GitFailure> {
         loop {
@@ -346,17 +328,5 @@ fn failure(error: GitError) -> GitFailure {
         GitError::Refused(refusal) => GitFailure::Refused(refusal),
         GitError::Hidden { path } => GitFailure::Hidden { path },
         failed @ GitError::Failed { .. } => GitFailure::Failed(failed.to_string()),
-    }
-}
-
-/// A path's real form: its own when it exists, else its nearest existing parent's with the rest, so
-/// a home not made yet is hidden where it will be.
-fn real_path(path: &Path) -> PathBuf {
-    if let Ok(real) = localixd_os::Native::real(path) {
-        return real;
-    }
-    match (path.parent(), path.file_name()) {
-        (Some(parent), Some(name)) if parent != path => real_path(parent).join(name),
-        _ => path.to_path_buf(),
     }
 }

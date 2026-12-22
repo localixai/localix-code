@@ -15,7 +15,7 @@
 //! [`Input::Account`]: crate::Input::Account
 //! [`Input::AccountChanged`]: crate::Input::AccountChanged
 
-use localixd_contracts::access::{Capability, Decision, RefusalReason};
+use localixd_contracts::access::{Capability, RefusalReason};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::account::{AuthBeginParams, AuthCancelParams, AuthSnapshot};
@@ -184,8 +184,7 @@ fn at_this_machine(world: &World, conn: ConnId) -> bool {
 
 /// Whether the device of `conn` may manage the account (start, end or cancel a sign-in).
 fn manages(world: &World, conn: ConnId) -> bool {
-    (world.peers().get(conn))
-        .is_some_and(|peer| peer.grant().decisions.of(Capability::AccountManage) == Decision::Allow)
+    (world.peers().get(conn)).is_some_and(|peer| peer.may(Capability::AccountManage))
 }
 
 /// `snapshot` as `conn` may read it: whole for a device that manages the account; for any

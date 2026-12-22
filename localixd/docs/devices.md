@@ -39,7 +39,10 @@ The file is read on every call and watched: a new connection, on any path (the s
 port, `/v1/local`, a stream the relay carries), is decided by the files as they are when it
 comes, so once `localixd devices revoke` returns the device's next connection is refused; a
 device revoked or narrowed out loses its open connections at once, and a connection that advertised the extension hears its new grant
-(`_ai.localix/access/changed`). The keys, with an example, are in
+(`_ai.localix/access/changed`). What it still had waiting to be written, made, moved or copied in
+a folder is not. A device let in
+until a day (`expires`, `devices set --expires`) is let in through that day in UTC, and loses its
+open connections as it ends, as if revoked. The keys, with an example, are in
 [protocol.md](protocol.md#devices-and-grants).
 
 An `ask` is put to the other connected devices allowed `devices.manage`, and the first answer
@@ -47,7 +50,8 @@ holds: once, for the session (the rest of that connection), always or no. "Alway
 connection at once and is written into `access.toml` by the daemon, the capability put on the
 device's `allow` list (a device of the account not listed yet gets its line, starting from what
 it may do), so the device is not asked again; a person changes or takes it back there, or with
-`localixd devices`.
+`localixd devices`. A capability put back to `ask` is asked about at the device's next use of it,
+on the connections it has open too.
 
 ## Commands
 
@@ -89,6 +93,16 @@ the account's devices a profile, `localixd devices allow <id> <capability>`, whi
 they narrowed stays narrowed once it is allowed again; so does an ask of it answered "always"
 after the revoke, which the person did not mean as letting it back in.
 
+A device let in by account (`acct-…`, [trust.md](trust.md#by-account)) keeps such a line too, but
+the line refuses its key alone. While the device is signed in to your account it can come back with
+a new key, as a new device: to keep a lost one out, sign it out of the account as well.
+
+A code a device made for another one ends with it: revoked, or lowered out of managing devices, its
+codes not used yet pair nobody.
+
+Changes made at the same moment, by the daemon or by `localixd devices`, are made one after the
+other, so none is lost under another. An edit of `access.toml` in an editor does not wait for them.
+
 ## Another machine of yours
 
 A machine signed in to your Localix Account links to the relay while `serve` runs
@@ -107,7 +121,10 @@ localixd acp --machine <device>            # ACP to one, end to end encrypted
 A machine with no screen joins with a key made on a machine of the log instead, used once:
 `localixd devices enroll-key --label vps` there, `localixd login --enroll-key lxe_…` (or
 `LOCALIXD_ENROLL_KEY`) on it. `localixd devices remove <id>` takes a machine out of the log on
-every machine at once: its connections close, and the relay cuts its own.
+every machine at once: its connections close, and the relay cuts its own. Every enrolment key not
+used yet is cancelled with it, yours included: make another for a machine still to join. Its role
+goes too: each machine takes its line out of `access.toml` (one that says `revoked` stays), and let
+in again it is given its role, folders and agents anew.
 
 What a machine of the log may do on this one is this machine's word, in `access.toml`: nothing
 until this machine gives it a role. A machine never lists its own device of the log: it never

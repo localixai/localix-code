@@ -177,3 +177,23 @@ fn signing_out_forgets_the_figure_and_watchers_are_told() {
     assert_eq!(changed.len(), 1, "watchers hear the figure is gone");
     assert_eq!(changed[0]["usage"][0]["windows"], json!([]));
 }
+
+#[test]
+fn a_sign_in_before_any_figure_was_read_keeps_and_tells_nothing() {
+    for (limits, asks) in [(claude(), 0), (crate::asked::asked_limits(), 1)] {
+        let limits = BTreeMap::from([(id("alpha"), limits)]);
+        let mut rig = Rig::booted(limits, BTreeMap::new(), BTreeMap::new());
+        let me = rig.owner();
+        rig.call(me, "_ai.localix/usage/watch", json!({}));
+        // A program asked that has not answered has said no figure either.
+        assert_eq!(rig.asks.len(), asks);
+        let session = rig.new_session(me);
+        rig.turn(me, &session, None, None);
+        rig.told(me);
+        rig.signs(me, "auth/login", true);
+        rig.signs(me, "auth/logout", true);
+        assert_eq!(kept_windows(&rig), None, "an empty figure is kept");
+        let changed = rig.notes(me, "_ai.localix/usage/changed");
+        assert_eq!(changed, Vec::<Value>::new(), "watchers hear of no figure");
+    }
+}

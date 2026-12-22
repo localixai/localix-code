@@ -87,51 +87,39 @@ impl SignInRule {
 }
 
 /// A rule as written: checked whole into a [`SignInRule`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Written {
     method: MethodId,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present")]
     name: Option<Name>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present")]
     args: Option<Bounded<Arg, 1, 16>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present")]
     flow: Option<AuthFlow>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present")]
     variants: Option<Bounded<SignInVariant, 1, 4>>,
 }
 
 /// The rule of one terminal sign-in method: each flow named once, among `flow` and the
 /// variants', and `args` only with `name`, for a method the rule declares.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Written", into = "Written")]
+#[serde(try_from = "Written")]
 pub struct SignInRule {
     /// The method's id, as the harness lists it or as this declares it.
     pub method: MethodId,
     /// A terminal method the harness does not list, by this name: its interactive command with
     /// `args` signs it in.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<Name>,
     /// The declared method's arguments after the interactive command.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub args: Option<Bounded<Arg, 1, 16>>,
     /// How the method as given signs in, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub flow: Option<AuthFlow>,
     /// Its variants: 1 to 4.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub variants: Option<Bounded<SignInVariant, 1, 4>>,
 }
 
@@ -172,18 +160,6 @@ impl TryFrom<Written> for SignInRule {
     }
 }
 
-impl From<SignInRule> for Written {
-    fn from(rule: SignInRule) -> Self {
-        Self {
-            method: rule.method,
-            name: rule.name,
-            args: rule.args,
-            flow: rule.flow,
-            variants: rule.variants,
-        }
-    }
-}
-
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -216,6 +192,18 @@ mod tests {
         assert!(rule(unknown).is_err());
         let flow = json!({ "method": "login", "flow": "sms" });
         assert!(rule(flow).is_err());
+    }
+
+    /// It is kept in the installed harnesses' file: the keys and their order stay.
+    #[test]
+    fn what_was_read_is_written_back() {
+        for text in [
+            r#"{"method":"login","name":"Log in","args":["login"],"flow":"browser","variants":[{"flow":"device","args":["--device-code"],"env":{"CODE":"1"},"since":"1.2.0"}]}"#,
+            r#"{"method":"login"}"#,
+        ] {
+            let read: SignInRule = serde_json::from_str(text).unwrap();
+            assert_eq!(serde_json::to_string(&read).unwrap(), text);
+        }
     }
 
     #[test]

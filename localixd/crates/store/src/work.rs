@@ -11,9 +11,10 @@ use std::collections::BTreeMap;
 use localixd_contracts::ext::work::{RESOURCES_MOST, STEPS_KEPT, WorkColumn};
 use localixd_contracts::ids::WorkId;
 use localixd_contracts::store::{ProjectIdentity, WorkChange, WorkKept, WorkRecord, WorkWrite};
-use rusqlite::{Row, Transaction, TransactionBehavior, params};
+use rusqlite::{Transaction, TransactionBehavior, params};
 
-use self::rows::{actor_row, row_of, stored};
+use self::rows::{actor_row, row_of};
+use crate::sql::{exec, rows, stored};
 use crate::{Error, SqliteStore};
 
 const PROJECTS: &str = "select id, root, made, doing_limit from project_ids order by id";
@@ -44,21 +45,12 @@ const UNSTEP: &str = "delete from work_steps where work = ?1";
 const STEP: &str = "insert into work_steps (work, place, at, by_kind, by_name, device, to_column, \
                     text) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
 
+/// What a read of the work is called in its errors.
+const READ: &str = "read work";
+
 /// A place in a list as SQLite takes it.
 fn place(at: usize) -> i64 {
     i64::try_from(at).unwrap_or(i64::MAX)
-}
-
-/// Executes a cached SQL statement in `tx`.
-fn exec(
-    tx: &Transaction<'_>,
-    sql: &'static str,
-    params: impl rusqlite::Params,
-    op: &'static str,
-) -> Result<(), Error> {
-    let mut stmt = tx.prepare_cached(sql).map_err(Error::sqlite(op))?;
-    stmt.execute(params).map_err(Error::sqlite(op))?;
-    Ok(())
 }
 
 impl SqliteStore {
@@ -71,16 +63,16 @@ impl SqliteStore {
             .conn
             .unchecked_transaction()
             .map_err(Error::sqlite("begin reading work"))?;
-        let mut work = Self::rows_in(&tx, WORK, rows::task)?;
+        let mut work = rows(&tx, WORK, [], READ, rows::task)?;
         let mut links: BTreeMap<WorkId, Vec<_>> = BTreeMap::new();
-        for (task, link) in Self::rows_in(&tx, LINKS, rows::link)? {
+        for (task, link) in rows(&tx, LINKS, [], READ, rows::link)? {
             let held = links.entry(task).or_default();
             if held.len() < RESOURCES_MOST {
                 held.push(link);
             }
         }
         let mut steps: BTreeMap<WorkId, Vec<_>> = BTreeMap::new();
-        for (task, step) in Self::rows_in(&tx, STEPS, rows::step)? {
+        for (task, step) in rows(&tx, STEPS, [], READ, rows::step)? {
             steps.entry(task).or_default().push(step);
         }
         for task in &mut work {
@@ -89,30 +81,14 @@ impl SqliteStore {
             kept.drain(..kept.len().saturating_sub(STEPS_KEPT));
             task.steps = kept;
         }
-        let projects = Self::rows_in(&tx, PROJECTS, rows::project)?;
-        let receipts = Self::rows_in(&tx, RECEIPTS, rows::receipt)?;
+        let projects = rows(&tx, PROJECTS, [], READ, rows::project)?;
+        let receipts = rows(&tx, RECEIPTS, [], READ, rows::receipt)?;
         tx.finish().map_err(Error::sqlite("end reading work"))?;
         Ok(WorkKept {
             projects,
             work,
             receipts,
         })
-    }
-
-    /// Reads every row of `sql` inside the current transaction, skipping rows refused by `read`.
-    fn rows_in<T>(
-        tx: &Transaction<'_>,
-        sql: &'static str,
-        read: fn(&Row<'_>) -> rusqlite::Result<Option<T>>,
-    ) -> Result<Vec<T>, Error> {
-        let mut statement = tx.prepare_cached(sql).map_err(Error::sqlite("read work"))?;
-        let rows = statement
-            .query_map([], read)
-            .map_err(Error::sqlite("read work"))?;
-        let rows: Vec<Option<T>> = rows
-            .collect::<Result<_, _>>()
-            .map_err(Error::sqlite("read work"))?;
-        Ok(rows.into_iter().flatten().collect())
     }
 
     /// Keeps one change with its receipt in one transaction: a project identity it made or
@@ -132,20 +108,14 @@ impl SqliteStore {
         match &write.change {
             WorkChange::Keep { work, renumbered } => {
                 keep(&tx, work)?;
-                if !renumbered.is_empty() {
-                    let mut stmt = tx
-                        .prepare_cached(PLACE)
-                        .map_err(Error::sqlite("renumber a task"))?;
-                    for moved in renumbered {
-                        let row = params![
-                            moved.id.as_str(),
-                            stored(moved.order),
-                            stored(moved.revision),
-                            stored(moved.updated)
-                        ];
-                        stmt.execute(row)
-                            .map_err(Error::sqlite("renumber a task"))?;
-                    }
+                for moved in renumbered {
+                    let row = params![
+                        moved.id.as_str(),
+                        stored(moved.order),
+                        stored(moved.revision),
+                        stored(moved.updated)
+                    ];
+                    exec(&tx, PLACE, row, "renumber a task")?;
                 }
             }
             WorkChange::Delete(work) => {
@@ -155,14 +125,9 @@ impl SqliteStore {
             }
             WorkChange::Project(project) => save_project(&tx, project)?,
         }
-        if !write.forget.is_empty() {
-            let mut stmt = tx
-                .prepare_cached(FORGET)
-                .map_err(Error::sqlite("forget a receipt"))?;
-            for (device, operation) in &write.forget {
-                stmt.execute(params![device.as_str(), operation])
-                    .map_err(Error::sqlite("forget a receipt"))?;
-            }
+        for (device, operation) in &write.forget {
+            let row = params![device.as_str(), operation];
+            exec(&tx, FORGET, row, "forget a receipt")?;
         }
         let receipt = &write.receipt;
         let row = params![
@@ -214,37 +179,26 @@ fn keep(tx: &Transaction<'_>, work: &WorkRecord) -> Result<(), Error> {
         "save a task",
     )?;
     exec(tx, UNLINK, params![id], "take a task's links off")?;
-    if !work.resources.is_empty() {
-        let mut stmt = tx
-            .prepare_cached(LINK)
-            .map_err(Error::sqlite("save a task's link"))?;
-        for (at, link) in work.resources.iter().enumerate() {
-            let (kind, target, branch) = row_of(link);
-            stmt.execute(params![id, place(at), kind, target, branch])
-                .map_err(Error::sqlite("save a task's link"))?;
-        }
+    for (at, link) in work.resources.iter().enumerate() {
+        let (kind, target, branch) = row_of(link);
+        let row = params![id, place(at), kind, target, branch];
+        exec(tx, LINK, row, "save a task's link")?;
     }
     exec(tx, UNSTEP, params![id], "take a task's steps off")?;
     let first = work.steps.len().saturating_sub(STEPS_KEPT);
-    if first < work.steps.len() {
-        let mut stmt = tx
-            .prepare_cached(STEP)
-            .map_err(Error::sqlite("save a task's step"))?;
-        for (at, step) in work.steps.iter().enumerate().skip(first) {
-            let (kind, name) = actor_row(&step.by);
-            let row = params![
-                id,
-                place(at),
-                stored(step.at),
-                kind,
-                name,
-                step.device.as_str(),
-                step.to.map(WorkColumn::name),
-                step.text,
-            ];
-            stmt.execute(row)
-                .map_err(Error::sqlite("save a task's step"))?;
-        }
+    for (at, step) in work.steps.iter().enumerate().skip(first) {
+        let (kind, name) = actor_row(&step.by);
+        let row = params![
+            id,
+            place(at),
+            stored(step.at),
+            kind,
+            name,
+            step.device.as_str(),
+            step.to.map(WorkColumn::name),
+            step.text,
+        ];
+        exec(tx, STEP, row, "save a task's step")?;
     }
     Ok(())
 }

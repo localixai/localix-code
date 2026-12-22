@@ -211,16 +211,10 @@ impl Sessions {
 /// Closes a session no one takes (a spare let go, a trial answered), when its harness runs and can
 /// close one; a harness that cannot keeps it until its process ends.
 pub(super) fn close(world: &mut World, harness: &HarnessId, session: &Value) {
-    if !session.is_string()
-        || world.pool().running(harness).is_none()
-        || !world.pool().advertised(harness, &["session", "close"])
+    if let Some(theirs) = session.as_str()
+        && world.pool().running(harness).is_some()
+        && world.pool().advertised(harness, &["session", "close"])
     {
-        return;
+        super::moves::close_in(world, harness, theirs);
     }
-    let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed {
-        from: None,
-        id: None,
-    }));
-    let params = json!({ "sessionId": session });
-    let _not_running = world.ask_harness(harness, "session/close", params, waiting);
 }

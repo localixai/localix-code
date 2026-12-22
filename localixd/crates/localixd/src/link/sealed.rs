@@ -10,36 +10,60 @@
 //!
 //! How it closes: a frame that does not open, `4400 e2e_failed`; a record the channels refuse,
 //! `4400 protocol`; the device revoked (the core closed its connection after `access.toml`
-//! changed, and the adapters said why first), `4403 revoked`; the keeper closing the link, `1000`.
+//! changed, and the adapters said why first; or it is let in no more as it opens its `acp`
+//! channel), `4403 revoked`; no `acp` channel opened in time, `1008`; a device too far behind
+//! ([`behind`]), `1001`; the keeper closing the link, `1000`.
 //! Nothing a frame holds is ever logged.
 
+mod behind;
 mod conn;
+mod grant;
 mod ports;
 mod records;
 mod send;
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+mod tests;
+mod wait;
 
 use std::collections::VecDeque;
 use std::io;
+use std::sync::Arc;
+use std::time::Duration;
 
 use crate::link::KeeperMail;
 use localixd_channels::{ChannelId, Endpoint};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
 use localixd_e2e::wire::Close;
-use localixd_e2e::{Opener, Sealer};
+use localixd_e2e::{Body, Opener, Sealer};
 use localixd_transport::{StreamFrames, StreamSender};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::time::Instant;
 
 use super::answer::{ACP, Served};
-use super::stream::{Held, Order};
+use super::stream::{Held, Order, close_bounded, next};
 use crate::adapters::{Accepted, Mailbox};
 use crate::log::Logger;
 use crate::shell::Mail;
-use conn::{recv, reserve, sink, stream};
+use conn::{sink, stream};
 use send::{Sent, Ways};
+use wait::Woke;
 
 /// How many opened records, and how many messages each way, wait before their sender waits (S6).
 const QUEUE: usize = 64;
+/// How long a stream whose handshake opened no `acp` channel (a pairing's) may go without one: a
+/// stream the core does not know hears of no revoke, so it does not go on (S1, S6).
+const ACP_WITHIN: Duration = Duration::from_secs(30);
+
+/// How the stream of a device too far behind closes.
+const TOO_FAR: Step = Step::Bound(1001, "too far behind");
 
 /// Where a served stream goes.
 pub(super) struct To {
@@ -65,6 +89,8 @@ enum Step {
     Go,
     /// Close the stream at once with this reason.
     Close(Close),
+    /// Close the stream at once with this code and reason: it went past a bound.
+    Bound(u16, &'static str),
     /// The device was revoked.
     Revoked,
     /// The core let the connection go: the stream ends as it should.
@@ -75,17 +101,6 @@ enum Step {
     Over,
 }
 
-/// What woke the carrier.
-enum Woke {
-    Failed(bool),
-    Revoked(bool),
-    Order(Option<Order>),
-    Room(Option<mpsc::OwnedPermit<io::Result<String>>>),
-    Body(Option<Vec<u8>>),
-    Line(Option<String>),
-    Port(Option<ports::PortEvent>),
-}
-
 /// The one task that owns a served stream's channels.
 struct Carrier {
     mailbox: Mailbox,
@@ -94,19 +109,25 @@ struct Carrier {
     /// The device's grant, until its `acp` channel is the shell's.
     grant: Option<DeviceGrant>,
     conn: Option<Conn>,
+    /// By when the device must have opened its `acp` channel.
+    acp_by: Instant,
     /// The `terminals` channel this side opened at the first terminal frame
     /// (`docs/channels.md`, "Services"): frames go there, beside the `acp` channel, so a key's
     /// echo never waits behind a long answer.
     terminals: Option<ChannelId>,
     /// The device's `tcp` channels to this machine's ports.
     ports: ports::Ports,
+    /// Told by the shell that grants changed: the open ports are looked at again.
+    regranted: Arc<Notify>,
     /// The device, whose grant a port's open reads anew.
     device: DeviceId,
     /// The keeper, which reads it.
     keeper: mpsc::Sender<KeeperMail>,
     /// Messages of the `acp` channel waiting for the core to take them.
     inbound: VecDeque<Vec<u8>>,
-    bodies: mpsc::Receiver<Vec<u8>>,
+    bodies: mpsc::Receiver<Body>,
+    /// What waits for the device's credit, and by when some must have left.
+    behind: behind::Behind,
     ways: Ways,
 }
 
@@ -142,12 +163,15 @@ pub(super) async fn serve(
         sealer,
         grant: Some(grant),
         conn: None,
+        acp_by: Instant::now() + ACP_WITHIN,
         terminals: None,
         ports: ports::Ports::new(),
+        regranted: Arc::default(),
         device,
         keeper: to.keeper,
         inbound: VecDeque::new(),
         bodies,
+        behind: behind::Behind::default(),
         ways,
     };
     let connected = match acp {
@@ -169,22 +193,18 @@ async fn read(
     mut frames: StreamFrames,
     mut held: Held,
     mut opener: Opener,
-    to_carrier: mpsc::Sender<Vec<u8>>,
+    to_carrier: mpsc::Sender<Body>,
     failed: oneshot::Sender<()>,
 ) {
     loop {
-        let frame = match held.pop() {
-            Some(frame) => frame,
-            None => match frames.next().await {
-                Some(frame) => frame,
-                None => return,
-            },
+        let Some(frame) = next(&mut frames, &mut held).await else {
+            return;
         };
         let Ok(body) = opener.open(frame) else {
             let _gone = failed.send(());
             return;
         };
-        if to_carrier.send(body.into_vec()).await.is_err() {
+        if to_carrier.send(body).await.is_err() {
             return;
         }
     }
@@ -204,6 +224,7 @@ impl Carrier {
             grant,
             ends_daemon: false,
             revoke: Some(revoke),
+            regranted: Some(Arc::clone(&self.regranted)),
             listener: false,
         };
         if self.mailbox.send(Mail::Open(accepted)).await.is_err() {
@@ -231,13 +252,17 @@ impl Carrier {
                     send::close_now(sender, close, log);
                     true
                 }
+                Step::Bound(code, reason) => {
+                    send::bound(sender, code, reason, log);
+                    true
+                }
                 Step::Revoked => {
                     send::revoke(sender, &self.ways.device, log);
                     true
                 }
                 Step::Done => {
                     self.flush(sender, log).await;
-                    send::end(sender).await;
+                    close_bounded(sender, 1000, "").await;
                     true
                 }
                 Step::Over => true,
@@ -250,6 +275,7 @@ impl Carrier {
 
     /// Seals and sends every record ready.
     async fn flush(&mut self, sender: &mut StreamSender, log: &Logger) -> Sent {
+        let before = self.unsent();
         let Self {
             endpoint,
             sealer,
@@ -264,6 +290,8 @@ impl Carrier {
         )
         .await;
         self.ports_sent();
+        let after = self.unsent();
+        self.behind.flushed((before, after), Instant::now());
         sent
     }
 
@@ -275,6 +303,12 @@ impl Carrier {
             Woke::Revoked(true) => Step::Revoked,
             Woke::Revoked(false) | Woke::Order(Some(Order::Adopt)) | Woke::Port(None) => Step::Go,
             Woke::Order(Some(Order::Close) | None) => Step::Bye,
+            Woke::Silent => Step::Bound(1008, "no acp in time"),
+            Woke::Late => TOO_FAR,
+            Woke::Regranted => {
+                self.check_ports();
+                Step::Go
+            }
             Woke::Room(permit) => self.hand_on(permit),
             Woke::Body(Some(body)) => self.take(&body).await,
             Woke::Line(Some(text)) => self.answer(&text),
@@ -283,27 +317,6 @@ impl Carrier {
                 self.port_event(event);
                 Step::Go
             }
-        }
-    }
-
-    /// What comes first: the reader's failure, a revocation, the keeper's word, room in the
-    /// core's input for a waiting message, an opened record (none while a message waits), or the
-    /// core's answer.
-    async fn woke(&mut self) -> Woke {
-        let waiting = !self.inbound.is_empty();
-        let (to_core, from_core) = match self.conn.as_mut() {
-            Some(conn) => (conn.to_core.clone(), Some(&mut conn.from_core)),
-            None => (None, None),
-        };
-        tokio::select! {
-            biased;
-            failed = &mut self.ways.failure => Woke::Failed(failed.is_ok()),
-            revoked = send::revoked(&mut self.ways.revoked) => Woke::Revoked(revoked),
-            order = self.ways.orders.recv() => Woke::Order(order),
-            permit = reserve(to_core.as_ref()), if waiting => Woke::Room(permit),
-            body = self.bodies.recv(), if !waiting => Woke::Body(body),
-            line = recv(from_core) => Woke::Line(line),
-            event = self.ports.events.recv() => Woke::Port(event),
         }
     }
 

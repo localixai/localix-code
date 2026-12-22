@@ -14,7 +14,7 @@ use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
 use localixd_contracts::archive::{Member, MemberKind};
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{Native, PrivateFiles as _, RemoveOnDrop};
 
 use crate::builds::Unpacked;
 use read::{Next, walk};
@@ -101,20 +101,6 @@ fn folders(root: &Path, parts: &[&str], name: &str) -> Result<PathBuf, Unpacked>
     Ok(at)
 }
 
-/// Removes a newly created destination file when dropped unless kept.
-struct RemoveOnDrop<'a> {
-    path: &'a Path,
-    keep: bool,
-}
-
-impl Drop for RemoveOnDrop<'_> {
-    fn drop(&mut self) {
-        if !self.keep {
-            let _removed = fs::remove_file(self.path);
-        }
-    }
-}
-
 /// Writes `bytes` to a new file at `path` (a file of the archive's there before is replaced; a
 /// link or a folder is refused), no more than `room` bytes; the bytes written. Removes a partial
 /// destination file if writing fails or exceeds `room`.
@@ -140,14 +126,14 @@ fn file(
         .create_new(true)
         .open(path)
         .map_err(io)?;
-    let mut guard = RemoveOnDrop { path, keep: false };
+    let unfinished = RemoveOnDrop::new(path, |path| fs::remove_file(path));
     let mut made = made;
     let wrote = io::copy(&mut bytes.take(room.saturating_add(1)), &mut made).map_err(io)?;
     drop(made);
     if wrote > room {
         return Err(Unpacked::TooLarge(limit));
     }
-    guard.keep = true;
+    unfinished.keep();
     Ok(wrote)
 }
 

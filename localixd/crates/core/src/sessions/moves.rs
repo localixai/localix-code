@@ -16,7 +16,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
-use super::wait::MoveSetWait;
+use super::wait::{MoveSetWait, MovedWait};
 use super::{Event, Sessions, Wait, Waiting, picker};
 use crate::World;
 use crate::effect::StoreCall;
@@ -53,10 +53,8 @@ impl Sessions {
         );
         let (harness, model) = picker::split(value);
         let own = harness == live.harness.as_str();
-        if !presented
-            .first()
-            .is_some_and(|it| picker::offers(it, value))
-        {
+        let asked = Value::from(value);
+        if !(presented.first()).is_some_and(|it| super::remade::offered(it, &asked)) {
             return Pick::Refused(if own { NOT_OFFERED } else { ELSEWHERE });
         }
         if !own {
@@ -106,37 +104,35 @@ impl Sessions {
         let servers = self.bridge.servers(world.mcp_bridge(), &chat, &mcp);
         let params = json!({ "cwd": live.cwd, "mcpServers": servers });
         live.moving = true;
-        let waiting = Wait::Moved {
+        let waiting = Wait::Moved(Box::new(MovedWait {
             from,
             id: id.clone(),
             harness: harness.clone(),
             model,
-        };
+        }));
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) = world.ask_harness(harness, "session/new", params, waiting) {
-            self.stay(world, from, id, Err(error));
+            self.stay(world, from, id, error);
         }
     }
 
     /// The new harness answered `session/new`: the chosen model is set there first, unless it is
     /// already its current one or the harness offers no model choice; then the session moves.
-    pub(super) fn moved(&mut self, world: &mut World, wait: Wait, result: Result<Value, Error>) {
-        let Wait::Moved {
+    pub(super) fn moved(
+        &mut self,
+        world: &mut World,
+        moved: MovedWait,
+        result: Result<Value, Error>,
+    ) {
+        let MovedWait {
             from,
             id,
             harness,
             model,
-        } = wait
-        else {
-            return;
-        };
-        let made = result.and_then(|answer| match answer["sessionId"].as_str() {
-            Some(theirs) => Ok((theirs.to_owned(), answer)),
-            None => Err(Error::internal_error().data("the harness gave no session id")),
-        });
-        let (theirs, made) = match made {
+        } = moved;
+        let (theirs, made) = match result.and_then(made_in) {
             Ok(made) => made,
-            Err(error) => return self.stay(world, from, &id, Err(error)),
+            Err(error) => return self.stay(world, from, &id, error),
         };
         let options = made["configOptions"]
             .as_array()
@@ -162,23 +158,25 @@ impl Sessions {
             world.ask_harness(&harness, "session/set_config_option", params, waiting)
         {
             close_in(world, &harness, &theirs);
-            self.stay(world, from, &id, Err(error));
+            self.stay(world, from, &id, error);
         }
     }
 
     /// The new harness set the chosen model: the session moves with the options that result.
     /// One it refused ends the new session and leaves the old one as it was.
-    pub(super) fn move_set(&mut self, world: &mut World, wait: Wait, result: Result<Value, Error>) {
-        let Wait::MoveSet(move_set) = wait else {
-            return;
-        };
+    pub(super) fn move_set(
+        &mut self,
+        world: &mut World,
+        set: MoveSetWait,
+        result: Result<Value, Error>,
+    ) {
         let MoveSetWait {
             from,
             id,
             harness,
             theirs,
             mut made,
-        } = *move_set;
+        } = set;
         match result {
             Ok(set) => {
                 if let Some(options) = set.get("configOptions") {
@@ -188,24 +186,18 @@ impl Sessions {
             }
             Err(error) => {
                 close_in(world, &harness, &theirs);
-                self.stay(world, from, &id, Err(error));
+                self.stay(world, from, &id, error);
             }
         }
     }
 
-    /// The move did not happen: the session is as it was, nobody but the asker hears of it, and
+    /// The move did not happen: the session is as it was, nobody but the asker hears why, and
     /// what waited for it goes on.
-    fn stay(
-        &mut self,
-        world: &mut World,
-        from: Caller,
-        id: &SessionId,
-        answer: Result<Value, Error>,
-    ) {
+    fn stay(&mut self, world: &mut World, from: Caller, id: &SessionId, error: Error) {
         if let Some(live) = self.live.get_mut(id) {
             live.moving = false;
         }
-        world.answer(from.conn, from.req, answer);
+        world.answer(from.conn, from.req, Err(error));
         self.pump(world, id);
     }
 
@@ -245,24 +237,41 @@ impl Sessions {
         self.seen.remove(id);
         self.learn(world, harness, made.get("configOptions"));
         self.learn_commands(world, (harness, &cwd), made.get("availableCommands"));
-        let rebind = StoreCall::Rebind {
-            id: id.clone(),
-            harness: harness.clone(),
-            harness_session: theirs.to_owned(),
-        };
-        world.store(rebind, machine::Waiting::Sessions(Waiting(Wait::Written)));
-        world.emit(machine::Event::Sessions(Event::Created {
-            session: id.clone(),
-            harness: harness.clone(),
-            harness_session: theirs.to_owned(),
-            cwd,
-            making: super::Making::Again,
-        }));
-        let options = self.tell_options(world, id, Some(from.conn));
-        let options = self.options_for(world, id, from.conn, options);
-        world.answer(from.conn, from.req, Ok(json!({ "configOptions": options })));
+        rebound(world, id, (harness, theirs), cwd);
+        self.answer_options(world, id, from);
         self.pump(world, id);
     }
+}
+
+/// The session a harness made, by its answer to `session/new`: its id there, and the answer.
+pub(super) fn made_in(answer: Value) -> Result<(String, Value), Error> {
+    match answer["sessionId"].as_str() {
+        Some(theirs) => Ok((theirs.to_owned(), answer)),
+        None => Err(Error::internal_error().data("the harness gave no session id")),
+    }
+}
+
+/// The session `id` is the harness's session `theirs` from now: the store's id map and the list
+/// are told.
+pub(super) fn rebound(
+    world: &mut World,
+    id: &SessionId,
+    (harness, theirs): (&HarnessId, &str),
+    cwd: String,
+) {
+    let rebind = StoreCall::Rebind {
+        id: id.clone(),
+        harness: harness.clone(),
+        harness_session: theirs.to_owned(),
+    };
+    world.store(rebind, machine::Waiting::Sessions(Waiting(Wait::Written)));
+    world.emit(machine::Event::Sessions(Event::Created {
+        session: id.clone(),
+        harness: harness.clone(),
+        harness_session: theirs.to_owned(),
+        cwd,
+        making: super::Making::Again,
+    }));
 }
 
 /// Ends a harness's session the daemon no longer serves; nobody waits for the answer.

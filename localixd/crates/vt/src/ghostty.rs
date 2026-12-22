@@ -1,13 +1,13 @@
 //! The terminal core: libghostty-vt, a terminal's screen and history as a terminal draws them
 //! (wide characters, line drawing, the other screen, a resize that wraps lines again), linked
-//! statically through its raw bindings and held behind a handle the session owns. It is fed the
-//! program's output and read as text (`core/text.rs`, by the core's own formatter) and for what
-//! a shell said of its commands (`core/marks.rs`, OSC 133). It gets the program's output whole,
-//! but for a frame the program holds back, kept until it lets go (`core/frames.rs`), and
-//! answers its queries itself (`core/effects.rs`), into a queue the session writes to the
+//! statically through its raw bindings and held behind a handle the daemon owns. It is fed the
+//! program's output and read as text (`ghostty/text.rs`, by the core's own formatter) and for what
+//! a shell said of its commands (`ghostty/marks.rs`, OSC 133). It gets the program's output whole,
+//! but for a frame the program holds back, kept until it lets go (`ghostty/frames.rs`), and
+//! answers its queries itself (`ghostty/effects.rs`), into a queue the daemon writes to the
 //! program; what a program says beyond its screen (its title, its folder, a copy, the bell, a
 //! note, its status, its shell's steps) is only recorded, in order, for the daemon to decide on
-//! (`told.rs`, `clip.rs`, `marks.rs`).
+//! (`ghostty/told.rs`, `ghostty/clip.rs`, `ghostty/marks.rs`).
 //!
 //! These files are the only ones that name the crate: the rest of the tree holds a `Core` and
 //! never the library's own types, so the library's C ABI stays behind one wall.
@@ -62,10 +62,8 @@ pub struct Core {
     /// What the core's callbacks heard (its answers, a shell's steps, a copy, a bell): made as
     /// the core is (`Box::into_raw`) and freed after its terminal, so no callback outlives it.
     heard: *const effects::Heard,
-    /// The encoders and the selection gesture, made as a view first needs them.
+    /// The encoders, made as a view first needs them.
     handles: handles::Handles,
-    /// What a find looks for and found.
-    found: find::Found,
     /// The bytes of a frame the program holds back, not yet written.
     kept: frames::Kept,
 }
@@ -110,7 +108,6 @@ impl Core {
             joined: ptr::null_mut(),
             heard: Box::into_raw(Box::<effects::Heard>::default()),
             handles: handles::Handles::default(),
-            found: find::Found::default(),
             kept: frames::Kept::default(),
         };
         core.keep_history(HISTORY_LINES, HISTORY_BYTES)?;
@@ -213,12 +210,6 @@ impl Core {
         done(resized, "a resize")
     }
 
-    /// A cell's size in pixels, as the last resize gave it; zero before one gave it.
-    #[must_use]
-    pub(crate) fn cell_pixels(&self) -> CellPixels {
-        cell_of(self.term)
-    }
-
     /// The grid's rows and columns.
     #[must_use]
     pub(crate) fn size(&self) -> (u16, u16) {
@@ -231,7 +222,9 @@ impl Core {
     /// Where the cursor is: row and column, from 1.
     #[must_use]
     pub(crate) fn cursor(&self) -> (u16, u16) {
-        cursor_of(self.term)
+        let row: u16 = self.get(vt::TerminalData::CURSOR_Y);
+        let column: u16 = self.get(vt::TerminalData::CURSOR_X);
+        (row.saturating_add(1), column.saturating_add(1))
     }
 
     /// Whether a program draws in the other screen (the one full-screen programs use).
@@ -265,33 +258,6 @@ impl Core {
         self.get(vt::TerminalData::MOUSE_TRACKING)
     }
 
-    /// The theme the terminal draws in: its text, ground and cursor, and the first sixteen
-    /// colours of its palette (the rest are the core's). What a program asks of its colours is
-    /// answered from these, and what it sets goes over them.
-    pub(crate) fn set_colors(&mut self, palette: &crate::frame::Palette) {
-        let rgb = |c: crate::frame::Rgb| vt::ColorRgb {
-            r: c.r,
-            g: c.g,
-            b: c.b,
-        };
-        let mut colors = [vt::ColorRgb::default(); 256];
-        // SAFETY: a palette of 256 entries is written whole, as the option reads it.
-        unsafe { vt::ghostty_color_palette_default(colors.as_mut_ptr()) };
-        for (to, from) in colors.iter_mut().zip(palette.ansi) {
-            *to = rgb(from);
-        }
-        let _ = self.set(
-            vt::TerminalOption::COLOR_FOREGROUND,
-            &rgb(palette.foreground),
-        );
-        let _ = self.set(
-            vt::TerminalOption::COLOR_BACKGROUND,
-            &rgb(palette.background),
-        );
-        let _ = self.set(vt::TerminalOption::COLOR_CURSOR, &rgb(palette.cursor));
-        let _ = self.set(vt::TerminalOption::COLOR_PALETTE, &colors);
-    }
-
     #[cfg(test)]
     /// How many rows of history are kept above the screen.
     #[must_use]
@@ -323,16 +289,9 @@ fn cell_of(term: vt::Terminal) -> CellPixels {
     }
 }
 
-/// Where `term`'s cursor is: row and column, from 1.
-fn cursor_of(term: vt::Terminal) -> (u16, u16) {
-    let row: u16 = get_of(term, vt::TerminalData::CURSOR_Y);
-    let column: u16 = get_of(term, vt::TerminalData::CURSOR_X);
-    (row.saturating_add(1), column.saturating_add(1))
-}
-
 impl Drop for Core {
     fn drop(&mut self) {
-        self.handles.free(self.term);
+        self.handles.free();
         for formatter in [self.plain, self.joined] {
             if !formatter.is_null() {
                 // SAFETY: made by `formatter` over this terminal, freed once, before it.

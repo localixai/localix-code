@@ -8,8 +8,8 @@
 
 use serde_json::json;
 
-use super::files;
 use super::keeper::Keeper;
+use crate::clock;
 
 /// `{"pairing": {"nameplate", "expiresInMs"}}`: route streams asked for `nameplate` here for
 /// `expires_in` milliseconds.
@@ -26,7 +26,7 @@ impl Keeper {
     /// Says every invite still held on the link that just came up: a relay that restarted, or
     /// a link dialled after the invite, learns them again.
     pub(super) fn announce_held(&mut self) {
-        let now = files::unix_millis();
+        let now = clock::unix_millis();
         for (nameplate, left) in self.invites.held(now) {
             self.say(announce(&nameplate, left));
         }

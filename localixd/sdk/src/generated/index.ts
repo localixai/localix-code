@@ -290,6 +290,8 @@ export type {
   AccessRefusal,
   ApprovalsMeta,
   At,
+  ChatMeta,
+  SessionMeta,
   CallerMeta,
   ProtocolMeta,
   Cursor,

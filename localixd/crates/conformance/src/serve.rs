@@ -7,10 +7,12 @@
 mod acp;
 mod login;
 pub use acp::Acp;
+pub use localixd_contracts::relay::Admission;
 pub use login::{Ended, Login, sign_in};
 
+use crate::ending::{ended_within, thread};
 use crate::{Failure, Home};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -49,10 +51,10 @@ impl Serve {
             log,
         };
         let socket = home.path().join("daemon.sock");
-        if eventually(WITHIN, || socket.exists()) {
+        if eventually(WITHIN, || answers(&socket)) {
             Ok(serve)
         } else {
-            Err(serve.failed("its socket did not appear"))
+            Err(serve.failed("its socket took no connection"))
         }
     }
 
@@ -71,27 +73,29 @@ impl Serve {
     }
 }
 
+/// Whether serve takes connections on its socket: the file is there a moment before it does.
+#[cfg(unix)]
+fn answers(socket: &Path) -> bool {
+    std::os::unix::net::UnixStream::connect(socket).is_ok()
+}
+
+/// Whether serve's socket is there, as far as it can be told here without its pipe.
+#[cfg(not(unix))]
+fn answers(socket: &Path) -> bool {
+    socket.exists()
+}
+
 impl Drop for Serve {
     fn drop(&mut self) {
-        let Some(mut child) = self.child.take() else {
+        let Some(child) = self.child.take() else {
             return;
         };
         let pid = child.id();
         if let Err(error) = crate::ending::ask_to_end(pid) {
             eprintln!("conformance: asking {pid} to end: {error}");
         }
-        let (done, exited) = sync_channel(1);
-        let spawned = std::thread::Builder::new()
-            .name("serve-wait".into())
-            .spawn(move || {
-                let _nobody_waits = done.send(child.wait().is_ok());
-            });
-        if spawned.is_ok() && exited.recv_timeout(Duration::from_secs(10)).is_ok() {
-            return;
-        }
-        eprintln!("conformance: serve {pid} did not end when asked; killed");
-        if let Err(error) = crate::ending::kill_now(pid) {
-            eprintln!("conformance: killing {pid}: {error}");
+        if ended_within(child, Duration::from_secs(10), |mut child| child.wait()).is_none() {
+            eprintln!("conformance: serve {pid} did not end when asked; killed");
         }
     }
 }
@@ -107,6 +111,27 @@ pub struct Ran {
     pub stderr: String,
 }
 
+impl Ran {
+    /// As a rig's answer says it: `{"code","stdout","stderr"}`.
+    #[must_use]
+    pub fn json(&self) -> Value {
+        json!({ "code": self.code, "stdout": self.stdout, "stderr": self.stderr })
+    }
+}
+
+/// The machine's device, as `localixd identity` in `home` says it.
+///
+/// # Errors
+/// A [`Failure`] as for [`run`], or when it says none.
+pub fn device(binary: &Path, home: &Home) -> Result<String, Failure> {
+    let ran = run(binary, home, &["identity"])?;
+    ran.stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("device: "))
+        .map(str::to_owned)
+        .ok_or_else(|| Failure(format!("identity: {ran:?}")))
+}
+
 /// Runs `localixd <args>` (the daemon at `binary`) in `home` to its end.
 ///
 /// # Errors
@@ -120,18 +145,8 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| Failure(format!("{args:?} did not start: {error}")))?;
-    let pid = child.id();
-    let (done, ended) = sync_channel(1);
-    std::thread::Builder::new()
-        .name("command-wait".into())
-        .spawn(move || {
-            let _nobody_waits = done.send(child.wait_with_output());
-        })
-        .map_err(|error| Failure(format!("waiter: {error}")))?;
-    let Ok(output) = ended.recv_timeout(WITHIN) else {
-        let _gone = crate::ending::kill_now(pid);
-        return Err(Failure(format!("{args:?} did not end in {WITHIN:?}")));
-    };
+    let output = ended_within(child, WITHIN, Child::wait_with_output)
+        .ok_or_else(|| Failure(format!("{args:?} did not end in {WITHIN:?}")))?;
     let output = output.map_err(|error| Failure(format!("{args:?}: {error}")))?;
     Ok(Ran {
         code: output.status.code(),
@@ -140,68 +155,52 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
     })
 }
 
-/// Writes `daemon.toml` for a daemon that signs in at `issuer` and links to `relay` while
-/// signed in, its socket kept on, admitting by the account's trust log (`[relay] admission =
-/// "log"`, what every link case here proves), with remote access on (`remote.json`).
-///
-/// # Errors
-/// A [`Failure`] when the file could not be written.
-pub fn write_relay(home: &Home, issuer: &str, relay: &str) -> Result<(), Failure> {
-    write_relay_on(home, issuer, relay, None)
+/// How a daemon that links listens and admits.
+#[derive(Debug, Clone, Copy)]
+pub struct Linked {
+    /// How the machine admits its account's devices (`docs/link.md`, "Admission by account or by
+    /// the log").
+    pub admission: Admission,
+    /// The loopback TCP port it listens on too, when one is given: where a page's own stream
+    /// comes in ("The same stream on this machine").
+    pub tcp: Option<u16>,
+    /// The loopback port of its network door, when one is given: devices' own streams alone, as a
+    /// phone at home reaches it ("The network door").
+    pub door: Option<u16>,
 }
 
-/// As [`write_relay`], with the daemon listening on the loopback TCP `port` too when one is
-/// given: where a page's own stream comes in (`docs/link.md`, "The same stream on this machine")
-/// with no daemon taking the shared default port.
-///
-/// # Errors
-/// A [`Failure`] when the file could not be written.
-pub fn write_relay_on(
-    home: &Home,
-    issuer: &str,
-    relay: &str,
-    port: Option<u16>,
-) -> Result<(), Failure> {
-    let tcp = port.map_or_else(String::new, |port| format!("tcp = \"127.0.0.1:{port}\"\n"));
-    let toml = format!(
-        "[listen]\nsocket = true\n{tcp}\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n{LOG}"
-    );
-    settled(home, &toml)
+impl Linked {
+    /// On its socket alone, admitting by `admission`.
+    #[must_use]
+    pub const fn by(admission: Admission) -> Self {
+        Self {
+            admission,
+            tcp: None,
+            door: None,
+        }
+    }
 }
 
-/// As [`write_relay`], the machine admitting every device of its account (`[relay] admission =
-/// "account"`, `docs/link.md`, "Admission by account or by the log"), remote access on.
+/// Writes `daemon.toml` for a daemon that signs in at `issuer` and links to `relay` while signed
+/// in, its socket kept on, as `linked` says; and remote access on (`remote.json`).
 ///
 /// # Errors
 /// A [`Failure`] when a file could not be written.
-pub fn write_relay_by_account(home: &Home, issuer: &str, relay: &str) -> Result<(), Failure> {
+pub fn write_relay(home: &Home, issuer: &str, relay: &str, linked: &Linked) -> Result<(), Failure> {
+    let on = |key: &str, port: Option<u16>| {
+        port.map_or_else(String::new, |port| {
+            format!("{key} = \"127.0.0.1:{port}\"\n")
+        })
+    };
+    let (tcp, door) = (on("tcp", linked.tcp), on("door", linked.door));
+    let admission = linked.admission.as_str();
     let toml = format!(
-        "[listen]\nsocket = true\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\nadmission = \"account\"\n"
+        "[listen]\nsocket = true\n{tcp}{door}\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\nadmission = \"{admission}\"\n"
     );
-    settled(home, &toml)
-}
-
-/// How the link cases' machines admit: by the account's trust log.
-const LOG: &str = "admission = \"log\"\n";
-
-/// `daemon.toml` as `toml`, and remote access on, so a signed-in daemon links.
-fn settled(home: &Home, toml: &str) -> Result<(), Failure> {
-    home.settings(toml)
+    home.settings(&toml)
         .map_err(|error| Failure(format!("daemon.toml: {error}")))?;
     std::fs::write(home.path().join("remote.json"), "{\"on\":true}\n")
         .map_err(|error| Failure(format!("remote.json: {error}")))
-}
-
-/// As [`write_relay`], with the network door (`[listen] door`) on the loopback `port`: devices'
-/// own streams alone, as a phone at home reaches it (`docs/link.md`, "The network door").
-///
-/// # Errors
-/// A [`Failure`] when the file could not be written.
-pub fn write_relay_door(home: &Home, issuer: &str, relay: &str, port: u16) -> Result<(), Failure> {
-    let toml = format!(
-        "[listen]\nsocket = true\ndoor = \"127.0.0.1:{port}\"\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n{LOG}"
-    );
-    settled(home, &toml)
 }
 
 /// A loopback TCP port free a moment ago, for a daemon to listen on.
@@ -243,13 +242,10 @@ pub fn first_answer(
     });
     let stdout = child.stdout.take();
     let (said, answered) = sync_channel(1);
-    std::thread::Builder::new()
-        .name("first-answer".into())
-        .spawn(move || {
-            let first = stdout.and_then(|out| BufReader::new(out).lines().next()?.ok());
-            let _nobody_waits = said.send(first);
-        })
-        .map_err(|error| Failure(format!("{args:?}: {error}")))?;
+    thread("first-answer", move || {
+        let first = stdout.and_then(|out| BufReader::new(out).lines().next()?.ok());
+        let _nobody_waits = said.send(first);
+    })?;
     let first = answered.recv_timeout(WITHIN).ok().flatten();
     drop(stdin);
     if let Err(error) = crate::ending::kill_now(child.id()) {

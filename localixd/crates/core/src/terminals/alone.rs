@@ -7,7 +7,6 @@ use localixd_contracts::ext::terminals::TerminalSource;
 
 use super::Terminals;
 use super::terminal::Life;
-use crate::io::TerminalCall;
 use crate::{ConnId, World};
 
 impl Terminals {
@@ -20,8 +19,7 @@ impl Terminals {
             }
             match terminal.life {
                 Life::Running => {
-                    world.terminal(TerminalCall::Close(terminal.id.clone()));
-                    terminal.life = Life::Closing;
+                    terminal.close(world);
                     true
                 }
                 Life::Closing => true,

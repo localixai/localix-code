@@ -31,6 +31,13 @@ fn signed_in(settings: Settings) -> World {
     world
 }
 
+/// The refresh token `account.json` holds now.
+fn saved_token(world: &World) -> String {
+    let saved = world.saved.as_ref().and_then(Option::as_ref);
+    let token = saved.and_then(|kept| kept.refresh_token.clone());
+    token.expect("a sign-in saved with its token")
+}
+
 fn relay_asks(world: &World) -> usize {
     let wanted = format!("POST /token refresh_token for {RELAY}");
     (world.issuer.asked().iter())
@@ -43,7 +50,6 @@ fn a_sign_in_is_followed_by_the_relays_token_for_the_relay_alone() {
     let mut world = signed_in(world::settings());
     assert_eq!(world.account.relay_token(), None, "not before it is asked");
     assert_eq!(world.account.next_due(), Some(world.now), "asked at once");
-    let live = world.issuer.live_refresh_tokens();
     world.wait(Duration::ZERO);
     let token = world.account.relay_token().expect("held").clone();
     let claims = claims(token.expose()).unwrap();
@@ -51,11 +57,70 @@ fn a_sign_in_is_followed_by_the_relays_token_for_the_relay_alone() {
     assert_eq!(claims["sub"], "person-1");
     assert_eq!(claims["client_id"], "localixd");
     assert_eq!(world.relay, [Some(token)], "told once");
-    assert_eq!(
-        world.issuer.live_refresh_tokens(),
-        live,
-        "the refresh token stays"
+}
+
+/// "the issuer rotates the refresh token as on any refresh, and the daemon keeps the new one"
+/// (`docs/account.md`): the token the relay's refresh spent is saved no more, the one it was
+/// answered is, and the next refresh sends that one.
+#[test]
+fn the_refresh_token_the_relays_refresh_is_answered_is_saved_and_sent_next() {
+    let mut world = signed_in(world::settings());
+    let first = saved_token(&world);
+    world.wait(Duration::ZERO);
+    let rotated = saved_token(&world);
+    assert_ne!(rotated, first, "the spent token is still saved");
+    assert_eq!(world.issuer.live_refresh_tokens(), 1, "one is live");
+    let held = world.account.relay_token().expect("held").clone();
+    world.feed(Input::RelayRefused(held));
+    world.feed(Input::Due);
+    let sent = world.network.front().expect("a renewal").1.form.clone();
+    let sent = sent.expect("a form");
+    assert!(
+        sent.split('&')
+            .any(|pair| pair == format!("refresh_token={rotated}")),
+        "{sent}"
     );
+    world.pump();
+    assert_eq!(relay_asks(&world), 2);
+    // A daemon started again from what is saved now signs in with it.
+    let kept = world.saved.clone().unwrap();
+    let issuer = world.issuer;
+    let mut again = World::new(Ok(kept));
+    again.issuer = issuer;
+    again.wait(Duration::ZERO);
+    assert_eq!(
+        again.account.snapshot().state,
+        Open::Known(AuthState::SignedIn)
+    );
+    assert!(again.account.relay_token().is_some());
+}
+
+/// "every access token of one sign-in names its grant (`gid`), and another sign-in's another":
+/// what the relay knows a machine by.
+#[test]
+fn the_relays_token_names_the_grant_of_its_sign_in() {
+    let mut world = signed_in(world::settings());
+    let gid = |world: &World| {
+        let token = world.account.relay_token().expect("held");
+        let claims = claims(token.expose()).unwrap();
+        claims["gid"].as_str().map(str::to_owned)
+    };
+    world.wait(Duration::ZERO);
+    let first = gid(&world);
+    assert!(first.is_some(), "no gid");
+    // Past the account's own renewal and the relay's, the grant is the same.
+    world.wait(Duration::from_hours(1));
+    assert_eq!(gid(&world), first);
+    let call = world.call();
+    world.feed(Input::SignOut(call));
+    world.pump();
+    world.begin(AuthHow::Browser);
+    world.pump();
+    world.browser(2).unwrap();
+    world.pump();
+    world.wait(Duration::ZERO);
+    assert!(gid(&world).is_some());
+    assert_ne!(gid(&world), first, "another sign-in is another grant");
 }
 
 #[test]

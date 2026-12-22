@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use localixd_config::access::{AccessConfig, Reals, absolute_folder};
 use localixd_contracts::access::{Decision, Decisions, DeviceGrant, PathFlavor};
@@ -16,6 +16,7 @@ use localixd_core::access::Settings;
 use localixd_os::{Native, PathStyle, Places as _};
 
 use crate::boot::BootError;
+use crate::clock::unix_millis;
 
 /// The file's name in the daemon's folder.
 pub const ACCESS_FILE: &str = "access.toml";
@@ -47,6 +48,9 @@ pub struct AccessFile {
     /// The person's home (`HOME`), for `~` in a folder: `~` means the person's home, never the
     /// daemon's folder.
     person: String,
+    /// The day it was read, as `expires` is compared with; none for a clock the format cannot say
+    /// (past the year 9999), when no device is let in.
+    day: Option<Date>,
 }
 
 impl AccessFile {
@@ -55,18 +59,25 @@ impl AccessFile {
     /// # Errors
     /// [`BootError::Read`] when it cannot be read, [`BootError::Config`] when it does not parse.
     pub fn read(home: &Path, env: &BTreeMap<String, String>) -> Result<Self, BootError> {
-        let path = home.join(ACCESS_FILE);
-        let text = match std::fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(source) => return Err(BootError::Read { path, source }),
-        };
-        let config = AccessConfig::parse(&text).map_err(|source| BootError::Config {
-            path,
-            source: Box::new(source),
-        })?;
-        let person = Native::home(env).unwrap_or("/").to_owned();
-        Ok(Self { config, person })
+        Self::read_at(home, env, unix_millis())
+    }
+
+    /// [`AccessFile::read`] as of `millis` after the Unix epoch.
+    pub(crate) fn read_at(
+        home: &Path,
+        env: &BTreeMap<String, String>,
+        millis: u64,
+    ) -> Result<Self, BootError> {
+        Ok(Self {
+            config: crate::boot::config(home.join(ACCESS_FILE), AccessConfig::parse)?,
+            person: Native::home(env).unwrap_or("/").to_owned(),
+            day: day_of(millis),
+        })
+    }
+
+    /// The earliest last day of a device's access still to end.
+    pub(crate) fn next_expiry(&self) -> Option<&Date> {
+        self.config.next_expiry(self.day.as_ref()?)
     }
 
     /// A folder of the file by its real path: absolute, `~` as the person's home, links
@@ -76,26 +87,20 @@ impl AccessFile {
         Native::real(Path::new(&at)).map_or(at, |real| real.to_string_lossy().into_owned())
     }
 
+    /// What `ask` says of the file, given how a folder of it is read here.
+    fn with_reals<T>(&self, ask: impl FnOnce(Reals<'_>) -> T) -> T {
+        ask(Reals {
+            paths: paths(),
+            real: &|folder| self.real(folder),
+        })
+    }
+
     /// What the device `local` may do today. A `local` the file lists with a profile nobody
     /// knows, or expired, gets nothing: every capability refused.
     #[must_use]
     pub fn local(&self) -> DeviceGrant {
-        let real = |folder: &str| self.real(folder);
-        let reals = Reals {
-            paths: paths(),
-            real: &real,
-        };
-        today()
-            .and_then(|day| self.config.local_grant(&day, reals))
-            .unwrap_or_else(|| DeviceGrant {
-                device: DeviceId::local(),
-                name: "This machine".to_owned(),
-                decisions: Decisions::all(Decision::Deny),
-                folders: None,
-                harnesses: None,
-                no_role: None,
-                paths: paths(),
-            })
+        self.grant(&DeviceId::local())
+            .unwrap_or_else(|| nothing(DeviceId::local(), "This machine"))
     }
 
     /// The folder of this machine's browser's chats ([`BROWSER_CHATS`]), absolute.
@@ -108,23 +113,8 @@ impl AccessFile {
     /// nobody knows, or expired, gets nothing: every capability refused.
     #[must_use]
     pub fn browser(&self) -> DeviceGrant {
-        let real = |folder: &str| self.real(folder);
-        let reals = Reals {
-            paths: paths(),
-            real: &real,
-        };
-        let chats = self.browser_chats();
-        today()
-            .and_then(|day| self.config.browser_grant(&day, reals, &chats))
-            .unwrap_or_else(|| DeviceGrant {
-                device: DeviceId::browser(),
-                name: "This machine's browser".to_owned(),
-                decisions: Decisions::all(Decision::Deny),
-                folders: None,
-                harnesses: None,
-                no_role: None,
-                paths: paths(),
-            })
+        self.grant(&DeviceId::browser())
+            .unwrap_or_else(|| nothing(DeviceId::browser(), "This machine's browser"))
     }
 
     /// What the core's access starts from: the daemon's own folder by its real path, and how long
@@ -140,16 +130,28 @@ impl AccessFile {
     }
 }
 
-/// Today in UTC, as `access.toml`'s `expires` is compared with; none for a clock the format
-/// cannot say (past the year 9999), when no device is let in.
-pub(crate) fn today() -> Option<Date> {
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        });
+/// The grant of nothing: every capability refused.
+fn nothing(device: DeviceId, name: &str) -> DeviceGrant {
+    DeviceGrant {
+        device,
+        name: name.to_owned(),
+        decisions: Decisions::all(Decision::Deny),
+        folders: None,
+        harnesses: None,
+        no_role: None,
+        paths: paths(),
+    }
+}
+
+/// The day in UTC of a moment, `millis` after the Unix epoch; none past the year 9999.
+pub(crate) fn day_of(millis: u64) -> Option<Date> {
     let moment = Timestamp::from_unix_millis(millis)?;
     Date::try_from(moment.as_str().get(..10)?.to_owned()).ok()
+}
+
+/// Today in UTC, as `access.toml`'s `expires` is compared with ([`day_of`]).
+pub(crate) fn today() -> Option<Date> {
+    day_of(unix_millis())
 }
 
 impl AccessFile {
@@ -158,33 +160,24 @@ impl AccessFile {
     /// or a key is not asked.
     #[must_use]
     pub fn grant(&self, device: &DeviceId) -> Option<DeviceGrant> {
-        let day = today()?;
-        let real = |folder: &str| self.real(folder);
-        let reals = Reals {
-            paths: paths(),
-            real: &real,
-        };
-        if *device == DeviceId::local() {
-            self.config.local_grant(&day, reals)
-        } else if *device == DeviceId::browser() {
-            self.config
-                .browser_grant(&day, reals, &self.browser_chats())
-        } else {
-            self.config.grant_for(device, &day, reals)
-        }
+        let day = self.day.as_ref()?;
+        self.with_reals(|reals| {
+            if *device == DeviceId::local() {
+                self.config.local_grant(day, reals)
+            } else if *device == DeviceId::browser() {
+                self.config.browser_grant(day, reals, &self.browser_chats())
+            } else {
+                self.config.grant_for(device, day, reals)
+            }
+        })
     }
 
     /// What a device of the account's trust log, named `name` there, may do today (`docs/trust.md`):
     /// its own listing when the file has one, else `[defaults] account_profile`, else no role.
     #[must_use]
     pub fn account_grant(&self, device: &DeviceId, name: &str) -> Option<DeviceGrant> {
-        let day = today()?;
-        let real = |folder: &str| self.real(folder);
-        let reals = Reals {
-            paths: paths(),
-            real: &real,
-        };
-        self.config.account_grant(device, name, &day, reals)
+        let day = self.day.as_ref()?;
+        self.with_reals(|reals| self.config.account_grant(device, name, day, reals))
     }
 
     /// Every device let in today, with its grant: `local` first ([`AccessFile::local`]), then
@@ -193,24 +186,13 @@ impl AccessFile {
     #[must_use]
     pub fn grants(&self) -> Vec<DeviceGrant> {
         let (local, browser) = (DeviceId::local(), DeviceId::browser());
-        let mut grants = Vec::with_capacity(self.config.devices.len() + 2);
-        grants.push(self.local());
-        grants.push(self.browser());
-        let Some(day) = today() else {
-            return grants;
-        };
-        let real = |folder: &str| self.real(folder);
-        let reals = Reals {
-            paths: paths(),
-            real: &real,
-        };
-        let listed = |id: &&DeviceId| **id != local && **id != browser;
-        for id in self.config.devices.keys().filter(listed) {
-            if let Some(grant) = self.config.grant_for(id, &day, reals) {
-                grants.push(grant);
-            }
-        }
-        grants
+        let listed = (self.config.devices.keys())
+            .filter(|id| **id != local && **id != browser)
+            .filter_map(|id| self.grant(id));
+        [self.local(), self.browser()]
+            .into_iter()
+            .chain(listed)
+            .collect()
     }
 }
 

@@ -9,6 +9,7 @@ use std::ptr;
 
 use ghostty_vt_sys as vt;
 
+use super::text::point;
 use super::{Core, done};
 use crate::frame::{Place, Selecting};
 
@@ -52,24 +53,11 @@ impl Anchor {
     }
 }
 
-/// `at` as the library's point counted from the top of the history.
-fn screen_point(at: Place) -> Option<vt::Point> {
-    Some(vt::Point {
-        tag: vt::PointTag::SCREEN,
-        value: vt::PointValue {
-            coordinate: vt::PointCoordinate {
-                x: at.column,
-                y: u32::try_from(at.row).ok()?,
-            },
-        },
-    })
-}
-
 impl Core {
     /// A place pinned at `at`, which follows its cell from now on; none when `at` is outside the
     /// history and screen.
     pub(crate) fn anchor(&self, at: Place) -> Option<Anchor> {
-        let point = screen_point(at)?;
+        let point = point(vt::PointTag::SCREEN, u32::try_from(at.row).ok()?, at.column);
         let mut tracked: vt::TrackedGridRef = ptr::null_mut();
         // SAFETY: a live terminal; `tracked` is written on success and null otherwise.
         let made =
@@ -170,7 +158,8 @@ impl Core {
     }
 }
 
-fn empty() -> vt::Selection {
+/// A selection for the library to write.
+pub(super) fn empty() -> vt::Selection {
     vt::Selection {
         start: vt::GridRef::default(),
         end: vt::GridRef::default(),

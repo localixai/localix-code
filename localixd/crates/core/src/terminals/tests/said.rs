@@ -8,15 +8,11 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::{Value, json};
 
 use super::rig::Rig;
-use crate::input::Ended;
-use crate::io::{Bytes, Foreground, TerminalEvent};
+use crate::io::{Foreground, TerminalEvent};
 
 /// A rig with one shell terminal opened by connection 1 and attached by connection 2.
 fn opened() -> (Rig, TerminalId) {
-    let mut rig = Rig::new();
-    let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 20, "rows": 5});
-    let said = rig.call(1, "_ai.localix/terminals/open", params).unwrap();
-    let id: TerminalId = serde_json::from_value(said["terminalId"].clone()).unwrap();
+    let (mut rig, id) = Rig::shell(20, 5);
     let attach = json!({"terminalId": id});
     assert_eq!(
         rig.call(2, "_ai.localix/terminals/attach", attach),
@@ -26,33 +22,12 @@ fn opened() -> (Rig, TerminalId) {
     (rig, id)
 }
 
-fn output(rig: &mut Rig, id: &TerminalId, bytes: &[u8]) {
-    let heard = TerminalEvent::Output(Bytes::new(bytes.to_vec()));
-    rig.terminals.heard(&mut rig.world, id, heard);
-    assert_eq!(rig.settle(), Vec::new());
-}
-
 fn input(rig: &mut Rig, conn: u64, id: &TerminalId, events: &Value) {
     let params = json!({"terminalId": id, "events": events});
     assert_eq!(
         rig.call(conn, "_ai.localix/terminals/input", params),
         Ok(json!({}))
     );
-}
-
-/// What `conn` heard of the program since the last time, as `(method's last word, params)`.
-fn heard(rig: &mut Rig, conn: u64) -> Vec<(String, Value)> {
-    let (theirs, rest) = std::mem::take(&mut rig.events)
-        .into_iter()
-        .partition(|(to, ..)| *to == conn);
-    rig.events = rest;
-    (theirs.into_iter())
-        .map(|(_, method, mut params)| {
-            params.as_object_mut().unwrap().remove("terminalId");
-            let name = method.rsplit('/').next().unwrap().to_owned();
-            (name, params)
-        })
-        .collect()
 }
 
 fn listed(rig: &mut Rig) -> Value {
@@ -65,16 +40,8 @@ fn listed(rig: &mut Rig) -> Value {
 #[test]
 fn a_title_a_folder_a_bell_and_a_note_reach_every_viewer_and_last_in_the_list() {
     let (mut rig, id) = opened();
-    output(
-        &mut rig,
-        &id,
-        b"\x1b]2;build\x07\x1b]7;file://box/w/a%20b\x07",
-    );
-    output(
-        &mut rig,
-        &id,
-        b"\x07\x1b]777;notify;Agent;Done\x07\x1b]2;build\x07",
-    );
+    rig.output(&id, b"\x1b]2;build\x07\x1b]7;file://box/w/a%20b\x07");
+    rig.output(&id, b"\x07\x1b]777;notify;Agent;Done\x07\x1b]2;build\x07");
     let expected = vec![
         ("title".to_owned(), json!({"title": "build"})),
         ("folder".to_owned(), json!({"folder": "/w/a b"})),
@@ -84,23 +51,19 @@ fn a_title_a_folder_a_bell_and_a_note_reach_every_viewer_and_last_in_the_list() 
             json!({"title": "Agent", "body": "Done"}),
         ),
     ];
-    assert_eq!(
-        heard(&mut rig, 1),
-        expected,
-        "a title told again is not news"
-    );
-    assert_eq!(heard(&mut rig, 2), expected);
+    assert_eq!(rig.told(1), expected, "a title told again is not news");
+    assert_eq!(rig.told(2), expected);
     let entry = listed(&mut rig);
     assert_eq!(
         (&entry["title"], &entry["folder"]),
         (&json!("build"), &json!("/w/a b"))
     );
-    output(&mut rig, &id, b"\x1bc");
+    rig.output(&id, b"\x1bc");
     let reset = vec![
         ("title".to_owned(), json!({"title": ""})),
         ("folder".to_owned(), json!({})),
     ];
-    assert_eq!(heard(&mut rig, 1), reset, "a reset takes them");
+    assert_eq!(rig.told(1), reset, "a reset takes them");
     let entry = listed(&mut rig);
     assert!(entry.get("title").is_none() && entry.get("folder").is_none());
 }
@@ -112,38 +75,38 @@ fn a_copy_reaches_only_the_view_that_has_the_keyboard() {
         "\x1b]52;c;{}\x07",
         localixd_contracts::wire::base64::encode(b"secret")
     );
-    output(&mut rig, &id, copy.as_bytes());
+    rig.output(&id, copy.as_bytes());
     assert_eq!(
-        (heard(&mut rig, 1), heard(&mut rig, 2)),
+        (rig.told(1), rig.told(2)),
         (vec![], vec![]),
         "no view in focus"
     );
     input(&mut rig, 2, &id, &json!([{"type": "focus", "on": true}]));
-    output(&mut rig, &id, copy.as_bytes());
-    assert_eq!(heard(&mut rig, 1), vec![]);
+    rig.output(&id, copy.as_bytes());
+    assert_eq!(rig.told(1), vec![]);
     assert_eq!(
-        heard(&mut rig, 2),
+        rig.told(2),
         vec![("clipboard".to_owned(), json!({"text": "secret"}))]
     );
     input(&mut rig, 1, &id, &json!([{"type": "focus", "on": true}]));
-    output(&mut rig, &id, copy.as_bytes());
+    rig.output(&id, copy.as_bytes());
     assert_eq!(
-        (heard(&mut rig, 1).len(), heard(&mut rig, 2).len()),
+        (rig.told(1).len(), rig.told(2).len()),
         (1, 0),
         "the last focus"
     );
     input(&mut rig, 1, &id, &json!([{"type": "focus", "on": false}]));
-    output(&mut rig, &id, copy.as_bytes());
-    assert_eq!(heard(&mut rig, 1), vec![], "focus lost");
+    rig.output(&id, copy.as_bytes());
+    assert_eq!(rig.told(1), vec![], "focus lost");
     input(&mut rig, 2, &id, &json!([{"type": "focus", "on": true}]));
     let detach = json!({"terminalId": id});
     assert_eq!(
         rig.call(2, "_ai.localix/terminals/detach", detach),
         Ok(json!({}))
     );
-    output(&mut rig, &id, copy.as_bytes());
+    rig.output(&id, copy.as_bytes());
     assert_eq!(
-        heard(&mut rig, 2),
+        rig.told(2),
         vec![],
         "a view that went takes the keyboard with it"
     );
@@ -157,16 +120,15 @@ fn a_device_that_may_not_reach_the_terminal_hears_none_of_it() {
         rig.call(super::rig::STRANGER, "_ai.localix/terminals/attach", attach)
             .is_err()
     );
-    output(&mut rig, &id, b"\x1b]2;t\x07\x07");
-    assert_eq!(heard(&mut rig, super::rig::STRANGER), vec![]);
+    rig.output(&id, b"\x1b]2;t\x07\x07");
+    assert_eq!(rig.told(super::rig::STRANGER), vec![]);
 }
 
 #[test]
 fn the_shells_steps_are_told_once_per_command() {
     let (mut rig, id) = opened();
-    output(&mut rig, &id, b"\x1b]133;D;0\x07\x1b]133;A\x07$ ");
-    output(
-        &mut rig,
+    rig.output(&id, b"\x1b]133;D;0\x07\x1b]133;A\x07$ ");
+    rig.output(
         &id,
         b"\x1b]133;C\x07\x1b]133;C\x07out\r\n\x1b]133;D;3\x07\x1b]133;A\x07",
     );
@@ -176,7 +138,7 @@ fn the_shells_steps_are_told_once_per_command() {
         json!({"step": "commandEnded", "exit": 3, "ranMs": 0}),
     );
     assert_eq!(
-        heard(&mut rig, 2),
+        rig.told(2),
         vec![
             step("prompt"),
             step("commandStarted"),
@@ -190,43 +152,33 @@ fn the_shells_steps_are_told_once_per_command() {
 fn status_records_are_kept_and_go_when_they_are_over_or_seen() {
     let (mut rig, id) = opened();
     let report = |fields: &str| format!("\x1b]7501;{fields}\x1b\\").into_bytes();
-    output(
-        &mut rig,
-        &id,
-        &report("state=working:app=cargo:progress=30"),
-    );
-    output(&mut rig, &id, &report("id=test:state=done"));
+    rig.output(&id, &report("state=working:app=cargo:progress=30"));
+    rig.output(&id, &report("id=test:state=done"));
     let both = json!({"status": [
         {"state": "working", "app": "cargo", "progress": 30},
         {"id": "test", "state": "done", "app": "cargo"},
     ]});
     assert_eq!(
-        heard(&mut rig, 1).last(),
+        rig.told(1).last(),
         Some(&("status".to_owned(), both.clone()))
     );
     assert_eq!(listed(&mut rig)["status"], both["status"]);
-    output(&mut rig, &id, b"\x1b]133;A\x07");
+    rig.output(&id, b"\x1b]133;A\x07");
     let done = json!({"status": [{"id": "test", "state": "done"}]});
     assert_eq!(
-        heard(&mut rig, 1)[0],
+        rig.told(1)[0],
         ("status".to_owned(), done),
         "a prompt ends the work"
     );
     input(&mut rig, 2, &id, &json!([{"type": "text", "text": "x"}]));
     assert_eq!(
-        heard(&mut rig, 1),
+        rig.told(1),
         vec![("status".to_owned(), json!({"status": []}))]
     );
-    output(&mut rig, &id, &report("state=blocked:kind=auth"));
-    let _ = heard(&mut rig, 1);
-    let ended = TerminalEvent::Exited(Ended {
-        code: Some(0),
-        signal: None,
-        stopped: false,
-    });
-    rig.terminals.heard(&mut rig.world, &id, ended);
-    assert_eq!(rig.settle(), Vec::new());
-    let heard = heard(&mut rig, 1);
+    rig.output(&id, &report("state=blocked:kind=auth"));
+    let _ = rig.told(1);
+    assert_eq!(rig.ends(&id, 0), []);
+    let heard = rig.told(1);
     assert_eq!(
         heard,
         vec![("status".to_owned(), json!({"status": []}))],
@@ -253,19 +205,15 @@ fn the_process_in_front_reaches_every_viewer_bounded_and_lasts_until_the_end() {
     assert_eq!(rig.settle(), Vec::new());
     let told = json!({"foreground": {"pid": 42, "argv": ["vim", "README.md"], "cwd": "/w"}});
     let once = vec![("foreground".to_owned(), told.clone())];
-    assert_eq!(
-        heard(&mut rig, 1),
-        once,
-        "the same process told again is not news"
-    );
-    assert_eq!(heard(&mut rig, 2), once);
+    assert_eq!(rig.told(1), once, "the same process told again is not news");
+    assert_eq!(rig.told(2), once);
     assert_eq!(listed(&mut rig)["foreground"], told["foreground"]);
     let long: Vec<String> = (0..100)
         .map(|n| format!("{n}{}", "é".repeat(600)))
         .collect();
     rig.terminals.heard(&mut rig.world, &id, front(long));
     assert_eq!(rig.settle(), Vec::new());
-    let heard = heard(&mut rig, 1);
+    let heard = rig.told(1);
     let argv = heard[0].1["foreground"]["argv"].as_array().unwrap();
     assert_eq!(argv.len(), FOREGROUND_ARGS);
     assert!(
@@ -277,13 +225,7 @@ fn the_process_in_front_reaches_every_viewer_bounded_and_lasts_until_the_end() {
         FOREGROUND_ARG - 1,
         "at a character's start"
     );
-    let ended = TerminalEvent::Exited(Ended {
-        code: Some(0),
-        signal: None,
-        stopped: false,
-    });
-    rig.terminals.heard(&mut rig.world, &id, ended);
-    assert_eq!(rig.settle(), Vec::new());
+    assert_eq!(rig.ends(&id, 0), []);
     assert!(
         listed(&mut rig).get("foreground").is_none(),
         "nothing is in front of an end"

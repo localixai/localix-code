@@ -2,8 +2,8 @@
 //! The daemon has none of its own (D1).
 
 use localixd_config::harnesses::UserConfig;
-use localixd_config::merge::Sources;
 use localixd_config::resolve::{Machine, resolve_harnesses};
+use localixd_contracts::access::PathFlavor;
 use localixd_contracts::ext::harnesses::HarnessSource;
 use localixd_harness::definition::HarnessDefinition;
 use serde_json::json;
@@ -156,6 +156,7 @@ fn each_harness_checked_against_the_machine_with_its_source() {
     ];
     let machine = Machine {
         home: Some("/home/me".to_owned()),
+        paths: PathFlavor::Posix,
         base: crate::support::BASE,
         env: env
             .iter()
@@ -170,12 +171,7 @@ fn each_harness_checked_against_the_machine_with_its_source() {
     };
     let none = UserConfig::default();
     let detected = [found("here", ICON), found("gone", ICON)];
-    let sources = Sources {
-        config: &none,
-        installed: &[first()],
-        detected: &detected,
-    };
-    let harnesses = resolve_harnesses(sources, &machine).unwrap();
+    let harnesses = resolve_harnesses(&sourced(&none, &[first()], &detected).unwrap(), &machine);
     let seen: Vec<(String, String, &str)> = harnesses
         .iter()
         .map(|each| {
@@ -183,11 +179,7 @@ fn each_harness_checked_against_the_machine_with_its_source() {
                 .as_str()
                 .unwrap()
                 .to_owned();
-            (
-                each.info.id.to_string(),
-                state,
-                source_name(each.source.unwrap()),
-            )
+            (each.info.id.to_string(), state, source_name(each.source))
         })
         .collect();
     let want = [

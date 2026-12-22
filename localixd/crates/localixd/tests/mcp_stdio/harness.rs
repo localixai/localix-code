@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 pub(crate) struct McpProc {
     child: Child,
-    stdin: ChildStdin,
+    /// None once it is closed.
+    stdin: Option<ChildStdin>,
     stdout: BufReader<ChildStdout>,
     next_id: u64,
 }
@@ -27,7 +28,7 @@ impl McpProc {
         let stdout = BufReader::new(child.stdout.take().expect("stdout"));
         Self {
             child,
-            stdin,
+            stdin: Some(stdin),
             stdout,
             next_id: 1,
         }
@@ -35,8 +36,29 @@ impl McpProc {
 
     pub(crate) fn send_raw(&mut self, msg: &Value) {
         let line = format!("{msg}\n");
-        self.stdin.write_all(line.as_bytes()).expect("write stdin");
-        self.stdin.flush().expect("flush stdin");
+        let stdin = self.stdin.as_mut().expect("stdin is open");
+        stdin.write_all(line.as_bytes()).expect("write stdin");
+        stdin.flush().expect("flush stdin");
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Its standard input once more, for another thread to write to.
+    #[cfg(unix)]
+    pub(crate) fn stdin(&self) -> std::fs::File {
+        use std::os::fd::AsFd as _;
+        let stdin = self.stdin.as_ref().expect("stdin is open").as_fd();
+        stdin.try_clone_to_owned().expect("another stdin").into()
+    }
+
+    /// Closes its standard input and waits until it ends by itself.
+    #[cfg(unix)]
+    pub(crate) fn end(&mut self) {
+        self.stdin = None;
+        let _status = self.child.wait().expect("localixd mcp ends");
     }
 
     pub(crate) fn next_line(&mut self) -> Value {

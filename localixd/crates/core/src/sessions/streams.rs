@@ -8,7 +8,8 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::stream::Epoch;
 use serde_json::Value;
 
-use super::stream::{Numbered, Stream};
+use super::note::Note;
+use super::stream::Stream;
 
 /// How much of a session's stream is kept (S6): per session by count and by bytes as sent, and
 /// across every session. A long turn's text, merged into runs, is a few thousand updates; a
@@ -94,7 +95,7 @@ impl Streams {
             return false;
         }
         self.by_id
-            .insert(id.clone(), Stream::new(epoch(), self.limits, false));
+            .insert(id.clone(), Stream::new(epoch(), self.limits, false).of(id));
         self.empty += 1;
         true
     }
@@ -103,7 +104,7 @@ impl Streams {
     pub(crate) fn born(&mut self, id: &SessionId, epoch: Epoch) {
         self.drop(id);
         self.by_id
-            .insert(id.clone(), Stream::new(epoch, self.limits, true));
+            .insert(id.clone(), Stream::new(epoch, self.limits, true).of(id));
         self.empty += 1;
     }
 
@@ -142,7 +143,7 @@ impl Streams {
     }
 
     /// Numbers and keeps an update; none when the session has no stream (`ensure` first).
-    pub(crate) fn push(&mut self, id: &SessionId, note: Value, at: u64) -> Option<Numbered> {
+    pub(crate) fn push(&mut self, id: &SessionId, note: Value, at: u64) -> Option<Note> {
         self.counted(id, |stream| stream.push(note, at)).flatten()
     }
 

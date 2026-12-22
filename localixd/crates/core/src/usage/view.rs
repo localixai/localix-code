@@ -1,7 +1,8 @@
 //! A held figure as it is sent: its age by the daemon's clock and whether a window has reset since
 //! it was said; and who hears it, by `usage.read` for that harness.
 
-use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
+use localixd_contracts::access::{Capability, DeviceGrant};
+use localixd_contracts::ext::notifications::{Notify, UsageChangedNote};
 use localixd_contracts::ext::usage::{
     HarnessUsage, UsageChanged, UsageReason, UsageState, UsageWindow,
 };
@@ -11,15 +12,12 @@ use localixd_contracts::wire::Count;
 
 use super::Usage;
 use crate::World;
+use crate::access::allows;
 
 /// Whether a device may see a harness's usage now: `usage.read` allowed, inside its harnesses.
 pub(super) fn may_see(grant: &DeviceGrant, harness: &HarnessId) -> bool {
-    let target = AskTarget {
-        folder: None,
-        harness: Some(harness.clone()),
-    };
     // `usage.read` names no folder, so the gate leaves its harnesses to this check.
-    grant.decide(Capability::UsageRead, &target) == Decision::Allow && grant.reaches(&target)
+    allows(grant, Capability::UsageRead, None, Some(harness))
 }
 
 /// Whether a window has reset by `wall_ms`: its figure says nothing any more.
@@ -77,6 +75,6 @@ impl Usage {
             })
             .collect();
         let changed = UsageChanged { usage: vec![usage] };
-        world.tell(hearing, "_ai.localix/usage/changed", &changed);
+        world.tell(hearing, UsageChangedNote::NAME, &changed);
     }
 }

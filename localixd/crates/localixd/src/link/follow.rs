@@ -15,6 +15,7 @@ use localixd_link::{Input, Link, Settings};
 use super::files;
 use super::keeper::{Current, Keeper};
 use super::stream::Order;
+use crate::clock;
 
 impl Keeper {
     /// Follows the account's token: a refresh is the token the next dial carries (a link a newer
@@ -31,7 +32,7 @@ impl Keeper {
             (Some(token), None) => self.begin(token.expose().into()).await,
             (None, Some(_)) => {
                 self.stop_current().await;
-                if let Some(at) = files::wall() {
+                if let Some(at) = clock::wall() {
                     self.status.linked(None, at);
                     self.write_status().await;
                 }
@@ -46,7 +47,7 @@ impl Keeper {
     /// Starts a link with `token`.
     async fn begin(&mut self, token: Arc<str>) {
         let origin = self.relay.address();
-        if let Some(at) = files::wall() {
+        if let Some(at) = clock::wall() {
             self.status.linked(Some(&origin), at);
             self.write_status().await;
         }
@@ -56,15 +57,12 @@ impl Keeper {
         let settings = Settings::new(self.relay.clone(), self.seed ^ self.generation);
         let mut link = Link::new(settings);
         let mut out = Vec::with_capacity(2);
-        link.start(self.now(), &mut out);
+        link.start(self.started.now(), &mut out);
         self.current = Some(Current {
             generation: self.generation,
             link,
-            identity: Arc::clone(&self.identity),
-            admission: self.admission.clone(),
             token,
-            controls: BTreeMap::new(),
-            says: BTreeMap::new(),
+            dials: BTreeMap::new(),
             streams: BTreeMap::new(),
             unmarked: false,
         });
@@ -75,8 +73,8 @@ impl Keeper {
     pub(super) async fn stop_current(&mut self) {
         self.step(Input::Stop).await;
         if let Some(current) = self.current.take() {
-            for (_, control) in current.controls {
-                control.abort();
+            for (_, dial) in current.dials {
+                dial.task.abort();
             }
             for (_, orders) in current.streams {
                 let _ended = orders.send(Order::Close).await;
@@ -89,9 +87,6 @@ impl Keeper {
     /// offline with no link, one a newer link replaced, or one that waits for a fresh token;
     /// connecting else.
     pub(super) fn publish_state(&self) {
-        let Some(state) = &self.state else {
-            return;
-        };
         let by_account = self.admits == localixd_contracts::relay::Admission::Account;
         let unmarked = self
             .current
@@ -106,13 +101,14 @@ impl Keeper {
             }
             Some(_) => LinkState::Connecting,
         };
-        state.send_if_modified(|told| std::mem::replace(told, now) != now);
+        self.state
+            .send_if_modified(|told| std::mem::replace(told, now) != now);
     }
 
     /// Says the relay refused the token the link holds now, so the account renews it at once.
     pub(super) fn renew(&self) {
-        if let (Some(renew), Some(current)) = (&self.renew, &self.current) {
-            renew.refused(&current.token);
+        if let Some(current) = &self.current {
+            self.renew.refused(&current.token);
         }
     }
 }

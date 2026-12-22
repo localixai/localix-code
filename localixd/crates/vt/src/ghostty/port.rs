@@ -1,12 +1,12 @@
-//! libghostty-vt behind the port (`crate::port`): each method is the core's own, as the desktop
-//! has them, so the port adds no behaviour of its own and the core's tests hold for it.
+//! libghostty-vt behind the port (`crate::port`): each method is the core's own, so the port adds
+//! no behaviour of its own and the core's tests hold for it.
 
 use localixd_contracts::time::Now;
 
 use super::{Anchor, Core, Render};
 use crate::frame::{
-    CellPixels, Content, Count, Edge, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta,
-    Palette, Place, Said, ScrollTo, Scrollbar, Selecting, Span,
+    CellPixels, Frame, Geometry, Key, Link, Mouse, OptionMeta, Place, Said, ScrollTo, Scrollbar,
+    Selecting,
 };
 use crate::port::{Engine, Refused, View};
 
@@ -50,10 +50,6 @@ impl Engine for Core {
         self.size()
     }
 
-    fn cell_pixels(&self) -> CellPixels {
-        self.cell_pixels()
-    }
-
     fn cursor(&self) -> (u16, u16) {
         self.cursor()
     }
@@ -76,10 +72,6 @@ impl Engine for Core {
 
     fn clear_history(&mut self) {
         self.clear_history();
-    }
-
-    fn set_colors(&mut self, palette: &Palette) {
-        self.set_colors(palette);
     }
 
     fn encode_key(&mut self, key: &Key, meta: OptionMeta) -> Vec<u8> {
@@ -114,32 +106,12 @@ impl Engine for Core {
         self.alternate_scroll()
     }
 
-    fn scroll(&mut self, rows: isize) {
-        self.scroll(rows);
-    }
-
     fn scroll_to(&mut self, to: ScrollTo) {
         self.scroll_to(to);
     }
 
-    fn select(&mut self, mouse: &Mouse, geometry: &Geometry) -> Option<Edge> {
-        self.select(mouse, geometry)
-    }
-
-    fn select_all(&mut self) {
-        self.select_all();
-    }
-
     fn selection_text(&self) -> Option<String> {
         self.selection_text()
-    }
-
-    fn find(&mut self, step: &FindStep) -> Count {
-        self.find(step)
-    }
-
-    fn found_in_view(&mut self, top: u64, lines: u16) -> (Vec<Span>, Option<Span>) {
-        self.found_in_view(top, lines)
     }
 
     fn link_at(&self, column: u16, y: u16) -> Option<Link> {
@@ -156,14 +128,6 @@ impl Engine for Core {
 
     fn last_lines(&self, lines: usize) -> String {
         self.last_lines(lines)
-    }
-
-    fn at_prompt(&self) -> bool {
-        self.at_prompt()
-    }
-
-    fn content(&self, row: u16, column: u16) -> Option<Content> {
-        self.content(row, column)
     }
 
     fn memory(&self) -> u64 {
@@ -206,9 +170,5 @@ impl Engine for Core {
 impl View<Core> for Render {
     fn frame(&mut self, engine: &Core, into: &mut Frame, full: bool) -> bool {
         self.frame(engine, into, full)
-    }
-
-    fn scroll(&self) -> Scrollbar {
-        self.scroll()
     }
 }

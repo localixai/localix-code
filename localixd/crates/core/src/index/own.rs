@@ -28,12 +28,11 @@ impl Index {
             sessions::Event::Created {
                 session,
                 harness,
-                harness_session,
                 cwd,
                 making,
+                ..
             } => {
-                self.live.insert(session.clone());
-                self.made(world, session, (harness, harness_session, cwd), *making);
+                self.made(world, session, (harness, cwd), *making);
                 world.emit(machine::Event::Index(Event::Listed(session.clone())));
             }
             sessions::Event::Turned { session, shown, .. } => {
@@ -57,7 +56,7 @@ impl Index {
                 // session (a load says idle of one already idle) changes neither (LXD-051).
                 if state != TurnState::Idle && !ended {
                     mark(world, session, Mark::Prompted(world.wall_millis()));
-                    self.restamp(world, session, |_| {});
+                    self.restamp(world, session);
                 } else if ended {
                     mark(world, session, Mark::Messaged(world.wall_millis()));
                     self.reshow(world, session);
@@ -87,7 +86,7 @@ impl Index {
         &mut self,
         world: &mut World,
         session: &SessionId,
-        (harness, harness_session, cwd): (&HarnessId, &str, &str),
+        (harness, cwd): (&HarnessId, &str),
         making: sessions::Making,
     ) {
         let listed = self.rows.get(session).is_some();
@@ -97,10 +96,6 @@ impl Index {
             .or_else(|| self.unturned.get(session))
             .cloned();
         let same = before.as_ref().filter(|before| &before.harness == harness);
-        let added = match same {
-            Some(before) => before.added,
-            None => self.changes(world).seq().saturating_add(1),
-        };
         // A client's making decides it; raised again, the session stays what it was.
         let origin = match (making, &before) {
             (sessions::Making::Again, Some(before)) => before.origin,
@@ -113,7 +108,6 @@ impl Index {
         let row = Row {
             id: session.clone(),
             harness: harness.clone(),
-            harness_session: Some(harness_session.to_owned()),
             cwd: cwd.to_owned(),
             title: same.and_then(|before| before.title.clone()),
             person_title: same.and_then(|before| before.person_title.clone()),
@@ -126,7 +120,6 @@ impl Index {
             created_at: before
                 .as_ref()
                 .map_or_else(|| Some(now.clone()), |before| before.created_at.clone()),
-            added,
             origin,
         };
         if !listed {
@@ -138,16 +131,12 @@ impl Index {
     }
 
     /// A made session's first turn began: it enters the list now, told `created` with this
-    /// moment. A harness's read that listed it meanwhile holds it already: then it is restamped.
+    /// moment.
     fn first_turn(&mut self, world: &mut World, mut row: Row) {
         let id = row.id.clone();
-        if self.rows.get(&id).is_some() {
-            return self.restamp(world, &id, |_| {});
-        }
         mark(world, &id, Mark::Prompted(world.wall_millis()));
         row.updated_at = stamp(world);
         row.order_at.clone_from(&row.updated_at);
-        row.added = self.changes(world).seq().saturating_add(1);
         self.rows.put(row);
         self.tell_row(world, &id, SessionOp::Created);
     }
@@ -187,37 +176,23 @@ impl Index {
         self.tell_row(world, session, SessionOp::Updated);
     }
 
-    /// The person wrote in a session the index holds: what it shows changed, and its moment and
-    /// place are now.
-    pub(super) fn restamp(
-        &mut self,
-        world: &mut World,
-        session: &SessionId,
-        change: impl FnOnce(&mut Row),
-    ) {
-        let now = stamp(world);
-        if let Some(row) = self.unturned.get_mut(session) {
-            change(row);
-            row.updated_at.clone_from(&now);
-            row.order_at = now;
-            return;
-        }
+    /// The person wrote in a listed session: the moment it shows and its place are now.
+    fn restamp(&mut self, world: &mut World, session: &SessionId) {
         if self.rows.get(session).is_none() {
             return;
         }
+        let now = stamp(world);
         self.rows.update(session, |row| {
-            change(row);
             row.updated_at.clone_from(&now);
             row.order_at = now;
         });
         self.tell_row(world, session, SessionOp::Updated);
     }
 
-    /// The session is gone; a read under way must not bring it back. One never listed (made, no
-    /// turn) is told to nobody: no client heard of it.
+    /// The session is gone. One never listed (made, no turn) is told to nobody: no client heard of
+    /// it.
     fn deleted(&mut self, world: &mut World, session: &SessionId, harness: &HarnessId, cwd: &str) {
-        let unheard = self.unturned.remove(session).is_some() && self.rows.get(session).is_none();
-        self.live.remove(session);
+        let unheard = self.unturned.remove(session).is_some();
         self.turns.remove(session);
         self.rows.remove(session);
         if unheard {

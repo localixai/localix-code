@@ -43,7 +43,7 @@ pub enum HarnessState {
         /// The command.
         command: String,
     },
-    /// It answered a start with an ACP version other than v2 (D3), learned at a start.
+    /// It answered a start with an ACP version other than v2 and v1 (D3), learned at a start.
     Unsupported {
         /// The version it speaks.
         protocol: u32,
@@ -51,6 +51,15 @@ pub enum HarnessState {
 }
 
 impl HarnessState {
+    /// Whether it can be started here, tested with this version of its command or not.
+    #[must_use]
+    pub const fn runs(&self) -> bool {
+        match self {
+            Self::Ready | Self::Outdated { .. } => true,
+            Self::Missing { .. } | Self::Unsupported { .. } => false,
+        }
+    }
+
     /// The kind a client sees.
     #[must_use]
     pub fn kind(&self) -> HarnessStateKind {
@@ -110,9 +119,8 @@ pub struct ResolvedHarness {
     /// What a person needs to make it run; absent when it needs no command.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<CheckedCommand>,
-    /// Where it comes from; absent when the caller does not say.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<HarnessSource>,
+    /// Where it comes from.
+    pub source: HarnessSource,
     /// Whether `_ai.localix/harnesses/remove` takes it away (`merge::Sourced`); the daemon's to
     /// tell a client, not part of `localixd harnesses --json`.
     #[serde(skip)]
@@ -130,7 +138,8 @@ pub struct ResolvedHarness {
     /// The mode values under which its agent acts without asking.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unguarded_modes: Option<Vec<Mode>>,
-    /// The absolute folder it keeps its sessions in, watched for outside sessions.
+    /// The absolute folder it keeps its sessions in, where a session's file is looked
+    /// up to be compared at use.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions_dir: Option<String>,
 }

@@ -145,3 +145,41 @@ async fn posts_json_with_the_bearer_token_and_answers_any_status() {
     assert!(request.head.contains("authorization: bearer t0k\r\n"));
     assert_eq!(request.body, sent);
 }
+
+/// Each call's head as the wire has it, whole: its method, a body's length, what every request
+/// carries, then a body's kind, what is accepted and the caller's own headers.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_call_says_its_method_its_headers_in_order_and_a_body_only_where_it_has_one() {
+    let (base, mut heard) = serve(200, "", b"ok").await;
+    let (client, at) = (client(), format!("{base}/v1/self"));
+    let host = base.trim_start_matches("http://");
+    let mut said = async |method: &str, length: &str, own: &str, body: &[u8]| {
+        let request = heard.recv().await.unwrap();
+        let version = env!("CARGO_PKG_VERSION");
+        let wire = format!(
+            "{method} /v1/self http/1.1\r\n{length}user-agent: localixd/{version}\r\n\
+             host: {host}\r\n{own}\r\n"
+        );
+        assert_eq!(request.head, wire);
+        assert_eq!(request.body, body);
+    };
+    let bearer = "accept: application/json\r\nauthorization: bearer t0k\r\n";
+    let proven = "accept: application/json\r\nauthorization: dpop t0k\r\ndpop: pr00f\r\n";
+
+    let put = client.put_json_bearer(&at, "t0k", b"{}", 64).await;
+    assert_eq!(put.unwrap(), (200, b"ok".to_vec()));
+    let own = format!("content-type: application/json\r\n{bearer}");
+    said("put", "content-length: 2\r\n", &own, b"{}").await;
+
+    client.delete_bearer(&at, "t0k", 64).await.unwrap();
+    said("delete", "", bearer, b"").await;
+
+    client.get_proven(&at, "t0k", "pr00f", 64).await.unwrap();
+    said("get", "", proven, b"").await;
+
+    let form = client.post_form_proven(&at, b"", "pr00f", 64).await;
+    form.unwrap();
+    let own = "content-type: application/x-www-form-urlencoded\r\n\
+               accept: application/json\r\ndpop: pr00f\r\n";
+    said("post", "content-length: 0\r\n", own, b"").await;
+}

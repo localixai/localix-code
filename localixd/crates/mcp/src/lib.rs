@@ -4,7 +4,6 @@
 //! message in and writes what comes back.
 
 pub mod catalog;
-pub mod edit;
 pub mod error;
 pub mod instructions;
 pub mod message;
@@ -27,8 +26,6 @@ pub use resource::{
     Resources, TERMINAL_APP_URI, UI_EXTENSION_ID, terminal_app_content, terminal_app_resource,
     ui_extension,
 };
-pub use serve::{Answer, Body, Notify, Server, ServerInfo};
-pub use tool::{
-    Calling, Content, Effect, Progress, Tool, ToolCall, ToolResult, ToolUi, Tools, UnknownTool,
-};
+pub use serve::{Body, Notify, Server, ServerInfo};
+pub use tool::{Calling, Effect, Progress, Tool, ToolCall, ToolResult, ToolUi, Tools, UnknownTool};
 pub use version::Era;

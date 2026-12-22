@@ -3,7 +3,8 @@
 //! its answer passed back. While a lie is told, the log's requests are answered from the lie
 //! instead ([`super::lies`]): the page a device is shown, and a forked log's answer to its entry.
 
-use super::lies::{page, post_fork, shown, tip_frame};
+use super::super::Lie;
+use super::lies::{forked, page, post_fork, shown, tip_frame};
 use super::{Cmd, Front, Head, Kind, account_of};
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -48,6 +49,9 @@ fn closing(head: &Head) -> Vec<u8> {
 
 /// The lie's answer to a log request, when one is told to its device.
 async fn lied(front: &Front, down: &mut TcpStream, head: &Head) -> Option<(u16, String)> {
+    if front.state().await.lie == Some(Lie::Refused) {
+        return Some((503, "{}".to_owned()));
+    }
     let token = head.bearer()?;
     let account = account_of(token)?;
     let device = front
@@ -57,14 +61,14 @@ async fn lied(front: &Front, down: &mut TcpStream, head: &Head) -> Option<(u16, 
         .get(token)
         .map(|(_, device)| device.clone());
     if head.first == "POST" {
-        let forking = front.state().await.lie == Some(super::super::Lie::Fork);
-        let device = device.filter(|_| forking)?;
+        let device = device.as_deref();
+        forked(front, device).await?;
         let body = body(down, head).await?;
-        let (status, answer) = post_fork(front, &account, &device, &body).await;
-        if status == 201
-            && let Some(entries) = shown(front, &account, Some(&device)).await
+        let (status, answer) = post_fork(front, &account, device, &body).await;
+        if let (201, Some(device)) = (status, device)
+            && let Some(entries) = shown(front, &account, Some(device)).await
         {
-            tell_links(front, &device, &tip_frame(&entries)).await;
+            tell_links(front, device, &tip_frame(&entries)).await;
         }
         return Some((status, answer));
     }
@@ -110,6 +114,7 @@ async fn reply(down: &mut TcpStream, status: u16, body: &str, origin: Option<&st
         201 => "Created",
         400 => "Bad Request",
         409 => "Conflict",
+        503 => "Service Unavailable",
         _ => "Bad Gateway",
     };
     let cors = origin.map_or_else(String::new, |origin| {

@@ -48,12 +48,12 @@ pub struct SessionRecord {
     pub cwd: String,
     /// The title the person gave it, over any the harness gives.
     pub title: Option<String>,
-    /// Whether its harness keeps it: it had a turn, or the harness listed it. The agents keep a
+    /// Whether its harness keeps it: it had a turn. The agents keep a
     /// session only once it has a message, so one not kept holds nothing there, and a harness
     /// that no longer finds it has lost nothing: it is made anew there (D5).
     pub kept: bool,
     /// Where it came from: made through the daemon ([`Store::id_for`]), found in its harness's
-    /// list ([`Store::records`]), or kept before the store said (`unknown`).
+    /// list by a daemon that still read one (LXD-051), or kept before the store said (`unknown`).
     pub origin: SessionOrigin,
     /// What the list shows of it (D5, LXD-051): nothing known for a row kept before step 13.
     pub listed: Listed,
@@ -88,18 +88,6 @@ pub enum Mark {
     Prompted(u64),
     /// A message of the agent's came at this moment.
     Messaged(u64),
-}
-
-/// A harness session as the store keys it, with the folder it was first seen in: what
-/// [`Store::records`] is asked for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionKey {
-    /// The harness.
-    pub harness: HarnessId,
-    /// Its session id.
-    pub harness_session: String,
-    /// The folder it runs in.
-    pub cwd: String,
 }
 
 /// What the store can fail with. A damaged entry is not an error: it reads as nothing known (S4).
@@ -226,32 +214,11 @@ pub trait Store: Send {
         cwd: &str,
     ) -> Result<SessionId, StoreError>;
 
-    /// The record of each harness session in `keys`, in their order, the daemon's id made on
-    /// first sight for each (as [`Store::id_for`] makes it, but kept: the harness listed it; a
-    /// key repeated gets one id). All the
-    /// ids one call makes are kept in one transaction, durable before the call returns: the
-    /// session index's read of a harness's list page, one commit for the page.
-    ///
-    /// # Errors
-    /// [`StoreError::Backend`] when the database refuses the read or the write; then no id of
-    /// the call is kept.
-    fn records(&mut self, keys: &[SessionKey]) -> Result<Vec<SessionRecord>, StoreError>;
-
     /// The record of one of the daemon's ids.
     ///
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the read.
     fn get(&self, id: &SessionId) -> Result<Option<SessionRecord>, StoreError>;
-
-    /// The daemon's id for a harness session it has seen, without making one.
-    ///
-    /// # Errors
-    /// [`StoreError::Backend`] when the database refuses the read.
-    fn find(
-        &self,
-        harness: &HarnessId,
-        harness_session: &str,
-    ) -> Result<Option<SessionId>, StoreError>;
 
     /// Points one of the daemon's ids at another harness session, not kept by its harness yet
     /// (a session with no turn moved to another harness, or made anew in its own). An unknown id

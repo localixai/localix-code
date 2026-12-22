@@ -35,7 +35,7 @@ pub async fn change(
     };
     match change {
         HarnessChange::Add { id, force } => {
-            let mut report = Report::new(Some(mailbox));
+            let mut report = Report::new(mailbox);
             let at = report.add(PreparingKind::Install, Some(id.clone()), None, None);
             report.run(at).await;
             let (home, env) = (catalog.home(), catalog.env());

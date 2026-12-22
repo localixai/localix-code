@@ -9,15 +9,7 @@ use localixd_contracts::ids::{DeviceId, HarnessId, ProjectId, SessionId, Termina
 use localixd_contracts::store::{Chat, ProjectIdentity, Receipt, TaskStep, WorkRecord};
 use rusqlite::Row;
 
-/// A stored number as the port's: none when negative (damaged by hand).
-pub(super) fn whole(value: i64) -> Option<u64> {
-    u64::try_from(value).ok()
-}
-
-/// A stored moment, revision or place as SQLite takes it; past `i64::MAX` it stays there.
-pub(super) fn stored(value: u64) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
-}
+use crate::sql::whole;
 
 pub(super) fn project(row: &Row<'_>) -> rusqlite::Result<Option<ProjectIdentity>> {
     let (id, root, made): (String, String, i64) = (row.get(0)?, row.get(1)?, row.get(2)?);

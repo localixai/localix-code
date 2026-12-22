@@ -1,6 +1,8 @@
 //! Harnesses already installed on this machine, found from the registry's own data: for each entry,
 //! a command on PATH that is that agent (`detect_package`, `detect_binary`), run with the
-//! registry's arguments. Nothing is downloaded and no process is started; no agent is named here.
+//! registry's arguments, unless it is a general program that would run whatever they name, or one
+//! of the system's own (`general`). Nothing is downloaded and no process is started; no agent is
+//! named here.
 //!
 //! Detection is a function of the reads answered so far ([`detect`]): it gives the harnesses
 //! found, or the reads it still needs, all of them at once, so a read that never answers costs
@@ -15,8 +17,10 @@ use crate::definition::{base, definition};
 use crate::detect_binary::binary_command;
 use crate::detect_package::{PackageCommand, npx_command, package_index, uvx_command};
 use crate::entry::{Entry, Env, Platform};
+use crate::extra::Vouched;
+use crate::general::General;
 use crate::look::{FileEntry, FileStat, Look, Pending, Read, Snapshot};
-use crate::names::{PackageKind, npm_name};
+use crate::names::{npm_name, pypi_name};
 use crate::path_index::{PathCommand, by_name, path_commands};
 
 /// What detection looks at: PATH as the daemon would start a harness with it, and where not to.
@@ -45,22 +49,11 @@ pub enum How {
     Binary,
 }
 
-impl How {
-    /// Its name: `npx`, `uvx` or `binary`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Npx => PackageKind::Npx.as_str(),
-            Self::Uvx => PackageKind::Uvx.as_str(),
-            Self::Binary => "binary",
-        }
-    }
-}
-
 /// A harness found here: its definition and how it was recognised.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Detected {
-    /// The harness: the command where it was found, the registry's args and env, and that
+    /// The harness: the command where it was found, the registry's args and env (less the
+    /// variables that make a program load code), and that
     /// command as a requirement, so a later check says `missing` once it is gone.
     pub definition: HarnessDefinition,
     /// How it was found.
@@ -81,22 +74,26 @@ struct Index<'c> {
     commands: &'c [PathCommand],
     packages: BTreeMap<String, Vec<PackageCommand<'c>>>,
     names: BTreeMap<&'c str, Vec<&'c PathCommand>>,
-    /// The ids of the daemon's own entries, whose builds are found by name alone.
-    vouched: Vec<String>,
+    /// The daemon's own entries' commands, whose builds are found by name alone.
+    vouched: Vouched,
+    /// The programs never taken as an agent, and the variables never passed to one.
+    general: General,
 }
 
 /// The definition of a found agent: the command where it was found (a link stays a link, so an
-/// update behind it is what runs), the registry's args and env, and that command required.
+/// update behind it is what runs), the registry's args, its env as [`General::passed`] leaves it,
+/// and that command required.
 fn definition_of(
     entry: &Entry,
     (command, windows): (&PathCommand, bool),
-    args: Option<&Vec<String>>,
-    env: Option<&Env>,
+    (args, env): (Option<&Vec<String>>, Option<&Env>),
+    general: &General,
 ) -> Option<HarnessDefinition> {
     let path = native(&command.path, windows);
     let mut launch = vec![path.clone()];
     launch.extend(args.into_iter().flatten().cloned());
-    definition(base(entry, env), &launch, Some(&path)).ok()
+    let env = env.map(|env| general.passed(env));
+    definition(base(entry, env.as_ref()), &launch, Some(&path)).ok()
 }
 
 /// `path` as the machine writes it: detection works with `/`, a Windows command is named with `\`.
@@ -116,13 +113,16 @@ fn detect_one(
 ) -> Result<Option<Detected>, Pending> {
     let found = |command: &PathCommand, args, env, how| {
         let windows = machine.platform.is_some_and(Platform::windows);
-        definition_of(entry, (command, windows), args, env)
+        definition_of(entry, (command, windows), (args, env), &index.general)
             .map(|definition| Detected { definition, how })
     };
+    let system = (machine.platform, machine.programs.as_slice());
+    let general = |found, look: &mut Look<'_>| index.general.is(found, system, look);
     let distribution = &entry.distribution;
     if let Some(npx) = &distribution.npx
         && let Some(name) = npm_name(&npx.package)
         && let Some(command) = npx_command(name, &index.packages, look)?
+        && !general((command, Some(name)), look)?
     {
         return Ok(found(
             command,
@@ -133,6 +133,7 @@ fn detect_one(
     }
     if let Some(uvx) = &distribution.uvx
         && let Some(command) = uvx_command(&uvx.package, index.commands, look)?
+        && !general((command, Some(pypi_name(&uvx.package))), look)?
     {
         return Ok(found(
             command,
@@ -144,12 +145,15 @@ fn detect_one(
     let Some(target) = entry.binary_for(machine.platform) else {
         return Ok(None);
     };
-    let vouched = index.vouched.contains(&entry.id);
     let names = &index.names;
     let cmd = (target.cmd.as_str(), machine.programs.as_slice());
+    let vouched = index.vouched.names(&entry.id, cmd);
     let Some(command) = binary_command(cmd, vouched, names, &machine.excluded, look)? else {
         return Ok(None);
     };
+    if general((command, None), look)? {
+        return Ok(None);
+    }
     Ok(found(
         command,
         target.args.as_ref(),
@@ -212,10 +216,8 @@ pub fn detect(entries: &[Entry], machine: &DetectMachine, snapshot: &Snapshot) -
         commands: &commands,
         packages,
         names: by_name(&commands),
-        vouched: crate::extra::built_in()
-            .into_iter()
-            .map(|entry| entry.id)
-            .collect(),
+        vouched: Vouched::read(&machine.programs),
+        general: General::built_in(),
     };
     let mut found = Vec::new();
     for entry in entries {

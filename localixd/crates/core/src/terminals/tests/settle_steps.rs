@@ -8,12 +8,12 @@ use std::collections::BTreeSet;
 use serde_json::json;
 
 use super::rig::Rig;
-use crate::io::{Bytes, Foreground, TerminalEvent, Typing};
+use crate::io::{Foreground, TerminalEvent, Typing};
 
 impl Rig {
     /// A settled wait from `conn` on the live terminal `at`, for the text `zz` or for none, with
     /// `bytes` written while it waits: answered once, met as its end says.
-    pub(super) fn settled_wait(&mut self, conn: u64, at: usize, text: bool, bytes: Vec<u8>) {
+    pub(super) fn settled_wait(&mut self, conn: u64, at: usize, text: bool, bytes: &[u8]) {
         let Some(at) = self.live(at) else { return };
         let id = self.model[at].id.clone().unwrap();
         let mut until = json!({"kind": "settled"});
@@ -31,9 +31,7 @@ impl Rig {
             );
         }
         if !ended && answers.is_empty() {
-            let output = TerminalEvent::Output(Bytes::new(bytes));
-            self.terminals.heard(&mut self.world, &id, output);
-            answers.extend(self.settle());
+            answers.extend(self.output_answers(&id, bytes));
         }
         answers.extend(self.flush_answers());
         let [Ok(said)] = answers.as_slice() else {

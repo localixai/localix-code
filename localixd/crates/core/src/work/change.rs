@@ -14,12 +14,13 @@ use localixd_contracts::ext::work::{
     WORK_CONFLICT, WorkChanged, WorkConflict, WorkDeleteResult, WorkDeleted, WorkGone, WorkResult,
 };
 use localixd_contracts::store::{WorkChange, WorkRecord, WorkWrite};
-use serde_json::json;
 
 use super::asked::Change;
 use super::book::Book;
 use super::{Work, may, reads};
-use crate::access::refusal;
+/// How the work says a change it refuses.
+pub(super) use crate::access::invalid_reason as invalid;
+use crate::access::{internal_details, refused};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 use crate::{ConnId, Level, Log, World};
@@ -33,11 +34,6 @@ pub const QUEUE_MAX: usize = 64;
 pub struct Kept {
     pub(super) from: Caller,
     pub(super) write: WorkWrite,
-}
-
-/// `-32602` with a reason.
-pub(super) fn invalid(reason: &str) -> Error {
-    Error::invalid_params().data(json!({ "reason": reason }))
 }
 
 /// [`WORK_CONFLICT`] with the task as it is now, as `grant` may see it; `-32603` for a task the
@@ -62,8 +58,7 @@ impl Work {
             return self.begin(world, from, change);
         }
         if self.queue.len() >= QUEUE_MAX {
-            let error = Error::internal_error()
-                .data(json!({ "details": "too many changes waiting; send it again" }));
+            let error = internal_details("too many changes waiting; send it again");
             return world.answer(from.conn, from.req, Err(error));
         }
         self.queue.push_back((from, change));
@@ -134,8 +129,7 @@ impl Work {
                 WorkChange::Project(project) => project.id.as_str(),
             };
             world.log(Log::new(Level::Warn, "work.not_kept").with("work", what));
-            let error = Error::internal_error()
-                .data(json!({ "details": "the store did not keep the task" }));
+            let error = internal_details("the store did not keep the task");
             world.answer(from.conn, from.req, Err(error));
         }
         self.next(world);
@@ -144,11 +138,7 @@ impl Work {
     /// The caller's answer to a write kept: the task as its grant lets it see it now, or the
     /// refusal of a grant narrowed while it was written.
     fn answer_kept(&self, world: &mut World, from: Caller, task: &WorkRecord) {
-        let Some(grant) = world
-            .peers()
-            .get(from.conn)
-            .map(|peer| peer.grant().clone())
-        else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let Some(root) = self.book.root(&task.project) else {
@@ -156,10 +146,7 @@ impl Work {
             return world.answer(from.conn, from.req, Err(error));
         };
         if !may(&grant, Capability::SessionsRead, root) {
-            let error = refusal(
-                localixd_contracts::access::RefusalReason::NotGranted,
-                Some(Capability::SessionsRead),
-            );
+            let error = refused(Capability::SessionsRead);
             return world.answer(from.conn, from.req, Err(error));
         }
         if let Some(work) = self.book.entry(task, &grant) {
@@ -201,14 +188,11 @@ impl Work {
 /// The caller's answer to a deletion kept: the task gone, or the refusal of a grant narrowed
 /// while it was written.
 fn answer_gone(world: &mut World, from: Caller, gone: &WorkGone) {
-    let Some(grant) = (world.peers().get(from.conn)).map(|peer| peer.grant().clone()) else {
+    let Some(grant) = world.grant_of(from.conn) else {
         return;
     };
     if !reads(&grant, gone.root.as_str()) {
-        let error = refusal(
-            localixd_contracts::access::RefusalReason::NotGranted,
-            Some(Capability::SessionsRead),
-        );
+        let error = refused(Capability::SessionsRead);
         return world.answer(from.conn, from.req, Err(error));
     }
     let deleted = WorkDeleteResult {

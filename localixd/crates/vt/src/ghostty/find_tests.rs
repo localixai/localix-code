@@ -1,147 +1,76 @@
-//! Find over the history and the screen: case folded in every script, counted from the top and
-//! started at the newest, stepping up with Next and down with Previous around the ends, found
-//! across a wrapped line, new output looked in again, the match shown scrolled into view.
+//! Find over the history and the screen: case folded in every script, matches in order from the
+//! top of the history and never overlapping, found across a wrapped line with the cells they are
+//! in, and no more of them than a find keeps.
 
-use ghostty_vt_sys as vt;
 use localixd_contracts::time::Now;
 
-use crate::frame::{Count, FindStep, Span};
+use super::MAX_HITS;
+use crate::frame::Place;
 use crate::ghostty::Core;
 
-fn needle(core: &mut Core, text: &str) -> Count {
-    core.find(&FindStep::Needle(text.to_string()))
+fn core(rows: u16, columns: u16, text: &str) -> Core {
+    let mut core = Core::new(rows, columns).unwrap();
+    core.feed(text.as_bytes(), Now::default());
+    core
+}
+
+/// The matches of `needle`, case folded: the row and column of each one's first cell and last.
+fn found(core: &Core, needle: &str) -> Vec<((u64, u16), (u64, u16))> {
+    let at = |place: Place| (place.row, place.column);
+    (core.matches(needle, false).into_iter())
+        .map(|(from, to)| (at(from), at(to)))
+        .collect()
 }
 
 #[test]
 fn case_is_folded_in_every_script() {
-    let mut core = Core::new(4, 30).unwrap();
-    core.feed(
-        "Привет мир\r\nSTRASSE Straße\r\nNo match".as_bytes(),
-        Now::default(),
-    );
-    assert_eq!(needle(&mut core, "привет").total, 1);
-    assert_eq!(needle(&mut core, "strasse").total, 2, "ß folds to ss");
-    assert_eq!(needle(&mut core, "MATCH").total, 1);
-    assert_eq!(needle(&mut core, "absent"), Count { at: 0, total: 0 });
-}
-
-#[test]
-fn matches_count_from_the_top_and_next_goes_up_from_the_newest() {
-    let mut core = Core::new(4, 30).unwrap();
-    core.feed(b"one x\r\ntwo x\r\nthree x", Now::default());
-    assert_eq!(needle(&mut core, "x"), Count { at: 3, total: 3 });
-    assert_eq!(core.find(&FindStep::Next), Count { at: 2, total: 3 });
-    assert_eq!(core.find(&FindStep::Next), Count { at: 1, total: 3 });
+    let core = core(4, 30, "Привет мир\r\nSTRASSE Straße\r\nNo match");
+    assert_eq!(found(&core, "привет"), [((0, 0), (0, 5))]);
     assert_eq!(
-        core.find(&FindStep::Next),
-        Count { at: 3, total: 3 },
-        "round past the top"
+        found(&core, "strasse"),
+        [((1, 0), (1, 6)), ((1, 8), (1, 13))],
+        "ß folds to ss"
     );
-    assert_eq!(
-        core.find(&FindStep::Previous),
-        Count { at: 1, total: 3 },
-        "and past the bottom"
-    );
-    assert_eq!(core.find(&FindStep::Close), Count::default());
-}
-
-#[test]
-fn the_matches_in_view_and_the_one_shown() {
-    let mut core = Core::new(4, 30).unwrap();
-    core.feed(b"find me\r\nand me", Now::default());
-    needle(&mut core, "me");
-    let (spans, shown) = core.found_in_view(0, 4);
-    assert_eq!(
-        spans,
-        [
-            Span {
-                y: 0,
-                from: 5,
-                to: 6
-            },
-            Span {
-                y: 1,
-                from: 4,
-                to: 5
-            }
-        ]
-    );
-    assert_eq!(shown, Some(spans[1]));
+    assert_eq!(found(&core, "MATCH"), [((2, 3), (2, 7))]);
+    assert_eq!(found(&core, "absent"), []);
 }
 
 #[test]
 fn a_match_across_a_wrapped_line_and_wide_characters() {
-    let mut core = Core::new(4, 6).unwrap();
-    core.feed("abcdneedle 日本語\r\n".as_bytes(), Now::default());
-    assert_eq!(needle(&mut core, "needle").total, 1);
-    let (spans, _) = core.found_in_view(0, 4);
+    let core = core(4, 6, "abcdneedle 日本語\r\n");
+    assert_eq!(found(&core, "needle"), [((0, 4), (1, 3))]);
     assert_eq!(
-        spans,
-        [
-            Span {
-                y: 0,
-                from: 4,
-                to: 5
-            },
-            Span {
-                y: 1,
-                from: 0,
-                to: 3
-            }
-        ]
-    );
-    needle(&mut core, "本");
-    let (spans, _) = core.found_in_view(0, 4);
-    assert_eq!(spans.len(), 1);
-    assert_eq!(
-        spans[0].to - spans[0].from,
-        1,
+        found(&core, "本"),
+        [((2, 2), (2, 3))],
         "a wide character's two cells"
     );
+    // One column was left for a character two wide: blank, and part of the line.
+    assert_eq!(found(&core, "e  日"), [((1, 3), (2, 1))]);
+    assert_eq!(found(&core, "e 日"), []);
 }
 
 #[test]
-fn new_output_is_looked_in_and_history_is_found_and_shown() {
-    let mut core = Core::new(4, 30).unwrap();
-    core.feed(b"needle at the top\r\n", Now::default());
-    for n in 0..50 {
-        core.feed(format!("line {n}\r\n").as_bytes(), Now::default());
-    }
-    assert_eq!(needle(&mut core, "needle"), Count { at: 1, total: 1 });
-    let (spans, shown) = core.found_in_view(0, 4);
-    assert_eq!(
-        shown,
-        Some(Span {
-            y: 0,
-            from: 0,
-            to: 5
-        }),
-        "{spans:?}"
-    );
-    core.feed(b"another needle\r\n", Now::default());
-    let (_, _) = core.found_in_view(0, 4);
-    assert_eq!(core.find(&FindStep::Previous).total, 2);
+fn the_spaces_a_wrapped_row_ends_with_are_part_of_its_line() {
+    let core = core(3, 5, "ab   cd\r\nef");
+    assert_eq!(found(&core, "b   c"), [((0, 1), (1, 0))]);
+    assert_eq!(found(&core, "d e"), [], "a line's end is not a space");
 }
 
 #[test]
-fn counted_again_as_output_grows_the_match_shown_stays_and_nothing_scrolls() {
-    let mut core = Core::new(4, 30).unwrap();
-    core.feed(b"x one\r\nx two\r\n", Now::default());
-    assert_eq!(needle(&mut core, "x"), Count { at: 2, total: 2 });
-    assert_eq!(core.find(&FindStep::Next), Count { at: 1, total: 2 });
-    for n in 0..20 {
-        core.feed(format!("x {n}\r\n").as_bytes(), Now::default());
-    }
-    let offset = |core: &Core| {
-        core.get::<vt::TerminalScrollbar>(vt::TerminalData::SCROLLBAR)
-            .offset
-    };
-    let bar_before = offset(&core);
+fn matches_come_in_order_from_the_history_to_the_last_row_and_never_overlap() {
+    let between = "a line\r\n".repeat(20);
+    let text = format!("aaaa top\r\n{between}the last row wraps to aa");
+    let core = core(4, 12, &text);
     assert_eq!(
-        core.find(&FindStep::Again),
-        Count { at: 1, total: 22 },
-        "the new matches are counted, the one shown is still the first"
+        found(&core, "aa"),
+        [((0, 0), (0, 1)), ((0, 2), (0, 3)), ((22, 10), (22, 11))]
     );
-    assert_eq!(offset(&core), bar_before, "a recount scrolled the view");
-    assert_eq!(core.find(&FindStep::Again), Count { at: 1, total: 22 });
+}
+
+#[test]
+fn no_more_matches_are_kept_than_a_find_keeps() {
+    let core = core(4, 20, &"xxxxxxxxxx\r\n".repeat(6_000));
+    let hits = core.matches("x", false);
+    assert_eq!(hits.len(), MAX_HITS);
+    assert_eq!(hits.last().unwrap().0.row, 4_999, "the first ones");
 }

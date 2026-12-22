@@ -16,10 +16,7 @@ impl World {
     /// Drops an in-flight ask when its wait ends (a deadline, S6) and withdraws it on the harness
     /// (`$/cancel_request` at the edge) so a late reply is ignored cleanly.
     pub(crate) fn cancel_ask(&mut self, ask: AskId) {
-        self.deadlines.disarm(&machine::Due::Pool(Due::Ask(ask)));
-        if let Some(asked) = self.asks.remove(&ask)
-            && let Dest::Harness(conn) = asked.to
-        {
+        if let Some(Dest::Harness(conn)) = self.taken(ask).map(|asked| asked.to) {
             self.withdraw_harness(conn, ask);
         }
     }

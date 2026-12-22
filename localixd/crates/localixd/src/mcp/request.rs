@@ -5,6 +5,8 @@
 use localixd_transport::{Head, Response};
 use serde_json::json;
 
+use crate::listen::ct_eq;
+
 /// The addresses' secret, and how a request's head is checked against it.
 #[derive(Debug)]
 pub(super) struct Target {
@@ -71,7 +73,7 @@ impl Target {
         ) else {
             return Err(Refusal::Unknown);
         };
-        if !same(secret.as_bytes(), self.secret.as_bytes()) {
+        if !ct_eq(secret.as_bytes(), self.secret.as_bytes()) {
             return Err(Refusal::Unknown);
         }
         if head.method() != "POST" {
@@ -92,16 +94,6 @@ fn loopback(host: &str) -> bool {
         None => host.split_once(':').map_or(host, |(name, _)| name),
     };
     matches!(name, "127.0.0.1" | "localhost" | "::1")
-}
-
-/// Whether two secrets are equal, in a time that does not depend on where they differ.
-fn same(given: &[u8], kept: &[u8]) -> bool {
-    given.len() == kept.len()
-        && given
-            .iter()
-            .zip(kept)
-            .fold(0_u8, |differ, (one, other)| differ | (one ^ other))
-            == 0
 }
 
 /// A path's segment with its `%XX` decoded; none when it is not UTF-8 or a `%` is not followed
@@ -146,8 +138,8 @@ mod tests {
         assert_eq!(decoded("x%zz"), None);
         assert_eq!(decoded("%FF"), None, "not UTF-8");
         assert_eq!(decoded(""), None);
-        assert!(same(b"abc", b"abc"));
-        assert!(!same(b"abc", b"abd"));
-        assert!(!same(b"ab", b"abc"));
+        assert!(ct_eq(b"abc", b"abc"));
+        assert!(!ct_eq(b"abc", b"abd"));
+        assert!(!ct_eq(b"ab", b"abc"));
     }
 }

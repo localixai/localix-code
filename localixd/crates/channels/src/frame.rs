@@ -81,9 +81,7 @@ pub enum Frame<'a> {
     /// The channel is served; the service's answer (a JSON object, or empty).
     Accept {
         /// The channel.
-        /// The channel.
         id: ChannelId,
-        /// A JSON object's bytes; empty for `{}`.
         /// A JSON object's bytes; empty for `{}`.
         params: &'a [u8],
     },
@@ -99,24 +97,19 @@ pub enum Frame<'a> {
     /// Bytes of the channel's stream.
     Data {
         /// The channel.
-        /// The channel.
         id: ChannelId,
-        /// The bytes.
         /// The bytes.
         bytes: &'a [u8],
     },
     /// More bytes the receiver may be sent on the channel.
     Credit {
         /// The channel.
-        /// The channel.
         id: ChannelId,
-        /// The bytes.
         /// The bytes.
         bytes: u32,
     },
     /// The sender sends no more data on the channel.
     End {
-        /// The channel.
         /// The channel.
         id: ChannelId,
     },
@@ -132,9 +125,7 @@ pub enum Frame<'a> {
     /// The sender opens nothing more.
     GoAway {
         /// What it means, by HTTP's codes (`docs/channels.md`, "Codes").
-        /// What it means, by HTTP's codes (`docs/channels.md`, "Codes").
         code: u16,
-        /// Why, for a log.
         /// Why, for a log.
         reason: &'a str,
     },

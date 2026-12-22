@@ -1,6 +1,6 @@
 //! What the fake agent remembers about its sessions, as a real agent's own files would: shared
 //! between its runs through a JSON file (`FAKE_AGENT_STATE`) the way a real agent's files outlive
-//! its process (TypeScript `fake-state.ts`, the same file format).
+//! its process.
 
 use localixd_contracts::time::Timestamp;
 use serde_json::{Map, Value, json};
@@ -54,8 +54,7 @@ pub struct FakeSession {
     pub history: Rc<Vec<Entry>>,
 }
 
-/// A session as the store hands it out: turns hold it after it is deleted, as the TypeScript
-/// fake's turns hold their session object.
+/// A session as the store hands it out: turns hold it after it is deleted.
 pub type Shared = Rc<RefCell<FakeSession>>;
 
 /// The fake agent's storage.
@@ -64,7 +63,6 @@ pub struct FakeStore {
     prefix: String,
     next: u64,
     sessions: Vec<Shared>,
-    options_asked: u64,
 }
 
 impl FakeStore {
@@ -101,17 +99,6 @@ impl FakeStore {
     #[must_use]
     pub fn sessions(&self) -> &[Shared] {
         &self.sessions
-    }
-
-    /// Counts a `session/options` answered.
-    pub fn asked_options(&mut self) {
-        self.options_asked += 1;
-    }
-
-    /// How many times `session/options` was answered, for tests of how often a harness is asked.
-    #[must_use]
-    pub fn options_asked(&self) -> u64 {
-        self.options_asked
     }
 
     /// The session of `id`.

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use localixd_contracts::access::{Capability, Decision, Decisions, DeviceGrant};
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::ids::{DeviceId, HarnessId};
+use localixd_core::terminals::{Marks, Shell};
 use localixd_core::{HarnessEntry, Launch};
 
 pub(crate) fn harness(id: &str) -> HarnessEntry {
@@ -24,6 +25,20 @@ pub(crate) fn harness(id: &str) -> HarnessEntry {
         }),
         sessions_dir: None,
         checked: localixd_core::Checked::default(),
+    }
+}
+
+/// The person's shell on the fixture's machine.
+pub(crate) fn shell() -> Shell {
+    let plain = Launch {
+        argv: vec!["/bin/sh".to_owned()],
+        env: BTreeMap::new(),
+    };
+    Shell {
+        login: plain.clone(),
+        marks: Marks::default(),
+        command: plain,
+        locale: None,
     }
 }
 

@@ -45,7 +45,7 @@ fn a_definition_of_an_adapters_id_takes_its_rules_where_it_has_none() {
         definition("claude-acp", true),
         definition("someone-else", false),
     ];
-    let ruled = super::ruled(&list, &given, true);
+    let ruled = super::ruled(&list, given.to_vec(), true);
     assert!(
         ruled[0].limits.is_some() && ruled[0].subagents.is_some() && ruled[0].sessions_at.is_some()
     );
@@ -71,7 +71,7 @@ fn an_adapter_is_bound_to_the_persons_agent_unless_its_definition_binds() {
         definition("claude-acp", Some(serde_json::json!({ "OWN": "own" }))),
         definition("someone-else", None),
     ];
-    let ruled = super::ruled(&built_in(), &given, true);
+    let ruled = super::ruled(&built_in(), given.to_vec(), true);
     let bound = serde_json::to_value(&ruled[0].bind).unwrap();
     assert_eq!(
         bound,
@@ -95,7 +95,7 @@ fn an_adapters_agent_command_is_its_terminal_unless_its_definition_names_one() {
         definition("claude-acp", Some("own")),
         definition("someone-else", None),
     ];
-    let ruled = super::ruled(&built_in(), &given, true);
+    let ruled = super::ruled(&built_in(), given.to_vec(), true);
     let terminal = serde_json::to_value(&ruled[0].terminal).unwrap();
     assert_eq!(terminal, serde_json::json!(["claude"]));
     assert_eq!(ruled[1].terminal, given[1].terminal, "its own is kept");
@@ -109,7 +109,7 @@ fn an_adapter_that_carries_its_agent_runs_its_own_copy_where_the_system_has_one(
         serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
     };
     let given = [definition("claude-acp"), definition("codex-acp")];
-    let here = super::ruled(&built_in(), &given, true);
+    let here = super::ruled(&built_in(), given.to_vec(), true);
     assert_eq!(json(&here[0].own), serde_json::json!(["--cli"]));
     assert_eq!(json(&here[1].own), serde_json::json!(["cli"]));
     assert_eq!(
@@ -118,7 +118,7 @@ fn an_adapter_that_carries_its_agent_runs_its_own_copy_where_the_system_has_one(
     );
     // A system with no build of the adapter's own (Android): the person's program is needed,
     // and the agent's own install page says where to get it.
-    let bare = super::ruled(&built_in(), &given, false);
+    let bare = super::ruled(&built_in(), given.to_vec(), false);
     assert_eq!(bare[0].own, None);
     assert_eq!(
         json(&bare[0].requires),
@@ -133,7 +133,7 @@ fn an_adapter_that_carries_its_agent_runs_its_own_copy_where_the_system_has_one(
     own.own = Some(serde_json::from_value(serde_json::json!(["own"])).unwrap());
     own.requires =
         Some(serde_json::from_value(serde_json::json!([{ "command": "claude" }])).unwrap());
-    let kept = super::ruled(&built_in(), &[own.clone()], false);
+    let kept = super::ruled(&built_in(), vec![own.clone()], false);
     assert_eq!((&kept[0].own, &kept[0].requires), (&own.own, &own.requires));
 }
 
@@ -152,10 +152,10 @@ fn an_adapter_that_already_requires_a_command_is_given_its_copy_too() {
         "requires": [{ "command": "node", "url": "https://nodejs.org" }],
     });
     let given = [serde_json::from_value::<super::HarnessDefinition>(value).unwrap()];
-    let here = super::ruled(&built_in(), &given, true);
+    let here = super::ruled(&built_in(), given.to_vec(), true);
     assert_eq!(json(&here[0].own), serde_json::json!(["cli"]));
     assert_eq!(here[0].requires, given[0].requires, "nothing more required");
-    let bare = super::ruled(&built_in(), &given, false);
+    let bare = super::ruled(&built_in(), given.to_vec(), false);
     assert_eq!(
         json(&bare[0].requires),
         serde_json::json!([

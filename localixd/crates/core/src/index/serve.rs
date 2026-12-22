@@ -25,9 +25,8 @@ struct Listed {
 }
 
 impl Index {
-    /// One page of `session/list`, from memory. Each harness the device may list and not read
-    /// yet is read now, unless it cannot run, its sessions told as they come; the page names it
-    /// `pending`.
+    /// One page of `session/list`, from memory: the sessions the device may list, in the folder
+    /// asked for.
     pub(crate) fn list(&mut self, world: &mut World, from: Caller, asked: &ListSessionsRequest) {
         let Some(grant) = world
             .peers()
@@ -68,9 +67,7 @@ impl Index {
         }
     }
 
-    /// `_ai.localix/sessions/since`: what this device missed after its cursor, and which of its
-    /// harnesses are still read for the first time (each not read yet is read now, as a list
-    /// would).
+    /// `_ai.localix/sessions/since`: what this device missed after its cursor.
     pub(crate) fn since(&mut self, world: &mut World, from: Caller, asked: &SessionsSinceParams) {
         let Some(grant) = world
             .peers()

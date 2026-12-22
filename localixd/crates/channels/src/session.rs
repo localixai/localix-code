@@ -18,6 +18,16 @@ pub enum Role {
     Machine,
 }
 
+impl Role {
+    /// Whether channel `id` is one this end opens.
+    pub(crate) const fn opens(self, id: ChannelId) -> bool {
+        match self {
+            Self::Device => !id.is_multiple_of(2),
+            Self::Machine => id.is_multiple_of(2),
+        }
+    }
+}
+
 /// A service's class: an interactive channel's data goes before any bulk one's (`Order`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
@@ -42,9 +52,7 @@ pub enum Event {
     /// A channel this side opened is served, with the service's answer.
     Accepted {
         /// The channel.
-        /// The channel.
         id: ChannelId,
-        /// A JSON object's bytes; empty for `{}`.
         /// A JSON object's bytes; empty for `{}`.
         params: Vec<u8>,
     },
@@ -60,15 +68,12 @@ pub enum Event {
     /// Bytes of a channel's stream; say when they are taken with `consumed`.
     Data {
         /// The channel.
-        /// The channel.
         id: ChannelId,
-        /// The bytes.
         /// The bytes.
         bytes: Vec<u8>,
     },
     /// The other side sends no more on the channel.
     Ended {
-        /// The channel.
         /// The channel.
         id: ChannelId,
     },
@@ -84,9 +89,7 @@ pub enum Event {
     /// The other side opens nothing more.
     GoAway {
         /// What it means, by HTTP's codes (`docs/channels.md`, "Codes").
-        /// What it means, by HTTP's codes (`docs/channels.md`, "Codes").
         code: u16,
-        /// Why, for a log.
         /// Why, for a log.
         reason: String,
     },

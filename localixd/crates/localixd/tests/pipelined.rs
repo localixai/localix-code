@@ -55,6 +55,7 @@ async fn requests_sent_without_waiting_are_all_answered() {
         grant: grant("fast"),
         ends_daemon: false,
         revoke: None,
+        regranted: None,
         listener: false,
     };
     post.send(Mail::Open(accepted)).await.unwrap();

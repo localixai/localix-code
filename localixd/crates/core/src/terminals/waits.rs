@@ -5,7 +5,9 @@
 //! then after each read of the program's output or as its shell steps), unmet when its own
 //! deadline comes (one due moment per wait, disarmed when it is answered sooner, E5; a settled
 //! wait's moment is the soonest the time alone could end it, moved as the terminal changes) or
-//! when the program ends first. A caller that goes away is answered nothing and its waits go.
+//! when the program ends first. A caller that goes away is answered nothing and its waits go; one
+//! whose grant comes to deny it the terminal is refused at once (S1), so none is answered from a
+//! terminal its device may not reach.
 //! Bounded (S6): at most [`WAITS`] on a terminal at once.
 
 use std::time::Duration;
@@ -16,6 +18,7 @@ use localixd_contracts::ext::terminal_read::{
 };
 use localixd_contracts::wire::{Count, Open, SafeInt};
 
+use super::regrant::refused;
 use super::settle::{self, Settle};
 use super::settling::exited_answer;
 use super::terminal::{Life, Terminal};
@@ -158,19 +161,15 @@ impl Terminals {
 impl Terminal {
     /// Its program wrote: the waits for a text now on its screen are met.
     pub(super) fn met_by_screen(&mut self, world: &mut World) {
-        let texts: Vec<String> = (self.waits.0.iter())
-            .filter_map(|wait| match &wait.until {
-                Until::Text(text) => Some(text.clone()),
-                Until::Prompt | Until::CommandEnded | Until::Exited | Until::Settled(_) => None,
-            })
-            .collect();
-        let shown: Vec<String> = texts.into_iter().filter(|text| self.shows(text)).collect();
-        if !shown.is_empty() {
-            let met = |until: &Until| matches!(until, Until::Text(text) if shown.contains(text));
-            self.answer_where(world, |until| {
-                met(until).then_some(Answer::plain(true, None))
-            });
+        let for_text = |wait: &Wait| matches!(wait.until, Until::Text(_));
+        if !self.waits.0.iter().any(for_text) {
+            return;
         }
+        let screen = self.searched();
+        self.answer_where(world, |until| {
+            let met = matches!(until, Until::Text(text) if screen.contains(text));
+            met.then_some(Answer::plain(true, None))
+        });
     }
 
     /// Its shell stepped: the waits for that step are met, a command's end with its status.
@@ -216,6 +215,23 @@ impl Terminal {
             }
             !gone
         });
+    }
+
+    /// The grants changed: each wait whose connection may not reach it now is refused, its
+    /// deadline with it.
+    pub(super) fn refuse_waits(&mut self, world: &mut World) {
+        for wait in std::mem::take(&mut self.waits.0) {
+            if self.reachable(world, wait.from.conn) {
+                self.waits.0.push(wait);
+                continue;
+            }
+            world.disarm(&machine::Due::Terminals(Due::Wait(wait.key)));
+            // A connection that left took its waits with it (`unwait`).
+            if let Some(peer) = world.peers().get(wait.from.conn) {
+                let error = refused(peer.grant(), &self.need);
+                world.answer(wait.from.conn, wait.from.req, Err(error));
+            }
+        }
     }
 
     /// Answers, oldest first, each wait `outcome` gives an answer for, and disarms its

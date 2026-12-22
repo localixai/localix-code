@@ -47,8 +47,8 @@ use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, World};
 
+pub use crate::numbered::CHANGES_KEPT;
 pub use change::{Kept, QUEUE_MAX};
-pub use log::CHANGES_KEPT;
 
 /// A client's request of the work.
 #[derive(Debug, PartialEq)]

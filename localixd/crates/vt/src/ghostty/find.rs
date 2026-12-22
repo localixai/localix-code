@@ -1,228 +1,77 @@
 //! Find in a terminal's history and screen, case folded for every script (Привет finds привет,
 //! Straße finds STRASSE): the core's text read a row at a time, rows that wrap joined into the
 //! line a program printed, each character kept with the cell it is in, so a match is known by its
-//! cells and lit where it shows. The matches are counted from the top; a find starts at the
-//! newest and steps up toward older output. New output is looked in again as a view next draws.
+//! cells. The matches are counted from the top; nothing is kept between two finds.
 
 use ghostty_vt_sys as vt;
 
 use super::Core;
-use crate::frame::{Count, FindStep, Place as At, ScrollTo, Span};
-
-/// A cell of the screen and its history: the row from the top of history, and the column.
-type Place = (u64, u16);
+use super::style::raw_row;
+use super::text::width;
+use crate::frame::Place;
 
 /// Maximum find matches retained for one terminal search (S6).
 const MAX_HITS: usize = 50_000;
 
-#[derive(Debug, Default)]
-pub(super) struct Found {
-    /// Output came since the matches were found.
-    pub(super) stale: bool,
-    needle: Vec<char>,
-    /// The matches, top to bottom: their first cell and their last.
-    hits: Vec<(Place, Place)>,
-    /// The match shown.
-    at: Option<usize>,
-}
-
-/// `text` with its case folded, each folded character with the index of the one it came from.
-fn folded(text: &[char]) -> Vec<(char, usize)> {
-    let mut out = Vec::with_capacity(text.len());
-    for (at, c) in text.iter().enumerate() {
+/// `text` as it is looked in, its case folded when `fold`, into `out`: each character with the
+/// index of the one it came from.
+fn read_as(text: impl Iterator<Item = char>, fold: bool, out: &mut Vec<(char, usize)>) {
+    out.clear();
+    for (at, c) in text.enumerate() {
         match c {
+            _ if !fold => out.push((c, at)),
             'ß' | 'ẞ' => out.extend([('s', at), ('s', at)]),
             'ς' => out.push(('σ', at)),
             _ => out.extend(c.to_lowercase().map(|lower| (lower, at))),
         }
     }
-    out
 }
 
 impl Core {
-    /// A step of a find: the matches of a new needle (the newest shown), the next up or down,
-    /// the same counted again, or the find closed; where it is now, the match shown scrolled
-    /// into view (but for a recount, which moves nothing).
-    pub(crate) fn find(&mut self, step: &FindStep) -> Count {
-        match step {
-            FindStep::Needle(needle) => {
-                let chars: Vec<char> = needle.chars().collect();
-                self.found.needle = folded(&chars).into_iter().map(|(c, _)| c).collect();
-                self.found.at = None;
-                self.refind();
-                self.found.at = self.found.hits.len().checked_sub(1);
-            }
-            FindStep::Next | FindStep::Previous => {
-                self.refind_if_stale();
-                let total = self.found.hits.len();
-                let up = *step == FindStep::Next;
-                self.found.at = self.found.at.filter(|_| total > 0).map(|at| {
-                    if up {
-                        at.checked_sub(1).unwrap_or(total - 1)
-                    } else {
-                        (at + 1) % total
-                    }
-                });
-            }
-            FindStep::Again => {
-                self.refind_if_stale();
-                return self.count();
-            }
-            FindStep::Close => self.found = Found::default(),
-        }
-        self.show_found();
-        self.count()
-    }
-
-    fn count(&self) -> Count {
-        Count {
-            at: self.found.at.map_or(0, |at| at + 1),
-            total: self.found.hits.len(),
-        }
-    }
-
-    /// The matches in a view `lines` rows tall whose top is the row `top` of history, and the
-    /// one shown.
-    pub(crate) fn found_in_view(&mut self, top: u64, lines: u16) -> (Vec<Span>, Option<Span>) {
-        self.refind_if_stale();
-        if lines == 0 {
-            return (vec![], None);
-        }
-        let columns = self.size().1;
-        let bottom = top.saturating_add(u64::from(lines));
-        let last_row = bottom.saturating_sub(1);
-        let start = self.found.hits.partition_point(|(_, to)| to.0 < top);
-        let mut spans = vec![];
-        let mut shown = None;
-        for (offset, (from, to)) in self
-            .found
-            .hits
-            .get(start..)
-            .unwrap_or_default()
-            .iter()
-            .enumerate()
-        {
-            if from.0 >= bottom {
-                break;
-            }
-            let index = start + offset;
-            for row in from.0.max(top)..=to.0.min(last_row) {
-                let first = if row == from.0 { from.1 } else { 0 };
-                let last = if row == to.0 {
-                    to.1
-                } else {
-                    columns.saturating_sub(1)
-                };
-                let span = Span {
-                    y: u16::try_from(row - top).unwrap_or(u16::MAX),
-                    from: first,
-                    to: last,
-                };
-                spans.push(span);
-                if self.found.at == Some(index) && shown.is_none() {
-                    shown = Some(span);
-                }
-            }
-        }
-        (spans, shown)
-    }
-
-    fn refind_if_stale(&mut self) {
-        if self.found.stale && !self.found.needle.is_empty() {
-            // The match shown stays the one it was, by its cells: new output adds matches after
-            // it. Gone with the history's oldest rows, the one now in its place is shown.
-            let shown = (self.found.at).and_then(|at| self.found.hits.get(at).copied());
-            self.refind();
-            let hits = &self.found.hits;
-            self.found.at = shown.and_then(|hit| {
-                let at = (hits.iter().position(|other| *other == hit))
-                    .unwrap_or_else(|| hits.partition_point(|other| *other < hit));
-                at.min(hits.len().checked_sub(1)?).into()
-            });
-        }
-        self.found.stale = false;
-    }
-
-    fn refind(&mut self) {
-        self.found.stale = false;
-        self.found.hits.clear();
-        let needle = std::mem::take(&mut self.found.needle);
-        if !needle.is_empty() {
-            for line in self.lines() {
-                if self.found.hits.len() >= MAX_HITS {
-                    break;
-                }
-                hits_in(&line, &needle, true, &mut self.found.hits);
-            }
-        }
-        self.found.needle = needle;
-    }
-
     /// Every match of `needle` in the history and screen, top to bottom, none overlapping: its
     /// first cell and its last. Case folded unless `case`; nothing for an empty needle. It keeps
     /// nothing, so each viewer of a terminal may look for its own.
     #[must_use]
-    pub(crate) fn matches(&self, needle: &str, case: bool) -> Vec<(At, At)> {
-        let chars: Vec<char> = needle.chars().collect();
-        let needle: Vec<char> = if case {
-            chars
-        } else {
-            folded(&chars).into_iter().map(|(c, _)| c).collect()
-        };
+    pub(crate) fn matches(&self, needle: &str, case: bool) -> Vec<(Place, Place)> {
+        let mut hay = vec![];
+        read_as(needle.chars(), !case, &mut hay);
+        let needle: Vec<char> = hay.iter().map(|(c, _)| *c).collect();
         let mut hits = vec![];
         if !needle.is_empty() {
-            for line in self.lines() {
-                if hits.len() >= MAX_HITS {
-                    break;
-                }
-                hits_in(&line, &needle, !case, &mut hits);
-            }
+            self.lines(|line| {
+                read_as(line.iter().map(|(c, _)| *c), !case, &mut hay);
+                hits_in(line, &hay, &needle, &mut hits);
+                hits.len() < MAX_HITS
+            });
         }
-        let at = |(row, column): Place| At { row, column };
-        hits.into_iter()
-            .map(|(from, to)| (at(from), at(to)))
-            .collect()
+        hits
     }
 
-    /// Scrolls the view so the match shown is in it, near its middle, when it is out of it.
-    fn show_found(&mut self) {
-        let Some((from, _)) = self
-            .found
-            .at
-            .and_then(|at| self.found.hits.get(at).copied())
-        else {
-            return;
-        };
-        let bar: vt::TerminalScrollbar = self.get(vt::TerminalData::SCROLLBAR);
-        if from.0 < bar.offset || from.0 >= bar.offset.saturating_add(bar.len) {
-            self.scroll_to(ScrollTo::Row(from.0.saturating_sub(bar.len / 2)));
-        }
-    }
-
-    /// The history and the screen as the lines a program printed, each character with its cell.
-    fn lines(&self) -> Vec<Vec<(char, Place)>> {
+    /// Hands `take` the lines a program printed, from the top of the history to the end of the
+    /// screen, each character with its cell, until it wants no more.
+    fn lines(&self, mut take: impl FnMut(&[(char, Place)]) -> bool) {
         let total: usize = self.get(vt::TerminalData::TOTAL_ROWS);
         let columns = self.size().1;
-        let text = self.screen_text(total);
-        let mut lines = vec![];
+        let last = u32::try_from(total.saturating_sub(1)).unwrap_or(u32::MAX);
+        let text = self.rows_text(self.plain, vt::PointTag::SCREEN, 0, last);
         let mut line: Vec<(char, Place)> = vec![];
         for (row, words) in (0u64..).zip(text.split('\n')) {
             let mut column = 0u16;
             for c in words.chars() {
-                line.push((c, (row, column)));
-                // SAFETY: a pure function of the code point.
-                let width = unsafe { vt::ghostty_unicode_codepoint_width(u32::from(c)) };
-                column = column.saturating_add(u16::from(width));
+                line.push((c, Place { row, column }));
+                column = column.saturating_add(width(c));
             }
             if self.wraps_on(row) {
                 // The spaces a wrapped row ends with are part of its line.
-                line.extend((column..columns).map(|at| (' ', (row, at))));
+                line.extend((column..columns).map(|column| (' ', Place { row, column })));
             } else {
-                lines.push(std::mem::take(&mut line));
+                if !take(&line) {
+                    return;
+                }
+                line.clear();
             }
         }
-        lines.push(line);
-        lines
+        take(&line);
     }
 
     /// Whether the row `row` of history goes on to the next.
@@ -233,24 +82,17 @@ impl Core {
         let mut raw: vt::Row = 0;
         // SAFETY: a reference read just now, the terminal unchanged since; `raw` is written.
         let read = unsafe { vt::ghostty_grid_ref_row(&raw const at, &raw mut raw) };
-        let mut wraps = false;
-        let out: *mut bool = &raw mut wraps;
-        // SAFETY: the row's flag is written as a bool.
-        let _ = (read == vt::Result::SUCCESS)
-            && unsafe { vt::ghostty_row_get(raw, vt::RowData::WRAP, out.cast()) }
-                == vt::Result::SUCCESS;
-        wraps
+        read == vt::Result::SUCCESS && raw_row(raw, vt::RowData::WRAP)
     }
 }
 
-/// Every match of `needle` in `line`, folded when `fold`, none overlapping, added to `hits`.
-fn hits_in(line: &[(char, Place)], needle: &[char], fold: bool, hits: &mut Vec<(Place, Place)>) {
-    let chars: Vec<char> = line.iter().map(|(c, _)| *c).collect();
-    let hay = if fold {
-        folded(&chars)
-    } else {
-        chars.iter().copied().zip(0..).collect()
-    };
+/// Every match of `needle` in `line`, read as `hay`, none overlapping, added to `hits`.
+fn hits_in(
+    line: &[(char, Place)],
+    hay: &[(char, usize)],
+    needle: &[char],
+    hits: &mut Vec<(Place, Place)>,
+) {
     let mut at = 0;
     while at + needle.len() <= hay.len() && hits.len() < MAX_HITS {
         let found = (hay.get(at..at + needle.len()))
@@ -265,11 +107,8 @@ fn hits_in(line: &[(char, Place)], needle: &[char], fold: bool, hits: &mut Vec<(
             first.and_then(|i| line.get(i)),
             last.and_then(|i| line.get(i)),
         ) {
-            // SAFETY: a pure function of the code point.
-            let width = unsafe { vt::ghostty_unicode_codepoint_width(u32::from(*c)) };
-            let end_col =
-                to.1.saturating_add(u16::from(width.max(1)).saturating_sub(1));
-            hits.push((*from, (to.0, end_col)));
+            let column = to.column.saturating_add(width(*c).max(1) - 1);
+            hits.push((*from, Place { column, ..*to }));
         }
         at += needle.len();
     }

@@ -103,11 +103,11 @@ pub enum Waiting {
     Kept(HarnessId),
 }
 
-/// What usage keeps due, each harness by a stable slot assigned when armed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// What usage keeps due.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {
     /// The nearest reset of one of the harness's windows: the figure says nothing after it.
-    Reset(u32),
+    Reset(HarnessId),
 }
 
 /// The usage machine.
@@ -116,9 +116,6 @@ pub struct Usage {
     limits: BTreeMap<HarnessId, Limits>,
     entries: BTreeMap<HarnessId, Entry>,
     watchers: BTreeSet<ConnId>,
-    slots: BTreeMap<HarnessId, u32>,
-    by_slot: BTreeMap<u32, HarnessId>,
-    next_slot: u32,
 }
 
 impl Usage {
@@ -195,7 +192,7 @@ impl Machine for Usage {
 
     fn due(&mut self, world: &mut World, due: Due) {
         match due {
-            Due::Reset(slot) => self.due_reset(world, slot),
+            Due::Reset(harness) => self.due_reset(world, &harness),
         }
     }
 

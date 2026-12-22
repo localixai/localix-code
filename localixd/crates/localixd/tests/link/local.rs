@@ -5,9 +5,10 @@
 //! `4403 unknown_key`, one pinned to another machine `4400 key_mismatch`; and the path takes only
 //! an upgrade under the relay's subprotocol.
 
-use crate::browser::Browser;
+use crate::browser::{Browser, WITHIN};
 use crate::rig::{Rig, ran_ok};
-use localixd_conformance::{Failure, Outcome, StreamEnd, ensure};
+use localixd_conformance::{Closed, Failure, Outcome, Received, StreamEnd, ensure};
+use localixd_contracts::relay::RECORD_BYTES;
 use localixd_e2e::KeyPair;
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
@@ -83,6 +84,33 @@ pub(crate) fn link_local_another_machines_key_is_a_mismatch(rig: &mut Rig) -> Ou
     ensure(
         closed.code == 4400 && closed.reason == "key_mismatch",
         || format!("closed {closed:?}, not 4400 key_mismatch"),
+    )
+}
+
+/// S6 on the port: a frame past a record's bound (`docs/channels.md`, "Records") is not taken in,
+/// before the handshake as through the relay: `1008 message too large`. One of that very size is.
+pub(crate) fn link_local_takes_no_frame_past_a_record(rig: &mut Rig) -> Outcome {
+    let address = rig.listen_locally()?;
+    rig.linked()?;
+    // The first byte names an open, so what is taken in whole is answered as an open.
+    let sent = |bytes: usize| -> Result<Closed, Failure> {
+        let mut stream = direct(&address)?;
+        let mut frame = vec![0; bytes];
+        frame[0] = 1;
+        stream.send(&frame);
+        match stream.next(WITHIN)? {
+            Received::Closed(closed) => Ok(closed),
+            Received::Frame(frame) => Err(Failure(format!("answered {} bytes", frame.len()))),
+        }
+    };
+    let whole = sent(RECORD_BYTES)?;
+    ensure(whole.code == 4400 && whole.reason == "key_mismatch", || {
+        format!("a record's bound: {whole:?}, not 4400 key_mismatch")
+    })?;
+    let over = sent(RECORD_BYTES + 1)?;
+    ensure(
+        over.code == 1008 && over.reason == "message too large",
+        || format!("one byte more: {over:?}, not 1008 message too large"),
     )
 }
 

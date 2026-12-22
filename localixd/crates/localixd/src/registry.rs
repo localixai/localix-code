@@ -178,20 +178,10 @@ pub async fn refresh(
 ) -> Result<(RegistryCache, Vec<Refused>), RegistryError> {
     let parsed = fetch(source).await?;
     let before = read_cache(home);
-    let cache = RegistryCache::refreshed(before.as_ref(), &source.url, now_iso(), parsed.entries);
+    let now = crate::clock::wall().map_or_else(String::new, String::from);
+    let cache = RegistryCache::refreshed(before.as_ref(), &source.url, now, parsed.entries);
     write_cache(home, &cache)?;
     Ok((cache, parsed.refused))
-}
-
-/// The wall clock as `toISOString` writes it.
-fn now_iso() -> String {
-    let millis = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        });
-    localixd_contracts::time::Timestamp::from_unix_millis(millis)
-        .map_or_else(String::new, String::from)
 }
 
 /// The entry's icon as text, for the caller to check, or why there is none. Only https; a

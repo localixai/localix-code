@@ -9,9 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::time::Now;
+use localixd_contracts::time::{Now, Timestamp};
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
+use serde_json::json;
 
 mod first_turn;
 mod order;
@@ -24,17 +25,17 @@ use crate::harnesses::{HarnessEntry, Launch, Pool};
 use crate::{ConnId, World, machine, sessions};
 
 fn row(id: u16, moment: u8) -> Row {
+    // 2026-11-28T10:00:00.000Z and up to a minute after it.
+    let moment = Timestamp::capped(1_795_860_000_000 + u64::from(moment % 60) * 1_000);
     Row {
         id: SessionId::new(format!("s-{id:04}")),
         harness: HarnessId::try_from("alpha".to_owned()).unwrap_or_else(|_| unreachable!()),
-        harness_session: Some(format!("h-{id}")),
         cwd: "/work".to_owned(),
         title: None,
         person_title: None,
-        updated_at: format!("2026-11-28T10:00:{:02}.000Z", moment % 60),
-        order_at: format!("2026-11-28T10:00:{:02}.000Z", moment % 60),
+        updated_at: moment.clone(),
+        order_at: moment,
         created_at: None,
-        added: 0,
         origin: localixd_contracts::meta::SessionOrigin::Made,
     }
 }
@@ -97,7 +98,7 @@ proptest! {
                 let id = ids[usize::from(pick) % ids.len()];
                 let top = row(id, 59);
                 moved.insert(top.id.clone());
-                rows.update(&top.id, |row| row.order_at = "2026-11-28T11:00:00.000Z".to_owned());
+                rows.update(&top.id, |row| row.order_at = Timestamp::capped(1_795_863_600_000));
             }
         }
         let unique: BTreeSet<&SessionId> = seen.iter().collect();
@@ -207,7 +208,38 @@ fn a_list_kept_by_the_store_is_seeded_in_its_order() {
         .unwrap();
     assert_eq!(row.title.as_deref(), Some("A title"));
     assert_eq!(
-        row.updated_at, "1970-01-01T00:00:05.005Z",
+        row.updated_at.as_str(),
+        "1970-01-01T00:00:05.005Z",
         "shown at its last message"
     );
+    let world = first_turn::world();
+    let said = |id: &str| {
+        let row = index.rows.get(&SessionId::new(id.to_owned())).unwrap();
+        let entry = serde_json::to_value(index.entry(&world, row)).unwrap();
+        let times = entry["_meta"]["ai.localix/times"].clone();
+        (entry["updatedAt"].clone(), times)
+    };
+    assert_eq!(
+        said("written-in"),
+        (
+            json!("1970-01-01T00:00:05.005Z"),
+            json!({ "createdAt": "1970-01-01T00:00:01.000Z", "promptedAt": "1970-01-01T00:00:05.000Z" })
+        )
+    );
+    assert_eq!(
+        said("unknown"),
+        (
+            json!("1970-01-01T00:00:00.000Z"),
+            json!({ "promptedAt": "1970-01-01T00:00:00.000Z" })
+        ),
+        "moments the store does not know read as the epoch"
+    );
+}
+
+/// A clock past the year 9999, which the wire's moments cannot say, stamps the last one they can.
+#[test]
+fn a_clock_past_the_last_moment_stamps_that_one() {
+    let mut world = first_turn::world();
+    world.now = Now::from_millis(253_402_300_800_000);
+    assert_eq!(super::stamp(&world).as_str(), "9999-12-31T23:59:59.999Z");
 }

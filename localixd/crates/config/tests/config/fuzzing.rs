@@ -69,7 +69,7 @@ pub(crate) fn access_toml(data: &[u8]) {
     assert!(read.devices.is_empty());
 }
 
-/// `daemon.toml`: written afresh it reads the same.
+/// `daemon.toml`: what reads says the same once written as values and read again.
 pub(crate) fn daemon_toml(data: &[u8]) {
     let Some(text) = text(data) else {
         return;
@@ -79,10 +79,9 @@ pub(crate) fn daemon_toml(data: &[u8]) {
     let Ok(settings) = DaemonSettings::parse(text) else {
         return;
     };
-    assert_eq!(
-        DaemonSettings::parse(&settings.print().unwrap()).unwrap(),
-        settings
-    );
+    let values = serde_json::to_value(&settings).unwrap();
+    let back: DaemonSettings = serde_json::from_value(values).unwrap();
+    assert_eq!(back, settings);
 }
 
 /// `devices.json`: what reads writes back to text that reads the same.

@@ -39,6 +39,8 @@ mod seen;
     reason = "shared by two test targets, each using part of it"
 )]
 mod updates;
+#[path = "sessions/waited.rs"]
+mod waited;
 
 use rig::{Got, Rig};
 use serde_json::{Value, json};

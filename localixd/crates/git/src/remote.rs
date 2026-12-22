@@ -66,8 +66,8 @@ impl Remote {
 impl Op for Remote {
     type Output = ();
 
-    fn ran(self, answer: Answer) -> Step<Self> {
-        match self.state.clone() {
+    fn ran(mut self, answer: Answer) -> Step<Self> {
+        match std::mem::replace(&mut self.state, Reaching::Ran) {
             Reaching::Remotes => {
                 if let Err(error) = check(&answer) {
                     return Step::Done(Err(error));

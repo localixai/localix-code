@@ -27,32 +27,28 @@ export class TransportError extends Error {
 export class Inbox {
   private listener: TransportListener | null = null
   private early: string[] = []
-  private ending: { readonly reason: TransportEnd } | null = null
-  private done = false
+  private ending: TransportEnd | null = null
 
   /** Starts handing over, what was held first. */
   start(listener: TransportListener): void {
+    // Read first: an end that comes as these are handed over is told by `end` itself.
+    const held = this.ending
     this.listener = listener
     for (const text of this.early.splice(0)) listener.message(text)
-    if (this.ending !== null) this.finish(this.ending.reason)
+    if (held !== null) listener.end(held)
   }
 
   /** One message. */
   message(text: string): void {
-    if (this.done || this.ending !== null) return
+    if (this.ending !== null) return
     if (this.listener === null) this.early.push(text)
     else this.listener.message(text)
   }
 
   /** The end, once; the first reason wins. */
   end(reason: TransportEnd): void {
-    if (this.done || this.ending !== null) return
-    if (this.listener === null) this.ending = { reason }
-    else this.finish(reason)
-  }
-
-  private finish(reason: TransportEnd): void {
-    this.done = true
+    if (this.ending !== null) return
+    this.ending = reason
     this.listener?.end(reason)
   }
 }

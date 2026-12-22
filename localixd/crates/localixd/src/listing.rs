@@ -3,7 +3,6 @@
 //! indented by two, icons left out.
 
 use std::collections::BTreeMap;
-use std::io::Write as _;
 use std::process::ExitCode;
 
 use localixd_config::resolve::{HarnessState, ResolvedHarness};
@@ -12,6 +11,7 @@ use localixd_harness::definition::Description;
 use serde::Serialize;
 
 use crate::boot::{self, BootError, Harnesses};
+use crate::cli::{failed, write};
 
 /// A harness as `--json` prints it: its info but the icon, its state, its source.
 #[derive(Serialize)]
@@ -21,8 +21,7 @@ struct Listed<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<&'a str>,
     state: &'a HarnessState,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    source: Option<HarnessSource>,
+    source: HarnessSource,
 }
 
 /// Why the list could not be printed.
@@ -48,7 +47,7 @@ pub fn run(json: bool) -> ExitCode {
     match printed {
         Ok(text) => {
             // A reader that stopped early (`| head`) is not a failure of the command.
-            drop(std::io::stdout().write_all(text.as_bytes()));
+            write(false, &text);
             ExitCode::SUCCESS
         }
         Err(error) => failed(&error),
@@ -64,13 +63,6 @@ fn resolved() -> Result<Harnesses, ListError> {
         .map_err(ListError::Runtime)?;
     let home = boot::home(&env)?;
     Ok(runtime.block_on(boot::harnesses(&home, &env))?)
-}
-
-/// Says why a command failed (`localixd: <why>`), with exit 1.
-pub(crate) fn failed(error: &dyn std::fmt::Display) -> ExitCode {
-    // Nothing more can be said when stderr is gone; the exit code still says it.
-    drop(writeln!(std::io::stderr(), "localixd: {error}"));
-    ExitCode::from(1)
 }
 
 fn as_json(harnesses: &[ResolvedHarness]) -> Result<String, serde_json::Error> {
@@ -99,7 +91,7 @@ fn as_lines(harnesses: &Harnesses) -> String {
         } else {
             ' '
         };
-        let found = if harness.source == Some(HarnessSource::Detected) {
+        let found = if harness.source == HarnessSource::Detected {
             " (found on this machine)"
         } else {
             ""
@@ -133,7 +125,7 @@ pub(crate) fn state_text(state: &HarnessState) -> String {
 /// `text` padded with spaces to `width`, counted in UTF-16 code units as JavaScript's `padEnd`
 /// counts: the listing's columns are held to that width, a name outside the Basic Multilingual
 /// Plane included.
-fn pad_end(text: &str, width: usize) -> String {
+pub(crate) fn pad_end(text: &str, width: usize) -> String {
     let short = width.saturating_sub(text.encode_utf16().count());
     let mut padded = String::with_capacity(text.len().saturating_add(short));
     padded.push_str(text);

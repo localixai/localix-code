@@ -13,9 +13,9 @@ use localixd_contracts::wire::Open;
 use localixd_core::{AccountAnswer, AccountAsk, Level, Log};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
-use tokio::time::Instant;
 
 use super::wire::{Back, Mail, Wire};
+use crate::clock::{Started, unix_millis};
 use crate::log::Logger;
 
 /// The mail the wire's tasks may have waiting at once: more wait for room (S6).
@@ -43,19 +43,11 @@ enum Wall {
     Fixed(u64),
 }
 
-fn system_wall_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
-}
-
 /// The keeper's clock: monotonic `Now` counts from the keeper's start, while UTC wall time is
 /// read live on each input so DPoP `iat` and JWT expiry checks stay accurate after system sleep.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Clock {
-    started: Instant,
+    started: Started,
     wall: Wall,
 }
 
@@ -63,7 +55,7 @@ impl Clock {
     /// The clock from now, reading live UTC from the system wall clock.
     pub(super) fn start() -> Self {
         Self {
-            started: Instant::now(),
+            started: Started::begin(),
             wall: Wall::System,
         }
     }
@@ -72,7 +64,7 @@ impl Clock {
     #[cfg(test)]
     pub(super) fn at(wall_ms: u64) -> Self {
         Self {
-            started: Instant::now(),
+            started: Started::begin(),
             wall: Wall::Fixed(wall_ms),
         }
     }
@@ -80,7 +72,7 @@ impl Clock {
     /// The wall clock at the start, in milliseconds since the Unix epoch.
     pub(super) fn wall_ms(self) -> u64 {
         match self.wall {
-            Wall::System => system_wall_ms(),
+            Wall::System => unix_millis(),
             #[cfg(test)]
             Wall::Fixed(ms) => ms,
         }
@@ -91,7 +83,7 @@ impl Clock {
         match self.wall {
             Wall::System => {
                 let _ = now;
-                system_wall_ms()
+                unix_millis()
             }
             #[cfg(test)]
             Wall::Fixed(start) => start.saturating_add(now.as_millis()),
@@ -100,13 +92,7 @@ impl Clock {
 
     /// The machine's moment now.
     pub(super) fn now(self) -> Now {
-        let since = self.started.elapsed().as_millis();
-        Now::from_millis(u64::try_from(since).unwrap_or(u64::MAX))
-    }
-
-    /// The instant of the machine's moment `at`.
-    fn instant(self, at: Now) -> Instant {
-        self.started + std::time::Duration::from_millis(at.as_millis())
+        self.started.now()
     }
 }
 
@@ -159,7 +145,7 @@ pub(super) async fn run(
         log,
     };
     loop {
-        let due = account.next_due().map(|at| clock.instant(at));
+        let due = account.next_due();
         // A call first: a sign-out asked as a kept sign-in comes due goes before its refresh.
         let input = tokio::select! {
             biased;
@@ -173,21 +159,13 @@ pub(super) async fn run(
             Some(mail) = inbox.recv() => desk.mailed(mail),
             Some(token) = refused.recv() => Input::RelayRefused(token),
             Some(()) = changed.recv() => Input::Kept(wire.load().await),
-            () = sleep_until(due) => Input::Due,
+            () = clock.started.sleep_until(due) => Input::Due,
         };
         desk.feed(&mut account, &mut wire, &back, &told, input)
             .await;
     }
     for port in desk.ports.values() {
         port.abort();
-    }
-}
-
-/// Sleeps until `due`, or for ever when nothing is due.
-async fn sleep_until(due: Option<Instant>) {
-    match due {
-        Some(due) => tokio::time::sleep_until(due).await,
-        None => std::future::pending().await,
     }
 }
 

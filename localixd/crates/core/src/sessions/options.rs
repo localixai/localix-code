@@ -32,7 +32,8 @@ impl Sessions {
             );
         };
         if !live.open {
-            return self.attach(world, id, Work::Configure { from, raw });
+            let grant = super::narrowed::grant_of(world, from.conn);
+            return self.attach(world, id, Work::Configure { from, raw, grant });
         }
         if live.moving {
             let reason = "the session is moving to another harness; ask again once it answers";
@@ -119,8 +120,16 @@ impl Sessions {
         if let Some(harness) = harness {
             self.learn_from_session(world, &harness, answer.get("configOptions"));
         }
-        let options = self.tell_options(world, id, Some(from.conn));
-        let options = self.options_for(world, id, from.conn, options);
+        self.answer_options(world, id, from);
+    }
+
+    /// Every other watcher hears the session's options, and `from`, who changed them, is answered
+    /// with them as its device is shown them.
+    pub(super) fn answer_options(&mut self, world: &mut World, id: &SessionId, from: Caller) {
+        let mut options = self.tell_options(world, id, Some(from.conn));
+        if let Some(live) = self.live.get(id) {
+            super::picker::shown_to(world, from.conn, &live.cwd, &mut options);
+        }
         world.answer(from.conn, from.req, Ok(json!({ "configOptions": options })));
     }
 

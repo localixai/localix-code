@@ -181,7 +181,6 @@ fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
         "[devices.phone]\nprofile = \"chat\"\nfolders = [\"~/linked\", \"~/gone\"]\n",
     )
     .unwrap();
-    assert_eq!(config.folders(), vec!["~/linked", "~/gone"]);
     let grant = config
         .grant_for(
             &id("phone"),

@@ -6,6 +6,7 @@
 
 use std::collections::VecDeque;
 
+use localixd_contracts::ids::SessionId;
 use localixd_contracts::json::Json;
 use localixd_contracts::stream::{Cursor, Epoch, GapReason};
 use serde_json::Value;
@@ -51,16 +52,11 @@ pub(crate) struct Kept {
     trimmed: bool,
 }
 
-/// An update numbered and stamped, ready for every watcher.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Numbered {
-    pub(crate) note: Note,
-    pub(crate) seq: u64,
-}
-
 /// One session's stream.
 #[derive(Debug, Clone)]
 pub(crate) struct Stream {
+    /// The session it is of, by our id: an update that names another is a subagent's.
+    chat: Option<String>,
     epoch: Epoch,
     limits: Limits,
     entries: VecDeque<Entry>,
@@ -86,6 +82,7 @@ impl Stream {
     /// A stream of `epoch`; `born` for a session made just now, whose whole history it holds.
     pub(crate) fn new(epoch: Epoch, limits: Limits, born: bool) -> Self {
         let mut stream = Self {
+            chat: None,
             epoch,
             limits,
             entries: VecDeque::new(),
@@ -103,6 +100,30 @@ impl Stream {
             stream.kept = Some(stream.booked(History::default(), 0));
         }
         stream
+    }
+
+    /// The same, of the session `id`.
+    pub(crate) fn of(self, id: &SessionId) -> Self {
+        Self {
+            chat: Some(id.as_str().to_owned()),
+            ..self
+        }
+    }
+
+    /// The session it is of.
+    pub(crate) fn chat(&self) -> Option<&str> {
+        self.chat.as_deref()
+    }
+
+    /// Whether `note`, a `session/update`'s params, came on a subagent's own session.
+    fn is_subagents(&self, note: &Value) -> bool {
+        let of = note["sessionId"].as_str();
+        self.chat.is_some() && of.is_some() && of != self.chat()
+    }
+
+    /// `note` as the stream keeps it, `subagents` when it came on a subagent's own session.
+    fn whose(note: Note, subagents: bool) -> Note {
+        if subagents { note.of_subagent() } else { note }
     }
 
     fn booked(&mut self, history: History, at: u64) -> Kept {
@@ -166,12 +187,13 @@ impl Stream {
     /// Numbers an update (a `session/update`'s params), stamps its place, cursor and when it was
     /// first seen (`at`, milliseconds since the Unix epoch), and keeps it; none past the last
     /// number a cursor can say.
-    pub(crate) fn push(&mut self, mut note: Value, at: u64) -> Option<Numbered> {
+    pub(crate) fn push(&mut self, mut note: Value, at: u64) -> Option<Note> {
         let seq = self.next;
         let cursor = self.cursor(seq)?;
         self.next += 1;
         self.live.place(&mut self.ids, &mut note);
-        let note = Note::numbered(note, &cursor, at);
+        let subagents = self.is_subagents(&note);
+        let note = Self::whose(Note::numbered(note, &cursor, at), subagents);
         self.bytes += note.bytes();
         if note.kind() == Kind::State {
             self.state = Some((seq, note.clone()));
@@ -183,7 +205,7 @@ impl Stream {
         });
         self.loose += 1;
         self.bound();
-        Some(Numbered { note, seq })
+        Some(note)
     }
 
     /// Takes the updates after the book into it as a turn ends, so a tail and its pages are cut
@@ -197,7 +219,7 @@ impl Stream {
     }
 
     /// Takes the updates after the book into it, as a replay would give them now (what was said
-    /// and done, not the turn's states). The updates stay for cursors, their text shared with the
+    /// and done, and whose it is; not the turn's states). The updates stay for cursors, their text shared with the
     /// book. A turn that runs is taken so before a page of it is cut, and when room is short.
     pub(crate) fn cover(&mut self) {
         if !self.unbroken() {
@@ -209,7 +231,7 @@ impl Stream {
         };
         let start = self.entries.partition_point(|entry| entry.seq <= kept.at);
         for entry in self.entries.range_mut(start..) {
-            if entry.note.kind().of_history() {
+            if entry.note.kind().of_book() {
                 entry.booked = Some(kept.history.dropped() + kept.history.len());
                 self.loose -= 1;
                 kept.history.append(entry.note.clone());
@@ -262,7 +284,7 @@ impl Stream {
 }
 
 /// An update on its way to a client, and its kind: what decides whether each client is sent the
-/// same (`feed::shown`).
+/// same (`picker::shown`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Sent {
     pub(crate) kind: Kind,

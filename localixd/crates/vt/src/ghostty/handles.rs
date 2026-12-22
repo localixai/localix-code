@@ -1,7 +1,6 @@
-//! The core's encoders and its selection gesture: the key and mouse encoders with an event each
-//! to fill, and the gesture with its press, drag and release events. Each is made the first time
-//! a view needs it (a terminal no one looks at never makes one) and freed with the core, the
-//! gesture before its terminal.
+//! The core's encoders: of keys and of the mouse, with an event each to fill. Each is made the
+//! first time a view needs it (a terminal no one looks at never makes one) and freed with the
+//! core.
 
 use std::ptr;
 
@@ -13,9 +12,6 @@ pub(super) struct Handles {
     key_event: vt::KeyEvent,
     mouse_encoder: vt::MouseEncoder,
     mouse_event: vt::MouseEvent,
-    gesture: vt::SelectionGesture,
-    /// The gesture's events: a press, a drag and a release.
-    gestures: [vt::SelectionGestureEvent; 3],
 }
 
 impl Default for Handles {
@@ -25,8 +21,6 @@ impl Default for Handles {
             key_event: ptr::null_mut(),
             mouse_encoder: ptr::null_mut(),
             mouse_event: ptr::null_mut(),
-            gesture: ptr::null_mut(),
-            gestures: [ptr::null_mut(); 3],
         }
     }
 }
@@ -67,30 +61,8 @@ impl Handles {
         Some((encoder, event))
     }
 
-    /// The gesture and its event of `kind` (a press, a drag or a release).
-    pub(super) fn gesture(
-        &mut self,
-        kind: vt::SelectionGestureEventType::Type,
-    ) -> Option<(vt::SelectionGesture, vt::SelectionGestureEvent)> {
-        // SAFETY: as above.
-        let gesture = made(&mut self.gesture, |out| unsafe {
-            vt::ghostty_selection_gesture_new(ptr::null(), out)
-        })?;
-        let slot = match kind {
-            vt::SelectionGestureEventType::PRESS => 0,
-            vt::SelectionGestureEventType::DRAG => 1,
-            _ => 2,
-        };
-        let event = self.gestures.get_mut(slot)?;
-        // SAFETY: as above, an event of the kind asked for.
-        let event = made(event, |out| unsafe {
-            vt::ghostty_selection_gesture_event_new(ptr::null(), out, kind)
-        })?;
-        Some((gesture, event))
-    }
-
-    /// Frees what was made; the gesture with the terminal it was used with, before that goes.
-    pub(super) fn free(&mut self, terminal: vt::Terminal) {
+    /// Frees what was made.
+    pub(super) fn free(&mut self) {
         if !self.key_event.is_null() {
             // SAFETY: made by `keys`, freed once.
             unsafe { vt::ghostty_key_event_free(self.key_event) };
@@ -106,14 +78,6 @@ impl Handles {
         if !self.mouse_encoder.is_null() {
             // SAFETY: as above.
             unsafe { vt::ghostty_mouse_encoder_free(self.mouse_encoder) };
-        }
-        for event in self.gestures.into_iter().filter(|event| !event.is_null()) {
-            // SAFETY: made by `gesture`, freed once.
-            unsafe { vt::ghostty_selection_gesture_event_free(event) };
-        }
-        if !self.gesture.is_null() {
-            // SAFETY: made by `gesture`, freed once with the terminal it was used with.
-            unsafe { vt::ghostty_selection_gesture_free(self.gesture, terminal) };
         }
         *self = Self::default();
     }

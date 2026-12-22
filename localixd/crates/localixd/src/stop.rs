@@ -15,6 +15,7 @@ use futures::StreamExt as _;
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Socket};
 
 use crate::boot::{self, BootError};
+use crate::cli::{failed, write};
 
 /// How long a `serve` may take to end: its harnesses' stop grace and its clients' flush, with room.
 const STOP_WITHIN: Duration = Duration::from_secs(30);
@@ -55,26 +56,19 @@ pub fn run() -> ExitCode {
         .build()
         .map_err(StopError::Runtime);
     let outcome = runtime.and_then(|runtime| runtime.block_on(stop()));
-    let (text, code) = match outcome {
-        Ok(Some(pid)) => (format!("localixd stopped (pid {pid})\n"), ExitCode::SUCCESS),
-        Ok(None) => ("localixd is not running\n".to_owned(), ExitCode::SUCCESS),
-        Err(error) => (format!("localixd: {error}\n"), ExitCode::from(1)),
-    };
-    let said = if code == ExitCode::SUCCESS {
-        std::io::Write::write_all(&mut std::io::stdout(), text.as_bytes())
-    } else {
-        std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes())
-    };
-    drop(said);
-    code
+    match outcome {
+        Ok(Some(pid)) => write(false, &format!("localixd stopped (pid {pid})\n")),
+        Ok(None) => write(false, "localixd is not running\n"),
+        Err(error) => return failed(&error),
+    }
+    ExitCode::SUCCESS
 }
 
 /// Stops the `serve` that holds the folder's socket; the pid it had, none when none ran.
 async fn stop() -> Result<Option<u32>, StopError> {
     let env = <localixd_os::Native as localixd_os::Places>::environment();
     let home = boot::home(&env)?;
-    let socket = home.join("daemon.sock");
-    end(&socket, None).await
+    end(&crate::autostart::socket(&home), None).await
 }
 
 /// Ends the `serve` that answers on `socket` and waits for its end; the pid it had. None when

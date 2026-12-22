@@ -7,10 +7,15 @@
 //! Time is a due moment, never a period (E5): [`Core::next_due`] is the one moment the shell arms
 //! a timer for, and [`Input::Due`] is what it sends when that moment comes.
 //!
-//! Inside, one [`Machine`] per concern, each lent the shared [`World`] for one step and routed
-//! here: [`protocol`] (`initialize`), [`sessions`], [`index`], [`access`] (the gate every request
-//! passes first), [`files`], [`git`], [`terminals`], [`models`] (the models people starred), [`prefs`] (the settings their clients keep), [`projects`] (the folders they opened, kept warm while held), [`usage`] (each harness's usage, as it says it in its `_meta`
-//! by its `limits`), and the harness pool ([`harnesses`], part of the world).
+//! Inside, one [`Machine`] per concern, each lent the shared [`World`] for one step and routed in
+//! `core.rs`: [`protocol`] (`initialize`), [`access`] (the gate every request passes first),
+//! [`auth`] (a harness signed in), [`account`] (the person's Localix Account), [`sessions`],
+//! [`index`] (their list), [`work`] (the person's tasks), [`projects`] (the folders they opened,
+//! kept warm while held), [`models`] (the models they starred), [`prefs`] (the settings their
+//! clients keep), [`files`], [`git`], [`terminals`], [`computer`] (the screen used from a turn),
+//! [`usage`] (each harness's usage, as it says it in its `_meta` by its `limits`), [`host`] (the
+//! machine and its harnesses), [`daemon`] (the daemon about itself), and the harness pool
+//! ([`harnesses`], part of the world).
 //! `README.md` says which helper owns which module and how one plugs in.
 
 mod clock;
@@ -21,6 +26,7 @@ mod input;
 mod io;
 mod lru;
 mod machine;
+mod numbered;
 mod peers;
 mod world;
 
@@ -48,7 +54,7 @@ pub mod work;
 pub use clock::Deadlines;
 pub use core::Core;
 pub use daemon::Restart;
-pub use effect::{Effect, Level, Log, SessionKey, Spawn, StoreCall};
+pub use effect::{Effect, Level, Log, Spawn, StoreCall};
 pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
 pub use io::Typing;

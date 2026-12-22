@@ -1,5 +1,5 @@
 //! Local desktop preference and fallback routing for the `window` MCP server across local and
-//! remote clients.
+//! remote clients, and who serves a chat's server no more once its grant changed (S1).
 
 #![allow(
     clippy::unwrap_used,
@@ -20,7 +20,7 @@ mod rig;
 )]
 mod seen;
 
-use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::access::{Capability, Decision, DeviceGrant};
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::DeviceId;
 use localixd_core::{ConnId, Input, McpCall, McpCallId, McpReply};
@@ -33,13 +33,26 @@ fn window(id: &str) -> Value {
     json!([{ "type": "acp", "name": "window", "serverId": id }])
 }
 
+/// A web/phone device with the owner's decisions, in `folder` alone when one is given.
+fn phone_in(folder: Option<&str>) -> DeviceGrant {
+    DeviceGrant {
+        device: DeviceId::try_from("web-3fa2c9d1".to_owned()).unwrap(),
+        folders: folder.map(|folder| vec![folder.to_owned()]),
+        ..DeviceGrant::owner()
+    }
+}
+
 /// A remote web/phone device with the owner's profile (`device.is_here() == false`).
 fn remote_client(rig: &mut Rig) -> ConnId {
-    let device = DeviceId::try_from("web-3fa2c9d1".to_owned()).unwrap();
-    rig.client_with(DeviceGrant {
-        device,
-        ..DeviceGrant::owner()
-    })
+    rig.client_with(phone_in(None))
+}
+
+/// What a harness's `tools/call` is answered when nobody serves the window.
+fn closed_window(reply: Option<McpReply>) -> bool {
+    let Some(McpReply::Answer(answer)) = reply else {
+        return false;
+    };
+    answer["result"]["isError"] == true
 }
 
 fn post(rig: &mut Rig, number: u64, url: &str, message: Value) -> Option<McpReply> {
@@ -79,6 +92,115 @@ fn asked_mcp(rig: &mut Rig, conn: ConnId) -> (AskId, Value) {
 
 fn request(id: u64, method: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": {} })
+}
+
+/// `conn` makes a session in `cwd` with a `window` server of its own, `id`: the session, and the
+/// address its harness reaches the window at.
+fn session_with_window(rig: &mut Rig, conn: ConnId, cwd: &str, id: &str) -> (String, String) {
+    let params = json!({ "cwd": cwd, "mcpServers": window(id) });
+    let req = rig.request(conn, "session/new", params);
+    let asked = rig.take("session/new");
+    let url = asked.params["mcpServers"][0]["url"].as_str().unwrap();
+    let made = json!({ "sessionId": format!("h-{}", id.replace('/', "-")), "configOptions": [] });
+    rig.answer(&asked, made);
+    let answer = Rig::answer_to(&rig.drain(conn), req).unwrap();
+    let session = answer["sessionId"].as_str().unwrap().to_owned();
+    (session, url.to_owned())
+}
+
+#[test]
+fn the_browser_s_device_serves_a_window_of_its_own_chats_alone() {
+    let mut rig = Rig::new().bridged(BASE);
+    let phone = remote_client(&mut rig);
+    let (_, phones) = session_with_window(&mut rig, phone, CWD, "window/phone");
+    let browser = rig.client_with(DeviceGrant::browser("/work/chrome".to_owned()));
+    let (own, browsers) = session_with_window(&mut rig, browser, "/work/chrome", "window/x");
+    // Opened again with its window, as made with it: still its own chat's alone.
+    let again =
+        json!({ "sessionId": own, "cwd": "/work/chrome", "mcpServers": window("window/x") });
+    rig.request(browser, "session/resume", again);
+    rig.drain(browser);
+
+    let _ = post(&mut rig, 1, &phones, request(1, "tools/call"));
+    let asks = |got: Vec<Got>| got.iter().filter(|got| matches!(got, Got::Ask(..))).count();
+    assert_eq!(
+        asks(rig.drain(browser)),
+        0,
+        "another chat's call is not its"
+    );
+    let (ask, params) = asked_mcp(&mut rig, phone);
+    assert_eq!(params["serverId"], "window/phone");
+    rig.answer_ask(phone, ask, json!({ "result": { "content": [] } }));
+
+    let _ = post(&mut rig, 2, &browsers, request(2, "tools/call"));
+    let (_, params) = asked_mcp(&mut rig, browser);
+    assert_eq!(params["serverId"], "window/x");
+}
+
+#[test]
+fn a_device_narrowed_out_of_a_chat_is_asked_nothing_for_the_server_it_declared_there() {
+    let mut rig = Rig::new().bridged(BASE);
+    let phone = remote_client(&mut rig);
+    let (_, url) = session_with_window(&mut rig, phone, CWD, "window/phone");
+    rig.feed(Input::Grants(vec![phone_in(Some(CWD))]));
+    let _ = post(&mut rig, 1, &url, request(1, "tools/call"));
+    let (ask, _) = asked_mcp(&mut rig, phone);
+    // Narrowed out while it is asked: the call is taken back, and what it says after is nobody's.
+    rig.feed(Input::Grants(vec![phone_in(Some("/elsewhere"))]));
+    assert!(rig.drain(phone).contains(&Got::Withdraw(ask)));
+    let said = json!({ "result": { "content": [{ "type": "text", "text": "late" }] } });
+    rig.answer_ask(phone, ask, said);
+    let replies: Vec<McpReply> = rig.mcp.iter().map(|(_, reply)| reply.clone()).collect();
+    assert_eq!(replies.len(), 1);
+    assert!(closed_window(replies.first().cloned()), "{replies:?}");
+
+    let reply = post(&mut rig, 2, &url, request(2, "tools/call"));
+    assert!(closed_window(reply));
+    assert_eq!(rig.drain(phone), vec![]);
+}
+
+#[test]
+fn a_device_that_may_start_no_session_any_more_serves_no_chat() {
+    let mut rig = Rig::new().bridged(BASE);
+    let phone = remote_client(&mut rig);
+    let (_, url) = session_with_window(&mut rig, phone, CWD, "window/phone");
+    let mut viewer = phone_in(None);
+    viewer.decisions = (viewer.decisions).with(Capability::SessionsStart, Decision::Deny);
+    rig.feed(Input::Grants(vec![viewer]));
+    rig.drain(phone);
+    let reply = post(&mut rig, 1, &url, request(1, "tools/call"));
+    assert!(closed_window(reply));
+    assert_eq!(rig.drain(phone), vec![]);
+}
+
+#[test]
+fn a_device_narrowed_out_of_a_chat_being_made_is_asked_nothing_for_it() {
+    let mut rig = Rig::new().bridged(BASE);
+    let phone = remote_client(&mut rig);
+    let params = json!({ "cwd": CWD, "mcpServers": window("window/phone") });
+    rig.request(phone, "session/new", params);
+    let asked = rig.take("session/new");
+    let url = asked.params["mcpServers"][0]["url"].as_str().unwrap();
+    rig.feed(Input::Grants(vec![phone_in(Some("/elsewhere"))]));
+    rig.drain(phone);
+    let reply = post(&mut rig, 1, url, request(1, "tools/call"));
+    assert!(closed_window(reply));
+    assert_eq!(rig.drain(phone), vec![]);
+}
+
+#[test]
+fn a_desktop_kept_to_folders_serves_no_window_of_a_chat_outside_them() {
+    let mut rig = Rig::new().bridged(BASE);
+    let desktop = rig.client_with(DeviceGrant {
+        folders: Some(vec!["/work/own".to_owned()]),
+        ..DeviceGrant::owner()
+    });
+    session_with_window(&mut rig, desktop, "/work/own", "window/own");
+    let phone = remote_client(&mut rig);
+    let (_, url) = session_with_window(&mut rig, phone, CWD, "window/phone");
+    let _ = post(&mut rig, 1, &url, request(1, "tools/call"));
+    let (_, params) = asked_mcp(&mut rig, phone);
+    assert_eq!(params["serverId"], "window/phone");
 }
 
 #[test]

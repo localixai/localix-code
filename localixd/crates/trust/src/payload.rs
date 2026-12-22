@@ -1,15 +1,15 @@
 //! What two devices of an account tell each other in the IK handshake between them (`docs/link.md`,
 //! "Connecting to a machine"): where each one's copy of the log stands, so a device behind
-//! catches up from the relay and a relay that showed them different logs is seen (a split). The
-//! first message carries `{"trust":{"logId","seq","head"},"acp":<the client's initialize>}`, the
-//! answer `{"trust":{…}}`. A log with no entry says `{"seq":0}` alone.
+//! catches up from the relay and a relay that showed them different logs is seen (a split). Each
+//! says it in the params of the stream's `acp` channel, `{"trust":{"logId","seq","head"}}`; a log
+//! with no entry says `{"seq":0}` alone.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::ids::{Hash, LogId, hex};
 use crate::log::Head;
 
-/// The most bytes a payload may hold: the head and a client's `initialize`.
+/// The most bytes of a peer's params that are read; past it they are no head.
 pub const MAX_PAYLOAD_BYTES: usize = 60 * 1024;
 
 fn head_json(head: &Head) -> Value {
@@ -41,41 +41,13 @@ fn read_head(value: &Value) -> Option<Head> {
     }
 }
 
-/// The first message's payload: `head` and the client's `initialize` (JSON text).
-///
-/// # Errors
-/// The `initialize` is not JSON.
-pub fn opening(head: &Head, initialize: &str) -> Result<Vec<u8>, serde_json::Error> {
-    let acp: Value = serde_json::from_str(initialize)?;
-    Ok(json!({ "trust": head_json(head), "acp": acp })
-        .to_string()
-        .into_bytes())
-}
-
-/// The answer's payload: `head`.
+/// What this device says: `head`.
 #[must_use]
 pub fn answer(head: &Head) -> Vec<u8> {
     json!({ "trust": head_json(head) }).to_string().into_bytes()
 }
 
-/// Reads a first message's payload: the peer's head and its `initialize`, as JSON text.
-#[must_use]
-pub fn read_opening(payload: &[u8]) -> Option<(Head, Vec<u8>)> {
-    if payload.len() > MAX_PAYLOAD_BYTES {
-        return None;
-    }
-    let value: Value = serde_json::from_slice(payload).ok()?;
-    let object: &Map<String, Value> = value.as_object()?;
-    if object.len() != 2 {
-        return None;
-    }
-    let head = read_head(object.get("trust")?)?;
-    let acp = object.get("acp")?;
-    acp.is_object()
-        .then(|| (head, acp.to_string().into_bytes()))
-}
-
-/// Reads an answer's payload: the peer's head.
+/// Reads what the peer says: its head.
 #[must_use]
 pub fn read_answer(payload: &[u8]) -> Option<Head> {
     if payload.len() > MAX_PAYLOAD_BYTES {
@@ -98,17 +70,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_head_and_an_initialize_go_there_and_back() {
+    fn a_head_goes_there_and_back() {
         let head = Head {
             log: Some(LogId::from_bytes([10; 16])),
             seq: 4,
             head: Hash::from_bytes([7; 32]),
         };
-        let first = opening(&head, r#"{"jsonrpc":"2.0","id":0,"method":"initialize"}"#).unwrap();
-        let (read, acp) = read_opening(&first).unwrap();
-        assert_eq!(read, head);
-        let acp: Value = serde_json::from_slice(&acp).unwrap();
-        assert_eq!(acp["method"], "initialize");
         assert_eq!(read_answer(&answer(&head)), Some(head));
         let none = Head {
             log: None,
@@ -121,13 +88,14 @@ mod tests {
     #[test]
     fn anything_else_is_refused() {
         for bad in [
-            &br#"{"jsonrpc":"2.0","id":0,"method":"initialize"}"#[..],
-            br#"{"trust":{"seq":0},"acp":{},"x":1}"#,
-            br#"{"trust":{"seq":1},"acp":{}}"#,
-            br#"{"trust":{"seq":0},"acp":"text"}"#,
+            &b""[..],
+            br#"{"jsonrpc":"2.0","id":0,"method":"initialize"}"#,
+            br#"{"trust":{"seq":0},"x":1}"#,
+            br#"{"trust":{"seq":1}}"#,
+            br#"{"trust":{"seq":0,"head":"00"}}"#,
+            br#"{"trust":"text"}"#,
         ] {
-            assert_eq!(read_opening(bad), None);
+            assert_eq!(read_answer(bad), None);
         }
-        assert_eq!(read_answer(b""), None);
     }
 }

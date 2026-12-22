@@ -89,30 +89,17 @@ impl Usage {
 
     /// The harness signed in or out (`auth::Event::Signed`): its figure may be another account's,
     /// so it is dropped, kept as none for the next start, and watchers are told there is none
-    /// until the harness says its windows again.
+    /// until the harness says its windows again. One that never said any has none to forget.
     pub(super) fn forget(&mut self, world: &mut World, harness: &HarnessId) {
         if !self.covers(harness) {
             return;
         }
         self.disarm_reset(world, harness);
-        if self.entries.remove(harness).is_none() {
+        let said = self.entries.remove(harness).and_then(|entry| entry.said);
+        if said.is_none() {
             return;
         }
-        let change = HarnessFacts {
-            usage: Some(KeptUsage {
-                windows: Vec::new(),
-                said_at_ms: world.wall_millis(),
-            }),
-            ..HarnessFacts::default()
-        };
-        let call = StoreCall::SaveFacts {
-            harness: harness.clone(),
-            change: Box::new(change),
-        };
-        world.store(
-            call,
-            machine::Waiting::Usage(Waiting::Kept(harness.clone())),
-        );
+        Self::save(world, harness, Vec::new(), world.wall_millis());
         self.tell(world, harness);
     }
 
@@ -133,6 +120,11 @@ impl Usage {
         else {
             return;
         };
+        Self::save(world, harness, windows, said_at_ms);
+    }
+
+    /// `windows`, said at `said_at_ms`, put in the harness's facts.
+    fn save(world: &mut World, harness: &HarnessId, windows: Vec<UsageWindow>, said_at_ms: u64) {
         let change = HarnessFacts {
             usage: Some(KeptUsage {
                 windows,

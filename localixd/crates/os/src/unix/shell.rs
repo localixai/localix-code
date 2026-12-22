@@ -6,7 +6,6 @@
 //! through `--rcfile`, which reads a login bash's files. Another shell starts as it is.
 
 use std::collections::BTreeMap;
-use std::io::IsTerminal as _;
 use std::path::Path;
 
 use super::Unix;
@@ -121,17 +120,12 @@ impl Shell for Unix {
     }
 
     fn console_columns(error: bool) -> Option<u16> {
+        // What is no terminal has no size to tell, so the call itself says whether it is one.
         let size = if error {
-            let stderr = std::io::stderr();
-            (stderr.is_terminal())
-                .then(|| rustix::termios::tcgetwinsize(&stderr).ok())
-                .flatten()
+            rustix::termios::tcgetwinsize(std::io::stderr())
         } else {
-            let stdout = std::io::stdout();
-            (stdout.is_terminal())
-                .then(|| rustix::termios::tcgetwinsize(&stdout).ok())
-                .flatten()
+            rustix::termios::tcgetwinsize(std::io::stdout())
         };
-        size.map(|size| size.ws_col)
+        size.ok().map(|size| size.ws_col)
     }
 }

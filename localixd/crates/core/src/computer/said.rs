@@ -111,11 +111,7 @@ impl Computer {
             return world.answer(from.conn, from.req, Err(refused(ComputerReason::Version)));
         }
         self.listeners.insert(from.conn);
-        if let Some(grant) = world
-            .peers()
-            .get(from.conn)
-            .map(|peer| peer.grant().clone())
-        {
+        if let Some(grant) = world.grant_of(from.conn) {
             world.answer_with(from.conn, from.req, &self.status(&grant));
         }
     }
@@ -127,11 +123,7 @@ impl Computer {
             return world.answer(from.conn, from.req, Err(refused(ComputerReason::Version)));
         }
         self.listeners.insert(from.conn);
-        let Some(grant) = world
-            .peers()
-            .get(from.conn)
-            .map(|peer| peer.grant().clone())
-        else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         if !allows(&grant, Capability::ComputerUse, None) {

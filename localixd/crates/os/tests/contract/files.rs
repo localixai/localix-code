@@ -4,7 +4,9 @@ use std::fs::{self, OpenOptions};
 use std::io::{Read as _, Write as _};
 use std::path::Path;
 
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{CheckedPaths as _, Native, PrivateFiles as _};
+
+use crate::checked::real;
 
 #[test]
 fn a_file_made_private_is_its_owners_alone_and_an_ordinary_one_is_not() {
@@ -19,10 +21,8 @@ fn a_file_made_private_is_its_owners_alone_and_an_ordinary_one_is_not() {
         Native::describe(&private)
     );
 
-    let ordinary = dir.path().join("ordinary");
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    let file = Native::open_with(&mut options, &ordinary, Native::ORDINARY).unwrap();
+    let ordinary = real(dir.path()).join("ordinary");
+    let file = Native::new_file(&ordinary, Native::ORDINARY).unwrap();
     Native::set_access(&file, Native::ORDINARY).unwrap();
     assert!(
         !Native::is_private(&ordinary),
@@ -67,21 +67,6 @@ fn folders_are_made_private_once_and_a_second_new_one_is_refused() {
     assert!(Native::is_private(&new), "{}", Native::describe(&new));
     let again = Native::new_private_folder(&new).unwrap_err();
     assert_eq!(again.kind(), std::io::ErrorKind::AlreadyExists);
-}
-
-#[test]
-fn a_read_at_an_offset_leaves_the_cursor_where_it_was() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("text");
-    fs::write(&path, b"0123456789").unwrap();
-    let mut file = fs::File::open(&path).unwrap();
-    let mut into = [0_u8; 4];
-    assert_eq!(Native::read_at(&file, &mut into, 3).unwrap(), 4);
-    assert_eq!(&into, b"3456");
-    assert_eq!(Native::read_at(&file, &mut into, 10).unwrap(), 0, "the end");
-    let mut rest = String::new();
-    file.read_to_string(&mut rest).unwrap();
-    assert_eq!(rest, "0123456789", "the cursor did not move");
 }
 
 #[test]
@@ -180,19 +165,6 @@ fn a_file_and_a_folder_open_to_read_and_say_which_they_are() {
 }
 
 #[test]
-fn a_link_to_a_folder_is_removed_as_a_link_and_the_folder_stays() {
-    let dir = tempfile::tempdir().unwrap();
-    let folder = dir.path().join("folder");
-    fs::create_dir(&folder).unwrap();
-    fs::write(folder.join("inside"), b"kept").unwrap();
-    let link = dir.path().join("link");
-    Native::link_folder(&folder, &link).unwrap();
-    Native::unlink(&link).unwrap();
-    assert!(fs::symlink_metadata(&link).is_err());
-    assert_eq!(fs::read(folder.join("inside")).unwrap(), b"kept");
-}
-
-#[test]
 fn a_link_inside_a_folder_reads_as_its_file_after_the_folder_moves_and_takes_no_name_twice() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("build");
@@ -209,42 +181,4 @@ fn a_link_inside_a_folder_reads_as_its_file_after_the_folder_moves_and_takes_no_
         fs::read(moved.join("bin").join("cli")).unwrap(),
         b"the script"
     );
-}
-
-#[test]
-fn open_regular_nofollow_reads_files_and_refuses_links_and_folders() {
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("plain.txt");
-    fs::write(&file, b"hello").unwrap();
-    let (mut opened, meta) = Native::open_regular_nofollow(&file).unwrap().unwrap();
-    assert_eq!(meta.len(), 5);
-    let mut text = String::new();
-    opened.read_to_string(&mut text).unwrap();
-    assert_eq!(text, "hello");
-    assert!(Native::open_regular_nofollow(dir.path()).unwrap().is_none());
-    let link = dir.path().join("link.txt");
-    Native::link_folder(dir.path(), &dir.path().join("dir-link")).unwrap();
-    assert!(
-        Native::open_regular_nofollow(&dir.path().join("dir-link"))
-            .unwrap()
-            .is_none()
-    );
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink(&file, &link).unwrap();
-        assert!(Native::open_regular_nofollow(&link).unwrap().is_none());
-        let fifo = dir.path().join("pipe");
-        assert!(
-            std::process::Command::new("mkfifo")
-                .arg(&fifo)
-                .status()
-                .unwrap()
-                .success()
-        );
-        assert!(Native::open_regular_nofollow(&fifo).unwrap().is_none());
-    }
-    #[cfg(not(unix))]
-    let _ = link;
-    let missing = Native::open_regular_nofollow(&dir.path().join("missing")).unwrap_err();
-    assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
 }

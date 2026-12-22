@@ -13,7 +13,7 @@ use proptest::prelude::*;
 use super::Folder;
 
 fn resolve(root: &Path, path: &str) -> Result<PathBuf, Refused<Error>> {
-    resolve_inside(root, path, real_or_nearest)
+    resolve_inside(root, path, real_or_nearest).map(|resolved| resolved.named)
 }
 
 fn refusal(root: &Path, path: &str) -> String {
@@ -58,6 +58,30 @@ fn a_link_out_of_the_root_is_refused_for_a_file_and_for_a_new_file_under_it() {
         resolve(root, "../x"),
         Err(Refused::Kind(FilesErrorKind::Outside))
     ));
+}
+
+/// Something is there and the system will not say its real path (on macOS, a file named by its
+/// number on its volume): it is not a new file where the name says, and is refused as not there.
+#[cfg(target_os = "macos")]
+#[test]
+fn what_is_there_with_no_real_path_is_not_a_new_file() {
+    use localixd_os::{Native, PrivateFiles as _};
+    let root = Folder::new();
+    root.write("a", "x");
+    let id = Native::file_id(&root.path).unwrap();
+    for path in [
+        format!(".vol/{}/{}/a", id.device, id.index),
+        format!(".vol/{}/{}/new", id.device, id.index),
+    ] {
+        assert!(
+            matches!(
+                resolve(Path::new("/"), &path),
+                Err(Refused::Read(Error::Missing { .. }))
+            ),
+            "{path}: {:?}",
+            resolve(Path::new("/"), &path)
+        );
+    }
 }
 
 /// Whether any prefix of `path` under the root that exists leads out of it once its links are

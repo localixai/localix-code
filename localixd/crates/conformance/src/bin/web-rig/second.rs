@@ -7,21 +7,16 @@
 //! be run in it (`{"second":["devices","remove","<id>"]}`), as it is in the first.
 
 use localixd_conformance::issuer::Served;
-use localixd_conformance::serve::{self, Login, Serve};
+use localixd_conformance::serve::{self, Admission, Linked, Login, Serve};
 use localixd_conformance::{Failure, Home};
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// The second machine while it runs: its `serve` ends before its folder goes.
+/// The second machine while it runs: its `serve` ends before its folder goes, as the fields are
+/// dropped in their order.
 pub(crate) struct Second {
-    serve: Option<Serve>,
+    _serve: Serve,
     home: Home,
-}
-
-impl Drop for Second {
-    fn drop(&mut self) {
-        self.serve = None;
-    }
 }
 
 /// What the first machine is asked while the second joins.
@@ -44,7 +39,7 @@ impl Second {
         let access = "[defaults]\naccount_profile = \"owner\"\n";
         std::fs::write(home.path().join("access.toml"), access)
             .map_err(|error| Failure(format!("access.toml: {error}")))?;
-        serve::write_relay(&home, issuer.url(), relay)?;
+        serve::write_relay(&home, issuer.url(), relay, &Linked::by(Admission::Log))?;
         let started = Serve::start(daemon, &home)?;
         let mut login = Login::start(daemon, &home, issuer, (&[], &[]))?;
         let asks = login.next(|line| line.starts_with("This machine asks to join").then_some(()));
@@ -61,21 +56,12 @@ impl Second {
                 "the second machine's login ended {ended:?}"
             )));
         }
+        let device = serve::device(daemon, &home)?;
         let second = Self {
-            serve: Some(started),
+            _serve: started,
             home,
         };
-        let device = second.device(daemon)?;
         Ok((second, device))
-    }
-
-    fn device(&self, daemon: &Path) -> Result<String, Failure> {
-        let ran = serve::run(daemon, &self.home, &["identity"])?;
-        ran.stdout
-            .lines()
-            .find_map(|line| line.strip_prefix("device: "))
-            .map(str::to_owned)
-            .ok_or_else(|| Failure(format!("identity: {ran:?}")))
     }
 
     /// A folder `name` in its work folder, made as a person makes one: its real path.
@@ -87,7 +73,6 @@ impl Second {
 
     /// `localixd <args>` in its folder.
     pub(crate) fn command(&self, daemon: &Path, args: &[&str]) -> Result<Value, Failure> {
-        let ran = serve::run(daemon, &self.home, args)?;
-        Ok(json!({ "code": ran.code, "stdout": ran.stdout, "stderr": ran.stderr }))
+        Ok(serve::run(daemon, &self.home, args)?.json())
     }
 }

@@ -28,7 +28,6 @@ use localixd_contracts::time::Now;
 use serde_json::{Value, json};
 
 use super::{Due, Sessions, Wait, Waiting};
-use crate::effect::StoreCall;
 use crate::{Level, Log, World, machine};
 
 mod known;
@@ -197,13 +196,8 @@ impl Sessions {
 
     /// The one deadline: the soonest of the harnesses learned now.
     fn rearm_learning(&self, world: &mut World) {
-        let due = machine::Due::Sessions(Due::Learn);
-        match self.learning.now.values().map(|asking| asking.due).min() {
-            Some(at) => world.arm(at, due),
-            None => {
-                world.disarm(&due);
-            }
-        }
+        let next = self.learning.now.values().map(|asking| asking.due).min();
+        world.due_at(machine::Due::Sessions(Due::Learn), next);
     }
 
     /// Asks `harness` what a new session in the folder would offer: `session/options` when it can
@@ -247,11 +241,7 @@ impl Sessions {
             unlearned: Some(launch),
             ..HarnessFacts::default()
         };
-        let call = StoreCall::SaveFacts {
-            harness: harness.clone(),
-            change: Box::new(change),
-        };
-        world.store(call, machine::Waiting::Sessions(Waiting(Wait::Written)));
+        Self::save_facts(world, harness, change);
     }
 
     /// `harness` answered what a new session would offer: learned, every session that may still

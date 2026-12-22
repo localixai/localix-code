@@ -1,6 +1,6 @@
 //! What a view tells a terminal, as plain data: a key by its place on the keyboard (the W3C
 //! `code` names) with its modifiers and the side each was pressed on, a pointer event in the
-//! view's pixels with the geometry to read it by, and the steps of a find.
+//! view's pixels with the geometry to read it by, and where to scroll the view.
 
 /// Modifiers held, and for each the side it was pressed on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -231,8 +231,8 @@ pub enum MouseAction {
     Motion,
 }
 
-/// A pointer event: where in the view (pixels from its top left), which button, what was done,
-/// the modifiers held, and when (nanoseconds of a monotonic clock, which tells a double click).
+/// A pointer event: where in the view (pixels from its top left), which button, what was done
+/// and the modifiers held.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Mouse {
     /// Pixels from the view's left.
@@ -245,8 +245,6 @@ pub struct Mouse {
     pub action: MouseAction,
     /// The modifiers held.
     pub mods: Mods,
-    /// When, in nanoseconds of a monotonic clock.
-    pub time_ns: u64,
 }
 
 /// The view's size and its cells' in pixels, and the gutter around the grid.
@@ -270,63 +268,11 @@ pub struct Geometry {
     pub pad_right: u32,
 }
 
-/// Where a pointer event went: to the program, to a selection (which wants the view to scroll
-/// on while it is dragged past an edge), or nowhere.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Routed {
-    /// To the program.
-    Program,
-    /// To a selection.
-    Selection {
-        /// The edge it is dragged past, which the view scrolls on toward.
-        scroll: Option<Edge>,
-    },
-    /// Nowhere.
-    Nothing,
-}
-
-/// The edge a selection is dragged past.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Edge {
-    /// The top.
-    Top,
-    /// The bottom.
-    Bottom,
-}
-
 /// Where to scroll the view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ScrollTo {
-    /// The oldest row of history.
-    Top,
     /// The screen.
     Bottom,
     /// The row of history at the top of the view, from 0.
     Row(u64),
-}
-
-/// A step of a find.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum FindStep {
-    /// Look for this (nothing ends the find).
-    Needle(String),
-    /// The next match up, toward older output; and back down.
-    Next,
-    /// The next match down, toward newer output.
-    Previous,
-    /// The same needle counted again over the output as it is now (it grew while the row was
-    /// open): the match shown stays, nothing scrolls.
-    Again,
-    /// The find row closed.
-    Close,
-}
-
-/// Where a find is: the match it is at (from 1, counted from the top; 0 for none) and how many
-/// there are.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct Count {
-    /// The match it is at, from 1; 0 for none.
-    pub at: usize,
-    /// How many there are.
-    pub total: usize,
 }

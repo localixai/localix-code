@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-23
+
 ### Added
 
 - A client can take a chat's history light (`"light": true` in a page's, a tail's or
@@ -15,6 +17,17 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- An enrolment key (`localixd devices enroll-key`) says which trust log it is of, and a computer
+  joins with it no other log the relay may show, one without the key included. It is longer, 90 characters. A key made by an older
+  localixd is refused: update the computer that makes the key and the one that joins, and make
+  another. Once given a key, a computer asks to join by itself no more, also when the relay's log
+  could not be read then: `localixd devices join` with no key has it ask, and so does signing out
+  and in again with no key while `serve` runs. A computer that joined by a code prints its trust log's fingerprint, to
+  compare with the one `localixd devices` shows on the device that approved it.
+- By the log, `localixd login` with an enrolment key signs in only once `localixd serve` knows of the
+  key. With no `serve` running it is refused before the sign-in and says to run
+  `localixd serve --detach` first; it signed in and dropped the key. A text that is no key is
+  refused before the sign-in too. By account, the default, nothing changes.
 - A very long chat keeps every message. Past 16 MiB the daemon forgot a chat's oldest messages, or
   its whole history, though pictures and output of commands were most of it; it now gives those up
   first, from the oldest step on.
@@ -22,10 +35,245 @@ Every change a person who runs localixd would notice. The format is
   it at every opening, and gave no more than was held.
 - A chat opened while its turn runs comes as a bounded page, however long the turn; it came with
   everything the turn had done so far.
+- Whoever serves `code-mcp` sets `MCP_SERVER_KEY` and gives the device id it prints at its start to
+  the relay (`devices` of `[relay.mcp]`): the relay lets only the servers named there open streams
+  with the tokens of their MCP clients.
+- Adding an agent by its command (`_ai.localix/harnesses/add` with `command`) needs `mcp.local`
+  beside `daemon.update`, as it names a program for this machine to run. The `owner` and `full`
+  profiles have both; a device given `daemon.update` alone adds the registry's agents as before and
+  is refused a command (`-32003`, `mcp.local`), or asks for it where its grant says `ask`.
 
 ### Fixed
 
+- Changes of files a client sends one after another without waiting (`write`, `mkdir`, `rename`,
+  `copy`) are made in the order it sent them. Two renames in one folder could be made the other way
+  round when the folder of the second was read first.
+- A question a subagent asks names its chat (`ai.localix/chat` in its `_meta`), and a chat opened
+  again says which subagents still work in it and what it keeps running. Once the chat's turn had
+  ended nothing told a client of a subagent at work, so its question was refused unseen.
+- A chat opened again shows its subagents with their steps, task and report. The daemon kept the
+  steps alone, with nothing of whose they were.
+- Older history says which of its steps are a subagent's (`ai.localix/session`). They read as the
+  chat's own.
+- A chat opened while its turn runs says that it runs, also when a subagent's state came last.
+- When an agent's process ends, its subagents still at work are said to have ended with it.
 - A chat whose oldest part was forgotten no longer says its history is complete.
+- On macOS a folder has one name for the daemon however a client writes it: a path through
+  `/System/Volumes/Data` is answered, and checked against a device's folders and the daemon's own,
+  as the ordinary one. A folder the system gives no real path for is said to be missing.
+- The daemon's own folder is out of reach of files calls in a folder above it too, for every
+  client: opened on the home folder, `.localixd` keeps its name in the list, and nothing in it is
+  read, changed, moved, copied or deleted, nor a folder that holds it. Where `.localixd`, or a
+  folder above it, is a link to where the folder is kept, files and git calls leave that link as it
+  is too. Change `access.toml` and its
+  other files in an editor, or with the daemon's own commands.
+- A repository that holds the daemon's folder keeps it hidden from git calls however the letters
+  of its name are cased, and from the look for a new file a diff makes. On Linux a folder beside it
+  whose name differs by case alone is hidden with it.
+- A call a device may make in no folder is refused before the folder it names is looked at, and on
+  Windows a device limited to folders is refused a network share none of them is on without the
+  machine contacting it. Naming the daemon's own folder, such a device is told it may not do that
+  (`-32003`), not that the folder is the daemon's.
+- A files, git, terminal or session call works in the very folder the device was allowed in. A
+  folder replaced by a link to another one while the call waits, for the owner's answer too, is
+  refused (`-32602`, "the folder changed") and the call may be sent again.
+- Changes a device has waiting go with its access. Revoked, or no longer allowed to write in that
+  folder, a device has none of its writes, new folders, moves and copies that still wait there made,
+  whatever they wait for, and one still connected is told so (`-32003`). A page closed right after a
+  save still has it made.
+- A files call works on the very path it checked. A folder replaced by a link in the middle of a
+  read, a list, a write, a new folder, a move, a copy or a delete fails the call instead of being
+  followed out of the root (macOS and Linux); a link that stays inside the root works as before.
+- What is in a repository's `.git` is changed by git alone: a files call that would write there,
+  make a folder there, or move or copy something there or to that name is refused as `outside`,
+  the opened folder itself counted. So is one that would change a git folder of another name (a
+  `.bare` beside a `.git` file) or make a folder one: any folder that holds `objects` and `refs`, or
+  `HEAD` and `commondir`. Writes, new folders, moves and copies in one folder are made one at a
+  time, so a save there waits for a long copy to end. Reading and deleting are as before, and a terminal or an editor
+  on the machine is not concerned.
+- Git calls and the file search start no file monitor a repository's config names (`core.fsmonitor`),
+  so the status of a very large repository that has one takes longer. A bare repository opened as a
+  folder is answered as a folder in no repository.
+- A commit shown or attached to a chat holds its message and its changes under the opened folder
+  alone, as the other git calls do, when that folder is a part of a larger repository. A hash that
+  is not a commit's is refused.
+- `session/cancel` stops a turn, or a subagent's work, only for a device with `sessions.cancel` in
+  that session's folder and agent, as every other call does. From another device it does nothing,
+  and the log says so; where a grant says `ask` for it, that counts as no.
+- A device whose role changes to one that may not answer an agent's questions loses the cards open
+  on it at once, and an answer it still sends is ignored. The question waits for a device that may;
+  one asked for a sign-in the device had started is cancelled.
+- The mode new chats start in, which every client of the machine shares (`chat.modes`), is changed
+  only by a device that may configure sessions. A viewer's change is refused (`-32003`); every
+  other setting is any device's to change, as before.
+- A chat started from another device uses the window of the desktop app on this computer, and never
+  one the browser extension's device says it serves: that device serves the window of its own chats
+  alone.
+- A new chat that names an agent by an id no agent can have is refused (`-32602`, "no such
+  harness"); the default agent was started in its place, for a device not allowed it too.
+- A device whose folders or agents are narrowed while it opens a chat outside them is refused the
+  chat (`-32003`) and sent none of it; so is a new chat, a prompt or an option still waiting then,
+  though the device was revoked or has left meanwhile. A prompt of a device that only left goes on.
+  An agent's question is put only to a device whose folders and agents reach the chat, in a chat
+  that moved to another agent too.
+- A device that may no longer read a chat, or start one there, is asked nothing more for the tools
+  it serves that chat (its window, its browser panel), and a call open on it then is taken back.
+- `session/options` of a session there is answers only a device that may read that session, in the
+  session's own folder and agent.
+- A patch an agent sends over MCP (`apply_patch`) no longer loses a file it moves. When the new file
+  could not be written (a folder that takes no file, a full disk, a dropped connection), the old one
+  was already deleted; now each text is written to its new place first, and deletes come last. A file
+  that takes another one's place is made whole beside it first, as `<name>.after-patch`; the old one
+  is kept beside it as `<name>.before-patch` until the patch is done, and put back when its place
+  could not be taken. A file someone changed while the patch was applied is not deleted.
+- A patch that has begun to change files is finished though its call is cancelled or its client goes
+  away: it was cut between two files. Where the client itself is killed, or the connection drops,
+  while a file is changing places with another, both stay beside each other, and the next patch that
+  does not find the file says which one is there.
+- A call an agent makes over MCP to a computer that fell silent while its connection stayed open ends
+  within three minutes with "the computer stopped answering", and the next call connects anew. It
+  waited for ever, and so did every call after it.
+- A patch does not say that nothing was changed when a slow disk may have made the change after all:
+  it says that this is not known.
+- A patch that stops half way names the files it had already changed and those it had not.
+- A command that a signal killed (out of memory, a crash) is told to an agent over MCP as killed, by
+  which signal, and no longer as `Exit code: 0`; `jobs wait` says `signalled`, and `jobs monitor`
+  goes on checking instead of saying its check passed. In `bash`'s structured result `status` is
+  `signalled` and `exit_code` is null.
+- On a Windows computer reached over MCP, folders and files are found by the computer's own paths
+  (`C:\work`, `src\a.rs`); choosing a folder by its path and applying a patch were refused.
+- The terminal view of an MCP client shows a terminal whose program ended as ended after an agent
+  reads it, not as live with a field that types into nothing.
+- A file an agent moves over MCP (`apply_patch`) keeps who may read it and run it, on macOS and
+  Linux: a moved script was no longer executable, and a private file could be read by everyone. It
+  does where it takes another file's place, swaps names with one or goes into a folder of its own
+  name too (`run.sh` to `run.sh/run.sh` was refused). Where the device may see the two folders but
+  none that holds both, the moved file has the ordinary access, or that of the file it replaces, and
+  the answer says so.
+- `_ai.localix/files/write` and `files/copy` keep a file's group and what it may do: an edited file
+  took the group of its folder, and a copy's access was cut by the daemon's umask. Where the system
+  does not let the group be kept, the new one and everyone else may do only what both could.
+- A failure of the machine reaches an agent over MCP in its own words ("Permission denied", "No space
+  left on device"), where it was only `Internal error`; so does why a call's params were refused.
+- The Git panel shows the lines of a new file as it does an edited one's, and a branch's total counts
+  them. The first 200 new files are read, each of at most 1 MB and 16 MB in all, so a folder full
+  of new files stays quick to show; a binary file has none.
+- With more than 20,000 chats, the ones written in last are listed after the daemon starts again; the
+  oldest were kept in the list and the newest left out.
+- Pointed at, a link a program gave its text in a terminal is underlined on every row it wraps over.
+- `localixd acp --machine` and `code-mcp` leave no stream open at the relay when the other computer
+  does not answer or refuses; each one left counted toward the device's streams.
+- A computer that waits to be let in by the account's devices (`admission = "log"`), and whose
+  network drops, asks again once it is back however the connection ended. A code or an answer given
+  meanwhile was not heard, and it waited until its request ran out.
+- `session/options` for a new chat marks the modes in which an agent runs every tool without asking
+  (`ai.localix/approvals`), as the chat's own options do, so a client can warn before the chat is
+  made.
+- The daemon and its commands run where a variable of the environment is not UTF-8, as `PWD` is in a
+  folder of such a name on Linux. Every `localixd` command ended there with a panic. The part that
+  is not text is passed over, and the log names the variable (`environment.not_text`).
+- On Windows a chat continued in its agent's own terminal is read anew when it is opened again. The
+  folder the agent keeps its sessions in was never found there, so the chat went on without what was
+  said outside.
+- Localix CLI is added at its release 0.13.0; `harness add localix-cli` and the clients' list gave
+  0.9.0.
+- `code-mcp` reads the issuer's signing keys again once those it holds are ten minutes old, so a
+  key the issuer withdraws is refused soon after, whether or not the caller that had them read waits
+  for the answer. While the issuer does not answer, the keys held stand until they are an hour old.
+- An agent's program opened in a terminal is reached by the device that opened it only while its
+  role lets it start that agent in that folder. Lowered or narrowed out of it, the device sees no
+  more of the terminal and is refused typing into it (`-32003`); the program goes on for the
+  person's other devices. An ended terminal, a shell's or a sign-in's included, is refused it the
+  same way, and so is a `wait` the device still had open on any of them.
+- A terminal whose device may no longer open it, by the time its folder has been looked at, is
+  refused (`-32003`) and nothing is started.
+- A device's shell, or any capability, put back to `ask` is asked about at the device's next use of
+  it. After a "session" or "always" answer it was not until the device connected again.
+- A question whether a device may do something is answered only by a device that manages devices as
+  it answers. One lowered while the question was on its screen allows nothing there, and the call
+  waits for another manager or its time to run out.
+- A yes to a question about a device lets nothing through that the device's role has come to deny
+  while the question was on the screen: the call is refused (`-32003`), after an "always" too.
+- A device that may no longer manage this machine is sent no more lines of the daemon's log it had
+  open.
+- A program added by `localixd devices add Browser --token` is `browser-2`: `browser` is the
+  browser extension on this machine, as `local` is the machine itself. One added so before keeps
+  the name until it is revoked and added again.
+- A pairing code gives its own profile and no other. A client that pairs with the key it had as a
+  device of the account is refused, and pairs with a new key; Localix's own apps already do.
+- Changes to this machine's devices made at the same moment, by a client and by `localixd devices`,
+  are made one after the other and none is lost: a device revoked stays revoked. A change to a
+  device's role asked by a device that was revoked meanwhile, or no longer manages devices, is
+  refused (`-32602`).
+- A pairing code a device made for another one pairs nobody once that device is revoked, or may
+  manage devices no more: the new device is told there is no such code. Codes of
+  `localixd devices add` are as before.
+- A device that paired and has not started its session yet is let in by its role as it is when it
+  starts: revoked meanwhile, it is closed as revoked. One that starts none within 30 seconds is
+  closed. Localix's own apps start it at once.
+- A device denied the shell, or lowered to a role without one, loses the ports of this machine it
+  had open (a site seen on another device) at once, as it loses its shell.
+- A device connected through the relay that stops reading is let go after a minute, or once 64 MiB
+  wait for it, as a client on this machine already was, and resumes where it was as it comes back.
+  The daemon kept everything for it, however much that came to.
+- `/v1/local`, on the TCP port and on the network door, takes frames of at most 65 536 bytes, as the
+  relay does; it took 32 MiB from a peer that had not proved who it is yet.
+- Connections held open on a TCP port or the network door no longer keep the apps on this machine
+  waiting for up to ten seconds as they connect: the socket has room of its own.
+- A device given access until a day (`devices set --expires`) loses the connections it has open as
+  that day ends in UTC. They went on until something else changed. Where the system cannot read the
+  files at that moment, or as they change, they are read again, at least once a minute, until it
+  can: a revoke written then reaches the connections open too.
+- `localixd devices revoke` says of a device of your account that it can come back with a new key
+  while it is signed in there, and that signing it out of the account is what keeps it out.
+- A machine that says `split` goes on reading the account's trust log, so a device removed on another
+  machine is let in no more there either, and `localixd devices remove` and `rename` work on it. The
+  warning stays until `localixd devices trust-reset`, and until then no new device is approved there,
+  one whose request was already shown included. A log that conflicts with the relay's still stops,
+  and is found under a split too.
+- A computer that admits by account (the default) and still kept the trust log of an earlier one lets
+  that account's devices in no more once it is signed in to another account. Signed in to the same
+  account again, it keeps them.
+- Removing a device from the account's trust log cancels every enrolment key not used yet, so a
+  removed device cannot come back with one. A computer about to join with such a key needs a new one
+  (`localixd devices enroll-key`).
+- A device removed from the account's trust log and let in again has the role it is given then, and
+  none until one is: each computer takes the device's old line out of its `access.toml`. A device
+  revoked on a computer stays revoked there.
+- A computer answers at most eight requests to join the account in five minutes, until one of them is
+  approved; a further one is told the account's devices are busy. This bounds how often anyone in the
+  middle may try to meet the six-digit code.
+- An agent of the daemon's own list (`localix-cli`) is found on PATH by its command's name alone only
+  for the command that list names (`llx`). An entry of its id in the fetched registry that names
+  another command is held to the same name rules as every other agent.
+- A general program on PATH that runs what its arguments name (an interpreter, a shell, a package
+  manager, a launcher) is never taken as an agent of the registry, whatever version its name
+  carries, or what a compiler's says it builds for, and an agent found on PATH is not given the registry's variables that make a program load
+  code (`NODE_OPTIONS`, `LD_*`, `PATH` and the like). The agents the registry lists today are found
+  as before, and what you add yourself is as you give it. The list is
+  `crates/registry/data/general.json` and cannot name every such program. On macOS and Windows
+  nothing in the system's own folders (`/usr/bin`, `C:\Windows`) is taken as an agent, whatever its
+  name.
+- `localixd mcp` and `code-mcp` find the computer a call names in your account's list, never by the
+  name a computer already connected gives itself. Two computers of one name are told apart by the
+  device id, also when one of them is connected. A device id names that computer alone: while it is
+  offline a call to it is refused, also when another computer gives that id as its own name.
+- A project's instructions, as `workspace(action="use")` gives them, bring in with `@path` only files
+  of that project: under the repository's root, or the opened folder where it is in no repository. A
+  line that names a file elsewhere (`@~/AGENTS.md`, an absolute path, a link out) stays as written.
+- `code-mcp` takes messages of at most 10 MiB from a computer, where it took 32 MiB; a larger one ends
+  that connection. It and `localixd mcp` read an answer as the call that asked for it and no other
+  way, drop one nobody waits for unread, and refuse one of more than 262 144 values, so the
+  memory one answer takes is bounded. A self-hosted `code-mcp` needs memory for a few such messages
+  at once.
+- `code-mcp` checks a request's `Host`, `Origin` and token on its headers and reads the body only of a
+  caller it lets in, within 30 seconds (`408` past that). It read up to 4 MiB of every request first.
+- `code-mcp` starts for a public address only with `MCP_SERVER_KEY` set (64 hex characters, `openssl
+  rand -hex 32`), and says so. Without it the server made a new key at every start, so a computer took
+  it for a new device and a person's `localixd devices revoke` or narrower role for it was lost. Set
+  the secret before updating. A computer sees the server once more as a new device after the first
+  start with the key: revoke or narrow it again there if you had. On a loopback address the key stays
+  optional.
 
 ## [0.15.0] - 2026-12-22
 

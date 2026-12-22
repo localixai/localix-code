@@ -6,23 +6,13 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::{Value, json};
 
 use super::rig::Rig;
-use crate::io::{Bytes, TerminalEvent};
 
-/// A rig with one shell terminal opened by connection 1, of 20 columns and 5 rows.
+/// A rig with one shell terminal opened by connection 1, of 20 columns and 5 rows, no frame
+/// heard yet.
 fn opened() -> (Rig, TerminalId) {
-    let mut rig = Rig::new();
-    let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 20, "rows": 5});
-    let said = rig.call(1, "_ai.localix/terminals/open", params).unwrap();
-    let id: TerminalId = serde_json::from_value(said["terminalId"].clone()).unwrap();
-    rig.flush();
+    let (mut rig, id) = Rig::shell(20, 5);
     rig.frames.clear();
     (rig, id)
-}
-
-fn output(rig: &mut Rig, id: &TerminalId, bytes: &[u8]) {
-    let heard = TerminalEvent::Output(Bytes::new(bytes.to_vec()));
-    rig.terminals.heard(&mut rig.world, id, heard);
-    assert_eq!(rig.settle(), Vec::new());
 }
 
 fn input(rig: &mut Rig, id: &TerminalId, events: &Value) -> Vec<u8> {
@@ -40,7 +30,7 @@ fn the_pointer_goes_to_a_program_that_takes_the_mouse_and_to_no_other() {
     let (mut rig, id) = opened();
     let press = json!([{"type": "mouse", "action": "press", "button": "left", "x": 3, "y": 1}]);
     assert_eq!(input(&mut rig, &id, &press), b"", "a shell takes no mouse");
-    output(&mut rig, &id, b"\x1b[?1000h\x1b[?1006h");
+    rig.output(&id, b"\x1b[?1000h\x1b[?1006h");
     rig.flush();
     assert!(
         rig.frames.last().unwrap().mouse_taken.is_some(),
@@ -65,7 +55,7 @@ fn focus_and_alt_as_meta_are_told_as_the_program_asked() {
     let (mut rig, id) = opened();
     let focus = json!([{"type": "focus", "on": true}]);
     assert_eq!(input(&mut rig, &id, &focus), b"", "not asked for");
-    output(&mut rig, &id, b"\x1b[?1004h");
+    rig.output(&id, b"\x1b[?1004h");
     assert_eq!(input(&mut rig, &id, &focus), b"\x1b[I");
     let off = json!([{"type": "focus", "on": false}]);
     assert_eq!(input(&mut rig, &id, &off), b"\x1b[O");
@@ -80,7 +70,7 @@ fn the_wheel_and_scroll_move_the_view_toward_history_for_negative() {
     let lines: Vec<u8> = (0..30)
         .flat_map(|n| format!("line {n}\r\n").into_bytes())
         .collect();
-    output(&mut rig, &id, &lines);
+    rig.output(&id, &lines);
     rig.flush();
     let at_bottom = rig.frames.last().unwrap().scroll;
     let wheel = json!([{"type": "wheel", "by": -3, "x": 0, "y": 0}]);
@@ -113,13 +103,13 @@ fn the_echo_of_typing_is_sent_at_once_and_a_burst_after_it_waits() {
     let (mut rig, id) = opened();
     input(&mut rig, &id, &json!([{"type": "text", "text": "a"}]));
     let before = rig.frames.len();
-    output(&mut rig, &id, b"a");
+    rig.output(&id, b"a");
     assert_eq!(
         rig.frames.len(),
         before + 1,
         "the echo is drawn before any due moment"
     );
-    output(&mut rig, &id, b"bcd");
+    rig.output(&id, b"bcd");
     assert_eq!(
         rig.frames.len(),
         before + 1,
@@ -135,7 +125,7 @@ fn typing_at_bottom_and_clamped_scrolls_send_no_wasted_frames() {
     let lines: Vec<u8> = (0..12)
         .flat_map(|n| format!("line {n}\r\n").into_bytes())
         .collect();
-    output(&mut rig, &id, &lines);
+    rig.output(&id, &lines);
     rig.flush();
     rig.frames.clear();
     // Already at the bottom: scrolling further down or typing before echo sends nothing.

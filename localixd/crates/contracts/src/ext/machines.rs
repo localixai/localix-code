@@ -7,19 +7,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::time::Timestamp;
-use crate::wire::{Meta, present, text};
-
-fn machine_id(text: &str) -> Option<&str> {
-    let digit = |byte: &u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte);
-    (text.len() == 32 && text.as_bytes().iter().all(digit)).then_some(text)
-}
+use crate::wire::{Meta, lower_hex, present, text};
 
 text!(
     /// A machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32
     /// lower-case hex characters.
     MachineId,
     "a machine's device id (32 lower-case hex characters)",
-    machine_id
+    |text| lower_hex(text, 16)
 );
 
 /// One machine of the account that holds a link now, as it said itself to the relay.

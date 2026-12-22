@@ -102,10 +102,15 @@ impl Terminal {
         screen.message(&self.id, None, &mut Told::default(), self.end())
     }
 
-    /// Whether `needle` shows on its screen now, a row that wraps joined to the next.
-    pub(super) fn shows(&mut self, needle: &str) -> bool {
+    /// The text on its screen now that a wait looks in, a row that wraps joined to the next.
+    pub(super) fn searched(&mut self) -> String {
         self.show(Look::default());
-        Engine::search_text(&self.screen).contains(needle)
+        Engine::search_text(&self.screen)
+    }
+
+    /// Whether `needle` shows on its screen now.
+    pub(super) fn shows(&mut self, needle: &str) -> bool {
+        self.searched().contains(needle)
     }
 }
 
@@ -115,15 +120,12 @@ fn newest(text: String, most: usize) -> (String, bool) {
     let Some(from) = text.len().checked_sub(most).filter(|from| *from > 0) else {
         return (text, false);
     };
-    let tail = text
-        .get(from..)
-        .map(|_| from)
-        .or_else(|| (from..text.len()).find(|at| text.is_char_boundary(*at)));
     let start = (text.as_bytes().get(from..))
         .and_then(|rest| rest.iter().position(|byte| *byte == b'\n'))
-        .map(|at| from.saturating_add(at).saturating_add(1))
-        .or(tail)
-        .unwrap_or(text.len());
+        .map_or_else(
+            || text.ceil_char_boundary(from),
+            |at| from.saturating_add(at).saturating_add(1),
+        );
     (text.get(start..).unwrap_or_default().to_owned(), true)
 }
 

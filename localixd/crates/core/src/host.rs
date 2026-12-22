@@ -74,8 +74,9 @@ impl Family for Call {
     }
 }
 
-/// None names anything the gate reads: a refresh needs `sessions.start` of the device alone, a
-/// change and the registry's agents `daemon.update`.
+/// A refresh needs `sessions.start` of the device alone, a change and the registry's agents
+/// `daemon.update`; one adding an agent by its command names a program to run here, so the gate
+/// asks `mcp.local` for it too, as for an MCP server that is one (S1).
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         match self {
@@ -83,8 +84,8 @@ impl Touches for Call {
             | Self::HarnessesList(_)
             | Self::HarnessesRefresh(_)
             | Self::HarnessesAvailable(_)
-            | Self::HarnessesAdd(_)
             | Self::HarnessesRemove(_) => Touched::NOTHING,
+            Self::HarnessesAdd(asked) => Touched::added(asked.command.is_some()),
         }
     }
 }
@@ -117,6 +118,8 @@ pub struct Host {
     paths: localixd_contracts::access::PathFlavor,
     /// The install folders followed now (`installs`).
     places: std::collections::BTreeSet<String>,
+    /// What `places` was made out of; `None` once the `PATH` was read again.
+    made_of: Option<installs::MadeOf>,
     /// The daemon's `PATH` folders: followed with the install folders while a client listens.
     path: std::collections::BTreeSet<String>,
     /// Where the shell's warm-up stands (`preparing`): while it runs, and after it while a step

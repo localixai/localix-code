@@ -193,7 +193,6 @@
     </div>
     <div class="actions">
       <span class="badge" id="status" style="display:none"></span>
-      <span class="badge" id="timing" style="display:none"></span>
       <button id="refreshBtn" type="button" style="display:none">Refresh</button>
       <button id="copyBtn" type="button">Copy</button>
       <button id="modeBtn" type="button">Expand</button>
@@ -216,7 +215,6 @@
     rawText: "",
     terminalId: null,
     computer: null,
-    command: "",
     busy: false,
   };
 
@@ -226,7 +224,6 @@
     title: document.getElementById("title"),
     sub: document.getElementById("sub"),
     status: document.getElementById("status"),
-    timing: document.getElementById("timing"),
     screen: document.getElementById("screen"),
     note: document.getElementById("note"),
     inputForm: document.getElementById("inputForm"),
@@ -412,30 +409,6 @@
   function renderResult(result) {
     const sc = result && result.structuredContent;
     el.note.classList.remove("visible");
-    el.timing.style.display = "none";
-
-    if (sc && sc.kind === "shell") {
-      hideInteractive();
-      el.title.textContent = sc.command || state.command || "shell";
-      el.sub.textContent = [sc.computer, sc.directory].filter(Boolean).join(" · ");
-      if (sc.timed_out) {
-        setStatus("warn", "timed out");
-      } else if (sc.exit_code === 0) {
-        setStatus("ok", "exit 0");
-      } else {
-        setStatus("err", "exit " + sc.exit_code);
-      }
-      if (typeof sc.elapsed_ms === "number") {
-        el.timing.style.display = "";
-        el.timing.textContent = (sc.elapsed_ms / 1000).toFixed(1) + "s";
-      }
-      if (sc.truncated) {
-        el.note.textContent = "Output trimmed (" + sc.total_lines + " lines total).";
-        el.note.classList.add("visible");
-      }
-      renderPlain(typeof sc.output === "string" ? sc.output : "");
-      return;
-    }
 
     if (sc && sc.kind === "terminal") {
       el.title.textContent = sc.title || sc.terminal_id || "terminal";
@@ -551,7 +524,6 @@
     } else if (msg.method === "ui/notifications/tool-input") {
       const args = (msg.params && msg.params.arguments) || {};
       if (typeof args.command === "string") {
-        state.command = args.command;
         el.title.textContent = args.command;
       }
       if (typeof args.computer === "string") state.computer = args.computer;

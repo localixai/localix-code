@@ -8,6 +8,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::Unix;
+use crate::files::PrivateFiles as _;
 use crate::tools::Tools;
 
 /// The launcher macOS puts on every `PATH`.
@@ -70,9 +71,7 @@ fn on_path(env: &BTreeMap<String, String>, name: &str) -> Option<PathBuf> {
 
 /// A file one may run: one that is there and has a run bit.
 fn is_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::metadata(path)
-        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+    std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && Unix::is_executable(path, &meta))
 }
 
 #[cfg(test)]

@@ -29,6 +29,8 @@ mod seen;
 )]
 mod updates;
 
+use localixd_contracts::access::{Capability, Decision, DeviceGrant};
+use localixd_contracts::ids::SessionId;
 use rig::{Got, Rig};
 use serde_json::{Value, json};
 use updates::state;
@@ -205,6 +207,29 @@ fn a_watcher_of_the_parent_stops_a_subagent_s_work_and_nobody_else_does() {
     // The parent's watcher: the harness is told to stop the subagent's work, not the parent's.
     cancel(&mut rig, me, "sub-1");
     assert_eq!(cancels(&rig), ["sub-1"]);
+}
+
+#[test]
+fn a_watcher_that_may_not_cancel_does_not_stop_a_subagent_s_work() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let id = rig.new_session(me, "h-1");
+    rig.update("h-1", &started("sub-1"));
+    let mut viewer = DeviceGrant::owner();
+    viewer.decisions = viewer
+        .decisions
+        .with(Capability::SessionsCancel, Decision::Deny);
+    let viewer = rig.client_with(viewer);
+    let params = json!({ "sessionId": id, "cwd": rig::CWD, "mcpServers": [] });
+    rig.request(viewer, "session/resume", params);
+    assert!(
+        rig.core
+            .sessions()
+            .watchers(&SessionId::new(id))
+            .contains(&viewer)
+    );
+    cancel(&mut rig, viewer, "sub-1");
+    assert_eq!(cancels(&rig), Vec::<String>::new());
 }
 
 #[test]

@@ -19,10 +19,7 @@ pub(super) fn verify_executables(
     let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
     let path = env.get("PATH").map(String::as_str);
     for harness in resolved {
-        if !matches!(
-            harness.state,
-            HarnessState::Ready | HarnessState::Outdated { .. }
-        ) {
+        if !harness.state.runs() {
             continue;
         }
         let Some(program) = harness

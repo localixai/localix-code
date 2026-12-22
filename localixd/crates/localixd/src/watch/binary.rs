@@ -9,30 +9,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
-use localixd_os::{FileId, Native, PrivateFiles as _};
-
-/// What the program's file is: where its link points, and the file there.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Identity {
-    target: PathBuf,
-    file: FileId,
-    bytes: u64,
-    modified: Option<SystemTime>,
-}
-
-/// The file `path` names now, its links followed; none when it is not there.
-fn identity(path: &Path) -> Option<Identity> {
-    let target = std::fs::canonicalize(path).ok()?;
-    let found = std::fs::metadata(&target).ok()?;
-    Some(Identity {
-        file: Native::file_id(&target).ok()?,
-        bytes: found.len(),
-        modified: found.modified().ok(),
-        target,
-    })
-}
+use crate::probes::FileStamp;
 
 /// The file this program runs from as its starter named it: `argv[0]` when it is a path (made
 /// absolute), else the first of that name on `PATH`; this process's own file when that is not
@@ -49,8 +27,8 @@ pub fn program_file(env: &BTreeMap<String, String>) -> std::io::Result<PathBuf> 
         localixd_fs::command::find_command(&first, path, &cwd)
     });
     let same = |named: &PathBuf| {
-        identity(named)
-            .zip(identity(&own))
+        FileStamp::of(named)
+            .zip(FileStamp::of(&own))
             .is_some_and(|(a, b)| a == b)
     };
     Ok(named.filter(same).unwrap_or(own))
@@ -60,7 +38,7 @@ pub fn program_file(env: &BTreeMap<String, String>) -> std::io::Result<PathBuf> 
 #[derive(Debug)]
 pub struct BinaryFollow {
     file: PathBuf,
-    seen: Identity,
+    seen: FileStamp,
 }
 
 impl BinaryFollow {
@@ -68,14 +46,14 @@ impl BinaryFollow {
     #[must_use]
     pub fn of(env: &BTreeMap<String, String>) -> Option<Self> {
         let file = program_file(env).ok()?;
-        let seen = identity(&file)?;
+        let seen = FileStamp::of(&file)?;
         Some(Self { file, seen })
     }
 
     /// The folders to watch: the file's and its link's target's, each once.
     pub(super) fn folders(&self) -> Vec<String> {
         let mut folders: Vec<String> = Vec::with_capacity(2);
-        for path in [&self.file, &self.seen.target] {
+        for path in [&self.file, &self.seen.real] {
             if let Some(folder) = path.parent() {
                 let folder = folder.to_string_lossy().into_owned();
                 if !folders.contains(&folder) {
@@ -95,7 +73,7 @@ impl BinaryFollow {
     /// Whether the file is there now as another file than at start (read off the task).
     pub(super) async fn replaced(&self) -> bool {
         let file = self.file.clone();
-        let now = tokio::task::spawn_blocking(move || identity(&file)).await;
+        let now = tokio::task::spawn_blocking(move || FileStamp::of(&file)).await;
         matches!(now, Ok(Some(now)) if now != self.seen)
     }
 }

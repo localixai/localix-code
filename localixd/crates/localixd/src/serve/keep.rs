@@ -88,6 +88,7 @@ pub(super) async fn follow(
         log,
         serve,
         kept,
+        wall: crate::clock::unix_millis,
     };
     adapters.follow_access(follow).await;
     (link, machines)
@@ -141,7 +142,7 @@ async fn linked(
         token: remote.gated,
         identity: Arc::clone(&identity),
         device: Arc::clone(&device),
-        trust,
+        trust: (admission == Admission::Log).then_some(trust),
         admits: admission,
         renew: account.renewer(),
         state: remote.link,
@@ -156,6 +157,7 @@ async fn linked(
         log,
         serve: true,
         kept: None,
+        wall: crate::clock::unix_millis,
     };
     // The keeper runs as long as the daemon: its handle's senders end it.
     drop(crate::trust::start(crate::trust::TrustSetup {

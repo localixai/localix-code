@@ -18,12 +18,12 @@ pub const FIND_DEPTH: usize = 6;
 /// How many entries the walk reads at most before it gives up.
 pub const FIND_ENTRIES: usize = 200_000;
 
-/// The newest regular file under `root` whose name holds `name`; `None` when there is none, the
-/// root is not a folder, or the walk reached its bounds first.
+/// The newest regular file under `root` whose name holds `name`; `None` when there is none.
+/// A walk that reaches its bounds answers with the newest it had seen.
 ///
 /// # Errors
-/// [`Error::Io`] when the machine refuses to read the root itself; a folder below it that cannot
-/// be read is passed over.
+/// [`Error::Io`] when the root itself cannot be read (it is gone, or no folder); a folder below
+/// it that cannot be read is passed over.
 pub fn find(root: &Path, name: &str) -> Result<Option<PathBuf>, Error> {
     if name.is_empty() {
         return Ok(None);

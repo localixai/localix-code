@@ -87,7 +87,7 @@ fn matching(field: &rules::FieldPath, is: &Bounded<rules::MatchValue, 1, 16>) ->
 }
 
 /// A path's keys as plain text.
-fn keys(path: &[PathPart]) -> Vec<String> {
+pub(crate) fn keys(path: &[PathPart]) -> Vec<String> {
     path.iter().map(|key| key.as_str().to_owned()).collect()
 }
 

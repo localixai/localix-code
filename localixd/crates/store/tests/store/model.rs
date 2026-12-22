@@ -1,5 +1,4 @@
-//! V1: any sequence of the port's calls (a page's `records` among them, so a batch answers as
-//! `id_for` one key at a time does, for any order and any repeats), with the file closed and opened again at any point,
+//! V1: any sequence of the port's calls, with the file closed and opened again at any point,
 //! gives the same answers from the SQLite store as from the model (`FakeStore`, two
 //! `BTreeMap`s), and the same whole state after every call. Ids are random in one and counted in
 //! the other, so they are compared through the pairing the calls build: a new id on one side is
@@ -9,13 +8,13 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::acp::{AuthMethod, AuthMethodAgent, SessionConfigOption};
 use localixd_contracts::ids::SessionId;
-use localixd_contracts::store::{SessionKey, SessionRecord};
+use localixd_contracts::store::SessionRecord;
 use localixd_store::SqliteStore;
 use proptest::prelude::*;
 use tempfile::TempDir;
 
 use super::fake::FakeStore;
-use super::port::{FullStore, HarnessFacts, harness, key};
+use super::port::{FullStore, HarnessFacts, harness};
 
 const HARNESSES: &[&str] = &["claude-code", "codex", "x-1"];
 const SESSIONS: &[&str] = &["a", "b", "c", "d", "e"];
@@ -32,8 +31,6 @@ enum Pick {
 #[derive(Debug, Clone)]
 enum Call {
     IdFor(usize, usize, usize),
-    Records(Vec<(usize, usize, usize)>),
-    Find(usize, usize),
     Get(Pick),
     Rebind(Pick, usize, usize),
     Keep(Pick),
@@ -70,8 +67,6 @@ fn call() -> impl Strategy<Value = Call> {
     let s = 0..SESSIONS.len();
     prop_oneof![
         6 => (h.clone(), s.clone(), 0..CWDS.len()).prop_map(|(h, s, c)| Call::IdFor(h, s, c)),
-        4 => prop::collection::vec((h.clone(), s.clone(), 0..CWDS.len()), 0..8).prop_map(Call::Records),
-        2 => (h.clone(), s.clone()).prop_map(|(h, s)| Call::Find(h, s)),
         2 => pick().prop_map(Call::Get),
         3 => (pick(), h.clone(), s).prop_map(|(p, h, s)| Call::Rebind(p, h, s)),
         2 => pick().prop_map(Call::Keep),
@@ -138,9 +133,6 @@ impl Pairs {
             Pick::Known(_) | Pick::Unknown => (unknown(), unknown()),
         }
     }
-    fn translate(&self, id: Option<SessionId>) -> Option<SessionId> {
-        id.map(|id| self.to_sqlite[&id].clone())
-    }
     fn record(&self, record: Option<SessionRecord>) -> Option<SessionRecord> {
         record.map(|r| SessionRecord {
             id: self.to_sqlite[&r.id].clone(),
@@ -160,24 +152,6 @@ fn run(calls: &[Call]) -> Result<(), TestCaseError> {
                 let made = model.id_for(&h, s, c).unwrap();
                 let id = disk.store().id_for(&h, s, c).unwrap();
                 pairs.meet(made, id)?;
-            }
-            Call::Records(picked) => {
-                let keys: Vec<SessionKey> = picked
-                    .iter()
-                    .map(|(h, s, c)| key(HARNESSES[*h], SESSIONS[*s], CWDS[*c]))
-                    .collect();
-                let made = model.records(&keys).unwrap();
-                let got = disk.store().records(&keys).unwrap();
-                prop_assert_eq!(made.len(), got.len());
-                for (made, got) in made.into_iter().zip(got) {
-                    pairs.meet(made.id.clone(), got.id.clone())?;
-                    prop_assert_eq!(pairs.record(Some(made)), Some(got));
-                }
-            }
-            Call::Find(h, s) => {
-                let h = harness(HARNESSES[*h]);
-                let expected = pairs.translate(model.find(&h, SESSIONS[*s]).unwrap());
-                prop_assert_eq!(disk.store().find(&h, SESSIONS[*s]).unwrap(), expected);
             }
             Call::Get(p) => {
                 let (m, d) = pairs.pick(p);

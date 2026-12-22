@@ -168,9 +168,8 @@ async fn git_dir_in(folder: &Path) -> Option<PathBuf> {
     }
 }
 
-/// The git folder of the repository `root` sits inside, when it is above the root
-/// (`gitDirAbove`): the nearest folder above with a `.git` that names one. `None` when there is
-/// no repository above.
+/// The git folder of the repository `root` sits inside, when it is above the root: the nearest
+/// folder above with a `.git` that names one. `None` when there is no repository above.
 pub async fn git_dir_above(root: &Path) -> Option<PathBuf> {
     let mut at = root.parent();
     while let Some(folder) = at {

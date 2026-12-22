@@ -21,6 +21,7 @@ mod room;
 mod said;
 mod settle_steps;
 mod settled;
+mod shell_rig;
 mod sign_in;
 mod steps;
 mod view_calls;

@@ -36,10 +36,13 @@ use crate::log::Logger;
 use gate::{Decision, Gate, Way, needs_view};
 use serve::serve_one;
 use tickets::Tickets;
+pub(crate) use tickets::ct_eq;
 
 /// Requests waiting for the gate before a listener waits to send one more (S6).
 const GATE_QUEUE: usize = 64;
-/// Most concurrent listener connections being read, decided, or upgraded at once (S6).
+/// Most connections being read, decided, or upgraded at once (S6): so many on the socket, which is
+/// the person's own, and so many on the ports together, where a peer has proved nothing yet, so
+/// whoever fills the ports holds up nobody on the socket.
 const MOST_CONNECTIONS: usize = 128;
 /// Short pause after an accept error (for example `EMFILE`) to avoid a tight CPU spin (S6).
 const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
@@ -208,10 +211,11 @@ fn start(
 ) -> Listening {
     let mut tasks = JoinSet::new();
     let path = socket.path().to_owned();
-    let room = Arc::new(Semaphore::new(MOST_CONNECTIONS));
+    let socket_room = Arc::new(Semaphore::new(MOST_CONNECTIONS));
+    let ports_room = Arc::new(Semaphore::new(MOST_CONNECTIONS));
     let (gate, asks) = mpsc::channel(GATE_QUEUE);
     tasks.spawn(keep_gate(setup.clone(), asks));
-    let (on_socket, log, socket_room) = (gate.clone(), setup.log, Arc::clone(&room));
+    let (on_socket, log) = (gate.clone(), setup.log);
     let socket_setup = setup.clone();
     tasks.spawn(async move {
         loop {
@@ -244,7 +248,7 @@ fn start(
             way,
             gate.clone(),
             setup.clone(),
-            Arc::clone(&room),
+            Arc::clone(&ports_room),
         ));
     }
     for (tcp, decided, way) in pages {
@@ -254,7 +258,7 @@ fn start(
             way,
             gate.clone(),
             setup.clone(),
-            Arc::clone(&room),
+            Arc::clone(&ports_room),
         ));
     }
     Listening {

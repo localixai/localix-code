@@ -3,7 +3,8 @@
 //! `_ai.localix/daemon/logs` reads that file back; `_ai.localix/daemon/logs/follow` sends a line
 //! the daemon writes as it writes it; and `_ai.localix/daemon/restart` is answered, closes the
 //! connection, and the same process (the same pid) runs the program again and answers a new
-//! `initialize` on the same socket. Unix only: Windows cannot run a program again in place.
+//! `initialize` on the same socket. And it runs, and says so once, where its environment holds a
+//! variable that is not text. Unix only: Windows cannot run a program again in place.
 
 #![cfg(unix)]
 #![allow(
@@ -13,6 +14,8 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 use std::time::Duration;
 
@@ -168,4 +171,57 @@ async fn serve_says_what_it_is_follows_its_log_and_restarts_in_place() {
     assert!(!socket.exists(), "the socket is removed when serve ends");
     let text = std::fs::read_to_string(&log_file).unwrap();
     assert!(text.contains("\"daemon.restarting\""), "{text}");
+}
+
+/// A shell in a folder whose name is not UTF-8 puts that name into `PWD`, and a package's script
+/// puts the folder into `PATH`: what is text there still counts.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn serve_runs_with_a_variable_that_is_not_text() {
+    let home = Home::new();
+    let log_file = home.path().join("daemon.log");
+    let bin = home.path().join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    std::os::unix::fs::symlink("/bin/cat", bin.join("my-agent")).unwrap();
+    std::fs::write(
+        home.path().join("harnesses.toml"),
+        "[[harness]]\nid = \"mine\"\nname = \"Mine\"\nargv = [\"my-agent\"]\nrequires = [{ command = \"my-agent\" }]\n",
+    )
+    .unwrap();
+    let path = [b"/caf\xe9/bin:", bin.as_os_str().as_bytes()].concat();
+    let command = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_localixd"));
+        command
+            .env("LOCALIXD_HOME", home.path())
+            .env("LOCALIXD_LOG_FILE", &log_file)
+            .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")
+            .env("HOME", home.path())
+            .env("PWD", OsStr::from_bytes(b"/caf\xe9"))
+            .env("PATH", OsStr::from_bytes(&path))
+            .kill_on_drop(true);
+        command
+    };
+    let listed = command().arg("harnesses").output().await.unwrap();
+    let said = String::from_utf8_lossy(&listed.stdout).into_owned();
+    assert!(listed.status.success(), "{listed:?}");
+    assert!(said.contains("mine"), "{said}");
+    assert!(!said.contains("missing"), "{said}");
+
+    let mut serve = command().arg("serve").spawn().unwrap();
+    let mut client = Client::connect(&home.path().join("daemon.sock")).await;
+    let info = client.call("_ai.localix/machine/info", json!({})).await;
+    assert_eq!(info["home"], home.path().display().to_string(), "{info}");
+    localixd_conformance::ending::ask_to_end(serve.id().unwrap()).unwrap();
+    tokio::time::timeout(WITHIN, serve.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    let text = std::fs::read_to_string(&log_file).unwrap();
+    let told: Vec<&str> = (text.lines())
+        .filter(|line| line.contains("\"environment.not_text\""))
+        .collect();
+    assert_eq!(told.len(), 1, "{text}");
+    assert!(
+        ["PATH", "PWD"].iter().all(|name| told[0].contains(name)),
+        "{told:?}"
+    );
 }

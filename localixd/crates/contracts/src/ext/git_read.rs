@@ -91,7 +91,8 @@ pub struct GitShowParams {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/git/show`'s result: the commit's header, what it touched and its patch.
+/// `_ai.localix/git/show`'s result: the commit's header, and what it touched under
+/// the folder with its patch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct GitShowResult {

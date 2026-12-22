@@ -8,9 +8,9 @@ use crate::pairing::{NAMEPLATE_BYTES, Nameplate};
 /// The start of every prologue.
 pub const PROLOGUE_LABEL: &[u8] = b"localix-e2e/1\0";
 
-/// The byte of an open (`E2E_KIND_BYTES.open`).
+/// The byte of an open.
 const OPEN: u8 = 0x01;
-/// The byte of a pairing (`E2E_KIND_BYTES.pair`).
+/// The byte of a pairing.
 const PAIR: u8 = 0x02;
 
 /// The clear header of a stream's first frame.
@@ -111,8 +111,8 @@ impl<'a> Opening<'a> {
     }
 }
 
-/// How the daemon closes a link stream it will not serve (`E2E_CLOSE`, `E2E_CLOSE_REASONS`),
-/// each with its reason in the clear for the browser to tell its states apart.
+/// How the daemon closes a link stream it will not serve, each with its reason in the clear for
+/// the browser to tell its states apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Close {
     /// A frame did not open or was out of place: tampered, dropped, repeated, reordered.

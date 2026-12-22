@@ -3,24 +3,20 @@
 //! account, is `accountUnsupported` (`docs/link.md`, "Whose a stream is"), as nobody is let in by
 //! account there; by the log the word changes nothing, and a stream of a link gone says nothing.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use localixd_account::secrets::Secret;
 use localixd_contracts::ext::remote::LinkState;
-use localixd_contracts::relay::{Admission, RelayUrl};
-use localixd_e2e::KeyPair;
-use localixd_e2e::device::DeviceKey;
+use localixd_contracts::relay::Admission;
 use localixd_link::Control;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 
-use super::super::keeper::{Setup, start_on};
+use super::super::keeper::start_on;
+use super::super::sim::setup;
 use super::super::stream::Order;
 use super::super::wire::{Wire, Written};
 use super::super::{Ask, KeeperMail, LinkHandle, control, stream};
-use crate::log::Logger;
 
 /// A relay whose link opens at once and stays up; its streams never open.
 struct Steady;
@@ -67,22 +63,8 @@ async fn up(
 ) {
     let (account, token) = watch::channel(Some(Secret::new("the-credential".to_owned())));
     let (state, published) = watch::channel(LinkState::Offline);
-    let (mailbox, _shell) = mpsc::channel(1);
-    let setup = Setup {
-        home: home.to_path_buf(),
-        env: BTreeMap::new(),
-        log: Logger::from_env(None),
-        mailbox,
-        seed: 1,
-        relay: RelayUrl::try_from("https://relay.test".to_owned()).unwrap(),
-        token,
-        identity: Arc::new(KeyPair::from_secret(&[7; 32])),
-        device: Arc::new(DeviceKey::from_seed(&[9; 32])),
-        trust: None,
-        admits,
-        renew: None,
-        state: Some(state),
-    };
+    let mut setup = setup(home, token, admits);
+    setup.relay.state = state;
     let (link, _desk, running) = start_on(setup, Box::new(Steady)).await.unwrap();
     tokio::spawn(running);
     let mut published = published;

@@ -1,0 +1,51 @@
+{
+  "programs": [
+    "aa-exec", "apt", "apt-get", "aptitude", "ash", "awk", "bash", "bpython", "brew", "bun", "bunx",
+    "busybox", "bwrap", "c++", "capsh", "cargo", "cc", "chroot", "chrt", "clang", "clang++",
+    "cloud-init-per", "cmd", "conda", "conhost", "corepack", "cpan", "cpp", "cscript", "csh",
+    "dash", "dbus-launch", "dbus-run-session", "debconf", "debconf-apt-progress", "deno", "dnf",
+    "doas", "docker", "dpkg", "dpkg-architecture", "elvish", "emacs", "env", "expect", "fakeroot",
+    "fakeroot-sysv", "fakeroot-tcp", "find", "fish", "flatpak", "flatpak-spawn", "flock",
+    "forfiles", "g++", "gawk", "gcc", "gdb", "gdb-multiarch", "gfortran", "git", "git-bash",
+    "git-cmd", "git-shell", "gnome-session-inhibit", "gnome-terminal", "go", "gpg-agent",
+    "gpg-connect-agent", "groovy", "gtk-launch", "guile", "hatch", "i386", "idle", "ionice",
+    "ipython", "java", "jbang", "jruby", "jshell", "json_xs", "julia", "keep-one-running", "ksh",
+    "ld-linux-aarch64.so", "ld-linux-x86-64.so", "ld.so", "linux32", "linux64", "lldb", "lua",
+    "luajit", "lxc-execute", "make", "mamba", "mawk", "micromamba", "mintty", "mksh", "mshta",
+    "msiexec", "nc.traditional", "ncat", "nice", "nix", "nix-shell", "node", "nodejs", "nohup",
+    "npm", "npx", "nsenter", "nu", "nvim", "osascript", "par", "parl", "pcalua", "pdb", "pdm",
+    "perl", "php", "pip", "pipenv", "pipx", "pkexec", "pnpm", "pnpx", "podman", "poetry",
+    "powershell", "pp", "prlimit", "prove", "ptpython", "pwsh", "pydoc", "pypy", "python",
+    "pythonw", "regsvr32", "rscript", "ruby", "run-mailcap", "run-one", "run-one-constantly",
+    "run-one-until-failure", "run-one-until-success", "run-parts", "run-this-one",
+    "run-with-aspell", "rundll32", "runuser", "rye", "sandbox-exec", "script", "setarch", "setpriv",
+    "setsid", "sg", "sh", "socat", "sqlite", "ssh", "ssh-agent", "ssh-argv0", "ssh-copy-id",
+    "start-stop-daemon", "stdbuf", "strace", "su", "sudo", "systemd-cat", "systemd-dissect",
+    "systemd-inhibit", "systemd-notify", "systemd-nspawn", "systemd-run", "systemd-socket-activate",
+    "systemd-vmspawn", "taskset", "tclsh", "timeout", "tmux", "toybox", "ts-node", "tsx", "uname26",
+    "unshare", "uv", "uvx", "vi", "vim", "vim.basic", "vim.gtk", "vim.nox", "vim.tiny", "wish",
+    "wscript", "wsl", "x-terminal-emulator", "x86_64", "xargs", "xcrun", "xdg-terminal-exec",
+    "xfce4-terminal", "xonsh", "xterm", "xvfb-run", "yarn", "yum", "zsh", "zypper"
+  ],
+  "builds": [
+    "-intel64", "-dbg", "-debug", "-preview", ".pl", "-x86_64-linux-gnu", "-aarch64-linux-gnu",
+    "-posix", "-win32"
+  ],
+  "targets": [
+    "x86_64-linux-gnu-", "aarch64-linux-gnu-", "i686-linux-gnu-", "arm-linux-gnueabihf-",
+    "arm-linux-gnueabi-", "riscv64-linux-gnu-", "powerpc64le-linux-gnu-", "s390x-linux-gnu-",
+    "x86_64-w64-mingw32-", "i686-w64-mingw32-"
+  ],
+  "folders": {
+    "darwin": [
+      "/bin", "/sbin", "/system/cryptexes", "/system/library", "/usr/bin", "/usr/libexec",
+      "/usr/sbin"
+    ],
+    "windows": ["/windows"]
+  },
+  "environment": [
+    "BASH_ENV", "BUN_OPTIONS", "DOTNET_STARTUP_HOOKS", "DYLD_*", "ENV", "GIT_*",
+    "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LD_*", "NODE_OPTIONS", "NODE_PATH", "NPM_CONFIG_*",
+    "PATH", "PERL5*", "PYTHON*", "RUBYLIB", "RUBYOPT", "_JAVA_OPTIONS"
+  ]
+}

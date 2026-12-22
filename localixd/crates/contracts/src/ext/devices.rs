@@ -6,33 +6,25 @@ use serde::{Deserialize, Serialize};
 use crate::access::Decision;
 use crate::ids::{DeviceId, HarnessId, ProfileName};
 use crate::time::{Date, Timestamp};
-use crate::wire::{Meta, NonEmpty, Open, True, chars_within, nullable, present, text};
+use crate::wire::{Meta, NonEmpty, Open, True, chars_within, lower_hex, nullable, present, text};
 
 /// How long an invite may be taken after it is given, in milliseconds: the code's whole life.
 pub const INVITE_MS: u64 = 10 * 60_000;
 /// The profile an invited browser gets when the inviter names none.
 pub const INVITE_PROFILE: &str = "chat";
-/// The built-in profile that may do everything but a person's shell and using the computer.
-pub const OWNER_PROFILE: &str = "owner";
-
-/// `count` bytes as lower-case hex.
-fn hex(text: &str, count: usize) -> Option<&str> {
-    let digit = |byte: &u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte);
-    (text.len() == count * 2 && text.as_bytes().iter().all(digit)).then_some(text)
-}
 
 text!(
     /// 16 bytes as 32 lower-case hex characters: a pairing's nameplate.
     NameplateHex,
     "16 bytes in lower-case hex",
-    |text| hex(text, 16)
+    |text| lower_hex(text, 16)
 );
 
 text!(
     /// 32 bytes as 64 lower-case hex characters: a pairing's pre-shared key.
     PskHex,
     "32 bytes in lower-case hex",
-    |text| hex(text, 32)
+    |text| lower_hex(text, 32)
 );
 
 fn device_name(text: &str) -> Option<&str> {

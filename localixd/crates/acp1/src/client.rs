@@ -45,13 +45,6 @@ pub(crate) enum Asked {
     Pass,
 }
 
-/// What a question of the core's to the client was.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Question {
-    /// `session/request_permission`, `elicitation/create`, or one of ours: answers pass.
-    Put,
-}
-
 /// A v1 client in front of the v2 core: one per v1 connection.
 #[derive(Debug, Clone)]
 pub struct ClientV1 {
@@ -62,7 +55,7 @@ pub struct ClientV1 {
     /// Prompts the core inserted → their session; answered at the session's next `idle`.
     pub(crate) inserted: Bounded<ReqId, String>,
     /// The core's questions put to the client.
-    pub(crate) questions: Bounded<AskId, Question>,
+    pub(crate) questions: Bounded<AskId, ()>,
     pub(crate) sessions: Bounded<String, ClientSession>,
     /// The sessions `subagent_update` named a subagent's own: what they say goes to a client
     /// that took `subagents`, and to no other.

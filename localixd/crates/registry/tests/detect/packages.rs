@@ -222,3 +222,60 @@ fn a_plain_file_of_that_name_or_a_link_into_another_tool_is_not() {
         vec![]
     );
 }
+
+#[test]
+fn a_package_manager_installed_as_a_package_is_no_agent() {
+    let mut json = npx_json();
+    json["distribution"] = json!({
+        "npx": { "package": "npm@11.0.0", "args": ["exec", "--yes", "--", "x"] },
+    });
+    let spec = vec![
+        (
+            "/opt/bin/npm".to_owned(),
+            link("../lib/node_modules/npm/bin/npm-cli.js"),
+        ),
+        (
+            "/opt/lib/node_modules/npm/bin/npm-cli.js".to_owned(),
+            text("#!/usr/bin/env node"),
+        ),
+        (
+            "/opt/lib/node_modules/npm/package.json".to_owned(),
+            text(manifest(
+                "npm",
+                &json!({ "npm": "bin/npm-cli.js", "npx": "bin/npx-cli.js" }),
+            )),
+        ),
+    ];
+    assert_eq!(found(&[entry(&json)], spec, "/opt/bin"), vec![]);
+}
+
+#[test]
+fn a_python_tool_that_runs_its_arguments_is_no_agent() {
+    let tool = "/home/me/.local/share/uv/tools/ipython/bin/ipython";
+    let uvx = entry_with(&json!({}), None, Some("ipython==9.0.0"));
+    let spec = vec![
+        ("/home/me/.local/bin/ipython".to_owned(), link(tool)),
+        (tool.to_owned(), text("#!/python")),
+    ];
+    assert_eq!(found(&[uvx], spec, "/home/me/.local/bin"), vec![]);
+}
+
+#[test]
+fn a_found_agent_gets_the_registrys_environment_without_what_makes_a_program_load_code() {
+    let mut json = npx_json();
+    json["distribution"]["npx"]["env"] = json!({
+        "NODE_OPTIONS": "--import=x",
+        "LD_PRELOAD": "/tmp/x.so",
+        "PATH": "/tmp",
+        "EXAMPLE_MODE": "acp",
+        "EXAMPLE_PATH": "/opt/example",
+    });
+    let mut tree = Tree::new(nvm_tree(), &[]);
+    let found = run(&[entry(&json)], &mut tree, NVM);
+    assert_eq!(found.len(), 1);
+    let definition = serde_json::to_value(&found[0].definition).unwrap();
+    assert_eq!(
+        definition["env"],
+        json!({ "EXAMPLE_MODE": "acp", "EXAMPLE_PATH": "/opt/example" })
+    );
+}

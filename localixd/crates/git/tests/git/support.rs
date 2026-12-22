@@ -16,6 +16,9 @@ use localixd_git::{
 };
 use tempfile::TempDir;
 
+/// How many arguments every run begins with, before its own (`plans.rs` says which).
+pub(crate) const FIXED: usize = 9;
+
 /// git run for a test's own setup, its output returned; a failing command panics. Every command
 /// reads the repository's own config alone, so a test passes the same on a laptop that signs
 /// commits and on a runner that has no git config at all.

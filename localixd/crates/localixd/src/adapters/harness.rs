@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use localixd_core::{Ended, HarnessConn, HarnessEvent, Input, Level, Log, Spawn};
-use localixd_process::{Exit, Finished, Launch, Launched, Program, Signal};
+use localixd_process::{Exit, Launch, Launched, Program, Signal};
 use localixd_transport::HARNESS_MESSAGE_BYTES;
 use tokio::sync::oneshot;
 
@@ -24,9 +24,6 @@ impl Adapters {
     /// process spawn or Linux `ETXTBSY` retries (P2).
     pub(super) fn spawn(&mut self, spawn: Spawn) {
         let conn = spawn.conn;
-        if spawn.argv.is_empty() {
-            return self.not_started(conn, "an empty argv");
-        }
         let (outbox, inbox) = localixd_acp::outbox();
         let (stop, stopped) = oneshot::channel::<()>();
         let (mailbox, log, groups) = (
@@ -46,23 +43,6 @@ impl Adapters {
             spawn, outbox, inbox, stopped, mailbox, log, groups,
         ));
     }
-
-    /// A harness that could not be started: the core hears it closed and ended directly via
-    /// [`super::wire::Wires`] so the shell task never awaits its own mailbox (P2).
-    pub(super) fn not_started(&mut self, conn: HarnessConn, why: &str) {
-        self.log
-            .write(&Log::new(Level::Warn, "harness.not_started").with("error", why));
-        for event in [
-            HarnessEvent::Closed,
-            HarnessEvent::Ended(Ended {
-                code: None,
-                signal: None,
-                stopped: false,
-            }),
-        ] {
-            self.wires.push(Input::Harness(conn, event));
-        }
-    }
 }
 
 /// Launches a harness off the shell task, drives its ACP pipes, and reports its exit (S3, D3).
@@ -77,7 +57,8 @@ async fn run_harness(
 ) {
     let conn = spawn.conn;
     let Some((program, args)) = spawn.argv.split_first() else {
-        return;
+        log.write(&Log::new(Level::Warn, "harness.not_started").with("error", "an empty argv"));
+        return send_not_started(&mailbox, conn).await;
     };
     let started = Program::new(program).args(args).env(&spawn.env);
     let launch = Launch::new(started);
@@ -122,14 +103,10 @@ async fn run_harness(
     let finished = life.run(async { drop(stopped.await) }).await;
     groups.ended(group).await;
     let ended = match finished {
-        Ok(finished) => ended_of(&finished),
+        Ok(finished) => ended_of(finished.exit, finished.stopped),
         Err(error) => {
             log.write(&Log::new(Level::Warn, "harness.wait_failed").with("error", error));
-            Ended {
-                code: None,
-                signal: None,
-                stopped: false,
-            }
+            Ended::UNKNOWN
         }
     };
     // Let `drive_harness` drain final stdout frames and deliver `Inbound::Closed` before
@@ -147,28 +124,22 @@ async fn run_harness(
     );
 }
 
+/// A harness that could not be started: the core hears it closed and ended, as any other.
 async fn send_not_started(mailbox: &super::Mailbox, conn: HarnessConn) {
-    for event in [
-        HarnessEvent::Closed,
-        HarnessEvent::Ended(Ended {
-            code: None,
-            signal: None,
-            stopped: false,
-        }),
-    ] {
+    for event in [HarnessEvent::Closed, HarnessEvent::Ended(Ended::UNKNOWN)] {
         drop(mailbox.send(Mail::Input(Input::Harness(conn, event))).await);
     }
 }
 
-/// How a harness process ended, as the core hears it.
-pub(super) fn ended_of(finished: &Finished) -> Ended {
-    let (code, signal) = match finished.exit {
+/// How a process ended, a harness's or a terminal's, as the core hears it.
+pub(super) fn ended_of(exit: Exit, stopped: bool) -> Ended {
+    let (code, signal) = match exit {
         Exit::Code(code) => (Some(code), None),
         Exit::Killed(signal) => (None, signal.map(Signal::number)),
     };
     Ended {
         code,
         signal,
-        stopped: finished.stopped,
+        stopped,
     }
 }

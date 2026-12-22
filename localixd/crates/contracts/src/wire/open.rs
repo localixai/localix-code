@@ -114,14 +114,6 @@ pub enum OpenKind<T> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownKind(Meta);
 
-impl UnknownKind {
-    /// The object as the wire carried it, its tag included.
-    #[must_use]
-    pub const fn fields(&self) -> &Meta {
-        &self.0
-    }
-}
-
 impl<T> From<T> for OpenKind<T> {
     fn from(value: T) -> Self {
         Self::Known(value)

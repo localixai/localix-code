@@ -3,16 +3,18 @@
 //! and the ways it becomes a device of the account: its code approved on the rig's machine by
 //! the command line or by ACP, or an enrolment key the rig's machine made.
 
+use crate::browser::{Attempt, Browser};
 use crate::rig::{LINK_WITHIN, Rig, ran_ok};
 use localixd_conformance::serve::{self, Acp, Login, Ran, Serve};
-use localixd_conformance::{Failure, Home, Outcome, ensure};
+use localixd_conformance::{Closed, Failure, Home, Outcome, ensure};
+use localixd_trust::{Hash, Head, LogId};
 use serde_json::{Value, json};
 use std::time::Duration;
 
 /// A second machine: its folder and its `serve`, set as the rig's.
 pub(crate) struct Machine {
     pub(crate) home: Home,
-    _serve: Serve,
+    serve: Option<Serve>,
 }
 
 impl Machine {
@@ -22,8 +24,15 @@ impl Machine {
         let serve = rig.serve_in(&home)?;
         Ok(Self {
             home,
-            _serve: serve,
+            serve: Some(serve),
         })
+    }
+
+    /// Its `serve` stopped and started again, its folder kept.
+    pub(crate) fn restarted(&mut self, rig: &Rig) -> Outcome {
+        self.serve = None;
+        self.serve = Some(rig.serve_in(&self.home)?);
+        Ok(())
     }
 
     /// `localixd <args>` in its folder.
@@ -44,14 +53,7 @@ impl Machine {
 
 /// A machine's device, as `localixd identity` in `home` says it.
 pub(crate) fn device_of(rig: &Rig, home: &Home) -> Result<String, Failure> {
-    let ran = serve::run(rig.binary(), home, &["identity"])?;
-    let device = ran
-        .stdout
-        .lines()
-        .find_map(|line| line.strip_prefix("device: "));
-    device
-        .map(str::to_owned)
-        .ok_or_else(|| Failure(format!("identity: {ran:?}")))
+    serve::device(rig.binary(), home)
 }
 
 /// `localixd devices trust --json` in `home`: the trust log as the machine holds it.
@@ -60,6 +62,39 @@ pub(crate) fn state(rig: &Rig, home: &Home) -> Result<Value, Failure> {
     ran_ok(&ran, "devices trust --json")?;
     serde_json::from_str(&ran.stdout)
         .map_err(|error| Failure(format!("devices trust --json: {error}")))
+}
+
+/// Where the log stands as the machine in `home` holds it: what it says of it in a handshake.
+pub(crate) fn head(rig: &Rig, home: &Home) -> Result<Head, Failure> {
+    let held = state(rig, home)?;
+    let read = || {
+        Some(Head {
+            log: Some(LogId::parse(held["logId"].as_str()?)?),
+            seq: held["seq"].as_u64()?,
+            head: Hash::parse(held["head"].as_str()?)?,
+        })
+    };
+    read().ok_or_else(|| Failure(format!("no head: {held}")))
+}
+
+/// A stream to the rig's machine under `other`'s own Noise key, saying its log stands at `head`:
+/// what a machine of the account opens, whatever it says of its log.
+pub(crate) fn open_as(rig: &Rig, other: &Home, head: &Head) -> Result<Attempt, Failure> {
+    let key = |home: &Home| {
+        localixd::identity::read(home.path())
+            .map_err(|error| Failure(error.to_string()))?
+            .ok_or_else(|| Failure("no identity.key after serve".to_owned()))
+    };
+    let (theirs, ours) = (key(other)?, key(&rig.home)?.public());
+    let stream = rig.relay.stream_to(&device_of(rig, &rig.home)?)?;
+    let params = localixd_trust::payload::answer(head);
+    Browser::with_keys(theirs, ours).open_saying(stream, &ours, &params)
+}
+
+/// The stream was refused, `4403` for `reason`.
+pub(crate) fn closed_as(closed: &Closed, reason: &str) -> Outcome {
+    let as_said = closed.code == 4403 && closed.reason == reason;
+    ensure(as_said, || format!("{closed:?}, not 4403 {reason}"))
 }
 
 /// Waits until the machine in `home` stands as `standing` (`member`, `conflict`, …).
@@ -108,10 +143,13 @@ pub(crate) fn asked(rig: &Rig, other: &Machine) -> Result<(Login, String), Failu
 /// The login ended well: the machine is a device of the account.
 pub(crate) fn joined(login: Login) -> Outcome {
     let ended = login.ended()?;
-    let said = |line: &String| line == "This machine is a device of the account.";
-    ensure(ended.code == Some(0) && ended.said.iter().any(said), || {
-        format!("login ended {ended:?}")
-    })
+    let said = |start: &str| ended.said.iter().any(|line| line.starts_with(start));
+    ensure(
+        ended.code == Some(0)
+            && said("This machine is a device of the account.")
+            && said("Trust log "),
+        || format!("login ended {ended:?}"),
+    )
 }
 
 /// A second machine of the rig's account, let in by its code typed on the rig's machine.
@@ -127,7 +165,13 @@ pub(crate) fn approved(rig: &Rig) -> Result<Machine, Failure> {
 
 /// `localixd devices enroll-key --label <label>` on the rig's machine: the key, shown once.
 pub(crate) fn enroll_key(rig: &Rig, label: &str) -> Result<String, Failure> {
-    let ran = rig.command(&["devices", "enroll-key", "--label", label])?;
+    enroll_key_in(rig, &rig.home, label)
+}
+
+/// [`enroll_key`], made on the machine in `home`.
+pub(crate) fn enroll_key_in(rig: &Rig, home: &Home, label: &str) -> Result<String, Failure> {
+    let args = ["devices", "enroll-key", "--label", label];
+    let ran = serve::run(rig.binary(), home, &args)?;
     ran_ok(&ran, "devices enroll-key")?;
     let key = ran
         .stdout

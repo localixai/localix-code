@@ -163,11 +163,7 @@ impl Terminal {
         };
         let argv = (front.argv.into_iter().take(FOREGROUND_ARGS))
             .map(|mut arg| {
-                let end = (0..=FOREGROUND_ARG.min(arg.len()))
-                    .rev()
-                    .find(|at| arg.is_char_boundary(*at))
-                    .unwrap_or(0);
-                arg.truncate(end);
+                arg.truncate(arg.floor_char_boundary(FOREGROUND_ARG));
                 arg
             })
             .collect();

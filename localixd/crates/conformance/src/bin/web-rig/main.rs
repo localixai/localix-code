@@ -46,7 +46,7 @@ mod second;
 use hold::Hold;
 use local::Local;
 use localixd_conformance::issuer::{self, Served, web_token};
-use localixd_conformance::serve::{self, Serve};
+use localixd_conformance::serve::{self, Admission, Linked, Serve};
 use localixd_conformance::{Failure, Home, Lie, Options, Relay};
 use second::{First, Second};
 use serde_json::{Value, json};
@@ -104,7 +104,11 @@ impl Rig {
         let relay = Relay::start(&Options::new(issuer.url()).web(origin))?;
         let home = Home::new();
         let port = serve::free_port()?;
-        serve::write_relay_on(&home, issuer.url(), &relay.url(), Some(port))?;
+        let linked = Linked {
+            tcp: Some(port),
+            ..Linked::by(Admission::Log)
+        };
+        serve::write_relay(&home, issuer.url(), &relay.url(), &linked)?;
         let started = Serve::start(daemon, &home)?;
         serve::sign_in(daemon, &home, &issuer)?;
         relay.wait_link(1, WITHIN)?;
@@ -128,7 +132,7 @@ impl Rig {
             tokens: 0,
             local: Local::new(daemon),
         };
-        let machine = rig.machine()?;
+        let machine = serve::device(daemon, &rig.home)?;
         let ready = json!({ "ready": {
             "relay": rig.relay.url(), "account": rig.account, "machine": machine, "token": rig.token(),
             "local": format!("ws://127.0.0.1:{port}/v1/local"),
@@ -138,15 +142,6 @@ impl Rig {
 
     fn run(&self, args: &[&str]) -> Result<serve::Ran, Failure> {
         serve::run(&self.daemon, &self.home, args)
-    }
-
-    fn machine(&self) -> Result<String, Failure> {
-        let ran = self.run(&["identity"])?;
-        ran.stdout
-            .lines()
-            .find_map(|line| line.strip_prefix("device: "))
-            .map(str::to_owned)
-            .ok_or_else(|| Failure(format!("identity: {ran:?}")))
     }
 
     fn token(&mut self) -> String {
@@ -207,14 +202,18 @@ impl First for Rig {
         if listed {
             Ok(last)
         } else {
-            Err(self.failed(&format!("no request ready: {said}")))
+            // What the pages reached of the relay: a socket never opened, refused or closed.
+            let mut dials = self.relay.dials();
+            dials.retain(|dial| dial.path == "/v1/enroll");
+            Err(self.failed(&format!(
+                "no request ready: {said}; the pages' sockets: {dials:?}"
+            )))
         }
     }
 
     /// A command of the daemon's, answered with its exit code and what it printed.
     fn command(&self, args: &[&str]) -> Result<Value, Failure> {
-        let ran = self.run(args)?;
-        Ok(json!({ "code": ran.code, "stdout": ran.stdout, "stderr": ran.stderr }))
+        Ok(self.run(args)?.json())
     }
 }
 

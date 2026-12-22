@@ -9,7 +9,7 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::{Value, json};
 
 use super::rig::{Rig, STRANGER};
-use crate::io::{Bytes, Foreground, TerminalCall, TerminalEvent, Typing};
+use crate::io::{Foreground, TerminalCall, TerminalEvent, Typing};
 
 /// Opens a terminal of `source` from connection 1, with the params `rest` adds: its id, or the
 /// error's code.
@@ -36,12 +36,6 @@ fn opened_as(rig: &Rig) -> (Vec<String>, std::collections::BTreeMap<String, Stri
         panic!("a PTY was opened");
     };
     (open.argv.clone(), open.env.clone())
-}
-
-pub(super) fn output(rig: &mut Rig, id: &TerminalId, bytes: &[u8]) -> Vec<Result<Value, i32>> {
-    let heard = TerminalEvent::Output(Bytes::new(bytes.to_vec()));
-    rig.terminals.heard(&mut rig.world, id, heard);
-    rig.settle()
 }
 
 fn screen(rig: &mut Rig, id: &TerminalId) -> Value {
@@ -106,7 +100,7 @@ fn what_is_restored_shows_faint_before_the_program_writes() {
     )
     .unwrap();
     assert_eq!(screen(&mut rig, &id), json!("old\nlines"));
-    assert_eq!(output(&mut rig, &id, b"$ "), []);
+    rig.output(&id, b"$ ");
     assert_eq!(screen(&mut rig, &id), json!("old\nlines\n$"));
 }
 
@@ -139,7 +133,7 @@ fn clearing_takes_the_history_and_sends_every_viewer_the_screen() {
     let id = open(&mut rig, &json!({"kind": "shell"}), &json!({})).unwrap();
     let lines: Vec<String> = (1..=9).map(|n| format!("l{n}")).collect();
     let lines = format!("{}\r\n", lines.join("\r\n"));
-    assert_eq!(output(&mut rig, &id, lines.as_bytes()), []);
+    rig.output(&id, lines.as_bytes());
     rig.flush();
     let frames = rig.frames.len();
     let clear = json!({"terminalId": id});

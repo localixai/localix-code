@@ -14,11 +14,7 @@ impl Session {
             Ok(frame) => frame,
             Err(closed) => return Ok(Err(closed)),
         };
-        let record = self
-            .channel
-            .open(frame)
-            .map_err(|error| e2e(&error))?
-            .into_vec();
+        let record = self.channel.open(frame).map_err(|error| e2e(&error))?;
         let heard = self
             .dialled
             .receive(&record)

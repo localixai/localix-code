@@ -15,6 +15,8 @@
 )]
 #[path = "link/alive.rs"]
 mod alive;
+#[path = "link/another_log.rs"]
+mod another_log;
 #[path = "link/anywhere.rs"]
 mod anywhere;
 #[path = "link/browser.rs"]
@@ -29,6 +31,8 @@ mod granted;
 mod identity;
 #[path = "link/kept.rs"]
 mod kept;
+#[path = "link/key_first.rs"]
+mod key_first;
 #[path = "link/lies.rs"]
 mod lies;
 #[path = "link/lifecycle.rs"]
@@ -126,6 +130,8 @@ cases!(
     anywhere::link_door_pairs_and_reopens_with_no_relay,
     pairing::link_revoked_then_opened_at_once,
     pairing::link_access_log,
+    pairing::link_a_code_ends_with_the_device_that_made_it,
+    pairing::link_a_silent_pairing_opens_by_the_grant_as_it_is_then,
     tamper::link_swapped_static_key,
     tamper::link_bit_flip,
     tamper::link_replayed_first,
@@ -143,13 +149,29 @@ cases!(
     trust::link_trust_wrong_code,
     trust::link_trust_deny,
     trust::link_trust_enroll_key_once,
+    another_log::link_trust_an_enrolment_key_joins_its_own_log_alone,
+    another_log::link_trust_an_enrolment_key_takes_a_machine_out_of_another_log,
+    another_log::link_trust_a_key_left_out_of_another_log_joins_nothing,
+    another_log::link_trust_a_device_given_a_key_of_another_log_is_told,
+    another_log::link_trust_a_key_with_the_log_unread_leaves_no_request,
+    another_log::link_trust_a_sign_in_with_a_key_asks_nothing_on_its_own,
+    key_first::link_trust_a_key_with_no_serve_signs_nothing_in,
+    key_first::link_trust_a_mistyped_key_signs_nothing_in,
+    key_first::link_trust_a_key_is_known_though_its_login_was_cut,
+    key_first::link_trust_a_key_for_another_account_is_known_too,
+    key_first::link_trust_a_plain_login_asks_after_a_key_that_failed,
+    key_first::link_by_account_a_key_changes_nothing,
     trust::link_trust_remove_cuts_a_session,
     trust::link_trust_unread_is_said,
     lies::link_trust_rollback_is_refused,
     lies::link_trust_split_is_found,
+    lies::link_trust_a_split_does_not_hold_back_a_removal,
+    lies::link_trust_a_conflict_is_found_under_a_split,
+    lies::link_trust_no_device_is_approved_under_a_split,
     work::link_work_kept_in_step_with_a_client_on_the_machine,
     remote::link_remote_answers_reads_a_diff_and_types_on_in_a_terminal,
     ports::link_a_browser_reaches_a_port_of_the_machine,
+    ports::link_a_port_closes_as_the_shell_is_denied,
     sign_in::link_sign_in_by_a_code_from_another_device,
     identity::link_machine_named_alike_on_the_machine_and_through_the_relay,
     web::link_web_page_enrolls_and_reaches_the_machine,
@@ -159,8 +181,12 @@ cases!(
     kept::link_trust_a_full_machine_declines_as_busy,
     kept::link_trust_limited_says_when_to_ask_again,
     kept::link_trust_a_dropped_link_keeps_the_request,
+    kept::link_trust_a_link_cut_without_a_close_asks_again,
     declined::link_trust_a_busy_device_leaves_the_request_to_another,
     removed::link_trust_removed_with_a_role_is_cut_by_the_machine,
+    removed::link_trust_removing_a_device_cancels_unused_keys,
+    removed::link_trust_a_removed_devices_role_does_not_come_back,
+    removed::link_trust_a_role_goes_with_a_removal_read_late,
     granted::link_trust_a_role_given_with_the_approval_holds_before_its_answer,
     own::link_trust_the_machine_does_not_list_itself,
     local::link_local_paired_browser_opens_on_the_port,
@@ -168,9 +194,11 @@ cases!(
     local::link_local_revoked_then_opened_at_once,
     local::link_local_another_machines_key_is_a_mismatch,
     local::link_local_needs_the_relays_subprotocol,
+    local::link_local_takes_no_frame_past_a_record,
     by_account::link_by_account_machines_reach_each_other_unapproved,
     by_account::link_by_account_remote_off_closes_and_on_links_again,
     by_account::link_by_account_a_guests_fresh_key_is_refused,
     by_account::link_by_account_a_members_key_as_a_guest_is_refused,
+    by_account::link_by_account_a_former_accounts_log_is_dropped,
     remote_set::link_remote_set_on_the_machine_alone,
 );

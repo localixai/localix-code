@@ -31,12 +31,6 @@ impl Session {
         (!out.is_empty()).then_some(out)
     }
 
-    /// Whether a record would carry anything now.
-    #[must_use]
-    pub fn has_output(&self) -> bool {
-        !self.control.is_empty() || self.channels.values().any(ready)
-    }
-
     /// The channel of `class` whose turn it is: the first ready one after the last served.
     fn next_ready(&self, class: Class) -> Option<ChannelId> {
         let after = self.turn[class as usize];

@@ -195,7 +195,7 @@ impl Viewer {
     }
 
     /// A step of its find; where it is: the current match from 1 (0 for none), and how many.
-    pub(super) fn find(&mut self, engine: &Ghostty, step: &TerminalFind) -> (usize, usize) {
+    pub(super) fn find(&mut self, engine: &Ghostty, step: &TerminalFind) -> (u64, u64) {
         match step {
             TerminalFind::Query { text, case } => {
                 let mut find = Find {
@@ -225,12 +225,7 @@ impl Viewer {
         }
         self.redraw = true;
         self.reveal(engine);
-        self.find.as_ref().map_or((0, 0), |find| {
-            (
-                find.at.map_or(0, |at| at.saturating_add(1)),
-                find.hits.len(),
-            )
-        })
+        self.found().unwrap_or((0, 0))
     }
 
     /// Its find's current match scrolled into its view, near the middle, when it is out of it.
@@ -265,7 +260,7 @@ impl Viewer {
         })
     }
 
-    /// Its find's matches among the `lines` rows from `top`, `columns` wide, and the current one.
+    /// Its find's matches among the rows the screen shows from `top`, and the current one.
     pub(super) fn marks(&mut self, engine: &Ghostty, top: u64) -> (Vec<Span>, Option<Span>) {
         let Some(find) = self.find.as_mut() else {
             return (Vec::new(), None);

@@ -10,18 +10,18 @@ use serde::Serialize;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
-use super::book::{Bounds, History};
-use super::stream::Stream;
+use super::book::Bounds;
+use super::stream::{Kept, Stream};
 
-/// `ai.localix/history` for a client given `history` from note `start` on: where older history
-/// is read (`older`, when the stream keeps it as `book`), and whether all of it can be read.
-pub(crate) fn older_of(epoch: &Epoch, history: &History, start: usize, book: Option<u64>) -> Value {
-    let older = book.filter(|_| start > 0).and_then(|book| {
+/// `ai.localix/history` for a client given the book from note `start` on: where older history is
+/// read (`older`), and whether all of it can be read.
+pub(crate) fn older_of(epoch: &Epoch, kept: &Kept, start: usize) -> Value {
+    let older = (start > 0).then_some(kept.number).and_then(|book| {
         // Counted from the first note ever, so a mark stands while older notes are dropped.
-        let at = u64::try_from(start + history.dropped()).ok()?;
+        let at = u64::try_from(start + kept.history.dropped()).ok()?;
         HistoryMark::new(epoch.clone(), book, at)
     });
-    let complete = history.complete() && (start == 0 || older.is_some());
+    let complete = kept.history.complete() && (start == 0 || older.is_some());
     match older {
         Some(mark) => json!({ "older": mark.to_string(), "complete": complete }),
         None => json!({ "complete": complete }),
@@ -38,7 +38,8 @@ struct Older {
 }
 
 /// `_ai.localix/session/history`'s answer: the page of the book before `before`, oldest first,
-/// each update as the replay had it (no cursor); `expired` when the mark is not into the book
+/// each update as the replay had it (no cursor), a subagent's naming its session, and before them
+/// what they need said of it (`announced.rs`); `expired` when the mark is not into the book
 /// the stream keeps now.
 pub(crate) fn page(stream: Option<&Stream>, before: &HistoryMark, bounds: Bounds) -> Json {
     let kept = stream.and_then(|stream| Some((stream, stream.book()?)));
@@ -51,12 +52,15 @@ pub(crate) fn page(stream: Option<&Stream>, before: &HistoryMark, bounds: Bounds
         return json!({ "complete": false, "updates": [], "expired": true }).into();
     };
     let end = place(before).saturating_sub(kept.history.dropped());
-    let start = kept.history.start_before(end, bounds);
+    let (start, notes) = kept.history.newest_before(end, bounds);
     let older = Older {
-        history: older_of(stream.epoch(), &kept.history, start, Some(kept.number)),
-        updates: (kept.history.paged(start, end, bounds))
-            .filter_map(|note| note.update().map(ToOwned::to_owned))
-            .collect(),
+        history: older_of(stream.epoch(), kept, start),
+        updates: (kept
+            .history
+            .older((start, end), notes, stream.chat())
+            .iter())
+        .filter_map(|note| note.update_in(stream.chat()))
+        .collect(),
     };
     Json::of(&older).unwrap_or_else(|_never| Value::Null.into())
 }
@@ -116,9 +120,9 @@ mod tests {
     fn a_page_before_a_mark_moves_back_a_turn_at_a_time_to_the_start() {
         let stream = turns(3);
         let book = stream.book().unwrap();
-        let start = book.history.start_before(book.history.len(), one_turn());
+        let (start, _) = book.history.newest_before(book.history.len(), one_turn());
         assert_eq!(start, 4);
-        let meta = older_of(stream.epoch(), &book.history, start, Some(book.number));
+        let meta = older_of(stream.epoch(), book, start);
         let mark: HistoryMark = serde_json::from_value(meta["older"].clone()).unwrap();
         let first = page(Some(&stream), &mark, one_turn()).value();
         assert_eq!(first["updates"].as_array().unwrap().len(), 2);
@@ -137,7 +141,7 @@ mod tests {
     fn a_mark_stands_while_older_notes_are_dropped() {
         let mut stream = turns(3);
         let book = stream.book().unwrap();
-        let meta = older_of(stream.epoch(), &book.history, 4, Some(book.number));
+        let meta = older_of(stream.epoch(), book, 4);
         let mark: HistoryMark = serde_json::from_value(meta["older"].clone()).unwrap();
         stream.shed();
         stream.shed();

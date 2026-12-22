@@ -23,6 +23,7 @@ use localixd_registry::adapters::{self, Adapter, Here, Job};
 use localixd_registry::cache::CachedIcon;
 
 use crate::adapters::Mailbox;
+use crate::boot::Harnesses;
 use crate::log::Logger;
 use crate::probes::Probes;
 use crate::registry::{self, Source};
@@ -37,7 +38,7 @@ use report::Report;
 pub const REGISTRY_MAX_AGE: Duration = Duration::from_hours(1);
 
 /// What a warm-up is given: the daemon's folder and environment, its log, and where its report
-/// goes (the core's mailbox; none for a check run outside the daemon).
+/// goes.
 #[derive(Debug, Clone, Copy)]
 pub struct Warm<'a> {
     /// The daemon's folder.
@@ -46,24 +47,14 @@ pub struct Warm<'a> {
     pub env: &'a BTreeMap<String, String>,
     /// Its log.
     pub log: Logger,
-    /// Where each step is reported.
-    pub mailbox: Option<&'a Mailbox>,
-}
-
-/// Result of a warm-up pass: whether any registry/adapter/harness/icon changed on disk, plus
-/// the resolved harnesses read during adapter planning so `catalog::check` can reuse them when
-/// nothing changed.
-#[derive(Debug)]
-pub struct WarmOutcome {
-    /// Whether the registry, an adapter, an installed harness, or icons changed during warm-up.
-    pub changed: bool,
-    /// Harnesses already resolved during warm-up when reusable (`!changed`).
-    pub harnesses: Option<crate::boot::Harnesses>,
+    /// Where each step is reported: the core's mailbox.
+    pub mailbox: &'a Mailbox,
 }
 
 /// Warms the harnesses: the registry fetched when `network`, never kept, or stale, then the
-/// adapters of the built-in list installed or upgraded.
-pub async fn warm(given: Warm<'_>, network: bool, probes: &mut Probes) -> WarmOutcome {
+/// adapters of the built-in list installed or upgraded. The harnesses read on the way, when nothing
+/// changed since and they are still what the machine has; none when they are to be read again.
+pub async fn warm(given: Warm<'_>, network: bool, probes: &mut Probes) -> Option<Harnesses> {
     warm_with(given, network, &adapters::built_in(), probes).await
 }
 
@@ -73,24 +64,22 @@ pub async fn warm_with(
     network: bool,
     list: &[Adapter],
     probes: &mut Probes,
-) -> WarmOutcome {
+) -> Option<Harnesses> {
     let mut report = Report::new(given.mailbox);
     let (entries, fetched) = entries(given, network, &mut report).await;
-    let mut changed = fetched;
     let mut harnesses = None;
     if !entries.is_empty() && wanted_by_settings(given.home) {
-        let (installed, resolved) = install(given, list, &entries, probes, &mut report).await;
+        harnesses = install(given, list, &entries, probes, &mut report).await;
         let upgraded = installed::upgrade_installed(given, &entries, &mut report).await;
-        changed |= installed || upgraded;
-        if !changed {
-            harnesses = resolved;
+        if fetched || upgraded {
+            harnesses = None;
         }
     }
     if fetched {
         icons(given).await;
     }
     report.finish().await;
-    WarmOutcome { changed, harnesses }
+    harnesses
 }
 
 /// The registry's entries, fetched when asked, never kept, or stale, and whether this fetched
@@ -213,23 +202,21 @@ fn wanted_by_settings(home: &Path) -> bool {
 }
 
 /// Installs or upgrades each adapter of `list` the plan names, each a step of `report`.
-/// Returns whether any adapter install/upgrade ran and the harnesses resolved for planning.
+/// The harnesses read for the plan, while they are true: none once one was installed.
 async fn install(
     given: Warm<'_>,
     list: &[Adapter],
     entries: &[Entry],
     probes: &mut Probes,
     report: &mut Report<'_>,
-) -> (bool, Option<crate::boot::Harnesses>) {
+) -> Option<Harnesses> {
     let Warm { home, env, log, .. } = given;
-    let Some((found_harnesses, here)) = here(home, env, list, probes).await else {
-        return (false, None);
-    };
+    let (found_harnesses, here) = here(home, env, list, probes).await?;
     let path = env.get("PATH").map(String::as_str);
     let on_path = |command: &str| localixd_fs::command::find_command(command, path, home).is_some();
     let jobs = adapters::plan(list, entries, &here, on_path);
     if jobs.is_empty() {
-        return (false, Some(found_harnesses));
+        return Some(found_harnesses);
     }
     let found = localixd_fs::command::find_command("npm", path, home);
     let runtime = found.is_none().then(|| {
@@ -258,7 +245,7 @@ async fn install(
                     log.write(&Log::new(Level::Warn, "adapters.no_npm").with("error", &why));
                     report.fail_waiting(&format!("no npm: {why}"));
                     report.end(step, Err(why)).await;
-                    return (false, Some(found_harnesses));
+                    return Some(found_harnesses);
                 }
             }
         }
@@ -282,7 +269,7 @@ async fn install(
         );
         report.end(step, ended).await;
     }
-    (ran, (!ran).then_some(found_harnesses))
+    (!ran).then_some(found_harnesses)
 }
 
 /// The report's step for `job`: its harness, the registry's name and version.
@@ -303,7 +290,7 @@ async fn here(
     env: &BTreeMap<String, String>,
     list: &[Adapter],
     probes: &mut Probes,
-) -> Option<(crate::boot::Harnesses, BTreeMap<String, Here>)> {
+) -> Option<(Harnesses, BTreeMap<String, Here>)> {
     let found = crate::boot::harnesses_with(home, env, probes).await.ok()?;
     let mut here = BTreeMap::new();
     for harness in &found.resolved {

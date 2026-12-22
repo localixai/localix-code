@@ -4,9 +4,8 @@
 
 use serde_json::{Value, json};
 
-use super::agents::{open, output};
+use super::agents::open;
 use super::rig::Rig;
-use crate::io::TerminalEvent;
 
 #[test]
 fn a_settled_wait_is_answered_as_it_ends() {
@@ -28,16 +27,16 @@ fn a_settled_wait_is_answered_as_it_ends() {
         rig.call(1, "_ai.localix/terminals/input", input),
         Ok(json!({}))
     );
-    assert_eq!(output(&mut rig, &id, b"echo ok\r\n"), []);
+    rig.output(&id, b"echo ok\r\n");
     let after = json!({"kind": "settled", "text": "ok", "afterInput": true});
     assert_eq!(wait(&mut rig, after), []);
-    let answered = output(&mut rig, &id, b"ok\r\n");
+    let answered = rig.output_answers(&id, b"ok\r\n");
     assert_eq!(answered, [Ok(json!({"met": true, "until": "matched"}))]);
     // A command the shell marks: finished with its status and how long it took.
     assert_eq!(wait(&mut rig, json!({"kind": "settled"})), []);
-    assert_eq!(output(&mut rig, &id, b"\x1b]133;C\x07"), []);
+    rig.output(&id, b"\x1b]133;C\x07");
     rig.world.now = rig.world.now.after(std::time::Duration::from_millis(250));
-    assert_eq!(output(&mut rig, &id, b"\x1b]133;D;3\x07"), []);
+    rig.output(&id, b"\x1b]133;D;3\x07");
     let done = rig.flush_answers();
     assert_eq!(
         done,
@@ -51,14 +50,8 @@ fn a_settled_wait_is_answered_as_it_ends() {
         []
     );
     assert_eq!(wait(&mut rig, json!({"kind": "settled"})), []);
-    let ended = crate::input::Ended {
-        code: Some(2),
-        signal: None,
-        stopped: false,
-    };
-    (rig.terminals).heard(&mut rig.world, &id, TerminalEvent::Exited(ended));
     let exited = |met| Ok(json!({"met": met, "exit": 2, "until": "exited"}));
-    assert_eq!(rig.settle(), [exited(false), exited(true)]);
+    assert_eq!(rig.ends(&id, 2), [exited(false), exited(true)]);
     let after = wait(&mut rig, json!({"kind": "settled", "text": "never"}));
     assert_eq!(after, [exited(false)], "and once it has ended");
 }
@@ -74,8 +67,8 @@ fn the_first_wait_after_typing_counts_from_the_input() {
     let after = json!({"kind": "settled", "text": "ok", "afterInput": true});
     let params = json!({"terminalId": id, "for": after, "timeoutMs": 10_000});
     assert_eq!(rig.send(1, "_ai.localix/terminals/wait", params), []);
-    assert_eq!(output(&mut rig, &id, b"echo ok\r\n"), [], "its own echo");
-    let answered = output(&mut rig, &id, b"ok\r\n");
+    assert_eq!(rig.output_answers(&id, b"echo ok\r\n"), [], "its own echo");
+    let answered = rig.output_answers(&id, b"ok\r\n");
     assert_eq!(answered, [Ok(json!({"met": true, "until": "matched"}))]);
 }
 
@@ -91,12 +84,12 @@ fn a_wait_refused_leaves_the_typing_for_the_next() {
     };
     let input = json!({"terminalId": id, "events": [{"type": "text", "text": "true\r"}]});
     assert!(rig.call(1, "_ai.localix/terminals/input", input).is_ok());
-    assert_eq!(output(&mut rig, &id, b"\x1b]133;C\x07\x1b]133;D;0\x07"), []);
+    rig.output(&id, b"\x1b]133;C\x07\x1b]133;D;0\x07");
     for _ in 0..64 {
         assert_eq!(wait(&mut rig, json!({"kind": "text", "text": "zz"})), []);
     }
     assert_eq!(wait(&mut rig, json!({"kind": "settled"})), [Err(-32602)]);
-    let met = output(&mut rig, &id, b"zz");
+    let met = rig.output_answers(&id, b"zz");
     assert_eq!(met.len(), 64, "the text waits met");
     rig.world.now = rig.world.now.after(std::time::Duration::from_millis(50));
     let finished = wait(&mut rig, json!({"kind": "settled"}));

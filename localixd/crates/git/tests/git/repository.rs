@@ -4,7 +4,7 @@
 use localixd_contracts::ext::git::{GitFile, GitState};
 use localixd_git::{Asking, Diff, Hide, Shown};
 
-use super::support::{Repo, entry};
+use super::support::{FIXED, Repo, entry};
 use GitState::{Modified, Renamed, Unmodified, Untracked};
 
 #[test]
@@ -38,7 +38,7 @@ fn a_real_repository_its_branch_a_change_a_rename_staged_a_new_file() {
         .ran
         .borrow()
         .iter()
-        .map(|plan| plan.args().skip(5).collect::<Vec<_>>().join(" "))
+        .map(|plan| plan.args().skip(FIXED).collect::<Vec<_>>().join(" "))
         .collect();
     // The folder in its repository, its status, the operation under way, the remotes: no more,
     // and nothing that counts or lists what is ignored unless asked.

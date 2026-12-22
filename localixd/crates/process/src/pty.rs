@@ -19,6 +19,7 @@ use crate::os::{self, Pty as _};
 use crate::program::Exit;
 
 pub(crate) mod front;
+pub(crate) mod life;
 
 pub use front::{ARGS, Foreground, Typing};
 

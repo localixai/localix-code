@@ -263,7 +263,7 @@ fn a_hung_session_new_ends_only_when_cancelled() {
     assert_eq!(client.error_code(id), -32800);
 }
 
-/// The bench's harness (`fake-harness.ts`): sessions made up front, titled, the first `held`
+/// The bench's harness: sessions made up front, titled, the first `held`
 /// replaying one history of 2,000-byte messages under their own ids.
 #[test]
 fn the_bench_harness_has_its_sessions_and_histories_made_up_front() {

@@ -10,20 +10,11 @@ use localixd_contracts::wire::Open;
 use serde_json::json;
 
 use super::{CRASH_COOLDOWN_MS, CRASH_WINDOW_MS, CRASHES, HarnessEntry, Pool};
+use crate::access::{internal, invalid};
 
 /// The ACP versions the daemon speaks to a harness: v2, and v1 through the translator (D3). A
 /// harness that answered in any other is `unsupported`.
 pub(super) const SPOKEN: [u64; 2] = [1, 2];
-
-/// `-32602` with the SDK's `invalidParams` wording.
-fn invalid(why: &str, data: serde_json::Value) -> Error {
-    Error::new(-32602, format!("Invalid params: {why}")).data(data)
-}
-
-/// `-32603` with the SDK's `internalError` wording.
-fn internal(why: &str, data: serde_json::Value) -> Error {
-    Error::new(-32603, format!("Internal error: {why}")).data(data)
-}
 
 /// No harness of that id.
 pub(super) fn unknown(harness: &HarnessId) -> Error {

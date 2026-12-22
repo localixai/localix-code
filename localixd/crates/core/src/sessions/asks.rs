@@ -1,18 +1,21 @@
 //! A harness's questions: a permission (`session/request_permission`), a form or a link
 //! (`elicitation/create`, `elicit.rs`), put to every watcher whose device may answer
-//! (`sessions.approve`) and, for a form or a link, whose client said it takes that mode at
-//! `initialize` (ACP: "Agents MUST NOT request a mode the Client has not advertised"). The first
-//! answer wins and the others are withdrawn with `$/cancel_request`. A question asked while nobody
-//! who takes it watches waits, and goes to whoever opens the session next and takes it. A cancelled
-//! turn answers each as cancelled, in its own method's words.
+//! (`sessions.approve`, in a session it may read) and, for a form or a link, whose client said it
+//! takes that mode at `initialize` (ACP: "Agents MUST NOT request a mode the Client has not
+//! advertised"). The first answer wins and the others are withdrawn with `$/cancel_request`. A
+//! question asked while nobody who takes it watches waits, and goes to whoever opens the session
+//! next and takes it. A watcher whose device may answer no more has its questions taken back
+//! (`narrowed.rs`). A cancelled turn answers each as cancelled, in its own method's words.
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::MetaKey;
 use serde_json::{Value, json};
 
+use super::live::Live;
 use super::{Sessions, Wait, Waiting};
 use crate::machine::{self, HarnessCaller};
 use crate::{ConnId, Takes, World};
@@ -89,12 +92,14 @@ impl Asks {
     }
 }
 
-/// Whether `conn`'s device may answer and its client takes a question of `kind`.
-fn answers(world: &World, conn: ConnId, kind: &Kind) -> bool {
-    world.peers().get(conn).is_some_and(|peer| {
-        peer.grant().decisions.of(Capability::SessionsApprove) != Decision::Deny
-            && kind.taken_by(peer.takes())
-    })
+/// Whether `conn`'s device may answer a question of `kind` in the session `live` and its client
+/// takes one: it may read that session, wherever it is now, and may answer questions (S1).
+fn answers(world: &World, conn: ConnId, live: &Live, kind: &Kind) -> bool {
+    super::feed::covers(world, conn, &live.cwd, &live.harness)
+        && world.peers().get(conn).is_some_and(|peer| {
+            peer.grant().decisions.of(Capability::SessionsApprove) != Decision::Deny
+                && kind.taken_by(peer.takes())
+        })
 }
 
 /// Who a harness's question is from, as the daemon serves it.
@@ -154,9 +159,13 @@ impl Sessions {
         let Some(asker) = self.asker(world, from, &params) else {
             return world.answer_harness(from.conn, from.req, Ok(kind.cancelled()));
         };
-        // A subagent's question keeps its own id, the one its updates reach the watchers under.
-        if let Asker::Session(id) = &asker {
-            params["sessionId"] = id.as_str().into();
+        // A subagent's question keeps its own id, the one its updates reach the watchers under, and
+        // names the chat: a client that opened it since may not have been told of the subagent.
+        match &asker {
+            Asker::Session(id) => params["sessionId"] = id.as_str().into(),
+            Asker::Subagent(id) => {
+                super::subagents::say(&mut params, MetaKey::Chat, id.as_str().into());
+            }
         }
         let id = asker.session();
         // What the agent said before asking reaches every watcher before the question.
@@ -185,7 +194,10 @@ impl Sessions {
         let Some(open) = self.asks.open.get_mut(&number) else {
             return;
         };
-        if open.sent.contains_key(&conn) || !answers(world, conn, &open.kind) {
+        let live = self.live.get(&open.session);
+        if open.sent.contains_key(&conn)
+            || !live.is_some_and(|live| answers(world, conn, live, &open.kind))
+        {
             return;
         }
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Answer { ask: number, conn }));
@@ -218,6 +230,32 @@ impl Sessions {
         }
     }
 
+    /// `conn`'s grant was replaced: each question it was put and may no longer answer is taken back
+    /// from it, so an answer it still sends reaches nobody. The question stays open for the other
+    /// watchers and for whoever opens the session next (D6).
+    pub(super) fn retract_asks(&mut self, world: &mut World, conn: ConnId) {
+        for open in self.asks.open.values_mut() {
+            let live = self.live.get(&open.session);
+            if !live.is_some_and(|live| answers(world, conn, live, &open.kind))
+                && let Some(ask) = open.sent.remove(&conn)
+            {
+                world.withdraw(conn, ask);
+            }
+        }
+    }
+
+    /// Question `number` is open no more: taken back from every client it is still put to.
+    fn take_ask(&mut self, world: &mut World, number: u64) -> Option<Open> {
+        let mut open = self.asks.open.remove(&number)?;
+        for (conn, ask) in std::mem::take(&mut open.sent) {
+            world.withdraw(conn, ask);
+        }
+        if let Some(live) = self.live.get_mut(&open.session) {
+            live.asks.remove(&number);
+        }
+        Some(open)
+    }
+
     /// Every question of the session answered as cancelled, and taken back from its clients.
     pub(super) fn cancel_asks(&mut self, world: &mut World, id: &SessionId) {
         let numbers: Vec<u64> = self
@@ -225,10 +263,7 @@ impl Sessions {
             .get_mut(id)
             .map_or_default(|live| std::mem::take(&mut live.asks).into_iter().collect());
         for number in numbers {
-            if let Some(open) = self.asks.open.remove(&number) {
-                for (conn, ask) in open.sent {
-                    world.withdraw(conn, ask);
-                }
+            if let Some(open) = self.take_ask(world, number) {
                 world.answer_harness(open.from.conn, open.from.req, Ok(open.kind.cancelled()));
             }
         }
@@ -244,23 +279,16 @@ impl Sessions {
         conn: ConnId,
         result: Result<Value, localixd_contracts::acp::Error>,
     ) {
+        if let Some(open) = self.asks.open.get_mut(&number) {
+            open.sent.remove(&conn);
+        }
         let Ok(answer) = result else {
-            if let Some(open) = self.asks.open.get_mut(&number) {
-                open.sent.remove(&conn);
-            }
             return;
         };
-        let Some(mut open) = self.asks.open.remove(&number) else {
+        let Some(open) = self.take_ask(world, number) else {
             return;
         };
-        open.sent.remove(&conn);
-        for (other, ask) in open.sent {
-            world.withdraw(other, ask);
-        }
         world.answer_harness(open.from.conn, open.from.req, Ok(answer));
-        if let Some(live) = self.live.get_mut(&open.session) {
-            live.asks.remove(&number);
-        }
         self.turned(world, &open.session);
     }
 
@@ -278,20 +306,11 @@ impl Sessions {
     /// The harness withdrew its session question `from`: taken back from every watcher it was put
     /// to; whether it was one.
     fn asks_withdrawn(&mut self, world: &mut World, from: HarnessCaller) -> bool {
-        let open = &mut self.asks.open;
-        let Some(number) = (open.iter()).find_map(|(n, open)| (open.from == from).then_some(*n))
-        else {
+        let number =
+            (self.asks.open.iter()).find_map(|(n, open)| (open.from == from).then_some(*n));
+        let Some(open) = number.and_then(|number| self.take_ask(world, number)) else {
             return false;
         };
-        let Some(open) = open.remove(&number) else {
-            return false;
-        };
-        for (conn, ask) in open.sent {
-            world.withdraw(conn, ask);
-        }
-        if let Some(live) = self.live.get_mut(&open.session) {
-            live.asks.remove(&number);
-        }
         self.turned(world, &open.session);
         true
     }
@@ -303,7 +322,9 @@ impl Sessions {
         for id in self.live.in_harness(harness) {
             self.disarm_open(world, &id);
             let name = super::picker::name_of(world.pool(), harness);
-            self.fail_turn(world, &id, &format!("{name} stopped: its process ended"));
+            let why = format!("{name} stopped: its process ended");
+            self.fail_turn(world, &id, &why);
+            self.fail_subagents(world, &id, &why);
             let (was_background, numbers): (usize, Vec<u64>) =
                 self.live.get_mut(&id).map_or_default(|live| {
                     live.open = false;
@@ -315,11 +336,7 @@ impl Sessions {
                     )
                 });
             for number in numbers {
-                if let Some(open) = self.asks.open.remove(&number) {
-                    for (conn, ask) in open.sent {
-                        world.withdraw(conn, ask);
-                    }
-                }
+                self.take_ask(world, number);
             }
             self.streams
                 .counted(&id, super::stream::Stream::drop_replay);

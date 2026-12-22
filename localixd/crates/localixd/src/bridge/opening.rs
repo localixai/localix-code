@@ -15,20 +15,18 @@
 //! while that one still holds the socket, so a `serve` another `acp` started meanwhile is left
 //! alone; a claim with no pid is never signalled.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_core::{Level, Log};
 use localixd_transport::{LineStream, Lines, Socket};
-use serde::Deserialize;
 use serde_json::Value;
 
 use localixd_contracts::meta::OutdatedIdle;
 
-use super::idle;
 use super::judged::{self, Judged};
+use super::{Envelope, idle};
 use crate::log::Logger;
 
 /// Where a new `serve` is reached, should the one reached first be older.
@@ -56,26 +54,10 @@ pub struct Opened {
     pub received: Vec<String>,
 }
 
-/// The request half of a line: its id and method.
-#[derive(Deserialize)]
-struct Request<'a> {
-    id: Option<Value>,
-    #[serde(borrow)]
-    method: Option<Cow<'a, str>>,
-}
-
 /// The id of `line` when it is a request for `method`.
 fn request_id(line: &str, method: &str) -> Option<Value> {
-    let request = serde_json::from_str::<Request<'_>>(line).ok()?;
-    (request.method.as_deref() == Some(method))
-        .then_some(request.id)
-        .flatten()
-}
-
-/// The id of `line` when it is an answer.
-fn answer_id(line: &str) -> Option<Value> {
-    let answer = serde_json::from_str::<Request<'_>>(line).ok()?;
-    answer.method.is_none().then_some(answer.id).flatten()
+    let (id, asked) = Envelope::request(line)?;
+    (asked == method).then_some(id)
 }
 
 /// Carries the client's first line to `daemon` and, when it is `initialize`, holds the answer
@@ -179,7 +161,7 @@ async fn answered(from_daemon: &mut LineStream, id: &Value) -> std::io::Result<V
     let mut received = Vec::with_capacity(1);
     while let Some(line) = from_daemon.next().await {
         let line = line?;
-        let answers = answer_id(&line).as_ref() == Some(id);
+        let answers = Envelope::answer(&line).as_ref() == Some(id);
         received.push(line);
         if answers {
             break;
@@ -245,7 +227,7 @@ mod tests {
         let told = r#"{"jsonrpc":"2.0","method":"initialize","params":{}}"#;
         assert_eq!(request_id(told, "initialize"), None);
         let answer = r#"{"jsonrpc":"2.0","id":0,"result":{}}"#;
-        assert_eq!(answer_id(answer), Some(Value::from(0)));
-        assert_eq!(answer_id(asked), None);
+        assert_eq!(Envelope::answer(answer), Some(Value::from(0)));
+        assert_eq!(Envelope::answer(asked), None);
     }
 }

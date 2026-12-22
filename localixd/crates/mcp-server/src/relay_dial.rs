@@ -27,6 +27,10 @@ use localixd_transport::{
 };
 use serde_json::json;
 
+/// The most one message of a computer's holds, inflated (S6). One process serves every account and a
+/// computer is its owner's to change, so it is given less than the daemon takes of a client: room
+/// for a file read whole (`FILE_READ_BYTES`, 4 MiB) with every character of it escaped as two.
+const COMPUTER_MESSAGE_BYTES: usize = 10 * 1024 * 1024;
 /// In-memory duplex buffer size between the Noise bridge tasks and [`ClientHandle`].
 const BRIDGE_BUFFER_BYTES: usize = 256 * 1024;
 /// Maximum time allowed to dial, handshake, and fetch machine info from one computer.
@@ -115,8 +119,10 @@ async fn dial_inner(
     let init_frame = ClientHandle::initialize_frame(1, "code-mcp");
     let header = Header::Open;
     let prologue = header.prologue();
-    let (mut dialled, first) = Dialled::open(b"", init_frame.as_bytes())
-        .map_err(|refused| format!("e2e handshake with `{}` failed: {refused}", computer.name))?;
+    let (mut dialled, first) =
+        Dialled::open_taking((b"", init_frame.as_bytes()), COMPUTER_MESSAGE_BYTES).map_err(
+            |refused| format!("e2e handshake with `{}` failed: {refused}", computer.name),
+        )?;
     let (awaiting, opening) = IkInitiator::new(Start::new(&keys.noise, &prologue), &peer_noise)
         .and_then(|start| start.write_first(&first))
         .map_err(|error| format!("e2e handshake with `{}` failed: {error}", computer.name))?;
@@ -160,7 +166,8 @@ async fn dial_inner(
 }
 
 /// The client's lines carried as messages of the `acp` channel, both ways, by one task that owns
-/// the channel; it ends when either side does.
+/// the channel; it ends when either side does, or when the computer sends a message past
+/// [`COMPUTER_MESSAGE_BYTES`].
 fn spawn_noise_bridge(
     mut sender: StreamSender,
     mut frames: StreamFrames,
@@ -168,7 +175,7 @@ fn spawn_noise_bridge(
 ) -> Lines {
     let (client_io, bridge_io) = tokio::io::duplex(BRIDGE_BUFFER_BYTES);
     let (client_read, client_write) = tokio::io::split(client_io);
-    let client_lines = over(client_read, client_write, CLIENT_MESSAGE_BYTES);
+    let client_lines = over(client_read, client_write, COMPUTER_MESSAGE_BYTES);
     let (bridge_read, bridge_write) = tokio::io::split(bridge_io);
     let (mut to_client, mut from_client) = over(bridge_read, bridge_write, CLIENT_MESSAGE_BYTES);
     let (mut sealer, mut opener) = channel.split();
@@ -184,7 +191,7 @@ fn spawn_noise_bridge(
                 frame = frames.next() => {
                     let Some(frame) = frame else { break };
                     let Ok(body) = opener.open(frame) else { break };
-                    let Ok(heard) = dialled.receive(&body.into_vec()) else { break };
+                    let Ok(heard) = dialled.receive(&body) else { break };
                     for one in heard {
                         let body = match one {
                         Heard::Line(body) => body,

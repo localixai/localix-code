@@ -9,7 +9,7 @@ use crate::members::{
     one_request, reach, stands, state,
 };
 use crate::rig::{Rig, ran_ok};
-use localixd_conformance::serve::{self, Acp, Login, Serve};
+use localixd_conformance::serve::{self, Acp, Admission, Linked, Login, Serve};
 use localixd_conformance::{Failure, Home, Outcome, ensure};
 use serde_json::json;
 use std::net::TcpListener;
@@ -188,7 +188,8 @@ pub(crate) fn link_trust_unread_is_said(rig: &mut Rig) -> Outcome {
         .and_then(|listener| listener.local_addr())
         .map_err(|error| Failure(format!("no free port: {error}")))?;
     let relay = format!("http://127.0.0.1:{}", closed.port());
-    serve::write_relay(&home, rig.issuer.url(), &relay)?;
+    let linked = Linked::by(Admission::Log);
+    serve::write_relay(&home, rig.issuer.url(), &relay, &linked)?;
     let _serve = Serve::start(rig.binary(), &home)?;
     let ended = Login::start(rig.binary(), &home, &rig.issuer, (&[], &[]))?.ended()?;
     let said = |start: &str| ended.said.iter().any(|line| line.starts_with(start));

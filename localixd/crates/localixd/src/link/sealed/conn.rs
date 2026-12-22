@@ -4,22 +4,7 @@
 use std::io;
 
 use futures::{Sink, Stream};
-use localixd_channels::Delivered;
 use tokio::sync::mpsc;
-
-/// A message's body, of what a channel delivered.
-pub(super) fn message_body(delivered: Delivered) -> Option<Vec<u8>> {
-    match delivered {
-        Delivered::Message { body, .. } => Some(body),
-        Delivered::Opened { .. }
-        | Delivered::Accepted { .. }
-        | Delivered::Closed { .. }
-        | Delivered::Bytes { .. }
-        | Delivered::Ended { .. }
-        | Delivered::GoAway
-        | Delivered::Pong(_) => None,
-    }
-}
 
 /// Room in the core's input; pending while there is no input (none yet, or the device ended it).
 pub(super) async fn reserve(

@@ -5,12 +5,10 @@ use serde_json::{Map, Value, json};
 
 use crate::error::{RpcError, result};
 use crate::message::Request;
-use crate::resource::{Resource, ResourceTemplate};
 use crate::serve::{
     Body, CLIENT_CAPABILITIES, Notify, PROTOCOL_VERSION, SERVER_INFO, SUBSCRIPTION_ID, Server,
-    call_tool, meta, read_resource,
+    call_tool, listed, meta, read_resource,
 };
-use crate::tool::Tool;
 use crate::version::{Era, MODERN, SUPPORTED};
 
 /// How long a client may keep the discovery, tool list, and resource catalog.
@@ -63,29 +61,7 @@ async fn route(
     let id = request.id;
     let members = match request.method.as_str() {
         "server/discover" => discover(server),
-        "tools/list" => {
-            let tools: Vec<Value> = server.tools.list().iter().map(Tool::to_json).collect();
-            cacheable(json!({ "tools": tools }), TTL_MS, "public")
-        }
         "tools/call" => call_tool(server, request.params, notify).await?,
-        "resources/list" => {
-            let resources: Vec<Value> = server
-                .resources
-                .list()
-                .iter()
-                .map(Resource::to_json)
-                .collect();
-            cacheable(json!({ "resources": resources }), TTL_MS, "public")
-        }
-        "resources/templates/list" => {
-            let templates: Vec<Value> = server
-                .resources
-                .templates()
-                .iter()
-                .map(ResourceTemplate::to_json)
-                .collect();
-            cacheable(json!({ "resourceTemplates": templates }), TTL_MS, "public")
-        }
         "resources/read" => {
             let is_ui = request
                 .params
@@ -101,7 +77,10 @@ async fn route(
             cacheable(content, ttl, scope)
         }
         "subscriptions/listen" => return Ok(Body::Listen(acknowledged(&id))),
-        other => return Err(RpcError::method_not_found(other)),
+        other => match listed(server, other) {
+            Some(list) => cacheable(list, TTL_MS, "public"),
+            None => return Err(RpcError::method_not_found(other)),
+        },
     };
     Ok(Body::Reply(result(&id, complete(server, members))))
 }

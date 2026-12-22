@@ -121,27 +121,33 @@ pub fn command_line(argv: &[String]) -> String {
             line.push_str(arg);
             continue;
         }
-        line.push('"');
-        let mut backslashes = 0_usize;
-        for c in arg.chars() {
-            match c {
-                '\\' => backslashes += 1,
-                '"' => {
-                    line.extend(std::iter::repeat_n('\\', backslashes * 2 + 1));
-                    line.push('"');
-                    backslashes = 0;
-                }
-                other => {
-                    line.extend(std::iter::repeat_n('\\', backslashes));
-                    line.push(other);
-                    backslashes = 0;
-                }
-            }
-        }
-        line.extend(std::iter::repeat_n('\\', backslashes * 2));
-        line.push('"');
+        quoted(arg, &mut line);
     }
     line
+}
+
+/// `arg` in quotes at the end of `line`, as the C runtime reads an argument back: a quote in it
+/// escaped, the backslashes before a quote and at the end doubled.
+pub(super) fn quoted(arg: &str, line: &mut String) {
+    line.push('"');
+    let mut backslashes = 0_usize;
+    for c in arg.chars() {
+        match c {
+            '\\' => backslashes += 1,
+            '"' => {
+                line.extend(std::iter::repeat_n('\\', backslashes * 2 + 1));
+                line.push('"');
+                backslashes = 0;
+            }
+            other => {
+                line.extend(std::iter::repeat_n('\\', backslashes));
+                line.push(other);
+                backslashes = 0;
+            }
+        }
+    }
+    line.extend(std::iter::repeat_n('\\', backslashes * 2));
+    line.push('"');
 }
 
 /// `env` as the block the system takes: `NAME=value` each ended by a nul, sorted by name in any

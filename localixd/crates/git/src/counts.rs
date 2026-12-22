@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::ext::git::{GIT_FILES, GitLines, GitOperation};
-use localixd_contracts::wire::{Count, MAX_SAFE};
+use localixd_contracts::wire::Count;
 
 /// Maximum numstat records retained from one diff (S6).
 const MAX_NUMSTAT: usize = GIT_FILES * 4;
@@ -17,7 +17,7 @@ pub(crate) const UNDER_WAY: &[u8] = b"MERGE_HEAD\nREBASE_HEAD\nCHERRY_PICK_HEAD\
 /// Each file's lines in `git diff --numstat -z` output, by the path it went to; a binary file
 /// (`-` for its counts) has none.
 #[must_use]
-pub fn parse_numstat(text: &str) -> BTreeMap<String, GitLines> {
+pub(crate) fn parse_numstat(text: &str) -> BTreeMap<String, GitLines> {
     let mut read = BTreeMap::new();
     let mut records = text.split('\0');
     while let Some(record) = records.next() {
@@ -43,8 +43,8 @@ pub fn parse_numstat(text: &str) -> BTreeMap<String, GitLines> {
             read.insert(
                 path.to_owned(),
                 GitLines {
-                    added: count(added),
-                    removed: count(removed),
+                    added: Count::capped(added),
+                    removed: Count::capped(removed),
                 },
             );
         }
@@ -55,7 +55,7 @@ pub fn parse_numstat(text: &str) -> BTreeMap<String, GitLines> {
 /// The operation under way from `cat-file --batch-check`'s answer to [`UNDER_WAY`]: the first
 /// pseudo-ref that names a commit.
 #[must_use]
-pub fn operation(text: &str) -> Option<GitOperation> {
+pub(crate) fn operation(text: &str) -> Option<GitOperation> {
     let kinds = [
         GitOperation::Merge,
         GitOperation::Rebase,
@@ -71,7 +71,7 @@ pub fn operation(text: &str) -> Option<GitOperation> {
 /// The remote a push with no upstream goes to, from `git remote -v`: `origin`, else the only
 /// one; with its fetch address, any user name and password in it left out.
 #[must_use]
-pub fn push_remote(text: &str) -> Option<(String, Option<String>)> {
+pub(crate) fn push_remote(text: &str) -> Option<(String, Option<String>)> {
     let mut remotes: Vec<(&str, Option<&str>)> = Vec::new();
     for line in text.lines() {
         let mut words = line.split_whitespace();
@@ -95,7 +95,7 @@ pub fn push_remote(text: &str) -> Option<(String, Option<String>)> {
 /// and read an owner and a name from, never a token. An address of the form `user@host:path`
 /// names a user and no secret, and is kept.
 #[must_use]
-pub fn without_credentials(url: &str) -> String {
+pub(crate) fn without_credentials(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
@@ -118,13 +118,9 @@ pub fn untracked_lines(bytes: &[u8]) -> Option<GitLines> {
     let open = bytes.last().is_some_and(|byte| *byte != b'\n');
     let lines = u64::try_from(ends).ok()?.saturating_add(u64::from(open));
     Some(GitLines {
-        added: count(lines),
-        removed: count(0),
+        added: Count::capped(lines),
+        removed: Count::capped(0),
     })
-}
-
-fn count(n: u64) -> Count {
-    Count::new(n.min(MAX_SAFE)).unwrap_or(Count::constant::<0>())
 }
 
 #[cfg(test)]
@@ -133,8 +129,8 @@ mod tests {
 
     fn lines(added: u64, removed: u64) -> GitLines {
         GitLines {
-            added: count(added),
-            removed: count(removed),
+            added: Count::capped(added),
+            removed: Count::capped(removed),
         }
     }
 

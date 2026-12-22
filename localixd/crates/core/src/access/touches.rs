@@ -1,5 +1,6 @@
 //! What a call touches, for the gate: the session it names, the folder it opens or works on, the
-//! harness it picks, the MCP servers it names, the model it would move a session to. Each family
+//! harness it picks, the MCP servers or the program of its own it names, the model it would move a
+//! session to. Each family
 //! says it of its own calls ([`Touches`], beside its `Call`, matched without a wildcard: `Touches
 //! for route::Call` asks it of every family, so a new variant does not compile until it says what
 //! it touches); the gate reads nothing else of a call, and reads it before the family runs.
@@ -7,12 +8,17 @@
 use std::path::Path;
 
 use localixd_contracts::acp::{
-    InitialSessionConfigOption, McpServer, NewSessionRequest, SessionConfigOptionValue,
+    Error, InitialSessionConfigOption, McpServer, NewSessionRequest, SessionConfigOptionValue,
     SessionOptionsRequest,
 };
 use localixd_contracts::ext::terminals::TerminalSource;
+use localixd_contracts::ids::HarnessId;
+use localixd_contracts::protocol::Target;
 use localixd_contracts::wire::Meta;
+use serde_json::json;
 
+use super::boundary::asked_harness;
+use super::said::invalid;
 use crate::machine;
 use crate::route::Call;
 
@@ -30,6 +36,7 @@ pub struct Touched<'a> {
     pub(super) option: Option<(&'a str, &'a SessionConfigOptionValue)>,
     pub(super) initial: &'a [InitialSessionConfigOption],
     pub(super) terminal: Option<&'a TerminalSource>,
+    pub(super) program: bool,
 }
 
 impl<'a> Touched<'a> {
@@ -43,6 +50,7 @@ impl<'a> Touched<'a> {
         option: None,
         initial: &[],
         terminal: None,
+        program: false,
     };
 
     /// A call on one session (`sessionId`).
@@ -63,6 +71,17 @@ impl<'a> Touched<'a> {
             meta: request.meta.as_ref(),
             servers: &request.mcp_servers,
             initial: &request.config_options,
+            ..Self::NOTHING
+        }
+    }
+
+    /// A session being made, once its request is taken apart: the folder it is made in and its MCP
+    /// servers.
+    #[must_use]
+    pub fn made(cwd: &'a str, servers: &'a [McpServer]) -> Self {
+        Self {
+            cwd: Some(Path::new(cwd)),
+            servers,
             ..Self::NOTHING
         }
     }
@@ -121,12 +140,47 @@ impl<'a> Touched<'a> {
         }
     }
 
+    /// `_ai.localix/harnesses/add`: whether it names a program of the client's own to run on this
+    /// machine (`command`), and not one of the registry's agents.
+    #[must_use]
+    pub const fn added(program: bool) -> Self {
+        Self {
+            program,
+            ..Self::NOTHING
+        }
+    }
+
     /// A call on a folder's files (`root`).
     #[must_use]
     pub fn root(root: &'a str) -> Self {
         Self {
             root: Some(root),
             ..Self::NOTHING
+        }
+    }
+}
+
+impl Touched<'_> {
+    /// The harness a call on one works in: the one its `_meta` names, else `default`. It is read
+    /// as the family that runs the call reads it, and decided as named, known here or not, so the
+    /// default never stands in for it.
+    ///
+    /// # Errors
+    /// `-32602` for an id no harness may have, in a call that starts or asks a harness.
+    pub(super) fn picked(
+        &self,
+        target: Target,
+        default: Option<&HarnessId>,
+    ) -> Result<Option<HarnessId>, Error> {
+        let Some(asked) = asked_harness(self.meta) else {
+            return Ok(default.cloned());
+        };
+        match HarnessId::try_from(asked.to_owned()) {
+            Ok(harness) => Ok(Some(harness)),
+            Err(_) if matches!(target, Target::New | Target::Harness) => {
+                Err(invalid("no such harness", json!({ "harness": asked })))
+            }
+            Err(_) => Ok(None),
         }
     }
 }
@@ -152,6 +206,18 @@ pub fn picked_harness<'a>(config: &str, value: &'a SessionConfigOptionValue) -> 
 pub trait Touches {
     /// The parts of the call the gate reads.
     fn touches(&self) -> Touched<'_>;
+
+    /// The call names `folder` from now on, the real path the gate decided it on, in place of the
+    /// one the client wrote. A family that works in the folder takes it, reads it again as it
+    /// starts and refuses one that leads elsewhere by then (`files::said::same_folder`): between
+    /// the two a link may be put in its place. One that decides on what it finds itself (the
+    /// projects, whose root may be above the folder) keeps the client's.
+    ///
+    /// # Errors
+    /// The call's refusal, when its params cannot hold the path.
+    fn decided(&mut self, _folder: String) -> Result<(), Error> {
+        Ok(())
+    }
 }
 
 impl Touches for Call {
@@ -175,6 +241,44 @@ impl Touches for Call {
             Self::Daemon(call) => call.touches(),
             Self::Account(call) => call.touches(),
         }
+    }
+
+    fn decided(&mut self, folder: String) -> Result<(), Error> {
+        match self {
+            Self::Sessions(call) => call.decided(folder),
+            Self::Files(call) => call.decided(folder),
+            Self::Git(call) => call.decided(folder),
+            Self::Terminals(call) => call.decided(folder),
+            Self::Protocol(_)
+            | Self::Index(_)
+            | Self::Access(_)
+            | Self::Host(_)
+            | Self::Usage(_)
+            | Self::Auth(_)
+            | Self::Models(_)
+            | Self::Prefs(_)
+            | Self::Projects(_)
+            | Self::Work(_)
+            | Self::Computer(_)
+            | Self::Daemon(_)
+            | Self::Account(_) => Ok(()),
+        }
+    }
+}
+
+impl Call {
+    /// The call as `verdict` lets it run: in the folder it was allowed in, when it names one.
+    ///
+    /// # Errors
+    /// Its refusal.
+    pub(crate) fn released(
+        mut self,
+        verdict: Result<Option<String>, Error>,
+    ) -> Result<Self, Error> {
+        if let Some(folder) = verdict? {
+            self.decided(folder)?;
+        }
+        Ok(self)
     }
 }
 

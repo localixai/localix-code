@@ -29,8 +29,9 @@ pub struct NodeBuild {
     pub sha256: Sha256,
 }
 
-/// How the official distribution names `platform`'s build; none where it has none (musl,
-/// Windows: the daemon does not run there).
+/// How the official distribution names `platform`'s build; none for musl, which has none, and
+/// for Windows, where the daemon installs no Node.js of its own yet: an adapter there needs the
+/// person's `npm`.
 #[must_use]
 pub const fn system(platform: Platform) -> Option<&'static str> {
     match platform {

@@ -23,25 +23,6 @@ struct Rules<'a> {
     harnesses: Option<&'a [HarnessId]>,
 }
 
-/// Which of a set of rules' lists.
-#[derive(Debug, Clone, Copy)]
-enum List {
-    Allow,
-    Ask,
-    Deny,
-}
-
-impl Rules<'_> {
-    fn says(&self, list: List, capability: Capability) -> bool {
-        let named = match list {
-            List::Allow => self.allow,
-            List::Ask => self.ask,
-            List::Deny => self.deny,
-        };
-        named.contains(&capability)
-    }
-}
-
 /// `folder` as `access.toml` means it: `~` and `~/…` (on Windows `~\…` too) under the person's
 /// `home`, then walked (`.` and `..`) as `paths` writes it; a relative folder stays as written,
 /// which holds no absolute path.
@@ -108,6 +89,16 @@ impl AccessConfig {
         })
     }
 
+    /// The earliest `expires` of the devices that is not over on `today`: until that day ends, no
+    /// device's grant changes by the date alone.
+    #[must_use]
+    pub fn next_expiry(&self, today: &Date) -> Option<&Date> {
+        (self.devices.values())
+            .filter_map(|device| device.expires.as_ref())
+            .filter(|expires| expires.as_str() >= today.as_str())
+            .min_by_key(|expires| expires.as_str())
+    }
+
     /// What `device` may do now. None for a device not listed, revoked, expired before `today`,
     /// or naming a profile nobody knows: such a credential gets nothing. `reals` gives a folder's
     /// real path.
@@ -147,19 +138,19 @@ impl AccessConfig {
             folders: entry.folders.as_deref(),
             harnesses: entry.harnesses.as_deref(),
         };
-        let has = |list, capability| profile.says(list, capability) || own.says(list, capability);
         let mut decisions = Decisions::all(Decision::Deny);
         for capability in Capability::ALL {
-            let allowed = profile.base.is_some_and(|base| base.allows(capability))
-                || has(List::Allow, capability);
-            let unsaid = !has(List::Allow, capability) && !has(List::Deny, capability);
-            let decision = if has(List::Deny, capability) {
+            let on = |profile: &[Capability], own: &[Capability]| {
+                profile.contains(&capability) || own.contains(&capability)
+            };
+            let allow = on(profile.allow, own.allow);
+            let decision = if on(profile.deny, own.deny) {
                 Decision::Deny
-            } else if has(List::Ask, capability)
-                || (capability == Capability::TerminalsShell && unsaid)
+            } else if on(profile.ask, own.ask)
+                || (capability == Capability::TerminalsShell && !allow)
             {
                 Decision::Ask
-            } else if allowed {
+            } else if allow || profile.base.is_some_and(|base| base.allows(capability)) {
                 Decision::Allow
             } else {
                 Decision::Deny
@@ -219,15 +210,21 @@ impl AccessConfig {
     pub fn account_entry(&self, name: &str) -> Option<Device> {
         let profile =
             (self.defaults.as_ref()).and_then(|defaults| defaults.account_profile.clone())?;
-        Some(Device {
-            name: DeviceName::try_from(name.to_owned()).ok(),
+        Some(Device::of(
+            DeviceName::try_from(name.to_owned()).ok(),
             profile,
-            allow: None,
-            ask: None,
-            deny: None,
-            folders: None,
-            harnesses: None,
-            expires: None,
+        ))
+    }
+
+    /// What the line of a device of the account's trust log, named `name` there, starts from
+    /// while the file does not list it: [`Self::account_entry`], or no role at all.
+    #[must_use]
+    pub fn account_start(&self, name: &str) -> Device {
+        self.account_entry(name).unwrap_or_else(|| {
+            Device::of(
+                DeviceName::try_from(name.to_owned()).ok(),
+                AccessProfile::revoked(),
+            )
         })
     }
 
@@ -262,26 +259,6 @@ impl AccessConfig {
             paths: reals.paths,
             ..DeviceGrant::browser((reals.real)(chats))
         })
-    }
-
-    /// Every folder the file names, each once: what the shell reads to its real path.
-    #[must_use]
-    pub fn folders(&self) -> Vec<&str> {
-        let mut out: Vec<&str> = Vec::new();
-        let profiles = self
-            .profiles
-            .values()
-            .map(|profile| profile.folders.as_deref());
-        let devices = self
-            .devices
-            .values()
-            .map(|device| device.folders.as_deref());
-        for folder in profiles.chain(devices).flatten().flatten() {
-            if !out.contains(&folder.as_str()) {
-                out.push(folder.as_str());
-            }
-        }
-        out
     }
 
     /// How long an asked call waits for a manager, in seconds.

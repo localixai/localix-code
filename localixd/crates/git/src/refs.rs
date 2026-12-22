@@ -27,8 +27,19 @@ pub(crate) fn head_commit(answer: &Answer) -> Result<Option<String>, GitError> {
     }
 }
 
-fn count(n: u64) -> Count {
-    Count::new(n.min(MAX_SAFE)).unwrap_or(Count::constant::<0>())
+/// The run that asks whether `base` names a commit.
+pub(crate) fn commit_of(root: &str, base: &BranchName) -> Plan {
+    let commit = format!("{base}^{{commit}}");
+    let args = ["rev-parse", "-q", "--verify", "--end-of-options", &commit];
+    Plan::new(root, args)
+}
+
+/// The refusal when it names none.
+pub(crate) fn no_branch(base: &BranchName) -> GitError {
+    GitError::refused(
+        GitErrorKind::UnknownBranch,
+        format!("there is no branch {base}"),
+    )
 }
 
 /// The number after `word ` in `%(upstream:track,nobracket)` (`ahead 2, behind 1`), else 0.
@@ -62,8 +73,8 @@ pub fn parse_branches(output: &str) -> Vec<GitBranch> {
                 name: name.to_owned(),
                 head: head.to_owned(),
                 upstream: (!upstream.is_empty()).then(|| upstream.to_owned()),
-                ahead: count(tracked(track, "ahead")),
-                behind: count(tracked(track, "behind")),
+                ahead: Count::capped(tracked(track, "ahead")),
+                behind: Count::capped(tracked(track, "behind")),
                 gone: track == "gone",
             }
         })
@@ -179,15 +190,15 @@ pub struct Log {
     root: String,
     skip: u64,
     limit: u64,
-    base: Option<BranchName>,
     state: Logged,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 enum Logged {
-    Head,
+    /// Whether there is a head, then a page of all it holds or of what the base does not.
+    Head(Option<BranchName>),
     /// Whether the base names a commit.
-    Base,
+    Base(BranchName),
     Page,
 }
 
@@ -203,22 +214,17 @@ impl Log {
             root: root.as_str().to_owned(),
             skip: skip.get(),
             limit: limit.get(),
-            base,
-            state: Logged::Head,
+            state: Logged::Head(base),
         };
         Step::Run(head(root.as_str()), log)
     }
 }
 
 impl Log {
-    /// The page: the head's history, or what of it the base does not hold.
-    fn page(self) -> Step<Self> {
+    /// The page of the commits `range` names.
+    fn page(self, range: &str) -> Step<Self> {
         let skip = format!("--skip={}", self.skip);
         let max = format!("--max-count={}", self.limit.saturating_add(1));
-        let range = self
-            .base
-            .as_ref()
-            .map_or_else(|| "HEAD".to_owned(), |base| format!("{base}..HEAD"));
         let plan = Plan::new(
             &self.root,
             [
@@ -228,7 +234,7 @@ impl Log {
                 skip.as_str(),
                 max.as_str(),
                 "--format=%H%x00%s%x00%an%x00%aI%x1e",
-                range.as_str(),
+                range,
                 "--",
             ],
         );
@@ -245,40 +251,27 @@ impl Log {
 impl Op for Log {
     type Output = GitLogResult;
 
-    fn ran(self, answer: Answer) -> Step<Self> {
+    fn ran(mut self, answer: Answer) -> Step<Self> {
         let page = |commits: Vec<GitCommit>, more: bool| GitLogResult {
             commits,
             more,
             meta: None,
         };
-        match self.state {
-            Logged::Head => match head_commit(&answer) {
+        match std::mem::replace(&mut self.state, Logged::Page) {
+            Logged::Head(base) => match head_commit(&answer) {
                 Err(error) => Step::Done(Err(error)),
                 Ok(None) => Step::Done(Ok(page(Vec::new(), false))),
-                Ok(Some(_)) => match &self.base {
+                Ok(Some(_)) => match base {
                     Some(base) => {
-                        let commit = format!("{base}^{{commit}}");
-                        let args = ["rev-parse", "-q", "--verify", "--end-of-options", &commit];
-                        let plan = Plan::new(&self.root, args);
-                        Step::Run(
-                            plan,
-                            Self {
-                                state: Logged::Base,
-                                ..self
-                            },
-                        )
+                        let plan = commit_of(&self.root, &base);
+                        self.state = Logged::Base(base);
+                        Step::Run(plan, self)
                     }
-                    None => self.page(),
+                    None => self.page("HEAD"),
                 },
             },
-            Logged::Base if answer.exited(0) => self.page(),
-            Logged::Base => Step::Done(Err(GitError::refused(
-                GitErrorKind::UnknownBranch,
-                format!(
-                    "there is no branch {}",
-                    self.base.as_ref().map_or("", |base| base.as_str())
-                ),
-            ))),
+            Logged::Base(base) if answer.exited(0) => self.page(&format!("{base}..HEAD")),
+            Logged::Base(base) => Step::Done(Err(no_branch(&base))),
             Logged::Page => Step::Done(check(&answer).map(|()| {
                 let mut commits = parse_log(&answer.text());
                 let limit = usize::try_from(self.limit).unwrap_or(usize::MAX);

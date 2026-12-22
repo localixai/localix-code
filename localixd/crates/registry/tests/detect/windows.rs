@@ -90,3 +90,46 @@ fn a_build_is_found_by_its_name_with_a_programs_extension() {
         vec![(argv(&[r"C:\Tools\acme\acme-agent.exe", "acp"]), How::Binary)]
     );
 }
+
+/// The daemon's own list may give no build for Windows: the registry's entry of its id is still
+/// found there by the same command, its extension aside.
+#[test]
+fn a_registry_entry_of_a_built_in_id_is_found_on_windows_by_the_same_command() {
+    let id = localixd_registry::extra::built_in()[0].id.clone();
+    let mut json = npx_json();
+    json["id"] = json!(id);
+    json["distribution"] = json!({
+        "binary": { "windows-x86_64": { "archive": "https://e.example/a.zip", "cmd": "./llx.exe", "args": ["acp"] } },
+    });
+    let spec = vec![("C:/Tools/llx.exe".to_owned(), text("build"))];
+    assert_eq!(
+        found(&[entry(&json)], spec, r"C:\Tools"),
+        vec![(argv(&[r"C:\Tools\llx.exe", "acp"]), How::Binary)]
+    );
+}
+
+/// Nobody installs an agent in Windows' own folder, on whichever drive it is.
+#[test]
+fn a_program_of_windows_itself_is_no_agent_whatever_its_name() {
+    let build = || {
+        let mut json = npx_json();
+        json["id"] = json!("some-tool");
+        json["distribution"] = json!({
+            "binary": { "windows-x86_64": { "archive": "https://e.example/a.zip", "cmd": "./some-tool.exe", "args": ["x.dll,Run"] } },
+        });
+        entry(&json)
+    };
+    for (folder, path) in [
+        ("C:/Windows/System32", r"C:\Windows\System32"),
+        (
+            "D:/WINDOWS/System32/OpenSSH",
+            r"D:\WINDOWS\System32\OpenSSH\",
+        ),
+        ("C:/Windows", r"C:\Windows"),
+    ] {
+        let spec = vec![(format!("{folder}/some-tool.exe"), text("build"))];
+        assert_eq!(found(&[build()], spec, path), vec![], "{folder}");
+    }
+    let spec = vec![("C:/Windows-tools/some-tool.exe".to_owned(), text("build"))];
+    assert_eq!(found(&[build()], spec, r"C:\Windows-tools").len(), 1);
+}

@@ -8,6 +8,7 @@
 use crate::ChannelId;
 use crate::endpoint::{Delivered, Discipline, Endpoint};
 use crate::error::{Protocol, Refused};
+use crate::message::MESSAGE_MOST;
 use crate::session::{Class, Role};
 
 /// The discipline of an `acp` channel: one JSON-RPC message each, large ones deflated.
@@ -66,7 +67,19 @@ impl Dialled {
     /// # Errors
     /// [`Refused`] for params or a message past a frame's or a message's bound.
     pub fn open(params: &[u8], first: &[u8]) -> Result<(Self, Vec<u8>), Refused> {
-        let mut endpoint = Endpoint::new(Role::Device);
+        Self::open_taking((params, first), MESSAGE_MOST)
+    }
+
+    /// As [`Dialled::open`], for a device that takes messages of at most `most` bytes, inflated:
+    /// one that serves many accounts gives no single machine more. A larger one ends the channel.
+    ///
+    /// # Errors
+    /// As [`Dialled::open`].
+    pub fn open_taking(
+        (params, first): (&[u8], &[u8]),
+        most: usize,
+    ) -> Result<(Self, Vec<u8>), Refused> {
+        let mut endpoint = Endpoint::taking(Role::Device, most);
         let acp = endpoint.open(("acp", params), Class::Interactive, ACP)?;
         endpoint.send_message(acp, first)?;
         let payload = endpoint.session().next_record().unwrap_or_default();
@@ -181,16 +194,8 @@ impl Dialled {
         match self.endpoint.accept(id, (b"", Class::Interactive), ACP) {
             Ok(early) => early
                 .into_iter()
-                .filter_map(|d| match d {
-                    Delivered::Message { body, .. } => Some(Heard::Line(body)),
-                    Delivered::Opened { .. }
-                    | Delivered::Accepted { .. }
-                    | Delivered::Closed { .. }
-                    | Delivered::Bytes { .. }
-                    | Delivered::Ended { .. }
-                    | Delivered::GoAway
-                    | Delivered::Pong(_) => None,
-                })
+                .filter_map(Delivered::into_message)
+                .map(Heard::Line)
                 .collect(),
             Err(_refused) => Vec::new(),
         }

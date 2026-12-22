@@ -50,24 +50,7 @@ impl Machine for Access {
                 };
                 let real = match reply {
                     Reply::Read(ReadAnswer::Folder(FolderRead::Real(real))) => Some(real),
-                    Reply::Read(
-                        ReadAnswer::Folder(FolderRead::Missing | FolderRead::NotAFolder)
-                        | ReadAnswer::Print(_)
-                        | ReadAnswer::Found(_)
-                        | ReadAnswer::Files(_)
-                        | ReadAnswer::Machine(_)
-                        | ReadAnswer::Daemon(_)
-                        | ReadAnswer::Log(_)
-                        | ReadAnswer::Harnesses(_)
-                        | ReadAnswer::HarnessChanged(_)
-                        | ReadAnswer::RegistryAgents(_)
-                        | ReadAnswer::Lineage(_)
-                        | ReadAnswer::Asked(_)
-                        | ReadAnswer::Project(_),
-                    )
-                    | Reply::Rpc(_)
-                    | Reply::Store(_)
-                    | Reply::Git(_) => None,
+                    Reply::Read(_) | Reply::Rpc(_) | Reply::Store(_) | Reply::Git(_) => None,
                 };
                 if let Stage::Looking { target, reach, .. } = &mut pending.stage {
                     reach.read_as(*target, real);

@@ -1,11 +1,10 @@
 //! The fake issuer's plain HTTP (`serve.rs`): a request's head read off the socket, and the
 //! answers it gives.
 
-use crate::Failure;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
-/// The most a request's head may take: a bearer token and a WebSocket's headers fit well within.
+/// The most a request's head may take: a token and its proof fit well within.
 const MOST_HEAD_BYTES: usize = 64 * 1024;
 
 /// A request's first line and headers (names lower-cased), and what of its body came with them.
@@ -89,13 +88,9 @@ pub(crate) fn answer_with(socket: &mut TcpStream, status: u16, body: &str, heade
     let reason = match status {
         200 => "OK",
         302 => "Found",
-        201 => "Created",
         400 => "Bad Request",
         401 => "Unauthorized",
-        403 => "Forbidden",
         404 => "Not Found",
-        409 => "Conflict",
-        426 => "Upgrade Required",
         503 => "Service Unavailable",
         _ => "Refused",
     };
@@ -107,13 +102,4 @@ pub(crate) fn answer_with(socket: &mut TcpStream, status: u16, body: &str, heade
     let _gone = socket
         .write_all(text.as_bytes())
         .and_then(|()| socket.flush());
-}
-
-/// A named thread.
-pub(crate) fn thread(name: &str, body: impl FnOnce() + Send + 'static) -> Result<(), Failure> {
-    std::thread::Builder::new()
-        .name(name.into())
-        .spawn(body)
-        .map(drop)
-        .map_err(|error| Failure(format!("{name}: {error}")))
 }

@@ -1,8 +1,7 @@
-//! `background <ms>` (TypeScript `fake-background.ts`): a tool call that goes on after the turn,
-//! as a background subagent or task does. The turn ends listing it (v2
-//! `state_update.background`); `ms` later it finishes and the session reports no background
-//! work left. Its updates do not wait for a replay, as the TypeScript fake's do not; they go out
-//! as every update does (`Agent::update`), so a v1 agent says them in v1.
+//! `background <ms>`: a tool call that goes on after the turn, as a background subagent or task
+//! does. The turn ends listing it (v2 `state_update.background`); `ms` later it finishes and the
+//! session reports no background work left. Its updates do not wait for a replay; they go out as
+//! every update does (`Agent::update`), so a v1 agent says them in v1.
 
 use super::error::RpcError;
 use super::script::Stop;

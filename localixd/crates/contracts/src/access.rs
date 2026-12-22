@@ -60,7 +60,8 @@ pub enum Capability {
     /// Sign a harness in or out of its account.
     #[serde(rename = "agents.login")]
     AgentsLogin,
-    /// Name MCP servers that run as programs on this machine, or reach its private network.
+    /// Name a program for this machine to run (an MCP server, an agent added by its command), or
+    /// an MCP server on its private network.
     #[serde(rename = "mcp.local")]
     McpLocal,
     /// Open the person's own shell in a terminal on this machine (`_ai.localix/terminals/open`

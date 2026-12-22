@@ -58,12 +58,12 @@ impl HarnessV1 {
                 })
                 .with_lost(lost)
             }
-            Inbound::Notification { method, params } if method == "session/update" => {
+            Inbound::Notification { method, mut params } if method == "session/update" => {
                 let mut lost = Vec::new();
                 let id = json::text(&params, "sessionId")
                     .unwrap_or_default()
                     .to_owned();
-                let change = params.get("update").cloned().unwrap_or_default();
+                let change = params.get_mut("update").map_or_default(Value::take);
                 let mut ids = std::mem::take(&mut self.ids);
                 let said = updates_up::update_up(
                     self.session(&id, &mut lost),
@@ -286,7 +286,7 @@ impl HarnessV1 {
             self.open.insert(id.clone(), ());
             let state = self.session(id, lost);
             state.unasked = false;
-            state.set_options(options, made.is_some());
+            state.set_options(options, made);
             state.turn();
             if let Some(replay) = resume {
                 if replay {

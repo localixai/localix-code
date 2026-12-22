@@ -1,4 +1,4 @@
-//! Keys against the published tables, built as the view builds them (the text the input method
+//! Keys against the published tables, built as a client builds them (the text the input method
 //! commits, none for a key it reads as a command; Shift used up where it made the text): the C0
 //! keys with every modifier, Control on each ASCII key, the cursor keys in both modes, the
 //! editing keys, the function keys and the modifier parameter. Where the core chose one of two

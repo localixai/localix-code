@@ -1,8 +1,7 @@
 //! Structs read from JSON objects only. serde's derive also reads a struct from an array, its
-//! fields by position (`[]` is a struct whose fields are all optional); zod, and the schema,
-//! refuse that. Each struct of the wire is derived with `#[serde(remote = "Self")]` and given
-//! its traits by [`objects`], whose `Deserialize` lets the derived code see a map and nothing
-//! else.
+//! fields by position (`[]` is a struct whose fields are all optional); the schema refuses that.
+//! Each struct of the wire is derived with `#[serde(remote = "Self")]` and given its traits by
+//! [`objects`], whose `Deserialize` lets the derived code see a map and nothing else.
 
 use serde::de::{Deserializer, MapAccess, Visitor};
 use serde::forward_to_deserialize_any;

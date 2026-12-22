@@ -23,6 +23,7 @@ use localixd_contracts::ext::account::{
     AttemptId, AuthBeginResult, AuthEndedWhy, AuthHow, AuthSignOutResult, AuthSnapshot, AuthState,
     NeedsLoginReason,
 };
+use localixd_contracts::relay::Admission;
 use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::Open;
 use localixd_core::AccountAsk;
@@ -93,10 +94,7 @@ pub fn run(command: AccountCommand) -> ExitCode {
     });
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
-        Err(said) => {
-            drop(writeln!(std::io::stderr(), "localixd: {said}"));
-            ExitCode::from(1)
-        }
+        Err(said) => crate::cli::failed(&said),
     }
 }
 
@@ -112,10 +110,20 @@ async fn show(home: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether this machine is set to admit by its account's trust log, not by the account.
+fn by_log(home: &Path) -> Result<bool, String> {
+    let settings = crate::boot::daemon_settings(home).map_err(|error| error.to_string())?;
+    Ok(settings.relay.admission() == Admission::Log)
+}
+
 /// Signs in: begins an attempt, says where the person goes, and waits for its end; then, through
-/// `serve`, follows this machine into the account's devices (`joining`).
+/// `serve`, follows this machine into the account's devices (`joining`). `serve` hears of an
+/// enrolment key before the attempt begins; with no `serve` to hear of it nothing begins.
 async fn login(home: &Path, code: bool, enroll_key: Option<String>) -> Result<(), String> {
     let mut way = Way::open(home).await?;
+    if enroll_key.is_some() && !way.through_serve() && by_log(home)? {
+        return Err(joining::KEY_WITH_NO_SERVE.to_owned());
+    }
     let now: AuthSnapshot = parse(way.call(AccountAsk::Status).await?)?;
     if now.state == Open::Known(AuthState::SignedIn) && enroll_key.is_some() && way.through_serve()
     {
@@ -127,6 +135,9 @@ async fn login(home: &Path, code: bool, enroll_key: Option<String>) -> Result<()
             "already signed in as {}; localixd logout first",
             who(&now)
         ));
+    }
+    if way.through_serve() {
+        joining::before_login(&mut way, enroll_key.as_deref(), by_log(home)?).await?;
     }
     let how = if code {
         AuthHow::Code
@@ -167,12 +178,9 @@ async fn login(home: &Path, code: bool, enroll_key: Option<String>) -> Result<()
     if !way.through_serve() {
         say("No localixd serve runs: it takes the sign-in up when it starts.");
     }
-    let settings = crate::boot::daemon_settings(home).map_err(|error| error.to_string())?;
     // By account there is nothing to join. By the log, it asks to join and waits for an approval,
     // as before.
-    if settings.relay.admission() == localixd_contracts::relay::Admission::Log
-        && way.through_serve()
-    {
+    if way.through_serve() && by_log(home)? {
         joining::after_login(&mut way, enroll_key).await?;
     }
     // Either way the machine is reached only once remote access is on: said in one line.

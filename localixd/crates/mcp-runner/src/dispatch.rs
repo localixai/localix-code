@@ -8,6 +8,7 @@ use localixd_mcp::catalog::{self, Invocation, Refusal, ToolSet};
 use localixd_mcp::{Calling, Progress, Tool, ToolCall, ToolResult, Tools, UnknownTool};
 
 use crate::client::RpcCallError;
+use crate::patches::Patches;
 use crate::pool::{ComputerPool, Target};
 use crate::shell::BashRequest;
 use crate::{jobs, patch, shell, terminals, workspace};
@@ -69,7 +70,7 @@ impl<P: ComputerPool> DaemonTools<P> {
             Ok(target) => target,
             Err(why) => return Ok(ToolResult::error(why)),
         };
-        let outcome = run_on(&target, routed.invocation, progress).await;
+        let outcome = run_on(&target, routed.invocation, self.pool.patches(), progress).await;
         match outcome {
             Ok(result) => Ok(result),
             Err(error) => {
@@ -95,6 +96,7 @@ impl<P: ComputerPool> Tools for DaemonTools<P> {
 async fn run_on(
     target: &Target,
     invocation: Invocation,
+    patches: &Patches,
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
     match invocation {
@@ -123,7 +125,7 @@ async fn run_on(
             )
             .await
         }
-        Invocation::ApplyPatch { patch: raw } => patch::apply(target, &raw).await,
+        Invocation::ApplyPatch { patch: raw } => patch::apply(target, patches, &raw).await,
         Invocation::JobsList => jobs::list(target).await,
         Invocation::JobsRead { job_id, lines } => jobs::read(target, &job_id, lines).await,
         Invocation::JobsWait {

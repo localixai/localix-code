@@ -78,12 +78,7 @@ impl Sessions {
 
     /// The one deadline for all openings in flight: the earliest due moment, or none (E5).
     fn rearm_open(&self, world: &mut World) {
-        let due = machine::Due::Sessions(Due::Open);
-        match self.opening.values().map(|opening| opening.due).min() {
-            Some(at) => world.arm(at, due),
-            None => {
-                world.disarm(&due);
-            }
-        }
+        let next = self.opening.values().map(|opening| opening.due).min();
+        world.due_at(machine::Due::Sessions(Due::Open), next);
     }
 }

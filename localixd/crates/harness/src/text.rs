@@ -1,8 +1,7 @@
 //! Checked texts: a string that only some strings are, parsed once at the edge
 //! (api-parse-dont-validate) so a value of the type is valid wherever it goes. Each takes exactly
 //! what its rule in the contract takes; lengths are counted as JavaScript counts them (UTF-16 code
-//! units, zod's `.min()` and `.max()`), so a text near a bound is accepted or refused as the
-//! contract says.
+//! units), so a text near a bound is accepted or refused as the contract says.
 
 use serde::{Deserialize, Deserializer};
 
@@ -22,7 +21,7 @@ pub fn js_length(text: &str) -> usize {
     text.chars().map(char::len_utf16).sum()
 }
 
-/// Whether `text` is `min..=max` long, as zod's `string().min(min).max(max)` counts.
+/// Whether `text` is `min..=max` long, counted as [`js_length`] counts.
 #[must_use]
 pub fn within(text: &str, min: usize, max: usize) -> bool {
     (min..=max).contains(&js_length(text))
@@ -40,8 +39,8 @@ pub fn upper_name(text: &str, head: fn(u8) -> bool) -> bool {
     })
 }
 
-/// An optional field that, when present, must hold a value: zod's `.optional()` refuses `null`,
-/// where serde's own `Option` reads it as absent. Used with `#[serde(default)]` for the absence.
+/// An optional field that, when present, must hold a value: `null` is refused, where serde's own
+/// `Option` reads it as absent. Used with `#[serde(default)]` for the absence.
 ///
 /// # Errors
 /// What the value's own type refuses, `null` included.
@@ -124,7 +123,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn length_is_counted_in_utf16_units_as_zod_counts_it() {
+    fn length_is_counted_in_utf16_units() {
         assert_eq!(js_length("abc"), 3);
         assert_eq!(js_length("é"), 1);
         assert_eq!(js_length("模"), 1);

@@ -21,23 +21,6 @@ pub(crate) async fn head(
     Ok(cut)
 }
 
-/// Reads `pipe` to its end, keeping nothing; whether more than `limit` bytes came (then it stops
-/// reading at once, so a child that writes without end is cut there).
-pub(crate) async fn count(mut pipe: impl AsyncRead + Unpin, limit: usize) -> std::io::Result<bool> {
-    let mut buffer = vec![0u8; 64 * 1024];
-    let mut total = 0usize;
-    loop {
-        let read = pipe.read(&mut buffer).await?;
-        if read == 0 {
-            return Ok(false);
-        }
-        total = total.saturating_add(read);
-        if total > limit {
-            return Ok(true);
-        }
-    }
-}
-
 /// The last `limit` bytes of what was pushed.
 #[derive(Debug, Clone)]
 pub(crate) struct Tail {

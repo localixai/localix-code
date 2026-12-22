@@ -13,7 +13,6 @@
     reason = "test code: a failed assertion is the test's failure"
 )]
 
-mod bounded;
 mod drive;
 mod entries;
 mod listings;

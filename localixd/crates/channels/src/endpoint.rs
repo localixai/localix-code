@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::ChannelId;
 use crate::error::{Protocol, Refused};
-use crate::message::{self, Bad, Reader};
+use crate::message::{self, Bad, MESSAGE_MOST, Reader};
 use crate::session::{Class, Event, Role, Session};
 
 /// How a channel's bytes are read.
@@ -80,6 +80,23 @@ pub enum Delivered {
     Pong([u8; 8]),
 }
 
+impl Delivered {
+    /// The message's body, when it is one.
+    #[must_use]
+    pub fn into_message(self) -> Option<Vec<u8>> {
+        match self {
+            Self::Message { body, .. } => Some(body),
+            Self::Opened { .. }
+            | Self::Accepted { .. }
+            | Self::Closed { .. }
+            | Self::Bytes { .. }
+            | Self::Ended { .. }
+            | Self::GoAway
+            | Self::Pong(_) => None,
+        }
+    }
+}
+
 /// One end of a stream.
 #[derive(Debug)]
 pub struct Endpoint {
@@ -88,16 +105,26 @@ pub struct Endpoint {
     /// Bytes of a channel the other side opened, come before it was answered: at most its first
     /// window, since its sender has no more credit.
     early: BTreeMap<ChannelId, Vec<u8>>,
+    /// The most a message taken here holds, inflated.
+    most: usize,
 }
 
 impl Endpoint {
     /// An end of a new stream.
     #[must_use]
     pub fn new(role: Role) -> Self {
+        Self::taking(role, MESSAGE_MOST)
+    }
+
+    /// An end of a new stream that takes messages of at most `most` bytes, inflated, never past
+    /// [`MESSAGE_MOST`]; what it sends keeps the version's own bound.
+    #[must_use]
+    pub fn taking(role: Role, most: usize) -> Self {
         Self {
             session: Session::new(role),
             disciplines: BTreeMap::new(),
             early: BTreeMap::new(),
+            most: most.min(MESSAGE_MOST),
         }
     }
 
@@ -117,7 +144,7 @@ impl Endpoint {
         discipline: Discipline,
     ) -> Result<ChannelId, Refused> {
         let id = self.session.open(service, params, class)?;
-        self.disciplines.insert(id, (discipline, Reader::default()));
+        self.read_as(id, discipline);
         Ok(id)
     }
 
@@ -133,12 +160,21 @@ impl Endpoint {
         discipline: Discipline,
     ) -> Result<Vec<Delivered>, Refused> {
         self.session.accept(id, params, class)?;
-        self.disciplines.insert(id, (discipline, Reader::default()));
+        self.read_as(id, discipline);
         let mut out = Vec::new();
         if let Some(early) = self.early.remove(&id) {
-            self.data(id, &early, &mut out);
+            self.data(id, early, &mut out);
         }
         Ok(out)
+    }
+
+    /// Reads channel `id` as `discipline` from now on; the readers of the channels gone since the
+    /// last one are let go, so a long stream holds those of the open ones alone.
+    fn read_as(&mut self, id: ChannelId, discipline: Discipline) {
+        let open = &self.session.channels;
+        self.disciplines.retain(|id, _| open.contains_key(id));
+        self.disciplines
+            .insert(id, (discipline, Reader::taking(self.most)));
     }
 
     /// Refuses channel `id`; what it sent before the answer is dropped.
@@ -198,27 +234,27 @@ impl Endpoint {
                 self.early.remove(&id);
                 out.push(Delivered::Closed { id, code, reason });
             }
-            Event::Data { id, bytes } => self.data(id, &bytes, out),
+            Event::Data { id, bytes } => self.data(id, bytes, out),
             Event::Ended { id } => out.push(Delivered::Ended { id }),
             Event::GoAway { .. } => out.push(Delivered::GoAway),
             Event::Pong(bytes) => out.push(Delivered::Pong(bytes)),
         }
     }
 
-    fn data(&mut self, id: ChannelId, bytes: &[u8], out: &mut Vec<Delivered>) {
+    fn data(&mut self, id: ChannelId, bytes: Vec<u8>, out: &mut Vec<Delivered>) {
         let Some((discipline, reader)) = self.disciplines.get_mut(&id) else {
             // Before the channel is answered here: kept for its answer, within its first window.
-            self.early.entry(id).or_default().extend_from_slice(bytes);
+            self.early
+                .entry(id)
+                .and_modify(|held| held.extend_from_slice(&bytes))
+                .or_insert(bytes);
             return;
         };
         if *discipline == Discipline::Stream {
-            out.push(Delivered::Bytes {
-                id,
-                bytes: bytes.to_vec(),
-            });
+            out.push(Delivered::Bytes { id, bytes });
             return;
         }
-        match reader.take(bytes) {
+        match reader.take(&bytes) {
             Ok(bodies) => {
                 self.session.consumed(id, bytes.len());
                 out.extend(
@@ -241,5 +277,53 @@ impl Endpoint {
         self.disciplines.remove(&id);
         self.early.remove(&id);
         out.push(Delivered::Closed { id, code, reason });
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+mod tests {
+    use super::*;
+
+    /// Moves every record each way until neither has more.
+    fn pump(device: &mut Endpoint, machine: &mut Endpoint) {
+        loop {
+            let to_machine = device.session().next_record();
+            let to_device = machine.session().next_record();
+            if to_machine.is_none() && to_device.is_none() {
+                return;
+            }
+            to_machine.map(|record| machine.receive(&record).unwrap());
+            to_device.map(|record| device.receive(&record).unwrap());
+        }
+    }
+
+    /// A previewed site opens a channel for each of its connections: what an end keeps of them is
+    /// of those open, not of every one there was, whether they ended both ways or were reset here.
+    #[test]
+    fn a_stream_keeps_no_reader_of_the_channels_that_closed() {
+        let (mut device, mut machine) = (Endpoint::new(Role::Device), Endpoint::new(Role::Machine));
+        for reset in [false, true].into_iter().cycle().take(100) {
+            let id = device
+                .open(("tcp", b""), Class::Bulk, Discipline::Stream)
+                .unwrap();
+            pump(&mut device, &mut machine);
+            machine
+                .accept(id, (b"", Class::Bulk), Discipline::Stream)
+                .unwrap();
+            pump(&mut device, &mut machine);
+            if reset {
+                machine.session().reset(id, 499, "gone").unwrap();
+            } else {
+                device.session().end(id).unwrap();
+                machine.session().end(id).unwrap();
+            }
+            pump(&mut device, &mut machine);
+            assert_eq!(device.session().open_channels(), 0);
+            assert!(device.disciplines.len() <= 1 && machine.disciplines.len() <= 1);
+        }
     }
 }

@@ -4,7 +4,7 @@
 
 use super::{Core, HISTORY_LINES};
 use crate::frame::CellPixels;
-use crate::frame::{Content, Said, Step};
+use crate::frame::{Said, Step};
 use localixd_contracts::time::Now;
 
 fn core(rows: u16, columns: u16) -> Core {
@@ -195,23 +195,17 @@ fn the_modes_a_program_set_are_read() {
 }
 
 #[test]
-fn the_steps_a_shell_reports_are_heard_and_divide_the_cells() {
+fn the_steps_a_shell_reports_are_heard() {
     let mut core = core(4, 20);
     assert_eq!(core.said(), Vec::new());
     core.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07", Now::default());
     let steps = [Said::Step(Step::Prompt), Said::Step(Step::Input)];
     assert_eq!(core.said(), steps, "each step, in order");
-    assert!(core.at_prompt());
     core.feed(b"ls\r\n\x1b]133;C\x07out\r\n", Now::default());
     assert_eq!(core.said(), [Said::Step(Step::Output)]);
-    assert!(!core.at_prompt());
     core.feed(b"\x1b]133;D;2\x07\x1b]133;D\x07", Now::default());
     let ended = [Step::Ended(Some(2)), Step::Ended(None)].map(Said::Step);
     assert_eq!(core.said(), ended);
-    assert_eq!(core.content(0, 0), Some(Content::Prompt));
-    assert_eq!(core.content(0, 2), Some(Content::Input));
-    assert_eq!(core.content(1, 0), Some(Content::Output));
-    assert_eq!(core.content(9, 0), None, "off the grid");
     assert_eq!(core.text(), "$ ls\nout");
 }
 

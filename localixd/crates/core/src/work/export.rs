@@ -5,7 +5,7 @@
 //! or to the grants, answers the next page with `reset`, so the pages of one export are of one
 //! state of the work, never a mix. Nothing is read or written on the disk.
 
-use localixd_contracts::access::{Capability, RefusalReason};
+use localixd_contracts::access::Capability;
 use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::work::{
     ExportFormat, WORK_EXPORT_FORMAT, WORK_PAGE_MAX, WorkEntry, WorkExportResult,
@@ -16,10 +16,9 @@ use localixd_contracts::stream::Cursor;
 use localixd_contracts::wire::True;
 
 use super::change::invalid;
-use super::read::grant_of;
 use super::{Work, reads};
 use crate::World;
-use crate::access::refusal;
+use crate::access::refused;
 use crate::machine::Caller;
 
 /// A page's mark: the work's cursor at the export's first page, and the next task's place.
@@ -53,14 +52,14 @@ impl Work {
         project: &ProjectId,
         page: Option<&str>,
     ) {
-        let Some(grant) = grant_of(world, from) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let Some(root) = self.book.root(project).map(str::to_owned) else {
             return world.answer(from.conn, from.req, Err(invalid("no such project")));
         };
         if !reads(&grant, &root) {
-            let error = refusal(RefusalReason::NotGranted, Some(Capability::SessionsRead));
+            let error = refused(Capability::SessionsRead);
             return world.answer(from.conn, from.req, Err(error));
         }
         let (cursor, start) = match page.map(parse) {
@@ -94,7 +93,7 @@ impl Work {
 
     /// One task's export, or none to a device that may not read it.
     pub(super) fn export_one(&self, world: &mut World, from: Caller, id: &WorkId) {
-        let Some(grant) = grant_of(world, from) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let found = (self.book.work.get(id)).and_then(|task| {

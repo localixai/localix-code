@@ -3,11 +3,10 @@
 //! once after a change the daemon made. `localixd-files`'s `Listings` decides; one task owns it
 //! (P2), asked over a bounded channel, each answer on a oneshot. A listing is what `git ls-files`
 //! lists when the root is in a repository (run by `localixd-process`, with every git run's
-//! environment, `localixd_git::environment`), else a walk of the tree. A warm project's root
+//! environment and guard, `localixd_git::environment` and `GUARD_ARGS`), else a walk of the tree. A warm project's root
 //! (the core's `ListingCall`) is read as it warms and kept until a change under it.
 
-use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,13 +22,13 @@ use localixd_files::listing::{
 };
 use localixd_files::listings::{Ask, Listings, Ticket};
 use localixd_files::rank::rank;
-use localixd_os::Tools as _;
 use localixd_process::{Ended, Exit, Program, Run};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
-use super::held::{Held, Holds, Key, Waiter};
-use super::ops::{blocking, resolve};
+use super::ops::blocking;
+use super::place::Place;
+use crate::own::Own;
 
 /// How many asks wait before an asker waits to send.
 const QUEUE: usize = 64;
@@ -37,10 +36,12 @@ const QUEUE: usize = 64;
 /// What a search waits for: its root's listing, or `None` when it could not be read.
 type Reply = oneshot::Sender<Option<Arc<Listing>>>;
 
+/// The environment git is run from, and the file it is run as.
+type Git = (Arc<[(OsString, OsString)]>, Arc<OsStr>);
+
 enum Order {
     Listing { root: String, reply: Reply },
     Forget,
-    Hold { key: Key, waiter: Waiter },
     Warm { root: String },
     Cool { root: String },
     Stale { root: String },
@@ -51,6 +52,7 @@ enum Order {
 pub struct FilesLink {
     orders: mpsc::Sender<Order>,
     home: Option<Arc<Path>>,
+    own: Option<Arc<Own>>,
 }
 
 impl std::fmt::Debug for Order {
@@ -61,14 +63,30 @@ impl std::fmt::Debug for Order {
 
 impl FilesLink {
     /// Starts the listings' task. Inside the runtime. Git is run from `base`, the daemon's
-    /// environment as the shell was given it (`crate::git::GitShell::base`), never read here;
+    /// environment as the shell was given it (`crate::git::GitShell::base`), never read here, as
+    /// `program`, the file the shell found once (`GitShell::program`);
     /// `home` is the person's home by its real path, which a walk never goes below
-    /// (`walks_below`); none when the system names none.
+    /// (`walks_below`); none when the system names none. `own` is the daemon's own folder,
+    /// which no files call reaches ([`Place`]).
     #[must_use]
-    pub fn start(base: Arc<[(OsString, OsString)]>, home: Option<Arc<Path>>) -> Self {
+    pub fn start(
+        base: Arc<[(OsString, OsString)]>,
+        program: Arc<OsStr>,
+        home: Option<Arc<Path>>,
+        own: Option<Arc<Own>>,
+    ) -> Self {
         let (send, orders) = mpsc::channel(QUEUE);
-        tokio::spawn(run(orders, base, home.clone()));
-        Self { orders: send, home }
+        tokio::spawn(run(orders, (base, program), home.clone()));
+        Self {
+            orders: send,
+            home,
+            own,
+        }
+    }
+
+    /// Where a call in `root`, a real path, works.
+    pub(super) fn place(&self, root: String) -> Place {
+        Place::new(root, self.own.clone())
     }
 
     /// The person's home by its real path, as the listings were started with.
@@ -98,34 +116,16 @@ impl FilesLink {
         answer.await.ok().flatten()
     }
 
-    /// Holds the file `path` of `root` for a write, once the writes of it before have ended;
-    /// `None` when the task is gone.
-    pub(super) async fn hold(&self, root: String, path: String) -> Option<Held> {
-        let (held, ended) = oneshot::channel();
-        let (granted, granting) = oneshot::channel();
-        let waiter = Waiter { ended, granted };
-        let key = (root, path);
-        self.orders.send(Order::Hold { key, waiter }).await.ok()?;
-        granting.await.ok()?;
-        Some(Held { _ended: held })
-    }
-
     /// The daemon changed files: every root is listed again on its next search.
     pub async fn forget(&self) {
         drop(self.orders.send(Order::Forget).await);
     }
 }
 
-async fn run(
-    mut orders: mpsc::Receiver<Order>,
-    env: Arc<[(OsString, OsString)]>,
-    home: Option<Arc<Path>>,
-) {
+async fn run(mut orders: mpsc::Receiver<Order>, git: Git, home: Option<Arc<Path>>) {
     let started = Instant::now();
     let mut listings: Listings<Reply> = Listings::new();
     let mut reads = FuturesUnordered::new();
-    let mut holds: Holds<Waiter> = Holds::default();
-    let mut writes = FuturesUnordered::new();
     loop {
         tokio::select! {
             order = orders.recv() => match order {
@@ -135,30 +135,20 @@ async fn run(
                         Ask::Pending(ticket) => wait(&mut listings, ticket, reply),
                         Ask::Start(ticket) => {
                             wait(&mut listings, ticket, reply);
-                            reads.push(reading(ticket, root, Arc::clone(&env), home.clone()));
+                            reads.push(reading(ticket, root, git.clone(), home.clone()));
                         }
                     }
                 }
                 Some(Order::Forget) => listings.forget(),
                 Some(Order::Warm { root }) => {
                     if let Some(ticket) = listings.warm(since(started), &root) {
-                        reads.push(reading(ticket, root, Arc::clone(&env), home.clone()));
+                        reads.push(reading(ticket, root, git.clone(), home.clone()));
                     }
                 }
                 Some(Order::Cool { root }) => listings.cool(&root),
                 Some(Order::Stale { root }) => listings.changed(&root),
-                Some(Order::Hold { key, waiter }) => {
-                    if let Some(waiter) = holds.hold(key.clone(), waiter) {
-                        writes.push(grant(key, waiter));
-                    }
-                }
                 None => break,
             },
-            Some(key) = writes.next(), if !writes.is_empty() => {
-                if let Some(waiter) = holds.released(&key) {
-                    writes.push(grant(key, waiter));
-                }
-            }
             Some((ticket, listing)) = reads.next(), if !reads.is_empty() => {
                 let (listing, waiters) = match listing {
                     Some(listing) => {
@@ -179,26 +169,16 @@ async fn run(
 fn reading(
     ticket: Ticket,
     root: String,
-    env: Arc<[(OsString, OsString)]>,
+    git: Git,
     home: Option<Arc<Path>>,
 ) -> impl Future<Output = (Ticket, Option<Listing>)> {
-    let read = tokio::spawn(listing_of(root, env, home));
+    let read = tokio::spawn(listing_of(root, git, home));
     async move { (ticket, read.await.ok().flatten()) }
 }
 
 /// The listings' moment: how long their task has run.
 fn since(started: Instant) -> Now {
     Now::from_millis(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX))
-}
-
-/// Lets `waiter` run, and ends with its file's key once it has ended.
-fn grant(key: Key, waiter: Waiter) -> impl Future<Output = Key> {
-    // A write no longer waiting (its request gone) drops its end too: the file is let go.
-    let _gone_already = waiter.granted.send(());
-    async move {
-        drop(waiter.ended.await);
-        key
-    }
 }
 
 /// A search waits on `ticket`'s read; one whose read has answered already is told nothing.
@@ -209,12 +189,8 @@ fn wait(listings: &mut Listings<Reply>, ticket: Ticket, reply: Reply) {
 }
 
 /// `root`'s listing: git's when it is in a repository, else a walk, given up on as git is.
-async fn listing_of(
-    root: String,
-    env: Arc<[(OsString, OsString)]>,
-    home: Option<Arc<Path>>,
-) -> Option<Listing> {
-    if let Some(listed) = git_listing(&root, &env).await {
+async fn listing_of(root: String, git: Git, home: Option<Arc<Path>>) -> Option<Listing> {
+    if let Some(listed) = git_listing(&root, &git).await {
         return Some(listed);
     }
     let root = PathBuf::from(root);
@@ -228,17 +204,10 @@ async fn listing_of(
 
 /// What `git ls-files` lists under `root`; `None` when the root is in no repository or git
 /// cannot say (it failed, or ran past its deadline).
-async fn git_listing(root: &str, env: &[(OsString, OsString)]) -> Option<Listing> {
-    let named: BTreeMap<String, String> = (env.iter())
-        .map(|(name, value)| {
-            (
-                name.to_string_lossy().into_owned(),
-                value.to_string_lossy().into_owned(),
-            )
-        })
-        .collect();
-    let program = Program::new(localixd_os::Native::git(&named))
+async fn git_listing(root: &str, (env, program): &Git) -> Option<Listing> {
+    let program = Program::new(&**program)
         .args(["-C", root])
+        .args(localixd_git::GUARD_ARGS)
         .args(GIT_ARGS)
         .env(localixd_git::environment(env));
     let run = Run::new(program)
@@ -264,21 +233,20 @@ fn walk(root: &Path, below: bool) -> Listing {
     walk.finish()
 }
 
-/// `files/search`: the root's files and folders that match `query`, best first.
+/// `files/search`: the files and folders of `place`'s root that match `query`, best first.
 ///
 /// # Errors
 /// `outside` for a root that is not a folder one may reach; the machine's failure, or a listing
 /// that could not be read.
 pub async fn search(
     link: &FilesLink,
-    root: &str,
+    place: Place,
     query: &SearchQuery,
     limit: SearchLimit,
 ) -> Result<FilesDone, FilesFailure> {
-    let at = PathBuf::from(root);
-    let folder = blocking(READ_DEADLINE, move || resolve(&at, "")).await?;
+    let folder = blocking(READ_DEADLINE, move || place.resolve("")).await?;
     let listing = link
-        .listing(folder.to_string_lossy().into_owned())
+        .listing(folder.real.to_string_lossy().into_owned())
         .await
         .ok_or_else(|| FilesFailure::Failed("the root's files could not be listed".to_owned()))?;
     let query = query.as_str().to_owned();

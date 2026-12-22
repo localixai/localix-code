@@ -1,7 +1,12 @@
 //! Remote `workspace`, `apply_patch`, and `bash` end-to-end tool checks for `code-mcp`.
 
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
 use localixd_http::Client as HttpClient;
 use serde_json::json;
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::TcpStream;
 
 use crate::call_tool;
 
@@ -83,4 +88,29 @@ pub(crate) async fn check_workspace_files_and_shell(
         "{sh_out}"
     );
     work
+}
+
+/// Asks for a patch of many files in `folder` and closes the connection once its first file is
+/// made: the files it is to make.
+pub(crate) async fn hang_up_on_a_patch(port: u16, token: &str, folder: &Path) -> Vec<PathBuf> {
+    let files: Vec<PathBuf> = (100..300).map(|n| folder.join(format!("{n}"))).collect();
+    let mut patch = "*** Begin Patch\n".to_owned();
+    for file in &files {
+        write!(patch, "*** Add File: {}\n+text\n", file.display()).unwrap();
+    }
+    patch.push_str("*** End Patch\n");
+    let call = json!({ "name": "apply_patch", "arguments": { "patch": patch } });
+    let body = json!({ "jsonrpc": "2.0", "id": 90, "method": "tools/call", "params": call });
+    let body = body.to_string();
+    let head = format!(
+        "POST /computer HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    stream.write_all((head + &body).as_bytes()).await.unwrap();
+    while !files[0].exists() {
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    }
+    files
 }

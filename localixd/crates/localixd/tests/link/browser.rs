@@ -5,11 +5,11 @@
 //! Every message it opens is checked against the ACP v2 schema and kept for the trace.
 
 use localixd_channels::{Dialled, Heard};
-use localixd_conformance::relay::acp_v2_mismatches;
-use localixd_conformance::{Closed, Direction, Failure, Outcome, Received, StreamEnd};
+use localixd_conformance::{
+    Closed, Direction, Failure, Outcome, Received, StreamEnd, acp_mismatches,
+};
 use localixd_e2e::ik::IkInitiator;
 use localixd_e2e::wire::Header;
-use localixd_e2e::xx::XxInitiator;
 use localixd_e2e::{
     E2eError, FrameChannel, FrameOptions, KeyPair, Nameplate, PairingCode, Psk, PublicKey, Start,
 };
@@ -110,43 +110,20 @@ impl Browser {
     /// Pairs under a nameplate and a pre-shared key that need not be the code's.
     pub(crate) fn pair_with(
         &mut self,
-        mut stream: StreamEnd,
+        stream: StreamEnd,
         nameplate: Nameplate,
         psk: &Psk,
     ) -> Result<Attempt, Failure> {
-        let header = Header::Pair(nameplate);
-        let prologue = header.prologue();
-        let (awaiting, first) = XxInitiator::new(Start::new(&self.keys, &prologue), psk)
-            .and_then(|start| start.write_first(&[]))
-            .map_err(|error| e2e(&error))?;
-        stream.send(&header.frame(&first));
-        let second = match next(&mut stream)? {
-            Ok(frame) => frame,
+        let silent = match self.prove(stream, nameplate, psk)? {
+            Ok(silent) => silent,
             Err(closed) => return Ok(Attempt::Closed(closed)),
         };
-        let (confirming, _empty) = awaiting.read_second(&second).map_err(|error| e2e(&error))?;
-        let daemon = confirming.remote_static().map_err(|error| e2e(&error))?;
-        let name = json!({ "name": "Test browser" }).to_string();
-        let (session, third) = confirming
-            .write_third(name.as_bytes())
-            .map_err(|error| e2e(&error))?;
-        stream.send(&third);
-        // A pairing's device opens its `acp` channel in its first record (docs/channels.md).
-        let first = initialize();
-        let (dialled, record) = Dialled::open(b"", first.to_string().as_bytes())
-            .map_err(|refused| Failure(format!("the first record: {refused}")))?;
-        let channel = session.into_channel(FrameOptions::records());
-        let mut session = Session::new(stream, channel, dialled);
-        session.seal(&record)?;
-        session.asked(&first);
-        match session.answer(0)? {
-            Ok(answer) => {
-                session.initialized = answer;
-                self.pinned = Some(daemon);
-                Ok(Attempt::Served(Box::new(session)))
-            }
-            Err(closed) => Ok(Attempt::Closed(closed)),
+        let daemon = silent.daemon;
+        let attempt = silent.speak()?;
+        if matches!(attempt, Attempt::Served(_)) {
+            self.pinned = Some(daemon);
         }
+        Ok(attempt)
     }
 
     /// Opens with `IK` to the key this browser pinned.
@@ -160,13 +137,24 @@ impl Browser {
     /// Opens with `IK` to `pinned`, whatever the browser pinned.
     pub(crate) fn open_pinned(
         &self,
+        stream: StreamEnd,
+        pinned: &PublicKey,
+    ) -> Result<Attempt, Failure> {
+        self.open_saying(stream, pinned, b"")
+    }
+
+    /// Opens with `IK` to `pinned`, its `acp` channel's params `params`: where a machine of the
+    /// account says its trust log stands.
+    pub(crate) fn open_saying(
+        &self,
         mut stream: StreamEnd,
         pinned: &PublicKey,
+        params: &[u8],
     ) -> Result<Attempt, Failure> {
         let header = Header::Open;
         let prologue = header.prologue();
         let first = initialize();
-        let (mut dialled, record) = Dialled::open(b"", first.to_string().as_bytes())
+        let (mut dialled, record) = Dialled::open(params, first.to_string().as_bytes())
             .map_err(|refused| Failure(format!("message 1: {refused}")))?;
         let (awaiting, message) = IkInitiator::new(Start::new(&self.keys, &prologue), pinned)
             .and_then(|start| start.write_first(&record))
@@ -305,7 +293,7 @@ impl Session {
             .filter(|_| message.get("method").is_none())
             .and_then(|id| self.methods.get(&id))
             .map(String::as_str);
-        let mismatches = acp_v2_mismatches(&message, answering);
+        let mismatches = acp_mismatches(&message, answering);
         if !mismatches.is_empty() {
             return Err(Failure(format!(
                 "not ACP v2: {message}\n  {}",
@@ -331,3 +319,5 @@ mod asks;
 mod ports;
 #[path = "browser/records.rs"]
 mod records;
+#[path = "browser/silent.rs"]
+mod silent;

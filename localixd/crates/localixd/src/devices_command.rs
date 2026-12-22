@@ -15,7 +15,8 @@ use localixd_e2e::PairingCode;
 use serde_json::json;
 
 use crate::devices::{
-    DeviceLine, add_device, capability_name, device_lines, revoke_device, rule_device, set_device,
+    DeviceLine, add_device, capabilities_of, capability_name, device_lines, revoke_device,
+    revoked_words, rule_device, set_device,
 };
 
 /// A new expiry: none, or a day.
@@ -40,17 +41,6 @@ pub struct Changes {
     pub harnesses: Option<Vec<String>>,
     /// `--expires`.
     pub expires: Option<Expiry>,
-}
-
-/// Which of a device's lists `allow`, `ask` or `deny` puts capabilities on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuleList {
-    /// `allow`.
-    Allow,
-    /// `ask`.
-    Ask,
-    /// `deny`.
-    Deny,
 }
 
 /// The `devices` group.
@@ -87,7 +77,7 @@ pub enum DevicesCommand {
         /// A device id.
         id: String,
         /// Which list.
-        list: RuleList,
+        list: Decision,
         /// The capabilities, as words.
         capabilities: Vec<String>,
     },
@@ -132,7 +122,9 @@ pub fn run(command: DevicesCommand) -> ExitCode {
                 id,
                 list,
                 capabilities,
-            } => rule_device(&home, &id, list, &capabilities).map_err(|error| error.to_string()),
+            } => capabilities_of(&capabilities)
+                .and_then(|named| rule_device(&home, &id, list, &named))
+                .map_err(|error| error.to_string()),
             DevicesCommand::Revoke { id } => revoke(&home, &id),
             DevicesCommand::Log { id } => {
                 log(&home, id.as_deref());
@@ -264,8 +256,7 @@ fn revoke(home: &Path, id: &str) -> Result<(), String> {
     // An id of a shape no file can hold names no device.
     let device = DeviceId::try_from(id.to_owned()).map_err(|_unlike| format!("no device {id}"))?;
     let tokens = revoke_device(home, &device).map_err(|error| error.to_string())?;
-    let plural = if tokens == 1 { "" } else { "s" };
-    say(&format!("revoked {id} ({tokens} token{plural})"));
+    say(&revoked_words(&device, tokens));
     Ok(())
 }
 

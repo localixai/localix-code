@@ -7,7 +7,9 @@ mod dial;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use localixd_mcp_runner::{ComputerPool, PoolFuture, RemoteCache, Target, resolve_initial_dir};
+use localixd_mcp_runner::{
+    ComputerPool, Patches, PoolFuture, RemoteCache, Target, resolve_initial_dir,
+};
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
 
@@ -49,6 +51,7 @@ enum PoolMsg {
 #[derive(Clone, Debug)]
 pub(crate) struct PoolHandle {
     tx: mpsc::Sender<PoolMsg>,
+    patches: Patches,
 }
 
 impl PoolHandle {
@@ -75,7 +78,8 @@ impl PoolHandle {
             opened: BTreeMap::new(),
         };
         tokio::spawn(state.run(rx));
-        Self { tx }
+        let patches = Patches::default();
+        Self { tx, patches }
     }
 
     async fn ask<T>(
@@ -132,6 +136,10 @@ impl ComputerPool for PoolHandle {
 
     fn evict(&self, device_id: Option<String>) {
         let _full = self.tx.try_send(PoolMsg::Evict { device_id });
+    }
+
+    fn patches(&self) -> &Patches {
+        &self.patches
     }
 }
 

@@ -2,11 +2,13 @@
 //! while the device may not run a shell here; once the person allows it (the files read at the
 //! open, S1), the browser opens a `tcp` channel to a server listening on the machine's loopback,
 //! its bytes reach the server and the server's come back, both ends close; a port with nothing on
-//! it is refused `502`, a port number that is no port `400`.
+//! it is refused `502`, a port number that is no port `400`. A port open as the device is denied the
+//! shell closes, both its ends.
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
 
+use crate::browser::WITHIN;
 use crate::rig::{Rig, ran_ok};
 use localixd_channels::Heard;
 use localixd_conformance::{Failure, Outcome, ensure};
@@ -22,15 +24,15 @@ fn listening() -> Result<(TcpListener, u16), Failure> {
     Ok((listener, port))
 }
 
-/// Waits until the daemon told the browser its grant allows the shell.
-fn granted_the_shell(web: &mut crate::browser::Session) -> Outcome {
+/// Waits until the daemon told the browser its grant says `decision` of the shell.
+fn told_the_shell(web: &mut crate::browser::Session, decision: &str) -> Outcome {
     for _ in 0..100 {
         let changed = web.told("_ai.localix/access/changed")?;
-        if changed["access"]["decisions"]["terminals.shell"] == "allow" {
+        if changed["access"]["decisions"]["terminals.shell"] == decision {
             return Ok(());
         }
     }
-    Err(Failure("the browser was never granted the shell".into()))
+    Err(Failure(format!("the browser's shell was never {decision}")))
 }
 
 /// A port with nothing on it: bound, then let go.
@@ -62,7 +64,7 @@ pub(crate) fn link_a_browser_reaches_a_port_of_the_machine(rig: &mut Rig) -> Out
         &rig.command(&["devices", "allow", &device, "terminals.shell"])?,
         "devices allow",
     )?;
-    granted_the_shell(&mut web)?;
+    told_the_shell(&mut web, "allow")?;
 
     let id = web.open_port(port)?;
     let said = web.stream_said()?;
@@ -114,4 +116,35 @@ pub(crate) fn link_a_browser_reaches_a_port_of_the_machine(rig: &mut Rig) -> Out
         matches!(&said, Heard::Closed(id, 400, _) if *id == bad),
         || format!("port 0: {said:?}"),
     )
+}
+
+/// "a port stays open while its device may run a shell here: denied it, the channel is reset `403`
+/// and the port's own connection ends" (S1)
+pub(crate) fn link_a_port_closes_as_the_shell_is_denied(rig: &mut Rig) -> Outcome {
+    let (_browser, mut web) = rig.paired()?;
+    let (listener, port) = listening()?;
+    let device = web.device().ok_or_else(|| Failure("no device".into()))?;
+    let rule = |list: &str| {
+        let ran = rig.command(&["devices", list, &device, "terminals.shell"])?;
+        ran_ok(&ran, "devices")
+    };
+    rule("allow")?;
+    told_the_shell(&mut web, "allow")?;
+    let id = web.open_port(port)?;
+    let said = web.stream_said()?;
+    ensure(said == Heard::Accepted(id), || format!("open: {said:?}"))?;
+    let io = |error: std::io::Error| Failure(format!("the port's socket: {error}"));
+    let (mut socket, _) = listener.accept().map_err(io)?;
+    socket.set_read_timeout(Some(WITHIN)).map_err(io)?;
+
+    rule("deny")?;
+    told_the_shell(&mut web, "deny")?;
+    let said = web.stream_said()?;
+    ensure(
+        matches!(&said, Heard::Closed(closed, 403, _) if *closed == id),
+        || format!("the shell denied: {said:?}"),
+    )?;
+    let mut left = Vec::new();
+    let read = socket.read_to_end(&mut left).map_err(io)?;
+    ensure(read == 0, || format!("the socket was sent {read} bytes"))
 }

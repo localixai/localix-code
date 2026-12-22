@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::access::{Decision, Decisions, DeviceGrant};
+use localixd_contracts::access::{Capability, Decision, Decisions, DeviceGrant};
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::ext::sign_in::AuthFlow;
 use localixd_contracts::frame::{ReqId, ToHarness};
@@ -162,6 +162,20 @@ fn a_flow_asked_for_runs_when_declared_and_is_refused_otherwise() {
 }
 
 #[test]
+fn a_sign_in_closed_is_told_its_opening_connection_alone() {
+    let mut rig = rig();
+    let follow = "_ai.localix/terminals/follow";
+    assert_eq!(rig.call(OTHER_HERE, follow, json!({})), Ok(json!({})));
+    let answer = open(&mut rig, HERE, None).unwrap();
+    let id = serde_json::from_value(answer["terminalId"].clone()).unwrap();
+    let ended = crate::io::TerminalEvent::Exited(crate::input::Ended::CLOSED);
+    rig.terminals.heard(&mut rig.world, &id, ended);
+    // The rig fails on a word to a connection past the third.
+    rig.settle();
+    assert_eq!(rig.exits, vec![(HERE, json!({ "closed": true }))]);
+}
+
+#[test]
 fn a_sign_in_is_its_opening_connections_alone() {
     let mut rig = rig();
     let answer = open(&mut rig, PHONE, None).unwrap();
@@ -194,4 +208,50 @@ fn a_sign_in_is_its_opening_connections_alone() {
         .filter(|effect| matches!(effect, Effect::Terminal(TerminalCall::Close(_))))
         .count();
     assert_eq!(closes, 1);
+}
+
+/// The phone's grant denies signing in from now on.
+fn lower(rig: &mut Rig) {
+    let phone = ConnId::new(PHONE);
+    let mut lowered = rig.world.peers().get(phone).unwrap().grant().clone();
+    lowered.decisions = (lowered.decisions).with(Capability::AgentsLogin, Decision::Deny);
+    rig.world.peers.regrant(phone, lowered.clone());
+    let grants = [DeviceGrant::owner(), lowered];
+    rig.terminals.regranted(&mut rig.world, &grants);
+}
+
+/// "an ended sign-in is reread by the connection that opened it only while its grant does not
+/// deny signing in"
+#[test]
+fn an_ended_sign_in_is_refused_its_opener_once_the_grant_denies_it() {
+    let mut rig = rig();
+    let answer = open(&mut rig, PHONE, None).unwrap();
+    let id = serde_json::from_value(answer["terminalId"].clone()).unwrap();
+    rig.ends(&id, 0);
+    let at = json!({ "terminalId": id });
+    let text = rig.call(PHONE, "_ai.localix/terminals/text", at.clone());
+    assert!(text.is_ok(), "reread while it may: {text:?}");
+    lower(&mut rig);
+    for method in ["attach", "text", "snapshot"] {
+        let method = format!("_ai.localix/terminals/{method}");
+        assert_eq!(
+            rig.call(PHONE, &method, at.clone()),
+            Err(-32003),
+            "{method}"
+        );
+    }
+}
+
+/// "a sign-in closed because its opener is refused it is still told that connection closed, so
+/// its client lets the pane go"
+#[test]
+fn a_sign_in_closed_by_a_grant_is_told_its_opener() {
+    let mut rig = rig();
+    let answer = open(&mut rig, PHONE, None).unwrap();
+    let id = serde_json::from_value(answer["terminalId"].clone()).unwrap();
+    lower(&mut rig);
+    let ended = crate::io::TerminalEvent::Exited(crate::input::Ended::CLOSED);
+    rig.terminals.heard(&mut rig.world, &id, ended);
+    rig.settle();
+    assert_eq!(rig.exits, vec![(PHONE, json!({ "closed": true }))]);
 }

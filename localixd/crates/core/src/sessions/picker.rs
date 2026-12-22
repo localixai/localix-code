@@ -27,7 +27,7 @@ use crate::harnesses::Pool;
 use crate::{ConnId, World};
 
 /// The id of the daemon's picker: the standard id and category a client already draws.
-pub(crate) const PICKER_ID: &str = "model";
+pub(crate) use crate::access::touches::PICKER_ID;
 
 /// The options each harness last reported, this run or (until it reports) an earlier one.
 pub(crate) type Learned = BTreeMap<HarnessId, Vec<Value>>;
@@ -51,21 +51,17 @@ impl super::Sessions {
 
 /// A harness's own model choice: the select it marks `model`, or one named so with no category.
 pub(crate) fn model_option(options: &[Value]) -> Option<&Value> {
-    model_of(options)
-}
-
-/// The models among `options`, whichever is chosen: what tells one list from another.
-pub(crate) fn models_of(options: &[Value]) -> Option<&Value> {
-    model_of(options).map(|model| &model["options"])
-}
-
-fn model_of(options: &[Value]) -> Option<&Value> {
     let selects = || options.iter().filter(|option| option["type"] == "select");
     selects()
         .find(|option| option["category"] == "model")
         .or_else(|| {
             selects().find(|option| option["category"].is_null() && option["configId"] == "model")
         })
+}
+
+/// The models among `options`, whichever is chosen: what tells one list from another.
+pub(crate) fn models_of(options: &[Value]) -> Option<&Value> {
+    model_option(options).map(|model| &model["options"])
 }
 
 /// `<harness>/<model>`, or the harness alone (`contracts`' `modelValue`).
@@ -81,17 +77,6 @@ pub(crate) fn split(value: &str) -> (&str, Option<&str>) {
     value
         .split_once('/')
         .map_or((value, None), |(harness, model)| (harness, Some(model)))
-}
-
-/// Whether the presented picker offers `value`: the select's options are the values the session
-/// takes, and a value it does not offer is refused (ACP session config options).
-pub(crate) fn offers(picker: &Value, value: &str) -> bool {
-    picker["options"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|group| group["options"].as_array().into_iter().flatten())
-        .any(|option| option["value"] == value)
 }
 
 /// A select's choices without groups; a grouped choice keeps its group's name in front, and says
@@ -110,10 +95,7 @@ fn choices(select: &Value) -> Vec<Value> {
             let name = option["name"].as_str().unwrap_or_default();
             named["name"] = format!("{prefix} · {name}").into();
             let provider = json!({ "id": id, "name": prefix, "model": name });
-            if !named["_meta"].is_object() {
-                named["_meta"] = json!({});
-            }
-            named["_meta"][MetaKey::Provider.as_str()] = provider;
+            super::subagents::say(&mut named, MetaKey::Provider, provider);
             out.push(named);
         }
     }
@@ -136,7 +118,7 @@ pub(crate) fn harness_meta(pool: &Pool, harness: &HarnessId) -> Value {
 /// One harness's group: its models, each valued `<harness>/<model>`, or the harness alone.
 fn group(pool: &Pool, harness: &HarnessId, options: Option<&[Value]>) -> Value {
     let name = name_of(pool, harness);
-    let models: Vec<Value> = match options.and_then(model_of) {
+    let models: Vec<Value> = match options.and_then(model_option) {
         Some(model) => choices(model)
             .into_iter()
             .map(|mut option| {
@@ -162,7 +144,7 @@ pub(crate) fn present(
     (harness, options): (&HarnessId, &[Value]),
     switchable: bool,
 ) -> Vec<Value> {
-    let model = model_of(options);
+    let model = model_option(options);
     let mut groups = vec![group(pool, harness, Some(options))];
     if switchable {
         let others = pool

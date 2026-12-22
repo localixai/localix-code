@@ -6,8 +6,7 @@
 use localixd_channels::{ChannelId, Class, Delivered};
 use localixd_e2e::wire::Close;
 
-use super::conn::message_body;
-use super::{ACP, Carrier, Step};
+use super::{ACP, Carrier, Step, TOO_FAR};
 
 /// How a terminal's frame begins as the SDK writes a notification: `jsonrpc`, then its method.
 const TERMINAL_FRAME: &str = r#"{"jsonrpc":"2.0","method":"_ai.localix/terminals/frame""#;
@@ -33,6 +32,7 @@ impl Carrier {
             acp
         };
         match self.endpoint.send_message(id, text.as_bytes()) {
+            Ok(()) if self.too_far() => TOO_FAR,
             Ok(()) => Step::Go,
             Err(_refused) => Step::Close(Close::Failed),
         }
@@ -56,8 +56,9 @@ impl Carrier {
             return Step::Close(Close::Protocol);
         };
         for one in delivered {
-            if let Step::Over = self.deliver(one).await {
-                return Step::Over;
+            let step = self.deliver(one).await;
+            if !matches!(step, Step::Go) {
+                return step;
             }
         }
         Step::Go
@@ -66,16 +67,8 @@ impl Carrier {
     async fn deliver(&mut self, delivered: Delivered) -> Step {
         let acp = self.conn.as_ref().map(|conn| conn.id);
         match delivered {
-            Delivered::Opened { id, service, .. } if service == "acp" && self.grant.is_some() => {
-                let Ok(early) = self.endpoint.accept(id, (b"", Class::Interactive), ACP) else {
-                    return Step::Go;
-                };
-                self.inbound
-                    .extend(early.into_iter().filter_map(message_body));
-                // The mailbox gone: the daemon is ending, and the stream with it.
-                if !self.connect(id).await {
-                    return Step::Over;
-                }
+            Delivered::Opened { id, service, .. } if service == "acp" && self.conn.is_none() => {
+                return self.open_acp(id).await;
             }
             Delivered::Opened {
                 id,

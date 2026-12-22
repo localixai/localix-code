@@ -25,8 +25,6 @@ pub struct FakeWorld {
     pending: Vec<Input>,
     running: BTreeSet<HarnessConn>,
     agent: FakeSessions,
-    /// The roots whose files are followed.
-    files_followed: BTreeSet<String>,
     /// The install folders followed.
     installs: BTreeSet<String>,
     /// The harness each process started is of.
@@ -95,14 +93,15 @@ impl FakeWorld {
             Effect::Client(conn, frame) => self.sent_client(conn, frame, open),
             // The simulation runs no terminal's PTY, no MCP bridge, no logger and no search: it
             // opens none, posts nothing, hears none and keeps no listing, and no line written
-            // comes back to be followed.
+            // comes back to be followed; no file of its folders changes.
             Effect::CloseClient(_)
             | Effect::Log(_)
             | Effect::Listing(_)
             | Effect::Terminal(_)
             | Effect::Computer(_)
             | Effect::Mcp(..)
-            | Effect::FollowLog(_) => {}
+            | Effect::FollowLog(_)
+            | Effect::Watch(WatchCall::FollowFiles { .. } | WatchCall::UnfollowFiles { .. }) => {}
             Effect::Spawn(spawn) => {
                 let twice = self.harness_of.iter().any(|(conn, harness)| {
                     self.running.contains(conn) && *harness == spawn.harness
@@ -147,12 +146,6 @@ impl FakeWorld {
                     "this daemon keeps no sign-in: run localixd serve".to_owned(),
                 );
                 self.pending.push(Input::Account(ask, none));
-            }
-            Effect::Watch(WatchCall::FollowFiles { root }) => {
-                self.files_followed.insert(root);
-            }
-            Effect::Watch(WatchCall::UnfollowFiles { root }) => {
-                self.files_followed.remove(&root);
             }
             Effect::Watch(WatchCall::FollowInstall { place }) => {
                 self.installs.insert(place);
@@ -213,20 +206,10 @@ impl FakeWorld {
             }
             ToHarness::Request {
                 ask,
-                method: "session/list",
-                params,
-            } => {
-                let page = self.agent.page(params);
-                self.pending.push(answer(*ask, page));
-            }
-            ToHarness::Request {
-                ask,
                 method: "session/new",
-                params,
+                ..
             } => {
-                let id = self
-                    .agent
-                    .new_session(params["cwd"].as_str().unwrap_or("/work"));
+                let id = self.agent.new_session();
                 let made = json!({ "sessionId": id, "configOptions": [] });
                 self.pending.push(answer(*ask, made));
             }
@@ -247,28 +230,21 @@ impl FakeWorld {
         &self.agent
     }
 
-    /// The machine's files by path, as a print read finds them: a test writes one by changing
-    /// its print.
-    pub fn prints_mut(&mut self) -> &mut BTreeMap<String, Print> {
-        &mut self.prints
-    }
-
-    /// Something done in the fake harness outside the daemon, as the seed picks: its files in
-    /// [`SESSIONS`] written, each printing anew. Nothing tells the core: it compares at use.
+    /// Something done in the fake harness outside the daemon, as the seed picks: a file of its in
+    /// [`SESSIONS`] written, printing anew. Nothing tells the core: it compares at use.
     pub fn outside(&mut self, rng: &mut Rng) {
-        for name in self.agent.outside(rng) {
-            let print = self
-                .prints
-                .entry(format!("{SESSIONS}/{name}"))
-                .or_insert(Print {
-                    dev: 1,
-                    ino: 0,
-                    size: 0,
-                    tail: [0; 32],
-                });
-            print.size += 1;
-            print.tail = [u8::try_from(print.size % 256).unwrap_or(0); 32];
-        }
+        let name = self.agent.outside(rng);
+        let print = self
+            .prints
+            .entry(format!("{SESSIONS}/{name}"))
+            .or_insert(Print {
+                dev: 1,
+                ino: 0,
+                size: 0,
+                tail: [0; 32],
+            });
+        print.size += 1;
+        print.tail = [u8::try_from(print.size % 256).unwrap_or(0); 32];
     }
 
     /// A harness upgraded in one of the install folders followed, as the seed picks; none while
@@ -287,19 +263,19 @@ impl FakeWorld {
             return None;
         }
         let at = rng.below(self.pending.len());
-        let input = self.pending.remove(at);
-        if let Input::Harness(conn, HarnessEvent::Ended(_)) = &input {
-            self.ended(*conn);
-        }
-        Some(input)
+        self.take_at(at)
     }
 
     /// Takes the oldest outcome still to come (the model's order).
     pub fn take_first(&mut self) -> Option<Input> {
-        if self.pending.is_empty() {
+        self.take_at(0)
+    }
+
+    fn take_at(&mut self, at: usize) -> Option<Input> {
+        if at >= self.pending.len() {
             return None;
         }
-        let input = self.pending.remove(0);
+        let input = self.pending.remove(at);
         if let Input::Harness(conn, HarnessEvent::Ended(_)) = &input {
             self.ended(*conn);
         }

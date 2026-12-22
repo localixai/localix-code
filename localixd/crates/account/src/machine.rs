@@ -188,10 +188,10 @@ impl Account {
     ) {
         if self.attempt().is_some_and(|attempt| attempt.waits(id)) {
             self.attempt_answered(now, answer, out);
-        } else if matches!(&self.state, State::In(session) if session.waits(id)) {
-            self.session_answered(now, answer, out);
-        } else if matches!(&self.state, State::In(session) if session.relay_waits(id)) {
-            self.relay_answered(now, answer, out);
+        } else if let State::In(session) = &self.state
+            && let Some(token) = session.refreshing(id)
+        {
+            self.refresh_answered(token, now, answer, out);
         } else if matches!(&self.state, State::In(session) if session.profiling == Some(id)) {
             self.profile_answered(answer, out);
         } else if matches!(&self.state, State::In(session) if session.picturing == Some(id)) {
@@ -203,7 +203,7 @@ impl Account {
 
     fn due(&mut self, now: Now, out: &mut Vec<Effect>) {
         self.attempt_due(now, out);
-        self.session_due(now, out);
+        self.refresh_due(now, out);
     }
 
     /// The next moment the machine must be woken with [`Input::Due`]: an attempt's end, a

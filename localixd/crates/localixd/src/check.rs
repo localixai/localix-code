@@ -20,7 +20,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::boot;
-use crate::listing::failed;
+use crate::cli::failed;
 use link::{Failed, Link};
 
 /// How long a harness has to answer `initialize`: one deadline (E5).

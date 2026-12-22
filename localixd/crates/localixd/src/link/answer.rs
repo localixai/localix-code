@@ -9,6 +9,7 @@
 //! `access.log`, as the way it came. Nothing a frame holds is ever logged.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(super) use localixd_channels::ACP;
 use localixd_channels::{ChannelId, Class, Delivered, Endpoint, Role};
@@ -22,14 +23,18 @@ use localixd_link::frames::{self, Client};
 use localixd_transport::{StreamFrames, StreamSender};
 use localixd_trust::{Standing, payload};
 use tokio::sync::{mpsc, oneshot};
+use tokio::time::error::Elapsed;
 
-use super::stream::{Held, next};
-use super::{Ask, KeeperMail};
+use super::stream::{Held, Order, close_bounded, next};
+use super::{Ask, KeeperMail, sealed};
 use crate::access_log::{AccessEvent, Via};
 use crate::adapters::Mailbox;
-use crate::devices::KeyRefusal;
+use crate::devices::{KeyRefusal, NotEnrolled};
 use crate::log::Logger;
 use crate::trust::TrustHandle;
+
+/// How long a browser has to complete the Noise handshake on its stream (S6).
+const HANDSHAKE_WITHIN: Duration = Duration::from_secs(30);
 
 /// What answers a browser's handshake and hands its served stream to the shell: the same for a
 /// stream the relay carries and one a page opened on the TCP port ([`super::local`]).
@@ -62,7 +67,7 @@ pub(super) struct Served {
     /// The stream's channels, as the handshake left them.
     pub endpoint: Endpoint,
     /// The `acp` channel an open's message 1 opened, and the messages it carried; none for a
-    /// pairing, whose device opens it in its first record.
+    /// pairing, whose device opens it in its first record, on its grant as it is then.
     pub acp: Option<Acp>,
 }
 
@@ -76,20 +81,54 @@ struct Opening {
 }
 
 /// Asks the keeper; `None` once it is gone (the daemon is ending).
-async fn ask<T>(dialing: &Responder, make: impl FnOnce(oneshot::Sender<T>) -> Ask) -> Option<T> {
+pub(super) async fn ask<T>(
+    keeper: &mpsc::Sender<KeeperMail>,
+    make: impl FnOnce(oneshot::Sender<T>) -> Ask,
+) -> Option<T> {
     let (reply, answer) = oneshot::channel();
-    dialing
-        .keeper
-        .send(KeeperMail::Ask(make(reply)))
-        .await
-        .ok()?;
+    keeper.send(KeeperMail::Ask(make(reply))).await.ok()?;
     answer.await.ok()
+}
+
+/// A stream's handshake answered in time, or not: [`HANDSHAKE_WITHIN`] is its bound (S6).
+type Answered = Result<Option<Served>, Elapsed>;
+
+/// [`handshake`], within its bound.
+pub(super) async fn in_time(
+    dialing: &Responder,
+    sender: &mut StreamSender,
+    frames: &mut StreamFrames,
+    held: &mut Held,
+) -> Answered {
+    tokio::time::timeout(HANDSHAKE_WITHIN, handshake(dialing, sender, frames, held)).await
+}
+
+/// What follows the handshake: a stream let in served sealed until either end or the keeper
+/// closes it, one that was late closed; one refused is closed already, with why.
+pub(super) async fn serve(
+    answered: Answered,
+    dialing: &Responder,
+    (mut sender, frames, held): (StreamSender, StreamFrames, Held),
+    orders: mpsc::Receiver<Order>,
+) {
+    match answered {
+        Ok(Some(served)) => {
+            let to = sealed::To {
+                mailbox: dialing.mailbox.clone(),
+                keeper: dialing.keeper.clone(),
+                log: dialing.log,
+            };
+            sealed::serve(sender, frames, held, served, orders, to).await;
+        }
+        Ok(None) => {}
+        Err(_late) => close_bounded(&mut sender, 1008, "no handshake in time").await,
+    }
 }
 
 /// Answers the browser's handshake: its device and channel once it is let in,
 /// or `None` once the stream is closed unserved (`4400` a frame that did not open, `4403` an
 /// unknown or revoked key or no such invite, `4426` a first byte of another scheme).
-pub(super) async fn handshake(
+async fn handshake(
     dialing: &Responder,
     sender: &mut StreamSender,
     frames: &mut StreamFrames,
@@ -101,7 +140,13 @@ pub(super) async fn handshake(
         Err(close) => close,
         Ok(First::Open(verdict)) => {
             let key = *verdict.key().as_bytes();
-            match ask(dialing, |reply| Ask::Identify { key, client, reply }).await? {
+            match ask(&dialing.keeper, |reply| Ask::Identify {
+                key,
+                client,
+                reply,
+            })
+            .await?
+            {
                 Err(KeyRefusal::UnknownKey) => Close::UnknownKey,
                 Err(KeyRefusal::Revoked) => Close::Revoked,
                 Ok(grant) => match admit(dialing, verdict, &key).await {
@@ -117,7 +162,7 @@ pub(super) async fn handshake(
         }
         Ok(First::Pair(invite)) => {
             let nameplate = invite.nameplate().to_string();
-            match ask(dialing, |reply| Ask::Invite { nameplate, reply }).await? {
+            match ask(&dialing.keeper, |reply| Ask::Invite { nameplate, reply }).await? {
                 None => Close::NoInvite,
                 Some(held_invite) => {
                     let psk = Psk::from_bytes(held_invite.psk);
@@ -190,16 +235,7 @@ async fn admit(
         .map_err(|_refused| Close::Protocol)?;
     let first = early
         .into_iter()
-        .filter_map(|delivered| match delivered {
-            Delivered::Message { body, .. } => Some(body),
-            Delivered::Opened { .. }
-            | Delivered::Accepted { .. }
-            | Delivered::Closed { .. }
-            | Delivered::Bytes { .. }
-            | Delivered::Ended { .. }
-            | Delivered::GoAway
-            | Delivered::Pong(_) => None,
-        })
+        .filter_map(Delivered::into_message)
         .collect();
     let reply = endpoint.session().next_record().unwrap_or_default();
     let opened = verdict.admit_saying(FrameOptions::records(), &reply)?;
@@ -247,7 +283,7 @@ async fn pair(
     };
     let key = *paired.key.as_bytes();
     let name = invite.name.clone().unwrap_or(hello.name);
-    let enrolled = ask(dialing, |reply| Ask::Enrol {
+    let enrolled = ask(&dialing.keeper, |reply| Ask::Enrol {
         key,
         name,
         invite,
@@ -260,9 +296,12 @@ async fn pair(
             Ok(served(dialing, grant, paired.channel, ends))
         }
         Err(said) => {
-            let log = Log::new(Level::Warn, "link.enrol_failed").with("error", said);
+            let log = Log::new(Level::Warn, "link.enrol_failed").with("error", &said);
             dialing.log.write(&log);
-            Err(Close::Failed)
+            Err(match said {
+                NotEnrolled::Giver(_) => Close::NoInvite,
+                NotEnrolled::Failed(_) => Close::Failed,
+            })
         }
     })
 }
@@ -293,11 +332,5 @@ async fn refuse(dialing: &Responder, sender: &mut StreamSender, close: Close) {
         status: None,
         reason: close.reason().to_owned(),
     });
-    drop(
-        tokio::time::timeout(
-            std::time::Duration::from_secs(2),
-            sender.close(close.code(), close.reason()),
-        )
-        .await,
-    );
+    close_bounded(sender, close.code(), close.reason()).await;
 }

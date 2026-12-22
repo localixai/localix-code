@@ -6,8 +6,8 @@
 use localixd_contracts::time::Now;
 
 use crate::frame::{
-    CellPixels, Content, Count, Edge, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta,
-    Palette, Place, Said, ScrollTo, Scrollbar, Selecting, Span,
+    CellPixels, Frame, Geometry, Key, Link, Mouse, OptionMeta, Place, Said, ScrollTo, Scrollbar,
+    Selecting,
 };
 
 /// What an engine cannot do: a size with no rows or no columns, or the engine's own refusal of
@@ -69,9 +69,6 @@ pub trait Engine: Send + Sized {
     /// The screen's size: rows, then columns.
     fn size(&self) -> (u16, u16);
 
-    /// A cell's size in pixels, as the last resize gave it.
-    fn cell_pixels(&self) -> CellPixels;
-
     /// Where the cursor is on the screen: row and column, from 1.
     fn cursor(&self) -> (u16, u16);
 
@@ -97,9 +94,6 @@ pub trait Engine: Send + Sized {
 
     /// Its history goes and the screen stays (a view scrolled into it is brought to the screen).
     fn clear_history(&mut self);
-
-    /// The colours the terminal is given, under what a program sets.
-    fn set_colors(&mut self, palette: &Palette);
 
     /// The bytes `key` sends, as the program asked keys to be sent (its keyboard modes, cursor
     /// keys); empty for a key that sends nothing.
@@ -128,27 +122,11 @@ pub trait Engine: Send + Sized {
     /// The wheel on the other screen sends arrow keys.
     fn alternate_scroll(&self) -> bool;
 
-    /// Scrolls the view by `rows`, up for negative.
-    fn scroll(&mut self, rows: isize);
-
     /// Scrolls the view to `to`.
     fn scroll_to(&mut self, to: ScrollTo);
 
-    /// Starts, grows or ends a selection by a pointer event; the edge it is dragged past, which
-    /// the view scrolls on toward.
-    fn select(&mut self, mouse: &Mouse, geometry: &Geometry) -> Option<Edge>;
-
-    /// Selects everything, history and screen.
-    fn select_all(&mut self);
-
     /// The selected text as it is copied; none when nothing is selected.
     fn selection_text(&self) -> Option<String>;
-
-    /// A step of a find, and where it is.
-    fn find(&mut self, step: &FindStep) -> Count;
-
-    /// The matches of the find in the `lines` rows from `top`, and the one it is at.
-    fn found_in_view(&mut self, top: u64, lines: u16) -> (Vec<Span>, Option<Span>);
 
     /// The link the cell at `column` of row `y` in view is part of.
     fn link_at(&self, column: u16, y: u16) -> Option<Link>;
@@ -161,12 +139,6 @@ pub trait Engine: Send + Sized {
 
     /// The last `lines` lines of history and screen as text.
     fn last_lines(&self, lines: usize) -> String;
-
-    /// The cursor stands at a shell's prompt.
-    fn at_prompt(&self) -> bool;
-
-    /// What the cell at `row` and `column` holds, as the shell's marks divide the screen.
-    fn content(&self, row: u16, column: u16) -> Option<Content>;
 
     /// The bytes the screen and its history take.
     fn memory(&self) -> u64;
@@ -203,7 +175,4 @@ pub trait View<E> {
     /// Fills `into` with what the viewer is to draw: every row when `full` or on the first
     /// frame, else the rows that changed since its last; whether there is anything to draw.
     fn frame(&mut self, engine: &E, into: &mut Frame, full: bool) -> bool;
-
-    /// How much there is to scroll, as of the last frame.
-    fn scroll(&self) -> Scrollbar;
 }

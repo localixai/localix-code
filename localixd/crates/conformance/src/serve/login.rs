@@ -4,6 +4,7 @@
 //! at once with an enrolment key.
 
 use super::{WITHIN, command, line};
+use crate::ending::{ended_within, thread};
 use crate::issuer::Served;
 use crate::{Failure, Home};
 use std::io::{BufRead, BufReader, Read as _};
@@ -31,6 +32,50 @@ impl Login {
         binary: &Path,
         home: &Home,
         issuer: &Served,
+        given: (&[&str], &[(&str, &str)]),
+    ) -> Result<Self, Failure> {
+        let mut login = Self::begun(binary, home, given)?;
+        let code = login.sign_in_code();
+        if let Some(code) = &code {
+            issuer.approve(code);
+        }
+        let signed =
+            code.and_then(|_| login.next(|line| line.starts_with("Signed in as ").then_some(())));
+        if signed.is_none() {
+            let ended = login.ended()?;
+            return Err(Failure(format!("login ended {ended:?}")));
+        }
+        Ok(login)
+    }
+
+    /// Starts `localixd login --code <extra>` in `home` and kills it as it says its code, which is
+    /// approved at `issuer` only then: a dropped ssh, after which `serve` finishes the sign-in
+    /// alone.
+    ///
+    /// # Errors
+    /// A [`Failure`] when it said no code within 30 s, or could not be killed.
+    pub fn cut(binary: &Path, home: &Home, issuer: &Served, extra: &[&str]) -> Result<(), Failure> {
+        let mut login = Self::begun(binary, home, (extra, &[]))?;
+        let Some(code) = login.sign_in_code() else {
+            let ended = login.ended()?;
+            return Err(Failure(format!("login ended {ended:?}")));
+        };
+        crate::ending::kill_now(login.child.id())
+            .map_err(|error| Failure(format!("login: {error}")))?;
+        login.ended()?;
+        issuer.approve(&code);
+        Ok(())
+    }
+
+    /// The code it says to type at the issuer; none when it said none within 30 s.
+    fn sign_in_code(&mut self) -> Option<String> {
+        self.next(|line| line.strip_prefix("and enter the code ").map(str::to_owned))
+    }
+
+    /// `localixd login --code <extra>` started in `home` with `env` set, its lines read.
+    fn begun(
+        binary: &Path,
+        home: &Home,
         (extra, env): (&[&str], &[(&str, &str)]),
     ) -> Result<Self, Failure> {
         let mut login = command(binary, home);
@@ -57,30 +102,19 @@ impl Login {
                 }
             }
         };
-        spawn("login-lines", reading)?;
-        let errors = spawn("login-errors", move || {
+        thread("login-lines", reading)?;
+        let errors = thread("login-errors", move || {
             let mut text = String::new();
             // What could not be read is left out of the failure's words.
             let _read = stderr.map(|mut stderr| stderr.read_to_string(&mut text));
             text
         })?;
-        let mut login = Self {
+        Ok(Self {
             child,
             lines,
             errors: Some(errors),
             heard: Vec::new(),
-        };
-        let code = login.next(|line| line.strip_prefix("and enter the code ").map(str::to_owned));
-        if let Some(code) = &code {
-            issuer.approve(code);
-        }
-        let signed =
-            code.and_then(|_| login.next(|line| line.starts_with("Signed in as ").then_some(())));
-        if signed.is_none() {
-            let ended = login.ended()?;
-            return Err(Failure(format!("login ended {ended:?}")));
-        }
-        Ok(login)
+        })
     }
 
     /// Every line it printed so far.
@@ -116,16 +150,8 @@ impl Login {
     /// # Errors
     /// A [`Failure`] when it did not end within 30 s.
     pub fn ended(mut self) -> Result<Ended, Failure> {
-        let pid = self.child.id();
-        let (done, exited) = sync_channel(1);
-        let mut child = self.child;
-        spawn("login-wait", move || {
-            let _nobody_waits = done.send(child.wait());
-        })?;
-        let Ok(status) = exited.recv_timeout(WITHIN) else {
-            let _gone = crate::ending::kill_now(pid);
-            return Err(Failure(format!("login did not end: {:?}", self.heard)));
-        };
+        let status = ended_within(self.child, WITHIN, |mut child| child.wait())
+            .ok_or_else(|| Failure(format!("login did not end: {:?}", self.heard)))?;
         let status = status.map_err(|error| Failure(format!("login: {error}")))?;
         // The reader ends with the pipe, so what is left is everything after the last line read.
         self.heard.extend(self.lines.iter());
@@ -163,14 +189,4 @@ pub fn sign_in(binary: &Path, home: &Home, issuer: &Served) -> Result<(), Failur
     } else {
         Err(Failure(format!("login --code ended {ended:?}")))
     }
-}
-
-fn spawn<T: Send + 'static>(
-    name: &str,
-    body: impl FnOnce() -> T + Send + 'static,
-) -> Result<JoinHandle<T>, Failure> {
-    std::thread::Builder::new()
-        .name(name.into())
-        .spawn(body)
-        .map_err(|error| Failure(format!("{name}: {error}")))
 }

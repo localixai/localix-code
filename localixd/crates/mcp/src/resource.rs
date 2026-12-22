@@ -40,17 +40,14 @@ pub struct Resource {
 impl Resource {
     /// Serializes the resource for `resources/list`.
     #[must_use]
-    pub fn to_json(&self) -> Value {
+    pub fn into_json(self) -> Value {
         let mut obj = serde_json::Map::new();
-        obj.insert("uri".to_owned(), Value::String(self.uri.clone()));
-        obj.insert("name".to_owned(), Value::String(self.name.clone()));
-        obj.insert(
-            "description".to_owned(),
-            Value::String(self.description.clone()),
-        );
-        obj.insert("mimeType".to_owned(), Value::String(self.mime_type.clone()));
-        if let Some(meta) = &self.meta {
-            obj.insert("_meta".to_owned(), meta.clone());
+        obj.insert("uri".to_owned(), Value::String(self.uri));
+        obj.insert("name".to_owned(), Value::String(self.name));
+        obj.insert("description".to_owned(), Value::String(self.description));
+        obj.insert("mimeType".to_owned(), Value::String(self.mime_type));
+        if let Some(meta) = self.meta {
+            obj.insert("_meta".to_owned(), meta);
         }
         Value::Object(obj)
     }
@@ -72,19 +69,13 @@ pub struct ResourceTemplate {
 impl ResourceTemplate {
     /// Serializes the template for `resources/templates/list`.
     #[must_use]
-    pub fn to_json(&self) -> Value {
+    pub fn into_json(self) -> Value {
         let mut obj = serde_json::Map::new();
-        obj.insert(
-            "uriTemplate".to_owned(),
-            Value::String(self.uri_template.clone()),
-        );
-        obj.insert("name".to_owned(), Value::String(self.name.clone()));
-        obj.insert(
-            "description".to_owned(),
-            Value::String(self.description.clone()),
-        );
-        if let Some(mime) = &self.mime_type {
-            obj.insert("mimeType".to_owned(), Value::String(mime.clone()));
+        obj.insert("uriTemplate".to_owned(), Value::String(self.uri_template));
+        obj.insert("name".to_owned(), Value::String(self.name));
+        obj.insert("description".to_owned(), Value::String(self.description));
+        if let Some(mime) = self.mime_type {
+            obj.insert("mimeType".to_owned(), Value::String(mime));
         }
         Value::Object(obj)
     }
@@ -106,13 +97,13 @@ pub struct ResourceContent {
 impl ResourceContent {
     /// Serializes the content item for `resources/read`.
     #[must_use]
-    pub fn to_json(&self) -> Value {
+    pub fn into_json(self) -> Value {
         let mut obj = serde_json::Map::new();
-        obj.insert("uri".to_owned(), Value::String(self.uri.clone()));
-        obj.insert("mimeType".to_owned(), Value::String(self.mime_type.clone()));
-        obj.insert("text".to_owned(), Value::String(self.text.clone()));
-        if let Some(meta) = &self.meta {
-            obj.insert("_meta".to_owned(), meta.clone());
+        obj.insert("uri".to_owned(), Value::String(self.uri));
+        obj.insert("mimeType".to_owned(), Value::String(self.mime_type));
+        obj.insert("text".to_owned(), Value::String(self.text));
+        if let Some(meta) = self.meta {
+            obj.insert("_meta".to_owned(), meta);
         }
         Value::Object(obj)
     }

@@ -7,6 +7,8 @@ mod builds;
 #[path = "support/entries.rs"]
 #[allow(dead_code, reason = "each test file uses part of the support")]
 mod entries;
+#[path = "detect/general.rs"]
+mod general;
 #[path = "detect/packages.rs"]
 mod packages;
 #[path = "support/tree.rs"]

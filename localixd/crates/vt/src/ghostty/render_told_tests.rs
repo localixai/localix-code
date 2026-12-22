@@ -4,7 +4,7 @@
 //! its cells for the character a block cursor stands on.
 
 use super::Render;
-use crate::frame::{Frame, Palette, Rgb};
+use crate::frame::{Frame, Rgb};
 use crate::ghostty::Core;
 use localixd_contracts::time::Now;
 
@@ -139,29 +139,21 @@ fn the_cursors_row_carries_its_cells_when_only_the_cursor_moved() {
     );
 }
 
-/// A program's own ground colour (OSC 11) and its reset (OSC 111) are drawn as they are set,
+/// A program's own ground colour (OSC 11), beside a text colour it set, is drawn as it is set,
 /// though no row changed.
 #[test]
 fn a_ground_colour_a_program_sets_is_a_frame() {
     let mut core = core(3, 20);
-    core.set_colors(&Palette {
-        foreground: Rgb::hex(0x11_22_33),
-        background: Rgb::hex(0xff_ff_ff),
-        cursor: Rgb::hex(0),
-        ansi: [Rgb::default(); 16],
-    });
+    core.feed(
+        b"\x1b]10;rgb:11/22/33\x1b\\\x1b]11;rgb:ff/ff/ff\x1b\\",
+        Now::default(),
+    );
     let mut render = Render::new().unwrap();
-    drawn(&mut render, &core);
+    let ground = drawn(&mut render, &core).colors.background;
+    assert_eq!(ground, Rgb::hex(0xff_ff_ff));
     core.feed(b"\x1b]11;rgb:10/20/30\x1b\\", Now::default());
-    assert_eq!(
-        drawn(&mut render, &core).colors.background,
-        Rgb::hex(0x10_20_30)
-    );
-    core.feed(b"\x1b]111\x1b\\", Now::default());
-    assert_eq!(
-        drawn(&mut render, &core).colors.background,
-        Rgb::hex(0xff_ff_ff)
-    );
+    let ground = drawn(&mut render, &core).colors.background;
+    assert_eq!(ground, Rgb::hex(0x10_20_30));
 }
 
 /// A coding agent's prompt answers a space typed at its end by moving the cursor alone (the

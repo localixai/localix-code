@@ -47,7 +47,7 @@ pub(super) fn lighten(update: &mut Value) -> bool {
         None => {}
     }
     if left > 0 {
-        mark(fields, left);
+        mark(update, left);
     }
     twice || left > 0
 }
@@ -126,15 +126,11 @@ fn keep_end(value: &mut Value) -> usize {
 }
 
 /// Says in the update's `_meta` how many bytes stay, those left out before with them.
-fn mark(fields: &mut Map<String, Value>, left: usize) {
-    let key = MetaKey::Left.as_str();
-    let meta = fields.entry("_meta").or_insert_with(|| Map::new().into());
-    if !meta.is_object() {
-        *meta = Map::new().into();
-    }
-    let before = meta[key].as_u64().unwrap_or(0);
+fn mark(update: &mut Value, left: usize) {
+    let before = &update["_meta"][MetaKey::Left.as_str()];
+    let before = before.as_u64().unwrap_or(0);
     let left = u64::try_from(left).unwrap_or(u64::MAX);
-    meta[key] = before.saturating_add(left).into();
+    super::subagents::say(update, MetaKey::Left, before.saturating_add(left).into());
 }
 
 #[cfg(test)]

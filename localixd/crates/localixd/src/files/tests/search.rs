@@ -13,7 +13,7 @@ use localixd_core::{FilesDone, FilesOp, ListingCall};
 
 use super::{Files, Folder, path};
 
-fn git(root: &Path, args: &[&str]) {
+pub(super) fn git(root: &Path, args: &[&str]) {
     let done = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -24,7 +24,7 @@ fn git(root: &Path, args: &[&str]) {
     assert!(done.status.success(), "git {args:?}");
 }
 
-async fn search(files: &Files, root: &Folder, query: &str) -> (Vec<String>, bool) {
+pub(super) async fn search(files: &Files, root: &Folder, query: &str) -> (Vec<String>, bool) {
     let op = FilesOp::Search {
         query: path(query),
         limit: Whole::new(10).unwrap(),

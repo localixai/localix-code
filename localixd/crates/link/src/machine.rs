@@ -298,8 +298,8 @@ impl Link {
         self.refused_said = false;
         self.renewed = false;
         out.push(Effect::Report(Report::Up));
-        if self.settings.spare {
-            self.spare.wanted = true;
+        if self.settings.spare && self.spare == Spare::Off {
+            self.spare = Spare::Wanted;
             self.fill_spare(now, out);
         }
     }

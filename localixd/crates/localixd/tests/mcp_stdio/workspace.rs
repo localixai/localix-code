@@ -145,3 +145,60 @@ fn list_projects_switch_by_project_and_startup_flags() {
     assert!(!err, "{note2}");
     assert!(note2.contains("from-sub"), "{note2}");
 }
+
+/// A project's instructions bring in the project's own files and no others: a line that names one
+/// outside it, by an absolute path, from the home, by `..` or through a link, stays as written.
+#[test]
+fn instructions_import_files_of_their_own_project_only() {
+    let home = Home::new();
+    let _serve = Serve::start(Path::new(env!("CARGO_BIN_EXE_localixd")), &home).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let outside = outside.path().canonicalize().unwrap();
+    std::fs::write(outside.join("outside.txt"), "OUTSIDE-TEXT\n").unwrap();
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path().canonicalize().unwrap();
+    init_git_repo(&root);
+    let absolute = format!("@{}/outside.txt", outside.display());
+    let climbing = format!(
+        "@../{}/outside.txt",
+        outside.file_name().unwrap().to_str().unwrap()
+    );
+    std::fs::write(
+        root.join("AGENTS.md"),
+        format!("Root rule.\n{absolute}\n{climbing}\n@~/outside.txt\n@docs/extra.md\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("docs/extra.md"),
+        format!("Imported guide.\n{absolute}\n@link.txt\n"),
+    )
+    .unwrap();
+    std::fs::write(root.join("docs/shared.md"), "Shared guide.\n").unwrap();
+    std::fs::write(
+        root.join("sub/AGENTS.md"),
+        "Subdir rule.\n@../docs/shared.md\n",
+    )
+    .unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(outside.join("outside.txt"), root.join("docs/link.txt")).unwrap();
+
+    let mut mcp = McpProc::spawn(home.path(), &[]);
+    let (oriented, err) = mcp.call_tool(
+        "workspace",
+        &json!({ "action": "use", "path": root.join("sub").display().to_string() }),
+    );
+    assert!(!err, "{oriented}");
+    assert!(!oriented.contains("OUTSIDE-TEXT"), "{oriented}");
+    for line in [&absolute, &climbing, "@~/outside.txt", "@link.txt"] {
+        assert!(oriented.contains(line), "{line} as written: {oriented}");
+    }
+    for text in [
+        "Root rule.",
+        "Imported guide.",
+        "Subdir rule.",
+        "Shared guide.",
+    ] {
+        assert!(oriented.contains(text), "{text}: {oriented}");
+    }
+    assert!(!oriented.contains("@docs/extra.md"), "{oriented}");
+}

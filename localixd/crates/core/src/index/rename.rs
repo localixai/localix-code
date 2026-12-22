@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::{Event, Index, Waiting};
 use crate::World;
+use crate::access::internal_details;
 use crate::effect::StoreCall;
 use crate::input::StoreAnswer;
 use crate::machine::{self, Caller};
@@ -46,11 +47,9 @@ impl Index {
                 let error = Error::session_not_found(id.as_str().to_owned());
                 world.answer(from.conn, from.req, Err(error));
             }
-            other @ (StoreAnswer::Id(_)
-            | StoreAnswer::Found(_)
-            | StoreAnswer::Facts(_)
-            | StoreAnswer::Done
-            | StoreAnswer::Failed(_)) => Self::store_failed(world, from, &other),
+            other @ (StoreAnswer::Id(_) | StoreAnswer::Done | StoreAnswer::Failed(_)) => {
+                Self::store_failed(world, from, &other);
+            }
         }
     }
 
@@ -79,16 +78,10 @@ impl Index {
 
     /// The store refused or answered something else: `-32603`, what it said kept for the log.
     fn store_failed(world: &mut World, from: Caller, answer: &StoreAnswer) {
-        let said = if let StoreAnswer::Failed(why) = answer {
-            why.clone()
-        } else {
-            "an answer of another kind".to_owned()
-        };
         world.log(
-            crate::Log::new(crate::Level::Warn, "index.rename_failed").with("error", said.as_str()),
+            crate::Log::new(crate::Level::Warn, "index.rename_failed").with("error", answer.why()),
         );
-        let error =
-            Error::internal_error().data(json!({ "details": "the store did not keep the title" }));
+        let error = internal_details("the store did not keep the title");
         world.answer(from.conn, from.req, Err(error));
     }
 }

@@ -178,6 +178,27 @@ async fn a_sender_waits_on_a_peer_that_does_not_read() {
 }
 
 #[tokio::test]
+async fn a_stream_both_halves_of_which_are_dropped_leaves_the_relay() {
+    let (url, mut accepted) = serve(Relay::FINE).await;
+    let (mut sender, frames) = dial_stream(to(&url, 1024)).await.unwrap().split();
+    let mut socket = accepted.recv().await.unwrap().socket;
+    sender.send(vec![1]).await.unwrap();
+    // The stream's task waits for the peer's next frame, as a dial given up on does.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    drop((sender, frames));
+    let mut heard = Vec::new();
+    let ended = tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(Ok(message)) = socket.next().await {
+            if let Message::Binary(frame) = message {
+                heard.push(frame.to_vec());
+            }
+        }
+    });
+    ended.await.expect("the relay still holds the stream");
+    assert_eq!(heard, [vec![1]], "what was sent before is said first");
+}
+
+#[tokio::test]
 async fn close_now_ends_a_stalled_stream_promptly() {
     let (url, mut accepted) = serve(Relay::FINE).await;
     let (mut sender, mut frames) = dial_stream(to(&url, 1024)).await.unwrap().split();

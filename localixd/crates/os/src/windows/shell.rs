@@ -7,7 +7,6 @@
 //! width is the console's own.
 
 use std::collections::BTreeMap;
-use std::io::IsTerminal as _;
 use std::os::windows::io::AsRawHandle as _;
 use std::path::{Path, PathBuf};
 
@@ -128,16 +127,12 @@ impl Shell for Windows {
     }
 
     fn console_columns(error: bool) -> Option<u16> {
-        let (console, handle) = if error {
-            let stderr = std::io::stderr();
-            (stderr.is_terminal(), stderr.as_raw_handle())
+        // What is no console has no buffer to tell of, so the call itself says whether it is one.
+        let handle = if error {
+            std::io::stderr().as_raw_handle()
         } else {
-            let stdout = std::io::stdout();
-            (stdout.is_terminal(), stdout.as_raw_handle())
+            std::io::stdout().as_raw_handle()
         };
-        if !console {
-            return None;
-        }
         let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();
         // SAFETY: the standard stream's handle lives as long as the process; `info` is written
         // whole on success.

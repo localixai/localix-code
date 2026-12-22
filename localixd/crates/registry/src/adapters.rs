@@ -74,13 +74,12 @@ pub struct Adapter {
 #[must_use]
 pub fn ruled(
     adapters: &[Adapter],
-    definitions: &[HarnessDefinition],
+    definitions: Vec<HarnessDefinition>,
     carried: bool,
 ) -> Vec<HarnessDefinition> {
     definitions
-        .iter()
-        .map(|definition| {
-            let mut definition = definition.clone();
+        .into_iter()
+        .map(|mut definition| {
             let id = definition.id.as_str();
             if let Some(adapter) = adapters.iter().find(|adapter| adapter.harness == id) {
                 if definition.limits.is_none() {

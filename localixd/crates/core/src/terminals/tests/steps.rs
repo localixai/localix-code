@@ -6,8 +6,6 @@ use super::super::TERMINALS;
 use super::super::screen::{Ids, Screen, Told};
 use super::rig::{Kept, Rig, STRANGER, Seen};
 use crate::ConnId;
-use crate::input::Ended;
-use crate::io::{Bytes, TerminalEvent};
 use crate::machine::Machine;
 use localixd_contracts::access::ACCESS_REFUSED;
 use localixd_contracts::ext::terminals::TerminalsListResult;
@@ -88,9 +86,7 @@ impl Rig {
             Op::Output(at, bytes) => {
                 let Some(at) = self.live(at) else { return };
                 let id = self.model[at].id.clone().unwrap();
-                let heard = TerminalEvent::Output(Bytes::new(bytes));
-                self.terminals.heard(&mut self.world, &id, heard);
-                assert_eq!(self.settle(), Vec::new());
+                self.output(&id, &bytes);
             }
             Op::Exit(at) => self.exit(at),
             Op::Attach(conn, at) => self.attach(conn, at),
@@ -155,7 +151,7 @@ impl Rig {
                 let params = |id| json!({"terminalId": id});
                 self.on_live(conn, at, "clear", params, |_| true);
             }
-            Op::Wait(conn, at, text, bytes) => self.settled_wait(conn, at, text, bytes),
+            Op::Wait(conn, at, text, bytes) => self.settled_wait(conn, at, text, &bytes),
             Op::Typing(at, hidden) => self.typing(at, hidden),
         }
     }
@@ -188,14 +184,7 @@ impl Rig {
         let kept = &mut self.model[at];
         (kept.ended, kept.gone, kept.hidden) = (true, kept.closing, None);
         let id = kept.id.clone().unwrap();
-        let ended = Ended {
-            code: Some(0),
-            signal: None,
-            stopped: false,
-        };
-        self.terminals
-            .heard(&mut self.world, &id, TerminalEvent::Exited(ended));
-        assert_eq!(self.settle(), Vec::new());
+        assert_eq!(self.ends(&id, 0), []);
         self.flush();
         for conn in &self.model[at].viewers {
             let last = self

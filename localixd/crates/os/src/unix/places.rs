@@ -7,7 +7,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Unix;
-use crate::places::{BrowserFolder, PathStyle, Places};
+use crate::files::PrivateFiles as _;
+use crate::places::{BrowserFolder, PathStyle, Places, variables};
 
 /// The variables every program the daemon starts for the person sees (S3). `BROWSER` is the
 /// browser the person chose, which a program that signs in through one opens where no desktop
@@ -60,9 +61,31 @@ const LINUX_BROWSERS: [(&str, &str); 7] = [
     ("Vivaldi", "vivaldi"),
 ];
 
+/// What macOS lets a path start with and still name the same file, kept by the system's own call
+/// for a real path: a word on how links are resolved, then the data volume's mount point, whose
+/// folders the root shows as its own. In the order they may stand in a path.
+const MACOS_PREFIXES: [&str; 2] = ["/.nofollow", "/System/Volumes/Data"];
+
+/// `real` by the one name a person sees for it: without each of [`MACOS_PREFIXES`], where what is
+/// left is the same file. Paths are compared as they are written (a grant's folders, the daemon's
+/// own), so a file has one real path.
+fn plain(mut real: PathBuf) -> PathBuf {
+    for prefix in MACOS_PREFIXES {
+        if let Ok(rest) = real.strip_prefix(prefix) {
+            let shown = Path::new("/").join(rest);
+            let same = Unix::entry_id(&shown)
+                .is_ok_and(|shown| Unix::entry_id(&real).is_ok_and(|real| real == shown));
+            if same {
+                real = shown;
+            }
+        }
+    }
+    real
+}
+
 impl Places for Unix {
     fn environment() -> BTreeMap<String, String> {
-        std::env::vars().collect()
+        variables().collect()
     }
 
     fn home(env: &BTreeMap<String, String>) -> Option<&str> {
@@ -94,7 +117,12 @@ impl Places for Unix {
     }
 
     fn real(path: &Path) -> io::Result<PathBuf> {
-        std::fs::canonicalize(path)
+        let real = std::fs::canonicalize(path)?;
+        Ok(if cfg!(target_os = "macos") {
+            plain(real)
+        } else {
+            real
+        })
     }
 
     fn browser_folders(person: &Path) -> Vec<BrowserFolder> {
@@ -109,5 +137,33 @@ impl Places for Unix {
                 folder: person.join(under).join(folder),
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "test code: a failure is the test's")]
+
+    use super::*;
+
+    /// macOS reaches the data volume by its mount point beside the root, and any path under a
+    /// prefix that says how its links are resolved: names the system's own call leaves as they
+    /// are, and a folder has one real path whichever it was named by.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_folder_has_one_real_path_however_macos_names_it() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let real = Unix::real(dir.path()).unwrap();
+        for prefix in [
+            "/System/Volumes/Data",
+            "/.nofollow",
+            "/.nofollow/System/Volumes/Data",
+        ] {
+            let named = format!("{prefix}{}", real.display());
+            assert_eq!(Unix::real(Path::new(&named)).unwrap(), real, "{named}");
+        }
+        // The mount point itself is a folder of its own, not another name of the root.
+        let mount = Path::new("/System/Volumes/Data");
+        assert_eq!(Unix::real(mount).unwrap(), mount);
     }
 }

@@ -44,7 +44,8 @@ pub struct HeldInvite {
     pub name: Option<String>,
     /// When it runs out, in milliseconds since the Unix epoch.
     pub until: u64,
-    /// The device that gave it, for the access log.
+    /// The device that gave it: the invite holds while it may manage devices
+    /// (`crate::devices::enrol`), and `access.log` names it.
     pub by: DeviceId,
 }
 
@@ -123,13 +124,7 @@ impl Invites {
             .collect()
     }
 
-    /// How many are held and not run out at `now`.
-    pub fn size(&mut self, now: u64) -> usize {
-        self.sweep(now);
-        self.held.len()
-    }
-
-    /// Drops what ran out, when another is added or counted.
+    /// Drops what ran out, when another is added or they are said.
     fn sweep(&mut self, now: u64) {
         self.held.retain(|_, invite| invite.until > now);
     }

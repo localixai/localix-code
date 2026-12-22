@@ -137,18 +137,14 @@ impl Computer {
         let Event::Sessions(sessions::Event::Turned { session, shown, .. }) = event else {
             return;
         };
-        let running = !matches!(shown.state, localixd_contracts::meta::TurnState::Idle);
-        let turn = self.turns.entry(session.clone()).or_default();
-        if running && !turn.running {
-            turn.count = turn.count.saturating_add(1);
-        }
-        turn.running = running;
-        if !running {
-            self.turns.remove(session);
-            self.used.retain(|(of, _, _)| of != session);
+        if matches!(shown.state, localixd_contracts::meta::TurnState::Idle) {
+            self.running.remove(session);
+            self.used.retain(|(of, _)| of != session);
             if self.permit.as_ref().is_some_and(|p| &p.session == session) {
                 self.end(world, ComputerReason::TurnEnded);
             }
+        } else {
+            self.running.insert(session.clone());
         }
     }
 
@@ -165,10 +161,7 @@ impl Computer {
         let Some(permit) = &self.permit else {
             return;
         };
-        let grant = world
-            .peers()
-            .get(permit.from.conn)
-            .map(|peer| peer.grant().clone());
+        let grant = world.grant_of(permit.from.conn);
         let holds = grant.is_some_and(|grant| {
             grant.device == permit.device && super::begin::may_hold(&grant, permit.locked, place)
         });

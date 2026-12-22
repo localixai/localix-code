@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::relay::RelayUrl;
 use localixd_http::Client as HttpClient;
-use localixd_mcp_runner::{RemoteCache, Target};
+use localixd_mcp_runner::{Patches, RemoteCache, Target};
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
 
@@ -42,10 +42,16 @@ enum PoolMsg {
 #[derive(Clone)]
 pub(super) struct RelayPoolHandle {
     tx: mpsc::Sender<PoolMsg>,
+    pub(super) patches: Patches,
 }
 
 impl RelayPoolHandle {
-    pub(super) fn start(relay: RelayUrl, http: HttpClient, keys: ServerKeys) -> Self {
+    pub(super) fn start(
+        relay: RelayUrl,
+        http: HttpClient,
+        keys: ServerKeys,
+        patches: Patches,
+    ) -> Self {
         let (tx, rx) = mpsc::channel(POOL_CHANNEL);
         let state = RelayPoolState {
             relay,
@@ -57,7 +63,7 @@ impl RelayPoolHandle {
             opened: BTreeMap::new(),
         };
         tokio::spawn(state.run(rx));
-        Self { tx }
+        Self { tx, patches }
     }
 
     async fn ask<T>(

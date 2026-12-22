@@ -25,7 +25,7 @@ use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::UserConfig;
 use localixd_config::icon::check_icon;
 use localixd_config::json::Installed;
-use localixd_config::merge::Sources;
+use localixd_config::merge::{Sources, merge_sourced};
 use localixd_config::resolve::{Machine, resolve_harnesses};
 use localixd_contracts::access::Capability;
 use localixd_contracts::ids::DeviceId;
@@ -146,6 +146,7 @@ fn machine() -> Machine {
     }
     Machine {
         home: Some("/home/me".to_owned()),
+        paths: localixd_contracts::access::PathFlavor::Posix,
         // The base set as a Unix daemon gives it, the names this machine's environment holds.
         base: &["PATH", "HOME", "LANG"],
         env: env
@@ -179,7 +180,7 @@ fn main() -> ExitCode {
             installed: installed.definitions(),
             detected: &found,
         };
-        black_box(must(resolve_harnesses(sources, &machine)));
+        black_box(resolve_harnesses(&must(merge_sourced(sources)), &machine));
     });
     bench.measure("access.toml read", FRAME, || {
         black_box(must(AccessConfig::parse(black_box(&access))));

@@ -32,22 +32,20 @@ pub use apply::Apply;
 pub use change::{BATCH_BYTES, GitPath, Stage, Unstage, batches};
 pub use checkout::{Checkout, Discard};
 pub use commit::{Commit, Making};
-pub use counts::{operation, parse_numstat, push_remote, untracked_lines, without_credentials};
+pub use counts::untracked_lines;
 pub use diff::{Diff, Shown};
 pub use error::GitError;
 pub use hide::Hide;
-pub use hunk::patch_for;
 pub use local::{Once, Uncommit};
 pub use patch::{Patch, Show};
 pub use plan::{
-    Answer, CHECKOUT_DEADLINE, COMMIT_DEADLINE, Exit, NETWORK_DEADLINE, OUTPUT_BYTES, Op,
-    Pathspecs, Plan, READ_DEADLINE, Step, drive, environment,
+    Answer, CHECKOUT_DEADLINE, COMMIT_DEADLINE, Exit, GUARD_ARGS, NETWORK_DEADLINE, OUTPUT_BYTES,
+    Op, Pathspecs, Plan, READ_DEADLINE, Step, drive, environment,
 };
 pub use porcelain::{Branch, Parsed, parse_status};
 pub use refs::{Branches, Log, parse_branches, parse_log};
 pub use remote::{Reach, Remote};
 pub use status::{
-    Asking, Counts, Files, Ignored, Ignores, Parts, Pushed, Pushing, Said, Underway, joined,
-    result, status,
+    Asking, Counts, Files, Ignored, Parts, Pushed, Pushing, Said, Underway, joined, result, status,
 };
 pub use whole::{Everything, Whole};

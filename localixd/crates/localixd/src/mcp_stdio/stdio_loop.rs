@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
-use localixd_mcp::{Body, Incoming, Resources, Server, ServerInfo, Tools, read};
+use localixd_mcp::serve::era;
+use localixd_mcp::{Body, Incoming, Request, Resources, Server, ServerInfo, Tools, read};
 use localixd_transport::Lines;
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -171,7 +172,7 @@ fn handle_line(
         running.cancel(&id);
         return None;
     }
-    let Incoming::Request(request) = &incoming else {
+    let Incoming::Request(request) = incoming else {
         return None;
     };
     let id = request.id.to_string();
@@ -199,7 +200,7 @@ fn handle_line(
             Arc::clone(&handler.info),
             Arc::clone(&handler.tools),
             Arc::clone(&handler.resources),
-            incoming,
+            request,
             out_tx.clone(),
         ),
     );
@@ -219,7 +220,7 @@ async fn answer_request(
     info: Arc<ServerInfo>,
     tools: Arc<dyn Tools>,
     resources: Arc<dyn Resources>,
-    incoming: Incoming,
+    request: Request,
     out_tx: mpsc::Sender<Value>,
 ) {
     let lines = out_tx.clone();
@@ -231,13 +232,9 @@ async fn answer_request(
         tools: tools.as_ref(),
         resources: resources.as_ref(),
     };
-    let answer = server.answer(incoming, None, &notify).await;
-    match answer.body {
-        Body::Reply(reply) | Body::Listen(reply) => {
-            let _closed = out_tx.send(reply).await;
-        }
-        Body::Accepted => {}
-    }
+    let era = era(&request, None);
+    let (Body::Reply(reply) | Body::Listen(reply)) = server.answer(request, era, &notify).await;
+    let _closed = out_tx.send(reply).await;
 }
 
 #[cfg(test)]

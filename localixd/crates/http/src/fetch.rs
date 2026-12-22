@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{Native, PrivateFiles as _, RemoveOnDrop};
 
 use ureq::Body;
 use ureq::http::Response;
@@ -65,13 +65,7 @@ impl Client {
         let url = url.to_owned();
         tokio::task::spawn_blocking(move || {
             let (address, response) = open(&agent, &url, deadline)?;
-            let mut bytes = Vec::new();
-            read_body(response, &address, limit, |chunk| {
-                bytes.extend_from_slice(chunk);
-                Ok(())
-            })
-            .map_err(|failure| failure.into_error(&url))?;
-            Ok(bytes)
+            collected(response, &address, &url, limit)
         })
         .await?
     }
@@ -115,21 +109,6 @@ impl Client {
     }
 }
 
-/// Removes a destination file created by this download unless explicitly kept (never touches a
-/// pre-existing file if `create_new` failed or the request never reached file creation).
-struct RemoveOnDrop<'a> {
-    path: &'a Path,
-    keep: bool,
-}
-
-impl Drop for RemoveOnDrop<'_> {
-    fn drop(&mut self) {
-        if !self.keep {
-            let _gone = std::fs::remove_file(self.path);
-        }
-    }
-}
-
 fn download(
     agent: &ureq::Agent,
     deadline: Duration,
@@ -149,10 +128,7 @@ fn download(
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     let mut file = Native::open_private(&mut options, to).map_err(failed)?;
-    let mut guard = RemoveOnDrop {
-        path: to,
-        keep: false,
-    };
+    let unfinished = RemoveOnDrop::new(to, |path| std::fs::remove_file(path));
     let mut hasher = pinned.hasher();
     let total = read_body(response, &address, limit, |chunk| {
         hasher.update(chunk);
@@ -179,7 +155,7 @@ fn download(
             expected: pinned.hex(),
         });
     }
-    guard.keep = true;
+    unfinished.keep();
     Ok(total)
 }
 
@@ -234,14 +210,14 @@ fn open(
 }
 
 /// Why reading a body stopped.
-pub(crate) enum Failure {
+enum Failure {
     Http(HttpError),
     Read(std::io::Error),
     Sink(std::io::Error),
 }
 
 impl Failure {
-    pub(crate) fn into_error(self, url: &str) -> HttpError {
+    fn into_error(self, url: &str) -> HttpError {
         match self {
             Self::Http(error) => error,
             Self::Read(source) | Self::Sink(source) => HttpError::Body {
@@ -261,8 +237,25 @@ fn declared_length(response: &Response<Body>) -> Option<u64> {
         .and_then(|value| value.parse::<u64>().ok())
 }
 
+/// The body whole, at most `limit` bytes; a body that breaks off is said of `url`, the address
+/// that was asked for.
+pub(crate) fn collected(
+    response: Response<Body>,
+    address: &Address,
+    url: &str,
+    limit: u64,
+) -> Result<Vec<u8>, HttpError> {
+    let mut bytes = Vec::new();
+    read_body(response, address, limit, |chunk| {
+        bytes.extend_from_slice(chunk);
+        Ok(())
+    })
+    .map_err(|failure| failure.into_error(url))?;
+    Ok(bytes)
+}
+
 /// The body handed to `sink` chunk by chunk, cut off past `limit` (declared or as it comes).
-pub(crate) fn read_body(
+fn read_body(
     response: Response<Body>,
     address: &Address,
     limit: u64,

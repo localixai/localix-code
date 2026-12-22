@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Windows;
-use crate::places::{BrowserFolder, PathStyle, Places};
+use crate::places::{BrowserFolder, PathStyle, Places, variables};
 
 /// The variables every program the daemon starts for the person sees (S3).
 const BASE: [&str; 33] = [
@@ -71,7 +71,7 @@ fn local_data(env: &BTreeMap<String, String>) -> PathBuf {
 
 impl Places for Windows {
     fn environment() -> BTreeMap<String, String> {
-        std::env::vars()
+        variables()
             .map(|(name, value)| (name.to_uppercase(), value))
             .collect()
     }

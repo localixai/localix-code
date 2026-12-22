@@ -5,7 +5,7 @@ use localixd_contracts::ext::git::{BranchName, GitErrorKind, GitRefusal};
 
 use crate::change::{Each, GitPath, batches};
 use crate::error::{GitError, check};
-use crate::hide::Hide;
+use crate::hide::{Hide, pathspecs};
 use crate::plan::{Answer, CHECKOUT_DEADLINE, Op, Plan, Step};
 
 /// Switches to an existing local branch, refused when it would lose work tree changes.
@@ -141,14 +141,10 @@ enum Discarding {
 impl Discard {
     /// The first step: which of the paths git tracks.
     pub fn start(root: &Root, paths: &[GitPath], trash: bool, hide: &Hide) -> Step<Self> {
-        let batches = batches(paths.iter().map(GitPath::as_str))
-            .into_iter()
-            .map(|batch| batch.into_iter().map(str::to_owned).collect())
-            .collect();
         let base = Base {
             root: root.as_str().to_owned(),
             hide: hide.clone(),
-            batches,
+            batches: batches(paths.iter().map(GitPath::as_str)),
             trash,
         };
         base.tracked(0, Vec::new())
@@ -163,13 +159,13 @@ impl Base {
     /// `ls-files -z [others] -- <batch at>`, or none when every batch is listed.
     fn listing(&self, at: usize, others: bool) -> Option<Plan> {
         let batch = self.batches.get(at)?;
-        let mut args: Vec<String> = vec!["ls-files".to_owned(), "-z".to_owned()];
-        if others {
-            args.extend(["--others", "--exclude-standard"].map(str::to_owned));
-        }
-        args.push("--".to_owned());
-        args.extend(batch.iter().cloned());
-        Some(Plan::owned(&self.root, args))
+        let args: &[&str] = if others {
+            &["ls-files", "-z", "--others", "--exclude-standard"]
+        } else {
+            &["ls-files", "-z"]
+        };
+        let specs = pathspecs(None, batch.iter().map(String::as_str));
+        Some(specs.plan(&self.root, args))
     }
 
     fn tracked(self, at: usize, found: Vec<String>) -> Step<Discard> {
@@ -191,25 +187,39 @@ impl Base {
 
     fn restore(self, tracked: &[String], untracked: Vec<String>) -> Step<Discard> {
         if tracked.is_empty() {
-            return self.clean(&untracked);
+            return self.clean(untracked);
         }
-        match Each::start(&self.root, &["restore", "--worktree"], tracked, &self.hide) {
+        let paths = tracked.iter().map(String::as_str);
+        let step = Each::start(&self.root, &["restore", "--worktree"], paths, &self.hide);
+        self.restored(step, untracked)
+    }
+
+    /// A step of the tracked ones going back, then the untracked ones.
+    fn restored(self, step: Step<Each>, untracked: Vec<String>) -> Step<Discard> {
+        match step {
             Step::Run(plan, each) => {
                 Step::Run(plan, self.with(Discarding::Restore { each, untracked }))
             }
-            Step::Done(Ok(())) => self.clean(&untracked),
+            Step::Done(Ok(())) => self.clean(untracked),
             Step::Done(Err(error)) => Step::Done(Err(error)),
         }
     }
 
-    fn clean(self, untracked: &[String]) -> Step<Discard> {
+    fn clean(self, untracked: Vec<String>) -> Step<Discard> {
         if self.trash {
-            return Step::Done(Ok(untracked.to_vec()));
+            return Step::Done(Ok(untracked));
         }
         if untracked.is_empty() {
             return Step::Done(Ok(Vec::new()));
         }
-        match Each::start(&self.root, &["clean", "-f", "-q"], untracked, &self.hide) {
+        let paths = untracked.iter().map(String::as_str);
+        let step = Each::start(&self.root, &["clean", "-f", "-q"], paths, &self.hide);
+        self.cleaned(step)
+    }
+
+    /// A step of the untracked ones deleted.
+    fn cleaned(self, step: Step<Each>) -> Step<Discard> {
+        match step {
             Step::Run(plan, each) => Step::Run(plan, self.with(Discarding::Clean(each))),
             Step::Done(done) => Step::Done(done.map(|()| Vec::new())),
         }
@@ -218,12 +228,7 @@ impl Base {
     /// The names a listing answered, none in a hidden folder.
     fn names(&self, answer: &Answer) -> Result<Vec<String>, GitError> {
         check(answer)?;
-        let text = answer.text();
-        Ok(text
-            .split('\0')
-            .filter(|name| !name.is_empty() && !self.hide.covers(&self.root, name))
-            .map(str::to_owned)
-            .collect())
+        Ok(self.hide.visible(&self.root, answer))
     }
 }
 
@@ -252,17 +257,8 @@ impl Op for Discard {
                     base.untracked(at + 1, tracked, found)
                 }
             },
-            Discarding::Restore { each, untracked } => match each.ran(answer) {
-                Step::Run(plan, each) => {
-                    Step::Run(plan, base.with(Discarding::Restore { each, untracked }))
-                }
-                Step::Done(Ok(())) => base.clean(&untracked),
-                Step::Done(Err(error)) => Step::Done(Err(error)),
-            },
-            Discarding::Clean(each) => match each.ran(answer) {
-                Step::Run(plan, each) => Step::Run(plan, base.with(Discarding::Clean(each))),
-                Step::Done(done) => Step::Done(done.map(|()| Vec::new())),
-            },
+            Discarding::Restore { each, untracked } => base.restored(each.ran(answer), untracked),
+            Discarding::Clean(each) => base.cleaned(each.ran(answer)),
         }
     }
 }

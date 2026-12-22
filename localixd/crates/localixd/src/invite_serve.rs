@@ -39,7 +39,7 @@ pub async fn invite_serve(
 /// A connection to the running `serve` of `home` over its socket, as the device `local`; none
 /// when no `serve` answers there (`localixd invite`'s, `login`'s, `logout`'s, `account`'s).
 pub(crate) async fn connect(home: &Path) -> Option<(LineSink, LineStream)> {
-    let socket = home.join("daemon.sock");
+    let socket = crate::autostart::socket(home);
     let connected = tokio::time::timeout(CONNECT, Socket::connect(&socket, CLIENT_MESSAGE_BYTES));
     connected.await.ok()?.ok()
 }

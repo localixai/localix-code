@@ -1,8 +1,8 @@
-//! A prompt's way through the fake agent (TypeScript `fake-agent.ts`): inserted once its
-//! session's lane is free (the user message, then the answer), its turn run after the answer is
-//! on its way (`running`, the script's updates, then `idle`), and a resume's replay of the
-//! history, which holds the turn's updates until it ends. A v1 agent says every update through
-//! its lane (`v1`) and answers the prompt with the turn's end.
+//! A prompt's way through the fake agent: inserted once its session's lane is free (the user
+//! message, then the answer), its turn run after the answer is on its way (`running`, the script's
+//! updates, then `idle`), and a resume's replay of the history, which holds the turn's updates
+//! until it ends. A v1 agent says every update through its lane (`v1`) and answers the prompt with
+//! the turn's end.
 
 use super::abort::Abort;
 use super::error::RpcError;
@@ -15,7 +15,7 @@ use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::oneshot;
 
 /// A running turn: its session, its number there, and what it has said so far.
@@ -207,31 +207,11 @@ impl Agent {
 
     async fn replayed(&self, id: &str, session: &Shared) -> Result<(), RpcError> {
         let history = Rc::clone(&session.borrow().history);
-        let mut entries: Vec<(usize, &Entry)> = history.iter().enumerate().collect();
-        // A harness that answers before it has sent all of its history sends the last entry late.
-        let late = if self.options.has(Quirk::TrailReplay) {
-            entries.pop()
-        } else {
-            None
-        };
-        for (index, entry) in entries {
-            if let Some(gap) = self.options.replay_gap {
-                tokio::time::sleep(gap).await;
-            }
+        for (index, entry) in history.iter().enumerate() {
             self.update(id, said(id, index, entry)).await?;
         }
         self.update(id, json!({ "sessionUpdate": "replay_complete" }))
-            .await?;
-        if let Some((index, entry)) = late {
-            let peer = Rc::clone(&self.peer);
-            let params = json!({ "sessionId": id, "update": said(id, index, entry) });
-            tokio::task::spawn_local(async move {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-                // The connection may be gone by then; the late entry goes with it.
-                let _gone = peer.notify("session/update", params).await;
-            });
-        }
-        Ok(())
+            .await
     }
 }
 

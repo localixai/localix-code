@@ -67,6 +67,17 @@ struct Grant {
     nonce: Option<String>,
 }
 
+/// One sign-in of the daemon, a grant: what every token of it is given for.
+#[derive(Debug, Clone)]
+struct SignedIn {
+    /// The account it signs in.
+    subject: String,
+    /// The daemon's key it is bound to (`jkt`).
+    key: String,
+    /// Its name, the `gid` of every access token of it: the relay knows a machine by it.
+    gid: String,
+}
+
 /// The fake's state.
 #[derive(Debug)]
 pub struct Issuer {
@@ -75,8 +86,9 @@ pub struct Issuer {
     grants: Vec<Grant>,
     /// Every device code: its code, the code a person types, its state, and the key it is bound to.
     devices: Vec<(String, String, Device, String)>,
-    /// Every refresh token the fake takes, with the account it signs in and the key it is bound to.
-    refresh: Vec<(String, String, String)>,
+    /// Every refresh token the fake takes, with the grant it is of: one a grant, each refresh
+    /// putting its own in the place of the last.
+    refresh: Vec<(String, SignedIn)>,
     /// Every access token it gave for its own endpoints, with the account and its key.
     access: Vec<(String, String, String)>,
     /// Every proof's key and `jti` taken, until its window ends: each is taken once.
@@ -87,7 +99,7 @@ pub struct Issuer {
     subject: String,
     profile: Profile,
     /// The `preferred_username` and `picture` the profile names, when a test set them.
-    person: (Option<String>, Option<String>),
+    person: Option<(String, String)>,
     /// The `name` the profile says in place of [`NAME`], when a run set one.
     name: Option<String>,
     id_token: IdToken,
@@ -120,7 +132,7 @@ impl Issuer {
             broken: None,
             subject: SUBJECT.to_owned(),
             profile: Profile::Given,
-            person: (None, None),
+            person: None,
             name: None,
             id_token: IdToken::SubOnly,
             next: 0,
@@ -149,7 +161,7 @@ impl Issuer {
     /// Name `login` (`preferred_username`) and the picture's address `picture` in the profile
     /// from now on.
     pub fn person(&mut self, login: &str, picture: &str) {
-        self.person = (Some(login.to_owned()), Some(picture.to_owned()));
+        self.person = Some((login.to_owned(), picture.to_owned()));
     }
 
     /// Say `name` as the profile's `name` from now on, in place of [`NAME`]: a picture of the page
@@ -342,14 +354,8 @@ impl Issuer {
 /// seconds from now (a case gives a short one to see a ticket end with it). `n` makes it its own.
 #[must_use]
 pub fn web_token(issuer: &str, audience: &str, subject: &str, lasts_s: u64, n: u64) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    let claims = serde_json::json!({
-        "iss": issuer, "sub": subject, "aud": audience, "client_id": "localix-web",
-        "iat": now, "exp": now + lasts_s, "jti": format!("web-{n}"),
-    });
-    key::sign(&key::key(), key::Typ::Access, &claims)
+    let jti = format!("web-{n}");
+    access_token((issuer, audience), subject, "localix-web", lasts_s, &jti)
 }
 
 /// An access token of the fake issuer for a remote MCP resource (`code-mcp`).
@@ -362,12 +368,23 @@ pub fn mcp_token(
     lasts_s: u64,
     n: u64,
 ) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    let claims = serde_json::json!({
-        "iss": issuer, "sub": subject, "aud": resource, "client_id": client_id,
-        "iat": now, "exp": now + lasts_s, "jti": format!("mcp-{n}"),
+    let jti = format!("mcp-{n}");
+    access_token((issuer, resource), subject, client_id, lasts_s, &jti)
+}
+
+/// An access token of the fake issuer at `issuer` for `audience`, named `jti`, lasting `lasts_s`
+/// seconds from now.
+fn access_token(
+    (issuer, audience): (&str, &str),
+    subject: &str,
+    client: &str,
+    lasts_s: u64,
+    jti: &str,
+) -> String {
+    let now = serve::unix_s();
+    let claims = json!({
+        "iss": issuer, "sub": subject, "aud": audience, "client_id": client,
+        "iat": now, "exp": now + lasts_s, "jti": jti,
     });
     key::sign(&key::key(), key::Typ::Access, &claims)
 }

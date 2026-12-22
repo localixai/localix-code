@@ -73,13 +73,14 @@ fn first_chars(text: &str, count: usize) -> &str {
         .map_or(text, |(at, _)| text.get(..at).unwrap_or(text))
 }
 
-/// Whether git said the folder is in no repository (`not a git repository`, any case).
+/// Whether git said the folder is in no repository (`not a git repository`, any case), or in one
+/// it was told not to take for one (`cannot use bare repository`, `plan.rs`'s `GUARD_ARGS`).
 pub(crate) fn not_a_repository(answer: &Answer) -> bool {
-    const WORDS: &[u8] = b"not a git repository";
-    answer
-        .err
-        .windows(WORDS.len())
-        .any(|window| window.eq_ignore_ascii_case(WORDS))
+    const WORDS: [&str; 2] = ["not a git repository", "cannot use bare repository"];
+    WORDS.iter().any(|words| {
+        (answer.err.windows(words.len()))
+            .any(|window| window.eq_ignore_ascii_case(words.as_bytes()))
+    })
 }
 
 /// Git's own words for a failure, its last six lines and at most 1000 characters, for a
@@ -167,6 +168,11 @@ mod tests {
             Err(GitError::not_a_repository())
         );
         assert!(check(&answer(Exit::Code(0), fatal)).is_ok());
+        let bare = "fatal: cannot use bare repository '/r' (safe.bareRepository is 'explicit')";
+        assert_eq!(
+            check(&answer(Exit::Code(128), bare)),
+            Err(GitError::not_a_repository())
+        );
         let other = check(&answer(Exit::Code(1), "error: nope"));
         assert_eq!(
             other,

@@ -12,6 +12,7 @@ import {
   decodeProviderMeta,
   decodeAt,
   decodeCallerMeta,
+  decodeChatMeta,
   decodeCursor,
   decodeDaemonMeta,
   decodeHarnessMeta,
@@ -26,6 +27,7 @@ import {
   decodePlaceMeta,
   decodePromptMeta,
   decodeProtocolMeta,
+  decodeSessionMeta,
   decodeSubagentMeta,
   decodeTurnMeta,
 } from './generated/decoders.js'
@@ -43,7 +45,11 @@ type CarrierDecoders = {
 }
 
 /** What every `session/update` kind carries. */
-const update = { 'ai.localix/subagent': decodeSubagentMeta, 'ai.localix/place': decodePlaceMeta }
+const update = {
+  'ai.localix/subagent': decodeSubagentMeta,
+  'ai.localix/place': decodePlaceMeta,
+  'ai.localix/session': decodeSessionMeta,
+}
 /** A step's update: also how much of it stays with the daemon. */
 const stepUpdate = { ...update, 'ai.localix/left': decodeLeft }
 /** A user's message or chunk: also the prompt it reports. */
@@ -108,6 +114,8 @@ const carriers: CarrierDecoders = {
     'ai.localix/approvals': decodeApprovalsMeta,
     'ai.localix/provider': decodeProviderMeta,
   },
+  RequestPermissionRequest: { 'ai.localix/chat': decodeChatMeta },
+  CreateElicitationRequest: { 'ai.localix/chat': decodeChatMeta },
   MessageMcpRequest: { 'ai.localix/caller': decodeCallerMeta },
 }
 

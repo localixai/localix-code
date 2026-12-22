@@ -3,11 +3,13 @@
 //! v2 type (D3), and the params are kept as they came beside it, so what goes on to a harness is
 //! the client's own, less what the daemon changes (the session id).
 
+use std::path::PathBuf;
+
 use localixd_contracts::acp::{
-    CancelSessionNotification, CancelTerminalRequest, CancelToolCallRequest, CloseSessionRequest,
-    CompleteElicitationNotification, CreateElicitationRequest, DeleteSessionRequest,
-    NewSessionRequest, PromptRequest, RequestPermissionRequest, ResumeSessionRequest,
-    SessionOptionsRequest, SetSessionConfigOptionRequest,
+    AbsolutePath, CancelSessionNotification, CancelTerminalRequest, CancelToolCallRequest,
+    CloseSessionRequest, CompleteElicitationNotification, CreateElicitationRequest,
+    DeleteSessionRequest, Error, NewSessionRequest, PromptRequest, RequestPermissionRequest,
+    ResumeSessionRequest, SessionOptionsRequest, SetSessionConfigOptionRequest,
 };
 use localixd_contracts::ext::browser::{BrowserCallParams, BrowserServeParams};
 use localixd_contracts::ext::sessions::{SessionHistoryParams, SessionStepParams};
@@ -49,9 +51,7 @@ pub enum Call {
 }
 
 /// Reads `given` as `T`, keeping it as it came without cloning the JSON tree.
-fn kept<T: serde::de::DeserializeOwned>(
-    given: Value,
-) -> Result<(T, Value), localixd_contracts::acp::Error> {
+fn kept<T: serde::de::DeserializeOwned>(given: Value) -> Result<(T, Value), Error> {
     params_ref::<T>(&given).map(|parsed| (parsed, given))
 }
 
@@ -134,8 +134,8 @@ impl Family for Note {
 /// A harness's request the sessions serve.
 #[derive(Debug, PartialEq)]
 pub enum HarnessCall {
-    /// `session/request_permission`, with the params as sent.
-    Permission(Box<RequestPermissionRequest>, Value),
+    /// `session/request_permission`, its params as sent (checked against its ACP type).
+    Permission(Value),
     /// `elicitation/create`: a form or a link, its params as sent (checked against its ACP type,
     /// whose modes and scopes `elicit.rs` reads).
     Elicitation(Value),
@@ -145,7 +145,7 @@ impl Family for HarnessCall {
     fn parse(method: &str, given: Value) -> Parsed<Self> {
         match method {
             "session/request_permission" => Parsed::Mine(
-                kept(given).map(|(request, raw)| Self::Permission(Box::new(request), raw)),
+                kept::<RequestPermissionRequest>(given).map(|(_, raw)| Self::Permission(raw)),
             ),
             "elicitation/create" => Parsed::Mine(
                 kept::<CreateElicitationRequest>(given).map(|(_, raw)| Self::Elicitation(raw)),
@@ -156,7 +156,7 @@ impl Family for HarnessCall {
 
     fn method(&self) -> &'static str {
         match self {
-            Self::Permission(..) => "session/request_permission",
+            Self::Permission(_) => "session/request_permission",
             Self::Elicitation(_) => "elicitation/create",
         }
     }
@@ -231,5 +231,25 @@ impl Touches for Call {
             // Decided by the connection's device alone (the rows are `Only`).
             Self::BrowserServe(_) | Self::BrowserCall(_) => Touched::NOTHING,
         }
+    }
+
+    fn decided(&mut self, folder: String) -> Result<(), Error> {
+        let cwd = match self {
+            Self::New(request) => &mut request.cwd,
+            Self::Resume(request) => &mut request.cwd,
+            Self::Options(request) => &mut request.cwd,
+            Self::Prompt(..)
+            | Self::Close(_)
+            | Self::Configure(..)
+            | Self::Delete(_)
+            | Self::History(_)
+            | Self::Step(_)
+            | Self::CancelTool(..)
+            | Self::CancelTerminal(..)
+            | Self::BrowserServe(_)
+            | Self::BrowserCall(_) => return Ok(()),
+        };
+        *cwd = AbsolutePath::new(PathBuf::from(folder));
+        Ok(())
     }
 }

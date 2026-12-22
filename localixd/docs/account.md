@@ -17,9 +17,9 @@ localixd logout
 ```
 
 Each goes through the `serve` that runs, so every client sees the change at once; with none
-running, `login` and `logout` do the work themselves and the next `serve` reads what they kept. A
-`serve` that started meanwhile hears `account.json` change (its folder's watch, no period) and,
-signed out, takes the sign-in up at once.
+running, `login` (without an enrolment key, by the log) and `logout` do the work themselves and the
+next `serve` reads what they kept. A `serve` that started meanwhile hears `account.json` change (its
+folder's watch, no period) and, signed out, takes the sign-in up at once.
 `account` with no `serve` reads the kept account and asks nothing of the network.
 
 `login` prints the address to open (and, with `--code`, the code to type there), waits until the
@@ -33,8 +33,12 @@ and no approval. By the log (`[relay] admission = "log"`), the machine joins the
 ([trust.md](trust.md)): the first to sign in starts the account's trust log; any other asks to
 join, prints the six digits to type on a device of the log, and waits until one approves it
 (`login` ends then, or when the request ends; Ctrl-C leaves the request until it runs out). With
-`--enroll-key` (or `LOCALIXD_ENROLL_KEY`) it joins at once. Ctrl-C while signing in cancels the attempt. It opens no browser itself: the address works on any
-browser of this machine. A machine already signed in is refused: `logout` first.
+`--enroll-key` (or `LOCALIXD_ENROLL_KEY`) it joins at once; the key goes to `serve` before the
+sign-in begins, so by the log `login` with a key is refused, signed in to nothing, when no `serve`
+runs (`localixd serve --detach` starts one) or the text is no key
+([trust.md](trust.md#enrolment-keys)). `login` with no key, through a running serve, asks to join also after a key that
+failed. Ctrl-C while signing in cancels the attempt. It opens no browser itself: the address works
+on any browser of this machine. A machine already signed in is refused: `logout` first.
 
 `logout` forgets the sign-in here and asks the issuer to revoke it. When the issuer cannot be
 reached it is forgotten all the same, and `logout` says the issuer was not told.
@@ -140,7 +144,8 @@ doubling up to 5 minutes; when it refuses, the account stays shown and the sign-
 While the machine is signed in and the relay is on (`[relay]` in `daemon.toml`,
 [link.md](link.md#commands)), the daemon holds a second access token of the same sign-in, for the
 relay alone: a refresh that names the relay's address as its `resource` (RFC 8707) is answered with
-a token whose audience is the relay, and the refresh token stays as it was. It too lives in memory
+a token whose audience is the relay, and with a new refresh token, as any refresh is: the daemon
+writes it to `account.json` in the place of the one it spent. The relay's token too lives in memory
 only, is renewed a minute before it ends, one refresh at a time, and is tried again after 5
 seconds, doubling up to 5 minutes, when the issuer cannot be reached; a refusal ends the sign-in
 as above. A token the relay refuses (a `401`, a `4401` close) is renewed at once, whatever its own

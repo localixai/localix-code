@@ -60,6 +60,14 @@ impl Note {
         Self { json, kind, told }
     }
 
+    /// The same, as one that came on a subagent's own session.
+    pub(crate) fn of_subagent(self) -> Self {
+        Self {
+            kind: self.kind.of_subagent(),
+            ..self
+        }
+    }
+
     pub(crate) const fn kind(&self) -> Kind {
         self.kind
     }
@@ -102,7 +110,18 @@ impl Note {
         })
     }
 
-    /// Its `update` alone, as a page of older history gives it.
+    /// The session it is of: the chat's, or a subagent's own.
+    pub(crate) fn session(&self) -> Option<String> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Held {
+            session_id: String,
+        }
+        let held: Held = serde_json::from_str(self.json.as_str()).ok()?;
+        Some(held.session_id)
+    }
+
+    /// Its `update` alone.
     pub(crate) fn update(&self) -> Option<&RawValue> {
         #[derive(Deserialize)]
         struct Held<'a> {
@@ -111,6 +130,21 @@ impl Note {
         }
         let held: Held<'_> = serde_json::from_str(self.json.as_str()).ok()?;
         Some(held.update)
+    }
+
+    /// Its `update` alone, as a page of `chat`'s older history gives it: one of another session, a
+    /// subagent's, names it in its own `_meta` (`ai.localix/session`).
+    pub(crate) fn update_in(&self, chat: Option<&str>) -> Option<Box<RawValue>> {
+        let update = self.update()?;
+        let Some(other) = self
+            .session()
+            .filter(|of| chat.is_some_and(|chat| chat != of))
+        else {
+            return Some(update.to_owned());
+        };
+        let mut said: Value = serde_json::from_str(update.get()).ok()?;
+        super::subagents::say(&mut said, MetaKey::Session, other.into());
+        RawValue::from_string(said.to_string()).ok()
     }
 
     /// As history tells it: without its cursor (it keeps when it was first seen).

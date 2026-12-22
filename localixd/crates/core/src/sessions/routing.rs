@@ -235,12 +235,13 @@ impl Sessions {
             | Kind::Plan
             | Kind::Info
             | Kind::ReplayComplete
+            | Kind::Subagent
+            | Kind::SubagentState
             | Kind::SessionMessage
             | Kind::Other => update,
         }
     }
 
-    /// A title the harness gave: the other machines hear it when it changed.
     /// A `session_info_update`'s title kept and told to the list (`Event::Titled`) when it is a
     /// new one; whether it was.
     fn titled(&mut self, world: &mut World, id: &SessionId, update: &Value) -> bool {
@@ -273,21 +274,20 @@ impl Sessions {
         let placed = self
             .streams
             .counted(id, |stream| stream.extend_history(message.clone()));
-        let watching = self
-            .watching
-            .get(&to)
-            .is_some_and(|sessions| sessions.contains_key(id));
         if let Some(placed) = placed
             && !self.add_to_page(world, id, to, &placed)
-            && watching
+            && self.watches(id, to)
         {
             self.send_placed(world, id, to, placed);
         }
         true
     }
 
-    /// Sends the client a replay is for one of its updates.
+    /// Sends the client a replay is for one of its updates, while its device may read the session.
     fn send_placed(&self, world: &mut World, id: &SessionId, to: ConnId, placed: Sent) {
+        if !self.covered(world, id, to) {
+            return;
+        }
         let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
         super::feed::send(world, to, &folder, placed);
     }

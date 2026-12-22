@@ -15,8 +15,6 @@ use super::super::stream::Order;
 use crate::access_log::AccessEvent;
 use crate::log::Logger;
 
-/// Bound on sending a graceful close frame on a stream whose peer stopped reading (S6).
-const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 /// How long one record may wait for send-buffer room before the stream is closed (S6).
 const WRITE_WITHIN: Duration = Duration::from_secs(30);
 
@@ -125,18 +123,14 @@ pub(super) fn revoke(sender: &mut StreamSender, device: &str, log: &Logger) {
 
 /// Closes the stream with `close` at once.
 pub(super) fn close_now(sender: &mut StreamSender, close: Close, log: &Logger) {
-    said(close, log);
-    sender.close_now(close.code(), close.reason());
+    bound(sender, close.code(), close.reason(), log);
 }
 
-/// The stream closed as it ends, waiting a bounded while.
-pub(super) async fn end(sender: &mut StreamSender) {
-    drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(1000, "")).await);
-}
-
-fn said(close: Close, log: &Logger) {
+/// Closes the stream at once for a bound it went past, said in the log.
+pub(super) fn bound(sender: &mut StreamSender, code: u16, reason: &str, log: &Logger) {
     let said = Log::new(Level::Info, "link.stream_closed")
-        .with("code", close.code())
-        .with("reason", close.reason());
+        .with("code", code)
+        .with("reason", reason);
     log.write(&said);
+    sender.close_now(code, reason);
 }

@@ -93,6 +93,18 @@ fn assert_terminal_lifecycle(mcp: &mut McpProc, root: &str) {
     );
     assert!(!err, "{read}");
     assert!(read.contains("term-ok"), "{read}");
+    let view = mcp.request(
+        "tools/call",
+        &json!({
+            "name": "terminal",
+            "arguments": { "action": "read", "terminal_id": term_id },
+        }),
+    );
+    // The view shows an ended terminal as ended, with no field that types into nothing.
+    assert_eq!(
+        view["result"]["structuredContent"]["exited"], true,
+        "{view}"
+    );
 
     let snap = mcp.request(
         "tools/call",

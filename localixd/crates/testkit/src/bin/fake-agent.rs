@@ -1,8 +1,7 @@
 //! The scripted fake ACP v2 agent as a harness process on stdio, for tests of the daemon end to
 //! end (`localixd_testkit::agent`). `FAKE_AGENT_STATE` is the file its sessions live in between
-//! runs, `FAKE_AGENT_NAME` its name, `FAKE_AGENT_PID` a file it writes its pid to,
-//! `FAKE_AGENT_AUTH=1` makes it ask for a sign-in; the rest of `FAKE_AGENT_*` in
-//! `agent::Options::from_env`.
+//! runs, `FAKE_AGENT_AUTH=1` makes it ask for a sign-in; the rest of `FAKE_AGENT_*` in
+//! `agent::Quirk`.
 //!
 //! `fake-agent bench <cwd> <sessions> <held> <historyBytes>` is the bench's harness instead: its
 //! sessions made up front, the first `held` with one long history (`agent::Options::bench`).

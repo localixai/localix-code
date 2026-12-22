@@ -6,6 +6,8 @@
 //! of at most [`MOST_BYTES`] whose first bytes are a PNG's, a JPEG's, a GIF's or a WebP's. An SVG
 //! (which may hold a script), an HTML page or anything else is not a picture here.
 
+use localixd_contracts::wire::base64::encode;
+
 /// The largest picture kept: a profile's is a small square; this is room for a large one.
 pub const MOST_BYTES: usize = 256 * 1024;
 
@@ -78,64 +80,12 @@ pub fn data_url(bytes: &[u8]) -> Result<String, Refused> {
         return Err(Refused::TooLarge);
     }
     let kind = Kind::of(bytes).ok_or(Refused::Kind)?;
-    let mut url = String::with_capacity(32 + bytes.len().div_ceil(3) * 4);
-    url.push_str("data:");
-    url.push_str(kind.media());
-    url.push_str(";base64,");
-    base64(bytes, &mut url);
-    Ok(url)
-}
-
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// `bytes` in base64 with padding (RFC 4648 section 4), onto `out`.
-fn base64(bytes: &[u8], out: &mut String) {
-    for chunk in bytes.chunks(3) {
-        let b = [
-            chunk[0],
-            chunk.get(1).copied().unwrap_or(0),
-            chunk.get(2).copied().unwrap_or(0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        let sextets = [n >> 18, n >> 12, n >> 6, n];
-        for (at, sextet) in sextets.iter().enumerate() {
-            if at <= chunk.len() {
-                let index = usize::try_from(sextet & 63).unwrap_or(0);
-                out.push(char::from(ALPHABET[index]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
+    Ok(format!("data:{};base64,{}", kind.media(), encode(bytes)))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{MOST_BYTES, Refused, base64, data_url, fetched_from};
-
-    fn encoded(bytes: &[u8]) -> String {
-        let mut out = String::new();
-        base64(bytes, &mut out);
-        out
-    }
-
-    #[test]
-    fn base64_is_rfc_4648s() {
-        // RFC 4648 section 10's test vectors.
-        let vectors = [
-            ("", ""),
-            ("f", "Zg=="),
-            ("fo", "Zm8="),
-            ("foo", "Zm9v"),
-            ("foob", "Zm9vYg=="),
-            ("fooba", "Zm9vYmE="),
-            ("foobar", "Zm9vYmFy"),
-        ];
-        for (plain, coded) in vectors {
-            assert_eq!(encoded(plain.as_bytes()), coded, "{plain}");
-        }
-        assert_eq!(encoded(&[0xff, 0xfe, 0xfd]), "//79");
-    }
+    use super::{MOST_BYTES, Refused, data_url, fetched_from};
 
     #[test]
     fn each_kind_is_named_by_its_first_bytes() {

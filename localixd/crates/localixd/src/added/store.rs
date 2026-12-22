@@ -16,8 +16,17 @@ use crate::install::{Limits, install_binary};
 use crate::progress::Progress;
 use crate::registry::{Source, fetch_icon, this_platform};
 
-fn installed_path(home: &Path) -> PathBuf {
+/// Where the agents added from the registry are written.
+pub(crate) fn installed_path(home: &Path) -> PathBuf {
     home.join("harnesses.installed.json")
+}
+
+/// What went wrong with `harnesses.installed.json` at `path`.
+fn failed(path: &Path, source: impl std::error::Error + Send + Sync + 'static) -> AddError {
+    AddError::Installed {
+        path: path.to_owned(),
+        source: Box::new(source),
+    }
 }
 
 pub(super) fn agents(home: &Path) -> PathBuf {
@@ -30,22 +39,10 @@ pub(super) fn agents(home: &Path) -> PathBuf {
 /// [`AddError::Installed`] when it cannot be read or does not parse.
 pub(crate) fn read_installed(home: &Path) -> Result<Installed, AddError> {
     let path = installed_path(home);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(Installed::default());
-        }
-        Err(source) => {
-            return Err(AddError::Installed {
-                path,
-                source: Box::new(source),
-            });
-        }
-    };
-    Installed::parse(&text).map_err(|source| AddError::Installed {
-        path,
-        source: Box::new(source),
-    })
+    match localixd_fs::read_text(&path).map_err(|error| failed(&path, error))? {
+        Some(text) => Installed::parse(&text).map_err(|error| failed(&path, error)),
+        None => Ok(Installed::default()),
+    }
 }
 
 pub(super) fn write_installed(
@@ -53,15 +50,11 @@ pub(super) fn write_installed(
     definitions: Vec<HarnessDefinition>,
 ) -> Result<(), AddError> {
     let path = installed_path(home);
-    let failed = |source: Box<dyn std::error::Error + Send + Sync>| AddError::Installed {
-        path: path.clone(),
-        source,
-    };
     let text = Installed::new(definitions)
         .and_then(|installed| installed.print())
-        .map_err(|error| failed(Box::new(error)))?;
+        .map_err(|error| failed(&path, error))?;
     localixd_fs::builds::replace_private(&path, text.as_bytes())
-        .map_err(|error| failed(Box::new(error)))
+        .map_err(|error| failed(&path, error))
 }
 
 /// The version folder under `<home>/agents/<id>/` that `definition`'s command runs from; none

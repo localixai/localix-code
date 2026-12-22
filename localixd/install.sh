@@ -207,7 +207,8 @@ fi
 
 # Running from now on: `serve --detach` returns once the daemon answers (a serve already running
 # is kept, not started twice), or says why it did not start with its log's last lines. The
-# sign-in goes on either way: a serve started later takes it up.
+# sign-in goes on either way: a serve started later takes it up. Only with an enrolment key, on a
+# computer that admits by the log, `login` refuses with no serve, and says to start one.
 if "$link" serve --detach >/dev/null; then
   say "localixd serve is running in the background."
 else

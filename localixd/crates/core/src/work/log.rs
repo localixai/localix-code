@@ -1,19 +1,18 @@
-//! The work's changes, numbered: `<epoch>:<seq>`, the epoch random per daemon run, `seq`
-//! counting every change the store kept since it started and every change of the grants. A list
-//! carries the cursor it was read at and each `work/changed` the cursor it moves the work to, so
-//! a client that comes back asks `work/since` for what it missed while the latest [`CHANGES_KEPT`]
-//! cover it. A cursor of another run, ahead of this one, older than is kept, or from before the
-//! grants changed is lost: the client forgets what it holds and reads the lists again, so a task
-//! its device may no longer read never stays with it (S1). In memory only, gone with the daemon.
+//! The work's changes, numbered: `<epoch>:<seq>`, the epoch random per daemon run, `seq` counting
+//! every change the store kept since it started and every change of the grants. A list carries the
+//! cursor it was read at and each `work/changed` the cursor it moves the work to, so a client that
+//! comes back asks `work/since` for what it missed while what is kept ([`Numbered`]) covers it. A
+//! cursor of another run, ahead of this one, older than is kept, or from before the grants changed
+//! is lost: the client forgets what it holds and reads the lists again, so a task its device may no
+//! longer read never stays with it (S1). In memory only, gone with the daemon.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 
 use localixd_contracts::ext::work::WorkGone;
 use localixd_contracts::ids::{ProjectId, WorkId};
 use localixd_contracts::stream::{Cursor, Epoch};
 
-/// How many of the work's latest changes are kept for a client that comes back.
-pub const CHANGES_KEPT: usize = 1_000;
+use crate::numbered::Numbered;
 
 /// One numbered change.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,37 +40,23 @@ pub(crate) enum Since {
 
 /// The numbered changes of one run.
 #[derive(Debug, Clone)]
-pub(crate) struct Log {
-    epoch: Epoch,
-    last: u64,
-    kept: VecDeque<(u64, Mark)>,
-}
+pub(crate) struct Log(Numbered<Mark>);
 
 impl Log {
     /// No change yet, in the run `epoch`.
     pub(crate) fn new(epoch: Epoch) -> Self {
-        Self {
-            epoch,
-            last: 0,
-            kept: VecDeque::with_capacity(64),
-        }
+        Self(Numbered::new(epoch))
     }
 
-    /// The work's place now; past [`Cursor::MOST_SEQ`] changes (never in one run) it stays there.
+    /// The work's place now.
     pub(crate) fn cursor(&self) -> Cursor {
-        let at = |seq| Cursor::new(self.epoch.clone(), seq);
-        at(self.last.min(Cursor::MOST_SEQ))
-            .or_else(|| at(0))
-            .unwrap_or_else(|| self.cursor())
+        self.0.cursor()
     }
 
     fn add(&mut self, mark: Mark) -> Cursor {
-        self.last = self.last.saturating_add(1);
-        self.kept.push_back((self.last, mark));
-        if self.kept.len() > CHANGES_KEPT {
-            self.kept.pop_front();
-        }
-        self.cursor()
+        let cursor = self.0.number();
+        self.0.keep(mark);
+        cursor
     }
 
     /// Numbers a task the store kept; its `work/changed` carries the cursor answered.
@@ -94,23 +79,14 @@ impl Log {
         self.add(Mark::Grants);
     }
 
-    /// The tasks changed or deleted, and the projects changed, after `cursor` in a root `may` lets the asker read, each once
-    /// as it last changed, the least recently changed first; none when the cursor is lost.
+    /// The tasks changed or deleted, and the projects changed, after `cursor` in a root `may` lets
+    /// the asker read, each once as it last changed, the least recently changed first; none when
+    /// the cursor is lost.
     pub(crate) fn since(&self, cursor: &Cursor, may: impl Fn(&str) -> bool) -> Option<Vec<Since>> {
-        let oldest = (self.kept.front()).map_or(self.last.saturating_add(1), |(seq, _)| *seq);
-        let lost = cursor.epoch() != &self.epoch
-            || cursor.seq() > self.last
-            || cursor.seq().saturating_add(1) < oldest;
-        if lost {
-            return None;
-        }
         let mut seen = BTreeSet::new();
         let mut projects = BTreeSet::new();
         let mut latest = Vec::new();
-        for (seq, mark) in self.kept.iter().rev() {
-            if *seq <= cursor.seq() {
-                break;
-            }
+        for mark in self.0.after(cursor)? {
             match mark {
                 Mark::Grants => return None,
                 Mark::Task { id, root } => {
@@ -138,6 +114,7 @@ impl Log {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::numbered::CHANGES_KEPT;
     use crate::sessions::epoch_of;
 
     fn task(n: u8) -> WorkId {

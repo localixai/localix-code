@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use localixd_conformance::issuer;
-use localixd_conformance::serve::{self, Serve};
+use localixd_conformance::serve::{self, Admission, Linked, Serve};
 use localixd_conformance::{Home, Options, Relay};
 use serde_json::json;
 
@@ -31,8 +31,9 @@ fn remote_machine_e2e_and_access_control_through_relay() {
 
     let local_home = Home::new();
     let remote_home = Home::new();
-    serve::write_relay_by_account(&local_home, issuer.url(), &relay.url()).unwrap();
-    serve::write_relay_by_account(&remote_home, issuer.url(), &relay.url()).unwrap();
+    let linked = Linked::by(Admission::Account);
+    serve::write_relay(&local_home, issuer.url(), &relay.url(), &linked).unwrap();
+    serve::write_relay(&remote_home, issuer.url(), &relay.url(), &linked).unwrap();
     let _local_serve = Serve::start(bin, &local_home).unwrap();
     let _remote_serve = Serve::start(bin, &remote_home).unwrap();
     serve::sign_in(bin, &local_home, &issuer).unwrap();

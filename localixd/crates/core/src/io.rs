@@ -1,9 +1,7 @@
-//! The slots of the I/O the core will ask for and hear about beyond clients, harnesses and the
-//! store: bounded reads and git (the files, git and machine calls, a harness's program asked for
-//! its usage) and watches (the session index's
-//! outside changes). Each is fixed in [`Input`](crate::Input) and [`Effect`](crate::Effect) now so
-//! the family that fills it touches only its own file here; until then each is a type with no
-//! value, which the shell matches with an empty `match` and so can never be handed.
+//! The I/O the core asks for and hears about beyond clients, harnesses and the store: bounded reads,
+//! git, the files' changes, terminals, watches, the account, the devices, the MCP bridge and a
+//! harness's program asked for its usage. Each family's calls and answers are a file here, carried
+//! by [`Input`](crate::Input) and [`Effect`](crate::Effect).
 
 mod account;
 mod ask;

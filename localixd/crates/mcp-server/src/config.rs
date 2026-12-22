@@ -107,6 +107,14 @@ impl Config {
             tools,
         })
     }
+
+    /// Whether the resource's host is this machine itself, so nobody else is served.
+    #[must_use]
+    pub fn on_loopback(&self) -> bool {
+        self.resource_origin
+            .split_once("://")
+            .is_some_and(|(_, authority)| is_loopback(authority))
+    }
 }
 
 /// Validates `resource` (`https://host/path`, or `http://` on loopback) and splits it into
@@ -124,7 +132,7 @@ fn split_resource(raw: &str) -> Result<(String, String, String), String> {
     let (scheme, rest) = cleaned
         .split_once("://")
         .ok_or_else(|| "config `resource` must be an absolute URL".to_owned())?;
-    let (authority, raw_path) = rest.find('/').map_or((rest, "/"), |at| rest.split_at(at));
+    let (authority, path) = rest.find('/').map_or((rest, "/"), |at| rest.split_at(at));
     if authority.is_empty() {
         return Err("config `resource` has an empty host".to_owned());
     }
@@ -137,7 +145,6 @@ fn split_resource(raw: &str) -> Result<(String, String, String), String> {
             );
         }
     }
-    let path = if raw_path.is_empty() { "/" } else { raw_path };
     let origin = format!("{scheme}://{authority}");
     let resource = if path == "/" {
         origin.clone()

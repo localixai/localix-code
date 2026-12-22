@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::access::DeviceGrant;
 use crate::ext::harnesses::HarnessSummary;
-use crate::ids::HarnessId;
+use crate::ids::{HarnessId, SessionId};
 use crate::stream::Cursor;
 use crate::wire::{Count, False, Meta, True, Whole, present};
 
@@ -110,11 +110,15 @@ pub enum MetaKey {
     Left,
     /// [`TimesMeta`] on each `session/list` entry.
     Times,
+    /// [`ChatMeta`] on a question a subagent asks in a session of its own.
+    Chat,
+    /// [`SessionMeta`] on an update of older history that is a subagent's.
+    Session,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 23] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -136,6 +140,8 @@ impl MetaKey {
         Self::Caller,
         Self::Left,
         Self::Times,
+        Self::Chat,
+        Self::Session,
     ];
 
     /// The key as `_meta` holds it.
@@ -163,6 +169,8 @@ impl MetaKey {
             Self::Caller => "ai.localix/caller",
             Self::Left => "ai.localix/left",
             Self::Times => "ai.localix/times",
+            Self::Chat => "ai.localix/chat",
+            Self::Session => "ai.localix/session",
         }
     }
 }
@@ -358,16 +366,18 @@ pub struct SubagentLaunch {
     pub name: Option<String>,
 }
 
-/// A non-empty text: the launch id of [`SubagentMeta`].
-fn non_empty(text: &str) -> Option<&str> {
-    (!text.is_empty()).then_some(text)
-}
-
 crate::wire::text!(
     /// A tool call's id that launched a subagent.
     LaunchId,
     "a launch id",
-    non_empty
+    crate::wire::non_empty
+);
+
+crate::wire::text!(
+    /// A subagent's own session, by the harness's id of it.
+    SubagentSession,
+    "a subagent's session id",
+    crate::wire::non_empty
 );
 
 /// `ai.localix/subagent` on an update made by or launching a subagent the harness runs.
@@ -409,6 +419,13 @@ pub type AtMeta = Count;
 
 /// `ai.localix/left`: how many bytes of a step's update stay with the daemon.
 pub type LeftMeta = Count;
+/// `ai.localix/chat` on the params of a `session/request_permission` or an `elicitation/create` a
+/// subagent asks in a session of its own: the chat it works in, whose watchers the question is put
+/// to. The question's `sessionId` stays the subagent's.
+pub type ChatMeta = SessionId;
+/// `ai.localix/session` on an update of `_ai.localix/session/history` that is not the chat's own:
+/// the subagent's session it is of, as a `session/update` names it in its `sessionId`.
+pub type SessionMeta = SubagentSession;
 /// `ai.localix/caller` on an `mcp/message` the daemon relays for `_ai.localix/browser/call`: the
 /// calling connection's number, the same for each of its calls and another for every other
 /// connection in the daemon's run, so the browser keeps each caller's tabs apart.

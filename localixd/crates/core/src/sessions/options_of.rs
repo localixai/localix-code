@@ -15,7 +15,6 @@
 
 use localixd_contracts::acp::{Error, SessionOptionsRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::{HARNESS, HarnessPick};
 use localixd_contracts::store::SessionRecord;
 use serde_json::{Map, Value, json};
 
@@ -30,10 +29,9 @@ impl Sessions {
         &mut self,
         world: &mut World,
         from: Caller,
+        cwd: &str,
         request: &SessionOptionsRequest,
     ) {
-        let folder: &std::path::Path = request.cwd.as_ref();
-        let cwd = folder.to_string_lossy().into_owned();
         if let Some(id) = request.session_id.as_ref().map(super::ours) {
             if self.live.get(&id).is_some() {
                 let mut state = self.state_for(world, &id, from.conn);
@@ -49,31 +47,25 @@ impl Sessions {
             world.store(StoreCall::Get(id), waiting);
             return;
         }
-        let picked = request
-            .meta
-            .as_ref()
-            .and_then(|meta| meta.get(HARNESS).cloned())
-            .and_then(|pick| serde_json::from_value::<HarnessPick>(pick).ok())
-            .map(|pick| pick.id);
-        let Some(harness) = picked.or_else(|| world.pool().default_harness().cloned()) else {
-            let error = Error::invalid_params().data("no harness can run on this machine");
-            return world.answer(from.conn, from.req, Err(error));
+        let harness = match super::made::harness_for(world, request.meta.as_ref()) {
+            Ok(harness) => harness,
+            Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };
         // A process learning started stays for the chat this client is about to start.
         self.learn_claimed(&harness);
         if !world.pool().advertised(&harness, &["session", "options"]) {
-            let answer = self.offered(world, from.conn, (&harness, &cwd), true);
+            let answer = self.offered(world, from.conn, (&harness, cwd), true);
             world.answer(from.conn, from.req, Ok(answer));
             // The `session/new` this composer leads to finds the harness started (`warm.rs`)
             // and, where spares are kept, a session made ahead in this folder (`spare.rs`).
             world.warm(&harness);
             self.drafted(world, &harness);
-            return self.keep_spare(world, &harness, &cwd);
+            return self.keep_spare(world, &harness, cwd);
         }
         let waiting = Wait::Optioned {
             from,
             harness: harness.clone(),
-            cwd: cwd.clone(),
+            cwd: cwd.to_owned(),
         };
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) =
@@ -81,7 +73,7 @@ impl Sessions {
         {
             return world.answer(from.conn, from.req, Err(error));
         }
-        self.keep_spare(world, &harness, &cwd);
+        self.keep_spare(world, &harness, cwd);
     }
 
     /// The harness said what a session in the folder would start with: learnt (its commands for
@@ -131,8 +123,7 @@ impl Sessions {
         switchable: bool,
     ) -> Value {
         let known = self.learned.get(harness).map_or(&[][..], Vec::as_slice);
-        let options = picker::present(world.pool(), &self.learned, (harness, known), switchable);
-        let mut options = Value::Array(options);
+        let mut options = Value::Array(self.presented(world, (harness, known), switchable));
         picker::shown_to(world, conn, cwd, &mut options);
         let mut answer = Map::new();
         answer.insert("configOptions".to_owned(), options);

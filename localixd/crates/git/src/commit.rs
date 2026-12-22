@@ -67,17 +67,19 @@ impl Commit {
 
     /// After the files are staged: an amend needs nothing staged, a new commit something.
     fn staged(self) -> Step<Self> {
-        let root = self.root.clone();
         match self.making {
-            Making::Amend(_) => self.then(
-                Committing::Name,
-                Plan::new(&root, ["config", "--get", "user.name"]),
-            ),
-            Making::New(_) => self.then(
-                Committing::Staged,
-                Plan::new(&root, ["diff", "--cached", "--quiet"]),
-            ),
+            Making::Amend(_) => self.identity(),
+            Making::New(_) => {
+                let plan = Plan::new(&self.root, ["diff", "--cached", "--quiet"]);
+                self.then(Committing::Staged, plan)
+            }
         }
+    }
+
+    /// Whom to commit as: the person's name, then their email.
+    fn identity(self) -> Step<Self> {
+        let plan = Plan::new(&self.root, ["config", "--get", "user.name"]);
+        self.then(Committing::Name, plan)
     }
 
     fn commit_args(&self) -> Vec<String> {
@@ -125,27 +127,21 @@ impl Op for Commit {
             },
             Committing::Top => {
                 let hidden = located(&self.hide, &answer);
-                let (specs, reading) = pathspecs(hidden.as_ref(), ["."]);
-                let mut args: Vec<String> = ["add", "-u", "--"].map(str::to_owned).to_vec();
-                args.extend(specs);
-                let plan = Plan::owned(&root, args).reading(reading);
+                let plan = pathspecs(hidden.as_ref(), ["."]).plan(&root, &["add", "-u"]);
                 self.then(Committing::Tracked, plan)
             }
             Committing::Tracked => match check(&answer) {
                 Err(error) => Step::Done(Err(error)),
                 Ok(()) => self.staged(),
             },
-            Committing::Staged if answer.exited(0) => Step::Done(Err(GitError::refused(
-                GitErrorKind::NothingStaged,
-                "nothing is staged to commit",
-            ))),
-            Committing::Staged => match (answer.exited(1), check(&answer)) {
-                (false, Err(error)) => Step::Done(Err(error)),
-                _ => self.then(
-                    Committing::Name,
-                    Plan::new(&root, ["config", "--get", "user.name"]),
-                ),
-            },
+            // `diff --quiet` exits 1 when something is staged.
+            Committing::Staged if answer.exited(1) => self.identity(),
+            Committing::Staged => Step::Done(check(&answer).and_then(|()| {
+                Err(GitError::refused(
+                    GitErrorKind::NothingStaged,
+                    "nothing is staged to commit",
+                ))
+            })),
             Committing::Name | Committing::Email if !configured(&answer) => {
                 Step::Done(Err(no_identity()))
             }

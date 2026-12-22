@@ -1,7 +1,7 @@
 //! `ai.localix/approvals`: `false` on each value of a mode option under which the agent acts
-//! without asking (`alpha`'s `yolo`), in the `session/new` answer and a `config_option_update`
-//! the harness sends (both presented by `state_of`, as every answer with options is); never on
-//! another option's value.
+//! without asking (`alpha`'s `yolo`), in the `session/new` answer, a `config_option_update` the
+//! harness sends and `session/options` (all presented by `presented`, as every answer with
+//! options is); never on another option's value.
 
 use serde_json::{Value, json};
 
@@ -63,6 +63,14 @@ fn an_unguarded_mode_value_is_marked_wherever_the_options_are_presented() {
         marks(&told["update"]["configOptions"]),
         expected(),
         "update"
+    );
+
+    // A new chat's composer, before the chat is made.
+    let composer = rig.call(me, "session/options", json!({ "cwd": "/w" }));
+    assert_eq!(
+        marks(&composer["configOptions"]),
+        expected(),
+        "session/options"
     );
 }
 

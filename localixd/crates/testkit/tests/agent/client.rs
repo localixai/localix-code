@@ -1,5 +1,4 @@
-//! A client of the fake agent run as its process (`fake-agent`), as the TypeScript test kit's
-//! `TestClient` drives the in-process one: it answers permissions and forms by its settings,
+//! A client of the fake agent run as its process (`fake-agent`): it answers permissions and forms by its settings,
 //! keeps every update, question, withdrawal and completion, and checks every message the agent
 //! sends against the official ACP v2 schema (the errors are asserted empty when it is dropped);
 //! one started with [`Client::v1`] holds both ways to stable v1's schema instead.

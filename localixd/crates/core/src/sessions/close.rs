@@ -2,7 +2,7 @@
 //! an idle session held open in its harness when its files are followed, within the count, else
 //! closed there.
 
-use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::access::Capability;
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
@@ -25,8 +25,9 @@ impl Sessions {
             return;
         };
         if !live.peers.is_empty() || live.busy() || live.opening || !live.asks.is_empty() {
-            if live.peers.is_empty() && live.running && may(world, from, Capability::SessionsCancel)
-            {
+            let may_cancel = (world.peers().get(from.conn))
+                .is_some_and(|peer| peer.may(Capability::SessionsCancel));
+            if live.peers.is_empty() && live.running && may_cancel {
                 self.cancel(world, id);
             }
             return world.answer(from.conn, from.req, Ok(json!({})));
@@ -108,12 +109,4 @@ impl Sessions {
             self.fail_work(world, id, &work, error);
         }
     }
-}
-
-/// Whether the client's device may do `capability` (its folders and harnesses are access's).
-fn may(world: &World, from: Caller, capability: Capability) -> bool {
-    world
-        .peers()
-        .get(from.conn)
-        .is_some_and(|peer| peer.grant().decisions.of(capability) == Decision::Allow)
 }

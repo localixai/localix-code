@@ -7,7 +7,7 @@
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::terminals::{TERMINALS_FULL, TerminalExited, TerminalsFull};
-use localixd_contracts::wire::{Count, MAX_SAFE, True};
+use localixd_contracts::wire::{Count, True};
 
 use super::Terminals;
 use super::terminal::Life;
@@ -56,8 +56,7 @@ impl Terminals {
 fn full(most: usize) -> Error {
     let noun = if most == 1 { "terminal" } else { "terminals" };
     let data = TerminalsFull {
-        most: Count::new(u64::try_from(most).unwrap_or(MAX_SAFE))
-            .unwrap_or(Count::constant::<MAX_SAFE>()),
+        most: Count::capped(u64::try_from(most).unwrap_or(u64::MAX)),
         reason: format!("at most {most} {noun} may run at once: close one, then open another"),
     };
     let data = serde_json::to_value(data).unwrap_or_default();

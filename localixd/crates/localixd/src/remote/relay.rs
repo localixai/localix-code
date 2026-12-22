@@ -26,7 +26,7 @@ pub(super) enum TellError {
     #[error("the relay could not be reached: {0}")]
     Unreached(#[source] localixd_http::HttpError),
     /// The relay refused the token (401): the account renews it.
-    #[error("the relay refused the account's token (401)")]
+    #[error("{}", crate::relay::TOKEN_REFUSED)]
     Token,
     /// The relay knows no row of this machine yet (404): its next link's hello makes one.
     #[error("the relay holds no row of this machine yet (404)")]

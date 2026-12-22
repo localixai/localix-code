@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::MetaKey;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::kinds::Kind;
 use crate::lru::Lru;
@@ -266,18 +266,8 @@ impl PromptKeys {
 
 /// `ai.localix/prompt` `{ idempotencyKey }` in the update's own `_meta`.
 pub(crate) fn stamp(update: &mut Value, key: &str) {
-    let Some(fields) = update.as_object_mut() else {
-        return;
-    };
-    let meta = fields
-        .entry("_meta")
-        .or_insert_with(|| Value::Object(Map::new()));
-    if let Some(meta) = meta.as_object_mut() {
-        meta.insert(
-            MetaKey::Prompt.as_str().to_owned(),
-            json!({ "idempotencyKey": key }),
-        );
-    }
+    let word = json!({ "idempotencyKey": key });
+    super::subagents::say(update, MetaKey::Prompt, word);
 }
 
 #[cfg(test)]

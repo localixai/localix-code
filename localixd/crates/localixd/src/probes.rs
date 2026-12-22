@@ -19,19 +19,35 @@ use localixd_process::{Ended, Exit, Program, Run};
 /// A probe: the command's path and its arguments.
 pub type Ask = (String, Vec<String>);
 
-/// What a command's file is, to tell whether it changed.
+/// What a program's file is, to tell whether it was replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Stamp {
-    real: PathBuf,
+pub(crate) struct FileStamp {
+    /// Its real path, links followed.
+    pub(crate) real: PathBuf,
     file: FileId,
     size: u64,
     modified: Option<SystemTime>,
 }
 
+impl FileStamp {
+    /// What the file `path` names is now, links followed; none when it is not there.
+    pub(crate) fn of(path: &Path) -> Option<Self> {
+        let real = std::fs::canonicalize(path).ok()?;
+        let meta = std::fs::metadata(&real).ok()?;
+        let file = Native::file_id(&real).ok()?;
+        Some(Self {
+            real,
+            file,
+            size: meta.len(),
+            modified: meta.modified().ok(),
+        })
+    }
+}
+
 /// The probes made, by what they asked.
 #[derive(Debug, Default)]
 pub struct Probes {
-    seen: BTreeMap<Ask, (Stamp, Option<Version>)>,
+    seen: BTreeMap<Ask, (FileStamp, Option<Version>)>,
 }
 
 impl Probes {
@@ -40,7 +56,8 @@ impl Probes {
     pub async fn versions(&mut self, asks: Vec<Ask>, path: &str) -> BTreeMap<Ask, Version> {
         let stamps = futures::future::join_all(asks.into_iter().map(|ask| async move {
             let program = ask.0.clone();
-            let stamp = localixd_fs::bounded(READ_DEADLINE, move || Ok(stamp(Path::new(&program))))
+            let read = move || Ok(FileStamp::of(Path::new(&program)));
+            let stamp = localixd_fs::bounded(READ_DEADLINE, read)
                 .await
                 .ok()
                 .flatten();
@@ -73,19 +90,6 @@ impl Probes {
             .filter_map(|(ask, (_, version))| Some((ask.clone(), version.clone()?)))
             .collect()
     }
-}
-
-/// What `program`'s file is now, links followed; none when it is not there.
-fn stamp(program: &Path) -> Option<Stamp> {
-    let real = std::fs::canonicalize(program).ok()?;
-    let meta = std::fs::metadata(&real).ok()?;
-    let file = Native::file_id(&real).ok()?;
-    Some(Stamp {
-        real,
-        file,
-        size: meta.len(),
-        modified: meta.modified().ok(),
-    })
 }
 
 /// One probe run, by its deadline: the version it printed.

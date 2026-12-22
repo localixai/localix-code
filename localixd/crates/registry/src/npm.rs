@@ -9,12 +9,13 @@
 use std::collections::BTreeSet;
 
 use localixd_contracts::access::PathFlavor;
+use localixd_contracts::wire::{base64, hex};
 use serde_json::{Map, Value, json};
 
 use crate::archive::{ArchiveKind, archive_kind, unsafe_name};
 use crate::definition::{BinaryPlan, BuildDigest, PlanError, base, definition};
 use crate::entry::{Entry, EntryVersion, Target};
-use crate::names::{PackageKind, SpecError, pinned_package};
+use crate::names::{SpecError, is_npm_name, npm_bin};
 use crate::path::{normalize, resolve_as, strictly_inside};
 
 /// The published npm registry; `LOCALIXD_NPM_REGISTRY` points the daemon elsewhere.
@@ -22,9 +23,6 @@ pub const NPM_REGISTRY_URL: &str = "https://registry.npmjs.org";
 
 /// A version's document is refused above 4 MiB (a large one is tens of KiB).
 pub const RELEASE_MAX_BYTES: u64 = 4 * 1024 * 1024;
-
-/// Hexadecimal digits, lowercase.
-const DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 /// The folder an npm tarball unpacks to.
 pub const TARBALL_FOLDER: &str = "package";
@@ -53,13 +51,10 @@ impl Sha512 {
         let encoded = integrity
             .split_ascii_whitespace()
             .find_map(|member| member.strip_prefix("sha512-"))?;
-        let bytes = base64(encoded).filter(|bytes| bytes.len() == 64)?;
-        let mut hex = String::with_capacity(128);
-        for byte in bytes {
-            hex.push(char::from(DIGITS[usize::from(byte >> 4)]));
-            hex.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-        }
-        Some(Self(hex))
+        // 64 bytes are 88 characters, taken with their padding or without it.
+        let padded = format!("{:=<88}", encoded.trim_end_matches('='));
+        let bytes = base64::decode(&padded).ok()?;
+        (bytes.len() == 64).then(|| Self(hex::encode(&bytes)))
     }
 
     /// The digest in lowercase hexadecimal.
@@ -67,30 +62,6 @@ impl Sha512 {
     pub fn as_hex(&self) -> &str {
         &self.0
     }
-}
-
-/// Standard base64 with or without padding; none for any other character.
-fn base64(text: &str) -> Option<Vec<u8>> {
-    let text = text.trim_end_matches('=');
-    let mut out = Vec::with_capacity(text.len().saturating_mul(3) / 4);
-    let (mut held, mut bits) = (0u32, 0u32);
-    for byte in text.bytes() {
-        let value = match byte {
-            b'A'..=b'Z' => byte - b'A',
-            b'a'..=b'z' => byte - b'a' + 26,
-            b'0'..=b'9' => byte - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        };
-        held = ((held << 6) | u32::from(value)) & 0x00ff_ffff;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push(u8::try_from((held >> bits) & 0xff).ok()?);
-        }
-    }
-    Some(out)
 }
 
 /// An entry's npm package, pinned to one version.
@@ -108,24 +79,37 @@ impl NpmPackage {
     /// # Errors
     /// [`SpecError`] for a spec that is not a plain name or not pinned to one version.
     pub fn of(entry: &Entry) -> Result<Option<Self>, SpecError> {
-        let Some(npx) = &entry.distribution.npx else {
-            return Ok(None);
+        (entry.distribution.npx.as_ref())
+            .map(|npx| Self::pinned(&npx.package, &entry.version))
+            .transpose()
+    }
+
+    /// The package of `spec` pinned to one version: the one `spec` names, or `version` when it
+    /// names none. A range or a tag is refused, so what runs is what was looked at.
+    ///
+    /// # Errors
+    /// [`SpecError`] for a spec that is not a plain name or not pinned to one version.
+    pub fn pinned(spec: &str, version: &EntryVersion) -> Result<Self, SpecError> {
+        // An `@` that begins the spec is its scope's.
+        let (name, pinned) = match spec.rsplit_once('@').filter(|(name, _)| !name.is_empty()) {
+            Some((name, pinned)) => (name, Some(pinned)),
+            None => (spec, None),
         };
-        let spec = pinned_package(&npx.package, entry.version.as_str(), PackageKind::Npx)?;
-        let not_pinned = || SpecError::NotPinned {
-            kind: PackageKind::Npx,
-            spec: spec.clone(),
+        if !is_npm_name(name) {
+            return Err(SpecError::NotPlain {
+                spec: spec.to_owned(),
+            });
+        }
+        let version = match pinned {
+            Some(pinned) => EntryVersion::parse(pinned).ok_or_else(|| SpecError::NotPinned {
+                spec: spec.to_owned(),
+            })?,
+            None => version.clone(),
         };
-        let at = spec
-            .rfind('@')
-            .filter(|at| *at > 0)
-            .ok_or_else(not_pinned)?;
-        let (name, version) = (spec.get(..at), spec.get(at + 1..));
-        let version = version
-            .and_then(EntryVersion::parse)
-            .ok_or_else(not_pinned)?;
-        let name = name.ok_or_else(not_pinned)?.to_owned();
-        Ok(Some(Self { name, version }))
+        Ok(Self {
+            name: name.to_owned(),
+            version,
+        })
     }
 
     /// Where its version document is: `<registry>/<name, its `/` as `%2f`>/<version>`.
@@ -246,16 +230,9 @@ fn unbundled(document: &Value) -> usize {
     }
 }
 
-/// The package's script: `bin` itself, the entry named as the package, or its only entry;
-/// inside the package.
+/// The package's script, the one `npx` would run, inside the package.
 fn bin_of(bin: Option<&Value>, name: &str) -> Option<String> {
-    let unscoped = name.rsplit('/').next().unwrap_or(name);
-    let path = match bin? {
-        Value::String(path) => path.as_str(),
-        Value::Object(map) if map.len() == 1 => map.values().next()?.as_str()?,
-        Value::Object(map) => map.get(unscoped)?.as_str()?,
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) => return None,
-    };
+    let path = npm_bin(bin?, name)?;
     if unsafe_name(path) {
         return None;
     }
@@ -333,6 +310,35 @@ mod tests {
         );
         assert_eq!(Sha512::from_integrity("sha512-not*base64"), None);
         assert_eq!(Sha512::from_integrity("sha512-YWJj"), None);
+        let unpadded = sri.trim_end_matches('=');
+        assert_eq!(Sha512::from_integrity(unpadded), Some(digest));
+        let longer = unpadded.replace("knw", "knwAA");
+        assert_eq!(Sha512::from_integrity(&longer), None);
+    }
+
+    #[test]
+    fn an_entrys_package_is_the_version_it_pins_or_the_entrys_own() {
+        let of = |package: &str| {
+            let entry = crate::parse_entry(&json!({
+                "id": "agent", "name": "Agent", "version": "9.9.9", "description": "d",
+                "distribution": { "npx": { "package": package } },
+            }));
+            let package = NpmPackage::of(&entry.unwrap()).map_err(|error| error.to_string())?;
+            let package = package.unwrap();
+            Ok::<_, String>((package.name, package.version.as_str().to_owned()))
+        };
+        let pinned = |name: &str, version: &str| Ok((name.to_owned(), version.to_owned()));
+        assert_eq!(of("@scope/agent@2.0.1"), pinned("@scope/agent", "2.0.1"));
+        assert_eq!(of("@scope/agent"), pinned("@scope/agent", "9.9.9"));
+        assert_eq!(of("agent"), pinned("agent", "9.9.9"));
+        for range in ["agent@^1.2.0", "agent@latest", "agent@"] {
+            let why = format!("npx package \"{range}\" is not pinned to one version");
+            assert_eq!(of(range), Err(why));
+        }
+        for other in ["-y", "--registry=x", "./agent", "a b@1.0.0", "@agent"] {
+            let why = format!("npx package \"{other}\" is not a plain package name");
+            assert_eq!(of(other), Err(why));
+        }
     }
 
     #[test]

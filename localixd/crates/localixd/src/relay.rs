@@ -11,3 +11,9 @@ mod pipe;
 pub(crate) use admit::{Admission, dial_to};
 pub use client::{Machines, MachinesSetup};
 pub(crate) use pipe::{first_line, refuse};
+
+/// What a caller that needs the relay is told while it is off.
+pub(crate) const RELAY_OFF: &str = "the relay is off ([relay] enabled = false in daemon.toml)";
+
+/// What the relay's 401 says: the account's token is not one it takes.
+pub(crate) const TOKEN_REFUSED: &str = "the relay refused the account's token (401)";

@@ -21,8 +21,18 @@ mod grants;
 mod links;
 #[path = "access/models.rs"]
 mod models;
+#[path = "access/ordered.rs"]
+mod ordered;
+#[path = "access/program.rs"]
+mod program;
 #[path = "access/props.rs"]
 mod props;
+#[path = "access/queued.rs"]
+mod queued;
+#[path = "access/swapped.rs"]
+mod swapped;
+#[path = "access/unread.rs"]
+mod unread;
 
 use fixture::Daemon;
 use grants::{chat, device, owner};
@@ -162,6 +172,31 @@ fn no_session_starts_in_another_harness() {
             .new_session(phone, &daemon.work(), Some("beta"))
             .is_ok()
     );
+}
+
+/// What a client names decides, never the default in its place: an id no harness may have is no
+/// harness, told so to every device, and one nobody here has is not the device's.
+#[test]
+fn a_harness_named_wrong_is_never_the_default() {
+    let mut daemon = Daemon::new();
+    let phone = daemon.client(chat(None, Some(vec!["beta"])));
+    let laptop = daemon.client(owner());
+    let work = daemon.work();
+    for conn in [phone, laptop] {
+        let error = daemon
+            .new_session(conn, &work, Some("No Such"))
+            .unwrap_err();
+        assert_eq!(error["code"], -32602);
+        assert_eq!(error["data"]["harness"], "No Such");
+    }
+    let params = json!({ "cwd": work, "_meta": { "ai.localix/harness": { "id": "No Such" } } });
+    let req = daemon.send(phone, "session/options", params);
+    assert_eq!(daemon.outcome(phone, req).unwrap_err()["code"], -32602);
+    let error = daemon
+        .new_session(phone, &work, Some("unknown"))
+        .unwrap_err();
+    assert_eq!(refused(&error), ("not-granted", "sessions.start"));
+    assert_eq!(daemon.spawned(), 0);
 }
 
 /// "a session works in an absolute folder that exists": a relative one is `-32602`, before any

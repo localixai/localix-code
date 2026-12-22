@@ -3,8 +3,8 @@
 //! dial, the daemon's version, its Noise key, how it admits the account's devices and what it runs
 //! on), then watched: every text frame, ping and pong is
 //! told to the keeper, whose link machine keeps the silence deadline, and the end however it
-//! comes, a close by its code. The relay's frames about the account's trust log, and a close
-//! that says this device is not or no longer in it, go to the trust keeper too
+//! comes, a close by its code. The relay's frames about the account's trust log, and a close,
+//! which may say this device is not or no longer in it, go to the trust keeper too
 //! (`crate::trust`); what the daemon says on the link (a renewed token, an enrolment's step) is
 //! sent between reads. The keeper gives a dial up, or drops the link, by aborting this
 //! task: the socket goes with it, with no close handshake to wait on.
@@ -45,8 +45,8 @@ pub(super) struct Dialing {
     pub keeper: mpsc::Sender<KeeperMail>,
     /// The frames the daemon says on the link once it is open.
     pub outgoing: mpsc::Receiver<String>,
-    /// Where the relay's frames about the account's trust log go (`{"log"…}`, `{"enroll"…}`,
-    /// `{"authOk"…}`), besides the link machine, which hears every frame as a sign of life.
+    /// Where the relay's frames about the account's trust log go (`{"log"…}`, `{"enroll"…}`),
+    /// besides the link machine, which hears every frame as a sign of life.
     pub trust: Option<TrustHandle>,
 }
 
@@ -105,6 +105,9 @@ async fn run(dialing: Dialing) {
     if !say(Control::Opened).await {
         return;
     }
+    if let Some(trust) = &trust {
+        trust.opened().await;
+    }
     loop {
         let heard = tokio::select! {
             heard = socket.next() => heard,
@@ -120,8 +123,8 @@ async fn run(dialing: Dialing) {
         {
             trust.relay(text.clone()).await;
         }
-        if let (ControlEvent::Closed(code), Some(trust)) = (&heard, &trust) {
-            trust.closed(*code).await;
+        if let (ControlEvent::Closed(_), Some(trust)) = (&heard, &trust) {
+            trust.closed().await;
         }
         let (event, last) = match heard {
             ControlEvent::Text(text) => (Control::Text(text), false),

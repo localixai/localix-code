@@ -167,6 +167,15 @@ fn facts() -> DaemonFacts {
     }
 }
 
+/// The person at the machine, with `devices.manage` decided so.
+fn managing(decision: Decision) -> DeviceGrant {
+    let decisions = DeviceGrant::owner().decisions;
+    DeviceGrant {
+        decisions: decisions.with(Capability::DevicesManage, decision),
+        ..DeviceGrant::owner()
+    }
+}
+
 #[test]
 fn info_is_the_shells_facts_with_the_cores_own() {
     let mut rig = Rig::new(Restart::Replaces);
@@ -283,16 +292,33 @@ fn the_log_is_followed_by_event_and_told_to_followers_alone() {
     assert!(rig.notes.is_empty());
 }
 
+/// "a follower is told the log while its device may manage devices, or asks to: one lowered out of
+/// it hears no more on the connection it has open, and hears again once it may"
+#[test]
+fn a_follower_that_may_manage_devices_no_more_hears_nothing() {
+    let mut rig = Rig::new(Restart::default());
+    let me = rig.client();
+    rig.request(me, FOLLOW, json!({ "on": true }));
+    for (decision, heard) in [
+        (Decision::Deny, 0),
+        (Decision::Ask, 1),
+        (Decision::Allow, 1),
+    ] {
+        rig.feed(Input::Grants(vec![managing(decision)]));
+        rig.notes.clear();
+        rig.feed(Input::Logged {
+            lines: vec!["after".into()],
+            missed: 0,
+        });
+        let told = rig.notes.get(&me).map_or(0, Vec::len);
+        assert_eq!(told, heard, "{decision:?}");
+    }
+}
+
 #[test]
 fn a_device_without_devices_manage_reaches_none_of_them() {
     let mut rig = Rig::new(Restart::Replaces);
-    let full = DeviceGrant {
-        decisions: DeviceGrant::owner()
-            .decisions
-            .with(Capability::DevicesManage, Decision::Deny),
-        ..DeviceGrant::owner()
-    };
-    let guest = rig.client_of(full);
+    let guest = rig.client_of(managing(Decision::Deny));
     for (method, params) in [
         (INFO, json!({})),
         ("_ai.localix/daemon/restart", json!({})),

@@ -38,8 +38,8 @@ pub(crate) fn makers_folder(word: &str, folders: &[&str]) -> bool {
 
 /// The first command on PATH that is the build whose command is `cmd`: an executable file of
 /// that name, outside the daemon's home, its name enough or its folders the maker's. A `vouched`
-/// entry (the daemon's own list, [`crate::extra`]) is its name alone: its makers are known, so a
-/// short or plain name in any folder is theirs. The commands of the name are asked in order: an
+/// command (one the daemon's own list names for the entry's id, [`crate::extra`]) is its name
+/// alone: its makers are known, so a short or plain name in any folder is theirs. The commands of the name are asked in order: an
 /// earlier one not answered yet holds back the answer, as the first match must win.
 pub(crate) fn binary_command<'c>(
     (cmd, programs): (&str, &[String]),

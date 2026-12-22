@@ -22,6 +22,9 @@ use tokio::sync::mpsc;
 use super::server::serve;
 use super::tar::{Member, sha256, tar_gz};
 
+#[path = "warm_ends.rs"]
+mod ends;
+
 /// An npm that installs a package globally as npm lays one out: under `--prefix`, else
 /// `npm_config_prefix`; it fails where it cannot write. It says each spec it was asked.
 const FAKE_NPM: &str = r#"#!/bin/sh
@@ -112,14 +115,15 @@ impl Machine {
         std::fs::read_to_string(self.global.join("asked")).unwrap_or_default()
     }
 
-    /// One warm-up: what it reported, each report as `<kind> <state>` per step and `done`.
+    /// One warm-up: what it reported, each report as `<kind> <state>` per step, with why a failed
+    /// one failed, and `done`.
     async fn warm(&self, network: bool, probes: &mut Probes) -> Vec<String> {
         let (mailbox, mut mail): (Mailbox, _) = mpsc::channel(64);
         let given = Warm {
             home: &self.home,
             env: &self.env,
             log: Logger::from_env(Some("off")),
-            mailbox: Some(&mailbox),
+            mailbox: &mailbox,
         };
         warm_with(given, network, &[adapter()], probes).await;
         drop(mailbox);
@@ -128,6 +132,19 @@ impl Machine {
             reports.push(said(&report));
         }
         reports
+    }
+
+    /// One warm-up: whether it gives the harnesses it read, for the check it is part of to use.
+    async fn gives(&self, network: bool, probes: &mut Probes) -> bool {
+        let (mailbox, _mail): (Mailbox, _) = mpsc::channel(64);
+        let given = Warm {
+            home: &self.home,
+            env: &self.env,
+            log: Logger::from_env(Some("off")),
+            mailbox: &mailbox,
+        };
+        let warmed = warm_with(given, network, &[adapter()], probes).await;
+        warmed.is_some()
     }
 
     async fn found(&self) -> Vec<String> {
@@ -150,7 +167,8 @@ fn said(report: &HarnessesPreparing) -> String {
     let steps: Vec<String> = (report.steps.iter())
         .map(|step| {
             let (kind, now) = (step.kind.get().unwrap(), step.state.get().unwrap());
-            format!("{kind:?} {}", state(now)).to_lowercase()
+            let step_now = format!("{kind:?} {}", state(now)).to_lowercase();
+            (step.error.as_ref()).map_or(step_now.clone(), |why| format!("{step_now}: {why}"))
         })
         .collect();
     format!(

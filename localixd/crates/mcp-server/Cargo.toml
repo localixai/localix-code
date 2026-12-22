@@ -38,9 +38,5 @@ tokio = { workspace = true, features = [
 ] }
 toml.workspace = true
 
-[dev-dependencies]
-localixd-conformance = { path = "../conformance" }
-tempfile.workspace = true
-
 [lints]
 workspace = true

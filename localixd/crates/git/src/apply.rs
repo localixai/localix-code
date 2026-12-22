@@ -52,14 +52,8 @@ impl Apply {
         hide: &Hide,
     ) -> Step<Self> {
         let root = root.as_str();
-        let named = std::iter::once(path).chain(from);
-        if let Some(hidden) = named
-            .into_iter()
-            .find(|path| hide.covers(root, path.as_str()))
-        {
-            return Step::Done(Err(GitError::Hidden {
-                path: hidden.as_str().to_owned(),
-            }));
+        if let Err(hidden) = hide.refuse(root, path, from) {
+            return Step::Done(Err(hidden));
         }
         let apply = Self {
             root: root.to_owned(),
@@ -70,11 +64,7 @@ impl Apply {
             hide: hide.clone(),
             state: Applying::Top,
         };
-        if hide.is_empty() {
-            apply.read(None)
-        } else {
-            Step::Run(locate(root), apply)
-        }
+        Step::Run(locate(root), apply)
     }
 
     /// The staged diff for `unstage` (a rename with where it came from), else the work tree's.
@@ -84,15 +74,12 @@ impl Apply {
         if staged {
             paths.extend(self.from.as_deref());
         }
-        let (specs, reading) = pathspecs(hidden, paths);
-        let mut args: Vec<String> = READ.map(str::to_owned).to_vec();
+        let mut args = READ.to_vec();
         if staged {
-            args.extend(["--cached", "-M"].map(str::to_owned));
+            args.extend(["--cached", "-M"]);
         }
-        args.push("--".to_owned());
-        args.extend(specs);
-        let plan = Plan::owned(&self.root, args)
-            .reading(reading)
+        let plan = pathspecs(hidden, paths)
+            .plan(&self.root, &args)
             .limited(GIT_DIFF_BYTES);
         Step::Run(
             plan,

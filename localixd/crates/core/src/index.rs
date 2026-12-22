@@ -7,7 +7,6 @@
 
 mod changes;
 mod listing;
-mod moment;
 mod own;
 mod rename;
 mod rows;
@@ -27,7 +26,7 @@ pub(crate) use tell::may_list;
 )]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use localixd_contracts::acp::ListSessionsRequest;
 use localixd_contracts::ext::sessions::{SessionRenameParams, SessionsSinceParams};
@@ -35,14 +34,12 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::time::Timestamp;
 use serde_json::Value;
 
-pub use moment::valid_timestamp;
-
 use self::changes::Changes;
 use self::rows::Rows;
 use crate::access::touches::{Touched, Touches};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
-use crate::{ConnId, HarnessConn, World, harnesses};
+use crate::{ConnId, HarnessConn, World};
 
 /// A client's request of the list.
 #[derive(Debug, PartialEq)]
@@ -78,8 +75,7 @@ impl Family for Call {
     }
 }
 
-/// What the list waits for: a harness's page, or the store's records of a page's new sessions
-/// (one read at a time per harness, so the harness names the read); or the store, for a rename.
+/// What the list waits for: the store alone, for what it keeps of a session and for a rename.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Waiting {
     /// The store kept something the list shows of a session (`StoreCall::Mark`): nothing waits on
@@ -134,8 +130,6 @@ pub enum Event {
 pub struct Index {
     rows: Rows,
     changes: Option<Changes>,
-    /// The sessions the daemon made or opened: a whole read never drops one.
-    live: BTreeSet<SessionId>,
     /// Sessions the daemon made that have had no turn yet, kept out of the list: neither listed,
     /// told nor given by `since` until their first turn begins (`own.rs`). A harness keeps
     /// nothing of a session never prompted, so one made and left must not fill a person's list.
@@ -151,11 +145,9 @@ struct Turn {
     since: Option<Timestamp>,
 }
 
-/// The moment of this step as the wire writes it.
-fn stamp(world: &World) -> String {
-    world
-        .wall()
-        .map_or_else(|| "9999-12-31T23:59:59.999Z".to_owned(), String::from)
+/// The moment of this step.
+fn stamp(world: &World) -> Timestamp {
+    Timestamp::capped(world.wall_millis())
 }
 
 impl Index {
@@ -239,16 +231,7 @@ impl Machine for Index {
         match event {
             machine::Event::Sessions(event) => self.own_event(world, event),
             machine::Event::Peer(_)
-            | machine::Event::Pool(
-                harnesses::Event::Checked
-                | harnesses::Event::Looked
-                | harnesses::Event::NotStarted(_)
-                | harnesses::Event::Ready(_)
-                | harnesses::Event::Ended(_)
-                | harnesses::Event::Unsupported(_)
-                | harnesses::Event::SignIn(_)
-                | harnesses::Event::Removed(_),
-            )
+            | machine::Event::Pool(_)
             | machine::Event::Index(_)
             | machine::Event::Access(_)
             | machine::Event::Auth(_)

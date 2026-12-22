@@ -4,7 +4,7 @@
 
 use crate::error::Protocol;
 use crate::frame::Frame;
-use crate::session::{Event, Role, Session};
+use crate::session::{Event, Session};
 use crate::{CHANNELS_MOST, ChannelId};
 
 impl Session {
@@ -85,11 +85,7 @@ impl Session {
         service: &str,
         params: &[u8],
     ) -> Result<Option<Event>, Protocol> {
-        let theirs = match self.role {
-            Role::Device => id.is_multiple_of(2),
-            Role::Machine => !id.is_multiple_of(2),
-        };
-        if !theirs || id <= self.last_theirs {
+        if self.role.opens(id) || id <= self.last_theirs {
             return Err(Protocol::BadId(id));
         }
         self.last_theirs = id;
@@ -116,11 +112,7 @@ impl Session {
     /// A frame for an id not open: ignored when the id was opened before (a channel closed while
     /// the frame was on its way), refused when it never was.
     fn gone(&self, id: ChannelId) -> Result<Option<Event>, Protocol> {
-        let mine = match self.role {
-            Role::Device => !id.is_multiple_of(2),
-            Role::Machine => id.is_multiple_of(2),
-        };
-        let was_open = if mine {
+        let was_open = if self.role.opens(id) {
             id < self.next_mine
         } else {
             id <= self.last_theirs

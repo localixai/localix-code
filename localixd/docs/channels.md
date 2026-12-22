@@ -89,7 +89,9 @@ send that many bytes of `DATA` payload, and no more until the receiver grants mo
 `DATA` beyond the credit is a protocol error. The receiver grants credit as the service takes the
 bytes, so a channel holds at most its window in memory at the receiver; a service that stops
 reading stops its peer, and no other channel. Credit is counted in `DATA` payload bytes only:
-every other frame is sent whatever the credit.
+every other frame is sent whatever the credit. The machine keeps at most 64 MiB for a device on `acp`
+and `terminals` together, and for a minute with none of it taken; past either it closes the stream
+`1001`.
 
 ### Liveness
 
@@ -115,7 +117,9 @@ contract, never said on the wire.
   counting the flags and the body. Bit 0 of `flags` says the body is deflate-raw (RFC 1951), sent
   so only when that is smaller, for bodies of 1 KiB or more; any other bit set is a protocol
   error. A message is at most 32 MiB before compression (localixd S6); a larger one, or one that
-  would inflate past it, ends the channel `RESET 413`. Messages arrive whole and in order.
+  would inflate past it, ends the channel `RESET 413`. A side may take less than that of its peer
+  and end the channel the same way: the remote MCP server takes 10 MiB of a computer. Messages
+  arrive whole and in order.
 - **`latest`**: `messages` on the wire, and the sender's promise that each message is the whole
   state, or a change from the one it sent before. While the channel has no credit the sender
   keeps only what it would send next (the newest state, or the changes since the last sent folded
@@ -143,7 +147,8 @@ over a WebSocket): the device's own app listens on its loopback and carries each
 accepts as one `tcp` channel. It reaches only the machine's loopback (`127.0.0.1`), and only for a
 device whose grant allows `terminals.shell`, read from access's files at each open: from a shell
 it could reach any such port anyway, so the channel gives it nothing new, and no second list of
-ports is kept beside the grant.
+ports is kept beside the grant. A device that may run a shell no more keeps none open: as its grant
+changes, each is `RESET 403` and its socket closes.
 
 - `ACCEPT` once the port answered, within 5 seconds; `REJECT 403` for a device that may not run a
   shell, `REJECT 400` for params that name no port, `REJECT 502` when nothing answers.
@@ -164,7 +169,9 @@ what their payloads carry is this protocol's:
   message 1 whose payload starts with `{` is a device of the version before channels (its payload
   was the `initialize` request itself): the machine closes it `4426 update`.
 - **XXpsk3.** Messages 1 and 2 carry nothing; message 3 carries the device's name as before. The
-  device then opens `acp` in its first record.
+  device then opens `acp` in its first record. The machine reads the device's grant again as `acp`
+  is opened, so one revoked since it paired is closed `4403 revoked`; a stream that has opened none
+  30 seconds after the pairing is closed `1008`.
 
 ## Codes
 

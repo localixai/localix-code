@@ -6,9 +6,11 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ext::devices::DevicesListResult;
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::wire::True;
+use serde_json::json;
 
-use super::{LAST_MANAGER, invalid, manages};
+use super::{LAST_MANAGER, manages};
 use crate::World;
+use crate::access::invalid;
 use crate::machine::Caller;
 
 /// The first protocol whose clients read a row with no role (`profile: null`).
@@ -39,17 +41,20 @@ pub(super) fn seen_by(
 /// but `local` that manages devices (`manages` in its row).
 pub(super) fn revocable(list: &DevicesListResult, device: &DeviceId) -> Result<(), Error> {
     let Some(row) = list.devices.iter().find(|row| &row.id == device) else {
-        return Err(invalid(&format!("no device {device}")));
+        return Err(invalid(&format!("no device {device}"), json!({})));
     };
     let local = DeviceId::local();
     if device == &local {
-        return Err(invalid("local is this machine: it cannot be revoked"));
+        return Err(invalid(
+            "local is this machine: it cannot be revoked",
+            json!({}),
+        ));
     }
     let managers = (list.devices.iter())
         .filter(|one| one.id != local && one.manages.is_some())
         .count();
     if row.manages.is_some() && managers <= 1 {
-        return Err(invalid(LAST_MANAGER));
+        return Err(invalid(LAST_MANAGER, json!({})));
     }
     Ok(())
 }

@@ -8,15 +8,20 @@
 //! the book the stream keeps (`book.rs`, whole or its newest turns, `tail.rs`), or by the
 //! harness replaying the history to it alone. A prompt sent again with its key is not run again
 //! (`prompt_keys.rs`); a session nobody watches stays open in its harness within a count
-//! (`held.rs`). Nothing here waits on a period (E5): the one due moment is a chunk's merge.
+//! (`held.rs`). Nothing here waits on a period (E5): every wait is one of the moments [`Due`] names.
 
+mod announced;
+#[cfg(test)]
+mod announced_props;
 mod asks;
 mod book;
 mod bridge;
 mod bridge_calls;
+mod bridge_given;
 mod bridge_rpc;
 mod browser;
 mod call;
+mod cancelled;
 mod close;
 mod commands;
 mod delete;
@@ -85,9 +90,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
-/// The bridge's servers a harness is sent, by what it advertised (the pool's sends).
-pub(crate) use bridge::for_harness;
 pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
+/// The bridge's servers a harness is sent, by what it advertised (the pool's sends).
+pub(crate) use bridge_given::for_harness;
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use event::Event;
 pub use made::Making;
@@ -116,7 +121,7 @@ use wait::Wait;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Waiting(Wait);
 
-/// What the sessions keep due: the moment the oldest chunk waiting to be merged must go.
+/// What the sessions keep due, each one moment at most (a relayed call one of its own).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {
     /// Text chunks waiting to go as one (`merge.rs`).
@@ -142,8 +147,8 @@ pub struct Sessions {
     starting: BTreeSet<SessionId>,
     prompts: PromptKeys,
     held: Held,
-    /// Where each connection is in each session it watches: the last update it was sent.
-    watching: BTreeMap<ConnId, BTreeMap<SessionId, u64>>,
+    /// The sessions each connection watches.
+    watching: BTreeMap<ConnId, BTreeSet<SessionId>>,
     /// Sessions a connection closed: unknown to it until it resumes them.
     closed: BTreeMap<ConnId, BTreeSet<SessionId>>,
     learned: Learned,
@@ -293,23 +298,13 @@ impl Machine for Sessions {
 
     fn note(&mut self, world: &mut World, conn: ConnId, note: Note) {
         match note {
-            Note::Cancel(cancel) => {
-                let id = ours(&cancel.session_id);
-                let child = cancel.session_id.0.as_ref();
-                if self.live.get(&id).is_some() {
-                    self.cancel(world, &id);
-                } else if let Some(harness) = self.live.subagent_watched_by(child, conn) {
-                    // A subagent's own session: its work stops, the session that started it goes on.
-                    let params = serde_json::json!({ "sessionId": child });
-                    world.notify_harness(&harness, "session/cancel", params);
-                }
-            }
+            Note::Cancel(cancel) => self.cancel_said(world, conn, &cancel),
         }
     }
 
     fn harness_call(&mut self, world: &mut World, from: HarnessCaller, call: HarnessCall) {
         match call {
-            HarnessCall::Permission(_, raw) => self.permission(world, from, raw),
+            HarnessCall::Permission(raw) => self.permission(world, from, raw),
             HarnessCall::Elicitation(raw) => self.elicitation(world, from, raw),
         }
     }
@@ -340,11 +335,7 @@ impl Machine for Sessions {
     }
 
     fn closed(&mut self, world: &mut World, conn: ConnId) {
-        let watched: Vec<SessionId> = self
-            .watching
-            .remove(&conn)
-            .map_or_default(|sessions| sessions.into_keys().collect());
-        for id in watched {
+        for id in self.watching.remove(&conn).unwrap_or_default() {
             self.leave(world, &id, conn);
         }
         self.closed.remove(&conn);

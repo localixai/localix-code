@@ -1,6 +1,7 @@
 //! A lying relay's logs (`docs/trust.md`, "What the relay can and cannot do"): it cannot make an
 //! entry a device would take, but it can show an older log (`Lie::Rollback`) or keep one log for
-//! each device, each taking that device's entries (`Lie::Fork`). What the relay truly holds is read
+//! each device, each taking that device's entries (`Lie::Fork`), or show every device but one a log
+//! of another making, which takes their entries (`Lie::Another`). What the relay truly holds is read
 //! from its store; what is shown is made from it here: the pages of `GET /v1/log`, the tips a link
 //! is told, and a forked log's answer to `POST /v1/log`.
 
@@ -43,18 +44,35 @@ pub(crate) async fn shown(
             entries.truncate(keep);
             Some(entries)
         }
-        Some(Lie::Fork) => {
-            let device = device?;
-            let key = (account.to_owned(), device.to_owned());
+        Some(Lie::Fork | Lie::Another) => {
+            let key = (account.to_owned(), forked(front, device).await?);
             let have = front.state().await.forks.get(&key).cloned();
             if let Some(entries) = have {
                 return Some(entries);
             }
-            let start = truth(front, account).await;
+            let another = front.state().await.another.clone();
+            let start = match another.filter(|_| lie == Some(Lie::Another)) {
+                Some((entries, _)) => entries,
+                None => truth(front, account).await,
+            };
             let mut state = front.state().await;
             Some(state.forks.entry(key).or_insert(start).clone())
         }
-        Some(Lie::SwallowDone | Lie::KeepRemoved) | None => None,
+        Some(Lie::Refused | Lie::SwallowDone | Lie::KeepRemoved) | None => None,
+    }
+}
+
+/// Whose log of its own `device` is shown and writes to: a fork's each device's, another log's
+/// every device's but the one spared (one that has not proved itself on a link is not that one);
+/// `None` while it is told the truth.
+pub(crate) async fn forked(front: &Front, device: Option<&str>) -> Option<String> {
+    let state = front.state().await;
+    match (state.lie, &state.another) {
+        (Some(Lie::Fork), _) => device.map(str::to_owned),
+        (Some(Lie::Another), Some((_, spared))) => {
+            (device != Some(spared.as_str())).then(|| "every other".to_owned())
+        }
+        _ => None,
     }
 }
 
@@ -89,7 +107,7 @@ pub(crate) fn page(entries: &[Vec<u8>], after: usize) -> String {
 pub(crate) async fn post_fork(
     front: &Front,
     account: &str,
-    device: &str,
+    device: Option<&str>,
     body: &[u8],
 ) -> (u16, String) {
     let entry = serde_json::from_slice::<Value>(body).ok().and_then(|body| {
@@ -100,7 +118,7 @@ pub(crate) async fn post_fork(
     let Some(entry) = entry else {
         return (400, json!({ "error": "malformed" }).to_string());
     };
-    let Some(mut entries) = shown(front, account, Some(device)).await else {
+    let Some(mut entries) = shown(front, account, device).await else {
         return (409, json!({ "error": "not_forked" }).to_string());
     };
     let follows = Entry::parse(&entry).is_ok_and(|parsed| {
@@ -114,7 +132,9 @@ pub(crate) async fn post_fork(
     }
     entries.push(entry);
     let (seq, head) = tip(&entries);
-    let key = (account.to_owned(), device.to_owned());
-    front.change(|state| state.forks.insert(key, entries)).await;
+    if let Some(whose) = forked(front, device).await {
+        let key = (account.to_owned(), whose);
+        front.change(|state| state.forks.insert(key, entries)).await;
+    }
     (201, json!({ "seq": seq, "head": head }).to_string())
 }

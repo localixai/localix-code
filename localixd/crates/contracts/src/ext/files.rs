@@ -24,6 +24,8 @@ pub const FILE_READ_BYTES: u64 = 4 * 1024 * 1024;
 pub const LIST_ENTRIES: usize = 5000;
 /// The code a write is refused with when the file changed since the version it names.
 pub const FILE_CONFLICT: i32 = -32010;
+/// What a change is refused with (`details`) when it ran past its deadline: it may be made yet.
+pub const CHANGE_LATE: &str = "the change did not end within its deadline";
 
 /// What an entry of a folder is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -120,7 +122,7 @@ pub struct FilesListResult {
     pub meta: Option<Meta>,
 }
 
-/// A params shape naming one entry of a root: `files/read`, `/mkdir`, and `git/diff`'s path.
+/// `_ai.localix/files/mkdir`'s params: one entry of a root.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct AtEntry {

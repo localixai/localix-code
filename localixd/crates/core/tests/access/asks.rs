@@ -1,7 +1,8 @@
 //! Asking the owner: the owner's yes (once, session, always), the owner's no, nobody's answer, a
-//! manager that comes late, and the bound on held calls (S6).
+//! manager that comes late, the bound on held calls (S6), and what a yes and a manager's own right
+//! to answer come to once a grant changes.
 
-use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::access::{Capability, Decision, DeviceGrant};
 use serde_json::json;
 
 use crate::fixture::Daemon;
@@ -213,5 +214,97 @@ fn always_is_kept_by_the_keeper() {
             Vec::new()
         };
         assert_eq!(daemon.kept(), expected, "{answer}");
+    }
+}
+
+/// The phone's grant with `sessions.start` decided so.
+fn starting(decision: Decision) -> DeviceGrant {
+    let mut grant = asks_to_start();
+    grant.decisions = grant.decisions.with(Capability::SessionsStart, decision);
+    grant
+}
+
+/// "a capability put back to ask is asked about at the device's next use of it, on the connection
+/// a manager had said session or always to": the grant's decision changed since the yes.
+#[test]
+fn a_capability_put_back_to_ask_is_asked_about_again() {
+    for (answer, between) in [
+        ("always", Decision::Allow),
+        ("session", Decision::Allow),
+        ("session", Decision::Deny),
+    ] {
+        let mut daemon = Daemon::new();
+        let laptop = daemon.client(owner());
+        let phone = daemon.client(asks_to_start());
+        let work = daemon.work();
+        let held = daemon.send_new(phone, &work, None);
+        let ask = daemon.asks_to(laptop)[0].0;
+        daemon.answer_ask(laptop, ask, answer);
+        assert!(daemon.outcome(phone, held).is_ok());
+        daemon.regrant(vec![owner(), starting(between)]);
+        let allowed = daemon.new_session(phone, &work, None).is_ok();
+        assert_eq!(allowed, between == Decision::Allow, "{answer}, {between:?}");
+        assert!(daemon.asks_to(laptop).is_empty(), "{answer}, {between:?}");
+        daemon.regrant(vec![owner(), starting(Decision::Ask)]);
+        daemon.send_new(phone, &work, None);
+        let asked = daemon.asks_to(laptop).len();
+        assert_eq!(asked, 1, "{answer}, {between:?}: asked again");
+    }
+}
+
+/// "a session yes holds through a change that leaves the capability as it was"
+#[test]
+fn a_yes_holds_through_an_unrelated_change() {
+    let mut daemon = Daemon::new();
+    let laptop = daemon.client(owner());
+    let phone = daemon.client(asks_to_start());
+    let work = daemon.work();
+    let held = daemon.send_new(phone, &work, None);
+    let ask = daemon.asks_to(laptop)[0].0;
+    daemon.answer_ask(laptop, ask, "session");
+    assert!(daemon.outcome(phone, held).is_ok());
+    let mut renamed = asks_to_start();
+    renamed.name = "my phone".to_owned();
+    renamed.decisions = renamed
+        .decisions
+        .with(Capability::UsageRead, Decision::Deny);
+    daemon.regrant(vec![owner(), renamed]);
+    assert!(daemon.new_session(phone, &work, None).is_ok());
+    assert!(daemon.asks_to(laptop).is_empty(), "not asked again");
+}
+
+/// "an answer counts only from a device that manages devices as it answers": one lowered while the
+/// ask was on its screen allows nothing, and the call waits for another manager or its timeout.
+#[test]
+fn an_answer_of_a_device_that_manages_no_more_allows_nothing() {
+    for answer in ["once", "session", "always", "deny"] {
+        for another in [true, false] {
+            let mut daemon = Daemon::new();
+            let mut manager = owner();
+            manager.device = "tablet".to_owned().try_into().unwrap();
+            let mut lowered = manager.clone();
+            lowered.decisions = lowered
+                .decisions
+                .with(Capability::DevicesManage, Decision::Deny);
+            let tablet = daemon.client(manager);
+            let phone = daemon.client(asks_to_start());
+            let held = daemon.send_new(phone, &daemon.work(), None);
+            let ask = daemon.asks_to(tablet)[0].0;
+            daemon.regrant(vec![owner(), asks_to_start(), lowered]);
+            daemon.answer_ask(tablet, ask, answer);
+            assert!(daemon.answers(phone, held).is_empty(), "{answer}");
+            assert!(daemon.kept().is_empty(), "{answer}");
+            assert_eq!(daemon.spawned(), 0, "{answer}: nothing was started");
+            if another {
+                let laptop = daemon.client(owner());
+                let ask = daemon.asks_to(laptop)[0].0;
+                daemon.answer_ask(laptop, ask, "once");
+                assert!(daemon.outcome(phone, held).is_ok(), "{answer}");
+            } else {
+                daemon.wait(60_000);
+                let error = daemon.outcome(phone, held).unwrap_err();
+                assert_eq!(refused(&error), ("timeout", "sessions.start"), "{answer}");
+            }
+        }
     }
 }

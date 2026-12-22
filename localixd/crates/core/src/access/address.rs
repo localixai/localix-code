@@ -13,15 +13,10 @@ use core::net::Ipv6Addr;
 /// which names this machine's files and always fails closed).
 const SPECIAL: [&str; 5] = ["http", "https", "ws", "wss", "ftp"];
 
-/// Whether `url` reaches this machine or its private network.
+/// Whether an HTTP MCP server's URL reaches this machine or its private network; one of any scheme
+/// but `http` and `https` counts as reaching it (S1).
 #[must_use]
 pub fn reaches_this_machine(url: &str) -> bool {
-    host_of(url).is_none_or(|(_scheme, host)| is_local_host(&host))
-}
-
-/// Whether an HTTP MCP server URL reaches this machine or uses a non-`http`/`https` scheme (S1).
-#[must_use]
-pub(super) fn reaches_this_machine_http(url: &str) -> bool {
     host_of(url).is_none_or(|(scheme, host)| {
         !matches!(scheme.as_str(), "http" | "https") || is_local_host(&host)
     })
@@ -208,7 +203,7 @@ mod tests {
     //! An address that reaches this machine or its network, and the spellings a browser's parser
     //! reads as the same address.
 
-    use super::{reaches_this_machine, reaches_this_machine_http};
+    use super::reaches_this_machine;
 
     #[test]
     fn what_reaches_this_machine_or_its_network_is_refused() {
@@ -258,16 +253,12 @@ mod tests {
             "http://1.2.3.4.5/",
             "http://ｌｏｃａｌｈｏｓｔ/",
             "mailto:me@example.com",
-        ] {
-            assert!(reaches_this_machine(url), "{url} is refused");
-        }
-        for non_http in [
+            // Elsewhere, but by no scheme an MCP server is reached by.
             "ftp://mcp.example.com/",
             "gopher://mcp.example.com/",
             "ws://mcp.example.com/",
-            "file:///etc/passwd",
         ] {
-            assert!(reaches_this_machine_http(non_http), "{non_http} is refused");
+            assert!(reaches_this_machine(url), "{url} is refused");
         }
     }
 
@@ -286,7 +277,6 @@ mod tests {
             "https://user@mcp.example.com:8443/path?x=1#y",
         ] {
             assert!(!reaches_this_machine(url), "{url} is not refused");
-            assert!(!reaches_this_machine_http(url), "{url} is not refused");
         }
     }
 }

@@ -29,14 +29,11 @@ use crate::error::ProcessError;
 use crate::group::STOP_GRACE;
 use crate::program::Exit;
 use crate::pty::front::{self, Foreground};
+use crate::pty::life::{hand_on, keep_typed, recv, sleep_until, told_front};
 use crate::pty::{CHUNK, Control, SETTLE, Sink};
 
-/// The most typed bytes kept for a program that does not read them (S6); what comes past it is
-/// dropped, as a terminal whose program reads nothing loses what is typed.
-const PENDING: usize = 1024 * 1024;
-
 /// Where a terminal's life stands.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct State {
     /// How the program's leader ended, once it has.
     exited: Option<ExitStatus>,
@@ -69,15 +66,7 @@ impl Terminal {
         let mut scratch = vec![0_u8; CHUNK];
         // Each gone (`None`) once it said so: control closed, the sink taking nothing more.
         let (mut control, mut sink) = (Some(control), Some(sink));
-        let mut state = State {
-            exited: None,
-            ended: false,
-            deadline: None,
-            closing: false,
-            pending: Vec::new(),
-            front: None,
-            settle: None,
-        };
+        let mut state = State::default();
         // None when the system cannot be read at all: the group in front is still told, bare.
         let mut system = tokio::task::spawn_blocking(|| System::new().ok())
             .await
@@ -177,56 +166,19 @@ impl Terminal {
             Err(_) => return true,
         };
         now.typing = master::typing(self.master.get_ref());
-        if state.front.as_ref() == Some(&now) {
-            return true;
-        }
-        state.front = Some(now.clone());
-        let Some(taking) = sink else {
-            return true;
-        };
-        if taking.foreground(now).await {
-            return true;
-        }
-        *sink = None;
-        false
+        told_front(sink, &mut state.front, now).await
     }
 
     /// One word of the owner's: typing kept to be written, a new size, a stop.
     fn control(&self, message: Option<Control>, state: &mut State) {
         match message {
-            Some(Control::Input(bytes)) => {
-                let room = PENDING.saturating_sub(state.pending.len());
-                state.pending.extend(bytes.iter().take(room));
-            }
+            Some(Control::Input(bytes)) => keep_typed(&mut state.pending, &bytes),
             // A terminal gone is resized to nothing: its end comes as its own event.
             Some(Control::Resize(size)) => drop(master::resize(self.master.get_ref(), size)),
             Some(Control::Close) => hang_up(self.leader, self.master.get_ref(), state),
             None => {}
         }
     }
-}
-
-/// The owner's next word; none, and the channel is let go, once it closed.
-async fn recv(control: &mut Option<mpsc::Receiver<Control>>) -> Option<Control> {
-    let channel = control.as_mut()?;
-    let message = channel.recv().await;
-    if message.is_none() {
-        *control = None;
-    }
-    message
-}
-
-/// Hands `chunk` on while the sink takes output; whether it still does (once it said no, what
-/// is read is dropped until the end).
-async fn hand_on(sink: &mut Option<impl Sink>, chunk: &[u8]) -> bool {
-    let Some(taking) = sink else {
-        return true;
-    };
-    if taking.output(chunk.to_vec()).await {
-        return true;
-    }
-    *sink = None;
-    false
 }
 
 /// Reads what the ready end holds into `scratch`, up to [`CHUNK`], until it would wait; the
@@ -282,7 +234,7 @@ fn write_ready(ready: io::Result<AsyncFdReadyGuard<'_, OwnedFd>>, pending: &mut 
 
 /// Starts a stop once: SIGHUP to the session leader's group, any distinct foreground job-control
 /// group on the PTY, and the leader itself; SIGKILL follows at the grace's end (S3).
-fn hang_up(leader: Option<Pid>, master: &OwnedFd, state: &mut State) {
+fn hang_up(leader: Pid, master: &OwnedFd, state: &mut State) {
     if state.closing || state.exited.is_some() {
         return;
     }
@@ -294,36 +246,24 @@ fn hang_up(leader: Option<Pid>, master: &OwnedFd, state: &mut State) {
 }
 
 /// Signals the PTY's foreground process group when job control placed a child in a separate group.
-fn signal_front(leader: Option<Pid>, master: &OwnedFd, signal: Signal) {
+fn signal_front(leader: Pid, master: &OwnedFd, signal: Signal) {
     if let Some(front) = front_group(master)
         .and_then(|pgid| i32::try_from(pgid).ok())
         .and_then(Pid::from_raw)
-        && Some(front) != leader
+        && front != leader
     {
         let _gone = kill_process_group(front, signal);
     }
 }
 
 /// `signal` to the group the program leads, once it has taken its session (its id is the
-/// leader's); before that there is no such group and only the leader is reached. Whether it
-/// reached any member.
-fn signal_group(leader: Option<Pid>, signal: Signal) -> bool {
-    leader.is_some_and(|leader| kill_process_group(leader, signal).is_ok())
+/// leader's); before that there is no such group and only the leader is reached.
+fn signal_group(leader: Pid, signal: Signal) {
+    let _gone = kill_process_group(leader, signal);
 }
 
-/// `signal` to the program's leader by its id, for the moment before it leads its own group;
-/// whether it reached it (not: gone already, its end comes as its own event).
-fn signal_leader(leader: Option<Pid>, signal: Signal) -> bool {
-    leader.is_some_and(|leader| kill_process(leader, signal).is_ok())
+/// `signal` to the program's leader by its id, for the moment before it leads its own group; one
+/// gone already is not reached, its end comes as its own event.
+fn signal_leader(leader: Pid, signal: Signal) {
+    let _gone = kill_process(leader, signal);
 }
-
-/// Waits for the one due moment; never called without one (its branch is off then).
-async fn sleep_until(deadline: Option<Instant>) {
-    match deadline {
-        Some(at) => tokio::time::sleep_until(at).await,
-        None => std::future::pending().await,
-    }
-}
-
-// Typing kept may be a whole chunk's worth.
-const _: () = assert!(PENDING >= CHUNK);

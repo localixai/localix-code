@@ -18,20 +18,16 @@ use serde_json::json;
 
 use crate::added::{self, AddError};
 
-fn config_path(home: &Path) -> PathBuf {
+/// Where the person writes their own harnesses.
+pub(crate) fn config_path(home: &Path) -> PathBuf {
     home.join("harnesses.toml")
 }
 
 /// `harnesses.toml`'s text, the empty text when there is none.
 fn read(path: &Path) -> Result<String, ChangeFailure> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(text),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(ChangeFailure::Failed(format!(
-            "{}: {error}",
-            path.display()
-        ))),
-    }
+    localixd_fs::read_text(path)
+        .map(Option::unwrap_or_default)
+        .map_err(|error| ChangeFailure::Failed(format!("{}: {error}", path.display())))
 }
 
 fn write(path: &Path, text: &str) -> Result<(), ChangeFailure> {

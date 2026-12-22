@@ -5,21 +5,22 @@
 //! not is answered here. Only one write is on its way at a time (`change.rs`), so every check here
 //! reads the state the write will land on.
 
-use localixd_contracts::access::{Capability, DeviceGrant, RefusalReason};
+use localixd_contracts::access::{Capability, DeviceGrant};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::work::{
     DOING_LIMIT_DEFAULT, DoingLimit, PROJECTS_KEPT_MAX, WORK_PER_PROJECT_MAX, WorkActor,
-    WorkColumn, WorkCreateParams, WorkDeleteParams, WorkLimitParams, WorkResult,
+    WorkColumn, WorkCreateParams, WorkDeleteParams, WorkDeleteResult, WorkLimitParams, WorkResult,
 };
 use localixd_contracts::ids::{ProjectId, WorkId};
-use localixd_contracts::store::{Chat, ProjectIdentity, WorkRecord};
+use localixd_contracts::store::{Chat, ProjectIdentity, WorkChange, WorkRecord};
 
 use super::board::{Asked, acts_on};
+use super::book::Book;
 use super::change::{Kept, conflict, invalid};
-use super::receipt::{Checked, Does, Step, body_of, fresh};
+use super::receipt::{Answered, Checked, Step, body_of, fresh, internal};
 use super::{Updated, Work, may};
 use crate::World;
-use crate::access::refusal;
+use crate::access::refused;
 use crate::machine::Caller;
 
 /// A chat a change names, as the store knows that session: the chat and its folder.
@@ -49,15 +50,10 @@ pub(super) enum Change {
     },
 }
 
-/// `capability` refused.
-fn refused(capability: Capability) -> Error {
-    refusal(RefusalReason::NotGranted, Some(capability))
-}
-
 impl Work {
     /// The change checked: the write to make, or none when it was answered here.
     pub(super) fn checked(&self, world: &mut World, from: Caller, change: Change) -> Option<Kept> {
-        let grant = world.peers().get(from.conn)?.grant().clone();
+        let grant = world.grant_of(from.conn)?;
         let found = match change {
             Change::Create { root, asked, chat } => self.create(world, &grant, &root, &asked, chat),
             Change::Update { asked, chat } => self.update(world, &grant, &asked, chat),
@@ -150,7 +146,6 @@ impl Work {
             task,
             made,
             root,
-            does: Does::Keep,
             renumbered,
         };
         self.written(grant, asked.operation_id.as_str(), body, now, step)
@@ -211,7 +206,6 @@ impl Work {
             task: after,
             made: None,
             root: &root,
-            does: Does::Keep,
             renumbered,
         };
         self.written(grant, asked.operation_id.as_str(), body, now, step)
@@ -258,14 +252,15 @@ impl Work {
         let mut gone = task;
         gone.revision = gone.revision.saturating_add(1);
         gone.updated = now;
-        let step = Step {
-            task: gone,
-            made: None,
-            root: &root,
-            does: Does::Delete,
-            renumbered: Vec::new(),
-        };
-        self.written(grant, asked.operation_id.as_str(), body, now, step)
+        let deleted =
+            Book::gone(&gone, &root).ok_or_else(|| internal("the task cannot be said"))?;
+        let answer = Answered::Gone(WorkDeleteResult {
+            deleted,
+            meta: None,
+        });
+        let receipt = (grant, asked.operation_id.as_str(), body, now);
+        self.receipted(receipt, &answer, None, WorkChange::Delete(gone))
+            .map(Ok)
     }
 
     /// The project of `root`: the one kept, or one made now (refused past

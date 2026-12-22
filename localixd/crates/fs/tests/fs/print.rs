@@ -34,18 +34,18 @@ fn an_append_a_rewrite_and_a_replacement_each_print_otherwise() {
     file.write_all(b"more\n").unwrap();
     let appended = print(&path).unwrap().unwrap();
     assert_ne!(appended, first);
-    assert_eq!(appended.identity.size, 11);
+    assert_eq!(appended.size, 11);
     // The same size, other bytes.
     std::fs::write(&path, "HELLO\nMORE\n").unwrap();
     let rewritten = print(&path).unwrap().unwrap();
-    assert_eq!(rewritten.identity.size, appended.identity.size);
+    assert_eq!(rewritten.size, appended.size);
     assert_ne!(rewritten.tail, appended.tail);
     // The same bytes in another file renamed over the path.
     let other = root.write("b.jsonl", "HELLO\nMORE\n");
     std::fs::rename(&other, &path).unwrap();
     let replaced = print(&path).unwrap().unwrap();
     assert_eq!(replaced.tail, rewritten.tail);
-    assert_ne!(replaced.identity.ino, rewritten.identity.ino);
+    assert_ne!(replaced.id.index, rewritten.id.index);
 }
 
 #[test]
@@ -58,5 +58,5 @@ fn only_the_last_span_is_hashed() {
     let printed = print(&path).unwrap().unwrap();
     let tail: [u8; 32] = Sha256::digest("y".repeat(span).as_bytes()).into();
     assert_eq!(printed.tail, tail);
-    assert_eq!(printed.identity.size, u64::try_from(text.len()).unwrap());
+    assert_eq!(printed.size, u64::try_from(text.len()).unwrap());
 }

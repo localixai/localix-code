@@ -1,7 +1,7 @@
 //! Reading the registry's JSON into checked [`Entry`] values, each field as the registry's schema
 //! takes it: unknown fields and unknown platforms dropped, a present field of the wrong kind
-//! refused (`null` too, as zod's `.optional()` does), and every problem of an entry said with its
-//! path, so one bad entry is set aside with its reasons while the rest are kept.
+//! refused (`null` too), and every problem of an entry said with its path, so one bad entry is set
+//! aside with its reasons while the rest are kept.
 
 use std::collections::BTreeMap;
 

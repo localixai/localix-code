@@ -1,15 +1,16 @@
 //! What a client reads of a repository beyond the files' states, on a real repository: a
 //! folder's counts, the operation under way, the remote a push goes to and what is ignored; a
 //! diff with the whole file and a staged rename; a block staged, unstaged and reverted, or
-//! refused once it moved; the changes as one patch and a commit as git shows it.
+//! refused once it moved; the changes as one patch and a commit as git shows it, of the folder
+//! alone.
 
 use localixd_contracts::ext::git::{
-    GitBlock, GitBlockAction, GitErrorKind, GitLines, GitOperation, PatchOf,
+    CommitHash, GitBlock, GitBlockAction, GitErrorKind, GitLines, GitOperation, PatchOf,
 };
 use localixd_contracts::wire::Count;
 use localixd_git::{Apply, Asking, Diff, Hide, Patch, Show, Shown};
 
-use crate::support::{Repo, entry, kind, root};
+use crate::support::{Repo, entry, flavor, kind, root};
 
 fn lines(added: u64, removed: u64) -> GitLines {
     GitLines {
@@ -52,7 +53,7 @@ fn a_folders_status_counts_its_lines_and_says_what_it_ignores() {
         .map(|file| (file.path.clone(), file.changed))
         .collect();
     files.sort_by(|a, b| a.0.cmp(&b.0));
-    // The untracked file's lines are the shell's to count: git counts none.
+    // The untracked file's lines are the shell's to count (`localixd::git`): git counts none.
     assert_eq!(
         files,
         [
@@ -186,8 +187,7 @@ fn the_changes_as_one_patch_and_a_commit_as_git_shows_it() {
         .unwrap();
     assert!(patch.patch.contains("-one\n+two"), "{}", patch.patch);
     let head = repo.git(&["rev-parse", "HEAD"]);
-    let commit =
-        localixd_contracts::ext::git::CommitHash::try_from(head.trim().to_owned()).unwrap();
+    let commit = CommitHash::try_from(head.trim().to_owned()).unwrap();
     let shown = repo
         .op(Show::start(&repo.root(), &commit, &Hide::nothing()))
         .unwrap();
@@ -195,5 +195,78 @@ fn the_changes_as_one_patch_and_a_commit_as_git_shows_it() {
         shown.text.contains("first") && shown.text.contains("+one"),
         "{}",
         shown.text
+    );
+}
+
+/// What a commit shows a folder inside its repository: its header and the folder's own changes,
+/// with the daemon's folder in that repository too; a hash that is no commit's shows nothing.
+#[test]
+fn a_commit_shows_a_folder_its_own_changes_and_no_other_object() {
+    let repo = Repo::committed();
+    repo.write("app/a.txt", "mine\n");
+    repo.write("other/b.txt", "theirs\n");
+    repo.git(&["add", "app", "other"]);
+    repo.git(&["commit", "-q", "-m", "both"]);
+    repo.write("other/b.txt", "theirs again\n");
+    repo.git(&["commit", "-q", "-am", "elsewhere"]);
+    let app = root(&repo.path.join("app"));
+    let hash = |name: &str| {
+        let said = repo.git(&["rev-parse", name]);
+        CommitHash::try_from(said.trim().to_owned()).unwrap()
+    };
+    let own = repo.path.join(".localixd").to_str().unwrap().to_owned();
+    for hide in [Hide::nothing(), Hide::new([own], flavor())] {
+        let show = |at, name| repo.op(Show::start(at, &hash(name), &hide));
+        let both = show(&app, "HEAD~").unwrap().text;
+        assert!(both.contains("both") && both.contains("+mine"), "{both}");
+        assert!(
+            !both.contains("theirs") && !both.contains("b.txt"),
+            "{both}"
+        );
+        let elsewhere = show(&app, "HEAD").unwrap().text;
+        assert!(elsewhere.contains("elsewhere"), "{elsewhere}");
+        assert!(!elsewhere.contains("diff --git") && !elsewhere.contains("b.txt"));
+        for object in ["HEAD:other/b.txt", "HEAD:other"] {
+            assert_eq!(kind(show(&app, object)), GitErrorKind::Failed, "{object}");
+        }
+        // The repository's top shows a commit whole.
+        let whole = show(&repo.root(), "HEAD~").unwrap().text;
+        assert!(whole.contains("+mine") && whole.contains("+theirs"));
+    }
+}
+
+/// A merge that took a branch whole changed nothing against that branch, and is shown as git shows
+/// it still: both parents named and what it brought to the first; to a folder it did not touch,
+/// the header alone.
+#[test]
+fn a_merge_is_shown_with_what_it_brought() {
+    let repo = Repo::committed();
+    repo.write("app/a.txt", "one\n");
+    repo.write("other/b.txt", "one\n");
+    repo.git(&["add", "app", "other"]);
+    repo.git(&["commit", "-q", "-m", "both"]);
+    repo.git(&["checkout", "-q", "-b", "side"]);
+    repo.write("app/a.txt", "two\n");
+    repo.git(&["commit", "-q", "-am", "side"]);
+    repo.git(&["checkout", "-q", "-"]);
+    repo.git(&["merge", "-q", "--no-ff", "-m", "joined", "side"]);
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let commit = CommitHash::try_from(head.trim().to_owned()).unwrap();
+    let show = |at: &str| {
+        let at = root(&repo.path.join(at));
+        repo.op(Show::start(&at, &commit, &Hide::nothing()))
+            .unwrap()
+            .text
+    };
+    for touched in ["", "app"] {
+        let shown = show(touched);
+        assert!(shown.contains("\nMerge: "), "{touched}: {shown}");
+        assert!(shown.contains("a.txt | 2 +-"), "{touched}: {shown}");
+    }
+    let other = show("other");
+    assert!(other.contains("joined"), "{other}");
+    assert!(
+        !other.contains("a.txt") && !other.contains(" | "),
+        "{other}"
     );
 }

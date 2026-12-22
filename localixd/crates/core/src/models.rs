@@ -18,9 +18,10 @@ use localixd_contracts::ext::models::{
     FAVORITES_MAX, ModelValue, ModelsFavoriteParams, ModelsFavoritesChanged, ModelsFavoritesResult,
 };
 use localixd_contracts::ext::notifications::{ModelsFavoritesChangedNote, Notify};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
+use crate::access::{internal_details, invalid_reason};
 use crate::effect::StoreCall;
 use crate::files::given;
 use crate::input::StoreAnswer;
@@ -107,9 +108,8 @@ impl Models {
         let mut next = self.favorites.clone();
         match (asked.on, at) {
             (true, None) if next.len() >= FAVORITES_MAX => {
-                return Err(Error::invalid_params().data(json!({
-                    "reason": format!("at most {FAVORITES_MAX} models may be starred"),
-                })));
+                let reason = format!("at most {FAVORITES_MAX} models may be starred");
+                return Err(invalid_reason(&reason));
             }
             (true, None) => next.push(asked.value.clone()),
             (false, Some(at)) => {
@@ -150,17 +150,11 @@ impl Models {
             tell(world, &wrote);
             return;
         }
-        let said = if let Reply::Store(StoreAnswer::Failed(why)) = reply {
-            why.clone()
-        } else {
-            "an answer of another kind".to_owned()
-        };
-        world.log(Log::new(Level::Warn, "models.favorites_not_kept").with("error", said.as_str()));
+        world.log(Log::new(Level::Warn, "models.favorites_not_kept").with("error", reply.why()));
         if self.favorites == wrote {
             self.favorites = before;
         }
-        let error = Error::internal_error()
-            .data(json!({ "details": "the store did not keep the starred models" }));
+        let error = internal_details("the store did not keep the starred models");
         world.answer(from.conn, from.req, Err(error));
     }
 }

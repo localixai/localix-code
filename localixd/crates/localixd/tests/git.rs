@@ -10,6 +10,19 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+#[path = "git/any_case.rs"]
+mod any_case;
+#[cfg(unix)]
+#[path = "git/linked.rs"]
+mod linked;
+#[path = "git/new_files.rs"]
+mod new_files;
+#[path = "git/no_git.rs"]
+mod no_git;
+#[cfg(unix)]
+#[path = "git/own_config.rs"]
+mod own_config;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -242,28 +255,6 @@ async fn a_folder_in_no_repository_is_refused_as_one() {
 }
 
 #[tokio::test]
-async fn a_shell_given_no_git_fails_the_call_rather_than_hide_nothing() {
-    let (mailbox, mut mail) = tokio::sync::mpsc::channel(1);
-    let root = Root::try_from("/".to_owned()).unwrap();
-    let ask = localixd_contracts::frame::AskId::new(1);
-    let call = GitCall {
-        root,
-        op: GitOp::Status {
-            counts: false,
-            ignored: false,
-        },
-    };
-    localixd::git::git(mailbox, ask, None, call).await;
-    match mail.recv().await {
-        Some(localixd::shell::Mail::Input(localixd_core::Input::Git(
-            _,
-            GitAnswer::Ended(Err(GitFailure::Failed(words))),
-        ))) => assert!(words.contains("not set up"), "{words}"),
-        other => panic!("not a failure: {other:?}"),
-    }
-}
-
-#[tokio::test]
 async fn everything_is_staged_committed_and_thrown_away_past_the_daemons_own_folder() {
     let repo = Repo::new();
     repo.write("a.txt", "one\n");
@@ -306,21 +297,4 @@ async fn everything_is_staged_committed_and_thrown_away_past_the_daemons_own_fol
         panic!("the repositories under the folder")
     };
     assert_eq!(found.repositories, ["", "api"]);
-}
-
-#[tokio::test]
-async fn a_machine_without_git_is_refused_as_such() {
-    let dir = tempfile::tempdir().unwrap();
-    let env = BTreeMap::from([("PATH".to_owned(), "/nowhere".to_owned())]);
-    let shell = GitShell::new(&dir.path().join(".localixd"), &env);
-    let root = Root::try_from(dir.path().to_string_lossy().into_owned()).unwrap();
-    let op = GitOp::Status {
-        counts: false,
-        ignored: false,
-    };
-    let GitAnswer::Ended(ended) = shell.call(GitCall { root, op }).await;
-    match ended {
-        Err(GitFailure::Refused(refusal)) => assert_eq!(refusal.kind, GitErrorKind::NoGit),
-        other => panic!("not refused as no git: {other:?}"),
-    }
 }

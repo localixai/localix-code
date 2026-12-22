@@ -9,7 +9,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Child;
 use tokio::time::{Instant, timeout_at};
 
-use crate::capture::{Tail, count, head, tail};
+use crate::capture::{Tail, head, tail};
 use crate::error::ProcessError;
 use crate::group::{Group, STOP_GRACE};
 use crate::os::{ProcessTree as _, Tree};
@@ -23,7 +23,6 @@ pub struct Run {
     program: Program,
     input: Option<Vec<u8>>,
     limit: usize,
-    keep: bool,
     errors: usize,
     deadline: Duration,
     grace: Duration,
@@ -37,7 +36,6 @@ impl Run {
             program,
             input: None,
             limit: 1024 * 1024,
-            keep: true,
             errors: 0,
             deadline: Duration::from_secs(10),
             grace: STOP_GRACE,
@@ -53,14 +51,6 @@ impl Run {
     /// The same run, at most `bytes` of its output read; past them it is cut and stopped.
     pub fn limit(mut self, bytes: usize) -> Self {
         self.limit = bytes;
-        self
-    }
-
-    /// The same run, its output counted against the limit and not kept: `stdout` stays empty
-    /// and `cut` says whether more than the limit came (how much an archive unpacks to, read
-    /// through a pipe and never written anywhere).
-    pub fn counted(mut self) -> Self {
-        self.keep = false;
         self
     }
 
@@ -105,24 +95,22 @@ pub struct Output {
     pub cut: bool,
     /// The tail of its error output.
     pub stderr: Vec<u8>,
-    /// How many of its tries found its program busy before it started (0 nearly always).
-    pub busy: u32,
 }
 
 /// Starts the run's program, its pipes as the run reads them, at the head of its group; a busy
 /// program is tried again (`spawn.rs`).
-async fn start(run: &Run) -> Result<(Spawned, Group), ProcessError> {
+async fn start(run: &Run) -> Result<(Child, Group), ProcessError> {
     let piped = |on: bool| if on { Stdio::piped() } else { Stdio::null() };
     let mut command = run.program.command();
     command
         .stdin(piped(run.input.is_some()))
         .stdout(Stdio::piped())
         .stderr(piped(run.errors > 0));
-    let spawned = spawn(&mut command, &run.program.name()).await?;
-    let group = Group::of(&spawned.child).ok_or_else(|| ProcessError::NoId {
+    let Spawned { child, .. } = spawn(&mut command, &run.program.name()).await?;
+    let group = Group::of(&child).ok_or_else(|| ProcessError::NoId {
         program: run.program.name(),
     })?;
-    Ok((spawned, group))
+    Ok((child, group))
 }
 
 /// What the pipes came to: the output cut at its limit (its pipe, held open until the run's stop
@@ -152,8 +140,7 @@ async fn exchange(
     };
     let read_out = async {
         match stdout.as_mut() {
-            Some(pipe) if run.keep => head(pipe, run.limit, out).await,
-            Some(pipe) => count(pipe, run.limit).await,
+            Some(pipe) => head(pipe, run.limit, out).await,
             None => Ok(false),
         }
     };
@@ -203,7 +190,7 @@ async fn exchange(
 /// [`ProcessError`] when it does not start or its pipes fail.
 pub async fn run(run: &Run) -> Result<Output, ProcessError> {
     Tree::prepare();
-    let (Spawned { mut child, busy }, mut group) = start(run).await?;
+    let (mut child, mut group) = start(run).await?;
     // One deadline at a known moment (E5).
     let deadline = Instant::now()
         .checked_add(run.deadline)
@@ -240,6 +227,5 @@ pub async fn run(run: &Run) -> Result<Output, ProcessError> {
         stdout: out,
         cut,
         stderr: err.into_bytes(),
-        busy,
     })
 }

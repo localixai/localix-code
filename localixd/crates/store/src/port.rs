@@ -5,8 +5,7 @@ use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{
-    HarnessFacts, Mark, ProjectRecord, SessionKey, SessionRecord, Store, StoreError, WorkKept,
-    WorkWrite,
+    HarnessFacts, Mark, ProjectRecord, SessionRecord, Store, StoreError, WorkKept, WorkWrite,
 };
 
 use crate::{Error, SqliteStore};
@@ -40,20 +39,8 @@ impl Store for SqliteStore {
         Self::id_for(self, harness, harness_session, cwd).map_err(StoreError::from)
     }
 
-    fn records(&mut self, keys: &[SessionKey]) -> Result<Vec<SessionRecord>, StoreError> {
-        Self::records(self, keys).map_err(StoreError::from)
-    }
-
     fn get(&self, id: &SessionId) -> Result<Option<SessionRecord>, StoreError> {
         Self::get(self, id).map_err(StoreError::from)
-    }
-
-    fn find(
-        &self,
-        harness: &HarnessId,
-        harness_session: &str,
-    ) -> Result<Option<SessionId>, StoreError> {
-        Self::find(self, harness, harness_session).map_err(StoreError::from)
     }
 
     fn rebind(
@@ -94,33 +81,15 @@ impl Store for SqliteStore {
     }
 
     fn favorites(&self) -> Result<Vec<ModelValue>, StoreError> {
-        let kept = Self::favorites(self).map_err(StoreError::from)?;
-        // A row that is no model value (damaged by hand) reads as nothing (S4).
-        Ok(kept
-            .into_iter()
-            .filter_map(|value| ModelValue::try_from(value).ok())
-            .collect())
+        Self::favorites(self).map_err(StoreError::from)
     }
 
     fn set_favorites(&mut self, favorites: &[ModelValue]) -> Result<(), StoreError> {
-        let values: Vec<String> = favorites
-            .iter()
-            .map(|value| value.as_str().to_owned())
-            .collect();
-        Self::set_favorites(self, &values).map_err(StoreError::from)
+        Self::set_favorites(self, favorites).map_err(StoreError::from)
     }
 
     fn prefs(&self) -> Result<Prefs, StoreError> {
-        let kept = Self::prefs(self).map_err(StoreError::from)?;
-        // A row whose key is no key or whose value is no JSON (damaged by hand) reads as
-        // nothing (S4).
-        Ok(kept
-            .into_iter()
-            .filter_map(|(key, value)| {
-                let key = PrefKey::try_from(key).ok()?;
-                Some((key, serde_json::from_str(&value).ok()?))
-            })
-            .collect())
+        Self::prefs(self).map_err(StoreError::from)
     }
 
     fn set_pref(
@@ -128,50 +97,15 @@ impl Store for SqliteStore {
         key: &PrefKey,
         value: Option<&serde_json::Value>,
     ) -> Result<(), StoreError> {
-        let text = value.map(serde_json::Value::to_string);
-        Self::set_pref(self, key.as_str(), text.as_deref()).map_err(StoreError::from)
+        Self::set_pref(self, key, value).map_err(StoreError::from)
     }
 
     fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError> {
-        let kept = Self::projects(self).map_err(StoreError::from)?;
-        // A row with an empty path, a negative number or a `repo` other than 0 and 1 (damaged
-        // by hand) reads as nothing (S4).
-        Ok(kept
-            .into_iter()
-            .filter_map(|(path, pinned, opened, repo)| {
-                let pinned = match pinned {
-                    Some(place) => Some(u32::try_from(place).ok()?),
-                    None => None,
-                };
-                let repo = match repo {
-                    0 => false,
-                    1 => true,
-                    _ => return None,
-                };
-                (!path.is_empty()).then_some(())?;
-                Some(ProjectRecord {
-                    path,
-                    pinned,
-                    opened: u64::try_from(opened).ok()?,
-                    repo,
-                })
-            })
-            .collect())
+        Self::projects(self).map_err(StoreError::from)
     }
 
     fn set_projects(&mut self, projects: &[ProjectRecord]) -> Result<(), StoreError> {
-        let rows: Vec<crate::projects::ProjectRow> = projects
-            .iter()
-            .map(|project| {
-                (
-                    project.path.clone(),
-                    project.pinned.map(i64::from),
-                    i64::try_from(project.opened).unwrap_or(i64::MAX),
-                    i64::from(project.repo),
-                )
-            })
-            .collect();
-        Self::set_projects(self, &rows).map_err(StoreError::from)
+        Self::set_projects(self, projects).map_err(StoreError::from)
     }
 
     fn work(&self) -> Result<WorkKept, StoreError> {

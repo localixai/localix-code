@@ -21,7 +21,7 @@ pub(crate) fn bash_output() -> Value {
             "command": { "type": "string" },
             "directory": { "type": "string" },
             "computer": nullable("string"),
-            "status": { "type": "string", "enum": ["exited", "running", "timed_out"] },
+            "status": { "type": "string", "enum": ["exited", "signalled", "running", "timed_out"] },
             "exit_code": nullable("integer"),
             "job_id": nullable("string"),
             "elapsed_ms": { "type": "integer", "minimum": 0 },

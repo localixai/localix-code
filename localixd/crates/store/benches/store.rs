@@ -7,9 +7,7 @@
 //! session list maps up to 200 harness sessions to ids (`id_for`, `get`), and the daemon answers a
 //! page within a frame (16 ms), so a read gets 20 µs. A write is a person's act or a harness's
 //! report (a new session, a rename, its facts), each waiting on one commit and fsync, so a write
-//! gets 20 ms. A harness's list page of 100 sessions (`records`) gets the same: seen, 100 reads
-//! (2 ms); new, 100 ids in one commit and one fsync (20 ms, one write's; an fsync per id would
-//! spend it many times over). Each budget is that need, far above what a laptop measures, so it catches a
+//! gets 20 ms. Each budget is that need, far above what a laptop measures, so it catches a
 //! regression of kind (a lost index, a statement prepared per call, a sync per read), not noise.
 
 use std::hint::black_box;
@@ -19,7 +17,6 @@ use std::time::Duration;
 
 use localixd_bench::Bench;
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::SessionKey;
 use localixd_store::SqliteStore;
 use serde::{Deserialize, Serialize};
 
@@ -35,10 +32,7 @@ struct Facts {
 
 const READ: Duration = Duration::from_micros(20);
 const WRITE: Duration = Duration::from_millis(20);
-const PAGE_SEEN: Duration = Duration::from_millis(2);
 const SESSIONS: usize = 1000;
-/// A harness's list page, as the bench's fake harness and Claude Code's adapter give one.
-const PAGE: usize = 100;
 
 #[expect(
     clippy::panic,
@@ -68,17 +62,6 @@ fn filled(path: &Path) -> (SqliteStore, Vec<SessionId>) {
     (store, ids)
 }
 
-/// A page of `PAGE` keys of harness `a`, sessions named `{prefix}{first}` on.
-fn page(a: &HarnessId, prefix: &str, first: usize) -> Vec<SessionKey> {
-    (first..first + PAGE)
-        .map(|n| SessionKey {
-            harness: a.clone(),
-            harness_session: format!("{prefix}{n}"),
-            cwd: "/home/p".to_owned(),
-        })
-        .collect()
-}
-
 fn main() -> ExitCode {
     let mut bench = Bench::from_args();
     let dir = must(tempfile::tempdir());
@@ -96,23 +79,8 @@ fn main() -> ExitCode {
     bench.measure("get", READ, || {
         black_box(must(store.get(&ids[next()])));
     });
-    bench.measure("find", READ, || {
-        let session = format!("session-{}", next());
-        black_box(must(store.find(&a, &session)));
-    });
     bench.measure("facts", READ, || {
         black_box(must(store.facts::<Facts>(&a)));
-    });
-    let seen: Vec<Vec<SessionKey>> = (0..SESSIONS / PAGE)
-        .map(|n| page(&a, "session-", n * PAGE))
-        .collect();
-    bench.measure("records (a page of 100, seen)", PAGE_SEEN, || {
-        black_box(must(store.records(&seen[next() % seen.len()])));
-    });
-    let mut pages = 0_usize;
-    bench.measure("records (a page of 100, new)", WRITE, || {
-        pages = pages.wrapping_add(1);
-        black_box(must(store.records(&page(&a, "page-", pages * PAGE))));
     });
     let mut fresh = 0_u64;
     bench.measure("id_for (new)", WRITE, || {

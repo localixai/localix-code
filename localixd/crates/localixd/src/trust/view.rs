@@ -63,7 +63,7 @@ impl Keeper {
             enroll_keys,
             joining: self.joining.as_ref().and_then(|joining| {
                 Some(TrustJoining {
-                    rid: request_id(joining.machine.rid())?,
+                    rid: request_id(&joining.machine.request().rid)?,
                     code: joining.code.map(|code| code.to_string()),
                 })
             }),

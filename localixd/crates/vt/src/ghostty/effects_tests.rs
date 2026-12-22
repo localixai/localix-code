@@ -47,15 +47,8 @@ fn the_other_fixed_queries_are_the_cores_to_answer() {
     assert!(answered(&mut core, b"\x1b[c").starts_with("\x1b[?"));
     core.feed(b"\x1b[?2004h", Now::default());
     assert_eq!(answered(&mut core, b"\x1b[?2004$p"), "\x1b[?2004;1$y");
-    // The text colour the theme gave, asked by OSC 10.
-    let mut theme = crate::frame::Palette {
-        foreground: crate::frame::Rgb::hex(0x11_22_33),
-        background: crate::frame::Rgb::hex(0xff_ff_ff),
-        cursor: crate::frame::Rgb::hex(0),
-        ansi: [crate::frame::Rgb::default(); 16],
-    };
-    theme.ansi[1] = crate::frame::Rgb::hex(0xaa_00_00);
-    core.set_colors(&theme);
+    // The text colour the program set, asked by OSC 10.
+    core.feed(b"\x1b]10;rgb:11/22/33\x1b\\", Now::default());
     let told = answered(&mut core, b"\x1b]10;?\x1b\\");
     assert!(told.contains("rgb:1111/2222/3333"), "{told:?}");
 }
@@ -116,7 +109,6 @@ fn the_size_in_pixels_is_answered_from_the_cell_the_view_drew() {
         height: 18,
     };
     core.resize(6, 30, cell).unwrap();
-    assert_eq!(core.cell_pixels(), cell);
     assert_eq!(answered(&mut core, b"\x1b[18t"), "\x1b[8;6;30t");
     assert_eq!(answered(&mut core, b"\x1b[16t"), "\x1b[6;18;9t");
     assert_eq!(answered(&mut core, b"\x1b[14t"), "\x1b[4;108;270t");

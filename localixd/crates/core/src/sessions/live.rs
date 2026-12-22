@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::{HarnessId, SessionId, TurnId};
 use localixd_contracts::meta::{TurnSource, TurnStop};
 use localixd_contracts::stream::Cursor;
@@ -27,22 +28,41 @@ pub(crate) enum How {
     After(Cursor, Option<Bounds>),
 }
 
-/// What waits for the session's opening.
+impl How {
+    /// The bounds of the newest part it asks for; none when it asks for the whole history or for
+    /// no history.
+    pub(crate) const fn tail(&self) -> Option<Bounds> {
+        match self {
+            Self::Start(tail) | Self::After(_, tail) => *tail,
+            Self::Now => None,
+        }
+    }
+}
+
+/// A client's opening of a session (`session/resume`).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Opened {
+    /// Who asked.
+    pub(crate) from: Caller,
+    /// From where.
+    pub(crate) how: How,
+    /// The folder it asked with.
+    pub(crate) cwd: String,
+    /// The MCP servers it asked with.
+    pub(crate) mcp: Value,
+    /// It takes the history in the answer (`_ai.localix/page`, `page.rs`).
+    pub(crate) page: bool,
+    /// What its device may do now.
+    pub(crate) grant: Option<DeviceGrant>,
+}
+
+/// What waits for the session's opening. Each a client asked for carries its device's grant, kept
+/// as `access.toml` has it now ([`Work::regrant`]; none once the device is let in no more): the
+/// work is decided on it as it is taken up, when the connection that asked may be gone.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Work {
-    /// A client opens it (`session/resume`), answered with the session's state.
-    Open {
-        /// Who asked.
-        from: Caller,
-        /// From where.
-        how: How,
-        /// The folder it asked with.
-        cwd: String,
-        /// The MCP servers it asked with.
-        mcp: Value,
-        /// It takes the history in the answer (`_ai.localix/page`, `page.rs`).
-        page: bool,
-    },
+    /// A client opens it, answered with the session's state.
+    Open(Opened),
     /// A prompt from a client not watching it yet: opened from now on, then put.
     Prompt {
         /// Who asked.
@@ -51,6 +71,8 @@ pub(crate) enum Work {
         raw: Value,
         /// Its resend key, if it had one.
         key: Option<String>,
+        /// What its device may do now.
+        grant: Option<DeviceGrant>,
     },
     /// An option set in a session its harness has not open now: opened, then set.
     Configure {
@@ -58,6 +80,8 @@ pub(crate) enum Work {
         from: Caller,
         /// The request's params as sent.
         raw: Value,
+        /// What its device may do now.
+        grant: Option<DeviceGrant>,
     },
     /// Opened behind clients already answered from memory (`remembered.rs`): nobody waits for it.
     Behind {
@@ -74,10 +98,24 @@ impl Work {
     /// Who waits for it.
     pub(crate) const fn from(&self) -> Option<Caller> {
         match self {
-            Self::Open { from, .. } | Self::Prompt { from, .. } | Self::Configure { from, .. } => {
-                Some(*from)
-            }
+            Self::Open(Opened { from, .. })
+            | Self::Prompt { from, .. }
+            | Self::Configure { from, .. } => Some(*from),
             Self::Behind { .. } => None,
+        }
+    }
+
+    /// `access.toml` holds `grants` now: the work keeps its device's, or none when it is not
+    /// among them.
+    pub(crate) fn regrant(&mut self, grants: &[DeviceGrant]) {
+        if let Self::Open(Opened { grant, .. })
+        | Self::Prompt { grant, .. }
+        | Self::Configure { grant, .. } = self
+        {
+            *grant = grant.take().and_then(|had| {
+                let now = grants.iter().find(|now| now.device == had.device);
+                now.cloned()
+            });
         }
     }
 }
@@ -237,6 +275,11 @@ impl Table {
         self.by_id.len()
     }
 
+    /// Everything that waits for a session's opening.
+    pub(crate) fn waiting(&mut self) -> impl Iterator<Item = &mut Work> {
+        self.by_id.values_mut().flat_map(|live| &mut live.queue)
+    }
+
     /// The session a harness's own session id stands for.
     pub(crate) fn of(&self, harness: &HarnessId, harness_session: &str) -> Option<SessionId> {
         self.by_harness.get(harness)?.get(harness_session).cloned()
@@ -301,16 +344,21 @@ impl Table {
         self.subagents.get(harness)?.get(child).cloned()
     }
 
-    /// The harness running subagent `child`, when `conn` watches the session that started it:
-    /// who may stop that subagent's work (S1, by the parent's grant).
-    pub(crate) fn subagent_watched_by(&self, child: &str, conn: ConnId) -> Option<HarnessId> {
+    /// The harness running subagent `child` and the session that started it, when `conn` watches
+    /// that session: whom a client may name to stop that subagent's work, its grant decided in
+    /// the parent's place (S1).
+    pub(crate) fn subagent_watched_by(
+        &self,
+        child: &str,
+        conn: ConnId,
+    ) -> Option<(HarnessId, SessionId)> {
         self.subagents.iter().find_map(|(harness, entries)| {
             let parent = entries.get(child)?;
             let watched = self
                 .by_id
                 .get(parent)
                 .is_some_and(|live| live.peers.contains(&conn));
-            watched.then(|| harness.clone())
+            watched.then(|| (harness.clone(), parent.clone()))
         })
     }
 

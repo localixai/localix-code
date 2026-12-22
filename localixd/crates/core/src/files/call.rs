@@ -4,7 +4,7 @@
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::files::{
     AtEntry, FILE_READ_BYTES, FilesCopyParams, FilesDeleteParams, FilesListParams, FilesReadParams,
-    FilesRenameParams, FilesSearchParams, FilesWriteParams, InRoot, ReadLength,
+    FilesRenameParams, FilesSearchParams, FilesWriteParams, InRoot, ReadLength, Root,
 };
 use localixd_contracts::wire::Whole;
 use serde_json::Value;
@@ -47,6 +47,11 @@ fn read(asked: FilesReadParams) -> Result<Box<FilesReadParams>, Error> {
         return Err(Error::invalid_params().data(reason));
     }
     Ok(Box::new(asked))
+}
+
+/// A real path as the root a call names.
+pub(crate) fn real_root(folder: String) -> Result<Root, Error> {
+    Root::try_from(folder).map_err(|_too_long| Error::internal_error().data("a root too long"))
 }
 
 /// The params of a method that may come without any: none, or `null`, is `{}`.
@@ -93,6 +98,19 @@ impl Family for Call {
 }
 
 impl Call {
+    /// Whether it puts something in the folder, as [`FilesOp::puts`] says of what it becomes.
+    pub(super) const fn puts(&self) -> bool {
+        match self {
+            Self::Write(_) | Self::Mkdir(_) | Self::Rename(_) | Self::Copy(_) => true,
+            Self::List(_)
+            | Self::Read(_)
+            | Self::Delete(_)
+            | Self::Search(_)
+            | Self::Watch(_)
+            | Self::Unwatch(_) => false,
+        }
+    }
+
     /// The folder the call names, as the client wrote it.
     pub(crate) fn root(&self) -> &str {
         match self {
@@ -180,5 +198,21 @@ impl From<Call> for Then {
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         Touched::root(self.root())
+    }
+
+    fn decided(&mut self, folder: String) -> Result<(), Error> {
+        let root = match self {
+            Self::List(p) => &mut p.root,
+            Self::Read(p) => &mut p.root,
+            Self::Mkdir(p) => &mut p.root,
+            Self::Write(p) => &mut p.root,
+            Self::Rename(p) => &mut p.root,
+            Self::Copy(p) => &mut p.root,
+            Self::Delete(p) => &mut p.root,
+            Self::Search(p) => &mut p.root,
+            Self::Watch(p) | Self::Unwatch(p) => &mut p.root,
+        };
+        *root = real_root(folder)?;
+        Ok(())
     }
 }

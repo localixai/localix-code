@@ -5,6 +5,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use localixd_contracts::access::PathFlavor;
 use localixd_contracts::ext::files::FilesErrorKind;
 
 /// Why a path was not resolved inside its root.
@@ -45,6 +46,42 @@ pub fn is_entry_name(name: &str) -> bool {
     matches!(parts.next(), Some(Component::Normal(_))) && parts.next().is_none()
 }
 
+/// What a folder holds that makes it git's, whatever its name: a repository's own (one that
+/// worktrees share needs no `HEAD` for git to use it), and a worktree's own.
+const GIT_FOLDERS: [[&str; 2]; 2] = [["objects", "refs"], ["HEAD", "commondir"]];
+
+/// Whether `path` is or is in what names a repository to git: a `.git` folder, or the `.git` file
+/// that leads to one, itself included; or whether it is in a git folder of another name, known by
+/// what it holds ([`GIT_FOLDERS`]), or would make a folder one: what holds one part gets no
+/// second, so one taken apart and changed is not put together again. `there` says whether anything
+/// is at a path.
+#[must_use]
+pub fn in_git_folder(path: &Path, flavor: PathFlavor, there: impl Fn(&Path) -> bool) -> bool {
+    path.ancestors().any(|at| {
+        let (Some(name), Some(folder)) = (at.file_name(), at.parent()) else {
+            return false;
+        };
+        let name = name.to_string_lossy();
+        let named = |other: &str| is_named(&name, other, flavor);
+        let holds = |part: &&str| named(part) || there(&folder.join(part));
+        named(".git") || (GIT_FOLDERS.iter()).any(|parts| parts.iter().all(holds))
+    })
+}
+
+/// Whether an entry called `name` may be the one called `other` (ASCII): compared as a disk that
+/// ignores case takes it, on every system (by capitals, since the long s, U+017F, is an `s` to such
+/// a disk), and as `flavor`'s system takes it: Windows drops the dots and spaces a name ends with
+/// and reads what follows a `:` as a stream of the same file.
+fn is_named(name: &str, other: &str, flavor: PathFlavor) -> bool {
+    let name = match flavor {
+        PathFlavor::Posix => name,
+        PathFlavor::Windows => {
+            (name.split(':').next().unwrap_or_default()).trim_end_matches(['.', ' '])
+        }
+    };
+    name.to_uppercase() == other.to_ascii_uppercase()
+}
+
 /// `path` (relative, `/`-separated) joined to `root`, `""` and `.` segments dropped as Node's
 /// `join` drops them.
 ///
@@ -79,7 +116,16 @@ pub fn joined(root: &Path, path: &str) -> Result<PathBuf, FilesErrorKind> {
     Ok(out)
 }
 
-/// The absolute path of `path` inside `root` (a real path), as `resolveInside` decides it: by its
+/// A path resolved inside its root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resolved {
+    /// The path as it was named, joined to the root.
+    pub named: PathBuf,
+    /// Where it really leads, every link followed: the path that was checked.
+    pub real: PathBuf,
+}
+
+/// The absolute path of `path` inside `root` (a real path), decided by its
 /// segments, then by where `real_of` says the joined path (or its nearest existing ancestor, the
 /// folder a new file would go in) really leads, so a link pointing out of the root is refused for
 /// a path that exists and for one under it that does not yet.
@@ -91,11 +137,11 @@ pub fn resolve_inside<E>(
     root: &Path,
     path: &str,
     real_of: impl FnOnce(&Path) -> Result<PathBuf, E>,
-) -> Result<PathBuf, Refused<E>> {
-    let joined = joined(root, path).map_err(Refused::Kind)?;
-    let real = real_of(&joined).map_err(Refused::Read)?;
+) -> Result<Resolved, Refused<E>> {
+    let named = joined(root, path).map_err(Refused::Kind)?;
+    let real = real_of(&named).map_err(Refused::Read)?;
     if inside(&real, root) {
-        Ok(joined)
+        Ok(Resolved { named, real })
     } else {
         Err(Refused::Kind(FilesErrorKind::Outside))
     }

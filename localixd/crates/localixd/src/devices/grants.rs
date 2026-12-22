@@ -40,6 +40,18 @@ pub(super) fn manages(grant: Option<&DeviceGrant>) -> bool {
     grant.is_some_and(|grant| grant.decisions.of(Capability::DevicesManage) == Decision::Allow)
 }
 
+/// Whether `device` is let in today and not denied managing devices: one asked for it each time
+/// may have had this change allowed by another manager.
+pub(super) fn may_manage(
+    config: &AccessConfig,
+    account: &[AccountDevice],
+    device: &DeviceId,
+) -> bool {
+    let named = account.iter().find(|each| &each.device == device);
+    by_file(config, device, named.map(|each| each.name.as_str()))
+        .is_some_and(|grant| grant.decisions.of(Capability::DevicesManage) != Decision::Deny)
+}
+
 /// Every device but `local` and `browser` that manages devices by the file: those it lists and
 /// the account's that it does not.
 pub(super) fn managers(config: &AccessConfig, account: &[AccountDevice]) -> BTreeSet<DeviceId> {

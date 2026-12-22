@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use localixd_harness::definition::{HarnessDefinition, Version};
+use localixd_harness::definition::{HarnessDefinition, Requirement, Version};
 
 /// How long a command may take to say its version; past it, the version is not known.
 pub const VERSION_TIMEOUT_MS: u64 = 5000;
@@ -14,9 +14,11 @@ pub const VERSION_TIMEOUT_MS: u64 = 5000;
 /// The commands `definitions` bind or require, each asked for once: a bare name is looked for on
 /// the daemon's PATH, a name with a `/` is that path, made absolute.
 #[must_use]
-pub fn commands_to_find(definitions: &[HarnessDefinition]) -> BTreeSet<String> {
+pub fn commands_to_find<'a>(
+    definitions: impl IntoIterator<Item = &'a HarnessDefinition>,
+) -> BTreeSet<String> {
     definitions
-        .iter()
+        .into_iter()
         .flat_map(|definition| {
             let bound = definition
                 .bind
@@ -36,23 +38,24 @@ pub fn commands_to_find(definitions: &[HarnessDefinition]) -> BTreeSet<String> {
 /// The version calls to make, each once: of every required command with a tested version that
 /// was found, at the path it was found, with its version arguments (`--version` when none).
 #[must_use]
-pub fn versions_to_ask(
-    definitions: &[HarnessDefinition],
+pub fn versions_to_ask<'a>(
+    definitions: impl IntoIterator<Item = &'a HarnessDefinition>,
     found: &BTreeMap<String, String>,
 ) -> BTreeSet<(String, Vec<String>)> {
     definitions
-        .iter()
+        .into_iter()
         .flat_map(|definition| definition.requires.iter().flatten())
         .filter(|need| need.tested.is_some())
-        .filter_map(|need| {
-            let path = found.get(need.command.as_str())?;
-            let args = need
-                .version_args
-                .clone()
-                .unwrap_or_else(|| vec!["--version".to_owned()]);
-            Some((path.clone(), args))
-        })
+        .filter_map(|need| Some(version_call(need, found.get(need.command.as_str())?)))
         .collect()
+}
+
+/// The version call of `need`'s command found at `path`: what is asked, and the key its answer is
+/// kept under ([`Machine::versions`](crate::resolve::Machine::versions)).
+pub(crate) fn version_call(need: &Requirement, path: &str) -> (String, Vec<String>) {
+    let args = need.version_args.clone();
+    let args = args.unwrap_or_else(|| vec!["--version".to_owned()]);
+    (path.to_owned(), args)
 }
 
 /// The version a version call printed: the first `digits.digits.digits` in what it wrote, when

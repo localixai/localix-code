@@ -16,7 +16,6 @@ import type {
 import { ConnectError } from './errors.js'
 import { createPartialPeer } from './generated/protocol.js'
 import { PeerError, RpcError } from './generated/runtime/errors.js'
-import { platformTurn } from './generated/runtime/queue.js'
 import type { PeerIssue, SignalLike, Timers } from './generated/runtime/types.js'
 import type {
   ClientCapabilities,
@@ -137,12 +136,6 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
   }
 }
 
-/** The platform's turn, made at its first use and shared by every connection after: a
- *  `MessageChannel` made for each one would keep its listening port alive as long as the page,
- *  one port for every connection the page ever opened. */
-let platform: ((run: () => void) => void) | undefined
-const sharedTurn = (run: () => void): void => (platform ??= platformTurn())(run)
-
 function startPeer(options: ConnectOptions): ClientPeer {
   return createPartialPeer({
     as: 'client',
@@ -150,7 +143,7 @@ function startPeer(options: ConnectOptions): ClientPeer {
     handlers: options.handlers,
     ...(options.notifications === undefined ? {} : { notifications: options.notifications }),
     ...(options.timers === undefined ? {} : { timers: options.timers }),
-    turn: options.turn ?? sharedTurn,
+    ...(options.turn === undefined ? {} : { turn: options.turn }),
     ...(options.onIssue === undefined ? {} : { onIssue: options.onIssue }),
   })
 }

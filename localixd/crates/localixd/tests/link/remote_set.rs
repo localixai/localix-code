@@ -9,16 +9,15 @@
 
 use crate::members;
 use crate::rig::{LINK_WITHIN, Rig};
-use localixd_conformance::relay::acp_v2_mismatches;
 use localixd_conformance::serve::{self, Acp};
-use localixd_conformance::{Direction, Failure, Outcome, ensure};
+use localixd_conformance::{Direction, Failure, Outcome, acp_mismatches, ensure};
 use serde_json::{Value, json};
 
 /// `method` asked of the client on the machine, its request and answer kept in the case's trace
 /// once the answer is held to its method's type.
 fn asked(rig: &mut Rig, local: &mut Acp, method: &str, params: &Value) -> Result<Value, Failure> {
     let answer = local.request(method, params)?;
-    let mismatches = acp_v2_mismatches(&answer, Some(method));
+    let mismatches = acp_mismatches(&answer, Some(method));
     ensure(mismatches.is_empty(), || {
         format!("not ACP v2: {answer}\n  {}", mismatches.join("\n  "))
     })?;

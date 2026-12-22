@@ -225,7 +225,8 @@ methods! {
     /// Copies a file, a folder with what it holds, or a link as a link inside the root, never
     /// over something that exists.
     FilesCopy = "_ai.localix/files/copy": FilesCopyParams => Bare;
-    /// Deletes an entry for good; a folder with anything in it needs `recursive`.
+    /// Deletes an entry for good, a folder with anything in it only with `recursive`; or moves it
+    /// to the person's trash with `trash`.
     FilesDelete = "_ai.localix/files/delete": FilesDeleteParams => Bare;
     /// Files and folders whose names match a query, best first.
     FilesSearch = "_ai.localix/files/search": FilesSearchParams => FilesSearchResult;

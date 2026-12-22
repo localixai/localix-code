@@ -9,8 +9,7 @@ mod place;
 mod said;
 
 pub use input::{
-    Button, Count, Edge, FindStep, Geometry, Key, KeyAction, KeyCode, Mods, Mouse, MouseAction,
-    OptionMeta, Routed, ScrollTo,
+    Button, Geometry, Key, KeyAction, KeyCode, Mods, Mouse, MouseAction, OptionMeta, ScrollTo,
 };
 pub use place::{Place, Selecting};
 pub use said::{Needs, Notice, SAID_MOST, Said, Status, StatusState, Step, WORDS_MOST, words};
@@ -230,20 +229,6 @@ impl Default for Colors {
     }
 }
 
-/// The colours a terminal is given (the window's theme): its text, ground and cursor, and the
-/// sixteen colours programs name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Palette {
-    /// The text's.
-    pub foreground: Rgb,
-    /// The ground's.
-    pub background: Rgb,
-    /// The cursor's.
-    pub cursor: Rgb,
-    /// The sixteen colours programs name.
-    pub ansi: [Rgb; 16],
-}
-
 /// How much there is to scroll: all rows, the first in view, and how many are in view.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Scrollbar {
@@ -305,16 +290,6 @@ pub struct Frame {
     /// Where the find is: the current match counted from the top from 1 (0 for none), and how
     /// many there are; none without a find. The view's own, which the terminal never fills.
     pub found: Option<(u64, u64)>,
-    /// The link the pointer is on with Command held, underlined: the view's own, which the
-    /// terminal never fills.
-    pub link: Vec<Span>,
-    /// How the program ended, once it has ("(the program exited with 0)"): the view says so
-    /// under what it left.
-    pub ended: Option<String>,
-    /// What the view offers the person beside the shell's prompt, as dim words a click takes:
-    /// an agent's session to go on with, after the app opened again. The view's own, which the
-    /// terminal never fills.
-    pub offer: Option<String>,
 }
 
 /// A cell's size in the screen's pixels, as the view draws it: what a program that asks the
@@ -325,15 +300,4 @@ pub struct CellPixels {
     pub width: u32,
     /// Its height.
     pub height: u32,
-}
-
-/// What a cell holds, as the shell's marks divide the screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Content {
-    /// The shell's prompt.
-    Prompt,
-    /// What the person typed at it.
-    Input,
-    /// What a command wrote.
-    Output,
 }

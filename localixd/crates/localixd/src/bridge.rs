@@ -35,6 +35,20 @@ struct Envelope<'a> {
     method: Option<Cow<'a, str>>,
 }
 
+impl<'a> Envelope<'a> {
+    /// The id and the method of `line` when it is a request.
+    fn request(line: &'a str) -> Option<(Value, Cow<'a, str>)> {
+        let Self { id, method } = serde_json::from_str(line).ok()?;
+        Some((id?, method?))
+    }
+
+    /// The id of `line` when it is an answer.
+    fn answer(line: &'a str) -> Option<Value> {
+        let Self { id, method } = serde_json::from_str(line).ok()?;
+        id.filter(|_| method.is_none())
+    }
+}
+
 /// An `initialize` answer, read again for the version `serve` chose (D3).
 #[derive(Deserialize)]
 struct Initialized {
@@ -60,12 +74,7 @@ struct Owed {
 impl Owed {
     /// A line going to `serve`: a request is owed its answer.
     fn up(&mut self, line: &str) {
-        let Ok(Envelope {
-            id: Some(id),
-            method: Some(method),
-            ..
-        }) = serde_json::from_str::<Envelope<'_>>(line)
-        else {
+        let Some((id, method)) = Envelope::request(line) else {
             return;
         };
         let id = id.to_string();
@@ -82,11 +91,7 @@ impl Owed {
         if (self.calls.is_empty() && self.initialize.is_none()) || !line.contains("\"id\"") {
             return;
         }
-        let Ok(Envelope {
-            id: Some(id),
-            method: None,
-        }) = serde_json::from_str::<Envelope<'_>>(line)
-        else {
+        let Some(id) = Envelope::answer(line) else {
             return;
         };
         let id = id.to_string();

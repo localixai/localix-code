@@ -9,21 +9,25 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::http::{Head, answer, answer_with, thread};
+use super::http::{Head, answer, answer_with};
 use super::{FOUND, Issuer};
 use crate::Failure;
+use crate::ending::thread;
 
 type Change = Box<dyn FnOnce(&mut Issuer) + Send>;
 
+/// A request read off its socket, which its answer goes to.
+struct Request {
+    socket: TcpStream,
+    method: String,
+    target: String,
+    body: String,
+    authorization: Option<String>,
+    dpop: Option<String>,
+}
+
 enum ToHub {
-    Request {
-        socket: TcpStream,
-        method: String,
-        target: String,
-        body: String,
-        authorization: Option<String>,
-        dpop: Option<String>,
-    },
+    Request(Request),
     Change(Change),
 }
 
@@ -76,28 +80,25 @@ fn read(mut socket: TcpStream, hub: &SyncSender<ToHub>) {
     let body = String::from_utf8_lossy(&body).into_owned();
     let authorization = head.header("authorization").map(str::to_owned);
     let dpop = head.header("dpop").map(str::to_owned);
-    let _ = hub.send(ToHub::Request {
+    let _ = hub.send(ToHub::Request(Request {
         socket,
         method: head.method,
         target: head.path,
         body,
         authorization,
         dpop,
-    });
+    }));
 }
 
 struct Held {
-    socket: TcpStream,
-    target: String,
-    body: String,
-    authorization: Option<String>,
-    dpop: Option<String>,
+    request: Request,
     /// Answered once already and held: its proof was taken then.
     again: bool,
     until: Instant,
 }
 
-fn unix_s() -> u64 {
+/// Now, in seconds since the epoch.
+pub(super) fn unix_s() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
@@ -105,9 +106,8 @@ fn unix_s() -> u64 {
 
 fn run(mut issuer: Issuer, inbox: &Receiver<ToHub>, hold: Duration) {
     let mut waiting: Vec<Held> = Vec::new();
-    let mut down = false;
     loop {
-        let next = waiting.iter().map(|request| request.until).min();
+        let next = waiting.iter().map(|held| held.until).min();
         let message = match next {
             Some(until) => inbox.recv_timeout(until.saturating_duration_since(Instant::now())),
             None => inbox
@@ -115,57 +115,41 @@ fn run(mut issuer: Issuer, inbox: &Receiver<ToHub>, hold: Duration) {
                 .map_err(|_closed| RecvTimeoutError::Disconnected),
         };
         match message {
-            Ok(ToHub::Request {
-                socket,
-                method,
-                target,
-                body,
-                authorization,
-                dpop,
-            }) => {
-                if down || issuer.is_down() {
-                    down = true;
-                    continue;
-                }
-                let held_until = Instant::now() + hold;
-                waiting.push(Held {
-                    socket,
-                    target: format!("{method} {target}"),
-                    body,
-                    authorization,
-                    dpop,
-                    again: false,
-                    until: held_until,
-                });
-            }
+            // Down for good: the connection closes unanswered.
+            Ok(ToHub::Request(_)) if issuer.is_down() => {}
+            Ok(ToHub::Request(request)) => waiting.push(Held {
+                request,
+                again: false,
+                until: Instant::now() + hold,
+            }),
             Ok(ToHub::Change(change)) => change(&mut issuer),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        down = issuer.is_down();
+        let down = issuer.is_down();
         let now = Instant::now();
-        waiting.retain_mut(|request| {
-            let (method, target) = request.target.split_once(' ').unwrap_or(("GET", ""));
+        waiting.retain_mut(|held| {
+            let request = &mut held.request;
             let presented = super::Presented {
                 authorization: request.authorization.as_deref(),
                 dpop: request.dpop.as_deref(),
-                again: request.again,
+                again: held.again,
             };
-            let (status, body) =
-                issuer.answer((method, target), &request.body, presented, unix_s());
-            request.again = true;
-            let pending = body.contains("\"authorization_pending\"");
-            if pending && request.until > now && !down {
+            let asked = (request.method.as_str(), request.target.as_str());
+            let (status, body) = issuer.answer(asked, &request.body, presented, unix_s());
+            held.again = true;
+            if down {
+                return false;
+            }
+            if body.contains("\"authorization_pending\"") && held.until > now {
                 issuer.unask();
                 return true;
             }
-            if !down {
-                if status == FOUND {
-                    let to = format!("location: {body}\r\n");
-                    answer_with(&mut request.socket, FOUND, "", &to);
-                } else {
-                    answer(&mut request.socket, status, &body);
-                }
+            if status == FOUND {
+                let to = format!("location: {body}\r\n");
+                answer_with(&mut request.socket, FOUND, "", &to);
+            } else {
+                answer(&mut request.socket, status, &body);
             }
             false
         });

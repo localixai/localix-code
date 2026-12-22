@@ -1,6 +1,6 @@
 [package]
 name = "localixd-conformance"
-description = "Black-box conformance: any daemon binary, Bun or Rust, driven over its real transports"
+description = "Black-box conformance: any daemon binary, driven over its real transports"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b9ff4f7febcbb9fc4dd364b7e6b80a5e5be133a88ba493381bd423233b00a467 # shrinks to all = [Announced(2, Some(0), Some(true)), Announced(2, Some(1), None)], from = Index(12297829382473034411)

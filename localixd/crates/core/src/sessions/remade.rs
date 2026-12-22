@@ -13,9 +13,9 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
 use super::wait::ResetWait;
-use super::{Event, Sessions, Wait, Waiting};
+use super::{Sessions, Wait, Waiting};
 use crate::World;
-use crate::effect::{Level, Log, StoreCall};
+use crate::effect::{Level, Log};
 use crate::machine;
 
 /// One option to set again: its id, the value's type (`id` or `boolean`) and the value.
@@ -54,11 +54,7 @@ impl Sessions {
         result: Result<Value, Error>,
     ) {
         self.disarm_open(world, id);
-        let made = result.and_then(|answer| match answer["sessionId"].as_str() {
-            Some(theirs) => Ok((theirs.to_owned(), answer)),
-            None => Err(Error::internal_error().data("the harness gave no session id")),
-        });
-        let (theirs, made) = match made {
+        let (theirs, made) = match result.and_then(super::moves::made_in) {
             Ok(made) => made,
             Err(error) => return self.not_opened(world, id, replay, error),
         };
@@ -75,19 +71,7 @@ impl Sessions {
         let cwd = live.cwd.clone();
         self.live.add(id.clone(), live);
         world.log(Log::new(Level::Info, "session.remade").with("harness", harness.as_str()));
-        let rebind = StoreCall::Rebind {
-            id: id.clone(),
-            harness: harness.clone(),
-            harness_session: theirs.clone(),
-        };
-        world.store(rebind, machine::Waiting::Sessions(Waiting(Wait::Written)));
-        world.emit(machine::Event::Sessions(Event::Created {
-            session: id.clone(),
-            harness: harness.clone(),
-            harness_session: theirs,
-            cwd,
-            making: super::Making::Again,
-        }));
+        super::moves::rebound(world, id, (harness, &theirs), cwd);
         let resets = resets(&had, &made["configOptions"]);
         self.reapply(world, (id, replay), made, resets);
     }
@@ -128,16 +112,18 @@ impl Sessions {
 
     /// The harness set an option again, or refused it: the option stays as the new session has it
     /// and the next one is set.
-    pub(super) fn reset(&mut self, world: &mut World, wait: Wait, result: Result<Value, Error>) {
-        let Wait::Reset(reset) = wait else {
-            return;
-        };
+    pub(super) fn reset(
+        &mut self,
+        world: &mut World,
+        reset: ResetWait,
+        result: Result<Value, Error>,
+    ) {
         let ResetWait {
             id,
             replay,
             mut made,
             resets,
-        } = *reset;
+        } = reset;
         match result {
             Ok(set) => {
                 if let Some(options) = set.get("configOptions") {

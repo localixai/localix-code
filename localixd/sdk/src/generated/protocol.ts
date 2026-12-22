@@ -1116,6 +1116,14 @@ export interface MetaKeys {
    * On an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run.
    */
   "ai.localix/caller": T.CallerMeta;
+  /**
+   * On a session/request_permission or an elicitation/create a subagent asks in a session of its own: the chat it works in, whose watchers the question is put to (sessionId stays the subagent's); not on a chat's own question.
+   */
+  "ai.localix/chat": T.ChatMeta;
+  /**
+   * On an update of _ai.localix/session/history that is a subagent's: the session it is of, which a session/update names in its sessionId; not on the chat's own.
+   */
+  "ai.localix/session": T.SessionMeta;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
@@ -1137,40 +1145,42 @@ export interface MetaCarriers {
   "SetProviderRequest": { "ai.localix/harness"?: T.HarnessPick };
   "DisableProviderRequest": { "ai.localix/harness"?: T.HarnessPick };
   "AuthStatusUpdateNotification": { "ai.localix/harness"?: T.HarnessPick };
-  "ContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/prompt"?: T.PromptMeta; "ai.localix/place"?: T.PlaceMeta };
-  "UserMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/prompt"?: T.PromptMeta; "ai.localix/place"?: T.PlaceMeta };
-  "AgentMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "AgentThought": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "RunningStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "IdleStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "RequiresActionStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "UnknownStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "ToolCallContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
-  "ToolCallUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
-  "TerminalUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
-  "TerminalOutputChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
-  "PlanUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "PlanRemoved": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "AvailableCommandsUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "SessionInfoUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "UsageUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "Notice": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "CompactionUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "CompactionSummaryChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "PromptSuggestionsUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "CursorUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "SubagentUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "SessionMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "SessionMessageChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
+  "ContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/prompt"?: T.PromptMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "UserMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/prompt"?: T.PromptMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "AgentMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "AgentThought": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "RunningStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "IdleStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "RequiresActionStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "UnknownStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "ToolCallContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left; "ai.localix/session"?: T.SessionMeta };
+  "ToolCallUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left; "ai.localix/session"?: T.SessionMeta };
+  "TerminalUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left; "ai.localix/session"?: T.SessionMeta };
+  "TerminalOutputChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left; "ai.localix/session"?: T.SessionMeta };
+  "PlanUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "PlanRemoved": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "AvailableCommandsUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "SessionInfoUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "UsageUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "Notice": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "CompactionUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "CompactionSummaryChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "PromptSuggestionsUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "CursorUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "SubagentUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "SessionMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
+  "SessionMessageChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/session"?: T.SessionMeta };
   "UpdateSessionNotification": { "ai.localix/cursor"?: T.Cursor; "ai.localix/at"?: T.At; "ai.localix/history"?: T.HistoryMeta };
   "ListSessionsResponse": { "ai.localix/list"?: T.ListMeta };
   "ConfigOptionUpdate": { "ai.localix/place"?: T.PlaceMeta };
   "SessionConfigSelectOption": { "ai.localix/approvals"?: T.ApprovalsMeta; "ai.localix/provider"?: T.ProviderMeta };
   "MessageMcpRequest": { "ai.localix/caller"?: T.CallerMeta };
+  "RequestPermissionRequest": { "ai.localix/chat"?: T.ChatMeta };
+  "CreateElicitationRequest": { "ai.localix/chat"?: T.ChatMeta };
 }
 
 /** The types this module's side receives whose own `_meta` carries keys: each with those keys. */
-export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption" | "MessageMcpRequest">;
+export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption" | "MessageMcpRequest" | "RequestPermissionRequest" | "CreateElicitationRequest">;
 
 /** The error codes the protocol defines: each with the type of its `data`. */
 export interface ProtocolErrorData {

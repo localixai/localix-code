@@ -3,48 +3,30 @@
 //! a harness gone is `missing`, one found speaking another ACP version stays so while it is started
 //! the same way.
 
-use std::collections::BTreeMap;
-
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::acp::Error;
-use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
+use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::frame::{LOWER_VERSION, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::HarnessId;
 use serde_json::{Value, json};
 
 use super::{Call, Host};
 use crate::effect::Effect;
-use crate::harnesses::{Checked, HarnessEntry, Launch, Pool};
+use crate::harnesses::{HarnessEntry, Pool};
 use crate::io::{ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::{ConnId, HarnessConn, World};
 
+mod followed;
 mod installs;
 mod manage;
 mod preparing;
 
 fn entry(name: &str, state: HarnessStateKind, found: &str) -> HarnessEntry {
-    HarnessEntry {
-        summary: HarnessSummary {
-            id: HarnessId::try_from(name.to_owned()).unwrap(),
-            name: name.to_uppercase(),
-            description: None,
-            icon: None,
-            state: state.into(),
-            source: Some(HarnessSource::Config.into()),
-        },
-        launch: Some(Launch {
-            argv: vec![name.to_owned()],
-            env: BTreeMap::new(),
-        }),
-        sessions_dir: None,
-        checked: Checked {
-            command: Some(format!("/usr/bin/{name}")),
-            name: Some(name.to_owned()),
-            found: Some(found.to_owned()),
-            ..Checked::default()
-        },
-    }
+    let mut entry = HarnessEntry::ready(name);
+    entry.summary.state = state.into();
+    entry.checked.found = Some(found.to_owned());
+    entry
 }
 
 fn world(entries: Vec<HarnessEntry>) -> World {

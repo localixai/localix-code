@@ -23,7 +23,7 @@ use tokio::sync::watch;
 use super::actor::{Entry, Table};
 use super::guard::guarded;
 use super::looks::{Look, Looks};
-use super::scan;
+use crate::os::{LOOKS_DEEP_INTO_NEW_FOLDERS, LOOKS_INTO_NEW_FOLDERS};
 
 /// How many events may wait for the router; past it they are said as "everything may have
 /// changed" (S6).
@@ -166,11 +166,10 @@ fn looked(table: &[Entry], path: &Path) -> bool {
 /// which name is the new one); only one that is a folder now is looked into, so a file renamed
 /// over is not. A path `looked` refuses is not asked about at all.
 fn asks(event: &Event, looked: impl Fn(&Path) -> bool) -> Vec<(PathBuf, bool)> {
-    let made =
-        |path: &PathBuf| looked(path).then(|| (path.clone(), scan::LOOKS_DEEP_INTO_NEW_FOLDERS));
+    let made = |path: &PathBuf| looked(path).then(|| (path.clone(), LOOKS_DEEP_INTO_NEW_FOLDERS));
     let moved = |path: &PathBuf| (looked(path) && is_folder(path)).then(|| (path.clone(), true));
     let renamed = |mode| matches!(event.kind, EventKind::Modify(ModifyKind::Name(m)) if m == mode);
-    if scan::LOOKS_INTO_NEW_FOLDERS && matches!(event.kind, EventKind::Create(CreateKind::Folder)) {
+    if LOOKS_INTO_NEW_FOLDERS && matches!(event.kind, EventKind::Create(CreateKind::Folder)) {
         event.paths.iter().filter_map(made).collect()
     } else if renamed(RenameMode::Both) {
         event.paths.last().and_then(moved).into_iter().collect()

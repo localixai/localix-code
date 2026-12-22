@@ -30,10 +30,11 @@ fn cursor(stream: &Stream, seq: u64) -> Cursor {
 #[test]
 fn numbers_each_update_from_1_and_stamps_its_cursor_and_when_it_was_seen() {
     let mut stream = stream(STREAM_LIMITS, true);
-    let first = stream.push(note("a"), 1000).unwrap();
-    let second = stream.push(note("b"), 2000).unwrap();
-    assert_eq!([first.seq, second.seq], [1, 2]);
-    let stamped = &second.note.json().value()["_meta"];
+    let first = stream.push(note("a"), 1000).unwrap().json().value();
+    let second = stream.push(note("b"), 2000).unwrap().json().value();
+    let stamped = &first["_meta"];
+    assert_eq!(stamped["ai.localix/cursor"], cursor(&stream, 1).to_string());
+    let stamped = &second["_meta"];
     assert_eq!(stamped["ai.localix/cursor"], cursor(&stream, 2).to_string());
     assert_eq!(stamped["ai.localix/at"], 2000);
     assert_eq!(stream.last(), 2);
@@ -112,13 +113,14 @@ fn every_stream_together_keeps_within_the_budget_the_largest_giving_first() {
     assert!(!streams.get(&new).unwrap().whole());
 }
 
-/// A replay of these texts recorded into the stream and kept as its book.
+/// A replay of these texts recorded into the stream and kept as its book: the book's number.
 fn replayed(stream: &mut Stream, texts: &[&str]) -> Option<u64> {
     stream.begin_replay();
     for text in texts {
         stream.record(note(text));
     }
-    stream.keep_replay()
+    stream.keep_replay();
+    stream.book().map(|kept| kept.number)
 }
 
 #[test]

@@ -26,6 +26,7 @@ pub mod oidc;
 pub mod picture;
 pub mod profile;
 mod relay;
+mod renewal;
 mod requests;
 pub mod secrets;
 mod session;

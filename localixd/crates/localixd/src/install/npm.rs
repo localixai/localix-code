@@ -1,10 +1,11 @@
-//! The dependencies of an npm package installed beside it by the person's own `npm`, in the work
-//! folder before the build is put in place, so a refusal leaves nothing. npm reads each
-//! dependency's tarball from the registry the package came from and checks it against the
-//! integrity that registry's metadata gives; no install script runs (`--ignore-scripts`), no
-//! development dependency is taken, and the `package-lock.json` npm writes stays beside the
-//! package as the record of what was installed. The tree it leaves is held to the same checks as
-//! an unpacked archive: nothing outside it, no hard link, no more than the limit.
+//! One run of `npm`, as every install of the daemon's makes it ([`run`]). And the dependencies of
+//! an npm package installed beside it by the person's own `npm`, in the work folder before the
+//! build is put in place, so a refusal leaves nothing. npm reads each dependency's tarball from the
+//! registry the package came from and checks it against the integrity that registry's metadata
+//! gives; no install script runs (`--ignore-scripts`), no development dependency is taken, and the
+//! `package-lock.json` npm writes stays beside the package as the record of what was installed. The
+//! tree it leaves is held to the same checks as an unpacked archive: nothing outside it, no hard
+//! link, no more than the limit.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -17,7 +18,7 @@ use localixd_registry::npm::NpmDependencies;
 
 use super::{InstallError, Limits};
 
-/// How long one `npm install` may take: a large tree over a slow link.
+/// How long one `npm install` may take: a large tree over a slow line.
 const NPM_DEADLINE: Duration = Duration::from_secs(600);
 /// The most of npm's output kept: it says what it did, and its last lines on a failure.
 const NPM_OUTPUT_BYTES: usize = 1024 * 1024;
@@ -35,10 +36,46 @@ const PASSED: [&str; 7] = [
 ];
 
 /// Whether npm is given the daemon's variable `name`.
-pub(crate) fn passed(name: &str) -> bool {
+fn passed(name: &str) -> bool {
     PASSED.contains(&name)
         || Native::home_variables().contains(&name)
         || name.starts_with("npm_config_")
+}
+
+/// Runs `npm`, given what it may have of `env` ([`passed`]).
+///
+/// # Errors
+/// Why npm could not start; else the last lines it wrote, or, when it wrote none, `silent` and how
+/// it ended.
+pub(crate) async fn run(
+    npm: Program,
+    env: &BTreeMap<String, String>,
+    silent: &str,
+) -> Result<(), String> {
+    let passed = env
+        .iter()
+        .filter_map(|(name, value)| passed(name).then_some((name.as_str(), value.as_str())));
+    let run = Run::new(npm.env(passed))
+        .limit(NPM_OUTPUT_BYTES)
+        .errors(4096)
+        .deadline(NPM_DEADLINE);
+    let output = localixd_process::run(&run)
+        .await
+        .map_err(|error| error.to_string())?;
+    if output.ended == Ended::Exit(Exit::Code(0)) {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = said.trim().lines().collect();
+    let last = lines
+        .get(lines.len().saturating_sub(3)..)
+        .unwrap_or_default()
+        .join("; ");
+    Err(if last.is_empty() {
+        format!("{silent} {:?}", output.ended)
+    } else {
+        last
+    })
 }
 
 /// Runs `npm install` for `dependencies` in their folder under `out`, then checks the tree.
@@ -64,36 +101,10 @@ pub(super) async fn install_dependencies(
         "--package-lock=true",
         registry.as_str(),
     ];
-    let passed = env
-        .iter()
-        .filter_map(|(name, value)| passed(name).then_some((name.as_str(), value.as_str())));
     let program = Program::new("npm")
         .args(args)
-        .env(passed)
         .cwd(out.join(dependencies.folder));
-    let run = Run::new(program)
-        .limit(NPM_OUTPUT_BYTES)
-        .errors(4096)
-        .deadline(NPM_DEADLINE);
-    let output = localixd_process::run(&run)
-        .await
-        .map_err(|error| InstallError::Npm(error.to_string()))?;
-    match output.ended {
-        Ended::Exit(Exit::Code(0)) => {}
-        Ended::Exit(_) | Ended::TimedOut => {
-            let said = String::from_utf8_lossy(&output.stderr);
-            let lines: Vec<&str> = said.trim().lines().collect();
-            let last = lines
-                .get(lines.len().saturating_sub(3)..)
-                .unwrap_or_default()
-                .join("; ");
-            return Err(InstallError::Npm(if last.is_empty() {
-                format!("exit {:?}", output.ended)
-            } else {
-                last
-            }));
-        }
-    }
+    run(program, env, "exit").await.map_err(InstallError::Npm)?;
     let root = out.to_owned();
     tokio::task::spawn_blocking(move || builds::contained_in(&root, limits.bytes))
         .await

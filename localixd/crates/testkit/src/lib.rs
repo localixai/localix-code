@@ -8,8 +8,8 @@
 //! - [`Client`] and [`Op`]: what clients do, as frames; [`Log`]: what clients were answered,
 //!   with the invariants every run must keep ([`Log::check`]).
 //! - [`simulate`]: a seeded run of the core alone on a fake clock, from boot to exit.
-//! - [`agent`]: the scripted fake ACP v2 agent and the misbehaving one, run by the daemon as
-//!   harness processes (the binaries `fake-agent` and `fault-agent`).
+//! - [`agent`]: the scripted fake ACP v2 agent, run by the daemon as a harness process (the
+//!   binary `fake-agent`).
 //! - [`terminal`]: a terminal's input made raw for `test-program hex`, each system's way.
 
 pub mod agent;
@@ -25,7 +25,7 @@ pub mod terminal;
 
 pub use boot::{WALL_MS, boot};
 pub use fake::FakeWorld;
-pub use fake_agent::{FakeSession, FakeSessions};
+pub use fake_agent::FakeSessions;
 pub use log::Log;
 pub use rng::Rng;
 pub use sim::{Client, Op, Run, simulate};

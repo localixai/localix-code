@@ -11,8 +11,6 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
             harness_session, ..
         } => StoreAnswer::Id(id_of(&harness_session)),
         StoreCall::Get(_) => StoreAnswer::Record(None),
-        StoreCall::Find { .. } => StoreAnswer::Found(None),
-        StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }

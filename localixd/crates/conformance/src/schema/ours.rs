@@ -5,9 +5,9 @@
 //! `result` or its `notification` by a `$defs` reference; and the shape under each `ai.localix/*`
 //! key of a `_meta` (`x-meta`, any of the places a key is used).
 
+use super::{Shape, def, with_defs};
 use crate::Direction;
-use flowschema::Schema;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -17,19 +17,18 @@ pub(super) const PREFIX: &str = "_ai.localix/";
 /// What every `_meta` key of ours is named with.
 const META_PREFIX: &str = "ai.localix/";
 
-/// The contract, compiled once.
+/// The contract: the shape of each message of ours, and of each `_meta` key.
 pub(crate) struct Ours {
-    /// The contract as read, for a shape of it named on its own ([`Ours::def_mismatches`]).
+    /// The contract as read, whose `$defs` the shapes are.
     doc: Value,
-    /// (who sent it, kind, method) → the schema of that message's params or result.
-    by_method: BTreeMap<(Direction, &'static str, String), Schema>,
-    /// `_meta` key → the schema of its value.
-    meta: BTreeMap<String, Schema>,
+    /// (who sent it, kind, method) → that message's params or result.
+    by_method: BTreeMap<(Direction, &'static str, String), Shape>,
+    /// `_meta` key → its value.
+    meta: BTreeMap<String, Shape>,
 }
 
 impl Ours {
-    fn new(doc: &Value) -> Self {
-        let one = |schema: Value| with_defs(doc, &schema);
+    fn new(doc: Value) -> Self {
         let mut by_method = BTreeMap::new();
         // The side that handles a message: a client calls what the agent side handles, the
         // daemon calls what the client side handles.
@@ -41,12 +40,12 @@ impl Ours {
             for (name, entry) in entries(&doc["x-methods"][side]) {
                 if entry.get("request").is_some() {
                     let ask = (asks, "Request", name.clone());
-                    by_method.insert(ask, one(shape(&entry["request"])));
+                    by_method.insert(ask, named(&entry["request"]));
                     let answer = (answers, "Response", name);
-                    by_method.insert(answer, one(shape(&entry["result"])));
+                    by_method.insert(answer, named(&entry["result"]));
                 } else {
                     let note = (Direction::FromDaemon, "Notification", name);
-                    by_method.insert(note, one(shape(&entry["notification"])));
+                    by_method.insert(note, named(&entry["notification"]));
                 }
             }
         }
@@ -58,11 +57,11 @@ impl Ours {
                     .flatten()
                     .map(|place| place["schema"].clone())
                     .collect();
-                (key, one(json!({ "anyOf": schemas })))
+                (key, Shape::new(json!({ "anyOf": schemas })))
             })
             .collect();
         Self {
-            doc: doc.clone(),
+            doc,
             by_method,
             meta,
         }
@@ -81,11 +80,10 @@ impl Ours {
     /// `_meta` key `def` when it is one of ours; `None` when the contract names neither.
     pub(crate) fn def_mismatches(&self, def: &str, value: &Value) -> Option<Vec<String>> {
         if let Some(schema) = self.meta.get(def) {
-            return Some(schema.mismatches(value));
+            return Some(schema.mismatches(&self.doc, value));
         }
         self.doc["$defs"].get(def)?;
-        let shape = with_defs(&self.doc, &json!({ "$ref": format!("#/$defs/{def}") }));
-        Some(shape.mismatches(value))
+        Some(with_defs(&self.doc, &self::def(def)).mismatches(value))
     }
 
     /// What does not match in the `data` of an error answer whose code the contract names
@@ -126,7 +124,7 @@ impl Ours {
         } else {
             body
         };
-        let found = schema.mismatches(body).into_iter();
+        let found = schema.mismatches(&self.doc, body).into_iter();
         found
             .map(|mismatch| format!("{method}: {mismatch}"))
             .collect()
@@ -146,7 +144,7 @@ impl Ours {
                     for (key, under) in meta.iter().filter(|(key, _)| key.starts_with(META_PREFIX))
                     {
                         if let Some(schema) = self.meta.get(key) {
-                            let mismatches = schema.mismatches(under).into_iter();
+                            let mismatches = schema.mismatches(&self.doc, under).into_iter();
                             found.extend(
                                 mismatches.map(|mismatch| format!("_meta {key}: {mismatch}")),
                             );
@@ -161,18 +159,9 @@ impl Ours {
     }
 }
 
-/// `schema` compiled with the shapes of the contract `doc` beside it.
-fn with_defs(doc: &Value, schema: &Value) -> Schema {
-    let mut root = Map::new();
-    root.insert("$schema".into(), doc["$schema"].clone());
-    root.insert("$defs".into(), doc["$defs"].clone());
-    root.insert("allOf".into(), json!([schema]));
-    Schema::new(&Value::Object(root))
-}
-
-/// The schema a `x-methods` entry's reference (`"#/$defs/<Name>"`) points at.
-fn shape(reference: &Value) -> Value {
-    json!({ "$ref": reference })
+/// The shape a `x-methods` entry's reference (`"#/$defs/<Name>"`) points at.
+fn named(reference: &Value) -> Shape {
+    Shape::new(json!({ "$ref": reference }))
 }
 
 /// The entries of one of the contract's tables, by name.
@@ -184,13 +173,13 @@ fn entries(table: &Value) -> impl Iterator<Item = (String, &Value)> {
         .map(|(name, entry)| (name.clone(), entry))
 }
 
-/// The contract, read and compiled once for the whole run.
+/// The contract, read once a process.
 pub(crate) fn contract() -> &'static Ours {
     static CONTRACT: OnceLock<Ours> = OnceLock::new();
     CONTRACT.get_or_init(|| {
         let text = include_str!("../../../contracts/tests/fixtures/ai.localix.schema.json");
         let json: Value = serde_json::from_str(text).unwrap();
-        Ours::new(&json)
+        Ours::new(json)
     })
 }
 

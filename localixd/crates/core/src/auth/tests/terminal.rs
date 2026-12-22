@@ -8,11 +8,11 @@ use localixd_contracts::frame::ToHarness;
 
 use super::*;
 use crate::effect::Effect;
-use crate::harnesses::{Declared, FlowChange, SignInRule, SignInRun};
+use crate::harnesses::{Declared, FlowChange, Launch, SignInRule, SignInRun};
 
-/// `entry` with an argv of two words and a variable its definition sets.
+/// A ready harness with an argv of two words and a variable its definition sets.
 fn entry_set(name: &str) -> HarnessEntry {
-    let mut entry = entry(name);
+    let mut entry = HarnessEntry::ready(name);
     entry.launch = Some(Launch {
         argv: vec![format!("/opt/{name}"), "--acp".to_owned()],
         env: BTreeMap::from([("PATH".to_owned(), "/bin".to_owned())]),

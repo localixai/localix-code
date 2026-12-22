@@ -14,15 +14,12 @@
 //! stream with; nothing a frame holds is kept in it.
 
 use crate::frame::{FrameChannel, FrameOptions};
-use crate::handshake::Start;
+use crate::handshake::{MAX_HANDSHAKE_MESSAGE, Start};
 use crate::ik::{IkAnswering, IkResponder};
 use crate::keys::{KeyPair, PublicKey};
 use crate::pairing::{Nameplate, Psk};
 use crate::wire::{Close, Header, Opening, OpeningError};
 use crate::xx::{XxAwaitingThird, XxResponder};
-
-/// Maximum Noise handshake message size accepted before copying a pairing frame (S6).
-const MAX_PAIR_MESSAGE: usize = 65_535;
 
 /// What the browser's first frame asks for.
 #[must_use = "a first frame is answered or its stream closed"]
@@ -57,7 +54,8 @@ pub fn first(identity: &KeyPair, frame: &[u8]) -> Result<First, Close> {
             }))
         }
         Header::Pair(nameplate) => {
-            if opening.message.len() > MAX_PAIR_MESSAGE {
+            // Bounded before it is copied (S6).
+            if opening.message.len() > MAX_HANDSHAKE_MESSAGE {
                 return Err(Close::Failed);
             }
             Ok(First::Pair(PairInvite {

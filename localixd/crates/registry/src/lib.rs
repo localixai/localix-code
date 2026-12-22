@@ -8,7 +8,8 @@
 //! unpacking an archive `localixd-fs`'s (its members checked here first), both driven by the
 //! shell.
 //!
-//! Agents submitted to the registry and not listed yet are added to what it reads ([`extra`]).
+//! A general program (an interpreter, a package manager) is never taken as an agent found here, by
+//! a list of data (`data/general.json`). Agents submitted to the registry and not listed yet are added to what it reads ([`extra`]).
 //! Which registry agents are an adapter for an agent installed on its own is data
 //! ([`adapters`]), so the shell adds one when that agent is on PATH, with npm, and with a
 //! Node.js of its own ([`node`]) where the person has none. How an agent signs in in a terminal,
@@ -36,6 +37,7 @@ pub mod sign_in;
 
 mod detect_binary;
 mod detect_package;
+mod general;
 mod path_index;
 mod shim;
 

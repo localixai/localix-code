@@ -12,12 +12,11 @@
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use localixd_contracts::time::Timestamp;
 use localixd_core::{Level, Log};
 
 use crate::access_log::{ACCESS_LOG, AccessEvent};
+use crate::clock;
 
 mod sink;
 pub mod tap;
@@ -37,16 +36,6 @@ pub struct Logger {
     access: Option<&'static LogSink>,
     /// Where each line written also goes while the log is followed (`serve`, `acp --embedded`).
     tap: Option<&'static Tap>,
-}
-
-/// The wall clock now; none for a clock past the year 9999, when a line goes without it.
-fn now() -> Option<Timestamp> {
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        });
-    Timestamp::from_unix_millis(millis)
 }
 
 impl Logger {
@@ -135,7 +124,7 @@ impl Logger {
             return;
         }
         let mut line = serde_json::Map::new();
-        if let Some(at) = now() {
+        if let Some(at) = clock::wall() {
             line.insert("at".into(), at.as_str().into());
         }
         line.insert("level".into(), level_name(log.level).into());
@@ -153,7 +142,7 @@ impl Logger {
 
     /// Appends an access event to `access.log`, when this logger keeps it.
     pub fn access(&self, event: &AccessEvent) {
-        if let (Some(access), Some(at)) = (self.access, now()) {
+        if let (Some(access), Some(at)) = (self.access, clock::wall()) {
             access.write(event.line(&at).into_bytes());
         }
     }

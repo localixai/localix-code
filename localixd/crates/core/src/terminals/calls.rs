@@ -11,11 +11,13 @@ use localixd_contracts::ext::terminal_input::TerminalsInputParams;
 use localixd_contracts::ext::terminals::TerminalsOpenResult;
 use localixd_contracts::ext::terminals::{TerminalsListResult, TerminalsOpenParams};
 use localixd_contracts::ids::TerminalId;
-use localixd_vt::{CellPixels, Engine, Frame, Ghostty};
+use localixd_contracts::time::Now;
+use localixd_vt::{CellPixels, Engine, Frame, Ghostty, Refused};
 use serde_json::json;
 
 use super::environment::restored;
 use super::records::Records;
+use super::regrant::denied;
 use super::screen::Ids;
 use super::settle::Pace;
 use super::source::{Asked, run_of};
@@ -28,7 +30,8 @@ use crate::machine::{self, Caller};
 use crate::{Level, Log, World};
 
 impl Terminals {
-    /// `open`, its folder read: its screen is made, its PTY asked for and the opener views it.
+    /// `open`, its folder read: refused when the device's grant denies it by now, else its screen
+    /// is made, its PTY asked for and the opener views it.
     pub(super) fn opened(
         &mut self,
         world: &mut World,
@@ -39,26 +42,20 @@ impl Terminals {
         let Some(peer) = world.peers().get(from.conn) else {
             return;
         };
+        let need = need_of(HARNESS_NEEDS, &opening.params.source, Some(real.clone()));
+        if let Some(error) = denied(peer.grant(), &need) {
+            return world.answer(from.conn, from.req, Err(error));
+        }
         let device = peer.grant().device.clone();
         let Opening {
             params,
             run,
-            restored: opening_restored,
+            restored,
             ..
         } = opening;
         let size = size(params.cols.get(), params.rows.get(), CellPixels::default());
-        let limits = self.limits;
-        let made = Ghostty::new(size.rows, size.cols)
-            .and_then(|mut screen| {
-                Engine::keep_history(&mut screen, limits.history_lines, limits.history_bytes)?;
-                // What it held before, shown faint until its program writes; text alone, so
-                // nothing in it asks the screen anything.
-                if let Some(restored) = &opening_restored {
-                    Engine::feed(&mut screen, restored, world.now());
-                }
-                Ok(screen)
-            })
-            .and_then(|screen| Ok((Engine::view(&screen)?, screen)));
+        let screen = self.screen(size, restored.as_deref(), world.now());
+        let made = screen.and_then(|screen| Ok((Engine::view(&screen)?, screen)));
         let Ok((view, screen)) = made else {
             let error = Error::internal_error().data(json!({
                 "reason": "the terminal's screen could not be made",
@@ -68,7 +65,6 @@ impl Terminals {
         let epoch = *self.epoch.get_or_insert_with(|| world.random());
         self.opened = self.opened.saturating_add(1);
         let id = TerminalId::new(format!("{epoch:016x}-{}", self.opened));
-        let need = need_of(HARNESS_NEEDS, &params.source, Some(real.clone()));
         world.terminal(TerminalCall::Open(Box::new(TerminalOpen {
             id: id.clone(),
             argv: run.argv,
@@ -116,6 +112,23 @@ impl Terminals {
         world.answer_with(from.conn, from.req, &result);
         terminal.view(world, from.conn);
         self.open.push(terminal);
+    }
+
+    /// A new terminal's screen, its history bounded and what it held before shown on it: faint
+    /// until its program writes, and text alone, so nothing in it asks the screen anything.
+    fn screen(
+        &self,
+        size: TerminalSize,
+        restored: Option<&[u8]>,
+        now: Now,
+    ) -> Result<Ghostty, Refused> {
+        let mut screen = Ghostty::new(size.rows, size.cols)?;
+        let limits = self.limits;
+        Engine::keep_history(&mut screen, limits.history_lines, limits.history_bytes)?;
+        if let Some(restored) = restored {
+            Engine::feed(&mut screen, restored, now);
+        }
+        Ok(screen)
     }
 
     /// A call on an open terminal, once it is reached.
@@ -178,8 +191,7 @@ impl Terminals {
             }
             Call::Close(_) => {
                 if terminal.life == Life::Running {
-                    world.terminal(TerminalCall::Close(terminal.id.clone()));
-                    terminal.life = Life::Closing;
+                    terminal.close(world);
                 } else {
                     self.open.remove(at);
                 }

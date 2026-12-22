@@ -101,6 +101,12 @@ pub enum Lie {
     Rollback(usize),
     /// From now on each device sees and writes a log of its own, starting from the account's.
     Fork,
+    /// Every device but one is shown a log of another making ([`Relay::show_another`]), which
+    /// takes their entries.
+    Another,
+    /// No log is given to anyone: `GET` and `POST /v1/log` answer 503, while the links are told
+    /// the tip as it is.
+    Refused,
     /// A page's enrolment `done` never reaches it: its socket only closes (1000), as a lost
     /// frame would leave it. The log itself is told as it is.
     SwallowDone,
@@ -117,7 +123,8 @@ pub enum Lie {
 pub struct Options {
     issuer: String,
     web: Vec<String>,
-    mcp_resources: Vec<String>,
+    /// Each MCP resource and the device id of the server behind it.
+    mcp_servers: Vec<(String, String)>,
     step: Duration,
     whole: Duration,
     requests: usize,
@@ -130,7 +137,7 @@ impl Options {
         Self {
             issuer: issuer.to_owned(),
             web: Vec::new(),
-            mcp_resources: Vec::new(),
+            mcp_servers: Vec::new(),
             step: Duration::from_secs(60),
             whole: Duration::from_secs(300),
             requests: 1000,
@@ -144,10 +151,12 @@ impl Options {
         self
     }
 
-    /// Admitting MCP resource tokens whose audience is `resource` for listing and connecting.
+    /// Admitting MCP resource tokens whose audience is `resource` for listing, and for connecting
+    /// from the device `server`, the MCP server's own.
     #[must_use]
-    pub fn mcp_resource(mut self, resource: &str) -> Self {
-        self.mcp_resources.push(resource.to_owned());
+    pub fn mcp_server(mut self, resource: &str, server: &str) -> Self {
+        self.mcp_servers
+            .push((resource.to_owned(), server.to_owned()));
         self
     }
 
@@ -237,6 +246,15 @@ impl Relay {
             .block_on(self.front.change(|state| state.tamper = tamper));
     }
 
+    /// From now on every device but `spared` is shown the log of `entries` in the place of its
+    /// account's ([`Lie::Another`]).
+    pub fn show_another(&self, entries: Vec<Vec<u8>>, spared: &str) {
+        let another = Some((entries, spared.to_owned()));
+        self.handle
+            .block_on(self.front.change(|state| state.another = another));
+        self.lie(Some(Lie::Another));
+    }
+
     /// From now on the relay tells `lie` (`None`: the truth again), and says each link the tip
     /// it then shows.
     pub fn lie(&self, lie: Option<Lie>) {
@@ -272,6 +290,14 @@ impl Relay {
     /// A [`Failure`] when no link is open, or the relay cannot be reached.
     pub fn stream(&self) -> Result<StreamEnd, Failure> {
         let device = self.newest_link()?;
+        self.case_stream(&format!("/v1/reach/{device}"))
+    }
+
+    /// A guest's stream to the machine `device` (`/v1/reach/<device>`), whichever link is newest.
+    ///
+    /// # Errors
+    /// As [`Relay::stream`].
+    pub fn stream_to(&self, device: &str) -> Result<StreamEnd, Failure> {
         self.case_stream(&format!("/v1/reach/{device}"))
     }
 
@@ -345,11 +371,4 @@ impl Drop for Relay {
     fn drop(&mut self) {
         let _stopped = self.stop.send(true);
     }
-}
-
-/// Checks one ACP message a client opened from a stream against the official v2 schema, as the
-/// stdio cases' messages are (`answering`: the method it answers, when it is an answer).
-#[must_use]
-pub fn acp_v2_mismatches(message: &Value, answering: Option<&str>) -> Vec<String> {
-    crate::schema::acp_v2().mismatches(message, answering)
 }

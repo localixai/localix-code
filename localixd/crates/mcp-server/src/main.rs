@@ -1,11 +1,13 @@
-//! Binary entry point for `code-mcp`: reads `--config <file.toml>`, initializes the server's
-//! keys, binds the configured socket address, and serves until `SIGINT`/`SIGTERM`.
+//! Binary entry point for `code-mcp`: reads `--config <file.toml>`, takes the server's key from
+//! `MCP_SERVER_KEY`, binds the configured socket address, and serves until `SIGINT`/`SIGTERM`. The
+//! relay lets a named server alone open streams for the people it acts for, so its device id,
+//! printed at the start, must be the same at each: a public server is not started without the key.
 
 use std::io::Write as _;
 use std::process::ExitCode;
 
 use localixd_mcp_server::config::Config;
-use localixd_mcp_server::{make_keys, serve};
+use localixd_mcp_server::{serve, server_keys};
 use tokio::net::TcpListener;
 
 fn parse_config_path() -> Result<String, String> {
@@ -33,51 +35,31 @@ fn parse_config_path() -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
-    let path = match parse_config_path() {
-        Ok(path) => path,
-        Err(msg) => {
-            drop(writeln!(std::io::stderr(), "code-mcp: {msg}"));
-            return ExitCode::from(2);
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err((code, why)) => {
+            drop(writeln!(std::io::stderr(), "code-mcp: {why}"));
+            ExitCode::from(code)
         }
-    };
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) => {
-            drop(writeln!(
-                std::io::stderr(),
-                "code-mcp: reading {path}: {error}"
-            ));
-            return ExitCode::from(1);
-        }
-    };
-    let config = match Config::parse_toml(&text) {
-        Ok(config) => config,
-        Err(error) => {
-            drop(writeln!(std::io::stderr(), "code-mcp: {error}"));
-            return ExitCode::from(2);
-        }
-    };
+    }
+}
+
+/// Serves until asked to end; or the exit code and why not: 2 for what it was given (its
+/// arguments, its configuration, its key), 1 for the rest.
+fn run() -> Result<(), (u8, String)> {
+    let path = parse_config_path().map_err(|why| (2, why))?;
+    let text =
+        std::fs::read_to_string(&path).map_err(|error| (1, format!("reading {path}: {error}")))?;
+    let config = Config::parse_toml(&text).map_err(|why| (2, why))?;
     let seed = std::env::var("MCP_SERVER_KEY").ok();
-    let (device, noise) = match make_keys(seed.as_deref()) {
-        Ok(keys) => keys,
-        Err(error) => {
-            drop(writeln!(std::io::stderr(), "code-mcp: {error}"));
-            return ExitCode::from(2);
-        }
-    };
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
+    let (device, noise) = server_keys(&config, seed.as_deref()).map_err(|why| (2, why))?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-    {
-        Ok(rt) => rt,
-        Err(error) => {
-            drop(writeln!(std::io::stderr(), "code-mcp: runtime: {error}"));
-            return ExitCode::from(1);
-        }
-    };
+        .map_err(|error| (1, format!("runtime: {error}")))?;
     let bind = config.bind;
     let resource = config.resource.clone();
-    let outcome = runtime.block_on(async move {
+    let served = runtime.block_on(async move {
         let listener = TcpListener::bind(bind)
             .await
             .map_err(|error| format!("bind {bind}: {error}"))?;
@@ -91,11 +73,5 @@ fn main() -> ExitCode {
         })
         .await
     });
-    match outcome {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            drop(writeln!(std::io::stderr(), "code-mcp: {error}"));
-            ExitCode::from(1)
-        }
-    }
+    served.map_err(|why| (1, why))
 }

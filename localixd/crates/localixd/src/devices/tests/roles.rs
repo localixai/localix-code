@@ -15,10 +15,6 @@ fn set(json: serde_json::Value) -> DevicesSetParams {
     serde_json::from_value(json).unwrap()
 }
 
-fn id(text: &str) -> DeviceId {
-    DeviceId::try_from(text.to_owned()).unwrap()
-}
-
 /// "every device of the account's log is a row; one with no role reads `profile: null` and no
 /// shell; one with a role asks for the shell" (B6)
 #[test]
@@ -127,7 +123,6 @@ fn the_last_manager_stays_and_the_caller_lowers_itself_only_on_purpose() {
         granted(home.path(), Capability::FilesRead),
         Some(Decision::Allow)
     );
-    let _ = id("phone");
 }
 
 /// "approval's grant writes the joined device's role here" (B5)
@@ -153,7 +148,7 @@ fn a_device_joined_with_a_grant_has_its_role() {
 /// grant it had; one never seen gets nothing written; it runs once" (A3)
 #[test]
 fn the_migration_keeps_what_a_seen_device_of_the_account_had_once() {
-    let (home, mac) = bare_account_home();
+    let (home, _) = bare_account_home();
     let line = format!(
         "{{\"at\":\"2026-12-01T10:00:00.000Z\",\"event\":\"connect\",\"device\":\"{MAC}\"}}\n"
     );
@@ -172,7 +167,6 @@ fn the_migration_keeps_what_a_seen_device_of_the_account_had_once() {
     let (never, _) = bare_account_home();
     assert_eq!(migrate_roles(never.path()).unwrap(), 0);
     assert_eq!(read(never.path(), ACCESS_FILE), "");
-    let _ = mac;
     let (defaulted, _) = account_home();
     let log = defaulted.path().join(crate::access_log::ACCESS_LOG);
     std::fs::write(log, read(home.path(), crate::access_log::ACCESS_LOG)).unwrap();
@@ -186,10 +180,10 @@ fn the_migration_keeps_what_a_seen_device_of_the_account_had_once() {
 #[test]
 fn the_command_gives_a_device_with_no_role_its_role() {
     use crate::devices::{rule_device, set_device};
-    use crate::devices_command::{Changes, RuleList};
+    use crate::devices_command::Changes;
     let (home, _) = bare_account_home();
-    let read_only = ["files.write".to_owned()];
-    let refused = rule_device(home.path(), MAC, RuleList::Deny, &read_only).unwrap_err();
+    let read_only = [Capability::FilesWrite];
+    let refused = rule_device(home.path(), MAC, Decision::Deny, &read_only).unwrap_err();
     assert!(refused.to_string().contains("profile"), "{refused}");
     assert_eq!(read(home.path(), ACCESS_FILE), "");
     let work = Changes {
@@ -257,8 +251,8 @@ fn viewer_denies_the_shell_however_it_is_given() {
     crate::devices::rule_device(
         home.path(),
         MAC,
-        crate::devices_command::RuleList::Allow,
-        &["terminals.shell".to_owned()],
+        Decision::Allow,
+        &[Capability::TerminalsShell],
     )
     .unwrap();
     let viewer = crate::devices_command::Changes {

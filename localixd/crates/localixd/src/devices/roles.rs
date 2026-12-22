@@ -1,6 +1,6 @@
 //! A device's role given over the protocol (`docs/devices.md`, "Roles"): `_ai.localix/devices/set`
 //! ([`set_role`]), the role written when a device joins the account's trust log here
-//! ([`grant_joined`]), and the one migration that keeps what the account's devices had before
+//! ([`grant_joined`]) and taken out when the log removes it ([`forget_roles`]), and the one migration that keeps what the account's devices had before
 //! a device of the account had no role unless given one ([`migrate_roles`]). Each edits
 //! `access.toml` through `AccessConfig::edit`, the person's comments kept.
 
@@ -11,8 +11,10 @@ use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::ext::roles::{DevicesSetParams, Narrowed, RoleGrant};
 use localixd_contracts::ids::DeviceId;
 
-use super::edit::change_access;
-use super::{DevicesError, check_profile, grants, write};
+use super::edit::{change_access, edit_access};
+use super::lock::Changing;
+use super::rule::put;
+use super::{DevicesError, check_profile, grants, read_access, refused, write};
 use crate::trust::AccountDevice;
 
 /// The file in the daemon's folder whose presence says the migration ran (A3).
@@ -21,10 +23,6 @@ pub const ROLES_MIGRATED: &str = "access.roles-migrated";
 /// Why the last device but `local` that manages devices is not changed out of it.
 const LAST_MANAGER: &str =
     "the last device that manages devices stays: let another manage them first";
-
-fn refused(why: impl Into<String>) -> DevicesError {
-    DevicesError::Refused(why.into())
-}
 
 /// A folder as a client gives it: absolute, or under the person's home with `~`.
 fn folders(given: &[String]) -> Result<Vec<Folder>, DevicesError> {
@@ -38,7 +36,7 @@ fn folders(given: &[String]) -> Result<Vec<Folder>, DevicesError> {
                     "{folder}: a folder is absolute, or under ~"
                 )));
             }
-            Folder::try_from(folder.clone()).map_err(|error| refused(error.to_string()))
+            Folder::try_from(folder.clone()).map_err(refused)
         })
         .collect()
 }
@@ -46,24 +44,7 @@ fn folders(given: &[String]) -> Result<Vec<Folder>, DevicesError> {
 /// A device given `viewer` only views: its shell is denied, a remembered allow forgotten.
 pub(super) fn viewer_opens_no_shell(entry: &mut Device) {
     if entry.profile.as_str() == "viewer" {
-        rule_shell(entry, Decision::Deny);
-    }
-}
-
-/// Puts `terminals.shell` on the list `shell` names and off the other two.
-fn rule_shell(entry: &mut Device, shell: Decision) {
-    for (decision, held) in [
-        (Decision::Allow, &mut entry.allow),
-        (Decision::Ask, &mut entry.ask),
-        (Decision::Deny, &mut entry.deny),
-    ] {
-        let mut next: Vec<Capability> = (held.take().unwrap_or_default().into_iter())
-            .filter(|each| *each != Capability::TerminalsShell)
-            .collect();
-        if decision == shell {
-            next.push(Capability::TerminalsShell);
-        }
-        *held = (!next.is_empty()).then_some(next);
+        put(entry, Decision::Deny, &[Capability::TerminalsShell]);
     }
 }
 
@@ -71,7 +52,8 @@ fn rule_shell(entry: &mut Device, shell: Decision) {
 /// in `access.toml` (B7). A device of the account with no role, or a revoked one, takes a profile
 /// before anything else. Refused: `local` (its own machine changes it), a device no file knows,
 /// a profile `access.toml` cannot grant, the last device but `local` that manages devices
-/// changed out of it, and `by` changing itself out of it without `self`.
+/// changed out of it, `by` changing itself out of it without `self`, and `by` that manages no
+/// devices any more by the files as they are now, revoked or lowered since it asked (S1).
 ///
 /// # Errors
 /// [`DevicesError::Refused`] as above, writing nothing; the files' errors.
@@ -88,35 +70,31 @@ pub fn set_role(home: &Path, params: &DevicesSetParams, by: &DeviceId) -> Result
             "a device does not allow its own shell: another device that manages devices does",
         ));
     }
-    let account = crate::trust::devices(home).map_err(refused)?;
+    let (account, removed) = crate::trust::known(home);
+    let account = account.map_err(refused)?;
     let in_log = account.iter().find(|each| &each.device == id);
     change_access(home, |config| {
+        let may = !removed.contains(by) && grants::may_manage(config, &account, by);
+        if *by != DeviceId::local() && !may {
+            return Err(refused(format!("{by} manages no devices here any more")));
+        }
         let before = grants::managers(config, &account);
         let roleless = || refused(format!("{id} has no role here: give it a profile first"));
         let mut entry = match (config.devices.get(id), in_log) {
             (Some(entry), _) => entry.clone(),
-            (None, Some(each)) => config.account_entry(&each.name).unwrap_or(Device {
-                name: DeviceName::try_from(each.name.clone()).ok(),
-                profile: AccessProfile::revoked(),
-                allow: None,
-                ask: None,
-                deny: None,
-                folders: None,
-                harnesses: None,
-                expires: None,
-            }),
+            (None, Some(each)) => config.account_start(&each.name),
             (None, None) => return Err(refused(format!("no device {id}"))),
         };
         if let Some(profile) = &params.profile {
             check_profile(config, profile.as_str())?;
-            entry.profile = AccessProfile::try_from(profile.as_str().to_owned())
-                .map_err(|error| refused(error.to_string()))?;
+            entry.profile =
+                AccessProfile::try_from(profile.as_str().to_owned()).map_err(refused)?;
         } else if entry.profile.is_revoked() {
             return Err(roleless());
         }
         if let Some(name) = &params.name {
             let name = DeviceName::try_from(name.as_str().to_owned());
-            entry.name = Some(name.map_err(|error| refused(error.to_string()))?);
+            entry.name = Some(name.map_err(refused)?);
         }
         match &params.folders {
             None => {}
@@ -129,7 +107,7 @@ pub fn set_role(home: &Path, params: &DevicesSetParams, by: &DeviceId) -> Result
             Some(Narrowed::Only(given)) => entry.harnesses = Some(given.clone()),
         }
         if let Some(shell) = params.shell {
-            rule_shell(&mut entry, shell);
+            put(&mut entry, shell, &[Capability::TerminalsShell]);
         }
         viewer_opens_no_shell(&mut entry);
         config.devices.insert(id.clone(), entry);
@@ -161,18 +139,39 @@ pub fn grant_joined(
     change_access(home, |config| {
         check_profile(config, grant.profile.as_str())?;
         let mut entry = Device {
-            name: DeviceName::try_from(name.to_owned()).ok(),
-            profile: AccessProfile::try_from(grant.profile.as_str().to_owned())
-                .map_err(|error| refused(error.to_string()))?,
-            allow: None,
-            ask: None,
-            deny: None,
             folders: grant.folders.as_deref().map(folders).transpose()?,
             harnesses: grant.harnesses.clone(),
-            expires: None,
+            ..Device::of(
+                DeviceName::try_from(name.to_owned()).ok(),
+                AccessProfile::try_from(grant.profile.as_str().to_owned()).map_err(refused)?,
+            )
         };
         viewer_opens_no_shell(&mut entry);
         config.devices.insert(device.clone(), entry);
+        Ok(())
+    })
+}
+
+/// The lines of `devices` taken out of `access.toml`: the account's trust log removed them, so a
+/// role given before is given anew (`docs/trust.md`, "On each machine"). A `revoked` line stays,
+/// as it lets nobody in; with no line to take out nothing is written.
+///
+/// # Errors
+/// The files' errors.
+pub(crate) fn forget_roles(home: &Path, devices: &[DeviceId]) -> Result<(), DevicesError> {
+    if devices.is_empty() {
+        return Ok(());
+    }
+    let files = Changing::begin(home)?;
+    let (_, config) = read_access(home)?;
+    let given =
+        |id: &&DeviceId| (config.devices.get(*id)).is_some_and(|entry| !entry.profile.is_revoked());
+    let ended: Vec<&DeviceId> = devices.iter().filter(given).collect();
+    if ended.is_empty() {
+        return Ok(());
+    }
+    edit_access(&files, |config| {
+        config.devices.retain(|id, _| !ended.contains(&id));
         Ok(())
     })
 }
@@ -191,8 +190,9 @@ pub fn migrate_roles(home: &Path) -> Result<usize, DevicesError> {
     }
     let account = crate::trust::devices(home).map_err(refused)?;
     let seen = crate::access_log::last_seen(home);
+    let files = Changing::begin(home)?;
     let mut written = 0;
-    change_access(home, |config| {
+    edit_access(&files, |config| {
         if config
             .defaults
             .as_ref()
@@ -205,24 +205,14 @@ pub fn migrate_roles(home: &Path) -> Result<usize, DevicesError> {
             .filter(|each| seen.contains_key(each.device.as_str()))
             .collect();
         for each in kept {
-            let owner = AccessProfile::try_from("owner".to_owned())
-                .map_err(|error| refused(error.to_string()))?;
-            let entry = Device {
-                name: DeviceName::try_from(each.name.clone()).ok(),
-                profile: owner,
-                allow: None,
-                ask: None,
-                deny: None,
-                folders: None,
-                harnesses: None,
-                expires: None,
-            };
+            let owner = AccessProfile::try_from("owner".to_owned()).map_err(refused)?;
+            let entry = Device::of(DeviceName::try_from(each.name.clone()).ok(), owner);
             config.devices.insert(each.device.clone(), entry);
             written += 1;
         }
         Ok(())
     })?;
-    write(home, ROLES_MIGRATED, "")?;
+    write(&files, ROLES_MIGRATED, "")?;
     Ok(written)
 }
 

@@ -54,6 +54,7 @@ impl Host {
             .into_iter()
             .filter(|folder| self.paths.is_absolute(folder))
             .collect();
+        self.made_of = None;
     }
 
     /// The machine alone checked by the check due (one already due takes it).
@@ -116,16 +117,15 @@ impl Host {
                 Err(error)
             }
         };
+        let answer = changed.and_then(|changed| {
+            world.serialized(&HarnessesRefreshResult {
+                harnesses: details(world),
+                changed,
+                meta: None,
+            })
+        });
         for from in callers {
-            // Each caller is told the harnesses as its device may see them (S1).
-            let answer = changed.clone().and_then(|changed| {
-                world.serialized(&HarnessesRefreshResult {
-                    harnesses: details(world),
-                    changed,
-                    meta: None,
-                })
-            });
-            world.answer(from.conn, from.req, answer);
+            world.answer(from.conn, from.req, answer.clone());
         }
     }
 }

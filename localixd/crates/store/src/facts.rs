@@ -15,6 +15,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::sql::exec;
 use crate::{Error, SqliteStore};
 
 const READ: &str = "select facts from harness_facts where harness = ?1";
@@ -52,9 +53,7 @@ impl SqliteStore {
         let mut merged = kept::<F>(&tx, harness)?.map_or_else(Map::new, |(object, _facts)| object);
         merged.extend(change);
         let text = serde_json::to_string(&merged).map_err(Error::Facts)?;
-        tx.prepare_cached(SAVE)
-            .and_then(|mut save| save.execute(params![harness.as_str(), text]))
-            .map_err(Error::sqlite("save facts"))?;
+        exec(&tx, SAVE, params![harness.as_str(), text], "save facts")?;
         tx.commit().map_err(Error::sqlite("commit facts"))
     }
 }
@@ -77,15 +76,9 @@ fn kept<F: DeserializeOwned>(conn: &Connection, harness: &HarnessId) -> Result<K
 
 /// Keys the stored object has and `F` does not know stay in it, so no save drops them.
 fn read<F: DeserializeOwned>(text: &str) -> Kept<F> {
-    let value = serde_json::from_str::<Value>(text).ok()?;
     // An object only: a struct would also read from a JSON array, field by position.
-    let Value::Object(_) = &value else {
-        return None;
-    };
-    let facts = F::deserialize(&value).ok()?;
-    let Value::Object(object) = value else {
-        return None;
-    };
+    let object = serde_json::from_str::<Map<String, Value>>(text).ok()?;
+    let facts = F::deserialize(&object).ok()?;
     Some((object, facts))
 }
 

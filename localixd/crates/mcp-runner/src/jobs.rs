@@ -6,11 +6,9 @@ use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 use localixd_contracts::ext::terminal_read::TerminalsTextResult;
-use localixd_contracts::ext::terminals::{
-    TerminalEntry, TerminalSource, TerminalsListResult, TerminalsOpenResult,
-};
+use localixd_contracts::ext::terminals::{TerminalEntry, TerminalSource, TerminalsListResult};
 use localixd_contracts::wire::OpenKind;
-use localixd_mcp::output::format_shell_output;
+use localixd_mcp::output::{Outcome, format_shell_output};
 use localixd_mcp::text::truncate_output;
 use localixd_mcp::{Progress, ToolResult};
 use serde_json::json;
@@ -18,7 +16,8 @@ use serde_json::json;
 use crate::client::RpcCallError;
 use crate::files::resolve_workdir;
 use crate::pool::Target;
-use crate::shell::{SHELL_COLS, SHELL_ROWS, TerminalGuard, read_output, wait_for_exit};
+use crate::shell::{TerminalGuard, open_command, read_output, wait_for_exit};
+use crate::terminals::find;
 
 /// Maximum seconds one single monitor check invocation may run before being terminated.
 const MAX_CHECK_SECS: u64 = 30;
@@ -63,7 +62,9 @@ pub(crate) async fn read(
             json!({ "terminalId": job_id, "from": "history", "lines": lines }),
         )
         .await?;
-    let status = find_status(target, job_id).await?;
+    let status = find(&target.client, job_id)
+        .await?
+        .map_or_else(|| "unknown".to_owned(), |entry| entry_state(&entry));
     let shown = truncate_output(&answer.text);
     let mut out = format!("job_id: {job_id}\nstatus: {status}\nOutput:");
     if !shown.is_empty() {
@@ -80,17 +81,23 @@ pub(crate) async fn wait(
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
     let started = Instant::now();
-    let exit_code = wait_for_exit(&target.client, job_id, timeout_secs, progress).await?;
+    let outcome = wait_for_exit(&target.client, job_id, timeout_secs, progress).await?;
     let raw = read_output(&target.client, job_id).await?;
     let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    let formatted = format_shell_output(&raw, exit_code == Some(0));
+    let formatted = format_shell_output(&raw, outcome.succeeded());
     let mut out = String::new();
     let _infallible = writeln!(out, "job_id: {job_id}");
-    match exit_code {
-        Some(code) => {
+    match outcome {
+        Outcome::Exited(code) => {
             let _infallible = writeln!(out, "status: exited ({code})");
         }
-        None => {
+        Outcome::Signalled(Some(signal)) => {
+            let _infallible = writeln!(out, "status: signalled ({signal})");
+        }
+        Outcome::Signalled(None) => {
+            let _infallible = writeln!(out, "status: ended without an exit code");
+        }
+        Outcome::TimedOut => {
             let _infallible = writeln!(out, "status: running (still active after {timeout_secs}s)");
         }
     }
@@ -104,7 +111,7 @@ pub(crate) async fn wait(
 }
 
 pub(crate) async fn stop(target: &Target, job_id: &str) -> Result<ToolResult, RpcCallError> {
-    let _ack = target
+    target
         .client
         .call(
             "_ai.localix/terminals/close",
@@ -122,10 +129,7 @@ pub(crate) async fn monitor(
     timeout_secs: u64,
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
-    let dir = match resolve_workdir(target, workdir) {
-        Ok(path) => path,
-        Err(why) => return Ok(ToolResult::error(why)),
-    };
+    let dir = resolve_workdir(target, workdir)?;
     let started = Instant::now();
     let deadline = started + Duration::from_secs(timeout_secs);
     let interval = Duration::from_secs(every_secs);
@@ -139,20 +143,20 @@ pub(crate) async fn monitor(
             .as_secs()
             .max(1);
         let step_timeout = check_cap.min(remaining_secs);
-        let (code, output) = run_one_check(target, &dir, command, step_timeout).await?;
+        let (outcome, output) = run_one_check(target, &dir, command, step_timeout).await?;
         let tail = tail_lines(&output, MONITOR_TAIL_LINES);
-        if code == Some(0) {
+        if outcome.succeeded() {
             let elapsed = format_elapsed(started.elapsed());
             return Ok(ToolResult::text(monitor_report(
                 &format!("met after {checks} check(s) ({elapsed})"),
-                code,
+                outcome,
                 &tail,
             )));
         }
-        if matches!(code, Some(126 | 127)) {
+        if matches!(outcome, Outcome::Exited(126 | 127)) {
             return Ok(ToolResult::error(monitor_report(
                 "could not run check command",
-                code,
+                outcome,
                 &tail,
             )));
         }
@@ -161,16 +165,20 @@ pub(crate) async fn monitor(
             let elapsed = format_elapsed(started.elapsed());
             return Ok(ToolResult::error(monitor_report(
                 &format!("timed out after {checks} check(s) ({elapsed})"),
-                code,
+                outcome,
                 &tail,
             )));
         }
         if let Some(report) = progress {
-            let label = match code {
-                Some(c) => format!("check #{checks} exited {c}; retrying in {every_secs}s"),
-                None => format!("check #{checks} timed out; retrying in {every_secs}s"),
+            let ended = match outcome {
+                Outcome::Exited(code) => format!("exited {code}"),
+                Outcome::Signalled(Some(signal)) => format!("was killed by signal {signal}"),
+                Outcome::Signalled(None) => "was killed".to_owned(),
+                Outcome::TimedOut => "timed out".to_owned(),
             };
-            report(&label);
+            report(&format!(
+                "check #{checks} {ended}; retrying in {every_secs}s"
+            ));
         }
         let sleep_for = interval.min(deadline.saturating_duration_since(now));
         tokio::time::sleep(sleep_for).await;
@@ -182,40 +190,17 @@ async fn run_one_check(
     dir: &str,
     command: &str,
     timeout_secs: u64,
-) -> Result<(Option<i64>, String), RpcCallError> {
-    let opened: TerminalsOpenResult = target
-        .client
-        .call_typed(
-            "_ai.localix/terminals/open",
-            json!({
-                "source": { "kind": "shell", "command": command },
-                "cwd": dir,
-                "cols": SHELL_COLS,
-                "rows": SHELL_ROWS,
-            }),
-        )
-        .await?;
-    let id = opened.terminal_id.as_str().to_owned();
+) -> Result<(Outcome, String), RpcCallError> {
+    let id = open_command(target, dir, command).await?;
     let guard = TerminalGuard::new(target.client.clone(), id.clone());
-    let code = wait_for_exit(&target.client, &id, timeout_secs, None).await?;
+    let outcome = wait_for_exit(&target.client, &id, timeout_secs, None).await?;
     let output = read_output(&target.client, &id).await?;
     guard.close().await;
-    Ok((code, output))
+    Ok((outcome, output))
 }
 
-async fn find_status(target: &Target, job_id: &str) -> Result<String, RpcCallError> {
-    let listed: TerminalsListResult = target
-        .client
-        .call_typed("_ai.localix/terminals/list", json!({}))
-        .await?;
-    let found = listed
-        .terminals
-        .iter()
-        .find(|entry| entry.terminal_id.as_str() == job_id);
-    Ok(found.map_or_else(|| "unknown".to_owned(), entry_state))
-}
-
-fn entry_state(entry: &TerminalEntry) -> String {
+/// Whether a terminal's program runs, or how it ended.
+pub(crate) fn entry_state(entry: &TerminalEntry) -> String {
     match entry.exited {
         Some(end) => match (end.code, end.signal) {
             (Some(code), _) => format!("exited ({})", i64::from(code)),
@@ -244,10 +229,17 @@ fn tail_lines(text: &str, max_lines: usize) -> String {
     lines.into_iter().skip(skip).collect::<Vec<_>>().join("\n")
 }
 
-fn monitor_report(headline: &str, exit_code: Option<i64>, output: &str) -> String {
+fn monitor_report(headline: &str, last: Outcome, output: &str) -> String {
     let mut out = format!("Monitor: {headline}");
-    if let Some(code) = exit_code {
-        let _infallible = write!(out, "\nLast exit code: {code}");
+    match last {
+        Outcome::Exited(code) => {
+            let _infallible = write!(out, "\nLast exit code: {code}");
+        }
+        Outcome::Signalled(Some(signal)) => {
+            let _infallible = write!(out, "\nLast check killed by signal: {signal}");
+        }
+        Outcome::Signalled(None) => out.push_str("\nLast check killed: it ended without a code"),
+        Outcome::TimedOut => {}
     }
     if !output.is_empty() {
         let _infallible = write!(out, "\nOutput:\n{output}");

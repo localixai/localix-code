@@ -10,9 +10,9 @@ use localixd_contracts::ext::projects::{
 };
 use localixd_contracts::store::ProjectRecord;
 use localixd_contracts::time::Timestamp;
-use serde_json::json;
 
 use super::PinRefused;
+use crate::access::{internal_details, invalid_reason};
 use crate::files::may_read;
 use crate::io::FolderRead;
 use crate::machine::Caller;
@@ -68,8 +68,7 @@ pub(super) fn answer_opened(
 ) {
     let project = records.iter().find(|record| record.path == root);
     let Some(project) = project.and_then(shown) else {
-        let error = Error::internal_error()
-            .data(json!({ "details": "the project left the list as it was kept" }));
+        let error = internal_details("the project left the list as it was kept");
         return world.answer(from.conn, from.req, Err(error));
     };
     let result = ProjectsOpenResult {
@@ -108,5 +107,5 @@ pub(super) fn pin_refused(refused: PinRefused, path: &str) -> Error {
         PinRefused::NotListed => format!("{path} is no project on the list; open it first"),
         PinRefused::Full => format!("at most {PINNED_MAX} projects may be pinned"),
     };
-    Error::invalid_params().data(json!({ "reason": reason }))
+    invalid_reason(&reason)
 }

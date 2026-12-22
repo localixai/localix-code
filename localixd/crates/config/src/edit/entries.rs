@@ -4,7 +4,7 @@
 
 use toml_edit::{ArrayOfTables, Item, Table, TableLike, Value};
 
-use super::{Doc, Fields, apply, kept_part};
+use super::{Doc, Fields, apply, joined, kept_part};
 
 /// The entries' array as the text writes it.
 enum Entries<'a> {
@@ -128,16 +128,6 @@ impl Doc {
         }
         true
     }
-}
-
-/// `kept` above `rest`, with one blank line between them where `kept` ends in one.
-fn joined(kept: &str, rest: &str) -> String {
-    let rest = if kept.ends_with("\n\n") {
-        rest.strip_prefix('\n').unwrap_or(rest)
-    } else {
-        rest
-    };
-    format!("{kept}{rest}")
 }
 
 /// An inline table saying `fields`, for an array written inline.

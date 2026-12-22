@@ -24,8 +24,8 @@ pub fn origin(url: &str) -> Option<String> {
     Some(format!("{scheme}://{}", authority.to_ascii_lowercase()))
 }
 
-/// Whether `host` (with its port, if any) names this machine.
-fn loopback(authority: &str) -> bool {
+/// Whether `authority` (`host[:port]`) names this machine.
+pub(crate) fn loopback(authority: &str) -> bool {
     let host = if let Some(bracketed) = authority.strip_prefix('[') {
         bracketed.split_once(']').map_or("", |(host, _)| host)
     } else {

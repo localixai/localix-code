@@ -1,11 +1,11 @@
-//! A key by its W3C `code` (UI Events, `KeyboardEvent.code`): the name a web page, a phone and the
-//! desktop's key map give a key's place on the keyboard. Clients of the daemon send a key by it,
+//! A key by its W3C `code` (UI Events, `KeyboardEvent.code`): the name a web page and a phone
+//! give a key's place on the keyboard. Clients of the daemon send a key by it,
 //! so a key is read here, once, to the [`KeyCode`] the engine encodes; a name this crate does not
 //! know is [`KeyCode::Unidentified`], and the key's text is still typed.
 
 use super::input::KeyCode;
 
-/// The named keys and their W3C codes, one row each, both ways.
+/// The named keys and their W3C codes, one row each.
 const NAMED: &[(&str, KeyCode)] = &[
     ("Backquote", KeyCode::Backquote),
     ("Backslash", KeyCode::Backslash),
@@ -92,71 +92,6 @@ impl KeyCode {
         (NAMED.iter())
             .find(|(name, _)| *name == code)
             .map_or(Self::Unidentified, |(_, key)| *key)
-    }
-
-    /// The key's W3C `code`, the name [`from_w3c`](KeyCode::from_w3c) reads back; none for
-    /// [`Unidentified`](KeyCode::Unidentified) and for a number out of its kind's range.
-    #[must_use]
-    pub fn w3c(self) -> Option<String> {
-        if let Some((name, _)) = NAMED.iter().find(|(_, key)| *key == self) {
-            return Some((*name).to_owned());
-        }
-        let (kind, number, range) = match self {
-            Self::Letter(letter) => {
-                return letter
-                    .is_ascii_lowercase()
-                    .then(|| format!("Key{}", char::from(letter.to_ascii_uppercase())));
-            }
-            Self::Digit(digit) => ("Digit", digit, 0..=9),
-            Self::Numpad(digit) => ("Numpad", digit, 0..=9),
-            Self::F(number) => ("F", number, 1..=25),
-            Self::Unidentified
-            | Self::Backquote
-            | Self::Backslash
-            | Self::BracketLeft
-            | Self::BracketRight
-            | Self::Comma
-            | Self::Equal
-            | Self::Minus
-            | Self::Period
-            | Self::Quote
-            | Self::Semicolon
-            | Self::Slash
-            | Self::IntlBackslash
-            | Self::Backspace
-            | Self::Tab
-            | Self::Enter
-            | Self::Space
-            | Self::Escape
-            | Self::Delete
-            | Self::Insert
-            | Self::Home
-            | Self::End
-            | Self::PageUp
-            | Self::PageDown
-            | Self::ArrowUp
-            | Self::ArrowDown
-            | Self::ArrowLeft
-            | Self::ArrowRight
-            | Self::NumpadAdd
-            | Self::NumpadSubtract
-            | Self::NumpadMultiply
-            | Self::NumpadDivide
-            | Self::NumpadDecimal
-            | Self::NumpadEnter
-            | Self::NumpadEqual
-            | Self::CapsLock
-            | Self::ShiftLeft
-            | Self::ShiftRight
-            | Self::ControlLeft
-            | Self::ControlRight
-            | Self::AltLeft
-            | Self::AltRight
-            | Self::MetaLeft
-            | Self::MetaRight
-            | Self::ContextMenu => return None,
-        };
-        range.contains(&number).then(|| format!("{kind}{number}"))
     }
 }
 

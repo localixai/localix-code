@@ -10,11 +10,22 @@
 //! One timer, for the enrolments' next due moment (E5).
 
 mod api;
+mod change;
 mod enrol;
 mod fetch;
+mod grown;
 mod keeper;
 mod kept;
+mod keys;
 mod store;
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+mod tests;
 mod view;
 
 use std::sync::Arc;
@@ -24,8 +35,10 @@ use localixd_core::{AccountAnswer, TrustAsk};
 use localixd_trust::{Head, Log, Standing};
 use tokio::sync::{mpsc, oneshot, watch};
 
+pub(crate) use fetch::SIGNED_OUT;
 pub use keeper::{TrustSetup, start};
-pub use store::{AccountDevice, LOG_FILE, TRUST_FOLDER, devices, removed};
+pub(crate) use store::known;
+pub use store::{AccountDevice, LOG_FILE, TRUST_FOLDER, devices};
 
 /// How many messages wait for the keeper before their sender waits (S6).
 const QUEUE: usize = 64;
@@ -44,11 +57,13 @@ pub(crate) enum TrustMail {
         /// Where its answer goes.
         reply: oneshot::Sender<AccountAnswer>,
     },
-    /// A text frame the relay sent on the link: the log grew, an enrolment's step, a token
-    /// taken.
+    /// A text frame the relay sent on the link: the log grew, or an enrolment's step.
     Relay(String),
-    /// The relay closed the link with this code: `4410` removed, `4403` not in the log.
-    Closed(u16),
+    /// A new link is open: the relay is yet to say on it where the log stands.
+    Opened,
+    /// The relay closed the link, whichever its code: the log says whether this machine was
+    /// removed or never let in.
+    Closed,
     /// Where another device of the account says its log stands, in a handshake: the keeper
     /// catches up when it is further on and names a split; the standing after that is answered.
     Peer {
@@ -117,9 +132,14 @@ impl TrustHandle {
         drop(self.mail.send(TrustMail::Relay(text)).await);
     }
 
-    /// Tells the keeper the relay closed the link with `code`.
-    pub(crate) async fn closed(&self, code: u16) {
-        drop(self.mail.send(TrustMail::Closed(code)).await);
+    /// Tells the keeper a new link is open, however the one before it ended: its frames come after.
+    pub(crate) async fn opened(&self) {
+        drop(self.mail.send(TrustMail::Opened).await);
+    }
+
+    /// Tells the keeper the relay closed the link.
+    pub(crate) async fn closed(&self) {
+        drop(self.mail.send(TrustMail::Closed).await);
     }
 
     /// Where this machine stands with a device that says `head`, once caught up with it; a
@@ -153,11 +173,10 @@ impl TrustHandle {
     }
 }
 
-/// Whether a text frame of the link is the trust keeper's: the log grew, an enrolment's step, or
-/// a renewed token taken.
+/// Whether a text frame of the link is the trust keeper's: the log grew, or an enrolment's step.
 #[must_use]
 pub fn is_trust_frame(text: &str) -> bool {
-    ["{\"log\"", "{\"enroll\"", "{\"authOk\""]
+    ["{\"log\"", "{\"enroll\""]
         .iter()
         .any(|start| text.starts_with(start))
 }

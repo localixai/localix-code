@@ -5,6 +5,8 @@
 
 use std::collections::BTreeMap;
 
+use localixd_contracts::access::{Capability, Decision};
+
 use crate::{ConnId, DeviceGrant};
 
 /// What a client's `initialize` said of the extension (`ai.localix/protocol` under its
@@ -51,6 +53,13 @@ impl Peer {
     #[must_use]
     pub const fn grant(&self) -> &DeviceGrant {
         &self.grant
+    }
+
+    /// Whether its device may do `capability` now, unasked, wherever it is for (a folder or a
+    /// harness is `access::allows`'s to bound).
+    #[must_use]
+    pub fn may(&self, capability: Capability) -> bool {
+        self.grant.decisions.of(capability) == Decision::Allow
     }
 
     /// Whether it has said `initialize`.

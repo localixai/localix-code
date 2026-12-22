@@ -35,9 +35,9 @@ use crate::ext::work::{
     WorkResource, WorkStepEntry,
 };
 use crate::meta::{
-    ApprovalsMeta, AtMeta, CallerMeta, DaemonMeta, HarnessMeta, HarnessPick, LeftMeta, ListMeta,
-    MetaKey, OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta,
-    StateMeta, SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
+    ApprovalsMeta, AtMeta, CallerMeta, ChatMeta, DaemonMeta, HarnessMeta, HarnessPick, LeftMeta,
+    ListMeta, MetaKey, OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta,
+    SessionMeta, StateMeta, SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta, PageMeta};
 use crate::wire::{Open, OpenKind};
@@ -123,6 +123,17 @@ pub fn visit(visit: &mut impl Visit) {
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);
+    each_meta(visit);
+    visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
+    visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
+    visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");
+    visit.error::<WorkConflict>(WORK_CONFLICT, "WorkConflict");
+    visit.error::<ComputerRefusal>(COMPUTER_REFUSED, "ComputerRefusal");
+    visit.error::<TerminalsFull>(TERMINALS_FULL, "TerminalsFull");
+}
+
+/// Every `_meta` key, at each place it has.
+fn each_meta(visit: &mut impl Visit) {
     visit.meta::<DaemonMeta>(MetaKey::Daemon, "DaemonMeta");
     visit.meta::<ProtocolMeta>(MetaKey::Protocol, "ProtocolMeta");
     visit.meta::<HarnessMeta>(MetaKey::Harness, "HarnessMeta");
@@ -149,10 +160,6 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<LeftMeta>(MetaKey::Left, "Left");
     visit.meta::<TimesMeta>(MetaKey::Times, "TimesMeta");
     visit.meta::<CallerMeta>(MetaKey::Caller, "CallerMeta");
-    visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
-    visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
-    visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");
-    visit.error::<WorkConflict>(WORK_CONFLICT, "WorkConflict");
-    visit.error::<ComputerRefusal>(COMPUTER_REFUSED, "ComputerRefusal");
-    visit.error::<TerminalsFull>(TERMINALS_FULL, "TerminalsFull");
+    visit.meta::<ChatMeta>(MetaKey::Chat, "ChatMeta");
+    visit.meta::<SessionMeta>(MetaKey::Session, "SessionMeta");
 }

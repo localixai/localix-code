@@ -25,26 +25,39 @@ fn id(name: &str) -> HarnessId {
     HarnessId::try_from(name.to_owned()).unwrap()
 }
 
-fn entry(name: &str, state: HarnessStateKind) -> HarnessEntry {
-    HarnessEntry {
-        summary: HarnessSummary {
-            id: id(name),
-            name: name.to_uppercase(),
-            description: None,
-            icon: None,
-            state: state.into(),
-            source: Some(HarnessSource::Config.into()),
-        },
-        launch: Some(Launch {
-            argv: vec![name.to_owned()],
-            env: BTreeMap::new(),
-        }),
-        sessions_dir: None,
-        checked: Checked {
-            command: Some(format!("/usr/bin/{name}")),
-            ..Checked::default()
-        },
+impl HarnessEntry {
+    /// The harness `name` as a check finds one it can start; a test changes what it is about.
+    pub(crate) fn ready(name: &str) -> Self {
+        Self {
+            summary: HarnessSummary {
+                id: id(name),
+                name: name.to_uppercase(),
+                description: None,
+                icon: None,
+                state: HarnessStateKind::Ready.into(),
+                source: Some(HarnessSource::Config.into()),
+            },
+            launch: Some(Launch {
+                argv: vec![name.to_owned()],
+                env: BTreeMap::new(),
+            }),
+            sessions_dir: None,
+            checked: Checked {
+                command: Some(format!("/usr/bin/{name}")),
+                name: Some(name.to_owned()),
+                found: Some("1.0.0".to_owned()),
+                ..Checked::default()
+            },
+        }
     }
+}
+
+/// `name` in `state`, its command one that printed no version.
+fn entry(name: &str, state: HarnessStateKind) -> HarnessEntry {
+    let mut entry = HarnessEntry::ready(name);
+    entry.summary.state = state.into();
+    entry.checked.found = None;
+    entry
 }
 
 /// A world of the fake harnesses `a` and `b`, ready.
@@ -258,10 +271,7 @@ fn an_idle_harness_is_stopped_once_its_moment_comes_and_starts_again_when_asked(
         !world.pool.idle.contains(&conn),
         "a request in flight holds it"
     );
-    world.asks.remove(&asked);
-    world
-        .deadlines
-        .disarm(&machine::Due::Pool(super::Due::Ask(asked)));
+    world.taken(asked);
     at(&mut world, 5);
     world.settle_idle(|_| true);
     assert_eq!(world.deadlines.next(), None, "a session holds it");

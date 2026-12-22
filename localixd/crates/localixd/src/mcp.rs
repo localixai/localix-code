@@ -13,7 +13,6 @@
 mod keeper;
 mod request;
 
-use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -58,12 +57,7 @@ pub(crate) async fn start(
         log.write(&Log::new(Level::Warn, "mcp.bridge_unbound").with("error", error));
         return None;
     }
-    let secret = drawn
-        .iter()
-        .fold(String::with_capacity(64), |mut secret, byte| {
-            let _written = write!(secret, "{byte:02x}");
-            secret
-        });
+    let secret = localixd_contracts::wire::hex::encode(&drawn);
     let bound = Tcp::bind("127.0.0.1", 0).await;
     let (tcp, port) = match bound.map(|tcp| (tcp.port(), tcp)) {
         Ok((Ok(port), tcp)) => (tcp, port),

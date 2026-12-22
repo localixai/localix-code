@@ -85,7 +85,15 @@ pub(crate) fn subagent_of(
 /// `update` with the daemon's `ai.localix/subagent` in its own `_meta`; a `_meta` that is not an
 /// object is replaced.
 pub(crate) fn stamp(update: &mut Value, meta: &SubagentMeta) {
-    let (Some(object), Ok(word)) = (update.as_object_mut(), serde_json::to_value(meta)) else {
+    if let Ok(word) = serde_json::to_value(meta) {
+        say(update, MetaKey::Subagent, word);
+    }
+}
+
+/// `owner` (an update, a question's params, an option's value) with the daemon's `word` under
+/// `key` in its own `_meta`, beside what is there; a `_meta` that is not an object is replaced.
+pub(crate) fn say(owner: &mut Value, key: MetaKey, word: Value) {
+    let Some(object) = owner.as_object_mut() else {
         return;
     };
     let carried = object
@@ -95,7 +103,7 @@ pub(crate) fn stamp(update: &mut Value, meta: &SubagentMeta) {
         *carried = Value::Object(Map::new());
     }
     if let Some(carried) = carried.as_object_mut() {
-        carried.insert(MetaKey::Subagent.as_str().to_owned(), word);
+        carried.insert(key.as_str().to_owned(), word);
     }
 }
 

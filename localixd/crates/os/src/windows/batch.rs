@@ -7,6 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::command::quoted;
+
 /// A shim larger than this is a program of its own, not npm's few lines.
 const SHIM_MAX_BYTES: u64 = 8 * 1024;
 
@@ -99,30 +101,11 @@ fn escaped(text: &str) -> String {
     out
 }
 
-/// `arg` quoted as the C runtime reads an argument back (a quote escaped, the backslashes before
-/// a quote and at the end doubled), then escaped for the interpreter.
+/// `arg` quoted as the C runtime reads an argument back, then escaped for the interpreter.
 fn argument(arg: &str) -> String {
-    let mut quoted = String::with_capacity(arg.len() + 2);
-    quoted.push('"');
-    let mut backslashes = 0_usize;
-    for c in arg.chars() {
-        match c {
-            '\\' => backslashes += 1,
-            '"' => {
-                quoted.extend(std::iter::repeat_n('\\', backslashes * 2 + 1));
-                quoted.push('"');
-                backslashes = 0;
-            }
-            other => {
-                quoted.extend(std::iter::repeat_n('\\', backslashes));
-                quoted.push(other);
-                backslashes = 0;
-            }
-        }
-    }
-    quoted.extend(std::iter::repeat_n('\\', backslashes * 2));
-    quoted.push('"');
-    escaped(&quoted)
+    let mut line = String::with_capacity(arg.len() + 2);
+    quoted(arg, &mut line);
+    escaped(&line)
 }
 
 /// Whether `text` holds a character that cannot be safely escaped for `cmd.exe` (a line break

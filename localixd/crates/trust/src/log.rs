@@ -106,6 +106,13 @@ impl Log {
         self.entries.get(at).map(Entry::hash)
     }
 
+    /// Whether an entry of the log has the hash `hash`: the log then holds the whole history that
+    /// ends in it, as each entry names the one before.
+    #[must_use]
+    pub fn holds(&self, hash: &Hash) -> bool {
+        self.entries.iter().any(|entry| entry.hash() == *hash)
+    }
+
     /// The entry after the head, to be signed by `signer`; `None` while the log is empty (its
     /// first entry is a [`genesis`](Self::genesis)).
     #[must_use]

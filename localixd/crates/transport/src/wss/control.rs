@@ -89,14 +89,22 @@ impl ControlSocket {
 /// A connection that ended without a close frame, as a WebSocket says it.
 const ABNORMAL: &str = "closed (1006)";
 
-/// How a read error ends the link: the connection ending without a close frame is 1006, as a
-/// WebSocket reports it; anything else is a failed socket.
-pub(super) fn ended_by(error: &Error) -> &'static str {
-    let fin = matches!(
+/// How a read error ends the link, in the words [`ControlEvent::Ended`] says it.
+fn ended_by(error: &Error) -> &'static str {
+    if without_close(error) {
+        ABNORMAL
+    } else {
+        "the socket failed"
+    }
+}
+
+/// Whether `error` is the connection ending without a close frame, which a WebSocket reports as
+/// 1006; anything else is a failed socket.
+pub(super) fn without_close(error: &Error) -> bool {
+    matches!(
         error,
         Error::Protocol(ProtocolError::ResetWithoutClosingHandshake)
             | Error::ConnectionClosed
             | Error::AlreadyClosed
-    ) || matches!(error, Error::Io(io) if io.kind() == std::io::ErrorKind::UnexpectedEof);
-    if fin { ABNORMAL } else { "the socket failed" }
+    ) || matches!(error, Error::Io(io) if io.kind() == std::io::ErrorKind::UnexpectedEof)
 }

@@ -72,26 +72,17 @@ fn io(path: &Path) -> impl Fn(std::io::Error) -> Unpacked + '_ {
 }
 
 /// `path` with `.` and `..` worked out, as Node's `resolve` leaves it (lexically, no link
-/// followed), preserving any Windows drive/UNC prefix and root directory.
-#[must_use]
-pub fn lexical(path: &Path) -> PathBuf {
+/// followed), preserving any Windows drive/UNC prefix and root directory: `..` at the root, or
+/// at a relative path's start, goes nowhere.
+fn lexical(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
-    let mut depth = 0_usize;
     for part in path.components() {
         match part {
-            Component::Prefix(prefix) => out.push(prefix.as_os_str()),
-            Component::RootDir => out.push(part.as_os_str()),
-            Component::CurDir => {}
             Component::ParentDir => {
-                if depth > 0 {
-                    out.pop();
-                    depth -= 1;
-                }
+                out.pop();
             }
-            Component::Normal(name) => {
-                out.push(name);
-                depth += 1;
-            }
+            Component::CurDir => {}
+            Component::RootDir | Component::Prefix(_) | Component::Normal(_) => out.push(part),
         }
     }
     if out.as_os_str().is_empty() {
@@ -99,11 +90,6 @@ pub fn lexical(path: &Path) -> PathBuf {
     } else {
         out
     }
-}
-
-/// Whether `path` is `root` or inside it, lexically.
-fn within(root: &Path, path: &Path) -> bool {
-    path.starts_with(root)
 }
 
 /// A new private folder (0700) in `parent`, named `<prefix><unique>`, `parent` made first (0700).
@@ -159,9 +145,9 @@ pub fn contained_in(root: &Path, max_bytes: u64) -> Result<(), Unpacked> {
                 // A dangling link: where it is written to point is checked against both `root` and `real`.
                 let resolved =
                     fs::canonicalize(&path).unwrap_or_else(|_dangling| real_target.clone());
-                if !within(&lexical(root), &target)
-                    || !within(&real, &real_target)
-                    || !within(&real, &resolved)
+                if !target.starts_with(lexical(root))
+                    || !real_target.starts_with(&real)
+                    || !resolved.starts_with(&real)
                 {
                     return Err(Unpacked::LinkOut(shown()));
                 }
@@ -189,7 +175,7 @@ pub fn command_in(root: &Path, cmd: &str) -> Result<PathBuf, Unpacked> {
     let real = fs::canonicalize(root).map_err(io(root))?;
     let path = fs::canonicalize(lexical(&root.join(cmd)))
         .map_err(|_missing| Unpacked::NotInArchive(cmd.to_owned()))?;
-    if !within(&real, &path) {
+    if !path.starts_with(&real) {
         return Err(Unpacked::CommandOutside(cmd.to_owned()));
     }
     let meta = fs::symlink_metadata(&path).map_err(io(&path))?;
@@ -258,4 +244,24 @@ pub fn replace_private(path: &Path, bytes: &[u8]) -> Result<(), Unpacked> {
         let _gone = fs::remove_file(&temporary);
     }
     written.map_err(io(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_never_climbs_past_its_root_or_its_start() {
+        for (path, worked_out) in [
+            ("/a/./b/../c", "/a/c"),
+            ("/a/../../b", "/b"),
+            ("/..", "/"),
+            ("../../a/b", "a/b"),
+            ("a/../../b", "b"),
+            ("a/..", "/"),
+            ("", "/"),
+        ] {
+            assert_eq!(lexical(Path::new(path)), Path::new(worked_out), "{path:?}");
+        }
+    }
 }

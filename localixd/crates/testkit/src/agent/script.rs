@@ -1,9 +1,8 @@
-//! What a turn does, by its prompt's first word (TypeScript `fake-script.ts`): `say`, `think`,
-//! `tool`, `permit`, `background [ms]`, `ask`, `link`, `slow [n] [gapMs]`, `edit`, `plan`,
-//! `notice [title]`, `meta`, `usage`, `limit <window> <used> [resets]`, `subagent`,
-//! `mcp <name> <method>`, `crash`, `fail`, and a bench's `flood <n> <bytes>` and
-//! `stamps <n> <gapMs>` (`load.rs`); anything else is echoed. An error is the turn's failure, which its runner reports in the idle
-//! `state_update`.
+//! What a turn does, by its prompt's first word: `say`, `think`, `tool`, `permit`, `background
+//! [ms]`, `ask`, `link`, `slow [n] [gapMs]`, `edit`, `plan`, `notice [title]`, `meta`, `usage`,
+//! `limit <window> <used> [resets]`, `subagent`, `mcp <name> <method>`, `crash`, `fail`, and a
+//! bench's `flood <n> <bytes>` and `stamps <n> <gapMs>` (`load.rs`); anything else is echoed. An
+//! error is the turn's failure, which its runner reports in the idle `state_update`.
 
 use super::background::background;
 use super::error::RpcError;

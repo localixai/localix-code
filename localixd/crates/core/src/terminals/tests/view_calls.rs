@@ -8,23 +8,17 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::{Value, json};
 
 use super::rig::{Rig, STRANGER};
-use crate::io::{Bytes, TerminalEvent};
 
 /// A rig with a shell terminal of 30 columns and 4 rows opened by connection 1, attached by 2,
 /// and `text` written to it.
 fn viewed(text: &str) -> (Rig, TerminalId) {
-    let mut rig = Rig::new();
-    let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 30, "rows": 4});
-    let said = rig.call(1, "_ai.localix/terminals/open", params).unwrap();
-    let id: TerminalId = serde_json::from_value(said["terminalId"].clone()).unwrap();
+    let (mut rig, id) = Rig::shell(30, 4);
     let attach = json!({"terminalId": id});
     assert_eq!(
         rig.call(2, "_ai.localix/terminals/attach", attach),
         Ok(json!({}))
     );
-    let heard = TerminalEvent::Output(Bytes::new(text.as_bytes().to_vec()));
-    rig.terminals.heard(&mut rig.world, &id, heard);
-    assert_eq!(rig.settle(), Vec::new());
+    rig.output(&id, text.as_bytes());
     rig.flush();
     (rig, id)
 }
@@ -100,9 +94,7 @@ fn a_finds_count_comes_in_its_frames_and_follows_the_output() {
         None,
         "2 looks for nothing"
     );
-    let heard = TerminalEvent::Output(Bytes::new(b"\r\nab".to_vec()));
-    rig.terminals.heard(&mut rig.world, &id, heard);
-    assert_eq!(rig.settle(), Vec::new());
+    rig.output(&id, b"\r\nab");
     rig.flush();
     assert_eq!(
         rig.seen[&(1, id.clone())].found,

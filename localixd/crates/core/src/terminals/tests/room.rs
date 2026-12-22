@@ -39,17 +39,6 @@ fn open(rig: &mut Rig) -> TerminalId {
     serde_json::from_value(said["terminalId"].clone()).unwrap()
 }
 
-/// Its program ends by itself (`exit` typed, it crashed).
-fn exits(rig: &mut Rig, id: &TerminalId) {
-    let ended = Ended {
-        code: Some(0),
-        signal: None,
-        stopped: false,
-    };
-    (rig.terminals).heard(&mut rig.world, id, TerminalEvent::Exited(ended));
-    rig.settle();
-}
-
 /// The ids `list` gives connection 1, oldest first.
 fn listed(rig: &mut Rig) -> Vec<TerminalId> {
     let said = rig
@@ -104,7 +93,7 @@ fn a_terminal_whose_program_ended_holds_no_place() {
     let mut rig = rig();
     let first = open(&mut rig);
     let second = open(&mut rig);
-    exits(&mut rig, &first);
+    rig.ends(&first, 0);
     assert_eq!(
         listed(&mut rig),
         [first.clone(), second.clone()],
@@ -131,8 +120,8 @@ fn every_program_ended_leaves_every_place_free() {
     for _ in 0..3 {
         let one = open(&mut rig);
         let two = open(&mut rig);
-        exits(&mut rig, &one);
-        exits(&mut rig, &two);
+        rig.ends(&one, 0);
+        rig.ends(&two, 0);
     }
     open(&mut rig);
     open(&mut rig);

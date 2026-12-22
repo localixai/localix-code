@@ -3,7 +3,7 @@
 //! words never carry a path or anything else the call carried (S7): an `io::Error` from the
 //! standard library says only what went wrong.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use localixd_contracts::ext::files::FilesErrorKind;
 use localixd_core::FilesFailure;
@@ -19,10 +19,11 @@ pub fn refused(kind: FilesErrorKind, path: &str) -> FilesFailure {
     }
 }
 
-/// The refusal a client is told for `error`, which names an absolute path under `root`, said
-/// relative to the root; the machine's failure for an error that is not a refusal.
+/// The refusal a client is told for `error`, which names an absolute path that `named` gives as
+/// the call named it, under `root`, said relative to the root; the machine's failure for an error
+/// that is not a refusal.
 #[must_use]
-pub fn told(root: &Path, error: &Error) -> FilesFailure {
+pub fn told(root: &Path, error: &Error, named: impl FnOnce(&Path) -> PathBuf) -> FilesFailure {
     let (kind, path) = match error {
         Error::Missing { path } => (FilesErrorKind::Missing, path),
         Error::NotAFolder { path } => (FilesErrorKind::NotAFolder, path),
@@ -35,14 +36,14 @@ pub fn told(root: &Path, error: &Error) -> FilesFailure {
             return failed(error);
         }
     };
-    match relative(root, path) {
+    match relative(root, &named(path)) {
         Some(path) => refused(kind, &path),
         None => failed(error),
     }
 }
 
 /// What a path kept inside the root answers when it is not: `outside`, `not-a-folder` for a file
-/// on the way to it, each about `path` as the call named it (`resolveInside`).
+/// on the way to it, each about `path` as the call named it.
 #[must_use]
 pub fn unresolved(path: &str, refusal: Refused<Error>) -> FilesFailure {
     match refusal {

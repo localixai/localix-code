@@ -175,25 +175,17 @@ impl Doc {
                 None => return,
             }
         }
-        let join = |rest: &str| {
-            let rest = if kept.ends_with("\n\n") {
-                rest.strip_prefix('\n').unwrap_or(rest)
-            } else {
-                rest
-            };
-            format!("{kept}{rest}")
-        };
         if let (Some(_), Some(table)) = (next, item.as_table_mut()) {
             let rest = table
                 .decor()
                 .prefix()
                 .and_then(|raw| raw.as_str())
                 .unwrap_or_default();
-            let joined = join(rest);
+            let joined = joined(kept, rest);
             table.decor_mut().set_prefix(joined);
         } else {
             let rest = self.0.trailing().as_str().unwrap_or_default().to_owned();
-            self.0.set_trailing(join(&rest));
+            self.0.set_trailing(joined(kept, &rest));
         }
     }
 }
@@ -211,6 +203,16 @@ fn kept_part(prefix: &str) -> &str {
     }
     let kept = prefix.get(..end).unwrap_or_default();
     if kept.trim().is_empty() { "" } else { kept }
+}
+
+/// `kept` above `rest`, with one blank line between them where `kept` ends in one.
+fn joined(kept: &str, rest: &str) -> String {
+    let rest = if kept.ends_with("\n\n") {
+        rest.strip_prefix('\n').unwrap_or(rest)
+    } else {
+        rest
+    };
+    format!("{kept}{rest}")
 }
 
 /// Every explicit table under `table` with its position in the file and its path.

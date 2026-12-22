@@ -122,21 +122,18 @@ impl Index {
         if let Ok(origin) = serde_json::to_value(row.origin) {
             meta.insert(MetaKey::Origin.as_str().to_owned(), origin);
         }
-        if let Ok(prompted_at) = Timestamp::try_from(row.order_at.clone()) {
-            let created_at = (row.created_at.clone()).and_then(|at| Timestamp::try_from(at).ok());
-            let times = TimesMeta {
-                created_at,
-                prompted_at,
-            };
-            if let Ok(times) = serde_json::to_value(times) {
-                meta.insert(MetaKey::Times.as_str().to_owned(), times);
-            }
+        let times = TimesMeta {
+            created_at: row.created_at.clone(),
+            prompted_at: row.order_at.clone(),
+        };
+        if let Ok(times) = serde_json::to_value(times) {
+            meta.insert(MetaKey::Times.as_str().to_owned(), times);
         }
         SessionEntry {
             session_id: row.id.clone(),
             cwd: row.cwd.clone(),
             title: row.person_title.clone().or_else(|| row.title.clone()),
-            updated_at: (!row.updated_at.is_empty()).then(|| row.updated_at.clone()),
+            updated_at: Some(row.updated_at.clone().into()),
             meta: Some(meta),
         }
     }

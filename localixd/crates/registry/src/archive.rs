@@ -111,20 +111,6 @@ pub fn unsafe_name(name: &str) -> bool {
     absolute(name) || name.split(['/', '\\']).any(|part| part == "..")
 }
 
-/// A cap's size as a person reads it: whole MiB from 1 MiB, else KiB.
-#[must_use]
-pub fn size_text(bytes: u64) -> String {
-    const MIB: u64 = 1024 * 1024;
-    if bytes >= MIB {
-        let whole = bytes.saturating_add(MIB / 2) / MIB;
-        format!("{whole} MiB")
-    } else {
-        // `bytes / 1024` in JavaScript: a double, printed shortest as both languages print one.
-        let kib = f64::from(u32::try_from(bytes).unwrap_or(u32::MAX)) / 1024.0;
-        format!("{kib} KiB")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,12 +153,5 @@ mod tests {
         for good in ["bin/agent", "bin/", "a..b", "./x"] {
             assert!(!unsafe_name(good), "{good}");
         }
-    }
-
-    #[test]
-    fn sizes_are_said_in_whole_mib_else_kib() {
-        assert_eq!(size_text(ARCHIVE_MAX_BYTES), "256 MiB");
-        assert_eq!(size_text(ICON_FETCH_MAX_BYTES), "16 KiB");
-        assert_eq!(size_text(64), "0.0625 KiB");
     }
 }

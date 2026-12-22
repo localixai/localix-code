@@ -7,7 +7,7 @@
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId};
 use localixd_contracts::ids::{SessionId, TerminalId};
-use localixd_contracts::store::{HarnessFacts, SessionRecord};
+use localixd_contracts::store::SessionRecord;
 use localixd_contracts::wire::Meta;
 use serde_json::Value;
 
@@ -218,6 +218,12 @@ pub struct Ended {
 }
 
 impl Ended {
+    /// An end nothing is known of: a process that did not start, or could not be waited for.
+    pub const UNKNOWN: Self = Self {
+        code: None,
+        signal: None,
+        stopped: false,
+    };
     /// A terminal's program ended by its close, which the daemon carried out for a client: no
     /// code or signal is news of it.
     pub(crate) const CLOSED: Self = Self {
@@ -234,11 +240,8 @@ pub enum StoreAnswer {
     Id(SessionId),
     /// A session's record, if the id is known (`Get`).
     Record(Option<SessionRecord>),
-    /// The id of a harness session seen before, if it was (`Find`).
-    Found(Option<SessionId>),
-    /// What is known of a harness (`Facts`).
-    Facts(Box<HarnessFacts>),
-    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `SetFavorites`, `SetPref`).
+    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `Keep`, `Mark`,
+    /// `SetFavorites`, `SetProjects`, `SaveWork`, `SetPref`).
     Done,
     /// The store refused; what it said, for the log (S7: never what the call carried).
     Failed(String),

@@ -1,4 +1,4 @@
-//! Formatting helpers for `list_projects` and `use_workspace` orientation snapshots.
+//! Formatting helpers for the `workspace` tool's project list and orientation snapshots.
 
 use std::fmt::Write as _;
 
@@ -9,7 +9,7 @@ use localixd_contracts::wire::Open;
 
 use crate::pool::Target;
 
-/// Maximum top-level entries included in a `use_workspace` orientation snapshot.
+/// Maximum top-level entries included in a `workspace(action="use")` orientation snapshot.
 const MAX_PREVIEW_ENTRIES: usize = 40;
 
 pub(super) fn format_header(target: &Target, cwd: &str) -> String {
@@ -105,12 +105,7 @@ pub(super) fn format_projects(target: &Target, projects: &[Project]) -> String {
         let root = project.path.as_str();
         let pin = if project.pinned { "* " } else { "  " };
         let git = if project.repo { " (git)" } else { "" };
-        let is_active = active.is_some_and(|cwd| {
-            cwd == root
-                || cwd
-                    .strip_prefix(root)
-                    .is_some_and(|rest| rest.starts_with('/'))
-        });
+        let is_active = active.is_some_and(|cwd| target.paths().within(cwd, root));
         let mark = if is_active { " [active]" } else { "" };
         let _infallible = writeln!(out, "{pin}{} — {root}{git}{mark}", project.name);
     }

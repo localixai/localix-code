@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::look::{Look, Pending};
-use crate::names::{is_npm_name, pypi_name, pypi_normal};
+use crate::names::{is_npm_name, npm_bin, pypi_name, pypi_normal};
 use crate::path::{is_absolute, resolve};
 use crate::path_index::PathCommand;
 use crate::shim::{batch_shim_paths, shim_paths};
@@ -112,26 +112,14 @@ pub(crate) fn package_index<'c>(
     if pending { Err(Pending) } else { Ok(packages) }
 }
 
-/// The bin `npx <name>` runs, as npm picks it: the only one, or the one named after the package.
+/// The bin `npx <name>` runs.
 /// The manifest must name the package itself, so a folder that only looks like it is not taken.
 pub(crate) fn default_bin(manifest: &Value, name: &str) -> Option<String> {
     let manifest = manifest.as_object()?;
     if manifest.get("name").and_then(Value::as_str) != Some(name) {
         return None;
     }
-    match manifest.get("bin")? {
-        Value::String(bin) => Some(bin.clone()),
-        Value::Object(bins) => {
-            let unscoped = name.split_once('/').map_or(name, |(_, rest)| rest);
-            let value = if bins.len() == 1 {
-                bins.values().next()
-            } else {
-                bins.get(unscoped)
-            };
-            value.and_then(Value::as_str).map(str::to_owned)
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) => None,
-    }
+    npm_bin(manifest.get("bin")?, name).map(str::to_owned)
 }
 
 /// The first command on PATH that runs package `name`'s own bin: it leads into the package's

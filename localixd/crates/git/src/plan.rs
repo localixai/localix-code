@@ -24,6 +24,19 @@ pub const OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 /// the folder's watch.
 const PREFIX: [&str; 3] = ["-c", "core.quotepath=false", "--no-optional-locks"];
 
+/// What a repository's own config and layout do not decide, said on every git command of the
+/// daemon, a plan's or another reader's (the files search's `git ls-files`): no file monitor named
+/// there is started (empty is off for every git; one before 2.36 would take `false` for a
+/// program's name), and a folder merely laid out as a bare repository is not taken for one (git
+/// 2.38 and later), so what a person's folder holds as files names neither a program nor another
+/// repository.
+pub const GUARD_ARGS: [&str; 4] = [
+    "-c",
+    "core.fsmonitor=",
+    "-c",
+    "safe.bareRepository=explicit",
+];
+
 /// The variables of the base environment a run never inherits: any `GIT_*` could point git at
 /// another repository, index or work tree, and the locale is set to the one git's words are read
 /// in.
@@ -60,7 +73,7 @@ pub enum Pathspecs {
     /// Every path is a path, never a pathspec: `*` is no glob, `:/` no way out
     /// (`GIT_LITERAL_PATHSPECS=1`).
     Literal,
-    /// Each path says how it is read itself (`:(literal)…`, `:(exclude,literal)…`), so hidden
+    /// Each path says how it is read itself (`:(literal)…`, `:(exclude,icase,literal)…`), so hidden
     /// folders can be left out (`hide.rs`).
     Magic,
 }
@@ -132,11 +145,13 @@ impl Plan {
         "git"
     }
 
-    /// Every argument after the program, in order: `-C root`, the prefix, the run's own.
+    /// Every argument after the program, in order: `-C root`, the prefix, [`GUARD_ARGS`], the
+    /// run's own.
     pub fn args(&self) -> impl Iterator<Item = &str> {
         ["-C", self.root.as_str()]
             .into_iter()
             .chain(PREFIX)
+            .chain(GUARD_ARGS)
             .chain(self.args.iter().map(String::as_str))
     }
 

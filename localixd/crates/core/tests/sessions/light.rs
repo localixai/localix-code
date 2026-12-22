@@ -1,4 +1,4 @@
-//! A long history read light (LXD-055): a page's steps come without their heavy parts and say
+//! A long history read light (LXD-055): a page's or a tail's steps come without their heavy parts and say
 //! so, a step is read whole when it is opened, and a chat past the daemon's bounds keeps what was
 //! said, says truly whether it is all, and never waits for its harness again.
 
@@ -107,6 +107,65 @@ fn a_light_page_leaves_a_steps_picture_out_and_the_step_is_read_whole() {
         json!({ "sessionId": id, "toolCallId": "t9" }),
     );
     assert_eq!(none, json!({ "updates": [] }));
+}
+
+/// What a new client that opens the session with a light tail is sent, a step's updates alone.
+fn tailed(rig: &mut Rig, id: &str, answer: bool) -> Vec<Value> {
+    let conn = rig.client();
+    let params = json!({ "sessionId": id, "cwd": CWD, "mcpServers": [],
+        "replayFrom": { "type": "_ai.localix/tail", "turns": 3, "light": true } });
+    rig.request(conn, "session/resume", params);
+    if answer {
+        let asked = rig.take("session/resume");
+        turn(rig, 0, 1, 50_000);
+        rig.update("h-1", &json!({ "sessionUpdate": "replay_complete" }));
+        rig.answer(&asked, json!({ "configOptions": [] }));
+    }
+    let mut updates = Rig::updates(&rig.drain(conn));
+    assert!(
+        updates
+            .iter()
+            .any(|note| note["update"]["sessionUpdate"] == "replay_complete")
+    );
+    updates.retain(|note| note["update"]["toolCallId"].is_string());
+    updates
+}
+
+/// A step as a light history gives it: its picture left out, and said to be.
+fn is_light(note: &Value) {
+    let step = &note["update"];
+    assert_eq!(step["title"], "Read shot.png");
+    let picture = step["content"][0]["content"]["data"].as_str();
+    assert_eq!(picture.map(str::len), Some(0));
+    assert_eq!(step["rawOutput"], Value::Null);
+    assert_eq!(step["_meta"][LEFT], 50_000);
+}
+
+#[test]
+fn a_light_tail_leaves_a_steps_picture_out_as_a_light_page_does() {
+    let mut rig = Rig::following(Some("/sessions"));
+    let one = rig.client();
+    let id = rig.new_session(one, "h-1");
+    turn(&mut rig, 0, 1, 50_000);
+    ended(&mut rig);
+    let steps = tailed(&mut rig, &id, false);
+    assert_eq!(steps.len(), 1);
+    is_light(&steps[0]);
+    // What the turn that runs did so far is history to a client that opens the chat now.
+    turn(&mut rig, 1, 1, 50_000);
+    let steps = tailed(&mut rig, &id, false);
+    assert_eq!(steps.len(), 2);
+    steps.iter().for_each(is_light);
+}
+
+#[test]
+fn a_light_tail_of_a_replay_is_light() {
+    let mut rig = Rig::new();
+    let one = rig.client();
+    let id = rig.new_session(one, "h-1");
+    let steps = tailed(&mut rig, &id, true);
+    assert_eq!(steps.len(), 1);
+    is_light(&steps[0]);
 }
 
 /// Forty pictures of a turn are one page's light steps, where each was a page of its own.

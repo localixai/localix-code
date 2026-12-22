@@ -15,11 +15,38 @@ use localixd_core::{AccountAsk, TrustAsk};
 
 use super::way::Way;
 use super::{parse, say};
+use crate::trust::SIGNED_OUT;
 
 /// How long the command waits for the request to end: its five minutes, and room.
 const WAIT_MOST: Duration = Duration::from_mins(6);
 /// How long a join waits for the log to be read after a sign-in.
 const READ_MOST: Duration = Duration::from_secs(30);
+
+/// What `login` says of an enrolment key by the log when no `serve` runs to take it.
+pub(super) const KEY_WITH_NO_SERVE: &str = "an enrolment key is used through localixd serve, \
+     which is not running, so nothing was signed in: start it with localixd serve --detach, then \
+     run this again";
+
+/// Before a sign-in begins, tells `serve` whether it comes with an enrolment key: the machine asks
+/// to join by itself as soon as it is signed in, whatever becomes of this command, but not once
+/// given a key; and without one the person asks, so a key given before counts no more. `Err` when
+/// the key is no key or `serve` did not take it, for a machine set to admit `by_log`: by account
+/// a key is of no use.
+pub(super) async fn before_login(
+    way: &mut Way,
+    enroll_key: Option<&str>,
+    by_log: bool,
+) -> Result<(), String> {
+    let call = AccountAsk::Trust(TrustAsk::Join {
+        enroll_key: enroll_key.map(str::to_owned),
+    });
+    match way.call(call).await {
+        // Signed out, as it is until the sign-in ends, `serve` refuses the call and keeps which it
+        // was. The core says the kind of refusal before the words.
+        Err(words) if enroll_key.is_some() && by_log && !words.ends_with(SIGNED_OUT) => Err(words),
+        Ok(_) | Err(_) => Ok(()),
+    }
+}
 
 /// After a sign-in through `serve`: joined with `enroll_key`, or the request followed until a
 /// device of the account approves it. A relay that is off, or whose log cannot be read, is said,
@@ -44,15 +71,21 @@ pub(super) async fn after_login(way: &mut Way, enroll_key: Option<String>) -> Re
     }
 }
 
-/// `devices join`: with a key, joined at once; without, asked and followed.
+/// `devices join`: with a key, joined at once; without, asked and followed. A key is given to
+/// `serve` though the log was not read, so that the machine asks to join by it alone from then on.
 pub(super) async fn join(way: &mut Way, enroll_key: Option<String>) -> Result<(), String> {
     let keyed = enroll_key.is_some();
+    let mut unread = None;
     if keyed {
         let state = parse(way.call(AccountAsk::Trust(TrustAsk::State)).await?)?;
-        read_first(way, state).await?;
+        unread = read_first(way, state).await.err();
     }
     let call = AccountAsk::Trust(TrustAsk::Join { enroll_key });
-    let state: TrustState = parse(way.call(call).await?)?;
+    let joined = way.call(call).await.map_err(|words| match unread {
+        Some(unread) if !words.contains(&unread) => format!("{unread}\n{words}"),
+        Some(_) | None => words,
+    });
+    let state: TrustState = parse(joined?)?;
     if keyed {
         return match state.standing {
             Open::Known(TrustStanding::Member) => {
@@ -106,6 +139,15 @@ async fn follow(way: &mut Way, mut state: TrustState) -> Result<(), String> {
                 } else {
                     "This machine is a device of the account."
                 });
+                if let Some(print) = state.fingerprint.filter(|_| !first) {
+                    // Only a person can tell: the log a new machine reads first proves nothing of
+                    // itself, where no enrolment key names it.
+                    say(&format!(
+                        "Trust log {print}, entry {}. The device that approved this machine shows \
+                         the same: localixd devices.",
+                        state.seq.get()
+                    ));
+                }
                 return Ok(());
             }
             Open::Known(TrustStanding::Conflict | TrustStanding::Split) => {

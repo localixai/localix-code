@@ -6,7 +6,7 @@
 //!
 //! Shapes are what the daemon accepts and may send, so unknown fields are read past (serde's
 //! default), as ACP asks of every reader; an optional field, when present, holds a value
-//! (`null` is refused, as zod's `.optional()` refuses it).
+//! (`null` is refused, as the schema refuses it).
 
 use serde::{Deserialize, Serialize};
 

@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{Level, Log};
 
+use super::ends::Ends;
 use crate::access::ACCESS_FILE;
+use crate::boot::BootError;
 use crate::devices::DEVICES_FILE;
 use crate::log::Logger;
 
@@ -31,6 +33,8 @@ pub struct AccessFollow {
     /// Who hears that `account.json` or `remote.json` changed: `serve`'s keepers, so a sign-in
     /// or a switch written by a command with no `serve` to hand it to reaches the one that runs.
     pub kept: Option<KeptFiles>,
+    /// The wall clock the days of `expires` are read by, in milliseconds after the Unix epoch.
+    pub wall: fn() -> u64,
 }
 
 /// The keepers of the daemon's own files besides access's.
@@ -67,32 +71,67 @@ fn names_any(names: Option<&[String]>, files: &[&str]) -> bool {
 }
 
 impl AccessFollow {
-    /// Every device's grant when access's files changed and read; `None` when they did not change or do not read.
-    pub(super) async fn changed(&self, names: Option<&[String]>) -> Option<Vec<DeviceGrant>> {
-        if !names_any(names, &[ACCESS_FILE, DEVICES_FILE]) {
-            return None;
-        }
-        let (home, env) = (self.home.clone(), self.env.clone());
+    /// Whether access's files may be among `names` (none: anything may have changed).
+    pub(super) fn among(names: Option<&[String]>) -> bool {
+        names_any(names, &[ACCESS_FILE, DEVICES_FILE])
+    }
+
+    /// What access's files say now; `None` when they do not read, said in the log.
+    async fn read(&self) -> Option<Read> {
+        (self.try_read().await)
+            .inspect_err(|unread| self.say(unread))
+            .ok()
+    }
+
+    /// What access's files say now, or why they do not read.
+    pub(super) async fn try_read(&self) -> Result<Read, Unread> {
+        let (home, env, now) = (self.home.clone(), self.env.clone(), (self.wall)());
         let read =
-            tokio::task::spawn_blocking(move || crate::devices::read_view(&home, &env)).await;
-        let said = match read {
-            Ok(Ok(view)) => return Some(view.told(self.serve)),
-            Ok(Err(error)) => error.to_string(),
-            Err(error) => error.to_string(),
-        };
-        let log = Log::new(Level::Warn, "access.unreadable").with("error", said);
+            tokio::task::spawn_blocking(move || crate::devices::read_view_at(&home, &env, now))
+                .await;
+        match read {
+            Ok(Ok(view)) => {
+                let ends = view.ends.as_ref().and_then(|day| Ends::of(day, now));
+                let grants = view.told(self.serve);
+                Ok(Read { grants, ends })
+            }
+            Ok(Err(error @ BootError::Config { .. })) => Err(Unread::Malformed(error.to_string())),
+            Ok(Err(error)) => Err(Unread::Failed(error.to_string())),
+            Err(error) => Err(Unread::Failed(error.to_string())),
+        }
+    }
+
+    /// Says in the log that access's files do not read.
+    pub(super) fn say(&self, unread: &Unread) {
+        let (Unread::Malformed(why) | Unread::Failed(why)) = unread;
+        let log = Log::new(Level::Warn, "access.unreadable").with("error", why.clone());
         self.log.write(&log);
-        None
     }
 }
 
+/// Why access's files do not read.
+pub(super) enum Unread {
+    /// One does not parse, until it is changed.
+    Malformed(String),
+    /// The system did not read them, which may pass with no change of theirs.
+    Failed(String),
+}
+
+/// One reading of access's files.
+pub(super) struct Read {
+    /// Every device's grant.
+    pub grants: Vec<DeviceGrant>,
+    /// When the grants change with no file changed: a device's last day over.
+    pub ends: Option<Ends>,
+}
+
 impl AccessFollow {
-    /// Access read again because the account's trust log changed (`crate::trust`): every device's
-    /// grant to the core, which closes every connection of a
-    /// device no longer let in.
+    /// Access read again because the account's trust log changed (`crate::trust`) or the daemon
+    /// changed the devices itself (`crate::devices`): every device's grant to the core, which
+    /// closes every connection of a device no longer let in.
     pub(crate) async fn regrant(&self, mailbox: &crate::adapters::Mailbox) {
-        if let Some(grants) = self.changed(None).await {
-            let told = crate::shell::Mail::Input(localixd_core::Input::Grants(grants));
+        if let Some(read) = self.read().await {
+            let told = crate::shell::Mail::Input(localixd_core::Input::Grants(read.grants));
             drop(mailbox.send(told).await);
         }
     }

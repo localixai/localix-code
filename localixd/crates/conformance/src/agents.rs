@@ -1,9 +1,8 @@
-//! The test kit's binaries, `fake-agent` (the scripted fake ACP v2 agent) and `fault-agent` (the
-//! one that misbehaves), as a daemon under test starts them, and `test-program`, the plain
-//! program the process and terminal contract suites start on every system. A test of
-//! another package cannot name another package's binaries, so they are built once per test
-//! process by the cargo that builds the tests, in the same profile and target folder: a no-op
-//! when they are fresh, and never a stale binary.
+//! The test kit's binaries: `fake-agent` (the scripted fake ACP v2 agent), as a daemon under test
+//! starts it, and `test-program`, the plain program the process and terminal contract suites
+//! start on every system. A test of another package cannot name another package's binaries, so
+//! they are built once per test process by the cargo that builds the tests, in the same profile
+//! and target folder: a no-op when they are fresh, and never a stale binary.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -18,15 +17,6 @@ use std::sync::OnceLock;
 #[must_use]
 pub fn fake_agent() -> &'static Path {
     binary("fake-agent")
-}
-
-/// `fault-agent`, built.
-///
-/// # Panics
-/// When it cannot be built.
-#[must_use]
-pub fn fault_agent() -> &'static Path {
-    binary("fault-agent")
 }
 
 /// `test-program`, built.
@@ -96,21 +86,21 @@ fn asked() -> Command {
 }
 
 /// Builds the test kit's binaries and gives each one's path, as cargo reports it. When
-/// `LOCALIXD_TESTKIT_DIR` is set (by `scripts/check` after `test-agents`) and holds all three
+/// `LOCALIXD_TESTKIT_DIR` is set (by `scripts/check` after `test-agents`) and holds both
 /// executables, uses them directly: on APFS, even a fresh `cargo build` unlinks and re-clones the
 /// uplifted binaries, which races with concurrent `nextest` processes inspecting or running them.
 fn build() -> BTreeMap<String, PathBuf> {
     if let Some(dir) = std::env::var_os("LOCALIXD_TESTKIT_DIR") {
         let dir = PathBuf::from(dir);
         let suffix = std::env::consts::EXE_SUFFIX;
-        let ready: BTreeMap<String, PathBuf> = ["fake-agent", "fault-agent", "test-program"]
+        let ready: BTreeMap<String, PathBuf> = ["fake-agent", "test-program"]
             .into_iter()
             .filter_map(|name| {
                 let path = dir.join(format!("{name}{suffix}"));
                 path.is_file().then(|| (name.to_owned(), path))
             })
             .collect();
-        if ready.len() == 3 {
+        if ready.len() == 2 {
             return ready;
         }
     }

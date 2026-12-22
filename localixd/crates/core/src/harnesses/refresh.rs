@@ -41,7 +41,7 @@ impl Pool {
                 )
             })
             .collect();
-        for known in &mut self.entries {
+        for known in self.changing() {
             let gone = found
                 .iter()
                 .all(|entry| entry.summary.id != known.summary.id);
@@ -60,7 +60,7 @@ impl Pool {
             let entry = self.kept(entry);
             match self.entry_mut(&entry.summary.id) {
                 Some(known) => *known = entry,
-                None => self.entries.push(entry),
+                None => self.changing().push(entry),
             }
         }
         self.note_superseded();
@@ -87,7 +87,7 @@ impl Pool {
         if !gone || runs {
             return false;
         }
-        self.entries.retain(|entry| entry.summary.id != *id);
+        self.changing().retain(|entry| entry.summary.id != *id);
         self.unsupported.remove(id);
         self.capabilities.remove(id);
         self.said.remove(id);

@@ -1,119 +1,10 @@
-//! The wire of a link stream: what another device and the daemon say through the relay, which
-//! carries only binary frames and reads none. The first frame, the device's, starts with a byte
-//! in the clear that names the handshake after it; a daemon that does not know the byte closes
-//! 4426.
+//! What a browser's stream through the relay tells the daemon of the browser: the name it gives
+//! itself in a pairing, and the id its key makes. The clear bytes and the closes of a stream are
+//! the crate `e2e`'s (`e2e::wire`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::wire::chars_within;
-
-/// The handshakes a stream may open with; a new scheme takes a new byte.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum E2eKind {
-    /// `0x01`: `Noise_IK_25519_AESGCM_SHA256` to a daemon whose key the browser pinned.
-    Open,
-    /// `0x02`, then the invite's 16-byte nameplate: `Noise_XXpsk3_25519_AESGCM_SHA256` under an
-    /// invite's pre-shared key.
-    Pair,
-}
-
-impl E2eKind {
-    /// The byte the kind is in the clear.
-    #[must_use]
-    pub const fn byte(self) -> u8 {
-        match self {
-            Self::Open => 0x01,
-            Self::Pair => 0x02,
-        }
-    }
-
-    /// The kind a first byte names, if any this daemon knows ([`E2eClose::Outdated`] if not).
-    #[must_use]
-    pub const fn from_byte(byte: u8) -> Option<Self> {
-        match byte {
-            0x01 => Some(Self::Open),
-            0x02 => Some(Self::Pair),
-            _ => None,
-        }
-    }
-}
-
-/// The Noise prologue is this label's UTF-8 followed by the first frame's clear header (the kind
-/// byte, and for `pair` the nameplate), so nothing sent in the clear can be changed unseen.
-pub const E2E_PROLOGUE_LABEL: &[u8] = b"localix-e2e/1\0";
-/// Bytes of a nameplate after the `pair` byte.
-pub const E2E_NAMEPLATE_BYTES: usize = 16;
-
-/// How the daemon closes a link stream it will not serve. Text frames on a stream are closed
-/// 1003 by both the relay and the daemon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum E2eClose {
-    /// A frame did not decrypt or was out of place (tampered, replayed, dropped, a wrong key).
-    Failed,
-    /// The browser's key is no device here, the device was revoked, or no invite has the
-    /// nameplate.
-    Refused,
-    /// The first byte is no kind this daemon knows: the browser or the daemon is to be updated.
-    Outdated,
-}
-
-impl E2eClose {
-    /// The WebSocket close code.
-    #[must_use]
-    pub const fn code(self) -> u16 {
-        match self {
-            Self::Failed => 4400,
-            Self::Refused => 4403,
-            Self::Outdated => 4426,
-        }
-    }
-}
-
-/// The close reasons, said in the clear to the browser so it can tell its states apart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum E2eCloseReason {
-    /// With [`E2eClose::Failed`].
-    Failed,
-    /// The first message of an open did not open: the browser pinned another key than this
-    /// machine's, or the relay changed the message. A hint only, as any close is.
-    KeyMismatch,
-    /// The browser's key is no device here.
-    UnknownKey,
-    /// No invite has the nameplate.
-    NoInvite,
-    /// The device was revoked.
-    Revoked,
-    /// The two machines were shown different trust logs of their account.
-    Split,
-    /// With [`E2eClose::Outdated`].
-    Outdated,
-}
-
-impl E2eCloseReason {
-    /// The reason as the close frame carries it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Failed => "e2e_failed",
-            Self::KeyMismatch => "key_mismatch",
-            Self::UnknownKey => "unknown_key",
-            Self::NoInvite => "no_invite",
-            Self::Revoked => "revoked",
-            Self::Split => "split",
-            Self::Outdated => "update",
-        }
-    }
-
-    /// The close code it goes with.
-    #[must_use]
-    pub const fn close(self) -> E2eClose {
-        match self {
-            Self::Failed | Self::KeyMismatch => E2eClose::Failed,
-            Self::UnknownKey | Self::NoInvite | Self::Revoked | Self::Split => E2eClose::Refused,
-            Self::Outdated => E2eClose::Outdated,
-        }
-    }
-}
 
 /// The payload of a pairing's third message: what the browser calls itself, as UTF-8 JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,26 +38,6 @@ crate::wire::objects!(PairingHello,);
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn every_kind_reads_back_from_its_byte_and_no_other_byte_is_one() {
-        for kind in [E2eKind::Open, E2eKind::Pair] {
-            assert_eq!(E2eKind::from_byte(kind.byte()), Some(kind));
-        }
-        let known = (0..=u8::MAX).filter(|byte| E2eKind::from_byte(*byte).is_some());
-        assert_eq!(known.count(), 2);
-    }
-
-    #[test]
-    fn the_close_codes_and_reasons_are_the_bun_daemons() {
-        assert_eq!(
-            [E2eClose::Failed, E2eClose::Refused, E2eClose::Outdated].map(E2eClose::code),
-            [4400, 4403, 4426]
-        );
-        assert_eq!(E2eCloseReason::KeyMismatch.close(), E2eClose::Failed);
-        assert_eq!(E2eCloseReason::Outdated.as_str(), "update");
-        assert_eq!(E2E_PROLOGUE_LABEL.len(), 14);
-    }
 
     #[test]
     fn a_hello_name_is_trimmed_and_bounded() {

@@ -81,10 +81,10 @@ impl Newcomer {
         (newcomer, out)
     }
 
-    /// The request's id.
+    /// The request.
     #[must_use]
-    pub const fn rid(&self) -> &Rid {
-        &self.request.rid
+    pub const fn request(&self) -> &Request {
+        &self.request
     }
 
     /// Whether the enrolment is over.

@@ -1,10 +1,9 @@
-//! The fake agent's session options (TypeScript `fake-options.ts`): a model and a mode, both
-//! selects as real agents have them, and a boolean; what it says it can do; and the unstable
-//! `session/options` and initial `configOptions`, when it says it has them.
+//! The fake agent's session options: a model and a mode, both selects as real agents have them,
+//! and a boolean; and what it says it can do.
 
+use super::Options;
 use super::error::RpcError;
 use super::store::FakeSession;
-use super::{Options, Quirk};
 use serde_json::{Value, json};
 
 /// The models a session may offer, by value.
@@ -116,55 +115,18 @@ fn present(fields: &[(&str, &Value)]) -> Value {
     Value::Object(object)
 }
 
-/// What the fake says it can do: the MCP transports it takes; with [`Quirk::SessionOptions`], the
-/// unstable `session.options` too.
+/// What the fake says it can do, the MCP transports it takes among it.
 #[must_use]
 pub(super) fn fake_capabilities(options: &Options) -> Value {
     let mcp: serde_json::Map<String, Value> = super::mcp::transports(options)
         .iter()
         .map(|transport| ((*transport).to_owned(), json!({})))
         .collect();
-    let mut session = json!({
-        "prompt": { "image": {}, "embeddedContext": {} },
-        "mcp": mcp,
-        "delete": {},
-    });
-    if options.has(Quirk::SessionOptions) {
-        session["options"] = json!({});
-    }
-    json!({ "session": session })
-}
-
-/// `session/options`: what a new session in `cwd` would start with; `-32601` when not said.
-///
-/// # Errors
-/// `-32601` when the fake does not say it has `session/options`.
-pub(super) fn session_options(enabled: bool, cwd: &Value) -> Result<Value, RpcError> {
-    if !enabled {
-        return Err(RpcError::method_not_found("session/options"));
-    }
-    let fresh = FakeSession {
-        id: String::new(),
-        cwd: cwd.as_str().unwrap_or_default().to_owned(),
-        title: None,
-        updated_at: String::new(),
-        model: "fast".into(),
-        mode: "ask".into(),
-        models: None,
-        think: None,
-        history: std::rc::Rc::default(),
-    };
-    Ok(json!({ "configOptions": fake_options(&fresh) }))
-}
-
-/// Initial `configOptions` on `session/new`, when said: applied in order, and one the fake does
-/// not offer, of the wrong type or value, left out, as ACP asks of an agent.
-pub(super) fn apply_initial(session: &mut FakeSession, entries: &Value, enabled: bool) {
-    if !enabled {
-        return;
-    }
-    for entry in entries.as_array().into_iter().flatten() {
-        // Ignored, as the protocol asks: the answer shows the values the session has.
-        let _left_out = set_option(session, entry);
-    }
+    json!({
+        "session": {
+            "prompt": { "image": {}, "embeddedContext": {} },
+            "mcp": mcp,
+            "delete": {},
+        },
+    })
 }

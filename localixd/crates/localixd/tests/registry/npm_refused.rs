@@ -1,13 +1,15 @@
 //! `localixd harness add` refusing an npm package or a registry entry it may not run: a tarball
-//! whose digest differs, no `node` on PATH, dependencies to install and no `npm`, and an agent
-//! only on the Python index. A refusal leaves nothing.
+//! whose digest differs, no `node` on PATH, dependencies to install and no `npm` or one that fails,
+//! and an agent only on the Python index. A refusal leaves nothing.
 
 use std::path::PathBuf;
 
 use localixd::added::add;
 use localixd::install::Limits;
 
-use super::npm::{Sdk, commands, environment, npm_routes, package, scratch, sdk_package};
+use super::npm::{
+    Sdk, commands, environment, executable, npm_routes, package, scratch, sdk_package,
+};
 use super::server::serve_with;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -61,4 +63,40 @@ async fn harness_add_refuses_a_digest_that_differs_no_node_no_npm_or_only_pypi()
         "example-acp is an npm package that runs on Node.js, and no node is on PATH; install \
          Node.js (https://nodejs.org), then localixd harness add example-acp"
     );
+}
+
+/// The last three lines npm wrote, else how it ended; and it is given no variable of the daemon's
+/// but those it needs.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_npm_that_fails_is_told_by_its_last_lines_or_by_how_it_ended_and_leaves_nothing() {
+    let (folder, home) = scratch();
+    let (tarball, sdk) = (package(true), sdk_package());
+    let pinned = Sdk {
+        tarball: &sdk,
+        pinned: &sdk,
+    };
+    let server = serve_with(|base| npm_routes(base, &tarball, &tarball, Some(&pinned))).await;
+    let bin = commands(folder.path(), true, false);
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let env = environment(folder.path(), &path, &server.base);
+    let given = "${LOCALIXD_REGISTRY_URL-not given}";
+    for (npm, why) in [
+        (
+            format!("#!/bin/sh\nprintf 'a\\nb\\nc\\n%s\\n' \"{given}\" >&2\nexit 1\n"),
+            "b; c; not given",
+        ),
+        ("#!/bin/sh\nexit 3\n".to_owned(), "exit Exit(Code(3))"),
+    ] {
+        executable(&bin.join("npm"), &npm);
+        let none = localixd::progress::Progress::none();
+        let refused = add(&home, "example-acp", false, &env, Limits::default(), &none)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            refused,
+            format!("npm could not install its dependencies: {why}")
+        );
+        assert!(!home.join("agents/example-acp").exists());
+    }
 }

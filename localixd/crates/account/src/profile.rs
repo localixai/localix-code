@@ -17,7 +17,6 @@ use crate::io::{Effect, Response};
 use crate::machine::{Account, State};
 use crate::oidc::Tokens;
 use crate::secrets::Secret;
-use crate::stored::Stored;
 
 /// What the UserInfo endpoint said of the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,7 +154,6 @@ impl Account {
         answer: Result<Response, String>,
         out: &mut Vec<Effect>,
     ) {
-        let mut kept = None;
         let mut picture = None;
         self.with_session(|session| {
             session.profiling = None;
@@ -166,19 +164,13 @@ impl Account {
                     let account = merged(&session.account, profile);
                     if account != session.account {
                         session.account = account;
-                        kept = Some(Stored::new(
-                            &session.account,
-                            Some((&session.refresh, &session.key)),
-                        ));
+                        out.push(Effect::Save(Some(session.stored())));
                     }
                 }
                 Ok(Err(why)) => session.unread = Some(why),
                 Err(Mismatch) => session.unread = Some(MISMATCH.to_owned()),
             }
         });
-        if let Some(stored) = kept {
-            out.push(Effect::Save(Some(stored)));
-        }
         self.ask_picture(picture, out);
     }
 
@@ -240,22 +232,15 @@ impl Account {
         out: &mut Vec<Effect>,
     ) {
         let picture = picture_kept(answer);
-        let mut kept = None;
         self.with_session(|session| {
             session.picturing = None;
             if picture.is_some() && picture != session.account.picture {
                 session.account.picture = picture;
-                kept = Some(Stored::new(
-                    &session.account,
-                    Some((&session.refresh, &session.key)),
-                ));
+                out.push(Effect::Save(Some(session.stored())));
             } else if picture.is_none() {
                 // Not taken: a later profile may ask again.
                 session.picture_from = None;
             }
         });
-        if let Some(stored) = kept {
-            out.push(Effect::Save(Some(stored)));
-        }
     }
 }

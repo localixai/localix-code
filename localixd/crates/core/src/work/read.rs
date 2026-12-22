@@ -4,7 +4,7 @@
 //! its page mark; a client keeps the first page's and asks `work/since` with it after the last
 //! page, so a task changed while it paged is never missed.
 
-use localixd_contracts::access::{Capability, DeviceGrant, RefusalReason};
+use localixd_contracts::access::Capability;
 use localixd_contracts::ext::work::{
     WorkListParams, WorkListResult, WorkResult, WorkSinceParams, WorkSinceResult,
 };
@@ -17,18 +17,10 @@ use super::change::invalid;
 use super::log::Since;
 use super::{ChatFor, Then, Work, reads};
 use crate::World;
-use crate::access::refusal;
+use crate::access::refused;
 use crate::effect::StoreCall;
 use crate::io::ProjectRead;
 use crate::machine::{self, Caller};
-
-/// The grant of a caller still there.
-pub(super) fn grant_of(world: &World, from: Caller) -> Option<DeviceGrant> {
-    world
-        .peers()
-        .get(from.conn)
-        .map(|peer| peer.grant().clone())
-}
 
 impl Work {
     /// A page of one project's tasks, with the changes' cursor as it was read.
@@ -39,14 +31,14 @@ impl Work {
         project: &ProjectId,
         asked: &WorkListParams,
     ) {
-        let Some(grant) = grant_of(world, from) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let Some(root) = self.book.root(project).map(str::to_owned) else {
             return world.answer(from.conn, from.req, Err(invalid("no such project")));
         };
         if !reads(&grant, &root) {
-            let error = refusal(RefusalReason::NotGranted, Some(Capability::SessionsRead));
+            let error = refused(Capability::SessionsRead);
             return world.answer(from.conn, from.req, Err(error));
         }
         let archived = asked.archived.unwrap_or(false);
@@ -67,7 +59,7 @@ impl Work {
 
     /// One task, or none to a device that may not read it.
     pub(super) fn get(&self, world: &mut World, from: Caller, id: &WorkId) {
-        let Some(grant) = grant_of(world, from) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let found = (self.book.work.get(id))
@@ -82,7 +74,7 @@ impl Work {
     /// The tasks changed after a cursor that the device may read now, as they are now; or a
     /// reset when the cursor is lost.
     pub(super) fn since(&mut self, world: &mut World, from: Caller, asked: &WorkSinceParams) {
-        let Some(grant) = grant_of(world, from) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let log = self.log(world);
@@ -170,11 +162,11 @@ impl Work {
 
     /// A folder with no task yet: an empty page to a device that may read it.
     fn list_empty(&mut self, world: &mut World, from: Caller, root: &str) {
-        let Some(grant) = grant_of(world, from) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         if !reads(&grant, root) {
-            let error = refusal(RefusalReason::NotGranted, Some(Capability::SessionsRead));
+            let error = refused(Capability::SessionsRead);
             return world.answer(from.conn, from.req, Err(error));
         }
         let cursor = self.log(world).cursor();

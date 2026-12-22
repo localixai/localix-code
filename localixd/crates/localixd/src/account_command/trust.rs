@@ -9,7 +9,8 @@ use std::path::Path;
 
 use localixd_contracts::ext::machines::MachineId;
 use localixd_contracts::ext::trust::{
-    RequestId, TrustEnrollKeyResult, TrustRequestsResult, TrustStanding, TrustState,
+    RequestId, TrustApproveResult, TrustEnrollKeyResult, TrustRequestsResult, TrustStanding,
+    TrustState,
 };
 use localixd_contracts::wire::Open;
 use localixd_core::{AccountAsk, TrustAsk};
@@ -111,6 +112,7 @@ pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String
             let profile = role_asked(profile.as_deref(), no_role)?;
             let grant = profile.map(role).transpose()?;
             let joined = trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
+            let joined: TrustApproveResult = parse(joined)?;
             let terminal = with_terminal
                 .then(|| allow_terminal(home, &joined))
                 .flatten();
@@ -212,8 +214,9 @@ pub(super) fn shown(state: &TrustState) -> String {
         Open::Known(TrustStanding::Outside) => {
             "This machine is not a device of the account: localixd devices join asks.".to_owned()
         }
-        Open::Known(TrustStanding::Conflict | TrustStanding::Split) => {
-            "The trust log is stopped by a problem.".to_owned()
+        Open::Known(TrustStanding::Conflict) => "The trust log is stopped by a problem.".to_owned(),
+        Open::Known(TrustStanding::Split) => {
+            "A device of the account holds another trust log than this machine's.".to_owned()
         }
         Open::Known(TrustStanding::Unknown) | Open::Unknown(_) => {
             "No trust log is known: localixd login signs this machine in.".to_owned()

@@ -334,7 +334,7 @@ restarts. A harness that itself offers `session.options` and has run since the d
 asked for the folder, and its answer is what is answered and learned, its commands with it. With
 a `sessionId`, it is what opening that session gives: a live session's own, else its harness's as
 learned in its folder; `-32002` for one the daemon does not know. It needs `sessions.start` for
-that folder and harness.
+that folder and harness and, with a `sessionId`, `sessions.read` on that session.
 
 What the daemon learned of a harness does not wait for a session of it: after each check of the
 harnesses it asks, once per version and build, and again as a person looks at it, each harness in an empty folder of its own (never the
@@ -398,11 +398,14 @@ the rest of the list given as it came, and the daemon logs `mcp.not_given` at `d
 
 A request the harness posts there goes as `mcp/message` to the one connection that last declared
 the server for that session (by `session/new` or `session/resume`), never to the other watchers;
-a later declaration takes over, and a connection's close forgets its own. Declaring is serving:
-a `session/resume` that names no `acp` server is a read (a client taking the chat's transcript for
-another chat) and takes over nothing, and when the harness opens the session again for it, the
-harness is given the chat's `acp` servers as they were last given, so a read never takes a chat's
-tools from it or from the client that serves them:
+a later declaration takes over, and a connection's close forgets its own. A connection serves a
+session only while its device may read it and start one there (`sessions.read`, `sessions.start`):
+one whose grant narrows since is asked nothing more, and a call it was asked and has not answered
+is taken back from it (`$/cancel_request`) and answered as for a server no connection serves.
+Declaring is serving: a `session/resume` that names no `acp` server is a read (a client taking the
+chat's transcript for another chat) and takes over nothing, and when the harness opens the session
+again for it, the harness is given the chat's `acp` servers as they were last given, so a read
+never takes a chat's tools from it or from the client that serves them:
 
 ```json acp-v2 MessageMcpRequest
 { "serverId": "srv-1", "requestId": "localixd-7", "method": "tools/list", "params": {} }
@@ -417,7 +420,8 @@ are a client's own `mcp/message` notifications: the bridge keeps no stream back 
 { "result": { "tools": [{ "name": "snapshot", "inputSchema": { "type": "object" } }] } }
 ```
 
-When no open connection serves the server (the chat's browser panel was closed), the bridge
+When no open connection serves the server (the chat's browser panel was closed, or its device may
+serve the chat no more), the bridge
 answers itself so the agent's turn goes on: `tools/call` with a result whose `isError` is true and
 whose text says the browser panel of this chat is closed; `tools/list` and `initialize` with the
 last result a client gave for that server (kept for 64 servers, 1 MiB each), else an error; `ping`
@@ -501,8 +505,10 @@ When an agent asks permission (`session/request_permission`), the daemon puts th
 every client watching the session whose device may answer it (`sessions.approve` not denied).
 The first answer wins; the daemon withdraws the question from the others with `$/cancel_request`.
 A question asked while nobody watches waits and goes to whoever opens the session next. A
-question a subagent asks in its own session goes the same way to the watchers of the session that
-started it, under the subagent's `sessionId`, and the parent's turn waits on it.
+question a subagent asks in its own session, a form or a link too, goes the same way to the
+watchers of the session that started it, under the subagent's `sessionId`, and the parent's turn
+waits on it. Its `_meta` names that session (`ai.localix/chat`), so a client that opened the chat
+after the subagent was announced knows where it belongs.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":41,"method":"session/request_permission","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","title":"Run ls","subject":{"type":"tool_call","toolCall":{"toolCallId":"call-1","title":"Run ls","kind":"execute","status":"pending"}},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"always","name":"Always allow","kind":"allow_always"},{"optionId":"deny","name":"Deny","kind":"reject_once"}]}}
@@ -559,7 +565,9 @@ forms and links alike, tied to a session or to a request.
 
 `session/cancel` is the one way a turn ends early. The harness ends it with an `idle`
 `state_update` whose stop reason is `cancelled`. A client going away never cancels a turn: the
-turn goes on, and its questions wait for a watcher. It needs `sessions.cancel`.
+turn goes on, and its questions wait for a watcher. It needs `sessions.cancel` in the session's
+folder and harness; as a notification has no answer, one from a device without it does nothing (the
+daemon's log says `access.refused`), and a grant that says `ask` counts as no.
 
 ```json acp-v2
 {
@@ -674,7 +682,13 @@ answer as a watcher's, so nothing falls between the page and the live updates an
 twice. `from` says whether the page takes the place of what the client held (`newest`: the
 newest turns, a running turn's updates so far included) or follows it (`after`: the cursor was
 resumed). A newest page of a running turn is bounded as any other: it ends with what is beside the
-history, the turn's state last, and the turn's earlier part is read back as older history. A
+history, the turn's state last, and the turn's earlier part is read back as older history. A page
+that holds something of a subagent announced before it begins with that subagent's
+`subagent_update`, what every one before the page adds up to, and its state as last said; the
+newest page begins so with each subagent still at work too, also when it holds nothing of it.
+These come beyond `turns` and `bytes`, and `older` marks what it would without them. A page of a
+chat whose turn ended with work going on beside it ends with that `state_update`, its `background`
+in it. A
 cursor the daemon cannot resume from is answered with the newest page, with no
 `_ai.localix/session/gap`. When the harness replays the session first, the answer waits for its
 answer. The session's options and commands are the answer's own (`configOptions`,
@@ -748,7 +762,7 @@ read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each 
 | `git.write`          | changing a folder's repository                                     | yes    |
 | `usage.read`         | each harness's plan usage                                          | no     |
 | `agents.login`       | signing a harness in or out                                        | no     |
-| `mcp.local`          | naming stdio MCP servers, or ones on a loopback or private address | no     |
+| `mcp.local`          | naming a program to run here, or a loopback or private MCP address | no     |
 | `terminals.shell`    | opening the person's own shell in a terminal                       | yes    |
 | `computer.use`       | a turn's tool call using an approved app of this machine           | no     |
 | `computer.locked`    | the same while the machine stays locked (with `computer.use`)      | no     |
@@ -835,12 +849,20 @@ dropped, never written after the revocation.
 
 A device whose grant narrows keeps its connections, is told `_ai.localix/access/changed`, and
 leaves every session the new grant does not cover: it is sent none of their updates or
-questions from then on.
+questions from then on. In a session it still watches, a question it may no longer answer is taken
+back from it (`$/cancel_request`), an answer it sends after is ignored, and the question waits for
+a device that may. What it asked before and still waits, for a session to open or to be made, is
+decided again as it is taken up, by all the call needs: one the new grant does not let it do is
+refused `-32003`, and the client is sent nothing of a session the new grant does not cover. That is
+decided on the device's grant whether or not the connection is still there: a prompt of a client
+that left goes on, and one of a device revoked or narrowed out since does not.
 
 A client that reads slowly, or stops reading, holds no one else: what it has not read waits for it
 alone. A connection is closed when something waits for it and its transport took nothing for 10
 seconds, when what it is to read next has waited a minute, or when 64 MiB wait. Its turns go on;
-the client reconnects and resumes from its cursors as after any close.
+the client reconnects and resumes from its cursors as after any close. On a link stream what waits
+is what the device has granted no credit for ([channels.md](channels.md#credit)): the stream closes
+`1001` when none of it left for a minute, or when 64 MiB wait.
 
 An answer's text is sent as the harness says it. Pieces of one message that follow each other
 within 12 milliseconds are sent as one update, so a harness that sends a word at a time costs a
@@ -849,10 +871,14 @@ client an update a frame at most.
 ### Asks
 
 When a grant says `ask`, the call waits while the daemon asks every connected client whose device
-manages devices and that advertised the extension. It never asks the device that called. The
-first answer wins and the others are withdrawn with `$/cancel_request`. `session` holds for that
-session; `always` holds for every call of that connection until it closes. Neither is written into
-`access.toml`: a lasting grant is a line there, written by the person.
+manages devices and that advertised the extension. It never asks the device that called, and an
+answer from a device that has since lost `devices.manage` counts as none. The first answer wins
+and the others are withdrawn with `$/cancel_request`. `once` lets that call on; `session` holds
+for every call of that connection until it closes; `always` does too, and is written into
+`access.toml`, the capability put on the device's `allow` list. Either yes ends as the device's
+own decision for the capability changes: one put back to `ask` is asked about at its next use, on
+the connections open then too. A yes does not let on a call the device's grant has come to deny
+meanwhile: it is refused (`not-granted`), and nothing is written.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":3,"method":"_ai.localix/access/ask","params":{"device":{"id":"web-3fa2c9d1","name":"Phone"},"capability":"sessions.prompt","target":{"folder":"/home/ana/code/site","harness":"claude-acp"},"method":"session/prompt"}}
@@ -951,7 +977,8 @@ is installed, and `notes` says so. `-32602` for an id another source or entry al
 (`force` replaces only a whole entry of `harnesses.toml` with that id, never an `extends` or
 `disabled` one, an agent added from the registry or one found on PATH) and for a command the
 contract refuses; `-32603` when `harnesses.toml` cannot be read, does not parse or cannot be
-edited in place.
+edited in place. A `command` names a program this machine will run, so with it the call needs
+`mcp.local` beside `daemon.update` (`-32003` without it); an agent of the registry does not.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":16,"method":"_ai.localix/harnesses/add","params":{"id":"my-agent","command":{"name":"My agent","argv":["my-agent","--acp"],"env":{"MY_AGENT_MODE":"acp"}}}}
@@ -1166,8 +1193,29 @@ left in place). The client confirms a delete first. Each needs
 {"jsonrpc":"2.0","id":19,"result":{}}
 ```
 
-A refused files call is `-32602` with `data.kind`: `outside` (the path leaves the root),
-`not-a-file`, `not-a-folder`, `exists` or `not-empty`; a missing entry is `-32002`.
+A refused files call is `-32602` with `data.kind`: `outside` (the path leaves the root, or reaches
+the daemon's own folder, or the call would write or put something in a git folder), `not-a-file`,
+`not-a-folder`, `exists` or `not-empty`; a missing entry is `-32002`. A root that came to lead to
+another folder between the check of the device's access and the call is `-32602` ("the folder
+changed"), as for a git call, a terminal or a session, and the call may be sent again. A root above
+the daemon's folder lists its name and nothing in it, and a folder that holds it is not moved,
+copied or deleted, nor is a link the daemon goes by to its folder.
+
+What a `.git` holds decides what git runs and which repository answers, so git alone changes it:
+`write`, `mkdir` and the `to` of `rename` and `copy` are refused as `outside` when they name a
+`.git` (a folder, or the file a worktree has), something in one, or a link that leads there, the
+root counted. Any case of the name is that name. The same holds in a git folder of another name (a
+`.bare` that a `.git` file leads to, a worktree's own folder): a folder that holds `objects` and
+`refs`, or `HEAD` and `commondir`, is taken for one, and a call that would put one of the two
+beside the other is refused as well. Reading a git folder, deleting it or a part of it, and moving
+or copying it to another name are as for any entry. `write`, `mkdir`, `rename` and `copy` in one
+root, or in a root and one inside it, are carried out one at a time, in the order they came, so a
+client may send the next without waiting for the answer to the one before. A change the owner is
+asked about first takes its place when they say yes: those sent after it do not wait for the answer.
+Reads and deletions are in no order with them: send one that depends on a change after its answer.
+A change that waited a minute for those before it fails, and so does one that ran a minute, the next
+then waiting until it has really ended. One still waiting goes with its device's access: revoked or
+narrowed out of the folder, the device has none of them made (`-32003`).
 
 ### `_ai.localix/files/search`
 
@@ -1197,22 +1245,25 @@ free. Both answer `{}`.
 
 ### `_ai.localix/git/status`, `git/diff`, `git/branches`, `git/log`
 
-The folder's repository, read with the person's own git. Every git call covers the folder and
-what is under it: a folder inside a repository sees only its own files, and paths, asked and
-answered, are the folder's. `status` gives the branch, the distance from its upstream and every
-changed file under the folder (5000 at most; a folder that is a repository of its own is no
-change of this one, and `repositories` lists it); with `counts`, each file's lines `staged` and
-`changed` (`added`, `removed`; none for a binary file); with `ignored`, what git ignores under the
-folder, its ignored folders whole. It also says the operation the repository is in the middle of
-(`operation`: `merge`, `rebase`, `cherry-pick`, `revert` or `bisect`), the `remote` a push
-goes to with its fetch address (`remoteUrl`, any user name and password of a URL left out) and
-the branch that remote's `HEAD` names (`defaultBranch`). `diff` gives one file's unified diff: the
-work tree against the index, or with `staged` the index against the head; an untracked file is
-its whole text as added (2 MiB at most). With `whole` the file is shown whole around its changes,
-and `from` names where a staged rename came from. `branches` lists the local branches, the one checked out
-and how far each is from its upstream. `log` gives a page of the commits reachable from the head,
-newest first: `skip` of them left out, at most `limit` (50 unless said, 200 at most), `more` when
-there are others after. Each needs `files.read`.
+The folder's repository, read with the person's own git. Every git call covers the folder and what
+is under it: a folder inside a repository sees only its own files, and paths, asked and answered,
+are the folder's. A file monitor the repository's config names is not started, for these calls and
+for `files/search`, nor is what checks a commit's signature; its other programs are the person's to
+keep (a clean filter runs in a `status` or a `diff` as it does in their terminal). A bare
+repository, or a folder laid out as one, is no repository here (with git 2.38 or later). `status`
+gives the branch, the distance from its upstream and every changed file under the folder (5000 at
+most; a folder that is a repository of its own is no change of this one, and `repositories` lists
+it); with `counts`, each file's lines `staged` and `changed` (`added`, `removed`; none for a binary
+file); with `ignored`, what git ignores under the folder, its ignored folders whole. It also says
+the operation the repository is in the middle of (`operation`: `merge`, `rebase`, `cherry-pick`,
+`revert` or `bisect`), the `remote` a push goes to with its fetch address (`remoteUrl`, any user
+name and password of a URL left out) and the branch that remote's `HEAD` names (`defaultBranch`).
+`diff` gives one file's unified diff: the work tree against the index, or with `staged` the index
+against the head; an untracked file is its whole text as added (2 MiB at most). With `whole` the
+file is shown whole around its changes, and `from` names where a staged rename came from. `branches`
+lists the local branches, the one checked out and how far each is from its upstream. `log` gives a
+page of the commits reachable from the head, newest first: `skip` of them left out, at most `limit`
+(50 unless said, 200 at most), `more` when there are others after. Each needs `files.read`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":22,"method":"_ai.localix/git/status","params":{"root":"/home/ana/shop"}}
@@ -1307,7 +1358,9 @@ attaches them; with `base`, a branch local or remote-tracking, the head's commit
 base with it instead (a branch as a chat attaches it; not with `staged`); 2 MiB at most, then
 `truncated`. `log` with `base` pages only the head's commits that branch does not hold. A `base`
 that names no commit is refused `unknown-branch`. `show` gives one commit, named by its hash or
-the start of it (4 to 64 hex digits), as git shows it with its diff, cut the same way.
+the start of it (4 to 64 hex digits), as git shows it: its header, and its diff under the folder
+alone, cut the same way. A commit that touched nothing there is its header, and a hash that is not a
+commit's is refused as `failed`.
 `repositories` lists the repositories under the folder by their folders (`""` the folder itself),
 a few folders down and past hidden folders, `node_modules` and `target`: at most 32, then
 `truncated`. A folder that is the person's home, or holds it, is looked at alone, as a file search
@@ -1392,7 +1445,11 @@ session later. `-32002` for a session the daemon does not know. Needs `sessions.
 
 A page of the history the daemon keeps of a session, older than `before` (a mark a tail or an
 earlier page gave), oldest first, within `turns` and `bytes` as a tail takes them. Each update is
-an ACP `SessionUpdate` as `session/update` carries it. `older` marks the page before this one;
+an ACP `SessionUpdate` as `session/update` carries it; a subagent's names its session in its
+`_meta` (`ai.localix/session`), and the page begins with the `subagent_update` of a subagent it
+holds something of that was announced earlier. A subagent's own `state_update` comes as a
+`subagent_update` with that `state`, of the session that announced it, so every `state_update` here
+is the chat's. `older` marks the page before this one;
 `expired` says the history the mark was in is no longer kept: open the session again. Needs
 `sessions.read`.
 
@@ -1421,7 +1478,8 @@ Holds a one-time invite for one more browser, by the nameplate and pre-shared ke
 code the caller made ([link.md](link.md#pairing-codes)). The browser that pairs with it within ten
 minutes becomes a device of `profile` (`chat` unless named), called `name` or what it calls
 itself. The invite lives in the running daemon's memory and is taken by the first pairing that
-names its nameplate, whether that pairing succeeds or not. Answers when the invite runs out.
+names its nameplate, whether that pairing succeeds or not. It ends with its giver: a caller revoked,
+or denied `devices.manage`, before the pairing leaves no invite. Answers when the invite runs out.
 Needs `devices.manage`.
 
 ```jsonl acp-v2
@@ -1471,7 +1529,8 @@ is refused, a terminal it may no longer reach stops showing to it, a shell it op
 refused closes, and its connections hear
 `_ai.localix/access/changed`. Refused `-32602`: `local` (its own machine changes it); a profile
 `access.toml` cannot grant; the last device but `local` that manages devices changed out of it;
-the caller's own device changed out of managing devices without `self: true`. Needs
+the caller's own device changed out of managing devices without `self: true`; a caller revoked, or
+lowered out of managing devices, since it asked. Needs
 `devices.manage`.
 
 ```jsonl acp-v2
@@ -1579,17 +1638,26 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
 - `requests`: the devices asking to join, each with its `rid`, `device`, `name`, `platform` and
   `ready`, whether its code can be typed yet. `approve` takes the six digits the new device shows
   (`rid` when more than one is ready), adds it, and answers the `device` that joined once the
-  relay took the entry; a code that matches no request is `-32600`. With `grant` (a `profile`,
+  relay took the entry; a code that matches no request is `-32600`, and so is any code while the
+  log stands in `conflict` or `split`. With `grant` (a `profile`,
   and `folders` and `harnesses` to narrow it), the new device's role on this machine is written
   in the same act; without it the device joins with no role here. A role that could not be
   written is said in `grantError`: the device joined all the same, with no role here. `deny`
   ends one by its `rid`.
 - `remove` and `rename` name a device of the log; `remove` names an enrolment key not used too.
+  Removing a device cancels every enrolment key not used yet with it. When one could not be
+  cancelled, or the device joined again meanwhile, the call is refused (`-32600`) saying so: the
+  device's own removal was written.
 - `enrollKey` writes a key a machine with no screen joins with once, `label` what it is for,
   `ttlSeconds` how long it may be used (an hour unless said, a day at most), and answers the key,
-  `lxe_…`, shown this once.
-- `join` asks again to join (with `enrollKey`, joins with it at once); `reset` forgets the log kept
-  here and reads the relay's again.
+  `lxe_…`, shown this once. The key names the entry that added it, so a machine joins with it only
+  the log it was made in.
+- `join` asks again to join (with `enrollKey`, joins with it at once: `-32602` for a text that is no
+  key or a key of an older localixd, which names no log, `-32600` when the relay shows another log
+  than the key's, a `conflict` from then on, or when the relay's log cannot be read). Signed out it
+  is refused (`-32600`), and whether it came with a key is kept for the next sign-in: with one, the
+  machine does not ask to join by itself then, without one it does. `reset`
+  forgets the log kept here and reads the relay's again.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":49,"method":"_ai.localix/trust/state","params":{}}
@@ -1601,12 +1669,12 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
 {"jsonrpc":"2.0","id":51,"method":"_ai.localix/trust/deny","params":{"rid":"CwsLCwsLCwsLCwsLCwsLCw"}}
 {"jsonrpc":"2.0","id":51,"result":{}}
 {"jsonrpc":"2.0","id":52,"method":"_ai.localix/trust/enrollKey","params":{"label":"ci","ttlSeconds":3600}}
-{"jsonrpc":"2.0","id":52,"result":{"device":"5e8a1c3b7d9f2e4a6c8b0d1f3a5c7e9b","key":"lxe_AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM","expiresAt":"2026-12-10T13:00:00Z"}}
+{"jsonrpc":"2.0","id":52,"result":{"device":"5e8a1c3b7d9f2e4a6c8b0d1f3a5c7e9b","key":"lxe_AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM-WqYfTefirvuj3x8Oo-4q59_s3LmOL5ys7y2AcrZ3_Q","expiresAt":"2026-12-10T13:00:00Z"}}
 ```
 
 A device id or request id that does not read as one is `-32602`. What the person puts right is
 `-32600` with the reason: the machine is not signed in or not in the log, the log is stopped by a
-problem, no request matches, the log holds no such device, or the relay refused the entry, in its
+conflict, no request matches, the log holds no such device, or the relay refused the entry, in its
 words (`last_device`, `key_consumed`, `expired`…). An embedded daemon answers every one `-32603`
 as it does the sign-in's.
 
@@ -1633,8 +1701,10 @@ history; `ofProcess` finds the terminal a process runs in, among those the devic
 a frame, as a window's list of terminals and its notices need; `unfollow` stops it. A
 `commandEnded` step says how long the command ran (`ranMs`).
 `open` needs its source's capability (`sessions.start`, `agents.login` or
-`terminals.shell`); a call on an open terminal is decided against that same need, for every
-device but the one that opened it; `list`, `follow`, `unfollow`, `detach` and `ofProcess` are free. All of it is in
+`terminals.shell`); a call on an open terminal is decided against that same need, read anew each
+time. The device that opened it passes where its grant asks too, and is refused as any other once
+its grant denies: a shell or a sign-in then closes, and an agent's program goes on for the devices
+that may reach it. `list`, `follow`, `unfollow`, `detach` and `ofProcess` are free. All of it is in
 [terminals.md](terminals.md).
 
 ### `_ai.localix/models/favorites` and `models/favorite`
@@ -1680,7 +1750,10 @@ new key past the map's is refused with `-32602` and its reason in `data`, and no
 the daemon never drops a setting to make room. A change is kept by the store before it is
 answered; then every client that advertised the extension is sent `_ai.localix/prefs/changed`
 with the whole map, the one that made the change too. Both methods are free: every device the
-daemon accepts reads and changes the one map.
+daemon accepts reads and changes the one map, but for one key. `chat.modes` holds the mode a new
+chat starts in, by harness, and every client applies it to its own new chats, so to set or remove
+it a device needs `sessions.configure` (`allow`; its folders and harnesses are not looked at, as
+the map has none); any other is refused `-32003`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":48,"method":"_ai.localix/prefs/get","params":{}}
@@ -1961,7 +2034,8 @@ the level. Lines are written at the level `LOCALIXD_LOG` names (`warn` by defaul
 important one is in no file. A daemon that logs to its error output answers no entries and no
 `file`. `logs/follow` with `on` true sends this connection `_ai.localix/daemon/log` with each line
 the daemon writes from then on, until it calls again with `on` false or closes; with nobody
-following, nothing is collected.
+following, nothing is collected. A device lowered out of `devices.manage` is sent no line written
+from then on.
 
 The log never holds a credential: a field named like a secret (`token`, `authorization`,
 `cookie`, `ticket`, `secret`, `password`, `apikey`…) is written `[redacted]`, and a bearer
@@ -2465,6 +2539,8 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/left`      | an update of a step given light: the bytes left out of it                                                                                                    |
 | `ai.localix/page`      | the `session/resume` result when `replayFrom` was `_ai.localix/page`: the history in the answer                                                              |
 | `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
+| `ai.localix/chat`      | the params of a `session/request_permission` or an `elicitation/create` a subagent asks in a session of its own: the chat it works in                        |
+| `ai.localix/session`   | an update of `_ai.localix/session/history` that is a subagent's: the session it is of                                                                        |
 | `ai.localix/approvals` | a mode value under which the agent acts without asking                                                                                                       |
 | `ai.localix/provider`  | a model of a harness that groups its own models: its group and its own name                                                                                  |
 | `ai.localix/terminals` | `clientCapabilities._meta` of a v1 client's `initialize`: it takes a command's output                                                                        |
@@ -2587,10 +2663,30 @@ its questions are put to those watchers too. A `session_message` between the two
 and its report, sent in both sessions) names the parent by the session id the client knows, not
 the harness's own. Nothing in it is learnt as the parent's: its `state_update`
 does not end the parent's turn, and its `config_option_update` is not passed on. A client
-watching the parent stops a subagent's work with `session/cancel` on the subagent's `sessionId`
-(when its `capabilities` offer `cancel`); the daemon passes it to the harness and the parent
-goes on. From anyone else it is ignored. A v1 client gets
+watching the parent, whose device has `sessions.cancel` there, stops a subagent's work with
+`session/cancel` on the subagent's `sessionId` (when its `capabilities` offer `cancel`); the daemon
+passes it to the harness and the parent goes on. From anyone else it is ignored. A v1 client gets
 these under its `subagents` capability, as `subagent_update` itself ([versions.md](versions.md)).
+
+The daemon keeps in the chat's history what announced a subagent, the subagent's own states and the
+messages between the two, among its steps. When the harness's process ends, the daemon says each
+subagent still at work `idle` with `stopReason` `error`, in the subagent's own session.
+
+`ai.localix/chat`, in the `_meta` of a question a subagent asks in a session of its own, is the
+chat it works in, by the id the client knows; `sessionId` stays the subagent's. A chat's own
+question has none:
+
+```json localix ai.localix/chat
+"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03"
+```
+
+`ai.localix/session`, in the `_meta` of an update of older history, is the subagent's session the
+update is of, which a `session/update` says in its `sessionId`. An update of the chat's own has
+none:
+
+```json localix ai.localix/session
+"9a4e7c21-55d0-4b8e-a1f3-2c6d8e0b7f14"
+```
 
 `ai.localix/subagent`, in an update's own `_meta`, marks an update a subagent made (`parent`, the
 id of the tool call that launched it), the update that launches one (`launch`, with the

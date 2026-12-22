@@ -58,7 +58,6 @@ pub(crate) struct Expect<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Access {
     pub(crate) sub: String,
-    pub(crate) client_id: String,
     pub(crate) jkt: Option<String>,
 }
 
@@ -184,7 +183,6 @@ fn verify_claims(parsed: &ParsedJws<'_>, expect: Expect<'_>) -> Result<Access, F
     }
     Ok(Access {
         sub: sub.to_owned(),
-        client_id: client_id.to_owned(),
         jkt,
     })
 }

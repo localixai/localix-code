@@ -7810,6 +7810,13 @@ export type ApprovalsMeta = false;
  */
 export type At = number;
 
+export type ChatMeta = string;
+
+/**
+ * Not checked by this type: minLength.
+ */
+export type SessionMeta = string;
+
 /**
  * Not checked by this type: minimum, maximum.
  */

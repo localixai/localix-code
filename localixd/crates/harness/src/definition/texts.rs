@@ -1,4 +1,4 @@
-//! The texts a definition is made of, each taking exactly what its zod rule takes.
+//! The texts a definition is made of, each checked as it is read.
 
 use serde::{Deserialize, Serialize};
 
@@ -93,8 +93,8 @@ checked_text!(
     |text| within(text, 1, 200)
 );
 
-/// A page that says more, as zod's `url({ protocol: /^https$/ }).max(2000)` takes it: an
-/// `https` URL, kept trimmed and without tabs or line breaks, as zod returns it.
+/// A page that says more: an `https` URL of at most 2000 characters, kept trimmed and without
+/// tabs or line breaks, as a URL parser reads past them.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct HttpsUrl(String);

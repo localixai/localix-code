@@ -82,6 +82,7 @@ impl Client {
             grant: grant(device),
             ends_daemon: false,
             revoke: None,
+            regranted: None,
             listener: false,
         };
         post.send(Mail::Open(accepted)).await.unwrap();

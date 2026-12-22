@@ -109,7 +109,8 @@ it came on: a socket that goes cancels nothing.
 2. A, once a person was shown the request: `{"enroll":{"acc":{"rid","signer","eph","sig"}}}`,
    `eph` is `eA`, and `sig = Ed25519(A, "localix-sas/1 acc" 0x00 || rid || commit || eA)`. The
    relay passes the first `acc` to N and sends the other devices `cancel accepted`; an `acc` for a
-   request it does not hold gets `cancel timeout`, a second one `cancel accepted`. N checks that
+   request it does not hold gets `cancel timeout`, a second one `cancel accepted`. A gives at most
+   eight such answers in five minutes, below. N checks that
    A is a device of its log and that the signature holds.
 3. N: `{"enroll":{"rev":{"rid","eph","pop","entryPop"}}}`, `eph` now `eN`. A checks `commit`
    against it, else `cancel commitment`.
@@ -137,8 +138,9 @@ relay takes a request of the account again, which `trust/state` says as `joinRet
 A device of the log answers a request by its `rid`, once: one may reach it twice, by the relay's
 replay of the requests still waiting when it links and by the request's own broadcast. A request
 it cannot take it declines for itself rather than staying silent: `cancel busy` while it holds 16
-others, `cancel unavailable` while it is not in the log as it reads it or its log is stopped by a
-problem. Such a decline leaves the request to the account's other devices; the relay ends it so
+others or once it gave eight answers (`acc`) within the last five minutes, `cancel unavailable`
+while it is not in the log as it reads it or its log has a problem
+(a conflict or a split). Such a decline leaves the request to the account's other devices; the relay ends it so
 only when every device holding a link declined. Signed out, a machine gives up a request it
 accepted (`approver_gone`) and declines those it held unanswered (`unavailable`).
 
@@ -157,16 +159,46 @@ A's `acc`, and the entry after `done`; a person looking at the requests or typin
 the rest of the five minutes. The commitment comes first so that a
 relay in the middle, which sees both halves, cannot choose its own keys after seeing N's to reach
 a code it wants: N's key is fixed before A's is known, and a code made from the public keys alone
-would fall at the birthday bound (`crates/trust/tests/sas.rs`).
+would fall at the birthday bound (`crates/trust/tests/sas.rs`). That leaves it one chance in a
+million for each request A answers, and a relay can make requests of its own and end them. So a
+machine answers eight in five minutes and declines the rest as `busy`. An answer counts until it is
+five minutes old or A's person approves a device; a request denied, mistyped, cancelled or timed out
+still counts, since a relay can bring those ends about.
 
 ## Enrolment keys
 
 `localixd devices enroll-key --label vps [--ttl 1h]` on a device of the log makes an Ed25519 key,
-writes its `enroll_key` entry, and prints the key once as `lxe_<base64url of its seed>`; nothing
-else keeps it. On the new machine, `localixd login --enroll-key lxe_…` (or `LOCALIXD_ENROLL_KEY`)
+writes its `enroll_key` entry, and prints the key once as `lxe_<base64url of its 32-byte seed and
+the 32-byte hash of that entry>`, 90 characters; nothing else keeps it. On the new machine, `localixd login --enroll-key lxe_…` (or `LOCALIXD_ENROLL_KEY`)
 signs in, then writes its own `add_device` signed by that key. A key is used by one machine; a
 second is refused (`key_consumed`), and one past its end too (`expired`). A key lasts an hour
 unless `--ttl` says otherwise, a day at most.
+
+The first log a new machine reads is the relay's word: any log is consistent with itself. The hash
+in the key says which one the key is of, and the chain fixes every entry before it. So a machine
+given a key joins only a log that holds that very entry. Any other, whether it holds the key's
+public half in another entry or not at all, is refused, kept nowhere, and said as a `conflict` until
+`localixd devices trust-reset`, and the request the machine made on its own as it signed in ends with
+it. A key used or cancelled still has its entry in its log, and is refused with no conflict.
+
+A machine already a device of a log that never held the key stays in it, as the key may be another
+account's: it is told so, and to compare the logs or start over. A log that could not be read is no
+log to judge: the key is refused with the reason, to be given again. A machine given a key asks by
+itself to be let into no log, whatever came of the key and whatever log the relay shows it later:
+the request it had made ends as the key is given, and it makes another only once a person signs in
+again with no key while serve runs (`localixd logout`, then `localixd login`), runs `localixd devices join` with no
+key, or `trust-reset`. `trust/log.json` keeps that (`byKey`), so it holds after a restart, until the
+machine is in the log.
+
+`login` tells `serve` of the key before the sign-in begins, so a machine whose `login` was cut short
+is signed in by `serve` and still asks nothing. With no `serve` to tell, `login` with a key is
+refused before it signs in, and says to run `localixd serve --detach` first. A text that is no key
+is refused before the sign-in too, and leaves the machine as it was. A key of a localixd before
+this, its seed alone, is refused so: make another. A new key takes this version on both machines.
+
+A machine joining by code has no such check. It prints the log's fingerprint as it joins, and it
+must be the one `localixd devices` shows on the device that approved it: comparing them is the
+person's to do, and localixd cannot do it for them.
 
 ## On each machine
 
@@ -176,9 +208,22 @@ same account stops it as a `conflict`; only `localixd devices trust-reset` on th
 it again from the relay's. Two devices compare where their logs stand in the first messages of
 every end-to-end stream ([link.md](link.md#opening-ik)): the one behind reads the relay; one place
 held two ways is a `split`, the stream is refused and both say so (`localixd devices`, the API's
-`standing`). A machine lets a stream in only when its `IK` static key is the `noise_pub` of a
+`standing`) until `trust-reset`. A split is one device's word with nothing signed behind it, so it
+stops no other work: the machine goes on reading and writing the log, each entry still held to its
+own history and signatures, and a device removed after it is let in no more. A new device is not
+approved on a machine that says either problem: a new request is declined, and one already shown is
+given up (`approver_gone`) when its code is typed. A conflict found later takes a split's place.
+A machine lets a stream in only when its `IK` static key is the `noise_pub` of a
 device of the log, and a `remove` closes that device's sessions at once: a device the log removed
-gets no grant, whatever line `access.toml` keeps for it. The fingerprint of a log
+gets no grant. Its line in `access.toml` is taken out before the machine keeps the new log, so a
+device let in again starts with no role there and is given one anew, on a machine that was off
+meanwhile too; a `revoked` line stays, and so does a line for a device the machine's log never held.
+
+`localixd devices remove` of a device takes every enrolment key not used yet out of the log with it,
+whoever made each, since the log cannot say who holds one and the device could add itself again with
+it. localixd writes a `remove` entry for each key, then the device's, then one for any key added
+meanwhile; it says so when a key could not be cancelled. A machine about to join with such a key
+needs a new one. The log's own rule for a `remove` is unchanged: one entry, one id. The fingerprint of a log
 (16 Crockford characters of the SHA-256 of its id and head) is the same on every device that holds
 the same log.
 
@@ -196,7 +241,8 @@ person; "always" writes the device's line, so it is asked once.
 A machine that admits by account writes no entry and asks to join nothing: at its sign-in it
 neither posts the log's first entry nor sends a request, and a log the account has from before is
 left alone (its `trust/log.json`, if one is kept from before, is read as before for the devices it
-names). A device the relay brings to it is let in at its first stream and kept as a device of its
+names). Signed in to another account, the machine drops the log it kept for the former one, by
+account as by the log: its devices are let in no more and their connections end. A device the relay brings to it is let in at its first stream and kept as a device of its
 own, `acct-<8 hex of its key's SHA-256>` in `devices.json`, with the role `owner` and
 `terminals.shell` on its line, what `devices approve` gave a device of the account (TERM-149), or
 `[defaults] account_profile` when the person set one. Only a stream the relay marked a member's
@@ -209,8 +255,12 @@ let in so is let in again only on a member's stream while the machine admits by 
 guest's stream, a stream with no word, this machine's port, or once the machine admits by the log,
 its key is refused as an unknown key is, though its entry stays; so a device signed out of the
 account, or whose token was revoked, no longer gets in by the key it kept. `localixd devices set`
-narrows such a device and `localixd devices revoke` keeps it out on a member's stream too: its key
-stays, under a revoked entry, so it is refused as revoked rather than let in again. `devices approve`, `requests`, `enroll-key`, `join` and the
+narrows such a device. `localixd devices revoke` refuses its key, on a member's stream too: the key
+stays, under a revoked entry, so it is refused as revoked rather than let in again. It refuses that
+one key and not the account: a device still signed in to the account can make a new key, and is
+then let in as a new device, with a new device's role. What removes a lost device is ending its
+session on the account's pages (the relay then marks no stream of it a member's), beside the revoke
+here. `devices approve`, `requests`, `enroll-key`, `join` and the
 methods behind them answer that the machine lets in every device of its account, and how to ask
 for approvals instead; `_ai.localix/trust/state` still answers.
 

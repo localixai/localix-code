@@ -30,6 +30,14 @@ impl Stream {
         self.beside().chain(self.after(at))
     }
 
+    /// The chat's state as last said, of a turn that ended: nothing else a page holds tells what
+    /// the chat keeps running after it.
+    pub(crate) fn settled_state(&self) -> Option<Sent> {
+        let settled = self.kept.as_ref().map_or(0, |kept| kept.settled);
+        let state = self.state.as_ref().filter(|(seq, _)| *seq <= settled);
+        state.map(|(_, note)| Sent::told(note))
+    }
+
     /// Every note kept, oldest first, each once: the book's, then the updates it does not cover.
     pub(crate) fn kept_notes(&self) -> impl Iterator<Item = &Note> {
         let (book, at) = match &self.kept {

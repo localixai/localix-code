@@ -1,7 +1,8 @@
 //! The store adapter, layer 2 (AGENTS.md R3): `localixd_contracts::store::Store` over SQLite in
-//! the store's format (`STORE_VERSION` 8, the tables `sessions`, `harness_facts`, `favorites`,
-//! `prefs` and `projects`, WAL; `tests/fixtures/README.md`), so the daemon opens a machine's `daemon.db` and keeps every
-//! session id clients hold.
+//! the store's format (`STORE_VERSION`, WAL; `tests/fixtures/README.md`), so the daemon opens a
+//! machine's `daemon.db` and keeps every session id clients hold. The tables: `sessions`,
+//! `harness_facts`, `favorites`, `prefs`, `projects`, and the work's `project_ids`, `work`,
+//! `work_resources`, `work_steps` and `work_receipts`.
 //! Files 0600 with their `-wal` and `-shm` (S4); a damaged entry read as nothing known. A file
 //! of an older released format is migrated in place, step by step, a copy of it kept beside it
 //! first; one of a newer or never released format is refused untouched (AGENTS.md M1-M9:
@@ -28,6 +29,7 @@ mod projects;
 mod schema;
 mod sessions;
 mod sessions_listed;
+mod sql;
 mod steps;
 mod work;
 
@@ -69,7 +71,7 @@ impl SqliteStore {
         Ok(store)
     }
 
-    /// A store that lives in memory only, for tests and for a daemon with no home.
+    /// A store that lives in memory only, for tests.
     ///
     /// # Errors
     /// [`Error::Sqlite`] when SQLite cannot make it.

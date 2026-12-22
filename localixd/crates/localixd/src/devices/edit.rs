@@ -13,9 +13,10 @@ use localixd_contracts::time::Date;
 use sha2::{Digest as _, Sha256};
 
 use super::lift::{OnRevoked, lifted};
+use super::lock::Changing;
 use super::{
-    DevicesError, check_profile, hex, now, read_access, read_devices, read_text, write,
-    write_devices,
+    DevicesError, base64url, check_profile, encode_hex, now, read_access, read_devices, read_text,
+    refused, write, write_devices,
 };
 use crate::access::ACCESS_FILE;
 use crate::devices_command::{Changes, Expiry};
@@ -38,20 +39,17 @@ pub struct Added {
     pub address: Option<String>,
 }
 
-fn refused(error: &impl std::fmt::Display) -> DevicesError {
-    DevicesError::Refused(error.to_string())
-}
-
 /// A paired device's token: `lxd_` (a prefix secret scanners find in a leaked paste) and 32
 /// random bytes.
 fn new_token() -> Result<String, DevicesError> {
     let mut bytes = [0_u8; 32];
-    localixd_e2e::random(&mut bytes).map_err(|error| refused(&error))?;
-    Ok(format!("lxd_{}", hex::base64url(&bytes)))
+    localixd_e2e::random(&mut bytes).map_err(refused)?;
+    Ok(format!("lxd_{}", base64url(&bytes)))
 }
 
 /// A device id from its name: lowercase words joined by dashes, at most 56 characters, made
-/// unique among the file's devices; never `local`.
+/// unique among the file's devices; never `local` nor `browser`, which name who comes through the
+/// socket.
 fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
     let mut base = String::with_capacity(name.len());
     for ch in name.to_lowercase().chars() {
@@ -68,7 +66,8 @@ fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
     let taken = |id: &str| {
         DeviceId::try_from(id.to_owned()).is_ok_and(|id| config.devices.contains_key(&id))
     };
-    let mut id = if base == DeviceId::local().as_str() {
+    let reserved = [DeviceId::local(), DeviceId::browser()];
+    let mut id = if reserved.iter().any(|each| each.as_str() == base) {
         format!("{base}-2")
     } else {
         base.clone()
@@ -78,7 +77,7 @@ fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
         id = format!("{base}-{n}");
         n = n.saturating_add(1);
     }
-    DeviceId::try_from(id).map_err(|error| refused(&error))
+    DeviceId::try_from(id).map_err(refused)
 }
 
 /// A folder as `access.toml` keeps it: `~` and `~/…` as written, anything else absolute (a
@@ -89,21 +88,20 @@ fn folder_of(folder: &str) -> Result<Folder, DevicesError> {
     let kept = if home || paths.is_absolute(folder) {
         folder.to_owned()
     } else {
-        let here = std::env::current_dir().map_err(|error| refused(&error))?;
+        let here = std::env::current_dir().map_err(refused)?;
         let joined = here.join(folder).to_string_lossy().into_owned();
         paths.normal(&joined).unwrap_or(joined)
     };
-    Folder::try_from(kept).map_err(|error| refused(&error))
+    Folder::try_from(kept).map_err(refused)
 }
 
 /// Puts `changes` on `entry`, each value checked as `access.toml` takes it.
 fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
     if let Some(name) = &changes.name {
-        entry.name = Some(DeviceName::try_from(name.clone()).map_err(|error| refused(&error))?);
+        entry.name = Some(DeviceName::try_from(name.clone()).map_err(refused)?);
     }
     if let Some(profile) = &changes.profile {
-        entry.profile =
-            AccessProfile::try_from(profile.clone()).map_err(|error| refused(&error))?;
+        entry.profile = AccessProfile::try_from(profile.clone()).map_err(refused)?;
         super::roles::viewer_opens_no_shell(entry);
     }
     if let Some(folders) = &changes.folders {
@@ -117,7 +115,7 @@ fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
     if let Some(harnesses) = &changes.harnesses {
         let ids = harnesses
             .iter()
-            .map(|id| HarnessId::try_from(id.clone()).map_err(|error| refused(&error)))
+            .map(|id| HarnessId::try_from(id.clone()).map_err(refused))
             .collect::<Result<_, _>>()?;
         entry.harnesses = Some(ids);
     }
@@ -125,26 +123,44 @@ fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
         None => {}
         Some(Expiry::Never) => entry.expires = None,
         Some(Expiry::On(day)) => {
-            entry.expires = Some(Date::try_from(day.clone()).map_err(|error| refused(&error))?);
+            entry.expires = Some(Date::try_from(day.clone()).map_err(refused)?);
         }
     }
     Ok(())
 }
 
-/// `access.toml` after `change`, which may refuse, written back with its comments kept.
+/// `access.toml` after `change`, which may refuse, written back with its comments kept: a whole
+/// change of its own.
 pub(super) fn change_access(
     home: &Path,
     change: impl FnOnce(&mut AccessConfig) -> Result<(), DevicesError>,
 ) -> Result<(), DevicesError> {
-    let (text, mut config) = read_access(home)?;
+    edit_access(&Changing::begin(home)?, change)
+}
+
+/// [`change_access`] as a step of the change `files`.
+pub(super) fn edit_access(
+    files: &Changing<'_>,
+    change: impl FnOnce(&mut AccessConfig) -> Result<(), DevicesError>,
+) -> Result<(), DevicesError> {
+    let (text, mut config) = read_access(files.home())?;
     change(&mut config)?;
-    let edited = AccessConfig::edit(&text, |meant| *meant = config).map_err(|source| {
+    write_access(files, &text, config)
+}
+
+/// Writes what `config` says over `access.toml`, whose text is `text`, its comments kept.
+pub(super) fn write_access(
+    files: &Changing<'_>,
+    text: &str,
+    config: AccessConfig,
+) -> Result<(), DevicesError> {
+    let edited = AccessConfig::edit(text, |meant| *meant = config).map_err(|source| {
         DevicesError::Config {
-            path: home.join(ACCESS_FILE),
+            path: files.home().join(ACCESS_FILE),
             source: Box::new(source),
         }
     })?;
-    write(home, ACCESS_FILE, &edited.text)
+    write(files, ACCESS_FILE, &edited.text)
 }
 
 /// Pairs a program: its entry in `access.toml`, then its token's hash in `devices.json`.
@@ -153,8 +169,9 @@ pub(super) fn change_access(
 /// [`DevicesError::Refused`] for a profile `access.toml` cannot grant or a value it does not
 /// take; the files' errors when they do not read or write.
 pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, DevicesError> {
+    let files = Changing::begin(home)?;
     let mut made = None;
-    change_access(home, |config| {
+    edit_access(&files, |config| {
         let profile = changes
             .profile
             .clone()
@@ -165,16 +182,10 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
             .unwrap_or_else(|| DEFAULT_PAIRING_PROFILE.to_owned());
         check_profile(config, &profile)?;
         let id = id_for(name, config)?;
-        let mut entry = Device {
-            name: None,
-            profile: AccessProfile::try_from(profile.clone()).map_err(|error| refused(&error))?,
-            allow: None,
-            ask: None,
-            deny: None,
-            folders: None,
-            harnesses: None,
-            expires: None,
-        };
+        let mut entry = Device::of(
+            None,
+            AccessProfile::try_from(profile.clone()).map_err(refused)?,
+        );
         let named = Changes {
             name: Some(name.to_owned()),
             profile: Some(profile.clone()),
@@ -185,18 +196,18 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
         made = Some((id, profile));
         Ok(())
     })?;
-    let (id, profile) = made.ok_or_else(|| refused(&"access.toml was not changed"))?;
+    let (id, profile) = made.ok_or_else(|| refused("access.toml was not changed"))?;
     let token = new_token()?;
     let mut file = read_devices(home)?;
-    let created = now().ok_or_else(|| refused(&"the clock is past 9999"))?;
-    let hash = hex::encode(Sha256::digest(token.as_bytes()).as_slice());
-    let hash = Sha256Hex::try_from(hash).map_err(|error| refused(&error))?;
+    let created = now()?;
+    let hash = encode_hex(&Sha256::digest(token.as_bytes()));
+    let hash = Sha256Hex::try_from(hash).map_err(refused)?;
     let entry = TokenEntry {
         device: id.clone(),
         created,
     };
     file.tokens.insert(hash, entry);
-    write_devices(home, &file)?;
+    write_devices(&files, &file)?;
     let settings = home.join("daemon.toml");
     let settings =
         DaemonSettings::parse(&read_text(&settings)?).map_err(|source| DevicesError::Config {
@@ -218,67 +229,50 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
 /// (`AccessConfig::account_entry`), named as the log names it. A revoked one lifted starts from
 /// the same, keeping its own lines ([`lifted`]).
 pub(super) fn change_device(
-    home: &Path,
+    files: &Changing<'_>,
     id: &str,
     on_revoked: OnRevoked,
     change: impl FnOnce(&mut Device) -> Result<(), DevicesError>,
 ) -> Result<(), DevicesError> {
-    let unknown =
-        || DevicesError::Refused(format!("no device {id}; localixd devices list shows them"));
+    let unknown = || refused(format!("no device {id}; localixd devices list shows them"));
     let device = DeviceId::try_from(id.to_owned()).map_err(|_unlike| unknown())?;
-    change_access(home, |config| {
-        let in_log = (crate::trust::devices(home).unwrap_or_default().into_iter())
-            .find(|each| each.device == device);
-        let account = || {
-            in_log
-                .as_ref()
-                .and_then(|each| config.account_entry(&each.name))
-        };
-        // A device of the account with no role here starts with none: only a profile gives it
-        // one, and nothing else is written for it (B7).
-        let roleless = || {
-            in_log.as_ref().map(|each| Device {
-                name: DeviceName::try_from(each.name.clone()).ok(),
-                profile: AccessProfile::revoked(),
-                allow: None,
-                ask: None,
-                deny: None,
-                folders: None,
-                harnesses: None,
-                expires: None,
-            })
-        };
+    edit_access(files, |config| {
+        let in_log = (crate::trust::devices(files.home())
+            .unwrap_or_default()
+            .into_iter())
+        .find(|each| each.device == device);
         let listed = config.devices.contains_key(&device);
         let mut entry = match config.devices.get(&device) {
             Some(entry) if entry.profile.is_revoked() && on_revoked == OnRevoked::Lifted => {
-                lifted(entry, account())
+                let unlisted = (in_log.as_ref()).and_then(|each| config.account_entry(&each.name));
+                lifted(entry, unlisted)
             }
             Some(entry) => entry.clone(),
             None if device == DeviceId::local() => Device {
-                name: None,
-                profile: AccessProfile::try_from("owner".to_owned())
-                    .map_err(|error| refused(&error))?,
                 allow: Some(vec![Capability::TerminalsShell]),
-                ask: None,
-                deny: None,
-                folders: None,
-                harnesses: None,
-                expires: None,
+                ..Device::of(
+                    None,
+                    AccessProfile::try_from("owner".to_owned()).map_err(refused)?,
+                )
             },
-            None => account().or_else(roleless).ok_or_else(unknown)?,
+            // A device of the account with no role here starts with none: only a profile gives it
+            // one, and nothing else is written for it (B7).
+            None => (in_log.as_ref())
+                .map(|each| config.account_start(&each.name))
+                .ok_or_else(unknown)?,
         };
         change(&mut entry)?;
         match (entry.profile.is_revoked(), on_revoked) {
             (false, _) => check_profile(config, entry.profile.as_str())?,
             (true, _) if !listed => {
-                return Err(DevicesError::Refused(format!(
+                return Err(refused(format!(
                     "{id} has no role here: give it one first, localixd devices set {id} \
                      --profile <name>"
                 )));
             }
             (true, OnRevoked::Stays) => {}
             (true, OnRevoked::Lifted) => {
-                return Err(DevicesError::Refused(format!(
+                return Err(refused(format!(
                     "revoked is no profile: localixd devices revoke {id} revokes a device, \
                      devices set {id} --profile <name> gives it one"
                 )));
@@ -301,7 +295,8 @@ pub fn set_device(home: &Path, id: &str, changes: &Changes) -> Result<(), Device
     } else {
         OnRevoked::Stays
     };
-    change_device(home, id, on_revoked, |entry| apply(entry, changes))
+    let files = Changing::begin(home)?;
+    change_device(&files, id, on_revoked, |entry| apply(entry, changes))
 }
 
 #[cfg(test)]
@@ -329,5 +324,13 @@ mod tests {
         );
         assert_eq!(id_for("  --  ", &config).unwrap().as_str(), "device");
         assert_eq!(id_for("Local", &config).unwrap().as_str(), "local-3");
+    }
+
+    /// "the ids of this machine and of its browser are the socket's: no program is named so"
+    #[test]
+    fn a_programs_id_is_never_local_nor_browser() {
+        let none = AccessConfig::default();
+        assert_eq!(id_for("Browser", &none).unwrap().as_str(), "browser-2");
+        assert_eq!(id_for("local", &none).unwrap().as_str(), "local-2");
     }
 }

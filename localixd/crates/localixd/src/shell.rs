@@ -146,3 +146,12 @@ pub async fn run<X: Executor>(
 fn now(started: Instant) -> Now {
     Now::from_millis(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX))
 }
+
+/// Runs a small blocking file step on the blocking pool: what it says, or why it never ran.
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
+}

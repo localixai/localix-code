@@ -1,11 +1,13 @@
 //! The `devices` group.
 
+use localixd_contracts::access::Decision;
+
 use super::super::Command;
 use super::super::given::Given;
 use super::{Arg, Opt, Spec, arg, flag, leaf, valued};
 use crate::account_command::AccountCommand;
 use crate::account_command::trust::TrustCommand;
-use crate::devices_command::{DevicesCommand, RuleList};
+use crate::devices_command::DevicesCommand;
 
 const ID: Arg = arg("id", true, "a device id");
 const PROFILE: Opt = valued(
@@ -48,7 +50,7 @@ const DENIED: [Arg; 2] = [
 ];
 const JSON: Opt = flag("--json", "as JSON");
 
-fn rule(given: &Given, list: RuleList) -> Command {
+fn rule(given: &Given, list: Decision) -> Command {
     Command::Devices(DevicesCommand::Rule {
         id: given.must(0),
         list,
@@ -148,14 +150,14 @@ pub(super) const DEVICES: Spec = Spec {
             "allow it: capabilities for one device, over its profile",
             &CAPABILITIES,
             &[],
-            |given| rule(&given, RuleList::Allow),
+            |given| rule(&given, Decision::Allow),
         ),
         leaf(
             "ask",
             "ask the owner first: capabilities for one device, over its profile",
             &CAPABILITIES,
             &[],
-            |given| rule(&given, RuleList::Ask),
+            |given| rule(&given, Decision::Ask),
         ),
         leaf(
             "deny",
@@ -165,7 +167,7 @@ pub(super) const DEVICES: Spec = Spec {
             &[],
             |given| {
                 if given.args.len() > 1 {
-                    rule(&given, RuleList::Deny)
+                    rule(&given, Decision::Deny)
                 } else {
                     trust(TrustCommand::Deny {
                         which: given.must(0),

@@ -7,7 +7,7 @@ use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::SessionOrigin;
 use localixd_contracts::store::SessionRecord;
 
-use super::port::{Failure, FullStore, HarnessFacts, harness, key};
+use super::port::{Failure, FullStore, HarnessFacts, harness};
 
 fn one_stable_id_per_harness_session(store: &mut impl FullStore) {
     let claude = harness("claude-code");
@@ -37,50 +37,27 @@ fn origin(store: &impl FullStore, id: &SessionId) -> SessionOrigin {
     store.get(id).unwrap().unwrap().origin
 }
 
-/// A session says where it came from: made through the daemon (`id_for`, `session/new`'s), or
-/// found in its harness's list (`records`). A later sight never rewrites it (LXD-051): a session
-/// found, then asked for by a client, stays found and so is never listed.
-fn each_session_says_where_it_came_from(store: &mut impl FullStore) {
+/// A session made through the daemon says so, kept, renamed, moved or asked for again.
+fn a_made_session_stays_made(store: &mut impl FullStore) {
     let codex = harness("codex");
     let made = store.id_for(&codex, "made", "/p").unwrap();
     assert_eq!(origin(store, &made), SessionOrigin::Made);
-    let found = store.records(&[key("codex", "found", "/p")]).unwrap();
-    assert_eq!(found[0].origin, SessionOrigin::Found);
-    assert_eq!(origin(store, &found[0].id), SessionOrigin::Found);
-    // Listed later, a made session stays made; kept, renamed or moved, each stays as it was.
-    assert_eq!(
-        store.records(&[key("codex", "made", "/p")]).unwrap()[0].origin,
-        SessionOrigin::Made
-    );
-    store.keep(&found[0].id).unwrap();
-    store.rename(&found[0].id, "Mine now").unwrap();
-    store
-        .rebind(&found[0].id, &harness("claude-code"), "moved")
-        .unwrap();
-    assert_eq!(origin(store, &found[0].id), SessionOrigin::Found);
+    store.keep(&made).unwrap();
+    store.rename(&made, "Mine now").unwrap();
+    assert_eq!(store.id_for(&codex, "made", "/p").unwrap(), made);
     store
         .rebind(&made, &harness("claude-code"), "made-again")
         .unwrap();
     assert_eq!(origin(store, &made), SessionOrigin::Made);
-    // A found session a client asks an id for stays found.
-    let raced = store.records(&[key("codex", "raced", "/p")]).unwrap()[0]
-        .id
-        .clone();
-    assert_eq!(store.id_for(&codex, "raced", "/p").unwrap(), raced);
-    assert_eq!(origin(store, &raced), SessionOrigin::Found);
 }
 
-/// A session made by `id_for` is not kept by its harness until `keep`; one a page of the
-/// harness's list makes is kept; a rebind points at a session its harness does not keep yet.
+/// A session made by `id_for` is not kept by its harness until `keep`; a rebind points at a
+/// session its harness does not keep yet.
 fn keeps_what_the_harness_keeps(store: &mut impl FullStore) {
     let made = store.id_for(&harness("codex"), "new", "/p").unwrap();
     assert!(!store.get(&made).unwrap().unwrap().kept);
     store.keep(&made).unwrap();
     assert!(store.get(&made).unwrap().unwrap().kept);
-    let listed = store.records(&[key("codex", "listed", "/p")]).unwrap();
-    assert!(listed[0].kept);
-    assert!(store.get(&listed[0].id).unwrap().unwrap().kept);
-    assert!(store.records(&[key("codex", "new", "/p")]).unwrap()[0].kept);
     store.rebind(&made, &harness("codex"), "again").unwrap();
     assert!(!store.get(&made).unwrap().unwrap().kept);
     store.keep(&SessionId::new("never-made".into())).unwrap();
@@ -96,10 +73,13 @@ fn rebinds_and_forgets(store: &mut impl FullStore) {
         store.id_for(&harness("codex"), "thr_1", "/tmp/p").unwrap(),
         id
     );
-    assert_eq!(store.find(&harness("claude-code"), "abc").unwrap(), None);
+    // Its old harness session is nobody's: seen again, it gets an id of its own.
+    let old = store.id_for(&harness("claude-code"), "abc", "/tmp/p");
+    assert_ne!(old.unwrap(), id);
     store.remove(&id).unwrap();
     assert_eq!(store.get(&id).unwrap(), None);
-    assert_eq!(store.find(&harness("codex"), "thr_1").unwrap(), None);
+    let again = store.id_for(&harness("codex"), "thr_1", "/tmp/p");
+    assert_ne!(again.unwrap(), id);
 }
 
 fn merges_facts_per_harness(store: &mut impl FullStore) {
@@ -155,7 +135,7 @@ fn refuses_a_rebind_onto_another_ids_session(store: &mut impl FullStore) {
     assert_eq!(store.get(&second).unwrap().unwrap().harness_session, "b");
     // Onto its own session is no change, and no refusal.
     store.rebind(&first, &harness("codex"), "a").unwrap();
-    assert_eq!(store.find(&harness("codex"), "a").unwrap(), Some(first));
+    assert_eq!(store.id_for(&harness("codex"), "a", "/p").unwrap(), first);
 }
 
 fn leaves_unknown_ids_alone(store: &mut impl FullStore) {
@@ -165,7 +145,8 @@ fn leaves_unknown_ids_alone(store: &mut impl FullStore) {
     store.rebind(&unknown, &harness("codex"), "z").unwrap();
     store.remove(&unknown).unwrap();
     assert_eq!(store.get(&unknown).unwrap(), None);
-    assert_eq!(store.find(&harness("codex"), "z").unwrap(), None);
+    let z = store.id_for(&harness("codex"), "z", "/p").unwrap();
+    assert!(z != unknown && z != kept);
     assert!(store.get(&kept).unwrap().is_some());
 }
 
@@ -217,51 +198,18 @@ fn keeps_text_as_given(store: &mut impl FullStore) {
         (odd, Some(odd))
     );
     assert_eq!(record.cwd, "/p/with space/é");
-    assert_eq!(store.find(&harness("codex"), odd).unwrap(), Some(id));
-}
-
-/// A page's records come in the order asked; a key repeated gets one id, a session seen before
-/// keeps its id, folder and title; and each id is the one `id_for` gives after.
-fn a_page_keeps_order_and_one_id_per_session(store: &mut impl FullStore) {
-    let seen = store.id_for(&harness("codex"), "c", "/first").unwrap();
-    store.rename(&seen, "Kept").unwrap();
-    let keys = [
-        key("codex", "a", "/p"),
-        key("claude-code", "a", "/p"),
-        key("codex", "a", "/q"),
-        key("codex", "c", "/p"),
-    ];
-    let records = store.records(&keys).unwrap();
-    let ids: Vec<&SessionId> = records.iter().map(|r| &r.id).collect();
-    assert_eq!(records.len(), 4);
-    assert_eq!(ids[0], ids[2], "a repeated key got two ids");
-    assert_ne!(ids[0], ids[1]);
-    assert_eq!(ids[3], &seen);
-    assert_eq!(
-        (records[2].cwd.as_str(), records[3].cwd.as_str()),
-        ("/p", "/first")
-    );
-    assert_eq!(records[3].title.as_deref(), Some("Kept"));
-    for record in &records {
-        assert_eq!(store.get(&record.id).unwrap().as_ref(), Some(record));
-    }
-    for (key, record) in keys.iter().zip(&records) {
-        let again = store.id_for(&key.harness, &key.harness_session, &key.cwd);
-        assert_eq!(again.unwrap(), record.id);
-    }
-    assert_eq!(store.records(&[]).unwrap(), Vec::new());
+    assert_eq!(store.id_for(&harness("codex"), odd, "/p").unwrap(), id);
 }
 
 /// Every case, each on a fresh store `$make` returns (with anything it must keep alive).
 macro_rules! contract {
     ($backend:ident, $make:expr) => {
         mod $backend {
-            contract!(@cases $make; one_stable_id_per_harness_session, each_session_says_where_it_came_from,
+            contract!(@cases $make; one_stable_id_per_harness_session, a_made_session_stays_made,
                 keeps_what_the_harness_keeps, rebinds_and_forgets,
                 merges_facts_per_harness, keeps_a_title, refuses_a_rebind_onto_another_ids_session,
                 leaves_unknown_ids_alone, a_removed_session_seen_again_gets_a_new_id,
-                the_first_folder_stays, an_empty_change_keeps_the_facts, keeps_text_as_given,
-                a_page_keeps_order_and_one_id_per_session);
+                the_first_folder_stays, an_empty_change_keeps_the_facts, keeps_text_as_given);
         }
     };
     (@cases $make:expr; $($case:ident),*) => {

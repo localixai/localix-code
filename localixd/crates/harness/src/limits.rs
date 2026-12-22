@@ -123,7 +123,7 @@ impl TryFrom<f64> for UsedOf {
     type Error = TextError;
 
     fn try_from(number: f64) -> Result<Self, Self::Error> {
-        // Exactly 1 or 100, as zod's literals take them (an integer or the same float).
+        // Exactly 1 or 100, written as an integer or as the same float.
         if number.to_bits() == 1.0_f64.to_bits() {
             Ok(Self::One)
         } else if number.to_bits() == 100.0_f64.to_bits() {
@@ -189,7 +189,7 @@ pub struct AskCall {
 /// literal argv (S3) and the messages sent in order. The word is in the answer to the last one,
 /// which is a request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, try_from = "AskWritten", into = "AskWritten")]
+#[serde(deny_unknown_fields, try_from = "AskWritten")]
 pub struct Ask {
     command: Argv,
     calls: Bounded<AskCall, 1, 8>,
@@ -210,7 +210,7 @@ impl Ask {
 }
 
 /// An [`Ask`] as written, before its last message is checked to be a request.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AskWritten {
     command: Argv,
@@ -230,15 +230,6 @@ impl TryFrom<AskWritten> for Ask {
                 what: "calls whose last one is a request, whose answer holds the word",
                 value: "a notification".to_owned(),
             }),
-        }
-    }
-}
-
-impl From<Ask> for AskWritten {
-    fn from(ask: Ask) -> Self {
-        Self {
-            command: ask.command,
-            calls: ask.calls,
         }
     }
 }

@@ -1,4 +1,4 @@
-//! `daemon.toml`: where the daemon listens, the relay it links to, and what it writes back.
+//! `daemon.toml`: where the daemon listens, the relay it links to, and what each table takes.
 
 use localixd_config::daemon::{DaemonSettings, Host, Terminals};
 
@@ -41,12 +41,7 @@ fn takes_a_port_an_allow_list_and_origins_and_refuses_a_name_to_resolve() {
     assert!(!away.listen.tcp.unwrap().is_loopback());
     assert_eq!(away.listen.allow.len(), 2);
     assert!(away.listen.insecure);
-    assert_eq!(
-        away.listen.door.as_ref().map(|d| d.port),
-        Some(7788),
-        "door survives print and re-parse"
-    );
-    assert_eq!(parse(&away.print().unwrap()), away);
+    assert_eq!(away.listen.door.as_ref().map(|d| d.port), Some(7788));
     let named = DaemonSettings::parse("[listen]\ntcp = \"example.com:7787\"\n").unwrap_err();
     assert!(named.to_string().contains("host:port"), "{named}");
     assert!(DaemonSettings::parse("[listen]\nallow = [\"192.168.1.5/24\"]\n").is_err());
@@ -56,22 +51,14 @@ fn takes_a_port_an_allow_list_and_origins_and_refuses_a_name_to_resolve() {
 }
 
 #[test]
-fn a_relay_is_set_turned_off_and_written_back_as_said() {
+fn a_relay_is_set_and_turned_off_as_said() {
     let set = parse("[relay]\nurl = \"https://relay.example\"\n");
     assert_eq!(
         set.relay.relay().unwrap().address(),
         "https://relay.example"
     );
-    let printed = set.print().unwrap();
-    assert!(
-        printed.contains("[relay]\nurl = \"https://relay.example\""),
-        "{printed}"
-    );
-    assert_eq!(parse(&printed), set);
     let off = parse("[relay]\nenabled = false\n");
     assert_eq!(off.relay.relay(), None);
-    assert_eq!(parse(&off.print().unwrap()), off);
-    assert!(!parse("").print().unwrap().contains("[relay]"));
 }
 
 #[test]
@@ -80,7 +67,6 @@ fn a_machine_admits_by_account_unless_it_says_log() {
     assert_eq!(parse("").relay.admission(), Admission::Account);
     let log = parse("[relay]\nadmission = \"log\"\n");
     assert_eq!(log.relay.admission(), Admission::Log);
-    assert_eq!(parse(&log.print().unwrap()), log);
     let account = parse("[relay]\nadmission = \"account\"\n");
     assert_eq!(account.relay.admission(), Admission::Account);
     let bad = "[relay]\nadmission = \"anyone\"\n";
@@ -134,40 +120,21 @@ fn harnesses_idle_minutes_is_one_minute_to_a_week_and_unset_says_the_daemons_own
 }
 
 #[test]
-fn harnesses_are_written_only_when_set() {
-    assert!(!parse("").print().unwrap().contains("[harnesses]"));
-    let set = parse("[harnesses]\nidle_minutes = 30\n");
-    let printed = set.print().unwrap();
-    assert!(
-        printed.contains("[harnesses]\nidle_minutes = 30"),
-        "{printed}"
-    );
-    assert_eq!(parse(&printed), set);
-}
-
-#[test]
-fn learning_the_harnesses_is_on_unless_said_off_and_written_back_as_said() {
+fn learning_the_harnesses_is_on_unless_said_off() {
     assert_eq!(parse("").harnesses.learn, None);
     let off = parse("[harnesses]\nlearn = false\n");
     assert_eq!(off.harnesses.learn, Some(false));
-    let printed = off.print().unwrap();
-    assert!(printed.contains("learn = false"), "{printed}");
-    assert_eq!(parse(&printed), off);
     assert!(DaemonSettings::parse("[harnesses]\nlearn = \"no\"\n").is_err());
 }
 
 #[test]
-fn terminals_limits_are_bounded_unset_say_the_daemons_own_and_are_written_back() {
+fn terminals_limits_are_bounded_and_unset_say_the_daemons_own() {
     let unset = parse("");
     assert_eq!(unset.terminals, Terminals::default());
-    assert!(!unset.print().unwrap().contains("[terminals]"));
     let set = parse("[terminals]\nopen = 32\nhistory_lines = 50000\nhistory_mib = 64\n");
     assert_eq!(set.terminals.open.map(u32::from), Some(32));
     assert_eq!(set.terminals.history_lines.map(u32::from), Some(50_000));
     assert_eq!(set.terminals.history_mib.map(u32::from), Some(64));
-    let printed = set.print().unwrap();
-    assert!(printed.contains("[terminals]\nopen = 32"), "{printed}");
-    assert_eq!(parse(&printed), set);
     for bad in [
         "open = 0",
         "open = 257",
@@ -188,15 +155,8 @@ fn terminals_limits_are_bounded_unset_say_the_daemons_own_and_are_written_back()
 fn account_issuer_defaults_to_localix_and_refuses_plain_http_elsewhere() {
     let unset = parse("");
     assert_eq!(unset.account.issuer().as_str(), "https://id.localix.ai");
-    assert!(!unset.print().unwrap().contains("[account]"));
     let set = parse("[account]\nissuer = \"http://127.0.0.1:8080/\"\n");
     assert_eq!(set.account.issuer().as_str(), "http://127.0.0.1:8080");
-    let printed = set.print().unwrap();
-    assert!(
-        printed.contains("[account]\nissuer = \"http://127.0.0.1:8080\""),
-        "{printed}"
-    );
-    assert_eq!(parse(&printed), set);
     for bad in [
         "issuer = \"http://account.example.com\"",
         "issuer = \"https://account.example.com/?x=1\"",

@@ -1,5 +1,5 @@
-//! The files family against simple models (V1): one write of a file at a time, each answered once
-//! and in the order asked; a root read first and refused as `workFolder` refuses it; each refusal
+//! The files family against simple models (V1): one change of a folder at a time, each answered
+//! once and in the order asked; a root read first and refused as `workFolder` refuses it; each refusal
 //! in its ACP code; one machine watch per root however many follow it, a change told only to a
 //! follower allowed `files.read` there, a dropped root forgotten.
 
@@ -13,11 +13,12 @@ use serde_json::{Value, json};
 use super::{Call, Files};
 use crate::effect::Effect;
 use crate::harnesses::Pool;
-use crate::io::{FilesDone, FilesOp, FolderRead, ReadAnswer, ReadCall, WatchCall};
+use crate::io::{FilesDone, FilesFailure, FilesOp, FolderRead, ReadAnswer, ReadCall, WatchCall};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, Parsed};
 use crate::{ConnId, World};
 
+mod narrowed;
 mod props;
 mod slice;
 
@@ -84,14 +85,6 @@ fn answers(effects: &[Effect]) -> Vec<(u64, Result<Value, Error>)> {
             Some((req.get(), result.clone().map(|json| json.value())))
         })
         .collect()
-}
-
-/// The request a write in flight answers.
-fn sent_for(waiting: &machine::Waiting) -> u64 {
-    let machine::Waiting::Files(super::Waiting::Ran { from, .. }) = waiting else {
-        panic!("not a write in flight: {waiting:?}");
-    };
-    from.req.get()
 }
 
 fn write(path: &str, base: Option<&str>) -> Call {
@@ -175,6 +168,13 @@ fn each_refusal_is_said_in_its_code_with_its_kind() {
     );
     let outside = said(FilesErrorKind::Outside, "../x");
     assert_eq!(i32::from(outside.code), -32602);
+    let failed = super::said::files_failure(&FilesFailure::Failed("full".to_owned()));
+    let details = json!({ "details": "full" });
+    assert_eq!(
+        failed,
+        Error::new(-32603, "Internal error").data(details),
+        "a failure of the machine is the daemon's own"
+    );
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn a_write_carries_text_or_bytes_and_neither_both_nor_bad_base64_parse() {
 }
 
 #[test]
-fn a_second_write_of_a_file_waits_for_the_first() {
+fn a_second_write_in_a_folder_waits_for_the_first() {
     let (mut files, mut world) = (Files::default(), world());
     let first = rooted(&mut files, &mut world, caller(1, 1), write("a.txt", None));
     let second = rooted(
@@ -216,7 +216,18 @@ fn a_second_write_of_a_file_waits_for_the_first() {
         caller(1, 2),
         write("a.txt", Some("h")),
     );
-    let other = rooted(&mut files, &mut world, caller(1, 3), write("b.txt", None));
+    let made = json!({ "root": "/else", "path": "a" });
+    let made = parsed("_ai.localix/files/mkdir", made);
+    let other = rooted(&mut files, &mut world, caller(1, 3), made);
+    // To delete puts nothing anywhere, so it waits for nothing.
+    let gone = json!({ "root": "/work", "path": "a", "recursive": true });
+    let gone = parsed("_ai.localix/files/delete", gone);
+    let gone = rooted(&mut files, &mut world, caller(1, 4), gone);
+    assert_eq!(
+        reads(&mut world, &gone).len(),
+        1,
+        "a deletion does not wait"
+    );
     let (first, second, other) = (
         reads(&mut world, &first),
         reads(&mut world, &second),
@@ -224,7 +235,7 @@ fn a_second_write_of_a_file_waits_for_the_first() {
     );
     assert_eq!(first.len(), 1, "the first write goes");
     assert!(second.is_empty(), "the second waits behind it");
-    assert_eq!(other.len(), 1, "another file's write does not wait");
+    assert_eq!(other.len(), 1, "a change in another folder does not wait");
     let (_, _, waiting) = first.into_iter().next().unwrap();
     answer(&mut files, &mut world, waiting, written());
     let effects = taken(&mut world);

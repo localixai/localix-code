@@ -16,7 +16,6 @@ use std::time::Duration;
 
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::time::Now;
-use serde_json::json;
 
 use super::live::Live;
 use super::{Due, Sessions, Wait, Waiting};
@@ -100,13 +99,7 @@ impl Sessions {
     /// One timer for the nearest print due, or none.
     pub(super) fn arm_settle(&self, world: &mut World) {
         let next = self.seen.values().filter_map(|seen| seen.settle_at).min();
-        let due = machine::Due::Sessions(Due::Settle);
-        match next {
-            Some(at) => world.arm(at, due),
-            None => {
-                world.disarm(&due);
-            }
-        }
+        world.due_at(machine::Due::Sessions(Due::Settle), next);
     }
 
     /// The nearest print came due: each session's due by now is taken.
@@ -276,13 +269,6 @@ impl Sessions {
             return;
         }
         live.open = false;
-        let params = json!({ "sessionId": live.harness_session });
-        let harness = live.harness.clone();
-        let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed {
-            from: None,
-            id: None,
-        }));
-        // A harness not running holds nothing open: there is nothing to close.
-        let _not_running = world.ask_harness(&harness, "session/close", params, waiting);
+        super::moves::close_in(world, &live.harness, &live.harness_session);
     }
 }

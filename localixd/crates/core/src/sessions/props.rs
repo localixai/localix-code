@@ -134,10 +134,10 @@ proptest! {
         while end > 0 {
             let bounds = pages[turn % pages.len()];
             turn += 1;
-            let start = history.start_before(end, bounds);
+            let (start, page) = history.newest_before(end, bounds);
             prop_assert_eq!(start, model_start(&notes, end, bounds));
             prop_assert!(start < end, "a page always moves back");
-            let page: Vec<String> = history.notes(start, end).map(text_of).collect();
+            let page: Vec<String> = page.iter().map(text_of).collect();
             read.splice(0..0, page);
             end = start;
         }
@@ -158,7 +158,7 @@ proptest! {
         for (at, size) in sizes.iter().enumerate() {
             let note = json!({ "update": { "sessionUpdate": "tool_call_update", "text": "x".repeat(*size) } });
             let numbered = stream.push(note, u64::try_from(at).unwrap()).unwrap();
-            kept.push((numbered.seq, numbered.note.bytes()));
+            kept.push((stream.last(), numbered.bytes()));
         }
         // The model: the newest updates that fit both limits (and, while the stream is whole,
         // nothing older goes before the empty book does).

@@ -13,10 +13,10 @@
 
 mod table;
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use localixd_core::{Level, Log};
+use localixd_fs::builds::{Unpacked, replace_private};
 use localixd_os::{Native, PrivateFiles as _};
 use localixd_process::{STOP_GRACE, stop_left_group};
 use serde_json::{Value, json};
@@ -121,7 +121,14 @@ impl Kept {
             if empty {
                 remove(&path)
             } else {
-                write_private(&path, &text)
+                // The log says what the system said, not where (S7).
+                replace_private(&path, text.as_bytes()).map_err(|error| {
+                    if let Unpacked::Io { source, .. } = error {
+                        source
+                    } else {
+                        std::io::Error::other(error)
+                    }
+                })
             }
         })
         .await;
@@ -260,18 +267,6 @@ fn read(text: &str) -> Option<(Record, Vec<Record>)> {
     Some((daemon, groups))
 }
 
-/// Writes `text` to `path`, readable only by its owner, whole: a reader sees the old file or the
-/// new one, never part.
-fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
-    let temporary = path.with_extension("json.tmp");
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    let mut file = Native::open_private(&mut options, &temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    std::fs::rename(&temporary, path)
-}
-
 fn remove(path: &Path) -> std::io::Result<()> {
     match std::fs::remove_file(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
@@ -281,7 +276,10 @@ fn remove(path: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use localixd_core::Input;
+
     use super::*;
+    use crate::shell::Mail;
 
     #[test]
     fn a_file_reads_back_as_it_was_written() {
@@ -298,5 +296,43 @@ mod tests {
         };
         assert_eq!(read(&kept.text()), Some((kept.daemon, kept.groups)));
         assert_eq!(read("{\"daemon\":{\"pid\":1}}"), None);
+    }
+
+    #[tokio::test]
+    async fn the_file_is_kept_whole_and_why_it_is_not_is_said_without_its_path() {
+        let home = tempfile::tempdir().unwrap();
+        let (log, following) = Logger::from_env(None).followable();
+        log.tap().unwrap().follow(true);
+        let record = |id| Record {
+            id,
+            started: "Sat Nov 28 10:00:00 2026".to_owned(),
+        };
+        let mut kept = Kept {
+            path: home.path().join("1.json"),
+            daemon: record(1),
+            groups: vec![record(2)],
+        };
+        for group in [3, 4] {
+            kept.groups.push(record(group));
+            kept.save(log).await;
+            let written = std::fs::read_to_string(&kept.path).unwrap();
+            assert_eq!(written, kept.text());
+        }
+        let there = std::fs::read_dir(home.path()).unwrap().count();
+        assert_eq!(there, 1, "nothing else is left beside it");
+
+        // Under a file, where nothing can be written.
+        kept.path = kept.path.join("2.json");
+        let refused = std::fs::write(&kept.path, "").unwrap_err();
+        kept.save(log).await;
+        let (send, mut mail) = mpsc::channel(1);
+        let forwarding = tokio::spawn(following.forward(send));
+        let Some(Mail::Input(Input::Logged { lines, .. })) = mail.recv().await else {
+            panic!("nothing was logged");
+        };
+        forwarding.abort();
+        let said: Value = serde_json::from_str(&lines[0]).unwrap();
+        assert_eq!(said["event"], "harness.groups_unsaved");
+        assert_eq!(said["error"], refused.to_string());
     }
 }

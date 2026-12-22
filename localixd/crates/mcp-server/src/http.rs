@@ -3,8 +3,7 @@
 
 use std::sync::Arc;
 
-use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{Request as HttpRequest, State};
 use axum::http::header::{
     ACCEPT, ACCESS_CONTROL_ALLOW_ORIGIN, ALLOW, CONTENT_TYPE, HOST, ORIGIN, VARY,
 };
@@ -12,15 +11,16 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 use localixd_mcp::error::{INVALID_REQUEST, RpcError};
 use localixd_mcp::serve::{era, meta};
-use localixd_mcp::version::{MODERN, SUPPORTED};
+use localixd_mcp::version::SUPPORTED;
 use localixd_mcp::{Body, Era, Incoming, Notify, Request, Server};
 use localixd_mcp_runner::DaemonTools;
 use serde_json::Value;
 
 use crate::auth::{Caller, admit};
+use crate::body;
 use crate::headers::{check, one};
 use crate::reply::{empty, json_response, modern_status, refusal};
-use crate::{Shared, stream};
+use crate::{Shared, log, stream};
 
 const ALLOWED_HEADERS: &str =
     "authorization, content-type, dpop, mcp-protocol-version, mcp-method, mcp-name";
@@ -153,11 +153,12 @@ pub(crate) async fn not_allowed(
     }
 }
 
-/// Handles one MCP JSON-RPC `POST` request.
+/// Handles one MCP JSON-RPC `POST` request. Its `Host`, `Origin` and token are checked on the
+/// headers; the body is read only for a caller let in.
 pub(crate) async fn post(
     State(shared): State<Shared>,
     headers: HeaderMap,
-    body: Bytes,
+    request: HttpRequest,
 ) -> Response {
     if let Err(refused) = check_host(&shared, &headers) {
         return *refused;
@@ -167,7 +168,10 @@ pub(crate) async fn post(
         Err(refused) => return *refused,
     };
     let response = match admit(&shared, &headers, "POST").await {
-        Ok(caller) => handle_message(&shared, &headers, &body, caller).await,
+        Ok(caller) => match body::read(request, body::BODY_WITHIN).await {
+            Ok(body) => handle_message(&shared, &headers, &body, caller).await,
+            Err(refused) => *refused,
+        },
         Err(refused) => *refused,
     };
     with_cors(response, origin)
@@ -232,7 +236,7 @@ async fn handle_message(
         .or_else(|| request.params.get("uri"))
         .and_then(Value::as_str)
         .unwrap_or_default();
-    shared.log(&format!("{} {} {target}", caller.account, request.method));
+    log(&format!("{} {} {target}", caller.account, request.method));
     if wants_stream(&request) && accepts_stream(headers) {
         return stream::response(Arc::clone(shared), request, request_era, caller);
     }
@@ -258,7 +262,6 @@ async fn handle_message(
     };
     match reply {
         Body::Reply(reply) | Body::Listen(reply) => json_response(status, &reply),
-        Body::Accepted => empty(StatusCode::ACCEPTED),
     }
 }
 
@@ -280,9 +283,5 @@ pub(crate) async fn answer(
         tools: &tools,
         resources: &tools,
     };
-    let header_version = (request_era == Era::Modern).then_some(MODERN);
-    server
-        .answer(Incoming::Request(request), header_version, notify)
-        .await
-        .body
+    server.answer(request, request_era, notify).await
 }

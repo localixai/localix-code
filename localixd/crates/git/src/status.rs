@@ -8,7 +8,7 @@
 mod joined;
 mod parts;
 
-pub use joined::{Ignores, Pushed, Said, joined, result};
+pub use joined::{Pushed, Said, joined, result};
 pub use parts::{Counts, Files, Ignored, Pushing, Underway};
 
 use crate::error::GitError;
@@ -74,7 +74,7 @@ impl Parts {
             files,
             staged,
             changed,
-            ignored,
+            ignored: ignored.flatten(),
             underway,
             pushing,
         }))

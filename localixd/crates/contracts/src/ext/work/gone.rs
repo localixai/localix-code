@@ -10,7 +10,7 @@ use super::{OperationId, Revision, WorkActor};
 use crate::ext::paths::Root;
 use crate::ids::{ProjectId, WorkId};
 use crate::stream::Cursor;
-use crate::wire::{Meta, present};
+use crate::wire::{Meta, present, some_of};
 
 /// `_ai.localix/work/delete`'s params: the task as read at `revision`, deleted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,12 +78,7 @@ const GONE_MOST: usize = 1_000;
 pub(super) fn some<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<WorkGone>>, D::Error> {
-    let gone = Vec::<WorkGone>::deserialize(deserializer)?;
-    if (1..=GONE_MOST).contains(&gone.len()) {
-        Ok(Some(gone))
-    } else {
-        Err(serde::de::Error::custom("1 to 1000 tasks"))
-    }
+    some_of(deserializer, GONE_MOST, "tasks")
 }
 
 crate::wire::objects!(WorkDeleteParams, WorkGone, WorkDeleteResult, WorkDeleted);

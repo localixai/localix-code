@@ -1,6 +1,5 @@
 //! Crash safety: a writer killed (SIGKILL) at a moment it does not choose leaves a file that
-//! opens, holding exactly the state after some whole number of its calls, never part of one (a
-//! page's `records` keeps all its ids or none), and
+//! opens, holding exactly the state after some whole number of its calls, never part of one, and
 //! never fewer calls than it had finished when it was killed (a write that returned is kept).
 //!
 //! The writer is this test binary run again as `crash::child`, which opens the store and makes a
@@ -14,10 +13,11 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use localixd_contracts::ids::SessionId;
 use localixd_store::SqliteStore;
 use rusqlite::Connection;
 
-use super::port::{FullStore, HarnessFacts, harness, key};
+use super::port::{FullStore, HarnessFacts, harness};
 
 const DB: &str = "LOCALIXD_STORE_CRASH_DB";
 const SEED: &str = "LOCALIXD_STORE_CRASH_SEED";
@@ -46,8 +46,6 @@ type Pair = (&'static str, String);
 #[derive(Debug, Clone)]
 enum Call {
     IdFor(Pair, String),
-    /// A list page: its keys' ids, made in one transaction.
-    Records(Vec<(Pair, String)>),
     Rename(Pair, String),
     Remove(Pair),
     Rebind(Pair, Pair),
@@ -59,15 +57,7 @@ fn script(seed: u64) -> Vec<Call> {
     let pair = |rng: &mut Rng| (HARNESSES[rng.below(2)], format!("s{}", rng.below(8)));
     (0..CALLS)
         .map(|n| match rng.below(10) {
-            0..=2 => Call::IdFor(pair(&mut rng), format!("/cwd/{n}")),
-            3 => {
-                let size = 1 + rng.below(6);
-                Call::Records(
-                    (0..size)
-                        .map(|_| (pair(&mut rng), format!("/cwd/{n}")))
-                        .collect(),
-                )
-            }
+            0..=3 => Call::IdFor(pair(&mut rng), format!("/cwd/{n}")),
             4 | 5 => Call::Rename(pair(&mut rng), format!("title {n}")),
             6 => Call::Remove(pair(&mut rng)),
             7 => Call::Rebind(pair(&mut rng), pair(&mut rng)),
@@ -93,11 +83,6 @@ impl State {
                     .entry(key(pair))
                     .or_insert_with(|| (cwd.clone(), None));
             }
-            Call::Records(page) => {
-                for (pair, cwd) in page {
-                    self.apply(&Call::IdFor(pair.clone(), cwd.clone()));
-                }
-            }
             Call::Rename(pair, title) => {
                 if let Some(session) = self.sessions.get_mut(&key(pair)) {
                     session.1 = Some(title.clone());
@@ -119,30 +104,31 @@ impl State {
     }
 }
 
-fn make(store: &mut SqliteStore, call: &Call) {
-    let find = |store: &SqliteStore, (h, s): &Pair| store.find(&harness(h), s).unwrap();
+/// Makes `call` on the store; `ids` are the ids given so far, by the harness session each stands
+/// for (the script starts on an empty file, so these are all it holds).
+fn make(store: &mut SqliteStore, ids: &mut BTreeMap<Pair, SessionId>, call: &Call) {
     match call {
-        Call::IdFor((h, s), cwd) => {
-            let _id = store.id_for(&harness(h), s, cwd).unwrap();
-        }
-        Call::Records(page) => {
-            let keys: Vec<_> = page.iter().map(|((h, s), cwd)| key(h, s, cwd)).collect();
-            let _records = store.records(&keys).unwrap();
+        Call::IdFor(pair, cwd) => {
+            let id = store.id_for(&harness(pair.0), &pair.1, cwd).unwrap();
+            ids.insert(pair.clone(), id);
         }
         Call::Rename(pair, title) => {
-            if let Some(id) = find(store, pair) {
-                store.rename(&id, title).unwrap();
+            if let Some(id) = ids.get(pair) {
+                store.rename(id, title).unwrap();
             }
         }
         Call::Remove(pair) => {
-            if let Some(id) = find(store, pair) {
+            if let Some(id) = ids.remove(pair) {
                 store.remove(&id).unwrap();
             }
         }
-        Call::Rebind(from, (h, s)) => {
-            if let Some(id) = find(store, from) {
-                // A taken harness session is refused and changes nothing, as in the model.
-                let _taken = store.rebind(&id, &harness(h), s);
+        Call::Rebind(from, to) => {
+            // A taken harness session is refused and changes nothing, as in the model.
+            if let Some(id) = ids.get(from).cloned()
+                && store.rebind(&id, &harness(to.0), &to.1).is_ok()
+            {
+                ids.remove(from);
+                ids.insert(to.clone(), id);
             }
         }
         Call::SaveFacts(h, at) => {
@@ -164,8 +150,9 @@ fn child() {
     let calls = script(seed.parse().unwrap());
     println!("opening");
     let mut store = SqliteStore::open(Path::new(&path)).unwrap();
+    let mut ids = BTreeMap::new();
     for (n, call) in calls.iter().enumerate() {
-        make(&mut store, call);
+        make(&mut store, &mut ids, call);
         println!("done {}", n + 1);
     }
 }

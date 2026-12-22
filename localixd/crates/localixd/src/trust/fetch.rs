@@ -15,6 +15,7 @@ use localixd_trust::{
 
 use super::keeper::Keeper;
 use super::store::ProblemKind;
+use crate::relay::TOKEN_REFUSED;
 
 /// The most bytes of one page: 256 entries of at most 1 KiB, in base64url, with room.
 const PAGE_MOST: u64 = 512 * 1024;
@@ -26,11 +27,11 @@ const STORE_DOWN: &str = "the relay's store is down (503): try again in a moment
 /// How many times an entry is built again on a newer head before the call gives up.
 const TRIES: usize = 4;
 /// What a call is told while signed out.
-pub(super) const SIGNED_OUT: &str =
+pub(crate) const SIGNED_OUT: &str =
     "not signed in: localixd login signs this machine in to its account";
-/// What a call is told while the log is stopped.
+/// What a call is told while the log is stopped by a conflict (never by a split).
 pub(super) const STOPPED: &str =
-    "the trust log is stopped by a problem: localixd devices trust-reset starts it over";
+    "the trust log is stopped by a conflict: localixd devices trust-reset starts it over";
 
 /// The relay's reason for an add whose enrolment request is no longer live.
 const ENROLLMENT: &str = "enrollment";
@@ -107,7 +108,7 @@ impl Keeper {
     /// The reading [`Self::sync`] does.
     async fn read_all(&mut self) -> Result<(), String> {
         // By account the log is nobody's business here: never read, never begun, never joined.
-        if !self.by_log || self.kept.problem.is_some() || self.subject.is_none() {
+        if !self.by_log || self.kept.stopped() || self.subject.is_none() {
             return Ok(());
         }
         let token = self.token_now().ok_or_else(|| SIGNED_OUT.to_owned())?;
@@ -167,7 +168,7 @@ impl Keeper {
             200 => read_page(&body).ok_or_else(|| "the relay's log does not read".to_owned()),
             401 => {
                 self.renew.refused(token.expose());
-                Err("the relay refused the account's token (401)".to_owned())
+                Err(TOKEN_REFUSED.to_owned())
             }
             503 => Err(STORE_DOWN.to_owned()),
             status => Err(format!("the relay answered {status}")),
@@ -217,7 +218,7 @@ impl Keeper {
         rid: Option<&Rid>,
     ) -> Result<u64, Unposted> {
         let failed = |why: &str| Unposted::Failed(why.to_owned());
-        if self.kept.problem.is_some() {
+        if self.kept.stopped() {
             return Err(failed(STOPPED));
         }
         let token = self.token_now().ok_or_else(|| failed(SIGNED_OUT))?;
@@ -245,7 +246,7 @@ impl Keeper {
                 }
                 Posted::Refused(why) => return Err(Unposted::Refused(why)),
             }
-            if self.kept.problem.is_some() {
+            if self.kept.stopped() {
                 return Err(failed(STOPPED));
             }
         }
@@ -279,7 +280,7 @@ impl Keeper {
             )),
             401 => {
                 self.renew.refused(token.expose());
-                Err("the relay refused the account's token (401)".to_owned())
+                Err(TOKEN_REFUSED.to_owned())
             }
             503 => Err(STORE_DOWN.to_owned()),
             status => Err(format!("the relay answered {status}")),

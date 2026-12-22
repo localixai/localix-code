@@ -7,16 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# The scripted fake ACP v2 agent as a harness process (`agent`), and the one that misbehaves on
-# purpose for the fault tests; both started by the daemon from a `harnesses.toml`.
+# The scripted fake ACP v2 agent as a harness process (`agent`), started by the daemon from a
+# `harnesses.toml`.
 [[bin]]
 name = "fake-agent"
 path = "src/bin/fake-agent.rs"
-test = false
-
-[[bin]]
-name = "fault-agent"
-path = "src/bin/fault-agent.rs"
 test = false
 
 # A plain program the process and terminal contract suites start in place of a shell script, so

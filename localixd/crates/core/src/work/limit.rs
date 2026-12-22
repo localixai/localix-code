@@ -5,7 +5,7 @@
 //! client that may read the project as `work/projectChanged`; `work/since` gives it to one that
 //! was away.
 
-use localixd_contracts::access::{Capability, DeviceGrant, RefusalReason};
+use localixd_contracts::access::{Capability, DeviceGrant};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::notifications::{Notify, WorkProjectChangedNote};
 use localixd_contracts::ext::work::{WorkLimitParams, WorkLimitResult, WorkProjectChanged};
@@ -18,7 +18,7 @@ use super::change::invalid;
 use super::receipt::{Answered, Checked, body_of};
 use super::{Work, may, reads};
 use crate::World;
-use crate::access::refusal;
+use crate::access::refused;
 
 impl Work {
     /// A limit checked: the write to make, or the answer given here.
@@ -43,7 +43,7 @@ impl Work {
         };
         for capability in [Capability::SessionsRead, Capability::SessionsConfigure] {
             if !may(grant, capability, &root) {
-                return Err(refusal(RefusalReason::NotGranted, Some(capability)));
+                return Err(refused(capability));
             }
         }
         let (id, made) = self.project_for(world, &root, now)?;
@@ -98,7 +98,7 @@ impl Work {
                 Err(invalid("the project cannot be said")),
             );
         };
-        let grant = (world.peers().get(from.conn)).map(|peer| peer.grant().clone());
+        let grant = world.grant_of(from.conn);
         match grant {
             Some(grant) if reads(&grant, project.root.as_str()) => {
                 let result = WorkLimitResult {
@@ -108,7 +108,7 @@ impl Work {
                 world.answer_with(from.conn, from.req, &result);
             }
             Some(_) => {
-                let error = refusal(RefusalReason::NotGranted, Some(Capability::SessionsRead));
+                let error = refused(Capability::SessionsRead);
                 world.answer(from.conn, from.req, Err(error));
             }
             None => {}

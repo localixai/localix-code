@@ -25,7 +25,7 @@ use tokio_tungstenite::tungstenite::{Error, Message};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::WebSocketStream;
 
-use super::control::ended_by;
+use super::control::without_close;
 
 /// The most a stream holds toward its peer before a send waits.
 pub const MOST_BUFFERED: usize = 4 * 1024 * 1024;
@@ -297,6 +297,11 @@ async fn run<T>(
                 Ok(reserved) => slot = Some(reserved),
                 Err(_closed) => reading = false,
             },
+            // A place held for a reader that is gone is let go once nothing is left to send.
+            () = heard.closed(), if slot.is_some() && commands.is_none() && out.idle() => {
+                slot = None;
+                reading = false;
+            }
             message = source.next(), if slot.is_some() => match message {
                 Some(Ok(Message::Binary(frame))) => {
                     may_word = false;
@@ -370,9 +375,9 @@ const fn peer(code: u16, reason: String) -> StreamEnd {
 }
 
 fn failure(error: &Error) -> StreamEnd {
-    if ended_by(error) == "the socket failed" {
-        StreamEnd::Failed
-    } else {
+    if without_close(error) {
         peer(CloseCode::Abnormal.into(), String::new())
+    } else {
+        StreamEnd::Failed
     }
 }

@@ -1,55 +1,43 @@
 //! Single-owner actor managing one ACP JSON-RPC connection to a local or remote `localixd serve`
 //! (P2: no locks, bounded channel).
 
+mod error;
+
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_transport::{LineSink, Lines};
 use serde::de::DeserializeOwned;
+use serde_json::value::RawValue;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::AbortHandle;
+
+use crate::answer;
+pub use error::RpcCallError;
 
 /// Bounded queue depth for outgoing JSON-RPC calls on one connection (S6).
 const CHANNEL_DEPTH: usize = 64;
 
-/// A JSON-RPC error returned by `localixd serve` or a transport failure.
-#[derive(Debug, Clone)]
-pub struct RpcCallError {
-    /// JSON-RPC error code when the daemon answered with an error object.
-    pub code: Option<i64>,
-    /// Human-readable error message.
-    pub message: String,
-    /// True when the underlying connection closed or broke (so the pool should evict it).
-    pub disconnected: bool,
-}
+/// How long a call may go unanswered before the computer is asked whether it still answers at all: a
+/// change may wait a minute for the one before it, and longer for its owner's yes.
+const QUIET: Duration = Duration::from_secs(60);
+/// How long it has to answer that: the answer comes after what is on its way already, the largest
+/// message on a slow link among it.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(120);
 
-impl RpcCallError {
-    /// Constructs a transport-disconnection error.
-    #[must_use]
-    pub fn disconnected(message: impl Into<String>) -> Self {
-        Self {
-            code: None,
-            message: message.into(),
-            disconnected: true,
-        }
-    }
+/// Where a call's answer goes: its result as text, read by the caller as what it asked for.
+type Reply = oneshot::Sender<Result<Box<RawValue>, RpcCallError>>;
 
-    /// Constructs a response-decoding error without marking the connection dead.
-    #[must_use]
-    pub fn decode(message: impl Into<String>) -> Self {
-        Self {
-            code: None,
-            message: message.into(),
-            disconnected: false,
-        }
-    }
-}
+/// The calls not answered yet, by their request's id.
+type Pending = BTreeMap<u64, Reply>;
 
 enum Command {
     Call {
         method: &'static str,
         params: Value,
-        reply: oneshot::Sender<Result<Value, RpcCallError>>,
+        reply: Reply,
     },
     Fire {
         method: &'static str,
@@ -61,6 +49,8 @@ enum Command {
 #[derive(Clone, Debug)]
 pub struct ClientHandle {
     tx: mpsc::Sender<Command>,
+    /// The connection's task, ended when the computer is found silent.
+    task: AbortHandle,
 }
 
 impl ClientHandle {
@@ -86,14 +76,14 @@ impl ClientHandle {
     /// Returns an error if the ACP `initialize` handshake fails.
     pub async fn connect(lines: Lines) -> Result<Self, RpcCallError> {
         let (tx, rx) = mpsc::channel(CHANNEL_DEPTH);
-        tokio::spawn(actor(lines, rx, BTreeMap::new(), 1));
-        let handle = Self { tx };
+        let task = tokio::spawn(actor(lines, rx, BTreeMap::new(), 1)).abort_handle();
+        let handle = Self { tx, task };
         let hello = json!({
             "protocolVersion": 2,
             "info": { "name": "localixd-mcp", "version": env!("CARGO_PKG_VERSION") },
             "capabilities": { "_meta": localixd_contracts::meta::advertisement() },
         });
-        let _init = handle.call("initialize", hello).await?;
+        handle.call("initialize", hello).await?;
         Ok(handle)
     }
 
@@ -107,11 +97,12 @@ impl ClientHandle {
         let (reply, wait) = oneshot::channel();
         let mut pending = BTreeMap::new();
         pending.insert(init_id, reply);
-        tokio::spawn(actor(lines, rx, pending, init_id.saturating_add(1)));
+        let task = tokio::spawn(actor(lines, rx, pending, init_id.saturating_add(1)));
+        let task = task.abort_handle();
         let _init = wait
             .await
             .map_err(|_closed| RpcCallError::disconnected("connection to localixd closed"))??;
-        Ok(Self { tx })
+        Ok(Self { tx, task })
     }
 
     /// Whether the underlying connection task is still alive.
@@ -120,11 +111,41 @@ impl ClientHandle {
         !self.tx.is_closed()
     }
 
-    /// Sends one JSON-RPC request and waits for its result.
+    /// Sends one JSON-RPC request and waits until it is done; what it answers is not read.
     ///
     /// # Errors
     /// Returns [`RpcCallError`] if the connection closed or the daemon replied with an error.
-    pub async fn call(&self, method: &'static str, params: Value) -> Result<Value, RpcCallError> {
+    pub async fn call(&self, method: &'static str, params: Value) -> Result<(), RpcCallError> {
+        self.raw(method, params).await.map(drop)
+    }
+
+    /// The answer to one request, waited for as long as the computer answers others. A connection may
+    /// stay open while nothing comes over it any more: a network that went away between here and
+    /// the relay is told by nobody.
+    async fn raw(
+        &self,
+        method: &'static str,
+        params: Value,
+    ) -> Result<Box<RawValue>, RpcCallError> {
+        let mut answer = std::pin::pin!(self.ask(method, params));
+        loop {
+            if let Ok(answered) = tokio::time::timeout(QUIET, &mut answer).await {
+                return answered;
+            }
+            let asked = self.ask("_ai.localix/machine/info", json!({}));
+            if tokio::time::timeout(ANSWERS_WITHIN, asked).await.is_err() {
+                // Every other call that waits on it ends too, and the next one connects anew.
+                self.task.abort();
+                return Err(RpcCallError::disconnected("the computer stopped answering"));
+            }
+        }
+    }
+
+    async fn ask(
+        &self,
+        method: &'static str,
+        params: Value,
+    ) -> Result<Box<RawValue>, RpcCallError> {
         let (reply, rx) = oneshot::channel();
         self.tx
             .send(Command::Call {
@@ -147,9 +168,8 @@ impl ClientHandle {
         method: &'static str,
         params: Value,
     ) -> Result<T, RpcCallError> {
-        let value = self.call(method, params).await?;
-        serde_json::from_value(value)
-            .map_err(|error| RpcCallError::decode(format!("{method} answer unreadable: {error}")))
+        let raw = self.raw(method, params).await?;
+        answer::decode(&raw).map_err(|why| format!("{method} answer unreadable: {why}").into())
     }
 
     /// Best-effort non-blocking request (used on `Drop` to close a cancelled terminal).
@@ -161,7 +181,7 @@ impl ClientHandle {
 async fn actor(
     (mut sink, mut stream): Lines,
     mut rx: mpsc::Receiver<Command>,
-    mut pending: BTreeMap<u64, oneshot::Sender<Result<Value, RpcCallError>>>,
+    mut pending: Pending,
     mut next_id: u64,
 ) {
     loop {
@@ -192,7 +212,7 @@ async fn actor(
 
 async fn send_command(
     sink: &mut LineSink,
-    pending: &mut BTreeMap<u64, oneshot::Sender<Result<Value, RpcCallError>>>,
+    pending: &mut Pending,
     next_id: &mut u64,
     cmd: Command,
 ) -> bool {
@@ -219,35 +239,118 @@ async fn send_command(
     true
 }
 
-fn deliver_line(
-    line: &str,
-    pending: &mut BTreeMap<u64, oneshot::Sender<Result<Value, RpcCallError>>>,
-) {
-    let Ok(message) = serde_json::from_str::<Value>(line) else {
-        return;
-    };
-    if message.get("method").is_some() {
-        return;
+/// Hands the answer in `line`, if it is one, to the call that waits for it.
+fn deliver_line(line: &str, pending: &mut Pending) {
+    if let Some((id, answer)) = answer::read(line)
+        && let Some(tx) = pending.remove(&id)
+    {
+        let _gone = tx.send(answer.taken());
     }
-    let Some(id) = message.get("id").and_then(Value::as_u64) else {
-        return;
-    };
-    let Some(tx) = pending.remove(&id) else {
-        return;
-    };
-    if let Some(error) = message.get("error") {
-        let code = error.get("code").and_then(Value::as_i64);
-        let msg = error
-            .get("message")
-            .and_then(Value::as_str)
-            .unwrap_or("request refused");
-        let _gone = tx.send(Err(RpcCallError {
-            code,
-            message: msg.to_owned(),
-            disconnected: false,
-        }));
-        return;
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test code")]
+mod tests {
+    use std::time::Duration;
+
+    use futures::SinkExt as _;
+    use localixd_contracts::ext::machine::MachineInfoResult;
+    use serde_json::json;
+
+    use super::RpcCallError;
+    use crate::testing::{asked, connected};
+
+    /// What a caller of `call` hears when the computer answers with `lines`, `ID` in them the
+    /// request's id.
+    async fn answered(lines: &[&str]) -> Result<(), RpcCallError> {
+        let (client, mut computer) = connected().await;
+        let call = client.call("_ai.localix/files/mkdir", json!({}));
+        let answer = async {
+            let (id, _mkdir) = asked(&mut computer).await;
+            for line in lines {
+                let line = line.replace("ID", &id.to_string());
+                computer.0.send(line).await.unwrap();
+            }
+        };
+        let both = async { tokio::join!(call, answer).0 };
+        let heard = tokio::time::timeout(Duration::from_secs(5), both).await;
+        heard.expect("the call was not answered").map(drop)
     }
-    let result = message.get("result").cloned().unwrap_or(Value::Null);
-    let _gone = tx.send(Ok(result));
+
+    #[tokio::test]
+    async fn an_answer_nobody_reads_is_taken_without_a_tree_of_it() {
+        // Deeper than a tree is ever built.
+        let nested = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        let line = format!(r#"{{"jsonrpc":"2.0","id":ID,"result":{nested}}}"#);
+        answered(&[&line]).await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_computer_that_answers_other_calls_is_waited_for() {
+        let (client, mut computer) = connected().await;
+        let call = client.call_typed::<serde_json::Value>("_ai.localix/files/write", json!({}));
+        let owner = async {
+            let (write, _) = asked(&mut computer).await;
+            for _ in 0..10 {
+                let (id, method) = asked(&mut computer).await;
+                assert_eq!(method, "_ai.localix/machine/info");
+                let line = json!({ "jsonrpc": "2.0", "id": id, "result": {} });
+                computer.0.send(line.to_string()).await.unwrap();
+            }
+            let line = json!({ "jsonrpc": "2.0", "id": write, "result": "yes" });
+            computer.0.send(line.to_string()).await.unwrap();
+        };
+        assert_eq!(tokio::join!(call, owner).0.unwrap(), "yes");
+        assert!(client.is_alive());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_computer_that_answers_nothing_is_given_up_with_its_connection() {
+        let (client, _computer) = connected().await;
+        let (one, other) = tokio::join!(
+            client.call_typed::<serde_json::Value>("_ai.localix/files/write", json!({})),
+            client.call("_ai.localix/terminals/wait", json!({})),
+        );
+        assert!(one.unwrap_err().disconnected && other.unwrap_err().disconnected);
+        while client.is_alive() {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn only_the_answer_to_a_waiting_request_is_heard() {
+        let refused = answered(&[
+            "no json",
+            r#"{"jsonrpc":"2.0","id":987654,"result":{}}"#,
+            r#"{"jsonrpc":"2.0","id":"ID","result":{}}"#,
+            r#"{"jsonrpc":"2.0","id":ID,"method":"a/request","params":{}}"#,
+            r#"{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"no such folder"}}"#,
+        ])
+        .await
+        .unwrap_err();
+        assert_eq!(refused.code, Some(-32602));
+        assert_eq!(refused.message, "no such folder");
+        assert!(!refused.disconnected);
+    }
+
+    #[tokio::test]
+    async fn an_answer_of_more_values_than_any_call_has_is_not_decoded() {
+        let (client, mut computer) = connected().await;
+        let zeros = "0,".repeat(300_000);
+        let answer = async {
+            let (id, _info) = asked(&mut computer).await;
+            let line = format!(
+                r#"{{"jsonrpc":"2.0","id":{id},"result":{{"os":"linux","kernel":"6","arch":"arm64",
+                "name":"mini","hostname":"mini","cpus":1,"memory":1,"daemon":{{"version":"0.0.0",
+                "startedAt":"2026-12-22T00:00:00.000Z","uptimeSeconds":1}},"_meta":{{"x":[{zeros}0]}}}}}}"#
+            );
+            let line = line.replace('\n', "");
+            computer.0.send(line).await.unwrap();
+        };
+        let call = client.call_typed::<MachineInfoResult>("_ai.localix/machine/info", json!({}));
+        let (heard, ()) = tokio::join!(call, answer);
+        let refused = heard.unwrap_err();
+        assert!(!refused.disconnected, "{refused:?}");
+        assert!(refused.message.contains("too many values"), "{refused:?}");
+    }
 }

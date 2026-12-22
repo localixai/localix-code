@@ -21,15 +21,6 @@ pub use tags::{
     AGENT_CAPABILITIES_V2, CLIENT_CAPABILITIES_V2, CONTENT_V2, SESSION_UPDATES_V2, TURN_STATES_V2,
 };
 
-/// A rule of the daemon's `AGENTS.md` that refuses a piece by design.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum RuleId {
-    /// A design rule, `D<n>`.
-    D(u8),
-    /// A security rule, `S<n>`.
-    S(u8),
-}
-
 /// How the daemon stands to one piece of ACP.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Support {
@@ -37,16 +28,6 @@ pub enum Support {
     Done(Option<&'static str>),
     /// Not yet; what stands in the way.
     Todo(&'static str),
-    /// Refused by design; the rule that refuses it, and why.
-    Never(RuleId, &'static str),
-}
-
-impl Support {
-    /// Whether it is served now.
-    #[must_use]
-    pub const fn done(self) -> bool {
-        matches!(self, Self::Done(_))
-    }
 }
 
 /// Served, with a note on how.

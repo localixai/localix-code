@@ -21,6 +21,7 @@ use crate::access::AccessFile;
 use crate::adapters::{Accepted, Adapters, Mailbox};
 use crate::assembly;
 use crate::boot::{self, BootError};
+use crate::cli::{failed, on_two_workers};
 use crate::git::GitShell;
 use crate::itself::Itself;
 use crate::listen::{ListenSetup, Listening};
@@ -65,28 +66,11 @@ pub enum Mode {
 /// Runs the daemon in `mode`, `serve` listening as `flags` and `daemon.toml` say; its exit code.
 pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
     let env: BTreeMap<String, String> = <localixd_os::Native as localixd_os::Places>::environment();
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .map_err(RunError::Runtime);
-    let outcome = runtime.and_then(|runtime| {
-        let outcome = runtime.block_on(daemon(mode, &env, flags));
-        // Tasks still reading a closed stdin, or a socket nobody uses, are not waited for.
-        runtime.shutdown_background();
-        outcome
-    });
-    match outcome {
+    let outcome = on_two_workers(daemon(mode, &env, flags)).map_err(RunError::Runtime);
+    match outcome.flatten() {
         Ok(Ending::Done) => ExitCode::SUCCESS,
         Ok(Ending::Again(program)) => crate::restart::again(&program),
-        Err(error) => {
-            let said = std::io::Write::write_fmt(
-                &mut std::io::stderr(),
-                format_args!("localixd: {error}\n"),
-            );
-            drop(said);
-            ExitCode::from(1)
-        }
+        Err(error) => failed(&error),
     }
 }
 
@@ -105,7 +89,7 @@ async fn daemon(
     flags: &ListenFlags,
 ) -> Result<Ending, RunError> {
     let home = boot::home(env)?;
-    let socket = home.join("daemon.sock");
+    let socket = crate::autostart::socket(&home);
     let log = logger(mode, env, &home);
     match mode {
         Mode::Acp => {
@@ -141,6 +125,7 @@ async fn daemon(
             }
         }
     }
+    say_not_text(log);
     let mut env = env.clone();
     let detached = env.remove(crate::autostart::DETACHED).is_some() && mode == Mode::Serve;
     crate::login_path::prepare(&mut env, detached, log).await;
@@ -153,6 +138,19 @@ async fn daemon(
         (mode == Mode::Serve).then_some(flags),
     ))
     .await
+}
+
+/// Names in the log the variables of this process's environment that are not text, which the daemon
+/// and the agents it starts read only in part (`Places::environment`); their values are not said.
+fn say_not_text(log: Logger) {
+    let names: Vec<String> = std::env::vars_os()
+        .filter(|(name, value)| name.to_str().is_none() || value.to_str().is_none())
+        .map(|(name, _)| name.to_string_lossy().into_owned())
+        .collect();
+    if !names.is_empty() {
+        let said = Log::new(Level::Warn, "environment.not_text").with("names", names.join(", "));
+        log.write(&said);
+    }
 }
 
 /// Claims the socket for `serve` (S4); none when another `serve` won it since, said on stdout.
@@ -196,7 +194,7 @@ async fn serve(
     };
     // The socket before the link: a second `serve` of this folder stops before it dials one.
     let claimed = if plan.is_some() {
-        let Some(claimed) = claim(&home.join("daemon.sock")).await? else {
+        let Some(claimed) = claim(&crate::autostart::socket(&home)).await? else {
             return Ok(Ending::Done);
         };
         Some(claimed)
@@ -263,6 +261,7 @@ fn stdio(access: &AccessFile) -> Accepted {
         grant: access.local(),
         ends_daemon: true,
         revoke: None,
+        regranted: None,
         listener: false,
     }
 }

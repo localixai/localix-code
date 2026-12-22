@@ -6,7 +6,7 @@
 //! epoch.
 
 use localixd_contracts::meta::MetaKey;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::kinds::Kind;
 
@@ -49,20 +49,11 @@ impl PlaceState {
     /// without their notification, keeps it) and moves past it. `note` is a `session/update`'s
     /// params.
     pub(crate) fn place(&mut self, ids: &mut PlaceIds, note: &mut Value) {
-        let Some(update) = note.get_mut("update").and_then(Value::as_object_mut) else {
+        let Some(update) = note.get_mut("update").filter(|update| update.is_object()) else {
             return;
         };
-        let kind = Kind::of_tag(update.get("sessionUpdate").and_then(Value::as_str));
-        let place = self.place_of(ids, kind);
-        let meta = update
-            .entry("_meta")
-            .or_insert_with(|| Value::Object(Map::new()));
-        if !meta.is_object() {
-            *meta = Value::Object(Map::new());
-        }
-        if let Some(meta) = meta.as_object_mut() {
-            meta.insert(MetaKey::Place.as_str().to_owned(), place);
-        }
+        let place = self.place_of(ids, Kind::of(update));
+        super::subagents::say(update, MetaKey::Place, place);
     }
 
     fn place_of(&mut self, ids: &mut PlaceIds, kind: Kind) -> Value {

@@ -239,8 +239,7 @@ impl Entry {
     }
 
     /// Reads one entry: `disabled` makes it a hiding, `extends` a change, anything else a whole
-    /// definition, each held to its own keys (the zod union's members, which no table can be two
-    /// of).
+    /// definition, each held to its own keys, so no table can be two of them.
     fn read(table: toml::Table) -> Result<Self, toml::de::Error> {
         let kind = (
             table.contains_key("disabled"),

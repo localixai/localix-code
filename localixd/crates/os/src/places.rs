@@ -5,6 +5,7 @@
 //! their own folders, for a native messaging host's file (Localix Code for Chrome).
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -18,11 +19,19 @@ pub enum PathStyle {
     Windows,
 }
 
+/// This process's variables as text. The system holds one to no encoding (a folder's name that is
+/// not UTF-8 is in `PWD`, or among `PATH`'s), so what is not text in a name or a value is written
+/// as the replacement character: the rest of it, a `PATH`'s other folders, still counts.
+pub(crate) fn variables() -> impl Iterator<Item = (String, String)> {
+    let text = |it: OsString| it.to_string_lossy().into_owned();
+    std::env::vars_os().map(move |(name, value)| (text(name), text(value)))
+}
+
 /// Where the person's things are, on this system.
 pub trait Places {
     /// The daemon's own environment, read once at start, each variable by the name this
     /// system's programs read it by (on Windows, where a name's case means nothing, in capitals:
-    /// `Path` is `PATH`).
+    /// `Path` is `PATH`), what is not text in one replaced and the rest of it kept.
     fn environment() -> BTreeMap<String, String>;
 
     /// The person's home as `env` names it, as it is written there (an empty one included);
@@ -48,7 +57,8 @@ pub trait Places {
     fn path_style() -> PathStyle;
 
     /// `path` with every link followed, as this system's own absolute path, the one a client is
-    /// told and a grant's folders are compared in: on Windows `C:\…` with an upper-case drive or
+    /// told and a grant's folders are compared in, so a file has one however it was named: on macOS
+    /// without the data volume's mount point (`/System/Volumes/Data`) before it; on Windows `C:\…` with an upper-case drive or
     /// `\\server\share\…`, never the verbatim `\\?\` form the system's own call gives.
     ///
     /// # Errors

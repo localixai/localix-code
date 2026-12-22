@@ -42,8 +42,7 @@ impl Terminals {
             }
             Call::Find(p) => {
                 let (current, total) = viewer.find(engine, &p.find);
-                let count = |n: usize| Count::new(u64::try_from(n).unwrap_or(u64::MAX)).ok();
-                let (Some(at_match), Some(total)) = (count(current), count(total)) else {
+                let (Ok(at_match), Ok(total)) = (Count::new(current), Count::new(total)) else {
                     return;
                 };
                 let result = TerminalsFindResult {

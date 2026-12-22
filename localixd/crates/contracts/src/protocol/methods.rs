@@ -39,7 +39,7 @@ pub const AGENT_METHODS_V2: &[(&str, Support)] = &[
     ),
     (
         "session/list",
-        done("from the daemon's index of every harness, newest first; `cwd` a prefix"),
+        done("the sessions the daemon made, from its index, newest first; `cwd` a prefix"),
     ),
     ("session/delete", DONE),
     (

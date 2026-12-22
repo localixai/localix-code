@@ -59,7 +59,6 @@ use localixd_harness::checked_text;
 use localixd_harness::text::{TextError, present};
 use serde::{Deserialize, Serialize};
 
-use crate::edit::{fields_of, fresh};
 use crate::error::ConfigError;
 
 checked_text!(
@@ -256,46 +255,5 @@ impl DaemonSettings {
     /// [`ConfigError::Toml`] for text that is not TOML or a key or value the file does not take.
     pub fn parse(text: &str) -> Result<Self, ConfigError> {
         Ok(toml::from_str(text)?)
-    }
-
-    /// The whole file written afresh: `[listen]` with its socket always said, then
-    /// `[harnesses]`, `[terminals]`, `[account]` and `[relay]` when each says anything.
-    ///
-    /// # Errors
-    /// [`ConfigError::Write`], which valid settings never give.
-    pub fn print(&self) -> Result<String, ConfigError> {
-        let listen = fields_of(
-            &self.listen,
-            &[
-                "socket",
-                "tcp",
-                "allowed_origins",
-                "allow",
-                "insecure",
-                "local",
-                "door",
-            ],
-        )?;
-        let mut tables = vec![(vec!["listen".to_owned()], listen)];
-        if !self.harnesses.is_empty() {
-            let harnesses = fields_of(&self.harnesses, &["idle_minutes", "adapters", "learn"])?;
-            tables.push((vec!["harnesses".to_owned()], harnesses));
-        }
-        if !self.terminals.is_empty() {
-            let order = ["open", "history_lines", "history_mib"];
-            tables.push((
-                vec!["terminals".to_owned()],
-                fields_of(&self.terminals, &order)?,
-            ));
-        }
-        if !self.account.is_empty() {
-            let account = fields_of(&self.account, &["issuer"])?;
-            tables.push((vec!["account".to_owned()], account));
-        }
-        if !self.relay.is_empty() {
-            let relay = fields_of(&self.relay, &["url", "enabled", "admission"])?;
-            tables.push((vec!["relay".to_owned()], relay));
-        }
-        Ok(fresh(&tables))
     }
 }

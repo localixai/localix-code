@@ -20,6 +20,7 @@ use localixd_contracts::ids::HarnessId;
 use serde_json::Value;
 
 use super::{HarnessEntry, Pool};
+use crate::access::boundary::SIGN_IN_PROGRAM;
 
 pub use flows::{Declared, FlowChange, SignInRule, SignInVariant};
 
@@ -49,6 +50,32 @@ pub struct SignInMethod {
     pub variants: Vec<SignInVariant>,
 }
 
+impl SignInMethod {
+    /// A method with no way to sign in named yet: only its definition's rules name any
+    /// (`flows::ruled`).
+    fn new(
+        id: String,
+        name: String,
+        description: Option<String>,
+        kind: AuthMethodKind,
+        run: Option<SignInRun>,
+    ) -> Self {
+        Self {
+            told: HarnessAuthMethod {
+                id,
+                name,
+                description,
+                kind: kind.into(),
+                flow: None,
+                flows: None,
+            },
+            run,
+            flow: None,
+            variants: Vec::new(),
+        }
+    }
+}
+
 /// The methods `answer` (an `initialize` result) advertises, in its order, then those `entry`'s
 /// definition declares; a terminal one with what `entry`'s harness runs for it and its flows.
 pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<SignInMethod> {
@@ -76,7 +103,7 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<SignInM
     {
         return None;
     }
-    let program = map.get("_meta")?.get("terminal-auth")?;
+    let program = map.get("_meta")?.get(SIGN_IN_PROGRAM)?;
     let command = program.get("command")?.as_str()?.to_owned();
     let args: Vec<String> = (program
         .get("args")
@@ -105,26 +132,19 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<SignInM
         .or_else(|| map.get("methodId"))?
         .as_str()?
         .to_owned();
-    let told = HarnessAuthMethod {
+    let run = SignInRun {
+        argv: std::iter::once(command).chain(args).collect(),
+        env,
+    };
+    Some(SignInMethod::new(
         id,
-        name: map.get("name")?.as_str()?.to_owned(),
-        description: map
-            .get("description")
+        map.get("name")?.as_str()?.to_owned(),
+        map.get("description")
             .and_then(Value::as_str)
             .map(str::to_owned),
-        kind: AuthMethodKind::Terminal.into(),
-        flow: None,
-        flows: None,
-    };
-    Some(SignInMethod {
-        told,
-        run: Some(SignInRun {
-            argv: std::iter::once(command).chain(args).collect(),
-            env,
-        }),
-        flow: None,
-        variants: Vec::new(),
-    })
+        AuthMethodKind::Terminal,
+        Some(run),
+    ))
 }
 
 /// `method` with the `type` ACP reads it by: one without a type is the agent kind, as ACP's
@@ -146,43 +166,29 @@ fn typed(method: &Value) -> Option<Value> {
 /// One method as clients read it; a kind ACP adds later (its enum is `#[non_exhaustive]`) is
 /// left out.
 fn method(method: AuthMethod, entry: Option<&HarnessEntry>) -> Option<SignInMethod> {
-    let told = |id: String, name, description, kind: AuthMethodKind| HarnessAuthMethod {
-        id,
-        name,
-        description,
-        kind: kind.into(),
-        flow: None,
-        flows: None,
-    };
-    let unruled = |told, run| SignInMethod {
-        told,
-        run,
-        flow: None,
-        variants: Vec::new(),
-    };
     Some(match method {
-        AuthMethod::Agent(agent) => unruled(
-            told(
-                agent.method_id.0.to_string(),
-                agent.name,
-                agent.description,
-                AuthMethodKind::Agent,
-            ),
+        AuthMethod::Agent(agent) => SignInMethod::new(
+            agent.method_id.0.to_string(),
+            agent.name,
+            agent.description,
+            AuthMethodKind::Agent,
             None,
         ),
         AuthMethod::Terminal(terminal) => {
             let run = entry.and_then(|entry| run(entry, &terminal));
-            let kind = AuthMethodKind::Terminal;
-            let id = terminal.method_id.0.to_string();
-            unruled(told(id, terminal.name, terminal.description, kind), run)
+            SignInMethod::new(
+                terminal.method_id.0.to_string(),
+                terminal.name,
+                terminal.description,
+                AuthMethodKind::Terminal,
+                run,
+            )
         }
-        AuthMethod::Other(other) => unruled(
-            told(
-                other.method_id.0.to_string(),
-                other.name,
-                None,
-                AuthMethodKind::Other,
-            ),
+        AuthMethod::Other(other) => SignInMethod::new(
+            other.method_id.0.to_string(),
+            other.name,
+            None,
+            AuthMethodKind::Other,
             None,
         ),
         _ => return None,

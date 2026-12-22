@@ -2,7 +2,7 @@
 //! test sends, and what the core sent each client, kept until the test reads it. A harness
 //! answers `initialize` at once and nothing else, so a call the gate lets through stops in its
 //! harness. A folder read is answered at once, as this machine's links say (none but those a test
-//! places with [`Daemon::link`]).
+//! places with [`Daemon::link`]), unless the test answers each itself ([`Daemon::slow`]).
 
 use localixd_contracts::access::{Capability, DeviceGrant};
 use localixd_contracts::acp::Error;
@@ -27,10 +27,12 @@ pub(crate) struct Daemon {
     now: u64,
     next_conn: u64,
     next_req: u64,
-    sent: Vec<Effect>,
+    pub(crate) sent: Vec<Effect>,
     spawned: usize,
     work: String,
-    links: Links,
+    pub(crate) links: Links,
+    /// Folder reads stay in `sent` for the test to answer, in the order it likes.
+    pub(crate) slow: bool,
 }
 
 impl Daemon {
@@ -56,7 +58,8 @@ impl Daemon {
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
             listed: Vec::new(),
-        });
+        })
+        .with_shell(Some(crate::grants::shell()));
         Self {
             core,
             now: 1,
@@ -66,6 +69,7 @@ impl Daemon {
             spawned: 0,
             work: "/home/me/work".to_owned(),
             links: Links::default(),
+            slow: false,
         }
     }
 
@@ -91,8 +95,10 @@ impl Daemon {
                     result: Ok(ready),
                 };
                 self.feed(Input::from_harness(conn, answer));
-            } else if let Effect::Read(ask, ReadCall::Folder(path)) = &effect {
-                let answer = ReadAnswer::Folder(self.links.real(path));
+            } else if let Effect::Read(ask, ReadCall::Folder(path)) = &effect
+                && !self.slow
+            {
+                let answer = ReadAnswer::Folder(self.links.read(path));
                 self.feed(Input::Read(*ask, answer));
             } else if matches!(effect, Effect::Spawn(_)) {
                 self.spawned += 1;

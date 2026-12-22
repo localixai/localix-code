@@ -86,17 +86,16 @@ impl RegistryCache {
         text
     }
 
-    /// The cache after a fetch of `entries` from `url` at `fetched_at`, keeping the icons of
-    /// `before` still valid: the same id, its icon at the same address.
+    /// The cache after a fetch of `entries` ([`enriched`](crate::extra::enriched)) from `url` at
+    /// `fetched_at`, keeping the icons of `before` still valid: the same id, its icon at the same
+    /// address.
     #[must_use]
     pub fn refreshed(
         before: Option<&Self>,
         url: &str,
         fetched_at: String,
-        mut entries: Vec<Entry>,
+        entries: Vec<Entry>,
     ) -> Self {
-        let omit = crate::extra::ignored();
-        entries.retain(|entry| !omit.contains(&entry.id));
         let mut icons = BTreeMap::new();
         for entry in &entries {
             let kept = before.and_then(|cache| cache.icons.get(&entry.id));

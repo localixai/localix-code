@@ -56,10 +56,9 @@ impl Run {
             return;
         };
         let sessions = self.world.agent().all();
-        let Some(session) = sessions.get(self.rng.below(sessions.len().max(1))) else {
+        let Some(theirs) = sessions.get(self.rng.below(sessions.len().max(1))).cloned() else {
             return;
         };
-        let theirs = session.id.clone();
         let update: Value = match self.rng.below(3) {
             0 => json!({ "sessionUpdate": "state_update", "state": "running" }),
             1 => json!({ "sessionUpdate": "state_update", "state": "idle" }),

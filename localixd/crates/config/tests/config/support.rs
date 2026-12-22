@@ -2,7 +2,7 @@
 
 use localixd_config::MergeError;
 use localixd_config::harnesses::UserConfig;
-use localixd_config::merge::{Sourced, Sources, merge_definitions, merge_sourced};
+use localixd_config::merge::{Sourced, Sources, merge_sourced};
 use localixd_harness::definition::HarnessDefinition;
 
 /// A definition from the JSON a test writes it in.
@@ -15,17 +15,14 @@ pub(crate) fn config(text: &str) -> UserConfig {
     UserConfig::parse(text).unwrap()
 }
 
-/// The three sources merged, as `merge_definitions` merges them.
+/// The definitions of the three sources merged.
 pub(crate) fn merged(
     config: &UserConfig,
     installed: &[HarnessDefinition],
     detected: &[HarnessDefinition],
 ) -> Result<Vec<HarnessDefinition>, MergeError> {
-    merge_definitions(Sources {
-        config,
-        installed,
-        detected,
-    })
+    let merged = sourced(config, installed, detected)?;
+    Ok(merged.into_iter().map(|each| each.definition).collect())
 }
 
 /// As [`merged`], with each one's source.

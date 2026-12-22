@@ -1,10 +1,15 @@
 //! Release 1 protocol checks for `code-mcp`: DNS rebinding `Host` guard on loopback, modern
 //! `2026-07-28` OWS/`Mcp-Name` headers, `Resources` (`ui://localix/terminal` &
-//! `localix://file/{path}`), SEP-2164 `-32602` vs legacy `-32002`, and `structuredContent`.
+//! `localix://file/{path}`), SEP-2164 `-32602` vs legacy `-32002`, `structuredContent`, and a token
+//! checked before the body is read.
+
+use std::time::Duration;
 
 use localixd_contracts::wire::base64::encode as encode_base64;
 use localixd_http::Client as HttpClient;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpStream;
 
 use super::{post_mcp, raw_http};
 
@@ -74,6 +79,27 @@ pub(super) async fn check_dns_rebinding(mcp_port: u16) {
         bad_options.starts_with("HTTP/1.1 403 "),
         "got: {bad_options}"
     );
+}
+
+/// A request with no valid token is answered on its headers: it has its 401 while most of the body
+/// it announced has not come.
+pub(super) async fn check_unauthorized_before_body(mcp_port: u16) {
+    for authorization in ["", "Authorization: Bearer not-a-token\r\n"] {
+        let mut stream = TcpStream::connect(("127.0.0.1", mcp_port)).await.unwrap();
+        let head = format!(
+            "POST /computer HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n\
+             {authorization}Content-Length: 4000000\r\n\r\n{{\"jsonrpc\""
+        );
+        stream.write_all(head.as_bytes()).await.unwrap();
+        let mut answer = vec![0_u8; 4096];
+        let read = tokio::time::timeout(Duration::from_secs(2), stream.read(&mut answer))
+            .await
+            .expect("no answer before the body came")
+            .unwrap();
+        let answer = String::from_utf8_lossy(&answer[..read]).to_lowercase();
+        assert!(answer.starts_with("http/1.1 401 "), "got: {answer}");
+        assert!(answer.contains("www-authenticate: bearer "), "{answer}");
+    }
 }
 
 pub(super) async fn check_modern_resources_and_structured(

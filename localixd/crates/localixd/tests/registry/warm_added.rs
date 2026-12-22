@@ -85,7 +85,7 @@ async fn run_warm(home: &Path, env: &BTreeMap<String, String>, network: bool) ->
         home,
         env,
         log: Logger::from_env(Some("off")),
-        mailbox: Some(&mailbox),
+        mailbox: &mailbox,
     };
     warm_with(given, network, &[], &mut Probes::default()).await;
     drop(mailbox);

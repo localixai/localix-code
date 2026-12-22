@@ -41,7 +41,7 @@ use localixd_contracts::ids::DeviceId;
 use localixd_link::{Control, DialId, StreamEvent, StreamKey};
 use tokio::sync::{mpsc, oneshot};
 
-use crate::devices::KeyRefusal;
+use crate::devices::{KeyRefusal, NotEnrolled};
 use crate::invites::HeldInvite;
 
 pub use keeper::{Setup, start};
@@ -58,8 +58,9 @@ pub struct RelaySetup {
     /// The daemon's device key.
     pub device: std::sync::Arc<localixd_e2e::device::DeviceKey>,
     /// The account's trust log: the link's frames about it go there, and a machine of the
-    /// account opening a stream is checked against it.
-    pub trust: crate::trust::TrustHandle,
+    /// account opening a stream is checked against it. `None` by account, where the log decides
+    /// nothing on the link: no frame of it, no stream checked.
+    pub trust: Option<crate::trust::TrustHandle>,
     /// How the machine admits the account's devices (`daemon.toml`'s `[relay] admission`).
     pub admits: localixd_contracts::relay::Admission,
     /// Where the relay's refusal of the token is said.
@@ -82,7 +83,7 @@ pub async fn serve(
 ) -> Result<(LinkHandle, crate::devices::DevicesKeeper), String> {
     // A file that does not read stops `serve` here, said whole; each handshake reads it anew.
     let (folder, environment) = (home.to_path_buf(), env.clone());
-    keeper::blocking(move || {
+    crate::shell::blocking(move || {
         crate::devices::read_view(&folder, &environment).map_err(|error| error.to_string())
     })
     .await?;
@@ -92,15 +93,7 @@ pub async fn serve(
         log,
         mailbox,
         seed,
-        relay: relay.relay,
-        token: relay.token,
-        identity: relay.identity,
-        device: relay.device,
-        // By account the log decides nothing on the link: no frame of it, no stream checked.
-        trust: (relay.admits == localixd_contracts::relay::Admission::Log).then_some(relay.trust),
-        admits: relay.admits,
-        renew: Some(relay.renew),
-        state: Some(relay.state),
+        relay,
     };
     // The keeper runs until it is told to stop; nothing waits for its task.
     let (link, desk, _running) = start(setup).await?;
@@ -179,7 +172,8 @@ pub(crate) enum Ask {
         /// The invite, if one is held and has not run out.
         reply: oneshot::Sender<Option<HeldInvite>>,
     },
-    /// Make a paired browser a device of its invite's profile.
+    /// Make a paired browser a device of its invite's profile, while the invite's giver may still
+    /// give it.
     Enrol {
         /// The browser's static public key.
         key: [u8; 32],
@@ -188,7 +182,7 @@ pub(crate) enum Ask {
         /// The invite it paired under.
         invite: HeldInvite,
         /// The new device's grant, or why it could not be made.
-        reply: oneshot::Sender<Result<DeviceGrant, String>>,
+        reply: oneshot::Sender<Result<DeviceGrant, NotEnrolled>>,
     },
 }
 

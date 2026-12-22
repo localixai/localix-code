@@ -256,9 +256,9 @@ daemon opens nothing: the client decides what to do with it.
 {"jsonrpc":"2.0","id":9,"result":{"uri":"README.md","stretches":[{"y":1,"from":0,"to":8}]}}
 ```
 
-These calls need what attaching needs: the terminal's own need for a device other than the one
-that opened it, read anew on each call (a sign-in's terminal: the connection that opened it). They show that device nothing it could not see by
-attaching and scrolling.
+These calls need what attaching needs ([Attaching from another device](#attaching-from-another-device)):
+the terminal's own need, read anew on each call (a sign-in's terminal: the connection that opened
+it). They show a device nothing it could not see by attaching and scrolling.
 
 ## What a program says
 
@@ -440,8 +440,13 @@ the daemon's, and a full frame always brings a client up to it.
 
 `detach` stops what a connection hears, and its view, selection and find go with it; a
 connection that closes is detached, and the program goes on. Attaching again while viewing keeps
-them. A device other than the opener reaches a terminal only while its grant allows what
-opening it needed, read anew on each call and before each frame is sent.
+them. A device reaches a terminal only while its grant allows what opening it needed, read anew on
+each call and before each frame is sent. The device that opened it keeps it while its grant asks
+for that too, as a manager let it open it. Once its grant denies it (the capability, or the
+terminal's folder or agent), a shell or a sign-in it opened closes, and an agent's program goes on
+for the devices that may reach it, while its opener is refused as any other (`-32003`), an ended
+terminal's last screen included. A `wait` a device has open on a terminal then is refused the same
+way, at once.
 
 ## The end, and closing
 

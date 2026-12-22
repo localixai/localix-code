@@ -40,11 +40,6 @@ fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// A size as a wire count (a file past 2^53 bytes is said as the most a count holds).
-fn count(bytes: u64) -> Count {
-    Count::new(bytes).unwrap_or_else(|_past| Count::constant::<{ (1 << 53) - 1 }>())
-}
-
 impl Itself {
     /// The daemon in `home` with `env`, its log `log`, listening as `listening` says (none on
     /// stdio); its program as the system names it (`crate::watch::program_file`).
@@ -95,15 +90,15 @@ impl Itself {
             },
         );
         DaemonFacts {
-            pid: count(u64::from(std::process::id())),
+            pid: Count::capped(u64::from(std::process::id())),
             folder: shown(&self.home),
             log_file: self.log_file.as_deref().map(shown),
             socket: self.socket.as_deref().map(shown),
             tcp: self.tcp.clone(),
             store: DaemonStore {
                 path: shown(&store),
-                format: count(u64::from(localixd_store::STORE_VERSION)),
-                bytes: count(bytes),
+                format: Count::capped(u64::from(localixd_store::STORE_VERSION)),
+                bytes: Count::capped(bytes),
             },
             link: self.link(),
             program,

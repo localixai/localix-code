@@ -6,7 +6,8 @@
 //! client and still waits on (`machine::Waiting::for_client`); the question goes to that client
 //! alone, its `requestId` the client's own id of its call, when the client said it takes the mode
 //! and its device still may make the call (S1). Its answer goes back to the harness as it came;
-//! a client that leaves, fails the question or is gone is answered `cancel`. When a link's flow
+//! a client that leaves, fails the question or is gone, or whose device may make the call no more,
+//! is answered `cancel`. When a link's flow
 //! completes, the harness's `elicitation/complete` goes to that client. Anything else is
 //! `-32602`, the answer for a question tied to nothing the daemon serves.
 //!
@@ -48,6 +49,8 @@ struct Open {
     conn: ConnId,
     ask: AskId,
     kind: Kind,
+    /// What the client's call needs on that harness: its device answers only while it has it.
+    capability: Capability,
 }
 
 /// The tied questions open and the links that may still complete.
@@ -124,6 +127,7 @@ impl Sessions {
             conn: caller.conn,
             ask,
             kind,
+            capability,
         };
         tied.open.insert(number, open);
         Ok(())
@@ -182,6 +186,23 @@ impl Sessions {
             world.withdraw(open.conn, open.ask);
         }
         true
+    }
+
+    /// `conn`'s grant was replaced: a tied question whose call its device may make no more is taken
+    /// back from it and answered `cancel`, as nobody else is there to answer it.
+    pub(super) fn tied_regranted(&mut self, world: &mut World, conn: ConnId) {
+        let refused: Vec<u64> = (self.asks.tied.open.iter())
+            .filter(|(_, open)| {
+                open.conn == conn && !takes(world, conn, &open.kind, open.capability, &open.harness)
+            })
+            .map(|(number, _)| *number)
+            .collect();
+        for number in refused {
+            if let Some(open) = self.asks.tied.open.remove(&number) {
+                world.withdraw(conn, open.ask);
+                world.answer_harness(open.from.conn, open.from.req, Ok(open.kind.cancelled()));
+            }
+        }
     }
 
     /// `harness`'s process ended: its tied questions are taken back from their clients (there

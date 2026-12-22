@@ -22,10 +22,10 @@ mod ghostty;
 mod port;
 
 pub use frame::{
-    Button, Cell, CellPixels, Color, Colors, Content, Count, Cursor, Edge, FindStep, Flags, Frame,
-    Geometry, Key, KeyAction, KeyCode, Link, Mods, Mouse, MouseAction, Needs, Notice, OptionMeta,
-    Palette, Place, Rgb, Routed, Row, RowId, SAID_MOST, Said, ScrollTo, Scrollbar, Selecting,
-    Shape, Span, Status, StatusState, Step, Style, Underline, WORDS_MOST, Wide, words,
+    Button, Cell, CellPixels, Color, Colors, Cursor, Flags, Frame, Geometry, Key, KeyAction,
+    KeyCode, Link, Mods, Mouse, MouseAction, Needs, Notice, OptionMeta, Place, Rgb, Row, RowId,
+    SAID_MOST, Said, ScrollTo, Scrollbar, Selecting, Shape, Span, Status, StatusState, Step, Style,
+    Underline, WORDS_MOST, Wide, words,
 };
 pub use port::{Engine, Refused, View};
 

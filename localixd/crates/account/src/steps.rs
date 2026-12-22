@@ -119,40 +119,33 @@ impl Account {
         let outcome = answer.map_or_else(TokenAnswer::Broken, |response| {
             oidc::token_answer(&response)
         });
-        let (why, words) = match outcome {
+        let ended = match outcome {
             TokenAnswer::Tokens(tokens) => return self.verify(attempt, tokens, out),
             TokenAnswer::Refused { error, words } => match error.as_str() {
-                "authorization_pending" | "slow_down" => {
-                    if error == "slow_down" {
-                        interval_ms = interval_ms.saturating_add(5000);
-                    }
-                    let next = sent.after(Duration::from_millis(interval_ms)).max(now);
-                    attempt.stage = Stage::Polling {
-                        device_code,
-                        interval_ms,
-                        ask: Ask::At(next),
-                    };
-                    self.put(attempt);
-                    return self.attempt_due(now, out);
+                "authorization_pending" => None,
+                "slow_down" => {
+                    interval_ms = interval_ms.saturating_add(5000);
+                    None
                 }
-                "access_denied" => (AuthEndedWhy::Denied, words),
-                "expired_token" => (AuthEndedWhy::Expired, words),
-                _ => (AuthEndedWhy::Failed, Some(words.unwrap_or(error))),
+                "access_denied" => Some((AuthEndedWhy::Denied, words)),
+                "expired_token" => Some((AuthEndedWhy::Expired, words)),
+                _ => Some((AuthEndedWhy::Failed, Some(words.unwrap_or(error)))),
             },
             // The issuer's own trouble or the network's: asked again after the interval, until
             // the attempt ends.
-            TokenAnswer::Broken(_) => {
-                let next = sent.after(Duration::from_millis(interval_ms)).max(now);
-                attempt.stage = Stage::Polling {
-                    device_code,
-                    interval_ms,
-                    ask: Ask::At(next),
-                };
-                self.put(attempt);
-                return self.attempt_due(now, out);
-            }
+            TokenAnswer::Broken(_) => None,
         };
-        self.end(attempt, why, words, out);
+        if let Some((why, words)) = ended {
+            return self.end(attempt, why, words, out);
+        }
+        let next = sent.after(Duration::from_millis(interval_ms)).max(now);
+        attempt.stage = Stage::Polling {
+            device_code,
+            interval_ms,
+            ask: Ask::At(next),
+        };
+        self.put(attempt);
+        self.attempt_due(now, out);
     }
 
     /// The attempt's moments: its end, and a device code's ask held to the interval.

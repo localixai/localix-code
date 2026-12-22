@@ -115,8 +115,15 @@ enum Outcome {
     Failed(String),
 }
 
-/// Writes `text` to `file` whole and atomically unless it holds it already.
+/// Writes `text` to `file` whole and atomically unless it holds it already. The person's folders
+/// may be links of theirs: the file's folder is taken by its real path first.
 fn put(file: &Path, text: &str) -> Outcome {
+    let folder = file.parent().unwrap_or(file);
+    let folder = match localixd_fs::tree::real_or_nearest(folder) {
+        Ok(folder) => folder,
+        Err(error) => return Outcome::Failed(error.to_string()),
+    };
+    let file = &folder.join(file.file_name().unwrap_or_default());
     let now = match localixd_fs::tree::read(file, 1 << 16, 0) {
         Ok(content) if content.bytes == text.as_bytes() => return Outcome::Kept,
         Ok(content) => Some(content.hash),

@@ -12,7 +12,8 @@
 //! status, its shell's steps) is told its viewers as notifications of their own (`said.rs`).
 //!
 //! Access (S1): `open` passes the gate by its source's need; a call on an open terminal is
-//! decided here, against the terminal's own need, for every device but the one that opened it;
+//! decided here, against the terminal's own need (the device that opened it passes where its grant
+//! asks too);
 //! a harness's sign-in is reached by the connection that opened it alone, and ends with it
 //! (`alone.rs`). A connection going away otherwise only stops viewing (D6). Everything is bounded (S6): [`TERMINALS`]
 //! running at once, an ended one let go of for a new one (`room.rs`), each screen's history by
@@ -275,14 +276,10 @@ impl Terminals {
             .ok_or_else(|| missing(id))?;
         let terminal = self.open.get(at).ok_or_else(|| missing(id))?;
         if !terminal.reachable(world, conn) {
-            let capability = terminal.need.capability;
-            let roleless = (world.peers().get(conn)).is_some_and(|peer| peer.grant().has_no_role());
-            let reason = if roleless {
-                RefusalReason::NoRole
-            } else {
-                RefusalReason::NotGranted
-            };
-            return Err(refusal(reason, Some(capability)));
+            return Err(match world.peers().get(conn) {
+                Some(peer) => regrant::refused(peer.grant(), &terminal.need),
+                None => refusal(RefusalReason::NotGranted, Some(terminal.need.capability)),
+            });
         }
         Ok(at)
     }
@@ -367,9 +364,12 @@ impl Machine for Terminals {
         };
         self.opening = self.opening.saturating_sub(1);
         let folder = match reply {
-            Reply::Read(ReadAnswer::Folder(answer)) => {
-                crate::files::said::work_folder(&opening.cwd, answer)
-            }
+            // The folder the call named, as access decided on it; a sign-in that named none runs
+            // in the home.
+            Reply::Read(ReadAnswer::Folder(answer)) => match &opening.params.cwd {
+                Some(cwd) => crate::files::said::same_folder(cwd, answer),
+                None => crate::files::said::work_folder(&opening.cwd, answer),
+            },
             Reply::Rpc(Err(error)) => Err(error),
             Reply::Rpc(Ok(_)) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {
                 Err(Error::internal_error().data("an answer of another kind"))

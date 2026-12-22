@@ -4,9 +4,12 @@
 //! rows in view the link covers, so a view can underline it. A view asks only as the pointer
 //! moves over it with Command held, so a line is read when it is asked for, never ahead.
 
+use std::collections::VecDeque;
+
 use ghostty_vt_sys as vt;
 
 use super::Core;
+use super::text::width;
 use crate::frame::{Link, Span};
 
 /// How many rows a line is read over, up or down from the one pointed at: an address longer
@@ -59,19 +62,43 @@ impl Core {
     pub(crate) fn link_at(&self, column: u16, y: u16) -> Option<Link> {
         match self.hyperlink_at(y, column) {
             Some(uri) => {
-                let columns = self.size().1;
-                let same = |at: u16| self.hyperlink_at(y, at).as_deref() == Some(uri.as_str());
-                let from = (0..column).rev().take_while(|at| same(*at)).last();
-                let to = (column + 1..columns).take_while(|at| same(*at)).last();
-                let spans = vec![Span {
-                    y,
-                    from: from.unwrap_or(column),
-                    to: to.unwrap_or(column),
-                }];
+                let spans = self.linked(&uri, column, y);
                 Some(Link { uri, spans })
             }
             None => self.address_at(column, y),
         }
+    }
+
+    /// Every stretch in view of the link `uri` a program gave its text, from the cell at `column`
+    /// of the row `y`: along the row, and over its edges on the rows that wrap into it.
+    fn linked(&self, uri: &str, column: u16, y: u16) -> Vec<Span> {
+        let (rows, columns) = self.size();
+        let bar: vt::TerminalScrollbar = self.get(vt::TerminalData::SCROLLBAR);
+        let edge = columns.saturating_sub(1);
+        let same = |y: u16, at: u16| self.hyperlink_at(y, at).as_deref() == Some(uri);
+        let wraps = |y: u16| self.wraps_on(bar.offset.saturating_add(u64::from(y)));
+        let along = |y: u16, column: u16| {
+            let from = (0..column).rev().take_while(|at| same(y, *at)).last();
+            let to = (column.saturating_add(1)..columns).take_while(|at| same(y, *at));
+            Span {
+                y,
+                from: from.unwrap_or(column),
+                to: to.last().unwrap_or(column),
+            }
+        };
+        let pointed = along(y, column);
+        let mut spans = VecDeque::from([pointed]);
+        let mut top = pointed;
+        while top.from == 0 && top.y > 0 && wraps(top.y - 1) && same(top.y - 1, edge) {
+            top = along(top.y - 1, edge);
+            spans.push_front(top);
+        }
+        let mut end = pointed;
+        while end.to == edge && end.y + 1 < rows && wraps(end.y) && same(end.y + 1, 0) {
+            end = along(end.y + 1, 0);
+            spans.push_back(end);
+        }
+        spans.into()
     }
 
     /// The address written in the line the cell at `column` of the row `y` in view is part of.
@@ -126,18 +153,7 @@ impl Core {
         let mut line = vec![];
         for row in first..=last {
             let at = u32::try_from(row).unwrap_or(u32::MAX);
-            let (Some(start), Some(end)) = (
-                self.screen_cell(at, 0),
-                self.screen_cell(at, columns.saturating_sub(1)),
-            ) else {
-                break;
-            };
-            let one = vt::Selection {
-                start,
-                end,
-                rectangle: false,
-            };
-            let text = super::text::format(self.plain, &one);
+            let text = self.rows_text(self.plain, vt::PointTag::SCREEN, at, at);
             let mut column = 0u16;
             for c in text.trim_end_matches('\n').chars() {
                 line.push((c, (row, column)));
@@ -149,12 +165,6 @@ impl Core {
         }
         line
     }
-}
-
-/// How many cells `c` takes.
-fn width(c: char) -> u16 {
-    // SAFETY: a pure function of the code point.
-    u16::from(unsafe { vt::ghostty_unicode_codepoint_width(u32::from(c)) })
 }
 
 /// Whether `c`, at `at`, covers the cell `column`.

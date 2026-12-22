@@ -13,7 +13,7 @@ use crate::devices::{
     DevicesError, KeyRefusal, base64url, device_lines, list_devices, read_view, revoke_device,
     rule_device, set_device,
 };
-use crate::devices_command::{Changes, RuleList};
+use crate::devices_command::Changes;
 
 pub(super) const MAC: &str = "4c769ca19f77fc7b0d96762d31be401f";
 
@@ -103,11 +103,11 @@ fn an_unlisted_device_of_the_account_revoked_is_listed_revoked() {
 fn allow_lifts_a_revoke_and_deny_does_not() {
     let (home, mac) = account_home();
     revoke_device(home.path(), &mac).unwrap();
-    let write = ["files.write".to_owned()];
-    rule_device(home.path(), MAC, RuleList::Deny, &write).unwrap();
+    let write = [Capability::FilesWrite];
+    rule_device(home.path(), MAC, Decision::Deny, &write).unwrap();
     assert_eq!(granted(home.path(), Capability::FilesRead), None);
-    let shell = ["terminals.shell".to_owned()];
-    rule_device(home.path(), MAC, RuleList::Allow, &shell).unwrap();
+    let shell = [Capability::TerminalsShell];
+    rule_device(home.path(), MAC, Decision::Allow, &shell).unwrap();
     assert_eq!(
         granted(home.path(), Capability::TerminalsShell),
         Some(Decision::Allow)
@@ -166,8 +166,8 @@ fn allow_on_a_revoked_device_outside_the_account_is_refused() {
     let home = TempDir::new().unwrap();
     let text = "[devices.phone]\nprofile = \"revoked\"\n";
     std::fs::write(home.path().join(ACCESS_FILE), text).unwrap();
-    let read_only = ["sessions.read".to_owned()];
-    let refused = rule_device(home.path(), "phone", RuleList::Allow, &read_only).unwrap_err();
+    let read_only = [Capability::SessionsRead];
+    let refused = rule_device(home.path(), "phone", Decision::Allow, &read_only).unwrap_err();
     assert!(refused.to_string().contains("--profile"), "{refused}");
     assert_eq!(read(home.path(), ACCESS_FILE), text);
 }
@@ -178,7 +178,7 @@ fn allow_on_a_revoked_device_outside_the_account_is_refused() {
 fn an_always_answered_after_a_revoke_keeps_the_device_revoked() {
     let (home, mac) = account_home();
     revoke_device(home.path(), &mac).unwrap();
-    let shell = ["terminals.shell".to_owned()];
+    let shell = [Capability::TerminalsShell];
     crate::devices::allow_asked(home.path(), MAC, &shell).unwrap();
     assert_eq!(granted(home.path(), Capability::TerminalsShell), None);
     assert!(read(home.path(), ACCESS_FILE).contains("profile = \"revoked\""));

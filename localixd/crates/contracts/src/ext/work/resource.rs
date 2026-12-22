@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::TerminalId;
-use crate::wire::{OpenKind, Tagged, chars_within, present, text};
+use crate::wire::{OpenKind, Tagged, chars_within, present, some_of, text};
 
 /// The most links one task holds.
 pub const RESOURCES_MOST: usize = 32;
@@ -107,7 +107,7 @@ impl Tagged for WorkResource {
 pub(super) fn some<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<WorkResource>>, D::Error> {
-    within(Vec::<WorkResource>::deserialize(deserializer)?)
+    some_of(deserializer, RESOURCES_MOST, "links")
 }
 
 /// A task's links as a client reads them, when present: a kind a newer daemon added is read and
@@ -115,15 +115,7 @@ pub(super) fn some<'de, D: serde::Deserializer<'de>>(
 pub(super) fn some_read<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<OpenKind<WorkResource>>>, D::Error> {
-    within(Vec::<OpenKind<WorkResource>>::deserialize(deserializer)?)
-}
-
-fn within<T, E: serde::de::Error>(links: Vec<T>) -> Result<Option<Vec<T>>, E> {
-    if (1..=RESOURCES_MOST).contains(&links.len()) {
-        Ok(Some(links))
-    } else {
-        Err(E::custom("1 to 32 links"))
-    }
+    some_of(deserializer, RESOURCES_MOST, "links")
 }
 
 #[cfg(test)]

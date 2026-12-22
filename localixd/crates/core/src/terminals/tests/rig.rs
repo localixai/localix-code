@@ -11,6 +11,7 @@ use localixd_contracts::ids::{DeviceId, TerminalId};
 use serde_json::Value;
 
 use super::super::{Call, Terminals};
+use crate::access::touches::Touches as _;
 use crate::effect::Effect;
 use crate::harnesses::{Launch, Pool};
 use crate::io::{FolderRead, ReadAnswer, ReadCall, TerminalCall};
@@ -19,7 +20,7 @@ use crate::route::{Family, Parsed};
 use crate::terminals::{Marks, Shell};
 use crate::{ConnId, World};
 
-/// Connections 1 and 2 are the owner's device; 3 is a device allowed nothing.
+/// Connections 1 and 2 are the person's own programs here (`local`); 3 is a device allowed nothing.
 pub(super) const STRANGER: u64 = 3;
 
 /// A terminal as the model has it.
@@ -130,8 +131,8 @@ impl Rig {
             paths: localixd_contracts::access::PathFlavor::Posix,
         };
         for (conn, grant) in [
-            (1, DeviceGrant::owner()),
-            (2, DeviceGrant::owner()),
+            (1, DeviceGrant::local()),
+            (2, DeviceGrant::local()),
             (3, stranger),
         ] {
             world.peers.open(ConnId::new(conn), grant);
@@ -183,16 +184,25 @@ impl Rig {
         method: &str,
         params: Value,
     ) -> Vec<Result<Value, i32>> {
+        self.begin(conn, method, params);
+        self.settle()
+    }
+
+    /// Makes `method` from `conn`, what it reads still unanswered.
+    pub(super) fn begin(&mut self, conn: u64, method: &str, params: Value) {
         self.req += 1;
-        let Parsed::Mine(Ok(call)) = Call::parse(method, params) else {
+        let Parsed::Mine(Ok(mut call)) = Call::parse(method, params) else {
             panic!("{method} does not parse");
         };
+        // The gate hands on a folder named by the real path it was decided on.
+        if matches!(&call, Call::Open(open) if open.cwd.is_some()) {
+            call.decided("/real/w".to_owned()).unwrap();
+        }
         let from = Caller {
             conn: ConnId::new(conn),
             req: ReqId::new(self.req),
         };
         self.terminals.call(&mut self.world, from, call);
-        self.settle()
     }
 
     /// Fires every due moment, in order, at its moment, until none is armed.

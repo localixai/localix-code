@@ -25,8 +25,6 @@ pub(super) fn store(call: &StoreCall) -> StoreAnswer {
     match call {
         StoreCall::IdFor { .. } => StoreAnswer::Id(SessionId::new("s-1".into())),
         StoreCall::Get(_) => StoreAnswer::Record(Some(record)),
-        StoreCall::Find { .. } => StoreAnswer::Found(None),
-        StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }

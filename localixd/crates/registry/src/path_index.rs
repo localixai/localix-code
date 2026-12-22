@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::look::{Look, Pending};
 use crate::path::{is_absolute, normalize};
 
-/// One name on PATH: where it was found, and whether it is a link or a plain file there.
+/// One name on PATH: where it was found, and whether it is a link there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PathCommand {
     /// Its name, as a shell runs it: the file's, less a program's extension where a program is
@@ -17,8 +17,6 @@ pub(crate) struct PathCommand {
     pub(crate) path: String,
     /// A symbolic link there.
     pub(crate) link: bool,
-    /// A regular file there.
-    pub(crate) file: bool,
 }
 
 /// The folders of PATH, each once and in order. A relative one is left out: what it names
@@ -83,7 +81,6 @@ pub(crate) fn path_commands(
                 name: name.to_owned(),
                 dir: dir.clone(),
                 link: entry.link,
-                file: entry.file,
             });
         }
     }

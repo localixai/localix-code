@@ -1,5 +1,5 @@
 //! One open terminal as the core keeps it: what it runs and where, its size, the need a device
-//! other than its opener must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
+//! must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
 //! program writes; its one drawer), the connections that view it, each with its own view of it
 //! (`view.rs`), where its program stands, and what its program said of itself (its title, its
 //! shell's folder, its status records, `said.rs`), and what its waits read of it (`settle.rs`). A connection going away only stops viewing (as a
@@ -24,6 +24,7 @@ use super::view::{Look, Viewer};
 use super::waits::Waits;
 use crate::access::{Need, decision_for};
 use crate::input::Ended;
+use crate::io::TerminalCall;
 use crate::{ConnId, Peer, World};
 
 /// `_ai.localix/terminals/exited`.
@@ -67,7 +68,7 @@ pub(super) struct Terminal {
     pub(super) cwd: String,
     pub(super) cols: Cells,
     pub(super) rows: Cells,
-    /// What a device other than the opener needs to reach it.
+    /// What a device needs to reach it (`reachable`).
     pub(super) need: Need,
     pub(super) opener: DeviceId,
     /// The connection that opened it: a sign-in's terminal is its alone.
@@ -124,19 +125,43 @@ impl std::fmt::Debug for Terminal {
 }
 
 impl Terminal {
-    /// Whether the device of `conn` may reach it: the device that opened it, or one whose grant
-    /// allows what opening it needed, now (a grant is read anew each time, S1). A sign-in's
-    /// terminal is reached by the connection that opened it alone: what it shows (a code, a
-    /// link that signs the harness in) is that person's, on that device, and no other device
-    /// lists, views, reads or types into it, whatever it may do.
+    /// Whether the device of `conn` may reach it: one whose grant allows what opening it needed,
+    /// now (a grant is read anew each time, S1), and the device that opened it also while its
+    /// grant asks, as it was let open by a manager's yes. A sign-in's
+    /// terminal is reached by the connection that opened it alone, held to its grant the same
+    /// way: what it shows (a code, a link that signs the harness in) is that person's, on that
+    /// device, and no other device lists, views, reads or types into it, whatever it may do.
     pub(super) fn reachable(&self, world: &World, conn: ConnId) -> bool {
-        if matches!(self.source, TerminalSource::SignIn { .. }) {
-            return conn == self.opened_by && world.peers().get(conn).is_some();
+        if self.is_sign_in() && conn != self.opened_by {
+            return false;
         }
         world.peers().get(conn).is_some_and(|peer| {
             let grant = peer.grant();
-            grant.device == self.opener || decision_for(grant, &self.need, false) == Decision::Allow
+            match decision_for(grant, &self.need, false) {
+                Decision::Allow => true,
+                Decision::Ask => grant.device == self.opener,
+                Decision::Deny => false,
+            }
         })
+    }
+
+    /// Ends its program while it runs: its place is given back once the program's end is told.
+    pub(super) fn close(&mut self, world: &mut World) {
+        world.terminal(TerminalCall::Close(self.id.clone()));
+        self.life = Life::Closing;
+    }
+
+    /// Whether it is a harness's sign-in, its opening connection's alone.
+    const fn is_sign_in(&self) -> bool {
+        matches!(self.source, TerminalSource::SignIn { .. })
+    }
+
+    /// Whether `conn` is of the device that opened it, and for a sign-in the very connection
+    /// that did (`reachable`).
+    fn opened_on(&self, world: &World, conn: ConnId) -> bool {
+        let of_opener = |peer: &Peer| peer.grant().device == self.opener;
+        (!self.is_sign_in() || conn == self.opened_by)
+            && world.peers().get(conn).is_some_and(of_opener)
     }
 
     /// `conn` no longer views it: its view goes, and the keyboard with it.
@@ -219,15 +244,18 @@ impl Terminal {
         hearers
     }
 
-    /// Tells `conn` how its program ended, once it has and while `conn` may reach it.
+    /// Tells `conn` how its program ended, once it has and while `conn` may reach it. That it was
+    /// closed is told its opener (`opened_on`) whatever its grant is by then: a shell or a sign-in
+    /// closed because its device is refused it (`regrant.rs`) must leave its client's window too.
     pub(super) fn tell_exited(&self, world: &mut World, conn: ConnId) {
         let Some(end) = self.end() else {
             return;
         };
-        if !self.reachable(world, conn) {
+        let closed = matches!(&self.life, Life::Ended(ended) if ended.stopped);
+        let told = self.reachable(world, conn) || (closed && self.opened_on(world, conn));
+        if !told {
             return;
         }
-        let closed = matches!(&self.life, Life::Ended(ended) if ended.stopped);
         let exited = TerminalExited {
             terminal_id: self.id.clone(),
             code: end.code,

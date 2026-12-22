@@ -1,7 +1,7 @@
-//! [`PrivateFiles::move_new`] on Windows: `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`,
+//! [`CheckedPaths::move_new`] on Windows: `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`,
 //! one step that refuses when the new name is taken (std's rename replaces a file there).
 //!
-//! [`PrivateFiles::move_new`]: crate::PrivateFiles::move_new
+//! [`CheckedPaths::move_new`]: crate::CheckedPaths::move_new
 
 use std::io;
 use std::path::Path;

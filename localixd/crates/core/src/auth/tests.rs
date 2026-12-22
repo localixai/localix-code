@@ -5,45 +5,23 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::{Capability, Decision, Decisions, DeviceGrant};
-use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::frame::{ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::HarnessId;
 use serde_json::{Value, json};
 
 use super::{Auth, Call};
 use crate::effect::Effect;
-use crate::harnesses::{Checked, HarnessEntry, Launch, Pool};
+use crate::harnesses::{HarnessEntry, Pool};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, HarnessNote, Parsed};
 use crate::{ConnId, HarnessConn, World};
 
-fn entry(name: &str) -> HarnessEntry {
-    HarnessEntry {
-        summary: HarnessSummary {
-            id: id(name),
-            name: name.to_uppercase(),
-            description: None,
-            icon: None,
-            state: HarnessStateKind::Ready.into(),
-            source: Some(HarnessSource::Config.into()),
-        },
-        launch: Some(Launch {
-            argv: vec![name.to_owned()],
-            env: BTreeMap::new(),
-        }),
-        sessions_dir: None,
-        checked: Checked {
-            command: Some(format!("/usr/bin/{name}")),
-            name: Some(name.to_owned()),
-            found: Some("1.0.0".to_owned()),
-            ..Checked::default()
-        },
-    }
-}
-
 /// Two harnesses, `a` the default; client 1 may sign in, client 2 may not.
 fn world() -> World {
-    let pool = Pool::new(vec![entry("a"), entry("b")], Some(id("a")));
+    let pool = Pool::new(
+        vec![HarnessEntry::ready("a"), HarnessEntry::ready("b")],
+        Some(id("a")),
+    );
     let mut world = World::new("0".to_owned(), pool, 1, 0);
     let no_login = DeviceGrant {
         decisions: Decisions::all(Decision::Allow).with(Capability::AgentsLogin, Decision::Deny),

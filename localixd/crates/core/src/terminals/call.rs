@@ -2,6 +2,7 @@
 //! each touches for the gate: only `open` names anything the gate reads (its source and folder);
 //! a call on an open terminal is decided by the terminal's own need, in the family (S1).
 
+use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::terminal_input::TerminalsInputParams;
 use localixd_contracts::ext::terminal_read::{TerminalsTextParams, TerminalsWaitParams};
@@ -121,7 +122,8 @@ impl Family for Call {
 }
 
 impl Call {
-    /// The terminal a call on an open one names; none for `open`, `list` and `ofProcess`.
+    /// The terminal a call on an open one names; none for `open`, `list`, `follow`,
+    /// `unfollow` and `ofProcess`.
     pub(super) fn terminal(&self) -> Option<&TerminalId> {
         match self {
             Self::Open(_)
@@ -172,5 +174,12 @@ impl Touches for Call {
             | Self::Clear(_)
             | Self::OfProcess(_) => Touched::NOTHING,
         }
+    }
+
+    fn decided(&mut self, folder: String) -> Result<(), Error> {
+        if let Self::Open(p) = self {
+            p.cwd = Some(folder);
+        }
+        Ok(())
     }
 }

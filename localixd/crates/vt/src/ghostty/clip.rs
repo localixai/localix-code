@@ -9,12 +9,13 @@ use std::ffi::c_void;
 
 use ghostty_vt_sys as vt;
 
-use super::Core;
-use super::effects::{heard, set_fn};
+use super::effects::set_fn;
+use super::told::tell;
+use super::{Core, Refused};
 use crate::frame::Said;
 
 /// The most a program puts on the pasteboard at once: more than any selection a person makes in
-/// a terminal, and far less than a program could flood the app with.
+/// a terminal, and far less than a program could flood the daemon and its viewers with.
 pub(super) const COPIED_MAX: usize = 1 << 20;
 
 /// The text of `content`, when it is plain text no longer than `COPIED_MAX`.
@@ -33,7 +34,7 @@ fn plain(content: &vt::ClipboardContent) -> Option<String> {
         .and_then(|data| String::from_utf8(data.to_vec()).ok())
 }
 
-/// A program's copy: its plain text kept for the window, and the program answered at once (a
+/// A program's copy: its plain text kept for the daemon, and the program answered at once (a
 /// protocol that waits for an answer is told it went, or that it was refused).
 unsafe extern "C" fn copied(
     _term: vt::Terminal,
@@ -55,9 +56,9 @@ unsafe extern "C" fn copied(
         Some(_) => vt::ClipboardWriteResult::SUCCESS,
         None => vt::ClipboardWriteResult::DENIED,
     };
-    // SAFETY: the user data is the core's `Heard`.
-    if let (Some(text), Some(heard)) = (text, unsafe { heard(userdata) }) {
-        heard.told.borrow_mut().push(Said::Copied(text));
+    if let Some(text) = text {
+        // SAFETY: the user data is the core's `Heard`.
+        unsafe { tell(userdata, Said::Copied(text)) };
     }
     if let Some(reply) = write.reply {
         let answer = vt::ClipboardWriteReply {
@@ -72,31 +73,18 @@ unsafe extern "C" fn copied(
 /// The program rang the bell.
 unsafe extern "C" fn rang(_term: vt::Terminal, userdata: *mut c_void) {
     // SAFETY: the user data is the core's `Heard`.
-    if let Some(heard) = unsafe { heard(userdata) } {
-        heard.told.borrow_mut().push(Said::Bell);
-    }
+    unsafe { tell(userdata, Said::Bell) };
 }
 
 /// Has the core tell the record its program's copies and bells.
-pub(super) fn listen(core: &Core) -> Result<(), super::Refused> {
+pub(super) fn listen(core: &Core) -> Result<(), Refused> {
     let copies: vt::TerminalClipboardWriteFn = Some(copied);
     let bells: vt::TerminalBellFn = Some(rang);
-    let set = set_fn(
-        core,
-        vt::TerminalOption::CLIPBOARD_WRITE,
-        copies.map_or(std::ptr::null(), |f| f as *const c_void),
-    ) && set_fn(
-        core,
-        vt::TerminalOption::BELL,
-        bells.map_or(std::ptr::null(), |f| f as *const c_void),
-    );
-    if set {
-        Ok(())
-    } else {
-        Err(super::Refused {
-            what: "to tell of copies and bells",
-        })
-    }
+    let what = "to tell of copies and bells";
+    let option = vt::TerminalOption::CLIPBOARD_WRITE;
+    set_fn(core, option, copies.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::BELL;
+    set_fn(core, option, bells.map(|f| f as *const c_void), what)
 }
 
 #[cfg(test)]

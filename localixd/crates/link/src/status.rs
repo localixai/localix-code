@@ -3,12 +3,14 @@
 //! whole; trusted only while a daemon answers on the home's socket.
 
 use localixd_contracts::time::Timestamp;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::io::Report;
 
 /// The link's state as the file says it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum State {
     /// No link: not signed in, or the relay off; also a link not reported on yet.
     Off,
@@ -20,25 +22,8 @@ pub enum State {
     Replaced,
 }
 
-impl State {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Off => "off",
-            Self::Up => "up",
-            Self::Down => "down",
-            Self::Replaced => "replaced",
-        }
-    }
-
-    fn parse(text: &str) -> Option<Self> {
-        [Self::Off, Self::Up, Self::Down, Self::Replaced]
-            .into_iter()
-            .find(|state| state.as_str() == text)
-    }
-}
-
 /// The last reason the link went down, kept while it is up again.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LastError {
     /// Why.
     pub reason: String,
@@ -46,24 +31,22 @@ pub struct LastError {
     pub at: Timestamp,
 }
 
-/// The status file's content.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The status file's content, its fields in the file's order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LinkStatus {
     /// The daemon's process id.
     pub pid: u32,
     /// The link's state.
     pub state: State,
-    /// The link in use, if any.
-    pub url: Option<String>,
     /// When `state` last changed.
     pub since: Timestamp,
+    /// The link in use, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// The last drop's reason.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error: Option<LastError>,
-}
-
-/// A string as `JSON.stringify` writes it.
-fn quoted(text: &str) -> String {
-    Value::from(text).to_string()
 }
 
 impl LinkStatus {
@@ -73,8 +56,8 @@ impl LinkStatus {
         Self {
             pid,
             state: State::Off,
-            url: None,
             since: at,
+            url: None,
             last_error: None,
         }
     }
@@ -110,28 +93,13 @@ impl LinkStatus {
         }
     }
 
-    /// The file's text: `JSON.stringify(status) + "\n"`, keys in this order (`pid`, `state`,
-    /// `since`, `url`, `lastError`), those absent left out: the file's format.
+    /// The file's text: one line of JSON, keys in the fields' order, those absent left out: the
+    /// file's format.
     #[must_use]
     pub fn text(&self) -> String {
-        let mut text = format!(
-            "{{\"pid\":{},\"state\":\"{}\",\"since\":{}",
-            self.pid,
-            self.state.as_str(),
-            quoted(self.since.as_str())
-        );
-        if let Some(url) = &self.url {
-            text.push_str(",\"url\":");
-            text.push_str(&quoted(url));
-        }
-        if let Some(last) = &self.last_error {
-            text.push_str(",\"lastError\":{\"reason\":");
-            text.push_str(&quoted(&last.reason));
-            text.push_str(",\"at\":");
-            text.push_str(&quoted(last.at.as_str()));
-            text.push('}');
-        }
-        text.push_str("}\n");
+        // Plain strings and a number: nothing in it can fail to be written.
+        let mut text = serde_json::to_string(self).unwrap_or_default();
+        text.push('\n');
         text
     }
 
@@ -142,7 +110,7 @@ impl LinkStatus {
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         let value: Value = serde_json::from_str(text).ok()?;
-        let state = State::parse(value.get("state")?.as_str()?)?;
+        let state = State::deserialize(value.get("state")?).ok()?;
         let since = moment(value.get("since")?)?;
         let pid = u32::try_from(value.get("pid")?.as_u64()?).ok()?;
         let url = value.get("url").and_then(Value::as_str).map(str::to_owned);
@@ -155,8 +123,8 @@ impl LinkStatus {
         Some(Self {
             pid,
             state,
-            url,
             since,
+            url,
             last_error,
         })
     }

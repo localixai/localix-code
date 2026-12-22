@@ -1,6 +1,6 @@
 [package]
 name = "localixd-files"
-description = "A folder's files, sans IO: paths kept inside a root, search ranking, watch folding, session-file lines"
+description = "A folder's files, sans IO: paths kept inside a root, search ranking, watch folding"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

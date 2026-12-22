@@ -1,9 +1,6 @@
 //! A terminal's frame as a view draws it, from the core's render state: the rows in view by
 //! their stable ids, which changed, each changed row's cells (text, width, style, ground), the
-//! selection a row holds, the cursor, the colours, and how far the view is scrolled. The update
-//! is made in two parts: the first reads the terminal and needs its lock; the second, which
-//! copies the rows out, only reads what the render state took, so the terminal's lock is let go
-//! of between them.
+//! selection a row holds, the cursor, the colours, and how far the view is scrolled.
 
 use std::ffi::c_void;
 use std::ptr;
@@ -20,10 +17,6 @@ pub struct Render {
     state: vt::RenderState,
     rows: vt::RenderStateRowIterator,
     cells: vt::RenderStateRowCells,
-    /// What the first part read of the terminal itself, for the second to put in the frame.
-    scroll: Scrollbar,
-    alternate: bool,
-    mouse: bool,
     /// What the last frame said besides its rows. The library's dirt covers rows alone, so a
     /// cursor that only moved (a shell's Left arrow, a backspace), changed its shape or hid, a
     /// colour a program set, or a mode turned on, is a new frame by this.
@@ -54,9 +47,6 @@ impl Render {
             state: ptr::null_mut(),
             rows: ptr::null_mut(),
             cells: ptr::null_mut(),
-            scroll: Scrollbar::default(),
-            alternate: false,
-            mouse: false,
             told: None,
         };
         // SAFETY: a null allocator is the library's default; each handle is written on success
@@ -74,48 +64,23 @@ impl Render {
         Ok(render)
     }
 
-    /// The first part of an update, with the terminal's lock held: the render state takes what
-    /// it needs of the terminal, and the scrollbar and modes are read at the same moment.
-    ///
-    /// # Errors
-    /// The library refused the update.
-    pub(crate) fn begin(&mut self, core: &Core) -> Result<(), Refused> {
-        // SAFETY: both are live; the terminal is not changed during the call (the caller holds
-        // the lock it is changed under).
-        let begun = unsafe { vt::ghostty_render_state_begin_update(self.state, core.term) };
-        done(begun, "an update")?;
-        self.read_terminal(core.term);
-        Ok(())
-    }
-
-    /// The scrollbar and modes of `term`, read with the update.
-    fn read_terminal(&mut self, term: vt::Terminal) {
-        let bar: vt::TerminalScrollbar = super::get_of(term, vt::TerminalData::SCROLLBAR);
-        self.scroll = Scrollbar {
-            total: bar.total,
-            offset: bar.offset,
-            len: bar.len,
-        };
-        let screen: vt::TerminalScreen::Type = super::get_of(term, vt::TerminalData::ACTIVE_SCREEN);
-        self.alternate = screen == vt::TerminalScreen::ALTERNATE;
-        self.mouse = super::get_of(term, vt::TerminalData::MOUSE_TRACKING);
-    }
-
-    /// The second part, the terminal's lock let go of: what changed since the last frame (every
-    /// row when `full`) is copied into `into`, and the render state is clean again. `false` when
-    /// nothing changed.
-    pub(crate) fn finish(&mut self, into: &mut Frame, full: bool) -> bool {
-        // SAFETY: only the render state's own memory is touched; an end with no begin is a no-op.
-        let _ = unsafe { vt::ghostty_render_state_end_update(self.state) };
+    /// What changed since the last frame (every row when `full`) copied into `into`, and the
+    /// render state clean again. `false` when nothing changed, or the library refused the update.
+    pub(crate) fn frame(&mut self, core: &Core, into: &mut Frame, full: bool) -> bool {
+        // SAFETY: both are live, and the terminal is not changed during the call.
+        let updated = unsafe { vt::ghostty_render_state_update(self.state, core.term) };
+        if done(updated, "an update").is_err() {
+            return false;
+        }
         let dirty: vt::RenderStateDirty::Type = self.get(vt::RenderStateData::DIRTY);
         let mut colors = into.colors.clone();
         self.colors(&mut colors);
         let told = Told {
             cursor: self.cursor(),
             colors,
-            scroll: self.scroll,
-            alternate: self.alternate,
-            mouse: self.mouse,
+            scroll: core.scrollbar(),
+            alternate: core.alternate(),
+            mouse: core.mouse_tracking(),
         };
         if dirty == vt::RenderStateDirty::FALSE && !full && self.told.as_ref() == Some(&told) {
             return false;
@@ -134,17 +99,6 @@ impl Render {
         // SAFETY: the frame was read whole; both layers of dirt are cleared.
         let _ = unsafe { vt::ghostty_render_state_clean(self.state) };
         true
-    }
-
-    /// How far the view was scrolled when the last update began.
-    #[must_use]
-    pub(crate) fn scroll(&self) -> Scrollbar {
-        self.scroll
-    }
-
-    /// Both parts at once, for a caller that holds the core alone.
-    pub(crate) fn frame(&mut self, core: &Core, into: &mut Frame, full: bool) -> bool {
-        self.begin(core).is_ok() && self.finish(into, full)
     }
 
     /// The render state's `data`, as the type the library writes for it; the default where it

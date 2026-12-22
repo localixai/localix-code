@@ -5,7 +5,7 @@
 
 use std::ptr;
 
-use windows_sys::Win32::Foundation::{ERROR_SUCCESS, SYSTEMTIME};
+use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::System::Registry::{
     HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
 };
@@ -58,15 +58,7 @@ impl Machine for Windows {
     }
 
     fn utc_offset_minutes() -> Option<i32> {
-        let mut zone = TIME_ZONE_INFORMATION {
-            Bias: 0,
-            StandardName: [0; 32],
-            StandardDate: SYSTEMTIME_ZERO,
-            StandardBias: 0,
-            DaylightName: [0; 32],
-            DaylightDate: SYSTEMTIME_ZERO,
-            DaylightBias: 0,
-        };
+        let mut zone = TIME_ZONE_INFORMATION::default();
         // SAFETY: `zone` is a live, writable TIME_ZONE_INFORMATION the call fills in.
         let which = unsafe { GetTimeZoneInformation(&raw mut zone) };
         let extra = match which {
@@ -80,18 +72,6 @@ impl Machine for Windows {
 
 /// `GetTimeZoneInformation`'s answer while daylight saving time is on.
 const ZONE_DAYLIGHT: u32 = 2;
-
-/// An empty moment, for a zone's dates the call fills in.
-const SYSTEMTIME_ZERO: SYSTEMTIME = SYSTEMTIME {
-    wYear: 0,
-    wMonth: 0,
-    wDayOfWeek: 0,
-    wDay: 0,
-    wHour: 0,
-    wMinute: 0,
-    wSecond: 0,
-    wMilliseconds: 0,
-};
 
 /// `ProductName` as the system is called now (a build of Windows 11 says "Windows 10" there),
 /// with its `DisplayVersion` (`24H2`).
@@ -143,14 +123,7 @@ fn processors() -> Option<u64> {
 fn memory() -> Option<u64> {
     let mut status = MEMORYSTATUSEX {
         dwLength: u32::try_from(size_of::<MEMORYSTATUSEX>()).ok()?,
-        dwMemoryLoad: 0,
-        ullTotalPhys: 0,
-        ullAvailPhys: 0,
-        ullTotalPageFile: 0,
-        ullAvailPageFile: 0,
-        ullTotalVirtual: 0,
-        ullAvailVirtual: 0,
-        ullAvailExtendedVirtual: 0,
+        ..Default::default()
     };
     // SAFETY: `status` is a `MEMORYSTATUSEX` whose `dwLength` says its size, as the call needs.
     let read = unsafe { GlobalMemoryStatusEx(&raw mut status) };

@@ -74,11 +74,7 @@ impl<P: ComputerPool> DaemonTools<P> {
                 if error.disconnected {
                     self.pool().evict(target.device_id);
                 }
-                let lower = error.message.to_ascii_lowercase();
-                if lower.contains("not found")
-                    || lower.contains("no such file")
-                    || lower.contains("no such folder")
-                {
+                if error.is_missing() {
                     return Err(ResourceError::NotFound(uri));
                 }
                 return Err(ResourceError::Failed(error.message));

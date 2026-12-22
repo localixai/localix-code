@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::ext::sign_in::{AuthFlow, AuthMethodKind, HarnessAuthMethod};
+use localixd_contracts::ext::sign_in::{AuthFlow, AuthMethodKind};
 
 use super::{SignInMethod, SignInRun};
 use crate::harnesses::HarnessEntry;
@@ -130,22 +130,17 @@ fn declared(entry: &HarnessEntry, id: &str, declared: &Declared) -> Option<SignI
         .as_ref()
         .filter(|argv| !argv.is_empty())?;
     entry.launch.as_ref()?;
-    Some(SignInMethod {
-        told: HarnessAuthMethod {
-            id: id.to_owned(),
-            name: declared.name.clone(),
-            description: None,
-            kind: AuthMethodKind::Terminal.into(),
-            flow: None,
-            flows: None,
-        },
-        run: Some(SignInRun {
-            argv: command.iter().chain(&declared.args).cloned().collect(),
-            env: entry.checked.set_env.clone(),
-        }),
-        flow: None,
-        variants: Vec::new(),
-    })
+    let run = SignInRun {
+        argv: command.iter().chain(&declared.args).cloned().collect(),
+        env: entry.checked.set_env.clone(),
+    };
+    Some(SignInMethod::new(
+        id.to_owned(),
+        declared.name.clone(),
+        None,
+        AuthMethodKind::Terminal,
+        Some(run),
+    ))
 }
 
 /// `method`, a terminal one, given `rule`'s flow and variants, and clients told the flows.
@@ -190,15 +185,6 @@ mod tests {
 
     fn method(flow: Option<AuthFlow>, variants: &[(AuthFlow, &str)]) -> SignInMethod {
         SignInMethod {
-            told: HarnessAuthMethod {
-                id: "login".to_owned(),
-                name: "Log in".to_owned(),
-                description: None,
-                kind: AuthMethodKind::Terminal.into(),
-                flow: None,
-                flows: None,
-            },
-            run: Some(run(&["agent", "login"])),
             flow,
             variants: (variants.iter())
                 .map(|(flow, arg)| SignInVariant {
@@ -206,6 +192,13 @@ mod tests {
                     run: run(&["agent", "login", arg]),
                 })
                 .collect(),
+            ..SignInMethod::new(
+                "login".to_owned(),
+                "Log in".to_owned(),
+                None,
+                AuthMethodKind::Terminal,
+                Some(run(&["agent", "login"])),
+            )
         }
     }
 

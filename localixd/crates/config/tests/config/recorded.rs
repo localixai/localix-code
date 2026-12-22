@@ -10,15 +10,13 @@ use localixd_config::daemon::{DaemonSettings, Tcp};
 use localixd_config::harnesses::UserConfig;
 use localixd_config::icon::check_icon;
 use localixd_config::json::DevicesFile;
-use localixd_config::merge::Sources;
-use localixd_config::path::join;
 use localixd_config::probe::version_in;
 use localixd_config::resolve::resolve_harnesses;
 use localixd_harness::definition::{HarnessDefinition, HttpsUrl};
 use serde_json::{Value, json};
 
 use super::replay::{apply, detected, installed, machine};
-use super::support::merged;
+use super::support::sourced;
 
 static CASES: LazyLock<Value> = LazyLock::new(|| {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/recorded.json");
@@ -77,20 +75,16 @@ fn harnesses_toml_reads_merges_and_resolves_as_recorded() {
             return ok;
         };
         let default = json!(config.default_harness().map(ToString::to_string));
-        let merged = merged(&config, &installed, &detected).map_or_else(
-            |error| json!({ "error": error.to_string() }),
-            |list| json!(list),
-        );
-        let sources = Sources {
-            config: &config,
-            installed: &installed,
-            detected: &detected,
-        };
+        let list = sourced(&config, &installed, &detected)
+            .map_err(|error| json!({ "error": error.to_string() }));
+        let merged = list.as_ref().map_or_else(Value::clone, |list| {
+            list.iter().map(|each| json!(each.definition)).collect()
+        });
         let facts = &CASES["machines"][usize::try_from(case["machine"].as_u64().unwrap()).unwrap()];
-        let resolved = resolve_harnesses(sources, &machine(facts)).map_or_else(
-            |error| json!({ "error": error.to_string() }),
+        let resolved = list.map_or_else(
+            |error| error,
             |list| {
-                let mut list = json!(list);
+                let mut list = json!(resolve_harnesses(&list, &machine(facts)));
                 for each in list.as_array_mut().unwrap() {
                     let each = each.as_object_mut().unwrap();
                     each.remove("limits");
@@ -230,24 +224,6 @@ fn an_icon_is_refused_for_the_same_reason_in_the_same_words() {
             .err()
             .map(|p| p.to_string());
         differ("problem", &case["icon"], &case["problem"], &json!(problem))
-    });
-}
-
-#[test]
-fn paths_join_as_node_joins_them() {
-    agree("paths", |case| {
-        let parts: Vec<&str> = case["parts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| p.as_str().unwrap())
-            .collect();
-        differ(
-            "joined",
-            &case["parts"],
-            &case["joined"],
-            &json!(join(&parts)),
-        )
     });
 }
 

@@ -1,8 +1,10 @@
 //! A root's entries changed (`files/mkdir`, `/rename`, `/copy`, `/delete`).
-//! Every path is absolute and already kept inside its root by the caller (`localixd-files`'s
-//! `resolve_inside` on the entry's folder, S2); the entry itself is never followed, so a link is
-//! moved or deleted as a link and what it points to is never touched. Each refusal names the
-//! path it is about: the entry, or the folder it is in.
+//! Every path is absolute, real and already kept inside its root by the caller (`localixd-files`'s
+//! `resolve_inside` on the entry's folder, S2), and is used as it was checked: no link on it is
+//! followed (`localixd_os::CheckedPaths`), so a folder of it replaced by a link meanwhile fails the
+//! call. The entry itself is never followed either, so a link is moved or deleted as a link and
+//! what it points to is never touched. Each refusal names the path it is about: the entry, or the
+//! folder it is in. The trash alone is the system's own, which takes a path as it finds it.
 //!
 //! Blocking calls: each runs under [`crate::bounded`].
 
@@ -11,7 +13,7 @@ use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-use localixd_os::{Native, PrivateFiles as _, Trash as _};
+use localixd_os::{CheckedPaths as _, Native, PrivateFiles as _, Trash as _};
 
 use crate::Error;
 
@@ -47,7 +49,7 @@ pub fn make_folder(path: &Path) -> Result<(), Error> {
             path: path.to_path_buf(),
         });
     }
-    fs::create_dir_all(path).map_err(|source| {
+    make_folders(path).map_err(|source| {
         if source.kind() == std::io::ErrorKind::NotADirectory || file_in_the_way(path) {
             Error::NotAFolder { path: parent(path) }
         } else {
@@ -58,6 +60,27 @@ pub fn make_folder(path: &Path) -> Result<(), Error> {
             }
         }
     })
+}
+
+/// Makes the folder `path` and those above it that are missing; one already there is as good.
+pub(crate) fn make_folders(path: &Path) -> std::io::Result<()> {
+    if is_folder(path) {
+        return Ok(());
+    }
+    let made = match (Native::new_folder(path), path.parent()) {
+        (Err(error), Some(above)) if error.kind() == std::io::ErrorKind::NotFound => {
+            make_folders(above)?;
+            Native::new_folder(path)
+        }
+        (made, _) => made,
+    };
+    // Made by someone else since it was looked for.
+    made.or_else(|error| if is_folder(path) { Ok(()) } else { Err(error) })
+}
+
+/// Whether a folder is at `path` itself, not through a link there.
+fn is_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 
 /// Whether the nearest folder above `path` that is there is not a folder: what Unix says as
@@ -97,7 +120,7 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
         return Err(Error::NotAFolder { path: folder });
     }
     let moved = if itself {
-        fs::rename(source, target)
+        Native::move_over(source, target)
     } else {
         // One step that refuses a name taken, even by an entry made since it was looked for.
         Native::move_new(source, target)
@@ -115,7 +138,7 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
 }
 
 /// Copies the entry at `source` to `target`, where nothing is yet: a file with its bytes and
-/// access, a folder with what it holds, a link as a link (`PrivateFiles::link_inside`: on
+/// access, a folder with what it holds, a link as a link (`CheckedPaths::new_link`: on
 /// Windows, a copy of the file it leads to). The whole entry is looked at first and refused
 /// before anything is written when it holds what a copy must not open or passes the copy's
 /// bounds (`crate::copy`); each new entry is made only where nothing is, so a name taken
@@ -156,7 +179,7 @@ pub fn copy_entry_until(
     if !entry(&folder)?.is_dir() {
         return Err(Error::NotAFolder { path: folder });
     }
-    crate::copy::copy_whole(root, source, found, target, stop)
+    crate::copy::copy_whole(root, source, &found, target, stop)
 }
 
 /// The entry at `path` (a file, a link as the link, a folder with what it holds) moved to the
@@ -189,17 +212,16 @@ pub fn remove_entry(path: &Path, recursive: bool) -> Result<(), Error> {
         source,
     };
     if !found.is_dir() {
-        return Native::unlink(path).map_err(failed);
+        return Native::remove_file(path).map_err(failed);
     }
     if recursive {
-        // `remove_dir_all` removes a link as a link and never follows one.
-        return fs::remove_dir_all(path).map_err(failed);
+        return Native::remove_all(path).map_err(failed);
     }
-    let mut inside = fs::read_dir(path).map_err(Error::io("list", path))?;
-    if inside.next().is_some() {
+    let (_, inside) = Native::list(path, 0).map_err(Error::io("list", path))?;
+    if inside > 0 {
         return Err(Error::NotEmpty {
             path: path.to_path_buf(),
         });
     }
-    fs::remove_dir(path).map_err(failed)
+    Native::remove_folder(path).map_err(failed)
 }

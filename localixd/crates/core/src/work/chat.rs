@@ -4,14 +4,14 @@
 //! A new task's root is known here; a changed task's only when its change is checked
 //! (`asked.rs`), which also checks that one chat is one task's at most.
 
-use localixd_contracts::access::{Capability, RefusalReason};
+use localixd_contracts::access::Capability;
 use localixd_contracts::store::{Chat, SessionRecord};
 
 use super::asked::{Change, Found};
 use super::change::invalid;
 use super::{ChatFor, Work};
 use crate::World;
-use crate::access::refusal;
+use crate::access::refused;
 use crate::machine::Caller;
 
 impl Work {
@@ -23,7 +23,7 @@ impl Work {
         then: ChatFor,
         record: Option<SessionRecord>,
     ) {
-        let Some(grant) = (world.peers().get(from.conn)).map(|peer| peer.grant().clone()) else {
+        let Some(grant) = world.grant_of(from.conn) else {
             return;
         };
         let Some(record) = record else {
@@ -48,7 +48,7 @@ impl Work {
             return world.answer(from.conn, from.req, Err(error));
         }
         if !crate::index::may_list(&grant, Some(&record.cwd), &chat.harness) {
-            let error = refusal(RefusalReason::NotGranted, Some(Capability::SessionsRead));
+            let error = refused(Capability::SessionsRead);
             return world.answer(from.conn, from.req, Err(error));
         }
         self.submit(

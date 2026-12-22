@@ -77,15 +77,19 @@ gate reads what a call touches from the family: each family's `Call` implements
 `protocol.rs`), matched without a wildcard, so a new variant does not compile until it says what
 it touches. A call that names a folder is held while the gate reads the folder's real path
 (`ReadCall::Folder`), and decided by it: a link inside a granted folder is decided by where it
-points, and so is one into the daemon's own folder. `tests/route.rs` holds every family to the
+points, and so is one into the daemon's own folder. A call the device may make in no folder is
+refused before that read, and so is one on a Windows share none of the device's folders is on
+(`access/unread.rs`): the read would be asked of another machine. The call runs in the folder it
+was allowed in: `Released` carries the real path, `Touches::decided` puts it in place of the one the
+client wrote, and a files, git, terminals or sessions call whose folder leads elsewhere by the time
+it starts is `-32602`, "the folder changed". `tests/route.rs` holds every family to the
 route's rules: no method claimed twice, every claimed method has its row in the access tables.
 
 ## Where a helper's work goes
 
-Each helper owns its files and nothing else. Shared files are not edited, with two exceptions:
+Each helper owns its files and nothing else. Shared files are not edited, with one exception:
 a `StoreCall` and `StoreAnswer` variant may be **appended** (with its arm in
-`crates/localixd/src/store.rs` and in `crates/testkit/src/fake.rs`), and `Due` may drop `Copy` if
-a family's due key carries data.
+`crates/localixd/src/store.rs` and in `crates/testkit/src/fake.rs`).
 
 ### b: sessions
 
@@ -112,28 +116,19 @@ harness posted there, relayed to the client that last declared the server as `mc
 
 ### c: the index
 
-Owns `src/index.rs` (then `src/index/`) and `src/io/watch.rs`. Serves `_ai.localix/sessions/*`
-(list, list changes, since, rename, delete) as `Call`; listens to `sessions::Event::Created` and
-the rest through `event`; sends `_ai.localix/sessions/changed` to every peer with read access
-(`World::peers`, `World::notify`); learns outside changes from `WatchEvent` (fill `WatchCall` and
-`WatchEvent` and their arm in the adapters). The cursor's epoch is `World::random`.
+Owns `src/index.rs` and `src/index/`. Serves `session/list`, `_ai.localix/sessions/since` and
+`_ai.localix/session/rename` as `Call`; hears the sessions' own events (`sessions::Event`) through
+`event`; sends `_ai.localix/sessions/changed` to every peer that may list the session
+(`World::tell`). It holds only the sessions the daemon made, seeded from the store
+(`Boot::listed`); no harness's own list is read (LXD-051). The cursor's epoch is `World::random`.
 
-What is there: `src/index.rs` the machine (`session/list`, `_ai.localix/sessions/since`);
-`index/rows.rs` the rows in list order, `listing.rs` the order, pages of 200 and the opaque cursor,
-`changes.rs` the numbered changes (1,000 kept), `reads.rs` and `visit.rs` one read at a time per
-harness (`session/list` pages, the store's `Records` for sessions met first; what is asked
-meanwhile coalesces into the next read), `failed.rs` a read that fails (a first one ends the wait,
-told in `_ai.localix/sessions/pending`'s `failed`) and the harnesses no read starts (the pool's
-`Pool::refusal`, one that did not start while launched the same way, and one whose read was
-answered `-32601`: it has no list), `outside.rs` the folder followed (`WatchCall::Follow`)
-and an outside turn shown `unknown` when its harness gives no marks, `observed.rs` the files
-read on by their harness's turn marks (`marks.rs`, `ReadCall::Lines`; nothing is due: silence
-ends no turn), `own.rs` the sessions' own events
-(`Created` answered by `Event::Listed`, `Turned`, `Titled`, `Deleted`), `tell.rs` who hears.
-The shell's half is `crates/localixd/src/watch.rs`: `localixd-fs` watches folded by
-`localixd-files`'s `Watches::watch_names`. Tests: `index/tests.rs` (pages, cursors, `Listed`),
-`crates/testkit/tests/index/` (case by case, the patched list against its model, `failed.rs` each
-way a read fails, and `ends.rs`: every wait on `pending` told its end under random failures).
+What is there: `src/index.rs` the machine; `index/rows.rs` the rows in list order, `listing.rs` the
+order, pages of 200 and the opaque cursor, `changes.rs` the numbered changes (the log itself is
+`src/numbered.rs`, 1,000 kept, which the work's `work/log.rs` is made of too), `own.rs` the
+sessions' own events (`Created` answered by `Event::Listed`, `Turned`, `Titled`, `Deleted`),
+`rename.rs` a person's title, `serve.rs` the two reads, `tell.rs` who hears. Tests:
+`index/tests.rs` (pages, cursors, `Listed`, the store's list) and `index/tests/` (the first turn,
+the order, what `since` gives).
 
 ### d: access
 
@@ -156,8 +151,9 @@ Each call's root is read first as the machine has it (`ReadCall::Folder`, S2), t
 shell: `ReadCall::Files` (a `FilesOp`, the shell's `crates/localixd/src/files.rs`),
 `Effect::Git` (a `GitOp`, driven over `localixd-git`'s operations by
 `crates/localixd/src/git.rs`), `ReadCall::Machine` (`crates/localixd/src/machine.rs`); a refusal is
-said in ACP's codes with the SDK's wording (`files/said.rs`). One write of a file at a time:
-the next waits for the answer to the one before. A root's watch is
+said in ACP's codes with the SDK's wording (`files/said.rs`). One change that puts something in a
+folder at a time (`files/turns.rs`), in the order they came: each takes its place before its folder
+is read, and gives it back when it is refused or the owner is asked about it. A root's watch is
 one `WatchCall::FollowFiles` however many connections follow it; its `WatchEvent::Files` is told
 to each follower still allowed `files.read` there.
 

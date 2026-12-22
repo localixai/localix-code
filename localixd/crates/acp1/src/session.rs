@@ -139,21 +139,21 @@ pub(crate) fn answer_down(result: &Value, booleans: bool, lost: &mut Vec<Loss>) 
 }
 
 /// A v1 harness's setup answer for the core: `configOptions` renamed, a mode option made from
-/// `modes` when its options have none of category `mode`, the commands it sent so far.
+/// `modes` when its options have none of category `mode`, the commands it sent so far. With it the
+/// options, and whether the mode option was made.
 pub(crate) fn answer_up(
     result: &Value,
     commands: Option<&Vec<Value>>,
     lost: &mut Vec<Loss>,
-) -> (Value, Vec<Value>, Option<Value>) {
+) -> (Value, Vec<Value>, bool) {
     let mut options = config::options_up(result.get("configOptions").unwrap_or(&Value::Null), lost);
-    let synthesized = if config::mode_option(&options).is_some() {
+    let made = if config::mode_option(&options).is_some() {
         None
     } else {
         result.get("modes").and_then(config::mode_option_up)
     };
-    if let Some(mode) = &synthesized {
-        options.push(mode.clone());
-    }
+    let mode_made = made.is_some();
+    options.extend(made);
     let mut answer = Object::new();
     json::carry(result, &mut answer, "sessionId");
     if !options.is_empty() {
@@ -163,5 +163,5 @@ pub(crate) fn answer_up(
         answer.insert("availableCommands".into(), commands.clone().into());
     }
     json::carry(result, &mut answer, "_meta");
-    (Value::Object(answer), options, synthesized)
+    (Value::Object(answer), options, mode_made)
 }

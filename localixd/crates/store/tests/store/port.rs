@@ -5,7 +5,7 @@
 
 use localixd_contracts::acp::{AuthMethod, SessionConfigOption};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::{SessionKey, SessionRecord};
+use localixd_contracts::store::SessionRecord;
 use localixd_store::{Error, SqliteStore};
 use serde::{Deserialize, Serialize};
 
@@ -43,12 +43,6 @@ pub(crate) trait FullStore {
         harness_session: &str,
         cwd: &str,
     ) -> Result<SessionId, Failure>;
-    fn records(&mut self, keys: &[SessionKey]) -> Result<Vec<SessionRecord>, Failure>;
-    fn find(
-        &self,
-        harness: &HarnessId,
-        harness_session: &str,
-    ) -> Result<Option<SessionId>, Failure>;
     fn get(&self, id: &SessionId) -> Result<Option<SessionRecord>, Failure>;
     fn rebind(
         &mut self,
@@ -87,12 +81,6 @@ impl FullStore for SqliteStore {
     ) -> Result<SessionId, Failure> {
         Self::id_for(self, harness, session, cwd).map_err(failure)
     }
-    fn records(&mut self, keys: &[SessionKey]) -> Result<Vec<SessionRecord>, Failure> {
-        Self::records(self, keys).map_err(failure)
-    }
-    fn find(&self, harness: &HarnessId, session: &str) -> Result<Option<SessionId>, Failure> {
-        Self::find(self, harness, session).map_err(failure)
-    }
     fn get(&self, id: &SessionId) -> Result<Option<SessionRecord>, Failure> {
         Self::get(self, id).map_err(failure)
     }
@@ -124,13 +112,4 @@ impl FullStore for SqliteStore {
 /// A harness id the test names; valid by construction.
 pub(crate) fn harness(name: &str) -> HarnessId {
     HarnessId::try_from(name.to_owned()).unwrap()
-}
-
-/// A key the test names.
-pub(crate) fn key(name: &str, harness_session: &str, cwd: &str) -> SessionKey {
-    SessionKey {
-        harness: harness(name),
-        harness_session: harness_session.to_owned(),
-        cwd: cwd.to_owned(),
-    }
 }

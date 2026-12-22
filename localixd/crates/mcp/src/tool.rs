@@ -49,14 +49,14 @@ pub enum Effect {
 impl Tool {
     /// The definition as `tools/list` lists it.
     #[must_use]
-    pub fn to_json(&self) -> Value {
+    pub fn into_json(self) -> Value {
         let mut obj = Map::new();
         obj.insert("name".to_owned(), Value::from(self.name));
         obj.insert("title".to_owned(), Value::from(self.title));
         obj.insert("description".to_owned(), Value::from(self.description));
-        obj.insert("inputSchema".to_owned(), self.input_schema.clone());
-        if let Some(output_schema) = &self.output_schema {
-            obj.insert("outputSchema".to_owned(), output_schema.clone());
+        obj.insert("inputSchema".to_owned(), self.input_schema);
+        if let Some(output_schema) = self.output_schema {
+            obj.insert("outputSchema".to_owned(), output_schema);
         }
         obj.insert(
             "annotations".to_owned(),
@@ -89,39 +89,12 @@ pub struct ToolCall {
     pub arguments: Map<String, Value>,
 }
 
-/// One block of a tool's result.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Content {
-    /// Text.
-    Text(String),
-    /// An image: its base64 bytes and MIME type.
-    Image {
-        /// The bytes, base64.
-        data: String,
-        /// The MIME type.
-        mime_type: String,
-    },
-}
-
-impl Content {
-    /// The block as a result carries it.
-    #[must_use]
-    pub fn to_json(&self) -> Value {
-        match self {
-            Self::Text(text) => json!({ "type": "text", "text": text }),
-            Self::Image { data, mime_type } => {
-                json!({ "type": "image", "data": data, "mimeType": mime_type })
-            }
-        }
-    }
-}
-
 /// What a tool answered. A tool's own failure is a result with `is_error`, so the model reads it
 /// and corrects itself; only a call that names no tool is a protocol error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolResult {
-    /// The result's blocks.
-    pub content: Vec<Content>,
+    /// The text the model reads.
+    pub text: String,
     /// Optional structured JSON payload matching the tool's `outputSchema`.
     pub structured_content: Option<Value>,
     /// Whether the tool failed.
@@ -129,11 +102,11 @@ pub struct ToolResult {
 }
 
 impl ToolResult {
-    /// A successful result of one text block.
+    /// A successful result.
     #[must_use]
     pub fn text(text: impl Into<String>) -> Self {
         Self {
-            content: vec![Content::Text(text.into())],
+            text: text.into(),
             structured_content: None,
             is_error: false,
         }
@@ -143,13 +116,13 @@ impl ToolResult {
     #[must_use]
     pub fn error(text: impl Into<String>) -> Self {
         Self {
-            content: vec![Content::Text(text.into())],
+            text: text.into(),
             structured_content: None,
             is_error: true,
         }
     }
 
-    /// Attaches a `structuredContent` payload alongside the text fallback blocks.
+    /// Attaches a `structuredContent` payload alongside the text.
     #[must_use]
     pub fn with_structured(mut self, structured: Value) -> Self {
         self.structured_content = Some(structured);
@@ -158,12 +131,17 @@ impl ToolResult {
 
     /// The members of a `tools/call` result.
     #[must_use]
-    pub fn to_json(&self) -> Map<String, Value> {
-        let content: Vec<Value> = self.content.iter().map(Content::to_json).collect();
+    pub fn into_json(self) -> Map<String, Value> {
+        let mut block = Map::new();
+        block.insert("type".to_owned(), Value::from("text"));
+        block.insert("text".to_owned(), Value::String(self.text));
         let mut out = Map::new();
-        out.insert("content".to_owned(), Value::Array(content));
-        if let Some(structured) = &self.structured_content {
-            out.insert("structuredContent".to_owned(), structured.clone());
+        out.insert(
+            "content".to_owned(),
+            Value::Array(vec![Value::Object(block)]),
+        );
+        if let Some(structured) = self.structured_content {
+            out.insert("structuredContent".to_owned(), structured);
         }
         out.insert("isError".to_owned(), Value::Bool(self.is_error));
         out

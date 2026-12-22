@@ -30,15 +30,6 @@ pub struct Body {
     start: usize,
 }
 
-impl Body {
-    /// The body as an owned vector (moves the bytes down when they follow the flags).
-    #[must_use]
-    pub fn into_vec(mut self) -> Vec<u8> {
-        self.bytes.drain(..self.start);
-        self.bytes
-    }
-}
-
 impl Deref for Body {
     type Target = [u8];
 
@@ -145,7 +136,6 @@ impl std::fmt::Debug for Deflater {
     }
 }
 
-/// One direction's decompressor, reset per message.
 /// One direction's decompressor, made at the first deflated body: its state is large, and most
 /// streams receive none.
 pub(crate) struct Inflater(Option<Box<InflateState>>);

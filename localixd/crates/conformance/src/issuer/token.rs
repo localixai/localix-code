@@ -3,9 +3,9 @@
 //! grant, a device code and a refresh token answer only a proof by their key, and every access
 //! token is bound to it (`token_type: DPoP`; the relay's carries `cnf.jkt`). A
 //! refresh that names a `resource` (RFC 8707) answers an access token for that service alone, a
-//! JWT whose `aud` is the resource, and keeps the refresh token as it was, as the Localix Account
-//! server does for the relay; a refresh without one rotates the refresh token, as OAuth 2.1 asks
-//! of a public client's.
+//! JWT whose `aud` is the resource and whose `gid` names the grant, the same in every token of one
+//! sign-in. Every refresh, a `resource` named or not, rotates the refresh token, as the Localix
+//! Account server does and OAuth 2.1 asks of a public client's: the one it spent signs in no more.
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use localixd_contracts::wire::base64::encode_url;
 
 use super::form::get;
-use super::{IdToken, Issuer, error, key};
+use super::{IdToken, Issuer, SignedIn, error, key};
 
 /// How long the fake's access tokens last, in seconds.
 const LASTS_S: u64 = 3600;
@@ -80,41 +80,39 @@ impl Issuer {
 
     fn refreshed(&mut self, posted: &[(String, String)], jkt: &str, unix_s: u64) -> (u16, String) {
         let token = get(posted, "refresh_token").unwrap_or_default();
-        let held = (self.refresh.iter()).find(|(live, ..)| live == token);
-        let Some((subject, bound)) =
-            held.map(|(_, subject, bound)| (subject.clone(), bound.clone()))
-        else {
+        let held = (self.refresh.iter()).find(|(live, _)| live == token);
+        let Some(grant) = held.map(|(_, grant)| grant.clone()) else {
             return error("invalid_grant");
         };
         // Bound to another key: refused, spending and revoking nothing.
-        if !self.same_key(jkt, &bound) {
+        if !self.same_key(jkt, &grant.key) {
             return error("invalid_grant");
         }
         if self.refuse_refresh {
             return error("invalid_grant");
         }
-        if let Some(resource) = get(posted, "resource") {
-            if !(resource.starts_with("https://") || resource.starts_with("http://")) {
-                return error("invalid_target");
-            }
+        let resource = get(posted, "resource");
+        if resource.is_some_and(|at| !at.starts_with("https://") && !at.starts_with("http://")) {
+            return error("invalid_target");
+        }
+        let access = if let Some(resource) = resource {
             // `jti` makes each token its own, as an issuer's are: two machines of one person
             // signed in within a second hold two tokens, and the relay tells them apart.
             let claims = json!({
-                "iss": self.url, "sub": subject, "aud": resource, "client_id": "localixd",
+                "iss": self.url, "sub": grant.subject, "aud": resource, "client_id": "localixd",
                 "iat": unix_s, "exp": unix_s + LASTS_S, "jti": self.fresh("jti"),
-                "cnf": { "jkt": jkt },
+                "gid": grant.gid, "cnf": { "jkt": jkt },
             });
-            let access = key::sign(&self.key, key::Typ::Access, &claims);
-            let answer = json!({ "access_token": access, "token_type": "DPoP",
-                                 "expires_in": LASTS_S });
-            return (200, answer.to_string());
-        }
-        // Rotated, as OAuth 2.1 asks of a public client's refresh token: the old one is spent.
-        self.refresh.retain(|(live, ..)| live != token);
-        let (access, refresh) = (self.fresh("access"), self.fresh("refresh"));
-        self.refresh
-            .push((refresh.clone(), subject.clone(), jkt.to_owned()));
-        self.access.push((access.clone(), subject, jkt.to_owned()));
+            key::sign(&self.key, key::Typ::Access, &claims)
+        } else {
+            let access = self.fresh("access");
+            let (subject, key) = (grant.subject.clone(), grant.key.clone());
+            self.access.push((access.clone(), subject, key));
+            access
+        };
+        self.refresh.retain(|(live, _)| live != token);
+        let refresh = self.fresh("refresh");
+        self.refresh.push((refresh.clone(), grant));
         let answer = json!({ "access_token": access, "token_type": "DPoP",
                              "expires_in": LASTS_S, "refresh_token": refresh });
         (200, answer.to_string())
@@ -123,10 +121,15 @@ impl Issuer {
     fn tokens(&mut self, nonce: Option<&str>, jkt: &str, unix_s: u64) -> (u16, String) {
         let access = self.fresh("access");
         let refresh = self.fresh("refresh");
-        let (subject, jkt) = (self.subject.clone(), jkt.to_owned());
-        self.refresh
-            .push((refresh.clone(), subject.clone(), jkt.clone()));
-        self.access.push((access.clone(), subject, jkt));
+        let grant = SignedIn {
+            subject: self.subject.clone(),
+            key: jkt.to_owned(),
+            // Named by its first refresh token's number, no other sign-in's.
+            gid: format!("grant-{}", self.next),
+        };
+        self.refresh.push((refresh.clone(), grant));
+        let subject = self.subject.clone();
+        self.access.push((access.clone(), subject, jkt.to_owned()));
         let mut claims = json!({
             "iss": self.url, "sub": self.subject, "aud": "localixd", "iat": unix_s,
             "exp": unix_s + 300,

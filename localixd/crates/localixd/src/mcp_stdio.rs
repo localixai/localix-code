@@ -12,10 +12,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use localixd_mcp::{Resources, ServerInfo, ToolSet, Tools, catalog, ui_extension};
-use localixd_mcp_runner::DaemonTools;
+use localixd_mcp_runner::{ComputerPool as _, DaemonTools};
 use localixd_os::{Native, Places as _};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines};
 
+use crate::cli::{failed, on_two_workers};
 use crate::log::Logger;
 use pool::{InitialWorkspace, PoolHandle};
 
@@ -63,32 +64,17 @@ pub fn run(flags: McpFlags) -> ExitCode {
     let env: BTreeMap<String, String> = Native::environment();
     let home = match crate::boot::home(&env) {
         Ok(home) => home,
-        Err(error) => {
-            drop(writeln!(std::io::stderr(), "localixd: {error}"));
-            return ExitCode::from(1);
-        }
+        Err(error) => return failed(&error),
     };
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .map_err(|error| error.to_string());
-    let outcome = runtime.and_then(|runtime| {
+    let full = McpConfig { home, ..config };
+    let served = on_two_workers(async move {
         let log = Logger::from_settings(&env);
-        let full = McpConfig { home, ..config };
-        let outcome = runtime.block_on(async move {
-            let stdio = localixd_transport::stdio(CLIENT_MESSAGE_BYTES);
-            serve(full, env, log, stdio).await
-        });
-        runtime.shutdown_background();
-        outcome
+        let stdio = localixd_transport::stdio(CLIENT_MESSAGE_BYTES);
+        serve(full, env, log, stdio).await
     });
-    match outcome {
+    match served.map_err(|error| error.to_string()).flatten() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(said) => {
-            drop(writeln!(std::io::stderr(), "localixd: {said}"));
-            ExitCode::from(1)
-        }
+        Err(said) => failed(&said),
     }
 }
 
@@ -121,12 +107,14 @@ pub async fn serve(
         cwd: config.default_cwd,
     };
     let pool = PoolHandle::start(config.home, initial, env, log);
+    let patches = pool.patches().clone();
     let provider = Arc::new(DaemonTools::new(pool, config.tools, multi));
     let tools: Arc<dyn Tools> = Arc::clone(&provider) as Arc<dyn Tools>;
     let resources: Arc<dyn Resources> = provider as Arc<dyn Resources>;
-    stdio_loop::run(info, tools, resources, lines)
-        .await
-        .map_err(|error| error.to_string())
+    let served = stdio_loop::run(info, tools, resources, lines).await;
+    // A patch whose call was cancelled still changes files: this process ends after it.
+    patches.ended().await;
+    served.map_err(|error| error.to_string())
 }
 
 fn parse_flags(flags: McpFlags) -> Result<McpConfig, String> {

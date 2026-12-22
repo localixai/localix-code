@@ -1,11 +1,12 @@
 //! A session's folder as every harness will name it: `session/new`, `session/resume` and
 //! `session/options` go on with the folder's real path, links resolved, once the machine says it
-//! is a folder; a path with nothing there, or not a folder, is refused.
+//! is a folder; a path with nothing there, not a folder, or no longer the folder access decided on
+//! (`Touches::decided`), is refused.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use localixd_contracts::acp::{
-    AbsolutePath, Error, NewSessionRequest, ResumeSessionRequest, SessionOptionsRequest,
+    Error, NewSessionRequest, ResumeSessionRequest, SessionOptionsRequest,
 };
 use serde_json::json;
 
@@ -37,10 +38,7 @@ impl Sessions {
     /// Asks the machine what the request's folder is, before anything else is done with it.
     pub(super) fn work_folder(world: &mut World, from: Caller, then: Then) {
         let cwd = then.cwd();
-        let waiting = machine::Waiting::Sessions(Waiting(Wait::Folder {
-            from,
-            then: Box::new(then),
-        }));
+        let waiting = machine::Waiting::Sessions(Waiting(Wait::Folder { from, then }));
         world.read(ReadCall::Folder(cwd), waiting);
     }
 
@@ -53,26 +51,20 @@ impl Sessions {
         read: FolderRead,
     ) {
         let given = then.cwd();
-        let folder = match read {
-            FolderRead::Real(path) => AbsolutePath::new(PathBuf::from(path)),
-            FolderRead::Missing => {
-                return refuse(world, from, &given, "no such folder on this machine");
-            }
-            FolderRead::NotAFolder => return refuse(world, from, &given, "not a folder"),
+        let refused = match read {
+            FolderRead::Real(path) if path == given => None,
+            // Another folder than the one access decided on is there now.
+            FolderRead::Real(_) => Some("the folder changed"),
+            FolderRead::Missing => Some("no such folder on this machine"),
+            FolderRead::NotAFolder => Some("not a folder"),
         };
+        if let Some(reason) = refused {
+            return refuse(world, from, &given, reason);
+        }
         match then {
-            Then::New(mut request) => {
-                request.cwd = folder;
-                self.new_session(world, from, *request);
-            }
-            Then::Resume(mut request) => {
-                request.cwd = folder;
-                self.resume(world, from, &request);
-            }
-            Then::Options(mut request) => {
-                request.cwd = folder;
-                self.options_of(world, from, &request);
-            }
+            Then::New(request) => self.new_session(world, from, &given, &request),
+            Then::Resume(request) => self.resume(world, from, &request),
+            Then::Options(request) => self.options_of(world, from, &given, &request),
         }
     }
 }

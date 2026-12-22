@@ -48,8 +48,11 @@ impl Core {
         self.read(self.joined)
     }
 
+    /// The rows in view as `formatter` makes them, trailing line breaks and spaces left out.
     fn read(&self, formatter: vt::Formatter) -> String {
-        view_text(self.term, formatter)
+        let last = u32::from(self.size().0.saturating_sub(1));
+        let text = self.rows_text(formatter, vt::PointTag::ACTIVE, 0, last);
+        text.trim_end_matches(['\n', ' ']).to_string()
     }
 
     /// The link (OSC 8) the cell at `row` and `column` of the rows in view is part of, from 0.
@@ -80,23 +83,28 @@ impl Core {
         String::from_utf8(uri).ok().filter(|uri| !uri.is_empty())
     }
 
-    /// The whole history and screen, `total` rows, as plain text a row a line (blank rows as
-    /// empty lines), for a find to look in.
-    pub(super) fn screen_text(&self, total: usize) -> String {
-        let (last_row, last_column) = (total.saturating_sub(1), self.size().1.saturating_sub(1));
-        let last_row = u32::try_from(last_row).unwrap_or(u32::MAX);
+    /// The rows `first` to `last`, counted as `tag` says, as `formatter` (made over this terminal)
+    /// makes them: a line a row or a line a program printed, blank rows as empty lines; nothing
+    /// off the grid.
+    pub(super) fn rows_text(
+        &self,
+        formatter: vt::Formatter,
+        tag: vt::PointTag::Type,
+        first: u32,
+        last: u32,
+    ) -> String {
         let (Some(start), Some(end)) = (
-            self.screen_cell(0, 0),
-            self.screen_cell(last_row, last_column),
+            self.grid_ref(tag, first, 0),
+            self.grid_ref(tag, last, self.size().1.saturating_sub(1)),
         ) else {
             return String::new();
         };
-        let all = vt::Selection {
+        let rows = vt::Selection {
             start,
             end,
             rectangle: false,
         };
-        format(self.plain, &all)
+        format(formatter, &rows)
     }
 
     /// The last `lines` lines of the history and the screen together, as plain text a row a line,
@@ -110,28 +118,12 @@ impl Core {
         let (Ok(first), Ok(last)) = (u32::try_from(first), u32::try_from(last)) else {
             return String::new();
         };
-        let (Some(start), Some(end)) = (
-            self.screen_cell(first, 0),
-            self.screen_cell(last, self.size().1.saturating_sub(1)),
-        ) else {
-            return String::new();
-        };
-        let read = vt::Selection {
-            start,
-            end,
-            rectangle: false,
-        };
-        let text = format(self.plain, &read);
+        let text = self.rows_text(self.plain, vt::PointTag::SCREEN, first, last);
         let mut rows: Vec<&str> = text.split('\n').map(str::trim_end).collect();
         while rows.last().is_some_and(|row| row.is_empty()) {
             rows.pop();
         }
         rows[rows.len().saturating_sub(lines)..].join("\n")
-    }
-
-    /// The cell at `row` and `column` of the rows in view, from 0.
-    pub(super) fn cell(&self, row: u16, column: u16) -> Option<vt::GridRef> {
-        self.grid_ref(vt::PointTag::ACTIVE, u32::from(row), column)
     }
 
     /// The cell at `row` and `column` of what the view shows (scrolled into history or not).
@@ -144,50 +136,31 @@ impl Core {
         self.grid_ref(vt::PointTag::SCREEN, row, column)
     }
 
+    /// The cell at `row` and `column`, counted as `tag` says.
     fn grid_ref(&self, tag: vt::PointTag::Type, row: u32, column: u16) -> Option<vt::GridRef> {
-        grid_ref_of(self.term, tag, row, column)
+        let mut cell = vt::GridRef::default();
+        // SAFETY: `cell` is written on success; the reference is read before the terminal changes.
+        let found = unsafe {
+            vt::ghostty_terminal_grid_ref(self.term, point(tag, row, column), &raw mut cell)
+        };
+        done(found, "a cell").ok().map(|()| cell)
     }
 }
 
-/// The cell at `row` and `column` of `term`, counted as `tag` says.
-fn grid_ref_of(
-    term: vt::Terminal,
-    tag: vt::PointTag::Type,
-    row: u32,
-    column: u16,
-) -> Option<vt::GridRef> {
-    let point = vt::Point {
+/// The library's point at `row` and `column`, counted as `tag` says.
+pub(super) fn point(tag: vt::PointTag::Type, row: u32, column: u16) -> vt::Point {
+    vt::Point {
         tag,
         value: vt::PointValue {
             coordinate: vt::PointCoordinate { x: column, y: row },
         },
-    };
-    let mut cell = vt::GridRef::default();
-    // SAFETY: `cell` is written on success; the reference is read before the terminal changes.
-    let found = unsafe { vt::ghostty_terminal_grid_ref(term, point, &raw mut cell) };
-    done(found, "a cell").ok().map(|()| cell)
+    }
 }
 
-/// What `formatter` (made over `term`) makes of the rows in view, trailing line breaks and
-/// spaces left out; nothing where the library refuses. It only reads the terminal, so a callback
-/// may call it as the core writes.
-pub(super) fn view_text(term: vt::Terminal, formatter: vt::Formatter) -> String {
-    let rows: u16 = super::get_of(term, vt::TerminalData::ROWS);
-    let columns: u16 = super::get_of(term, vt::TerminalData::COLS);
-    let (Some(last_row), Some(last_column)) = (rows.checked_sub(1), columns.checked_sub(1)) else {
-        return String::new();
-    };
-    let cell = |row: u16, column| grid_ref_of(term, vt::PointTag::ACTIVE, u32::from(row), column);
-    let (Some(start), Some(end)) = (cell(0, 0), cell(last_row, last_column)) else {
-        return String::new();
-    };
-    let view = vt::Selection {
-        start,
-        end,
-        rectangle: false,
-    };
-    let text = format(formatter, &view);
-    text.trim_end_matches(['\n', ' ']).to_string()
+/// How many cells `c` takes.
+pub(super) fn width(c: char) -> u16 {
+    // SAFETY: a pure function of the code point.
+    u16::from(unsafe { vt::ghostty_unicode_codepoint_width(u32::from(c)) })
 }
 
 /// What `formatter` makes of `selection`; nothing where the library refuses.

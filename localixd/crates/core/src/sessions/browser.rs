@@ -39,7 +39,7 @@ impl Sessions {
         let holder = Holder {
             conn: from.conn,
             server: McpServerAcpId::new(serve.server_id),
-            local: super::bridge_calls::is_local(world, from.conn),
+            local: super::bridge_calls::place_of(world, from.conn).on_machine(),
         };
         self.bridge
             .browser

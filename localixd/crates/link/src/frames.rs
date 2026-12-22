@@ -12,8 +12,9 @@ use serde_json::{Value, json};
 /// The most a hello may be, in bytes: the relay refuses a larger one.
 pub const HELLO_MOST: usize = 8 * 1024;
 
-/// The most characters of a name or a host name a hello carries; longer ones are cut.
-const NAME_MOST: usize = 256;
+/// The most characters of a name or a host name a hello carries, the most the relay takes; longer
+/// ones are cut.
+const NAME_MOST: usize = 255;
 
 /// The most characters of a version a hello carries.
 const VERSION_MOST: usize = 64;

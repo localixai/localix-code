@@ -6,9 +6,9 @@
 //! - [`ext`]: our additions, methods `_ai.localix/*` with their params and results, the
 //!   notifications, the error data; [`meta`]: our `_meta` keys `ai.localix/*` and their shapes.
 //! - [`stream`]: how a session's stream is numbered and resumed (cursors, history marks, tails).
-//! - [`access`]: capabilities, decisions and grants; [`link_e2e`]: the clear bytes of a link
-//!   stream; [`relay`]: the relay's address, subprotocol and close codes; [`protocol`]: how the
-//!   daemon stands to every piece of ACP v2.
+//! - [`access`]: capabilities, decisions and grants; [`link_e2e`]: how a browser names itself on
+//!   a link stream; [`relay`]: the relay's address, subprotocol and close codes; [`protocol`]:
+//!   how the daemon stands to every piece of ACP v2.
 //! - [`ids`], [`wire`], [`time`]: newtypes parsed once at the edge (api-parse-dont-validate,
 //!   type-newtype-ids), and the one clock value the core is given (P1).
 //! - [`archive`]: a build's archive as its members are listed before any is written.

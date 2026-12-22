@@ -14,6 +14,7 @@
 //! - [`command`]: a program's argv as Windows' one command line.
 
 pub mod batch;
+mod checked;
 pub mod command;
 pub mod console;
 mod files;

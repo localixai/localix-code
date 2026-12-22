@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use localixd_contracts::ext::machine::MachineInfoResult;
-use localixd_contracts::ext::machines::{AccountMachine, MachinesListResult};
+use localixd_contracts::ext::machines::{AccountMachine, MachineId, MachinesListResult};
 use localixd_mcp_runner::{ClientHandle, Target};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Socket};
 use serde_json::json;
@@ -18,7 +18,7 @@ pub(super) async fn dial_local(
     env: &BTreeMap<String, String>,
     log: Logger,
 ) -> Result<Target, String> {
-    let socket = home.join("daemon.sock");
+    let socket = crate::autostart::socket(home);
     let lines = crate::autostart::reach(home, &socket, crate::autostart::LOCAL_URL, env, log)
         .await
         .ok_or_else(|| "could not reach or start localixd serve".to_owned())?;
@@ -42,7 +42,7 @@ pub(super) async fn dial_remote(
     device_id: &str,
     name: &str,
 ) -> Result<Target, String> {
-    let socket = home.join("daemon.sock");
+    let socket = crate::autostart::socket(home);
     let url = format!("{}?machine={device_id}", crate::autostart::LOCAL_URL);
     let lines = Socket::connect_to(&socket, &url, CLIENT_MESSAGE_BYTES)
         .await
@@ -77,23 +77,27 @@ pub(super) fn matches_local(wanted: &str, info: &MachineInfoResult) -> bool {
         || wanted.eq_ignore_ascii_case(&info.hostname)
 }
 
+/// The machine `wanted` names: its device id, a start of it, its name or its host name. A whole
+/// device id is that machine's alone: the list holds only those online now, and a name or a host
+/// name is what a machine says of itself, so one that says another's id is not taken for it.
 pub(super) fn pick_machine<'a>(
     wanted: &str,
     machines: &'a [AccountMachine],
     local: &MachineInfoResult,
 ) -> Result<&'a AccountMachine, String> {
-    if let Some(exact) = machines.iter().find(|m| m.device.as_str() == wanted) {
-        return Ok(exact);
-    }
-    let by_name: Vec<&AccountMachine> = machines
+    let id = MachineId::try_from(wanted.to_ascii_lowercase()).ok();
+    let hits: Vec<&AccountMachine> = machines
         .iter()
-        .filter(|m| {
-            m.name.eq_ignore_ascii_case(wanted)
-                || m.hostname.eq_ignore_ascii_case(wanted)
-                || (wanted.len() >= 8 && m.device.as_str().starts_with(wanted))
+        .filter(|m| match &id {
+            Some(id) => m.device == *id,
+            None => {
+                m.name.eq_ignore_ascii_case(wanted)
+                    || m.hostname.eq_ignore_ascii_case(wanted)
+                    || (wanted.len() >= 8 && m.device.as_str().starts_with(wanted))
+            }
         })
         .collect();
-    match by_name.as_slice() {
+    match hits.as_slice() {
         [one] => Ok(one),
         [] => {
             let mut names = vec![format!("{} (this computer)", local.name.as_str())];
@@ -172,4 +176,57 @@ pub(super) fn format_computers(
         }
     }
     out
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test code")]
+mod tests {
+    use localixd_contracts::ext::machine::MachineInfoResult;
+    use localixd_contracts::ext::machines::AccountMachine;
+    use serde_json::json;
+
+    use super::pick_machine;
+
+    const ONLINE: &str = "aaaaaaaa1111111111111111aaaaaaaa";
+    const OFFLINE: &str = "bbbbbbbb2222222222222222bbbbbbbb";
+
+    fn local() -> MachineInfoResult {
+        serde_json::from_value(json!({
+            "os": "linux", "kernel": "6.1", "arch": "x86_64", "name": "here",
+            "hostname": "here.local", "cpus": 1, "memory": 1,
+            "daemon": { "version": "0.0.0", "startedAt": "2026-12-22T00:00:00.000Z", "uptimeSeconds": 1 },
+        }))
+        .unwrap()
+    }
+
+    fn online(name: &str, hostname: &str) -> AccountMachine {
+        serde_json::from_value(json!({
+            "device": ONLINE, "name": name, "hostname": hostname, "version": "0.0.0",
+        }))
+        .unwrap()
+    }
+
+    /// The list holds only the machines online now, so an active computer that went away is not in
+    /// it: another that gives that id as its name or host name is not that computer.
+    #[test]
+    fn a_device_id_is_no_machine_that_only_says_it_of_itself() {
+        for wanted in [OFFLINE.to_owned(), OFFLINE.to_uppercase()] {
+            for machine in [online("mini", OFFLINE), online(OFFLINE, "mini.local")] {
+                let refused = pick_machine(&wanted, &[machine], &local()).unwrap_err();
+                assert!(
+                    refused.contains("no connected computer matches"),
+                    "{refused}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_machine_is_picked_by_its_id_a_start_of_it_its_name_or_its_host_name() {
+        let machines = [online("mini", "mini.local")];
+        for wanted in [ONLINE, "aaaaaaaa1", "Mini", "MINI.local"] {
+            let picked = pick_machine(wanted, &machines, &local()).unwrap();
+            assert_eq!(picked.device.as_str(), ONLINE, "{wanted}");
+        }
+    }
 }

@@ -22,38 +22,6 @@ pub fn candidate_names() -> Vec<String> {
     serde_json::from_str(BUILT_IN_NAMES).unwrap_or_default()
 }
 
-/// Returns the directories from `repo_root` down to `cwd` (shallowest first) when `cwd` is at or
-/// inside `repo_root`; otherwise returns only `cwd`.
-#[must_use]
-pub fn dir_chain(repo_root: Option<&str>, cwd: &str) -> Vec<String> {
-    let cwd = trim_trailing_slash(cwd);
-    let Some(root) = repo_root.map(trim_trailing_slash).filter(|r| !r.is_empty()) else {
-        return vec![cwd.to_owned()];
-    };
-    if cwd == root {
-        return vec![cwd.to_owned()];
-    }
-    let suffix = if root == "/" {
-        cwd.strip_prefix('/')
-    } else {
-        cwd.strip_prefix(root)
-            .and_then(|rest| rest.strip_prefix('/'))
-    };
-    let Some(suffix) = suffix else {
-        return vec![cwd.to_owned()];
-    };
-    let mut chain = vec![root.to_owned()];
-    let mut current = root.to_owned();
-    for segment in suffix.split('/').filter(|part| !part.is_empty()) {
-        if !current.ends_with('/') {
-            current.push('/');
-        }
-        current.push_str(segment);
-        chain.push(current.clone());
-    }
-    chain
-}
-
 /// Extracts an `@path` import target from a single line (a line whose trimmed content starts with
 /// `@` followed by a non-empty token with no whitespace).
 #[must_use]
@@ -61,16 +29,6 @@ pub fn parse_import_target(line: &str) -> Option<&str> {
     line.trim()
         .strip_prefix('@')
         .filter(|target| !target.is_empty() && !target.contains(char::is_whitespace))
-}
-
-/// Cuts `text` to at most `limit` bytes on a valid UTF-8 character boundary.
-#[must_use]
-pub fn cut_utf8(text: &str, limit: usize) -> &str {
-    let end = (0..=limit.min(text.len()))
-        .rev()
-        .find(|&at| text.is_char_boundary(at))
-        .unwrap_or(0);
-    text.get(..end).unwrap_or_default()
 }
 
 /// Formats one instruction file as a `<project_instructions>` block capped at `limit` bytes,
@@ -81,7 +39,9 @@ pub fn format_instruction_block(path: &str, text: &str, limit: usize) -> Option<
     if trimmed.is_empty() || limit == 0 {
         return None;
     }
-    let kept = cut_utf8(trimmed, limit);
+    let kept = trimmed
+        .get(..trimmed.floor_char_boundary(limit))
+        .unwrap_or_default();
     let omitted = trimmed.len().saturating_sub(kept.len());
     let mut block = String::new();
     let _infallible = writeln!(block, "<project_instructions path=\"{path}\">");
@@ -96,14 +56,6 @@ pub fn format_instruction_block(path: &str, text: &str, limit: usize) -> Option<
     Some((block, kept.len().min(limit)))
 }
 
-fn trim_trailing_slash(path: &str) -> &str {
-    if path == "/" {
-        "/"
-    } else {
-        path.trim_end_matches('/')
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "test code")]
 mod tests {
@@ -115,30 +67,6 @@ mod tests {
         assert_eq!(names.len(), 3);
         assert_eq!(names[0], "AGENTS.override.md");
         assert_eq!(names[1], "AGENTS.md");
-    }
-
-    #[test]
-    fn builds_directory_chain_from_repo_root_to_cwd() {
-        assert_eq!(
-            dir_chain(Some("/work/repo"), "/work/repo/crates/mcp"),
-            vec![
-                "/work/repo".to_owned(),
-                "/work/repo/crates".to_owned(),
-                "/work/repo/crates/mcp".to_owned(),
-            ]
-        );
-        assert_eq!(
-            dir_chain(Some("/work/repo"), "/work/repo"),
-            vec!["/work/repo".to_owned()]
-        );
-        assert_eq!(
-            dir_chain(Some("/work/other"), "/work/repo"),
-            vec!["/work/repo".to_owned()]
-        );
-        assert_eq!(
-            dir_chain(None, "/work/repo/"),
-            vec!["/work/repo".to_owned()]
-        );
     }
 
     #[test]

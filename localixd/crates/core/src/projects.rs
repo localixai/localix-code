@@ -19,7 +19,7 @@ mod said;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use localixd_contracts::access::{Capability, RefusalReason};
+use localixd_contracts::access::Capability;
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::projects::{ProjectsPathParams, ProjectsPinParams};
@@ -30,7 +30,7 @@ pub use list::{List, PinRefused};
 
 use self::said::{answer_list, answer_made, answer_opened, pin_refused, refused, tell};
 
-use crate::access::refusal;
+use crate::access::internal_details;
 use crate::access::touches::{Touched, Touches};
 use crate::effect::StoreCall;
 use crate::files::{given, may_read};
@@ -169,7 +169,7 @@ impl Projects {
             ProjectRead::NotAFolder => return refused(world, from, asked, FolderRead::NotAFolder),
         };
         if root != asked && !may_read(world, from.conn, &root) {
-            let error = refusal(RefusalReason::NotGranted, Some(Capability::FilesRead));
+            let error = crate::access::refused(Capability::FilesRead);
             return world.answer(from.conn, from.req, Err(error));
         }
         match kind {
@@ -235,18 +235,12 @@ impl Projects {
             tell(world, &wrote);
             return;
         }
-        let said = if let Reply::Store(StoreAnswer::Failed(why)) = reply {
-            why.clone()
-        } else {
-            "an answer of another kind".to_owned()
-        };
-        world.log(Log::new(Level::Warn, "projects.not_kept").with("error", said.as_str()));
+        world.log(Log::new(Level::Warn, "projects.not_kept").with("error", reply.why()));
         if self.list.records() == wrote {
             self.list.set(before);
             self.settle(world);
         }
-        let error = Error::internal_error()
-            .data(json!({ "details": "the store did not keep the projects" }));
+        let error = internal_details("the store did not keep the projects");
         world.answer(from.conn, from.req, Err(error));
     }
 

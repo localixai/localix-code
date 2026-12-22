@@ -41,10 +41,9 @@ pub(super) fn kept_or_first(home: &Path, log: Logger) -> Result<bool, String> {
 /// A file that cannot be read, or does not say `{"on": true|false}`.
 pub(super) fn kept(home: &Path) -> Result<Option<bool>, String> {
     let path = home.join(REMOTE_FILE);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
+    let read = localixd_fs::read_text(&path);
+    let Some(text) = read.map_err(|error| format!("{}: {error}", path.display()))? else {
+        return Ok(None);
     };
     let value: serde_json::Value =
         serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;

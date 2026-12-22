@@ -4,9 +4,8 @@
 //! (serde-deny-unknown-fields), so a value of this type is a valid definition wherever it came
 //! from: `harnesses.toml`, `harnesses.installed.json` or the registry.
 //!
-//! The type is the contract the core, the registry and the configuration share. It lives here
-//! until the wave that gives the core harnesses (plan, wave 3) moves it into `localixd-contracts`
-//! unchanged; it depends on nothing but `serde` and the contract's ids for that reason.
+//! The type is this crate's own; `config` and `registry` each make and check definitions of it
+//! (R2).
 
 use std::collections::BTreeMap;
 
@@ -34,6 +33,12 @@ impl Argv {
     #[must_use]
     pub fn args(&self) -> &[Arg] {
         &self.0
+    }
+
+    /// The arguments as plain text, the command first.
+    #[must_use]
+    pub fn to_strings(&self) -> Vec<String> {
+        self.0.iter().map(|arg| arg.as_str().to_owned()).collect()
     }
 }
 

@@ -48,11 +48,9 @@ impl Issuer {
             Profile::Down => return (503, String::new()),
         };
         let mut profile = json!({ "sub": subject, "email": EMAIL, "email_verified": true, "name": self.name.as_deref().unwrap_or(NAME) });
-        if let (Some(login), Some(said)) = (&self.person.0, profile.as_object_mut()) {
-            said.insert("preferred_username".to_owned(), json!(login));
-        }
-        if let (Some(picture), Some(said)) = (&self.person.1, profile.as_object_mut()) {
-            said.insert("picture".to_owned(), json!(picture));
+        if let Some((login, picture)) = &self.person {
+            profile["preferred_username"] = json!(login);
+            profile["picture"] = json!(picture);
         }
         (200, profile.to_string())
     }

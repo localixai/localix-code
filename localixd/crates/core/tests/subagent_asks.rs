@@ -75,8 +75,9 @@ fn a_question_a_subagent_s_session_asks_goes_to_the_parent_s_watchers_and_their_
             Got::Answer(..) | Got::Note(..) | Got::Withdraw(_) => None,
         })
         .unwrap();
-    // It keeps the subagent's id, the one its updates came under.
+    // It keeps the subagent's id, the one its updates came under, and names its chat beside.
     assert_eq!(params["sessionId"], "sub-1");
+    assert_eq!(params["_meta"], json!({ "ai.localix/chat": id }));
     assert!(
         !rig.harness_answers
             .contains_key(&localixd_contracts::frame::ReqId::new(7))
@@ -112,4 +113,32 @@ fn a_question_of_a_session_nobody_named_is_still_answered_cancelled() {
             .get(&localixd_contracts::frame::ReqId::new(8)),
         Some(&Ok(json!({ "outcome": { "outcome": "cancelled" } })))
     );
+}
+
+/// A form names it too, what the harness may say in `_meta` stays, and a question of the chat's
+/// own needs no such word.
+#[test]
+fn a_subagents_form_names_its_chat_beside_the_trace_and_the_chats_own_question_names_none() {
+    let mut rig = Rig::new();
+    let me = rig.client_taking(&json!({ "form": {} }));
+    let id = rig.new_session(me, "h-1");
+    rig.update("h-1", &state("running"));
+    rig.update("h-1", &started("sub-1"));
+    rig.drain(me);
+    let mut asked = |req: u64, session: &str| {
+        let params = json!({ "sessionId": session, "mode": "form", "message": "Name?",
+            "requestedSchema": { "type": "object", "properties": { "name": { "type": "string" } } },
+            "_meta": { "traceparent": "t" } });
+        rig.harness_request(req, "elicitation/create", params);
+        let got = rig.drain(me);
+        got.iter().find_map(|got| match got {
+            Got::Ask(_, _, params) => Some(params["_meta"].clone()),
+            Got::Answer(..) | Got::Note(..) | Got::Withdraw(_) => None,
+        })
+    };
+    assert_eq!(
+        asked(9, "sub-1"),
+        Some(json!({ "traceparent": "t", "ai.localix/chat": id }))
+    );
+    assert_eq!(asked(10, "h-1"), Some(json!({ "traceparent": "t" })));
 }

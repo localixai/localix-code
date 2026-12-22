@@ -34,4 +34,4 @@ pub use ids::{HASH_BYTES, Hash, ID_BYTES, KeyId, LogId, hex, unhex};
 pub use log::{Conflict, Head, Log, Standing};
 pub use record::{DeviceRecord, SIGNATURE_BYTES, pop_message};
 pub use state::{Device, Enrolment, MAX_DEVICES, MAX_ENROLL_KEYS, MAX_ENTRIES, Refused, State};
-pub use token::{ENROLL_KEY_PREFIX, enroll_key_text, read_enroll_key};
+pub use token::{ENROLL_KEY_PREFIX, EnrollToken, TokenError, enroll_key_text, read_enroll_key};

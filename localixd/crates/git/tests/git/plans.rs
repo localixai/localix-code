@@ -10,12 +10,12 @@ use localixd_contracts::ext::git::{
 use localixd_contracts::wire::Count;
 use localixd_git::{
     Answer, Apply, Asking, BATCH_BYTES, Branches, Checkout, Commit, Diff, Discard, Everything,
-    Exit, GitError, GitPath, Hide, Log, Making, Once, Op, Parts, Patch, Pathspecs, Plan, Reach,
-    Remote, Show, Shown, Stage, Step, Uncommit, Unstage, Whole, batches, status,
+    Exit, GitError, GitPath, Hide, Log, Making, Once, Op, Parts, Patch, Plan, Reach, Remote, Show,
+    Shown, Stage, Step, Uncommit, Unstage, Whole, batches, status,
 };
 use proptest::prelude::*;
 
-use super::support::entry;
+use super::support::{FIXED, entry};
 
 const ROOT: &str = "/work/repo";
 const TOP: &str = "/work/repo\n";
@@ -55,17 +55,21 @@ fn person_paths() -> Vec<GitPath> {
 fn holds(plan: &Plan, named: &[&str]) -> Result<(), TestCaseError> {
     let args: Vec<&str> = plan.args().collect();
     prop_assert_eq!(
-        &args[..5],
+        &args[..FIXED],
         &[
             "-C",
             ROOT,
             "-c",
             "core.quotepath=false",
-            "--no-optional-locks"
+            "--no-optional-locks",
+            "-c",
+            "core.fsmonitor=",
+            "-c",
+            "safe.bareRepository=explicit",
         ]
     );
     let dashes = args.iter().position(|arg| *arg == "--");
-    for (at, arg) in args.iter().enumerate().skip(5) {
+    for (at, arg) in args.iter().enumerate().skip(FIXED) {
         let person = named
             .iter()
             .any(|path| arg == path || arg.strip_prefix(":(literal)") == Some(*path));
@@ -194,7 +198,7 @@ proptest! {
     fn batches_cover_the_paths_in_order_each_within_its_budget(lengths in prop::collection::vec(1..40_000_usize, 0..20)) {
         let paths: Vec<String> = lengths.iter().enumerate().map(|(n, len)| format!("{n}{}", "x".repeat(*len))).collect();
         let runs = batches(paths.iter().map(String::as_str));
-        let flat: Vec<&str> = runs.iter().flatten().copied().collect();
+        let flat: Vec<&str> = runs.iter().flatten().map(String::as_str).collect();
         prop_assert_eq!(flat, paths.iter().map(String::as_str).collect::<Vec<_>>());
         for run in &runs {
             prop_assert!(!run.is_empty());
@@ -205,15 +209,34 @@ proptest! {
     }
 }
 
-#[test]
-fn nothing_hidden_asks_for_no_top_and_reads_paths_literally() {
+/// The run that stages the person's paths, after the one that asks for the repository's top.
+fn staging(hide: &Hide) -> Plan {
     let root = Root::try_from(ROOT.to_owned()).unwrap();
-    let Step::Run(plan, _) = Stage::start(&root, &person_paths(), &Hide::nothing()) else {
-        panic!("stage runs git");
+    let Step::Run(locate, stage) = Stage::start(&root, &person_paths(), hide) else {
+        panic!("stage asks for the top");
     };
-    let args: Vec<&str> = plan.args().collect();
     assert_eq!(
-        &args[5..],
+        locate.args().skip(FIXED).collect::<Vec<_>>(),
+        ["rev-parse", "--show-toplevel"]
+    );
+    let top = Answer {
+        exit: Exit::Code(0),
+        out: TOP.as_bytes().to_vec(),
+        err: Vec::new(),
+        cut: false,
+    };
+    let Step::Run(plan, _) = stage.ran(top) else {
+        panic!("then it stages")
+    };
+    plan
+}
+
+#[test]
+fn paths_are_read_literally_until_something_is_hidden_in_the_repository() {
+    let plan = staging(&Hide::nothing());
+    let args: Vec<&str> = plan.args().skip(FIXED).collect();
+    assert_eq!(
+        args,
         [
             "add",
             "-A",
@@ -226,34 +249,17 @@ fn nothing_hidden_asks_for_no_top_and_reads_paths_literally() {
         ]
     );
     assert_eq!(plan_reading(&plan), "1");
-    let hide = Hide::new(
+    let plan = staging(&Hide::new(
         ["/work/repo/.localixd/daemon.db".to_owned()],
         localixd_contracts::access::PathFlavor::Posix,
-    );
-    let Step::Run(locate, stage) = Stage::start(&root, &person_paths(), &hide) else {
-        panic!("stage asks for the top");
-    };
-    assert_eq!(
-        locate.args().skip(5).collect::<Vec<_>>(),
-        ["rev-parse", "--show-toplevel"]
-    );
-    let top = Answer {
-        exit: Exit::Code(0),
-        out: TOP.as_bytes().to_vec(),
-        err: Vec::new(),
-        cut: false,
-    };
-    let Step::Run(plan, _) = stage.ran(top) else {
-        panic!("then it stages")
-    };
-    let args: Vec<&str> = plan.args().skip(5).collect();
+    ));
+    let args: Vec<&str> = plan.args().skip(FIXED).collect();
     assert_eq!(args[..4], ["add", "-A", "--", ":(literal)-p0"]);
     assert_eq!(
         args.last(),
-        Some(&":(exclude,literal)/work/repo/.localixd/daemon.db")
+        Some(&":(exclude,icase,literal)/work/repo/.localixd/daemon.db")
     );
     assert_eq!(plan_reading(&plan), "0");
-    let _: Pathspecs = Pathspecs::Magic;
 }
 
 #[test]

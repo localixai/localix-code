@@ -220,8 +220,6 @@ fn stored(call: &StoreCall) -> StoreAnswer {
     match call {
         StoreCall::IdFor { .. } => StoreAnswer::Id(SessionId::new("s-1".to_owned())),
         StoreCall::Get(_) => StoreAnswer::Record(None),
-        StoreCall::Find { .. } => StoreAnswer::Found(None),
-        StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
         StoreCall::Rebind { .. }
         | StoreCall::Remove(_)
         | StoreCall::Rename { .. }

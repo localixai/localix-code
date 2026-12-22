@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::DeviceId;
 use crate::time::Timestamp;
-use crate::wire::{Count, Open, OpenKind, Tagged, Variant, Whole, chars_within, present, text};
+use crate::wire::{
+    Count, Open, OpenKind, Tagged, Variant, Whole, chars_within, present, some_of, text,
+};
 
 /// The most characters of a task's note.
 pub const WORK_NOTE_MAX: usize = 20_000;
@@ -201,12 +203,7 @@ pub struct WorkStepEntry {
 pub(super) fn some_steps<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<WorkStepEntry>>, D::Error> {
-    let steps = Vec::<WorkStepEntry>::deserialize(deserializer)?;
-    if (1..=STEPS_KEPT).contains(&steps.len()) {
-        Ok(Some(steps))
-    } else {
-        Err(serde::de::Error::custom("1 to 50 steps"))
-    }
+    some_of(deserializer, STEPS_KEPT, "steps")
 }
 
 crate::wire::objects!(WorkStepEntry);

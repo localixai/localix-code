@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use localixd_core::usage::{Ask, AskCall, Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
 use localixd_harness::rules::{self, LimitRules, Names, Source};
 
+use crate::rules::keys;
+
 /// The core's [`Limits`] for `rules` (whose `at` begins with `_meta`, or with `result` for an
 /// ask, as `localixd-harness` reads it), an ask's program run with `base_env`; none for a window
 /// id the core would not take, which the definition's checks refuse first.
@@ -57,12 +59,7 @@ pub fn limits(rules: &LimitRules, base_env: &BTreeMap<String, String>) -> Option
 /// The program an ask runs: its argv as written and the base environment only.
 fn asked(ask: &rules::Ask, base_env: &BTreeMap<String, String>) -> Ask {
     Ask {
-        argv: ask
-            .command()
-            .args()
-            .iter()
-            .map(|arg| arg.as_str().to_owned())
-            .collect(),
+        argv: ask.command().to_strings(),
         env: base_env.clone(),
         calls: ask
             .calls()
@@ -74,11 +71,6 @@ fn asked(ask: &rules::Ask, base_env: &BTreeMap<String, String>) -> Ask {
             })
             .collect(),
     }
-}
-
-/// A path's keys as plain text.
-fn keys(path: &[rules::PathPart]) -> Vec<String> {
-    path.iter().map(|key| key.as_str().to_owned()).collect()
 }
 
 #[cfg(test)]

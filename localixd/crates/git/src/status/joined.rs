@@ -1,20 +1,11 @@
 //! A status's parts put together, and the wire's status of what `git status` said.
 
 use localixd_contracts::ext::git::{GIT_FILES, GitFile, GitLines, GitOperation, GitStatusResult};
-use localixd_contracts::wire::{Count, MAX_SAFE, Open};
+use localixd_contracts::wire::{Count, Open};
 
 use std::collections::BTreeMap;
 
 use crate::porcelain::Parsed;
-
-/// What git ignores under the folder, as its part read it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Ignores {
-    /// Git did not say.
-    NotRead,
-    /// The ignored paths under the folder, the hidden ones left out.
-    Read(Vec<String>),
-}
 
 /// The remote a push goes to, as its part read it: none when there is no remote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -36,8 +27,8 @@ pub struct Said {
     pub staged: Option<BTreeMap<String, GitLines>>,
     /// The unstaged lines of each file.
     pub changed: Option<BTreeMap<String, GitLines>>,
-    /// What git ignores.
-    pub ignored: Option<Ignores>,
+    /// What git ignores under the folder; none also when git did not say.
+    pub ignored: Option<Vec<String>>,
     /// The operation under way.
     pub underway: Option<Open<GitOperation>>,
     /// The remote a push goes to.
@@ -68,14 +59,11 @@ pub fn joined(said: Said) -> GitStatusResult {
             file.changed = changed.remove(&file.path);
         }
     }
-    files.ignored = match ignored {
-        None | Some(Ignores::NotRead) => None,
-        Some(Ignores::Read(mut paths)) => {
-            files.truncated |= paths.len() > GIT_FILES;
-            paths.truncate(GIT_FILES);
-            Some(paths)
-        }
-    };
+    files.ignored = ignored.map(|mut paths| {
+        files.truncated |= paths.len() > GIT_FILES;
+        paths.truncate(GIT_FILES);
+        paths
+    });
     files.operation = underway;
     files.remote = pushing.remote;
     files.remote_url = pushing.url;
@@ -113,8 +101,8 @@ pub fn result(parsed: Parsed, cut: bool) -> GitStatusResult {
         branch: branch.branch,
         head: branch.head,
         upstream: branch.upstream,
-        ahead: safe(branch.ahead),
-        behind: safe(branch.behind),
+        ahead: Count::capped(branch.ahead),
+        behind: Count::capped(branch.behind),
         files,
         truncated: cut || more,
         operation: None,
@@ -124,8 +112,4 @@ pub fn result(parsed: Parsed, cut: bool) -> GitStatusResult {
         ignored: None,
         meta: None,
     }
-}
-
-fn safe(n: u64) -> Count {
-    Count::new(n.min(MAX_SAFE)).unwrap_or(Count::constant::<0>())
 }

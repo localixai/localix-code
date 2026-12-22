@@ -7,24 +7,24 @@ use localixd_contracts::ids::SessionId;
 use serde_json::{Value, json};
 
 use super::feed::JoinFrom;
-use super::live::{How, Work};
+use super::live::{How, Opened, Work};
 use super::{Sessions, Wait, Waiting};
+use crate::World;
 use crate::machine;
-use crate::{ConnId, World};
 
 impl Sessions {
     pub(super) fn reopen(&mut self, world: &mut World, id: &SessionId, work: Work, replay: bool) {
         // What is in memory is still its history: its file is as the daemon's own work left it,
         // or its harness has just read it back.
         let known = matches!(work, Work::Behind { .. }) || self.remembered(world, id);
-        if replay {
-            self.expect_replay(id, &work);
+        if replay && let Work::Open(opened) = &work {
+            self.expect_replay(id, opened);
         }
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
         let (cwd, mcp) = match &work {
-            Work::Open { cwd, mcp, .. } | Work::Behind { cwd, mcp, .. } => {
+            Work::Open(Opened { cwd, mcp, .. }) | Work::Behind { cwd, mcp, .. } => {
                 (cwd.clone(), mcp.clone())
             }
             Work::Prompt { .. } | Work::Configure { .. } => (live.cwd.clone(), json!([])),
@@ -162,8 +162,9 @@ impl Sessions {
 
     /// What waited for the opening, now the session is open: a client joins (from the replay's
     /// book when the harness answered before ending its replay), or a prompt goes on. Returns
-    /// `true` when an opening caller had already called `session/close` while opening so the
-    /// session may be released once nothing else is queued.
+    /// `true` when an opening caller had already called `session/close` while opening, or its
+    /// device may do what it asked no more (`narrowed.rs`), so the session may be released once
+    /// nothing else is queued.
     pub(super) fn opened(
         &mut self,
         world: &mut World,
@@ -174,14 +175,23 @@ impl Sessions {
         if let Work::Behind { told, .. } = &work {
             return self.opened_behind(world, id, told);
         }
-        let Work::Open {
+        if self.overruled(world, id, &work) {
+            // The history came all the same: it is the session's, for whoever opens it next.
+            if let (true, Some(from)) = (unjoined, work.from()) {
+                self.end_replay(world, id, from.conn, None, false);
+            }
+            if let Some(live) = self.live.get_mut(id) {
+                live.page = None;
+            }
+            return true;
+        }
+        let Work::Open(Opened {
             from, how, page, ..
-        } = &work
+        }) = work
         else {
             self.put_ready(world, id, work);
             return false;
         };
-        let (from, page) = (*from, *page);
         if self
             .closed
             .get(&from.conn)
@@ -194,45 +204,33 @@ impl Sessions {
             return true;
         }
         if unjoined {
-            let tail = match how {
-                How::Start(tail) | How::After(_, tail) => *tail,
-                How::Now => None,
-            };
-            self.end_replay(world, id, from.conn, tail, page);
+            self.end_replay(world, id, from.conn, how.tail(), page);
         }
         if page {
-            self.answer_opened_page(world, id, from, how);
+            self.answer_opened_page(world, id, from, &how);
             return false;
         }
-        if !unjoined && !matches!(how, How::Start(_)) && !self.replayed_to(id, from.conn) {
-            let after = match how {
-                How::After(cursor, _) => self
-                    .streams
-                    .get(id)
-                    .and_then(|stream| stream.resume(cursor).ok()),
-                How::Now | How::Start(_) => None,
-            };
+        if !unjoined && !matches!(how, How::Start(_)) && !self.watches(id, from.conn) {
             let last = self.streams.get(id).map_or(0, super::stream::Stream::last);
-            let replay_complete = after.is_some() || !matches!(how, How::Now);
+            let after = self.resumed_at(id, &how).unwrap_or(last);
+            let replay_complete = matches!(how, How::After(..));
             self.join(
                 world,
                 id,
                 from.conn,
-                &JoinFrom::After {
-                    after: after.unwrap_or(last),
-                    replay_complete,
-                    older: None,
-                },
+                &JoinFrom::after(after, replay_complete),
             );
         }
         self.answer_state(world, id, from);
         false
     }
 
-    /// Whether `conn` already watches the session (it joined at its replay's end).
-    fn replayed_to(&self, id: &SessionId, conn: ConnId) -> bool {
-        self.watching
-            .get(&conn)
-            .is_some_and(|sessions| sessions.contains_key(id))
+    /// The update a client that asks `how` goes on after: its cursor's, when it has one the
+    /// stream can still resume.
+    pub(super) fn resumed_at(&self, id: &SessionId, how: &How) -> Option<u64> {
+        let How::After(cursor, _) = how else {
+            return None;
+        };
+        self.streams.get(id)?.resume(cursor).ok()
     }
 }

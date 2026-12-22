@@ -66,7 +66,9 @@ struct Told<'a> {
 
 impl Sessions {
     /// The newest part of the session's history within `bounds`, a running turn's included, as
-    /// `conn` may read them, then the turn's state. Nothing kept: an empty page.
+    /// `conn` may read them, then the turn's state. It begins with the subagents it is about that
+    /// were announced before it, those still at work among them (`announced.rs`), and says what an
+    /// idle chat keeps running. Nothing kept: an empty page.
     pub(super) fn cut_page(
         &mut self,
         world: &World,
@@ -89,15 +91,23 @@ impl Sessions {
                 ..empty(conn, stream.last())
             };
         };
-        let start = kept.history.start_before(kept.history.len(), bounds);
-        let newest =
-            (kept.history.paged(start, kept.history.len(), bounds)).map(|note| Sent::told(&note));
+        let end = kept.history.len();
+        let (start, newest) = kept.history.newest_before(end, bounds);
+        let announced = kept.history.announced(start, end, true);
+        let newest = announced.iter().chain(&newest).map(Sent::told);
+        let background = self.live.get(id).is_some_and(|live| live.background > 0);
+        let keeps = stream.settled_state().filter(|_| background);
         Page {
             conn,
             from: PageFrom::Newest,
-            updates: updates(world, conn, &folder, newest.chain(stream.rest())),
+            updates: updates(
+                world,
+                conn,
+                &folder,
+                newest.chain(keeps).chain(stream.rest()),
+            ),
             after: stream.last(),
-            history: super::tail::older_of(stream.epoch(), &kept.history, start, Some(kept.number)),
+            history: super::tail::older_of(stream.epoch(), kept, start),
         }
     }
 
@@ -139,12 +149,7 @@ impl Sessions {
             },
         };
         world.answer_with(from.conn, from.req, &opened);
-        let after = JoinFrom::After {
-            after: page.after,
-            replay_complete: false,
-            older: None,
-        };
-        self.join(world, id, from.conn, &after);
+        self.join(world, id, from.conn, &JoinFrom::after(page.after, false));
     }
 
     /// History the harness sent after its replay's end while the page for `conn` waits for the

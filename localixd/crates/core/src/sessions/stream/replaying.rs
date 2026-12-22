@@ -14,32 +14,33 @@ impl Stream {
 
     /// Records an update of the replay under way, placed; answers it as its peer is sent it.
     pub(crate) fn record(&mut self, mut note: Value) -> Sent {
+        let subagents = self.is_subagents(&note);
         let Some(replay) = self.replay.as_mut() else {
             return Sent::told(&Note::of(&note));
         };
         replay.places.place(&mut self.ids, &mut note);
-        let note = Note::of(&note);
+        let note = Self::whose(Note::of(&note), subagents);
         let sent = Sent::told(&note);
         replay.append(note);
         replay.bound(self.limits.updates, self.limits.bytes);
         sent
     }
 
-    /// The replay under way ends: kept as the book, in place of any before; answers the book's
-    /// number, or none when there was no replay or it could not be kept.
-    pub(crate) fn keep_replay(&mut self) -> Option<u64> {
-        let replay = self.replay.take()?;
+    /// The replay under way ends: kept as the book, in place of any before; one too large to keep
+    /// leaves no book.
+    pub(crate) fn keep_replay(&mut self) {
+        let Some(replay) = self.replay.take() else {
+            return;
+        };
         self.forget_history();
         self.live = replay.places.clone();
         if replay.len() > self.limits.updates || replay.bytes() > self.limits.bytes {
-            return None;
+            return;
         }
         self.bytes += replay.bytes();
         let kept = self.booked(replay, self.last());
-        let number = kept.number;
         self.kept = Some(kept);
         self.bound();
-        self.kept.as_ref().map(|_| number)
     }
 
     /// A replay given up on: nothing of it is kept.

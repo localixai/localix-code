@@ -3,7 +3,7 @@
 //! codes it ends one with. The relay carries a machine's streams for the devices of the same
 //! Localix Account; it reads none of their frames.
 
-use crate::ext::account::origin;
+use crate::ext::account::{loopback, origin};
 use crate::wire::text;
 
 /// The Localix relay, which a daemon links to unless told otherwise.
@@ -110,18 +110,6 @@ impl Platform {
             Self::Android => "android",
         }
     }
-}
-
-/// Whether `authority` (`host[:port]`) names this machine.
-fn loopback(authority: &str) -> bool {
-    let host = if let Some(bracketed) = authority.strip_prefix('[') {
-        bracketed.split_once(']').map_or("", |(host, _)| host)
-    } else {
-        authority
-            .split_once(':')
-            .map_or(authority, |(host, _)| host)
-    };
-    matches!(host, "127.0.0.1" | "::1" | "localhost")
 }
 
 /// Whether `path` is a relay's path: empty, or `/` and segments of lower-case letters, digits,

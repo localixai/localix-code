@@ -29,7 +29,7 @@ const OWN: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/harnesses/remove",
-        done("in the queue of checks; only what was added from the registry"),
+        done("in the queue of checks; an agent added, or a whole entry of `harnesses.toml`"),
     ),
     ("_ai.localix/files/list", done("dirs first, `LIST_ENTRIES`")),
     (
@@ -54,7 +54,7 @@ const OWN: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/files/delete",
-        done("for good, no trash; a full folder only with `recursive`"),
+        done("for good, a full folder only with `recursive`; or to the trash with `trash`"),
     ),
     (
         "_ai.localix/files/search",

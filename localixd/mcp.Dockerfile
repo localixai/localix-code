@@ -1,7 +1,8 @@
 # Remote Streamable HTTP MCP server for Localix Computers (`code-mcp`), built from the
 # repository root (`docker build -f localixd/mcp.Dockerfile .`): only `localixd-mcp-server` and
 # its pure-Rust/ring dependencies (no libghostty-vt, no Zig, no SQLite), on Debian slim as an
-# unprivileged user. Both bases are pinned by digest to match `server/Dockerfile`.
+# unprivileged user. It needs `MCP_SERVER_KEY` (64 hex characters) from the deployment's secrets: the
+# key computers know it by. Both bases are pinned by digest to match `server/Dockerfile`.
 FROM rust:1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS build
 WORKDIR /src
 COPY server server

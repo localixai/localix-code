@@ -2,6 +2,7 @@
 //! processes it started (its descendants, by `ps`), the machine it ran on, and the moment, in UTC.
 //! Each is read once at the moment the scenario names; nothing here waits or repeats.
 
+use localixd_contracts::time::Timestamp;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -146,35 +147,13 @@ fn file_field(path: &str, prefix: &str) -> String {
 /// `now` in UTC: the moment as RFC 3339 (`2026-11-29T10:12:03Z`) and as a file's stamp
 /// (`2026-11-29T1012`, as `benches/results/` names its files).
 pub(crate) fn stamp(now: SystemTime) -> (String, String) {
-    let seconds = now
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    let days = i64::try_from(seconds / 86_400).unwrap_or(0);
-    let of_day = seconds % 86_400;
-    let (year, month, day) = civil(days);
-    let (hour, minute, second) = (of_day / 3600, of_day % 3600 / 60, of_day % 60);
-    (
-        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"),
-        format!("{year:04}-{month:02}-{day:02}T{hour:02}{minute:02}"),
-    )
-}
-
-/// The proleptic Gregorian date `days` after 1970-01-01 (the days-to-civil algorithm).
-fn civil(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let of_era = z.rem_euclid(146_097);
-    let year_of_era = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted = (5 * of_year + 2) / 153;
-    let day = of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month, day)
+    let millis = now.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+    });
+    let at = Timestamp::capped(millis);
+    let up_to = |end: usize| at.as_str().get(..end).unwrap_or_default();
+    // To the second, and to the minute without its colon.
+    (format!("{}Z", up_to(19)), up_to(16).replace(':', ""))
 }
 
 #[cfg(test)]

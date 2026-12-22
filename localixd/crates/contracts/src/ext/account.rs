@@ -9,10 +9,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::ext::remote::{LinkState, RemoteState};
 use crate::time::Timestamp;
-use crate::wire::{Meta, Open, Variant, present, text};
+use crate::wire::{Meta, Open, Variant, lower_hex, present, text};
 
 mod issuer;
 
+pub(crate) use issuer::loopback;
 pub use issuer::{Issuer, origin};
 
 /// How long an attempt may wait for the person, in milliseconds, unless the server says less.
@@ -24,28 +25,18 @@ pub const CLIENT_ID: &str = "localixd";
 /// The issuer the daemon signs in with unless `daemon.toml` names another (`[account] issuer`).
 pub const DEFAULT_ISSUER: &str = "https://id.localix.ai";
 
-fn attempt_id(text: &str) -> Option<&str> {
-    let digit = |byte: &u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte);
-    (text.len() == 32 && text.as_bytes().iter().all(digit)).then_some(text)
-}
-
 text!(
     /// One sign-in attempt: 16 random bytes as 32 lower-case hex characters.
     AttemptId,
     "a sign-in attempt id (32 lower-case hex characters)",
-    attempt_id
+    |text| lower_hex(text, 16)
 );
 
 impl AttemptId {
     /// The id 16 bytes stand for, as 32 lower-case hex characters.
     #[must_use]
     pub fn from_bytes(bytes: [u8; 16]) -> Self {
-        use std::fmt::Write as _;
-        let mut text = String::with_capacity(32);
-        for byte in bytes {
-            let _ = write!(text, "{byte:02x}");
-        }
-        Self(text)
+        Self(crate::wire::hex::encode(&bytes))
     }
 }
 

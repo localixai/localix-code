@@ -1,6 +1,6 @@
 //! `_ai.localix/git/repositories`: the repositories under a folder. A folder opened as a
 //! workspace often holds several side by side (`api/`, `web/`), or one inside another. They are
-//! looked for a few folders down ([`DEPTH`]), past what never holds a person's own (a hidden
+//! looked for a few folders down ([`GIT_REPOSITORY_DEPTH`]), past what never holds a person's own (a hidden
 //! folder, `node_modules`, `target`) and the daemon's own folder, and only so many folders are
 //! looked into ([`LOOKED`]), so a huge tree costs a bounded walk. A folder is a repository when it
 //! holds `.git`: a folder, or the file a worktree or a submodule has. Links are not followed.
@@ -55,7 +55,7 @@ fn walk(root: &Path, hide: &Hide, home: Option<&Path>) -> GitRepositoriesResult 
     };
     let mut looked = 0_usize;
     let mut truncated = false;
-    for _ in 0..GIT_REPOSITORY_DEPTH {
+    'walk: for _ in 0..GIT_REPOSITORY_DEPTH {
         let mut next = Vec::new();
         for (folder, rel) in level {
             let Ok(entries) = std::fs::read_dir(&folder) else {
@@ -80,7 +80,7 @@ fn walk(root: &Path, hide: &Hide, home: Option<&Path>) -> GitRepositoriesResult 
                 looked += 1;
                 if looked > LOOKED {
                     truncated = true;
-                    break;
+                    break 'walk;
                 }
                 let path = root.join(&rel);
                 if holds_git(&path) {
@@ -172,6 +172,19 @@ mod tests {
         let root = dir.path().join("code/shop");
         let found = walk(&root, &Hide::nothing(), Some(dir.path()));
         assert_eq!(found.repositories, ["", "web"]);
+    }
+
+    #[test]
+    fn past_the_folders_it_may_look_into_nothing_more_is_found() {
+        let names: Vec<String> = (0..LOOKED).map(|n| format!("d{n:04}")).collect();
+        let dir = tree(&names.iter().map(String::as_str).collect::<Vec<_>>());
+        for late in ["d0000/in/.git", "z/.git"] {
+            std::fs::create_dir_all(dir.path().join(late)).unwrap();
+        }
+        std::fs::create_dir(dir.path().join("d3999/.git")).unwrap();
+        let found = walk(dir.path(), &Hide::nothing(), None);
+        assert_eq!(found.repositories, ["d3999"]);
+        assert!(found.truncated);
     }
 
     #[test]

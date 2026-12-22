@@ -1,16 +1,8 @@
 //! Ids parsed at the edge (api-parse-dont-validate): once a value is one of these, it is valid,
-//! and the type says what it names (type-newtype-ids). Each takes what the zod contract takes,
-//! no more and no less (`tests/schema.rs`).
+//! and the type says what it names (type-newtype-ids). Each takes what the schema takes, no
+//! more and no less (`tests/schema.rs`).
 
 use crate::wire::{opaque, text};
-
-/// Why a text is not an id of its kind.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum IdError {
-    /// A harness id is lowercase letters, digits and dashes, starting with a letter.
-    #[error("not a harness id: {0:?}")]
-    Harness(String),
-}
 
 opaque!(
     /// One of the daemon's own session ids: the one clients see, mapped to a harness session in
@@ -51,50 +43,22 @@ opaque!(
     TerminalId
 );
 
-/// A harness's id: opaque everywhere (D1), routed and filtered by only.
-#[derive(
-    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-#[serde(try_from = "String", into = "String")]
-pub struct HarnessId(String);
-
-impl HarnessId {
-    /// The id as the wire carries it.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
+/// Lowercase letters, digits and dashes, starting with a letter.
+fn harness_id(text: &str) -> Option<&str> {
+    let (first, rest) = text.as_bytes().split_first()?;
+    (first.is_ascii_lowercase()
+        && rest
+            .iter()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-'))
+    .then_some(text)
 }
 
-impl TryFrom<String> for HarnessId {
-    type Error = IdError;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        let valid = text.as_bytes().split_first().is_some_and(|(first, rest)| {
-            first.is_ascii_lowercase()
-                && rest
-                    .iter()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
-        });
-        if valid {
-            Ok(Self(text))
-        } else {
-            Err(IdError::Harness(text))
-        }
-    }
-}
-
-impl From<HarnessId> for String {
-    fn from(id: HarnessId) -> Self {
-        id.0
-    }
-}
-
-impl std::fmt::Display for HarnessId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
+text!(
+    /// A harness's id: opaque everywhere (D1), routed and filtered by only.
+    HarnessId,
+    "a harness id",
+    harness_id
+);
 
 /// `[a-z0-9]` and then up to 63 of `[a-z0-9_-]`: a key of `access.toml` (a device, a profile as an
 /// invite names it).
@@ -166,6 +130,8 @@ mod tests {
         for bad in ["", "-x", "1x", "Agent", "a b", "a/b", "a_b"] {
             assert!(HarnessId::try_from(bad.to_owned()).is_err(), "{bad}");
         }
+        let refused = HarnessId::try_from("a\"b".to_owned()).unwrap_err();
+        assert_eq!(refused.to_string(), r#"not a harness id: "a\"b""#);
     }
 
     #[test]

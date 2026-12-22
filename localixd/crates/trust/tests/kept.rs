@@ -99,7 +99,7 @@ fn a_newcomer_comes_back_with_the_identical_request() {
 fn held_moves_the_newcomers_deadline_to_the_relays() {
     let mut pair = Pair::new();
     assert_eq!(pair.newcomer.next_due(), Some(at(0).after(WHOLE)));
-    let rid = *pair.newcomer.rid();
+    let rid = pair.newcomer.request().rid;
     let held = Frame::Held {
         rid,
         stage: HeldStage::Waiting,
@@ -120,7 +120,7 @@ fn a_newcomer_showing_a_code_ends_when_the_relay_holds_its_request_unaccepted() 
     let mut pair = Pair::new();
     pair.run(&[Event::Show, Event::ToNewcomer]);
     assert!(pair.shown.is_some());
-    let rid = *pair.newcomer.rid();
+    let rid = pair.newcomer.request().rid;
     let held = Frame::Held {
         rid,
         stage: HeldStage::Waiting,

@@ -1,17 +1,18 @@
 //! A folder's repository: the `_ai.localix/git/*` methods. A call's root is read first as the
-//! machine has it (S2, `ReadCall::Folder`), then the shell drives `localixd-git`'s operation for it
+//! machine has it (S2, `ReadCall::Folder`: the folder access decided on, else refused), then the shell drives `localixd-git`'s operation for it
 //! over the person's own git (`Effect::Git`) and its answer or refusal is said in ACP's codes
 //! (`files::said`). Nothing is read on a timer: a client reads again when
 //! `_ai.localix/files/changed` says the repository changed.
 
 mod parse;
 
+use localixd_contracts::acp::Error;
 use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::git::GitCommitResult;
 use serde_json::{Value, json};
 
 use crate::access::touches::{Touched, Touches};
-use crate::files::{given, said};
+use crate::files::{given, real_root, said};
 use crate::io::{GitAnswer, GitCall, GitDone, GitOp, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed};
@@ -43,6 +44,11 @@ impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         Touched::root(self.root.as_str())
     }
+
+    fn decided(&mut self, folder: String) -> Result<(), Error> {
+        self.root = real_root(folder)?;
+        Ok(())
+    }
 }
 
 /// What the git family waits for.
@@ -67,9 +73,9 @@ pub struct Git;
 
 impl Git {
     fn rooted(world: &mut World, from: Caller, real: String, op: GitOp) {
-        let Ok(root) = Root::try_from(real) else {
-            let error = localixd_contracts::acp::Error::internal_error().data("a root too long");
-            return world.answer(from.conn, from.req, Err(error));
+        let root = match real_root(real) {
+            Ok(root) => root,
+            Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };
         let waiting = machine::Waiting::Git(Waiting::Ran(from));
         world.git(GitCall { root, op }, waiting);
@@ -101,11 +107,10 @@ impl Machine for Git {
     fn harness_note(&mut self, _world: &mut World, _conn: HarnessConn, _: machine::Unfilled) {}
 
     fn answered(&mut self, world: &mut World, waiting: Waiting, reply: Reply) {
-        let other =
-            || localixd_contracts::acp::Error::internal_error().data("an answer of another kind");
+        let other = || Error::internal_error().data("an answer of another kind");
         match (waiting, reply) {
             (Waiting::Root { from, root, op }, Reply::Read(ReadAnswer::Folder(read))) => {
-                match said::work_folder(&root, read) {
+                match said::same_folder(&root, read) {
                     Ok(folder) => Self::rooted(world, from, folder, op),
                     Err(error) => world.answer(from.conn, from.req, Err(error)),
                 }

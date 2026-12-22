@@ -4,6 +4,7 @@
 
 use std::fmt;
 
+pub use localixd_contracts::wire::hex::encode as hex;
 use sha2::{Digest as _, Sha256};
 
 /// Bytes of a key's id and of a log's id.
@@ -119,21 +120,6 @@ macro_rules! hex_text {
 }
 
 hex_text!(KeyId, LogId, Hash);
-
-/// Bytes as lower-case hex.
-#[must_use]
-pub fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        for nibble in [byte >> 4, byte & 0x0f] {
-            out.push(char::from(
-                DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
-            ));
-        }
-    }
-    out
-}
 
 /// `N` bytes from exactly `2N` lower-case hex characters.
 #[must_use]

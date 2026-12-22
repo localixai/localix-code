@@ -4,7 +4,7 @@
 //! lost by its change; a terminal it adds must be open, reachable by its device and opened in the
 //! root or under it. Nothing is made or read on the disk: a link is a reference only.
 
-use localixd_contracts::access::{Capability, DeviceGrant, RefusalReason};
+use localixd_contracts::access::{Capability, DeviceGrant};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::work::{RESOURCES_MOST, WorkResource, WorkUpdateParams};
 use localixd_contracts::ids::TerminalId;
@@ -14,7 +14,7 @@ use localixd_contracts::wire::OpenKind;
 use super::change::invalid;
 use super::may;
 use crate::World;
-use crate::access::refusal;
+use crate::access::refused;
 
 /// What a device needs on the root to see `link`.
 fn needs(link: &WorkResource) -> Capability {
@@ -58,7 +58,7 @@ pub(super) fn relinked(
         if may(grant, capability, root) {
             Ok(())
         } else {
-            Err(refusal(RefusalReason::NotGranted, Some(capability)))
+            Err(refused(capability))
         }
     };
     for link in asked.remove_resources.iter().flatten() {

@@ -1,6 +1,7 @@
 //! A v1 harness's `session/update` kinds for the v2 core.
 
 use super::rig::{self, note, update};
+use localixd_contracts::frame::Inbound;
 use serde_json::{Value, json};
 
 /// The v2 update one v1 update becomes, checked against v2's schema.
@@ -119,4 +120,16 @@ fn the_kinds_both_versions_share_pass() {
     ] {
         assert_eq!(said(&mut harness, change.clone()).0, Some(change));
     }
+}
+
+#[test]
+fn what_stands_around_an_update_keeps_its_place_in_the_text() {
+    let mut harness = rig::harness(json!({}));
+    let text = r#"{"sessionId":"s1","update":{"sessionUpdate":"usage_update","used":1,"size":2},"_meta":{"trace":1}}"#;
+    let params = serde_json::from_str(text).unwrap();
+    let step = harness.from_harness(note("session/update", params));
+    let [Inbound::Notification { params, .. }] = step.on.as_slice() else {
+        panic!("one notification: {:?}", step.on);
+    };
+    assert_eq!(params.to_string(), text);
 }

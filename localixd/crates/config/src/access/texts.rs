@@ -1,4 +1,4 @@
-//! The texts and numbers `access.toml` is made of, each taking exactly what its zod rule takes.
+//! The texts and numbers `access.toml` is made of, each checked as it is read.
 
 use localixd_harness::checked_text;
 use localixd_harness::text::{TextError, within};
@@ -69,7 +69,7 @@ impl AskTimeout {
 impl TryFrom<f64> for AskTimeout {
     type Error = TextError;
 
-    /// A whole number of seconds, as zod's `number().int()` takes it from TOML (`60` or `60.0`).
+    /// A whole number of seconds, however TOML writes it (`60` or `60.0`).
     fn try_from(seconds: f64) -> Result<Self, Self::Error> {
         // Exactly one of the whole numbers, compared bit for bit (no float cast, no rounding).
         (5..=3600_u16)

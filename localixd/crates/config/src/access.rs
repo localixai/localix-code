@@ -159,6 +159,23 @@ pub struct Device {
     pub expires: Option<Date>,
 }
 
+impl Device {
+    /// A device called `name` with `profile` and no rule of its own over it.
+    #[must_use]
+    pub const fn of(name: Option<DeviceName>, profile: AccessProfile) -> Self {
+        Self {
+            name,
+            profile,
+            allow: None,
+            ask: None,
+            deny: None,
+            folders: None,
+            harnesses: None,
+            expires: None,
+        }
+    }
+}
+
 /// What `access.toml` says. An empty `[profiles]` or `[devices]` says what their absence says.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

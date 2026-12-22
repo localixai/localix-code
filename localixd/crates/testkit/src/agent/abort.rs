@@ -1,4 +1,4 @@
-//! A signal raised once, as the TypeScript fake's `AbortSignal`s and settled promises are.
+//! A signal raised once.
 
 use std::rc::Rc;
 use tokio::sync::watch;

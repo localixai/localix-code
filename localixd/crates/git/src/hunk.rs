@@ -36,7 +36,7 @@ impl Run<'_> {
 /// The patch of `block` alone, from `patch`, the file's diff with the whole file as context;
 /// none when the block is not there as it was seen.
 #[must_use]
-pub fn patch_for(patch: &str, block: &GitBlock) -> Option<String> {
+pub(crate) fn patch_for(patch: &str, block: &GitBlock) -> Option<String> {
     let at = patch
         .find("\n@@ ")
         .map(|at| at + 1)

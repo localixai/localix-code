@@ -39,18 +39,6 @@ fn mask(prefix: u8, width: u8) -> u128 {
 }
 
 impl Allowed {
-    /// The block's first address.
-    #[must_use]
-    pub const fn address(&self) -> IpAddr {
-        self.address
-    }
-
-    /// How many leading bits a peer must share.
-    #[must_use]
-    pub const fn prefix(&self) -> u8 {
-        self.prefix
-    }
-
     /// Whether `peer` is in the block. A peer of the other family never is; an IPv4 peer seen as
     /// an IPv4-mapped IPv6 address (a socket bound to `[::]`) is read as its IPv4 first.
     #[must_use]
@@ -170,7 +158,7 @@ mod tests {
     #[test]
     fn an_address_and_a_block_contain_what_they_say() {
         let one = entry("10.0.0.5");
-        assert_eq!((one.prefix(), one.to_string()), (32, "10.0.0.5".to_owned()));
+        assert_eq!(one.to_string(), "10.0.0.5");
         assert!(one.contains(ip("10.0.0.5")));
         assert!(!one.contains(ip("10.0.0.6")));
         let lan = entry("192.168.1.0/24");

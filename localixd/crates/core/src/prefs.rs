@@ -15,23 +15,31 @@
 //! `-32602` when it does not parse), a value is at most [`PREF_VALUE_MAX`] bytes of JSON and the
 //! map at most [`PREFS_MAX`] keys, each refused here with `-32602` and nothing kept, never
 //! another key dropped. Every device may read and change the map, as it is the person's own and
-//! no device's to grant (S1: the rows are `Free`).
+//! no device's to grant (S1: the rows are `Free`), but for one key: [`SESSION_MODES`], which starts
+//! a new chat of any device in a mode, so only a device that may configure sessions changes it.
 
+use localixd_contracts::access::{Capability, RefusalReason};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::notifications::{Notify, PrefsChangedNote};
 use localixd_contracts::ext::prefs::{
     PREF_VALUE_MAX, PREFS_MAX, PrefKey, Prefs as Map, PrefsChanged, PrefsResult, PrefsSetParams,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
+use crate::access::{allows, internal_details, invalid_reason, refusal};
 use crate::effect::StoreCall;
 use crate::files::given;
 use crate::input::StoreAnswer;
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, Level, Log, Peer, World};
+
+/// The one key whose change needs a capability, `sessions.configure`: the mode a new chat starts
+/// in, by harness, which every client applies to its own new chats unasked. The daemon knows its
+/// name alone; its value is the clients', as every other's.
+const SESSION_MODES: &str = "chat.modes";
 
 /// A client's request of the settings.
 #[derive(Debug, PartialEq)]
@@ -60,7 +68,8 @@ impl Family for Call {
     }
 }
 
-/// Neither call names anything the gate reads: every device may read and change the map.
+/// Neither call names anything the gate reads: every device may read and change the map, and the
+/// one key that needs more is decided here (`Prefs::refused`).
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         match self {
@@ -110,8 +119,7 @@ impl Prefs {
     /// The value `asked` leaves its key with (none when removed), or why it is refused: a
     /// value over its bound, or a new key past the map's.
     fn checked(&self, asked: &PrefsSetParams) -> Result<Option<Value>, Error> {
-        let refused =
-            |reason: String| Err(Error::invalid_params().data(json!({ "reason": reason })));
+        let refused = |reason: String| Err(invalid_reason(&reason));
         if asked.value.is_null() {
             return Ok(None);
         }
@@ -131,8 +139,27 @@ impl Prefs {
         Ok(Some(asked.value.clone()))
     }
 
+    /// Why `conn` may not change `key`: the mode new chats start in is `sessions.configure`'s to
+    /// change (S1), and an `ask` is no, as nobody is asked for a setting.
+    fn refused(world: &World, conn: ConnId, key: &PrefKey) -> Option<Error> {
+        if key.as_str() != SESSION_MODES {
+            return None;
+        }
+        let needed = Capability::SessionsConfigure;
+        let reason = match world.peers().get(conn).map(Peer::grant) {
+            Some(grant) if allows(grant, needed, None, None) => return None,
+            Some(grant) if grant.has_no_role() => RefusalReason::NoRole,
+            Some(_) => RefusalReason::NotGranted,
+            None => RefusalReason::Revoked,
+        };
+        Some(refusal(reason, Some(needed)))
+    }
+
     /// A set or a removal: the store keeps the change before anything else is done.
     fn set(&mut self, world: &mut World, from: Caller, asked: PrefsSetParams) {
+        if let Some(error) = Self::refused(world, from.conn, &asked.key) {
+            return world.answer(from.conn, from.req, Err(error));
+        }
         let wrote = match self.checked(&asked) {
             Ok(wrote) => wrote,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
@@ -178,17 +205,11 @@ impl Prefs {
             tell(world, &self.kept);
             return;
         }
-        let said = if let Reply::Store(StoreAnswer::Failed(why)) = reply {
-            why.clone()
-        } else {
-            "an answer of another kind".to_owned()
-        };
-        world.log(Log::new(Level::Warn, "prefs.not_kept").with("error", said.as_str()));
+        world.log(Log::new(Level::Warn, "prefs.not_kept").with("error", reply.why()));
         if self.kept.get(&key) == wrote.as_ref() {
             self.put(&key, before);
         }
-        let error =
-            Error::internal_error().data(json!({ "details": "the store did not keep the pref" }));
+        let error = internal_details("the store did not keep the pref");
         world.answer(from.conn, from.req, Err(error));
     }
 }

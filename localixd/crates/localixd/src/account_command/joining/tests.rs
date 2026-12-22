@@ -6,13 +6,12 @@
 //! last counts: it is never older than the answer (the keeper tells each state as it takes it,
 //! and its answer comes a step behind), and may be newer.
 
-use futures::{SinkExt as _, StreamExt as _};
 use localixd_contracts::ext::notifications::{Notify as _, TrustChangedNote};
 use localixd_core::{AccountAsk, TrustAsk};
 use serde_json::{Value, json};
 
 use super::after_login;
-use crate::account_command::way::Way;
+use crate::account_command::way::serving;
 
 const DEVICE: &str = "6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60";
 const RID: &str = "CwsLCwsLCwsLCwsLCwsLCw";
@@ -40,19 +39,6 @@ fn ended(how: &str) -> String {
 /// The `trust/state` answer, the command's second call on the socket.
 fn answer(standing: &str) -> String {
     json!({ "jsonrpc": "2.0", "id": 2, "result": state(standing) }).to_string()
-}
-
-/// A way to a `serve` that writes `lines`, in order, then holds the socket open.
-fn serving(lines: Vec<String>) -> Way {
-    let said = futures::stream::iter(lines.into_iter().map(Ok));
-    let stream = Box::pin(said.chain(futures::stream::pending()));
-    let sink = Box::pin(futures::sink::drain().sink_map_err(|never| match never {}));
-    Way::Serve {
-        sink,
-        stream,
-        next: 1,
-        held: std::collections::VecDeque::new(),
-    }
 }
 
 /// The request ended `limited` before the command asked where it stands: the notes came first on

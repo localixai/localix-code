@@ -4,14 +4,17 @@
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::sessions::SessionOp;
 use localixd_contracts::frame::ToClient;
-use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::ids::{HarnessId, SessionId, TurnId};
 use localixd_contracts::json::Json;
+use localixd_contracts::meta::{TurnConfidence, TurnEnded, TurnSource};
 use localixd_contracts::stream::Cursor;
+use localixd_contracts::time::Timestamp;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 
-use super::super::changes::{CHANGES_KEPT, Changes, Where};
+use super::super::changes::{Changes, Where};
 use crate::harnesses::Pool;
+use crate::numbered::CHANGES_KEPT;
 use crate::sessions::epoch_of;
 use crate::{ConnId, Effect, Speaks, World};
 
@@ -81,6 +84,40 @@ fn the_oldest_retained_change_is_replayable_but_a_gap_resets() {
         assert_eq!(lost.changes, vec![]);
         assert_eq!(lost.cursor, head);
     }
+}
+
+#[test]
+fn a_turns_end_is_given_after_its_cursor_and_a_cursor_before_the_oldest_kept_is_lost() {
+    let mut feed = Changes::new(epoch_of(0, 1));
+    let id = SessionId::new("one".to_owned());
+    let zero = feed.cursor();
+    let ended = |turn: usize| TurnEnded {
+        session_id: id.clone(),
+        turn_id: TurnId::new(format!("t-{turn}")),
+        at: Timestamp::from_unix_millis(0).unwrap(),
+        stop_reason: None,
+        source: TurnSource::Harness.into(),
+        confidence: TurnConfidence::Authoritative.into(),
+    };
+    feed.add(location(true), SessionOp::Updated, id.clone(), None);
+    feed.turn_ended(location(true), ended(0));
+    feed.turn_ended(location(false), ended(1));
+    let one = feed.cursor();
+    let shown = |at: &Where| at.folder == "/shown";
+    assert_eq!(feed.since(&zero, shown).ended, vec![ended(0)]);
+    assert_eq!(feed.since(&one, |_| true).ended, vec![]);
+    feed.add(location(true), SessionOp::Updated, id.clone(), None);
+    for turn in 2..=CHANGES_KEPT {
+        feed.turn_ended(location(true), ended(turn));
+    }
+    assert!(
+        feed.since(&zero, |_| true).reset,
+        "the first end is dropped"
+    );
+    let since = feed.since(&one, |_| true);
+    assert!(!since.reset);
+    assert_eq!(since.changes.len(), 1);
+    assert_eq!(since.ended.len(), CHANGES_KEPT - 1);
 }
 
 #[test]

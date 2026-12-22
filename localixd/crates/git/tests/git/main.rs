@@ -23,4 +23,5 @@ mod plans;
 mod porcelain;
 mod reads;
 mod repository;
+mod runs;
 mod support;

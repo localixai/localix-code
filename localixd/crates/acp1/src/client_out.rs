@@ -2,7 +2,7 @@
 //! questions the core puts to it, said as v1 (the other half of [`ClientV1`]).
 
 use crate::asks;
-use crate::client::{Asked, ClientV1, Question};
+use crate::client::{Asked, ClientV1};
 use crate::config;
 use crate::init;
 use crate::json::{self, Object, V1_STOP_REASONS};
@@ -103,7 +103,7 @@ impl ClientV1 {
     /// A notification of the core's for the client.
     pub(crate) fn notify(&mut self, method: &'static str, params: Json) -> Step<ToClient, Inbound> {
         match method {
-            "session/update" => self.update(&params.value()),
+            "session/update" => self.update(params.value()),
             "elicitation/complete" if !self.caps.elicitation => {
                 Step::lost("elicitation/complete", Reason::NoCapability)
             }
@@ -112,25 +112,25 @@ impl ClientV1 {
     }
 
     /// A `session/update`: the prompts an `idle` ends answered, the update said as v1.
-    fn update(&mut self, params: &Value) -> Step<ToClient, Inbound> {
+    fn update(&mut self, mut params: Value) -> Step<ToClient, Inbound> {
         let mut lost = Vec::new();
-        let id = json::text(params, "sessionId")
+        let id = json::text(&params, "sessionId")
             .unwrap_or_default()
             .to_owned();
-        let update = params.get("update").cloned().unwrap_or_default();
+        let update = params.get("update").unwrap_or(&Value::Null);
         let mut on = Vec::new();
-        let idle = json::text(&update, "sessionUpdate") == Some("state_update")
-            && json::text(&update, "state") == Some("idle");
+        let idle = json::text(update, "sessionUpdate") == Some("state_update")
+            && json::text(update, "state") == Some("idle");
         if idle {
-            let outcome = stop(&update, &mut lost);
+            let outcome = stop(update, &mut lost);
             let ended = self.inserted.take_where(|_, session| *session == id);
             for (req, _) in ended {
                 on.push(ToClient::answer(req, outcome.clone()));
             }
         }
         let caps = self.caps;
-        if json::text(&update, "sessionUpdate") == Some("subagent_update")
-            && let Some(child) = json::text(&update, "sessionId")
+        if json::text(update, "sessionUpdate") == Some("subagent_update")
+            && let Some(child) = json::text(update, "sessionId")
         {
             self.subagents.insert(child.to_owned(), ());
         }
@@ -143,7 +143,7 @@ impl ClientV1 {
                 lost,
             };
         }
-        if let Some(note) = ours::said(caps, params, &update) {
+        if let Some(note) = ours::said(caps, &params, update) {
             // v1 has no update kind for it: ours says it to a client that took its marker (D3).
             on.push(note);
             return Step {
@@ -152,9 +152,12 @@ impl ClientV1 {
                 lost,
             };
         }
+        let update = params.get_mut("update").map_or_default(Value::take);
+        // Everything but the update, whose key keeps its place.
+        let around = json::object(params);
         let session = self.session(&id, &mut lost);
         for said in updates_down::update_down(session, caps, update, &mut lost) {
-            let mut map = json::object(params.clone());
+            let mut map = around.clone();
             map.insert("update".into(), said);
             on.push(ToClient::notify("session/update", &Value::Object(map)));
         }
@@ -196,7 +199,7 @@ impl ClientV1 {
             }
             _ => params,
         };
-        if self.questions.insert(ask, Question::Put) {
+        if self.questions.insert(ask, ()) {
             lost.push(Loss::new("question", Reason::OverBound));
         }
         Step::on(ToClient::Ask {

@@ -31,6 +31,11 @@ pub(crate) enum Kind {
     Plan,
     /// `state_update`: the turn's state.
     State,
+    /// `subagent_update`: a subagent's session announced, or what is said of it changed.
+    Subagent,
+    /// A `state_update` of a subagent's own session: no tag of its own, told by the session it
+    /// came on ([`Kind::of_subagent`]).
+    SubagentState,
     /// `config_option_update`.
     Options,
     /// `available_commands_update`.
@@ -67,6 +72,7 @@ impl Kind {
             Some("terminal_output_chunk") => Self::TerminalChunk,
             Some("plan_update") => Self::Plan,
             Some("state_update") => Self::State,
+            Some("subagent_update") => Self::Subagent,
             Some("config_option_update") => Self::Options,
             Some("available_commands_update") => Self::Commands,
             Some("session_info_update") => Self::Info,
@@ -97,6 +103,27 @@ impl Kind {
                 | Self::TerminalChunk
                 | Self::Plan
         )
+    }
+
+    /// What the book keeps: the history, and what tells whose it is. A subagent's announcement, its
+    /// own state and what it and its parent sent each other are what was done in the chat, not
+    /// where the chat's turn stands: a harness's replay has them, and without them nobody knows
+    /// whose the subagent's steps are.
+    pub(crate) const fn of_book(self) -> bool {
+        self.of_history()
+            || matches!(
+                self,
+                Self::Subagent | Self::SubagentState | Self::SessionMessage
+            )
+    }
+
+    /// The kind of an update that came on a subagent's session: its state is not the turn's.
+    pub(crate) const fn of_subagent(self) -> Self {
+        if matches!(self, Self::State) {
+            Self::SubagentState
+        } else {
+            self
+        }
     }
 
     /// A tool call's, or a terminal's a tool runs in: what may be heavy (`light.rs`).
@@ -137,6 +164,10 @@ mod tests {
         assert!(!kind("agent_message").by_person());
         assert!(kind("tool_call_update").of_history());
         assert!(!kind("state_update").of_history());
+        assert!(!kind("state_update").of_book());
+        assert!(kind("state_update").of_subagent().of_book());
+        assert!(kind("subagent_update").of_book());
+        assert_eq!(kind("agent_message").of_subagent(), Kind::AgentMessage);
         assert!(kind("config_option_update").whole_state());
         assert!(!kind("session_info_update").whole_state());
         assert!(kind("agent_thought_chunk").text_chunk());

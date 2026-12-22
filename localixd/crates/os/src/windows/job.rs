@@ -14,10 +14,11 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
 };
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-    JobObjectBasicAccountingInformation, JobObjectExtendedLimitInformation,
-    QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
+    JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+    TerminateJobObject,
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenThread, ResumeThread,
@@ -40,6 +41,22 @@ pub const DETACHED_FLAGS: u32 = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
 /// Ctrl-Break (`STATUS_CONTROL_C_EXIT`), which reads as killed, not as a code it chose.
 pub const KILLED: u32 = 0xC000_013A;
 
+/// Sets what `job` holds its processes to: `flags`, and nothing beside them.
+fn limit(job: &OwnedHandle, flags: JOB_OBJECT_LIMIT) -> io::Result<()> {
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = flags;
+    let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()).unwrap_or(0);
+    // SAFETY: the job's handle is open; `limits` is the class's record, `size` bytes.
+    check(unsafe {
+        SetInformationJobObject(
+            job.as_raw_handle(),
+            JobObjectExtendedLimitInformation,
+            (&raw const limits).cast(),
+            size,
+        )
+    })
+}
+
 /// A job: the tree of processes it holds, ended when it is dropped.
 #[derive(Debug)]
 pub struct Job {
@@ -54,18 +71,7 @@ impl Job {
     pub fn new() -> io::Result<Self> {
         // SAFETY: no attributes and no name; the handle is owned by `owned`.
         let handle = unsafe { owned(CreateJobObjectW(ptr::null(), ptr::null())) }?;
-        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()).unwrap_or(0);
-        // SAFETY: the job's handle is open; `limits` is the class's record, `size` bytes.
-        check(unsafe {
-            SetInformationJobObject(
-                handle.as_raw_handle(),
-                JobObjectExtendedLimitInformation,
-                (&raw const limits).cast(),
-                size,
-            )
-        })?;
+        limit(&handle, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)?;
         Ok(Self { handle })
     }
 
@@ -95,17 +101,7 @@ impl Job {
     /// # Errors
     /// What the system said.
     pub fn disarm(&self) -> io::Result<()> {
-        let limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()).unwrap_or(0);
-        // SAFETY: the job's handle is open; `limits` is the class's record with zero limit flags.
-        check(unsafe {
-            SetInformationJobObject(
-                self.handle.as_raw_handle(),
-                JobObjectExtendedLimitInformation,
-                (&raw const limits).cast(),
-                size,
-            )
-        })
+        limit(&self.handle, 0)
     }
 
     /// How many processes of the job are still there; none when the system will not say.

@@ -2,7 +2,8 @@
 //! newcomer commits to its ephemeral key before it sees the approver's; the approver signs its
 //! own; then the newcomer reveals. Neither side, nor a relay between them, can choose its key
 //! after seeing the other's, so a relay that answers for both sides matches the six digits with
-//! odds of one in a million, once.
+//! odds of one in a million for each request the approving device answers. How many it answers is
+//! the shell's to bound: localixd gives eight answers in five minutes.
 
 use std::fmt;
 

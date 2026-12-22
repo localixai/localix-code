@@ -117,6 +117,7 @@ pub(super) fn answer_made(
     made: Vec<Made>,
     checked: Result<&[HarnessId], &Error>,
 ) {
+    let listed = details(world);
     for Made {
         from,
         change,
@@ -126,7 +127,7 @@ pub(super) fn answer_made(
         let answer = match checked {
             Err(error) => Err(error.clone()),
             Ok(changed) => {
-                let harnesses = details(world);
+                let harnesses = listed.clone();
                 let changed = changed.to_vec();
                 match change {
                     HarnessChange::Add { .. } | HarnessChange::Define { .. } => {

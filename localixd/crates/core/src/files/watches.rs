@@ -11,11 +11,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use localixd_contracts::access::{AskTarget, Capability, Decision};
+use localixd_contracts::access::Capability;
 use localixd_contracts::ext::files::FilesChanged;
 use localixd_contracts::ext::notifications::{FilesChangedNote, Notify};
 
-use crate::access::{Need, decision_for};
+use crate::access::allows;
 use crate::io::{ListingCall, WatchCall};
 use crate::{ConnId, World};
 
@@ -161,12 +161,5 @@ pub(crate) fn may_read(world: &World, conn: ConnId, root: &str) -> bool {
     let Some(peer) = world.peers().get(conn) else {
         return false;
     };
-    let need = Need {
-        capability: Capability::FilesRead,
-        target: AskTarget {
-            folder: Some(root.to_owned()),
-            harness: None,
-        },
-    };
-    decision_for(peer.grant(), &need, false) == Decision::Allow
+    allows(peer.grant(), Capability::FilesRead, Some(root), None)
 }

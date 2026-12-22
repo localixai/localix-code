@@ -10,7 +10,7 @@ use super::board::DoingLimit;
 use crate::ext::paths::Root;
 use crate::ids::ProjectId;
 use crate::stream::Cursor;
-use crate::wire::{Meta, present};
+use crate::wire::{Meta, present, some_of};
 
 /// A project as the board reads it: its id, its root and its limit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,12 +78,7 @@ const PROJECTS_MOST: usize = 1_000;
 pub(super) fn some<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<WorkProject>>, D::Error> {
-    let projects = Vec::<WorkProject>::deserialize(deserializer)?;
-    if (1..=PROJECTS_MOST).contains(&projects.len()) {
-        Ok(Some(projects))
-    } else {
-        Err(serde::de::Error::custom("1 to 1000 projects"))
-    }
+    some_of(deserializer, PROJECTS_MOST, "projects")
 }
 
 crate::wire::objects!(

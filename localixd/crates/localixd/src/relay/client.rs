@@ -23,8 +23,8 @@ use localixd_link::frames;
 use localixd_transport::Lines;
 use tokio::sync::watch;
 
-use super::connect::{TOKEN_REFUSED, connect};
-use super::{Admission, pipe};
+use super::connect::connect;
+use super::{Admission, TOKEN_REFUSED, pipe};
 use crate::trust::TrustHandle;
 
 /// What a machines call is told while signed out.

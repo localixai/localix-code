@@ -20,10 +20,8 @@ use crate::group::STOP_GRACE;
 use crate::os::windows::job::exit;
 use crate::program::Exit;
 use crate::pty::front::{self as foreground, Foreground};
+use crate::pty::life::{hand_on, keep_typed, recv, sleep_until, told_front};
 use crate::pty::{CHUNK, Control, SETTLE, Sink};
-
-/// The most typed bytes kept for a program that does not read them (S6).
-const PENDING: usize = 1024 * 1024;
 
 /// Where a terminal's life stands.
 #[derive(Debug, Default)]
@@ -157,27 +155,13 @@ impl Terminal {
         }) else {
             return true;
         };
-        if state.front.as_ref() == Some(&now) {
-            return true;
-        }
-        state.front = Some(now.clone());
-        let Some(taking) = sink else {
-            return true;
-        };
-        if taking.foreground(now).await {
-            return true;
-        }
-        *sink = None;
-        false
+        told_front(sink, &mut state.front, now).await
     }
 
     /// One word of the owner's: typing kept to be written, a new size, a stop.
     fn control(&mut self, message: Option<Control>, state: &mut State) {
         match message {
-            Some(Control::Input(bytes)) => {
-                let room = PENDING.saturating_sub(state.pending.len());
-                state.pending.extend(bytes.iter().take(room));
-            }
+            Some(Control::Input(bytes)) => keep_typed(&mut state.pending, &bytes),
             Some(Control::Resize(size)) => drop(self.console.resize(size.cols, size.rows)),
             Some(Control::Close) => self.hang_up(state),
             None => {}
@@ -238,35 +222,3 @@ impl Terminal {
         state.deadline = Instant::now().checked_add(STOP_GRACE);
     }
 }
-
-/// The owner's next word; none, and the channel is let go, once it closed.
-async fn recv(control: &mut Option<mpsc::Receiver<Control>>) -> Option<Control> {
-    let channel = control.as_mut()?;
-    let message = channel.recv().await;
-    if message.is_none() {
-        *control = None;
-    }
-    message
-}
-
-/// Hands `chunk` on while the sink takes output; whether it still does.
-async fn hand_on(sink: &mut Option<impl Sink>, chunk: &[u8]) -> bool {
-    let Some(taking) = sink else {
-        return true;
-    };
-    if taking.output(chunk.to_vec()).await {
-        return true;
-    }
-    *sink = None;
-    false
-}
-
-/// Waits for the one due moment; never called without one.
-async fn sleep_until(deadline: Option<Instant>) {
-    match deadline {
-        Some(at) => tokio::time::sleep_until(at).await,
-        None => std::future::pending().await,
-    }
-}
-
-const _: () = assert!(PENDING >= CHUNK);

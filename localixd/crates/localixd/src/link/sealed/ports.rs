@@ -1,7 +1,8 @@
 //! A served stream's `tcp` channels (`docs/channels.md`, "Services", "Ports"): each a connection to
 //! a port on this machine's loopback, a preview of a site the person is building seen on another
 //! device. A device may open one when it may run a shell here, as access's files say at the open
-//! (S1): from that shell it could reach the port anyway, so the channel gives it nothing more. The
+//! (S1): from that shell it could reach the port anyway, so the channel gives it nothing more. Once
+//! it may not, by the files as they are when grants change, its open ports close, `RESET 403`. The
 //! channel is answered once that is known and the port answers: `ACCEPT`, `REJECT 403` for a
 //! device that may not, `REJECT 502` when nothing listens. Bytes pass both ways with the channel's
 //! credit: what the device sent is granted back once written to the socket, and the socket is read
@@ -19,10 +20,13 @@ use tokio::net::TcpStream;
 use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinHandle;
 
-use localixd_contracts::access::Capability;
+use localixd_contracts::access::{Capability, DeviceGrant};
+
+use crate::link::Ask;
+use crate::link::answer::ask;
 
 /// How much of a socket's output may wait unsent on its channel: the channel's window.
-const WINDOW: usize = 262_144;
+const WINDOW: usize = localixd_channels::INITIAL_WINDOW as usize;
 /// The most read from a socket at once: one channel frame's data.
 const CHUNK: usize = 16_384;
 /// How long a port has to answer before the channel is refused.
@@ -50,6 +54,8 @@ pub(super) enum PortEvent {
     Wrote(ChannelId, usize),
     /// The socket ended both ways.
     Closed(ChannelId),
+    /// Whether the device may still have ports open, its grant read again.
+    Granted(bool),
 }
 
 struct Port {
@@ -123,6 +129,11 @@ impl Ports {
         }
     }
 
+    /// Whether any port is open.
+    pub(super) fn any(&self) -> bool {
+        !self.open.is_empty()
+    }
+
     /// Whether `id` is a port of this stream.
     pub(super) fn holds(&self, id: ChannelId) -> bool {
         self.open.contains_key(&id)
@@ -143,6 +154,11 @@ impl Ports {
             port.held = now;
         }
     }
+}
+
+/// Whether `grant` lets its device open ports: it may run a shell here.
+pub(super) fn may_open_ports(grant: &DeviceGrant) -> bool {
+    localixd_core::access::allows(grant, Capability::TerminalsShell, None, None)
 }
 
 /// The port of `{"port": N}`, N from 1 to 65 535.
@@ -240,7 +256,7 @@ impl super::Carrier {
     /// A device's channel to `service` other than `acp`: a port dialled, anything else refused.
     pub(super) fn open_service(&mut self, id: ChannelId, service: &str, params: &[u8]) {
         let refused = if service == "tcp" {
-            let may = self.may_open_ports();
+            let may = self.may();
             self.ports.open(id, params, may).err()
         } else {
             Some((404, "no such service"))
@@ -252,22 +268,30 @@ impl super::Carrier {
 
     /// Whether the device may open a port, asked of the keeper when a port's task starts: its
     /// grant as access's files say then, which may run a shell here.
-    fn may_open_ports(&self) -> May {
+    fn may(&self) -> May {
         let (keeper, device) = (self.keeper.clone(), self.device.clone());
         Box::pin(async move {
-            let (reply, answer) = tokio::sync::oneshot::channel();
-            let asked = crate::link::Ask::Grant { device, reply };
-            if keeper
-                .send(crate::link::KeeperMail::Ask(asked))
-                .await
-                .is_err()
-            {
-                return false;
-            }
-            answer.await.ok().flatten().is_some_and(|grant| {
-                localixd_core::access::allows(&grant, Capability::TerminalsShell, None, None)
-            })
+            let grant = ask(&keeper, |reply| Ask::Grant { device, reply }).await;
+            grant.flatten().is_some_and(|grant| may_open_ports(&grant))
         })
+    }
+
+    /// Grants changed: whether the open ports may stay is asked as an open is, off the carrier.
+    pub(super) fn check_ports(&self) {
+        let (may, events) = (self.may(), self.ports.events_tx.clone());
+        tokio::spawn(async move { drop(events.send(PortEvent::Granted(may.await)).await) });
+    }
+
+    /// The device may open ports no more: every one is closed, both its ends.
+    pub(super) fn close_ports(&mut self) {
+        let (code, reason) = NOT_ALLOWED;
+        for id in self.ports.open.keys().copied().collect::<Vec<_>>() {
+            // One still being dialled is not answered yet.
+            if self.endpoint.reject(id, code, reason).is_err() {
+                let _reset = self.endpoint.session().reset(id, code, reason);
+            }
+            self.ports.closed(id);
+        }
     }
 
     /// What a port's task said.
@@ -292,6 +316,8 @@ impl super::Carrier {
                     self.ports.closed(id);
                 }
             }
+            PortEvent::Granted(true) => {}
+            PortEvent::Granted(false) => self.close_ports(),
             PortEvent::Wrote(id, bytes) => self.endpoint.consumed(id, bytes),
             PortEvent::Closed(id) => {
                 let _ended = self.endpoint.session().end(id);

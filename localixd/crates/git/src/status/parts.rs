@@ -6,7 +6,7 @@ use localixd_contracts::wire::Open;
 
 use std::collections::BTreeMap;
 
-use super::joined::{Ignores, Pushed, outside, relative, result};
+use super::joined::{Pushed, outside, relative, result};
 use crate::counts::{UNDER_WAY, operation, parse_numstat, push_remote};
 use crate::error::{GitError, not_a_repository};
 use crate::hide::{Hide, InRepository, in_repository, pathspecs};
@@ -37,15 +37,6 @@ fn located(hide: &Hide, answer: &Answer) -> Option<Located> {
     let prefix = lines.next().unwrap_or_default().trim().to_owned();
     let hidden = in_repository(hide, &top);
     Some(Located { prefix, hidden })
-}
-
-/// `args -- .` under the folder, every hidden folder left out.
-fn here(root: &str, at: &Located, args: &[&str]) -> Plan {
-    let (specs, reading) = pathspecs(at.hidden.as_ref(), ["."]);
-    let mut owned: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
-    owned.push("--".to_owned());
-    owned.extend(specs);
-    Plan::owned(root, owned).reading(reading)
 }
 
 /// The files under the folder and the branch; `repository: false` when it is in none.
@@ -101,7 +92,7 @@ impl Op for Files {
                         "--branch",
                         "--untracked-files=all",
                     ];
-                    let plan = here(&self.root, &at, &status);
+                    let plan = pathspecs(at.hidden.as_ref(), ["."]).plan(&self.root, &status);
                     Step::Run(
                         plan,
                         Self {
@@ -150,15 +141,12 @@ impl Op for Counts {
         let Some(at) = located(&self.hide, &answer) else {
             return Step::Done(Ok(BTreeMap::new()));
         };
-        let plan = if self.staged {
-            here(
-                &self.root,
-                &at,
-                &["diff", "--numstat", "-z", "-M", "--relative", "--cached"],
-            )
+        let args: &[&str] = if self.staged {
+            &["diff", "--numstat", "-z", "-M", "--relative", "--cached"]
         } else {
-            here(&self.root, &at, &["diff", "--numstat", "-z", "--relative"])
+            &["diff", "--numstat", "-z", "--relative"]
         };
+        let plan = pathspecs(at.hidden.as_ref(), ["."]).plan(&self.root, args);
         Step::Run(
             plan,
             Self {
@@ -189,22 +177,16 @@ impl Ignored {
 }
 
 impl Op for Ignored {
-    type Output = Ignores;
+    /// The ignored paths under the folder, the hidden ones left out; none when git did not say.
+    type Output = Option<Vec<String>>;
 
     fn ran(self, answer: Answer) -> Step<Self> {
         if self.asked {
-            if !answer.exited(0) {
-                return Step::Done(Ok(Ignores::NotRead));
-            }
-            let text = answer.text();
-            let paths = (text.split('\0'))
-                .filter(|path| !path.is_empty() && !self.hide.covers(&self.root, path))
-                .map(str::to_owned)
-                .collect();
-            return Step::Done(Ok(Ignores::Read(paths)));
+            let paths = (answer.exited(0)).then(|| self.hide.visible(&self.root, &answer));
+            return Step::Done(Ok(paths));
         }
         let Some(at) = located(&self.hide, &answer) else {
-            return Step::Done(Ok(Ignores::NotRead));
+            return Step::Done(Ok(None));
         };
         let args = [
             "ls-files",
@@ -214,7 +196,7 @@ impl Op for Ignored {
             "--directory",
             "-z",
         ];
-        let plan = here(&self.root, &at, &args);
+        let plan = pathspecs(at.hidden.as_ref(), ["."]).plan(&self.root, &args);
         Step::Run(
             plan,
             Self {

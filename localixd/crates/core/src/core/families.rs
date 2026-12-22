@@ -6,9 +6,9 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
 use serde_json::json;
 
+use crate::access::HoldId;
 use crate::machine::{Caller, Due, Machine, Reply, Waiting};
 use crate::route::Call;
-use crate::world::Dest;
 use crate::{harnesses, sessions};
 
 impl Core {
@@ -56,14 +56,22 @@ impl Core {
         }
     }
 
+    /// A call the gate held goes to its family, or is answered with why not.
+    pub(super) fn released(&mut self, hold: HoldId, verdict: Result<Option<String>, Error>) {
+        let Some((from, call)) = self.held.remove(&hold) else {
+            return;
+        };
+        let files = matches!(call, Call::Files(_));
+        match call.released(verdict) {
+            Ok(call) => self.dispatch(from, call),
+            Err(error) if files => self.files.refused(&mut self.world, from, error),
+            Err(error) => self.world.answer(from.conn, from.req, Err(error)),
+        }
+    }
+
     /// Delivers the reply to an in-flight ask, disarming its `S6` deadline if it went to a harness.
     pub(super) fn reply(&mut self, ask: AskId, reply: Reply) {
-        if let Some(asked) = self.world.asks.remove(&ask) {
-            if matches!(asked.to, Dest::Harness(_)) {
-                self.world
-                    .deadlines
-                    .disarm(&Due::Pool(harnesses::Due::Ask(ask)));
-            }
+        if let Some(asked) = self.world.taken(ask) {
             self.route_reply(asked.waiting, reply);
         }
     }
@@ -108,6 +116,7 @@ impl Core {
             Due::Sessions(due) => self.sessions.due(&mut self.world, due),
             Due::Index(due) => self.index.due(&mut self.world, due),
             Due::Access(due) => self.access.due(&mut self.world, due),
+            Due::Files(due) => self.files.due(&mut self.world, due),
             Due::Usage(due) => self.usage.due(&mut self.world, due),
             Due::Terminals(due) => self.terminals.due(&mut self.world, due),
             Due::Daemon(due) => self.daemon.due(&mut self.world, due),

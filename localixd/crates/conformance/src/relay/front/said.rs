@@ -8,19 +8,15 @@ use super::Kind;
 use super::lies::{shown, tip_frame};
 use super::pump::Pump;
 use localixd_contracts::wire::base64::decode_url;
+use relay_domain::DeviceId;
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
-use std::fmt::Write as _;
 
-/// The device of an Ed25519 key: the hex of the first 16 bytes of its SHA-256.
+/// The device of an Ed25519 key, as the relay names it.
 fn device_of(key: &str) -> Option<String> {
     let key = decode_url(key).ok()?;
-    let digest = Sha256::digest(&key);
-    let hex = digest[..16].iter().fold(String::new(), |mut out, byte| {
-        let _written = write!(out, "{byte:02x}");
-        out
-    });
-    Some(hex)
+    let device = DeviceId::of_key_digest(&Sha256::digest(&key).into());
+    Some(device.as_str().to_owned())
 }
 
 /// A text frame from the daemon or the page.

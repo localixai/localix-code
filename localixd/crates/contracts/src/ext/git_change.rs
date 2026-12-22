@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ext::files::{EntryPath, Root};
-use crate::wire::{Meta, Open, Variant, chars_within, present, text};
+use crate::wire::{Meta, Open, Variant, chars_within, present, some_of, text};
 
 /// The most paths one stage, unstage or discard names.
 pub const GIT_PATHS: usize = 1000;
@@ -62,12 +62,7 @@ pub struct GitDiscardParams {
 fn paths<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<EntryPath>>, D::Error> {
-    let paths = Vec::<EntryPath>::deserialize(deserializer)?;
-    if (1..=GIT_PATHS).contains(&paths.len()) {
-        Ok(Some(paths))
-    } else {
-        Err(serde::de::Error::custom("1 to 1000 paths"))
-    }
+    some_of(deserializer, GIT_PATHS, "paths")
 }
 
 fn message(text: &str) -> Option<&str> {

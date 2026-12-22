@@ -14,6 +14,7 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::process::Stdio;
 use std::time::Duration;
@@ -150,6 +151,9 @@ async fn the_next_daemon_stops_what_a_killed_one_left_and_nothing_else() {
         .unwrap_or_else(|| panic!("harness.group_kept names no group: {kept}"));
     reaper.0.push(group);
     let first_pid = first.id().unwrap();
+    let first_file = home.path().join(format!("harness-groups/{first_pid}.json"));
+    let mode = std::fs::metadata(&first_file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "the file is its owner's alone");
     first.start_kill().unwrap();
     first.wait().await.unwrap();
     assert!(
@@ -171,7 +175,6 @@ async fn the_next_daemon_stops_what_a_killed_one_left_and_nothing_else() {
         !planted.exists(),
         "the dead daemon's file was not taken over"
     );
-    let first_file = home.path().join(format!("harness-groups/{first_pid}.json"));
     assert!(
         !first_file.exists(),
         "the killed daemon's file was not taken over"

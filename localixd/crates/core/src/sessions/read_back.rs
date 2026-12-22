@@ -17,7 +17,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
-use super::live::{How, Work};
+use super::live::{Live, Opened, Work};
 use super::stream::Stream;
 use super::{Sessions, Wait, Waiting};
 use crate::{World, machine};
@@ -27,31 +27,25 @@ const READ: &str = "_session/read";
 
 impl Sessions {
     /// Brings a client in with the history its harness has.
-    pub(super) fn history_there(&mut self, world: &mut World, id: &SessionId, work: Work) {
+    pub(super) fn history_there(&mut self, world: &mut World, id: &SessionId, opened: Opened) {
         let Some(live) = self.live.get(id) else {
             return;
         };
-        let its_end = matches!(
-            work,
-            Work::Open {
-                how: How::Start(Some(_)) | How::After(_, Some(_)),
-                ..
-            }
-        );
-        if live.open || !live.kept || !its_end {
-            return self.reopen(world, id, work, true);
+        let whole = opened.how.tail().is_none();
+        if live.open || !live.kept || whole {
+            return self.reopen(world, id, Work::Open(opened), true);
         }
         let harness = live.harness.clone();
         match world.pool().reads(&harness) {
-            Some(true) => self.ask_read(world, id, work),
-            Some(false) => self.reopen(world, id, work, true),
+            Some(true) => self.ask_read(world, id, opened),
+            Some(false) => self.reopen(world, id, Work::Open(opened), true),
             None => {
                 world.warm(&harness);
                 if world.pool().running(&harness).is_none() {
                     // It cannot start: the opening says why.
-                    return self.reopen(world, id, work, true);
+                    return self.reopen(world, id, Work::Open(opened), true);
                 }
-                self.wait_for_start(id, work);
+                self.wait_for_start(id, Work::Open(opened));
             }
         }
     }
@@ -79,31 +73,27 @@ impl Sessions {
             let Some(work) = live.queue.pop_front() else {
                 continue;
             };
-            if started {
-                self.history_there(world, &id, work);
+            if started && let Work::Open(opened) = work {
+                self.history_there(world, &id, opened);
             } else {
                 self.reopen(world, &id, work, true);
             }
         }
     }
 
-    fn ask_read(&mut self, world: &mut World, id: &SessionId, work: Work) {
+    fn ask_read(&mut self, world: &mut World, id: &SessionId, opened: Opened) {
         self.streams.counted(id, Stream::forget_history);
-        self.expect_replay(id, &work);
+        self.expect_replay(id, &opened);
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
-        let cwd = match &work {
-            Work::Open { cwd, .. } => cwd.clone(),
-            Work::Prompt { .. } | Work::Configure { .. } | Work::Behind { .. } => live.cwd.clone(),
-        };
         let params = json!({
             "sessionId": live.harness_session,
-            "cwd": cwd,
+            "cwd": opened.cwd,
             "replayFrom": { "type": "start" },
         });
         live.opening = true;
-        live.queue.push_front(work);
+        live.queue.push_front(Work::Open(opened));
         let harness = live.harness.clone();
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Read { id: id.clone() }));
         match world.ask_harness(&harness, READ, params, waiting) {
@@ -128,24 +118,24 @@ impl Sessions {
         live.replay = None;
         let ended = live.replay_joined;
         let harness = live.harness.clone();
-        let Some(work) = live.queue.pop_front() else {
+        let Some(Work::Open(opened)) = live.queue.pop_front() else {
             return;
         };
         if result.is_err() && !ended {
             self.streams.counted(id, Stream::drop_replay);
             if world.pool().running(&harness).is_none() {
                 // Its process ended, which is told next (`harness_said`): started again then.
-                return self.wait_for_start(id, work);
+                return self.wait_for_start(id, Work::Open(opened));
             }
-            return self.reopen(world, id, work, true);
+            return self.reopen(world, id, Work::Open(opened), true);
         }
-        let asked = match &work {
-            Work::Open { cwd, mcp, .. } => (cwd.clone(), mcp.clone()),
-            Work::Prompt { .. } | Work::Configure { .. } | Work::Behind { .. } => return,
-        };
-        if self.opened(world, id, work, !ended) {
-            // Closed by its client meanwhile: nobody is there to open it for.
-            self.left(world, id, None);
+        let asked = (opened.cwd.clone(), opened.mcp.clone());
+        if self.opened(world, id, Work::Open(opened), !ended) {
+            // Closed by its client meanwhile, or no longer its device's to open: let go, unless
+            // others wait for it too.
+            if self.live.get(id).is_some_and(Live::unneeded) {
+                self.left(world, id, None);
+            }
             return self.pump(world, id);
         }
         self.open_behind(world, id, asked);

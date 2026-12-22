@@ -2,19 +2,16 @@
 //! the exact argv and environment to start it with, and where it keeps its sessions. The machine is
 //! facts found beforehand (`probe`, run by the adapters), so resolving reads no disk and starts no
 //! process (P1).
-//!
-//! The resolved harness is what the core runs sessions in; like the definition, it moves into
-//! `localixd-contracts` with the wave that gives the core harnesses.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
+use localixd_contracts::access::PathFlavor;
 use localixd_harness::definition::{Argv, HarnessDefinition, Version};
 
 use crate::environment::harness_environment;
-use crate::error::MergeError;
-use crate::merge::{Sources, merge_sourced};
-use crate::path;
+use crate::merge::Sourced;
+use crate::probe::version_call;
 
 mod resolved;
 
@@ -30,6 +27,8 @@ pub struct Machine {
     pub env: BTreeMap<String, String>,
     /// The person's home, as the system names it; none or empty, no home is known.
     pub home: Option<String>,
+    /// How the system writes a path.
+    pub paths: PathFlavor,
     /// The names of `env` every harness is given (a trailing `*` is a prefix).
     pub base: &'static [&'static str],
     /// Each command found, by the name a definition gives it, at its absolute path.
@@ -58,36 +57,38 @@ pub fn older(found: &Version, tested: &Version) -> bool {
     false
 }
 
+/// `rest` inside `folder`, whatever separators `rest` begins with, as `paths` writes it; none when
+/// `folder` is not absolute.
+fn inside(folder: &str, rest: &str, paths: PathFlavor) -> Option<String> {
+    paths.normal(&format!("{folder}/{rest}"))
+}
+
 /// The folder a harness keeps its sessions in, as its definition names it, made absolute.
-fn sessions_dir(
-    definition: &HarnessDefinition,
-    env: &BTreeMap<String, String>,
-    home: Option<&String>,
-) -> Option<String> {
+fn sessions_dir(definition: &HarnessDefinition, machine: &Machine) -> Option<String> {
     let at = definition.sessions_at.as_ref()?;
-    let home = home.filter(|home| !home.is_empty());
+    let paths = machine.paths;
+    let home = machine.home.as_ref().filter(|home| !home.is_empty());
     let named = at
         .env
         .as_ref()
-        .and_then(|variable| env.get(variable.as_str()));
+        .and_then(|variable| machine.env.get(variable.as_str()));
     // A relative folder in the variable is not where the harness looks either: its home is.
     let base = match (named, at.home.as_str().strip_prefix('~'), home) {
-        (Some(named), _, _) if path::is_absolute(named) => named.clone(),
-        (_, Some(rest), Some(home)) => path::join(&[home, rest]),
-        _ => at.home.as_str().to_owned(),
+        (Some(named), _, _) if paths.is_absolute(named) => named.clone(),
+        (_, Some(rest), Some(home)) => inside(home, rest, paths)?,
+        _ if paths.is_absolute(at.home.as_str()) => at.home.as_str().to_owned(),
+        _ => return None,
     };
-    if !path::is_absolute(&base) {
-        return None;
+    match &at.under {
+        None => Some(base),
+        Some(under) => inside(&base, under.as_str(), paths),
     }
-    Some(match &at.under {
-        None => base,
-        Some(under) => path::join(&[&base, under.as_str()]),
-    })
 }
 
 /// A definition checked against the machine: found commands, versions, the exact environment.
 #[must_use]
-pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> ResolvedHarness {
+pub fn resolve_harness(sourced: &Sourced, machine: &Machine) -> ResolvedHarness {
+    let definition = &sourced.definition;
     let pass_env = definition.pass_env.as_deref().unwrap_or_default();
     let mut env = harness_environment(&machine.env, machine.base, pass_env);
     let mut set_env = BTreeMap::new();
@@ -116,11 +117,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         let Some(tested) = &need.tested else {
             continue;
         };
-        let args = need
-            .version_args
-            .clone()
-            .unwrap_or_else(|| vec!["--version".to_owned()]);
-        let Some(version) = machine.versions.get(&(path.clone(), args)) else {
+        let Some(version) = machine.versions.get(&version_call(need, path)) else {
             continue;
         };
         found.insert(need.command.as_str(), version);
@@ -154,8 +151,8 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         },
         env,
         set_env,
-        source: None,
-        removable: false,
+        source: sourced.source,
+        removable: sourced.removable,
         subagents: definition.subagents.clone(),
         limits: definition.limits.clone(),
         sign_in,
@@ -163,7 +160,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
             .unguarded_modes
             .as_ref()
             .map(|modes| modes.items().to_vec()),
-        sessions_dir: sessions_dir(definition, &machine.env, machine.home.as_ref()),
+        sessions_dir: sessions_dir(definition, machine),
         build: None,
     }
 }
@@ -236,20 +233,12 @@ fn checked_command(
     })
 }
 
-/// Every harness of the four sources merged, each checked against the machine with its source.
-///
-/// # Errors
-/// As [`merge_sourced`].
-pub fn resolve_harnesses(
-    sources: Sources<'_>,
-    machine: &Machine,
-) -> Result<Vec<ResolvedHarness>, MergeError> {
-    Ok(merge_sourced(sources)?
-        .into_iter()
-        .map(|sourced| ResolvedHarness {
-            source: Some(sourced.source),
-            removable: sourced.removable,
-            ..resolve_harness(&sourced.definition, machine)
-        })
-        .collect())
+/// Every merged harness ([`merge_sourced`](crate::merge::merge_sourced)) checked against the
+/// machine, in the order they come.
+#[must_use]
+pub fn resolve_harnesses(merged: &[Sourced], machine: &Machine) -> Vec<ResolvedHarness> {
+    merged
+        .iter()
+        .map(|sourced| resolve_harness(sourced, machine))
+        .collect()
 }

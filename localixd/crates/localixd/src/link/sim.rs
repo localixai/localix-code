@@ -13,6 +13,7 @@ mod relay;
 
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -20,13 +21,16 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use localixd_account::secrets::Secret;
-use localixd_contracts::relay::RelayUrl;
+use localixd_contracts::ext::remote::LinkState;
+use localixd_contracts::relay::{Admission, RelayUrl};
 use localixd_e2e::KeyPair;
 use localixd_e2e::device::DeviceKey;
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
+use super::RelaySetup;
 use super::keeper::{Running, Setup, start_on};
+use crate::account::Renewer;
 use crate::log::Logger;
 use relay::{Dice, Log, Relay, Seen};
 
@@ -38,6 +42,32 @@ const HORIZON: Duration = Duration::from_hours(4);
 const MOST_STEPS: u64 = 16_000;
 /// The things one run's relay may see, by the same measure (2 057 at most, seed 53).
 const MOST_EVENTS: usize = 1 << 15;
+
+/// A keeper to start on `home`: `token` is the account's, `admits` how the machine admits. What it
+/// says goes nowhere until the test gives an end of its own.
+pub(super) fn setup(
+    home: &Path,
+    token: watch::Receiver<Option<Secret>>,
+    admits: Admission,
+) -> Setup {
+    Setup {
+        home: home.to_path_buf(),
+        env: BTreeMap::new(),
+        log: Logger::from_env(None),
+        mailbox: mpsc::channel(1).0,
+        seed: 1,
+        relay: RelaySetup {
+            relay: RelayUrl::try_from("https://relay.test".to_owned()).unwrap(),
+            token,
+            identity: Arc::new(KeyPair::from_secret(&[7; 32])),
+            device: Arc::new(DeviceKey::from_seed(&[9; 32])),
+            trust: None,
+            admits,
+            renew: Renewer::new(mpsc::channel(1).0),
+            state: watch::channel(LinkState::Offline).0,
+        },
+    }
+}
 
 /// The keeper's loop, its polls counted; past [`MOST_STEPS`] it ends.
 struct Bounded {
@@ -77,29 +107,15 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
                 account.send_replace(Some(Secret::new(format!("the-credential-{fresh}"))));
             }
         });
-        let env = BTreeMap::new();
-        let (mailbox, _shell) = mpsc::channel(1);
         let (to, mut from) = mpsc::channel(MOST_EVENTS);
         let log = Log::new(Instant::now(), to);
         let relay = Relay {
             dice: Dice::new(seed),
             log: log.clone(),
         };
-        let setup = Setup {
-            home: home.path().to_path_buf(),
-            env,
-            log: Logger::from_env(None),
-            mailbox,
-            seed,
-            relay: RelayUrl::try_from("https://relay.test".to_owned()).unwrap(),
-            token,
-            identity: Arc::new(KeyPair::from_secret(&[7; 32])),
-            device: Arc::new(DeviceKey::from_seed(&[9; 32])),
-            trust: None,
-            admits: localixd_contracts::relay::Admission::Log,
-            renew: Some(crate::account::Renewer::new(renew)),
-            state: None,
-        };
+        let mut setup = setup(home.path(), token, Admission::Log);
+        setup.seed = seed;
+        setup.relay.renew = Renewer::new(renew);
         let (link, _desk, running) = start_on(setup, Box::new(relay)).await.unwrap();
         let steps = Arc::new(AtomicU64::new(0));
         let inner = running;

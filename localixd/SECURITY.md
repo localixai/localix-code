@@ -17,7 +17,12 @@ accepts is decided by the daemon, not by an agent and not by a client (`AGENTS.m
 
 - **Files and folders.** A session's folder, and the root of a files or git request, is an
   absolute path to a folder that exists; anything else is refused. The daemon's own folder is
-  nobody's to read through a session (S2).
+  nobody's to read or change through a session or a files or git request, in a folder above it
+  too (S2).
+- **Repositories.** Git requests run your own git, with your config and the repository's. No files
+  request writes in a git folder, a `.git` or one of another name known by what it holds, and git
+  starts no file monitor the config names. Filters, and the hooks of a commit, a checkout or a
+  push, do run: open a folder whose `.git` someone else prepared as you would run git in it.
 - **Agents.** Each agent runs as a process of its own, in its own process group, started with
   literal arguments and never through a shell. It gets its base environment plus the variable
   names its definition passes. The daemon offers it no file system and no terminal of a client.
@@ -25,8 +30,8 @@ accepts is decided by the daemon, not by an agent and not by a client (`AGENTS.m
 - **Devices.** Every connection is a device named by its credential: the Unix socket is `local`,
   and a token, a ticket or a browser's key names the others. Every request is checked against that
   device's grant in `access.toml`, read anew each time. A device without `mcp.local` may not name
-  a stdio MCP server or one at a loopback or private address; one without `agents.login` may not
-  sign an agent in (S1).
+  a program to run here, a stdio MCP server or an agent added by its command, nor an MCP server at
+  a loopback or private address; one without `agents.login` may not sign an agent in (S1).
 - **Its own files.** The daemon's folder (`~/.localixd`, or `LOCALIXD_HOME`) is 0700. The store,
   the socket, the keys, the tokens and the logs are 0600 (S4).
 - **Conversations.** Sessions stay with the agents. The daemon stores only its id map, the titles

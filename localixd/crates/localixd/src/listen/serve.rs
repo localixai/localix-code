@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use localixd_contracts::relay::{PROTOCOL, RECORD_BYTES};
 use localixd_core::{Level, Log};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Request, Response, read_request};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -12,10 +13,11 @@ use super::gate::{Decision, Way};
 use super::{Ask, ListenSetup, machine};
 use crate::access_log::{AccessEvent, Via};
 use crate::adapters::Accepted;
+use crate::log::Logger;
 use crate::shell::Mail;
 
 /// How long one connection's HTTP read, response write, or WebSocket upgrade may take (S6).
-pub(super) const IO_WITHIN: Duration = Duration::from_secs(10);
+const IO_WITHIN: Duration = Duration::from_secs(10);
 
 /// A connection's id, a random UUID (v4), sent as `acp-connection-id` on its `101`.
 fn connection_id() -> String {
@@ -105,6 +107,24 @@ pub(super) async fn serve_one<S>(
     upgrade_client(request, grant, via, &setup, permit).await;
 }
 
+/// What `upgrade` makes within [`IO_WITHIN`], the listener's `permit` given back either way; none
+/// when it fails or is late, said in the log.
+pub(super) async fn upgraded<T, E: std::fmt::Display>(
+    log: Logger,
+    permit: OwnedSemaphorePermit,
+    upgrade: impl Future<Output = Result<T, E>>,
+) -> Option<T> {
+    let done = tokio::time::timeout(IO_WITHIN, upgrade).await;
+    drop(permit);
+    let why = match done {
+        Ok(Ok(made)) => return Some(made),
+        Ok(Err(error)) => error.to_string(),
+        Err(_elapsed) => "timed out".to_owned(),
+    };
+    log.write(&Log::new(Level::Warn, "listen.upgrade_failed").with("error", why));
+    None
+}
+
 /// Upgrades an admitted client connection and hands it to the shell.
 async fn upgrade_client<S>(
     request: Request<S>,
@@ -118,22 +138,9 @@ async fn upgrade_client<S>(
     let (revoke, revoked) = oneshot::channel();
     let id = connection_id();
     let headers = [("acp-connection-id", id.as_str())];
-    let upgraded = tokio::time::timeout(
-        IO_WITHIN,
-        request.upgrade(CLIENT_MESSAGE_BYTES, &headers, Some(revoked)),
-    )
-    .await;
-    drop(permit);
-    let lines = match upgraded {
-        Ok(Ok(lines)) => lines,
-        Ok(Err(error)) => {
-            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", error);
-            return setup.log.write(&said);
-        }
-        Err(_elapsed) => {
-            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", "timed out");
-            return setup.log.write(&said);
-        }
+    let upgrade = request.upgrade(CLIENT_MESSAGE_BYTES, &headers, Some(revoked));
+    let Some(lines) = upgraded(setup.log, permit, upgrade).await else {
+        return;
     };
     setup.log.access(&AccessEvent::Connect {
         device: grant.device.to_string(),
@@ -144,6 +151,7 @@ async fn upgrade_client<S>(
         grant,
         ends_daemon: false,
         revoke: Some(revoke),
+        regranted: None,
         listener: true,
     };
     drop(setup.mailbox.send(Mail::Open(accepted)).await);
@@ -156,29 +164,13 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let Some(link) = &setup.link else {
-        let off = Response::text(
-            503,
-            "the relay is off ([relay] enabled = false in daemon.toml)",
-        );
+        let off = Response::text(503, crate::relay::RELAY_OFF);
         drop(tokio::time::timeout(IO_WITHIN, request.respond(&off)).await);
         return;
     };
-    let protocol = localixd_contracts::relay::PROTOCOL;
-    let upgraded = tokio::time::timeout(
-        IO_WITHIN,
-        request.upgrade_stream(CLIENT_MESSAGE_BYTES, protocol),
-    )
-    .await;
-    drop(permit);
-    match upgraded {
-        Ok(Ok(socket)) => link.local(socket, via).await,
-        Ok(Err(error)) => {
-            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", error);
-            setup.log.write(&said);
-        }
-        Err(_elapsed) => {
-            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", "timed out");
-            setup.log.write(&said);
-        }
+    // The peer has proved nothing yet, and no frame of a stream is larger than a record (S6).
+    let upgrade = request.upgrade_stream(RECORD_BYTES, PROTOCOL);
+    if let Some(socket) = upgraded(setup.log, permit, upgrade).await {
+        link.local(socket, via).await;
     }
 }

@@ -9,8 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::meta::MetaKey;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
+use super::picker;
+use crate::World;
 use crate::usage::Path;
 
 /// Updates whose field at `field` is one of `is`.
@@ -53,6 +55,22 @@ impl super::Sessions {
         self.rules = rules;
         self
     }
+
+    /// `options` of `harness` as every client is shown them, in a session's state or before there
+    /// is a session: the picker first, then the others, a mode's unguarded values marked.
+    pub(super) fn presented(
+        &self,
+        world: &World,
+        (harness, options): (&HarnessId, &[Value]),
+        switchable: bool,
+    ) -> Vec<Value> {
+        let mut presented =
+            picker::present(world.pool(), &self.learned, (harness, options), switchable);
+        if let Some(rules) = self.rules.get(harness) {
+            mark_unguarded(&mut presented, &rules.unguarded);
+        }
+        presented
+    }
 }
 
 /// Whether `option` is a harness's mode choice: the select it marks `mode`, or one named so with
@@ -66,7 +84,7 @@ fn is_mode(option: &Value) -> bool {
 /// `options` as clients are shown them, with `ai.localix/approvals: false` on each value of a
 /// mode option that is one of `unguarded`, in a group or not. A value's own `_meta` keys are kept
 /// (they were cut to trace keys at the boundary, D4); a `_meta` that is not an object is replaced.
-pub(crate) fn mark_unguarded(options: &mut [Value], unguarded: &BTreeSet<String>) {
+fn mark_unguarded(options: &mut [Value], unguarded: &BTreeSet<String>) {
     if unguarded.is_empty() {
         return;
     }
@@ -90,23 +108,8 @@ pub(crate) fn mark_unguarded(options: &mut [Value], unguarded: &BTreeSet<String>
 
 /// One value marked when it is unguarded.
 fn mark(value: &mut Value, unguarded: &BTreeSet<String>) {
-    if !value["value"]
-        .as_str()
-        .is_some_and(|it| unguarded.contains(it))
-    {
-        return;
-    }
-    let Some(object) = value.as_object_mut() else {
-        return;
-    };
-    let meta = object
-        .entry("_meta")
-        .or_insert_with(|| Value::Object(Map::new()));
-    if !meta.is_object() {
-        *meta = Value::Object(Map::new());
-    }
-    if let Some(meta) = meta.as_object_mut() {
-        meta.insert(MetaKey::Approvals.as_str().to_owned(), Value::Bool(false));
+    if (value["value"].as_str()).is_some_and(|it| unguarded.contains(it)) {
+        super::subagents::say(value, MetaKey::Approvals, Value::Bool(false));
     }
 }
 

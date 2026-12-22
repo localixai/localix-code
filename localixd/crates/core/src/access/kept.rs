@@ -1,7 +1,7 @@
 //! A manager's "always" kept: the capability an ask was answered "always" for goes to the
 //! shell's keeper, for the device's allow list in `access.toml` (`DevicesAsk::Allow`), so the
 //! device is not asked again on its next connection either. The connection that asked has it at
-//! once (`Desk::allowed`); the file's watch brings the new grant to every other. What the keeper
+//! once (`Access::allowed`); the file's watch brings the new grant to every other. What the keeper
 //! said is logged: no client call waits on it.
 
 use localixd_contracts::access::Capability;

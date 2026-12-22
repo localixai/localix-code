@@ -101,6 +101,8 @@ pub(crate) struct State {
     pub(crate) lie: Option<Lie>,
     /// A forking relay's logs, by account and device.
     pub(crate) forks: BTreeMap<(String, String), Vec<Vec<u8>>>,
+    /// The log every device but the one named is shown (`Lie::Another`).
+    pub(crate) another: Option<(Vec<Vec<u8>>, String)>,
     /// The account and device each bearer token proved, for a request that carries the token
     /// alone.
     pub(crate) tokens: BTreeMap<String, (String, String)>,

@@ -11,7 +11,8 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use super::stream::Order;
-use super::{control, files, keeper, stream};
+use super::{control, files, stream};
+use crate::shell::blocking;
 
 /// A status file being written: done, or why it could not be.
 pub(super) type Written = Pin<Box<dyn Future<Output = Result<(), String>> + Send>>;
@@ -43,6 +44,6 @@ impl Wire for Wss {
     }
 
     fn status(&mut self, path: PathBuf, text: String) -> Written {
-        Box::pin(keeper::blocking(move || files::write_status(&path, &text)))
+        Box::pin(blocking(move || files::write_status(&path, &text)))
     }
 }

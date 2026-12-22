@@ -4,8 +4,8 @@
 //! stream up to now and added to the watchers at once (`join`), and every update after reaches it
 //! as a watcher. Nothing is lost or sent twice.
 //!
-//! Not here yet: the lag limits (`LAG_LIMITS`, a watcher past 8 MiB unread held, then told
-//! `behind`), which need the transport's unread bytes as an input.
+//! Not here yet: a limit on how far behind a watcher may fall (past 8 MiB unread held, then told
+//! `behind`), which needs the transport's unread bytes as an input.
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::MetaKey;
@@ -14,7 +14,6 @@ use serde_json::{Map, Value, json};
 
 use super::Sessions;
 use super::epoch_of;
-use super::merge::MERGE_MS;
 use super::stream::Sent;
 use crate::machine;
 use crate::{ConnId, World};
@@ -38,9 +37,20 @@ pub(super) enum JoinFrom {
     Whole,
 }
 
+impl JoinFrom {
+    /// After update `after`, with nothing said of older history.
+    pub(super) const fn after(after: u64, replay_complete: bool) -> Self {
+        Self::After {
+            after,
+            replay_complete,
+            older: None,
+        }
+    }
+}
+
 /// Whether a connection's device may read a session in `folder` of `harness`, as `session/list`
 /// decides (S1).
-fn covers(world: &World, conn: ConnId, folder: &str, harness: &HarnessId) -> bool {
+pub(super) fn covers(world: &World, conn: ConnId, folder: &str, harness: &HarnessId) -> bool {
     world
         .peers()
         .get(conn)
@@ -67,9 +77,15 @@ impl Sessions {
         }
     }
 
+    /// Whether `conn`'s device may read the live session `id` now (S1).
+    pub(super) fn covered(&self, world: &World, id: &SessionId, conn: ConnId) -> bool {
+        (self.live.get(id)).is_some_and(|live| covers(world, conn, &live.cwd, &live.harness))
+    }
+
     /// Makes `conn` a watcher of the session from where it starts: what the stream keeps since,
     /// then `replay_complete` with the cursor it is now at when it asked for history, then
-    /// every update to come; every question still open is put to it. In one step.
+    /// every update to come; every question still open is put to it. In one step. A device that
+    /// may not read the session (its grant may have changed since it asked) is no watcher of it.
     pub(super) fn join(
         &mut self,
         world: &mut World,
@@ -77,7 +93,7 @@ impl Sessions {
         conn: ConnId,
         from: &JoinFrom,
     ) {
-        if world.peers().get(conn).is_none() {
+        if !self.covered(world, id, conn) {
             return;
         }
         self.ensure_stream(world, id);
@@ -119,17 +135,18 @@ impl Sessions {
             });
             world.notify(conn, UPDATE, done);
         }
-        let last = stream.last();
-        self.watching
-            .entry(conn)
-            .or_default()
-            .insert(id.clone(), last);
+        self.watching.entry(conn).or_default().insert(id.clone());
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
         if live.peers.insert(conn) {
             self.offer_asks(world, id, conn);
         }
+    }
+
+    /// Whether `conn` watches the session.
+    pub(super) fn watches(&self, id: &SessionId, conn: ConnId) -> bool {
+        (self.watching.get(&conn)).is_some_and(|sessions| sessions.contains(id))
     }
 
     /// The client stops watching: its questions are withdrawn.
@@ -189,8 +206,8 @@ impl Sessions {
             .mergers
             .entry(id.clone())
             .or_default()
-            .offer(note, at, now, MERGE_MS);
-        for (note, at) in offered.out {
+            .offer(note, at, now);
+        for (note, at) in offered {
             self.publish(world, id, note, at, None);
         }
         self.rearm(world);
@@ -224,8 +241,7 @@ impl Sessions {
     /// The one merge moment armed: the earliest chunk's, or none.
     fn rearm(&mut self, world: &mut World) {
         let now = world.now();
-        self.mergers
-            .retain(|_, merger| !merger.at_rest(now, MERGE_MS));
+        self.mergers.retain(|_, merger| !merger.at_rest(now));
         let next = self
             .mergers
             .values()
@@ -249,7 +265,7 @@ impl Sessions {
         except: Option<ConnId>,
     ) {
         self.ensure_stream(world, id);
-        let Some(numbered) = self.streams.push(id, note, at) else {
+        let Some(note) = self.streams.push(id, note, at) else {
             return;
         };
         let Some(live) = self.live.get(id) else {
@@ -263,23 +279,11 @@ impl Sessions {
             .filter(|&conn| {
                 // A watcher's grant covers the session (`narrowed` leaves one it no longer does);
                 // checked again here, so no update ever goes past it (S1).
-                Some(conn) != except
-                    && covers(world, conn, &folder, &harness)
-                    && self
-                        .watching
-                        .get(&conn)
-                        .is_some_and(|sessions| sessions.contains_key(id))
+                Some(conn) != except && covers(world, conn, &folder, &harness)
             })
             .collect();
         for conn in peers {
-            if let Some(seq) = self
-                .watching
-                .get_mut(&conn)
-                .and_then(|sessions| sessions.get_mut(id))
-            {
-                *seq = numbered.seq;
-            }
-            send(world, conn, &folder, Sent::live(&numbered.note));
+            send(world, conn, &folder, Sent::live(&note));
         }
     }
 }

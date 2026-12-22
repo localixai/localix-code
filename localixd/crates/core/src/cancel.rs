@@ -11,10 +11,10 @@
 use localixd_contracts::acp::{CancelRequestNotification, Error, RequestId};
 use localixd_contracts::frame::{AskId, ReqId};
 
-use crate::machine::Caller;
+use crate::machine::{Caller, Due, Waiting};
 use crate::route::{Family, Parsed, params};
-use crate::world::{Dest, World};
-use crate::{ConnId, HarnessConn};
+use crate::world::{Asked, Dest, World};
+use crate::{ConnId, HarnessConn, harnesses};
 
 /// The method, as ACP names it.
 const METHOD: &str = "$/cancel_request";
@@ -72,21 +72,24 @@ impl World {
         }
     }
 
+    /// Takes the request `ask`, if it is in flight, and its deadline when it went to a harness (S6).
+    pub(crate) fn taken(&mut self, ask: AskId) -> Option<Asked> {
+        let asked = self.asks.remove(&ask)?;
+        if matches!(asked.to, Dest::Harness(_)) {
+            self.deadlines.disarm(&Due::Pool(harnesses::Due::Ask(ask)));
+        }
+        Some(asked)
+    }
+
     /// Takes the requests in flight to `to`, in the order they were sent: that peer is gone.
-    pub(crate) fn asks_to(&mut self, to: Dest) -> Vec<(AskId, crate::machine::Waiting)> {
+    pub(crate) fn asks_to(&mut self, to: Dest) -> Vec<(AskId, Waiting)> {
         let gone: Vec<AskId> = self
             .asks
             .iter()
             .filter_map(|(ask, asked)| (asked.to == to).then_some(*ask))
             .collect();
         gone.into_iter()
-            .filter_map(|ask| {
-                if matches!(to, Dest::Harness(_)) {
-                    self.deadlines
-                        .disarm(&crate::machine::Due::Pool(crate::harnesses::Due::Ask(ask)));
-                }
-                self.asks.remove(&ask).map(|asked| (ask, asked.waiting))
-            })
+            .filter_map(|ask| Some((ask, self.taken(ask)?.waiting)))
             .collect()
     }
 
@@ -103,9 +106,7 @@ impl World {
             })
             .collect();
         for (ask, _) in &found {
-            self.asks.remove(ask);
-            self.deadlines
-                .disarm(&crate::machine::Due::Pool(crate::harnesses::Due::Ask(*ask)));
+            self.taken(*ask);
         }
         found
     }

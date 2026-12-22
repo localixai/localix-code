@@ -13,11 +13,13 @@
 //!
 //! Following is by event, never a poll: while any connection follows, the core asks the shell for
 //! each line its logger writes ([`Effect::FollowLog`](crate::Effect::FollowLog)), which come back
-//! as [`Input::Logged`](crate::Input::Logged) and go to the followers alone. Nothing on that path
+//! as [`Input::Logged`](crate::Input::Logged) and go to the followers alone, while their device may
+//! manage devices. Nothing on that path
 //! logs, so a line told never writes another.
 
 use std::collections::BTreeSet;
 
+use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::daemon::{
@@ -30,6 +32,7 @@ use localixd_contracts::meta::LOCALIX_PROTOCOL;
 use localixd_contracts::wire::{Count, OpenKind};
 use serde_json::{Value, json};
 
+use crate::access::internal_details;
 use crate::access::touches::{Touched, Touches};
 use crate::files::given;
 use crate::io::{LogAsk, ReadAnswer, ReadCall};
@@ -175,10 +178,17 @@ impl Daemon {
         }
     }
 
-    /// Lines the daemon's logger wrote, told to every follower; `missed` were written but not
-    /// kept for them. Logs nothing: a line told must not write another.
+    /// Lines the daemon's logger wrote, told to every follower whose device may still manage
+    /// devices (its grant read anew, S1: a follow outlives the call that asked for it); `missed`
+    /// were written but not kept for them. Logs nothing: a line told must not write another.
     pub(crate) fn logged(&self, world: &mut World, written: &[String], missed: u64) {
-        if self.following.is_empty() {
+        let may = |conn: &ConnId| {
+            world.peers().get(*conn).is_some_and(|peer| {
+                peer.grant().decisions.of(Capability::DevicesManage) != Decision::Deny
+            })
+        };
+        let hearers: Vec<ConnId> = self.following.iter().copied().filter(may).collect();
+        if hearers.is_empty() {
             return;
         }
         let told = DaemonLog {
@@ -188,7 +198,7 @@ impl Daemon {
                 .collect(),
             missed: (missed > 0).then(|| Count::new(missed).ok()).flatten(),
         };
-        world.tell(self.following.iter().copied(), DaemonLogNote::NAME, &told);
+        world.tell(hearers, DaemonLogNote::NAME, &told);
     }
 
     fn answered_info(&self, world: &mut World, reply: Reply) -> Result<Value, Error> {
@@ -196,9 +206,7 @@ impl Daemon {
             Reply::Read(ReadAnswer::Daemon(Ok(facts))) => *facts,
             Reply::Read(ReadAnswer::Daemon(Err(why))) => {
                 world.log(Log::new(Level::Warn, "daemon.facts_unread").with("error", why.as_str()));
-                return Err(
-                    Error::internal_error().data(json!({ "details": "the facts were not read" }))
-                );
+                return Err(internal_details("the facts were not read"));
             }
             Reply::Rpc(_) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {
                 return Err(Error::internal_error().data("no daemon facts"));
@@ -229,7 +237,7 @@ fn answered_logs(world: &mut World, reply: Reply) -> Result<Value, Error> {
         Reply::Read(ReadAnswer::Log(Ok(tail))) => tail,
         Reply::Read(ReadAnswer::Log(Err(why))) => {
             world.log(Log::new(Level::Warn, "daemon.log_unread").with("error", why.as_str()));
-            let error = Error::internal_error().data(json!({ "details": "the log was not read" }));
+            let error = internal_details("the log was not read");
             return Err(error);
         }
         Reply::Rpc(_) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {

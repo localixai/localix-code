@@ -12,6 +12,19 @@ impl Relay {
         self.command(|_| true, || Cmd::Silent);
     }
 
+    /// As [`Relay::go_silent`], for the sockets `device` proved itself on alone: what the relay
+    /// tells it from now on is lost.
+    pub fn go_silent_for(&self, device: &str) {
+        self.handle.block_on(async {
+            let state = self.front.state().await;
+            for (id, open) in &state.open {
+                if state.who(*id).is_some_and(|(_, known)| known == device) {
+                    let _told = open.tx.try_send(Cmd::Silent);
+                }
+            }
+        });
+    }
+
     /// Every open link's TCP write side shut (a FIN) with no close frame.
     pub fn half_close(&self) {
         self.command(|kind| *kind == Kind::Link, || Cmd::HalfClose);

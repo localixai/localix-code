@@ -6,20 +6,19 @@
 //! answer, its connection closed before it.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::AskId;
-use localixd_core::{DevicesAnswer, DevicesAsk, Input, Level, Log};
+use localixd_core::{DevicesAnswer, DevicesAsk, Input};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
-use super::{allow_asked, capability_name, list_devices, read_view, revoke_device, set_role};
+use super::{DevicesError, allow_asked, list_devices, revoke_device, set_role};
 use crate::adapters::Mailbox;
-use crate::boot::BootError;
 use crate::invites::{InviteAsk, InviteDesk};
 use crate::log::Logger;
-use crate::shell::Mail;
+use crate::shell::{Mail, blocking};
+use crate::watch::AccessFollow;
 
 /// What a daemon run by `serve` keeps devices with: its folder, its environment (for `~` in
 /// `access.toml`), and the desk of the invites' owner (the link's keeper), when it runs one.
@@ -88,33 +87,37 @@ async fn keep(
         ) => unavailable(NO_DEVICES),
         (None, DevicesAsk::Invite { .. }) => unavailable(NO_INVITES),
         (Some(keeper), DevicesAsk::List) => {
-            let home = keeper.home;
-            match tokio::task::spawn_blocking(move || list_devices(&home)).await {
-                Ok(Ok(list)) => DevicesAnswer::Listed(Box::new(list)),
-                Ok(Err(error)) => unavailable(&error.to_string()),
-                Err(error) => unavailable(&error.to_string()),
+            let list = move || list_devices(&keeper.home).map_err(|error| error.to_string());
+            match blocking(list).await {
+                Ok(list) => DevicesAnswer::Listed(Box::new(list)),
+                Err(why) => unavailable(&why),
             }
         }
         (Some(keeper), DevicesAsk::Revoke { device, .. }) => {
-            revoke(&mailbox, keeper, log, device).await
+            let change = move |home: &Path| match revoke_device(home, &device) {
+                Ok(_gone) => Ok(()),
+                Err(error) => Err(unavailable(&error.to_string())),
+            };
+            let done = regranted(&mailbox, keeper, log, change).await;
+            done.map_or_else(|answer| answer, |()| DevicesAnswer::Revoked)
         }
         (Some(keeper), DevicesAsk::Set { params, by }) => {
-            let change = move |home: &std::path::Path| set_role(home, &params, &by);
-            match regranted(&mailbox, keeper, log, change).await {
-                Ok(()) => DevicesAnswer::Set,
-                Err(answer) => answer,
-            }
+            let change = move |home: &Path| match set_role(home, &params, &by) {
+                Ok(()) => Ok(()),
+                Err(DevicesError::Refused(why)) => Err(DevicesAnswer::Refused(why)),
+                Err(error) => Err(unavailable(&error.to_string())),
+            };
+            let done = regranted(&mailbox, keeper, log, change).await;
+            done.map_or_else(|answer| answer, |()| DevicesAnswer::Set)
         }
         (Some(keeper), DevicesAsk::Allow { device, capability }) => {
-            let home = keeper.home;
-            let words = [capability_name(capability)];
-            let done =
-                tokio::task::spawn_blocking(move || allow_asked(&home, device.as_str(), &words))
-                    .await;
-            match done {
-                Ok(Ok(())) => DevicesAnswer::Allowed,
-                Ok(Err(error)) => unavailable(&error.to_string()),
-                Err(error) => unavailable(&error.to_string()),
+            let allow = move || {
+                allow_asked(&keeper.home, device.as_str(), &[capability])
+                    .map_err(|error| error.to_string())
+            };
+            match blocking(allow).await {
+                Ok(()) => DevicesAnswer::Allowed,
+                Err(why) => unavailable(&why),
             }
         }
         (Some(keeper), DevicesAsk::Invite { invite, by }) => match keeper.desk {
@@ -129,68 +132,29 @@ fn unavailable(why: &str) -> DevicesAnswer {
     DevicesAnswer::Unavailable(why.to_owned())
 }
 
-/// Revokes `device`, then mails every device's grant as the files say now.
-async fn revoke(
-    mailbox: &Mailbox,
-    keeper: DevicesKeeper,
-    log: Logger,
-    device: localixd_contracts::ids::DeviceId,
-) -> DevicesAnswer {
-    let DevicesKeeper { home, env, .. } = keeper;
-    let done = tokio::task::spawn_blocking(move || revoked(&home, &env, &device)).await;
-    match done {
-        Ok(Ok(Ok(grants))) => {
-            drop(mailbox.send(Mail::Input(Input::Grants(grants))).await);
-            DevicesAnswer::Revoked
-        }
-        Ok(Ok(Err(error))) => {
-            log.write(&Log::new(Level::Warn, "access.unreadable").with("error", error));
-            DevicesAnswer::Revoked
-        }
-        Ok(Err(error)) => unavailable(&error.to_string()),
-        Err(error) => unavailable(&error.to_string()),
-    }
-}
-
-/// Makes `change` to the files, then mails every device's grant as the watch reads it before the
-/// answer, so the change holds on every open connection first (B7). A refusal is the caller's.
+/// Makes `change` to the files, then tells every device's grant as the watch reads it before the
+/// answer, so the change holds on every open connection first (B7). Files that do not read back
+/// leave the grants to the watch.
 async fn regranted(
     mailbox: &Mailbox,
     keeper: DevicesKeeper,
     log: Logger,
-    change: impl FnOnce(&std::path::Path) -> Result<(), super::DevicesError> + Send + 'static,
+    change: impl FnOnce(&Path) -> Result<(), DevicesAnswer> + Send + 'static,
 ) -> Result<(), DevicesAnswer> {
-    let DevicesKeeper { home, env, .. } = keeper;
-    let done = tokio::task::spawn_blocking(move || {
-        change(&home)?;
-        Ok::<_, super::DevicesError>(read_view(&home, &env).map(|view| view.told(true)))
-    })
-    .await;
-    match done {
-        Ok(Ok(Ok(grants))) => {
-            drop(mailbox.send(Mail::Input(Input::Grants(grants))).await);
-            Ok(())
-        }
-        Ok(Ok(Err(error))) => {
-            log.write(&Log::new(Level::Warn, "access.unreadable").with("error", error));
-            Ok(())
-        }
-        Ok(Err(super::DevicesError::Refused(why))) => Err(DevicesAnswer::Refused(why)),
-        Ok(Err(error)) => Err(unavailable(&error.to_string())),
-        Err(error) => Err(unavailable(&error.to_string())),
-    }
-}
-
-/// Revokes `device`, then every device's grant as the watch reads it (`AccessView::told`, a
-/// keeper runs under `serve`), the account's devices with the rest; a file that does not read
-/// back leaves the grants to the watch.
-fn revoked(
-    home: &std::path::Path,
-    env: &BTreeMap<String, String>,
-    device: &localixd_contracts::ids::DeviceId,
-) -> Result<Result<Vec<DeviceGrant>, BootError>, super::DevicesError> {
-    revoke_device(home, device)?;
-    Ok(read_view(home, env).map(|view| view.told(true)))
+    let home = keeper.home.clone();
+    tokio::task::spawn_blocking(move || change(&home))
+        .await
+        .unwrap_or_else(|error| Err(unavailable(&error.to_string())))?;
+    let follow = AccessFollow {
+        home: keeper.home,
+        env: keeper.env,
+        log,
+        serve: true,
+        kept: None,
+        wall: crate::clock::unix_millis,
+    };
+    follow.regrant(mailbox).await;
+    Ok(())
 }
 
 /// Hands an invite to the invites' owner and waits for its word.
@@ -235,7 +199,10 @@ mod tests {
         std::fs::write(trust.join(crate::trust::LOG_FILE), log.to_string()).unwrap();
         let phone = super::super::add_browser(home.path(), &[9; 32], "Phone", "chat").unwrap();
         let env = BTreeMap::from([("HOME".to_owned(), "/nonexistent/person".to_owned())]);
-        let grants = revoked(home.path(), &env, &phone).unwrap().unwrap();
+        revoke_device(home.path(), &phone).unwrap();
+        let grants = super::super::read_view(home.path(), &env)
+            .unwrap()
+            .told(true);
         let devices: Vec<&str> = grants.iter().map(|grant| grant.device.as_str()).collect();
         assert!(devices.contains(&mac), "{devices:?}");
         assert!(!devices.contains(&phone.as_str()), "{devices:?}");

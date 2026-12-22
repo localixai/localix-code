@@ -13,13 +13,13 @@ use crate::shell::Mail;
 
 /// The steps of one warm-up, and where they go.
 pub(crate) struct Report<'a> {
-    mailbox: Option<&'a Mailbox>,
+    mailbox: &'a Mailbox,
     steps: Vec<PreparingStep>,
     sent: bool,
 }
 
 impl<'a> Report<'a> {
-    pub(crate) const fn new(mailbox: Option<&'a Mailbox>) -> Self {
+    pub(crate) const fn new(mailbox: &'a Mailbox) -> Self {
         Self {
             mailbox,
             steps: Vec::new(),
@@ -86,13 +86,14 @@ impl<'a> Report<'a> {
 
     async fn send(&mut self, done: bool) {
         self.sent = true;
-        let Some(mailbox) = self.mailbox else {
-            return;
-        };
         let report = HarnessesPreparing {
             steps: self.steps.clone(),
             done,
         };
-        drop(mailbox.send(Mail::Input(Input::Preparing(report))).await);
+        drop(
+            self.mailbox
+                .send(Mail::Input(Input::Preparing(report)))
+                .await,
+        );
     }
 }

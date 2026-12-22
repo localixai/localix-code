@@ -57,7 +57,8 @@ pub enum FilesOp {
     },
     /// A file written whole and atomically, its mode kept (0644 for a new one), refused as
     /// `conflict` when it is not the version `base` names (`_ai.localix/files/write`). The core
-    /// sends one write of a file at a time, so a check and its rename never interleave.
+    /// sends one at a time of the calls that put something in a folder ([`FilesOp::puts`]), so a
+    /// check and its rename never interleave.
     Write {
         /// The file.
         path: EntryPath,
@@ -114,6 +115,20 @@ impl FilesOp {
             | Self::Copy { .. }
             | Self::Delete { .. } => true,
             Self::List { .. } | Self::Read { .. } | Self::Search { .. } => false,
+        }
+    }
+
+    /// Whether the call puts something in the folder, so it waits its turn there: a deletion
+    /// puts nothing anywhere.
+    #[must_use]
+    pub const fn puts(&self) -> bool {
+        match self {
+            Self::Write { .. } | Self::Mkdir { .. } | Self::Rename { .. } | Self::Copy { .. } => {
+                true
+            }
+            Self::Delete { .. } | Self::List { .. } | Self::Read { .. } | Self::Search { .. } => {
+                false
+            }
         }
     }
 }

@@ -1,5 +1,5 @@
 //! How the core is put together: one [`Machine`] per concern, each with its own slice of calls,
-//! of what it waits for, of due moments and of events, routed by the core (`lib.rs`) and acting
+//! of what it waits for, of due moments and of events, routed by the core (`core.rs`) and acting
 //! only through the [`World`](crate::World) it is lent for one step. A family never names
 //! another's state: what one learns that another needs is an [`Event`], delivered to every
 //! machine after the step that raised it.
@@ -195,9 +195,8 @@ impl Waiting {
     }
 }
 
-/// What is due, by family. `Copy` while every family's due is; a family whose due holds an
-/// owned value (a session id) drops it here.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// What is due, by family.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {
     /// The harness pool's.
     Pool(harnesses::Due),
@@ -207,6 +206,8 @@ pub enum Due {
     Index(index::Due),
     /// Access's.
     Access(access::Due),
+    /// The files family's (a change that waits its turn, or runs).
+    Files(files::Due),
     /// Usage's (its windows' nearest reset).
     Usage(usage::Due),
     /// The terminals' (their viewers' next frames).

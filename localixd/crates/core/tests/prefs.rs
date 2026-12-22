@@ -3,7 +3,7 @@
 //! and told to no one, a change kept by the store before it is answered and told to every client
 //! that speaks the extension, the one that made it included, a store that refuses changes
 //! nothing, the limits refused with `-32602` and nothing kept, any device may read and change
-//! the map, and a daemon started again reads what the store kept. The core in process, the
+//! the map but for the remembered mode, and a daemon started again reads what the store kept. The core in process, the
 //! store answered by the test.
 
 #![allow(
@@ -17,7 +17,7 @@ mod rig;
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::access::{Decision, Decisions, DeviceGrant};
+use localixd_contracts::access::{Capability, Decision, Decisions, DeviceGrant};
 use localixd_contracts::ext::prefs::{PREF_VALUE_MAX, PREFS_MAX};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
@@ -238,6 +238,50 @@ fn any_device_the_daemon_accepts_may_read_and_change_the_map() {
     let owner = rig.client();
     assert_eq!(rig.read(owner), json!({ "phone.font-size": 17 }));
 }
+
+#[test]
+fn a_new_chat_s_remembered_mode_is_set_only_by_a_device_that_may_configure_sessions() {
+    let mut rig = Rig::new();
+    let owner = rig.client();
+    let deciding = |decision| DeviceGrant {
+        decisions: Decisions::all(Decision::Deny)
+            .with(Capability::SessionsRead, Decision::Allow)
+            .with(Capability::SessionsConfigure, decision),
+        ..DeviceGrant::owner()
+    };
+    let no_role = DeviceGrant::no_role(DeviceGrant::owner().device, "guest".to_owned());
+    for (grant, reason) in [
+        (deciding(Decision::Deny), "not-granted"),
+        (deciding(Decision::Ask), "not-granted"),
+        (no_role, "no-role"),
+    ] {
+        let them = rig.client_of(grant, true);
+        for value in [json!({ "claude-acp": "bypassPermissions" }), Value::Null] {
+            let error = rig.set(them, MODES, value).unwrap_err();
+            assert_eq!(code(&error), -32003);
+            let said = json!({ "reason": reason, "capability": "sessions.configure" });
+            assert_eq!(error.data, Some(said));
+        }
+        rig.set(them, "phone.font-size", json!(reason)).unwrap();
+    }
+    assert_eq!(rig.read(owner), json!({ "phone.font-size": "no-role" }));
+    // One that may configure sessions somewhere, as the browser's and a work device, remembers it.
+    let narrowed = rig.client_of(
+        DeviceGrant {
+            folders: Some(vec!["/w".to_owned()]),
+            ..deciding(Decision::Allow)
+        },
+        true,
+    );
+    for conn in [owner, narrowed] {
+        let modes = json!({ "claude-acp": format!("mode-{conn:?}") });
+        let answer = rig.set(conn, MODES, modes.clone()).unwrap();
+        assert_eq!(answer["prefs"][MODES], modes);
+    }
+}
+
+/// The key every client keeps the mode a new chat starts in under, by its harness.
+const MODES: &str = "chat.modes";
 
 const KEYS: [&str; 4] = ["a", "b.c", "desktop.theme", "chat.enter-sends"];
 

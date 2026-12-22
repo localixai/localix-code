@@ -24,7 +24,9 @@ mod seen;
 mod updates;
 
 use chats::{ends, open, page, texts};
+use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::ReqId;
+use localixd_core::Input;
 use rig::{Got, Rig};
 use serde_json::{Value, json};
 use updates::{person, said, state};
@@ -178,6 +180,38 @@ fn a_harness_that_ends_while_it_reads_is_started_again_to_open_the_session() {
     history(&mut rig);
     rig.answer(&resumed, json!({ "configOptions": [] }));
     assert!(answered(&rig.drain(two), req));
+}
+
+/// The device that asked for the chat may read it no more once it was read: it is refused, and the
+/// client waiting behind it is still given the chat.
+#[test]
+fn a_chat_read_for_a_device_narrowed_out_meanwhile_is_given_to_the_next_client() {
+    let (mut rig, id) = restarted(true);
+    let phone = |folders| DeviceGrant {
+        device: "web-3fa2c9d1".to_owned().try_into().unwrap(),
+        folders,
+        ..DeviceGrant::owner()
+    };
+    let them = rig.client_with(phone(None));
+    let me = rig.client();
+    let refused = open(&mut rig, them, &id, &page());
+    let next = open(&mut rig, me, &id, &page());
+    let read = rig.take("_session/read");
+    let narrowed = phone(Some(vec!["/elsewhere".to_owned()]));
+    rig.feed(Input::Grants(vec![DeviceGrant::owner(), narrowed]));
+    history(&mut rig);
+    rig.answer(&read, json!({}));
+    let got = rig.drain(them);
+    assert_eq!(Rig::answer_to(&got, refused), Err(-32003));
+    assert_eq!(Rig::updates(&got), Vec::<Value>::new());
+    if rig.was_asked("_session/read") {
+        let read = rig.take("_session/read");
+        history(&mut rig);
+        rig.answer(&read, json!({}));
+    }
+    let answer = Rig::answer_to(&rig.drain(me), next).unwrap();
+    let updates = &answer["_meta"]["ai.localix/page"]["updates"];
+    assert_eq!(texts(updates), ["hello", "hi there"]);
 }
 
 /// The harness says whether it reads as it starts; one that never starts is never asked, and the

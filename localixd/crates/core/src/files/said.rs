@@ -6,17 +6,8 @@ use localixd_contracts::ext::files::{FILE_CONFLICT, FilesErrorKind};
 use localixd_contracts::ext::git::GIT_REFUSED;
 use serde_json::json;
 
+use crate::access::{internal_details, invalid};
 use crate::io::{FilesFailure, FolderRead, GitFailure};
-
-/// `-32602` with the SDK's `invalidParams` wording.
-fn invalid(why: &str, data: serde_json::Value) -> Error {
-    Error::new(-32602, format!("Invalid params: {why}")).data(data)
-}
-
-/// The machine failed: `-32603` with what it said as `details` (the SDK's plain `Error`).
-fn internal(details: &str) -> Error {
-    Error::new(-32603, "Internal error").data(json!({ "details": details }))
-}
 
 /// A refusal's kind as its data says it.
 fn kind_name(kind: FilesErrorKind) -> serde_json::Value {
@@ -47,7 +38,7 @@ pub(crate) fn files_refusal(kind: FilesErrorKind, path: &str) -> Error {
 pub(crate) fn files_failure(failure: &FilesFailure) -> Error {
     match failure {
         FilesFailure::Refused { kind, path } => files_refusal(*kind, path),
-        FilesFailure::Failed(words) => internal(words),
+        FilesFailure::Failed(words) => internal_details(words),
     }
 }
 
@@ -63,7 +54,18 @@ pub(crate) fn git_failure(failure: &GitFailure) -> Error {
             &format!("outside: {path}"),
             json!({ "path": path, "kind": kind_name(FilesErrorKind::Outside) }),
         ),
-        GitFailure::Failed(words) => internal(words),
+        GitFailure::Failed(words) => internal_details(words),
+    }
+}
+
+/// The folder a call was allowed in, `decided` by its real path: refused when what is there now
+/// leads elsewhere, or is no folder. Nothing was done, so the call may be sent again.
+pub(crate) fn same_folder(decided: &str, read: FolderRead) -> Result<String, Error> {
+    let now = work_folder(decided, read)?;
+    if now == decided {
+        Ok(now)
+    } else {
+        Err(invalid("the folder changed", json!({ "cwd": decided })))
     }
 }
 

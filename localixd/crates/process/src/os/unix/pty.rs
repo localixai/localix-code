@@ -33,7 +33,7 @@ pub(crate) struct Terminal {
     master: AsyncFd<OwnedFd>,
     child: Child,
     group: Group,
-    leader: Option<Pid>,
+    leader: Pid,
     program: String,
 }
 
@@ -105,13 +105,15 @@ async fn open(opening: &Opening) -> Result<Terminal, ProcessError> {
     // its end would never read as ended.
     drop(command);
     let Spawned { child, .. } = spawned?;
-    let group = Group::of(&child).ok_or_else(|| ProcessError::NoId {
+    let no_id = || ProcessError::NoId {
         program: program.clone(),
-    })?;
+    };
     let leader = child
         .id()
         .and_then(|id| i32::try_from(id).ok())
-        .and_then(Pid::from_raw);
+        .and_then(Pid::from_raw)
+        .ok_or_else(no_id)?;
+    let group = Group::of(&child).ok_or_else(no_id)?;
     let master = ready_end(master).map_err(made)?;
     Ok(Terminal {
         master,

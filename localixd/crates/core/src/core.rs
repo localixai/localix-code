@@ -300,6 +300,9 @@ impl Core {
             Gate::Pass => self.dispatch(from, call),
             Gate::Refuse(error) => self.world.answer(from.conn, from.req, Err(error)),
             Gate::Hold(hold) => {
+                if let Call::Files(call) = &call {
+                    self.files.arrived(from, call);
+                }
                 self.held.insert(hold, (from, call));
             }
         }
@@ -307,13 +310,8 @@ impl Core {
 
     /// One event to the core (a held call released) and then to every machine.
     fn deliver(&mut self, event: &Event) {
-        if let Event::Access(access::Event::Released { hold, verdict }) = event
-            && let Some((from, call)) = self.held.remove(hold)
-        {
-            match verdict {
-                Ok(()) => self.dispatch(from, call),
-                Err(error) => self.world.answer(from.conn, from.req, Err(error.clone())),
-            }
+        if let Event::Access(access::Event::Released { hold, verdict }) = event {
+            self.released(*hold, verdict.clone());
         }
         self.protocol.event(&mut self.world, event);
         self.sessions.event(&mut self.world, event);

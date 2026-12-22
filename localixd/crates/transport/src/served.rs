@@ -221,11 +221,43 @@ where
     /// [`TransportError::Answer`] when the `101` cannot be written; [`TransportError::Request`]
     /// for a request that is no WebSocket upgrade (answer it `426` first).
     pub async fn upgrade(
-        mut self,
+        self,
         most: usize,
         headers: &[(&str, &str)],
         revoked: Option<oneshot::Receiver<()>>,
     ) -> Result<Lines, TransportError> {
+        let socket = self.switch(most, headers).await?;
+        let (sink, stream) = socket.split();
+        let incoming = stream.filter_map(|message| future::ready(line_of(message)));
+        Ok((
+            Box::pin(outgoing::Outgoing::new(sink, revoked)),
+            Box::pin(incoming),
+        ))
+    }
+
+    /// Upgrades it to a stream of the link's kind (`docs/link.md`, "The same stream on this
+    /// machine"): opaque binary frames, each at most `most` bytes, under the subprotocol
+    /// `protocol`, as a stream the link dials at the relay is.
+    ///
+    /// # Errors
+    /// As [`Request::upgrade`].
+    pub async fn upgrade_stream(
+        self,
+        most: usize,
+        protocol: &str,
+    ) -> Result<StreamSocket, TransportError> {
+        let headers = [("sec-websocket-protocol", protocol)];
+        let socket = self.switch(most, &headers).await?;
+        Ok(StreamSocket::new(socket, crate::wss::stream::Words::None))
+    }
+
+    /// The `101` written, with `headers` after its own, and the connection as a WebSocket whose
+    /// frames and messages are at most `most` bytes.
+    async fn switch(
+        mut self,
+        most: usize,
+        headers: &[(&str, &str)],
+    ) -> Result<WebSocketStream<S>, TransportError> {
         let key = self
             .head
             .header("sec-websocket-key")
@@ -246,55 +278,14 @@ where
         let config = WebSocketConfig::default()
             .max_message_size(Some(most))
             .max_frame_size(Some(most));
-        let socket = WebSocketStream::from_partially_read(
-            self.stream,
-            self.rest,
-            Role::Server,
-            Some(config),
+        Ok(
+            WebSocketStream::from_partially_read(
+                self.stream,
+                self.rest,
+                Role::Server,
+                Some(config),
+            )
+            .await,
         )
-        .await;
-        let (sink, stream) = socket.split();
-        let incoming = stream.filter_map(|message| future::ready(line_of(message)));
-        Ok((
-            Box::pin(outgoing::Outgoing::new(sink, revoked)),
-            Box::pin(incoming),
-        ))
-    }
-
-    /// Upgrades it to a stream of the link's kind (`docs/link.md`, "The same stream on this
-    /// machine"): opaque binary frames, each at most `most` bytes, under the subprotocol
-    /// `protocol`, as a stream the link dials at the relay is.
-    ///
-    /// # Errors
-    /// As [`Request::upgrade`].
-    pub async fn upgrade_stream(
-        mut self,
-        most: usize,
-        protocol: &str,
-    ) -> Result<StreamSocket, TransportError> {
-        let key = self
-            .head
-            .header("sec-websocket-key")
-            .ok_or_else(|| TransportError::Request("no WebSocket key".to_owned()))?;
-        let text = format!(
-            "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\n\
-             sec-websocket-accept: {}\r\nsec-websocket-protocol: {protocol}\r\n\r\n",
-            derive_accept_key(key.as_bytes())
-        );
-        self.stream
-            .write_all(text.as_bytes())
-            .await
-            .map_err(TransportError::Answer)?;
-        let config = WebSocketConfig::default()
-            .max_message_size(Some(most))
-            .max_frame_size(Some(most));
-        let socket = WebSocketStream::from_partially_read(
-            self.stream,
-            self.rest,
-            Role::Server,
-            Some(config),
-        )
-        .await;
-        Ok(StreamSocket::new(socket, crate::wss::stream::Words::None))
     }
 }

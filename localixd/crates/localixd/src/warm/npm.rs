@@ -5,17 +5,10 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::Duration;
 
 use localixd_files::bounded::READ_DEADLINE;
-use localixd_process::{Ended, Exit, Program, Run};
+use localixd_process::Program;
 
-use crate::install::npm::passed;
-
-/// How long one `npm install -g` may take: an adapter and its tree over a slow line.
-const NPM_DEADLINE: Duration = Duration::from_secs(600);
-/// The most of npm's output kept.
-const NPM_OUTPUT_BYTES: usize = 1024 * 1024;
 /// How many folders above a command its package is looked for in (`dist/index.js`, `bin/run`).
 const PACKAGE_DEPTH: usize = 4;
 /// The most of a `package.json` read.
@@ -55,30 +48,7 @@ async fn run(
         args.push(format!("--prefix={}", prefix.display()));
     }
     args.push(spec.to_owned());
-    let passed = env
-        .iter()
-        .filter_map(|(name, value)| passed(name).then_some((name.as_str(), value.as_str())));
-    let run = Run::new(Program::new(npm).args(&args).env(passed))
-        .limit(NPM_OUTPUT_BYTES)
-        .errors(4096)
-        .deadline(NPM_DEADLINE);
-    let output = localixd_process::run(&run)
-        .await
-        .map_err(|error| error.to_string())?;
-    if output.ended == Ended::Exit(Exit::Code(0)) {
-        return Ok(());
-    }
-    let said = String::from_utf8_lossy(&output.stderr);
-    let lines: Vec<&str> = said.trim().lines().collect();
-    let last = lines
-        .get(lines.len().saturating_sub(3)..)
-        .unwrap_or_default()
-        .join("; ");
-    Err(if last.is_empty() {
-        format!("npm ended {:?}", output.ended)
-    } else {
-        last
-    })
+    crate::install::npm::run(Program::new(npm).args(&args), env, "npm ended").await
 }
 
 /// The version of npm package `package` that `command` runs from: the first `package.json` of

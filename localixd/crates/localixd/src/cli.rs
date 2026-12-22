@@ -15,6 +15,7 @@ use std::process::ExitCode;
 
 use localixd_config::daemon::ListenFlags;
 
+use crate::added::Added;
 use crate::devices_command::DevicesCommand;
 use crate::link_command::LinkCommand;
 use parse::Outcome;
@@ -105,20 +106,8 @@ pub enum Harness {
         /// An agent id, as `localixd harnesses` lists it.
         id: String,
     },
-    /// The agents the ACP registry lists, and how each would run here.
-    Available,
-    /// Add one of the registry agents.
-    Add {
-        /// Its id in the registry.
-        id: String,
-        /// Install it again.
-        force: bool,
-    },
-    /// Take an added agent away, with its download.
-    Remove {
-        /// An added agent id.
-        id: String,
-    },
+    /// Those of the agents added.
+    Added(Added),
 }
 
 /// The version `-v` prints: this crate's version.
@@ -126,13 +115,31 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Writes `text` whole to stdout or stderr; nothing more can be said when it is gone, and the
 /// exit code still says how the run ended.
-fn write(error: bool, text: &str) {
+pub(crate) fn write(error: bool, text: &str) {
     let written = if error {
         std::io::stderr().write_all(text.as_bytes())
     } else {
         std::io::stdout().write_all(text.as_bytes())
     };
     drop(written);
+}
+
+/// Says why a command failed (`localixd: <why>`), with exit 1.
+pub(crate) fn failed(error: &dyn std::fmt::Display) -> ExitCode {
+    write(true, &format!("localixd: {error}\n"));
+    ExitCode::from(1)
+}
+
+/// Runs `work`, a command that carries this process's stdio, on a runtime of two workers; what is
+/// left then (a task still reading a closed stdin, a socket nobody uses) is not waited for.
+pub(crate) fn on_two_workers<T>(work: impl Future<Output = T>) -> std::io::Result<T> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
+    let done = runtime.block_on(work);
+    runtime.shutdown_background();
+    Ok(done)
 }
 
 /// Runs the command line `args` names (the program's name first) and gives its exit code.
@@ -221,13 +228,7 @@ fn dispatch(command: Command) -> ExitCode {
         Command::Browsers { remove } => crate::browsers::run(remove),
         Command::Harnesses { json } => crate::listing::run(json),
         Command::Harness(Harness::Check { id }) => crate::check::run(&id),
-        Command::Harness(Harness::Available) => crate::added::run(&crate::added::Added::Available),
-        Command::Harness(Harness::Add { id, force }) => {
-            crate::added::run(&crate::added::Added::Add { id, force })
-        }
-        Command::Harness(Harness::Remove { id }) => {
-            crate::added::run(&crate::added::Added::Remove { id })
-        }
+        Command::Harness(Harness::Added(added)) => crate::added::run(&added),
         Command::Link(link) => crate::link_command::run(link),
         Command::Devices(devices) => crate::devices_command::run(devices),
         Command::Account(account) => crate::account_command::run(account),

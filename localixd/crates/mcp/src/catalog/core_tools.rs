@@ -14,7 +14,7 @@ summary and project instruction files such as `AGENTS.md`). Use `bash` for live 
 (free memory/RAM, disk space, CPU, battery, processes, network), reading files (`cat`, `sed -n`, \
 `head`), searching (`rg`, `grep`, `find`), builds, tests and git; long-running commands can be \
 started with `run_in_background: true` (or move to the background after `timeout_seconds`) and \
-managed via `jobs`. Use `apply_patch` for atomic multi-file creates, edits, moves and deletes \
+managed via `jobs`. Use `apply_patch` for creates, edits, moves and deletes of one or more files \
 (`*** Begin Patch` ... `*** End Patch`). Access follows the computer's `access.toml` grants. Do \
 not delete, overwrite or send anything the person did not ask for.";
 
@@ -123,7 +123,8 @@ fn bash_tool() -> Tool {
             (or `workdir`). Use this whenever the user asks about or wants to act on their \
             machine: check live system status (free memory/RAM, disk space, CPU load, battery, \
             running processes, network), read or search files (`cat`, `sed -n`, `head`, `rg`, \
-            `grep`, `find`), run builds, tests, git, or scripts. Returns exit code, wall time and \
+            `grep`, `find`), run builds, tests, git, or scripts. Returns exit code (or the signal \
+            that killed the command), wall time and \
             rendered output (repeated lines collapsed, long output trimmed to start and end). A \
             command started with `run_in_background: true` — or still running after \
             `timeout_seconds` (except `sleep`, which is terminated) — stays alive in `localixd` \
@@ -160,12 +161,14 @@ fn apply_patch_tool() -> Tool {
     plain_tool(
         "apply_patch",
         "Edit files on the user's computer",
-        "Create, update, move, or delete one or more UTF-8 files atomically on the user's own \
+        "Create, update, move, or delete one or more UTF-8 files on the user's own \
          computer (Mac, Linux, or remote server) via Localix using a patch (`*** Begin Patch` ... \
          `*** End Patch` with `*** Add File: <path>`, `*** Update File: <path>` + optional \
          `*** Move to: <new_path>`, and `*** Delete File: <path>`). Every file is validated \
          before any write happens; if a hunk does not match, no file changes and the nearest file \
-         lines are returned. Relative paths resolve against the active working directory and \
+         lines are returned. If a write itself fails (a full disk, a lost connection), the patch \
+         stops there and the answer lists the files already changed and those that were not. \
+         Relative paths resolve against the active working directory and \
          follow `access.toml` grants.",
         schema(
             json!({

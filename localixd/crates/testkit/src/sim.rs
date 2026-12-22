@@ -70,12 +70,6 @@ pub struct Client {
     next: u64,
 }
 
-/// The boot as the fake machine has it: each harness installed by its absolute path.
-fn installed(mut boot: localixd_core::Boot) -> localixd_core::Boot {
-    boot.harnesses = crate::fake_machine::installed(boot.harnesses);
-    boot
-}
-
 /// A run in progress.
 #[derive(Debug)]
 pub struct Run {
@@ -89,11 +83,13 @@ pub struct Run {
 }
 
 impl Run {
-    /// A run of `seed`, nothing open.
+    /// A run of `seed`, nothing open, each harness installed on the fake machine.
     #[must_use]
     pub fn new(seed: u64) -> Self {
+        let mut boot = boot(seed);
+        boot.harnesses = crate::fake_machine::installed(boot.harnesses);
         Self {
-            core: Core::new(installed(boot(seed))),
+            core: Core::new(boot),
             world: FakeWorld::default(),
             rng: Rng::new(seed),
             now: 0,
@@ -218,16 +214,7 @@ impl Run {
             Op::Resume(at) => self.resume(at),
             Op::Prompt(at) => self.prompt(at),
             Op::Speak => self.speak(),
-            Op::Idle => {
-                self.now += localixd_core::harnesses::IDLE_MS;
-                if self
-                    .core
-                    .next_due()
-                    .is_some_and(|due| due.as_millis() <= self.now)
-                {
-                    self.feed(Input::Due);
-                }
-            }
+            Op::Idle => self.advance(localixd_core::harnesses::IDLE_MS),
             Op::Files(at) => self.request(at, "_ai.localix/files/list", json!({ "root": "/work" })),
             Op::Git(at) => self.request(at, "_ai.localix/git/status", json!({ "root": "/work" })),
             Op::Machine(at) if at % 2 == 0 => {
@@ -236,16 +223,16 @@ impl Run {
             Op::Machine(at) => self.request(at, "_ai.localix/harnesses/list", json!({})),
             Op::Refresh(at) => self.request(at, "_ai.localix/harnesses/refresh", json!({})),
             Op::Install => self.install(),
-            Op::Tick(millis) => {
-                self.now += u64::from(millis);
-                if self
-                    .core
-                    .next_due()
-                    .is_some_and(|due| due.as_millis() <= self.now)
-                {
-                    self.feed(Input::Due);
-                }
-            }
+            Op::Tick(millis) => self.advance(u64::from(millis)),
+        }
+    }
+
+    /// The clock moves on, and what came due is due.
+    fn advance(&mut self, millis: u64) {
+        self.now += millis;
+        let due = self.core.next_due();
+        if due.is_some_and(|due| due.as_millis() <= self.now) {
+            self.feed(Input::Due);
         }
     }
 

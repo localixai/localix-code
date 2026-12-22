@@ -96,7 +96,7 @@ pub const ENUMS_V2: &[(&str, EnumDecision)] = &[
     (
         "ReplayFrom",
         move_on(
-            "`start` all; `_ai.localix/after` after a cursor; `_ai.localix/tail` the newest part",
+            "`start` all; `_ai.localix/after` after a cursor; `_ai.localix/tail` the newest part; `_ai.localix/page` either of the two, in the answer itself",
         ),
     ),
     (

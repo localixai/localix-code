@@ -163,24 +163,3 @@ async fn a_program_that_is_not_there_does_not_start() {
         "{missing:?}"
     );
 }
-
-// A `/bin/sh` script.
-#[cfg(unix)]
-#[tokio::test]
-async fn a_counted_run_keeps_nothing_and_says_whether_its_output_passed_the_limit() {
-    let within = ran(Run::new(sh("head -c 100000 /dev/zero"))
-        .limit(200_000)
-        .counted())
-    .await;
-    assert_eq!(within.ended, Ended::Exit(Exit::Code(0)));
-    assert_eq!((within.stdout.len(), within.cut), (0, false));
-    let past = ran(Run::new(sh("head -c 3000000 /dev/zero"))
-        .limit(1000)
-        .counted())
-    .await;
-    assert_eq!(
-        (past.stdout.len(), past.cut),
-        (0, true),
-        "cut once past the limit, never kept"
-    );
-}

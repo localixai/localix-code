@@ -4,10 +4,11 @@
 
 use std::path::Path;
 
+use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::ext::machines::MachineId;
 use localixd_contracts::ext::roles::RoleGrant;
+use localixd_contracts::ext::trust::TrustApproveResult;
 use localixd_contracts::ids::ProfileName;
-
-use crate::devices_command::RuleList;
 
 /// The role `profile` names, as an approval gives it: every folder and harness.
 pub(super) fn role(profile: &str) -> Result<Box<RoleGrant>, String> {
@@ -23,9 +24,6 @@ pub(super) fn role(profile: &str) -> Result<Box<RoleGrant>, String> {
 /// the page's dialog gives it. Every device of the account is the person's own, let in by the code
 /// they read off it; a narrower role (`--profile`) or none (`--no-role`) is theirs to name.
 const JOINED_ROLE: &str = "owner";
-
-/// What a terminal is to the access file.
-const TERMINAL: &str = "terminals.shell";
 
 /// Whether the approval also names the terminal for the device: only with the role nobody
 /// narrowed. No built-in profile allows a shell (S1): the person's approval names it here, on the
@@ -47,12 +45,12 @@ pub(super) fn role_asked(profile: Option<&str>, no_role: bool) -> Result<Option<
 /// What an approval says: the device joined, its role here or how to give it one, and its
 /// terminal where the approval named it (`terminal`: allowed, or why it was not).
 pub(super) fn approved(
-    joined: &serde_json::Value,
+    joined: &TrustApproveResult,
     profile: Option<&str>,
     terminal: Option<Result<(), String>>,
 ) -> String {
-    let device = joined["device"].as_str().unwrap_or("the device");
-    let here = match (profile, joined["grantError"].as_str()) {
+    let device = (joined.device.as_ref()).map_or("the device", MachineId::as_str);
+    let here = match (profile, joined.grant_error.as_deref()) {
         (Some(_), Some(why)) => format!("its role here was not kept: {why}"),
         (Some(profile), None) => format!("it has the role {profile} here"),
         (None, _) => {
@@ -70,14 +68,14 @@ pub(super) fn approved(
 /// Names the terminal on the joined device's own line of the access file, where its role was kept.
 pub(super) fn allow_terminal(
     home: &Path,
-    joined: &serde_json::Value,
+    joined: &TrustApproveResult,
 ) -> Option<Result<(), String>> {
-    let device = joined["device"].as_str()?;
-    if joined["grantError"].is_string() {
+    let device = joined.device.as_ref()?.as_str();
+    if joined.grant_error.is_some() {
         return None;
     }
-    let words = [TERMINAL.to_owned()];
-    let done = crate::devices::rule_device(home, device, RuleList::Allow, &words);
+    let shell = [Capability::TerminalsShell];
+    let done = crate::devices::rule_device(home, device, Decision::Allow, &shell);
     Some(done.map_err(|error| error.to_string()))
 }
 
@@ -104,7 +102,12 @@ mod tests {
 
     #[test]
     fn an_approval_says_the_role_and_the_terminal() {
-        let joined = serde_json::json!({ "device": "34750f98bd59fcfc946da45aaabe933b" });
+        let device = MachineId::try_from("34750f98bd59fcfc946da45aaabe933b".to_owned());
+        let joined = TrustApproveResult {
+            device: device.ok(),
+            grant_error: None,
+            meta: None,
+        };
         let said = approved(&joined, Some("owner"), Some(Ok(())));
         assert!(
             said.ends_with("it has the role owner here, and may open a terminal."),

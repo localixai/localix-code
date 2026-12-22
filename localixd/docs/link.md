@@ -90,7 +90,9 @@ every stream behind a relay that does not say, still needs a device let in befor
 The stream is still sealed end to end
 between the device and the machine (Noise, as below), to the machine's static key the relay
 lists. What is given up, plainly: a relay that lied could attach a device of its own. Binding the
-device's account inside the handshake is a later hardening.
+device's account inside the handshake is a later hardening. How a machine admits is the relay's
+word too, so a page that keeps a checked copy of the account's trust log holds the list to it: a
+machine that log holds is never opened to another key, whichever admission its row names.
 
 By the log (`admission = "log"`), the account's machines trust each other by its trust log: a machine that joined it (approved by
 a six-digit code on a device of the log, or with an enrolment key, [trust.md](trust.md)) is
@@ -194,7 +196,7 @@ starts it again, with no restart. Once admitted, the machine says what it is, in
 ```
 
 `name` is what the person calls the machine, `hostname` its network name, `version` the daemon's
-and `noise` its X25519 public key, base64url; the name and host name are cut to 256 characters
+and `noise` its X25519 public key, base64url; the name and host name are cut to 255 characters
 and the version to 64. `admission` says how the machine lets the account's devices in
 ([below](#admission-by-account-or-by-the-log)): `account` (the default) or `log`; a hello without
 it, from a machine before 0.11.0, is `log`. `platform` is `macos`, `linux`, `windows` or
@@ -335,7 +337,8 @@ An entry the log's rule refuses is `400` with the reason, one of `too_long`, `ma
 { "error": "bad_signature" }
 ```
 
-While the relay's store is down it answers `503`, and closes links `1013`: the machine tries again
+An entry whose answer the machine never got, or that was answered `503`, may be in the log all the
+same: posted again it is `409` then. While the relay's store is down it answers `503`, and closes links `1013`: the machine tries again
 on its backoff. After every entry it takes, and right after a hello, the relay tells every link of
 the account where the log stands (`seq` 0 and a head of 64 zeros while it has none); the machine
 reads what it lacks:
@@ -454,7 +457,9 @@ requests or typing the code has all of them), is told `cancel timeout` on both s
 or a `cancel` closes the socket `1000`. A page's socket that goes with its request in flight (a
 reload, a closed tab) cancels nothing: the relay keeps the request, and the page that comes back
 with the identical `req` on a new socket is sent `held` (where it stands and the milliseconds
-left) and then the step it missed. A page ends its request by saying so, `cancel user`.
+left) and then the step it missed. A page ends its request by saying so, `cancel user`. A newer
+such socket of the same page closes the older `4409 replaced`, and the pages of one account hold at
+most 16 at once, one more closed `4429 limited`.
 
 ## The same stream on this machine
 
@@ -528,7 +533,8 @@ The relay serves two paths for such devices, with the subprotocol and no token, 
   those are.
 
 The relay learns the nameplate and nothing of the pre-shared key; it limits both paths per
-address as it limits streams (`4429 limited`). Neither path changes the frames inside the stream.
+address on each machine as it limits streams, and keeps a machine's last quarter of streams for
+the devices of its account (`4429 limited`). Neither path changes the frames inside the stream.
 
 ## Closes
 
@@ -543,22 +549,23 @@ The relay's close codes, besides the daemon's own on a stream ([below](#close-co
 | `4401` | `expired`            | the device's last token ran out                                |
 | `4404` | `offline`            | the machine is not online                                      |
 | `4410` | `removed`            | the account's trust log removed the device                     |
-| `4409` | `replaced`           | a newer link of the same device                                |
-| `4429` | `limited`            | past the device's streams or the account's machines            |
+| `4409` | `replaced`           | a newer link of the same device, or enrolment of the same page |
+| `4429` | `limited`            | past a device's streams, an account's machines or its pages    |
 | `1012` | `restarting`         | the relay restarts                                             |
 | `1013` |                      | the relay's store is down: dial again later                    |
 | `1003` | `binary frames only` | a text frame on a stream                                       |
-| `1008` | `message too large`  | a frame over 32 MiB                                            |
+| `1008` | `message too large`  | a frame over 65 536 bytes                                      |
 
 And its limits:
 
 | Limit                     | Value                                                         |
 | ------------------------- | ------------------------------------------------------------- |
-| a frame on a stream       | 32 MiB (`1008 message too large` past it)                     |
+| a frame on a stream       | 65 536 bytes (`1008 message too large` past it)               |
 | a frame on the link       | 64 KiB                                                        |
 | the hello                 | 8 KiB                                                         |
-| streams of one device     | 32 (`4429 limited` past it)                                   |
+| streams of one device     | 32 in each account; guests only below 24 (`4429 limited`)     |
 | machines of one account   | 16 (`4429 limited` past it)                                   |
+| pages enrolling at once   | 16 of one account (`4429 limited` past it)                    |
 | one device's bytes        | 8 MiB a second, 32 MiB at once (`throttled` past it)          |
 | held toward a slow peer   | 4 MiB, then the daemon waits to send more                     |
 
@@ -597,7 +604,8 @@ lower-case hex:
 A device already paired that manages devices can invite another the same way: it makes a code,
 sends the machine its nameplate and key over its own stream (`_ai.localix/devices/invite`,
 [protocol.md](protocol.md#ai-localix-devices-invite)), and the new device pairs with the code
-within ten minutes.
+within ten minutes. The code is that device's word: once it is revoked, or may manage devices no
+more, its code pairs nobody (`4403 no_invite`).
 
 ### The first frame
 
@@ -642,7 +650,8 @@ A wrong code fails message 3: `4400 e2e_failed`. Once message 3 opens, the devic
 the machine's own, `web-` and the first 8 hex characters of the SHA-256 of its public key (more
 when two keys share them), with the invite's profile. The device then pins the machine's static
 key from message 2 and opens its `acp` channel in its first record, `initialize` as the channel's
-first message ([channels.md](channels.md)).
+first message ([channels.md](channels.md)). A device pairs with a key of its own: the key of a
+device the account let in ([trust.md](trust.md#by-account)) is not paired, `4400 e2e_failed`.
 
 ### Opening: IK
 
@@ -684,8 +693,8 @@ nonce     = 4 zero bytes || the direction's message counter, 64-bit big-endian, 
   compressor made it.
 - Each direction calls Noise's `Rekey()` after every 2^20 messages: the next key is the first 32
   bytes of 32 zero bytes sealed under the nonce 2^64 - 1, and the counter goes on.
-- A body is at most 32 MiB less 17 bytes, before compression, so a whole frame fits the 32 MiB a
-  stream carries. A deflated body that would inflate past that is refused.
+- A body is at most 65 519 bytes, before compression, so a whole frame fits the 65 536 a stream
+  carries. A deflated body that would inflate past that is refused.
 
 A frame changed, dropped, repeated, reordered, cut or reflected fails to open, and the first
 failure ends its direction; the machine closes the stream `4400 e2e_failed`. There is no
@@ -701,13 +710,15 @@ device can tell its states apart (a hint only: the relay could forge a close).
 | `4400` | `e2e_failed`         | a frame did not open or was out of place, or a pairing's code was wrong        |
 | `4400` | `key_mismatch`       | an open's message 1 did not open: the device pinned another key                |
 | `4403` | `unknown_key`        | the device's key is no device here                                             |
-| `4403` | `no_invite`          | no invite holds the pairing's nameplate                                        |
+| `4403` | `no_invite`          | no invite holds the pairing's nameplate, or its giver may give none any more   |
 | `4403` | `revoked`            | the device was revoked, now or before                                          |
 | `4403` | `split`              | the two machines were shown two different trust logs of their account          |
 | `4426` | `update`             | the first byte names no handshake this daemon knows                            |
 | `1000` |                      | the machine closed the stream (it signed out, or the daemon is stopping)       |
 | `1003` | `binary frames only` | a text frame on a stream                                                       |
-| `1008` | `message too large`  | a frame over 32 MiB                                                            |
+| `1008` | `message too large`  | a frame over 65 536 bytes                                                      |
+| `1008` | `no acp in time`     | a paired device opened no `acp` channel within 30 seconds                      |
+| `1001` | `too far behind`     | the device took none of what waits for it for a minute, or 64 MiB wait         |
 
 When `identity.key` is lost, the next `serve` makes a new one, and devices that pinned the old
 one get `key_mismatch` until a code pairs them again.

@@ -14,6 +14,8 @@ use localixd_http::Client;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;
 
+use crate::shell::blocking;
+
 /// How long a request to the issuer may take, its answer read: past the 30 s the issuer holds a
 /// device code's ask (RFC 8628 section 3.5), so a held answer is never cut off.
 const DEADLINE: Duration = Duration::from_secs(45);
@@ -120,18 +122,12 @@ impl Wire for Net {
 
     fn save(&mut self, stored: Option<Stored>) -> impl Future<Output = Result<(), String>> + Send {
         let path = self.path.clone();
-        async move {
-            let written = tokio::task::spawn_blocking(move || write(&path, stored.as_ref())).await;
-            written.map_err(|error| error.to_string())?
-        }
+        blocking(move || write(&path, stored.as_ref()))
     }
 
     fn load(&mut self) -> impl Future<Output = Result<Option<Stored>, String>> + Send {
         let path = self.path.clone();
-        async move {
-            let read = tokio::task::spawn_blocking(move || super::read(&path)).await;
-            read.map_err(|error| error.to_string())?
-        }
+        blocking(move || super::read(&path))
     }
 }
 

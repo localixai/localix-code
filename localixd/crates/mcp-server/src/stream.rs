@@ -49,7 +49,6 @@ async fn drive(shared: Shared, request: Request, era: Era, caller: Caller, event
         Body::Reply(reply) => {
             let _gone = events.send(Event::Message(reply)).await;
         }
-        Body::Accepted => {}
         Body::Listen(ack) => {
             if events.send(Event::Message(ack)).await.is_err() {
                 return;

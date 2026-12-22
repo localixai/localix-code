@@ -1,6 +1,6 @@
 //! What the relay and a peer say about the account's trust log, as anyone could write it (V5): a
 //! page of `GET /v1/log`, `POST /v1/log`'s answers, the link's `{"log"}` and `{"enroll"}` frames,
-//! the heads an end-to-end stream's first payloads carry and an enrolment key's text never panic;
+//! the head a stream's `acp` channel says and an enrolment key's text never panic;
 //! a page holds at most `PAGE_ENTRIES`, every entry in it one whole entry; an enrolment frame
 //! read is written back as text that reads as the same frame.
 //!
@@ -21,7 +21,6 @@ fuzz_target!(|data: &[u8]| {
     }
     let _ = read_tip(data);
     let _ = read_error(data);
-    let _ = payload::read_opening(data);
     let _ = payload::read_answer(data);
     let Ok(text) = std::str::from_utf8(data) else {
         return;

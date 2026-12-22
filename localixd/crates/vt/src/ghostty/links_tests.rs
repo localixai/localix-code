@@ -57,6 +57,51 @@ fn a_programs_link_covers_its_cells() {
 }
 
 #[test]
+fn a_programs_link_is_covered_on_every_row_it_wraps_over() {
+    let mut core = core(5, 10);
+    // Three rows: `see: abcde`, `fghijklmno`, `pqr end`.
+    core.feed(
+        b"see: \x1b]8;;https://x.test/a\x07abcdefghijklmnopqr\x1b]8;;\x07 end",
+        Now::default(),
+    );
+    let span = |y, from, to| Span { y, from, to };
+    let want = Link {
+        uri: "https://x.test/a".into(),
+        spans: vec![span(0, 5, 9), span(1, 0, 9), span(2, 0, 2)],
+    };
+    for (column, y) in [(5, 0), (4, 1), (2, 2)] {
+        assert_eq!(
+            core.link_at(column, y).as_ref(),
+            Some(&want),
+            "{column} {y}"
+        );
+    }
+    assert_eq!(core.link_at(4, 2), None);
+}
+
+#[test]
+fn a_programs_link_on_a_line_of_its_own_is_not_the_one_above() {
+    let mut core = core(5, 10);
+    let line = "\x1b]8;;https://x.test/a\x07abcdefghij\x1b]8;;\x07";
+    core.feed(format!("{line}\r\n{line}").as_bytes(), Now::default());
+    let spans = |y| core.link_at(3, y).map(|link| link.spans);
+    let row = |y| Some(vec![Span { y, from: 0, to: 9 }]);
+    assert_eq!((spans(0), spans(1)), (row(0), row(1)));
+}
+
+#[test]
+fn a_programs_link_partly_above_the_view_is_covered_where_it_shows() {
+    let mut core = core(2, 5);
+    core.feed(
+        "\x1b]8;;https://x.test/a\x07日本日本日本\x1b]8;;\x07".as_bytes(),
+        Now::default(),
+    );
+    // Two wide characters a row of five: the fifth cell is theirs too, and a third row is above.
+    let want = [(0, 0, 4), (1, 0, 3)].map(|(y, from, to)| Span { y, from, to });
+    assert_eq!(core.link_at(0, 1).map(|link| link.spans), Some(want.into()));
+}
+
+#[test]
 fn an_address_is_found_whole_across_the_rows_it_wraps_over() {
     let mut core = core(5, 20);
     core.feed(b"see https://example.test/a/long/path. ok", Now::default());

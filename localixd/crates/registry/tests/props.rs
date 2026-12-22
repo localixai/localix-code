@@ -15,7 +15,7 @@ mod tree;
 use std::path::Path;
 
 use localixd_registry::entry::{EntryVersion, is_version};
-use localixd_registry::names::{PackageKind, pinned_package};
+use localixd_registry::npm::NpmPackage;
 use localixd_registry::{
     DetectMachine, Detection, Platform, Read, Snapshot, detect, detect_with, parse_entry,
 };
@@ -137,15 +137,13 @@ proptest! {
         }
     }
 
-    /// A spec pinned once is pinned: it ends in a version, and pinning it again changes nothing.
+    /// A spec pinned once is pinned: pinning it again changes nothing.
     #[test]
-    fn a_pinned_spec_names_one_version(spec in "(@[a-z]{1,4}/)?[a-z0-9~]{1,6}(@|==)?[0-9a-z.^]{0,6}") {
-        for kind in [PackageKind::Npx, PackageKind::Uvx] {
-            if let Ok(pinned) = pinned_package(&spec, "4.5.6", kind) {
-                let version = pinned.rsplit(['@', '=']).next().unwrap();
-                prop_assert!(is_version(version), "{} gave {}", spec, pinned);
-                prop_assert_eq!(pinned_package(&pinned, "7.8.9", kind), Ok(pinned.clone()));
-            }
+    fn a_pinned_spec_names_one_version(spec in "(@[a-z]{1,4}/)?[a-z0-9~]{1,6}@?[0-9a-z.^]{0,6}") {
+        let version = |text| EntryVersion::parse(text).unwrap();
+        if let Ok(pinned) = NpmPackage::pinned(&spec, &version("4.5.6")) {
+            let again = format!("{}@{}", pinned.name, pinned.version.as_str());
+            prop_assert_eq!(NpmPackage::pinned(&again, &version("7.8.9")), Ok(pinned));
         }
     }
 

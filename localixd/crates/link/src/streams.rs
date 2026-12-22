@@ -38,12 +38,18 @@ pub(crate) struct Stream {
     phase: Phase,
 }
 
-/// The spare's keeper: wanted while the link is up, at most one dialling or ready.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Spare {
-    pub(crate) wanted: bool,
-    dialling: Option<StreamKey>,
-    ready: Option<StreamKey>,
+/// Where the one spare is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Spare {
+    /// None is wanted before the next up.
+    #[default]
+    Off,
+    /// One is to be dialled, now or as soon as a stream ends ([`MAX_STREAMS`]).
+    Wanted,
+    /// Its dial is out.
+    Dialling(StreamKey),
+    /// Open and unused.
+    Ready(StreamKey),
 }
 
 /// Why a stream's dial failed, for the log.
@@ -110,30 +116,20 @@ impl Link {
         key
     }
 
-    /// One spare dialled, unless it is not wanted, one is already dialling or ready, or the
-    /// stream cap [`MAX_STREAMS`] is reached (S6).
+    /// The spare dialled if one is wanted, unless the stream cap [`MAX_STREAMS`] is reached (S6).
     pub(crate) fn fill_spare(&mut self, now: Now, out: &mut Vec<Effect>) {
-        if !self.spare.wanted
-            || self.spare.ready.is_some()
-            || self.spare.dialling.is_some()
-            || self.streams.len() >= MAX_STREAMS
-        {
+        if self.spare != Spare::Wanted || self.streams.len() >= MAX_STREAMS {
             return;
         }
         let url = self.settings.relay.stream(SPARE_SEGMENT);
         let key = self.dial_stream(now, url, Target::Spare, out);
-        self.spare.dialling = Some(key);
+        self.spare = Spare::Dialling(key);
     }
 
     /// The link is down or stopped: any ready or in-flight spare is closed, and none is dialled
     /// until up.
     pub(crate) fn drop_spare(&mut self, out: &mut Vec<Effect>) {
-        self.spare.wanted = false;
-        if let Some(key) = self.spare.dialling.take() {
-            self.streams.remove(&key);
-            out.push(Effect::CloseStream(key));
-        }
-        if let Some(key) = self.spare.ready.take() {
+        if let Spare::Dialling(key) | Spare::Ready(key) = std::mem::take(&mut self.spare) {
             self.streams.remove(&key);
             out.push(Effect::CloseStream(key));
         }
@@ -177,10 +173,9 @@ impl Link {
         let Some(stream) = self.streams.remove(&key) else {
             return;
         };
-        if self.spare.dialling == Some(key) {
-            self.spare.dialling = None;
+        if self.spare == Spare::Dialling(key) {
             // A refused or failed spare is not dialled again before the next link up.
-            self.spare.wanted = false;
+            self.spare = Spare::Off;
         }
         out.push(Effect::Report(Report::Refused {
             id: said_id(&stream.target),
@@ -207,7 +202,7 @@ impl Link {
                 self.refuse(key, "closed".to_owned(), out);
             }
             (Phase::Ready, StreamEvent::FirstFrame) => {
-                self.spare.ready = None;
+                self.spare = Spare::Wanted;
                 self.set_phase(key, Phase::Adopted);
                 out.push(Effect::Adopt {
                     key,
@@ -216,9 +211,8 @@ impl Link {
                 self.fill_spare(now, out);
             }
             (Phase::Ready, StreamEvent::Ended) => {
-                self.spare.ready = None;
                 // A spare dropped unused is not dialled again before the next link up.
-                self.spare.wanted = false;
+                self.spare = Spare::Off;
                 self.streams.remove(&key);
             }
             (Phase::Adopted, StreamEvent::Ended) => {
@@ -230,8 +224,7 @@ impl Link {
         }
     }
 
-    /// A stream dial opened: a client's is adopted; the spare is held, or closed when it is no
-    /// longer wanted or another is ready.
+    /// A stream dial opened: a client's is adopted, the spare is held.
     fn opened(&mut self, key: StreamKey, out: &mut Vec<Effect>) {
         let Some(stream) = self.streams.get(&key) else {
             return;
@@ -245,16 +238,8 @@ impl Link {
                 self.set_phase(key, Phase::Adopted);
             }
             Target::Spare => {
-                if self.spare.dialling == Some(key) {
-                    self.spare.dialling = None;
-                }
-                if self.spare.wanted && self.spare.ready.is_none() {
-                    self.spare.ready = Some(key);
-                    self.set_phase(key, Phase::Ready);
-                } else {
-                    self.streams.remove(&key);
-                    out.push(Effect::CloseStream(key));
-                }
+                self.spare = Spare::Ready(key);
+                self.set_phase(key, Phase::Ready);
             }
         }
     }

@@ -111,18 +111,6 @@ impl History {
         self.notes(start, end).map(Sent::told)
     }
 
-    /// The same as a page of `bounds` gives them.
-    pub(crate) fn paged(
-        &self,
-        start: usize,
-        end: usize,
-        bounds: Bounds,
-    ) -> impl Iterator<Item = Note> {
-        self.notes(start, end).map(move |note| {
-            (bounds.light.then(|| note.lighter()).flatten()).unwrap_or_else(|| note.clone())
-        })
-    }
-
     /// Appends a note; a person's message opens a turn after anything else.
     pub(crate) fn append(&mut self, note: Note) {
         let person = note.kind().by_person();
@@ -186,17 +174,32 @@ impl History {
         self.turns.partition_point(|position| *position < end)
     }
 
-    /// Where the newest part before note `end` starts, within `bounds`: at the opening of a
-    /// turn, as many turns back as the bounds allow. A turn too large for the bytes alone is cut
-    /// between two notes (at least one note is given), so a page always moves back.
-    pub(crate) fn start_before(&self, end: usize, bounds: Bounds) -> usize {
+    /// The newest part before note `end` within `bounds`: where it starts, and its notes as a page
+    /// gives them, oldest first. It starts at the opening of a turn, as many turns back as the
+    /// bounds allow. A turn too large for the bytes alone is cut between two notes (at least one
+    /// note is given), so a page always moves back.
+    pub(crate) fn newest_before(&self, end: usize, bounds: Bounds) -> (usize, Vec<Note>) {
         let end = end.min(self.len());
+        let mut weighed = Vec::new();
+        let start = self.start_before(end, bounds, &mut weighed);
+        // The walk back may weigh notes of a turn there is no room for.
+        weighed.truncate(end - start);
+        weighed.reverse();
+        (start, weighed)
+    }
+
+    /// Where the newest part before note `end` starts; the notes weighed on the way there, newest
+    /// first, go into `weighed`.
+    fn start_before(&self, end: usize, bounds: Bounds, weighed: &mut Vec<Note>) -> usize {
         let mut bytes = 0_usize;
         let mut turns = 0_usize;
         let mut best: Option<usize> = None;
         let mut opening = self.openings_before(end);
-        for index in (0..end).rev() {
-            bytes += self.notes.get(index).map_or(0, |note| weight(note, bounds));
+        for (index, note) in self.notes.range(..end).enumerate().rev() {
+            let light = bounds.light.then(|| note.lighter()).flatten();
+            let note = light.unwrap_or_else(|| note.clone());
+            bytes += note.told_bytes();
+            weighed.push(note);
             if bytes > bounds.bytes {
                 return best.unwrap_or_else(|| (index + 1).min(end.saturating_sub(1)));
             }
@@ -214,12 +217,6 @@ impl History {
     }
 }
 
-/// The bytes `note` takes in a page of `bounds`.
-fn weight(note: &Note, bounds: Bounds) -> usize {
-    let light = bounds.light.then(|| note.lighter()).flatten();
-    light.as_ref().unwrap_or(note).told_bytes()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +229,11 @@ mod tests {
         history
     }
 
+    /// Where a page before note `end` starts.
+    fn start(history: &History, end: usize, bounds: Bounds) -> usize {
+        history.newest_before(end, bounds).0
+    }
+
     const WIDE: Bounds = Bounds {
         turns: 1_000,
         bytes: 1 << 20,
@@ -242,19 +244,19 @@ mod tests {
     fn a_turn_opens_at_a_persons_message_after_anything_else() {
         let history = written(&[("1", true), ("2", true), ("3", false), ("4", true)]);
         assert_eq!(history.turns, [0, 3]);
-        assert_eq!(history.start_before(4, Bounds { turns: 1, ..WIDE }), 3);
-        assert_eq!(history.start_before(3, Bounds { turns: 1, ..WIDE }), 0);
-        assert_eq!(history.start_before(4, WIDE), 0);
+        assert_eq!(start(&history, 4, Bounds { turns: 1, ..WIDE }), 3);
+        assert_eq!(start(&history, 3, Bounds { turns: 1, ..WIDE }), 0);
+        assert_eq!(start(&history, 4, WIDE), 0);
     }
 
     #[test]
     fn a_turn_larger_than_the_bytes_is_cut_between_notes_and_a_page_always_moves_back() {
         let history = written(&[("1", true), ("2222", false), ("3333", false)]);
         let tight = Bounds { bytes: 5, ..WIDE };
-        assert_eq!(history.start_before(3, tight), 2);
+        assert_eq!(start(&history, 3, tight), 2);
         let tiny = Bounds { bytes: 1, ..WIDE };
-        assert_eq!(history.start_before(3, tiny), 2);
-        assert_eq!(history.start_before(1, tiny), 0);
+        assert_eq!(start(&history, 3, tiny), 2);
+        assert_eq!(start(&history, 1, tiny), 0);
     }
 
     #[test]
@@ -265,9 +267,9 @@ mod tests {
         assert_eq!(history.len(), 3);
         let oldest = history.notes(0, 1).next().map(|note| note.json().as_str());
         assert_eq!(oldest, Some("22"));
-        assert_eq!(history.start_before(3, Bounds { turns: 1, ..WIDE }), 1);
+        assert_eq!(start(&history, 3, Bounds { turns: 1, ..WIDE }), 1);
         history.bound(1, usize::MAX);
-        assert_eq!(history.start_before(1, WIDE), 0);
+        assert_eq!(start(&history, 1, WIDE), 0);
         assert_eq!(history.bytes(), 2);
     }
 }

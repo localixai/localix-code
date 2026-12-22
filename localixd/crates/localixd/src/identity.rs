@@ -72,12 +72,6 @@ const DEVICE: Kind<DeviceKey> = Kind {
     make: DeviceKey::generate,
 };
 
-/// Where the Noise key lives in `home`.
-#[must_use]
-pub fn path(home: &Path) -> PathBuf {
-    home.join(IDENTITY_FILE)
-}
-
 /// The Noise key in `home`, or `None` before the first `serve`. Blocking: callers off the async
 /// threads run it on the blocking pool.
 ///
@@ -120,9 +114,9 @@ pub fn fingerprint(identity: &KeyPair) -> String {
 
 fn read_kind<T>(home: &Path, kind: &Kind<T>) -> Result<Option<T>, IdentityError> {
     let file = home.join(kind.file);
-    let text = match std::fs::read_to_string(&file) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+    let text = match localixd_fs::read_text(&file) {
+        Ok(Some(text)) => text,
+        Ok(None) => return Ok(None),
         Err(source) => return Err(IdentityError::Io { path: file, source }),
     };
     let body: String = text
@@ -206,14 +200,15 @@ mod tests {
     #[test]
     fn a_file_that_is_not_a_key_is_said_with_its_path() {
         let home = tempfile::tempdir().unwrap();
-        std::fs::write(path(home.path()), "-----BEGIN PRIVATE KEY-----\nAAAA\n").unwrap();
+        let noise = home.path().join(IDENTITY_FILE);
+        std::fs::write(&noise, "-----BEGIN PRIVATE KEY-----\nAAAA\n").unwrap();
         let said = read(home.path()).unwrap_err().to_string();
         assert!(
             said.ends_with("identity.key is not an X25519 key of localixd"),
             "{said}"
         );
         // A Noise key where the device key goes is not one either.
-        std::fs::copy(path(home.path()), home.path().join(DEVICE_FILE)).unwrap();
+        std::fs::copy(&noise, home.path().join(DEVICE_FILE)).unwrap();
         let said = read_device(home.path()).unwrap_err().to_string();
         assert!(
             said.ends_with("device.key is not an Ed25519 key of localixd"),

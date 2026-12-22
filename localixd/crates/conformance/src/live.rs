@@ -40,7 +40,7 @@ pub enum LiveError {
     Harness(String),
     /// A `--harness` whose id is not a harness id.
     #[error("--harness: {0}")]
-    HarnessId(#[from] localixd_contracts::ids::IdError),
+    HarnessId(#[from] localixd_contracts::wire::WireError),
     /// A results file could not be written.
     #[error("writing {}: {source}", path.display())]
     Write {

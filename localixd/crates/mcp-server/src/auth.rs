@@ -8,10 +8,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use serde_json::json;
 
-use crate::Shared;
 use crate::headers::one;
 use crate::reply::{challenge, json_response};
 use crate::token::{Access, Expect, Fault, verify_access, verify_dpop};
+use crate::{Shared, log};
 
 /// Authenticated caller extracted from a verified access token.
 #[derive(Clone, Debug)]
@@ -66,7 +66,7 @@ pub(crate) async fn admit(
             &json!({ "error": "issuer_unavailable" }),
         ))),
         Err(Denied::Invalid { why, bound }) => {
-            shared.log(&format!("auth refused: {why}"));
+            log(&format!("auth refused: {why}"));
             let header = if bound {
                 format!(
                     "DPoP error=\"invalid_token\", algs=\"EdDSA Ed25519\", \
@@ -95,7 +95,7 @@ async fn verify_request(
         now,
     };
     let keys = shared.jwks.keys().await.map_err(|error| {
-        shared.log(&format!("jwks unavailable: {error}"));
+        log(&format!("jwks unavailable: {error}"));
         Denied::Unavailable
     })?;
     let checked = match verify_access(token, &keys, expect) {

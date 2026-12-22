@@ -1,6 +1,6 @@
-//! The part of the WHATWG URL parser the configuration needs: whether a text is a URL of a
-//! special scheme (`http`, `https`, `ws`, `wss`) and what its scheme and host are, as JavaScript's
-//! `new URL()` says them. zod's `url()` and `daemon.toml`'s link check are built on that parser.
+//! The part of the WHATWG URL parser the configuration needs: whether a text is a URL of a special
+//! scheme (`http`, `https`, `ws`, `wss`) and what its scheme and host are, as JavaScript's
+//! `new URL()` says them. A definition's page and the registry's addresses are held to it.
 //!
 //! Exact for every host that is ASCII once its `%` escapes are decoded: credentials, any count of
 //! slashes after the scheme, an empty or numeric port, IPv4 in every form the standard reads

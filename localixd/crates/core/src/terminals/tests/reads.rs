@@ -11,26 +11,7 @@ use serde_json::{Value, json};
 
 use super::rig::{Rig, STRANGER, Seen};
 use crate::ConnId;
-use crate::input::Ended;
-use crate::io::{Bytes, TerminalEvent};
 use crate::machine::Machine;
-
-/// A rig with one shell terminal of `cols` by 5 opened by connection 1.
-fn opened(cols: u64) -> (Rig, TerminalId) {
-    let mut rig = Rig::new();
-    let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": cols, "rows": 5});
-    let said = rig.call(1, "_ai.localix/terminals/open", params).unwrap();
-    let id: TerminalId = serde_json::from_value(said["terminalId"].clone()).unwrap();
-    rig.flush();
-    (rig, id)
-}
-
-/// The program writes `bytes`: what it answered by it.
-fn output(rig: &mut Rig, id: &TerminalId, bytes: &[u8]) -> Vec<Result<Value, i32>> {
-    let heard = TerminalEvent::Output(Bytes::new(bytes.to_vec()));
-    rig.terminals.heard(&mut rig.world, id, heard);
-    rig.settle()
-}
 
 fn text(rig: &mut Rig, id: &TerminalId, rest: &Value) -> Value {
     let mut params = json!({"terminalId": id});
@@ -48,12 +29,12 @@ fn wait(rig: &mut Rig, id: &TerminalId, until: &Value, ms: u64) -> Vec<Result<Va
 
 #[test]
 fn text_reads_the_screen_or_the_last_rows_and_moves_no_view() {
-    let (mut rig, id) = opened(20);
+    let (mut rig, id) = Rig::shell(20, 5);
     let lines = (1..=12)
         .map(|n| format!("l{n}\r\n"))
         .collect::<Vec<_>>()
         .concat();
-    assert_eq!(output(&mut rig, &id, format!("{lines}$ ").as_bytes()), []);
+    rig.output(&id, format!("{lines}$ ").as_bytes());
     assert_eq!(
         rig.call(2, "_ai.localix/terminals/attach", json!({"terminalId": id})),
         Ok(json!({}))
@@ -74,7 +55,7 @@ fn text_reads_the_screen_or_the_last_rows_and_moves_no_view() {
     let all: Vec<String> = (1..=12).map(|n| format!("l{n}")).collect();
     let history = text(&mut rig, &id, &json!({"from": "history"}));
     assert_eq!(history, json!({"text": format!("{}\n$", all.join("\n"))}));
-    assert_eq!(output(&mut rig, &id, b"x"), []);
+    rig.output(&id, b"x");
     rig.flush();
     assert_eq!(
         rig.seen[&(2, id.clone())].offset,
@@ -91,10 +72,10 @@ fn text_reads_the_screen_or_the_last_rows_and_moves_no_view() {
 
 #[test]
 fn text_past_its_bound_keeps_the_newest_whole_lines() {
-    let (mut rig, id) = opened(1000);
+    let (mut rig, id) = Rig::shell(1000, 5);
     let lines = (0..1100).map(|n| format!("{n:04}{}\r\n", "a".repeat(995)));
     let lines = lines.collect::<Vec<_>>().concat();
-    assert_eq!(output(&mut rig, &id, lines.as_bytes()), []);
+    rig.output(&id, lines.as_bytes());
     let read = text(&mut rig, &id, &json!({"from": "history", "lines": 2000}));
     assert_eq!(read["cut"], json!(true));
     let text = read["text"].as_str().unwrap();
@@ -106,8 +87,8 @@ fn text_past_its_bound_keeps_the_newest_whole_lines() {
 
 #[test]
 fn a_snapshot_is_the_whole_screen_and_leaves_each_view_as_it_was() {
-    let (mut rig, id) = opened(20);
-    assert_eq!(output(&mut rig, &id, b"hello\r\n$ "), []);
+    let (mut rig, id) = Rig::shell(20, 5);
+    rig.output(&id, b"hello\r\n$ ");
     assert_eq!(
         rig.call(2, "_ai.localix/terminals/attach", json!({"terminalId": id})),
         Ok(json!({}))
@@ -137,7 +118,7 @@ fn a_snapshot_is_the_whole_screen_and_leaves_each_view_as_it_was() {
         "the screen the viewer has"
     );
     assert_eq!(rig.frames.len(), frames, "nobody is sent a frame by it");
-    assert_eq!(output(&mut rig, &id, b"world"), []);
+    rig.output(&id, b"world");
     rig.flush();
     let last = rig.frames.last().unwrap();
     assert!(!last.full, "a viewer is sent only what changed after it");
@@ -156,11 +137,14 @@ fn a_snapshot_is_the_whole_screen_and_leaves_each_view_as_it_was() {
 
 #[test]
 fn a_wait_for_a_text_is_met_when_it_shows_and_at_once_when_it_is_there() {
-    let (mut rig, id) = opened(20);
+    let (mut rig, id) = Rig::shell(20, 5);
     let ready = json!({"kind": "text", "text": "ready"});
     assert_eq!(wait(&mut rig, &id, &ready, 1000), []);
-    assert_eq!(output(&mut rig, &id, b"not yet\r\nrea"), []);
-    assert_eq!(output(&mut rig, &id, b"dy\r\n"), [Ok(json!({"met": true}))]);
+    rig.output(&id, b"not yet\r\nrea");
+    assert_eq!(
+        rig.output_answers(&id, b"dy\r\n"),
+        [Ok(json!({"met": true}))]
+    );
     assert_eq!(
         wait(&mut rig, &id, &ready, 1000),
         [Ok(json!({"met": true}))]
@@ -177,16 +161,16 @@ fn a_wait_for_a_text_is_met_when_it_shows_and_at_once_when_it_is_there() {
 
 #[test]
 fn a_wait_for_a_prompt_or_a_commands_end_follows_the_shells_marks() {
-    let (mut rig, id) = opened(20);
+    let (mut rig, id) = Rig::shell(20, 5);
     assert_eq!(wait(&mut rig, &id, &json!({"kind": "prompt"}), 1000), []);
     assert_eq!(
         wait(&mut rig, &id, &json!({"kind": "commandEnded"}), 1000),
         []
     );
-    let prompt = output(&mut rig, &id, b"\x1b]133;A\x07$ ");
+    let prompt = rig.output_answers(&id, b"\x1b]133;A\x07$ ");
     assert_eq!(prompt, [Ok(json!({"met": true}))]);
-    assert_eq!(output(&mut rig, &id, b"\x1b]133;C\x07out\r\n"), []);
-    let ended = output(&mut rig, &id, b"\x1b]133;D;3\x07");
+    rig.output(&id, b"\x1b]133;C\x07out\r\n");
+    let ended = rig.output_answers(&id, b"\x1b]133;D;3\x07");
     assert_eq!(ended, [Ok(json!({"met": true, "exit": 3}))]);
     let next = wait(&mut rig, &id, &json!({"kind": "prompt"}), 1000);
     assert_eq!(
@@ -201,20 +185,13 @@ fn a_wait_for_a_prompt_or_a_commands_end_follows_the_shells_marks() {
 
 #[test]
 fn the_programs_end_meets_a_wait_for_it_and_ends_every_other() {
-    let (mut rig, id) = opened(20);
+    let (mut rig, id) = Rig::shell(20, 5);
     assert_eq!(
         wait(&mut rig, &id, &json!({"kind": "text", "text": "x!"}), 1000),
         []
     );
     assert_eq!(wait(&mut rig, &id, &json!({"kind": "exited"}), 1000), []);
-    let ended = Ended {
-        code: Some(2),
-        signal: None,
-        stopped: false,
-    };
-    rig.terminals
-        .heard(&mut rig.world, &id, TerminalEvent::Exited(ended));
-    let answers = rig.settle();
+    let answers = rig.ends(&id, 2);
     assert_eq!(
         answers,
         [
@@ -239,7 +216,7 @@ fn the_programs_end_meets_a_wait_for_it_and_ends_every_other() {
 
 #[test]
 fn waits_are_bounded_and_go_with_their_connection() {
-    let (mut rig, id) = opened(20);
+    let (mut rig, id) = Rig::shell(20, 5);
     for _ in 0..64 {
         assert_eq!(wait(&mut rig, &id, &json!({"kind": "prompt"}), 1000), []);
     }

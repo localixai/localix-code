@@ -6,8 +6,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use localixd_contracts::access::PathFlavor;
 use localixd_contracts::ext::files::FilesErrorKind;
-use localixd_files::paths::{Refused, folder_of, inside, joined, relative, resolve_inside};
+use localixd_files::paths::{
+    Refused, folder_of, in_git_folder, inside, joined, relative, resolve_inside,
+};
 use proptest::prelude::*;
 
 const ROOT: &str = "/r";
@@ -36,12 +39,12 @@ fn resolve(
     links: &BTreeMap<PathBuf, PathBuf>,
     path: &str,
 ) -> Result<PathBuf, Option<FilesErrorKind>> {
-    resolve_inside(Path::new(ROOT), path, |at| real_of(links, at).ok_or(())).map_err(|refused| {
-        match refused {
+    resolve_inside(Path::new(ROOT), path, |at| real_of(links, at).ok_or(()))
+        .map(|resolved| resolved.named)
+        .map_err(|refused| match refused {
             Refused::Kind(kind) => Some(kind),
             Refused::Read(()) => None,
-        }
-    })
+        })
 }
 
 fn links() -> BTreeMap<PathBuf, PathBuf> {
@@ -50,6 +53,56 @@ fn links() -> BTreeMap<PathBuf, PathBuf> {
         (PathBuf::from("/r/leak"), PathBuf::from("/outside/secret")),
         (PathBuf::from("/r/in"), PathBuf::from("/r/a")),
     ])
+}
+
+#[test]
+fn a_repositorys_own_folder_is_known_as_its_system_reads_the_name() {
+    let is = |path: &str, flavor| in_git_folder(Path::new(path), flavor, |_| false);
+    for flavor in [PathFlavor::Posix, PathFlavor::Windows] {
+        for path in ["/r/.git", "/r/.git/config", "/r/a/.GIT/hooks/x", ".Git"] {
+            assert!(is(path, flavor), "{path}");
+        }
+        for path in [
+            "/r",
+            "/r/.gitignore",
+            "/r/.github/x",
+            "/r/a.git/x",
+            "/r/git",
+        ] {
+            assert!(!is(path, flavor), "{path}");
+        }
+    }
+    // Names of files of their own elsewhere, the same folder on Windows.
+    for path in ["/r/.git.", "/r/.git ./x", "/r/.git::$INDEX_ALLOCATION/x"] {
+        assert!(is(path, PathFlavor::Windows), "{path}");
+        assert!(!is(path, PathFlavor::Posix), "{path}");
+    }
+}
+
+#[test]
+fn a_git_folder_of_another_name_is_known_by_what_it_holds() {
+    let is = |held: &[&str], path: &str| {
+        let there = |at: &Path| held.iter().any(|held| Path::new(held) == at);
+        in_git_folder(Path::new(path), PathFlavor::Posix, there)
+    };
+    let shared = ["/r/b/objects", "/r/b/refs"];
+    for path in ["/r/b/config", "/r/b/worktrees/t/HEAD", "/r/b/objects/x"] {
+        assert!(is(&shared, path), "{path}");
+    }
+    assert!(!is(&["/r/b/refs"], "/r/b/config"));
+    assert!(is(&["/r/t/HEAD", "/r/t/commondir"], "/r/t/index"));
+    // The folder itself is named as any other, and so is what is beside it.
+    for path in ["/r/b", "/r/x", "/r/bb/config"] {
+        assert!(!is(&shared, path), "{path}");
+    }
+    // The part that would make it one, or anything in it, however it is written.
+    for path in ["/r/b/refs", "/r/b/refs/x", "/r/b/REFS", "/r/b/ref\u{17f}"] {
+        assert!(is(&["/r/b/objects"], path), "{path}");
+        assert!(!is(&["/r/b/HEAD", "/r/objects"], path), "{path}");
+    }
+    assert!(is(&["/r/b/refs"], "/r/b/objects"));
+    assert!(is(&["/r/t/commondir"], "/r/t/head"));
+    assert!(is(&["/r/t/HEAD"], "/r/t/commondir"));
 }
 
 #[test]

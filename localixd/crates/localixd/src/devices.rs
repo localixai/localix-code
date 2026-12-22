@@ -7,11 +7,13 @@
 mod by_account;
 mod change;
 mod edit;
+mod enrol;
 mod grants;
 mod hex;
 mod keeper;
 mod lift;
 mod list;
+mod lock;
 mod roles;
 mod rule;
 #[cfg(test)]
@@ -26,7 +28,6 @@ mod tests;
 mod view;
 
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use localixd_config::ConfigError;
 use localixd_config::access::{AccessConfig, BuiltIn};
@@ -35,19 +36,25 @@ use localixd_contracts::time::Timestamp;
 use localixd_fs::builds::{Unpacked, replace_private};
 
 pub use by_account::admit_by_account;
-pub(crate) use by_account::is_by_account;
+pub(crate) use by_account::{is_by_account, revoked_words};
 pub use change::{add_browser, revoke_device};
 pub use edit::{Added, add_device, set_device};
-pub(crate) use hex::base64url;
+pub use enrol::{NotEnrolled, enrol};
 pub use keeper::{DevicesKeeper, DevicesLink};
 pub use list::{DeviceLine, device_lines, list_devices};
+pub(crate) use roles::forget_roles;
 pub use roles::{ROLES_MIGRATED, grant_joined, migrate_at_start, migrate_roles, set_role};
+pub(crate) use rule::capabilities_of;
 pub use rule::{allow_asked, capability_name, rule_device};
+pub(crate) use view::read_view_at;
 pub use view::{AccessView, KeyRefusal, read_view};
 
-pub(crate) use hex::{decode32 as decode_key, encode as encode_hex};
+pub(crate) use localixd_contracts::wire::base64::encode_url as base64url;
+pub(crate) use localixd_contracts::wire::hex::encode as encode_hex;
+pub(crate) use localixd_trust::unhex as decode_key;
 
 use crate::access::ACCESS_FILE;
+use lock::Changing;
 
 /// `devices.json`'s name in the daemon's folder.
 pub const DEVICES_FILE: &str = "devices.json";
@@ -82,6 +89,15 @@ pub enum DevicesError {
         #[source]
         source: Unpacked,
     },
+    /// The files' lock could not be taken, so nothing was changed.
+    #[error("{}: {source}", path.display())]
+    Lock {
+        /// The locked file.
+        path: PathBuf,
+        /// What the system said.
+        #[source]
+        source: std::io::Error,
+    },
     /// The person's or the caller's mistake (an unknown device or profile, `local`), said as it
     /// is.
     #[error("{0}")]
@@ -99,10 +115,16 @@ impl DevicesError {
             Self::Read { source, .. } => ("read", source.to_string()),
             Self::Config { source, .. } => ("config", source.to_string()),
             Self::Write { source, .. } => ("write", source.to_string()),
+            Self::Lock { source, .. } => ("lock", source.to_string()),
             Self::Refused(said) => ("refused", said.clone()),
             Self::Row(error) => ("row", error.to_string()),
         }
     }
+}
+
+/// The caller's mistake, or a value the files do not take, said as it is.
+fn refused(why: impl std::fmt::Display) -> DevicesError {
+    DevicesError::Refused(why.to_string())
 }
 
 /// A file's text; an absent file is the empty text.
@@ -146,19 +168,19 @@ fn read_devices(home: &Path) -> Result<DevicesFile, DevicesError> {
     })
 }
 
-/// Writes `text` over the home's file `name`, private and whole (S4).
-fn write(home: &Path, name: &str, text: &str) -> Result<(), DevicesError> {
-    let path = home.join(name);
+/// Writes `text` over the file `name` of the home being changed, private and whole (S4).
+fn write(files: &Changing<'_>, name: &str, text: &str) -> Result<(), DevicesError> {
+    let path = files.home().join(name);
     replace_private(&path, text.as_bytes()).map_err(|source| DevicesError::Write { path, source })
 }
 
-fn write_devices(home: &Path, file: &DevicesFile) -> Result<(), DevicesError> {
-    let path = home.join(DEVICES_FILE);
+fn write_devices(files: &Changing<'_>, file: &DevicesFile) -> Result<(), DevicesError> {
+    let path = files.home().join(DEVICES_FILE);
     let text = file.print().map_err(|source| DevicesError::Config {
         path,
         source: Box::new(source),
     })?;
-    write(home, DEVICES_FILE, &text)
+    write(files, DEVICES_FILE, &text)
 }
 
 /// The profiles `access.toml` can grant: the built-in ones in their order, then the person's
@@ -189,17 +211,10 @@ fn check_profile(config: &AccessConfig, profile: &str) -> Result<(), DevicesErro
         return Ok(());
     }
     let names = profile_names(config).join(", ");
-    Err(DevicesError::Refused(format!(
-        "no profile {profile}; one of {names}"
-    )))
+    Err(refused(format!("no profile {profile}; one of {names}")))
 }
 
-/// The wall clock now; none past the year 9999.
-fn now() -> Option<Timestamp> {
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        });
-    Timestamp::from_unix_millis(millis)
+/// The moment a device is made.
+fn now() -> Result<Timestamp, DevicesError> {
+    crate::clock::wall().ok_or_else(|| refused("the clock is past 9999"))
 }

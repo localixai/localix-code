@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::{Map, Value, json};
 
 use crate::error::{INTERNAL_ERROR, RpcError};
-use crate::message::{Incoming, Request};
-use crate::resource::{ResourceError, Resources};
-use crate::tool::{Progress, ToolCall, Tools, UnknownTool};
+use crate::message::Request;
+use crate::resource::{Resource, ResourceError, ResourceTemplate, Resources};
+use crate::tool::{Progress, Tool, ToolCall, Tools, UnknownTool};
 use crate::version::{Era, is_modern_form};
 use crate::{legacy, modern};
 
@@ -74,20 +74,9 @@ pub type Notify<'a> = dyn Fn(Value) + Send + Sync + 'a;
 pub enum Body {
     /// One JSON-RPC response.
     Reply(Value),
-    /// Nothing: a notification was taken.
-    Accepted,
     /// A notification stream opens with this acknowledgement and stays open until the client ends
     /// it; this server has no change to announce on it.
     Listen(Value),
-}
-
-/// The answer to one message, and the era it was answered in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Answer {
-    /// The era of the request.
-    pub era: Era,
-    /// What to send back.
-    pub body: Body,
 }
 
 /// The server: who it is, the tools it has, and its optional resources.
@@ -102,34 +91,18 @@ pub struct Server<'a> {
 }
 
 impl Server<'_> {
-    /// Answers `incoming`. `header_version` is the transport's own statement of the protocol
-    /// version (for HTTP transports), when it has one.
-    pub async fn answer(
-        &self,
-        incoming: Incoming,
-        header_version: Option<&str>,
-        notify: &Notify<'_>,
-    ) -> Answer {
-        let request = match incoming {
-            Incoming::Request(request) => request,
-            Incoming::Notification { .. } => {
-                return Answer {
-                    era: Era::Legacy,
-                    body: Body::Accepted,
-                };
-            }
-        };
-        let era = era(&request, header_version);
-        let body = match era {
+    /// Answers `request`, one of `era`.
+    pub async fn answer(&self, request: Request, era: Era, notify: &Notify<'_>) -> Body {
+        match era {
             Era::Modern => modern::answer(self, request, notify).await,
             Era::Legacy => legacy::answer(self, request, notify).await,
-        };
-        Answer { era, body }
+        }
     }
 }
 
 /// The era of `request`: modern when it carries per-request metadata, when the transport names a
-/// modern version, or when the method exists only there.
+/// modern version, or when the method exists only there. `header_version` is the transport's own
+/// statement of the version (HTTP's), when it has one.
 #[must_use]
 pub fn era(request: &Request, header_version: Option<&str>) -> Era {
     let in_meta = meta(&request.params).is_some_and(|m| m.contains_key(PROTOCOL_VERSION));
@@ -189,11 +162,34 @@ pub(crate) async fn call_tool(
     let call = ToolCall { name, arguments };
     let progress = token.is_some().then_some(&report as &Progress<'_>);
     match server.tools.call(call, progress).await {
-        Ok(result) => Ok(result.to_json()),
+        Ok(result) => Ok(result.into_json()),
         Err(UnknownTool) => Err(RpcError::invalid_params(format!(
             "Unknown tool: {err_name}"
         ))),
     }
+}
+
+/// The one member a list `method` answers; none for any other method.
+pub(crate) fn listed(server: &Server<'_>, method: &str) -> Option<Value> {
+    let resources = server.resources;
+    let (member, items): (&str, Vec<Value>) = match method {
+        "tools/list" => (
+            "tools",
+            (server.tools.list().into_iter().map(Tool::into_json)).collect(),
+        ),
+        "resources/list" => (
+            "resources",
+            (resources.list().into_iter().map(Resource::into_json)).collect(),
+        ),
+        "resources/templates/list" => (
+            "resourceTemplates",
+            (resources.templates().into_iter())
+                .map(ResourceTemplate::into_json)
+                .collect(),
+        ),
+        _ => return None,
+    };
+    Some(json!({ member: items }))
 }
 
 /// Reads the resource a `resources/read` names; returns `{ "contents": [...] }`.
@@ -213,7 +209,7 @@ pub(crate) async fn read_resource(
         ));
     }
     match server.resources.read(uri).await {
-        Ok(content) => Ok(json!({ "contents": [content.to_json()] })),
+        Ok(content) => Ok(json!({ "contents": [content.into_json()] })),
         Err(ResourceError::NotFound(missing)) => Err(RpcError::resource_not_found(&missing, era)),
         Err(ResourceError::Failed(why)) => Err(RpcError::new(INTERNAL_ERROR, why)),
     }
@@ -225,6 +221,7 @@ mod tests {
     use std::task::{Context, Poll, Waker};
 
     use super::*;
+    use crate::message::Incoming;
     use crate::resource::{NoResources, ResourceContent, TERMINAL_APP_URI, ui_extension};
     use crate::tool::{Calling, Effect, Tool, ToolResult};
 
@@ -260,7 +257,7 @@ mod tests {
     struct StaticRes;
 
     impl Resources for StaticRes {
-        fn list(&self) -> Vec<crate::Resource> {
+        fn list(&self) -> Vec<Resource> {
             vec![crate::terminal_app_resource()]
         }
 
@@ -277,6 +274,18 @@ mod tests {
                     Err(ResourceError::NotFound(uri))
                 }
             })
+        }
+    }
+
+    /// The answer to one request as a transport without headers asks for it.
+    fn reply(server: Server<'_>, line: &[u8]) -> Value {
+        let Incoming::Request(request) = crate::read(line).unwrap() else {
+            panic!("expected a request");
+        };
+        let era = era(&request, None);
+        match block_once(server.answer(request, era, &|_| {})) {
+            Body::Reply(reply) => reply,
+            Body::Listen(_) => panic!("expected reply"),
         }
     }
 
@@ -305,39 +314,28 @@ mod tests {
             tools: &Echo,
             resources: &StaticRes,
         };
-        let init = crate::read(
+        let init = reply(
+            server,
             br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#,
-        )
-        .unwrap();
-        let Body::Reply(reply) = block_once(server.answer(init, None, &|_| {})).body else {
-            panic!("expected reply");
-        };
-        assert_eq!(reply["result"]["protocolVersion"], "2024-11-05");
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2024-11-05");
         assert_eq!(
-            reply["result"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"]["mimeTypes"]
+            init["result"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"]["mimeTypes"]
                 [0],
             "text/html;profile=mcp-app"
         );
 
-        let missing_modern = crate::read(
+        let err_modern = reply(
+            server,
             br#"{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"localix://nope","_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#,
-        )
-        .unwrap();
-        let Body::Reply(err_modern) = block_once(server.answer(missing_modern, None, &|_| {})).body
-        else {
-            panic!("expected reply");
-        };
+        );
         assert_eq!(err_modern["error"]["code"], -32602);
         assert_eq!(err_modern["error"]["data"]["uri"], "localix://nope");
 
-        let missing_legacy = crate::read(
+        let err_legacy = reply(
+            server,
             br#"{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"localix://nope"}}"#,
-        )
-        .unwrap();
-        let Body::Reply(err_legacy) = block_once(server.answer(missing_legacy, None, &|_| {})).body
-        else {
-            panic!("expected reply");
-        };
+        );
         assert_eq!(err_legacy["error"]["code"], -32002);
         assert_eq!(err_legacy["error"]["data"]["uri"], "localix://nope");
 
@@ -346,13 +344,10 @@ mod tests {
             tools: &Echo,
             resources: &NoResources,
         };
-        let list = crate::read(
+        let listed = reply(
+            no_res_server,
             br#"{"jsonrpc":"2.0","id":4,"method":"resources/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#,
-        )
-        .unwrap();
-        let Body::Reply(listed) = block_once(no_res_server.answer(list, None, &|_| {})).body else {
-            panic!("expected reply");
-        };
+        );
         assert_eq!(listed["result"]["resources"], json!([]));
         assert_eq!(listed["result"]["cacheScope"], "public");
     }

@@ -1,10 +1,10 @@
 //! The port of the files the daemon keeps and reads: who may use a file (S4: the daemon's are their
-//! owner's alone), which file a path is, a read at an offset that moves no cursor, what may be
-//! run, and a name that leads to a folder. Each system says these its own way (mode bits, access
-//! lists; inodes, file indexes); what the callers need of them is the same. What std's `Metadata`
-//! holds on every system (a read-only mark, a kind, a size) is read from it; what it holds on one
-//! system alone (who may use a file, which file it is, how many names it has) is asked of the
-//! system by the file's path or its open handle.
+//! owner's alone), which file a path is, what may be run, and a name that leads to a folder. Each
+//! system says these its own way (mode bits, access lists; inodes, file indexes); what the callers
+//! need of them is the same. What std's `Metadata` holds on every system (a read-only mark, a
+//! kind, a size) is read from it; what it holds on one system alone (who may use a file, which
+//! file it is, how many names it has) is asked of the system by the file's path or its open
+//! handle.
 
 use std::fmt::Debug;
 use std::fs::{File, Metadata, OpenOptions};
@@ -28,6 +28,9 @@ pub trait PrivateFiles {
     /// What a new file a person's write makes is given: theirs to change, others' to read.
     const ORDINARY: Self::Access;
 
+    /// What a file is made with until it is whole: its owner's alone, where a mode says so.
+    const PRIVATE: Self::Access;
+
     /// Who may use the file `meta` describes, links followed by whoever read it.
     fn access(meta: &Metadata) -> Self::Access;
 
@@ -37,11 +40,13 @@ pub trait PrivateFiles {
     /// What the system said.
     fn set_access(file: &File, access: Self::Access) -> io::Result<()>;
 
-    /// Opens `path` with `options`; a file it makes is given `access`.
+    /// The open file is given the access of the file `like` describes, its group too. Where it cannot
+    /// be of that group, its own and everyone else may do only what both could with `like`: the
+    /// people of one are now among the other.
     ///
     /// # Errors
     /// What the system said.
-    fn open_with(options: &mut OpenOptions, path: &Path, access: Self::Access) -> io::Result<File>;
+    fn set_access_of(file: &File, like: &Metadata) -> io::Result<()>;
 
     /// Opens `path` to read, a folder too (whose content is never read through it): what it is
     /// is then the open file's metadata to say, of the very file opened.
@@ -49,14 +54,6 @@ pub trait PrivateFiles {
     /// # Errors
     /// What the system said.
     fn open_to_read(path: &Path) -> io::Result<File>;
-
-    /// Opens a regular file at `path` to read without following a trailing link or blocking on a
-    /// named pipe, verifying via handle metadata (`fstat`) that the opened target is a regular
-    /// file (S2). Returns `Ok(None)` when `path` is a link, folder, named pipe, socket, or device.
-    ///
-    /// # Errors
-    /// What the system said (`NotFound`, permission denied, link loop above `path`).
-    fn open_regular_nofollow(path: &Path) -> io::Result<Option<(File, Metadata)>>;
 
     /// Opens `path` with `options`; a file it makes is its owner's alone (S4).
     ///
@@ -102,12 +99,6 @@ pub trait PrivateFiles {
     /// # Errors
     /// [`io::ErrorKind::AlreadyExists`] when something is there; what the system said.
     fn new_private_folder(path: &Path) -> io::Result<()>;
-
-    /// Reads into `into` from `offset` of `file`, its cursor not moved: how many bytes came.
-    ///
-    /// # Errors
-    /// What the system said.
-    fn read_at(file: &File, into: &mut [u8], offset: u64) -> io::Result<usize>;
 
     /// Which file `path` names, links followed.
     ///
@@ -174,21 +165,4 @@ pub trait PrivateFiles {
     /// # Errors
     /// What the system said.
     fn link_inside(target: &Path, at: &Path, root: &Path, limit: u64) -> io::Result<u64>;
-
-    /// Removes the file or link at `path`, a link as a link (never what it leads to), a link to a
-    /// folder too, which Windows removes as a folder.
-    ///
-    /// # Errors
-    /// What the system said.
-    fn unlink(path: &Path) -> io::Result<()>;
-
-    /// The entry at `from` (a file, a folder with what it holds, a link as itself) moved to
-    /// `to` on the same volume, in one step of the system's that refuses when anything is at
-    /// `to`: no entry made there between a look and the move is written over. Where the system
-    /// or the disk has no such step, `to` is looked for first and the move made only if it is
-    /// free.
-    ///
-    /// # Errors
-    /// [`io::ErrorKind::AlreadyExists`] when something is at `to`; what the system said.
-    fn move_new(from: &Path, to: &Path) -> io::Result<()>;
 }

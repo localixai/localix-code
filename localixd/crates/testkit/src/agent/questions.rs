@@ -1,7 +1,6 @@
-//! The questions a turn asks its client (TypeScript `fake-script.ts`): a permission, a form and
-//! a link to open. A question the turn's cancel withdrew (`$/cancel_request`, sent by the peer)
-//! ends the turn as cancelled. A v1 agent puts each in v1's shape (`v1`) and reads the answer as
-//! v1 types it.
+//! The questions a turn asks its client: a permission, a form and a link to open. A question the
+//! turn's cancel withdrew (`$/cancel_request`, sent by the peer) ends the turn as cancelled. A v1
+//! agent puts each in v1's shape (`v1`) and reads the answer as v1 types it.
 
 use super::Quirk;
 use super::error::RpcError;

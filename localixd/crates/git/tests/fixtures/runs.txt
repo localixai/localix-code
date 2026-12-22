@@ -1,0 +1,438 @@
+# /home/ana/.localixd
+status
+  rev-parse --show-toplevel --show-prefix
+  status --porcelain=v2 -z --branch --untracked-files=all -- .
+  rev-parse --show-toplevel --show-prefix
+  diff --numstat -z -M --relative --cached -- .
+  rev-parse --show-toplevel --show-prefix
+  diff --numstat -z --relative -- .
+  rev-parse --show-toplevel --show-prefix
+  ls-files --others --ignored --exclude-standard --directory -z -- .
+  cat-file --batch-check < "MERGE_HEAD\nREBASE_HEAD\nCHERRY_PICK_HEAD\nREVERT_HEAD\n"
+  remote -v
+  symbolic-ref --quiet --short refs/remotes/origin/HEAD
+  = Ok(GitStatusResult { repository: true, branch: Some("main"), head: None, upstream: None, ahead: Whole(0), behind: Whole(0), files: [GitFile { path: "b.txt", from: None, index: Known(Untracked), worktree: Known(Untracked), staged: None, changed: None }, GitFile { path: ".localixd/daemon.db", from: None, index: Known(Untracked), worktree: Known(Untracked), staged: None, changed: None }], truncated: false, operation: None, remote: Some("origin"), remote_url: None, default_branch: None, ignored: Some(["a.txt", "new/", ".localixd/daemon.db"]), meta: None })
+diff
+  rev-parse --show-toplevel
+  diff --no-color --no-ext-diff --no-textconv --relative -- a.txt [2097152 bytes]
+  = Ok(GitDiffResult { diff: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", truncated: false, meta: None })
+diff: new file
+  rev-parse --show-toplevel
+  diff --no-color --no-ext-diff --no-textconv --relative -- a.txt [2097152 bytes]
+  ls-files --others --exclude-standard -z -- a.txt
+  diff --no-color --no-ext-diff --no-textconv --no-index -- /dev/null a.txt [2097152 bytes]
+  = Ok(GitDiffResult { diff: "", truncated: false, meta: None })
+diff: staged rename, whole
+  rev-parse --show-toplevel
+  diff --no-color --no-ext-diff --no-textconv --unified=2147483647 --relative --cached -M -- a.txt old.txt [2097152 bytes]
+  = Ok(GitDiffResult { diff: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", truncated: false, meta: None })
+log
+  rev-parse -q --verify HEAD^{commit}
+  log --no-color --no-show-signature --skip=3 --max-count=8 --format=%H%x00%s%x00%an%x00%aI%x1e HEAD --
+  = Ok(GitLogResult { commits: [], more: false, meta: None })
+log: since
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  log --no-color --no-show-signature --skip=3 --max-count=8 --format=%H%x00%s%x00%an%x00%aI%x1e main..HEAD --
+  = Ok(GitLogResult { commits: [], more: false, meta: None })
+log: since nothing
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  = Err(Refused(GitRefusal { kind: Known(UnknownBranch), message: "there is no branch main", paths: None, output: None }))
+patch: work tree
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  diff --no-color --no-ext-diff --no-textconv HEAD -- . [2097152 bytes]
+  ls-files --others --exclude-standard -z -- .
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: ["a.txt", "new/", ".localixd/daemon.db"], truncated: false, meta: None })
+patch: work tree, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  hash-object -t tree --stdin < ""
+  diff --no-color --no-ext-diff --no-textconv 4b825d -- . [2097152 bytes]
+  ls-files --others --exclude-standard -z -- .
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: ["a.txt", "new/", ".localixd/daemon.db"], truncated: false, meta: None })
+patch: staged
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  diff --no-color --no-ext-diff --no-textconv --cached HEAD -- . [2097152 bytes]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: [], truncated: false, meta: None })
+patch: staged, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  hash-object -t tree --stdin < ""
+  diff --no-color --no-ext-diff --no-textconv --cached 4b825d -- . [2097152 bytes]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: [], truncated: false, meta: None })
+patch: since
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  diff --no-color --no-ext-diff --no-textconv main...HEAD -- . [2097152 bytes]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: [], truncated: false, meta: None })
+patch: since, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  = Ok(GitPatchResult { patch: "", untracked: [], truncated: false, meta: None })
+patch: since nothing
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  = Err(Refused(GitRefusal { kind: Known(UnknownBranch), message: "there is no branch main", paths: None, output: None }))
+show
+  rev-parse --show-toplevel
+  show --no-color --no-ext-diff --no-textconv --no-show-signature --stat --patch --sparse --full-history abc123^{commit} -- . [2097152 bytes]
+  = Ok(GitShowResult { text: "", truncated: false, meta: None })
+stage
+  rev-parse --show-toplevel
+  add -A -- a.txt 'dir/a b.txt'
+  = Ok(())
+unstage
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse --show-toplevel
+  restore --staged -- a.txt 'dir/a b.txt'
+  = Ok(())
+unstage: unborn
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse --show-toplevel
+  rm --cached -r -q --ignore-unmatch -- a.txt 'dir/a b.txt'
+  = Ok(())
+commit
+  rev-parse -q --verify HEAD^{commit}
+  diff --cached --quiet
+  config --get user.name
+  config --get user.email
+  commit -q -m why [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: all
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse --show-toplevel
+  add -u -- .
+  diff --cached --quiet
+  config --get user.name
+  config --get user.email
+  commit -q -m why [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: nothing staged
+  rev-parse -q --verify HEAD^{commit}
+  diff --cached --quiet
+  = Err(Refused(GitRefusal { kind: Known(NothingStaged), message: "nothing is staged to commit", paths: None, output: None }))
+commit: diff failed
+  rev-parse -q --verify HEAD^{commit}
+  diff --cached --quiet
+  = Err(Refused(GitRefusal { kind: Known(Failed), message: "git exited 128", paths: None, output: None }))
+commit: amend
+  rev-parse -q --verify HEAD^{commit}
+  config --get user.name
+  config --get user.email
+  commit -q --amend --no-edit [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: amend, reworded
+  rev-parse -q --verify HEAD^{commit}
+  config --get user.name
+  config --get user.email
+  commit -q --amend -m why [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: amend, unborn
+  rev-parse -q --verify HEAD^{commit}
+  = Err(Refused(GitRefusal { kind: Known(NoCommit), message: "there is no commit to amend", paths: None, output: None }))
+discard
+  ls-files -z -- a.txt 'dir/a b.txt'
+  ls-files -z --others --exclude-standard -- a.txt 'dir/a b.txt'
+  rev-parse --show-toplevel
+  restore --worktree -- a.txt new/ .localixd/daemon.db
+  rev-parse --show-toplevel
+  clean -f -q -- a.txt new/ .localixd/daemon.db
+  = Ok([])
+discard: to trash
+  ls-files -z -- a.txt 'dir/a b.txt'
+  ls-files -z --others --exclude-standard -- a.txt 'dir/a b.txt'
+  rev-parse --show-toplevel
+  restore --worktree -- a.txt new/ .localixd/daemon.db
+  = Ok(["a.txt", "new/", ".localixd/daemon.db"])
+discard: nothing
+  ls-files -z -- a.txt 'dir/a b.txt'
+  ls-files -z --others --exclude-standard -- a.txt 'dir/a b.txt'
+  = Ok([])
+whole: stage
+  rev-parse --show-toplevel
+  add -A -- .
+  = Ok([])
+whole: unstage
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  reset -q -- .
+  = Ok([])
+whole: unstage, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  rm --cached -r -q --ignore-unmatch -- .
+  = Ok([])
+whole: discard, trash false
+  rev-parse --show-toplevel
+  diff --quiet -- .
+  restore --worktree -- .
+  ls-files --others --exclude-standard --directory -z -- .
+  clean -f -d -q -- .
+  = Ok([])
+whole: discard, trash true
+  rev-parse --show-toplevel
+  diff --quiet -- .
+  restore --worktree -- .
+  ls-files --others --exclude-standard --directory -z -- .
+  = Ok(["a.txt", "new", ".localixd/daemon.db"])
+apply: Stage
+  rev-parse --show-toplevel
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- a.txt [2097152 bytes]
+  apply --cached --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+  = Ok(())
+apply: Unstage
+  rev-parse --show-toplevel
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --cached -M -- a.txt old.txt [2097152 bytes]
+  apply --cached -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+  = Ok(())
+apply: Revert
+  rev-parse --show-toplevel
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- a.txt [2097152 bytes]
+  apply -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+  = Ok(())
+Fetch
+  remote
+  fetch -q [120 s]
+  = Ok(())
+Pull
+  remote
+  pull -q --no-edit [120 s]
+  = Ok(())
+Push
+  remote
+  rev-parse --abbrev-ref --symbolic-full-name @{u}
+  push -q [120 s]
+  = Ok(())
+Push: no upstream
+  remote
+  rev-parse --abbrev-ref --symbolic-full-name @{u}
+  push -q -u --end-of-options origin HEAD [120 s]
+  = Ok(())
+# /work/repo/.localixd
+status
+  rev-parse --show-toplevel --show-prefix
+  status --porcelain=v2 -z --branch --untracked-files=all -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  rev-parse --show-toplevel --show-prefix
+  diff --numstat -z -M --relative --cached -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  rev-parse --show-toplevel --show-prefix
+  diff --numstat -z --relative -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  rev-parse --show-toplevel --show-prefix
+  ls-files --others --ignored --exclude-standard --directory -z -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  cat-file --batch-check < "MERGE_HEAD\nREBASE_HEAD\nCHERRY_PICK_HEAD\nREVERT_HEAD\n"
+  remote -v
+  symbolic-ref --quiet --short refs/remotes/origin/HEAD
+  = Ok(GitStatusResult { repository: true, branch: Some("main"), head: None, upstream: None, ahead: Whole(0), behind: Whole(0), files: [GitFile { path: "b.txt", from: None, index: Known(Untracked), worktree: Known(Untracked), staged: None, changed: None }], truncated: false, operation: None, remote: Some("origin"), remote_url: None, default_branch: None, ignored: Some(["a.txt", "new/"]), meta: None })
+diff
+  rev-parse --show-toplevel
+  diff --no-color --no-ext-diff --no-textconv --relative -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  = Ok(GitDiffResult { diff: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", truncated: false, meta: None })
+diff: new file
+  rev-parse --show-toplevel
+  diff --no-color --no-ext-diff --no-textconv --relative -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  ls-files --others --exclude-standard -z -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic]
+  diff --no-color --no-ext-diff --no-textconv --no-index -- /dev/null a.txt [2097152 bytes]
+  = Ok(GitDiffResult { diff: "", truncated: false, meta: None })
+diff: staged rename, whole
+  rev-parse --show-toplevel
+  diff --no-color --no-ext-diff --no-textconv --unified=2147483647 --relative --cached -M -- :(literal)a.txt :(literal)old.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  = Ok(GitDiffResult { diff: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", truncated: false, meta: None })
+log
+  rev-parse -q --verify HEAD^{commit}
+  log --no-color --no-show-signature --skip=3 --max-count=8 --format=%H%x00%s%x00%an%x00%aI%x1e HEAD --
+  = Ok(GitLogResult { commits: [], more: false, meta: None })
+log: since
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  log --no-color --no-show-signature --skip=3 --max-count=8 --format=%H%x00%s%x00%an%x00%aI%x1e main..HEAD --
+  = Ok(GitLogResult { commits: [], more: false, meta: None })
+log: since nothing
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  = Err(Refused(GitRefusal { kind: Known(UnknownBranch), message: "there is no branch main", paths: None, output: None }))
+patch: work tree
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  diff --no-color --no-ext-diff --no-textconv HEAD -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  ls-files --others --exclude-standard -z -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: ["a.txt", "new/"], truncated: false, meta: None })
+patch: work tree, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  hash-object -t tree --stdin < ""
+  diff --no-color --no-ext-diff --no-textconv 4b825d -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  ls-files --others --exclude-standard -z -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: ["a.txt", "new/"], truncated: false, meta: None })
+patch: staged
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  diff --no-color --no-ext-diff --no-textconv --cached HEAD -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: [], truncated: false, meta: None })
+patch: staged, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  hash-object -t tree --stdin < ""
+  diff --no-color --no-ext-diff --no-textconv --cached 4b825d -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: [], truncated: false, meta: None })
+patch: since
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  diff --no-color --no-ext-diff --no-textconv main...HEAD -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  = Ok(GitPatchResult { patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n", untracked: [], truncated: false, meta: None })
+patch: since, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  = Ok(GitPatchResult { patch: "", untracked: [], truncated: false, meta: None })
+patch: since nothing
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse -q --verify --end-of-options main^{commit}
+  = Err(Refused(GitRefusal { kind: Known(UnknownBranch), message: "there is no branch main", paths: None, output: None }))
+show
+  rev-parse --show-toplevel
+  show --no-color --no-ext-diff --no-textconv --no-show-signature --stat --patch --sparse --full-history abc123^{commit} -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  = Ok(GitShowResult { text: "", truncated: false, meta: None })
+stage
+  rev-parse --show-toplevel
+  add -A -- :(literal)a.txt ':(literal)dir/a b.txt' :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(())
+unstage
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse --show-toplevel
+  restore --staged -- :(literal)a.txt ':(literal)dir/a b.txt' :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(())
+unstage: unborn
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse --show-toplevel
+  rm --cached -r -q --ignore-unmatch -- :(literal)a.txt ':(literal)dir/a b.txt' :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(())
+commit
+  rev-parse -q --verify HEAD^{commit}
+  diff --cached --quiet
+  config --get user.name
+  config --get user.email
+  commit -q -m why [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: all
+  rev-parse -q --verify HEAD^{commit}
+  rev-parse --show-toplevel
+  add -u -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  diff --cached --quiet
+  config --get user.name
+  config --get user.email
+  commit -q -m why [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: nothing staged
+  rev-parse -q --verify HEAD^{commit}
+  diff --cached --quiet
+  = Err(Refused(GitRefusal { kind: Known(NothingStaged), message: "nothing is staged to commit", paths: None, output: None }))
+commit: diff failed
+  rev-parse -q --verify HEAD^{commit}
+  diff --cached --quiet
+  = Err(Refused(GitRefusal { kind: Known(Failed), message: "git exited 128", paths: None, output: None }))
+commit: amend
+  rev-parse -q --verify HEAD^{commit}
+  config --get user.name
+  config --get user.email
+  commit -q --amend --no-edit [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: amend, reworded
+  rev-parse -q --verify HEAD^{commit}
+  config --get user.name
+  config --get user.email
+  commit -q --amend -m why [120 s]
+  rev-parse -q --verify HEAD^{commit}
+  = Ok("abc123")
+commit: amend, unborn
+  rev-parse -q --verify HEAD^{commit}
+  = Err(Refused(GitRefusal { kind: Known(NoCommit), message: "there is no commit to amend", paths: None, output: None }))
+discard
+  ls-files -z -- a.txt 'dir/a b.txt'
+  ls-files -z --others --exclude-standard -- a.txt 'dir/a b.txt'
+  rev-parse --show-toplevel
+  restore --worktree -- :(literal)a.txt :(literal)new/ :(exclude,icase,literal)/work/repo/.localixd [magic]
+  rev-parse --show-toplevel
+  clean -f -q -- :(literal)a.txt :(literal)new/ :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok([])
+discard: to trash
+  ls-files -z -- a.txt 'dir/a b.txt'
+  ls-files -z --others --exclude-standard -- a.txt 'dir/a b.txt'
+  rev-parse --show-toplevel
+  restore --worktree -- :(literal)a.txt :(literal)new/ :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(["a.txt", "new/"])
+discard: nothing
+  ls-files -z -- a.txt 'dir/a b.txt'
+  ls-files -z --others --exclude-standard -- a.txt 'dir/a b.txt'
+  = Ok([])
+whole: stage
+  rev-parse --show-toplevel
+  add -A -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok([])
+whole: unstage
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  reset -q -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok([])
+whole: unstage, unborn
+  rev-parse --show-toplevel
+  rev-parse -q --verify HEAD^{commit}
+  rm --cached -r -q --ignore-unmatch -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok([])
+whole: discard, trash false
+  rev-parse --show-toplevel
+  diff --quiet -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  restore --worktree -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  ls-files --others --exclude-standard --directory -z -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  clean -f -d -q -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok([])
+whole: discard, trash true
+  rev-parse --show-toplevel
+  diff --quiet -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  restore --worktree -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  ls-files --others --exclude-standard --directory -z -- :(literal). :(exclude,icase,literal)/work/repo/.localixd [magic]
+  = Ok(["a.txt", "new"])
+apply: Stage
+  rev-parse --show-toplevel
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  apply --cached --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+  = Ok(())
+apply: Unstage
+  rev-parse --show-toplevel
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --cached -M -- :(literal)a.txt :(literal)old.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  apply --cached -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+  = Ok(())
+apply: Revert
+  rev-parse --show-toplevel
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  apply -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+  = Ok(())
+Fetch
+  remote
+  fetch -q [120 s]
+  = Ok(())
+Pull
+  remote
+  pull -q --no-edit [120 s]
+  = Ok(())
+Push
+  remote
+  rev-parse --abbrev-ref --symbolic-full-name @{u}
+  push -q [120 s]
+  = Ok(())
+Push: no upstream
+  remote
+  rev-parse --abbrev-ref --symbolic-full-name @{u}
+  push -q -u --end-of-options origin HEAD [120 s]
+  = Ok(())

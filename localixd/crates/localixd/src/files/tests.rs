@@ -14,10 +14,13 @@
 mod content;
 mod entries;
 mod follow;
-mod held;
+mod own;
 mod project;
+mod repository;
 mod search;
 mod slice;
+#[cfg(unix)]
+mod swapped;
 
 use std::path::{Path, PathBuf};
 
@@ -26,6 +29,7 @@ use localixd_core::{FilesCall, FilesDone, FilesFailure, FilesOp};
 use tempfile::TempDir;
 
 use super::FilesLink;
+use crate::git::GitShell;
 
 /// A fresh folder by its real path (`/private/var/...` on macOS, as the daemon's roots always
 /// are), removed when dropped (test-fixture-raii).
@@ -82,8 +86,19 @@ pub(super) struct Files(pub(super) FilesLink);
 
 impl Files {
     pub(super) fn start() -> Self {
-        let base = std::env::vars_os().collect::<Vec<_>>();
-        Self(FilesLink::start(base.into(), None))
+        let git = GitShell::new(Path::new("/nowhere"), &std::env::vars().collect());
+        Self(FilesLink::start(git.base(), git.program(), None, None))
+    }
+
+    /// The shell of a daemon whose own folder is `home`, as `serve` makes it of that name.
+    pub(super) fn owning(home: &Path) -> Self {
+        let git = GitShell::new(home, &std::env::vars().collect());
+        Self(FilesLink::start(
+            git.base(),
+            git.program(),
+            None,
+            Some(git.own()),
+        ))
     }
 
     pub(super) async fn call(&self, root: &Folder, op: FilesOp) -> Result<FilesDone, FilesFailure> {

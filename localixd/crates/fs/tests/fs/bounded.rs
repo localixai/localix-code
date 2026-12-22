@@ -1,49 +1,35 @@
-//! Reads bounded on the machine, and what harness detection may look at: a read that fails is
-//! late, and once a read answers the next asks afresh (the rest of the bound is
-//! `crates/files/tests/files/bounded.rs`); through a bounded view, a read past its deadline is
-//! unreadable and one still in flight is joined, not asked again, and a read that fails is
-//! unreadable; the machine's files are listed, links followed, sizes and first bytes read, and a
-//! path that is not there is unreadable.
+//! Reads bounded on the machine, and what harness detection may look at: a read that fails
+//! answers its failure, one past its deadline is late, and the path asked again reads afresh; the
+//! machine's files are listed, links followed, sizes and first bytes read, and a path that is not
+//! there is unreadable. A change is waited for past its deadline.
 
 use std::sync::mpsc;
 use std::time::Duration;
 
-use localixd_contracts::time::Now;
-use localixd_files::bounded::{READ_DEADLINE, Reads};
+use localixd_files::bounded::READ_DEADLINE;
 use localixd_fs::view::{ViewEntry, ViewStat, head, list, real, stat};
-use localixd_fs::{Error, bounded};
+use localixd_fs::{Error, bounded, to_end};
 
 use localixd_os::{Native, PrivateFiles as _};
 
 use super::Folder;
 
 #[tokio::test]
-async fn a_read_past_its_deadline_is_late_one_still_in_flight_is_joined_not_asked_again() {
+async fn a_read_past_its_deadline_is_late_and_the_next_ask_reads_for_itself() {
     // A read that answers only when the test says, on the blocking pool as every read runs. The
     // deadline is short here (tokio's paused clock does not move while a blocking read runs); the
-    // daemon's is `READ_DEADLINE`, and its waits are `Reads`' due moments.
+    // daemon's is `READ_DEADLINE`.
     let (release, held) = mpsc::sync_channel::<()>(1);
-    let mut reads: Reads<&str, u8> = Reads::new();
-    assert!(reads.ask(Now::from_millis(0), "/slow", 1));
     let short = Duration::from_millis(50);
     let stuck = bounded(short, move || {
         held.recv().map_err(|_closed| Error::Late(Duration::ZERO))?;
-        Ok(vec!["later"])
+        Ok("later")
     });
     assert!(matches!(stuck.await, Err(Error::Late(at)) if at == short));
-    let mut late = Vec::new();
-    reads.on_due(Now::from_millis(0).after(READ_DEADLINE), &mut late);
-    assert_eq!(late, [("/slow", 1)]);
-    assert!(
-        !reads.ask(Now::from_millis(2000), "/slow", 2),
-        "joined, not asked again"
-    );
+    // The first read is still stuck on its thread; another ask is a read of its own.
+    let again = bounded(READ_DEADLINE, || Ok("afresh")).await;
+    assert_eq!(again.unwrap(), "afresh");
     release.send(()).unwrap();
-    assert_eq!(reads.answered(&"/slow"), [2]);
-    assert!(
-        reads.ask(Now::from_millis(2001), "/slow", 3),
-        "answered: asked afresh"
-    );
 }
 
 #[tokio::test]
@@ -59,6 +45,28 @@ async fn a_read_that_fails_answers_its_failure_not_a_value() {
     assert!(matches!(failed, Err(Error::Io { op: "read", .. })));
     let answered = bounded(READ_DEADLINE, || Ok(1)).await.unwrap();
     assert_eq!(answered, 1);
+}
+
+/// A change past its deadline is told to stop and still waited for: nobody hears it is over while
+/// it runs.
+#[tokio::test]
+async fn a_change_past_its_deadline_is_told_to_stop_and_answers_only_as_it_ends() {
+    let (stopped, heard) = mpsc::sync_channel::<()>(1);
+    let (release, held) = mpsc::sync_channel::<()>(1);
+    let change = tokio::spawn(to_end(Duration::from_millis(10), move |stop| {
+        while !stop.load(std::sync::atomic::Ordering::Acquire) {
+            std::thread::yield_now();
+        }
+        stopped.send(()).unwrap();
+        held.recv().unwrap();
+        Ok("ended")
+    }));
+    tokio::task::spawn_blocking(move || heard.recv().unwrap())
+        .await
+        .unwrap();
+    assert!(!change.is_finished(), "answered while it ran");
+    release.send(()).unwrap();
+    assert_eq!(change.await.unwrap().unwrap(), "ended");
 }
 
 #[test]

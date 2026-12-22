@@ -164,7 +164,7 @@ fn cors(origin: Option<&str>) -> Vec<(&'static str, String)> {
 }
 
 impl Gate<'_> {
-    /// The device behind a bearer token (`byToken`).
+    /// The device behind a bearer token.
     fn by_token(&self, head: &Head) -> Result<DeviceGrant, (u16, &'static str)> {
         let token = bearer(head).ok_or((401, "a bearer token is needed"))?;
         let hash = token_hash(token);

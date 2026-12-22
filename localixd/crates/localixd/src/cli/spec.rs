@@ -9,6 +9,7 @@ pub(super) mod serve;
 
 use super::given::Given;
 use super::{Command, Harness};
+use crate::added::Added;
 use crate::link_command::LinkCommand;
 use account::{ACCOUNT, LOGIN, LOGOUT, MACHINES, REMOTE};
 use devices::DEVICES;
@@ -145,7 +146,7 @@ const HARNESS: Spec = Spec {
             "the agents the ACP registry lists, and how each would run here",
             &[],
             &[],
-            |_| Command::Harness(Harness::Available),
+            |_| Command::Harness(Harness::Added(Added::Available)),
         ),
         leaf(
             "add",
@@ -153,10 +154,10 @@ const HARNESS: Spec = Spec {
             &[arg("id", true, "its id in the registry")],
             &[flag("--force", "install it again")],
             |given| {
-                Command::Harness(Harness::Add {
+                Command::Harness(Harness::Added(Added::Add {
                     id: given.must(0),
                     force: given.flag("--force"),
-                })
+                }))
             },
         ),
         leaf(
@@ -164,7 +165,7 @@ const HARNESS: Spec = Spec {
             "take an added agent away, with its download",
             &[arg("id", true, "an added agent id")],
             &[],
-            |given| Command::Harness(Harness::Remove { id: given.must(0) }),
+            |given| Command::Harness(Harness::Added(Added::Remove { id: given.must(0) })),
         ),
     ],
     run: None,

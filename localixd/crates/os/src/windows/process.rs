@@ -57,18 +57,6 @@ impl Process {
         unsafe { WaitForSingleObject(self.handle.as_raw_handle(), 0) == WAIT_TIMEOUT }
     }
 
-    /// How it ended; none while it runs.
-    #[must_use]
-    pub fn exit_code(&self) -> Option<u32> {
-        if self.running() {
-            return None;
-        }
-        let mut code = 0_u32;
-        // SAFETY: the handle is open with the right to read this.
-        let said = unsafe { GetExitCodeProcess(self.handle.as_raw_handle(), &raw mut code) };
-        (said != 0).then_some(code)
-    }
-
     /// Its end: how it ended, once it has.
     ///
     /// # Errors

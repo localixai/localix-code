@@ -219,3 +219,29 @@ fn a_subagent_s_own_session_reaches_only_a_client_that_takes_subagents() {
     assert_eq!(said_of(&mut taking, "s1", started).len(), 1);
     assert_eq!(said_of(&mut taking, "sub", step).len(), 1);
 }
+
+/// One message of two blocks: each notification has the whole of what stood around the update,
+/// in its place.
+#[test]
+fn what_stands_around_an_update_keeps_its_place_in_the_text() {
+    let mut client = rig::client(json!({}));
+    let params: Value = serde_json::from_str(
+        r#"{"sessionId":"s1","update":{"sessionUpdate":"agent_message","messageId":"m1","content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]},"_meta":{"cursor":1}}"#,
+    )
+    .unwrap();
+    let step = client.to_client(ToClient::notify("session/update", &params));
+    let texts: Vec<&str> = (step.on.iter())
+        .filter_map(|frame| {
+            let ToClient::Notify { params, .. } = frame else {
+                return None;
+            };
+            Some(params.as_str())
+        })
+        .collect();
+    let around = |text: &str| {
+        format!(
+            r#"{{"sessionId":"s1","update":{{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{{"type":"text","text":"{text}"}}}},"_meta":{{"cursor":1}}}}"#
+        )
+    };
+    assert_eq!(texts, [around("a"), around("b")]);
+}

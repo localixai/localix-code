@@ -2,11 +2,9 @@
 //! ends (RFC 6749 section 6); when the issuer refuses the refresh token (`invalid_grant`) the
 //! account needs a login, kept apart from a sign-out, which is the person's own. A sign-out
 //! forgets the sign-in here first, then asks the issuer to revoke the refresh token (RFC 7009),
-//! and says whether it did: a sign-out never waits on the network (`sign_out.rs`). After each
-//! refresh the account's profile is read again (`profile.rs`). The relay's token, a second access
-//! token of the same refresh token, is `relay.rs`'s.
-
-use std::time::Duration;
+//! and says whether it did: a sign-out never waits on the network (`sign_out.rs`). Each time the
+//! account's own token is renewed its profile is read again (`profile.rs`). The relay's token
+//! (`relay.rs`), a second access token of the same refresh token, is renewed the same way.
 
 use localixd_contracts::ext::account::{CLIENT_ID, LocalixAccount, NeedsLoginReason};
 use localixd_contracts::time::Now;
@@ -16,37 +14,12 @@ use crate::io::{Effect, HttpId, Response};
 use crate::machine::{Account, State};
 use crate::oidc::{self, TokenAnswer, Tokens};
 use crate::relay::Relay;
+use crate::renewal::{Refresh, Renewal, Token};
 use crate::secrets::Secret;
 use crate::stored::Stored;
 
-/// How long before the access token ends it is refreshed.
-const EARLY_MS: u64 = 60_000;
-
-/// Minimum delay before renewing a freshly issued access token (guards against zero/tiny
-/// `expires_in` triggering a tight refresh loop, S6).
-const MIN_REFRESH_MS: u64 = 10_000;
-
-/// How long an access token lasts when the issuer does not say.
-const UNSAID_MS: u64 = 3_600_000;
-
-/// The first wait after a refresh failed for the network or the issuer's own trouble; it
-/// doubles up to [`RETRY_MOST_MS`].
-const RETRY_FIRST_MS: u64 = 5_000;
-const RETRY_MOST_MS: u64 = 300_000;
-
 /// What a session reports when the issuer rejects its DPoP proof (e.g. a clock skew past 60 s).
-pub(crate) const DPOP_REFUSED: &str = "the issuer refused the proof of this computer's key";
-
-/// Where the refresh stands.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Refresh {
-    /// Due at that moment.
-    At(Now),
-    /// Reading the discovery document first.
-    Discovering(HttpId),
-    /// Asked.
-    Asking(HttpId),
-}
+const DPOP_REFUSED: &str = "the issuer refused the proof of this computer's key";
 
 /// A sign-in kept.
 #[derive(Debug)]
@@ -55,13 +28,8 @@ pub(crate) struct Session {
     pub(crate) refresh: Secret,
     /// The DPoP key the grant is bound to: every refresh and UserInfo request proves it.
     pub(crate) key: DpopKey,
-    /// The access token, once refreshed; later phases send it.
-    access: Option<Secret>,
-    step: Refresh,
-    /// Wall-clock deadline (Unix ms) when the access token should be renewed, so system sleep
-    /// past expiry triggers an immediate refresh on wake even though monotonic `Now` paused.
-    refresh_wall_ms: Option<u64>,
-    failures: u32,
+    /// The account's own access token, which the profile is asked with.
+    own: Renewal,
     /// The UserInfo request in flight, asked after each refresh (`profile.rs`).
     pub(crate) profiling: Option<HttpId>,
     /// Why the account's profile could not be read the last time it was asked; the snapshot's
@@ -88,10 +56,7 @@ impl Session {
             account,
             refresh,
             key,
-            access: None,
-            step: Refresh::At(now),
-            refresh_wall_ms: None,
-            failures: 0,
+            own: Renewal::due(now),
             profiling: None,
             unread: None,
             relay: relay.map(|origin| Relay::new(origin.to_owned(), now)),
@@ -108,62 +73,74 @@ impl Session {
         (unread, relay): (Option<String>, Option<&str>),
         (now, wall_ms): (Now, u64),
     ) -> Self {
-        let delay = refresh_delay(tokens);
-        let delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX);
-        Self {
-            account,
-            refresh,
-            key,
-            access: Some(tokens.access.clone()),
-            step: Refresh::At(now.after(delay)),
-            refresh_wall_ms: Some(wall_ms.saturating_add(delay_ms)),
-            failures: 0,
-            profiling: None,
-            unread,
-            relay: relay.map(|origin| Relay::new(origin.to_owned(), now)),
-            picture_from: None,
-            picturing: None,
+        let mut session = Self::kept(account, (refresh, key), relay, now);
+        session.own.renewed(tokens, now, wall_ms);
+        session.unread = unread;
+        session
+    }
+
+    /// The sign-in as `account.json` keeps it.
+    pub(crate) fn stored(&self) -> Stored {
+        Stored::new(&self.account, Some((&self.refresh, &self.key)))
+    }
+
+    /// The renewal of `token`; none for the relay's where no relay is set.
+    fn renewal(&mut self, token: Token) -> Option<&mut Renewal> {
+        match token {
+            Token::Own => Some(&mut self.own),
+            Token::Relay => self.relay.as_mut().map(|relay| &mut relay.renewal),
         }
     }
 
-    /// Pulls any scheduled refresh forward to `now` when the wall clock has jumped past its
-    /// deadline (for example after system sleep while monotonic `Now` paused).
+    /// Pulls each scheduled refresh the wall clock has jumped past forward to `now`.
     pub(crate) fn sync_wall(&mut self, now: Now, wall_ms: u64) {
-        if self.refresh_wall_ms.is_some_and(|due| wall_ms >= due)
-            && matches!(self.step, Refresh::At(_))
-        {
-            self.step = Refresh::At(now);
-            self.refresh_wall_ms = None;
-        }
+        self.own.sync_wall(now, wall_ms);
         if let Some(relay) = &mut self.relay {
-            relay.sync_wall(now, wall_ms);
+            relay.renewal.sync_wall(now, wall_ms);
         }
     }
 
-    pub(crate) fn waits(&self, id: HttpId) -> bool {
-        matches!(self.step, Refresh::Discovering(waits) | Refresh::Asking(waits) if waits == id)
-    }
-
-    /// Whether the relay's refresh is the request `id`.
-    pub(crate) fn relay_waits(&self, id: HttpId) -> bool {
-        self.relay.as_ref().is_some_and(|relay| relay.waits(id))
+    /// Which token's refresh the request `id` is of, if it is one's.
+    pub(crate) fn refreshing(&self, id: HttpId) -> Option<Token> {
+        let relay = self.relay.as_ref();
+        if self.own.waits(id) {
+            Some(Token::Own)
+        } else if relay.is_some_and(|relay| relay.renewal.waits(id)) {
+            Some(Token::Relay)
+        } else {
+            None
+        }
     }
 
     /// Whether no refresh is in flight: the one refresh token is spent by one request at a time.
-    pub(crate) const fn quiet(&self) -> bool {
+    const fn quiet(&self) -> bool {
         let relay = match &self.relay {
-            Some(relay) => relay.step,
-            None => self.step,
+            Some(relay) => relay.renewal.step,
+            None => self.own.step,
         };
-        matches!((self.step, relay), (Refresh::At(_), Refresh::At(_)))
+        matches!((self.own.step, relay), (Refresh::At(_), Refresh::At(_)))
+    }
+
+    /// Which token is to be renewed at `now`, the account's own first; none while a refresh is
+    /// in flight.
+    fn due(&self, now: Now) -> Option<Token> {
+        let due = |renewal: &Renewal| matches!(renewal.step, Refresh::At(at) if at <= now);
+        if !self.quiet() {
+            None
+        } else if due(&self.own) {
+            Some(Token::Own)
+        } else {
+            let relay = self.relay.as_ref()?;
+            due(&relay.renewal).then_some(Token::Relay)
+        }
     }
 
     /// The earlier of the two refreshes' due moments, none while one is in flight.
     pub(crate) fn next_due(&self) -> Option<Now> {
-        let Refresh::At(own) = self.step else {
+        let Refresh::At(own) = self.own.step else {
             return None;
         };
-        match self.relay.as_ref().map(|relay| relay.step) {
+        match self.relay.as_ref().map(|relay| relay.renewal.step) {
             None => Some(own),
             Some(Refresh::At(relay)) => Some(own.min(relay)),
             Some(Refresh::Discovering(_) | Refresh::Asking(_)) => None,
@@ -172,70 +149,66 @@ impl Session {
 
     /// The access token, once one is held.
     pub(crate) const fn access(&self) -> Option<&Secret> {
-        self.access.as_ref()
+        self.own.token.as_ref()
     }
-}
-
-/// How long a refresh waits again after `failures` failed ones: 5 s, doubling to 300 s.
-pub(crate) fn retry_after(failures: u32) -> Duration {
-    let wait = RETRY_FIRST_MS
-        .saturating_mul(1 << failures.min(6))
-        .min(RETRY_MOST_MS);
-    Duration::from_millis(wait)
-}
-
-/// How long after issue an access token of `tokens` is renewed.
-pub(crate) fn refresh_delay(tokens: &Tokens) -> Duration {
-    let lasts = tokens
-        .expires_in
-        .map_or(UNSAID_MS, |seconds| seconds.saturating_mul(1000));
-    Duration::from_millis(lasts.saturating_sub(EARLY_MS).max(MIN_REFRESH_MS))
 }
 
 impl Account {
-    pub(crate) fn session_due(&mut self, now: Now, out: &mut Vec<Effect>) {
-        let due = matches!(&self.state, State::In(session)
-            if session.quiet() && matches!(session.step, Refresh::At(at) if at <= now));
-        if !due {
-            return self.relay_due(now, out);
-        }
+    /// The refresh that is due asked, when nothing else is in flight.
+    pub(crate) fn refresh_due(&mut self, now: Now, out: &mut Vec<Effect>) {
+        let State::In(session) = &self.state else {
+            return;
+        };
+        let Some(token) = session.due(now) else {
+            return;
+        };
         let step = match self.discovery_or_ask(out) {
-            Ok(discovery) => Refresh::Asking(self.ask_refresh(&discovery.token, out)),
+            Ok(discovery) => Refresh::Asking(self.ask_refresh(token, &discovery.token, out)),
             Err(id) => Refresh::Discovering(id),
         };
-        if let State::In(session) = &mut self.state {
-            session.step = step;
-        }
+        self.with_renewal(token, |renewal| renewal.step = step);
     }
 
-    fn ask_refresh(&mut self, token_endpoint: &str, out: &mut Vec<Effect>) -> HttpId {
+    fn ask_refresh(&mut self, token: Token, token_endpoint: &str, out: &mut Vec<Effect>) -> HttpId {
         let State::In(session) = &self.state else {
             return HttpId(0);
         };
         let (refresh, key) = (session.refresh.expose().to_owned(), session.key.clone());
-        let pairs = [
+        let mut pairs = vec![
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh.as_str()),
             ("client_id", CLIENT_ID),
         ];
+        let relay = (session.relay.as_ref()).map(|relay| relay.origin.clone());
+        if token == Token::Relay {
+            let Some(origin) = &relay else {
+                return HttpId(0);
+            };
+            pairs.push(("resource", origin.as_str()));
+        }
         self.post_proven(token_endpoint, &pairs, &key, out)
     }
 
-    pub(crate) fn session_answered(
+    /// The issuer's answer to the refresh of `token`.
+    pub(crate) fn refresh_answered(
         &mut self,
+        token: Token,
         now: Now,
         answer: Result<Response, String>,
         out: &mut Vec<Effect>,
     ) {
-        let State::In(session) = &self.state else {
+        let State::In(session) = &mut self.state else {
             return;
         };
-        let step = session.step;
+        let Some(step) = session.renewal(token).map(|renewal| renewal.step) else {
+            return;
+        };
         let outcome = match step {
             Refresh::Discovering(_) => match self.discovered(answer) {
                 Ok(discovery) => {
-                    let id = self.ask_refresh(&discovery.token, out);
-                    return self.with_session(|session| session.step = Refresh::Asking(id));
+                    let id = self.ask_refresh(token, &discovery.token, out);
+                    let asking = Refresh::Asking(id);
+                    return self.with_renewal(token, |renewal| renewal.step = asking);
                 }
                 Err(words) => TokenAnswer::Broken(words),
             },
@@ -245,21 +218,17 @@ impl Account {
             Refresh::At(_) => return,
         };
         match outcome {
-            TokenAnswer::Tokens(tokens) => self.refreshed(now, &tokens, out),
+            TokenAnswer::Tokens(tokens) => self.refreshed(token, now, &tokens, out),
             TokenAnswer::Refused { error, .. } if error == "invalid_grant" => {
                 self.refresh_refused(out);
             }
             TokenAnswer::Refused { error, .. } | TokenAnswer::Broken(error) => {
-                self.with_session(|session| {
-                    // A refused proof of the key is said, not only retried: the person sees why
-                    // the sign-in stopped renewing.
-                    if error == "invalid_dpop_proof" {
-                        session.unread = Some(DPOP_REFUSED.to_owned());
-                    }
-                    session.step = Refresh::At(now.after(retry_after(session.failures)));
-                    session.refresh_wall_ms = None;
-                    session.failures = session.failures.saturating_add(1);
-                });
+                // A refused proof of the key is said, not only retried: the person sees why
+                // the sign-in stopped renewing.
+                if error == "invalid_dpop_proof" {
+                    self.with_session(|session| session.unread = Some(DPOP_REFUSED.to_owned()));
+                }
+                self.with_renewal(token, |renewal| renewal.failed(now));
             }
         }
     }
@@ -283,29 +252,29 @@ impl Account {
         };
     }
 
-    fn refreshed(&mut self, now: Now, tokens: &Tokens, out: &mut Vec<Effect>) {
-        let mut rotated = None;
-        let delay = refresh_delay(tokens);
-        let delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX);
-        let wall_due = self.unix_ms(now).saturating_add(delay_ms);
+    fn refreshed(&mut self, token: Token, now: Now, tokens: &Tokens, out: &mut Vec<Effect>) {
+        let wall_ms = self.unix_ms(now);
         self.with_session(|session| {
             if let Some(refresh) = tokens.refresh.clone().filter(|new| *new != session.refresh) {
                 session.refresh = refresh;
-                let grant = (&session.refresh, &session.key);
-                rotated = Some(Stored::new(&session.account, Some(grant)));
+                out.push(Effect::Save(Some(session.stored())));
             }
             if session.unread.as_deref() == Some(DPOP_REFUSED) {
                 session.unread = None;
             }
-            session.access = Some(tokens.access.clone());
-            session.failures = 0;
-            session.step = Refresh::At(now.after(delay));
-            session.refresh_wall_ms = Some(wall_due);
         });
-        if let Some(stored) = rotated {
-            out.push(Effect::Save(Some(stored)));
+        self.with_renewal(token, |renewal| renewal.renewed(tokens, now, wall_ms));
+        if token == Token::Own {
+            self.ask_profile(out);
         }
-        self.ask_profile(out);
+    }
+
+    pub(crate) fn with_renewal(&mut self, token: Token, change: impl FnOnce(&mut Renewal)) {
+        self.with_session(|session| {
+            if let Some(renewal) = session.renewal(token) {
+                change(renewal);
+            }
+        });
     }
 
     pub(crate) fn with_session(&mut self, change: impl FnOnce(&mut Session)) {

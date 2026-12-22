@@ -1,17 +1,14 @@
-//! The scripted fake ACP v2 agent, a port of the TypeScript test kit's (`fake-agent*.ts`,
-//! `fake-script.ts`, `fake-options.ts`, `fake-state.ts`, `fake-lane.ts`, `fake-background.ts`)
-//! that behaves as that one does on the wire: sessions in its own store, listing two to a page,
-//! resuming with replay, options, permissions, forms, links, prompts held behind a running turn,
-//! cancelling, closing, failing, and a turn per prompt scripted by its first word
-//! ([`script`]). It runs as a harness process on stdio (`fake-agent`, `fault-agent`); its
-//! settings are the environment's (`FAKE_AGENT_*`, [`Options::from_env`]) or the bench's
-//! store made up front ([`Options::bench`]). With `FAKE_AGENT_ACP=1` ([`Quirk::V1`]) it is a
-//! stable ACP v1 agent instead: the same sessions, lanes and scripts, said in v1's shapes (`agent/v1.rs`).
+//! The scripted fake ACP v2 agent: sessions in its own store, listing two to a page, resuming with
+//! replay, options, permissions, forms, links, prompts held behind a running turn, cancelling,
+//! closing, failing, and a turn per prompt scripted by its first word ([`script`]). It runs as a
+//! harness process on stdio (`fake-agent`); its settings are the environment's (`FAKE_AGENT_*`,
+//! [`Options::from_env`]) or the bench's store made up front ([`Options::bench`]). With
+//! `FAKE_AGENT_ACP=1` ([`Quirk::V1`]) it is a stable ACP v1 agent instead: the same sessions,
+//! lanes and scripts, said in v1's shapes (`agent/v1.rs`).
 
 mod abort;
 mod background;
 mod error;
-pub mod fault;
 mod handlers;
 mod lane;
 mod load;
@@ -37,12 +34,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
 use std::rc::Rc;
-use std::time::Duration;
 
 /// The bench's messages: 2,000 bytes each, as the core's tail bench has them.
 const BENCH_MESSAGE: usize = 2000;
 
-/// A way the fake agent differs from a plain one, each the TypeScript fake's option of that name.
+/// A way the fake agent differs from a plain one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Quirk {
     /// Sessions need `auth/login` first, as an agent nobody signed in to (`FAKE_AGENT_AUTH=1`).
@@ -53,11 +49,6 @@ pub enum Quirk {
     /// A resume with a replay ignores `$/cancel_request` and goes on only once the client
     /// sends the notification `_fake/release` (`FAKE_AGENT_STALL_REPLAY=1`).
     StallReplay,
-    /// The last history entry of a replay comes a moment after its end
-    /// (`FAKE_AGENT_TRAIL_REPLAY=1`).
-    TrailReplay,
-    /// Says the unstable `session.options` (`FAKE_AGENT_SESSION_OPTIONS=1`).
-    SessionOptions,
     /// Speaks stable ACP v1 and answers `protocolVersion: 1` to any `initialize`, as a v1 agent
     /// answers a client asking a later version (`FAKE_AGENT_ACP=1`; ACP v1 initialization,
     /// "Version negotiation").
@@ -76,12 +67,10 @@ pub enum Quirk {
 }
 
 /// The variable and the value that turn each quirk on.
-const QUIRKS: [(&str, &str, Quirk); 9] = [
+const QUIRKS: [(&str, &str, Quirk); 7] = [
     ("FAKE_AGENT_AUTH", "1", Quirk::RequireAuth),
     ("FAKE_AGENT_HANG_NEW", "1", Quirk::HangOnNew),
     ("FAKE_AGENT_STALL_REPLAY", "1", Quirk::StallReplay),
-    ("FAKE_AGENT_TRAIL_REPLAY", "1", Quirk::TrailReplay),
-    ("FAKE_AGENT_SESSION_OPTIONS", "1", Quirk::SessionOptions),
     ("FAKE_AGENT_ACP", "1", Quirk::V1),
     ("FAKE_AGENT_KEEP_TURNED", "1", Quirk::KeepTurned),
     ("FAKE_AGENT_ACP", "3", Quirk::Later),
@@ -99,39 +88,30 @@ pub struct Options {
     pub state: Option<String>,
     /// How it differs from a plain agent.
     pub quirks: Vec<Quirk>,
-    /// A pause between replayed history entries (`FAKE_AGENT_REPLAY_GAP_MS`).
-    pub replay_gap: Option<Duration>,
 }
 
 impl Options {
-    /// The options the environment gives, as `fake-agent-main.ts` reads them: `FAKE_AGENT_NAME`
-    /// (`fake`), `FAKE_AGENT_STATE`, `FAKE_AGENT_AUTH`, and the in-process options of the
-    /// TypeScript fake as variables of their own.
+    /// The options the environment gives: `FAKE_AGENT_STATE` and a variable for each [`Quirk`].
     ///
     /// # Errors
     /// The state file cannot be read.
     pub async fn from_env(env: &impl Fn(&str) -> Option<String>) -> Result<Self, String> {
-        let name = env("FAKE_AGENT_NAME").unwrap_or_else(|| "fake".into());
+        let name = "fake";
         let state = env("FAKE_AGENT_STATE");
         let store = match &state {
-            Some(path) => FakeStore::load(path, &name).await?,
-            None => FakeStore::new(&name),
+            Some(path) => FakeStore::load(path, name).await?,
+            None => FakeStore::new(name),
         };
-        let replay_gap = env("FAKE_AGENT_REPLAY_GAP_MS")
-            .and_then(|ms| ms.parse::<u64>().ok())
-            .filter(|ms| *ms > 0)
-            .map(Duration::from_millis);
         let quirks = QUIRKS
             .iter()
             .filter(|(key, value, _)| env(key).as_deref() == Some(*value))
             .map(|(_, _, quirk)| *quirk)
             .collect();
         Ok(Self {
-            name,
+            name: name.into(),
             store,
             state,
             quirks,
-            replay_gap,
         })
     }
 
@@ -141,8 +121,7 @@ impl Options {
         self.quirks.contains(&quirk)
     }
 
-    /// The bench's harness (TypeScript `bench/src/fake-harness.ts`): `sessions` sessions in
-    /// `cwd`, titled `bench <i>`, of which the first `held` replay one history of
+    /// The bench's harness: `sessions` sessions in `cwd`, titled `bench <i>`, of which the first `held` replay one history of
     /// `history_bytes` of text, turns of a person's message and an agent's answer of 2,000
     /// bytes each; nothing written to disk.
     #[must_use]
@@ -214,18 +193,11 @@ pub fn run_process(work: impl Future<Output = Result<Ended, String>>) -> Result<
     ended
 }
 
-/// The fake agent as `fake-agent-main.ts` starts it: its pid written to `FAKE_AGENT_PID`, its
-/// options from the environment.
+/// The fake agent with its options from the environment.
 ///
 /// # Errors
-/// The pid or the state file could not be written or read.
+/// The state file could not be read.
 pub async fn serve_from_env(env: &impl Fn(&str) -> Option<String>) -> Result<Ended, String> {
-    if let Some(path) = env("FAKE_AGENT_PID") {
-        let pid = std::process::id().to_string();
-        tokio::fs::write(&path, pid)
-            .await
-            .map_err(|error| format!("{path}: {error}"))?;
-    }
     Ok(serve(Options::from_env(env).await?).await)
 }
 

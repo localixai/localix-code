@@ -194,6 +194,17 @@ impl World {
         self.deadlines.disarm(due)
     }
 
+    /// Keeps `due` due at `at`, or forgets it when there is no such moment: the one timer of what
+    /// has several to wait for (E5).
+    pub(crate) fn due_at(&mut self, due: Due, at: Option<Now>) {
+        match at {
+            Some(at) => self.arm(at, due),
+            None => {
+                self.disarm(&due);
+            }
+        }
+    }
+
     /// Opens or closes a watch (the session index's outside changes).
     pub fn watch(&mut self, call: WatchCall) {
         self.out.push(Effect::Watch(call));

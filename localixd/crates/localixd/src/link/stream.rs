@@ -10,21 +10,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use localixd_contracts::relay::RECORD_BYTES;
-use localixd_e2e::KeyPair;
 use localixd_link::{DialFailure, StreamEvent, StreamKey};
 use localixd_transport::{DialError, StreamFrames, StreamSender, dial_stream};
 use tokio::sync::mpsc;
 
 use super::KeeperMail;
 use super::answer::{self, Responder};
-use crate::access_log::Via;
-use crate::adapters::Mailbox;
-use crate::log::Logger;
 use crate::relay::{Admission, dial_to};
-use crate::trust::TrustHandle;
 
-/// How long a browser has to complete the Noise handshake on an adopted stream (S6).
-const HANDSHAKE_WITHIN: Duration = Duration::from_secs(30);
 /// Bound on sending a close frame on a stream whose peer stopped reading (S6).
 const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 
@@ -51,32 +44,8 @@ pub(super) struct Dialing {
     pub token: Arc<str>,
     /// The device's admission at the relay.
     pub admission: Admission,
-    /// The daemon's identity.
-    pub identity: Arc<KeyPair>,
-    /// Where what happens is told and asked.
-    pub keeper: mpsc::Sender<KeeperMail>,
-    /// The shell's mailbox, where a served stream becomes a client connection.
-    pub mailbox: Mailbox,
-    /// The log.
-    pub log: Logger,
-    /// The account's trust log: a machine of the account is let in only where its log and this
-    /// one agree.
-    pub trust: Option<TrustHandle>,
-}
-
-impl Dialing {
-    /// What answers this stream's browser.
-    fn responder(&self) -> Responder {
-        Responder {
-            identity: Arc::clone(&self.identity),
-            keeper: self.keeper.clone(),
-            mailbox: self.mailbox.clone(),
-            log: self.log,
-            trust: self.trust.clone(),
-            via: Via::Link,
-            link: Some(self.generation),
-        }
-    }
+    /// What answers its browser once it is adopted, and tells the keeper what happens on it.
+    pub responder: Responder,
 }
 
 /// Frames heard before they could be taken, bounded at twice a message (S6).
@@ -126,26 +95,18 @@ async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
     let (mut sender, mut frames) = socket.split();
     let mut held = Held::default();
     if hold(&dialing, &mut sender, &mut frames, &mut held, &mut orders).await {
-        let responder = dialing.responder();
+        let responder = &dialing.responder;
         let answered = tokio::select! {
-            served = tokio::time::timeout(
-                HANDSHAKE_WITHIN,
-                answer::handshake(&responder, &mut sender, &mut frames, &mut held),
-            ) => Some(served),
+            answered = answer::in_time(responder, &mut sender, &mut frames, &mut held) => {
+                Some(answered)
+            }
             // Closed by the keeper mid-handshake (the link stopped or was replaced).
             _ = orders.recv() => None,
         };
         match answered {
-            Some(Ok(Some(served))) => {
-                let to = super::sealed::To {
-                    mailbox: dialing.mailbox.clone(),
-                    keeper: dialing.keeper.clone(),
-                    log: dialing.log,
-                };
-                super::sealed::serve(sender, frames, held, served, orders, to).await;
+            Some(answered) => {
+                answer::serve(answered, responder, (sender, frames, held), orders).await;
             }
-            Some(Ok(None)) => {}
-            Some(Err(_late)) => close_bounded(&mut sender, 1008, "no handshake in time").await,
             None => close_bounded(&mut sender, 1000, "").await,
         }
     }
@@ -168,10 +129,11 @@ async fn tell(dialing: &Dialing, event: StreamEvent) {
         key: dialing.key,
         event,
     };
-    drop(dialing.keeper.send(mail).await);
+    drop(dialing.responder.keeper.send(mail).await);
 }
 
-async fn close_bounded(sender: &mut StreamSender, code: u16, reason: &str) {
+/// Says a close on a stream, waiting a bounded while for a peer that stopped reading (S6).
+pub(super) async fn close_bounded(sender: &mut StreamSender, code: u16, reason: &str) {
     drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(code, reason)).await);
 }
 

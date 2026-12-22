@@ -41,16 +41,6 @@ pub(crate) struct Merger {
     sent: Option<Now>,
 }
 
-/// What an offer asks of the machine: these updates go now, in order; and the merger's due
-/// moment, if a chunk now waits.
-#[derive(Debug, Default, PartialEq)]
-pub(crate) struct Offered {
-    /// Updates to publish now, each with when it was first seen.
-    pub(crate) out: Vec<(Value, u64)>,
-    /// When the chunk now waiting must go; none when none waits.
-    pub(crate) due: Option<Now>,
-}
-
 /// Whether `note` is a plain text chunk that can merge with adjacent chunks.
 pub(crate) fn can_merge(note: &Value) -> bool {
     let Some(update) = note.get("update") else {
@@ -88,35 +78,29 @@ fn key_of(note: &Value) -> Option<Key> {
 }
 
 impl Merger {
-    /// Offers an update seen at `at` (wall milliseconds) at `now`; `ms` 0 sends each as it comes.
-    pub(crate) fn offer(&mut self, note: Value, at: u64, now: Now, ms: u64) -> Offered {
-        let key = if ms > 0 { key_of(&note) } else { None };
+    /// Offers an update seen at `at` (wall milliseconds) at `now`. Answers the updates to publish
+    /// now, in order, each with when it was first seen.
+    pub(crate) fn offer(&mut self, note: Value, at: u64, now: Now) -> Vec<(Value, u64)> {
+        let key = key_of(&note);
         if let (Some(key), Some(pending)) = (&key, self.pending.as_mut())
             && pending.key == *key
         {
             append(&mut pending.note, &note);
-            return Offered {
-                out: Vec::new(),
-                due: Some(pending.due),
-            };
+            return Vec::new();
         }
         let mut out = self.flush(now);
         let Some(key) = key else {
             out.push((note, at));
-            return Offered { out, due: None };
+            return out;
         };
-        let due = (self.sent).map(|sent| Now::from_millis(sent.as_millis().saturating_add(ms)));
+        let due = self.sent.map(next_after);
         if let Some(due) = due.filter(|due| *due > now) {
             self.pending = Some(Pending { note, at, key, due });
-            Offered {
-                out,
-                due: Some(due),
-            }
         } else {
             self.sent = Some(now);
             out.push((note, at));
-            Offered { out, due: None }
         }
+        out
     }
 
     /// What waits, to go now: before anything that must follow it (a question, a turn's end).
@@ -129,15 +113,19 @@ impl Merger {
     }
 
     /// Whether it has nothing to remember: no chunk waits, and the next goes at once.
-    pub(crate) fn at_rest(&self, now: Now, ms: u64) -> bool {
-        self.pending.is_none()
-            && (self.sent).is_none_or(|sent| sent.as_millis().saturating_add(ms) <= now.as_millis())
+    pub(crate) fn at_rest(&self, now: Now) -> bool {
+        self.pending.is_none() && self.sent.is_none_or(|sent| next_after(sent) <= now)
     }
 
     /// When the chunk waiting must go, if one waits.
     pub(crate) fn due(&self) -> Option<Now> {
         self.pending.as_ref().map(|pending| pending.due)
     }
+}
+
+/// The soonest more text may go after some went at `sent`.
+const fn next_after(sent: Now) -> Now {
+    Now::from_millis(sent.as_millis().saturating_add(MERGE_MS))
 }
 
 /// `note` with the text of `next` (a chunk of the same message) after its own.
@@ -165,15 +153,9 @@ mod tests {
     /// A merger whose last text went at [`NOW`].
     fn after_text() -> Merger {
         let mut merger = Merger::default();
-        let first = merger.offer(chunk("agent_message_chunk", "m", "Hel"), 1, NOW, 12);
+        let first = merger.offer(chunk("agent_message_chunk", "m", "Hel"), 1, NOW);
         let went = vec![(chunk("agent_message_chunk", "m", "Hel"), 1)];
-        assert_eq!(
-            first,
-            Offered {
-                out: went,
-                due: None
-            }
-        );
+        assert_eq!((first, merger.due()), (went, None));
         merger
     }
 
@@ -181,16 +163,10 @@ mod tests {
     fn the_first_chunk_goes_at_once_and_those_that_follow_as_one_after_the_wait() {
         let mut merger = after_text();
         let soon = Now::from_millis(104);
-        let waits = merger.offer(chunk("agent_message_chunk", "m", "lo "), 2, soon, 12);
-        assert_eq!(
-            waits,
-            Offered {
-                out: vec![],
-                due: Some(Now::from_millis(112))
-            }
-        );
-        let more = merger.offer(chunk("agent_message_chunk", "m", "you"), 3, soon, 12);
-        assert_eq!(more.out, Vec::new());
+        let waits = merger.offer(chunk("agent_message_chunk", "m", "lo "), 2, soon);
+        assert_eq!((waits, merger.due()), (vec![], Some(Now::from_millis(112))));
+        let more = merger.offer(chunk("agent_message_chunk", "m", "you"), 3, soon);
+        assert_eq!(more, Vec::new());
         let sent = merger.flush(Now::from_millis(112));
         assert_eq!(sent, vec![(chunk("agent_message_chunk", "m", "lo you"), 2)]);
         assert_eq!(merger.due(), None);
@@ -206,52 +182,46 @@ mod tests {
                 chunk("agent_message_chunk", "m", "w"),
                 at,
                 Now::from_millis(at),
-                12,
             )
         };
-        assert_eq!(word(&mut merger, 112).out.len(), 1);
-        assert_eq!(word(&mut merger, 140).out.len(), 1);
-        assert_eq!(word(&mut merger, 141).due, Some(Now::from_millis(152)));
+        assert_eq!(word(&mut merger, 112).len(), 1);
+        assert_eq!(word(&mut merger, 140).len(), 1);
+        assert_eq!(word(&mut merger, 141).len(), 0);
+        assert_eq!(merger.due(), Some(Now::from_millis(152)));
         assert_eq!(merger.flush(Now::from_millis(152)).len(), 1);
-        assert_eq!(word(&mut merger, 153).due, Some(Now::from_millis(164)));
+        assert_eq!(word(&mut merger, 153).len(), 0);
+        assert_eq!(merger.due(), Some(Now::from_millis(164)));
         merger.flush(Now::from_millis(164));
-        assert!(!merger.at_rest(Now::from_millis(175), 12));
-        assert!(merger.at_rest(Now::from_millis(176), 12));
+        assert!(!merger.at_rest(Now::from_millis(175)));
+        assert!(merger.at_rest(Now::from_millis(176)));
     }
 
     #[test]
     fn anything_else_sends_what_waits_first_so_nothing_is_reordered() {
         let mut merger = after_text();
-        merger.offer(chunk("agent_message_chunk", "m", "a"), 1, NOW, 12);
-        let other = merger.offer(chunk("agent_thought_chunk", "m", "t"), 2, NOW, 12);
-        assert_eq!(other.out, vec![(chunk("agent_message_chunk", "m", "a"), 1)]);
+        merger.offer(chunk("agent_message_chunk", "m", "a"), 1, NOW);
+        let other = merger.offer(chunk("agent_thought_chunk", "m", "t"), 2, NOW);
+        assert_eq!(other, vec![(chunk("agent_message_chunk", "m", "a"), 1)]);
         let tool = json!({ "sessionId": "s", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "t" } });
-        let after = merger.offer(tool.clone(), 3, NOW, 12);
+        let after = merger.offer(tool.clone(), 3, NOW);
         assert_eq!(
-            after.out,
+            after,
             vec![(chunk("agent_thought_chunk", "m", "t"), 2), (tool, 3)]
         );
-        assert_eq!(after.due, None);
+        assert_eq!(merger.due(), None);
     }
 
     #[test]
     fn a_chunk_with_meta_or_more_than_text_or_another_message_is_not_merged() {
         let mut merger = after_text();
-        merger.offer(chunk("agent_message_chunk", "m", "a"), 1, NOW, 12);
-        let other_message = merger.offer(chunk("agent_message_chunk", "n", "b"), 2, NOW, 12);
-        assert_eq!(other_message.out.len(), 1);
+        merger.offer(chunk("agent_message_chunk", "m", "a"), 1, NOW);
+        let other_message = merger.offer(chunk("agent_message_chunk", "n", "b"), 2, NOW);
+        assert_eq!(other_message.len(), 1);
         let mut meta = chunk("agent_message_chunk", "n", "c");
         meta["update"]["_meta"] = json!({ "x": 1 });
-        assert_eq!(merger.offer(meta, 3, NOW, 12).out.len(), 2);
+        assert_eq!(merger.offer(meta, 3, NOW).len(), 2);
         let mut image = chunk("agent_message_chunk", "n", "d");
         image["update"]["content"]["annotations"] = json!({});
-        assert_eq!(merger.offer(image, 4, NOW, 12).out.len(), 1);
-        assert_eq!(
-            merger
-                .offer(chunk("agent_message_chunk", "n", "e"), 5, NOW, 0)
-                .out
-                .len(),
-            1
-        );
+        assert_eq!(merger.offer(image, 4, NOW).len(), 1);
     }
 }

@@ -26,18 +26,23 @@ use crate::machine::{self, Caller};
 use crate::{ConnId, ReadCall, StoreCall, World, route};
 
 mod address;
+mod again;
 pub mod boundary;
 mod desk;
 pub mod devices;
 mod gate;
 mod kept;
 mod machine_impl;
+mod said;
 pub mod touches;
+mod unread;
 
 pub use address::reaches_this_machine;
 pub use desk::{ACCESS_ASK, HELD_PER_CONNECTION};
 use desk::{Held, Stage, Step};
-pub use gate::{Need, Reach, allows, decision_for, needs_of, reaches_here, refusal};
+pub use gate::{Need, Reach, allows, decision_for, needs_of, reaches_here};
+pub use said::refusal;
+pub(crate) use said::{internal, internal_details, invalid, invalid_reason, refused};
 use touches::Touches as _;
 
 /// A client's request of access and devices: `_ai.localix/devices/*` ([`devices`]).
@@ -94,12 +99,16 @@ pub enum Due {
 /// What access tells the core and the other machines.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// The owner is asked about this caller's call, which may wait long: none sent after it need
+    /// wait for it.
+    Asked(Caller),
     /// A pending call may run (`Ok`) or is answered with the error.
     Released {
         /// The pending call.
         hold: HoldId,
-        /// Whether it runs.
-        verdict: Result<(), Error>,
+        /// Whether it runs, and the real path of the folder it was allowed in, when it names one:
+        /// what the family works in, or refuses.
+        verdict: Result<Option<String>, Error>,
     },
 }
 
@@ -136,7 +145,8 @@ pub struct Access {
     ask_timeout: Duration,
     /// The folder and harness of each session the daemon made or looked up.
     places: Lru<SessionId, AskTarget>,
-    /// Capabilities a manager allowed for the rest of a connection.
+    /// Capabilities a manager allowed for the rest of a connection, while its grant decides them
+    /// as it did then.
     allowed: BTreeMap<ConnId, BTreeSet<Capability>>,
     held: BTreeMap<HoldId, Held>,
     next_hold: u64,
@@ -165,12 +175,6 @@ impl Access {
             held: BTreeMap::new(),
             next_hold: 0,
         }
-    }
-
-    /// How many calls wait now.
-    #[must_use]
-    pub fn holding(&self) -> usize {
-        self.held.len()
     }
 
     /// Decides whether `call` from `from` runs: by its method's row, what it touches, and the
@@ -204,16 +208,11 @@ impl Access {
             }
         };
         let touched = call.touches();
-        let pool = world.pool();
-        let reach = Reach::of(&touched, |asked| match asked {
-            Some(asked) => pool
-                .entries()
-                .iter()
-                .find(|entry| entry.summary.id.as_str() == asked)
-                .map(|entry| entry.summary.id.clone()),
-            None => pool.default_harness().cloned(),
-        })
-        .reading(world.paths);
+        let picked = match touched.picked(target, world.pool().default_harness()) {
+            Ok(picked) => picked,
+            Err(error) => return Gate::Refuse(error),
+        };
+        let reach = Reach::of(&touched, picked).reading(world.paths);
         if self.full(from.conn) {
             return Gate::Refuse(
                 Error::internal_error()
@@ -225,6 +224,7 @@ impl Access {
         let pending = Held {
             from,
             method,
+            folder: None,
             stage: Stage::Looking {
                 capability,
                 target,
@@ -233,7 +233,8 @@ impl Access {
             },
         };
         match self.look(world, hold, pending) {
-            Some(Ok(())) => Gate::Pass,
+            // Nothing was waited for, so no folder was read.
+            Some(Ok(_)) => Gate::Pass,
             Some(Err(error)) => Gate::Refuse(error),
             None => Gate::Hold(hold),
         }
@@ -251,7 +252,11 @@ impl Access {
         else {
             return self.advance(world, hold, pending);
         };
-        let names_session = matches!(target, Target::Session | Target::Open | Target::Option);
+        // `session/options` is a new session's call that may ask of one there is.
+        let names_session = matches!(
+            target,
+            Target::Session | Target::Open | Target::Option | Target::New
+        );
         if let Some(id) = &reach.session {
             self.places.touch(id);
         }
@@ -267,6 +272,14 @@ impl Access {
             return None;
         }
         if let Some(folder) = reach.unread(*target) {
+            if let Some(peer) = world.peers().get(pending.from.conn)
+                && let Some(needed) =
+                    unread::refused(peer.grant(), (*capability, *target), reach, folder)
+            {
+                let device = peer.grant().device.clone();
+                let error = Self::not_granted(world, &device, pending.method, needed);
+                return Some(Err(error));
+            }
             let read = ReadCall::Folder(folder.to_owned());
             world.read(read, machine::Waiting::Access(Waiting::Real(hold)));
             self.held.insert(hold, pending);
@@ -277,6 +290,7 @@ impl Access {
             Err(error) => return Some(Err(error)),
         };
         let pending = Held {
+            folder: reach.decided(*target).map(str::to_owned),
             stage: Stage::Asking {
                 needs,
                 next: 0,

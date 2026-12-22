@@ -47,10 +47,7 @@ impl Version {
         message: &Value,
         answering: Option<&str>,
     ) -> Vec<String> {
-        match self {
-            Self::V1 => crate::schema::acp_v1().mismatches_of(direction, message, answering),
-            Self::V2 => crate::schema::acp_v2().mismatches_of(direction, message, answering),
-        }
+        crate::acp_of(self).mismatches_of(direction, message, answering)
     }
 }
 
@@ -146,19 +143,11 @@ impl Daemon {
     /// A [`Failure`] when nothing answers in time, the daemon ends, a line is not JSON, or a
     /// message does not match the ACP v2 schema.
     pub fn request(&mut self, method: &str, params: &Value) -> Result<Value, Failure> {
-        let id = self.next_id;
-        self.next_id += 1;
         if method == "initialize" {
             self.version = Version::asked(params);
         }
-        let message = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-        self.send(message, None)?;
-        loop {
-            let message = self.receive(Some((id, method)))?;
-            if message.get("id") == Some(&json!(id)) {
-                return Ok(message);
-            }
-        }
+        let id = self.call(method, params)?;
+        self.answered(id, method)
     }
 
     /// Sends a request without waiting for its answer, for a case that answers the daemon's own
@@ -249,12 +238,8 @@ impl Daemon {
     /// # Errors
     /// A [`Failure`] as for [`Daemon::request`].
     pub fn notified(&mut self, method: &str) -> Result<Value, Failure> {
-        loop {
-            let message = self.receive(None)?;
-            if message.get("method") == Some(&json!(method)) {
-                return Ok(message["params"].clone());
-            }
-        }
+        self.notified_within(method, ANSWER_WITHIN)?
+            .ok_or_else(|| self.ended("no answer in time"))
     }
 
     /// Waits until `within` for the daemon's next notification of `method`, as

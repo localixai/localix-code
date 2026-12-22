@@ -12,7 +12,6 @@ use proptest::prelude::*;
 use serde_json::{Value, json};
 
 use super::rig::Rig;
-use crate::io::{Bytes, TerminalEvent};
 
 /// The terminal's size: few rows, so most of what is written is history.
 const ROWS: u64 = 4;
@@ -73,10 +72,7 @@ struct Run {
 
 impl Run {
     fn new() -> Self {
-        let mut rig = Rig::new();
-        let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 20, "rows": ROWS});
-        let said = rig.call(1, "_ai.localix/terminals/open", params).unwrap();
-        let id: TerminalId = serde_json::from_value(said["terminalId"].clone()).unwrap();
+        let (mut rig, id) = Rig::shell(20, ROWS);
         call(&mut rig, 2, "attach", &id, json!({}));
         let model = BTreeMap::from([(1, Model::default()), (2, Model::default())]);
         Self {
@@ -96,9 +92,7 @@ impl Run {
                     let _ = write!(text, "L{at:03}\r\n");
                     text
                 });
-                let heard = TerminalEvent::Output(Bytes::new(text.into_bytes()));
-                rig.terminals.heard(&mut rig.world, id, heard);
-                assert_eq!(rig.settle(), Vec::new());
+                rig.output(id, text.as_bytes());
                 self.lines += n;
             }
             Op::Scroll(conn, by) => {

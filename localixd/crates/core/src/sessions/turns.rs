@@ -50,7 +50,13 @@ impl Sessions {
                 Once::Answered(answer) => return world.answer(from.conn, from.req, Ok(answer)),
             }
         }
-        let work = Work::Prompt { from, raw, key };
+        let grant = super::narrowed::grant_of(world, from.conn);
+        let work = Work::Prompt {
+            from,
+            raw,
+            key,
+            grant,
+        };
         let ready = self.live.get(&id).is_some_and(|live| {
             live.open
                 && !live.opening
@@ -68,28 +74,15 @@ impl Sessions {
     /// What waited for its session to open: an option is set; a prompt's client joins from now
     /// on if it does not watch yet, then the prompt is put.
     pub(super) fn put_ready(&mut self, world: &mut World, id: &SessionId, work: Work) {
-        if let Work::Configure { from, raw } = work {
+        if let Work::Configure { from, raw, .. } = work {
             return self.configure(world, from, id.clone(), raw);
         }
         let Some(from) = work.from() else {
             return;
         };
-        let watching = self
-            .watching
-            .get(&from.conn)
-            .is_some_and(|sessions| sessions.contains_key(id));
-        if !watching {
-            let after = self.now_of(id);
-            self.join(
-                world,
-                id,
-                from.conn,
-                &JoinFrom::After {
-                    after,
-                    replay_complete: false,
-                    older: None,
-                },
-            );
+        if !self.watches(id, from.conn) {
+            let now = JoinFrom::after(self.now_of(id), false);
+            self.join(world, id, from.conn, &now);
         }
         self.put(world, id, work);
     }
@@ -122,7 +115,10 @@ impl Sessions {
             let error = Error::session_not_found(id.as_str().to_owned());
             return self.fail_work(world, id, &work, error);
         }
-        let Work::Prompt { from, mut raw, key } = work else {
+        let Work::Prompt {
+            from, mut raw, key, ..
+        } = work
+        else {
             return;
         };
         let Some(live) = self.live.get_mut(id) else {

@@ -143,17 +143,13 @@ pub(crate) fn mode_option_up(modes: &Value) -> Option<Value> {
     }))
 }
 
-/// Sets the current value of the option `config_id`; says whether there was one.
-pub(crate) fn set_value(options: &mut [Value], config_id: &str, value: Value) -> bool {
+/// Sets the current value of the option `config_id`, when there is one.
+pub(crate) fn set_value(options: &mut [Value], config_id: &str, value: Value) {
     let found = options
         .iter_mut()
         .find(|option| json::text(option, "configId") == Some(config_id));
-    match found {
-        Some(Value::Object(option)) => {
-            option.insert("currentValue".into(), value);
-            true
-        }
-        Some(_) | None => false,
+    if let Some(Value::Object(option)) = found {
+        option.insert("currentValue".into(), value);
     }
 }
 

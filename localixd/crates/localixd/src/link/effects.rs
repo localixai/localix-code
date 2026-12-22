@@ -10,9 +10,11 @@ use localixd_core::{Level, Log};
 use localixd_link::{Effect, Report, Target};
 use tokio::sync::mpsc;
 
-use super::keeper::Keeper;
+use super::keeper::{Dial, Keeper};
 use super::stream::Order;
-use super::{control, files, stream};
+use super::{control, stream};
+use crate::access_log::Via;
+use crate::clock;
 
 /// How many frames the daemon says may wait for one dial's socket (S6).
 const SAID_QUEUE: usize = 16;
@@ -38,18 +40,13 @@ impl Keeper {
                 Effect::RenewToken => self.renew(),
                 Effect::DialControl { dial, url } => self.dial_control(dial, url),
                 Effect::DropControl(dial) => {
-                    if let Some(control) = self
-                        .current
-                        .as_mut()
-                        .and_then(|current| current.controls.remove(&dial))
-                    {
-                        control.abort();
-                    }
-                    if let Some(current) = self.current.as_mut() {
-                        current.says.remove(&dial);
+                    let current = self.current.as_mut();
+                    if let Some(dial) = current.and_then(|current| current.dials.remove(&dial)) {
+                        dial.task.abort();
                     }
                 }
                 Effect::DialStream { key, url, target } => {
+                    let responder = self.responder(Via::Link, Some(self.generation));
                     let Some(current) = self.current.as_mut() else {
                         continue;
                     };
@@ -59,12 +56,8 @@ impl Keeper {
                         url,
                         spare: matches!(target, Target::Spare),
                         token: Arc::clone(&current.token),
-                        admission: current.admission.clone(),
-                        identity: Arc::clone(&current.identity),
-                        keeper: self.own.clone(),
-                        mailbox: self.mailbox.clone(),
-                        log: self.log,
-                        trust: self.trust.clone(),
+                        admission: self.admission.clone(),
+                        responder,
                     };
                     current.streams.insert(key, self.wire.stream(dialing));
                 }
@@ -100,15 +93,15 @@ impl Keeper {
             dial,
             url,
             token: Arc::clone(&current.token),
-            admission: current.admission.clone(),
-            noise: *current.identity.public().as_bytes(),
+            admission: self.admission.clone(),
+            noise: *self.identity.public().as_bytes(),
             admits: self.admits,
             keeper: self.own.clone(),
             outgoing,
             trust: self.trust.clone(),
         };
-        current.controls.insert(dial, self.wire.control(dialing));
-        current.says.insert(dial, says);
+        let task = self.wire.control(dialing);
+        current.dials.insert(dial, Dial { task, says });
     }
 
     /// A report of the machine: the status file for the link's own state (a refused stream
@@ -134,7 +127,7 @@ impl Keeper {
                 .with("reason", reason),
         };
         if !matches!(report, Report::Refused { .. } | Report::Throttled { .. })
-            && let Some(at) = files::wall()
+            && let Some(at) = clock::wall()
         {
             self.status.report(&report, at);
             self.write_status().await;

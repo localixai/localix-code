@@ -1,25 +1,26 @@
 //! [`PrivateFiles`] on Windows: who may use a file is its access list (the daemon's are a
 //! protected list with its owner alone, S4: `security.rs`), what a write keeps of a replaced file
 //! is its read-only mark, a file is its volume's serial number and its index on the volume, a
-//! read at an offset puts the cursor back where it was, a program is known by its name's
-//! extension, and a folder is linked to by a junction (`junction.rs`), which any user may make.
+//! program is known by its name's extension, and a folder is linked to by a junction
+//! (`junction.rs`), which any user may make.
 
 use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{self, Read as _, Seek as _, SeekFrom};
-use std::os::windows::fs::{FileExt as _, MetadataExt as _, OpenOptionsExt as _};
+use std::io::{self, Read as _};
+use std::os::windows::fs::OpenOptionsExt as _;
 use std::os::windows::io::{AsHandle as _, AsRawHandle as _};
 use std::path::Path;
 
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
-    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, GetFileInformationByHandle, READ_CONTROL, ReOpenFile, WRITE_DAC,
+    BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle, READ_CONTROL,
+    ReOpenFile, WRITE_DAC,
 };
 
 use super::Windows;
 use super::handle::{check, owned};
 use super::security::{Kind, OwnerOnly, only_mine};
 use crate::files::{FileId, PrivateFiles};
+use crate::unfinished::RemoveOnDrop;
 
 /// Every sharing a handle opened here allows: it never stands in another's way.
 const SHARE_ALL: u32 = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
@@ -73,7 +74,7 @@ fn facts(path: &Path, itself: bool) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
 }
 
 /// The facts of an open file.
-fn file_facts(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
+pub(super) fn file_facts(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
     let mut found = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the handle is open for the call; `found` is written whole on success.
     check(unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut found) })?;
@@ -103,26 +104,13 @@ fn private_handle(file: &File) -> io::Result<()> {
     OwnerOnly::new(Kind::File)?.apply_to_handle(again.as_handle())
 }
 
-/// Removes a newly created destination file when dropped unless explicitly kept.
-struct RemoveOnDrop<'a> {
-    path: &'a Path,
-    keep: bool,
-}
-
-impl Drop for RemoveOnDrop<'_> {
-    fn drop(&mut self) {
-        if !self.keep {
-            let _removed = fs::remove_file(self.path);
-        }
-    }
-}
-
 impl PrivateFiles for Windows {
     /// Whether the file is read-only: what a write keeps of the file it replaces. Who else may
     /// use it is its folder's to say, which a new file inherits.
     type Access = bool;
 
     const ORDINARY: bool = false;
+    const PRIVATE: bool = false;
 
     fn access(meta: &Metadata) -> bool {
         meta.permissions().readonly()
@@ -134,12 +122,8 @@ impl PrivateFiles for Windows {
         file.set_permissions(permissions)
     }
 
-    fn open_with(options: &mut OpenOptions, path: &Path, access: bool) -> io::Result<File> {
-        let file = options.open(path)?;
-        if access {
-            Self::set_access(&file, access)?;
-        }
-        Ok(file)
+    fn set_access_of(file: &File, like: &Metadata) -> io::Result<()> {
+        Self::set_access(file, Self::access(like))
     }
 
     fn open_to_read(path: &Path) -> io::Result<File> {
@@ -148,22 +132,6 @@ impl PrivateFiles for Windows {
             .read(true)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
             .open(path)
-    }
-
-    fn open_regular_nofollow(path: &Path) -> io::Result<Option<(File, Metadata)>> {
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
-            .open(path)?;
-        let info = file_facts(&file)?;
-        if info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY) != 0 {
-            return Ok(None);
-        }
-        let meta = file.metadata()?;
-        if !meta.is_file() {
-            return Ok(None);
-        }
-        Ok(Some((file, meta)))
     }
 
     fn open_private(options: &mut OpenOptions, path: &Path) -> io::Result<File> {
@@ -213,15 +181,6 @@ impl PrivateFiles for Windows {
     fn new_private_folder(path: &Path) -> io::Result<()> {
         fs::create_dir(path)?;
         OwnerOnly::new(Kind::Folder)?.apply_to_path(path)
-    }
-
-    fn read_at(file: &File, into: &mut [u8], offset: u64) -> io::Result<usize> {
-        // The system's read at an offset moves the cursor: it is put back.
-        let mut reader = file;
-        let at = reader.stream_position()?;
-        let read = file.seek_read(into, offset);
-        reader.seek(SeekFrom::Start(at))?;
-        read
     }
 
     fn file_id(path: &Path) -> io::Result<FileId> {
@@ -287,10 +246,7 @@ impl PrivateFiles for Windows {
         }
         // `create_new` first, so a name already there is refused, never written over.
         let dest = OpenOptions::new().write(true).create_new(true).open(at)?;
-        let mut guard = RemoveOnDrop {
-            path: at,
-            keep: false,
-        };
+        let unfinished = RemoveOnDrop::new(at, |path| fs::remove_file(path));
         let mut dest = dest;
         let wrote = io::copy(&mut opened.take(limit.saturating_add(1)), &mut dest)?;
         drop(dest);
@@ -300,22 +256,8 @@ impl PrivateFiles for Windows {
                 "a link copy passes its byte limit",
             ));
         }
-        guard.keep = true;
+        unfinished.keep();
         Ok(wrote)
-    }
-
-    fn unlink(path: &Path) -> io::Result<()> {
-        // A link made as a folder's (a junction, a folder's symbolic link) is a folder's entry.
-        let found = fs::symlink_metadata(path)?;
-        if found.is_symlink() && found.file_attributes() & FILE_ATTRIBUTE_DIRECTORY != 0 {
-            fs::remove_dir(path)
-        } else {
-            fs::remove_file(path)
-        }
-    }
-
-    fn move_new(from: &Path, to: &Path) -> io::Result<()> {
-        super::moves::move_new(from, to)
     }
 }
 

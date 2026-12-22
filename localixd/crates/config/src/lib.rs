@@ -14,7 +14,6 @@ pub mod harnesses;
 pub mod icon;
 pub mod json;
 pub mod merge;
-pub mod path;
 pub mod probe;
 pub mod resolve;
 

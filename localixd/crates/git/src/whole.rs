@@ -6,8 +6,8 @@
 use localixd_contracts::ext::files::Root;
 
 use crate::error::check;
-use crate::hide::{Hide, InRepository, locate, located, pathspecs};
-use crate::plan::{Answer, Op, Pathspecs, Plan, Step};
+use crate::hide::{Hide, InRepository, Specs, locate, located, pathspecs};
+use crate::plan::{Answer, Op, Plan, Step};
 use crate::refs::{head, head_commit};
 
 /// What is done to everything under the folder.
@@ -31,8 +31,8 @@ pub struct Whole {
     root: String,
     hide: Hide,
     what: Everything,
-    specs: Vec<String>,
-    reading: Pathspecs,
+    /// The folder, once the repository's top is known its hidden folders left out.
+    specs: Specs,
     state: Doing,
 }
 
@@ -59,8 +59,7 @@ impl Whole {
             root: root.as_str().to_owned(),
             hide: hide.clone(),
             what,
-            specs: Vec::new(),
-            reading: Pathspecs::Literal,
+            specs: pathspecs(None, ["."]),
             state: Doing::Top,
         };
         Step::Run(locate(root.as_str()), whole)
@@ -70,19 +69,11 @@ impl Whole {
         Step::Run(plan, Self { state, ..self })
     }
 
-    /// `args -- <the folder>`, its hidden folders left out.
-    fn here(&self, args: &[&str]) -> Plan {
-        let mut owned: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
-        owned.push("--".to_owned());
-        owned.extend(self.specs.iter().cloned());
-        Plan::owned(&self.root, owned).reading(self.reading)
-    }
-
     fn located(mut self, hidden: Option<&InRepository>) -> Step<Self> {
-        (self.specs, self.reading) = pathspecs(hidden, ["."]);
+        self.specs = pathspecs(hidden, ["."]);
         match self.what {
             Everything::Stage => {
-                let plan = self.here(&["add", "-A"]);
+                let plan = self.specs.plan(&self.root, &["add", "-A"]);
                 self.then(Doing::Done, plan)
             }
             Everything::Unstage => {
@@ -90,31 +81,31 @@ impl Whole {
                 self.then(Doing::Born, plan)
             }
             Everything::Discard { .. } => {
-                let plan = self.here(&["diff", "--quiet"]);
+                let plan = self.specs.plan(&self.root, &["diff", "--quiet"]);
                 self.then(Doing::Differs, plan)
             }
         }
     }
 
     fn untracked(self) -> Step<Self> {
-        let plan = self.here(&[
+        let args = [
             "ls-files",
             "--others",
             "--exclude-standard",
             "--directory",
             "-z",
-        ]);
+        ];
+        let plan = self.specs.plan(&self.root, &args);
         self.then(Doing::Untracked, plan)
     }
 
     /// The untracked names listed, none in a hidden folder, each without its folder's `/`.
     fn names(&self, answer: &Answer) -> Vec<String> {
-        let text = answer.text();
-        (text.split('\0'))
-            .map(|name| name.trim_end_matches('/'))
-            .filter(|name| !name.is_empty() && !self.hide.covers(&self.root, name))
-            .map(str::to_owned)
-            .collect()
+        let mut names = self.hide.visible(&self.root, answer);
+        for name in &mut names {
+            name.truncate(name.trim_end_matches('/').len());
+        }
+        names
     }
 }
 
@@ -132,17 +123,20 @@ impl Op for Whole {
             Doing::Born => match head_commit(&answer) {
                 Err(error) => Step::Done(Err(error)),
                 Ok(Some(_)) => {
-                    let plan = self.here(&["reset", "-q"]);
+                    let plan = self.specs.plan(&self.root, &["reset", "-q"]);
                     self.then(Doing::Done, plan)
                 }
                 Ok(None) => {
-                    let plan = self.here(&["rm", "--cached", "-r", "-q", "--ignore-unmatch"]);
+                    let plan = self.specs.plan(
+                        &self.root,
+                        &["rm", "--cached", "-r", "-q", "--ignore-unmatch"],
+                    );
                     self.then(Doing::Done, plan)
                 }
             },
             // `diff --quiet` exits 1 when something differs.
             Doing::Differs if answer.exited(1) => {
-                let plan = self.here(&["restore", "--worktree"]);
+                let plan = self.specs.plan(&self.root, &["restore", "--worktree"]);
                 self.then(Doing::Restored, plan)
             }
             Doing::Differs | Doing::Restored => match check(&answer) {
@@ -161,7 +155,7 @@ impl Op for Whole {
                 if names.is_empty() {
                     return Step::Done(Ok(Vec::new()));
                 }
-                let plan = self.here(&["clean", "-f", "-d", "-q"]);
+                let plan = self.specs.plan(&self.root, &["clean", "-f", "-d", "-q"]);
                 self.then(Doing::Done, plan)
             }
             Doing::Done => Step::Done(check(&answer).map(|()| Vec::new())),

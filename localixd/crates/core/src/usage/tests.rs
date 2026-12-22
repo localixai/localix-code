@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::DeviceGrant;
-use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::frame::{ReqId, ToClient};
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
@@ -12,7 +11,7 @@ use localixd_contracts::wire::Meta;
 use serde_json::json;
 
 use super::{Due, Limits, Named, Resets, ResetsIn, Usage, UsedOf, WindowAt};
-use crate::harnesses::{Checked, HarnessEntry, Pool};
+use crate::harnesses::{HarnessEntry, Pool};
 use crate::machine::{self, Caller, Machine};
 use crate::{ConnId, Effect, World};
 
@@ -49,19 +48,7 @@ fn limits() -> Limits {
 }
 
 fn world() -> World {
-    let entry = HarnessEntry {
-        summary: HarnessSummary {
-            id: alpha(),
-            name: "alpha".to_owned(),
-            description: None,
-            icon: None,
-            state: HarnessStateKind::Ready.into(),
-            source: Some(HarnessSource::Config.into()),
-        },
-        launch: None,
-        sessions_dir: None,
-        checked: Checked::default(),
-    };
+    let entry = HarnessEntry::ready(alpha().as_str());
     let mut world = World::new("0".to_owned(), Pool::new(vec![entry], None), 1, WALL);
     world.peers.open(ConnId::new(1), DeviceGrant::owner());
     world
@@ -147,8 +134,8 @@ fn a_reset_is_armed_while_someone_watches_and_told_when_it_comes() {
     world.out.clear();
     world.now = Now::from_millis(60_000);
     let due = world.deadlines.take_due(world.now);
-    assert_eq!(due, Some(machine::Due::Usage(Due::Reset(0))));
-    usage.due(&mut world, Due::Reset(0));
+    assert_eq!(due, Some(machine::Due::Usage(Due::Reset(alpha()))));
+    usage.due(&mut world, Due::Reset(alpha()));
     let sent = std::mem::take(&mut world.out);
     let stale = sent.iter().any(|effect| {
         matches!(effect, Effect::Client(_, ToClient::Notify { params, .. })
@@ -156,7 +143,7 @@ fn a_reset_is_armed_while_someone_watches_and_told_when_it_comes() {
     });
     assert!(stale, "the watcher hears the figure went stale: {sent:?}");
     usage.call(&mut world, me, super::Call::Unwatch);
-    let key = machine::Due::Usage(Due::Reset(0));
+    let key = machine::Due::Usage(Due::Reset(alpha()));
     assert_eq!(
         world.deadlines.when(&key),
         None,

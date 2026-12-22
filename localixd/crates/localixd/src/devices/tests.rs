@@ -24,7 +24,7 @@ fn read(home: &Path, name: &str) -> String {
 
 fn browser(home: &Path, key: &[u8; 32], profile: &str) -> Result<DeviceId, DevicesError> {
     add_browser_at(
-        home,
+        &Changing::begin(home)?,
         key,
         "Chrome on Mac",
         profile,
@@ -48,7 +48,7 @@ fn a_browser_is_web_and_eight_hex_of_its_keys_hash() {
     let file = DevicesFile::parse(&read(home.path(), DEVICES_FILE)).unwrap();
     let held = file.keys.values().next().unwrap();
     assert_eq!(held.device, id);
-    assert_eq!(held.public.as_str(), hex::encode(&KEY));
+    assert_eq!(held.public.as_str(), encode_hex(&KEY));
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn a_revoke_counts_tokens_and_keys_and_takes_the_entry() {
         serde_json::from_value(serde_json::json!("ab".repeat(32))).unwrap(),
         serde_json::from_value(token).unwrap(),
     );
-    write_devices(home.path(), &file).unwrap();
+    write_devices(&Changing::begin(home.path()).unwrap(), &file).unwrap();
     assert_eq!(revoke_device(home.path(), &id).unwrap(), 2);
     assert!(!read(home.path(), ACCESS_FILE).contains(id.as_str()));
     let file = DevicesFile::parse(&read(home.path(), DEVICES_FILE)).unwrap();
@@ -115,15 +115,14 @@ fn a_revoke_counts_tokens_and_keys_and_takes_the_entry() {
 /// change to it lists it with what it had, so narrowing one thing does not take the shell away.
 #[test]
 fn local_listed_by_a_change_keeps_its_shell() {
-    use crate::devices_command::RuleList;
     use localixd_config::access::AccessConfig;
     use localixd_contracts::access::{Capability, Decision};
     let home = TempDir::new().unwrap();
     rule_device(
         home.path(),
         "local",
-        RuleList::Deny,
-        &["daemon.update".to_owned()],
+        Decision::Deny,
+        &[Capability::DaemonUpdate],
     )
     .unwrap();
     let config = AccessConfig::parse(&read(home.path(), ACCESS_FILE)).unwrap();
@@ -227,7 +226,6 @@ fn an_expired_device_is_not_let_in() {
 
 #[test]
 fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_refused() {
-    use crate::devices_command::RuleList;
     use localixd_config::access::AccessConfig;
     use localixd_contracts::access::{Capability, Decision};
     let home = TempDir::new().unwrap();
@@ -258,8 +256,8 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
         asked.decisions.of(Capability::TerminalsShell),
         Decision::Ask
     );
-    let shell = ["terminals.shell".to_owned()];
-    rule_device(home.path(), id, RuleList::Allow, &shell).unwrap();
+    let shell = [Capability::TerminalsShell];
+    rule_device(home.path(), id, Decision::Allow, &shell).unwrap();
     let config = AccessConfig::parse(&read(home.path(), ACCESS_FILE)).unwrap();
     let grant = config
         .account_grant(&device, "Chrome on Mac", &today, reals)
@@ -271,13 +269,38 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
     );
     // What the account's devices may do unlisted stays: the owner's profile.
     assert_eq!(grant.decisions.of(Capability::FilesWrite), Decision::Allow);
-    let unknown = rule_device(home.path(), &"a".repeat(32), RuleList::Allow, &shell);
+    let unknown = rule_device(home.path(), &"a".repeat(32), Decision::Allow, &shell);
     assert!(matches!(unknown, Err(DevicesError::Refused(_))));
 }
 
 #[path = "tests/by_account.rs"]
 mod by_account;
+mod enrol;
 #[path = "tests/revoked.rs"]
 mod revoked;
 #[path = "tests/roles.rs"]
 mod roles;
+
+#[test]
+fn a_removed_devices_role_is_forgotten_and_a_revoked_line_stays() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join(ACCESS_FILE);
+    let kept = "# the person's note\n[devices.aa]\nprofile = \"revoked\"\n\n\
+                [devices.cc]\nprofile = \"chat\"\n";
+    std::fs::write(
+        &path,
+        format!("{kept}\n[devices.bb]\nprofile = \"owner\"\n"),
+    )
+    .unwrap();
+    let id = |text: &str| DeviceId::try_from(text.to_owned()).unwrap();
+    forget_roles(home.path(), &[id("aa"), id("bb"), id("dd")]).unwrap();
+    let after = read(home.path(), ACCESS_FILE);
+    let config = AccessConfig::parse(&after).unwrap();
+    let left: Vec<&str> = config.devices.keys().map(DeviceId::as_str).collect();
+    assert_eq!(left, ["aa", "cc"], "{after}");
+    assert!(after.contains("# the person's note"), "{after}");
+    // With no line to take out, the file is not written.
+    let same = std::fs::metadata(&path).unwrap().modified().unwrap();
+    forget_roles(home.path(), &[id("aa"), id("dd")]).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), same);
+}

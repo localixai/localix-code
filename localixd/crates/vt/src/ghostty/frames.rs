@@ -134,7 +134,6 @@ impl Core {
         }
         // SAFETY: the bytes are read only during the call; the core takes any bytes at all.
         unsafe { vt::ghostty_terminal_vt_write(self.term, bytes.as_ptr(), bytes.len()) };
-        self.found.stale = true;
         if self.mode(2026) {
             let off = vt::TerminalModeConfig {
                 mode: 2026,
@@ -157,7 +156,6 @@ impl Core {
         // Neither fails for a size: the library refuses only an option it does not know.
         let _none = self.set(vt::TerminalOption::SCROLLBACK_MAX_BYTES, &0_usize);
         let _kept = self.set(vt::TerminalOption::SCROLLBACK_MAX_BYTES, &kept);
-        self.found.stale = true;
     }
 
     /// The frame held is written as it is, as though the program had let go; whether one was.

@@ -6,14 +6,16 @@ use std::fmt::Write as _;
 use localixd_contracts::ext::terminal_read::{
     TerminalWaitUntil, TerminalsSnapshotResult, TerminalsTextResult, TerminalsWaitResult,
 };
-use localixd_contracts::ext::terminals::{TerminalsListResult, TerminalsOpenResult};
+use localixd_contracts::ext::terminals::{TerminalEntry, TerminalsListResult, TerminalsOpenResult};
 use localixd_contracts::wire::Open;
 use localixd_mcp::ToolResult;
 use localixd_mcp::catalog::WaitKind;
-use localixd_mcp::text::{resolve_path, truncate_output};
+use localixd_mcp::text::truncate_output;
 use serde_json::{Value, json};
 
-use crate::client::RpcCallError;
+use crate::client::{ClientHandle, RpcCallError};
+use crate::files::resolve_workdir;
+use crate::jobs::entry_state;
 use crate::pool::Target;
 
 pub(crate) async fn open(
@@ -23,21 +25,7 @@ pub(crate) async fn open(
     cols: u64,
     rows: u64,
 ) -> Result<ToolResult, RpcCallError> {
-    let dir = match cwd {
-        Some(raw) => match resolve_path(raw, target.base_dir(), target.info.home.as_deref()) {
-            Ok(path) => path,
-            Err(why) => return Ok(ToolResult::error(why)),
-        },
-        None => match target.base_dir() {
-            Some(base) => base.to_owned(),
-            None => {
-                return Ok(ToolResult::error(
-                    "no active working directory or home directory: call `workspace(action=\"use\")` \
-                     or pass `workdir` explicitly",
-                ));
-            }
-        },
-    };
+    let dir = resolve_workdir(target, cwd)?;
     let source = match command {
         Some(cmd) => json!({ "kind": "shell", "command": cmd }),
         None => json!({ "kind": "shell" }),
@@ -87,7 +75,7 @@ pub(crate) async fn input(
         }
         events.push(event);
     }
-    let _ack = target
+    target
         .client
         .call(
             "_ai.localix/terminals/input",
@@ -150,6 +138,19 @@ pub(crate) async fn wait(
     Ok(ToolResult::text(out))
 }
 
+/// A terminal's entry in the computer's list, which says whether its program ended and how; none
+/// for one that is closed.
+pub(crate) async fn find(
+    client: &ClientHandle,
+    terminal_id: &str,
+) -> Result<Option<TerminalEntry>, RpcCallError> {
+    let listed: TerminalsListResult = client
+        .call_typed("_ai.localix/terminals/list", json!({}))
+        .await?;
+    let mut entries = listed.terminals.into_iter();
+    Ok(entries.find(|entry| entry.terminal_id.as_str() == terminal_id))
+}
+
 pub(crate) async fn read(
     target: &Target,
     terminal_id: &str,
@@ -165,12 +166,14 @@ pub(crate) async fn read(
         .client
         .call_typed("_ai.localix/terminals/text", params)
         .await?;
+    // The text does not say whether the program still runs; the view shows it live by this.
+    let entry = find(&target.client, terminal_id).await?;
     let shown = truncate_output(&answer.text);
     Ok(ToolResult::text(shown.clone()).with_structured(json!({
         "kind": "terminal",
         "terminal_id": terminal_id,
         "computer": target.remote_label(),
-        "exited": false,
+        "exited": entry.is_none_or(|entry| entry.exited.is_some()),
         "output": shown,
     })))
 }
@@ -211,19 +214,11 @@ pub(crate) async fn list(target: &Target) -> Result<ToolResult, RpcCallError> {
     }
     let mut out = String::new();
     for entry in answer.terminals {
-        let state = match entry.exited {
-            Some(end) => match (end.code, end.signal) {
-                (Some(code), _) => format!("exited ({})", i64::from(code)),
-                (None, Some(sig)) => format!("signalled ({})", i64::from(sig)),
-                (None, None) => "exited".to_owned(),
-            },
-            None => "running".to_owned(),
-        };
         let _infallible = writeln!(
             out,
             "{}  [{}]  cwd: {}{}",
             entry.terminal_id.as_str(),
-            state,
+            entry_state(&entry),
             entry.cwd,
             entry
                 .title
@@ -238,7 +233,7 @@ pub(crate) async fn list(target: &Target) -> Result<ToolResult, RpcCallError> {
 }
 
 pub(crate) async fn close(target: &Target, terminal_id: &str) -> Result<ToolResult, RpcCallError> {
-    let _ack = target
+    target
         .client
         .call(
             "_ai.localix/terminals/close",

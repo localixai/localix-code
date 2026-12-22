@@ -22,8 +22,6 @@ use crate::shell::Mail;
 pub(super) struct Outcome {
     /// The new device's entry was taken.
     pub added: bool,
-    /// The enrolment ended, unfinished.
-    pub ended: Option<Reason>,
     /// The entry could not be written.
     pub failed: Option<String>,
 }
@@ -34,12 +32,13 @@ impl Keeper {
         let Some(heard) = frames::read(text) else {
             return;
         };
-        let now = self.clock();
+        let now = self.started.now();
         if let Frame::Req(request) = heard.frame {
             return self.requested(now, request, heard.from).await;
         }
         let rid = *heard.frame.rid();
-        let mine = (self.joining.as_ref()).is_some_and(|joining| joining.machine.rid() == &rid);
+        let mine =
+            (self.joining.as_ref()).is_some_and(|joining| joining.machine.request().rid == rid);
         if mine {
             let approver = match &heard.frame {
                 Frame::Acc { signer, .. } => (self.kept.log.state())
@@ -80,17 +79,12 @@ impl Keeper {
         localixd_e2e::random(&mut rid).map_err(|error| error.to_string())?;
         let ephemeral = KeyPair::generate().map_err(|error| error.to_string())?;
         let (name, platform) = super::fetch::names().await?;
-        let (names, device) = (
-            (name.as_str().to_owned(), platform.as_str().to_owned()),
-            (&self.noise, name, platform),
-        );
-        let now = self.clock();
+        let device = (&self.noise, name, platform);
+        let now = self.started.now();
         let (machine, out) = Newcomer::start(now, rid, &self.device, device, log, ephemeral);
         self.join_retry_at = None;
         self.joining = Some(Joining {
             machine,
-            name: names.0,
-            platform: names.1,
             code: None,
         });
         let said = Said::new(Level::Info, "trust.joining").with("rid", encode_url(&rid));
@@ -101,13 +95,17 @@ impl Keeper {
     }
 
     /// Asks to join on its own once a sign-in, when the link is up and the account's log does
-    /// not hold this machine; never when the log removed it (`devices join` asks again).
+    /// not hold this machine; never when the log removed it, or once it was given an enrolment
+    /// key ([`Kept::by_key`]): `devices join` or a new `login` with none asks then.
+    ///
+    /// [`Kept::by_key`]: super::store::Kept::by_key
     pub(super) async fn join_on_its_own(&mut self) {
         let removed =
             (self.kept.log.state()).is_some_and(|state| state.removed().contains(&self.own));
         let may = self.by_log
             && self.linked
             && !self.asked_join
+            && !self.kept.by_key
             && !removed
             && self.kept.problem.is_none()
             && self.kept.log.seq() > 0
@@ -181,6 +179,7 @@ impl Keeper {
                         match posted {
                             Ok(seq) => {
                                 outcome.added = true;
+                                self.answers.clear();
                                 work.extend(approver.posted(seq));
                                 self.answered(rid);
                                 let added = Some(TrustEnded::Added);
@@ -194,7 +193,6 @@ impl Keeper {
                         }
                     }
                     Out::Ended(reason) => {
-                        outcome.ended = Some(reason);
                         self.answered(rid);
                         let note = self.approvers.remove(&rid);
                         self.note(note.and_then(|a| approver_note(&a, Some(ended(reason)))))
@@ -212,14 +210,15 @@ impl Keeper {
         let Some(joining) = self.joining.as_ref() else {
             return;
         };
-        let Some(rid) = request_id(joining.machine.rid()) else {
+        let request = joining.machine.request();
+        let Some(rid) = request_id(&request.rid) else {
             return;
         };
         let note = TrustRequestNote {
             rid,
             side: Open::Known(TrustSide::Join),
-            name: joining.name.clone(),
-            platform: joining.platform.clone(),
+            name: request.name.as_str().to_owned(),
+            platform: request.platform.as_str().to_owned(),
             code: joining.code.map(|code| code.to_string()),
             ended: ended.map(Open::Known),
             meta: None,

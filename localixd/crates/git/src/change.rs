@@ -7,7 +7,7 @@ use localixd_contracts::ext::files::{EntryPath, RelativePath, Root};
 
 use crate::error::check;
 use crate::hide::{Hide, InRepository, locate, located, pathspecs};
-use crate::plan::{Answer, Op, Plan, Step};
+use crate::plan::{Answer, Op, Step};
 use crate::refs::{head, head_commit};
 
 /// The most bytes of paths one command line carries; more go in another run.
@@ -50,16 +50,16 @@ impl From<&RelativePath> for GitPath {
 
 /// `paths` in order, in runs of at most [`BATCH_BYTES`] (a path and its separator each), every
 /// run holding at least one path.
-pub fn batches<'p>(paths: impl IntoIterator<Item = &'p str>) -> Vec<Vec<&'p str>> {
-    let mut out: Vec<Vec<&str>> = Vec::new();
-    let mut batch: Vec<&str> = Vec::new();
+pub fn batches<'p>(paths: impl IntoIterator<Item = &'p str>) -> Vec<Vec<String>> {
+    let mut out = Vec::new();
+    let mut batch = Vec::new();
     let mut size = 0_usize;
     for path in paths {
         if !batch.is_empty() && size.saturating_add(path.len()) > BATCH_BYTES {
             out.push(std::mem::take(&mut batch));
             size = 0;
         }
-        batch.push(path);
+        batch.push(path.to_owned());
         size = size.saturating_add(path.len()).saturating_add(1);
     }
     if !batch.is_empty() {
@@ -87,39 +87,28 @@ enum Phase {
 }
 
 impl Each {
-    pub(crate) fn start(
+    pub(crate) fn start<'p>(
         root: &str,
         args: &'static [&'static str],
-        paths: &[String],
+        paths: impl IntoIterator<Item = &'p str>,
         hide: &Hide,
     ) -> Step<Self> {
-        let batches = batches(paths.iter().map(String::as_str))
-            .into_iter()
-            .map(|batch| batch.into_iter().map(str::to_owned).collect())
-            .collect();
         let each = Self {
             root: root.to_owned(),
             args,
-            batches,
+            batches: batches(paths).into(),
             hide: hide.clone(),
             phase: Phase::Top,
         };
-        if hide.is_empty() {
-            each.next(None)
-        } else {
-            Step::Run(locate(root), each)
-        }
+        Step::Run(locate(root), each)
     }
 
     fn next(mut self, hidden: Option<InRepository>) -> Step<Self> {
         let Some(batch) = self.batches.pop_front() else {
             return Step::Done(Ok(()));
         };
-        let (specs, reading) = pathspecs(hidden.as_ref(), batch.iter().map(String::as_str));
-        let mut args: Vec<String> = self.args.iter().map(|arg| (*arg).to_owned()).collect();
-        args.push("--".to_owned());
-        args.extend(specs);
-        let plan = Plan::owned(&self.root, args).reading(reading);
+        let specs = pathspecs(hidden.as_ref(), batch.iter().map(String::as_str));
+        let plan = specs.plan(&self.root, self.args);
         self.phase = Phase::Paths(hidden);
         Step::Run(plan, self)
     }
@@ -142,10 +131,6 @@ impl Op for Each {
     }
 }
 
-fn owned(paths: &[GitPath]) -> Vec<String> {
-    paths.iter().map(|path| path.0.clone()).collect()
-}
-
 /// The work tree's state of the paths into the index, deleted files included.
 #[derive(Debug, Clone)]
 pub struct Stage(Each);
@@ -153,7 +138,8 @@ pub struct Stage(Each);
 impl Stage {
     /// The first step.
     pub fn start(root: &Root, paths: &[GitPath], hide: &Hide) -> Step<Self> {
-        Each::start(root.as_str(), &["add", "-A"], &owned(paths), hide).within(Self)
+        let paths = paths.iter().map(GitPath::as_str);
+        Each::start(root.as_str(), &["add", "-A"], paths, hide).within(Self)
     }
 }
 
@@ -173,7 +159,7 @@ pub struct Unstage(Unstaging);
 enum Unstaging {
     Head {
         root: String,
-        paths: Vec<String>,
+        paths: Vec<GitPath>,
         hide: Hide,
     },
     Paths(Each),
@@ -184,7 +170,7 @@ impl Unstage {
     pub fn start(root: &Root, paths: &[GitPath], hide: &Hide) -> Step<Self> {
         let head = Unstaging::Head {
             root: root.as_str().to_owned(),
-            paths: owned(paths),
+            paths: paths.to_vec(),
             hide: hide.clone(),
         };
         Step::Run(self::head(root.as_str()), Self(head))
@@ -204,7 +190,8 @@ impl Op for Unstage {
                     Ok(None) => &["rm", "--cached", "-r", "-q", "--ignore-unmatch"],
                     Ok(Some(_)) => &["restore", "--staged"],
                 };
-                Each::start(&root, args, &paths, &hide).within(wrap)
+                let paths = paths.iter().map(GitPath::as_str);
+                Each::start(&root, args, paths, &hide).within(wrap)
             }
         }
     }

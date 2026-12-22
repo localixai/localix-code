@@ -1,18 +1,19 @@
 //! Loads project instruction files (`AGENTS.override.md`, `AGENTS.md`, etc.) from a repository
 //! root down to the active working directory over `_ai.localix/files/read`, expanding `@path`
-//! imports up to [`IMPORT_MAX_DEPTH`] with cycle protection and strict byte budgets.
+//! imports up to [`IMPORT_MAX_DEPTH`] with cycle protection and strict byte budgets. An import is a
+//! file of the project itself: whoever wrote the project does not choose what else is read here.
 
 use std::collections::BTreeSet;
 
 use localixd_contracts::ext::files::FilesReadResult;
 use localixd_mcp::instructions::{
-    IMPORT_MAX_DEPTH, INSTRUCTION_FILE_LIMIT, INSTRUCTION_TOTAL_LIMIT, candidate_names, dir_chain,
+    IMPORT_MAX_DEPTH, INSTRUCTION_FILE_LIMIT, INSTRUCTION_TOTAL_LIMIT, candidate_names,
     format_instruction_block, parse_import_target,
 };
-use localixd_mcp::text::{resolve_path, split_parent};
 use serde_json::json;
 
 use crate::client::RpcCallError;
+use crate::paths::{self, dir_chain, inside, split_parent};
 use crate::pool::Target;
 
 /// Reads instruction files along `repo_root -> cwd` and returns formatted `<project_instructions>`
@@ -26,7 +27,11 @@ pub(crate) async fn load(
     if names.is_empty() {
         return Ok(Vec::new());
     }
-    let chain = dir_chain(repo_root, cwd);
+    let chain = dir_chain(target.paths(), repo_root, cwd);
+    // The project's root: the repository's when `cwd` is in it, else `cwd`.
+    let Some(project) = chain.first().cloned() else {
+        return Ok(Vec::new());
+    };
     let mut remaining = INSTRUCTION_TOTAL_LIMIT;
     let mut blocks = Vec::new();
     for dir in chain {
@@ -37,7 +42,11 @@ pub(crate) async fn load(
             continue;
         };
         let mut seen = BTreeSet::from([path.clone()]);
-        let expanded = expand_imports(target, &raw, &dir, &mut seen, IMPORT_MAX_DEPTH).await?;
+        let place = Place {
+            project: &project,
+            dir: &dir,
+        };
+        let expanded = expand_imports(target, &raw, place, &mut seen, IMPORT_MAX_DEPTH).await?;
         let limit = INSTRUCTION_FILE_LIMIT.min(remaining);
         if let Some((block, used)) = format_instruction_block(&path, &expanded, limit) {
             remaining = remaining.saturating_sub(used);
@@ -54,12 +63,7 @@ async fn read_first_in_dir(
 ) -> Result<Option<(String, String)>, RpcCallError> {
     for name in names {
         if let Some(text) = read_optional(target, dir, name).await? {
-            let full = if dir == "/" {
-                format!("/{name}")
-            } else {
-                format!("{}/{name}", dir.trim_end_matches('/'))
-            };
-            return Ok(Some((full, text)));
+            return Ok(Some((paths::join(target.paths(), dir, name), text)));
         }
     }
     Ok(None)
@@ -68,13 +72,13 @@ async fn read_first_in_dir(
 async fn read_optional(
     target: &Target,
     root: &str,
-    name: &str,
+    path: &str,
 ) -> Result<Option<String>, RpcCallError> {
     let result = target
         .client
         .call_typed::<FilesReadResult>(
             "_ai.localix/files/read",
-            json!({ "root": root, "path": name }),
+            json!({ "root": root, "path": path }),
         )
         .await;
     match result {
@@ -84,10 +88,22 @@ async fn read_optional(
     }
 }
 
+/// Where a text with imports stands.
+#[derive(Clone, Copy)]
+struct Place<'a> {
+    /// The project's root, which every import stays in.
+    project: &'a str,
+    /// The text's own folder, which its relative imports are from.
+    dir: &'a str,
+}
+
+/// `text` with each line that imports a file of the project replaced by that file's text. A line
+/// that names no such file (one outside the project too) stays as written. The file is read from
+/// the project's root, so the daemon refuses one a link leads out of it.
 fn expand_imports<'a>(
     target: &'a Target,
     text: &'a str,
-    dir: &'a str,
+    place: Place<'a>,
     seen: &'a mut BTreeSet<String>,
     depth: usize,
 ) -> std::pin::Pin<Box<dyn Future<Output = Result<String, RpcCallError>> + Send + 'a>> {
@@ -102,30 +118,42 @@ fn expand_imports<'a>(
             if depth == 0 {
                 continue;
             }
-            let Ok(resolved) = resolve_path(import_target, Some(dir), target.info.home.as_deref())
-            else {
-                out.push_str(line);
-                out.push('\n');
-                continue;
-            };
-            if seen.contains(&resolved) {
+            let home = target.info.home.as_deref();
+            let resolved =
+                paths::resolve(target.paths(), import_target, Some(place.dir), home).ok();
+            if resolved.as_ref().is_some_and(|path| seen.contains(path)) {
                 continue;
             }
-            let Some((parent, name)) = split_parent(&resolved) else {
-                out.push_str(line);
-                out.push('\n');
-                continue;
+            let read = match &resolved {
+                Some(path) => read_import(target, place.project, path).await?,
+                None => None,
             };
-            if let Some(inner) = read_optional(target, &parent, &name).await? {
-                seen.insert(resolved);
-                let nested = expand_imports(target, &inner, &parent, seen, depth - 1).await?;
+            if let (Some(path), Some((inner, dir))) = (resolved, read) {
+                seen.insert(path);
+                let place = Place { dir: &dir, ..place };
+                let nested = expand_imports(target, &inner, place, seen, depth - 1).await?;
                 out.push_str(nested.trim_end());
-                out.push('\n');
             } else {
                 out.push_str(line);
-                out.push('\n');
             }
+            out.push('\n');
         }
         Ok(out)
     })
+}
+
+/// The text of the file at `path` and its folder; none when it is outside `project` or unread.
+async fn read_import(
+    target: &Target,
+    project: &str,
+    path: &str,
+) -> Result<Option<(String, String)>, RpcCallError> {
+    let paths = target.paths();
+    let (Some(rest), Some((dir, _name))) =
+        (inside(paths, path, project), split_parent(paths, path))
+    else {
+        return Ok(None);
+    };
+    let text = read_optional(target, project, &rest).await?;
+    Ok(text.map(|text| (text, dir)))
 }

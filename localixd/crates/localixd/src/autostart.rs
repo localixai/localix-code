@@ -76,6 +76,11 @@ pub enum NotStarted {
     Said(String),
 }
 
+/// The socket the `serve` of `home` holds.
+pub(crate) fn socket(home: &Path) -> PathBuf {
+    home.join("daemon.sock")
+}
+
 /// Where a client of this machine reaches `serve` on its socket, as the device `local`.
 pub const LOCAL_URL: &str = "ws://localhost/acp";
 
@@ -127,25 +132,19 @@ pub fn detach(args: &[String]) -> std::process::ExitCode {
             "localixd: serve did not start: the runtime: {error}"
         )),
     };
-    let (failed, code, text) = match said {
-        Ok(line) => (false, 0, line),
-        Err(words) => (true, 1, words),
+    let (failed, text) = match &said {
+        Ok(line) => (false, line),
+        Err(words) => (true, words),
     };
-    let text = format!("{}\n", text.trim_end());
-    let written = if failed {
-        std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes())
-    } else {
-        std::io::Write::write_all(&mut std::io::stdout(), text.as_bytes())
-    };
-    drop(written);
-    std::process::ExitCode::from(code)
+    crate::cli::write(failed, &format!("{}\n", text.trim_end()));
+    std::process::ExitCode::from(u8::from(failed))
 }
 
 /// The line of the `serve` that answers now: the one running, else one started detached.
 async fn detached(env: &BTreeMap<String, String>, args: &[String]) -> Result<String, String> {
     let failed = |why: &dyn std::fmt::Display| format!("localixd: serve did not start: {why}");
     let home = crate::boot::home(env).map_err(|error| failed(&error))?;
-    let socket = home.join("daemon.sock");
+    let socket = socket(&home);
     if let Ok(Some(Holder { pid })) = Socket::holder(&socket).await {
         return Ok(format!("{RUNNING}{} ({})", socket.display(), Pid(pid)));
     }

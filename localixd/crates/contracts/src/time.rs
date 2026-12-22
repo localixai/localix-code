@@ -41,37 +41,43 @@ fn date(text: &str) -> Option<&str> {
 }
 
 text!(
-    /// A moment in UTC as zod's `iso.datetime()` takes it: `YYYY-MM-DDTHH:MM:SS`, an optional
-    /// fraction of a second, and `Z`; every date a real one (February 29th only in leap years).
-    /// What the daemon writes always has milliseconds, as JavaScript's `toISOString` does.
+    /// A moment in UTC, ISO 8601: `YYYY-MM-DDTHH:MM:SS`, an optional fraction of a second, and `Z`;
+    /// every date a real one (February 29th only in leap years). What the daemon writes always has
+    /// milliseconds, as JavaScript's `toISOString` does.
     Timestamp,
     "an ISO 8601 moment in UTC",
     timestamp
 );
 
 text!(
-    /// A day as zod's `iso.date()` takes it: `YYYY-MM-DD`, a real one.
+    /// A day, ISO 8601: `YYYY-MM-DD`, a real one.
     Date,
     "an ISO 8601 date",
     date
 );
+
+/// The last millisecond of the year 9999, after the Unix epoch.
+const LAST_MILLIS: u64 = 253_402_300_799_999;
 
 impl Timestamp {
     /// The moment `millis` after the Unix epoch, written as `toISOString` writes it; `None` past
     /// the year 9999, which the format cannot say.
     #[must_use]
     pub fn from_unix_millis(millis: u64) -> Option<Self> {
-        let days = millis / 86_400_000;
+        (millis <= LAST_MILLIS).then(|| Self::capped(millis))
+    }
+
+    /// The moment `millis` after the Unix epoch, or the last one the format can say.
+    #[must_use]
+    pub fn capped(millis: u64) -> Self {
+        let millis = millis.min(LAST_MILLIS);
+        let (year, month, day) = civil(millis / 86_400_000);
         let of_day = millis % 86_400_000;
-        let (year, month, day) = civil(days);
-        if year > 9999 {
-            return None;
-        }
         let (hour, minute) = (of_day / 3_600_000, of_day / 60_000 % 60);
         let (second, milli) = (of_day / 1000 % 60, of_day % 1000);
-        Some(Self(format!(
+        Self(format!(
             "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{milli:03}Z"
-        )))
+        ))
     }
 
     /// The moment in milliseconds after the Unix epoch (a fraction past milliseconds dropped,
@@ -242,6 +248,10 @@ mod tests {
             Some("9999-12-31T23:59:59.999Z")
         );
         assert_eq!(at(253_402_300_800_000), None);
+        assert_eq!(
+            Timestamp::capped(u64::MAX).as_str(),
+            "9999-12-31T23:59:59.999Z"
+        );
     }
 
     proptest! {

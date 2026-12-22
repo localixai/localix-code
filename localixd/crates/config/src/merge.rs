@@ -164,14 +164,3 @@ fn apply(by_id: &mut ById, entry: &Entry) -> Result<(), MergeError> {
     }
     Ok(())
 }
-
-/// The merged definitions alone, for callers that need no source.
-///
-/// # Errors
-/// As [`merge_sourced`].
-pub fn merge_definitions(sources: Sources<'_>) -> Result<Vec<HarnessDefinition>, MergeError> {
-    Ok(merge_sourced(sources)?
-        .into_iter()
-        .map(|sourced| sourced.definition)
-        .collect())
-}

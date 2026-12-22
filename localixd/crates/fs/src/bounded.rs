@@ -1,8 +1,8 @@
 //! Every read of the machine bounded and off the async threads (async-spawn-blocking): it runs
 //! on tokio's blocking pool and is given up on at its deadline (the daemon's is
-//! `localixd_files::bounded::READ_DEADLINE`, 2 s), so a path that never answers holds one
-//! blocking thread and the call that waits on it, never the shell. Joining a read still in flight
-//! instead of asking again is the caller's, with `localixd_files::bounded::Reads`.
+//! `localixd_files::bounded::READ_DEADLINE`, 2 s), so a path that never answers holds the
+//! call that waits on it and its blocking thread, never the shell. Reads are not joined: each ask of
+//! a path still stuck holds a blocking thread of its own until the read ends.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,4 +52,28 @@ where
         Ok(Err(stopped)) => Err(Error::Stopped(stopped)),
         Ok(Ok(answer)) => answer,
     }
+}
+
+/// A change run off the async threads and waited for until it has really ended, however late: past
+/// `deadline`, or when the caller goes, its stop flag is set, and it ends when it may (S6). What
+/// it changed is never told as over while it still runs.
+///
+/// # Errors
+/// What `change` failed with; [`Error::Stopped`] when its thread stopped first.
+pub async fn to_end<T, F>(deadline: Duration, change: F) -> Result<T, Error>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<AtomicBool>) -> Result<T, Error> + Send + 'static,
+{
+    let stop = Arc::new(AtomicBool::new(false));
+    let guard = StopOnDrop(Arc::clone(&stop));
+    let mut change = tokio::task::spawn_blocking(move || change(stop));
+    let ended = match tokio::time::timeout(deadline, &mut change).await {
+        Ok(ended) => ended,
+        Err(_elapsed) => {
+            drop(guard);
+            change.await
+        }
+    };
+    ended.map_err(Error::Stopped)?
 }

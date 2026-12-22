@@ -20,8 +20,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 # `net` (the Unix socket, the link's TCP), `io-std` (stdio), `io-util`, `fs` (the socket's folder
 # and mode), `rt`, `sync` and `macros` (a link stream's one task, its bounded channels and the
-# 4 MiB it may hold toward a slow peer).
-tokio = { workspace = true, features = ["net", "io-std", "io-util", "fs", "rt", "sync", "macros"] }
+# 4 MiB it may hold toward a slow peer), `time` (the bound on a stream's close frame).
+tokio = { workspace = true, features = ["net", "io-std", "io-util", "fs", "rt", "sync", "macros", "time"] }
 # `__rustls-tls`: the `Connector::Rustls` the link is dialled with, over our own `ClientConfig`.
 tokio-tungstenite = { workspace = true, features = ["__rustls-tls"] }
 tokio-util.workspace = true

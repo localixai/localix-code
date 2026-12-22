@@ -7,11 +7,8 @@ use localixd_contracts::ext::machines::MachineId;
 use localixd_contracts::relay::{RECORD_BYTES, RelayUrl, close};
 use localixd_transport::{DialError, StreamEnd, StreamFrames, StreamSender, dial_stream};
 
-use super::Admission;
 use super::admit::dial_to;
-
-/// What the relay's 401 says: the account's token is not one it takes.
-pub(crate) const TOKEN_REFUSED: &str = "the relay refused the account's token (401)";
+use super::{Admission, TOKEN_REFUSED};
 
 /// Why a machine could not be reached, or stopped being.
 #[derive(Debug, Clone, PartialEq, Eq)]

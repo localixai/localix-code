@@ -20,10 +20,14 @@
 //! serves them. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
 //!
 //! A harness is sent the bridge's `http` servers only when its `initialize` advertised `http` MCP
-//! servers ([`for_harness`]): ACP gives an agent an `http` server only then, and an agent that
+//! servers (`bridge_given.rs`): ACP gives an agent an `http` server only then, and an agent that
 //! takes `stdio` ones alone refuses the whole `session/new` that names another. Its capabilities
 //! are known only once it answered, after a request that starts it was made, so the servers are
 //! cut as each request goes to it (`harnesses/start.rs`), never when the request is made.
+//!
+//! A `window` the desktop declares (the device `local`) also serves the chats no client on this
+//! machine holds one for; one any other device declares, the browser's on this machine too,
+//! serves the chats it was declared in alone (S1).
 //!
 //! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
 //! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
@@ -31,12 +35,13 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use localixd_contracts::access::AskTarget;
 use localixd_contracts::acp::{McpServer, McpServerAcpId, McpServerHttp};
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::SessionId;
 use serde_json::Value;
 
-use super::bridge_calls::InFlight;
+use super::bridge_calls::{InFlight, Place};
 use super::bridge_rpc::Kind;
 use crate::ConnId;
 use crate::io::McpCallId;
@@ -60,12 +65,7 @@ pub(super) enum Chat {
     New(u64),
 }
 
-/// Where a harness advertises `http` MCP servers in its `initialize` answer as the core reads it:
-/// ACP v2's `session.mcp.http`, where the translator also puts a v1 harness's
-/// `mcpCapabilities.http` (`acp1`, D3).
-const TAKES_HTTP: [&str; 3] = ["session", "mcp", "http"];
-
-/// The server name of a Localix Code window (`window/<chat>`), served dynamically by local hosts.
+/// The server name of a Localix Code window (`window/<chat>`), served dynamically by desktop hosts.
 pub(super) const WINDOW_SERVER: &str = "window";
 
 /// What an address of a session being made starts with; a session id (a UUID) never does.
@@ -90,6 +90,13 @@ impl Chat {
     }
 }
 
+/// A session `session/new` is making: where, and its id once the store named it.
+#[derive(Debug)]
+struct Making {
+    place: AskTarget,
+    id: Option<SessionId>,
+}
+
 /// A client connection that serves a server, its id for it there, and whether it is local.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Holder {
@@ -107,15 +114,15 @@ type Server = (Chat, String);
 pub(super) struct Bridge {
     /// Every address given to a harness.
     given: Lru<Server, ()>,
-    /// The chats `session/new` is making, by their number: the session once the store named it.
-    making: Lru<u64, Option<SessionId>>,
+    /// The chats `session/new` is making, by their number.
+    making: Lru<u64, Making>,
     /// The `session/new` requests whose session is not made yet, with their chat's number.
     asked: Lru<Caller, u64>,
     /// Who serves each server now, oldest first, one entry a connection: local holders take
     /// precedence over remote ones, and closing a holder falls back to the previous live one.
     holders: Lru<Server, Vec<Holder>>,
-    /// Live local connections that have declared `"window"`, oldest first, one entry a connection:
-    /// they can dynamically serve `"window/<chat>"` for sessions started remotely.
+    /// Live connections of the desktop that have declared `"window"`, oldest first, one entry a
+    /// connection, never the browser's narrower device: they can dynamically serve `"window/<chat>"` for sessions started remotely.
     window_hosts: Vec<ConnId>,
     /// The `acp` servers each chat was last given, for a read that names none.
     tools: Lru<Chat, Vec<Value>>,
@@ -136,7 +143,7 @@ impl Bridge {
     /// The servers a harness is given for `chat`: each `acp` one as the bridge's `http` server
     /// under `base`, every other as it came; with no bridge, the `acp` ones are left out (no
     /// client was offered them); a harness that takes no `http` ones is sent none of them
-    /// ([`for_harness`]). Each address given is kept, so its messages are taken. A list that
+    /// (`bridge_given.rs`). Each address given is kept, so its messages are taken. A list that
     /// names no `acp` server (a read) is given the chat's own as they were last given.
     pub(super) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
         let Some(asked) = mcp.as_array() else {
@@ -185,9 +192,9 @@ impl Bridge {
     }
 
     /// A `session/new` (`from`) names `acp` servers: its chat, by the number `drawn`, until the
-    /// store names its session ([`Bridge::made`]).
-    pub(super) fn new_chat(&mut self, from: Caller, drawn: u64) -> Chat {
-        self.making.put(drawn, None);
+    /// store names its session ([`Bridge::made`]), made at `place`.
+    pub(super) fn new_chat(&mut self, from: Caller, drawn: u64, place: AskTarget) -> Chat {
+        self.making.put(drawn, Making { place, id: None });
         self.making.bound(MOST_ADDRESSES);
         self.asked.put(from, drawn);
         self.asked.bound(MOST_ADDRESSES);
@@ -201,7 +208,7 @@ impl Bridge {
             return;
         };
         if let Some(made) = self.making.get_mut(&drawn) {
-            *made = Some(id.clone());
+            made.id = Some(id.clone());
         }
         let (was, now) = (Chat::New(drawn), Chat::Session(id.clone()));
         let moving: Vec<Server> = self
@@ -232,14 +239,14 @@ impl Bridge {
     }
 
     /// `conn` named `mcp` in a request on `chat`: it serves each `acp` server there from now.
-    pub(super) fn declare(&mut self, chat: &Chat, conn: ConnId, local: bool, mcp: &Value) {
+    pub(super) fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
             let is_window = acp.name == WINDOW_SERVER;
             let key = (chat.clone(), acp.name);
             let holder = Holder {
                 conn,
                 server: acp.server_id,
-                local,
+                local: place.on_machine(),
             };
             if let Some(stack) = self.holders.get_mut(&key) {
                 stack.retain(|entry| entry.conn != conn);
@@ -248,7 +255,7 @@ impl Bridge {
             } else {
                 self.holders.put(key, vec![holder]);
             }
-            if local && is_window {
+            if is_window && place == Place::Desktop {
                 self.window_hosts.retain(|&host| host != conn);
                 self.window_hosts.push(conn);
             }
@@ -296,7 +303,7 @@ impl Bridge {
             return None;
         }
         match chat {
-            Chat::New(drawn) => match self.making.get(&drawn)? {
+            Chat::New(drawn) => match &self.making.get(&drawn)?.id {
                 Some(id) => Some(Chat::Session(id.clone())),
                 None => Some(chat),
             },
@@ -304,8 +311,13 @@ impl Bridge {
         }
     }
 
+    /// Where the session `session/new` is making by the number `drawn` is to be.
+    pub(super) fn made_at(&self, drawn: u64) -> Option<&AskTarget> {
+        self.making.get(&drawn).map(|making| &making.place)
+    }
+
     /// Who serves `name` in `chat` now among connections where `live` holds: prefers the latest
-    /// live local holder in the stack, then any live local `"window"` host (synthesizing
+    /// live local holder in the stack, then any live desktop `"window"` host (synthesizing
     /// `window/<chat>`), and finally falls back to the latest live remote holder in the stack.
     pub(super) fn holder(
         &self,
@@ -357,31 +369,6 @@ impl Bridge {
         self.remembered
             .get(&((chat.clone(), name.to_owned()), kind))
     }
-}
-
-/// Cuts from `servers` (a request's `mcpServers`, as [`Bridge::servers`] gave them) the bridge's
-/// `http` ones, at an address under `base`, when the harness's `capabilities` do not advertise
-/// `http` MCP servers or are not known; every other entry stays as it came. How many were cut.
-pub(crate) fn for_harness(base: &str, capabilities: Option<&Value>, servers: &mut Value) -> usize {
-    let Some(list) = servers.as_array_mut() else {
-        return 0;
-    };
-    if crate::harnesses::advertises(capabilities, &TAKES_HTTP) {
-        return 0;
-    }
-    let under = format!("{base}/");
-    let before = list.len();
-    list.retain(|entry| !bridged(entry, &under));
-    before.saturating_sub(list.len())
-}
-
-/// Whether an entry of `mcpServers` is an `http` server at an address `under` the bridge's base,
-/// read as the schema's type (never by its text).
-fn bridged(entry: &Value, under: &str) -> bool {
-    if let Ok(McpServer::Http(http)) = serde_json::from_value::<McpServer>(entry.clone()) {
-        return http.url.starts_with(under);
-    }
-    false
 }
 
 /// Whether `mcp` names an `acp` server.

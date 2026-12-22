@@ -13,8 +13,14 @@ localixd-mcp = { path = "../mcp" }
 localixd-transport = { path = "../transport" }
 futures.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# An answer is kept as its text (`raw_value`) until the caller says what it is.
+serde_json = { workspace = true, features = ["raw_value"] }
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
+
+[dev-dependencies]
+proptest.workspace = true
+# A computer played by the test over a connection in memory, and waits that take no time.
+tokio = { workspace = true, features = ["io-util", "test-util"] }
 
 [lints]
 workspace = true

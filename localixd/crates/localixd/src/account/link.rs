@@ -18,15 +18,13 @@ use tokio::task::JoinSet;
 
 use super::AccountKeeper;
 use crate::adapters::Mailbox;
-use crate::relay::Machines;
+use crate::relay::{Machines, RELAY_OFF};
 use crate::remote::{RemoteHandle, RemoteNow};
 use crate::shell::Mail;
 use crate::trust::TrustHandle;
 
 /// What a call is told when the daemon keeps no sign-in.
 const NO_ACCOUNT: &str = "this daemon keeps no sign-in: run localixd serve";
-/// What a machines call is told while the relay is off.
-const RELAY_OFF: &str = "the relay is off ([relay] enabled = false in daemon.toml)";
 /// What a call of the device log is told by a machine that admits by account.
 pub(crate) const BY_ACCOUNT: &str = "this machine lets in every device signed in to its \
      account, so there is no device to approve or join here ([relay] admission = \"account\" in \

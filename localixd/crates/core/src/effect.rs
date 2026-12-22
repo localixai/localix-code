@@ -13,7 +13,6 @@ use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::PrefKey;
 use localixd_contracts::frame::{AskId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
-pub use localixd_contracts::store::SessionKey;
 use localixd_contracts::store::{HarnessFacts, ProjectRecord};
 
 use crate::io::{GitCall, ListingCall, McpCallId, McpReply, ReadCall, TerminalCall, WatchCall};
@@ -95,13 +94,6 @@ pub enum StoreCall {
     },
     /// The record of one of the daemon's ids.
     Get(SessionId),
-    /// The daemon's id for a harness session it has seen, without making one.
-    Find {
-        /// The harness.
-        harness: HarnessId,
-        /// Its session id.
-        harness_session: String,
-    },
     /// Points an id at another harness session.
     Rebind {
         /// The daemon's id.
@@ -120,8 +112,6 @@ pub enum StoreCall {
         /// The title.
         title: String,
     },
-    /// What is known of a harness.
-    Facts(HarnessId),
     /// Merges what was learned of a harness.
     SaveFacts {
         /// The harness.
@@ -129,10 +119,6 @@ pub enum StoreCall {
         /// What changed.
         change: Box<HarnessFacts>,
     },
-    /// The record of each harness session, the daemon's id made on first sight (the port's
-    /// `records`: one transaction for them all): the session index's read of a harness's list
-    /// page.
-
     /// Marks an id as kept by its harness: its first turn (D5).
     Keep(SessionId),
     /// Keeps one thing the list shows of a session the daemon made (D5, LXD-051).

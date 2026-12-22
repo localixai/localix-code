@@ -166,24 +166,6 @@ fn styles_and_colours_are_the_programs() {
 }
 
 #[test]
-fn the_theme_given_is_the_frames_colours() {
-    let mut core = core(2, 10);
-    let mut ansi = [Rgb::default(); 16];
-    ansi[1] = Rgb::hex(0xff_7b72);
-    core.set_colors(&crate::frame::Palette {
-        foreground: Rgb::hex(0xe6_e6e6),
-        background: Rgb::hex(0x1e_1e1e),
-        cursor: Rgb::hex(0xe6_e6e6),
-        ansi,
-    });
-    let mut render = Render::new().unwrap();
-    let frame = drawn(&mut render, &core);
-    assert_eq!(frame.colors.foreground, Rgb::hex(0xe6_e6e6));
-    assert_eq!(frame.colors.background, Rgb::hex(0x1e_1e1e));
-    assert_eq!(frame.colors.palette[1], Rgb::hex(0xff_7b72));
-}
-
-#[test]
 fn history_shows_in_the_scrollbar() {
     let mut core = core(3, 10);
     for n in 0..10 {

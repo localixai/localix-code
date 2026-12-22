@@ -7,23 +7,19 @@
 //! once the machine admits by the log, its kept key is refused as an unknown one; revoked, it
 //! stays out on a member's stream too. A device paired by an invite is what the files say.
 
-use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Arc;
 
 use localixd_account::secrets::Secret;
 use localixd_contracts::access::DeviceGrant;
-use localixd_contracts::relay::{Admission, RelayUrl};
-use localixd_e2e::KeyPair;
-use localixd_e2e::device::DeviceKey;
+use localixd_contracts::relay::Admission;
 use localixd_link::frames::Client;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{oneshot, watch};
 
-use super::super::keeper::{Setup, start_on};
+use super::super::keeper::start_on;
+use super::super::sim::setup;
 use super::super::wire::Wss;
 use super::super::{Ask, KeeperMail, LinkHandle};
 use crate::devices::KeyRefusal;
-use crate::log::Logger;
 
 /// A browser's key the machine has never seen.
 const FRESH: [u8; 32] = [42; 32];
@@ -32,22 +28,7 @@ const FRESH: [u8; 32] = [42; 32];
 /// sender is held with it, so the keeper keeps following the account.
 async fn keeper(home: &Path, admits: Admission) -> (LinkHandle, watch::Sender<Option<Secret>>) {
     let (account, token) = watch::channel(None);
-    let (mailbox, _shell) = mpsc::channel(1);
-    let setup = Setup {
-        home: home.to_path_buf(),
-        env: BTreeMap::new(),
-        log: Logger::from_env(None),
-        mailbox,
-        seed: 1,
-        relay: RelayUrl::try_from("https://relay.test".to_owned()).unwrap(),
-        token,
-        identity: Arc::new(KeyPair::from_secret(&[7; 32])),
-        device: Arc::new(DeviceKey::from_seed(&[9; 32])),
-        trust: None,
-        admits,
-        renew: None,
-        state: None,
-    };
+    let setup = setup(home, token, admits);
     let (link, _desk, running) = start_on(setup, Box::new(Wss)).await.unwrap();
     tokio::spawn(running);
     (link, account)

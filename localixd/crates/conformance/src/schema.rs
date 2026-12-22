@@ -14,24 +14,60 @@ pub(crate) use ours::contract;
 
 use crate::Direction;
 use flowschema::Schema;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 /// What a message is, in the schema's names of its types.
 const KINDS: [&str; 3] = ["Request", "Response", "Notification"];
 
-/// The schema, compiled once: the envelope, and one schema per method's type.
+/// `schema` compiled with the shapes of `doc` (its `$defs`) beside it.
+fn with_defs(doc: &Value, schema: &Value) -> Schema {
+    let mut root = Map::new();
+    root.insert("$schema".into(), doc["$schema"].clone());
+    root.insert("$defs".into(), doc["$defs"].clone());
+    root.insert("allOf".into(), json!([schema]));
+    Schema::new(&Value::Object(root))
+}
+
+/// The reference to a document's shape `$defs/<name>`.
+fn def(name: &str) -> Value {
+    json!({ "$ref": format!("#/$defs/{name}") })
+}
+
+/// One schema of a document, compiled the first time a value is checked against it: a test's
+/// process meets a few of a document's hundreds, and each takes the whole document to compile.
+struct Shape {
+    schema: Value,
+    compiled: OnceLock<Schema>,
+}
+
+impl Shape {
+    const fn new(schema: Value) -> Self {
+        Self {
+            schema,
+            compiled: OnceLock::new(),
+        }
+    }
+
+    /// What does not match it in `value`; `doc` is the document it is of.
+    fn mismatches(&self, doc: &Value, value: &Value) -> Vec<String> {
+        let compiled = self.compiled.get_or_init(|| with_defs(doc, &self.schema));
+        compiled.mismatches(value)
+    }
+}
+
+/// One version's schema: the envelope, and the type of each method's messages.
 pub(crate) struct Acp {
-    /// The schema as read, for a shape of it named on its own ([`Acp::def_mismatches`]).
+    /// The schema as read, whose shapes the types are.
     doc: Value,
     envelope: Schema,
-    /// (side, kind, method) → the schema of that message's params or result.
-    by_method: BTreeMap<(String, &'static str, String), Schema>,
+    /// (side, kind, method) → that message's params or result.
+    by_method: BTreeMap<(String, &'static str, String), Shape>,
 }
 
 impl Acp {
-    fn new(doc: &Value) -> Self {
+    fn new(doc: Value) -> Self {
         let mut by_method = BTreeMap::new();
         if let Some(defs) = doc["$defs"].as_object() {
             for (name, def) in defs {
@@ -42,20 +78,15 @@ impl Acp {
                 let Some(kind) = KINDS.iter().find(|kind| name.ends_with(*kind)) else {
                     continue;
                 };
-                let mut one = doc.clone();
-                if let Some(root) = one.as_object_mut() {
-                    root.retain(|key, _| key == "$defs" || key == "$schema");
-                    root.insert("$ref".into(), json!(format!("#/$defs/{name}")));
-                }
                 by_method.insert(
                     (side.to_owned(), *kind, method.to_owned()),
-                    Schema::new(&one),
+                    Shape::new(self::def(name)),
                 );
             }
         }
         Self {
-            doc: doc.clone(),
-            envelope: Schema::new(doc),
+            envelope: Schema::new(&doc),
+            doc,
             by_method,
         }
     }
@@ -79,12 +110,7 @@ impl Acp {
     /// shape of that name.
     pub(crate) fn def_mismatches(&self, def: &str, value: &Value) -> Option<Vec<String>> {
         self.doc["$defs"].get(def)?;
-        let one = json!({
-            "$schema": self.doc["$schema"],
-            "$defs": self.doc["$defs"],
-            "$ref": format!("#/$defs/{def}"),
-        });
-        Some(Schema::new(&one).mismatches(value))
+        Some(with_defs(&self.doc, &self::def(def)).mismatches(value))
     }
 
     /// What does not match in a message a daemon sent; `answering` is the method of the request
@@ -124,7 +150,7 @@ impl Acp {
                 .by_method
                 .get(&(side.to_owned(), kind, method.to_owned()))
             {
-                let typed = schema.mismatches(body).into_iter();
+                let typed = schema.mismatches(&self.doc, body).into_iter();
                 found.extend(typed.map(|mismatch| format!("{method}: {mismatch}")));
             } else if method.starts_with(ours::PREFIX) {
                 found.extend(contract().mismatches(direction, kind, method, body));
@@ -135,23 +161,23 @@ impl Acp {
     }
 }
 
-/// Stable ACP v1's schema, read and compiled once for the whole run.
+/// Stable ACP v1's schema, read once a process.
 pub(crate) fn acp_v1() -> &'static Acp {
     static SCHEMA: OnceLock<Acp> = OnceLock::new();
     SCHEMA.get_or_init(|| {
         let text = include_str!("../../contracts/schema/acp-sdk/v1.schema.json");
         let json: Value = serde_json::from_str(text).unwrap();
-        Acp::new(&json)
+        Acp::new(json)
     })
 }
 
-/// ACP v2's schema, read and compiled once for the whole run.
+/// ACP v2's schema, read once a process.
 pub(crate) fn acp_v2() -> &'static Acp {
     static SCHEMA: OnceLock<Acp> = OnceLock::new();
     SCHEMA.get_or_init(|| {
         let text = include_str!("../../contracts/schema/acp-sdk/schema.unstable.json");
         let json: Value = serde_json::from_str(text).unwrap();
-        Acp::new(&json)
+        Acp::new(json)
     })
 }
 

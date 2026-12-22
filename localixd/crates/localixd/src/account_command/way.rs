@@ -280,3 +280,17 @@ fn answered(answer: AccountAnswer) -> Result<Value, String> {
         | AccountAnswer::Failed(words) => Err(words),
     }
 }
+
+/// A way to a `serve` that writes `lines`, in order, then holds the socket open.
+#[cfg(test)]
+pub(super) fn serving(lines: Vec<String>) -> Way {
+    let said = futures::stream::iter(lines.into_iter().map(Ok));
+    let stream = Box::pin(said.chain(futures::stream::pending()));
+    let sink = Box::pin(futures::sink::drain().sink_map_err(|never| match never {}));
+    Way::Serve {
+        sink,
+        stream,
+        next: 1,
+        held: VecDeque::new(),
+    }
+}

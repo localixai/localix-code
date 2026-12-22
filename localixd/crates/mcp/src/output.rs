@@ -18,6 +18,34 @@ pub const MAX_LINE_CHARS: usize = 2_000;
 /// Approximate byte length of a repeat note; shorter repeats are printed verbatim.
 const REPEAT_NOTE_BYTES: usize = 40;
 
+/// How a command run for a tool came out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// It ended with this exit code.
+    Exited(i64),
+    /// It ended with none: a signal killed it, this one when the computer says which.
+    Signalled(Option<i64>),
+    /// It had not ended when the time ran out.
+    TimedOut,
+}
+
+impl Outcome {
+    /// Its exit code, when it ended with one.
+    #[must_use]
+    pub const fn code(self) -> Option<i64> {
+        match self {
+            Self::Exited(code) => Some(code),
+            Self::Signalled(_) | Self::TimedOut => None,
+        }
+    }
+
+    /// Whether it ended with exit code 0.
+    #[must_use]
+    pub const fn succeeded(self) -> bool {
+        matches!(self, Self::Exited(0))
+    }
+}
+
 /// Formatted command output with line count and truncation flag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FormattedOutput {
@@ -101,27 +129,30 @@ pub fn format_shell_output(raw: &str, succeeded: bool) -> FormattedOutput {
     }
 }
 
-/// Formats the complete structured report for a `shell` tool invocation.
+/// Formats the complete structured report for a `bash` tool invocation, `output` its output as
+/// [`format_shell_output`] made it.
 #[must_use]
 pub fn format_shell_report(
-    exit_code: Option<i64>,
+    outcome: Outcome,
     elapsed_ms: u64,
     dir_label: &str,
-    raw_output: &str,
+    output: &FormattedOutput,
     timeout_secs: u64,
 ) -> String {
-    let succeeded = exit_code == Some(0);
-    let formatted = format_shell_output(raw_output, succeeded);
     let mut out = String::new();
-    match exit_code {
-        Some(code) => {
-            let tenths = elapsed_ms / 100;
-            let whole = tenths / 10;
-            let frac = tenths % 10;
-            let _infallible = writeln!(out, "Exit code: {code}");
-            let _infallible = writeln!(out, "Wall time: {whole}.{frac}s");
+    let tenths = elapsed_ms / 100;
+    let wall = format!("Wall time: {}.{}s", tenths / 10, tenths % 10);
+    match outcome {
+        Outcome::Exited(code) => {
+            let _infallible = writeln!(out, "Exit code: {code}\n{wall}");
         }
-        None => {
+        Outcome::Signalled(Some(signal)) => {
+            let _infallible = writeln!(out, "Killed by signal: {signal}\n{wall}");
+        }
+        Outcome::Signalled(None) => {
+            let _infallible = writeln!(out, "Killed: it ended without an exit code\n{wall}");
+        }
+        Outcome::TimedOut => {
             let _infallible = writeln!(
                 out,
                 "Timed out after: {timeout_secs}s (terminated with its process group; a command \
@@ -131,13 +162,13 @@ pub fn format_shell_report(
         }
     }
     let _infallible = writeln!(out, "Directory: {dir_label}");
-    if formatted.cut {
-        let _infallible = writeln!(out, "Total output lines: {}", formatted.total_lines);
+    if output.cut {
+        let _infallible = writeln!(out, "Total output lines: {}", output.total_lines);
     }
     out.push_str("Output:");
-    if !formatted.text.is_empty() {
+    if !output.text.is_empty() {
         out.push('\n');
-        out.push_str(&formatted.text);
+        out.push_str(&output.text);
     }
     out
 }
@@ -289,7 +320,9 @@ mod tests {
         for idx in 1..=2000 {
             let _infallible = writeln!(big, "line {idx:04}: {}", "x".repeat(40));
         }
-        let report = format_shell_report(Some(1), 1450, ". (on remote-box)", &big, 120);
+        let output = format_shell_output(&big, false);
+        let report =
+            format_shell_report(Outcome::Exited(1), 1450, ". (on remote-box)", &output, 120);
         assert!(report.contains("Exit code: 1"));
         assert!(report.contains("Wall time: 1.4s"));
         assert!(report.contains("Directory: . (on remote-box)"));

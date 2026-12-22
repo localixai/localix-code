@@ -2,12 +2,14 @@
 //! files and folders, as the core's own files name them; no operation reads, stages, commits or
 //! deletes one.
 
+use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::git::{CommitMessage, LogLimit, LogSkip};
 use localixd_git::{
-    Asking, Commit, Diff, Discard, GitError, GitPath, Hide, Log, Making, Shown, Stage, Unstage,
+    Answer, Asking, Commit, Diff, Discard, Exit, GitError, GitPath, Hide, Log, Making, Op as _,
+    Shown, Stage, Step, Unstage,
 };
 
-use super::support::{Repo, entry, root};
+use super::support::{FIXED, Repo, entry, root};
 
 /// The repository with `.localixd/` holding the daemon's files, `a.txt` changed, `b.txt` and
 /// `src/c.txt` new, and what is hidden: every entry of `.localixd`.
@@ -141,4 +143,47 @@ fn hidden_folders_are_left_out_through_a_linked_root() {
         .iter()
         .any(|plan| plan.args().any(|arg| arg == "--show-toplevel"));
     assert!(located, "something hidden: the top is asked for");
+}
+
+/// A diff of a path git does not track asks whether it is an untracked file past what is hidden,
+/// as every run that takes paths does, so a hidden file is never compared with nothing.
+#[test]
+fn a_diffs_look_for_an_untracked_file_leaves_out_what_is_hidden() {
+    let root = Root::try_from("/work/repo".to_owned()).unwrap();
+    let hide = Hide::new(
+        ["/work/repo/.localixd".to_owned()],
+        localixd_contracts::access::PathFlavor::Posix,
+    );
+    let ok = |out: &str| Answer {
+        exit: Exit::Code(0),
+        out: out.as_bytes().to_vec(),
+        err: Vec::new(),
+        cut: false,
+    };
+    let Step::Run(_, diff) = Diff::start(&root, &entry("a.txt"), Shown::default(), &hide) else {
+        panic!("a diff asks for the top");
+    };
+    let Step::Run(_, diff) = diff.ran(ok("/work/repo\n")) else {
+        panic!("then for the tracked file's diff");
+    };
+    let Step::Run(plan, _) = diff.ran(ok("")) else {
+        panic!("then whether it is untracked");
+    };
+    let args: Vec<&str> = plan.args().skip(FIXED).collect();
+    assert_eq!(
+        args,
+        [
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            ":(literal)a.txt",
+            ":(exclude,icase,literal)/work/repo/.localixd",
+        ]
+    );
+    let base = Vec::new();
+    let magic = (plan.environment(&base))
+        .any(|(name, value)| name == "GIT_LITERAL_PATHSPECS" && value.to_string_lossy() == "0");
+    assert!(magic, "its pathspecs are read as such");
 }

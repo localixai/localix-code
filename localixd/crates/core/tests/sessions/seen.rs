@@ -79,8 +79,6 @@ impl Rig {
                 cwd,
             } => StoreAnswer::Id(self.id_for(harness, harness_session, cwd)),
             StoreCall::Get(id) => StoreAnswer::Record(self.records.get(id.as_str()).cloned()),
-            StoreCall::Find { .. } => StoreAnswer::Found(None),
-            StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
             StoreCall::Remove(id) => {
                 self.records.remove(id.as_str());
                 StoreAnswer::Done

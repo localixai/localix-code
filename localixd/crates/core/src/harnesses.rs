@@ -216,7 +216,10 @@ struct Running {
 /// The harnesses, and the process of each that runs.
 #[derive(Debug, Default)]
 pub struct Pool {
+    /// Changed through [`Pool::changing`] and [`Pool::entry_mut`] alone, which raise `revision`.
     entries: Vec<HarnessEntry>,
+    /// Raised each time an entry may have changed ([`Pool::revision`]).
+    revision: u64,
     default: Option<HarnessId>,
     /// The process that serves each harness now.
     running: BTreeMap<HarnessId, Running>,
@@ -293,6 +296,13 @@ impl Pool {
         &self.entries
     }
 
+    /// A number that is another one once an entry was added, changed or forgotten: what is made
+    /// out of the entries is made out again only then (`host/installs.rs`).
+    #[must_use]
+    pub(crate) const fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// One harness by id.
     #[must_use]
     pub fn entry(&self, id: &HarnessId) -> Option<&HarnessEntry> {
@@ -343,12 +353,6 @@ impl Pool {
             .is_some_and(|running| matches!(running.phase, Phase::Ready))
     }
 
-    /// Every process that runs, the one serving its harness and those stopping (tests, the
-    /// simulation's invariants: never two serving one harness).
-    pub fn processes(&self) -> impl Iterator<Item = (HarnessConn, &HarnessId)> {
-        self.by_conn.iter().map(|(conn, harness)| (*conn, harness))
-    }
-
     /// Whether `harness` advertised the capability at `path` (`["session", "options"]`) in its
     /// last `initialize` answer of this run: an object there, `{}` included, as ACP has it. A
     /// harness not started this run has advertised nothing.
@@ -376,8 +380,14 @@ impl Pool {
         }
     }
 
+    /// The entries, to change: they count as changed from here on.
+    const fn changing(&mut self) -> &mut Vec<HarnessEntry> {
+        self.revision = self.revision.wrapping_add(1);
+        &mut self.entries
+    }
+
     fn entry_mut(&mut self, id: &HarnessId) -> Option<&mut HarnessEntry> {
-        self.entries
+        self.changing()
             .iter_mut()
             .find(|entry| entry.summary.id == *id)
     }

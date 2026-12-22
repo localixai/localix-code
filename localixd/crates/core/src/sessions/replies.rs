@@ -18,10 +18,10 @@ fn caller(wait: &Wait) -> Option<Caller> {
         Wait::Made(made) => Some(made.from),
         Wait::Stored(stored) => Some(stored.from),
         Wait::Prompted(prompted) => Some(prompted.from),
+        Wait::Moved(moved) => Some(moved.from),
         Wait::MoveSet(move_set) => Some(move_set.from),
         Wait::Deleted(deleted) => Some(deleted.from),
         Wait::Configured { from, .. }
-        | Wait::Moved { from, .. }
         | Wait::Deleting { from, .. }
         | Wait::Passed { from }
         | Wait::Optioned { from, .. }
@@ -76,8 +76,8 @@ impl Sessions {
             return;
         };
         match (wait, reply) {
-            (wait @ Wait::Stored(_), Reply::Store(StoreAnswer::Id(id))) => {
-                self.stored(world, wait, &id);
+            (Wait::Stored(stored), Reply::Store(StoreAnswer::Id(id))) => {
+                self.stored(world, *stored, &id);
             }
             (Wait::Found { id, work }, Reply::Store(StoreAnswer::Record(record))) => {
                 self.found(world, id, *work, record);
@@ -94,7 +94,7 @@ impl Sessions {
                 },
                 Reply::Rpc(result),
             ) => self.remade(world, (&id, &harness, replay), result),
-            (wait @ Wait::Reset(_), Reply::Rpc(result)) => self.reset(world, wait, result),
+            (Wait::Reset(reset), Reply::Rpc(result)) => self.reset(world, *reset, result),
             (wait @ Wait::Prompted(_), Reply::Rpc(result)) => {
                 self.prompted(world, wait, result);
             }
@@ -109,12 +109,12 @@ impl Sessions {
             (Wait::Configured { from, id }, Reply::Rpc(result)) => {
                 self.configured(world, from, &id, result);
             }
-            (wait @ Wait::Moved { .. }, Reply::Rpc(result)) => self.moved(world, wait, result),
-            (wait @ Wait::MoveSet(_), Reply::Rpc(result)) => self.move_set(world, wait, result),
+            (Wait::Moved(moved), Reply::Rpc(result)) => self.moved(world, *moved, result),
+            (Wait::MoveSet(set), Reply::Rpc(result)) => self.move_set(world, *set, result),
             (Wait::Deleting { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
                 self.deleting(world, from, &id, record);
             }
-            (wait @ Wait::Deleted(_), Reply::Rpc(Ok(_))) => self.deleted(world, wait),
+            (Wait::Deleted(deleted), Reply::Rpc(Ok(_))) => self.deleted(world, *deleted),
             (Wait::Answer { ask, conn }, Reply::Rpc(result)) => {
                 self.asked(world, ask, conn, result);
             }
@@ -123,7 +123,7 @@ impl Sessions {
             }
             (Wait::Written, Reply::Store(StoreAnswer::Done)) => {}
             (Wait::Folder { from, then }, Reply::Read(ReadAnswer::Folder(read))) => {
-                self.foldered(world, from, *then, read);
+                self.foldered(world, from, then, read);
             }
             (Wait::Settled { id }, Reply::Read(ReadAnswer::Print(print))) => {
                 self.printed(&id, None, print);

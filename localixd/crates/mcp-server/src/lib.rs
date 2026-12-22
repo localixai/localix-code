@@ -4,6 +4,7 @@
 //! end-to-end `Noise_IK` encryption, and serves all computer tools over one HTTPS endpoint.
 
 mod auth;
+mod body;
 pub mod config;
 mod headers;
 mod http;
@@ -27,6 +28,7 @@ use localixd_e2e::KeyPair;
 use localixd_e2e::device::DeviceKey;
 use localixd_http::Client as HttpClient;
 use localixd_mcp::{ServerInfo, catalog, ui_extension};
+use localixd_mcp_runner::Patches;
 use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 
@@ -49,14 +51,32 @@ pub(crate) struct AppState {
     pub(crate) pools: AccountPools,
 }
 
-impl AppState {
-    pub(crate) fn log(&self, message: &str) {
-        let _ = &self.config.resource;
-        drop(writeln!(std::io::stderr(), "code-mcp: {message}"));
-    }
+pub(crate) fn log(message: &str) {
+    drop(writeln!(std::io::stderr(), "code-mcp: {message}"));
 }
 
 pub(crate) type Shared = Arc<AppState>;
+
+/// The keys `code-mcp` serves `config` with: those of `seed_hex`, the same at every start. A
+/// computer knows the server by its key, and a person's revoke or narrower role holds for that key
+/// alone, so a server others reach has a lasting one; only on loopback may it make one as it starts.
+///
+/// # Errors
+/// Returns an error naming `MCP_SERVER_KEY` when a server not on loopback has no seed, and as
+/// [`make_keys`].
+pub fn server_keys(
+    config: &Config,
+    seed_hex: Option<&str>,
+) -> Result<(Arc<DeviceKey>, Arc<KeyPair>), String> {
+    if seed_hex.is_none() && !config.on_loopback() {
+        return Err(format!(
+            "MCP_SERVER_KEY is not set: {} needs a key that stays the same at every start, 64 hex \
+             characters (`openssl rand -hex 32`), kept as a secret",
+            config.resource
+        ));
+    }
+    make_keys(seed_hex)
+}
 
 /// Derives or generates the server's Ed25519 relay proof key and X25519 Noise key.
 ///
@@ -104,8 +124,8 @@ fn hex_nibble(byte: u8) -> Result<u8, String> {
     }
 }
 
-/// Builds the Axum router for `config` and `keys`.
-pub fn build_router(config: Config, device: Arc<DeviceKey>, noise: Arc<KeyPair>) -> Router {
+/// The Axum router for `config` and its keys, and the patches its requests start.
+fn build_router(config: Config, device: Arc<DeviceKey>, noise: Arc<KeyPair>) -> (Router, Patches) {
     let http_client = HttpClient::new(HTTP_TIMEOUT);
     let jwks = JwksCache::new(config.issuer.clone(), http_client.clone());
     let pools = AccountPools::start(
@@ -113,6 +133,7 @@ pub fn build_router(config: Config, device: Arc<DeviceKey>, noise: Arc<KeyPair>)
         http_client,
         ServerKeys { device, noise },
     );
+    let patches = pools.patches().clone();
     let extensions = match config.tools {
         localixd_mcp::ToolSet::Core => Vec::new(),
         localixd_mcp::ToolSet::Full => vec![ui_extension()],
@@ -144,12 +165,13 @@ pub fn build_router(config: Config, device: Arc<DeviceKey>, noise: Arc<KeyPair>)
     if metadata_path != "/.well-known/oauth-protected-resource" {
         router = router.route(&metadata_path, get(metadata::document));
     }
-    router
+    let router = router
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .with_state(shared)
+        .with_state(shared);
+    (router, patches)
 }
 
-/// Serves `config` on `listener` until `shutdown` resolves.
+/// Serves `config` on `listener` until `shutdown` resolves and the patches under way have ended.
 ///
 /// # Errors
 /// Returns an error if the HTTP server fails to serve.
@@ -160,9 +182,57 @@ pub async fn serve(
     listener: TcpListener,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), String> {
-    let router = build_router(config, device, noise);
-    axum::serve(listener, router)
+    let (router, patches) = build_router(config, device, noise);
+    let served = axum::serve(listener, router)
         .with_graceful_shutdown(shutdown)
-        .await
-        .map_err(|error| format!("http serve: {error}"))
+        .await;
+    // A patch whose request was dropped still changes files: the process ends after it.
+    patches.ended().await;
+    served.map_err(|error| format!("http serve: {error}"))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test code")]
+mod tests {
+    use super::server_keys;
+    use crate::config::Config;
+
+    fn config(resource: &str) -> Config {
+        Config::parse_toml(&format!(
+            r#"
+            bind = "0.0.0.0:8082"
+            resource = "{resource}"
+            issuer = "https://id.localix.ai"
+            relay = "https://code.localix.ai/relay"
+            "#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_public_server_starts_only_with_a_key_of_its_own() {
+        let public = config("https://mcp.localix.ai/computer");
+        let refused = server_keys(&public, None)
+            .map(|(device, _noise)| device.id())
+            .unwrap_err();
+        assert!(refused.contains("MCP_SERVER_KEY"), "{refused}");
+        assert!(refused.contains("64 hex characters"), "{refused}");
+        assert!(server_keys(&public, Some("")).is_err(), "an empty key");
+    }
+
+    #[test]
+    fn one_key_is_one_device_at_every_start() {
+        let public = config("https://mcp.localix.ai/computer");
+        let seed = "0123456789abcdef".repeat(4);
+        let [first, second] = [(); 2].map(|()| server_keys(&public, Some(&seed)).unwrap());
+        assert_eq!(first.0.id(), second.0.id());
+        assert_eq!(first.1.public(), second.1.public());
+    }
+
+    #[test]
+    fn a_server_on_loopback_may_make_its_keys_as_it_starts() {
+        for resource in ["http://127.0.0.1:8082/computer", "http://[::1]:8082/mcp"] {
+            assert!(server_keys(&config(resource), None).is_ok(), "{resource}");
+        }
+    }
 }

@@ -32,10 +32,9 @@ pub fn built_in() -> Vec<SignIns> {
 
 /// `definitions`, each given the rules of its id in `list` where it has none of its own.
 #[must_use]
-pub fn ruled(list: &[SignIns], definitions: &[HarnessDefinition]) -> Vec<HarnessDefinition> {
-    (definitions.iter())
-        .map(|definition| {
-            let mut definition = definition.clone();
+pub fn ruled(list: &[SignIns], definitions: Vec<HarnessDefinition>) -> Vec<HarnessDefinition> {
+    (definitions.into_iter())
+        .map(|mut definition| {
             let id = definition.id.as_str();
             if definition.sign_in.is_none()
                 && let Some(own) = list.iter().find(|entry| entry.harness == id)
@@ -101,7 +100,7 @@ mod tests {
             definition(listed, true),
             definition("someone-else", false),
         ];
-        let ruled = ruled(&list, &given);
+        let ruled = ruled(&list, given.to_vec());
         assert_eq!(ruled[0].sign_in.as_ref(), Some(&list[0].sign_in));
         assert_eq!(ruled[1].sign_in, given[1].sign_in, "its own are kept");
         assert_eq!(ruled[2], given[2]);

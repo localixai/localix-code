@@ -18,11 +18,11 @@ use localixd_core::{
     TerminalSize, Typing,
 };
 use localixd_process::pty::{self, Control, Opening, Sink, Size};
-use localixd_process::{Exit, Signal};
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
 use super::Mailbox;
+use super::harness::ended_of;
 use crate::log::Logger;
 use crate::shell::Mail;
 
@@ -235,15 +235,11 @@ async fn run(
         mailbox,
     };
     match terminal.run(control, sink).await {
-        Ok(exit) => TerminalEvent::Exited(ended_of(exit)),
+        Ok(exit) => TerminalEvent::Exited(ended_of(exit, false)),
         Err(error) => {
             let line = Log::new(Level::Warn, "terminal.wait_failed").with("error", &error);
             log.write(&line.with("terminal", id.as_str()));
-            TerminalEvent::Exited(Ended {
-                code: None,
-                signal: None,
-                stopped: false,
-            })
+            TerminalEvent::Exited(Ended::UNKNOWN)
         }
     }
 }
@@ -254,18 +250,6 @@ const fn size_of(size: TerminalSize) -> Size {
         rows: size.rows,
         cell_width: size.cell_width,
         cell_height: size.cell_height,
-    }
-}
-
-fn ended_of(exit: Exit) -> Ended {
-    let (code, signal) = match exit {
-        Exit::Code(code) => (Some(code), None),
-        Exit::Killed(signal) => (None, signal.map(Signal::number)),
-    };
-    Ended {
-        code,
-        signal,
-        stopped: false,
     }
 }
 

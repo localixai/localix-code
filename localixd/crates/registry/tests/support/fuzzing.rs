@@ -15,7 +15,9 @@ use localixd_contracts::archive::{Member, MemberKind};
 use localixd_registry::archive::{archive_kind, check_members, unsafe_name};
 use localixd_registry::cache::RegistryCache;
 use localixd_registry::definition::{InstallPlan, definition_for};
-use localixd_registry::names::{PackageKind, is_npm_name, npm_name, pinned_package, pypi_name};
+use localixd_registry::entry::EntryVersion;
+use localixd_registry::names::{is_npm_name, npm_name, pypi_name};
+use localixd_registry::npm::NpmPackage;
 use localixd_registry::{Platform, parse_entry, parse_registry, shim_paths};
 
 fn text(data: &[u8]) -> Option<&str> {
@@ -76,14 +78,14 @@ pub(crate) fn registry_names(data: &[u8]) {
     let Some(text) = text(data) else {
         return;
     };
-    for kind in [PackageKind::Npx, PackageKind::Uvx] {
-        if let Ok(pinned) = pinned_package(text, "1.0.0", kind) {
-            assert_eq!(
-                pinned_package(&pinned, "9.9.9", kind),
-                Ok(pinned.clone()),
-                "pinned once is pinned"
-            );
-        }
+    let version = |text| EntryVersion::parse(text).unwrap();
+    if let Ok(pinned) = NpmPackage::pinned(text, &version("1.0.0")) {
+        let spec = format!("{}@{}", pinned.name, pinned.version.as_str());
+        assert_eq!(
+            NpmPackage::pinned(&spec, &version("9.9.9")),
+            Ok(pinned),
+            "pinned once is pinned"
+        );
     }
     if let Some(name) = npm_name(text) {
         assert!(is_npm_name(name));

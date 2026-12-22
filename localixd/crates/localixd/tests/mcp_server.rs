@@ -18,7 +18,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use localixd_conformance::issuer::{self, SUBJECT};
-use localixd_conformance::serve::{self, Serve};
+use localixd_conformance::serve::{self, Admission, Linked, Serve};
 use localixd_conformance::{Home, Options, Relay};
 use localixd_http::Client as HttpClient;
 use localixd_mcp_server::config::Config;
@@ -217,10 +217,13 @@ fn remote_http_mcp_reaches_localixd_over_relay_e2e() {
     let mcp_port = serve::free_port().unwrap();
     let resource = format!("http://127.0.0.1:{mcp_port}/computer");
 
-    let relay = Relay::start(&Options::new(issuer.url()).mcp_resource(&resource)).unwrap();
+    let (device, noise) = localixd_mcp_server::make_keys(None).unwrap();
+    let options = Options::new(issuer.url()).mcp_server(&resource, &device.id());
+    let relay = Relay::start(&options).unwrap();
     let home = Home::new();
     let binary = Path::new(env!("CARGO_BIN_EXE_localixd"));
-    serve::write_relay_by_account(&home, issuer.url(), &relay.url()).unwrap();
+    let linked = Linked::by(Admission::Account);
+    serve::write_relay(&home, issuer.url(), &relay.url(), &linked).unwrap();
     let _serve = Serve::start(binary, &home).unwrap();
     serve::sign_in(binary, &home, &issuer).unwrap();
 
@@ -236,7 +239,6 @@ fn remote_http_mcp_reaches_localixd_over_relay_e2e() {
         relay.url()
     ))
     .unwrap();
-    let (device, noise) = localixd_mcp_server::make_keys(None).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -254,13 +256,18 @@ fn remote_http_mcp_reaches_localixd_over_relay_e2e() {
 
         let http = HttpClient::new(Duration::from_secs(15));
         protocol::check_dns_rebinding(mcp_port).await;
+        protocol::check_unauthorized_before_body(mcp_port).await;
         check_discovery_and_auth(&http, mcp_port, &resource, issuer.url()).await;
         let token = issuer::mcp_token(issuer.url(), &resource, SUBJECT, "remote-agent", 300, 1);
         check_initialize_and_list(&http, &resource, &token).await;
-        let _work = tools::check_workspace_files_and_shell(&http, &resource, &token).await;
+        let work = tools::check_workspace_files_and_shell(&http, &resource, &token).await;
         protocol::check_modern_resources_and_structured(&http, mcp_port, &resource, &token).await;
 
+        let made = tools::hang_up_on_a_patch(mcp_port, &token, work.path()).await;
         let _ = stop_tx.send(());
         server_task.await.unwrap();
+        // The process would end here.
+        let missing = made.iter().filter(|file| !file.exists()).count();
+        assert_eq!(missing, 0, "of {} files of one patch", made.len());
     });
 }

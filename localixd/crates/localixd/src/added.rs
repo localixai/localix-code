@@ -16,8 +16,8 @@ use localixd_contracts::ids::HarnessId;
 use localixd_harness::definition::{EnvName, HarnessDefinition};
 use localixd_registry::Entry;
 
+use crate::cli::{failed, write};
 use crate::install::{InstallError, Limits};
-use crate::listing::failed;
 use crate::progress::Progress;
 use crate::registry::{RegistryError, Source, refresh};
 
@@ -106,7 +106,7 @@ pub fn run(command: &Added) -> ExitCode {
     match outcome {
         Ok(text) => {
             // A reader that stopped early (`| head`) is not a failure of the command.
-            drop(std::io::stdout().write_all(text.as_bytes()));
+            write(false, &text);
             ExitCode::SUCCESS
         }
         Err(error) => failed(&error),
@@ -119,7 +119,7 @@ mod store;
 
 pub use available::{available, registry_agents};
 use store::{agents, prune_builds, write_installed};
-pub(crate) use store::{install_entry, installed_version, read_installed};
+pub(crate) use store::{install_entry, installed_path, installed_version, read_installed};
 
 /// The registry's agents, fetched now and kept as the cache, so the daemon finds the agents
 /// already installed here from it at its next start.
@@ -135,19 +135,15 @@ async fn entries(source: &Source, home: &Path) -> Result<Vec<Entry>, AddError> {
     Ok(cache.entries)
 }
 
-/// Why `id` may not be installed as `entry` now.
+/// Why `id` may not be installed at `version` now: it is added already, at that version or one not
+/// known.
 fn refusal(
     home: &Path,
     id: &str,
     installed: &Installed,
-    version: Option<&str>,
+    version: &str,
     force: bool,
 ) -> Option<String> {
-    if HarnessId::try_from(id.to_owned()).is_err() {
-        return Some(format!(
-            "{id} is not an agent id (lowercase letters, digits, dashes)"
-        ));
-    }
     if force {
         return None;
     }
@@ -155,10 +151,7 @@ fn refusal(
         .definitions()
         .iter()
         .find(|definition| definition.id.as_str() == id)?;
-    let same = match (installed_version(home, existing), version) {
-        (Some(at), Some(wanted)) => at == wanted,
-        _ => true,
-    };
+    let same = installed_version(home, existing).is_none_or(|at| at == version);
     same.then(|| format!("{id} is already added; --force installs it again"))
 }
 
@@ -208,10 +201,10 @@ pub async fn add(
     progress: &Progress,
 ) -> Result<AddedAgent, AddError> {
     let installed = read_installed(home)?;
-    if HarnessId::try_from(id.to_owned()).is_err()
-        && let Some(refused) = refusal(home, id, &installed, None, force)
-    {
-        return Err(AddError::Refused(refused));
+    if HarnessId::try_from(id.to_owned()).is_err() {
+        return Err(AddError::Refused(format!(
+            "{id} is not an agent id (lowercase letters, digits, dashes)"
+        )));
     }
     let source = Source::from_env(env);
     let entries = progress
@@ -225,7 +218,7 @@ pub async fn add(
                 "the registry lists no agent {id}; localixd harness available"
             ))
         })?;
-    if let Some(refused) = refusal(home, id, &installed, Some(entry.version.as_str()), force) {
+    if let Some(refused) = refusal(home, id, &installed, entry.version.as_str(), force) {
         return Err(AddError::Refused(refused));
     }
     let (kind, definition, notes) = install_entry(home, &entry, env, limits, progress, &[]).await?;

@@ -32,7 +32,7 @@ console.log(['agent-started', process.env.EXAMPLE_CLI || '-', said].join(' '));
 
 const ADDED: &str = "added example-acp 2.12.1 (npm package, SHA-512 checked, run with node)";
 
-fn executable(path: &Path, text: &str) {
+pub(crate) fn executable(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }

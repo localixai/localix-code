@@ -9,7 +9,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use localixd_contracts::time::Now;
-use localixd_vt::{CellPixels, Engine, Frame, Ghostty, Key, KeyCode, Mods, OptionMeta, View};
+use localixd_vt::{
+    CellPixels, Engine, Frame, Ghostty, Key, KeyCode, Mods, OptionMeta, ScrollTo, View,
+};
 
 /// The W3C codes a key step picks from: letters, digits, the ones with escape sequences.
 const CODES: &[&str] = &[
@@ -107,7 +109,8 @@ fuzz_target!(|data: &[u8]| {
             4 => {
                 let by = i8::from_ne_bytes([script.get(at).copied().unwrap_or(0)]);
                 at += 1;
-                screen.scroll(isize::from(by));
+                let top = screen.scrollbar().offset.saturating_add_signed(by.into());
+                screen.scroll_to(ScrollTo::Row(top));
             }
             _ => {
                 let pick = script.get(at).copied().unwrap_or(0);

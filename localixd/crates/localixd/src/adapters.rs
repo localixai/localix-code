@@ -4,12 +4,13 @@
 //! a thread of its own (async-spawn-blocking). Every outcome comes back as mail.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use localixd_acp::{Deliver, Inbound, ToClient, ToHarness};
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{ClientEvent, ConnId, Effect, HarnessConn, HarnessEvent, Input, TerminalEvent};
 use localixd_transport::Lines as LinePair;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::JoinSet;
 
 mod client;
@@ -47,6 +48,9 @@ pub struct Accepted {
     /// Told before the connection is closed for its device's revocation, so it closes `4403`
     /// (a link stream `revoked`, a listener's `this device was revoked`); none for stdio's.
     pub revoke: Option<oneshot::Sender<()>>,
+    /// Told that some device's grant may have changed, for what the connection's transport keeps
+    /// open by its device's grant beside the core (a link stream's ports); none for a listener's.
+    pub regranted: Option<Arc<Notify>>,
     /// A listener's connection (the socket, the TCP port): a revocation's closes are said in
     /// `access.log` once per device, with how many closed (a link stream says its own).
     pub listener: bool,
@@ -103,7 +107,8 @@ pub struct Adapters {
     revocations: Revocations,
     harnesses: BTreeMap<HarnessConn, Harness>,
     store: StoreLink,
-    /// The watches: the sessions folders the core follows, and `access.toml`.
+    /// The watches: the roots of `files/watch`, the harnesses' install folders, the daemon's own
+    /// folder and its program.
     watch: WatchLink,
     log: Logger,
     /// Each connection's ACP version, and what its translation made for the core.
@@ -121,7 +126,7 @@ pub struct Adapters {
     groups: crate::groups::Keeper,
     /// What a check of the harnesses needs (`Adapters::serve_harnesses`); none before it is
     /// given.
-    catalog: Option<std::sync::Arc<crate::catalog::Catalog>>,
+    catalog: Option<Arc<crate::catalog::Catalog>>,
     /// The keeper of the devices' files (`Adapters::serve_devices`); none, as for
     /// `acp --embedded`, and every devices call says the daemon keeps none.
     devices: crate::devices::DevicesLink,
@@ -134,7 +139,7 @@ pub struct Adapters {
     /// listens.
     mcp: Option<crate::mcp::McpLink>,
     /// What the daemon reads of itself (`Adapters::serve_itself`); none before it is given.
-    itself: Option<std::sync::Arc<crate::itself::Itself>>,
+    itself: Option<Arc<crate::itself::Itself>>,
 }
 
 impl Adapters {
@@ -258,7 +263,8 @@ impl Executor for Adapters {
         self.wires.open_client(conn);
         self.clients.insert(conn, Toward::new(outbox.clone()));
         let listener = accepted.listener.then(|| accepted.grant.device.clone());
-        self.revocations.opened(conn, accepted.revoke, listener);
+        let words = (accepted.revoke, accepted.regranted);
+        self.revocations.opened(conn, words, listener);
         let deliver = ToCore {
             conn,
             mailbox: self.mailbox.clone(),
@@ -329,6 +335,7 @@ impl Executor for Adapters {
             Input::Terminal(id, TerminalEvent::Exited(_) | TerminalEvent::Failed(_)) => {
                 self.terminals.gone(id);
             }
+            Input::Grants(_) => self.revocations.regranted(),
             Input::Client(..)
             | Input::Terminal(..)
             | Input::Computer(_)
@@ -342,7 +349,6 @@ impl Executor for Adapters {
             | Input::TrustChanged(_)
             | Input::TrustRequest(_)
             | Input::Watch(_)
-            | Input::Grants(_)
             | Input::Due
             | Input::Shutdown
             | Input::Retire

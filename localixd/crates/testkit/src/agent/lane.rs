@@ -1,6 +1,6 @@
-//! One session's foreground lane, as v2 has it (TypeScript `fake-lane.ts`): one turn at a time,
-//! a prompt sent meanwhile held and inserted in the order received, and a cancel that stops the
-//! turn and answers every held prompt `-32800`.
+//! One session's foreground lane, as v2 has it: one turn at a time, a prompt sent meanwhile held
+//! and inserted in the order received, and a cancel that stops the turn and answers every held
+//! prompt `-32800`.
 
 use super::abort::Abort;
 use super::error::RpcError;

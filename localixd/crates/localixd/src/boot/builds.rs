@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use localixd_config::resolve::{HarnessState, ResolvedHarness};
+use localixd_config::resolve::ResolvedHarness;
 use localixd_files::bounded::READ_DEADLINE;
 use sha2::{Digest as _, Sha256};
 
@@ -20,10 +20,7 @@ pub(super) async fn stamp_builds(
     found: &BTreeMap<String, String>,
 ) {
     for harness in resolved {
-        if !matches!(
-            harness.state,
-            HarnessState::Ready | HarnessState::Outdated { .. }
-        ) {
+        if !harness.state.runs() {
             continue;
         }
         let files = files_of(harness, found);

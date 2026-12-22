@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use localixd_config::access::AccessConfig;
 use localixd_config::resolve::Machine;
+use localixd_contracts::access::PathFlavor;
 use localixd_harness::definition::{HarnessDefinition, Version};
 use serde_json::{Value, json};
 
@@ -57,6 +58,7 @@ pub(crate) fn machine(facts: &Value) -> Machine {
     Machine {
         home: env.get("HOME").cloned(),
         env,
+        paths: PathFlavor::Posix,
         base: crate::support::BASE,
         found: strings(&facts["found"]),
         versions,

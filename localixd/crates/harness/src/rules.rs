@@ -27,7 +27,7 @@ checked_text!(
     |text| within(text, 1, 200)
 );
 
-/// A list of `MIN` to `MAX` items: zod's `array().min(MIN).max(MAX)`.
+/// A list of `MIN` to `MAX` items.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<T>", into = "Vec<T>")]
 pub struct Bounded<T: Clone, const MIN: usize, const MAX: usize>(Vec<T>);

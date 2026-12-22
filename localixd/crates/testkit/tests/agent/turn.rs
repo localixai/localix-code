@@ -119,7 +119,6 @@ fn a_failing_script_ends_the_turn_idle_with_an_error_the_session_usable_after() 
     assert_eq!(after["stopReason"], "end_turn");
 }
 
-/// As a process, a crash exits 3 mid-turn (the TypeScript in-process fake throws instead).
 #[test]
 fn a_crash_exits_the_process_3_mid_turn() {
     let (mut client, session, _) = open(&[]);

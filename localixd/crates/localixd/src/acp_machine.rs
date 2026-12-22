@@ -13,6 +13,7 @@ use localixd_contracts::ext::machines::MachineId;
 use localixd_os::{Native, Places as _};
 use localixd_transport::CLIENT_MESSAGE_BYTES;
 
+use crate::cli::{failed, on_two_workers};
 use crate::log::Logger;
 
 /// Runs the command; its exit code (2 for a device that is not one, 1 for no `serve`).
@@ -26,30 +27,17 @@ pub fn run(device: &str) -> ExitCode {
         return ExitCode::from(2);
     };
     let env: BTreeMap<String, String> = Native::environment();
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .map_err(|error| error.to_string());
-    let outcome = runtime.and_then(|runtime| {
-        let outcome = runtime.block_on(carried(&device, &env));
-        // A task still reading a closed stdin is not waited for.
-        runtime.shutdown_background();
-        outcome
-    });
-    match outcome {
+    let outcome = on_two_workers(carried(&device, &env)).map_err(|error| error.to_string());
+    match outcome.flatten() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(said) => {
-            drop(writeln!(std::io::stderr(), "localixd: {said}"));
-            ExitCode::from(1)
-        }
+        Err(said) => failed(&said),
     }
 }
 
 /// Stdio carried to the `serve` of this folder, at `?machine=<device>`.
 async fn carried(device: &MachineId, env: &BTreeMap<String, String>) -> Result<(), String> {
     let home = crate::boot::home(env).map_err(|error| error.to_string())?;
-    let socket = home.join("daemon.sock");
+    let socket = crate::autostart::socket(&home);
     let log = Logger::from_settings(env);
     let url = format!("{}?machine={device}", crate::autostart::LOCAL_URL);
     let Some(daemon) = crate::autostart::reach(&home, &socket, &url, env, log).await else {

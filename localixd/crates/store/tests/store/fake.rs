@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionOrigin;
-use localixd_contracts::store::{SessionKey, SessionRecord};
+use localixd_contracts::store::{Listed, SessionRecord};
 
 use super::port::{Failure, FullStore, HarnessFacts};
 
@@ -17,39 +17,6 @@ pub(crate) struct FakeStore {
 }
 
 impl FakeStore {
-    /// The id of a harness session, made on first sight with `kept` as said: made through the
-    /// daemon when not kept (`id_for`), found in its harness's list when kept (`records`). A
-    /// session seen before keeps its origin (LXD-051).
-    fn found_or_made(
-        &mut self,
-        harness: &HarnessId,
-        session: &str,
-        cwd: &str,
-        kept: bool,
-    ) -> SessionId {
-        if let Some(id) = self.by_pair(harness, session).cloned() {
-            return id;
-        }
-        self.made += 1;
-        let id = SessionId::new(format!("fake-{}", self.made));
-        let record = SessionRecord {
-            id: id.clone(),
-            harness: harness.clone(),
-            harness_session: session.to_owned(),
-            cwd: cwd.to_owned(),
-            title: None,
-            kept,
-            origin: if kept {
-                SessionOrigin::Found
-            } else {
-                SessionOrigin::Made
-            },
-            listed: localixd_contracts::store::Listed::default(),
-        };
-        self.sessions.insert(id.clone(), record);
-        id
-    }
-
     fn by_pair(&self, harness: &HarnessId, harness_session: &str) -> Option<&SessionId> {
         self.sessions
             .values()
@@ -65,22 +32,23 @@ impl FullStore for FakeStore {
         session: &str,
         cwd: &str,
     ) -> Result<SessionId, Failure> {
-        Ok(self.found_or_made(harness, session, cwd, false))
-    }
-
-    /// The meaning of a page: `id_for` then `get` for each key, one by one, in order, each one
-    /// made here kept (its harness listed it).
-    fn records(&mut self, keys: &[SessionKey]) -> Result<Vec<SessionRecord>, Failure> {
-        let mut records = Vec::with_capacity(keys.len());
-        for key in keys {
-            let id = self.found_or_made(&key.harness, &key.harness_session, &key.cwd, true);
-            records.extend(self.sessions.get(&id).cloned());
+        if let Some(id) = self.by_pair(harness, session).cloned() {
+            return Ok(id);
         }
-        Ok(records)
-    }
-
-    fn find(&self, harness: &HarnessId, session: &str) -> Result<Option<SessionId>, Failure> {
-        Ok(self.by_pair(harness, session).cloned())
+        self.made += 1;
+        let id = SessionId::new(format!("fake-{}", self.made));
+        let record = SessionRecord {
+            id: id.clone(),
+            harness: harness.clone(),
+            harness_session: session.to_owned(),
+            cwd: cwd.to_owned(),
+            title: None,
+            kept: false,
+            origin: SessionOrigin::Made,
+            listed: Listed::default(),
+        };
+        self.sessions.insert(id.clone(), record);
+        Ok(id)
     }
 
     fn get(&self, id: &SessionId) -> Result<Option<SessionRecord>, Failure> {

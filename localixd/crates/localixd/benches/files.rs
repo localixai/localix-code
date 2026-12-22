@@ -17,6 +17,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use localixd::files::{FilesLink, carry};
+use localixd::git::GitShell;
 use localixd_bench::Bench;
 use localixd_contracts::ext::files::{LIST_ENTRIES, RelativePath};
 use localixd_core::{FilesCall, FilesDone, FilesOp};
@@ -38,8 +39,8 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         .worker_threads(2)
         .enable_all()
         .build()?;
-    let base: Vec<_> = std::env::vars_os().collect();
-    let link = runtime.block_on(async { FilesLink::start(base.into(), None) });
+    let git = GitShell::new(&root, &std::env::vars().collect());
+    let link = runtime.block_on(async { FilesLink::start(git.base(), git.program(), None, None) });
     let call = FilesCall {
         root: root.to_string_lossy().into_owned(),
         op: FilesOp::List {

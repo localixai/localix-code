@@ -1,17 +1,17 @@
 //! What a chat is given of a repository: the changes under the folder as one patch (the work
 //! tree, or what is staged, against the head, or against nothing before the first commit) with
 //! the names of the files git does not track yet; a branch's commits since its merge base with
-//! another, as one patch; and one commit as git shows it.
+//! another, as one patch; and one commit as git shows it, its changes under the folder alone.
 
 use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::git::{
-    CommitHash, GIT_DIFF_BYTES, GIT_FILES, GitErrorKind, GitPatchResult, GitShowResult, PatchOf,
+    BranchName, CommitHash, GIT_DIFF_BYTES, GIT_FILES, GitPatchResult, GitShowResult, PatchOf,
 };
 
-use crate::error::{GitError, check};
-use crate::hide::{Hide, InRepository, excluding, locate, located, pathspecs};
-use crate::plan::{Answer, Op, Pathspecs, Plan, Step};
-use crate::refs::{head, head_commit};
+use crate::error::check;
+use crate::hide::{Hide, InRepository, Specs, locate, located, pathspecs};
+use crate::plan::{Answer, Op, Plan, Step};
+use crate::refs::{commit_of, head, head_commit, no_branch};
 
 /// The changes under a folder as one patch.
 #[derive(Debug, Clone)]
@@ -19,8 +19,8 @@ pub struct Patch {
     root: String,
     of: PatchOf,
     hide: Hide,
-    specs: Vec<String>,
-    reading: Pathspecs,
+    /// The folder, once the repository's top is known its hidden folders left out.
+    specs: Specs,
     state: Patching,
 }
 
@@ -31,7 +31,7 @@ enum Patching {
     Head,
     EmptyTree,
     /// Whether the base names a commit.
-    Base,
+    Base(BranchName),
     /// The diff.
     Diff,
     /// The untracked names, the patch read.
@@ -45,8 +45,7 @@ impl Patch {
             root: root.as_str().to_owned(),
             of,
             hide: hide.clone(),
-            specs: Vec::new(),
-            reading: Pathspecs::Literal,
+            specs: pathspecs(None, ["."]),
             state: Patching::Top,
         };
         Step::Run(locate(root.as_str()), patch)
@@ -56,23 +55,14 @@ impl Patch {
         Step::Run(plan, Self { state, ..self })
     }
 
-    fn here(&self, args: Vec<String>) -> Plan {
-        let mut args = args;
-        args.push("--".to_owned());
-        args.extend(self.specs.iter().cloned());
-        Plan::owned(&self.root, args).reading(self.reading)
-    }
-
     /// The diff against `base`.
     fn diff(self, base: &str) -> Step<Self> {
-        let mut args: Vec<String> = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"]
-            .map(str::to_owned)
-            .to_vec();
+        let mut args = vec!["diff", "--no-color", "--no-ext-diff", "--no-textconv"];
         if self.of == PatchOf::Staged {
-            args.push("--cached".to_owned());
+            args.push("--cached");
         }
-        args.push(base.to_owned());
-        let plan = self.here(args).limited(GIT_DIFF_BYTES);
+        args.push(base);
+        let plan = (self.specs.plan(&self.root, &args)).limited(GIT_DIFF_BYTES);
         self.then(Patching::Diff, plan)
     }
 }
@@ -80,27 +70,21 @@ impl Patch {
 impl Op for Patch {
     type Output = GitPatchResult;
 
-    fn ran(self, answer: Answer) -> Step<Self> {
-        match self.state.clone() {
+    fn ran(mut self, answer: Answer) -> Step<Self> {
+        match std::mem::replace(&mut self.state, Patching::Top) {
             Patching::Top => {
                 let hidden = located(&self.hide, &answer);
-                let (specs, reading) = pathspecs(hidden.as_ref(), ["."]);
+                self.specs = pathspecs(hidden.as_ref(), ["."]);
                 let plan = head(&self.root);
-                Self {
-                    specs,
-                    reading,
-                    ..self
-                }
-                .then(Patching::Head, plan)
+                self.then(Patching::Head, plan)
             }
             Patching::Head => match head_commit(&answer) {
                 Err(error) => Step::Done(Err(error)),
                 Ok(Some(_)) => match &self.of {
                     PatchOf::Since(base) => {
-                        let commit = format!("{base}^{{commit}}");
-                        let args = ["rev-parse", "-q", "--verify", "--end-of-options", &commit];
-                        let plan = Plan::new(&self.root, args);
-                        self.then(Patching::Base, plan)
+                        let base = base.clone();
+                        let plan = commit_of(&self.root, &base);
+                        self.then(Patching::Base(base), plan)
                     }
                     PatchOf::WorkTree | PatchOf::Staged => self.diff("HEAD"),
                 },
@@ -121,17 +105,8 @@ impl Op for Patch {
                 let tree = answer.text().trim().to_owned();
                 self.diff(&tree)
             }
-            Patching::Base => match &self.of {
-                PatchOf::Since(base) if answer.exited(0) => {
-                    let since = format!("{base}...HEAD");
-                    self.diff(&since)
-                }
-                PatchOf::Since(base) => Step::Done(Err(GitError::refused(
-                    GitErrorKind::UnknownBranch,
-                    format!("there is no branch {base}"),
-                ))),
-                PatchOf::WorkTree | PatchOf::Staged => self.diff("HEAD"),
-            },
+            Patching::Base(base) if answer.exited(0) => self.diff(&format!("{base}...HEAD")),
+            Patching::Base(base) => Step::Done(Err(no_branch(&base))),
             Patching::Diff => {
                 if let Err(error) = check(&answer) {
                     return Step::Done(Err(error));
@@ -140,21 +115,15 @@ impl Op for Patch {
                 if self.of != PatchOf::WorkTree {
                     return Step::Done(Ok(result(patch, Vec::new(), cut)));
                 }
-                let args = ["ls-files", "--others", "--exclude-standard", "-z"]
-                    .map(str::to_owned)
-                    .to_vec();
-                let plan = self.here(args);
+                let args = ["ls-files", "--others", "--exclude-standard", "-z"];
+                let plan = self.specs.plan(&self.root, &args);
                 self.then(Patching::Untracked(patch, cut), plan)
             }
             Patching::Untracked(patch, cut) => {
                 if let Err(error) = check(&answer) {
                     return Step::Done(Err(error));
                 }
-                let text = answer.text();
-                let mut names: Vec<String> = (text.split('\0'))
-                    .filter(|name| !name.is_empty() && !self.hide.covers(&self.root, name))
-                    .map(str::to_owned)
-                    .collect();
+                let mut names = self.hide.visible(&self.root, &answer);
                 let more = names.len() > GIT_FILES;
                 names.truncate(GIT_FILES);
                 Step::Done(Ok(result(patch, names, cut || more)))
@@ -172,7 +141,7 @@ fn result(patch: String, untracked: Vec<String>, truncated: bool) -> GitPatchRes
     }
 }
 
-/// One commit as git shows it: its header, what it touched and its patch.
+/// One commit as git shows it: its header, what it touched under the folder and its patch.
 #[derive(Debug, Clone)]
 pub struct Show {
     root: String,
@@ -193,28 +162,27 @@ impl Show {
         Step::Run(locate(root.as_str()), show)
     }
 
-    /// `git show` of the whole commit, every hidden folder of the repository left out.
+    /// `git show` of the commit's header (`--sparse`: with nothing of the folder in it too) and its
+    /// changes under the folder, every hidden folder of the repository left out. A merge keeps every
+    /// parent (`--full-history`): with a path named, git else drops those it is equal to there, and
+    /// what it brought to the others with them. The hash is asked for as a commit's: git shows any
+    /// other object whole, whatever paths are named.
     fn show(self, hidden: Option<&InRepository>) -> Step<Self> {
-        let mut args: Vec<String> = [
+        let commit = format!("{}^{{commit}}", self.commit);
+        let args = [
             "show",
             "--no-color",
             "--no-ext-diff",
             "--no-textconv",
+            "--no-show-signature",
             "--stat",
             "--patch",
-            self.commit.as_str(),
-            "--",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        let mut reading = Pathspecs::Literal;
-        if let Some(hidden) = hidden {
-            args.push(":(top,literal)".to_owned());
-            args.extend(excluding(hidden));
-            reading = Pathspecs::Magic;
-        }
-        let plan = Plan::owned(&self.root, args)
-            .reading(reading)
+            "--sparse",
+            "--full-history",
+            commit.as_str(),
+        ];
+        let plan = pathspecs(hidden, ["."])
+            .plan(&self.root, &args)
             .limited(GIT_DIFF_BYTES);
         Step::Run(
             plan,

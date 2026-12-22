@@ -19,7 +19,7 @@ mod begin;
 mod ends;
 mod said;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use localixd_contracts::ext::computer::{
     BundleId, ComputerBeginParams, ComputerEndParams, ComputerReason, ComputerStatusParams,
@@ -186,13 +186,6 @@ struct Permit {
     began: bool,
 }
 
-/// A session's turns, as their edges came.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Turn {
-    count: u64,
-    running: bool,
-}
-
 /// Using the computer on this machine.
 #[derive(Debug, Default)]
 pub struct Computer {
@@ -209,8 +202,9 @@ pub struct Computer {
     /// Why the last permit ended, or why it is paused or must be checked.
     last: Option<ComputerReason>,
     /// The tool calls of each running turn that had a permit.
-    used: BTreeSet<(SessionId, u64, ToolCallRef)>,
-    turns: BTreeMap<SessionId, Turn>,
+    used: BTreeSet<(SessionId, ToolCallRef)>,
+    /// The sessions whose turn runs.
+    running: BTreeSet<SessionId>,
     /// The connections that agreed on the computer protocol: only they are told of it.
     listeners: BTreeSet<ConnId>,
     seq: u32,

@@ -22,10 +22,25 @@ The registry the daemon reads also holds a few entries of its own, in the regist
 (`crates/registry/data/extra.json`): agents submitted to the registry and not listed by it yet
 (today `localix-cli`). Each is added after the registry's entries when the fetched registry has
 no entry of its id, so it is listed, added and checked against its SHA-256 like any other, and
-the registry's own entry replaces it once the registry takes it. A build of one of these ids
-already on PATH is found by its command's name alone: elsewhere a name under four characters, or
-one plain word outside its maker's folder, is not taken as an agent, since it could be any
+the registry's own entry replaces it once the registry takes it. A build already on PATH under the
+command one of these entries names (`llx`) is found by that name alone, for that entry's id. For
+any other command, the registry's own entry of the same id included, a name under four characters,
+or one plain word outside its maker's folder, is not taken as an agent, since it could be any
 program's (the daemon starts what it finds, to learn what it offers).
+
+A program that runs whatever its arguments name is not taken as an agent either, by whichever way
+the registry gives it (a build, an npm or a Python package) and whatever version its name carries
+(`python3.12`), a compiler named by what it builds for included (`x86_64-linux-gnu-gcc-13`): an
+interpreter or a shell, a package manager, a launcher. Nor is a command that
+leads to one, nor anything in a folder only the system writes to, whatever its name (`/usr/bin` and
+its like on macOS, the `Windows` folder on Windows; on Linux a package manager puts agents there
+too). The registry's environment for an agent found on PATH is passed without the variables that
+make a program load code (`NODE_OPTIONS`, `LD_*`, `PATH`). All three are one list of data,
+`crates/registry/data/general.json`. It names the common programs and cannot name them all: a
+launcher it does not know, installed under a name an entry gives, is still taken. An agent left out
+so is added with `localixd harness add <id>` or an entry of `harnesses.toml`, which are the
+person's own choice and not held to the list; `[harnesses] learn = false` in `daemon.toml` starts
+no agent before it is used.
 
 On Windows a command on PATH is a file with one of the extensions `PATHEXT` names that the system
 starts (`.exe`, `.com`, `.cmd`, `.bat`), found by its name without it, as a shell finds one: an
@@ -147,7 +162,8 @@ A client does the same over ACP, so a person never has to open a terminal for it
 `_ai.localix/harnesses/available` lists the registry's agents, `harnesses/add` installs one (its
 step told to every client as it runs) and `harnesses/remove` takes one away, each with
 `daemon.update`. A client adds an agent the registry does not list the same way, by its command
-(`harnesses/add` with `command`): the daemon writes it into `harnesses.toml` as a whole entry
+(`harnesses/add` with `command`), which takes `mcp.local` too, as it names a program to run on
+this machine: the daemon writes it into `harnesses.toml` as a whole entry
 (below), and `harnesses/remove` takes such an entry out again. The list marks what
 `harnesses/remove` may take away (`removable`). A harness signs in through the daemon too: its `authMethods` are in the list
 once it has been started, and a client calls ACP's `auth/login`, `auth/status` and `providers/*`

@@ -14,25 +14,26 @@ use std::sync::Arc;
 
 use localixd_account::secrets::Secret;
 use localixd_contracts::ext::devices::INVITE_MS;
+use localixd_contracts::ext::remote::LinkState;
 use localixd_contracts::relay::RelayUrl;
-use localixd_contracts::time::Now;
 use localixd_core::{Level, Log};
 use localixd_e2e::KeyPair;
-use localixd_e2e::device::DeviceKey;
 use localixd_link::status::LinkStatus;
 use localixd_link::{Control, DialId, Input, Link, StreamEvent, StreamKey};
 use tokio::sync::{mpsc, watch};
 use tokio::task::{AbortHandle, JoinHandle, JoinSet};
-use tokio::time::Instant;
 
 /// Maximum concurrent `/v1/local` streams tracked by the keeper (S6).
 const MAX_LOCAL_STREAMS: usize = 128;
 
+use super::answer::Responder;
 use super::files;
 use super::stream::Order;
 use super::wire::{Wire, Wss};
-use super::{KeeperMail, LinkHandle, QUEUE};
+use super::{KeeperMail, LinkHandle, QUEUE, RelaySetup};
+use crate::access_log::Via;
 use crate::adapters::Mailbox;
+use crate::clock::{self, Started};
 use crate::invites::{InviteAsk, InviteDesk, Invites};
 use crate::log::Logger;
 use crate::relay::Admission;
@@ -50,38 +51,27 @@ pub struct Setup {
     pub mailbox: Mailbox,
     /// The run's seed, for the backoff's jitter (V2).
     pub seed: u64,
-    /// The relay `daemon.toml` names.
-    pub relay: RelayUrl,
-    /// The account's token for the relay as it changes; `None` while signed out.
-    pub token: watch::Receiver<Option<Secret>>,
-    /// The daemon's Noise key.
-    pub identity: Arc<KeyPair>,
-    /// The daemon's device key.
-    pub device: Arc<DeviceKey>,
-    /// The account's trust log, told the link's frames about it; `None` in the keeper's
-    /// simulation.
-    pub trust: Option<TrustHandle>,
-    /// How the machine admits the account's devices, said in its hello.
-    pub admits: localixd_contracts::relay::Admission,
-    /// Where the relay's refusal of the token is said, so the account renews it.
-    pub renew: Option<crate::account::Renewer>,
-    /// Where what the link is doing is published (`crate::remote`).
-    pub state: Option<watch::Sender<localixd_contracts::ext::remote::LinkState>>,
+    /// What the link runs on, as `serve` made it.
+    pub relay: RelaySetup,
 }
 
 /// The link as it runs now.
 pub(super) struct Current {
     pub(super) generation: u64,
     pub(super) link: Link,
-    pub(super) identity: Arc<KeyPair>,
-    pub(super) admission: Admission,
     pub(super) token: Arc<str>,
-    pub(super) controls: BTreeMap<DialId, AbortHandle>,
-    /// Where each dial takes the frames the daemon says, once its socket is open.
-    pub(super) says: BTreeMap<DialId, mpsc::Sender<String>>,
+    pub(super) dials: BTreeMap<DialId, Dial>,
     pub(super) streams: BTreeMap<StreamKey, mpsc::Sender<Order>>,
     /// Whether a stream on this link came with no word of whose it is (an older relay).
     pub(super) unmarked: bool,
+}
+
+/// One dial of the link's own socket.
+pub(super) struct Dial {
+    /// Its task: aborting it gives the dial up, or drops the link.
+    pub(super) task: AbortHandle,
+    /// Where it takes the frames the daemon says, once its socket is open.
+    pub(super) says: mpsc::Sender<String>,
 }
 
 pub(super) struct Keeper {
@@ -90,7 +80,7 @@ pub(super) struct Keeper {
     pub(super) log: Logger,
     pub(super) mailbox: Mailbox,
     pub(super) own: mpsc::Sender<KeeperMail>,
-    pub(super) started: Instant,
+    pub(super) started: Started,
     pub(super) invites: Invites,
     pub(super) status: LinkStatus,
     pub(super) status_path: PathBuf,
@@ -103,8 +93,8 @@ pub(super) struct Keeper {
     pub(super) stopped: bool,
     pub(super) trust: Option<TrustHandle>,
     pub(super) admits: localixd_contracts::relay::Admission,
-    pub(super) renew: Option<crate::account::Renewer>,
-    pub(super) state: Option<watch::Sender<localixd_contracts::ext::remote::LinkState>>,
+    pub(super) renew: crate::account::Renewer,
+    pub(super) state: watch::Sender<LinkState>,
     /// Where dials go and the status file is written.
     pub(super) wire: Box<dyn Wire>,
     /// Tracked `/v1/local` streams and their close handles so shutdown closes them cleanly (S6).
@@ -134,12 +124,13 @@ pub(super) async fn start_on(
     setup: Setup,
     wire: Box<dyn Wire>,
 ) -> Result<(LinkHandle, InviteDesk, Running), String> {
-    let at = files::wall().ok_or_else(|| "the clock is past the year 9999".to_owned())?;
+    let at = clock::wall().ok_or_else(|| "the clock is past the year 9999".to_owned())?;
     let (own, mail) = mpsc::channel(QUEUE);
     let (desk, asks) = mpsc::channel(QUEUE);
     let status_path = setup.home.join(files::LINK_STATUS);
     let invites = Invites::new(setup.home.clone());
-    let mut token = setup.token;
+    let relay = setup.relay;
+    let mut token = relay.token;
     let mut keeper = Keeper {
         status: LinkStatus::new(std::process::id(), at),
         home: setup.home,
@@ -147,20 +138,20 @@ pub(super) async fn start_on(
         log: setup.log,
         mailbox: setup.mailbox,
         own: own.clone(),
-        started: Instant::now(),
+        started: Started::begin(),
         invites,
         status_path,
-        admission: Admission::new(&setup.relay, setup.device),
-        relay: setup.relay,
-        identity: setup.identity,
+        admission: Admission::new(&relay.relay, relay.device),
+        relay: relay.relay,
+        identity: relay.identity,
         current: None,
         generation: 0,
         seed: setup.seed,
         stopped: false,
-        trust: setup.trust,
-        admits: setup.admits,
-        renew: setup.renew,
-        state: setup.state,
+        trust: relay.trust,
+        admits: relay.admits,
+        renew: relay.renew,
+        state: relay.state,
         wire,
         local_streams: JoinSet::new(),
         local_orders: Vec::new(),
@@ -177,15 +168,6 @@ pub(super) async fn start_on(
         done_tx.send_replace(true);
     });
     Ok((LinkHandle { mail: own, done }, desk, running))
-}
-
-/// Runs a small blocking file step on the blocking pool.
-pub(super) async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|error| error.to_string())?
 }
 
 impl Keeper {
@@ -208,7 +190,7 @@ impl Keeper {
                 },
                 Some(asked) = asks.recv() => {
                     let nameplate = asked.invite.nameplate.as_str().to_owned();
-                    let held = self.invites.add(asked.invite, &asked.by, files::unix_millis());
+                    let held = self.invites.add(asked.invite, &asked.by, clock::unix_millis());
                     if held.is_ok() {
                         let said = super::pairing::announce(&nameplate, INVITE_MS);
                         self.say(said);
@@ -221,7 +203,7 @@ impl Keeper {
                     let now = if following { token.borrow_and_update().clone() } else { None };
                     self.follow(now).await;
                 }
-                () = sleep_until(self.started, due) => self.step(Input::Due).await,
+                () = self.started.sleep_until(due) => self.step(Input::Due).await,
             }
         }
         self.stop_current().await;
@@ -237,11 +219,6 @@ impl Keeper {
         self.local_streams.abort_all();
     }
 
-    /// The machine's clock: milliseconds since the keeper started.
-    pub(super) fn now(&self) -> Now {
-        Now::from_millis(u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX))
-    }
-
     async fn mail(&mut self, mail: KeeperMail) {
         match mail {
             KeeperMail::Control {
@@ -254,8 +231,7 @@ impl Keeper {
                         event,
                         Control::Failed(_) | Control::Closed(_) | Control::Ended(_)
                     ) {
-                        current.controls.remove(&dial);
-                        current.says.remove(&dial);
+                        current.dials.remove(&dial);
                     }
                     self.step(Input::Control(dial, event)).await;
                 }
@@ -290,19 +266,24 @@ impl Keeper {
                 }
                 let (order_tx, orders) = mpsc::channel(1);
                 self.local_orders.push(order_tx);
-                let responder = super::answer::Responder {
-                    identity: Arc::clone(&self.identity),
-                    keeper: self.own.clone(),
-                    mailbox: self.mailbox.clone(),
-                    log: self.log,
-                    trust: self.trust.clone(),
-                    via,
-                    link: None,
-                };
+                let responder = self.responder(via, None);
                 self.local_streams
                     .spawn(super::local::serve(socket, responder, orders));
             }
             KeeperMail::Stop => self.stopped = true,
+        }
+    }
+
+    /// What answers a stream that came by `via`, on the link `link` when the relay brought it.
+    pub(super) fn responder(&self, via: Via, link: Option<u64>) -> Responder {
+        Responder {
+            identity: Arc::clone(&self.identity),
+            keeper: self.own.clone(),
+            mailbox: self.mailbox.clone(),
+            log: self.log,
+            trust: self.trust.clone(),
+            via,
+            link,
         }
     }
 
@@ -315,7 +296,7 @@ impl Keeper {
 
     /// One step of the machine, and what it says carried out.
     pub(super) async fn step(&mut self, input: Input) {
-        let now = self.now();
+        let now = self.started.now();
         let Some(current) = self.current.as_mut() else {
             return;
         };
@@ -332,8 +313,8 @@ impl Keeper {
             return;
         };
         let up = current.link.up_dial();
-        if let Some(says) = up.and_then(|dial| current.says.get(&dial)) {
-            drop(says.try_send(text));
+        if let Some(dial) = up.and_then(|dial| current.dials.get(&dial)) {
+            drop(dial.says.try_send(text));
         }
     }
 
@@ -344,16 +325,5 @@ impl Keeper {
             let said = Log::new(Level::Warn, "link.status_unwritten").with("error", error);
             self.log.write(&said);
         }
-    }
-}
-
-/// Waits for the due moment, or forever when nothing is due: no timer is armed then.
-async fn sleep_until(started: Instant, due: Option<Now>) {
-    match due {
-        Some(due) => {
-            let at = started + std::time::Duration::from_millis(due.as_millis());
-            tokio::time::sleep_until(at).await;
-        }
-        None => std::future::pending().await,
     }
 }

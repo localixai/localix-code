@@ -17,8 +17,8 @@ use localixd_trust::enroll::Out;
 use localixd_trust::frames::{self, Frame, Reason};
 use tokio_tungstenite::tungstenite::Message;
 
-/// How many requests of other devices the machine holds at once (`trust/kept.rs`).
-const HELD_MOST: u8 = 16;
+/// How many requests of other devices the machine answers in five minutes (`trust/kept.rs`).
+const ANSWERS_MOST: u8 = 8;
 
 /// How many requests the rig's machine lists.
 fn listed(rig: &Rig) -> usize {
@@ -64,17 +64,21 @@ pub(crate) fn link_web_page_gone_keeps_its_request(rig: &mut Rig) -> Outcome {
     ensure(emptied, || "the machine still lists it".into())
 }
 
-/// The machine holds as many requests as it takes; the next it declines for itself (`busy`), and
-/// since no other device of the account holds a link, the relay ends it so.
+/// The machine answered as many requests as it does in a while; the next it declines for itself
+/// (`busy`), and since no other device of the account holds a link, the relay ends it so. Once its
+/// person approves one of them it answers again.
 pub(crate) fn link_trust_a_full_machine_declines_as_busy(rig: &mut Rig) -> Outcome {
     rig.linked()?;
+    let other = Machine::started(rig)?;
+    let (login, code) = asked(rig, &other)?;
     let mut held = Vec::new();
-    for seed in 0..HELD_MOST {
+    for seed in 1..ANSWERS_MOST {
         held.push(ask(rig, 100 + seed)?);
     }
-    let all = serve::eventually(LINK_WITHIN, || listed(rig) == usize::from(HELD_MOST));
+    let most = usize::from(ANSWERS_MOST);
+    let all = serve::eventually(LINK_WITHIN, || listed(rig) == most);
     ensure(all, || format!("the machine lists {}", listed(rig)))?;
-    let Asking { mut ws, .. } = ask(rig, 100 + HELD_MOST)?;
+    let Asking { mut ws, .. } = ask(rig, 100 + ANSWERS_MOST)?;
     let ended = step(&mut ws).ok_or_else(|| Failure("nothing came".into()))?;
     let heard = frames::read(&ended).ok_or_else(|| Failure(format!("not a step: {ended}")))?;
     ensure(
@@ -87,11 +91,16 @@ pub(crate) fn link_trust_a_full_machine_declines_as_busy(rig: &mut Rig) -> Outco
         ),
         || format!("not declined as busy: {ended}"),
     )?;
-    ensure(listed(rig) == usize::from(HELD_MOST), || {
+    ensure(listed(rig) == most, || {
         "the requests it held were touched".into()
     })?;
-    drop(held);
-    Ok(())
+    let approved = rig.command(&["devices", "approve", &code])?;
+    ran_ok(&approved, "devices approve")?;
+    joined(login)?;
+    held.push(ask(rig, 120)?);
+    // The one approved is gone from the list, and the new one is answered in its place.
+    let again = serve::eventually(LINK_WITHIN, || listed(rig) == most);
+    ensure(again, || format!("after an approval: {}", listed(rig)))
 }
 
 /// The account takes one request in the relay's window; a page took it, so the machine asking to
@@ -129,4 +138,28 @@ pub(crate) fn link_trust_a_dropped_link_keeps_the_request(rig: &mut Rig) -> Outc
     let approved = rig.command(&["devices", "approve", &code])?;
     ran_ok(&approved, "devices approve")?;
     joined(login)
+}
+
+/// A machine asking to join is denied while its network is gone, and its link then ends with no
+/// close frame: back, it asks again as after a close, so it is told it was denied, rather than
+/// left waiting on its deadline.
+pub(crate) fn link_trust_a_link_cut_without_a_close_asks_again(rig: &mut Rig) -> Outcome {
+    rig.linked()?;
+    let other = Machine::started(rig)?;
+    let (login, _code) = asked(rig, &other)?;
+    let request = one_request(rig)?;
+    rig.relay.go_silent_for(&other.device(rig)?);
+    let rid = request["rid"].as_str().unwrap_or_default();
+    // After `--`: a request's id may begin with `-`.
+    let denied = rig.command(&["devices", "deny", "--", rid])?;
+    ran_ok(&denied, "devices deny")?;
+    let ended = serve::eventually(LINK_WITHIN, || listed(rig) == 0);
+    ensure(ended, || "the request is still listed".into())?;
+    rig.relay.half_close();
+    rig.relay.wait_link(4, LINK_WITHIN)?;
+    let ended = login.ended()?;
+    ensure(
+        ended.code == Some(1) && ended.errors.contains("denied"),
+        || format!("login ended {ended:?}"),
+    )
 }

@@ -10,12 +10,23 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+#[cfg(unix)]
+#[path = "mcp_stdio/answers.rs"]
+mod answers;
+#[path = "mcp_stdio/failures.rs"]
+mod failures;
 #[path = "mcp_stdio/full.rs"]
 mod full;
 #[path = "mcp_stdio/harness.rs"]
 mod harness;
+#[cfg(unix)]
+#[path = "mcp_stdio/moves.rs"]
+mod moves;
 #[path = "mcp_stdio/remote.rs"]
 mod remote;
+#[cfg(unix)]
+#[path = "mcp_stdio/swaps.rs"]
+mod swaps;
 #[path = "mcp_stdio/workspace.rs"]
 mod workspace;
 

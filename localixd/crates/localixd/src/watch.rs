@@ -5,7 +5,9 @@
 //! sessions in are not followed: a session's file is compared at use (LXD-051). The task follows
 //! the daemon's own folder ([`AccessFollow`]):
 //! a settled change to `access.toml` or `devices.json` is read again and reaches the shell as
-//! [`Input::Grants`] (a file that does not read keeps the grants as they were, said in the log);
+//! [`Input::Grants`] (a file that does not read keeps the grants as they were, said in the log; one
+//! the system could not read then is read again a while later, [`ends`]),
+//! and so are they as a device's last day ends ([`ends`]);
 //! a new connection's handshake reads them anew and never waits for it (S1); one to the link's files reaches the keeper. And it follows the roots of
 //! `_ai.localix/files/watch` (`crate::files::follow`): each root's changes, and the git folder
 //! above a root inside a larger repository, reach the shell as [`WatchEvent::Files`]. And the
@@ -24,14 +26,15 @@ use localixd_core::{Input, WatchCall, WatchEvent};
 use localixd_files::watch::{Effect, NamesKey, WatchId, Watches};
 use localixd_fs::watch::{Hub, Watch, Watched};
 use tokio::sync::mpsc;
-use tokio::time::Instant;
 
 use crate::adapters::Mailbox;
+use crate::clock::Started;
 use crate::files::follow::{Follows, Listener};
 use crate::shell::Mail;
 
 mod access;
 mod binary;
+mod ends;
 #[cfg(test)]
 mod tests;
 
@@ -88,7 +91,7 @@ impl WatchLink {
 
 /// The task's state: the folds, the machine watches open, and whose names each fold follows.
 struct Task {
-    started: Instant,
+    started: Started,
     watches: Watches<Listener>,
     /// The one machine watcher every folder is watched by.
     hub: Hub,
@@ -107,24 +110,14 @@ struct Task {
     installs: BTreeMap<String, NamesKey>,
     /// The daemon's program, until it is found replaced.
     binary: Option<BinaryFollow>,
+    /// When the grants are read again with no file changed ([`ends`]).
+    ends: Option<ends::Ends>,
 }
 
 async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
     let (reports, mut seen) = mpsc::channel(QUEUE);
     let (found, mut git_dirs) = mpsc::channel(QUEUE);
-    let mut task = Task {
-        started: Instant::now(),
-        watches: Watches::default(),
-        hub: Hub::start(),
-        open: BTreeMap::new(),
-        followers: BTreeMap::new(),
-        reports,
-        pending: VecDeque::new(),
-        follows: Follows::default(),
-        found,
-        installs: BTreeMap::new(),
-        binary: None,
-    };
+    let mut task = Task::new(reports, found);
     let mut out = Vec::with_capacity(8);
     loop {
         let due = task.watches.next_due();
@@ -157,10 +150,11 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
                     }
                 }
             }
-            () = sleep_until(task.started, due), if has_space => {
+            () = task.started.sleep_until(due), if has_space => {
                 let now = task.now();
                 task.watches.on_due(now, &mut out);
             }
+            () = ends::over(task.ends.as_ref()), if has_space => task.day_over().await,
         }
         task.carry(&mut out).await;
     }
@@ -170,6 +164,26 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
 }
 
 impl Task {
+    fn new(
+        reports: mpsc::Sender<Watched<WatchId>>,
+        found: mpsc::Sender<(String, u64, Option<String>)>,
+    ) -> Self {
+        Self {
+            started: Started::begin(),
+            watches: Watches::default(),
+            hub: Hub::start(),
+            open: BTreeMap::new(),
+            followers: BTreeMap::new(),
+            reports,
+            pending: VecDeque::new(),
+            follows: Follows::default(),
+            found,
+            installs: BTreeMap::new(),
+            binary: None,
+            ends: None,
+        }
+    }
+
     async fn on_order(&mut self, order: Order, out: &mut Vec<Effect<Listener>>) {
         match order {
             Order::Core(WatchCall::FollowFiles { root }) => self.follow_files(root, out),
@@ -188,6 +202,8 @@ impl Task {
             Order::Access(follow) => {
                 let home = real(follow.home.to_string_lossy().into_owned()).await;
                 let key = self.watches.watch_names(&home, out);
+                // A connection open now was let in by these files: only their next last day is new.
+                drop(self.access_read(&follow).await);
                 self.followers.insert(key, Follower::Access(follow));
             }
             Order::Binary(follow) => {
@@ -201,7 +217,7 @@ impl Task {
     }
 
     fn now(&self) -> Now {
-        Now::from_millis(u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX))
+        self.started.now()
     }
 
     /// Follows a root of `_ai.localix/files/watch`, and looks for its repository's git folder
@@ -264,7 +280,11 @@ impl Task {
                     let input = match self.followers.get(&key) {
                         Some(Follower::Access(follow)) => {
                             follow.kept_changed(names.as_deref());
-                            let Some(grants) = follow.changed(names.as_deref()).await else {
+                            if !AccessFollow::among(names.as_deref()) {
+                                continue;
+                            }
+                            let follow = follow.clone();
+                            let Some(grants) = self.access_read(&follow).await else {
                                 continue;
                             };
                             Input::Grants(grants)
@@ -324,15 +344,4 @@ async fn real(root: String) -> String {
         .ok()
         .flatten()
         .map_or(root, |real| real.to_string_lossy().into_owned())
-}
-
-/// Waits for the watches' due moment, or forever when nothing is due.
-async fn sleep_until(started: Instant, due: Option<Now>) {
-    match due {
-        Some(due) => {
-            let at = started + std::time::Duration::from_millis(due.as_millis());
-            tokio::time::sleep_until(at).await;
-        }
-        None => std::future::pending().await,
-    }
 }

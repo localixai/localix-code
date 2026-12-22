@@ -16,6 +16,7 @@ use localixd_link::DIAL_TIMEOUT;
 
 use super::way::Way;
 use super::{parse, say};
+use crate::shell::blocking;
 
 /// A `remote` command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,12 +57,11 @@ pub(super) async fn run(home: &Path, command: RemoteCommand) -> Result<(), Strin
         return Ok(());
     }
     let (folder, on) = (home.to_owned(), turn);
-    let kept = tokio::task::spawn_blocking(move || match on {
+    let kept = blocking(move || match on {
         Some(on) => crate::remote::save(&folder, on).map(|()| on),
         None => crate::remote::read(&folder),
     })
-    .await
-    .map_err(|error| error.to_string())??;
+    .await?;
     let state = if kept { "on" } else { "off" };
     say(&format!(
         "Remote access is {state} (no localixd serve runs: it follows this when it starts)."

@@ -4,9 +4,6 @@
 //! land in the order they were made.
 
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use localixd_contracts::time::Timestamp;
 
 /// How the running daemon's link fares.
 pub(crate) const LINK_STATUS: &str = "link.status.json";
@@ -20,20 +17,6 @@ pub(super) fn write_status(path: &Path, text: &str) -> Result<(), String> {
 pub(crate) fn host_of(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     rest.split(['/', '?', '#']).next().unwrap_or(rest)
-}
-
-/// Milliseconds since the epoch now.
-pub(crate) fn unix_millis() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
-}
-
-/// The moment now as the status file says it; `None` only past the year 9999.
-pub(super) fn wall() -> Option<Timestamp> {
-    Timestamp::from_unix_millis(unix_millis())
 }
 
 #[cfg(test)]

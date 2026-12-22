@@ -242,8 +242,6 @@ impl Rig {
                 StoreAnswer::Id(SessionId::new(format!("s-{}", self.ids)))
             }
             StoreCall::Get(_) => StoreAnswer::Record(None),
-            StoreCall::Find { .. } => StoreAnswer::Found(None),
-            StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
             StoreCall::Rebind { .. }
             | StoreCall::Remove(_)
             | StoreCall::Rename { .. }

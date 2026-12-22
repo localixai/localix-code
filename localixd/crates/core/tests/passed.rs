@@ -2,7 +2,8 @@
 //! `tool_call/cancel`, `terminal/cancel`, `session/options` and `session/new`'s initial
 //! `configOptions`: the harness's own session id and its answer back; `-32602` for a session not
 //! open; options from the picker, the harness asked only once it advertised `session.options`;
-//! initial values set in order, those the session does not offer ignored. The core in process,
+//! `session/cancel` taken only from a device that may cancel in that session; initial values
+//! set in order, those the session does not offer ignored. The core in process,
 //! the harness answered by the test.
 
 #![allow(
@@ -25,6 +26,9 @@ mod rig;
 mod seen;
 
 use localixd_contracts::access::{Capability, Decision, DeviceGrant};
+use localixd_contracts::frame::{Inbound, ReqId};
+use localixd_contracts::ids::HarnessId;
+use localixd_core::{ConnId, Input};
 use rig::{CWD, Rig};
 use serde_json::{Value, json};
 
@@ -85,6 +89,63 @@ fn a_cancel_in_a_session_not_open_in_its_harness_is_refused_and_one_not_allowed_
         json!({ "sessionId": id, "terminalId": "t" }),
     );
     assert_eq!(Rig::answer_to(&rig.drain(them), req), Err(-32003));
+}
+
+/// `conn` says `session/cancel` of `id`, and the harness's question `ask` waits in the session:
+/// the `session/cancel`s the harness was told, and what the question was answered.
+fn cancelled(rig: &mut Rig, conn: ConnId, id: &str, ask: u64) -> (usize, Option<Value>) {
+    rig.feed(Input::from_client(
+        conn,
+        Inbound::Notification {
+            method: "session/cancel".to_owned(),
+            params: json!({ "sessionId": id }),
+        },
+    ));
+    let told = rig.notified.iter();
+    let told = told.filter(|(method, _)| *method == "session/cancel");
+    let answer = rig.harness_answers.get(&ReqId::new(ask));
+    (told.count(), answer.cloned().and_then(Result::ok))
+}
+
+#[test]
+fn a_turn_is_cancelled_only_by_a_device_that_may_cancel_in_that_session() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let id = rig.new_session(me, "h-1");
+    let question = json!({ "sessionId": "h-1", "title": "Run ls?",
+        "options": [{ "optionId": "yes", "name": "Yes", "kind": "allow_once" }] });
+    rig.harness_request(7, "session/request_permission", question);
+    let owner = DeviceGrant::owner();
+    let deciding = |decision| DeviceGrant {
+        decisions: owner
+            .decisions
+            .clone()
+            .with(Capability::SessionsCancel, decision),
+        ..owner.clone()
+    };
+    let refused = [
+        deciding(Decision::Deny),
+        // A notification waits for no manager's answer: ask is a no.
+        deciding(Decision::Ask),
+        DeviceGrant {
+            folders: Some(vec!["/elsewhere".to_owned()]),
+            ..owner.clone()
+        },
+        DeviceGrant {
+            harnesses: Some(vec![HarnessId::try_from("other".to_owned()).unwrap()]),
+            ..owner.clone()
+        },
+    ];
+    for grant in refused {
+        let them = rig.client_with(grant.clone());
+        let left = cancelled(&mut rig, them, &id, 7);
+        assert_eq!(left, (0, None), "{grant:?}");
+        let logged = rig.logs.last().map(|line| line.event);
+        assert_eq!(logged, Some("access.refused"));
+    }
+    let (told, answer) = cancelled(&mut rig, me, &id, 7);
+    assert_eq!(told, 1);
+    assert_eq!(answer.unwrap()["outcome"]["outcome"], "cancelled");
 }
 
 #[test]
@@ -153,6 +214,32 @@ fn options_of_a_session_are_its_own_and_of_one_unknown_not_found() {
         json!({ "cwd": CWD, "sessionId": "s-404" }),
     );
     assert_eq!(Rig::answer_to(&rig.drain(me), req), Err(-32002));
+}
+
+#[test]
+fn options_of_a_session_are_a_device_s_that_may_read_it_live_or_not() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let id = rig.new_session(me, "h-1");
+    let narrowed = rig.client_with(DeviceGrant {
+        folders: Some(vec!["/elsewhere".to_owned()]),
+        ..DeviceGrant::owner()
+    });
+    let ask = json!({ "cwd": "/elsewhere", "sessionId": id });
+    let req = rig.request(narrowed, "session/options", ask.clone());
+    assert_eq!(Rig::answer_to(&rig.drain(narrowed), req), Err(-32003));
+    // The daemon started again: the session is the store's alone, and its place still decides.
+    let mut rig = rig.restarted();
+    let narrowed = rig.client_with(DeviceGrant {
+        folders: Some(vec!["/elsewhere".to_owned()]),
+        ..DeviceGrant::owner()
+    });
+    let req = rig.request(narrowed, "session/options", ask);
+    assert_eq!(Rig::answer_to(&rig.drain(narrowed), req), Err(-32003));
+    // One nobody knows has no place to be refused for: it is not found, as for any device.
+    let unknown = json!({ "cwd": "/elsewhere", "sessionId": "s-404" });
+    let req = rig.request(narrowed, "session/options", unknown);
+    assert_eq!(Rig::answer_to(&rig.drain(narrowed), req), Err(-32002));
 }
 
 #[test]

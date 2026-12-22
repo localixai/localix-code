@@ -137,12 +137,6 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
             .id_for(&harness, &harness_session, &cwd)
             .map(StoreAnswer::Id),
         StoreCall::Get(id) => store.get(&id).map(StoreAnswer::Record),
-        StoreCall::Find {
-            harness,
-            harness_session,
-        } => store
-            .find(&harness, &harness_session)
-            .map(StoreAnswer::Found),
         StoreCall::Rebind {
             id,
             harness,
@@ -152,32 +146,22 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
             .map(|()| StoreAnswer::Done),
         StoreCall::Remove(id) => store.remove(&id).map(|()| StoreAnswer::Done),
         StoreCall::Rename { id, title } => store.rename(&id, &title).map(|()| StoreAnswer::Done),
-        StoreCall::Facts(harness) => store
-            .facts(&harness)
-            .map(|facts| StoreAnswer::Facts(Box::new(facts))),
         StoreCall::SaveFacts { harness, change } => store
             .save_facts(&harness, &change)
             .map(|()| StoreAnswer::Done),
         StoreCall::Keep(id) => store.keep(&id).map(|()| StoreAnswer::Done),
         StoreCall::Mark { id, mark } => store.mark(&id, &mark).map(|()| StoreAnswer::Done),
         StoreCall::SetFavorites(favorites) => {
-            let values: Vec<String> = favorites
-                .iter()
-                .map(|value| value.as_str().to_owned())
-                .collect();
-            store.set_favorites(&values).map(|()| StoreAnswer::Done)
+            store.set_favorites(&favorites).map(|()| StoreAnswer::Done)
         }
-        StoreCall::SetPref { key, value } => {
-            let text = value.as_ref().map(serde_json::Value::to_string);
-            store
-                .set_pref(key.as_str(), text.as_deref())
-                .map(|()| StoreAnswer::Done)
-        }
+        StoreCall::SetPref { key, value } => store
+            .set_pref(&key, value.as_ref())
+            .map(|()| StoreAnswer::Done),
         StoreCall::SaveWork(write) => Ok(Store::save_work(store, &write).map_or_else(
             |error| StoreAnswer::Failed(error.to_string()),
             |()| StoreAnswer::Done,
         )),
-        // Through the port, which turns records into rows; its error is said as any other's.
+        // Through the port, so its error is said as any other's.
         StoreCall::SetProjects(projects) => Ok(Store::set_projects(store, &projects).map_or_else(
             |error| StoreAnswer::Failed(error.to_string()),
             |()| StoreAnswer::Done,

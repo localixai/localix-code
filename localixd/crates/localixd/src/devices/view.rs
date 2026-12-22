@@ -9,6 +9,7 @@ use std::path::Path;
 use localixd_config::json::DevicesFile;
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
+use localixd_contracts::time::Date;
 
 use super::{DEVICES_FILE, hex};
 use crate::access::AccessFile;
@@ -39,6 +40,8 @@ pub struct AccessView {
     /// Whether `local` is let in: unlisted, or listed with a known profile and not expired
     /// (`grants` holds its grant either way, every capability refused when it is not).
     pub local_admitted: bool,
+    /// The earliest last day of a device's access still to end: the grants change as it does.
+    pub ends: Option<Date>,
 }
 
 impl AccessView {
@@ -100,11 +103,21 @@ impl AccessView {
 /// [`BootError::Read`] when a file cannot be read, [`BootError::Config`] when one does not
 /// parse.
 pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessView, BootError> {
-    let access = AccessFile::read(home, env)?;
+    read_view_at(home, env, crate::clock::unix_millis())
+}
+
+/// [`read_view`] as of `millis` after the Unix epoch.
+pub(crate) fn read_view_at(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    millis: u64,
+) -> Result<AccessView, BootError> {
+    let access = AccessFile::read_at(home, env, millis)?;
     let local_admitted = access.grant(&DeviceId::local()).is_some();
     let mut grants = access.grants();
     let mut account = BTreeMap::new();
-    for each in crate::trust::devices(home).unwrap_or_default() {
+    let (known, removed) = crate::trust::known(home);
+    for each in known.unwrap_or_default() {
         grants.retain(|grant| grant.device != each.device);
         if let Some(grant) = access.account_grant(&each.device, &each.name) {
             grants.push(grant);
@@ -114,7 +127,6 @@ pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessVi
     }
     // A device the log removed is let in nowhere, its line in `access.toml` notwithstanding: the
     // relay cutting its sockets is never what revocation rests on.
-    let removed = crate::trust::removed(home).unwrap_or_default();
     grants.retain(|grant| !removed.contains(&grant.device));
     let path = home.join(DEVICES_FILE);
     let file = match std::fs::read_to_string(&path) {
@@ -141,5 +153,6 @@ pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessVi
         tokens,
         account,
         local_admitted,
+        ends: access.next_expiry().cloned(),
     })
 }

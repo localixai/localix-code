@@ -9,19 +9,21 @@ use std::time::Instant;
 
 use localixd_contracts::ext::terminal_read::{TerminalsTextResult, TerminalsWaitResult};
 use localixd_contracts::ext::terminals::TerminalsOpenResult;
-use localixd_mcp::output::{format_shell_output, format_shell_report};
-use localixd_mcp::text::{last_non_empty_line, shown_path};
+use localixd_mcp::output::{FormattedOutput, Outcome, format_shell_output, format_shell_report};
+use localixd_mcp::text::last_non_empty_line;
 use localixd_mcp::{Progress, ToolResult};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::client::{ClientHandle, RpcCallError};
 use crate::files::resolve_workdir;
+use crate::paths;
 use crate::pool::Target;
+use crate::terminals::find;
 
 /// Terminal width for non-interactive commands (maximum `Cells`, minimizing line wrapping).
-pub(crate) const SHELL_COLS: u64 = 1000;
+const SHELL_COLS: u64 = 1000;
 /// Terminal height for non-interactive commands.
-pub(crate) const SHELL_ROWS: u64 = 50;
+const SHELL_ROWS: u64 = 50;
 /// Maximum scrollback rows read at command completion.
 pub(crate) const MAX_HISTORY_LINES: u64 = 10_000;
 /// Progress reporting interval in milliseconds when the client passed a `progressToken`.
@@ -85,157 +87,144 @@ pub(crate) async fn run(
     req: BashRequest<'_>,
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
-    let dir = match resolve_workdir(target, req.workdir) {
-        Ok(path) => path,
-        Err(why) => return Ok(ToolResult::error(why)),
-    };
+    let dir = resolve_workdir(target, req.workdir)?;
     let started = Instant::now();
+    let id = open_command(target, &dir, req.command).await?;
+    let shown = paths::shown(target.paths(), &dir, target.base_dir());
+    let label = match target.remote_label() {
+        Some(host) => format!("{shown} (on {host})"),
+        None => shown.clone(),
+    };
+    let mut reply = Reply {
+        target,
+        req,
+        shown,
+        label,
+        elapsed_ms: elapsed_ms(started),
+    };
+    if reply.req.run_in_background {
+        return Ok(reply.running(&id, "", None));
+    }
+    let guard = TerminalGuard::new(target.client.clone(), id.clone());
+    let timeout_secs = reply.req.timeout_secs;
+    let outcome = wait_for_exit(&target.client, &id, timeout_secs, progress).await?;
+    let output = read_output(&target.client, &id).await?;
+    reply.elapsed_ms = elapsed_ms(started);
+    if outcome != Outcome::TimedOut || starts_with_sleep(reply.req.command) {
+        guard.close().await;
+        return Ok(reply.completed(&output, outcome));
+    }
+    guard.disarm();
+    Ok(reply.running(&id, &output, Some(timeout_secs)))
+}
+
+/// Runs `command` by the computer's shell in `dir`, in a terminal of its own: the terminal's id.
+pub(crate) async fn open_command(
+    target: &Target,
+    dir: &str,
+    command: &str,
+) -> Result<String, RpcCallError> {
     let opened: TerminalsOpenResult = target
         .client
         .call_typed(
             "_ai.localix/terminals/open",
             json!({
-                "source": { "kind": "shell", "command": req.command },
+                "source": { "kind": "shell", "command": command },
                 "cwd": dir,
                 "cols": SHELL_COLS,
                 "rows": SHELL_ROWS,
             }),
         )
         .await?;
-    let id = opened.terminal_id.as_str().to_owned();
-    let shown = shown_path(&dir, target.base_dir());
-    let dir_label = match target.remote_label() {
-        Some(host) => format!("{shown} (on {host})"),
-        None => shown.clone(),
-    };
-    if req.run_in_background {
-        let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        return Ok(background_reply(
-            target, &req, &id, &shown, &dir_label, elapsed_ms, "", None,
-        ));
+    Ok(opened.terminal_id.as_str().to_owned())
+}
+
+fn elapsed_ms(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+/// What `bash` answers of a command, whether it ended or runs on.
+struct Reply<'a> {
+    target: &'a Target,
+    req: BashRequest<'a>,
+    /// The folder it runs in, as it is shown.
+    shown: String,
+    /// That folder, and the computer when it is a remote one.
+    label: String,
+    elapsed_ms: u64,
+}
+
+impl Reply<'_> {
+    fn completed(&self, output: &str, outcome: Outcome) -> ToolResult {
+        let output = format_shell_output(output, outcome.succeeded());
+        let timeout_secs = self.req.timeout_secs;
+        let report =
+            format_shell_report(outcome, self.elapsed_ms, &self.label, &output, timeout_secs);
+        let status = match outcome {
+            Outcome::Exited(_) => "exited",
+            Outcome::Signalled(_) => "signalled",
+            Outcome::TimedOut => "timed_out",
+        };
+        let answer = if outcome.code().is_some() {
+            ToolResult::text(report)
+        } else {
+            ToolResult::error(report)
+        };
+        answer.with_structured(self.structured(status, outcome.code(), None, &output))
     }
-    let guard = TerminalGuard::new(target.client.clone(), id.clone());
-    let wait_outcome = wait_for_exit(&target.client, &id, req.timeout_secs, progress).await?;
-    let output = read_output(&target.client, &id).await?;
-    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    if let Some(code) = wait_outcome {
-        guard.close().await;
-        return Ok(completed_reply(
-            target,
-            &req,
-            &shown,
-            &dir_label,
-            elapsed_ms,
+
+    /// The command left running as the job `job_id`, at once or after `after_secs`.
+    fn running(&self, job_id: &str, output: &str, after_secs: Option<u64>) -> ToolResult {
+        let output = format_shell_output(output, true);
+        let mut out = String::new();
+        match after_secs {
+            Some(secs) => {
+                let _infallible = writeln!(
+                    out,
+                    "Still running after: {secs}s (moved to background; inspect with `jobs`)"
+                );
+            }
+            None => {
+                let _infallible = writeln!(out, "Started in background (inspect with `jobs`)");
+            }
+        }
+        let _infallible = writeln!(out, "job_id: {job_id}");
+        if let Some(desc) = self.req.description {
+            let _infallible = writeln!(out, "Description: {desc}");
+        }
+        let _infallible = write!(out, "Directory: {}", self.label);
+        if !output.text.is_empty() {
+            let _infallible = write!(out, "\nOutput:\n{}", output.text);
+        }
+        ToolResult::text(out).with_structured(self.structured(
+            "running",
+            None,
+            Some(job_id),
             &output,
-            Some(code),
-        ));
+        ))
     }
-    if starts_with_sleep(req.command) {
-        guard.close().await;
-        return Ok(completed_reply(
-            target, &req, &shown, &dir_label, elapsed_ms, &output, None,
-        ));
-    }
-    guard.disarm();
-    Ok(background_reply(
-        target,
-        &req,
-        &id,
-        &shown,
-        &dir_label,
-        elapsed_ms,
-        &output,
-        Some(req.timeout_secs),
-    ))
-}
 
-fn completed_reply(
-    target: &Target,
-    req: &BashRequest<'_>,
-    shown: &str,
-    dir_label: &str,
-    elapsed_ms: u64,
-    output: &str,
-    exit_code: Option<i64>,
-) -> ToolResult {
-    let report = format_shell_report(exit_code, elapsed_ms, dir_label, output, req.timeout_secs);
-    let formatted = format_shell_output(output, exit_code == Some(0));
-    let status = if exit_code.is_some() {
-        "exited"
-    } else {
-        "timed_out"
-    };
-    let structured = json!({
-        "kind": "bash",
-        "command": req.command,
-        "directory": shown,
-        "computer": target.remote_label(),
-        "status": status,
-        "exit_code": exit_code,
-        "job_id": serde_json::Value::Null,
-        "elapsed_ms": elapsed_ms,
-        "total_lines": formatted.total_lines,
-        "truncated": formatted.cut,
-        "output": formatted.text,
-    });
-    if exit_code.is_some() {
-        ToolResult::text(report).with_structured(structured)
-    } else {
-        ToolResult::error(report).with_structured(structured)
+    fn structured(
+        &self,
+        status: &str,
+        exit_code: Option<i64>,
+        job_id: Option<&str>,
+        output: &FormattedOutput,
+    ) -> Value {
+        json!({
+            "kind": "bash",
+            "command": self.req.command,
+            "directory": self.shown,
+            "computer": self.target.remote_label(),
+            "status": status,
+            "exit_code": exit_code,
+            "job_id": job_id,
+            "elapsed_ms": self.elapsed_ms,
+            "total_lines": output.total_lines,
+            "truncated": output.cut,
+            "output": output.text,
+        })
     }
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "builds one bash background reply"
-)]
-fn background_reply(
-    target: &Target,
-    req: &BashRequest<'_>,
-    job_id: &str,
-    shown: &str,
-    dir_label: &str,
-    elapsed_ms: u64,
-    raw_output: &str,
-    after_secs: Option<u64>,
-) -> ToolResult {
-    let formatted = format_shell_output(raw_output, true);
-    let mut out = String::new();
-    match after_secs {
-        Some(secs) => {
-            let _infallible = writeln!(
-                out,
-                "Still running after: {secs}s (moved to background; inspect with `jobs`)"
-            );
-        }
-        None => {
-            let _infallible = writeln!(out, "Started in background (inspect with `jobs`)");
-        }
-    }
-    let _infallible = writeln!(out, "job_id: {job_id}");
-    if let Some(desc) = req.description {
-        let _infallible = writeln!(out, "Description: {desc}");
-    }
-    let _infallible = writeln!(out, "Directory: {dir_label}");
-    if !formatted.text.is_empty() {
-        out.push_str("Output:\n");
-        out.push_str(&formatted.text);
-    } else if out.ends_with('\n') {
-        let _popped = out.pop();
-    }
-    ToolResult::text(out).with_structured(json!({
-        "kind": "bash",
-        "command": req.command,
-        "directory": shown,
-        "computer": target.remote_label(),
-        "status": "running",
-        "exit_code": serde_json::Value::Null,
-        "job_id": job_id,
-        "elapsed_ms": elapsed_ms,
-        "total_lines": formatted.total_lines,
-        "truncated": formatted.cut,
-        "output": formatted.text,
-    }))
 }
 
 fn starts_with_sleep(command: &str) -> bool {
@@ -245,12 +234,13 @@ fn starts_with_sleep(command: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
 }
 
+/// Waits at most `timeout_secs` for a terminal's program to end, and says how it ended.
 pub(crate) async fn wait_for_exit(
     client: &ClientHandle,
     terminal_id: &str,
     timeout_secs: u64,
     progress: Option<&Progress<'_>>,
-) -> Result<Option<i64>, RpcCallError> {
+) -> Result<Outcome, RpcCallError> {
     let mut remaining_ms = timeout_secs.saturating_mul(1000).clamp(1, 600_000);
     loop {
         let slice_ms = if progress.is_some() {
@@ -269,11 +259,14 @@ pub(crate) async fn wait_for_exit(
             )
             .await?;
         if waited.met {
-            return Ok(Some(waited.exit.map_or(0, i64::from)));
+            return match waited.exit {
+                Some(code) => Ok(Outcome::Exited(i64::from(code))),
+                None => killed(client, terminal_id).await,
+            };
         }
         remaining_ms = remaining_ms.saturating_sub(slice_ms);
         if remaining_ms == 0 {
-            return Ok(None);
+            return Ok(Outcome::TimedOut);
         }
         if let Some(report) = progress {
             let screen = read_screen(client, terminal_id).await.unwrap_or_default();
@@ -281,6 +274,17 @@ pub(crate) async fn wait_for_exit(
             report(if line.is_empty() { "running..." } else { &line });
         }
     }
+}
+
+/// A program that ended with no exit code, with the signal its terminal's entry names.
+async fn killed(client: &ClientHandle, terminal_id: &str) -> Result<Outcome, RpcCallError> {
+    let exited = match find(client, terminal_id).await {
+        Err(error) if error.disconnected => return Err(error),
+        Err(_) | Ok(None) => None,
+        Ok(Some(entry)) => entry.exited,
+    };
+    let signal = exited.and_then(|end| end.signal);
+    Ok(Outcome::Signalled(signal.map(i64::from)))
 }
 
 async fn read_screen(client: &ClientHandle, terminal_id: &str) -> Result<String, RpcCallError> {

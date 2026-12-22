@@ -1,5 +1,5 @@
 //! A request one device of the account declines for itself is left to the others (docs/trust.md,
-//! "Enrolment"): the second machine holds as many requests as it takes, so it declines the next
+//! "Enrolment"): the second machine answered as many requests as it does in a while, so it declines the next
 //! (`busy`), and the rig's machine, which took none of them, lets that page in by its code.
 
 use crate::members::approved;
@@ -12,8 +12,8 @@ use localixd_trust::enroll::Out;
 use localixd_trust::frames::{self, Frame};
 use tokio_tungstenite::tungstenite::Message;
 
-/// How many requests of other devices a machine holds at once (`trust/kept.rs`).
-const HELD_MOST: u8 = 16;
+/// How many requests of other devices a machine answers in five minutes (`trust/kept.rs`).
+const ANSWERS_MOST: u8 = 8;
 
 /// How many requests the machine in `home` lists; listing them is a person looking, which
 /// answers each (`acc`).
@@ -28,14 +28,14 @@ fn listed(rig: &Rig, home: &localixd_conformance::Home) -> usize {
 pub(crate) fn link_trust_a_busy_device_leaves_the_request_to_another(rig: &mut Rig) -> Outcome {
     rig.linked()?;
     let second = approved(rig)?;
-    // The second machine takes as many as it holds: the relay tells the rig's machine each was
+    // The second machine takes as many as it answers: the relay tells the rig's machine each was
     // accepted elsewhere, so the rig's holds none of them.
     let mut held = Vec::new();
-    for seed in 0..HELD_MOST {
+    for seed in 0..ANSWERS_MOST {
         held.push(ask(rig, 140 + seed)?);
     }
     let all = serve::eventually(LINK_WITHIN, || {
-        listed(rig, &second.home) == usize::from(HELD_MOST)
+        listed(rig, &second.home) == usize::from(ANSWERS_MOST)
     });
     ensure(all, || "the second machine never held them all".into())?;
     let Asking {
@@ -44,7 +44,7 @@ pub(crate) fn link_trust_a_busy_device_leaves_the_request_to_another(rig: &mut R
         key,
         state,
         ..
-    } = ask(rig, 140 + HELD_MOST)?;
+    } = ask(rig, 140 + ANSWERS_MOST)?;
     // The rig's machine is shown it and answers; the page shows its code, typed there.
     let shown = serve::eventually(LINK_WITHIN, || listed(rig, &rig.home) == 1);
     ensure(shown, || {

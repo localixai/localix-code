@@ -15,10 +15,8 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{FolderCommands, HarnessCommands, HarnessFacts};
 use serde_json::Value;
 
-use super::{Sessions, Wait, Waiting};
+use super::Sessions;
 use crate::World;
-use crate::effect::StoreCall;
-use crate::machine;
 
 /// The most folders whose commands are kept per harness.
 pub(crate) const FOLDERS: usize = 32;
@@ -135,11 +133,7 @@ impl Sessions {
             commands: Some(change),
             ..HarnessFacts::default()
         };
-        let call = StoreCall::SaveFacts {
-            harness: harness.clone(),
-            change: Box::new(change),
-        };
-        world.store(call, machine::Waiting::Sessions(Waiting(Wait::Written)));
+        Self::save_facts(world, harness, change);
     }
 }
 

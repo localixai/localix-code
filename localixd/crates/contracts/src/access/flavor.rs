@@ -115,6 +115,16 @@ impl PathFlavor {
         })
     }
 
+    /// The share an absolute path is on (`\\\\server\\share`), which another machine holds; none for a
+    /// path on this machine's own disks.
+    #[must_use]
+    pub fn share(self, path: &str) -> Option<String> {
+        match self.start(path)?.0 {
+            Start::Share(server, share) => Some(format!("\\\\{server}\\{share}")),
+            Start::Root | Start::Drive(_) => None,
+        }
+    }
+
     /// Where an absolute path starts and the rest after it; none for one that is not absolute.
     fn start(self, path: &str) -> Option<(Start<'_>, &str)> {
         match self {
@@ -252,6 +262,15 @@ mod tests {
             assert_eq!(Windows.normal(given).as_deref(), Some(written), "{given}");
         }
         assert_eq!(Windows.normal("/a"), None);
+    }
+
+    #[test]
+    fn a_share_is_a_windows_paths_server_and_name() {
+        let share = Windows.share("//srv/share/x/..").unwrap();
+        assert_eq!(share, "\\\\srv\\share");
+        assert!(Windows.within("\\\\SRV\\share\\a", &share));
+        assert_eq!(Windows.share("C:\\x"), None);
+        assert_eq!(Posix.share("//srv/share"), None);
     }
 
     #[test]

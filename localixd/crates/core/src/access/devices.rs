@@ -5,8 +5,7 @@
 //! device nobody lists, for `local`, and for the last `owner` (not counting `local`), so a browser
 //! never locks every other one out of managing the machine.
 
-use localixd_contracts::access::{Capability, Decision};
-use localixd_contracts::acp::Error;
+use localixd_contracts::access::Capability;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::devices::{
     DevicesInviteParams, DevicesInviteResult, DevicesRevokeParams, INVITE_PROFILE,
@@ -16,6 +15,7 @@ use localixd_contracts::ids::DeviceId;
 use serde_json::{Value, json};
 
 use super::Access;
+use super::said::{internal, invalid};
 
 mod rows;
 
@@ -147,16 +147,6 @@ impl Waiting {
 pub(crate) const LAST_MANAGER: &str =
     "the last device that manages devices stays: let another manage them first";
 
-/// `-32602` in the SDK's words (`Invalid params: …`).
-pub(super) fn invalid(why: &str) -> Error {
-    Error::new(-32602, format!("Invalid params: {why}")).data(json!({}))
-}
-
-/// `-32603` in the SDK's words (`Internal error: …`).
-fn internal(why: &str) -> Error {
-    Error::new(-32603, format!("Internal error: {why}")).data(json!({}))
-}
-
 /// Asks the keeper; its answer comes back as `Input::Devices`.
 pub(super) fn ask(world: &mut World, call: DevicesAsk, waiting: Waiting) {
     let waiting = machine::Waiting::Access(super::Waiting::Devices(waiting));
@@ -166,10 +156,7 @@ pub(super) fn ask(world: &mut World, call: DevicesAsk, waiting: Waiting) {
 
 /// Whether a connection's grant manages devices now, unasked.
 pub(super) fn manages(world: &World, conn: crate::ConnId) -> bool {
-    world
-        .peers()
-        .get(conn)
-        .is_some_and(|peer| peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow)
+    (world.peers().get(conn)).is_some_and(|peer| peer.may(Capability::DevicesManage))
 }
 
 impl Access {
@@ -206,7 +193,10 @@ impl Access {
                 ask(world, DevicesAsk::List, waiting);
             }
             Call::Set(set) if set.device == DeviceId::local() => {
-                let error = invalid("local is this machine: narrow it with localixd devices on it");
+                let error = invalid(
+                    "local is this machine: narrow it with localixd devices on it",
+                    json!({}),
+                );
                 world.answer(from.conn, from.req, Err(error));
             }
             Call::Set(params) => {
@@ -227,8 +217,8 @@ impl Access {
             return super::kept::kept(world, &waiting, &answer);
         };
         let result = match (waiting, answer) {
-            (_, DevicesAnswer::Refused(why)) => Err(invalid(&why)),
-            (_, DevicesAnswer::Unavailable(why)) => Err(internal(&why)),
+            (_, DevicesAnswer::Refused(why)) => Err(invalid(&why, json!({}))),
+            (_, DevicesAnswer::Unavailable(why)) => Err(internal(&why, json!({}))),
             (Waiting::Invited { by, profile, .. }, DevicesAnswer::Invited(until)) => {
                 world.log(
                     Log::new(Level::Info, "access.invited")
@@ -282,7 +272,10 @@ impl Access {
                 | DevicesAnswer::Revoked
                 | DevicesAnswer::Allowed
                 | DevicesAnswer::Set,
-            ) => Err(internal("the devices' keeper answered another call")),
+            ) => Err(internal(
+                "the devices' keeper answered another call",
+                json!({}),
+            )),
         };
         world.answer(from.conn, from.req, result);
     }
@@ -292,7 +285,7 @@ impl Access {
     pub(super) fn devices_failed(world: &mut World, waiting: &Waiting) {
         world.log(Log::new(Level::Warn, "access.devices_unexpected"));
         if let Some(from) = waiting.caller() {
-            let error = internal("the devices' keeper did not answer");
+            let error = internal("the devices' keeper did not answer", json!({}));
             world.answer(from.conn, from.req, Err(error));
         }
     }

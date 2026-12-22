@@ -1,5 +1,5 @@
-//! What the core says back as it reads a program's output, kept for the session to act on (the
-//! core's effects): the answers to a program's queries, which the session writes to the program
+//! What the core says back as it reads a program's output, kept for the daemon to act on (the
+//! core's effects): the answers to a program's queries, which the daemon writes to the program
 //! (the terminal names itself `localix-code <version>`, its terminfo name is the `TERM` its programs
 //! are given, and its size is its grid and the cell the view drew); and what a program says
 //! beyond its screen, in order (`told.rs`). The callbacks run inside the core's write, on the
@@ -12,7 +12,6 @@ use std::ffi::c_void;
 use ghostty_vt_sys as vt;
 
 use super::{Core, Refused, done};
-use crate::frame::{Said, Step};
 
 /// The most bytes of answers kept until they are taken: a program that asks again and again in
 /// one breath is not reading what it is told.
@@ -91,15 +90,17 @@ unsafe extern "C" fn measured(
     true
 }
 
-/// Sets `option` to the callback `callback` (a function's address).
+/// Sets `option` to `callback` (a function's address), for the core `what`.
 pub(super) fn set_fn(
     core: &Core,
     option: vt::TerminalOption::Type,
-    callback: *const c_void,
-) -> bool {
+    callback: Option<*const c_void>,
+    what: &'static str,
+) -> Result<(), Refused> {
+    let callback = callback.unwrap_or(std::ptr::null());
     // SAFETY: a callback is handed over as the function itself, of the type the option names.
     let set = unsafe { vt::ghostty_terminal_set(core.term, option, callback) };
-    set == vt::Result::SUCCESS
+    done(set, what)
 }
 
 /// Hands the core its record and has it tell it its answers, its names and its size.
@@ -118,26 +119,13 @@ pub(super) fn listen(core: &Core) -> Result<(), Refused> {
     let write: vt::TerminalWritePtyFn = Some(wrote);
     let name: vt::TerminalXtversionFn = Some(named);
     let size: vt::TerminalSizeFn = Some(measured);
-    let set = set_fn(
-        core,
-        vt::TerminalOption::WRITE_PTY,
-        write.map_or(std::ptr::null(), |f| f as *const c_void),
-    ) && set_fn(
-        core,
-        vt::TerminalOption::XTVERSION,
-        name.map_or(std::ptr::null(), |f| f as *const c_void),
-    ) && set_fn(
-        core,
-        vt::TerminalOption::SIZE,
-        size.map_or(std::ptr::null(), |f| f as *const c_void),
-    );
-    if set {
-        Ok(())
-    } else {
-        Err(Refused {
-            what: "to tell what it heard",
-        })
-    }
+    let what = "to tell what it heard";
+    let option = vt::TerminalOption::WRITE_PTY;
+    set_fn(core, option, write.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::XTVERSION;
+    set_fn(core, option, name.map(|f| f as *const c_void), what)?;
+    let option = vt::TerminalOption::SIZE;
+    set_fn(core, option, size.map(|f| f as *const c_void), what)
 }
 
 impl Core {
@@ -147,13 +135,8 @@ impl Core {
         unsafe { self.heard.as_ref() }
     }
 
-    /// Records the step a shell reported (the semantic prompt callback's part).
-    pub(super) fn hear_step(heard: &Heard, step: Step) {
-        heard.told.borrow_mut().push(Said::Step(step));
-    }
-
     /// What the core answered the program's queries with since this was last asked, in order:
-    /// the session writes it to the program.
+    /// the daemon writes it to the program.
     pub(crate) fn replies(&mut self) -> Vec<u8> {
         (self.heard()).map_or_default(|heard| std::mem::take(&mut *heard.replies.borrow_mut()))
     }

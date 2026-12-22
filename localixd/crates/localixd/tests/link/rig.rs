@@ -4,7 +4,7 @@
 
 use crate::browser::{Browser, Session};
 use localixd_conformance::issuer::{self, Served};
-use localixd_conformance::serve::{self, Ran, Serve};
+use localixd_conformance::serve::{self, Admission, Linked, Ran, Serve};
 use localixd_conformance::{Failure, Home, Options, Outcome, Relay, Trace, ensure};
 use localixd_e2e::PairingCode;
 use std::path::{Path, PathBuf};
@@ -87,17 +87,34 @@ impl Rig {
     /// and to listen on the rig's port when a case asked for one.
     pub(crate) fn serve(&mut self) -> Outcome {
         let (issuer, relay) = (self.issuer.url(), self.relay.url());
-        match self.door {
-            Some(door) => serve::write_relay_door(&self.home, issuer, &relay, door)?,
-            None => serve::write_relay_on(&self.home, issuer, &relay, self.port)?,
-        }
+        let linked = Linked {
+            admission: Admission::Log,
+            tcp: self.port,
+            door: self.door,
+        };
+        serve::write_relay(&self.home, issuer, &relay, &linked)?;
+        self.serve = Some(Serve::start(&self.binary, &self.home)?);
+        Ok(())
+    }
+
+    /// Stops the rig's `serve`, its folder kept.
+    pub(crate) fn stopped(&mut self) {
+        self.serve = None;
+    }
+
+    /// Starts the rig's `serve` again in its folder, admitting by account now, remote access on.
+    pub(crate) fn serve_by_account(&mut self) -> Outcome {
+        self.stopped();
+        let (issuer, relay) = (self.issuer.url(), self.relay.url());
+        serve::write_relay(&self.home, issuer, &relay, &Linked::by(Admission::Account))?;
         self.serve = Some(Serve::start(&self.binary, &self.home)?);
         Ok(())
     }
 
     /// Starts another `serve` in `home`, set as the rig's, kept by the case.
     pub(crate) fn serve_in(&self, home: &Home) -> Result<Serve, Failure> {
-        serve::write_relay(home, self.issuer.url(), &self.relay.url())?;
+        let (issuer, relay) = (self.issuer.url(), self.relay.url());
+        serve::write_relay(home, issuer, &relay, &Linked::by(Admission::Log))?;
         Serve::start(&self.binary, home)
     }
 

@@ -62,7 +62,9 @@ fn every_field(cells: vt::RenderStateRowCells, text: &mut String) -> Cell {
 
 /// How many cells of `core`'s screen were read both ways; panics where the two differ.
 fn compare_every_cell(render: &mut Render, core: &Core) -> usize {
-    render.begin(core).unwrap();
+    // SAFETY: both are live, and the terminal is not changed during the call.
+    let updated = unsafe { vt::ghostty_render_state_update(render.state, core.term) };
+    assert_eq!(updated, vt::Result::SUCCESS);
     let out: *mut vt::RenderStateRowIterator = &raw mut render.rows;
     // SAFETY: the iterator made in `new` is pointed at this render state's rows.
     let read = unsafe {
@@ -104,7 +106,7 @@ fn compare_every_cell(render: &mut Render, core: &Core) -> usize {
         }
     }
     let mut frame = crate::frame::Frame::default();
-    render.finish(&mut frame, true);
+    render.frame(core, &mut frame, true);
     compared
 }
 

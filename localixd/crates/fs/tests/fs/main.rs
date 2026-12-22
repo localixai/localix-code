@@ -15,6 +15,8 @@
     reason = "test code: a failed assertion is the test's failure"
 )]
 
+#[cfg(unix)]
+mod access;
 mod archive;
 mod bounded;
 #[cfg(unix)]

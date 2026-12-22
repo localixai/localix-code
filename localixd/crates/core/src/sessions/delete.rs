@@ -59,17 +59,14 @@ impl Sessions {
     }
 
     /// Deleted in its harness: nothing of it is kept, and the other machines hear.
-    pub(super) fn deleted(&mut self, world: &mut World, waiting: Wait) {
-        let Wait::Deleted(deleted) = waiting else {
-            return;
-        };
+    pub(super) fn deleted(&mut self, world: &mut World, deleted: DeletedWait) {
         let DeletedWait {
             from,
             id,
             harness,
             harness_session,
             cwd,
-        } = *deleted;
+        } = deleted;
         self.disarm_open(world, &id);
         self.cancel_asks(world, &id);
         if let Some(mut live) = self.live.remove(&id) {

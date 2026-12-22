@@ -13,8 +13,8 @@ pub(super) const TICKET_SECONDS: u64 = 30;
 /// Outstanding tickets at most; past it the oldest go first (S6).
 const MOST_TICKETS: usize = 1024;
 
-/// Constant-time equality over two byte slices (S7).
-pub(super) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+/// Whether two secrets are equal, in a time that does not depend on where they differ.
+pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }

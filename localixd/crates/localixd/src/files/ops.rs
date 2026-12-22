@@ -1,27 +1,27 @@
 //! The files calls that touch one entry (list, read, write, mkdir, rename, copy, delete): each is one
 //! blocking call (run with [`blocking`], off the async threads under one deadline) that keeps its
-//! path inside the root by where it really leads (`localixd-files`'s `resolve_inside` with
-//! `localixd-fs`'s `real_or_nearest`, S2), then reads or changes it with `localixd-fs`. An entry
-//! moved or deleted is named in its folder, which alone is resolved, so a link is moved or
-//! deleted as a link and never followed.
+//! path inside the root and out of the daemon's own folder by where it really leads ([`Place`],
+//! S2), then reads or changes it with `localixd-fs` by the very path checked, no link on it
+//! followed. An entry moved or deleted is named in its folder, which alone is resolved, so a link
+//! is moved or deleted as a link and never followed.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use localixd_contracts::ext::files::{
-    FILE_READ_BYTES, FilesErrorKind, FilesListResult, FilesWriteResult, LIST_ENTRIES,
+    FILE_READ_BYTES, FilesListResult, FilesWriteResult, LIST_ENTRIES,
 };
 use localixd_contracts::wire::{Count, SafeInt};
 use localixd_core::{FileRead, FilesDone, FilesFailure, ReadSlice};
 use localixd_files::entries::{kept, order};
-use localixd_files::paths::{folder_of, inside, is_entry_name, resolve_inside};
+use localixd_files::paths::Resolved;
 use localixd_files::read::{ReadFile, SNIFF_BYTES, answer, answer_slice};
 use localixd_fs::{entries, tree, write};
 use localixd_os::{Native, Places as _};
 
-use super::failure::{failed, refused, told, unresolved};
+use super::failure::failed;
+use super::place::Place;
 
 /// `work` run off the async threads, given up on after `deadline` (`localixd_fs::bounded`).
 ///
@@ -53,38 +53,30 @@ where
     }
 }
 
-/// The absolute path of `path` inside `root`, refused as `outside` when it would leave it.
+/// A change's `work`, answered once it has really ended, its stop flag set past `deadline`
+/// (`localixd_fs::to_end`).
 ///
 /// # Errors
-/// `outside`, or `not-a-folder` when a file stands on the way, about `path`.
-pub fn resolve(root: &Path, path: &str) -> Result<PathBuf, FilesFailure> {
-    resolve_inside(root, path, tree::real_or_nearest).map_err(|refusal| unresolved(path, refusal))
-}
-
-/// An entry by its name in its folder, the folder resolved inside the root (`entryInside`): a
-/// refusal is about the folder.
-fn entry_inside(root: &Path, path: &str) -> Result<PathBuf, FilesFailure> {
-    let folder = folder_of(path);
-    let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
-    if !is_entry_name(name) {
-        return Err(refused(FilesErrorKind::Outside, path));
+/// What `work` failed with; the machine's failure when its thread stopped.
+pub async fn change<T, F>(deadline: Duration, work: F) -> Result<T, FilesFailure>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<AtomicBool>) -> Result<T, FilesFailure> + Send + 'static,
+{
+    match localixd_fs::to_end(deadline, move |stop| Ok(work(stop))).await {
+        Ok(done) => done,
+        Err(error) => Err(failed(&error)),
     }
-    let joined = resolve(root, folder)?.join(name);
-    if !inside(&joined, root) {
-        return Err(refused(FilesErrorKind::Outside, path));
-    }
-    Ok(joined)
 }
 
 /// `files/list`: one folder's entries, folders first, at most `LIST_ENTRIES`.
 ///
 /// # Errors
 /// `outside`, `missing`, `not-a-folder` about `path`; the machine's failure.
-pub fn list(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let folder = resolve(root, path)?;
+pub fn list(place: &Place, path: &str) -> Result<FilesDone, FilesFailure> {
+    let folder = place.resolve(path)?;
     let (mut entries, found) =
-        tree::list(&folder, LIST_ENTRIES).map_err(|error| told(root, &error))?;
+        tree::list(&folder.real, LIST_ENTRIES).map_err(|error| place.told(&[&folder], &error))?;
     order(&mut entries);
     let (listed, truncated) = kept(found);
     let more = truncated
@@ -100,34 +92,25 @@ pub fn list(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
 
 /// `files/read`: a file's size, time, hash, and its text when it is text and small enough; with
 /// `bytes`, its bytes too while it is small enough; with `slice`, its size, time and that slice's
-/// bytes alone, read in one bounded read.
+/// bytes alone, read in one bounded read. It stops early when `stop` becomes true.
 ///
 /// # Errors
 /// `outside`, `missing`, `not-a-file` about `path`; the machine's failure.
-pub fn read(root: &str, path: &str, read: FileRead) -> Result<FilesDone, FilesFailure> {
-    read_until(root, path, read, &AtomicBool::new(false))
-}
-
-/// Like [`read`], stopping early when `stop` becomes true.
-///
-/// # Errors
-/// `outside`, `missing`, `not-a-file` about `path`; the machine's failure.
-pub fn read_until(
-    root: &str,
+pub fn read(
+    place: &Place,
     path: &str,
     read: FileRead,
     stop: &AtomicBool,
 ) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let file = resolve(root, path)?;
+    let file = place.file(path)?;
     let bytes = match read {
         FileRead::Whole { bytes } => bytes,
         FileRead::Slice(ReadSlice { offset, length }) => {
-            return slice(root, &file, offset, length.get());
+            return slice(place, &file, offset, length.get());
         }
     };
-    let content = tree::read_until(&file, FILE_READ_BYTES, SNIFF_BYTES, stop)
-        .map_err(|error| told(root, &error))?;
+    let content = tree::read_until(&file.real, FILE_READ_BYTES, SNIFF_BYTES, stop)
+        .map_err(|error| place.told(&[&file], &error))?;
     let read = ReadFile {
         size: content.size,
         hash: content.hash,
@@ -138,9 +121,15 @@ pub fn read_until(
     Ok(FilesDone::Read(Box::new(answered)))
 }
 
-/// A slice of `file` under `root`: at most `length` bytes from `offset`, in one bounded read.
-fn slice(root: &Path, file: &Path, offset: u64, length: u64) -> Result<FilesDone, FilesFailure> {
-    let read = tree::read_slice(file, offset, length).map_err(|error| told(root, &error))?;
+/// A slice of `file` in `place`: at most `length` bytes from `offset`, in one bounded read.
+fn slice(
+    place: &Place,
+    file: &Resolved,
+    offset: u64,
+    length: u64,
+) -> Result<FilesDone, FilesFailure> {
+    let read = tree::read_slice(&file.real, offset, length)
+        .map_err(|error| place.told(&[file], &error))?;
     let answered = answer_slice(read.size, read.modified, read.bytes)
         .map_err(|error| FilesFailure::Failed(error.to_string()))?;
     Ok(FilesDone::Read(Box::new(answered)))
@@ -150,16 +139,17 @@ fn slice(root: &Path, file: &Path, offset: u64, length: u64) -> Result<FilesDone
 /// atomically, if it is the version `base` names.
 ///
 /// # Errors
-/// `outside`, `conflict`, `not-a-file` about `path`; the machine's failure.
+/// `outside` (out of the root, or in a git folder), `conflict`, `not-a-file` about `path`; the
+/// machine's failure.
 pub fn write(
-    root: &str,
+    place: &Place,
     path: &str,
     bytes: &[u8],
     base: Option<&str>,
 ) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let file = resolve(root, path)?;
-    let written = write::replace(&file, bytes, base).map_err(|error| told(root, &error))?;
+    let file = place.made(path, place.file(path)?)?;
+    let written =
+        write::replace(&file.real, bytes, base).map_err(|error| place.told(&[&file], &error))?;
     let size = i64::try_from(written.size)
         .ok()
         .and_then(|size| SafeInt::try_from(size).ok())
@@ -174,12 +164,11 @@ pub fn write(
 /// `files/mkdir`: a folder and the folders above it.
 ///
 /// # Errors
-/// `outside`, `exists` about `path`; `not-a-folder` about `path` or its folder; the machine's
+/// `outside` (as [`write()`]'s), `exists` about `path`; `not-a-folder` about `path` or its folder; the machine's
 /// failure.
-pub fn mkdir(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let folder = resolve(root, path)?;
-    entries::make_folder(&folder).map_err(|error| told(root, &error))?;
+pub fn mkdir(place: &Place, path: &str) -> Result<FilesDone, FilesFailure> {
+    let folder = place.made(path, place.resolve(path)?)?;
+    entries::make_folder(&folder.real).map_err(|error| place.told(&[&folder], &error))?;
     Ok(FilesDone::Changed)
 }
 
@@ -187,43 +176,35 @@ pub fn mkdir(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
 /// this order: where it is, that it is there, where it goes, then the move's own.
 ///
 /// # Errors
-/// `outside` (a folder out of the root, or an entry into itself), `missing`, `exists`,
-/// `not-a-folder`, each about the path `moveEntry` names; the machine's failure.
-pub fn rename(root: &str, from: &str, to: &str) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let source = entry_inside(root, from)?;
-    entries::entry(&source).map_err(|error| told(root, &error))?;
-    let target = entry_inside(root, to)?;
-    entries::move_entry(&source, &target).map_err(|error| told(root, &error))?;
+/// `outside` (a folder out of the root, an entry into itself, or `to` in a git folder), `missing`, `exists`,
+/// `not-a-folder`, each about the path `entries::move_entry` names; the machine's failure.
+pub fn rename(place: &Place, from: &str, to: &str) -> Result<FilesDone, FilesFailure> {
+    let source = place.whole_entry(from)?;
+    entries::entry(&source.real).map_err(|error| place.told(&[&source], &error))?;
+    let target = place.made(to, place.entry(to)?)?;
+    entries::move_entry(&source.real, &target.real)
+        .map_err(|error| place.told(&[&target, &source], &error))?;
     Ok(FilesDone::Changed)
 }
 
 /// `files/copy`: an entry copied inside the root, never over one there, a folder with what it
-/// holds and a link as a link. Its refusals come in rename's order.
+/// holds and a link as a link. Its refusals come in rename's order. It stops early when `stop`
+/// becomes true.
 ///
 /// # Errors
-/// `outside` (a folder out of the root, or a folder into itself), `missing`, `exists`,
+/// `outside` (a folder out of the root, a folder into itself, or `to` in a git folder), `missing`, `exists`,
 /// `not-a-folder`; the machine's failure.
-pub fn copy(root: &str, from: &str, to: &str) -> Result<FilesDone, FilesFailure> {
-    copy_until(root, from, to, &AtomicBool::new(false))
-}
-
-/// Like [`copy`], stopping early when `stop` becomes true.
-///
-/// # Errors
-/// `outside` (a folder out of the root, or a folder into itself), `missing`, `exists`,
-/// `not-a-folder`; the machine's failure.
-pub fn copy_until(
-    root: &str,
+pub fn copy(
+    place: &Place,
     from: &str,
     to: &str,
     stop: &AtomicBool,
 ) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let source = entry_inside(root, from)?;
-    entries::entry(&source).map_err(|error| told(root, &error))?;
-    let target = entry_inside(root, to)?;
-    entries::copy_entry_until(root, &source, &target, stop).map_err(|error| told(root, &error))?;
+    let source = place.whole_entry(from)?;
+    entries::entry(&source.real).map_err(|error| place.told(&[&source], &error))?;
+    let target = place.made(to, place.entry(to)?)?;
+    entries::copy_entry_until(place.root(), &source.real, &target.real, stop)
+        .map_err(|error| place.told(&[&target, &source], &error))?;
     Ok(FilesDone::Changed)
 }
 
@@ -233,47 +214,17 @@ pub fn copy_until(
 /// # Errors
 /// `outside` about its folder, `missing`, `not-empty` about `path`; the machine's failure.
 pub fn delete(
-    root: &str,
+    place: &Place,
     path: &str,
     recursive: bool,
     trash: bool,
 ) -> Result<FilesDone, FilesFailure> {
-    let root = Path::new(root);
-    let entry = entry_inside(root, path)?;
+    let entry = place.whole_entry(path)?;
     let gone = if trash {
-        entries::trash_entry(&entry, &Native::environment())
+        entries::trash_entry(&entry.real, &Native::environment())
     } else {
-        entries::remove_entry(&entry, recursive)
+        entries::remove_entry(&entry.real, recursive)
     };
-    gone.map_err(|error| told(root, &error))?;
+    gone.map_err(|error| place.told(&[&entry], &error))?;
     Ok(FilesDone::Changed)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::entry_inside;
-    use localixd_contracts::ext::files::FilesErrorKind;
-    use localixd_core::FilesFailure;
-    use localixd_os::{Native, Places as _};
-
-    #[test]
-    fn entry_inside_refuses_drive_prefix_and_traversals() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = Native::real(dir.path()).unwrap();
-        for bad in ["C:secret", "sub/D:secret", "..", ".", "a\\b", ""] {
-            let err = entry_inside(&root, bad).unwrap_err();
-            assert!(
-                matches!(
-                    err,
-                    FilesFailure::Refused {
-                        kind: FilesErrorKind::Outside,
-                        ..
-                    }
-                ),
-                "{bad}: {err:?}"
-            );
-        }
-        let ok = entry_inside(&root, "2026-12-17T12:00:00.log").unwrap();
-        assert_eq!(ok, root.join("2026-12-17T12:00:00.log"));
-    }
 }

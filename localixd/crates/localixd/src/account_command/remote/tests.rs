@@ -4,10 +4,9 @@
 //! "connecting" when the link's first dial has had its time and none came: never a failure that
 //! did not happen.
 
-use futures::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 
-use crate::account_command::way::Way;
+use crate::account_command::way::serving;
 
 use super::*;
 
@@ -63,19 +62,6 @@ fn status(link: &str) -> Value {
 fn changed(link: &str) -> String {
     json!({ "jsonrpc": "2.0", "method": "_ai.localix/auth/changed", "params": status(link) })
         .to_string()
-}
-
-/// A way to a `serve` that writes `lines`, in order, then holds the socket open.
-fn serving(lines: Vec<String>) -> Way {
-    let said = futures::stream::iter(lines.into_iter().map(Ok));
-    let stream = Box::pin(said.chain(futures::stream::pending()));
-    let sink = Box::pin(futures::sink::drain().sink_map_err(|never| match never {}));
-    Way::Serve {
-        sink,
-        stream,
-        next: 1,
-        held: std::collections::VecDeque::new(),
-    }
 }
 
 /// "the command reports before the link it just asked for has had its chance": the status

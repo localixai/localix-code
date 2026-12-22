@@ -7,38 +7,30 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 /// The published registry; `LOCALIXD_REGISTRY_URL` points the daemon elsewhere.
 pub const REGISTRY_URL: &str =
     "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 
 /// The registry's platform targets for binary builds, in the registry's order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Platform {
     /// macOS on Apple silicon.
-    #[serde(rename = "darwin-aarch64")]
     DarwinAarch64,
     /// macOS on Intel.
-    #[serde(rename = "darwin-x86_64")]
     DarwinX86_64,
     /// Linux with glibc on ARM.
-    #[serde(rename = "linux-aarch64")]
     LinuxAarch64,
     /// Linux with musl on ARM.
-    #[serde(rename = "linux-aarch64-musl")]
     LinuxAarch64Musl,
     /// Linux with glibc on x86-64.
-    #[serde(rename = "linux-x86_64")]
     LinuxX86_64,
     /// Linux with musl on x86-64.
-    #[serde(rename = "linux-x86_64-musl")]
     LinuxX86_64Musl,
     /// Windows on ARM.
-    #[serde(rename = "windows-aarch64")]
     WindowsAarch64,
     /// Windows on x86-64.
-    #[serde(rename = "windows-x86_64")]
     WindowsX86_64,
 }
 
@@ -89,6 +81,12 @@ impl Platform {
             | Self::WindowsAarch64
             | Self::WindowsX86_64 => None,
         }
+    }
+}
+
+impl Serialize for Platform {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
     }
 }
 

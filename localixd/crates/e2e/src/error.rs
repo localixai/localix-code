@@ -5,8 +5,7 @@
 
 use thiserror::Error;
 
-/// The kind of a failure: `E2E_FAILURES`, member for member, and `Random`, which `WebCrypto` has no
-/// way to report.
+/// The kind of a failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Failure {
     /// A message did not decrypt: tampered, dropped, repeated, reordered or from the other side.

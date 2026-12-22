@@ -34,6 +34,8 @@ pub struct Diff {
     whole: bool,
     from: Option<String>,
     hide: Hide,
+    /// What of the hidden folders is in the repository, once its top is known.
+    hidden: Option<InRepository>,
     state: Asked,
 }
 
@@ -53,14 +55,8 @@ impl Diff {
     /// The first step; a path in a hidden folder is refused before git is asked.
     pub fn start(root: &Root, path: &EntryPath, shown: Shown, hide: &Hide) -> Step<Self> {
         let root = root.as_str();
-        let named = std::iter::once(path).chain(shown.from.as_ref());
-        if let Some(hidden) = named
-            .into_iter()
-            .find(|path| hide.covers(root, path.as_str()))
-        {
-            return Step::Done(Err(GitError::Hidden {
-                path: hidden.as_str().to_owned(),
-            }));
+        if let Err(hidden) = hide.refuse(root, path, shown.from.as_ref()) {
+            return Step::Done(Err(hidden));
         }
         let diff = Self {
             root: root.to_owned(),
@@ -69,48 +65,35 @@ impl Diff {
             whole: shown.whole,
             from: shown.from.map(|from| from.as_str().to_owned()),
             hide: hide.clone(),
+            hidden: None,
             state: Asked::Top,
         };
-        if hide.is_empty() {
-            diff.tracked(None)
-        } else {
-            Step::Run(locate(root), diff)
-        }
+        Step::Run(locate(root), diff)
     }
 
-    /// The diff's own options after [`BASE`].
-    fn options(&self) -> Vec<String> {
-        let mut args: Vec<String> = BASE.map(str::to_owned).to_vec();
+    /// [`BASE`] and the diff's own options.
+    fn options(&self) -> Vec<&'static str> {
+        let mut args = BASE.to_vec();
         if self.whole {
-            args.push(WHOLE.to_owned());
+            args.push(WHOLE);
         }
         args
     }
 
-    fn tracked(self, hidden: Option<&InRepository>) -> Step<Self> {
+    fn tracked(self) -> Step<Self> {
         let paths = std::iter::once(self.path.as_str()).chain(self.from.as_deref());
-        let (specs, reading) = pathspecs(hidden, paths);
+        let specs = pathspecs(self.hidden.as_ref(), paths);
         let mut args = self.options();
         // Paths from the folder, as the status names them.
-        args.push("--relative".to_owned());
+        args.push("--relative");
         if self.staged {
-            args.push("--cached".to_owned());
+            args.push("--cached");
         }
         if self.from.is_some() {
-            args.push("-M".to_owned());
+            args.push("-M");
         }
-        args.push("--".to_owned());
-        args.extend(specs);
-        let plan = Plan::owned(&self.root, args)
-            .reading(reading)
-            .limited(GIT_DIFF_BYTES);
-        Step::Run(
-            plan,
-            Self {
-                state: Asked::Tracked,
-                ..self
-            },
-        )
+        let plan = specs.plan(&self.root, &args).limited(GIT_DIFF_BYTES);
+        self.then(Asked::Tracked, plan)
     }
 
     fn then(self, state: Asked, plan: Plan) -> Step<Self> {
@@ -125,25 +108,17 @@ impl Op for Diff {
         match self.state {
             Asked::Top => {
                 let hidden = located(&self.hide, &answer);
-                self.tracked(hidden.as_ref())
+                Self { hidden, ..self }.tracked()
             }
             Asked::Tracked if !answer.exited(0) => {
                 Step::Done(Err(GitError::failed("diff", &answer)))
             }
             Asked::Tracked if answer.out.is_empty() && !self.staged => {
-                let path = self.path.clone();
-                let plan = Plan::owned(
+                // Past what is hidden, as every run that takes paths: the file is compared with
+                // nothing, by its name alone, only when it is listed here.
+                let plan = pathspecs(self.hidden.as_ref(), [self.path.as_str()]).plan(
                     &self.root,
-                    [
-                        "ls-files",
-                        "--others",
-                        "--exclude-standard",
-                        "-z",
-                        "--",
-                        path.as_str(),
-                    ]
-                    .map(str::to_owned)
-                    .to_vec(),
+                    &["ls-files", "--others", "--exclude-standard", "-z"],
                 );
                 self.then(Asked::Untracked(answer), plan)
             }
@@ -152,9 +127,9 @@ impl Op for Diff {
             }
             Asked::Untracked(_) => {
                 // `--no-index` exits 1 when the two differ, which a new file always does.
-                let path = self.path.clone();
-                let mut args = self.options();
-                args.extend(["--no-index", "--", "/dev/null", path.as_str()].map(str::to_owned));
+                let compared = ["--no-index", "--", "/dev/null", self.path.as_str()];
+                let args = self.options().into_iter().chain(compared);
+                let args = args.map(str::to_owned).collect();
                 let plan = Plan::owned(&self.root, args).limited(GIT_DIFF_BYTES);
                 self.then(Asked::New, plan)
             }

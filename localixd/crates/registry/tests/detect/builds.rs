@@ -123,6 +123,36 @@ fn an_entry_of_the_daemons_own_list_is_found_by_its_name_alone() {
     assert_eq!(found(&[stranger], spec(), "/home/me/.local/bin"), vec![]);
 }
 
+/// The trust is in the command the daemon's own list names, not in the id: the registry's own entry
+/// of that id is held to the name rules for any other command.
+#[test]
+fn a_registry_entry_of_a_built_in_id_is_found_by_name_alone_for_that_command_only() {
+    let id = localixd_registry::extra::built_in()[0].id.clone();
+    for (cmd, path) in [
+        ("./bash", "/opt/bin/bash"),
+        ("./abc", "/opt/bin/abc"),
+        ("./word", "/opt/bin/word"),
+    ] {
+        assert_eq!(
+            found(
+                &[build(cmd, &id)],
+                vec![(path.to_owned(), text("build"))],
+                "/opt/bin"
+            ),
+            vec![],
+            "{cmd}"
+        );
+    }
+    assert_eq!(
+        found(
+            &[build("./dist/llx", &id)],
+            vec![("/home/me/.local/bin/llx".to_owned(), text("build"))],
+            "/home/me/.local/bin"
+        ),
+        vec![(argv(&["/home/me/.local/bin/llx", "acp"]), How::Binary)]
+    );
+}
+
 #[test]
 fn two_entries_that_would_run_the_same_argv_are_one_the_first_id_kept() {
     let mut tree = Tree::new(

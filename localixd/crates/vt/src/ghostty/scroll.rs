@@ -1,5 +1,5 @@
-//! The view of a core's history: scrolled by rows (the wheel, a key), to the top or the bottom,
-//! or to a row (the scrollbar dragged); and how much memory the core's pages take.
+//! The view of a core's history: scrolled to a row of it, or back to the screen; and how
+//! much memory the core's pages take.
 
 use ghostty_vt_sys as vt;
 
@@ -7,23 +7,9 @@ use super::Core;
 use crate::frame::{ScrollTo, Scrollbar};
 
 impl Core {
-    /// The view moves `rows` toward history (more than 0) or back toward the screen.
-    pub(crate) fn scroll(&mut self, rows: isize) {
-        self.scroll_viewport(vt::TerminalScrollViewport {
-            tag: vt::TerminalScrollViewportTag::DELTA,
-            value: vt::TerminalScrollViewportValue {
-                delta: rows.saturating_neg(),
-            },
-        });
-    }
-
     /// Scrolls the view to `to`.
     pub(crate) fn scroll_to(&mut self, to: ScrollTo) {
         let (tag, value) = match to {
-            ScrollTo::Top => (
-                vt::TerminalScrollViewportTag::TOP,
-                vt::TerminalScrollViewportValue { row: 0 },
-            ),
             ScrollTo::Bottom => (
                 vt::TerminalScrollViewportTag::BOTTOM,
                 vt::TerminalScrollViewportValue { row: 0 },

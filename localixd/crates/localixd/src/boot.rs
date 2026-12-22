@@ -6,10 +6,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use localixd_config::ConfigError;
 use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::UserConfig;
 use localixd_config::json::Installed;
-use localixd_config::merge::{Sources, merge_definitions};
+use localixd_config::merge::{Sourced, Sources, merge_sourced};
 use localixd_config::probe::{commands_to_find, versions_to_ask};
 use localixd_config::resolve::{Machine, ResolvedHarness, resolve_harnesses};
 use localixd_core::{Boot, Learning};
@@ -41,16 +42,24 @@ pub fn home(env: &BTreeMap<String, String>) -> Result<PathBuf, BootError> {
     Ok(path)
 }
 
-/// A file's text, none when it is not there.
-fn optional(path: &Path) -> Result<Option<String>, BootError> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(BootError::Read {
-            path: path.to_owned(),
-            source,
-        }),
-    }
+/// What one of the daemon's configuration files says, read by `parse`; an absent file says the
+/// defaults.
+///
+/// # Errors
+/// [`BootError::Read`] when the file cannot be read, [`BootError::Config`] when it does not parse.
+pub(crate) fn config<T: Default>(
+    path: PathBuf,
+    parse: fn(&str) -> Result<T, ConfigError>,
+) -> Result<T, BootError> {
+    let text = match localixd_fs::read_text(&path) {
+        Ok(Some(text)) => text,
+        Ok(None) => return Ok(T::default()),
+        Err(source) => return Err(BootError::Read { path, source }),
+    };
+    parse(&text).map_err(|source| BootError::Config {
+        path,
+        source: Box::new(source),
+    })
 }
 
 /// `daemon.toml`: where `serve` listens, its link and how long an unused harness runs; an absent
@@ -59,12 +68,7 @@ fn optional(path: &Path) -> Result<Option<String>, BootError> {
 /// # Errors
 /// [`BootError::Read`] when the file cannot be read, [`BootError::Config`] when it does not parse.
 pub fn daemon_settings(home: &Path) -> Result<DaemonSettings, BootError> {
-    let path = home.join("daemon.toml");
-    let text = optional(&path)?.unwrap_or_default();
-    DaemonSettings::parse(&text).map_err(|source| BootError::Config {
-        path,
-        source: Box::new(source),
-    })
+    config(home.join("daemon.toml"), DaemonSettings::parse)
 }
 
 /// The person's home by its real path, as the system names it on any platform
@@ -125,7 +129,8 @@ pub async fn boot(
         // `daemon.toml`'s, filled in by `serve`, which reads that file once for its listeners too.
         harness_idle_ms: localixd_core::harnesses::IDLE_MS,
         seed: seed(),
-        wall_ms: wall_ms(),
+        // The core's moment zero, taken as boot ends, just before the shell starts its own clock.
+        wall_ms: crate::clock::unix_millis(),
         // The shell's own reads, filled in by `serve` once the store and `access.toml` are open.
         access: localixd_core::access::Settings {
             paths: crate::access::paths(),
@@ -191,25 +196,11 @@ pub async fn harnesses_with(
     probes: &mut Probes,
 ) -> Result<Harnesses, BootError> {
     let home_dir = home.to_path_buf();
-    let (config, installed, cache) = tokio::task::spawn_blocking(move || {
-        let config_path = home_dir.join("harnesses.toml");
-        let config = match optional(&config_path)? {
-            Some(text) => UserConfig::parse(&text).map_err(|source| BootError::Config {
-                path: config_path,
-                source: Box::new(source),
-            })?,
-            None => UserConfig::default(),
-        };
-        let installed_path = home_dir.join("harnesses.installed.json");
-        let installed = match optional(&installed_path)? {
-            Some(text) => Installed::parse(&text).map_err(|source| BootError::Config {
-                path: installed_path,
-                source: Box::new(source),
-            })?,
-            None => Installed::default(),
-        };
+    let (persons, installed, cache) = tokio::task::spawn_blocking(move || {
+        let persons = config(crate::defined::config_path(&home_dir), UserConfig::parse)?;
+        let installed = config(crate::added::installed_path(&home_dir), Installed::parse)?;
         let cache = crate::registry::read_cache(&home_dir);
-        Ok::<_, BootError>((config, installed, cache))
+        Ok::<_, BootError>((persons, installed, cache))
     })
     .await
     .map_err(|error| BootError::Read {
@@ -232,41 +223,41 @@ pub async fn harnesses_with(
         .filter(|definition| !ignored.iter().any(|id| id == definition.id.as_str()))
         .cloned()
         .collect();
-    let installed = localixd_registry::adapters::ruled(&adapters, &kept, carried);
+    let installed = localixd_registry::adapters::ruled(&adapters, kept, carried);
     // And how each signs in in a terminal (`signIn`), from the built-in data likewise.
     let sign_ins = localixd_registry::sign_in::built_in();
-    let installed = localixd_registry::sign_in::ruled(&sign_ins, &installed);
+    let installed = localixd_registry::sign_in::ruled(&sign_ins, installed);
     // An agent added before the registry had its icon takes the one fetched since.
     let installed = match cache {
         Some(cache) => cache.fill_icons(installed),
         None => installed,
     };
-    let detected = localixd_registry::adapters::ruled(&adapters, &detected, carried);
-    let detected = localixd_registry::sign_in::ruled(&sign_ins, &detected);
-    let sources = Sources {
-        config: &config,
+    let detected = localixd_registry::adapters::ruled(&adapters, detected, carried);
+    let detected = localixd_registry::sign_in::ruled(&sign_ins, detected);
+    let merged = merge_sourced(Sources {
+        config: &persons,
         installed: &installed,
         detected: &detected,
-    };
-    let merged = merge_definitions(sources)?;
+    })?;
     let machine = machine(&merged, env, probes).await;
-    let mut resolved = resolve_harnesses(sources, &machine)?;
+    let mut resolved = resolve_harnesses(&merged, &machine);
     named::verify_executables(&mut resolved, &machine.found, env);
     builds::stamp_builds(&mut resolved, &machine.found).await;
     Ok(Harnesses {
         resolved,
-        default_harness: config.default_harness().cloned(),
+        default_harness: persons.default_harness().cloned(),
     })
 }
 
 /// The facts resolving reads: the environment, where each command is, what each version call
 /// printed (`probes`: asked again only once its command's file changed).
 async fn machine(
-    definitions: &[localixd_harness::definition::HarnessDefinition],
+    merged: &[Sourced],
     env: &BTreeMap<String, String>,
     probes: &mut Probes,
 ) -> Machine {
-    let commands = commands_to_find(definitions);
+    let definitions = || merged.iter().map(|sourced| &sourced.definition);
+    let commands = commands_to_find(definitions());
     let path = env.get("PATH").cloned();
     let found: BTreeMap<String, String> = tokio::task::spawn_blocking(move || {
         let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
@@ -280,11 +271,12 @@ async fn machine(
     })
     .await
     .unwrap_or_default();
-    let asks = versions_to_ask(definitions, &found).into_iter().collect();
+    let asks = versions_to_ask(definitions(), &found).into_iter().collect();
     let versions = probes.versions(asks, path_of(env)).await;
     Machine {
         env: env.clone(),
         home: Native::home(env).map(str::to_owned),
+        paths: crate::access::paths(),
         base: Native::base_environment(),
         found,
         versions,
@@ -293,16 +285,6 @@ async fn machine(
 
 fn path_of(env: &BTreeMap<String, String>) -> &str {
     env.get("PATH").map_or("", String::as_str)
-}
-
-/// The wall clock now, in milliseconds since the Unix epoch: the core's moment zero, taken as
-/// boot ends, just before the shell starts its own clock.
-fn wall_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
 }
 
 /// A seed from the system's entropy, without a vendor: std's hasher keys are drawn from it once

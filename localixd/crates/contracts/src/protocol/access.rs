@@ -178,7 +178,9 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     ),
     (
         "_ai.localix/prefs/set",
-        MethodAccess::Free("a setting is a choice of the person, shared by every device"),
+        MethodAccess::Free(
+            "a setting is the person's choice; the family keeps `chat.modes` to sessions.configure",
+        ),
     ),
     // A task is its project root's: read as its sessions are, made as one starts, changed as
     // one is configured (S1). Only the work family knows a task's root, so it decides the rows

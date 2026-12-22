@@ -41,10 +41,10 @@ fn an_invite_runs_out_at_use() {
     let mut held = invites(&home);
     held.add(invite(Some("viewer")), &DeviceId::local(), NOW)
         .unwrap();
-    assert_eq!(held.size(NOW + INVITE_MS - 1), 1);
+    assert_eq!(held.held(NOW + INVITE_MS - 1).len(), 1);
     // Taken at its moment, it has run out, and is gone all the same.
     assert!(held.take(&"0".repeat(32), NOW + INVITE_MS).is_none());
-    assert_eq!(held.size(NOW), 0);
+    assert_eq!(held.held(NOW).len(), 0);
 }
 
 #[test]

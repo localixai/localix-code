@@ -16,7 +16,7 @@ crates/
   e2e          1  Noise IK and XXpsk3, sealed frames, pairing codes, fingerprints, the device key
   channels     1  many channels in one end-to-end stream: frames, credit, records' order, messages
   trust        1  the account's trust log: entries, their rule, sync and standing; the enrolment's code
-  files        1  paths kept inside a root, search ranking, watch folding, session-file lines
+  files        1  paths kept inside a root, search ranking, watch folding
   git          1  what to ask git and what its answers mean
   registry     1  the ACP registry: entries, what each becomes here, detection over a snapshot
   harness      1  a harness definition as data, and the checks every one is held to
@@ -43,7 +43,7 @@ no I/O, and `crates/localixd/tests/layers.rs` checks both on every manifest and 
 
 Which system the daemon runs on is decided at the bottom alone (R6). A port names what an adapter
 needs of the system and has one implementation per system, chosen once where the port is
-composed: `os` holds those every adapter shares (`PrivateFiles`, `Places`, `Shell`), and an
+composed: `os` holds those every adapter shares (`PrivateFiles`, `CheckedPaths`, `Places`, `Shell`), and an
 adapter keeps its own in an `os` module beside its code (`process`: `ProcessTree`, `Processes`,
 `Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does). There are two: Unix (macOS and
 Linux) and Windows. On Windows the daemon's files and folders are its owner's alone by an access
@@ -156,6 +156,11 @@ test kit's fake agent and finds nothing.
 
 ## Release
 
+Before the tag, whoever releases localixd brings the entry of `localix-cli` in
+`crates/registry/data/extra.json` to that program's latest published release (its version, its
+archives' addresses and their digests from the release's `SHA256SUMS`), until the public registry
+lists it.
+
 `localixd-release.yml` (in the repository's root `.github/workflows/`) runs on a tag
 `localixd-v<version>`, whose version must be `Cargo.toml`'s `[workspace.package]` version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
 (`scripts/release-notes <version>` prints it). It runs the gate, builds, signs, packs the npm
@@ -187,7 +192,10 @@ nothing: the gate, every build, the signing, the notarization and the install te
 release is left in the run's `release` artifact for seven days. The upload, the attestation and
 the GitHub release are three jobs (`publish`, `attest`, `github`) that run only on a tag, or on a
 dispatch with `publish` true from the tag, each after the one before has passed. They are the only
-jobs given the Cloudflare secrets, the right to attest and the right to write releases. The npm
+jobs given the Cloudflare secrets, the right to attest and the right to write releases. The jobs
+that build, sign, pack, install, upload, attest and publish each run on a machine GitHub makes
+for that job alone, never on the lab's runners, which share one host and its Docker among the jobs of
+every repository: no workflow here takes the release key or the bucket's token there. The npm
 packages are packed right after the signing (`npm-pack`: `localixd-npm.yml`, stage `pack`, which
 runs `scripts/npm-pack`), on a dry run too, and the tarballs stay in the run's `npm` artifact.
 One `install` job per machine (macOS, Linux x64, Linux arm64) then installs the release with
@@ -223,7 +231,8 @@ The macOS executable is built for Apple silicon alone (no Intel build since 2026
 with the Developer ID with the hardened runtime, and notarized; a bare executable holds no stapled ticket, so
 Gatekeeper checks the notarization online. The Linux ones are linked statically against musl,
 cross-compiled with cargo-zigbuild, so one file runs on any Linux, one job per target side by
-side (x64 on the lab's runner, arm64 on GitHub's x64 one). They link the terminal library
+side, each on an x64 machine of GitHub's with no crate, toolchain or object of another job's.
+They link the terminal library
 (libghostty-vt) built once per version of `ghostty-vt-sys` by `localixd-ghostty.yml`, run by hand
 on main when Cargo.lock moves the crate: it puts the file at
 `dl.localix.ai/ghostty-vt/<version>/` and prints the lines `crates/vt/ghostty-libs.txt` pins, and

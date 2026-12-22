@@ -14,7 +14,7 @@ const ANSWER_WITHIN: Duration = Duration::from_millis(300);
 
 /// Whether a daemon answers on the folder's socket now.
 pub(super) async fn answers(home: &Path) -> bool {
-    let socket = home.join("daemon.sock");
+    let socket = crate::autostart::socket(home);
     let connect = Socket::connect(&socket, 1024);
     matches!(
         tokio::time::timeout(ANSWER_WITHIN, connect).await,

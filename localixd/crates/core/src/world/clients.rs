@@ -59,6 +59,11 @@ impl World {
         Error::internal_error()
     }
 
+    /// What the device of an open connection may do now, its own to hold while the world changes.
+    pub(crate) fn grant_of(&self, conn: ConnId) -> Option<DeviceGrant> {
+        self.peers.get(conn).map(|peer| peer.grant().clone())
+    }
+
     /// Sends a client a notification, if its connection is open and may hear it: one of the
     /// extension's (`_ai.localix/*`) only when the client advertised the extension at
     /// `initialize` ([`Peer::speaks_extension`]). ACP: "Implementations MUST NOT infer peer

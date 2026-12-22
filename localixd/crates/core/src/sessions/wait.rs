@@ -72,6 +72,14 @@ pub(super) struct PromptedWait {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub(super) struct MovedWait {
+    pub(super) from: Caller,
+    pub(super) id: SessionId,
+    pub(super) harness: HarnessId,
+    pub(super) model: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct MoveSetWait {
     pub(super) from: Caller,
     pub(super) id: SessionId,
@@ -136,12 +144,7 @@ pub(super) enum Wait {
     /// The harness's answer to `session/set_config_option`.
     Configured { from: Caller, id: SessionId },
     /// The new harness's answer to `session/new` for a session moving to it (`moves.rs`).
-    Moved {
-        from: Caller,
-        id: SessionId,
-        harness: HarnessId,
-        model: Option<String>,
-    },
+    Moved(Box<MovedWait>),
     /// That harness's answer to `session/set_config_option` of the chosen model in its new session
     /// `theirs` (`made` its answer to `session/new`), before the session moves.
     MoveSet(Box<MoveSetWait>),
@@ -179,7 +182,7 @@ pub(super) enum Wait {
     /// The store wrote what the sessions told it; nothing waits.
     Written,
     /// The machine's read of a new or opened session's folder.
-    Folder { from: Caller, then: Box<Then> },
+    Folder { from: Caller, then: Then },
     /// A client's answer to a question put to it.
     Answer { ask: u64, conn: ConnId },
     /// A client's answer to a question tied to a request made for it (`tied.rs`).

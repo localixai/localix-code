@@ -111,10 +111,9 @@ pub async fn check(
         home: &catalog.home,
         env: &env,
         log: catalog.log,
-        mailbox: Some(mailbox),
+        mailbox,
     };
-    let outcome = warm(given, network, &mut probes).await;
-    let found = match (!outcome.changed).then_some(outcome.harnesses).flatten() {
+    let found = match warm(given, network, &mut probes).await {
         Some(found) => found,
         None => boot::harnesses_with(&catalog.home, &env, &mut probes)
             .await

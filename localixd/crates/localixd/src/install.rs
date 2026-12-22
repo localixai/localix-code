@@ -21,6 +21,7 @@ use localixd_registry::archive::{
 };
 use localixd_registry::definition::{BinaryPlan, BuildDigest};
 use localixd_registry::entry::Target;
+use localixd_registry::npm::NpmDependencies;
 use localixd_registry::path::resolve_as;
 
 pub(crate) mod npm;
@@ -73,16 +74,11 @@ pub enum InstallError {
 /// bytes) before anything is written; then unpacks it into `out`, never through a link, and
 /// checks what is there (S6).
 async fn unpack(
-    kind: ArchiveKind,
+    packing: Packing,
     file: &Path,
     out: &Path,
     limits: Limits,
 ) -> Result<(), InstallError> {
-    let packing = match kind {
-        ArchiveKind::Tar => Packing::Tar,
-        ArchiveKind::Zip => Packing::Zip,
-        ArchiveKind::Raw => return Ok(()),
-    };
     let bounds = Bounds {
         entries: limits.entries,
         bytes: limits.bytes,
@@ -97,6 +93,20 @@ async fn unpack(
     });
     done.await
         .map_err(|stopped| InstallError::Stopped(stopped.to_string()))?
+}
+
+/// Where a raw binary is downloaded to: its command's own path in `out`, the folder it is in made.
+fn raw_command(out: &Path, cmd: &str) -> Result<PathBuf, Unpacked> {
+    let command = resolve_as(crate::access::paths(), &out.to_string_lossy(), cmd)
+        .map(PathBuf::from)
+        .ok_or_else(|| Unpacked::CommandOutside(cmd.to_owned()))?;
+    if let Some(parent) = command.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| Unpacked::Io {
+            path: parent.to_owned(),
+            source,
+        })?;
+    }
+    Ok(command)
 }
 
 /// Puts the downloaded build into `out`: unpacked, or as the command itself for a raw binary.
@@ -117,41 +127,24 @@ async fn place(
         BuildDigest::Sha512(digest) => Pinned::sha512_from_hex(digest.as_hex()),
     }
     .ok_or_else(|| InstallError::NoChecksum(name.to_owned()))?;
-    let kind = archive_kind(&target.archive)?;
-    let folder = out.to_string_lossy();
-    if kind == ArchiveKind::Raw {
-        let command = resolve_as(crate::access::paths(), &folder, &target.cmd)
-            .map(PathBuf::from)
-            .ok_or_else(|| Unpacked::CommandOutside(target.cmd.clone()))?;
-        if let Some(parent) = command.parent() {
-            std::fs::create_dir_all(parent).map_err(|source| Unpacked::Io {
-                path: parent.to_owned(),
-                source,
-            })?;
-        }
-        let fetched = client.download_seen(
-            &target.archive,
-            &pinned,
-            limits.download,
-            &command,
-            progress.seen(),
-        );
-        progress
-            .download(format!("Downloading {name}"), fetched)
-            .await?;
-    } else {
-        let file = work.join("download");
-        let fetched = client.download_seen(
-            &target.archive,
-            &pinned,
-            limits.download,
-            &file,
-            progress.seen(),
-        );
-        progress
-            .download(format!("Downloading {name}"), fetched)
-            .await?;
-        let unpacked = unpack(kind, &file, out, limits);
+    let download = || work.join("download");
+    let (file, packing) = match archive_kind(&target.archive)? {
+        ArchiveKind::Raw => (raw_command(out, &target.cmd)?, None),
+        ArchiveKind::Tar => (download(), Some(Packing::Tar)),
+        ArchiveKind::Zip => (download(), Some(Packing::Zip)),
+    };
+    let fetched = client.download_seen(
+        &target.archive,
+        &pinned,
+        limits.download,
+        &file,
+        progress.seen(),
+    );
+    progress
+        .download(format!("Downloading {name}"), fetched)
+        .await?;
+    if let Some(packing) = packing {
+        let unpacked = unpack(packing, &file, out, limits);
         progress.step("Unpacking it", unpacked).await?;
     }
     Ok(builds::command_in(out, &target.cmd)?)
@@ -168,6 +161,47 @@ pub struct Build<'a> {
     pub digest: &'a BuildDigest,
 }
 
+/// The folder `dir` is in.
+fn parent_of(dir: &Path) -> &Path {
+    dir.parent().unwrap_or_else(|| Path::new("/"))
+}
+
+/// `build` placed in a fresh folder beside `dir`, the npm dependencies it `needs` installed there,
+/// and that folder moved to `dir`; the command's path in it. The fresh folder is gone however it
+/// ends.
+async fn staged(
+    build: Build<'_>,
+    dir: &Path,
+    client: &Client,
+    limits: Limits,
+    progress: &Progress,
+    needs: Option<(&NpmDependencies, &BTreeMap<String, String>)>,
+) -> Result<PathBuf, InstallError> {
+    let work = builds::fresh_folder(parent_of(dir), ".install-")?;
+    let out = work.join("out");
+    let done = async {
+        std::fs::create_dir(&out).map_err(|source| Unpacked::Io {
+            path: out.clone(),
+            source,
+        })?;
+        let command = place(build, client, (&work, &out), limits, progress).await?;
+        if let Some((dependencies, env)) = needs {
+            let installed = npm::install_dependencies(dependencies, &out, limits, env);
+            progress
+                .step("Installing its npm dependencies", installed)
+                .await?;
+        }
+        // The command's place inside the build, from the folder's real path, as the command is.
+        let real = std::fs::canonicalize(&out).unwrap_or_else(|_gone| out.clone());
+        let inside = command.strip_prefix(&real).unwrap_or(&command);
+        builds::put_in_place(&out, dir)?;
+        Ok(dir.join(inside))
+    }
+    .await;
+    builds::remove_all(&work);
+    done
+}
+
 /// Downloads `build`, checks it against its digest, unpacks it into a fresh folder beside `dir`
 /// and moves that into `dir` once its command is found inside it; the command's path there. A
 /// failure leaves nothing behind. `install_binary` for a registry build, and Node.js
@@ -181,26 +215,7 @@ pub async fn install_build(
     client: &Client,
     limits: Limits,
 ) -> Result<PathBuf, InstallError> {
-    let parent = dir.parent().unwrap_or_else(|| Path::new("/")).to_owned();
-    let work = builds::fresh_folder(&parent, ".install-")?;
-    let out = work.join("out");
-    let placed = match std::fs::create_dir(&out) {
-        Ok(()) => place(build, client, (&work, &out), limits, &Progress::none()).await,
-        Err(source) => Err(Unpacked::Io {
-            path: out.clone(),
-            source,
-        }
-        .into()),
-    };
-    // The command's place inside the build, from the folder's real path, as the command is.
-    let real = std::fs::canonicalize(&out).unwrap_or_else(|_gone| out.clone());
-    let moved = placed.and_then(|command| {
-        let inside = command.strip_prefix(&real).unwrap_or(&command).to_owned();
-        builds::put_in_place(&out, dir)?;
-        Ok(dir.join(inside))
-    });
-    builds::remove_all(&work);
-    moved
+    staged(build, dir, client, limits, &Progress::none(), None).await
 }
 
 /// Downloads `plan`'s build, checks it against its SHA-256, unpacks it into a fresh folder and
@@ -216,36 +231,14 @@ pub async fn install_binary(
     env: &BTreeMap<String, String>,
     progress: &Progress,
 ) -> Result<HarnessDefinition, InstallError> {
-    let dir = PathBuf::from(&plan.dir);
-    let parent = dir.parent().unwrap_or_else(|| Path::new("/")).to_owned();
-    let work = builds::fresh_folder(&parent, ".install-")?;
-    let out = work.join("out");
-    let placed = match std::fs::create_dir(&out) {
-        Ok(()) => {
-            let build = Build {
-                name: plan.definition.id.as_str(),
-                target: &plan.target,
-                digest: &plan.digest,
-            };
-            place(build, client, (&work, &out), limits, progress).await
-        }
-        Err(source) => Err(Unpacked::Io {
-            path: out.clone(),
-            source,
-        }
-        .into()),
+    let dir = Path::new(&plan.dir);
+    let build = Build {
+        name: plan.definition.id.as_str(),
+        target: &plan.target,
+        digest: &plan.digest,
     };
-    let installed = match (placed, &plan.dependencies) {
-        (Ok(_command), Some(dependencies)) => {
-            let installed = npm::install_dependencies(dependencies, &out, limits, env);
-            progress
-                .step("Installing its npm dependencies", installed)
-                .await
-        }
-        (placed, _) => placed.map(|_command| ()),
-    };
-    let moved = installed.and_then(|()| Ok(builds::put_in_place(&out, &dir)?));
-    builds::remove_all(&work);
-    builds::remove_if_empty(&parent);
-    moved.map(|()| plan.definition.clone())
+    let needs = plan.dependencies.as_ref().map(|needs| (needs, env));
+    let installed = staged(build, dir, client, limits, progress, needs).await;
+    builds::remove_if_empty(parent_of(dir));
+    installed.map(|_command| plan.definition.clone())
 }

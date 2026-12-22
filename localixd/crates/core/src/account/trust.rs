@@ -3,7 +3,7 @@
 //! told to the clients that manage devices, the only ones that may act on it (S1): a changed log
 //! as `_ai.localix/trust/changed`, a step of an enrolment as `_ai.localix/trust/request`.
 
-use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::access::Capability;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::notifications::{Notify, TrustChangedNote, TrustRequestNoteOf};
 use localixd_contracts::ext::trust::{
@@ -102,10 +102,8 @@ impl Call {
 
 /// Tells `value` as the notification `method` to every client that manages devices now.
 fn to_managers(world: &mut World, method: &'static str, value: &impl Serialize) {
-    let hearers = world.peers().matching(|peer| {
-        peer.initialized()
-            && peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow
-    });
+    let hearers =
+        (world.peers()).matching(|peer| peer.initialized() && peer.may(Capability::DevicesManage));
     world.tell(hearers, method, value);
 }
 

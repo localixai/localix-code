@@ -131,7 +131,7 @@ pub(crate) async fn carry(
             frame = frames.next() => {
                 let Some(frame) = frame else { break };
                 let Ok(body) = opener.open(frame) else { break };
-                let Ok(heard) = dialled.receive(&body.into_vec()) else { break };
+                let Ok(heard) = dialled.receive(&body) else { break };
                 for one in heard {
                     let body = match one {
                         Heard::Line(body) => body,

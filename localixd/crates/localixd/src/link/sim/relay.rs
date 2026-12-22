@@ -259,7 +259,7 @@ impl Wire for Relay {
         let log = self.log.clone();
         tokio::spawn(async move {
             let tell = |event| {
-                dialing.keeper.send(KeeperMail::Stream {
+                dialing.responder.keeper.send(KeeperMail::Stream {
                     generation: dialing.generation,
                     key,
                     event,

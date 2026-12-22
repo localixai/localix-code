@@ -1,9 +1,9 @@
-//! The fake agent's methods, each as the TypeScript fake answers it (`fake-agent.ts`); a v1 agent
-//! ([`Quirk::V1`]) has its own lane (`v1`), which takes what it shares from here.
+//! The fake agent's methods; a v1 agent ([`Quirk::V1`]) has its own lane (`v1`), which takes what
+//! it shares from here.
 
 use super::abort::Abort;
 use super::error::RpcError;
-use super::options::{apply_initial, fake_capabilities, fake_options, session_options, set_option};
+use super::options::{fake_capabilities, fake_options, set_option};
 use super::rpc::{Reply, version_refused};
 use super::store::{FakeStore, Shared};
 use super::{Agent, Quirk};
@@ -48,11 +48,6 @@ pub(super) async fn request(agent: Rc<Agent>, call: Request) -> Result<Reply, Rp
             Ok(json!({}).into())
         }
         "session/new" => new(&agent, &params, &cancel).await.map(Reply::from),
-        "session/options" => {
-            let answer = session_options(agent.options.has(Quirk::SessionOptions), &params["cwd"])?;
-            agent.store.borrow_mut().asked_options();
-            Ok(answer.into())
-        }
         "session/resume" => resume(&agent, &params).await.map(Reply::from),
         "session/list" => Ok(list(&agent, &params).into()),
         "session/close" => {
@@ -130,8 +125,6 @@ async fn new(agent: &Agent, params: &Value, cancel: &Abort) -> Result<Value, Rpc
     }
     let cwd = params["cwd"].as_str().unwrap_or_default();
     let session = agent.store.borrow_mut().create(cwd);
-    let enabled = agent.options.has(Quirk::SessionOptions);
-    apply_initial(&mut session.borrow_mut(), &params["configOptions"], enabled);
     agent.persist().await?;
     let session = session.borrow();
     super::mcp::given(agent, &session.id, &params["mcpServers"]);
