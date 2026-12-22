@@ -253,20 +253,28 @@ interface Asking {
   readonly request: { current: KeptRequest }
 }
 
+/** The request's socket once admitted, or null where the person gave up before it was: nothing was
+ *  asked on it, so this ends as their word and not as a relay out of reach. */
+async function socketOf(crypto: Crypto, ask: EnrollAsk, keys: DeviceKeys): Promise<Frames | null> {
+  const to = {
+    path: '/v1/enroll',
+    purpose: { purpose: 'enroll' },
+    key: keys.signing,
+  } as const
+  try {
+    return await admitted(crypto, ask.reach, to, ask.signal)
+  } catch (error) {
+    if (ask.signal?.aborted) return null
+    throw error
+  }
+}
+
 /** One socket's part of the request: how it ended, or `dropped` when the socket went with the
  *  request still under way and asking again may go on. */
 async function asked(crypto: Crypto, ask: EnrollAsk, at: Asking): Promise<Enrolled | 'dropped'> {
   const { keys, requests, request } = at
-  const frames = await admitted(
-    crypto,
-    ask.reach,
-    {
-      path: '/v1/enroll',
-      purpose: { purpose: 'enroll' },
-      key: keys.signing,
-    },
-    ask.signal,
-  )
+  const frames = await socketOf(crypto, ask, keys)
+  if (frames === null) return 'user'
   const kept = request.current
   const device = {
     key: keys.signing,
