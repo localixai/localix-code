@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 
 - The agent renames a symbol everywhere it is used in one call, through the language server, and is
@@ -17,9 +19,17 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 ### Changed
 
 - The agent has the window's tools from the first turn of a chat, instead of looking them up.
+- Takes localixd 0.15.0 and its SDK: a chat it remembers opens at once, and the first words of an
+  answer come as the agent says them.
+- New models show up on their own: an open model picker takes the models an agent added since.
+- Shares the app's ui: every button shows that it is pressed, the keyboard's ring is one on every
+  control, and `<mark>` and `<u>` are drawn in replies.
 
 ### Fixed
 
+- In a narrow panel the message field's invitation is no longer cut in the middle, and the model
+  picker stays inside its chat.
+- In a light theme green text is readable.
 - Problems the agent asks for right after an edit are of the file as it is now. Before, the editor
   had not looked at the edit yet and the agent was told "No problems". The files that use what
   it changed are looked at too, so a call the edit broke is found in a file nobody opened.

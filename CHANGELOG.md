@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.17.0
+
+- Takes localixd 0.15.0: a chat it remembers opens at once while its agent starts behind it, the
+  first words of an answer come as the agent says them, and a slow phone holds nobody else. The Mac
+  app, VS Code and the phone's own server install it themselves. A computer set up with the command
+  line works with this version on localixd 0.14.0 too; run the same command again to update it.
 - Agents read the pages of the Mac app's own browser better: an open menu or dialog comes first, a
   table's row is one line, a long menu is folded, and what is past the second screen can be
   reached. An agent can also find a text in such a page and scroll it.
@@ -96,6 +102,8 @@
 - Small sizes that differed by a pixel or two between screens are the same everywhere, and text
   that a phone drew at a fixed size now follows Text Size. What turns or breathes while you wait
   does so at one pace.
+- Cancel pressed right after a sign-in asks another computer to let this device in ends the request.
+  It was kept, and the next try went on with the old one.
 - New models show up on their own, for every agent: a new chat asks what its agent offers each
   time it is shown, and an open model picker takes the models an agent added since. Before, the
   list was the one read when the app connected.
