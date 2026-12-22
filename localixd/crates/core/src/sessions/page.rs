@@ -65,31 +65,37 @@ struct Told<'a> {
 }
 
 impl Sessions {
-    /// The newest part of the session's history within `bounds`, with the numbered updates after
-    /// the book (a running turn), as `conn` may read them. Nothing kept: an empty page.
+    /// The newest part of the session's history within `bounds`, a running turn's included, as
+    /// `conn` may read them, then the turn's state. Nothing kept: an empty page.
     pub(super) fn cut_page(
-        &self,
+        &mut self,
         world: &World,
         id: &SessionId,
         conn: ConnId,
         bounds: Bounds,
     ) -> Page {
+        // What the turn did so far goes into the book: a page is cut from one history, however
+        // long the turn, and the rest is read back page by page.
+        self.streams.counted(id, super::stream::Stream::cover);
         let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
         let Some(stream) = self.streams.get(id) else {
             return empty(conn, 0);
         };
         let Some(kept) = stream.book() else {
+            // Its book is not known: this is the newest of it, and not said to be all.
             return Page {
                 updates: updates(world, conn, &folder, stream.after(0)),
+                history: json!({ "complete": stream.last() == 0 }),
                 ..empty(conn, stream.last())
             };
         };
         let start = kept.history.start_before(kept.history.len(), bounds);
-        let newest = kept.history.told(start, kept.history.len());
+        let newest =
+            (kept.history.paged(start, kept.history.len(), bounds)).map(|note| Sent::told(&note));
         Page {
             conn,
             from: PageFrom::Newest,
-            updates: updates(world, conn, &folder, newest.chain(stream.after(kept.at))),
+            updates: updates(world, conn, &folder, newest.chain(stream.rest())),
             after: stream.last(),
             history: super::tail::older_of(stream.epoch(), &kept.history, start, Some(kept.number)),
         }

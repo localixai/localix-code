@@ -99,6 +99,14 @@ impl Kind {
         )
     }
 
+    /// A tool call's, or a terminal's a tool runs in: what may be heavy (`light.rs`).
+    pub(crate) const fn of_step(self) -> bool {
+        matches!(
+            self,
+            Self::ToolCall | Self::ToolCallChunk | Self::Terminal | Self::TerminalChunk
+        )
+    }
+
     /// The whole of a state said anew: the last of its kind says all, and one before it, told
     /// after the fact, would only put back what is no longer so.
     pub(crate) const fn whole_state(self) -> bool {

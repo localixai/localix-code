@@ -51,7 +51,11 @@ fn notes() -> impl Strategy<Value = Vec<(bool, usize)>> {
 }
 
 fn bounds() -> impl Strategy<Value = Bounds> {
-    (1..6_usize, 4..200_usize).prop_map(|(turns, bytes)| Bounds { turns, bytes })
+    (1..6_usize, 4..200_usize).prop_map(|(turns, bytes)| Bounds {
+        turns,
+        bytes,
+        light: false,
+    })
 }
 
 /// What may happen to a stream, in any order.
@@ -61,6 +65,8 @@ enum Step {
     Push(usize, bool),
     /// A turn's end.
     Fold,
+    /// A page of a running turn.
+    Cover,
     /// A replay of so many updates, kept.
     Replay(usize),
     /// The session opened anew in its harness.
@@ -73,6 +79,7 @@ fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         6 => (1..200_usize, any::<bool>()).prop_map(|(size, said)| Step::Push(size, said)),
         2 => Just(Step::Fold),
+        1 => Just(Step::Cover),
         1 => (0..6_usize).prop_map(Step::Replay),
         1 => Just(Step::Forget),
         1 => Just(Step::Shed),
@@ -100,6 +107,7 @@ proptest! {
             match step {
                 Step::Push(size, said) => drop(stream.push(note(size, said), 0)),
                 Step::Fold => stream.fold(),
+                Step::Cover => stream.cover(),
                 Step::Replay(count) => {
                     stream.begin_replay();
                     (0..count).for_each(|size| drop(stream.record(note(size, true))));

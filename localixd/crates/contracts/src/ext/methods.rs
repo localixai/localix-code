@@ -47,8 +47,8 @@ use crate::ext::projects::{
 };
 use crate::ext::remote::RemoteSetParams;
 use crate::ext::sessions::{
-    SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
-    SessionsSinceResult,
+    SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionStepParams,
+    SessionStepResult, SessionsSinceParams, SessionsSinceResult,
 };
 use crate::ext::terminal_input::TerminalsInputParams;
 use crate::ext::terminal_read::{
@@ -285,6 +285,8 @@ methods! {
     SessionRename = "_ai.localix/session/rename": SessionRenameParams => Bare;
     /// A page of the history the daemon keeps of a session, older than a mark.
     SessionHistory = "_ai.localix/session/history": SessionHistoryParams => SessionHistoryResult;
+    /// One step of a session whole, its heavy parts with it.
+    SessionStep = "_ai.localix/session/step": SessionStepParams => SessionStepResult;
     /// The changes to the session list after a cursor.
     SessionsSince = "_ai.localix/sessions/since": SessionsSinceParams => SessionsSinceResult;
     /// Holds a one-time invite for one more browser.

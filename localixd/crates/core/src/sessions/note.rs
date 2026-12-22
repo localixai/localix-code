@@ -15,6 +15,9 @@ use super::kinds::Kind;
 /// The end of a numbered update's text after its cursor: its `_meta`'s brace and its own.
 const CLOSED: &str = "}}";
 
+/// An update this short is as light as it gets.
+const LIGHT: usize = 2 * 1024;
+
 /// One kept update: a `session/update`'s params.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Note {
@@ -75,6 +78,28 @@ impl Note {
     /// As it was sent, its cursor with it.
     pub(crate) const fn json(&self) -> &Json {
         &self.json
+    }
+
+    /// It without a step's heavy parts (`light.rs`); none where it has none to leave out.
+    pub(crate) fn lighter(&self) -> Option<Self> {
+        if self.bytes() <= LIGHT || !self.kind.of_step() {
+            return None;
+        }
+        let mut note = self.json.value();
+        if !super::light::lighten(note.get_mut("update")?) {
+            return None;
+        }
+        let json = Json::from(note);
+        // What is written after the update is the same, its cursor last.
+        let told = (self.told).and_then(|told| {
+            let after = self.json.as_str().len() - told;
+            json.as_str().len().checked_sub(after)
+        });
+        Some(Self {
+            json,
+            kind: self.kind,
+            told,
+        })
     }
 
     /// Its `update` alone, as a page of older history gives it.

@@ -10,7 +10,7 @@ use localixd_contracts::acp::{
     SessionOptionsRequest, SetSessionConfigOptionRequest,
 };
 use localixd_contracts::ext::browser::{BrowserCallParams, BrowserServeParams};
-use localixd_contracts::ext::sessions::SessionHistoryParams;
+use localixd_contracts::ext::sessions::{SessionHistoryParams, SessionStepParams};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -34,6 +34,8 @@ pub enum Call {
     Delete(DeleteSessionRequest),
     /// `_ai.localix/session/history`: a page of the kept history.
     History(Box<SessionHistoryParams>),
+    /// `_ai.localix/session/step`: one step of it whole.
+    Step(Box<SessionStepParams>),
     /// `session/options`: what a new session would start with, or what one has.
     Options(Box<SessionOptionsRequest>),
     /// `tool_call/cancel`, with the params as sent: passed to the session's harness.
@@ -69,6 +71,9 @@ impl Family for Call {
             "_ai.localix/session/history" => {
                 params(given).map(|request| Self::History(Box::new(request)))
             }
+            "_ai.localix/session/step" => {
+                params(given).map(|request| Self::Step(Box::new(request)))
+            }
             "session/options" => params(given).map(|request| Self::Options(Box::new(request))),
             "tool_call/cancel" => {
                 kept(given).map(|(request, raw)| Self::CancelTool(Box::new(request), raw))
@@ -94,6 +99,7 @@ impl Family for Call {
             Self::Configure(..) => "session/set_config_option",
             Self::Delete(_) => "session/delete",
             Self::History(_) => "_ai.localix/session/history",
+            Self::Step(_) => "_ai.localix/session/step",
             Self::Options(_) => "session/options",
             Self::CancelTool(..) => "tool_call/cancel",
             Self::CancelTerminal(..) => "terminal/cancel",
@@ -218,6 +224,7 @@ impl Touches for Call {
             }
             Self::Delete(request) => Touched::session(&request.session_id.0),
             Self::History(request) => Touched::session(request.session_id.as_str()),
+            Self::Step(request) => Touched::session(request.session_id.as_str()),
             Self::Options(request) => Touched::options(request),
             Self::CancelTool(request, _) => Touched::session(&request.session_id.0),
             Self::CancelTerminal(request, _) => Touched::session(&request.session_id.0),

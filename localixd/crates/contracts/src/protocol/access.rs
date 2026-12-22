@@ -105,6 +105,10 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         needs(SessionsRead, Target::Session),
     ),
     (
+        "_ai.localix/session/step",
+        needs(SessionsRead, Target::Session),
+    ),
+    (
         "_ai.localix/sessions/since",
         needs(SessionsRead, Target::Nothing),
     ),

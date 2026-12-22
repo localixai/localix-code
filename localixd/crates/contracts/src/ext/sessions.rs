@@ -52,6 +52,34 @@ pub struct SessionHistoryParams {
     pub meta: Option<Meta>,
 }
 
+/// `_ai.localix/session/step`'s params: one tool call of a session, whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+#[serde(rename_all = "camelCase")]
+pub struct SessionStepParams {
+    /// The session.
+    pub session_id: SessionId,
+    /// The tool call.
+    pub tool_call_id: String,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// `_ai.localix/session/step`'s result: the step's updates and its terminals', oldest first. A
+/// part the daemon keeps no more is still marked `ai.localix/left`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct SessionStepResult {
+    /// Each an ACP v2 `SessionUpdate`, as `session/update` carries it in `update`.
+    pub updates: Vec<Meta>,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
 /// `_ai.localix/session/history`'s result: oldest first, as the harness's replay had them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -268,6 +296,8 @@ crate::wire::objects!(
     SessionRenameParams,
     SessionHistoryParams,
     SessionHistoryResult,
+    SessionStepParams,
+    SessionStepResult,
     SessionEntry,
     SessionsChanged,
     SessionState,

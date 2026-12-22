@@ -21,14 +21,19 @@ use super::streams::Limits;
 struct Entry {
     seq: u64,
     note: Note,
-    /// Whether the book holds it too: the text is one, and the book counts its bytes.
-    booked: bool,
+    /// Its place in the book, counted from the first note ever, when the book holds it too: the
+    /// text is one, and the book counts its bytes.
+    booked: Option<usize>,
 }
 
 impl Entry {
     /// The bytes given back with it.
     fn bytes(&self) -> usize {
-        if self.booked { 0 } else { self.note.bytes() }
+        if self.booked.is_some() {
+            0
+        } else {
+            self.note.bytes()
+        }
     }
 }
 
@@ -39,6 +44,11 @@ pub(crate) struct Kept {
     pub(crate) history: History,
     pub(crate) at: u64,
     pub(crate) number: u64,
+    /// Up to where every turn it covers has ended: past it, of a turn that runs, the updates that
+    /// are no history (its state) are told beside the book ([`Stream::rest`]).
+    settled: u64,
+    /// Its oldest notes went to make room for other sessions, so the harness has more to give.
+    trimmed: bool,
 }
 
 /// An update numbered and stamped, ready for every watcher.
@@ -54,17 +64,23 @@ pub(crate) struct Stream {
     epoch: Epoch,
     limits: Limits,
     entries: VecDeque<Entry>,
+    /// How many of `entries` the book does not hold.
+    loose: usize,
     next: u64,
     bytes: usize,
     kept: Option<Kept>,
     books: u64,
     ids: PlaceIds,
     live: PlaceState,
+    /// The turn's state as last said, and its number.
+    state: Option<(u64, Note)>,
     /// A replay under way, recorded to become the book at its end.
     replay: Option<History>,
 }
 
 mod replaying;
+mod shedding;
+mod telling;
 
 impl Stream {
     /// A stream of `epoch`; `born` for a session made just now, whose whole history it holds.
@@ -73,12 +89,14 @@ impl Stream {
             epoch,
             limits,
             entries: VecDeque::new(),
+            loose: 0,
             next: 1,
             bytes: 0,
             kept: None,
             books: 0,
             ids: PlaceIds::default(),
             live: PlaceState::default(),
+            state: None,
             replay: None,
         };
         if born {
@@ -93,6 +111,8 @@ impl Stream {
             history,
             at,
             number: self.books,
+            settled: at,
+            trimmed: false,
         }
     }
 
@@ -127,6 +147,17 @@ impl Stream {
             .is_some_and(|kept| kept.history.complete() && self.floor() <= kept.at + 1)
     }
 
+    /// Its book goes on into the updates kept with nothing between dropped: its newest part is
+    /// the session's, whether or not the oldest is still held.
+    pub(crate) fn unbroken(&self) -> bool {
+        (self.kept.as_ref()).is_some_and(|kept| self.floor() <= kept.at + 1)
+    }
+
+    /// It is all an opening can be given: a replay would bring nothing older.
+    pub(crate) fn newest(&self) -> bool {
+        self.unbroken() && self.kept.as_ref().is_some_and(|kept| !kept.trimmed)
+    }
+
     /// The cursor at `seq`.
     pub(crate) fn cursor(&self, seq: u64) -> Option<Cursor> {
         Cursor::new(self.epoch.clone(), seq)
@@ -142,21 +173,34 @@ impl Stream {
         self.live.place(&mut self.ids, &mut note);
         let note = Note::numbered(note, &cursor, at);
         self.bytes += note.bytes();
+        if note.kind() == Kind::State {
+            self.state = Some((seq, note.clone()));
+        }
         self.entries.push_back(Entry {
             seq,
             note: note.clone(),
-            booked: false,
+            booked: None,
         });
+        self.loose += 1;
         self.bound();
         Some(Numbered { note, seq })
     }
 
-    /// Takes the updates after the book into it, as a replay would give them now (what was said
-    /// and done, not the turn's states): run when a turn ends, so a tail and its pages are cut
-    /// from one history. The updates stay for cursors, their text shared with the book; being
-    /// covered, they are the first given up past the limits.
+    /// Takes the updates after the book into it as a turn ends, so a tail and its pages are cut
+    /// from one history.
     pub(crate) fn fold(&mut self) {
-        if !self.whole() {
+        self.cover();
+        if let Some(kept) = self.kept.as_mut() {
+            kept.settled = kept.at;
+        }
+        self.bound();
+    }
+
+    /// Takes the updates after the book into it, as a replay would give them now (what was said
+    /// and done, not the turn's states). The updates stay for cursors, their text shared with the
+    /// book. A turn that runs is taken so before a page of it is cut, and when room is short.
+    pub(crate) fn cover(&mut self) {
+        if !self.unbroken() {
             return;
         }
         let last = self.last();
@@ -166,12 +210,12 @@ impl Stream {
         let start = self.entries.partition_point(|entry| entry.seq <= kept.at);
         for entry in self.entries.range_mut(start..) {
             if entry.note.kind().of_history() {
-                entry.booked = true;
+                entry.booked = Some(kept.history.dropped() + kept.history.len());
+                self.loose -= 1;
                 kept.history.append(entry.note.clone());
             }
         }
         kept.at = last;
-        self.bound();
     }
 
     /// The book is no longer known to be the harness's (the session opened anew there). What it
@@ -182,39 +226,11 @@ impl Stream {
         };
         self.bytes -= kept.history.bytes();
         for entry in &mut self.entries {
-            if std::mem::take(&mut entry.booked) {
+            if entry.booked.take().is_some() {
                 self.bytes += entry.note.bytes();
+                self.loose += 1;
             }
         }
-    }
-
-    fn bound(&mut self) {
-        while self.over() && self.shed().is_some() {}
-    }
-
-    fn over(&self) -> bool {
-        let notes = self.kept.as_ref().map_or(0, |kept| kept.history.len());
-        self.entries.len() + notes > self.limits.updates || self.bytes > self.limits.bytes
-    }
-
-    /// Gives up what matters least; its bytes, none when nothing is left. An update the book
-    /// already covers goes first; once only updates after it are left, the book goes (dropping
-    /// one of them would leave it incomplete anyway), then the oldest update.
-    pub(crate) fn shed(&mut self) -> Option<usize> {
-        if let Some(at) = self.kept.as_ref().map(|kept| kept.at)
-            && (self.entries.is_empty() || self.floor() > at)
-        {
-            let bytes = self.kept.as_ref().map_or(0, |kept| kept.history.bytes());
-            self.forget_history();
-            return Some(bytes);
-        }
-        if let Some(entry) = self.entries.pop_front() {
-            self.bytes -= entry.bytes();
-            return Some(entry.bytes());
-        }
-        let replay = self.replay.take()?;
-        let bytes = replay.bytes();
-        (bytes > 0).then_some(bytes)
     }
 
     /// Where a client at `cursor` resumes: after its `seq` when every update since is kept, else
@@ -242,35 +258,6 @@ impl Stream {
             .map(|note| (note.json().as_str().as_ptr(), note.bytes()))
             .collect();
         held.values().sum::<usize>() + self.replay.as_ref().map_or(0, History::bytes)
-    }
-
-    /// The updates kept after `seq`, oldest first, each as it was sent; of those that say the
-    /// whole of a state anew the last alone (ACP v2 session setup, "Replay contents").
-    pub(crate) fn after(&self, seq: u64) -> impl Iterator<Item = Sent> + use<> {
-        let start = self.entries.partition_point(|entry| entry.seq <= seq);
-        let mut said = Vec::new();
-        let newest_first: Vec<Sent> = (self.entries.range(start..).rev())
-            .filter(|entry| {
-                let kind = entry.note.kind();
-                if !kind.whole_state() {
-                    return true;
-                }
-                let last = !said.contains(&kind);
-                said.push(kind);
-                last
-            })
-            .map(|entry| Sent::live(&entry.note))
-            .collect();
-        newest_first.into_iter().rev()
-    }
-
-    /// The whole history when the stream holds it: the book, then every update since.
-    pub(crate) fn whole_history(&self) -> Vec<Sent> {
-        let Some(kept) = self.kept.as_ref().filter(|_| self.whole()) else {
-            return Vec::new();
-        };
-        let book = kept.history.told(0, kept.history.len());
-        book.chain(self.after(kept.at)).collect()
     }
 }
 

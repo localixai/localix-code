@@ -11,15 +11,16 @@ use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::book::{Bounds, History};
-use super::note::Note;
 use super::stream::Stream;
 
 /// `ai.localix/history` for a client given `history` from note `start` on: where older history
 /// is read (`older`, when the stream keeps it as `book`), and whether all of it can be read.
 pub(crate) fn older_of(epoch: &Epoch, history: &History, start: usize, book: Option<u64>) -> Value {
-    let older = book
-        .filter(|_| start > 0)
-        .and_then(|book| HistoryMark::new(epoch.clone(), book, u64::try_from(start).ok()?));
+    let older = book.filter(|_| start > 0).and_then(|book| {
+        // Counted from the first note ever, so a mark stands while older notes are dropped.
+        let at = u64::try_from(start + history.dropped()).ok()?;
+        HistoryMark::new(epoch.clone(), book, at)
+    });
     let complete = history.complete() && (start == 0 || older.is_some());
     match older {
         Some(mark) => json!({ "older": mark.to_string(), "complete": complete }),
@@ -30,10 +31,10 @@ pub(crate) fn older_of(epoch: &Epoch, history: &History, start: usize, book: Opt
 /// A page of older history as it is answered (`SessionHistoryResult`), its updates the texts they
 /// are.
 #[derive(Serialize)]
-struct Older<'a> {
+struct Older {
     #[serde(flatten)]
     history: Value,
-    updates: Vec<&'a RawValue>,
+    updates: Vec<Box<RawValue>>,
 }
 
 /// `_ai.localix/session/history`'s answer: the page of the book before `before`, oldest first,
@@ -44,20 +45,25 @@ pub(crate) fn page(stream: Option<&Stream>, before: &HistoryMark, bounds: Bounds
     let valid = kept.filter(|(stream, kept)| {
         before.epoch() == stream.epoch()
             && before.book() == kept.number
-            && usize::try_from(before.index()).is_ok_and(|index| index <= kept.history.len())
+            && place(before) <= kept.history.dropped() + kept.history.len()
     });
     let Some((stream, kept)) = valid else {
         return json!({ "complete": false, "updates": [], "expired": true }).into();
     };
-    let end = usize::try_from(before.index()).unwrap_or(0);
+    let end = place(before).saturating_sub(kept.history.dropped());
     let start = kept.history.start_before(end, bounds);
     let older = Older {
         history: older_of(stream.epoch(), &kept.history, start, Some(kept.number)),
-        updates: (kept.history.notes(start, end))
-            .filter_map(Note::update)
+        updates: (kept.history.paged(start, end, bounds))
+            .filter_map(|note| note.update().map(ToOwned::to_owned))
             .collect(),
     };
     Json::of(&older).unwrap_or_else(|_never| Value::Null.into())
+}
+
+/// The place a mark is of, counted from the first note ever.
+fn place(mark: &HistoryMark) -> usize {
+    usize::try_from(mark.index()).unwrap_or(usize::MAX)
 }
 
 impl super::Sessions {
@@ -102,6 +108,7 @@ mod tests {
         Bounds {
             turns: 1,
             bytes: 1 << 20,
+            light: false,
         }
     }
 
@@ -123,6 +130,32 @@ mod tests {
             json!({ "updates": last["updates"].clone(), "complete": true })
         );
         assert_eq!(last["updates"][0]["sessionUpdate"], "user_message_chunk");
+    }
+
+    /// The oldest notes dropped since leave a mark where it was; what they said is truly gone.
+    #[test]
+    fn a_mark_stands_while_older_notes_are_dropped() {
+        let mut stream = turns(3);
+        let book = stream.book().unwrap();
+        let meta = older_of(stream.epoch(), &book.history, 4, Some(book.number));
+        let mark: HistoryMark = serde_json::from_value(meta["older"].clone()).unwrap();
+        stream.shed();
+        stream.shed();
+        let left = page(
+            Some(&stream),
+            &mark,
+            Bounds {
+                turns: 9,
+                ..one_turn()
+            },
+        )
+        .value();
+        assert_eq!(left["complete"], false);
+        assert_eq!(left["older"], Value::Null);
+        let ids: Vec<&Value> = (left["updates"].as_array().unwrap().iter())
+            .map(|update| &update["messageId"])
+            .collect();
+        assert_eq!(ids, [&json!("m1"), &json!("m1")]);
     }
 
     #[test]

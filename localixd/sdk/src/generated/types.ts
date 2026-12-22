@@ -8832,6 +8832,11 @@ export type ListMeta = {
   [key: string]: unknown;
 };
 
+/**
+ * Not checked by this type: minimum, maximum.
+ */
+export type Left = number;
+
 export type MachineInfoParams = {
   _meta?: {
     [key: string]: unknown;
@@ -8884,6 +8889,7 @@ export type SessionGapNotification = {
 export type SessionHistoryParams = {
   turns?: number;
   bytes?: number;
+  light?: true;
   sessionId: string;
   before: string;
   _meta?: {
@@ -8899,6 +8905,25 @@ export type SessionHistoryResult = {
     [key: string]: unknown;
   }[];
   expired?: true;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type SessionStepParams = {
+  sessionId: string;
+  toolCallId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type SessionStepResult = {
+  updates: {
+    [key: string]: unknown;
+  }[];
   _meta?: {
     [key: string]: unknown;
   };

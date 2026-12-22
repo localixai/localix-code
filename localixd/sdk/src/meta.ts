@@ -20,6 +20,7 @@ import {
   decodeListMeta,
   decodeOriginMeta,
   decodePageMeta,
+  decodeLeft,
   decodeTimesMeta,
   decodeOutdatedMeta,
   decodePlaceMeta,
@@ -43,6 +44,8 @@ type CarrierDecoders = {
 
 /** What every `session/update` kind carries. */
 const update = { 'ai.localix/subagent': decodeSubagentMeta, 'ai.localix/place': decodePlaceMeta }
+/** A step's update: also how much of it stays with the daemon. */
+const stepUpdate = { ...update, 'ai.localix/left': decodeLeft }
 /** A user's message or chunk: also the prompt it reports. */
 const userUpdate = { ...update, 'ai.localix/prompt': decodePromptMeta }
 const harness = { 'ai.localix/harness': decodeHarnessMeta }
@@ -71,10 +74,10 @@ const carriers: CarrierDecoders = {
   IdleStateUpdate: update,
   RequiresActionStateUpdate: update,
   UnknownStateUpdate: update,
-  ToolCallContentChunk: update,
-  ToolCallUpdate: update,
-  TerminalUpdate: update,
-  TerminalOutputChunk: update,
+  ToolCallContentChunk: stepUpdate,
+  ToolCallUpdate: stepUpdate,
+  TerminalUpdate: stepUpdate,
+  TerminalOutputChunk: stepUpdate,
   PlanUpdate: update,
   PlanRemoved: update,
   AvailableCommandsUpdate: update,

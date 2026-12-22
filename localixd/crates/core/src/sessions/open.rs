@@ -25,7 +25,7 @@ use serde_json::{Map, Value, json};
 use super::book::Bounds;
 use super::feed::JoinFrom;
 use super::live::{How, Live, Work};
-use super::stream::Sent;
+use super::stream::{Sent, Stream};
 use super::{Sessions, Wait, Waiting};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
@@ -259,7 +259,7 @@ impl Sessions {
     /// The place in the stream a client joins at that asks for no history: now, or a running
     /// turn's start.
     pub(super) fn now_of(&self, id: &SessionId) -> u64 {
-        let last = self.streams.get(id).map_or(0, super::stream::Stream::last);
+        let last = self.streams.get(id).map_or(0, Stream::last);
         (self.live.get(id).filter(|live| live.running))
             .and_then(|live| live.turn_from)
             .map_or(last, |from| from.saturating_sub(1))
@@ -279,8 +279,11 @@ impl Sessions {
         let (from, page) = (*from, *page);
         let held = self.live.get(id).is_some_and(|live| {
             live.open && (live.running || self.follows.contains(&live.harness))
-        }) && self.whole(id);
-        if !held && !self.remembered(world, id) {
+        }) && self.held_here(id);
+        // One that takes a page or a tail is given what is held; one that takes the whole of it
+        // needs the whole.
+        let enough = tail.is_some() || self.streams.get(id).is_some_and(Stream::whole);
+        if !enough || (!held && !self.remembered(world, id)) {
             return self.history_there(world, id, work);
         }
         if let (true, Some(bounds)) = (page, tail) {
@@ -319,7 +322,8 @@ impl Sessions {
             );
         };
         let start = kept.history.start_before(kept.history.len(), bounds);
-        let notes: Vec<Sent> = kept.history.told(start, kept.history.len()).collect();
+        let newest = kept.history.told(start, kept.history.len());
+        let notes: Vec<Sent> = newest.chain(stream.beside()).collect();
         let older = super::tail::older_of(stream.epoch(), &kept.history, start, Some(kept.number));
         let after = kept.at;
         let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());

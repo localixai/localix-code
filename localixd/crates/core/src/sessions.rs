@@ -31,6 +31,7 @@ mod initial;
 mod kinds;
 mod learning;
 mod let_go;
+mod light;
 mod live;
 mod made;
 mod merge;
@@ -57,6 +58,7 @@ mod replies;
 mod routing;
 mod rules;
 mod spare;
+mod step;
 mod stream;
 mod streams;
 mod subagents;
@@ -266,6 +268,7 @@ impl Machine for Sessions {
             }
             Call::Delete(request) => Self::delete(world, from, &ours(&request.session_id)),
             Call::History(request) => self.history(world, from, &request),
+            Call::Step(request) => self.step(world, from, &request),
             Call::Options(request) => Self::work_folder(world, from, Then::Options(request)),
             Call::CancelTool(request, raw) => {
                 self.pass(

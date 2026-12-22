@@ -11,6 +11,8 @@
 
 #[path = "sessions/exit.rs"]
 mod exit;
+#[path = "sessions/light.rs"]
+mod light;
 #[path = "sessions/narrowed.rs"]
 mod narrowed;
 #[path = "sessions/open_errors.rs"]

@@ -25,14 +25,14 @@ pub(super) struct Said {
 }
 
 impl Sessions {
-    /// Whether an idle session its harness has not open is known whole: every update of it in
-    /// memory, and a print of its file to compare. Whether the file is still that one is asked at
+    /// Whether an idle session its harness has not open is known: the newest of it in memory
+    /// with nothing missing up to its end, and a print of its file to compare. Whether the file is still that one is asked at
     /// use (`to_check`).
     pub(super) fn remembers(&self, id: &SessionId) -> bool {
         let known = |live: &Live| {
             live.kept && !live.open && !live.busy() && self.follows.contains(&live.harness)
         };
-        self.live.get(id).is_some_and(known) && self.whole(id) && self.printed_file(id)
+        self.live.get(id).is_some_and(known) && self.held_here(id) && self.printed_file(id)
     }
 
     /// Whether it is remembered and its file was found unchanged in this step: it is opened from
@@ -41,8 +41,9 @@ impl Sessions {
         self.remembers(id) && self.just_checked(id, world.now())
     }
 
-    pub(super) fn whole(&self, id: &SessionId) -> bool {
-        self.streams.get(id).is_some_and(Stream::whole)
+    /// Whether the newest of its history is in memory, up to now, as much as a replay would keep.
+    pub(super) fn held_here(&self, id: &SessionId) -> bool {
+        self.streams.get(id).is_some_and(Stream::newest)
     }
 
     /// A session answered from memory is opened in its harness, as its client asked it to be.

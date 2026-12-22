@@ -1,6 +1,6 @@
 //! The sessions' history cases (docs/protocol.md "`_ai.localix/session/history`"): a page asked
 //! before a mark of no book the daemon keeps is answered `expired`, so the client opens the session
-//! again.
+//! again; a step the session does not have is answered with no updates.
 
 use localixd_conformance::{Daemon, Outcome, ensure};
 use serde_json::json;
@@ -19,5 +19,10 @@ pub(crate) fn session_history_expired_mark(daemon: &mut Daemon) -> Outcome {
     let answer = daemon.request("_ai.localix/session/history", &page)?;
     ensure(answer["result"]["expired"] == true, || {
         format!("not expired: {answer}")
+    })?;
+    let step = json!({ "sessionId": id, "toolCallId": "none" });
+    let answer = daemon.request("_ai.localix/session/step", &step)?;
+    ensure(answer["result"] == json!({ "updates": [] }), || {
+        format!("a step of nothing: {answer}")
     })
 }

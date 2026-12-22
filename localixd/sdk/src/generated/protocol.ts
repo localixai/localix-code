@@ -451,6 +451,10 @@ export interface AgentRequests {
    */
   "_ai.localix/session/history": { params: T.SessionHistoryParams; result: T.SessionHistoryResult };
   /**
+   * One step of a session whole, as the daemon keeps it: every update of the tool call and of the terminals it shows, oldest first. For a step a light page gave without its heavy parts (`ai.localix/left`), when a person opens it; a part the daemon keeps no more is still marked so. Answered from memory.
+   */
+  "_ai.localix/session/step": { params: T.SessionStepParams; result: T.SessionStepResult };
+  /**
    * The changes to the session list after `cursor` (a `session/list` or `_ai.localix/sessions/changed` cursor), the last per session, that this client may list; `reset` when they are no longer kept or the cursor is of another daemon run: read `session/list` again. `pending`: the harnesses still being read for the first time, as `session/list` would name them now; absent when none is. Answered from memory.
    */
   "_ai.localix/sessions/since": { params: T.SessionsSinceParams; result: T.SessionsSinceResult };
@@ -1101,6 +1105,10 @@ export interface MetaKeys {
    */
   "ai.localix/origin": T.OriginMeta;
   /**
+   * On a tool call's or a terminal's update whose heavy parts (a picture, a long text) stay with the daemon, in a page asked for light or of a history past the daemon's bounds: how many bytes were left out; the step is read whole with _ai.localix/session/step.
+   */
+  "ai.localix/left": T.Left;
+  /**
    * On each session/list entry and the session of _ai.localix/sessions/changed: when it was made and when the person last wrote in it, the list's order (a row moves only when the person writes); the entry's updatedAt is when its last message came, the time to show.
    */
   "ai.localix/times": T.TimesMeta;
@@ -1137,10 +1145,10 @@ export interface MetaCarriers {
   "IdleStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
   "RequiresActionStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
   "UnknownStateUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "ToolCallContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "ToolCallUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "TerminalUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
-  "TerminalOutputChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
+  "ToolCallContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
+  "ToolCallUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
+  "TerminalUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
+  "TerminalOutputChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta; "ai.localix/left"?: T.Left };
   "PlanUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
   "PlanRemoved": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
   "AvailableCommandsUpdate": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };

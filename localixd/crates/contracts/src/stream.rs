@@ -11,7 +11,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::SessionId;
-use crate::wire::{Meta, Open, Variant, Whole, WireError, present, text};
+use crate::wire::{Meta, Open, True, Variant, Whole, WireError, present, text};
 
 /// The `replayFrom` type ACP leaves to an implementation (`_`-prefixed): replay after a cursor.
 pub const REPLAY_AFTER: &str = "_ai.localix/after";
@@ -209,6 +209,15 @@ pub struct TailBounds {
         skip_serializing_if = "Option::is_none"
     )]
     pub bytes: Option<TailBytes>,
+    /// The heavy parts of a step (a picture, a long text) stay with the daemon, marked
+    /// `ai.localix/left`, and are read with `_ai.localix/session/step`: `bytes` are then of what
+    /// is sent, so a page holds many more steps.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub light: Option<True>,
 }
 
 /// `ai.localix/history` on the `replay_complete` of a tail, and in a page's answer.

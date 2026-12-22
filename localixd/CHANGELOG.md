@@ -6,6 +6,27 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- A client can take a chat's history light (`"light": true` in a page's, a tail's or
+  `_ai.localix/session/history`'s bounds): each step without its pictures and long output, which
+  are most of a long chat's weight and shown folded, marked `ai.localix/left` with the bytes left
+  out. `_ai.localix/session/step` reads one step whole when a person opens it.
+
+### Changed
+
+- A very long chat keeps every message. Past 16 MiB the daemon forgot a chat's oldest messages, or
+  its whole history, though pictures and output of commands were most of it; it now gives those up
+  first, from the oldest step on.
+- A chat past that bound opens from memory as any other does. Its agent was asked to replay all of
+  it at every opening, and gave no more than was held.
+- A chat opened while its turn runs comes as a bounded page, however long the turn; it came with
+  everything the turn had done so far.
+
+### Fixed
+
+- A chat whose oldest part was forgotten no longer says its history is complete.
+
 ## [0.15.0] - 2026-12-22
 
 ### Changed

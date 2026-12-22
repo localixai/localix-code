@@ -146,6 +146,10 @@ const OWN: &[(&str, Support)] = &[
         done("pages of the kept history before a tail, oldest first"),
     ),
     (
+        "_ai.localix/session/step",
+        done("a step whole, from memory, for one a light page left the heavy parts of"),
+    ),
+    (
         "_ai.localix/sessions/since",
         done("the list's changes after a cursor, from memory"),
     ),

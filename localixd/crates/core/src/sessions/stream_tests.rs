@@ -163,6 +163,50 @@ fn past_its_limits_the_updates_the_history_holds_go_first_then_the_history() {
     assert_eq!(after, ["b", "c", "d"]);
 }
 
+/// A step whose output is `size` bytes.
+fn heavy(size: usize) -> Value {
+    json!({ "sessionId": "s", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "t", "rawOutput": "x".repeat(size) } })
+}
+
+#[test]
+fn past_its_bytes_the_oldest_steps_go_light_before_a_word_is_dropped() {
+    let mut stream = stream(
+        Limits {
+            bytes: 100_000,
+            ..STREAM_LIMITS
+        },
+        true,
+    );
+    for _ in 0..8 {
+        stream.push(note("said"), 0);
+        stream.push(heavy(20_000), 0);
+    }
+    assert!(stream.bytes() <= 100_000);
+    assert!(stream.whole());
+    let book = &stream.book().unwrap().history;
+    assert_eq!(book.len(), 16);
+    let light = |at: usize| {
+        let step = book.told(at, at + 1).next().unwrap().json.value();
+        step["update"]["_meta"]["ai.localix/left"].is_number()
+    };
+    assert!(light(1));
+    assert!(!light(15), "the newest step is whole longest");
+    // The updates since the last step made light are kept for a client that comes back.
+    assert_eq!(stream.resume(&cursor(&stream, 15)), Ok(15));
+}
+
+#[test]
+fn a_book_that_gave_notes_up_for_other_sessions_is_not_the_most_a_replay_gives() {
+    let mut stream = stream(STREAM_LIMITS, false);
+    replayed(&mut stream, &["h1", "h2", "h3"]);
+    assert!(stream.newest());
+    stream.shed();
+    assert!(!stream.whole());
+    assert!(!stream.newest());
+    replayed(&mut stream, &["h1", "h2", "h3"]);
+    assert!(stream.newest());
+}
+
 #[test]
 fn a_replay_past_the_limits_keeps_its_newest_part_never_whole() {
     let mut stream = stream(

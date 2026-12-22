@@ -22,6 +22,8 @@ pub(crate) struct Bounds {
     pub(crate) turns: usize,
     /// The most bytes.
     pub(crate) bytes: usize,
+    /// Its steps are given without their heavy parts, and weighed so.
+    pub(crate) light: bool,
 }
 
 impl Bounds {
@@ -36,6 +38,7 @@ impl Bounds {
         Self {
             turns: usize::try_from(turns).unwrap_or(usize::MAX),
             bytes: usize::try_from(bytes).unwrap_or(usize::MAX),
+            light: asked.light.is_some(),
         }
     }
 }
@@ -49,6 +52,8 @@ pub(crate) struct History {
     /// How many notes were dropped from the front: positions above are less this.
     dropped: usize,
     bytes: usize,
+    /// Every note before this position, counted as `turns` are, is as light as it gets.
+    lit: usize,
     complete: bool,
     person_last: bool,
     /// Where its last note stands, so updates kept after it go on from there (`places.rs`).
@@ -62,6 +67,7 @@ impl Default for History {
             turns: VecDeque::new(),
             dropped: 0,
             bytes: 0,
+            lit: 0,
             complete: true,
             person_last: false,
             places: PlaceState::default(),
@@ -85,6 +91,16 @@ impl History {
         self.complete
     }
 
+    /// How many notes were dropped before the first it holds: a mark counts from the first ever.
+    pub(crate) const fn dropped(&self) -> usize {
+        self.dropped
+    }
+
+    /// The place up to which every note is as light as it gets, counted from the first ever.
+    pub(crate) const fn lit(&self) -> usize {
+        self.lit
+    }
+
     /// The notes from `start` to `end`, oldest first.
     pub(crate) fn notes(&self, start: usize, end: usize) -> impl Iterator<Item = &Note> {
         self.notes.range(start.min(end)..end.min(self.notes.len()))
@@ -93,6 +109,18 @@ impl History {
     /// The same notes on their way to a client, as history tells them.
     pub(crate) fn told(&self, start: usize, end: usize) -> impl Iterator<Item = Sent> {
         self.notes(start, end).map(Sent::told)
+    }
+
+    /// The same as a page of `bounds` gives them.
+    pub(crate) fn paged(
+        &self,
+        start: usize,
+        end: usize,
+        bounds: Bounds,
+    ) -> impl Iterator<Item = Note> {
+        self.notes(start, end).map(move |note| {
+            (bounds.light.then(|| note.lighter()).flatten()).unwrap_or_else(|| note.clone())
+        })
     }
 
     /// Appends a note; a person's message opens a turn after anything else.
@@ -104,6 +132,26 @@ impl History {
         self.person_last = person;
         self.bytes += note.bytes();
         self.notes.push_back(note);
+    }
+
+    /// Leaves the heavy parts out of the oldest step that still has them; the bytes given back,
+    /// none when every note is light.
+    pub(crate) fn lighten_oldest(&mut self) -> Option<usize> {
+        let first = self.lit.max(self.dropped) - self.dropped;
+        for (at, note) in self.notes.iter_mut().enumerate().skip(first) {
+            self.lit = self.dropped + at + 1;
+            let Some(lighter) = note.lighter() else {
+                continue;
+            };
+            let freed = note.bytes().saturating_sub(lighter.bytes());
+            if freed == 0 {
+                continue;
+            }
+            *note = lighter;
+            self.bytes -= freed;
+            return Some(freed);
+        }
+        None
     }
 
     /// Drops the oldest note: the history is no longer complete. False when none is left.
@@ -120,8 +168,10 @@ impl History {
         true
     }
 
-    /// Drops the oldest notes until it holds at most `updates` notes of at most `bytes`.
+    /// Within `updates` notes of at most `bytes`: the oldest steps give up their heavy parts
+    /// first, then the oldest notes go.
     pub(crate) fn bound(&mut self, updates: usize, bytes: usize) {
+        while self.bytes > bytes && self.lighten_oldest().is_some() {}
         while (self.len() > updates || self.bytes > bytes) && self.drop_oldest() {}
     }
 
@@ -146,7 +196,7 @@ impl History {
         let mut best: Option<usize> = None;
         let mut opening = self.openings_before(end);
         for index in (0..end).rev() {
-            bytes += self.notes.get(index).map_or(0, Note::told_bytes);
+            bytes += self.notes.get(index).map_or(0, |note| weight(note, bounds));
             if bytes > bounds.bytes {
                 return best.unwrap_or_else(|| (index + 1).min(end.saturating_sub(1)));
             }
@@ -164,6 +214,12 @@ impl History {
     }
 }
 
+/// The bytes `note` takes in a page of `bounds`.
+fn weight(note: &Note, bounds: Bounds) -> usize {
+    let light = bounds.light.then(|| note.lighter()).flatten();
+    light.as_ref().unwrap_or(note).told_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,6 +235,7 @@ mod tests {
     const WIDE: Bounds = Bounds {
         turns: 1_000,
         bytes: 1 << 20,
+        light: false,
     };
 
     #[test]
@@ -193,9 +250,9 @@ mod tests {
     #[test]
     fn a_turn_larger_than_the_bytes_is_cut_between_notes_and_a_page_always_moves_back() {
         let history = written(&[("1", true), ("2222", false), ("3333", false)]);
-        let tight = Bounds { turns: 5, bytes: 5 };
+        let tight = Bounds { bytes: 5, ..WIDE };
         assert_eq!(history.start_before(3, tight), 2);
-        let tiny = Bounds { turns: 5, bytes: 1 };
+        let tiny = Bounds { bytes: 1, ..WIDE };
         assert_eq!(history.start_before(3, tiny), 2);
         assert_eq!(history.start_before(1, tiny), 0);
     }

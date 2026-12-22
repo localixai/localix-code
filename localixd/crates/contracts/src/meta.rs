@@ -106,13 +106,15 @@ pub enum MetaKey {
     Origin,
     /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
     Caller,
+    /// [`LeftMeta`] on a step's update whose heavy parts stay with the daemon.
+    Left,
     /// [`TimesMeta`] on each `session/list` entry.
     Times,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -132,6 +134,7 @@ impl MetaKey {
         Self::Outdated,
         Self::Origin,
         Self::Caller,
+        Self::Left,
         Self::Times,
     ];
 
@@ -158,6 +161,7 @@ impl MetaKey {
             Self::Outdated => "ai.localix/outdated",
             Self::Origin => "ai.localix/origin",
             Self::Caller => "ai.localix/caller",
+            Self::Left => "ai.localix/left",
             Self::Times => "ai.localix/times",
         }
     }
@@ -402,6 +406,9 @@ pub struct SubagentMeta {
 
 /// `ai.localix/at`: when the daemon first saw an update, in milliseconds since the epoch.
 pub type AtMeta = Count;
+
+/// `ai.localix/left`: how many bytes of a step's update stay with the daemon.
+pub type LeftMeta = Count;
 /// `ai.localix/caller` on an `mcp/message` the daemon relays for `_ai.localix/browser/call`: the
 /// calling connection's number, the same for each of its calls and another for every other
 /// connection in the daemon's run, so the browser keeps each caller's tabs apart.

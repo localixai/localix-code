@@ -53,7 +53,7 @@ impl Stream {
         self.live.place(&mut self.ids, &mut note);
         let note = Note::of(&note);
         let sent = Sent::told(&note);
-        if self.whole()
+        if self.unbroken()
             && let Some(kept) = self.kept.as_mut()
         {
             self.bytes += note.bytes();

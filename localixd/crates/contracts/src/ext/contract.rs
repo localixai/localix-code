@@ -35,9 +35,9 @@ use crate::ext::work::{
     WorkResource, WorkStepEntry,
 };
 use crate::meta::{
-    ApprovalsMeta, AtMeta, CallerMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey,
-    OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta, StateMeta,
-    SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
+    ApprovalsMeta, AtMeta, CallerMeta, DaemonMeta, HarnessMeta, HarnessPick, LeftMeta, ListMeta,
+    MetaKey, OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta,
+    StateMeta, SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta, PageMeta};
 use crate::wire::{Open, OpenKind};
@@ -146,6 +146,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<StateMeta>(MetaKey::State, "StateMeta");
     visit.meta::<OutdatedMeta>(MetaKey::Outdated, "OutdatedMeta");
     visit.meta::<OriginMeta>(MetaKey::Origin, "OriginMeta");
+    visit.meta::<LeftMeta>(MetaKey::Left, "Left");
     visit.meta::<TimesMeta>(MetaKey::Times, "TimesMeta");
     visit.meta::<CallerMeta>(MetaKey::Caller, "CallerMeta");
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");

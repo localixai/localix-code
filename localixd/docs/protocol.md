@@ -635,8 +635,16 @@ A cold open that shows the latest turns first:
 
 `ai.localix/history` on `replay_complete` says where older history can be read
 (`_ai.localix/session/history` with `before` set to `older`) and whether the daemon keeps all of
-it (`complete`). The daemon keeps that history in memory only, bounded, and drops it with the
-daemon.
+it (`complete`). The daemon keeps that history in memory only, bounded (16 MiB or 20,000 updates a
+session), and drops it with the daemon. Past the bound it gives up the heavy parts of the oldest
+steps first and whole updates only when no step has any left, so what was said is kept longest.
+
+Any of these bounds may say `"light": true`, and so may a page of older history. A light update is
+one of a tool call or its terminal without its heavy parts: a text over 4 KiB is cut to its
+beginning (a terminal's output to its end), a picture's `data` is empty, and a result said both in `content` and as `rawOutput` is
+said once; a diff stays whole. The update's `ai.localix/left` says how many bytes were left out,
+and [`_ai.localix/session/step`](#_ailocalixsessionstep) reads the step whole. `bytes` counts
+updates as they are given, so a light page reaches much further back.
 
 A client that comes back to a session it was following resumes after the last cursor it folded:
 
@@ -665,7 +673,9 @@ answer's `_meta` holds `ai.localix/page`, and every update after the page's `cur
 answer as a watcher's, so nothing falls between the page and the live updates and nothing comes
 twice. `from` says whether the page takes the place of what the client held (`newest`: the
 newest turns, a running turn's updates so far included) or follows it (`after`: the cursor was
-resumed). A cursor the daemon cannot resume from is answered with the newest page, with no
+resumed). A newest page of a running turn is bounded as any other: it ends with what is beside the
+history, the turn's state last, and the turn's earlier part is read back as older history. A
+cursor the daemon cannot resume from is answered with the newest page, with no
 `_ai.localix/session/gap`. When the harness replays the session first, the answer waits for its
 answer. The session's options and commands are the answer's own (`configOptions`,
 `availableCommands`), so a page has no `config_option_update` and no `available_commands_update`;
@@ -674,8 +684,8 @@ a client that comes back any other way is sent the last of each alone. Older his
 
 A session the daemon remembers is answered at once, however it is asked for, also when its
 harness does not have it open: a harness's process stops after a while nobody used it, and takes
-seconds to start and open a session again. The daemon remembers a session while its whole history
-is in memory and the file its harness keeps it in is as the daemon's own work left it. The harness
+seconds to start and open a session again. The daemon remembers a session while its history is in
+memory, as much of it as the bound lets it keep, and the file its harness keeps it in is as the daemon's own work left it. The harness
 then opens it behind the client: a prompt or an option set meanwhile waits for that, options or
 commands it says otherwise than the answer did follow as `config_option_update` and
 `available_commands_update`, and a harness that cannot open it (it is signed out) says so to the
@@ -1391,6 +1401,18 @@ an ACP `SessionUpdate` as `session/update` carries it. `older` marks the page be
 {"jsonrpc":"2.0","id":39,"result":{"complete":true,"updates":[{"sessionUpdate":"user_message_chunk","messageId":"lxd1-m1","content":{"type":"text","text":"hello"},"_meta":{"ai.localix/place":{"turn":"1"}}}]}}
 {"jsonrpc":"2.0","id":40,"method":"_ai.localix/session/history","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","before":"AAAAAAAAAAAA.9.0"}}
 {"jsonrpc":"2.0","id":40,"result":{"complete":false,"expired":true,"updates":[]}}
+```
+
+### `_ai.localix/session/step`
+
+One step of a session whole: every update the daemon keeps of the tool call `toolCallId` and of the
+terminals it shows, oldest first, for a client that was given the step light. A part the daemon no
+longer keeps is still marked `ai.localix/left`, and a step it does not have is answered with no
+updates. Needs `sessions.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":41,"method":"_ai.localix/session/step","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","toolCallId":"toolu_01"}}
+{"jsonrpc":"2.0","id":41,"result":{"updates":[{"sessionUpdate":"tool_call_update","toolCallId":"toolu_01","title":"Read shot.png","status":"completed","rawOutput":"the whole of it"}]}}
 ```
 
 ### `_ai.localix/devices/invite`
@@ -2440,6 +2462,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/place`     | the update of every numbered `session/update`, live or as history; not the `replay_complete` the daemon makes itself                                         |
 | `ai.localix/prompt`    | a live `user_message` or `user_message_chunk` for a prompt                                                                                                   |
 | `ai.localix/history`   | the `replay_complete` of a tail                                                                                                                              |
+| `ai.localix/left`      | an update of a step given light: the bytes left out of it                                                                                                    |
 | `ai.localix/page`      | the `session/resume` result when `replayFrom` was `_ai.localix/page`: the history in the answer                                                              |
 | `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
 | `ai.localix/approvals` | a mode value under which the agent acts without asking                                                                                                       |
@@ -2537,6 +2560,13 @@ keeps all of it. `older` is absent when nothing older is kept:
 
 ```json localix ai.localix/history
 { "older": "Kq3vX9mT2bLw.1.40", "complete": true }
+```
+
+`ai.localix/left`, in the `_meta` of a tool call's or a terminal's update, is how many bytes of its
+heavy parts were left out:
+
+```json localix ai.localix/left
+50000
 ```
 
 `ai.localix/page`, on the answer of a `session/resume` with `replayFrom` `_ai.localix/page`, is

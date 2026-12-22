@@ -52,9 +52,10 @@ fn opened_mid_turn_as_a_page_the_answer_holds_the_turn_so_far_and_what_follows_c
     assert!(page["cursor"].is_string());
     let updates = page["updates"].as_array().unwrap();
     // The options as they are now are the answer's own: the page has no update of them.
+    // What was said is history, then the turn's state as it is now.
     assert_eq!(
         kinds(updates),
-        ["user_message", "state_update", "agent_message"]
+        ["user_message", "agent_message", "state_update"]
     );
     assert!(answer["configOptions"].is_array());
     // What the turn says next reaches the page's client once, as a watcher's update.
