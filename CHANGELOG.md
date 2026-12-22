@@ -93,6 +93,8 @@
   start the next line. A long link breaks between its words.
 - On a phone Plan Usage no longer rises by itself over Settings, and a tap on the tokens under an
   answer leaves their card open.
+- On a phone a session tapped in the drawer opens every time. Now and then the drawer shut and the
+  new session's empty screen was back.
 - A quick swipe on a busy phone is no longer lost: the drawer, its pages and a page's Back take it
   even when the phone told the app only where the finger came down and where it left.
 - On a phone with no computer added yet, Back from Settings returns to the window. It used to leave

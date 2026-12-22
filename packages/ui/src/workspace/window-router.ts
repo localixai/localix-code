@@ -71,7 +71,10 @@ export function followRoute(listener: () => void): () => void {
 
 /** Back or Forward arrived: the window goes where the entry names. */
 function arrived(): void {
-  if (port === null || phoneSteppingBack()) return
+  if (port === null) return
+  // A step back of the page's own, a phone's layer shutting: a place written while the history
+  // stood on the layer's entry (a chat opened from the drawer) is not on the one under it yet.
+  if (phoneSteppingBack()) return port.replace(writeRoute(route), marksOf(port.state()))
   const named = readRoute(port.read())
   const next = named ?? { ...NO_PLACE, machine: route.machine, project: route.project }
   if (next.machine !== route.machine || next.project !== route.project) return port.reload()
@@ -149,8 +152,10 @@ export const PAGE_ROUTE_PORT: RoutePort = {
   back: () => history.back(),
   reload: () => location.reload(),
   listen: (heard) => {
-    addEventListener('popstate', heard)
-    return () => removeEventListener('popstate', heard)
+    // Heard ahead of the phone's layers, which count their step back as done when it arrives
+    // (`phone-back.ts`): the window may be started before them or after.
+    addEventListener('popstate', heard, { capture: true })
+    return () => removeEventListener('popstate', heard, { capture: true })
   },
 }
 
