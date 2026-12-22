@@ -90,7 +90,8 @@ async fn wait_for_computer_online(http: &HttpClient, url: &str, token: &str) -> 
             json!({ "action": "computers" }),
         )
         .await;
-        if !is_err && text.contains("online") {
+        // How to link one, said while the relay lists none yet, speaks of "online" too.
+        if !is_err && text.contains("online") && !text.contains("No computers are linked") {
             return text;
         }
         assert!(

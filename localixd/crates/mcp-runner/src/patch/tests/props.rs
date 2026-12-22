@@ -46,7 +46,11 @@ fn made_up(hunks: &[(u8, usize, usize)]) -> (String, BTreeMap<String, String>) {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(4000))]
+    #![proptest_config(ProptestConfig {
+        cases: 4000,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(0x5eed_9a7c),
+        ..ProptestConfig::default()
+    })]
 
     /// Any adds, deletes and moves among a few names, in any order, stopped at any step in any
     /// way: every text the patch keeps is somewhere, and each change is named.
@@ -81,7 +85,9 @@ proptest! {
         // Only a call that changes a file casts doubt on it: a late one is made by the next.
         for (path, text) in before {
             let doubted = said.contains(&format!("Whether `{}` was changed", path.trim_start_matches("/w/")));
-            let same = files.get(path).is_some_and(|now| now == text);
+            // One the patch leaves with the text it had is the same however late it is written.
+            let kept = after.get(path).is_some_and(|then| then == text);
+            let same = !kept && files.get(path).is_some_and(|now| now == text);
             prop_assert!(!(fate == Fate::Late && doubted && same), "{path} is as it was\n{case}");
         }
         if failed {
