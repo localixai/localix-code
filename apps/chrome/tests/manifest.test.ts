@@ -37,13 +37,14 @@ describe('manifestOf', () => {
     // Each one is named in the manifest's header and in the README's table: a new one is a choice.
     expect([...manifest.permissions].toSorted()).toEqual([
       'contextMenus',
+      'debugger',
       'nativeMessaging',
       'scripting',
       'sidePanel',
       'storage',
       'tabGroups',
+      'webNavigation',
     ])
-    expect(manifest.permissions).not.toContain('debugger')
   })
 
   test('reads tabs by its hosts, with no `tabs` permission and its history warning', () => {
@@ -58,9 +59,11 @@ describe('manifestOf', () => {
     })
   })
 
-  test('drives the page beside the chat with no debugger, and groups tabs when asked', () => {
-    // No bar that says a tab is being debugged; the person's tabs are sorted only into groups.
-    expect(manifest.permissions).not.toContain('debugger')
+  test('asks for nothing that reads or changes the browser beyond the tabs acted in', () => {
+    // The debugger drives a tab (`src/hands/debug.ts` names every command it is sent); what a
+    // person keeps in the browser is none of the extension's.
+    for (const none of ['cookies', 'history', 'bookmarks', 'downloads', 'webRequest', 'management'])
+      expect([...manifest.permissions] as string[]).not.toContain(none)
     expect(manifest.permissions).toContain('tabGroups')
   })
 

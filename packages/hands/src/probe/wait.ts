@@ -3,6 +3,7 @@
  * value, as the outline gives them), at most `most` ms, looked for on a timer, since a page out of
  * sight draws no frames. The time is counted by the looks, so no clock of the page's is read.
  */
+import { deep, shadowOf } from './seen'
 import { dom, later } from './start'
 
 /** What the native side hands a wait. */
@@ -28,9 +29,21 @@ function any(selector: string, holds: (e: Element) => boolean): boolean {
   return false
 }
 
+/** Whether a component's own tree, which the page's text leaves out, shows `wanted`. */
+function component(wanted: string): boolean {
+  if (!document.body) return false
+  for (const e of deep(document.body)) {
+    const tree = shadowOf(e)
+    if (!tree) continue
+    for (const child of tree.children)
+      if (((child as HTMLElement).innerText ?? '').includes(wanted)) return true
+  }
+  return false
+}
+
 /** Whether the page shows `wanted` now. */
 function shows(wanted: string): boolean {
-  if ((document.body?.innerText ?? '').includes(wanted)) return true
+  if ((document.body?.innerText ?? '').includes(wanted) || component(wanted)) return true
   const named = (e: Element) => NAMES.some((name) => (e.getAttribute(name) ?? '').includes(wanted))
   if (any('[aria-label],[title],[placeholder],[alt]', named)) return true
   return any('input,textarea,select', (e) => ((e as HTMLInputElement).value ?? '').includes(wanted))

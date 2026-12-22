@@ -10,7 +10,7 @@
 import type { Notice } from './reading.ts'
 
 /** The probe's calls that change the page. */
-const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'settled'])
+const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'settled', 'give'])
 
 /** What a call that changes the page fails with when its page went away before it answered. */
 export const unknownOutcome = (name: string): string =>

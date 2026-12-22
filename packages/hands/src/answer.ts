@@ -5,7 +5,7 @@
  */
 import type { WindowAnswer } from '@localix-code/runtime'
 
-import type { Done } from './interact.ts'
+import type { Done } from './page.ts'
 
 /** A call's report and page, as one text. */
 const doneText = (done: Done): string =>

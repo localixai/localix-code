@@ -5,10 +5,13 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
-  readNavigating,
+  readActed,
   readPageText,
   readSelection,
+  readSettled,
   readSnapshot,
+  readSought,
+  readStand,
   readWaited,
 } from '../src/probe-replies.ts'
 
@@ -31,9 +34,24 @@ describe('readSnapshot', () => {
     expect(() => readPageText({ text: 'a', offset: '0', total: 1 })).toThrow('no `offset`')
   })
 
-  test('a settle that names no navigation is none', () => {
-    expect(readNavigating({ navigating: true })).toBe(true)
-    expect(readNavigating(null)).toBe(false)
+  test('a settle that names no navigation is none, and says what a press hit instead', () => {
+    expect(readSettled({ navigating: true })).toEqual({ navigating: true, strayed: null })
+    expect(readSettled(null)).toEqual({ navigating: false, strayed: null })
+    expect(readSettled({ strayed: 'div "Ad"' }).strayed).toBe('div "Ad"')
+  })
+
+  test('an act says a dropdown the page drew itself, and nothing of any other', () => {
+    expect(readActed({ ok: true })).toEqual({})
+    expect(readActed({ ok: true, drawn: { open: true, typed: false } })).toEqual({
+      drawn: { open: true, typed: false },
+    })
+  })
+
+  test('a scroll says where it stands, a look for a text how it came out', () => {
+    expect(readStand({ moved: true, at: 1, of: 9 })).toEqual({ moved: true, at: 1, of: 9 })
+    expect(() => readStand({ moved: true })).toThrow('no `at`')
+    expect(readSought({ found: 'folded', screens: 2 })).toEqual({ found: 'folded', screens: 2 })
+    expect(() => readSought({ found: 'maybe', screens: 2 })).toThrow('is not one')
   })
 
   test("a wait's reply says whether the text showed", () => {

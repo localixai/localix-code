@@ -4,7 +4,7 @@
  * is an error that says so, never a value taken on trust.
  */
 import type { Control } from './controls.ts'
-import type { Snapshot } from './interact.ts'
+import type { Acted, Snapshot, Sought, Stand } from './page.ts'
 import type { PageText } from './reading.ts'
 
 type Loose = Readonly<Record<string, unknown>>
@@ -28,8 +28,37 @@ const count = (value: Loose, key: string): number => {
 
 function control(value: unknown): Control {
   if (!isObject(value)) throw new Error("the probe's reply has a control that is no object")
-  const base = { ref: str(value, 'ref'), role: str(value, 'role'), name: str(value, 'name') }
-  return value['dialog'] === true ? { ...base, dialog: true } : base
+  return {
+    ref: str(value, 'ref'),
+    role: str(value, 'role'),
+    name: str(value, 'name'),
+    ...(value['dialog'] === true ? { dialog: true } : {}),
+    ...(value['away'] === true ? { away: true } : {}),
+    ...(typeof value['of'] === 'string' ? { of: value['of'] } : {}),
+    ...(typeof value['to'] === 'string' ? { to: value['to'] } : {}),
+  }
+}
+
+/** The `act` call's value: what a dropdown the page drew itself is, when the act was a choice in
+ *  one. */
+export function readActed(value: unknown): Acted {
+  const drawn = isObject(value) ? value['drawn'] : undefined
+  if (!isObject(drawn)) return {}
+  return { drawn: { open: drawn['open'] === true, typed: drawn['typed'] === true } }
+}
+
+/** The `scroll` call's value: where the pane stands now, in screens of it. */
+export function readStand(value: unknown): Stand {
+  if (!isObject(value)) throw new Error("the probe's scroll reply is not one")
+  return { moved: value['moved'] === true, at: count(value, 'at'), of: count(value, 'of') }
+}
+
+/** The `seek` call's value: whether the text is in sight now. */
+export function readSought(value: unknown): Sought {
+  if (!isObject(value)) throw new Error("the probe's look for a text is not one")
+  const how = (['here', 'folded', 'none', 'late'] as const).find((one) => one === value['found'])
+  if (how === undefined) throw new Error("the probe's look for a text is not one")
+  return { found: how, screens: count(value, 'screens') }
 }
 
 /** The `snapshot` call's value. */
@@ -44,6 +73,7 @@ export function readSnapshot(value: unknown): Snapshot {
     title: str(value, 'title'),
     outline: str(value, 'outline'),
     elements: value['elements'].map(control),
+    ...(isObject(value['stand']) ? { stand: readStand(value['stand']) } : {}),
   }
 }
 
@@ -59,9 +89,16 @@ export function readPressed(value: unknown): number {
   return count(value, 'pressed')
 }
 
-/** The `settle` call's value: whether the page said it is leaving for another document. */
-export const readNavigating = (value: unknown): boolean =>
-  isObject(value) && value['navigating'] === true
+/** The `settle` call's value: whether the page said it is leaving for another document, and what a
+ *  real press hit instead of its target, when the page moved under it. */
+export function readSettled(value: unknown): { navigating: boolean; strayed: string | null } {
+  if (!isObject(value)) return { navigating: false, strayed: null }
+  const { strayed } = value
+  return {
+    navigating: value['navigating'] === true,
+    strayed: typeof strayed === 'string' ? strayed : null,
+  }
+}
 
 /** The `locate` call's value: where an element sits, in the viewport's CSS pixels. */
 export function readRect(value: unknown): { x: number; y: number; width: number; height: number } {

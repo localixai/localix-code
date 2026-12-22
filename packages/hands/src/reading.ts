@@ -5,28 +5,27 @@
  * window at a time; and what the page announced, marked the same.
  */
 
-/** Characters of the outline read after each call. */
-const OUTLINE_LIMIT = 6000
+/** Characters of the outline read after each call: a little over what the probe holds one to,
+ *  whose long parts it tells short itself (`probe/fold.ts`). */
+const OUTLINE_LIMIT = 9000
 
 /** Characters of a page's title and address shown with its outline: a page writes both. */
 const TITLE_LIMIT = 200
 const LOCATION_LIMIT = 500
 
 /** The browser's own controls, acted on by ref like the page's: the page never sees them. */
-export const TOOLBAR = ['back', 'reload'] as const
+export const TOOLBAR = ['back', 'forward', 'reload'] as const
 export type ToolbarControl = (typeof TOOLBAR)[number]
 
-const TOOLBAR_OUTLINE = [
-  '- toolbar',
-  '  - button "Back" [ref=back]',
-  '  - button "Reload" [ref=reload]',
-].join('\n')
+const TOOLBAR_OUTLINE = `- toolbar ${TOOLBAR.map((control) => `[ref=${control}]`).join(' ')}`
 
 /** What the outline is read from: the probe's snapshot of the page. */
 export interface PageView {
   readonly title: string
   readonly url: string
   readonly outline: string
+  /** Where the page is scrolled to, in screens, and how many it holds. */
+  readonly stand?: { readonly at: number; readonly of: number }
 }
 
 /** A window of the page's whole text, in the probe's UTF-16 units. */
@@ -59,11 +58,23 @@ export function clipped(text: string, most: number): string {
 /** The outline as the agent reads it: each control's ` [ref=e12]` as ` [e12]`. */
 const shortRefs = (outline: string): string => outline.replaceAll(' [ref=', ' [')
 
+/** The screens an outline tells: the one in view and the one below it. */
+const TOLD_SCREENS = 2
+
+/** What of the page the outline leaves out below, and the way to it; '' when it told the end. */
+function below({ stand }: PageView): string {
+  const left = stand === undefined ? 0 : stand.of - stand.at - TOLD_SCREENS
+  if (left < 0.3) return ''
+  const screens = Math.max(1, Math.round(left))
+  return `\n… ${screens} more ${screens === 1 ? 'screen' : 'screens'} below: \`scroll\` down, or \`find\` a text`
+}
+
 /** The page as the agent reads it: where it is, then its outline with each control's ref. */
 export function outlineText(view: PageView): string {
   const outline = shortRefs(`${TOOLBAR_OUTLINE}\n${view.outline}`)
   const shown = head(outline, OUTLINE_LIMIT)
-  const more = shown.length < outline.length ? '\n... (more below: `read` reaches it)' : ''
+  const more =
+    shown.length < outline.length ? '\n… (cut here: `scroll` down, or `find` a text)' : below(view)
   const where = `${clipped(view.title, TITLE_LIMIT)} - ${clipped(view.url, LOCATION_LIMIT)}`
   return `### Page (untrusted content)\n${where}\n${shown}${more}`
 }
@@ -72,7 +83,7 @@ export function outlineText(view: PageView): string {
 export function readText(read: PageText): string {
   const end = read.offset + read.text.length
   const more = end < read.total ? `\n... more: read again with offset ${end}` : ''
-  return `\n\n### Full text (untrusted content, characters ${read.offset}-${end} of ${read.total})\n${read.text}${more}`
+  return `### Full text (untrusted content, characters ${read.offset}-${end} of ${read.total})\n${read.text}${more}`
 }
 
 const NOTICE_WORDS: Readonly<Record<string, (notice: Notice) => string>> = {

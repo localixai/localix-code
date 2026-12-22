@@ -9,24 +9,34 @@ import { outlineText, readText, toldBlock } from '../src/reading.ts'
 
 const view = { title: 'Shop', url: 'https://shop.test/', outline: '- button "Buy" [ref=e3]' }
 
+/** The page as read when it is scrolled to `stand`. */
+const at = (stand: { at: number; of: number }) => outlineText({ ...view, stand })
+
 describe('outlineText', () => {
   test('is labelled untrusted, with the toolbar first and short refs', () => {
     expect(outlineText(view)).toBe(
       [
         '### Page (untrusted content)',
         'Shop - https://shop.test/',
-        '- toolbar',
-        '  - button "Back" [back]',
-        '  - button "Reload" [reload]',
+        '- toolbar [back] [forward] [reload]',
         '- button "Buy" [e3]',
       ].join('\n'),
     )
   })
 
-  test('cuts the outline at 6000 characters and says what reaches the rest', () => {
-    const long = outlineText({ ...view, outline: `- text "${'x'.repeat(7000)}"` })
-    expect(long.endsWith('\n... (more below: `read` reaches it)')).toBe(true)
-    expect(long.length).toBeLessThan(6400)
+  test('cuts the outline at its limit and says what reaches the rest', () => {
+    const long = outlineText({ ...view, outline: `- text "${'x'.repeat(12000)}"` })
+    expect(long.endsWith('\n… (cut here: `scroll` down, or `find` a text)')).toBe(true)
+    expect(long.length).toBeLessThan(9400)
+  })
+
+  test('says how much of the page lies below what it told', () => {
+    expect(at({ at: 0, of: 9 })).toEndWith(
+      '\n… 7 more screens below: `scroll` down, or `find` a text',
+    )
+    expect(at({ at: 6, of: 9 })).toEndWith('1 more screen below: `scroll` down, or `find` a text')
+    expect(at({ at: 7, of: 9 })).not.toContain('below')
+    expect(at({ at: 0, of: 1 })).not.toContain('below')
   })
 
   test("clips the page's title and address, which the page writes", () => {
@@ -44,10 +54,10 @@ describe('outlineText', () => {
 describe('readText', () => {
   test('says the window it read and where to go on', () => {
     expect(readText({ text: 'Hello', offset: 0, total: 12 })).toBe(
-      '\n\n### Full text (untrusted content, characters 0-5 of 12)\nHello\n... more: read again with offset 5',
+      '### Full text (untrusted content, characters 0-5 of 12)\nHello\n... more: read again with offset 5',
     )
     expect(readText({ text: '😀', offset: 10, total: 12 })).toBe(
-      '\n\n### Full text (untrusted content, characters 10-12 of 12)\n😀',
+      '### Full text (untrusted content, characters 10-12 of 12)\n😀',
     )
   })
 })

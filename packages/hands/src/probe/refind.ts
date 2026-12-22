@@ -2,7 +2,8 @@
  * Refs: the name an action knows an element by (`e12`), the document they hold in, and the
  * element a ref named found again after the page rendered it anew.
  */
-import { dayOf, labelOf, MAX_ELEMENTS, offered } from './controls'
+import { MAX_ELEMENTS, offered } from './controls'
+import { dayOf, labelOf } from './names'
 import { subframes } from './frames'
 import { type Loose } from './seen'
 

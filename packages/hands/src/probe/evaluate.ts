@@ -2,17 +2,26 @@
  * The probe's one way in from the native side, every call it answers, and a caller's script
  * started and its value written back as text.
  */
-import { act, type ActArgs, type LocateArgs, locate, read, type ReadArgs, settle } from './act'
+import { act } from './act'
+import { aim, through, type ThroughArgs } from './aim'
+import { arrive } from './arrive'
 import { comment } from './feedback'
 import { find, type FindArgs } from './find'
+import { give, type GiveArgs } from './give'
 import { keys, type KeysArgs } from './keys'
 import { begin } from './network'
-import { epoch } from './refind'
-import { selection } from './selection'
-import { snapshot } from './snapshot'
 import { nth } from './nth'
+import { locate, type LocateArgs, read, type ReadArgs } from './page-text'
+import { epoch } from './refind'
+import { scroll, type ScrollArgs } from './scroll'
+import { seek, type SeekArgs } from './seek'
+import { selection } from './selection'
+import { settle } from './settle'
+import { snapshot, type SnapshotArgs } from './snapshot'
 import { chain, KEY, messageOf, resolved, send, stringify, textOf } from './start'
+import type { ActArgs } from './target'
 import { type Answer, answer, told } from './told'
+import { grab, kept, type KeptArgs } from './typing'
 import { wait, type WaitArgs } from './wait'
 
 // `evaluate`: the caller's script runs in the page realm and its value comes back
@@ -74,7 +83,8 @@ async function settled(start: () => unknown): Promise<{ result: string }> {
   }
 }
 
-const ready = () => document.readyState
+/** How far the page is loaded, and whether it is in sight: a page out of sight draws nothing. */
+const ready = () => ({ state: document.readyState, seen: document.visibilityState === 'visible' })
 
 /** A call the native side makes, handed the arguments it wrote for it. */
 type Call = (args: unknown) => unknown
@@ -82,10 +92,18 @@ type Call = (args: unknown) => unknown
 // takes: they are read here as that shape, not checked again.
 const CALLS: { readonly [name: string]: Call | null | undefined } = {
   __proto__: null,
-  snapshot,
+  snapshot: (args) => snapshot(args as SnapshotArgs | null),
   epoch,
   act: (args) => act(args as ActArgs),
-  settle: (args) => settle(args as ActArgs),
+  aim: (args) => aim(args as ActArgs),
+  through: (args) => through(args as ThroughArgs),
+  grab: (args) => grab(args as ActArgs),
+  kept: (args) => kept(args as KeptArgs),
+  give: (args) => give(args as GiveArgs),
+  settle: (args) => settle(args as ActArgs | null),
+  arrive,
+  scroll: (args) => scroll(args as ScrollArgs),
+  seek: (args) => seek(args as SeekArgs),
   read: (args) => read(args as ReadArgs | null),
   settled: (args) => settled(args as () => unknown),
   ready,

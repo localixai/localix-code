@@ -9,6 +9,9 @@
  * (`machine/`): an agent of the app opens its pages in this Chrome.
  */
 import { askKey, askParts, MENU } from './asks.ts'
+import { chromeDebug } from './hands/debug.ts'
+import { holding } from './hands/index.ts'
+import { letGoOfLeftovers } from './hands/leftovers.ts'
 import { serveWhileRunning } from './machine/worker.ts'
 import { panelPath } from './panel-path.ts'
 
@@ -71,4 +74,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 })
 
 // Every start of the worker: Chrome's, the extension's install or update, or a wake after it slept.
+// What the run before it held is nobody's now.
+letGoOfLeftovers(holding, chromeDebug, chrome.storage.session).catch(
+  said('letting go of tabs held before'),
+)
 serveWhileRunning()

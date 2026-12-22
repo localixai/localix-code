@@ -5,7 +5,7 @@
  * are not: the agent reaches only the tabs it opened, and every action on the person's tabs is
  * refused here, before Chrome is asked anything.
  */
-import type { Done } from './interact.ts'
+import type { Done } from './page.ts'
 
 type Input = Readonly<Record<string, unknown>>
 type Doer = (input: Input) => Promise<Done>

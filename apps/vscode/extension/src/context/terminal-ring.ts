@@ -2,32 +2,25 @@
  * The last commands each terminal ran, with their output, pure: kept from the editor's shell
  * integration as they stream, a few per terminal and bounded in bytes (the oldest go first, and
  * a single long output keeps its tail), so a terminal chip can be read at send. Keyed by the
- * terminal's name, which is what a chip names.
+ * terminal's name, which is what a chip names. An output is what it left on the screen
+ * (`terminal-screen.ts`).
  */
+import type { Mark } from './terminal-screen.ts'
+import { TerminalScreen } from './terminal-screen.ts'
 
 const MAX_EXECUTIONS = 4
 const MAX_TERMINAL_BYTES = 64 * 1024
 
 export interface Execution {
   readonly command: string
-  output: string
+  /** What it has written. */
+  readonly screen: TerminalScreen
   /** Null while it runs, or when the shell did not say. */
   exit: number | null
   done: boolean
 }
 
-/** Escape sequences a terminal draws with (colors, cursor moves, titles), dropped from text. */
-const ANSI =
-  // oxlint-disable-next-line no-control-regex -- terminal escape sequences are control characters
-  /\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)|\u001B\[[0-?]*[ -/]*[@-~]|\u001B[@-Z\\-_]|\r(?!\n)/g
-
-export function stripAnsi(text: string): string {
-  return text.replaceAll(ANSI, '')
-}
-
-function size(execution: Execution): number {
-  return execution.command.length + execution.output.length
-}
+const size = (execution: Execution): number => execution.command.length + execution.screen.size
 
 export class TerminalRing<K = string> {
   private readonly byTerminal = new Map<K, Execution[]>()
@@ -40,7 +33,9 @@ export class TerminalRing<K = string> {
   /** A command started in `terminal`; returns its record, to append to and end. */
   start(terminal: K, command: string): Execution {
     const list = this.byTerminal.get(terminal) ?? []
-    const execution: Execution = { command: command.trim(), output: '', exit: null, done: false }
+    const line = command.trim()
+    const screen = new TerminalScreen(Math.max(0, this.maxBytes - line.length))
+    const execution: Execution = { command: line, screen, exit: null, done: false }
     list.push(execution)
     while (list.length > this.maxExecutions) list.shift()
     this.byTerminal.set(terminal, list)
@@ -48,8 +43,13 @@ export class TerminalRing<K = string> {
   }
 
   append(terminal: K, execution: Execution, chunk: string): void {
-    execution.output += stripAnsi(chunk)
-    this.trim(terminal)
+    execution.screen.write(chunk)
+    const list = this.byTerminal.get(terminal) ?? []
+    let total = list.reduce((sum, one) => sum + size(one), 0)
+    while (total > this.maxBytes && list.length > 1) {
+      const oldest = list.shift()
+      total -= oldest === undefined ? 0 : size(oldest)
+    }
   }
 
   end(execution: Execution, exit: number | null): void {
@@ -65,32 +65,16 @@ export class TerminalRing<K = string> {
   forget(terminal: K): void {
     this.byTerminal.delete(terminal)
   }
-
-  private trim(terminal: K): void {
-    const list = this.byTerminal.get(terminal)
-    if (list === undefined) return
-    let total = list.reduce((sum, execution) => sum + size(execution), 0)
-    while (total > this.maxBytes && list.length > 1) {
-      const oldest = list.shift()
-      total -= oldest === undefined ? 0 : size(oldest)
-    }
-    const only = list[0]
-    if (only !== undefined && total > this.maxBytes) {
-      only.output = only.output.slice(
-        only.output.length - Math.max(0, this.maxBytes - only.command.length),
-      )
-    }
-  }
 }
 
-/** One execution as the agent reads it: the command line, its output, how it ended. */
-export function executionText(execution: Execution): string {
+/** One execution as the agent reads it: the command line, its output (from `since` on, when only
+ *  what a running program said since is asked), how it ended. */
+export function executionText(execution: Execution, since?: Mark): string {
   const status = execution.done
     ? execution.exit === null
       ? '(finished)'
       : `(exit code ${execution.exit})`
     : '(still running)'
-  // A terminal ends its lines with a carriage return too; the agent reads plain line breaks.
-  const output = execution.output.replaceAll(/\r+\n/g, '\n').trimEnd()
+  const output = execution.screen.text(since).trimEnd()
   return [`$ ${execution.command}`, ...(output.length > 0 ? [output] : []), status].join('\n')
 }

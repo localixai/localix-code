@@ -1,13 +1,18 @@
 /**
  * Parts of the host's composition kept apart from `host.ts`: the native titles of the chat pages
- * and their actions, the native pickers and the file icon theme, and the chat's placement.
+ * and their actions, the native pickers and the file icon theme, the chat's placement, and the
+ * tools the window gives the agent.
  */
+import type { WorkspaceView } from '@localix-code/contracts'
 import type { HostEvent } from '@localix-code/core'
 import type * as vscode from 'vscode'
 
 import { chatTitleCommands } from './commands/chat-title.ts'
+import { changedFiles } from './decorations/changed-files.ts'
 import type { EditorFeatures } from './editor-features.ts'
 import { IconThemes } from './icons/icon-themes.ts'
+import { startEditorMcp } from './mcp/editor-mcp.ts'
+import { vscodeWindow } from './mcp/window-host.ts'
 import { HarnessIcons } from './pick/harness-icons.ts'
 import { NativePicks } from './pick/native-picks.ts'
 import type { SafeLog } from './safe-log.ts'
@@ -84,4 +89,19 @@ export function chatPlacement(parts: {
   context.subscriptions.push(
     ...placeChat({ context, log, openBeside: () => void pages.openPanel({ kind: 'home' }, true) }),
   )
+}
+
+/** The tools the window gives every chat's agent: itself, and what its language servers know. */
+export function editorTools(parts: {
+  readonly context: vscode.ExtensionContext
+  readonly feed: (event: HostEvent) => void
+  readonly log: SafeLog
+  readonly features: EditorFeatures
+  readonly workspace: () => WorkspaceView
+}): void {
+  const { context, feed, log, features, workspace } = parts
+  startEditorMcp(context, feed, log, {
+    window: vscodeWindow({ workspace, terminals: features.terminals }),
+    changed: () => [...changedFiles(features.decorations.viewState()).keys()],
+  })
 }

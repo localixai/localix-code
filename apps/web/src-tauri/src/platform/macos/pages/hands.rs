@@ -13,13 +13,15 @@ use serde_json::Value;
 const SHIM: &str = include_str!("scripts/hands-shim.js");
 const CALL: &str = include_str!("scripts/hands-call.js");
 
-/// The probe's calls the app makes: the agent's hands' reads, an act on a ref, keys, a wait for
-/// text, where an element sits, and the person's selection a message's page chip carries.
-/// `settled`, the probe's way to run a caller's script, is never one of them.
-pub(crate) const CALLS: [&str; 10] = [
+/// The probe's calls the app makes: the agent's hands' reads, an act on a ref, keys, a scroll, a
+/// look for a text, a wait for one, where an element sits, and the person's selection a message's
+/// page chip carries. `settled`, the probe's way to run a caller's script, is never one of them.
+pub(crate) const CALLS: [&str; 12] = [
     "snapshot",
     "act",
     "settle",
+    "scroll",
+    "seek",
     "read",
     "keys",
     "locate",

@@ -22,6 +22,8 @@ function fake(split = true) {
   let next = 100
   const made: Place[] = []
   const removed: number[] = []
+  /** The tabs pages open next. */
+  const pages: number[] = []
   const chrome: TabsChrome = {
     create: async (place) => {
       made.push(place)
@@ -31,9 +33,10 @@ function fake(split = true) {
     remove: async (ids) => {
       removed.push(...ids)
     },
+    opened: async () => pages.splice(0),
     watch: () => () => undefined,
   }
-  return { chrome, made, removed }
+  return { chrome, made, removed, pages }
 }
 
 describe('HandTabs', () => {
@@ -77,6 +80,28 @@ describe('HandTabs', () => {
     expect(await tabs.close(['w2'])).toEqual(['w2'])
     expect(removed).toEqual([101])
     expect(await failure(Promise.resolve().then(() => tabs.get('w2')))).toContain('`w2`')
+  })
+})
+
+describe('HandTabs, what is listed and how it is keyed', () => {
+  test('a tab a page opened is the agent’s: named, listed and closed as its own', async () => {
+    const { chrome, pages, removed } = fake()
+    const tabs = new HandTabs(7, chrome)
+    pages.push(55)
+    expect(await tabs.opened(tabs.get('w1'))).toEqual([{ key: 'w2', id: 55 }])
+    expect(tabs.list()[1]?.detail).toContain('yours, opened by a page')
+    expect(tabs.get(undefined).key).toBe('w1')
+    await tabs.close(['w2'])
+    expect(removed).toEqual([55])
+  })
+
+  test('with no chat beside, the tab a page opened is the one used next', async () => {
+    const { chrome, pages } = fake()
+    const tabs = new HandTabs(null, chrome)
+    const { tab } = await tabs.forOpen(undefined, false)
+    pages.push(55)
+    await tabs.opened(tab)
+    expect(tabs.get(undefined).key).toBe('w2')
   })
 
   test('the listing names each tab, the chat’s first', async () => {

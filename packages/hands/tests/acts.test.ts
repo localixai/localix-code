@@ -2,7 +2,9 @@
  * The window tool's actions in Chrome over a fake tab and page: `open` loads an address in the
  * tab beside the chat and answers its whole outline, an `interact` after it only what changed,
  * `steps` give the caller's reads back before each step, and `guide` prints a topic. Tabs keyed
- * under a prefix (a chat's scope, `c:w1`) are named so in every answer, step and guide.
+ * under a prefix (a chat's scope, `c:w1`) are named so in every answer, step and guide. A tab the
+ * page opened is the agent's, told with its page; a part of the page read apart leaves what was
+ * read whole; a place in a picture is one of the page's view.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -10,8 +12,8 @@ import { CHROME_TAB_PREFIX } from '@localix-code/runtime'
 
 import type { HandsPorts } from '../src/acts.ts'
 import { HandActs } from '../src/acts.ts'
-import type { PagePort } from '../src/interact.ts'
 import type { KeyPrefix } from '../src/keys.ts'
+import type { PagePort } from '../src/page.ts'
 import type { HandTab } from '../src/tabs.ts'
 import { HandTabs } from '../src/tabs.ts'
 
@@ -31,11 +33,16 @@ const LINES = [
 
 function fake(prefix: KeyPrefix = '') {
   let made = 1
+  /** The tabs the page opens in the next call. */
+  const opened: number[] = []
+  /** The refs and places acts were done at. */
+  const acted: string[] = []
   const tabs = new HandTabs(
     1,
     {
       create: async () => ({ id: (made += 1), split: true }),
       remove: async () => undefined,
+      opened: async () => opened.splice(0),
       watch: () => () => undefined,
     },
     prefix,
@@ -46,19 +53,24 @@ function fake(prefix: KeyPrefix = '') {
   const went: string[] = []
   const page = (): PagePort => ({
     goto: async () => {},
-    snapshot: async () => ({
+    snapshot: async (ask) => ({
       epoch: doc.epoch,
       url: 'https://shop.test/',
       title: 'Shop',
-      outline: lines.join('\n'),
+      outline: ask?.within === undefined ? lines.join('\n') : '- table "Prices"',
       elements: [],
     }),
     act: async (act) => {
+      acted.push(act.ref)
       if (act.epoch !== doc.epoch) throw new Error('stale: the page changed since the snapshot')
       lines = lines.map((line) =>
         line.replace(/"(\d+) items?"/, (_, n: string) => `"${Number(n) + 1} items"`),
       )
+      return {}
     },
+    scroll: async () => ({ moved: true, at: 1, of: 3 }),
+    seek: async () => ({ found: 'here', screens: 0 }),
+    type: async () => {},
     toolbar: async () => {},
     keys: async (keys) => keys.length,
     waitFor: async () => ({ shown: true, ms: 0 }),
@@ -73,9 +85,14 @@ function fake(prefix: KeyPrefix = '') {
       went.push(`${tab.key} ${url}`)
       return true
     },
-    shoot: async () => ({ picture: { data: 'AA==', mimeType: 'image/jpeg' }, width: 2, height: 1 }),
+    shoot: async (_, { full }) => ({
+      picture: { data: 'AA==', mimeType: 'image/jpeg' },
+      width: 2,
+      height: 1,
+      lies: full ? null : { x: 100, y: 50, scale: 2 },
+    }),
   }
-  return { acts: new HandActs(ports), went, doc }
+  return { acts: new HandActs(ports), went, doc, opened, acted }
 }
 
 describe('HandActs', () => {
@@ -136,12 +153,29 @@ describe('HandActs', () => {
     )
     expect((await acts.doers.close({ tab: 'w2' })).report).toBe('Closed w2.')
   })
+})
 
+describe('HandActs, pictures and the guide', () => {
   test('a screenshot carries its picture', async () => {
     const { acts } = fake()
     const done = await acts.doers.screenshot({ tab: 'w1' })
-    expect(done.report).toBe('w1: Screenshot of the page (2x1).')
+    expect(done.report).toStartWith('w1: Screenshot of the page (2x1).')
     expect(done.shot).toEqual({ data: 'AA==', mimeType: 'image/jpeg' })
+  })
+
+  test('a place in the last picture is pressed where it lies on the page', async () => {
+    const { acts, acted } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    await acts.doers.interact({ tab: 'w1', click: 'at 10,20' })
+    await acts.doers.screenshot({ tab: 'w1', selector: '#map' })
+    await acts.doers.interact({ tab: 'w1', click: 'at 10,20' })
+    expect(acted).toEqual(['at 10,20', 'at 120,90'])
+  })
+
+  test('a picture of the whole page names no place to press', async () => {
+    const { acts } = fake()
+    const done = await acts.doers.screenshot({ tab: 'w1', full: true })
+    expect(done.report).toBe('w1: Screenshot of the whole page (2x1).')
   })
 
   test('an address that is no web page opens nothing', async () => {
@@ -158,6 +192,31 @@ describe('HandActs', () => {
     expect(await failure(acts.doers.guide({ topic: 'terminals' }))).toContain(
       'no topic `terminals`: the topics are window, commands, pages, tabs.',
     )
+  })
+})
+
+describe('what a page opens, and a part of it', () => {
+  test("a tab the page opened is the agent's, told with its page", async () => {
+    const { acts, opened } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    opened.push(42)
+    const done = await acts.doers.interact({ tab: 'w1', click: 'e2' })
+    expect(done.report).toBe(
+      'w1: Clicked e2.\n\nIt opened w2, a tab of yours now: pass `tab: "w2"` to act there.',
+    )
+    expect(done.state).toContain('## w2\n\n### Page (untrusted content)')
+    // Its refs are the agent's to use, and a call with no tab is still the chat's.
+    expect((await acts.doers.interact({ tab: 'w2', click: 'e2' })).report).toBe('w2: Clicked e2.')
+    expect((await acts.doers.interact({ click: 'e2' })).report).toStartWith('w1:')
+  })
+
+  test('a part read apart leaves what later changes are told against', async () => {
+    const { acts } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    const part = await acts.doers.interact({ tab: 'w1', within: 'e2' })
+    expect(part.state).toContain('- table "Prices"')
+    const after = await acts.doers.interact({ tab: 'w1', click: 'e2' })
+    expect(after.state).toStartWith('### Page changes since you last read it whole')
   })
 })
 

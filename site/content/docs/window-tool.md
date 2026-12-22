@@ -12,7 +12,7 @@ Nothing to set up. Each chat is given the window's tool as an MCP server, throug
 | --- | --- |
 | `list` | What is open beside the chat, ending with a version. Asked again with that version, it says only what changed. |
 | `open` | A file of the project by its path, at a line if asked, a terminal running a command in a folder, or on the Mac a web page by its address. |
-| `interact` | Types into a terminal and waits for the text it expects, then gives back the screen. On a page it reads the page as an outline, clicks, fills in fields, picks options, presses keys and waits for text. |
+| `interact` | Types into a terminal and waits for the text it expects, then gives back the screen. On a page it reads the page as an outline, finds a text, scrolls, clicks, fills in fields, picks options, presses keys and waits for text. |
 | `screenshot` | A terminal as a picture with its screen as text, a file's text, or a picture of a page or one element of it. |
 | `close` | Closes a tab the agent opened. |
 

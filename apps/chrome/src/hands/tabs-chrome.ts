@@ -7,7 +7,9 @@
  * of each and their focus are never taken, and they find what the agent opened in one place.
  * Chrome's tab events are followed once, for every watcher (one a caller's tabs) until it stops.
  */
-import type { Shows, TabsChrome } from '@localix-code/hands'
+import type { Place, Shows, TabsChrome } from '@localix-code/hands'
+
+import type { OpenedTabs } from './opened-tabs.ts'
 
 /** The group a tab of the agent's own joins in its window. */
 const GROUP = 'Localix'
@@ -116,7 +118,7 @@ function tabEvents(): TabsChrome['watch'] {
 }
 
 /** Chrome's tabs, with a window of the agent's own and one following of the tabs' events. */
-export function makeChromeTabs(): TabsChrome {
+export function makeChromeTabs(): Omit<TabsChrome, 'opened'> {
   const window = agentWindow()
   return {
     create: (place) => (place === null ? ownTab(window) : besideTab(place)),
@@ -127,4 +129,10 @@ export function makeChromeTabs(): TabsChrome {
   }
 }
 
-export const chromeTabs: TabsChrome = makeChromeTabs()
+const chromeTabs = makeChromeTabs()
+
+/** Chrome's tabs, and those the pages the agent acts in opened themselves. */
+export const tabsWith = (opened: Pick<OpenedTabs, 'by'>): TabsChrome => ({
+  ...chromeTabs,
+  opened: (of: number, place: Place) => opened.by(of, place),
+})

@@ -42,14 +42,38 @@ the page beside the chat
 | `sidePanel`            | The chat is a side panel beside the tab                                                                                                                                                           | Nothing of the page                                            |
 | `nativeMessaging`      | Starting localixd on this computer, the only way the panel reaches the agents                                                                                                                     | The chat's messages, to and from localixd                      |
 | `scripting`            | Reading the tab's selection and text when a message carries the page; the agent's reads and acts in the tab beside the chat (the outline, a click, a fill)                                        | The page the chat is beside, and tabs the agent opened itself  |
+| `debugger`             | The agent's clicks and keys given to the page as real ones, its pictures taken, and the page kept working while the person looks at another tab                                                   | The tab the agent works in, only while it acts there           |
+| `webNavigation`        | Knowing when a page the agent opened has loaded, why one did not, and which tabs that page opened                                                                                                 | The addresses of the tabs the agent works in; none is kept     |
 | `tabGroups`            | Sorting the person's tabs into groups when they ask; the group "Localix" for tabs an agent opens for itself                                                                                       | Titles and addresses of the window's tabs, nothing inside them |
 | `contextMenus`         | "Ask Localix Code about this page" and "about “<the selection>”" in the right-click menu                                                                                                          | The selection, when that item is chosen                        |
 | `storage`              | The right-click's selection kept in the session's memory until the panel that opens for it reads it                                                                                               | That selection, for seconds, in memory                         |
 | Host access, all sites | The page beside the chat can be read wherever the tab has gone since the panel opened, its picture taken (`captureVisibleTab` asks for every page), and its address and title seen as they change | The tab beside the chat, and tabs the agent opened             |
 
-It does not ask for `tabs`, `debugger`, `history`, `cookies`, `webRequest`, `downloads`,
-`clipboardRead`, `identity` or `userScripts`. Without `debugger` Chrome shows no bar that a tab is
-being controlled, and the agent can do only what a person's click and typing can.
+It does not ask for `tabs`, `history`, `cookies`, `webRequest`, `downloads`, `clipboardRead`,
+`identity` or `userScripts`.
+
+## The debugger
+
+`debugger` is the widest permission Chrome has, so what it is used for is a closed list
+(`src/hands/debug.ts`): a pointer, keys and dropped files, the page's own dialogs answered, its
+picture, and the page told it is in view. Nothing reads or changes the browser's cookies, storage
+or permissions, and only a tab the agent works in is ever attached to.
+
+- **Why it is needed.** Chrome slows a tab that is out of sight almost to a stop: in two seconds
+  such a page drew no frame and ran 2 of its timers, against 120 and 181 in front. A page also
+  tells a real click from one made by a script: menus that open on hover, new windows, the
+  clipboard and card fields of other sites take only a real one. Without the debugger the agent
+  did 10 of 29 such things in a tab behind another; with it, all of them.
+- **What the person sees.** A bar in every window of Chrome, "Localix Code started debugging this
+  browser", from the agent's first act until its turn ends (or half a minute after the last act of
+  an agent of the app). Cancel on it ends the agent's work in the browser until the person writes
+  again. Reading the page in front does not attach and shows no bar.
+- **What the agent is told besides the page.** The text of the page's dialogs, the names of files
+  it began to download, and its own site's requests that failed (method, path without its query,
+  status). On this computer's own addresses (`localhost` and the like), also the errors and
+  warnings of its console.
+- **Files.** A page is given only files the agent names, read by localixd within what this client
+  may reach: for the panel, the chat's own folder. The extension reads no file itself.
 
 Host access is broad because the product works on any page the person opens it beside. A narrower
 grant (`activeTab`, or sites asked for one by one) was weighed: `activeTab` ends when the tab
@@ -58,7 +82,8 @@ again.
 
 ## What the agent may do in Chrome
 
-- In the tab the chat is beside: read it, act in it, load an address in it, take its picture.
+- In the tab the chat is beside: read it, act in it, load an address in it, take its picture. A
+  tab that its page opens there is the agent's too.
 - Open a second tab beside it (Chrome's split view where Chrome has it, else the next tab) and
   close it again.
 - An agent with no chat beside (another Localix client on the computer) opens tabs of its own, in

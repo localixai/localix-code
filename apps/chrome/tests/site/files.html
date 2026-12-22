@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Files</title>
+  <link rel="stylesheet" href="site.css" />
+  <main>
+    <h1>Files</h1>
+    <section>
+      <label>Photo <input id="photo" type="file" /></label>
+    </section>
+    <section>
+      <button id="attach">Attach a file</button><input id="hiddenfile" type="file" hidden />
+    </section>
+    <section><button id="made">Upload receipt</button></section>
+    <section id="zone" style="border: 1px dashed #555; padding: 24px">Drop a file here</section>
+  </main>
+  <script>
+    window.saw = { photo: null, attached: null, made: null, dropped: null }
+    const told = async (f) => (f ? `${f.name}:${f.size}` : null)
+    photo.onchange = async () => {
+      saw.photo = await told(photo.files[0])
+    }
+    attach.onclick = () => hiddenfile.click()
+    hiddenfile.onchange = async () => {
+      saw.attached = await told(hiddenfile.files[0])
+    }
+    made.onclick = () => {
+      const i = document.createElement('input')
+      i.type = 'file'
+      i.onchange = async () => {
+        saw.made = await told(i.files[0])
+      }
+      i.click()
+    }
+    zone.ondragover = (e) => e.preventDefault()
+    zone.ondrop = async (e) => {
+      e.preventDefault()
+      saw.dropped = await told(e.dataTransfer.files[0])
+    }
+  </script>
+</html>

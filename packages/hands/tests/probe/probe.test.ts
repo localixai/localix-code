@@ -25,7 +25,9 @@ test("the native side's call is answered with its id and word", async () => {
   const p = page()
   const { id, word } = p.call('ready', {})
   await settled()
-  expect(p.posted()).toEqual([{ sealed: true, message: { ok: 'complete', id, word } }])
+  expect(p.posted()).toEqual([
+    { sealed: true, message: { ok: { state: 'complete', seen: true }, id, word } },
+  ])
 })
 
 test("a page's toJSON on Object and Array leaves a reply as it was", async () => {
@@ -35,7 +37,9 @@ test("a page's toJSON on Object and Array leaves a reply as it was", async () =>
     Object.defineProperty(Object.prototype, 'ok', { set() {}, get() { return 'forged' }, configurable: true })`)
   const { id, word } = p.call('ready', {})
   await settled()
-  expect(p.posted()).toEqual([{ sealed: true, message: { ok: 'complete', id, word } }])
+  expect(p.posted()).toEqual([
+    { sealed: true, message: { ok: { state: 'complete', seen: true }, id, word } },
+  ])
 })
 
 test("a page's member on Object's prototype does not take presses of its own as the person's", async () => {

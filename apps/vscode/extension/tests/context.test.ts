@@ -6,7 +6,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { Problem } from '../src/context/problems-text.ts'
 import { problemsText } from '../src/context/problems-text.ts'
-import { executionText, stripAnsi, TerminalRing } from '../src/context/terminal-ring.ts'
+import { executionText, TerminalRing } from '../src/context/terminal-ring.ts'
 
 const problem = (line: number, severity: Problem['severity'], message = 'bad'): Problem => ({
   path: 'src/a.ts',
@@ -62,12 +62,12 @@ describe('TerminalRing', () => {
     ring.append('zsh', first, 'x'.repeat(30))
     const last = ring.start('zsh', 'new')
     ring.append('zsh', last, `${'y'.repeat(60)}END`)
-    expect(ring.last('zsh')?.output.endsWith('END')).toBe(true)
-    expect((ring.last('zsh')?.output.length ?? 0) + 'new'.length).toBeLessThanOrEqual(50)
+    const kept = ring.last('zsh')?.screen.text() ?? ''
+    expect(kept.endsWith('END')).toBe(true)
+    expect(kept.length + 'new'.length).toBe(50)
   })
 
-  test('escapes are dropped and the text says how it ended', () => {
-    expect(stripAnsi('\u001B[31mred\u001B[0m\u001B]633;A\u0007 ok')).toBe('red ok')
+  test('the text says how it ended', () => {
     const ring = new TerminalRing()
     const run = ring.start('zsh', ' bun test ')
     ring.append('zsh', run, 'pass\n')

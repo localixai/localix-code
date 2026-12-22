@@ -50,7 +50,7 @@ class Node extends EventTarget {
   set textContent(text) { this._text = String(text) }
   get textContent() { return this._text + this.childNodes.map((c) => c.textContent).join('') }
 }
-class NodeList { get length() { return this._n } }
+class NodeList { get length() { return this._n } *[Symbol.iterator]() { for (let i = 0; i < this._n; i++) yield this[i] } }
 const listOf = (items) => { const list = new NodeList(); items.forEach((e, i) => { list[i] = e }); list._n = items.length; return list }
 class Element extends Node {
   constructor(name) { super(); this._name = name; this.tagName = name.toUpperCase(); this._attrs = new Map(); this._rect = { left: 0, top: 0, width: 0, height: 0 }; this.style = {} }
@@ -129,7 +129,7 @@ class HTMLTextAreaElement extends HTMLElement {
 class DocumentFragment extends Node {}
 class ShadowRoot extends DocumentFragment { constructor(host) { super(); this._host = host } get host() { return this._host } }
 class Document extends Node {
-  constructor() { super(); this.readyState = 'complete' }
+  constructor() { super(); this.readyState = 'complete'; this.visibilityState = 'visible' }
   createElement(name) { return name === 'textarea' ? new HTMLTextAreaElement(name) : new HTMLElement(name) }
   createTextNode(data) { return new Text(data) }
   createTreeWalker(root, what) { return new TreeWalker(root, what) }

@@ -7,8 +7,8 @@
  * as worked in, and the person's stop ends what waits there; the page's own tools, steps and
  * guide join the chat's `window` tool (`WindowHands`).
  */
-import type { HandAction, Shot } from '@localix-code/hands'
-import { answered, BROWSER_FIELDS, description, HandActs, readRect } from '@localix-code/hands'
+import type { HandAction, Shot, Subject } from '@localix-code/hands'
+import { answered, browserFields, description, HandActs, readRect } from '@localix-code/hands'
 import type { WindowAct, WindowHands } from '@localix-code/runtime'
 import type { DocsStore, WebPages } from '@localix-code/ui'
 import { pageWorkBegins } from '@localix-code/ui'
@@ -54,14 +54,16 @@ async function go(parts: WindowPagesParts, tab: PageTab, url: string): Promise<b
   return state !== null
 }
 
-/** A picture of `tab`, of the element `selector` matches when it names one. */
+/** A picture of `tab`, of the element its subject names when it names one. */
 async function shoot(
   parts: WindowPagesParts,
   tab: PageTab,
-  selector: string | null,
+  { selector, epoch }: Subject,
 ): Promise<Shot> {
   const rect =
-    selector === null ? null : readRect(await parts.probes.call(tab.id, 'locate', { selector }))
+    selector === null
+      ? null
+      : readRect(await parts.probes.call(tab.id, 'locate', { selector, epoch }))
   return parts.probes.shoot(tab.id, rect)
 }
 
@@ -82,7 +84,7 @@ function windowHands(parts: WindowPagesParts, chat: string): WindowHands {
     tabs,
     page: (tab) => macPage(tab.id, parts.probes, parts.pages),
     go: (tab, url) => go(parts, tab, url),
-    shoot: (tab, selector) => shoot(parts, tab, selector),
+    shoot: (tab, subject) => shoot(parts, tab, subject),
   })
   const act =
     (action: HandAction): WindowAct =>
@@ -98,7 +100,7 @@ function windowHands(parts: WindowPagesParts, chat: string): WindowHands {
   return {
     kinds: ['browser'],
     description: description('window'),
-    fields: BROWSER_FIELDS,
+    fields: browserFields('window'),
     owns: (key) => tabs.owns(key),
     tabs: () => tabs.list(),
     acts: Object.fromEntries(ACTIONS.map((action) => [action, act(action)])),

@@ -138,13 +138,17 @@ editor, the terminal and other clients share the same sessions.
   settings are kept by localixd, so they are the same in every client of it: VS Code, the app,
   Chrome and the phone.
 - The agent works this window through the `window` tool the app's agents have: it lists the
-  workspace (folders, branch, files uncommitted, problems) and what is open, opens a file at a
-  line or a terminal with its program, types into a terminal and reads what it shows, and closes
-  what it opened.
+  workspace (folders, branch, files uncommitted, problems) and what is open (the file you look at
+  with the lines you selected, what each terminal runs or how its last command ended), opens a
+  file at a line or a terminal with its program, types into a terminal and reads what it shows,
+  and closes what it opened. A command it runs answers as it ends, with its output as you see it
+  and its exit code. A file with changes you have not saved is said to be so, and never closed.
 - The agent uses the editor's own knowledge of the code: a local MCP server gives it the
-  problems, definitions, references, hover text and symbols the language servers know, and the
-  tools other installed extensions declare (`localix.editorTools`). It listens on 127.0.0.1 with
-  a token made for the window.
+  problems, definitions, implementations, references, hover text, a file's outline and the
+  workspace's symbols the language servers know, a rename everywhere at once, and the tools
+  other installed extensions declare (`localix.editorTools`). Problems are those of the files as
+  they are after its last edit, the files that use what it changed included. It listens on
+  127.0.0.1 with a token made for the window.
 - Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
   or the terminal (typed, not run).
 - Attach files and images (up to 4 MiB each).

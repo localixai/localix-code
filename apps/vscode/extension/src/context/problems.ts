@@ -43,7 +43,7 @@ function entries(
 }
 
 /** Every problem of one file, or of the workspace for null. */
-function readProblems(path: string | null): readonly Problem[] {
+export function readProblems(path: string | null): readonly Problem[] {
   return entries(path).flatMap(([uri, list]) =>
     list.map((diagnostic) => toProblem(uri, diagnostic)),
   )

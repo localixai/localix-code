@@ -6,14 +6,18 @@
  * it (`schema/README.md`). The build writes it as `dist/manifest.json` (`vite.config.ts`).
  *
  * What each permission is for: `sidePanel` the chat beside a tab; `nativeMessaging` starting
- * localixd on this machine, the only way the extension reaches it; `scripting` reading a tab's selection and text when a prompt carries it,
- * and the agent's hands in the page beside the chat (the probe in the tab's isolated world,
- * `src/hands/`); `tabGroups` the person's tabs grouped by the agent when they ask it to sort
- * them (titles and addresses only, nothing read inside), and the group "Localix" that holds the
- * tabs an agent with no chat beside opens for itself; `contextMenus` the page's right-click
- * items that ask the chat about the page or its selection; `storage` the selection kept in the
- * session's memory until the panel opening for it reads it (`src/asks.ts`). No `debugger`: a page is driven without
- * Chrome's bar that says a tab is being debugged.
+ * localixd on this machine, the only way the extension reaches it; `scripting` reading a tab's
+ * selection and text when a prompt carries it, and the agent's hands in the page beside the chat
+ * (the probe in the tab's isolated world, `src/hands/`); `debugger` those hands' real presses and
+ * keys, and a page out of sight kept drawing, in the tab the agent works in and only while it
+ * does (`src/hands/held-tabs.ts`): Chrome says so in a bar meanwhile, whose Cancel ends the
+ * agent's work; `webNavigation` when a page the agent opened is there to be read, why one did not
+ * load, and which tabs its page opened (`src/hands/tab-load.ts`, `opened-tabs.ts`): no history is
+ * kept or sent; `tabGroups` the person's tabs grouped by the agent when they ask it to sort them
+ * (titles and addresses only, nothing read inside), and the group "Localix" that holds the tabs an
+ * agent with no chat beside opens for itself; `contextMenus` the page's right-click items that ask
+ * the chat about the page or its selection; `storage` the selection kept in the session's memory
+ * until the panel opening for it reads it (`src/asks.ts`).
  * Hosts: every page, so a tab the chat sits beside can be read after it moved on from the page the
  * panel opened on, its picture taken (`captureVisibleTab` asks for every page), and a tab's address
  * and title seen as they change, with no `tabs` permission (Chrome tells them to an extension that
@@ -32,6 +36,8 @@ export const PERMISSIONS = [
   'sidePanel',
   'nativeMessaging',
   'scripting',
+  'debugger',
+  'webNavigation',
   'tabGroups',
   'contextMenus',
   'storage',

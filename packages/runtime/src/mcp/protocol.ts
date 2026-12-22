@@ -7,13 +7,7 @@
  * tool that throws is a tool error the agent reads, not a protocol error that ends its turn.
  */
 import type { WindowTool } from '../window/tool.ts'
-
-/** A tool as `tools/list` names it. */
-export interface ToolInfo {
-  readonly name: string
-  readonly description: string
-  readonly inputSchema: object
-}
+import type { ToolInfo } from './tool-info.ts'
 
 /** A picture a tool gives back: base64 with no `data:` prefix, and its type. */
 export interface ToolImage {

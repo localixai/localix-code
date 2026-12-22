@@ -8,7 +8,8 @@
  * each call carries its chat's scope (`CHROME_SCOPE_KEY`) and Chrome keeps each chat's tabs
  * apart. The agent chooses Chrome; a failure never falls back to another browser.
  */
-import { CHROME_SCOPE_MAX, scopeMeta } from '@localix-code/contracts'
+import type { GivenFile } from '@localix-code/contracts'
+import { CHROME_SCOPE_MAX, filesMeta, scopeMeta } from '@localix-code/contracts'
 
 import type { Request } from '../daemon-files.ts'
 import type { ToolImage, ToolOutput } from '../mcp/protocol.ts'
@@ -30,13 +31,14 @@ export interface ChromeBrowser {
   /** Whether Chrome is offered to the app's agents now. */
   readonly offered: () => boolean
   /**
-   * One tool call of `chat` in Chrome (`name` and `input` as the extension's tool takes them);
-   * throws the reason when Chrome is not offered or not reachable.
+   * One tool call of `chat` in Chrome (`name` and `input` as the extension's tool takes them), with
+   * the `files` it gives a page; throws the reason when Chrome is not offered or not reachable.
    */
   readonly call: (
     chat: string,
     name: string,
     input: Readonly<Record<string, unknown>>,
+    files?: readonly GivenFile[],
   ) => Promise<ToolOutput>
 }
 
@@ -82,7 +84,7 @@ export function chromeBrowser(parts: ChromeParts): ChromeBrowser {
   }
   return {
     offered: () => refusal() === null,
-    call: async (chat, name, input) => {
+    call: async (chat, name, input, files = []) => {
       const why = refusal()
       if (why !== null) throw new Error(why)
       if (chat === '' || chat.length > CHROME_SCOPE_MAX) {
@@ -91,7 +93,7 @@ export function chromeBrowser(parts: ChromeParts): ChromeBrowser {
       try {
         const result = await parts.request('_ai.localix/browser/call', {
           method: 'tools/call',
-          params: { name, arguments: input, _meta: scopeMeta(chat) },
+          params: { name, arguments: input, _meta: { ...scopeMeta(chat), ...filesMeta(files) } },
         })
         return outputOf(result)
       } catch (error) {

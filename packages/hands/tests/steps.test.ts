@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { Done } from '../src/interact.ts'
+import type { Done } from '../src/page.ts'
 import { planSteps, runSteps } from '../src/steps.ts'
 
 /** What `work` failed with, or `no error`. */
@@ -28,6 +28,15 @@ describe('planSteps', () => {
       { action: 'open', url: 'localhost:3000' },
       { action: 'interact', click: 'e2' },
     ])
+  })
+
+  test('takes a step that names no action as one in the page', () => {
+    expect(planSteps([{ fill: { e4: '2027-01-15' } }, { tab: 'w2', hover: 'e11' }])).toEqual([
+      { action: 'interact', fill: { e4: '2027-01-15' } },
+      { action: 'interact', tab: 'w2', hover: 'e11' },
+    ])
+    expect(() => planSteps([{}])).toThrow("step 1: a step's `action` is one of")
+    expect(() => planSteps([{ script: 'x' }])).toThrow('step 1: a browser tab takes no `script`')
   })
 
   test('refuses what is wrong before any step runs', () => {

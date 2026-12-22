@@ -94,12 +94,13 @@ const rendered = (e: Element, opacity: boolean): boolean => {
 // An element with `display: contents` (a framework's mount point) has no box, so
 // checkVisibility() calls it hidden and its whole subtree with it: only its children can be.
 const boxless = (e: Element): boolean => viewOf(e).getComputedStyle(e).display === 'contents'
-// A transparent checkbox or radio is a styled control (its picture is a sibling), not a hidden one.
+// A transparent checkbox, radio or file field is a styled control (its picture is a sibling), not a
+// hidden one.
 export const visible = (e: Loose): boolean =>
   !e.closest('[aria-hidden="true"],[inert]') &&
-  (boxless(e) || rendered(e, !/^(checkbox|radio)$/.test(`${e.type}`)))
-// A password field is offered for typing, but its value is never read back.
-export const secret = (e: Loose): boolean => inputIs(e, 'file', 'hidden')
+  (boxless(e) || rendered(e, !/^(checkbox|radio|file)$/.test(`${e.type}`)))
+/** A field whose value a page keeps for itself: never offered. */
+export const secret = (e: Loose): boolean => inputIs(e, 'hidden')
 
 export const inViewport = (r: Box): boolean =>
   r.width > 0 &&
@@ -120,14 +121,63 @@ export const justBelow = (r: Box): boolean =>
 
 export const DIALOG = 'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
 
-// Every element under `root`, and under the open shadow roots inside it, each shadow tree right
+/** A host's own way into a component's closed tree, which the page keeps from its scripts: Chrome
+ *  gives its extension one (`chrome.dom`); a host with none leaves the closed ones closed. */
+const SHADOWS = '__dloop_shadows'
+
+// The plain elements a page may give a tree to; the host of one holds nothing of its own.
+const HOSTS = /^(DIV|SPAN|SECTION|ARTICLE|MAIN|ASIDE|HEADER|FOOTER|NAV|P)$/
+
+/** The shadow tree of `e`, open, or closed where the host opens it. */
+export const shadowOf = (e: Element): ShadowRoot | null => {
+  if (e.shadowRoot) return e.shadowRoot
+  const open = window[SHADOWS]
+  if (!open || (!e.tagName.includes('-') && (e.childElementCount > 0 || !HOSTS.test(e.tagName))))
+    return null
+  return open(e)
+}
+
+// Every element under `root`, and under the shadow roots inside it, each shadow tree right
 // after its host: a consent dialog or a web component keeps its controls in one.
 export function* deep(root: ParentNode): Generator<Loose> {
   for (const e of root.querySelectorAll<Loose>('*')) {
     yield e
-    if (e.shadowRoot) yield* deep(e.shadowRoot)
+    const tree = shadowOf(e)
+    if (tree) yield* deep(tree)
   }
 }
+
+/** The element `n` is shown in: the slot it was given to, else its parent, else its tree's host. */
+const above = (n: Element): Element | null | undefined =>
+  n.assignedSlot ?? n.parentElement ?? hostOf(n)
+
+/** Whether `inner` is `outer` or shown inside it, across shadow trees and slots. */
+export const inside = (inner: Element, outer: Element): boolean => {
+  for (let n: Element | null | undefined = inner; n; n = above(n)) if (n === outer) return true
+  return false
+}
+
+const drawn = (e: Element): boolean => {
+  const r = e.getBoundingClientRect()
+  return r.width >= 1 && r.height >= 1
+}
+
+/** What stands for `e` on screen: itself, or, for a box with no size of its own, or none drawn at
+ *  all, under a picture of one (a switch, a styled checkbox, a file field), its label, else what
+ *  holds it. */
+export const standing = (e: Loose): Loose => {
+  if (!inputIs(e, 'checkbox', 'radio', 'file') || (drawn(e) && visible(e))) return e
+  const label = [...(e.labels ?? [])].find((one) => drawn(one) && visible(one))
+  if (label) return label
+  return !visible(e) || !e.parentElement || !drawn(e.parentElement) ? e : e.parentElement
+}
+
+/** Whether a person can see `e`, or what stands for it. */
+export const present = (e: Loose): boolean => {
+  const shell = standing(e)
+  return visible(shell)
+}
+
 // `closest`, across shadow boundaries: up through each shadow tree's host.
 export const closestDeep = (e: Element, selector: string): Element | null => {
   for (let n: Element | null | undefined = e; n; n = n.parentElement || hostOf(n))
@@ -144,11 +194,11 @@ interface Rooted extends Node {
   readonly host?: Element
 }
 
-// The element on top at the point of `root` (a document), through open shadow roots.
+// The element on top at the point of `root` (a document), through its shadow roots.
 export function topAt(root: Document, x: number, y: number): Loose | null {
   let top: Loose | null = root.elementFromPoint(x, y)
-  while (top?.shadowRoot) {
-    const deeper: Loose | null = top.shadowRoot.elementFromPoint(x, y)
+  for (let tree = top && shadowOf(top); top && tree; tree = shadowOf(top)) {
+    const deeper: Loose | null = tree.elementFromPoint(x, y)
     if (!deeper || deeper === top) break
     top = deeper
   }

@@ -1,6 +1,6 @@
 # Localix Code for Chrome: privacy policy
 
-What the browser extension Localix Code for Chrome touches, and where it goes. In short: it talks only to localixd on your own computer, and Localix receives nothing from it. Last changed 2026-12-08.
+What the browser extension Localix Code for Chrome touches, and where it goes. In short: it talks only to localixd on your own computer, and Localix receives nothing from it. Last changed 2026-12-22.
 
 ## What it reads
 
@@ -8,7 +8,15 @@ What the browser extension Localix Code for Chrome touches, and where it goes. I
 - **Your other tabs**: only their titles and addresses, and only when you ask the agent to group, sort or close them. Nothing inside them is read.
 - **A selection you right-click** and choose **Ask Localix Code about…** for: kept in the browser's session memory until the panel takes it, seconds later, then removed.
 
-It does not read your history, cookies, downloads, clipboard or passwords, and it does not use Chrome's debugger.
+It does not read your history, cookies, list of downloads, clipboard or saved passwords.
+
+## When the agent acts in a page
+
+Versions after 0.1 use Chrome's debugger to give a page the agent's clicks, keys and files, to take its picture and to keep it working while you look at another tab. Only the tab the agent works in is attached, from the agent's first act until its turn ends, and Chrome shows a bar that says so. Cancel on the bar stops the agent. Version 0.1 does not use the debugger.
+
+While a tab is attached the agent is also told the text of the page's own dialogs, the names of files the page began to download, and requests to the page's own site that failed (their path without its query, and the error). On addresses of your own computer, such as `localhost`, it is told the errors in the page's console too.
+
+A page is given only a file the agent names, read by localixd from the chat's own folder, or from where you let an agent of the app read.
 
 ## Where it goes
 

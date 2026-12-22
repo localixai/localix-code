@@ -6,6 +6,8 @@
  */
 import { WINDOW_LISTING, WINDOW_TOOL, windowSchema } from '@localix-code/contracts'
 
+import type { ToolInfo } from '../mcp/tool-info.ts'
+import { UPFRONT } from '../mcp/tool-info.ts'
 import type { Entry } from './listing.ts'
 import { Listings } from './listing.ts'
 
@@ -60,11 +62,7 @@ const outputOf = (answer: WindowAnswer): WindowOutput =>
     : { text: answer.text, isError: false, images: answer.images }
 
 export interface WindowTool {
-  readonly info: {
-    readonly name: string
-    readonly description: string
-    readonly inputSchema: object
-  }
+  readonly info: ToolInfo
   readonly call: (input: Input) => Promise<WindowOutput>
 }
 
@@ -94,6 +92,7 @@ export function windowTool(host: WindowHost): WindowTool {
   const actions = Object.keys(acts)
   return {
     info: {
+      ...UPFRONT,
       name: WINDOW_TOOL,
       description: host.description,
       inputSchema: windowSchema({

@@ -17,7 +17,7 @@ was seen in this build, not remembered from the last one.
 ## Version and package
 
 - [ ] `apps/chrome/package.json` and the manifest's version agree, and are above the store's.
-- [ ] `bun run check` at the root passes.
+- [ ] `bun run check` at the root passes, and `bun run --cwd apps/chrome test:e2e`.
 - [ ] `bun run --cwd apps/chrome build`, then zip `apps/chrome/dist` alone. The zip holds no source
       map pointing outside it, no test file and no `key` the store rejects (the store keeps the id
       by its own key; the manifest's `key` matches it, so localixd's host file keeps working).
@@ -35,7 +35,12 @@ Load the zip's folder unpacked in a clean profile of the oldest Chrome the manif
 - [ ] `open` with `beside`: split view on a Chrome that has it, a tab after the chat's on one that
       has not; `close` ends it.
 - [ ] The agent groups tabs when asked, and refuses to fold the group you are on.
-- [ ] No "being debugged" bar, no warning in `chrome://extensions`.
+- [ ] The bar "Localix Code started debugging this browser" shows as the agent acts, not as it
+      reads the page in front, and goes when its turn ends. Cancel on it stops the agent, which says
+      so; the next message lets it work again.
+- [ ] Updated from the store's version, not only installed: a permission the installed one lacked
+      has Chrome turn the extension off until the person accepts it. The release notes say so.
+- [ ] No warning in `chrome://extensions`.
 
 ## Store dashboard
 

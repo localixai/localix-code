@@ -6,28 +6,43 @@
  * read, the tool's fields, its guide and its short words. A host gives the ports: Chrome's
  * extension, and the window's own pages on the Mac (Android next).
  */
-export type { HandAction, HandsPorts, KeyedTab, Shot } from './acts.ts'
+export type { HandAction, HandsPorts, KeyedTab, Shot, Subject } from './acts.ts'
 export { HandActs } from './acts.ts'
 export { answered } from './answer.ts'
 export type { PersonalTabs } from './dispatch.ts'
 export { doersOf, NOT_YOURS, TAB_ACTIONS } from './dispatch.ts'
-export { BROWSER_FIELDS } from './fields.ts'
+export { browserFields } from './fields.ts'
+export type { FrameRead } from './frames.ts'
+export { hasFrames, joined, placed } from './frames.ts'
 export type { GroupInfo, TabInfo, WindowTabsPort } from './groups.ts'
 export { WindowGroups } from './groups.ts'
 export type { Where } from './guide.ts'
 export type { KeyPrefix } from './keys.ts'
+export type {
+  Acted,
+  DialogAnswer,
+  Done,
+  Interacted,
+  PagePort,
+  Picture,
+  ProbeAct,
+  Snapshot,
+  SnapshotAsk,
+} from './page.ts'
 export { description, guide } from './guide.ts'
-export type { Done, Interacted, PagePort, Picture, Snapshot } from './interact.ts'
 export { runInteract } from './interact.ts'
 export type { ProbeOutcome, ProbeReply } from './probe-calls.ts'
 export { Notices, probeAnswer, unknownOutcome } from './probe-calls.ts'
 export {
-  readNavigating,
+  readActed,
   readPageText,
   readPressed,
   readRect,
   readSelection,
+  readSettled,
   readSnapshot,
+  readSought,
+  readStand,
   readWaited,
 } from './probe-replies.ts'
 export type { Notice, PageText, PageView } from './reading.ts'

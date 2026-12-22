@@ -16,8 +16,6 @@ import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
 import type { DaemonProcess } from './daemon/daemon-process.ts'
 import { daemonOnce } from './commit/daemon-once.ts'
-import { startEditorMcp } from './mcp/editor-mcp.ts'
-import { vscodeWindow } from './mcp/window-host.ts'
 import { clientVersion, daemonParts, locate } from './daemon-parts.ts'
 import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import type { DaemonInstaller } from './daemon/install/installer.ts'
@@ -27,7 +25,7 @@ import { DiffView, diffPorts } from './diff/diff-view.ts'
 import { DueTimer } from './due-timer.ts'
 import type { EditorFeatures } from './editor-features.ts'
 import { followProject, projectEditor } from './project/project-parts.ts'
-import { chatPlacement, pagePorts, titlesOf } from './host-parts.ts'
+import { chatPlacement, pagePorts, titlesOf, editorTools } from './host-parts.ts'
 import { hostIntents } from './host-intents.ts'
 import type { HostIntents, IntentHandlers } from '@localix-code/runtime'
 import { hostAbilities, intentHandlers, routeIntent } from '@localix-code/runtime'
@@ -300,8 +298,7 @@ export function startHost(
     }),
   })
   const watch = followProject({ context, feed, log, project, features, notes: parts.notes })
-  const window = vscodeWindow({ workspace: () => watch.current(), terminals: features.terminals })
-  startEditorMcp(context, feed, log, window)
+  editorTools({ context, feed, log, features, workspace: () => watch.current() })
   const client = { name: 'localix.code', version: clientVersion(context) }
   return {
     chat,

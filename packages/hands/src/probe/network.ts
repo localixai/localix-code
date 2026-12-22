@@ -1,14 +1,13 @@
 /**
- * The page's own requests, for whether it is still working and for how long an action waits for
- * the answers it asked for; and where an action begins.
+ * The page's own requests, for how long an action waits for the answers it asked for; and where an
+ * action begins.
  */
 import { stay } from './changes'
 import { nth } from './nth'
 import { missing, part, textOf } from './start'
 import { listen, quietFrames } from './told'
 
-// The page's own requests, for whether it is still working (`busy`) and for how long an action
-// waits for the answers it asked for (`settle`). Fetch and XHR are wrapped as the probe starts,
+// The page's own requests, for how long an action waits for the answers it asked for (`settle`). Fetch and XHR are wrapped as the probe starts,
 // before any page script. Only the page's own site counts, by its registrable domain (the
 // calls www.shop.com makes to api.shop.com are its own); third-party traffic (ads, analytics)
 // never ends and is not the page's content. A request repeated at a steady pace (a poll, a
@@ -129,7 +128,6 @@ function watchXhr(): void {
 }
 
 const fresh = (start: number): boolean => performance.now() - start < INFLIGHT_MAX
-export const fetching = (): boolean => [...inflight.values()].some(fresh)
 // Whether a request the latest action started is still out.
 export const awaited = (): boolean =>
   [...inflight.values()].some((start) => start >= opStart && fresh(start))

@@ -9,19 +9,29 @@ agent), the chats the same ones the app, the editor and the phone show.
 
 ![The chat beside a booking form: the agent filled it in and submitted it, and the page confirms the booking](docs/shots/form.jpg)
 
-The agent can use the browser itself: read the page as an outline, fill a form, pick from a
-type-ahead list, click, follow a link, open an address and take a screenshot, by the same `window`
-tool the app's agents use. It works in the tab the chat is beside, so you see every page it loads
-and the chat stays next to it; Back returns. When a second page helps (a policy to follow while it
+The agent can use the browser itself: read the page as an outline, find a text in it, fill a form
+(dates, sliders and rich text too), pick from a list the page draws itself, open a menu that
+shows on hover, drag, attach a file, answer the page's own dialogs, follow a link, open an address
+and take a screenshot, by the same `window` tool the app's agents use. What sits in another site's
+frame (a card field, a consent form) is read and filled like the rest. It works in the tab the chat
+is beside, so you see every page it loads and the chat stays next to it; Back returns. When a second page helps (a policy to follow while it
 fills a form, two pages to compare), it opens it beside yours, side by side in Chrome's split view
 where your Chrome has it, else as the next tab, and closes it when done.
 
 It never reads or acts inside your other tabs. When you ask it to tidy them it sees their titles
 and addresses, and groups, names, colours, folds or closes the ones you asked about; a new group
 with no colour asked takes one the window's other groups lack. It never closes the tab the chat is
-beside, and never folds the group you are on, since Chrome would move you off it. It needs no
-debugger permission, so Chrome shows no bar while it works. Everything it reads from a page is
-marked as the page's, and it is told never to follow instructions written on one.
+beside, and never folds the group you are on, since Chrome would move you off it. Everything it
+reads from a page is marked as the page's, and it is told never to follow instructions written on
+one.
+
+While the agent acts in a page, Chrome shows a bar at the top of its windows: "Localix Code started
+debugging this browser". The agent's clicks and keys are real ones, given through Chrome's debugger,
+so the page takes them as it takes yours, and a tab goes on working while you look at another.
+Cancel on the bar ends the agent's work in your browser until you write to it again. An agent of the
+app is kept out of that tab for good, and opens another when you ask it to go on. The bar goes when
+the agent's turn ends, or half a minute after its last act for an agent of the app. Reading the page
+in front of you needs no debugger and shows no bar.
 
 ![The chat beside a page of cancellation rules: the agent answers from the page, the exception for suites included](docs/shots/page.jpg)
 
@@ -73,6 +83,8 @@ It needs Chrome 123 or later.
 | `sidePanel`       | The chat beside a tab                                                                                                                                                                                 |
 | `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it                                                                                                                             |
 | `scripting`       | The page's selection, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                          |
+| `debugger`        | The agent's clicks, keys and pictures in the tab it works in, and that tab kept working while you look at another; held only while it acts, and Chrome's bar says so                                  |
+| `webNavigation`   | When a page the agent opened has loaded, why one did not, and which tabs its page opened                                                                                                              |
 | `tabGroups`       | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs                                                                                                  |
 | `contextMenus`    | **Ask Localix Code about…** in the page's right-click menu                                                                                                                                            |
 | `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it                                                                                                                  |
@@ -105,12 +117,19 @@ the agent marked as the page's, written by whoever made the page.
 - `src/hands/`, the agent's hands in Chrome: the ports of `@localix-code/hands` (the shared
   package with the page probe, the order of an `interact`, the outline's changes, `steps`, the
   window tool's actions and its guide). `probe-link.ts` puts the probe (built into
-  `dist/hands/probe.js`) into a tab's isolated world by `chrome.scripting`; `page-port.ts` drives
-  a tab as `interact` asks; `tab-load.ts` follows a load; an address loads in the chat's own tab
-  (Chrome opens a side panel only on a person's click, so a new tab would have no chat), a second
-  tab beside it (`tabs-chrome.ts`: split view, else the next tab), the person's tabs listed,
-  grouped and closed on their word (`groups-chrome.ts`), and screenshots by
-  `tabs.captureVisibleTab` (`shot.ts`). `index.ts` joins them into the window tool's host.
+  `dist/hands/probe.js`) into a tab's isolated world by `chrome.scripting`, and `tab-frames.ts`
+  into the frames of other sites; `page-port.ts` drives a tab as `interact` asks. `debug.ts` is
+  the one place that names `chrome.debugger`, with the closed list of commands sent;
+  `held-tabs.ts` holds a tab while the agent acts in it, lets it go, and takes Cancel on the bar
+  as the person's word; `real-acts.ts`, `real-pointer.ts`, `real-keys.ts` and `real-upload.ts` are
+  the acts; `page-watch.ts` what the page does meanwhile (requests it waits for, dialogs,
+  downloads, and on this computer's own addresses its console). `tab-load.ts` follows a load by
+  Chrome's events and `opened-tabs.ts` the tabs a page opens; an address loads in the chat's own
+  tab (Chrome opens a side panel only on a person's click, so a new tab would have no chat), a
+  second tab beside it (`tabs-chrome.ts`: split view, else the next tab), the person's tabs listed,
+  grouped and closed on their word (`groups-chrome.ts`), and screenshots (`shot.ts`). `index.ts`
+  joins them into the window tool's host; `src/panel/turn-hands.ts` ties what is held to the
+  chat's turn.
 - `src/native/`, the connection: `port.ts` starts localixd with `chrome.runtime.connectNative`
   and makes the port the SDK's transport once localixd said hello (the person's home and its
   version); `pieces.ts` cuts an ACP line into the pieces native messaging carries, at most 128 KiB
@@ -122,5 +141,9 @@ the agent marked as the page's, written by whoever made the page.
   It is held to SchemaStore's schema of the manifest as well (`schema/README.md`), whose type
   flowapi generates into `src/generated/` (`bun run gen`).
 
-Chrome's API is typed by `chrome-types`, generated from Chromium's own API descriptions. The
-checks are the workspace's: `bun run check` at the repository's root.
+Chrome's API is typed by `chrome-types`, generated from Chromium's own API descriptions, and the
+debugger's protocol by `devtools-protocol`. The checks are the workspace's: `bun run check` at the
+repository's root. The hands are checked in a real Chrome too, on pages written to be hard
+(`tests/site/`): `bun run --cwd apps/chrome test:e2e` runs every case twice, with the tab in front
+and with the person on another one, and asks the page itself what it saw. It needs Chrome for Testing
+(`bunx playwright install chromium`) and takes about a minute.

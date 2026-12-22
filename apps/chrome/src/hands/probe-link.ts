@@ -41,32 +41,42 @@ export function bounded<T>(work: Promise<T>, ms: number, why: string): Promise<T
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }
 
+/** A window of a tab: its page's own, or the one of a frame in it, by Chrome's id. */
+export interface Where {
+  readonly tab: number
+  /** 0, or none, for the page itself. */
+  readonly frame?: number
+}
+
 /** What of `chrome.scripting` this needs, so a test hands its own. */
 export interface Injector {
-  /** `func` run in the tab's isolated world, top frame, with `args`; its value, awaited. */
+  /** `func` run in the window's isolated world with `args`; its value, awaited. */
   readonly run: <A extends readonly unknown[], R>(
-    tab: number,
+    where: Where,
     func: (...args: A) => R,
     args: A,
   ) => Promise<Awaited<R> | undefined>
-  /** The extension's `file` run in the tab's isolated world, top frame. */
-  readonly file: (tab: number, file: string) => Promise<void>
+  /** The extension's `file` run in the window's isolated world. */
+  readonly file: (where: Where, file: string) => Promise<void>
 }
+
+const targetOf = ({ tab, frame = 0 }: Where) =>
+  frame === 0 ? { tabId: tab } : { tabId: tab, frameIds: [frame] }
 
 /** Chrome's own. */
 export const chromeInjector: Injector = {
-  run: async (tab, func, args) => {
+  run: async (where, func, args) => {
     const [first] = await chrome.scripting.executeScript({
-      target: { tabId: tab },
+      target: targetOf(where),
       world: 'ISOLATED',
       func,
       args: [...args],
     })
     return first?.result as never
   },
-  file: async (tab, file) => {
+  file: async (where, file) => {
     await chrome.scripting.executeScript({
-      target: { tabId: tab },
+      target: targetOf(where),
       world: 'ISOLATED',
       files: [file],
     })
@@ -86,11 +96,15 @@ interface Reply {
 }
 
 /** Runs in the tab, before the probe: the post its replies go through, routed by id to what
- *  waits under `name` on the world's `window`. */
+ *  waits under `name` on the world's `window`; and Chrome's own way into the closed trees of a
+ *  page's components, which the probe reads through (`probe/seen.ts`). */
 function hostReplies(name: string): void {
   if (Reflect.has(window, name)) return
   const waiting = new Map<string, (reply: unknown) => void>()
   Object.defineProperty(window, name, { value: waiting })
+  Object.defineProperty(window, '__dloop_shadows', {
+    value: (e: HTMLElement) => chrome.dom.openOrClosedShadowRoot(e) ?? null,
+  })
   Object.defineProperty(window, 'ipc', {
     value: {
       postMessage(body: string) {
@@ -134,6 +148,14 @@ function callProbe({ entry, held, key, id, name, args, ms }: Call): Promise<unkn
   })
 }
 
+/** Runs in the tab: its history a step back or on; false when it has no page there. */
+function stepped(by: number): boolean {
+  const { navigation } = window
+  const can = by < 0 ? navigation.canGoBack || history.length > 1 : navigation.canGoForward
+  if (can || by > 0) history.go(by)
+  return can
+}
+
 const isReply = (value: unknown): value is Reply => typeof value === 'object' && value !== null
 
 /** The calls to the probes of every tab the hands act in. */
@@ -146,14 +168,23 @@ export class ProbeLink {
     private readonly callMs: number = CALL_MS,
   ) {}
 
-  /** The probe's answer to `name` in tab `tab`, or an `Error` that says why there is none: the
-   *  hands' one policy (`probeAnswer`), the probe put in again before a second try. */
-  call(tab: number, name: string, args: unknown): Promise<unknown> {
+  /** The probe's answer to `name` in tab `tab`, or in a frame of it, or an `Error` that says why
+   *  there is none: the hands' one policy (`probeAnswer`), the probe put in again before a second
+   *  try. */
+  call(tab: number, name: string, args: unknown, frame = 0): Promise<unknown> {
+    const where = { tab, frame }
     return probeAnswer(
       name,
-      { once: () => this.once(tab, name, args), again: () => this.install(tab) },
+      { once: () => this.once(where, name, args), again: () => this.install(where) },
       (told) => this.notices.keep(tab, told),
     )
+  }
+
+  /** The page's own history a step back or on: Chrome's Back passes over pages nobody touched,
+   *  which the ones an agent opened are. Refused when there is no such page. */
+  async history(tab: number, by: -1 | 1): Promise<void> {
+    if ((await this.injector.run({ tab }, stepped, [by])) !== true)
+      throw new Error(`there is no page to go ${by < 0 ? 'back' : 'forward'} to`)
   }
 
   /** What tab `tab`'s pages told since it was last asked. */
@@ -166,11 +197,11 @@ export class ProbeLink {
     this.notices.forget(tab)
   }
 
-  private async once(tab: number, name: string, args: unknown): Promise<ProbeOutcome> {
+  private async once(where: Where, name: string, args: unknown): Promise<ProbeOutcome> {
     const id = String(++this.next)
     try {
       const reply = await bounded(
-        this.injector.run(tab, callProbe, [
+        this.injector.run(where, callProbe, [
           { entry: PROBE_ENTRY, held: HELD, key: CALL_KEY, id, name, args, ms: this.callMs },
         ]),
         this.callMs + GRACE_MS,
@@ -188,10 +219,10 @@ export class ProbeLink {
     }
   }
 
-  private async install(tab: number): Promise<void> {
+  private async install(where: Where): Promise<void> {
     try {
-      await this.injector.run(tab, hostReplies, [HELD])
-      await this.injector.file(tab, PROBE_FILE)
+      await this.injector.run(where, hostReplies, [HELD])
+      await this.injector.file(where, PROBE_FILE)
     } catch (error) {
       throw cannot(error)
     }

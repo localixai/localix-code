@@ -29,6 +29,8 @@ interface Window {
   readonly ipc: NativeHandler
   /** The probe's one way in from the native side (evaluate.ts, `ENTRY`). */
   readonly __dloop_call?: (...call: HostCall) => boolean
+  /** The host's own way into closed shadow trees (seen.ts, `SHADOWS`), where it has one. */
+  readonly __dloop_shadows?: (e: Element) => ShadowRoot | null
   /** Set on a window whose dialogs the probe answers (told.ts, `QUIET`). */
   readonly __dloop_quiet?: boolean
 }

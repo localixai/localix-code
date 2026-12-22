@@ -56,15 +56,38 @@ function action(name: string, given: Given, fields: Action = {}): Action {
   }
 }
 
-function fill(given: Given): Action {
+/** The words of a step taken two and two: each control with what it is given. */
+function paired(given: Given, field: string, lacks: string): Action {
   const fields: Record<string, string> = {}
   for (let at = 0; at < given.words.length; at += 2) {
     const [ref, value] = [given.words[at] ?? '', given.words[at + 1]]
-    if (value === undefined) throw given.usage(`${ref} has no text`)
+    if (value === undefined) throw given.usage(`${ref} has no ${lacks}`)
     fields[ref] = value
   }
-  return action('interact', given, { fill: fields })
+  return action('interact', given, { [field]: fields })
 }
+
+/** The controls a step names, one word each; `at 640,380` is two, and one place. */
+function places(given: Given): string | string[] {
+  const out: string[] = []
+  for (let at = 0; at < given.words.length; at++) {
+    const [word = '', next = ''] = [given.words[at], given.words[at + 1]]
+    const point = word === 'at' && /^\d/.test(next)
+    out.push(point ? `at ${next}` : word)
+    if (point) at++
+  }
+  return out.length === 1 ? (out[0] ?? '') : out
+}
+
+/** A verb that does one thing to the controls it names. */
+const pointer = (name: string, field: string, says: string): Verb => ({
+  synopsis: `${name} [TAB] REF…`,
+  says,
+  tab: 'maybe',
+  needs: 1,
+  flags: [],
+  build: (g) => action('interact', g, { [field]: places(g) }),
+})
 
 /** Every verb, each one `window` action, by name. */
 const VERBS: Readonly<Record<string, Verb>> = {
@@ -84,22 +107,25 @@ const VERBS: Readonly<Record<string, Verb>> = {
     flags: [],
     build: (g) => action('interact', g, { url: text(g) }),
   },
-  click: {
-    synopsis: 'click [TAB] REF…',
-    says: 'click controls in order',
+  click: pointer('click', 'click', 'click controls in order'),
+  double: pointer('double', 'double_click', 'double-click'),
+  right: pointer('right', 'right_click', 'right-click'),
+  hover: pointer('hover', 'hover', 'rest the pointer: a menu that opens on hover'),
+  drag: {
+    synopsis: 'drag [TAB] REF REF',
+    says: 'drag the first onto the second',
     tab: 'maybe',
-    needs: 1,
+    needs: 2,
     flags: [],
-    build: (g) =>
-      action('interact', g, { click: g.words.length === 1 ? g.words[0] : [...g.words] }),
+    build: (g) => paired(g, 'drag', 'place to go to'),
   },
   fill: {
     synopsis: 'fill [TAB] REF TEXT [REF TEXT]…',
-    says: 'type TEXT into fields',
+    says: 'what fields are to hold',
     tab: 'maybe',
     needs: 1,
     flags: [],
-    build: fill,
+    build: (g) => paired(g, 'fill', 'text'),
   },
   select: {
     synopsis: 'select [TAB] REF OPTION',
@@ -109,6 +135,14 @@ const VERBS: Readonly<Record<string, Verb>> = {
     flags: [],
     build: (g) => action('interact', g, { select: { [g.words[0] ?? '']: text(g, 1) ?? '' } }),
   },
+  type: {
+    synopsis: 'type [TAB] TEXT',
+    says: 'text where the focus is, after what is there',
+    tab: 'maybe',
+    needs: 1,
+    flags: [],
+    build: (g) => action('interact', g, { type: text(g) }),
+  },
   press: {
     synopsis: 'press [TAB] KEY… [--delay MS]',
     says: 'press keys: Enter, Tab, Ctrl+A',
@@ -116,6 +150,23 @@ const VERBS: Readonly<Record<string, Verb>> = {
     needs: 1,
     flags: ['delay='],
     build: (g) => action('interact', g, { keys: [...g.words], key_delay_ms: number(g, 'delay') }),
+  },
+  find: {
+    synopsis: 'find [TAB] TEXT [--in REF]',
+    says: 'bring TEXT into sight, through a long list to it',
+    tab: 'maybe',
+    needs: 1,
+    flags: ['in='],
+    build: (g) => action('interact', g, { find: text(g), within: g.flags.get('in') ?? undefined }),
+  },
+  scroll: {
+    synopsis: 'scroll [TAB] down|up|top|bottom [--in REF]',
+    says: 'a screen on or back, or to an end',
+    tab: 'maybe',
+    needs: 1,
+    flags: ['in='],
+    build: (g) =>
+      action('interact', g, { scroll: text(g), within: g.flags.get('in') ?? undefined }),
   },
   wait: {
     synopsis: 'wait [TAB] TEXT [--ms N]',
@@ -126,20 +177,21 @@ const VERBS: Readonly<Record<string, Verb>> = {
     build: (g) => action('interact', g, { wait_for: text(g), yield_ms: number(g, 'ms') }),
   },
   read: {
-    synopsis: 'read [TAB] [--text [--from N]]',
-    says: 'the page as it is; --text adds its whole text',
+    synopsis: 'read [TAB] [--in REF] [--text [--from N]]',
+    says: 'the page as it is; --in one part of it whole, --text its whole text too',
     tab: 'maybe',
     needs: 0,
-    flags: ['text', 'from='],
+    flags: ['in=', 'text', 'from='],
     build: (g) =>
       action('interact', g, {
+        within: g.flags.get('in') ?? undefined,
         read: g.flags.has('text') ? true : undefined,
         offset: number(g, 'from'),
       }),
   },
   shot: {
-    synopsis: 'shot [TAB] [--of CSS]',
-    says: 'a picture of a page, or of what CSS matches',
+    synopsis: 'shot [TAB] [--of REF]',
+    says: 'a picture of a page, or of one element (a ref or CSS)',
     tab: 'maybe',
     needs: 0,
     flags: ['of='],

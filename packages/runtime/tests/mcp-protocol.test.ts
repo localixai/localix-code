@@ -139,6 +139,9 @@ describe('pictures, a relayed message, and the window first', () => {
     }
     const both = withWindow(windowTool(host), box)
     expect(both.list().map((tool) => tool.name)).toEqual(['window', 'diagnostics'])
+    // Here from the first turn, and never called beside others as one that only reads.
+    expect(both.list()[0]).toMatchObject({ _meta: { 'anthropic/alwaysLoad': true } })
+    expect(both.list()[0]?.annotations).toBeUndefined()
     expect(both.instructions).toBe('Tools of the editor.')
     const shot = await both.call('window', { action: 'screenshot' })
     expect(shot).toEqual({

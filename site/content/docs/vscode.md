@@ -37,7 +37,8 @@ Remote Access lets your phone and other browsers signed in to the same account r
 - The focused editor and its selection are offered as the message's context.
 - `@` attaches open editors, the selection, problems, a terminal's last command and its output, a repository's changes, files, symbols and chats.
 - The editor's Localix Code menu on a selection explains, reviews or writes tests for it, and a failed test in the Test Explorer offers Fix with Localix. Each puts the lines and the ask into the chat, ready to send.
-- The agent gets the language servers' problems, definitions, references and symbols through a local MCP server on 127.0.0.1, with a token made for the window.
+- The agent gets the language servers' problems, definitions, references and symbols through a local MCP server on 127.0.0.1, with a token made for the window. Problems are of the files as they are after its last edit, the files that use what it changed included. It can rename a symbol everywhere through the language server.
+- The agent sees which file you look at and the lines you selected, and what each terminal runs or how its last command ended.
 
 ## Changes and commits
 

@@ -10,6 +10,9 @@
  * while Chrome is not reachable, is refused with the seam's reason, and never done in another
  * browser.
  */
+import type { GivenFile } from '@localix-code/contracts'
+import { uploadPaths } from '@localix-code/contracts'
+
 import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
 import type { ToolOutput } from '../mcp/protocol.ts'
 import type { WindowAct, WindowAnswer } from './tool.ts'
@@ -97,7 +100,16 @@ export async function chromeListing(chrome: ChromeBrowser, chat: string): Promis
 export function withChrome(
   acts: Readonly<Record<string, WindowAct>>,
   chrome: ChromeBrowser | null,
-  { chat, offered }: { readonly chat: string; readonly offered: boolean },
+  {
+    chat,
+    offered,
+    files,
+  }: {
+    readonly chat: string
+    readonly offered: boolean
+    /** Reads the files a call gives a page in Chrome, which reads none of this computer's. */
+    readonly files: (paths: readonly string[]) => Promise<readonly GivenFile[]>
+  },
 ): Readonly<Record<string, WindowAct>> {
   if (chrome === null) return acts
   const joined: Record<string, WindowAct> = { ...acts }
@@ -108,7 +120,10 @@ export function withChrome(
       const browser = input['browser']
       if (browser !== undefined && !BROWSERS.some((one) => one === browser))
         throw new Error(`\`browser\` is internal or chrome, not ${JSON.stringify(browser)}`)
-      if (forChrome(input)) return answerOf(await chrome.call(chat, 'window', toChrome(input)))
+      if (forChrome(input)) {
+        const given = await files(uploadPaths(input))
+        return answerOf(await chrome.call(chat, 'window', toChrome(input), given))
+      }
       if (own === undefined) throw new Error(`\`${action}\` is not one of this window's actions`)
       return own(input)
     }

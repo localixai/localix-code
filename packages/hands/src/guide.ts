@@ -20,10 +20,6 @@ const OVERVIEWS: Readonly<Record<Where, (prefix: KeyPrefix) => string>> = {
   window: () => INSIDE,
 }
 
-/** Whether a picture needs the person on the tab: Chrome draws only the tab in front of its window;
- *  the window's own pages are drawn by the app, in sight or not. */
-const SHOT_ON_TAB: Readonly<Record<Where, boolean>> = { beside: true, own: true, window: false }
-
 /** The person's own tabs' topic, beside a chat in Chrome alone. */
 const PERSONAL: Readonly<Record<Where, Readonly<Record<string, string>>>> = {
   beside: { tabs: TABS },
@@ -42,7 +38,7 @@ const FIRST: Readonly<Record<Where, (prefix: KeyPrefix) => string>> = {
 const topics = (where: Where, prefix: KeyPrefix): Readonly<Record<string, string>> => ({
   window: OVERVIEWS[where](prefix),
   commands: commandsGuide(prefix),
-  pages: pages(SHOT_ON_TAB[where]),
+  pages: pages(where !== 'window'),
   ...PERSONAL[where],
 })
 

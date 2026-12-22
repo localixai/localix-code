@@ -79,7 +79,6 @@ environment, delete the token), then set `OPENVSX_ENABLED` to `true` (`gh variab
 OPENVSX_ENABLED --body true -R localixai/localix-code`). `vsce` and `ovsx` are exact
 devDependencies of the extension, run from the lockfile.
 
-
 ## Branches
 
 Work is committed to `main` and pushed there (owner, 2026-12-15); CI, the extension's checks and
@@ -98,13 +97,14 @@ at a push (`lefthook.yml`: format, lints, the gates, the secrets scan, each prod
 checks), and the whole of them by the person releasing, before a change is called done and before
 any tag, with their results written where the release is recorded:
 
-| Run | What it is |
-| --- | --- |
-| `bun run check` | every gate, the types and every test of the workspace |
+| Run                                        | What it is                                                                                                                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                            | every gate, the types and every test of the workspace                                                                       |
 | `bun run test:layout`, `bun run test:link` | every frame of the catalogue held to the geometry rules, and the link in three browsers, on a Mac (its own font and WebKit) |
-| `bun run test:relay` | a real page at a real daemon behind the relay, in three browsers |
-| `localixd/scripts/check` | the daemon's whole gate: its tests and benches |
-| `server/scripts/check --all` | the server's gate with the acceptance cases against both servers on both stores (Docker) |
+| `bun run test:relay`                       | a real page at a real daemon behind the relay, in three browsers                                                            |
+| `bun run --cwd apps/chrome test:e2e`       | the agent's hands in a real Chrome, on pages written to be hard, with the tab in front and out of sight                     |
+| `localixd/scripts/check`                   | the daemon's whole gate: its tests and benches                                                                              |
+| `server/scripts/check --all`               | the server's gate with the acceptance cases against both servers on both stores (Docker)                                    |
 
 Run what the change touches; before a tag, what the release ships.
 

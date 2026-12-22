@@ -14,6 +14,7 @@ import { daemonFiles } from '../daemon-files.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { withWindow } from '../mcp/protocol.ts'
 import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
+import { givenFiles } from '../chrome/given-files.ts'
 import { CHROME_FIELDS, CHROME_WORDS, chromeListing, withChrome } from './chrome.ts'
 import type { WindowHands } from './hands.ts'
 import { openKind, withHands } from './hands.ts'
@@ -236,7 +237,11 @@ function toolOf(parts: DaemonWindowParts, chat: string, offered: boolean): Windo
     description: words.filter((part) => part !== undefined).join('\n\n'),
     state: () => [],
     tabs: () => [...parts.docs.tabs(chat), ...(hands?.tabs() ?? [])],
-    acts: withChrome(withHands(actsOf(parts, chat), hands), chrome, { chat, offered: withIt }),
+    acts: withChrome(withHands(actsOf(parts, chat), hands), chrome, {
+      chat,
+      offered: withIt,
+      files: (paths) => givenFiles(parts.request, paths),
+    }),
     ...(Object.keys(fields).length === 0 ? {} : { fields }),
   })
 }

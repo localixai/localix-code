@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "test:e2e": "vite build --config vite.e2e.config.ts --logLevel warn && bun test --path-ignore-patterns none --max-concurrency 3 ./tests/e2e",
     "gen": "mkdir -p src/generated && flowapi schema/chrome-manifest.json -o src/generated/manifest-schema.ts --quiet"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.3.1",
     "chrome-types": "0.1.470",
+    "devtools-protocol": "0.0.1778591",
     "vite": "8.4.4"
   }
 }

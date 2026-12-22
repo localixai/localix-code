@@ -51,10 +51,11 @@ function rig(chromeOn = true, reachable = true) {
   const state = { on: chromeOn }
   const chrome: ChromeBrowser = {
     offered: () => state.on,
-    call: async (chat, name, input) => {
+    call: async (chat, name, input, files = []) => {
       if (!state.on) throw new Error('The person has not allowed agents to use Chrome.')
       if (!reachable) throw new Error('Chrome is not connected.')
       heard.push(`chrome ${chat} ${name} ${JSON.stringify(input)}`)
+      heard.push(...files.map((file) => `with ${file.path} ${file.data}`))
       if (input['action'] === 'list')
         return {
           text: 'Open:\nc:w1 (browser): W3C (www.w3.org), yours\nVersion 3.',
@@ -71,7 +72,10 @@ function rig(chromeOn = true, reachable = true) {
     },
   }
   const tools = daemonWindow({
-    request: standIn(async () => ({})),
+    request: standIn(async (method) => {
+      heard.push(method)
+      return { size: 4, data: 'AAAA' }
+    }),
     docs: DOCS,
     folder: () => '/w',
     allowed: () => true,
@@ -125,6 +129,18 @@ describe("the person's Chrome in a chat's window", () => {
     ])
   })
 
+  test('the files a call gives a page in Chrome are read here and go with it', async () => {
+    const { heard, call } = rig()
+    await call({ action: 'interact', tab: 'c:w1', upload: { Photo: '/w/a.png' } })
+    await call({ action: 'interact', tab: 'p:a', upload: { Photo: '/w/a.png' } })
+    expect(heard).toEqual([
+      '_ai.localix/files/read',
+      'chrome chat-1 window {"action":"interact","tab":"c:w1","upload":{"Photo":"/w/a.png"}}',
+      'with /w/a.png AAAA',
+      'pages interact {"action":"interact","tab":"p:a","upload":{"Photo":"/w/a.png"}}',
+    ])
+  })
+
   test("Chrome's own error is the agent's error", async () => {
     const out = await rig().call({ action: 'interact', tab: 'c:w9' })
     expect(out).toEqual({ text: 'there is no browser tab `c:w9`', isError: true })
@@ -137,7 +153,9 @@ describe("the person's Chrome in a chat's window", () => {
     expect(text).not.toContain('Version 3.')
     expect(text.indexOf('p:a')).toBeLessThan(text.indexOf('c:w1'))
   })
+})
 
+describe('a call for Chrome that cannot go there', () => {
   test('off or unreachable, a call for Chrome is refused with why, never done elsewhere', async () => {
     const off = rig(false)
     const refused = await off.call({ action: 'open', browser: 'chrome', url: 'docs.test' })

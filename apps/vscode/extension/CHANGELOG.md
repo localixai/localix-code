@@ -5,6 +5,33 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Added
+
+- The agent renames a symbol everywhere it is used in one call, through the language server, and is
+  told where the old name is still written (an export kept under it, a comment, a text). Nothing
+  is changed when a file has edits you have not saved.
+- The agent finds what implements a symbol and its type, and reads a file's outline.
+- The agent sees which file you look at and the lines you selected, and what each terminal runs or
+  how its last command ended.
+
+### Changed
+
+- The agent has the window's tools from the first turn of a chat, instead of looking them up.
+
+### Fixed
+
+- Problems the agent asks for right after an edit are of the file as it is now. Before, the editor
+  had not looked at the edit yet and the agent was told "No problems". The files that use what
+  it changed are looked at too, so a call the edit broke is found in a file nobody opened.
+- A question asked while a language server starts or reads the project waits for it. Before, the
+  agent was told that a symbol has no definition, or got a part of its uses.
+- A command the agent runs in a terminal is answered with that command's own output, as soon as it
+  ends. Before, the answer could be the previous command's, came only after the whole wait, or
+  was empty in a terminal just opened. A progress bar reads as its last state.
+- A folder opened through a link: the agent's files are the ones you have open, not a second copy
+  beside them.
+- A symbol whose line has moved since the agent read the file is found where it is now.
+
 ## [0.12.8] - 2026-12-21
 
 ### Changed

@@ -31,14 +31,14 @@ the VS Code extension and the phone show.
 ### Hands in the page
 
 - The agent reads the page as an outline of its controls, clicks, fills forms, picks options,
-  waits for what it expects and takes a screenshot, in the tab the chat is beside, so you see
-  every step and Back returns.
+  opens menus that show on hover, drags, attaches a file, waits for what it expects and takes a
+  screenshot, in the tab the chat is beside, so you see every step and Back returns.
+- It goes on working when you switch to another tab.
 - A second page opens beside yours, side by side, when the agent needs one (Chrome's split view),
   and closes when it is done.
 - Ask it to tidy your tabs: it groups, names, colours and closes the ones you asked about, seeing
   only their titles and addresses.
-- No debugger permission, so no "being debugged" bar: the agent can do only what your clicks and
-  typing can.
+- While the agent acts, Chrome shows a bar that says so. Cancel on it stops the agent.
 
 ### On your computer, nothing in between
 
@@ -78,6 +78,20 @@ allows this extension's id alone.
 Reads the selection and text of the tab beside the chat when the person sends a message that
 carries the page, and runs the agent's reads and acts (the page's outline, a click, a fill) in that
 tab and in tabs the agent opened itself, in the extension's isolated world.
+
+### debugger
+
+Gives the agent's clicks, keys and dropped files to the page as real input, answers the page's own
+dialogs for it, takes the page's picture and keeps the page working while the person looks at
+another tab. Pages refuse input made by a script for menus on hover, new windows, the clipboard
+and other sites' frames, and Chrome suspends a tab out of sight, so the agent's work the person
+asked for would fail there. Only the tab the agent works in is attached, only while it acts, by a
+closed list of commands; Chrome's bar shows it, and Cancel ends the agent's work.
+
+### webNavigation
+
+Tells when a page the agent opened has loaded, why one did not, and which tabs that page opened, so
+the agent waits for the page instead of guessing. No address is kept or sent for anything else.
 
 ### tabGroups
 

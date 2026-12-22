@@ -39,6 +39,9 @@ export interface TabsChrome {
   /** A new blank tab at `place`: its id, and whether it stands side by side with the chat's. */
   readonly create: (place: Place) => Promise<{ readonly id: number; readonly split: boolean }>
   readonly remove: (ids: readonly number[]) => Promise<void>
+  /** The tabs the page of tab `of` opened during the call, each put where the agent's own stand
+   *  (`place`), the person's view left as it was. */
+  readonly opened: (of: number, place: Place) => Promise<readonly number[]>
   /** Tells `saw` each tab's change, and `gone` each tab closed, until the call it returns. */
   readonly watch: (heard: {
     readonly saw: (id: number, shows: Shows) => void
@@ -46,8 +49,9 @@ export interface TabsChrome {
   }) => () => void
 }
 
-/** How a tab came to be, as `open` reports it: side by side, behind the chat's, or its own. */
-export type Made = 'split' | 'behind' | 'own' | null
+/** How a tab came to be, as `open` reports it: side by side, behind the chat's, its own, or opened
+ *  by a page it acted in. */
+export type Made = 'split' | 'behind' | 'own' | 'page' | null
 
 const refused = (why: string): Error => new Error(why)
 
@@ -111,6 +115,16 @@ export class HandTabs {
     return { tab: this.add(id, made), made }
   }
 
+  /** The tabs the page of `tab` opened during the call: the agent's from now. */
+  async opened(tab: HandTab): Promise<readonly HandTab[]> {
+    const ids = await this.chrome.opened(tab.id, this.home?.id ?? null)
+    const last = this.last
+    const made = ids.filter((id) => !this.made.has(id)).map((id) => this.add(id, 'page'))
+    // Beside a chat a call with no tab stays the chat's; with none, the page just opened is next.
+    if (this.home !== null) this.last = last
+    return made
+  }
+
   /** Closes tabs of the agent's own by key: the keys closed. */
   async close(keys: readonly string[]): Promise<string[]> {
     const tabs = keys.map((key) => {
@@ -145,6 +159,7 @@ export class HandTabs {
     const beside = tabKey(this.prefix, 1)
     if (made === 'split') return `yours, side by side with ${beside}`
     if (made === 'behind') return `yours, behind ${beside}`
+    if (made === 'page') return 'yours, opened by a page'
     return 'yours, in the tab group Localix'
   }
 

@@ -4,7 +4,7 @@
  * first that fails or misses stops the rest. The answer is a line a step and, once, the page of the
  * last step run.
  */
-import type { Done } from './interact.ts'
+import type { Done } from './page.ts'
 import { unread } from './interact.ts'
 import type { KeyPrefix } from './keys.ts'
 import { stepOf } from './short.ts'
@@ -21,6 +21,11 @@ const MOST_MS = 60_000
 /** The actions a step may be: the host's own (`list` is the tool's, called on its own). */
 export const STEP_ACTIONS = ['open', 'interact', 'screenshot', 'guide'] as const
 
+/** An object as a step. An agent that lists what to do in a page often leaves the action out: what
+ *  names none, and something to do, is one in the page. */
+const named = (given: Step): Step =>
+  'action' in given || Object.keys(given).length === 0 ? given : { action: 'interact', ...given }
+
 /** One step read and checked, its tab keyed under `prefix`; `last` whether it is the call's last. */
 function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): Step {
   const said = (why: string) => new Error(`step ${at + 1}: ${why}`)
@@ -32,7 +37,7 @@ function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): 
       throw said(`${error instanceof Error ? error.message : String(error)}; nothing was done`)
     }
   } else if (typeof given === 'object' && given !== null && !Array.isArray(given)) {
-    step = given as Step
+    step = named(given as Step)
   } else {
     throw said(
       `a step is an action's object or a command's string, not ${JSON.stringify(given)}; nothing was done`,

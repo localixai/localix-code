@@ -1,104 +1,109 @@
 /**
  * The tools of this VS Code window the agent calls through the editor's MCP server: what the
- * language servers know (problems, definition, references, hover, symbols), asked through the
- * editor's own provider commands so any language with an extension answers, and the tools other
- * extensions register (`vscode.lm.tools`), passed through by name. A position is a path, a line
- * and the symbol on it, as the agent reads files; the pure half is `editor-tool-parts.ts`.
+ * language servers know (problems, definition, references, a rename, hover, symbols), asked
+ * through the editor's own provider commands so any language with an extension answers, and the
+ * tools other extensions register (`vscode.lm.tools`), passed through by name. A position is a
+ * path, a line and the symbol on it, as the agent reads files (`positions.ts`); the pure half is
+ * `editor-tool-parts.ts`.
  */
 
 import type { ToolInfo, Toolbox, ToolOutput } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
-import { problemsChipText } from '../context/problems.ts'
+import { caughtUp } from '../context/caught-up.ts'
+import { READING } from '../context/language-servers.ts'
 import { relativePath, workspaceUriOf } from '../workspace-path.ts'
-import type { Located } from './editor-tool-parts.ts'
+import type { EditorParts } from './editor-parts.ts'
+import { current } from './editor-parts.ts'
+import type { Outlined } from './editor-tool-parts.ts'
 import {
-  columnOf,
   declaredTools,
+  DEFINITIONS,
   EDITOR_TOOLS,
   foreignTools,
   locationsText,
-  positionInput,
+  outlineText,
   resultText,
 } from './editor-tool-parts.ts'
-
-/** At most this many locations or symbols in one answer. */
-const MAX_FOUND = 100
+import { located, MAX_FOUND, placeOf } from './positions.ts'
+import { problemsNow } from './problems-now.ts'
+import { rename } from './rename.ts'
 
 const said = (text: string, isError = false): ToolOutput => ({ text, isError })
 
-type Place = vscode.Location | vscode.LocationLink
+type Input = Readonly<Record<string, unknown>>
+type Places = readonly (vscode.Location | vscode.LocationLink)[]
 
-const targetOf = (place: Place): { uri: vscode.Uri; range: vscode.Range } =>
-  'targetUri' in place
-    ? { uri: place.targetUri, range: place.targetSelectionRange ?? place.targetRange }
-    : { uri: place.uri, range: place.range }
+const noted = (text: string, ...notes: readonly (string | null)[]): ToolOutput =>
+  said([text, ...notes.filter((note) => note !== null)].join('\n'))
 
-async function located(places: readonly Place[]): Promise<Located[]> {
-  const out: Located[] = []
-  for (const place of places.slice(0, MAX_FOUND + 1)) {
-    const { uri, range } = targetOf(place)
-    const doc = await vscode.workspace.openTextDocument(uri)
-    const line = range.start.line
-    out.push({
-      path: relativePath(uri.fsPath),
-      line: line + 1,
-      column: range.start.character + 1,
-      text: line < doc.lineCount ? doc.lineAt(line).text : '',
-    })
-  }
-  return out
-}
-
-/** The document and position a position tool names, or what is wrong in words. */
-async function positionOf(
-  input: Readonly<Record<string, unknown>>,
-): Promise<{ uri: vscode.Uri; at: vscode.Position } | string> {
-  const asked = positionInput(input)
-  if (typeof asked === 'string') return asked
-  let uri: vscode.Uri
-  try {
-    uri = workspaceUriOf(asked.path)
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error)
-  }
-  const doc = await vscode.workspace.openTextDocument(uri)
-  if (asked.line >= doc.lineCount) return `${asked.path} has ${doc.lineCount} lines`
-  const text = doc.lineAt(asked.line).text
-  const column = columnOf(text, asked.symbol)
-  if (column === null) return `${asked.symbol} is not on line ${asked.line + 1}: ${text.trim()}`
-  return { uri, at: new vscode.Position(asked.line, column) }
-}
-
-async function placesOf(command: string, input: Readonly<Record<string, unknown>>) {
-  const where = await positionOf(input)
-  if (typeof where === 'string') return said(where, true)
-  const found = await vscode.commands.executeCommand<Place[] | undefined>(
-    command,
-    where.uri,
-    where.at,
+/** The places `command` of the editor finds for the symbol a tool's input names. */
+async function placesOf(parts: EditorParts, command: string, input: Input): Promise<ToolOutput> {
+  const { doc, at, note } = await placeOf(parts, input)
+  const asked = await parts.servers.asked(doc, () =>
+    vscode.commands.executeCommand<Places | undefined>(command, doc.uri, at),
   )
-  return said(locationsText(await located(found ?? []), MAX_FOUND))
+  return noted(locationsText(await located(asked.found), MAX_FOUND), note, asked.note)
 }
+
+/** The editor's command for each thing `definition` finds. */
+const DEFINES: Readonly<Record<(typeof DEFINITIONS)[number], string>> = {
+  definition: 'vscode.executeDefinitionProvider',
+  implementation: 'vscode.executeImplementationProvider',
+  type: 'vscode.executeTypeDefinitionProvider',
+}
+
+const definition = (parts: EditorParts, input: Input): Promise<ToolOutput> =>
+  placesOf(parts, DEFINES[DEFINITIONS.find((one) => one === input['of']) ?? 'definition'], input)
 
 const hoverText = (part: vscode.MarkdownString | vscode.MarkedString): string =>
   typeof part === 'string' ? part : part.value
 
-async function hover(input: Readonly<Record<string, unknown>>): Promise<ToolOutput> {
-  const where = await positionOf(input)
-  if (typeof where === 'string') return said(where, true)
-  const found = await vscode.commands.executeCommand<vscode.Hover[] | undefined>(
-    'vscode.executeHoverProvider',
-    where.uri,
-    where.at,
+async function hover(parts: EditorParts, input: Input): Promise<ToolOutput> {
+  const { doc, at, note } = await placeOf(parts, input)
+  const asked = await parts.servers.asked(doc, () =>
+    vscode.commands.executeCommand<vscode.Hover[] | undefined>(
+      'vscode.executeHoverProvider',
+      doc.uri,
+      at,
+    ),
   )
-  const text = (found ?? []).flatMap((h) => h.contents.map(hoverText)).join('\n\n')
-  return said(text.trim().length > 0 ? text : 'Nothing is known of it.')
+  const text = asked.found.flatMap((h) => h.contents.map(hoverText)).join('\n\n')
+  return noted(text.trim().length > 0 ? text : 'Nothing is known of it.', note, asked.note)
 }
 
-async function symbols(input: Readonly<Record<string, unknown>>): Promise<ToolOutput> {
-  const query = input['query']
-  if (typeof query !== 'string' || query.length === 0) return said('query is needed', true)
+const kindOf = (kind: vscode.SymbolKind): string => vscode.SymbolKind[kind]
+
+/** A symbol of an outline, of either shape a provider gives. */
+const outlined = (one: vscode.DocumentSymbol | vscode.SymbolInformation): Outlined => {
+  const range = 'location' in one ? one.location.range : one.range
+  return {
+    name: one.name,
+    kind: kindOf(one.kind),
+    from: range.start.line + 1,
+    to: range.end.line + 1,
+    children: 'children' in one ? one.children.map(outlined) : [],
+  }
+}
+
+async function outline(path: string): Promise<ToolOutput> {
+  const uri = workspaceUriOf(path)
+  await caughtUp([uri])
+  const found = await vscode.commands.executeCommand<
+    (vscode.DocumentSymbol | vscode.SymbolInformation)[] | undefined
+  >('vscode.executeDocumentSymbolProvider', uri)
+  return said(outlineText((found ?? []).map(outlined), MAX_FOUND))
+}
+
+/** Said when no symbol matches: the servers search the projects they have read. */
+const OF_READ = '(of the projects a file is open in: a text search reaches every file)'
+
+async function symbols(parts: EditorParts, input: Input): Promise<ToolOutput> {
+  const { query, path } = input
+  if (typeof path === 'string' && path !== '') return outline(path)
+  if (typeof query !== 'string' || query.length === 0) return said('query or path is needed', true)
+  await current(parts)
+  const read = await parts.servers.readyForAll()
   const found = await vscode.commands.executeCommand<vscode.SymbolInformation[] | undefined>(
     'vscode.executeWorkspaceSymbolProvider',
     query,
@@ -107,9 +112,13 @@ async function symbols(input: Readonly<Record<string, unknown>>): Promise<ToolOu
     path: relativePath(s.location.uri.fsPath),
     line: s.location.range.start.line + 1,
     column: s.location.range.start.character + 1,
-    text: `${vscode.SymbolKind[s.kind]} ${s.name}${s.containerName ? ` in ${s.containerName}` : ''}`,
+    text: `${kindOf(s.kind)} ${s.name}${s.containerName ? ` in ${s.containerName}` : ''}`,
   }))
-  return said(locationsText(list, MAX_FOUND))
+  return noted(
+    locationsText(list, MAX_FOUND),
+    list.length > 0 ? null : OF_READ,
+    read ? null : READING,
+  )
 }
 
 /** Tools the installed extensions declare, the editor's built-in ones left out. */
@@ -128,33 +137,31 @@ async function foreign(name: string, input: object): Promise<ToolOutput> {
   return said(resultText(result.content))
 }
 
-type Input = Readonly<Record<string, unknown>>
-
 /** This window's own tools by name; any other name is another extension's. */
-const OWN: Readonly<Record<string, (input: Input) => Promise<ToolOutput>>> = {
-  problems: async (input) => {
-    const path = input['path']
-    if (typeof path !== 'string') return said(problemsChipText(null))
-    try {
-      return said(problemsChipText(workspaceUriOf(path).fsPath))
-    } catch (error) {
-      return said(error instanceof Error ? error.message : String(error), true)
-    }
-  },
-  definition: (input) => placesOf('vscode.executeDefinitionProvider', input),
-  references: (input) => placesOf('vscode.executeReferenceProvider', input),
-  hover,
-  symbols,
-}
+const ownTools = (
+  parts: EditorParts,
+): Readonly<Record<string, (input: Input) => Promise<ToolOutput>>> => ({
+  problems: ({ path }) => problemsNow(parts, typeof path === 'string' && path !== '' ? path : null),
+  definition: (input) => definition(parts, input),
+  references: (input) => placesOf(parts, 'vscode.executeReferenceProvider', input),
+  rename: (input) => rename(parts, input),
+  hover: (input) => hover(parts, input),
+  symbols: (input) => symbols(parts, input),
+})
 
-/** The window's tools, read afresh on every list: an extension may add or drop one at any time. */
-export const editorToolbox: Toolbox = {
-  instructions:
-    'Tools of the VS Code window the person works in: what its language servers know ' +
-    '(problems, definitions, references, symbols) and the tools other extensions offer.',
-  list: () => [...EDITOR_TOOLS, ...foreignList()],
-  call: async (name, input) => {
-    const own = OWN[name]
-    return own === undefined ? foreign(name, input) : own(input)
-  },
+/** The window's tools, read afresh on every list: an extension may add or drop one at any time. A
+ *  tool that throws is an error the agent reads (`runtime`'s MCP). */
+export function editorToolbox(parts: EditorParts): Toolbox {
+  const own = ownTools(parts)
+  return {
+    instructions:
+      'Tools of the VS Code window the person works in: what its language servers know ' +
+      '(problems after an edit, definitions, references, a rename everywhere, symbols) and the ' +
+      'tools other extensions offer.',
+    list: () => [...EDITOR_TOOLS, ...foreignList()],
+    call: async (name, input) => {
+      const tool = own[name]
+      return tool === undefined ? foreign(name, input) : tool(input)
+    },
+  }
 }

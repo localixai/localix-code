@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { PersonalTabs } from '../src/dispatch.ts'
 import { doersOf, NOT_YOURS } from '../src/dispatch.ts'
-import type { Done } from '../src/interact.ts'
+import type { Done } from '../src/page.ts'
 
 const failure = (work: Promise<unknown>): Promise<string> =>
   work.then(

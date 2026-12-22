@@ -1,8 +1,9 @@
 /**
- * The editor's MCP server, started with the window and given to every session the core opens:
- * the agent reaches the `window` tool every host serves (`window-host.ts`) and this window's
- * editor tools (`editor-tools.ts`) at a local address with a token of its own. The setting `localix.editorTools` turns it off; changing it stops or starts the
- * server, and sessions opened afterwards get the new list (open ones keep what they had).
+ * The editor's MCP server, started with the window and given to every session the core opens: the
+ * agent reaches the `window` tool every host serves (`window-host.ts`) and this window's editor
+ * tools (`editor-tools.ts`) at a local address with a token of its own. The setting
+ * `localix.editorTools` turns it off; changing it stops or starts the server, and sessions opened
+ * afterwards get the new list (open ones keep what they had).
  */
 import type { McpServer } from '@localix-ai/localixd-sdk'
 import type { HostEvent } from '@localix-code/core'
@@ -10,7 +11,10 @@ import type { WindowTool } from '@localix-code/runtime'
 import { withWindow } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
+import { LanguageServers } from '../context/language-servers.ts'
+import { ProblemClock } from '../context/problem-clock.ts'
 import type { SafeLog } from '../safe-log.ts'
+import type { EditorParts } from './editor-parts.ts'
 import { editorToolbox } from './editor-tools.ts'
 import { serveMcp } from './mcp-http.ts'
 import type { McpHttp } from './mcp-http.ts'
@@ -34,8 +38,15 @@ export function startEditorMcp(
   context: vscode.ExtensionContext,
   feed: (event: HostEvent) => void,
   log: SafeLog,
-  window: WindowTool,
+  tools: { readonly window: WindowTool; readonly changed: EditorParts['changed'] },
 ): void {
+  const clock = new ProblemClock()
+  context.subscriptions.push(...clock.register())
+  const editor = editorToolbox({
+    clock,
+    servers: new LanguageServers(),
+    changed: tools.changed,
+  })
   let served: McpHttp | null = null
   let disposed = false
   let chain: Promise<void> = Promise.resolve()
@@ -43,7 +54,7 @@ export function startEditorMcp(
     if (disposed) return
     const on = editorToolsEnabled()
     if (on && served === null) {
-      const next = await serveMcp(withWindow(window, editorToolbox))
+      const next = await serveMcp(withWindow(tools.window, editor))
       if (disposed || !editorToolsEnabled()) {
         next.close()
         return

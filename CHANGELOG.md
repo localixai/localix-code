@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Agents work in your Chrome far more reliably (Localix Code for Chrome). Their clicks and keys are
+  real ones, so menus that open on hover, new windows, the clipboard, drag and drop, rich text
+  editors and lists a page draws itself take them. They attach files, answer a page's own dialogs,
+  fill fields inside frames of other sites (a card form), find a text far down a long page, and go
+  on working when you switch to another tab. The answer to an act says what the page did: a request
+  that failed, a dialog, a download, a new tab. On a set of 86 hard cases in a real Chrome all pass;
+  of the 29 the version before was tried on, it did 11 with the tab in front and 10 behind another.
+- This comes with the extension's next version, which is not in the Chrome Web Store yet; the one
+  there, 0.1, works as before.
+- For that the extension asks Chrome for a new permission, the debugger. While an agent acts, Chrome
+  shows a bar that says so, and Cancel on it stops the agent. Updating the extension from 0.1, Chrome
+  turns it off until you accept the permission.
+- Agents read a page better, in Chrome and on the app's own pages: an open menu or dialog comes
+  first, a table's row is one line, a long menu is folded, and what is past the second screen can
+  be reached. On the Mac's own pages an agent can also find a text and scroll.
+- In VS Code an agent asks the editor and gets the truth about the code as it is now: the problems
+  after its last edit, with the calls it broke in other files, a rename everywhere at once, and
+  the output of the command it ran (its CHANGELOG has the list).
+
 ## 0.16.0
 
 - Takes localixd 0.14.0: a chat opens with its newest turns in one answer and draws once,

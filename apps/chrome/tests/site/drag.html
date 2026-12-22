@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Board</title>
+  <link rel="stylesheet" href="site.css" />
+  <style>
+    .col {
+      display: inline-block;
+      vertical-align: top;
+      width: 220px;
+      min-height: 140px;
+      border: 1px solid #333b46;
+      margin-right: 16px;
+      padding: 8px;
+    }
+    .card {
+      padding: 8px;
+      margin: 4px 0;
+      background: #1b2027;
+      border-radius: 6px;
+    }
+    #track {
+      position: relative;
+      height: 20px;
+      width: 300px;
+      background: #1b2027;
+    }
+    #thumb {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 20px;
+      height: 20px;
+      background: #59f;
+    }
+  </style>
+  <main>
+    <h1>Board</h1>
+    <div class="col" id="todo" aria-label="To do" role="group">
+      <b>To do</b>
+      <div class="card" draggable="true" id="card">Write the brief</div>
+    </div>
+    <div class="col" id="done" aria-label="Done" role="group"><b>Done</b></div>
+    <h2>Price</h2>
+    <div id="track">
+      <div
+        id="thumb"
+        role="slider"
+        aria-label="Maximum price"
+        aria-valuemin="0"
+        aria-valuemax="280"
+        aria-valuenow="0"
+        tabindex="0"
+      ></div>
+    </div>
+    <canvas
+      id="pad"
+      width="300"
+      height="120"
+      style="background: #1b2027; margin-top: 16px"
+      aria-label="Seat map"
+    ></canvas>
+  </main>
+  <script>
+    window.saw = { moved: null, price: 0, seat: null }
+    card.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', 'card')
+    })
+    for (const c of [todo, done]) {
+      c.addEventListener('dragover', (e) => e.preventDefault())
+      c.addEventListener('drop', (e) => {
+        e.preventDefault()
+        if (e.dataTransfer.getData('text/plain') === 'card') {
+          c.append(card)
+          saw.moved = c.id
+        }
+      })
+    }
+    thumb.addEventListener('pointerdown', (e) => {
+      thumb.setPointerCapture(e.pointerId)
+      const from = e.clientX
+      const move = (m) => {
+        const x = Math.max(0, Math.min(280, m.clientX - from))
+        thumb.style.left = x + 'px'
+        saw.price = x
+        thumb.setAttribute('aria-valuenow', x)
+      }
+      thumb.addEventListener('pointermove', move)
+      thumb.addEventListener('pointerup', () => thumb.removeEventListener('pointermove', move), {
+        once: true,
+      })
+    })
+    const g = pad.getContext('2d')
+    g.fillStyle = '#59f'
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 6; c++) g.fillRect(20 + c * 45, 12 + r * 36, 30, 24)
+    pad.addEventListener('click', (e) => {
+      const b = pad.getBoundingClientRect()
+      const c = Math.floor((e.clientX - b.left - 20) / 45),
+        r = Math.floor((e.clientY - b.top - 12) / 36)
+      saw.seat = `${r}${c}`
+    })
+  </script>
+</html>

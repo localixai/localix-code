@@ -1,12 +1,16 @@
 /**
  * Paths as the person reads them in the chat's rows: relative to the workspace folder, with the
  * folder's name in front only when the workspace has several; a path outside stays absolute.
- * And back: a path an agent gives, read from the first folder.
+ * And back: a path an agent gives, read from the first folder, as the file the window knows it by
+ * (`own-name.ts`).
  */
 import { realpathSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import * as vscode from 'vscode'
+
+import type { FolderNames } from './own-name.ts'
+import { isInside, ownName } from './own-name.ts'
 
 /** Canonicalizes an existing path, or its closest existing ancestor joined with the remaining tail. */
 function realPath(target: string): string {
@@ -20,11 +24,9 @@ function realPath(target: string): string {
   }
 }
 
-/** Whether `target` resolves inside `root` (or equals `root`). */
-function insideRoot(target: string, root: string): boolean {
-  const canonRoot = realPath(root)
-  return target === canonRoot || target.startsWith(`${canonRoot}${sep}`)
-}
+/** The window's folders by both their names. */
+const folderNames = (): readonly FolderNames[] =>
+  workspaceFolders().map((name) => ({ name, real: realPath(name) }))
 
 /** A path an agent gave: absolute as it is, else from the first workspace folder. */
 function uriOf(path: string): vscode.Uri {
@@ -35,16 +37,22 @@ function uriOf(path: string): vscode.Uri {
     : vscode.Uri.file(join(folder.uri.fsPath, path))
 }
 
-/** Resolves `path` and verifies (following symlinks) that it stays inside a workspace folder. */
+/** Resolves `path` and verifies (following symlinks) that it stays inside a workspace folder; the
+ *  file under the name the window has it by. */
 export function workspaceUriOf(path: string): vscode.Uri {
-  const uri = uriOf(path)
-  const roots = workspaceFolders()
-  if (roots.length === 0) throw new Error('no workspace folder is open')
-  const canon = realPath(uri.fsPath)
-  if (!roots.some((root) => insideRoot(canon, root))) {
+  const folders = folderNames()
+  if (folders.length === 0) throw new Error('no workspace folder is open')
+  const canon = realPath(uriOf(path).fsPath)
+  if (!folders.some(({ real }) => isInside(canon, real))) {
     throw new Error(`${path} is outside the workspace`)
   }
-  return vscode.Uri.file(canon)
+  return vscode.Uri.file(ownName(canon, folders))
+}
+
+/** The file a language server names, under the name the window has it by. */
+export function ownUri(uri: vscode.Uri): vscode.Uri {
+  if (uri.scheme !== 'file' || vscode.workspace.getWorkspaceFolder(uri) !== undefined) return uri
+  return vscode.Uri.file(ownName(uri.fsPath, folderNames()))
 }
 
 /** The workspace folders' paths on disk (`file` folders only). */
@@ -56,7 +64,7 @@ export function workspaceFolders(): readonly string[] {
 
 export function relativePath(path: string): string {
   const several = (vscode.workspace.workspaceFolders?.length ?? 0) > 1
-  return vscode.workspace.asRelativePath(path, several)
+  return vscode.workspace.asRelativePath(ownUri(vscode.Uri.file(path)), several)
 }
 
 /** The folder a path sits in, relative: `packages/core/src`; empty at a folder's root. */

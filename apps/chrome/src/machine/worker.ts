@@ -11,6 +11,7 @@
  * names them.
  */
 import { connect } from '@localix-ai/localixd-sdk'
+import type { GivenFile } from '@localix-code/contracts'
 import type { Toolbox } from '@localix-code/runtime'
 import { CHROME_TAB_PREFIX, consoleLog } from '@localix-code/runtime'
 
@@ -25,15 +26,33 @@ import { serveMachine } from './serve.ts'
 const FIRST_WAIT = 2_000
 const LONGEST_WAIT = 5 * 60_000
 
+/** A caller's tools for one call, which may carry the files it gives a page. */
+type CallTools = (files: readonly GivenFile[]) => Toolbox
+
 /** A caller's window tool, in tabs of its own: no chat sits beside any tab here. A chat's scope
- *  keys its tabs as the app's window does (`c:w1`); a call with none, `w1`. */
-function callerTools(scope: string | null): CallerTools<Toolbox> {
+ *  keys its tabs as the app's window does (`c:w1`); a call with none, `w1`. The files an upload
+ *  names come with its call: the extension reads none itself. */
+function callerTools(scope: string | null): CallerTools<CallTools> {
+  let given: readonly GivenFile[] = []
   const hands = browserHands({
     panelTab: null,
     log: (text) => consoleLog.info(text),
     prefix: scope === null ? '' : CHROME_TAB_PREFIX,
+    files: async (paths) =>
+      paths.map((path) => {
+        const file = given.find((one) => one.path === path)
+        if (file === undefined) throw new Error(`\`${path}\` did not come with this call`)
+        return file
+      }),
   })
-  return { tools: agentTools(hands, undefined, false).tools, dispose: hands.dispose }
+  const { tools } = agentTools(hands, undefined, false)
+  return {
+    tools: (files) => {
+      if (files.length > 0) given = files
+      return tools
+    },
+    dispose: hands.dispose,
+  }
 }
 
 /** Serves the machine's browser for as long as the worker lives. */
@@ -58,7 +77,7 @@ export function serveWhileRunning(): void {
       return serveMachine({
         transport,
         connect,
-        tools: (caller, scope) => callers.of(caller, scope),
+        tools: (caller, scope, files) => callers.of(caller, scope)(files),
         serverId,
         version: pkg.version,
         log: (text) => consoleLog.info(text),

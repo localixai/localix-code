@@ -27,7 +27,8 @@ export interface Frame extends Offset {
   readonly overlay: boolean
 }
 
-export function subframes(): Frame[] {
+/** The frames of this site on screen or just below it; with `whole`, anywhere in the page. */
+export function subframes(whole = false): Frame[] {
   const out: Frame[] = []
   for (const frame of document.querySelectorAll<HTMLIFrameElement | HTMLFrameElement>(
     'iframe,frame',
@@ -41,7 +42,7 @@ export function subframes(): Frame[] {
     if (!doc?.body || !visible(frame)) continue
     const r = frame.getBoundingClientRect()
     if (
-      !(inViewport(r) || justBelow(r)) ||
+      !(whole || inViewport(r) || justBelow(r)) ||
       r.width * r.height < FRAME_MIN_AREA * innerWidth * innerHeight
     )
       continue

@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { CHROME_TAB_PREFIX } from '@localix-code/runtime'
 
-import { BROWSER_FIELDS } from '../src/fields.ts'
+import { browserFields } from '../src/fields.ts'
 import { description, guide } from '../src/guide.ts'
 import { INTERACT_FIELDS } from '../src/interact.ts'
 
@@ -81,16 +81,43 @@ describe('the guide', () => {
     expect(said).not.toContain('w1')
     expect(() => guide('tabs', 'window')).toThrow('no topic `tabs`')
     expect(guide('pages', 'window')).not.toContain('w1')
-    expect(guide('pages', 'window')).not.toContain('only while the person is on the tab')
-    expect(guide('pages', 'beside')).toContain('only while the person is on the tab')
-    expect(guide('pages', 'own')).toContain('only while the person is on the tab')
+    // What only Chrome's hands do is said where they are Chrome's.
+    for (const chromes of ['`dialog`', '`"at 640,380"`', 'Cancel']) {
+      expect(guide('pages', 'window')).not.toContain(chromes)
+      expect(guide('pages', 'beside')).toContain(chromes)
+      expect(guide('pages', 'own')).toContain(chromes)
+    }
+  })
+})
+
+describe('the fields of a page', () => {
+  test("the schema has every field interact reads, each a page's, where the page takes it", () => {
+    const shared = ['wait_for', 'yield_ms']
+    const own = Object.keys(browserFields('own'))
+    for (const field of INTERACT_FIELDS.filter((name) => !shared.includes(name))) {
+      expect(own).toContain(field)
+    }
+    expect(own).not.toContain('script')
   })
 
-  test("the schema has every field interact reads, each a page's", () => {
-    const shared = ['wait_for', 'yield_ms']
-    for (const field of INTERACT_FIELDS.filter((name) => !shared.includes(name))) {
-      expect(Object.keys(BROWSER_FIELDS)).toContain(field)
+  test('a place is offered only what it has', () => {
+    const [beside, own, window] = (['beside', 'own', 'window'] as const).map((where) =>
+      Object.keys(browserFields(where)),
+    )
+    for (const persons of ['ids', 'group', 'color', 'beside']) {
+      expect(beside).toContain(persons)
+      expect(own).not.toContain(persons)
+      expect(window).not.toContain(persons)
     }
-    expect(Object.keys(BROWSER_FIELDS)).not.toContain('script')
+    expect(window).not.toContain('dialog')
+    expect(window).toContain('scroll')
+  })
+
+  test('the pages’ topic names every field that acts', () => {
+    const said = guide('pages', 'beside')
+    for (const field of INTERACT_FIELDS) {
+      if (/^(key_delay_ms|yield_ms|offset|upload)$/.test(field)) continue
+      expect(said).toContain(`\`${field}\``)
+    }
   })
 })
