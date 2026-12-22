@@ -20,9 +20,10 @@ Every change a person who runs localixd would notice. The format is
   back. The daemon now shows it from memory, once the agent's file says nothing changed, and the
   program starts behind it; so does a chat opened again after its agent's program ended, or one
   past the eight kept open.
-- Any other chat of Claude Code or Codex opens sooner too, the first after the daemon started
-  included: their adapters read a chat's history from disk, and the daemon shows it before it has
-  the agent's program open the chat.
+- Any other chat of Claude Code opens sooner too, the first after the daemon started included: its
+  adapter reads a chat's history from disk, and the daemon shows it before it has the agent's
+  program open the chat. Any agent whose adapter can read a chat so is asked the same way; one that
+  starts its own program to read, as Codex's does, opens no sooner.
 - A chat opened again is told its agent's options and commands once, in the answer that opens it.
   A page also held every list of them the agent had said since the chat's last turn, and a client
   that came back another way was sent them all.
