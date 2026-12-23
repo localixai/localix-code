@@ -18,7 +18,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@localix-ai/flowapi": "0.5.0",
+    "@localix-ai/flowapi": "0.6.0",
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.3.1",
     "chrome-types": "0.1.470",

@@ -73,7 +73,7 @@ export interface Waiting {
 }
 
 /** An id as a map's key: `1` and `"1"` are two requests. */
-export const key = (id: RpcId): string => (typeof id === 'number' ? `n${id}` : `s${id}`)
+export const key = (id: RpcId | null): string => (id === null ? 'null' : typeof id === 'number' ? `n${id}` : `s${id}`)
 
 /** A JSON-RPC message as an object. */
 export type Message = { readonly [key: string]: unknown }
@@ -108,27 +108,31 @@ function report(state: State, issue: PeerIssue): void {
  * request, whose awaiting code must run before the next message is delivered.
  */
 export function deliver(state: State, m: unknown, answer: (reply: Message | undefined) => void): boolean {
-  if (!isObject(m)) {
-    answer(failure(null, codes.invalidRequest, 'Invalid Request: not an object'))
+  const invalid = (id: RpcId | null, why: string): false => {
+    answer(failure(id, codes.invalidRequest, `Invalid Request: ${why}`))
     return false
   }
-  if (typeof m['method'] === 'string' && m['jsonrpc'] === '2.0') {
-    if (!('id' in m)) void notification(state, m['method'], m['params']).then(() => answer(undefined))
-    else if (!isId(m['id'])) answer(failure(null, codes.invalidRequest, 'Invalid Request: an id is a string or a number'))
-    else void request(state, m['id'], m['method'], m['params']).then(answer)
-    return false
-  }
+  if (!isObject(m)) return invalid(null, 'not an object')
+  const id = m['id']
   if ('method' in m) {
-    answer(failure(isId(m['id']) ? m['id'] : null, codes.invalidRequest, 'Invalid Request'))
+    // `null` params are none: JSON-RPC has no such value, and peers write it for what they left out.
+    const params = m['params'] ?? undefined
+    const told = id === null || isId(id) ? id : null
+    if (typeof m['method'] !== 'string' || m['jsonrpc'] !== '2.0') return invalid(told, 'no `method` or not "2.0"')
+    if (params !== undefined && typeof params !== 'object') return invalid(told, '`params` is neither an object nor an array')
+    if (!('id' in m)) void notification(state, m['method'], params).then(() => answer(undefined))
+    else if (id !== null && !isId(id)) return invalid(null, 'an id is a string, a number or null')
+    else void request(state, id, m['method'], params).then(answer)
     return false
   }
+  // With neither, under the id of a request in flight it is that one's answer, and ends the wait.
+  const bare = !('result' in m) && !('error' in m)
+  if (bare && !(isId(id) && state.pending.has(key(id)))) return invalid(id === null || isId(id) ? id : null, 'no `method`')
   answer(undefined)
-  if (m['jsonrpc'] === '2.0' && ('result' in m || 'error' in m)) return response(state, m)
-  report(state, { kind: 'frame', frame: m, message: 'neither a request, a notification nor a response' })
-  return false
+  return response(state, m)
 }
 
-async function request(state: State, id: RpcId, method: string, raw: unknown): Promise<Message> {
+async function request(state: State, id: RpcId | null, method: string, raw: unknown): Promise<Message> {
   const handler = state.handlers.get(method)
   if (handler === undefined) return failure(id, codes.methodNotFound, `Method not found: ${method}`)
   let params = raw
@@ -162,7 +166,7 @@ async function notification(state: State, method: string, raw: unknown): Promise
   const cancel = state.descriptor.cancel
   if (cancel !== undefined && method === cancel.method) {
     const id = isObject(raw) ? raw[cancel.id] : undefined
-    if (isId(id)) state.incoming.get(key(id))?.abort(new PeerError(method, { kind: 'cancelled', reason: 'the other side cancelled it' }))
+    if (id === null || isId(id)) state.incoming.get(key(id))?.abort(new PeerError(method, { kind: 'cancelled', reason: 'the other side cancelled it' }))
     return
   }
   const progress = state.options.progress
@@ -205,6 +209,11 @@ function response(state: State, m: Message): boolean {
   }
   state.pending.delete(k)
   p.settle()
+  const unclear = m['jsonrpc'] !== '2.0' ? 'it is not a message of JSON-RPC 2.0' : 'result' in m && 'error' in m ? 'it holds both a result and an error' : 'result' in m || 'error' in m ? undefined : 'it holds neither a result nor an error'
+  if (unclear !== undefined) {
+    p.reject(new PeerError(p.method, { kind: 'decode', error: { path: '', message: unclear } }))
+    return true
+  }
   if ('error' in m) {
     const e = isObject(m['error']) ? m['error'] : {}
     const code = typeof e['code'] === 'number' ? e['code'] : codes.internalError

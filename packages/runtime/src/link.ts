@@ -27,7 +27,14 @@ import type {
   RpcId,
   Transport,
 } from '@localix-ai/localixd-sdk'
-import { ConnectError, connect, METHOD_PREFIX, PeerError } from '@localix-ai/localixd-sdk'
+import {
+  codes,
+  ConnectError,
+  connect,
+  METHOD_PREFIX,
+  PeerError,
+  RpcError,
+} from '@localix-ai/localixd-sdk'
 
 import type { Request } from './daemon-files.ts'
 import { Arrival } from './link-arrival.ts'
@@ -253,21 +260,27 @@ export class DaemonLink {
   private handlers(mine: number): ClientHandlers {
     const ask =
       (method: AskMethod) =>
-      (params: unknown, ctx: HandlerContext): Promise<unknown> =>
-        new Promise((resolve, reject) => {
-          const key = keyOf(mine, ctx.id)
+      (params: unknown, ctx: HandlerContext): Promise<unknown> => {
+        const id = ctx.id
+        // JSON-RPC allows a request with no id of its own. Such a question could not be told from
+        // another, nor withdrawn; localixd numbers each of its own.
+        if (id === null)
+          return Promise.reject(new RpcError(codes.invalidRequest, 'a question needs an id', null))
+        return new Promise((resolve, reject) => {
+          const key = keyOf(mine, id)
           this.waiting.set(key, { resolve, reject })
           ctx.signal.addEventListener(
             'abort',
             () => {
-              this.answer(mine, { kind: 'withdrawn', ask: ctx.id })
-              queueMicrotask(() => this.take(mine, ctx.id)?.reject(ctx.signal.reason))
+              this.answer(mine, { kind: 'withdrawn', ask: id })
+              queueMicrotask(() => this.take(mine, id)?.reject(ctx.signal.reason))
             },
             { once: true },
           )
           const request = { method, params } as DaemonAsk
-          this.answer(mine, { kind: 'asked', ask: ctx.id, request })
+          this.answer(mine, { kind: 'asked', ask: id, request })
         })
+      }
     // Each method's handler, typed by its method in the SDK's table; built from the core's list.
     const asks = Object.fromEntries(ASK_METHODS.map((method) => [method, ask(method)]))
     const tools = this.deps.mcp

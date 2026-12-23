@@ -48,7 +48,7 @@
         "react-dom": "19.3.1",
       },
       "devDependencies": {
-        "@localix-ai/flowapi": "0.5.0",
+        "@localix-ai/flowapi": "0.6.0",
         "@tailwindcss/vite": "4.3.5",
         "@vitejs/plugin-react": "6.3.1",
         "chrome-types": "0.1.470",
@@ -120,7 +120,7 @@
       "name": "@localix-ai/localixd-sdk",
       "version": "0.16.0",
       "devDependencies": {
-        "@localix-ai/flowapi": "0.5.0",
+        "@localix-ai/flowapi": "0.6.0",
         "@types/bun": "1.4.5",
         "@types/node": "26.6.12",
         "oxfmt": "0.83.0",
@@ -465,7 +465,7 @@
 
     "@lezer/yaml": ["@lezer/yaml@1.1.0", "", { "dependencies": { "@lezer/common": "^1.2.0", "@lezer/highlight": "^1.0.0", "@lezer/lr": "^1.4.0" } }, "sha512-BQYEPmT/2aOJM5mJ0dwDmGp33CyQb9XBAEh389zSnsvO/4WgPx1HGNqz5ZwP8hYkZaDNf757XyHIjAf2gUu49w=="],
 
-    "@localix-ai/flowapi": ["@localix-ai/flowapi@0.5.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-n4dsg3k5WZkrqXJlNbr90UPdnnkOMfxDbqPdef8r/CG/b3Yf0tDkEdhtvFSVEMdI9irSiXWV9tUd2zTSyl7dkw=="],
+    "@localix-ai/flowapi": ["@localix-ai/flowapi@0.6.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-IO3bU0VD5xq5yyWHJ6Hsnf2aJYYba4qIxb0kNhCbNZfhcFsLWIc8MiAwKwJKRrY3uUKE5yVbBluZb6wBnQ+tDA=="],
 
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.12.1", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-FJfvUbyDMF83O/lPSmO1XQqBp15SROJadSCPEXLnrH/VPKaGoPiXtJ7jXZuXRUzr9dEojURDap3z704R1UST/A=="],
 

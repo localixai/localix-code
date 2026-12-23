@@ -222,6 +222,17 @@ describe('the daemon’s questions, and the end', () => {
     expect(written.at(-1)).toMatchObject({ id: 7, error: { code: -32800 } })
   })
 
+  test('a question with no id is refused and never shown: it could not be told from another', async () => {
+    const { events, written, say } = await connected()
+    const before = events.length
+    const options = [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }]
+    const params = { sessionId: S, title: 'Run ls', options }
+    say({ id: null, method: 'session/request_permission', params })
+    await turn()
+    expect(events.length).toBe(before)
+    expect(written.at(-1)).toMatchObject({ id: null, error: { code: -32600 } })
+  })
+
   test('messages handed over already parsed are read as text is, in order', async () => {
     const { events, written, link, at } = await connected()
     link.call({ kind: 'call', call: 0, method: 'session/list', params: {} })

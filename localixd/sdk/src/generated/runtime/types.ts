@@ -62,7 +62,8 @@ export interface RequestOptions {
 
 /** What a request handler is told besides the params. */
 export interface HandlerContext {
-  readonly id: RpcId
+  /** As it was sent; `null` is an id JSON-RPC allows and discourages. */
+  readonly id: RpcId | null
   readonly method: string
   /** Aborted when the other side cancels the request or the peer closes. */
   readonly signal: SignalLike
