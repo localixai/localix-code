@@ -49,17 +49,35 @@ pub(crate) fn link_work_kept_in_step_with_a_client_on_the_machine(rig: &mut Rig)
         format!("the machine was not told: {:?}", local.notes())
     })?;
 
-    web.stream.close();
-    let back = json!({ "operationId": "l-2", "workId": task["workId"], "revision": 2,
-        "title": "Back on the desk" });
-    let now = result(&local.request("_ai.localix/work/update", &back)?)?["work"].clone();
-    let second = json!({ "operationId": "l-3", "root": app, "title": "Second" });
-    let second = result(&local.request("_ai.localix/work/create", &second)?)?["work"].clone();
-    let mut web = browser.open(rig.relay.stream()?)?.served()?;
-    let since = result(&web.request("_ai.localix/work/since", &json!({ "cursor": cursor }))?)?;
-    ensure(since["work"] == json!([now, second]), || {
-        format!("each change once, as it is now: {since}")
+    // Pairing gives the browser its grant, which the daemon may read once more a moment later, and
+    // every cursor from before a change of the grants is lost: a client lists again then, and so
+    // does this one. A cursor taken after the grants settled holds.
+    let (mut web, mut cursor) = (web, cursor);
+    let mut caught = Value::Null;
+    for round in 0..3 {
+        web.stream.close();
+        let revision = 2 + round;
+        let back = json!({ "operationId": format!("l-back-{round}"), "workId": task["workId"],
+            "revision": revision, "title": format!("Back on the desk {round}") });
+        let now = result(&local.request("_ai.localix/work/update", &back)?)?["work"].clone();
+        let second = json!({ "operationId": format!("l-second-{round}"), "root": app,
+            "title": format!("Second {round}") });
+        let second = result(&local.request("_ai.localix/work/create", &second)?)?["work"].clone();
+        web = browser.open(rig.relay.stream()?)?.served()?;
+        caught = result(&web.request("_ai.localix/work/since", &json!({ "cursor": cursor }))?)?;
+        if caught["reset"] != true {
+            ensure(caught["work"] == json!([now, second]), || {
+                format!("each change once, as it is now: {caught}")
+            })?;
+            break;
+        }
+        let again = result(&web.request("_ai.localix/work/list", &json!({ "root": app }))?)?;
+        cursor = again["cursor"].clone();
+    }
+    ensure(caught["reset"] != true, || {
+        format!("a cursor held no round: {caught}")
     })?;
+    let since = caught;
 
     let narrowed = rig.command(&["devices", "set", &device, "--folders", &other])?;
     ran_ok(&narrowed, "devices set --folders")?;

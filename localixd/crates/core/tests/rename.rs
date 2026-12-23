@@ -109,6 +109,39 @@ fn a_rename_is_kept_listed_and_told_to_every_watcher_over_the_harnesss_title() {
     assert_eq!(titles(&rig.drain(three)), ["Fix the checkout page"]);
 }
 
+/// What the list says a session is called now.
+fn called(rig: &mut Rig, me: localixd_core::ConnId) -> Value {
+    let req = rig.request(me, "session/list", json!({}));
+    Rig::answer_to(&rig.drain(me), req).unwrap()["sessions"][0]["title"].clone()
+}
+
+#[test]
+fn a_session_is_called_by_its_first_prompt_until_its_harness_names_it() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let id = rig.new_session(me, "h-1");
+    let prompt = |rig: &mut Rig, text: &str, message: &str| {
+        let blocks = json!([{ "type": "text", "text": text }]);
+        rig.request(
+            me,
+            "session/prompt",
+            json!({ "sessionId": id, "prompt": blocks }),
+        );
+        let asked = rig.take("session/prompt");
+        rig.answer(&asked, json!({ "messageId": message }));
+        let idle = json!({ "sessionUpdate": "state_update", "state": "idle" });
+        rig.update("h-1", &idle);
+        rig.drain(me)
+    };
+    let got = prompt(&mut rig, "Fix the login\nIt fails on Safari", "m-1");
+    assert_eq!(listed(&got)[0], "Fix the login", "listed so from the start");
+    prompt(&mut rig, "and the tests", "m-2");
+    assert_eq!(called(&mut rig, me), "Fix the login");
+    rig.update("h-1", &info("Login on Safari"));
+    rig.drain(me);
+    assert_eq!(called(&mut rig, me), "Login on Safari");
+}
+
 #[test]
 fn a_session_the_daemon_does_not_know_is_not_found() {
     let mut rig = Rig::new();

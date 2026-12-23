@@ -211,7 +211,13 @@ async fn a_stop_takes_the_whole_group() {
         let exit = terminal.ended().await;
         assert!(matches!(exit, Exit::Killed(_)), "{exit:?}");
         // Gone, or a zombie its new parent has not reaped yet: nothing of it runs.
-        assert!(!runs(&pid), "the background child {pid} still runs");
+        // The system ends it a moment after it was killed, later on a busy machine.
+        let mut looks = 0;
+        while runs(&pid) {
+            assert!(looks < 100, "the background child {pid} still runs");
+            looks += 1;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     })
     .await;
 }

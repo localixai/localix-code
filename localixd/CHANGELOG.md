@@ -6,6 +6,11 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- A chat whose agent gives it no title is listed by the first line of your first message. It stayed
+  without one.
+
 ## [0.17.0] - 2026-12-23
 
 ### Added

@@ -12,7 +12,7 @@ use super::feed::JoinFrom;
 use super::live::Work;
 use super::prompt_keys::{Once, stamp};
 use super::wait::PromptedWait;
-use super::{Sessions, Wait, Waiting};
+use super::{Event, Sessions, Wait, Waiting};
 use crate::World;
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
@@ -127,6 +127,15 @@ impl Sessions {
         let fresh = !live.running;
         live.trailing = None;
         let (harness, harness_session) = (live.harness.clone(), live.harness_session.clone());
+        // Not yet kept is not yet written in: the prompt names it until its harness does (D5).
+        if fresh
+            && !live.kept
+            && live.title.is_none()
+            && let Some(title) = super::titles::of_prompt(&raw["prompt"])
+        {
+            let session = id.clone();
+            world.emit(machine::Event::Sessions(Event::Titled { session, title }));
+        }
         // Its first turn: the session stays in its harness from now on.
         self.narrow(world, id);
         self.begin_turn(world, id);
