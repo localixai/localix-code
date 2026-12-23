@@ -194,8 +194,8 @@ release is left in the run's `release` artifact for seven days. The upload, the 
 the GitHub release are three jobs (`publish`, `attest`, `github`) that run only on a tag, or on a
 dispatch with `publish` true from the tag, each after the one before has passed. They are the only
 jobs given the Cloudflare secrets, the right to attest and the right to write releases. The jobs
-that build, sign, pack, install, upload, attest and publish each run on a machine made for
-that job alone (GitHub's, or for a Mac job the virtual Mac the variable `MAC_RUNNER` names), never on the lab's runners, which share one host and its Docker among the jobs of
+that build, sign, pack, install, upload, attest and publish each run on a machine GitHub makes
+for that job alone (the Mac build may run on the virtual Mac the variable `MAC_RUNNER` names), never on the lab's runners, which share one host and its Docker among the jobs of
 every repository: no workflow here takes the release key or the bucket's token there. The npm
 packages are packed right after the signing (`npm-pack`: `localixd-npm.yml`, stage `pack`, which
 runs `scripts/npm-pack`), on a dry run too, and the tarballs stay in the run's `npm` artifact.

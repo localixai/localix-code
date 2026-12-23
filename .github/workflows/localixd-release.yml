@@ -36,8 +36,8 @@
 # build attestation each and are attached to the GitHub release `localixd-v<version>`, whose notes
 # are the version's CHANGELOG.md section. Last, localixd-npm.yml (stage `publish`) publishes the
 # tarballs that were checked, unchanged (a dry run packs and checks them only).
-# Every job runs on a machine made for it alone, GitHub's or, for a Mac job while the variable
-# MAC_RUNNER names it, a virtual Mac of the lab's (CONTRIBUTING.md): the lab's runners share one host, its
+# Every job runs on a machine GitHub makes for it alone, but the Mac build, which a virtual Mac of
+# the lab's may take while the variable MAC_RUNNER names it (CONTRIBUTING.md): the lab's runners share one host, its
 # Docker, its crates and its toolchains among the jobs of every repository, so no job here takes
 # the release key, the bucket's token or a file a person downloads there.
 name: localixd-release
@@ -492,7 +492,7 @@ jobs:
     strategy:
       matrix:
         # Each Linux machine tests its own architecture, natively.
-        runner: ["${{ vars.MAC_RUNNER || 'macos-15' }}", ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:

@@ -49,6 +49,10 @@ pre-push:
         command -v gitleaks >/dev/null || { echo "gitleaks is not installed: nothing scans this push for secrets"; exit 0; }
         gitleaks git --redact --no-banner --log-opts="--branches --not --remotes -- packages apps/vscode" . &&
           gitleaks git --redact --no-banner --config localixd/.gitleaks.toml --log-opts="--branches --not --remotes -- localixd" .
+    # Which machines a release passes through (LS-SEC-6): a workflow is changed far from any test.
+    - name: workflows
+      glob: '.github/workflows/**'
+      run: bun test apps/web/tests/release-trust.test.ts
     - name: check-static
       glob: '{packages/**,apps/vscode/**,scripts/*.ts,config/**,package.json,bun.lock,tsconfig.json,knip.json,.oxfmtrc.json,.oxlintrc.json,.dependency-cruiser.cjs}'
       run: bun run check:static

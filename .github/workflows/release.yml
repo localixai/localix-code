@@ -345,7 +345,7 @@ jobs:
   update:
     needs: [gate, release]
     if: ${{ !cancelled() && github.ref_type == 'tag' && needs.release.result == 'success' }}
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
+    runs-on: macos-15
     timeout-minutes: 20
     permissions:
       contents: read
