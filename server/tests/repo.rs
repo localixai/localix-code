@@ -13,6 +13,8 @@ mod map;
 mod ports;
 #[path = "repo/storage.rs"]
 mod storage;
+#[path = "repo/structure.rs"]
+mod structure;
 #[path = "repo/workspace.rs"]
 mod workspace;
 

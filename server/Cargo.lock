@@ -2375,8 +2375,11 @@ dependencies = [
 name = "server-rules"
 version = "0.6.0"
 dependencies = [
+ "proc-macro2",
+ "quote",
  "serde_json",
  "sha2",
+ "syn 3.0.10",
  "toml",
 ]
 

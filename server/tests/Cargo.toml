@@ -25,6 +25,10 @@ serde_json = { workspace = true, features = ["std"] }
 toml.workspace = true
 # The SHA-384 of the migration files, as sqlx checksums them (tests/migrations.rs).
 sha2.workspace = true
+# The sources read as Rust (tests/repo/structure.rs).
+proc-macro2 = { workspace = true }
+quote = { workspace = true }
+syn = { workspace = true }
 
 [[test]]
 name = "repo"

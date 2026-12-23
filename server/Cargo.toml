@@ -93,6 +93,13 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
 sentry = { version = "=0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "tracing", "reqwest", "rustls"] }
 # Property tests against a model (LS-EVID-3).
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+# The repository's structure rules only (`tests/repo/structure.rs`): the sources read as Rust, so a
+# comment or a string names no module and a path in a macro does. Already in the tree for the
+# derives. Lost: cargo-modules (tells that a cycle is there, keeps no baseline), cargo-pup (needs a
+# nightly compiler), a reading by regular expressions.
+proc-macro2 = { version = "=1.0.107", default-features = false }
+quote = { version = "=1.0.47", default-features = false }
+syn = { version = "=3.0.10", default-features = false, features = ["full", "parsing", "printing", "clone-impls"] }
 
 [workspace.lints.cargo]
 # P6: a dependency nothing uses is refused.
