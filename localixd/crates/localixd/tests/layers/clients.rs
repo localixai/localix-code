@@ -14,9 +14,14 @@ const CLIENT_WORDS: &[&str] = &[
     "vscode",
     "vs code",
     "side panel",
-    "chrome",
-    "chromium",
 ];
+
+/// What the contract and the core do not say beside those: which browser a client is in is the
+/// client's to know. The layers above have places of a system's browsers, and those have names.
+const BROWSER_WORDS: &[&str] = &["chrome", "chromium"];
+
+/// The crates [`BROWSER_WORDS`] are refused in.
+const NO_BROWSER_NAMED: &[&str] = &["contracts", "core"];
 
 /// What names a client still: the file, the word, and why it is there.
 const KNOWN: &[(&str, &str, &str)] = &[(
@@ -41,9 +46,13 @@ fn said() -> Vec<(String, &'static str)> {
             let inner = path.strip_prefix(crates_dir()).unwrap();
             let file = inner.to_string_lossy().replace('\\', "/");
             let lower = code.to_lowercase();
+            let browsers = BROWSER_WORDS
+                .iter()
+                .filter(|_| NO_BROWSER_NAMED.contains(dir));
             said.extend(
                 CLIENT_WORDS
                     .iter()
+                    .chain(browsers)
                     .filter(|word| lower.contains(**word))
                     .map(|word| (file.clone(), *word)),
             );

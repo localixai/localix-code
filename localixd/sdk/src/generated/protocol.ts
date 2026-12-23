@@ -651,6 +651,14 @@ export interface AgentRequests {
    */
   "_ai.localix/daemon/logs/follow": { params: T.DaemonLogsFollowParams; result: T.DaemonLogsFollowResult };
   /**
+   * This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (an extension the browser started the daemon for) may call it; any other is refused with -32003.
+   */
+  "_ai.localix/browser/serve": { params: T.BrowserServeParams; result: T.BrowserServeResult };
+  /**
+   * One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003.
+   */
+  "_ai.localix/browser/call": { params: T.BrowserCallParams; result: T.BrowserCallResult };
+  /**
    * Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person (only to a device allowed account.manage: whoever opens its address signs the machine in), why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read where it stands.
    */
   "_ai.localix/auth/status": { params?: T.AuthStatusParams; result: T.AuthStatusResult };
@@ -1105,6 +1113,10 @@ export interface MetaKeys {
    */
   "ai.localix/times": T.TimesMeta;
   /**
+   * On an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run.
+   */
+  "ai.localix/caller": T.CallerMeta;
+  /**
    * On an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>.
    */
   "ai.localix/everyChat": T.EveryChatMeta;
@@ -1166,13 +1178,14 @@ export interface MetaCarriers {
   "ListSessionsResponse": { "ai.localix/list"?: T.ListMeta };
   "ConfigOptionUpdate": { "ai.localix/place"?: T.PlaceMeta };
   "SessionConfigSelectOption": { "ai.localix/approvals"?: T.ApprovalsMeta; "ai.localix/provider"?: T.ProviderMeta };
+  "MessageMcpRequest": { "ai.localix/caller"?: T.CallerMeta };
   "McpServerAcp": { "ai.localix/everyChat"?: T.EveryChatMeta };
   "RequestPermissionRequest": { "ai.localix/chat"?: T.ChatMeta };
   "CreateElicitationRequest": { "ai.localix/chat"?: T.ChatMeta };
 }
 
 /** The types this module's side receives whose own `_meta` carries keys: each with those keys. */
-export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption" | "RequestPermissionRequest" | "CreateElicitationRequest">;
+export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption" | "MessageMcpRequest" | "RequestPermissionRequest" | "CreateElicitationRequest">;
 
 /** The error codes the protocol defines: each with the type of its `data`. */
 export interface ProtocolErrorData {
@@ -1184,6 +1197,10 @@ export interface ProtocolErrorData {
    * git refused the change
    */
   "-32011": T.GitRefusal;
+  /**
+   * no connection serves the machine's browser
+   */
+  "-32012": T.BrowserRefusal;
   /**
    * the task changed since it was read
    */
@@ -1202,6 +1219,7 @@ export interface ProtocolErrorData {
 export type ProtocolError =
   | { code: -32003; message: string; data: T.AccessRefusal }
   | { code: -32011; message: string; data: T.GitRefusal }
+  | { code: -32012; message: string; data: T.BrowserRefusal }
   | { code: -32013; message: string; data: T.WorkConflict }
   | { code: -32014; message: string; data: T.ComputerRefusal }
   | { code: -32015; message: string; data: T.TerminalsFull };
@@ -1210,6 +1228,7 @@ export type ProtocolError =
 export const errorMessages = {
   "-32003": "refused for want of a capability",
   "-32011": "git refused the change",
+  "-32012": "no connection serves the machine's browser",
   "-32013": "the task changed since it was read",
   "-32014": "using the computer was refused",
   "-32015": "as many terminals run as may run at once",

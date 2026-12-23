@@ -39,6 +39,24 @@ fn the_base_environment_passes_the_path_and_the_home() {
 }
 
 #[test]
+fn a_browsers_folder_is_in_the_home_and_each_browser_is_named_once() {
+    let person = std::env::temp_dir().join("person");
+    let folders = Native::browser_folders(&person);
+    let mut names: Vec<&str> = folders.iter().map(|browser| browser.name).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), folders.len());
+    for browser in &folders {
+        assert!(
+            browser.folder.starts_with(&person),
+            "{}",
+            browser.folder.display()
+        );
+        assert_ne!(browser.folder, person);
+    }
+}
+
+#[test]
 fn a_real_path_is_absolute_plain_and_its_own_real_path() {
     let dir = tempfile::tempdir().unwrap();
     let inner = dir.path().join("Inner");

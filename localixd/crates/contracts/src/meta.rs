@@ -104,6 +104,8 @@ pub enum MetaKey {
     Outdated,
     /// [`OriginMeta`] on each `session/list` entry.
     Origin,
+    /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
+    Caller,
     /// [`EveryChatMeta`] on an `acp` server a client declares.
     EveryChat,
     /// [`LeftMeta`] on a step's update whose heavy parts stay with the daemon.
@@ -118,7 +120,7 @@ pub enum MetaKey {
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -137,6 +139,7 @@ impl MetaKey {
         Self::State,
         Self::Outdated,
         Self::Origin,
+        Self::Caller,
         Self::EveryChat,
         Self::Left,
         Self::Times,
@@ -166,6 +169,7 @@ impl MetaKey {
             Self::State => "ai.localix/state",
             Self::Outdated => "ai.localix/outdated",
             Self::Origin => "ai.localix/origin",
+            Self::Caller => "ai.localix/caller",
             Self::EveryChat => "ai.localix/everyChat",
             Self::Left => "ai.localix/left",
             Self::Times => "ai.localix/times",
@@ -219,7 +223,8 @@ pub fn advertised(meta: Option<&Meta>) -> Option<ProtocolMeta> {
 }
 
 /// `ai.localix/daemon` on the `initialize` result: the daemon's version and protocol, every
-/// harness, and what this connection's device was granted.
+/// harness, what this connection's device was granted, and whether it offers the machine's
+/// browser.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct DaemonMeta {
@@ -236,6 +241,14 @@ pub struct DaemonMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub access: Option<DeviceGrant>,
+    /// The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon
+    /// that offers none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub browser: Option<True>,
     /// This machine's device id (`ext::machines::MachineId`, of its device key): with a project's
     /// or a task's id, what names it across the person's machines, the same to a client on the
     /// machine and one through the relay. Absent while the machine has no device key.
@@ -417,6 +430,10 @@ pub type ChatMeta = SessionId;
 /// `ai.localix/session` on an update of `_ai.localix/session/history` that is not the chat's own:
 /// the subagent's session it is of, as a `session/update` names it in its `sessionId`.
 pub type SessionMeta = SubagentSession;
+/// `ai.localix/caller` on an `mcp/message` the daemon relays for `_ai.localix/browser/call`: the
+/// calling connection's number, the same for each of its calls and another for every other
+/// connection in the daemon's run, so the browser keeps each caller's tabs apart.
+pub type CallerMeta = Count;
 /// `ai.localix/everyChat` on an `acp` server of `mcpServers`: `true` when the machine's own client
 /// serves it to every chat here, those started from another device too. The daemon then asks that
 /// client for any chat's server of the name, under the id `<name>/<chat>`.

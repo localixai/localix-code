@@ -182,7 +182,7 @@ impl Socket {
     }
 
     /// Connects to the daemon listening on `path` at `url`, as [`Socket::connect`] does: the
-    /// address may name another machine of the account (`ws://localhost/acp?machine=<id>`).
+    /// address may ask for a narrower device than `local` (`ws://localhost/acp?device=browser`).
     ///
     /// # Errors
     /// [`TransportError::Io`] when nothing listens; [`TransportError::Upgrade`] when the

@@ -42,9 +42,11 @@ pub async fn read(
         ReadCall::Project(path) => {
             let home = files.as_ref().and_then(FilesLink::home);
             let read = localixd_fs::bounded(READ_DEADLINE, move || {
+                let made = home.as_deref().and_then(crate::files::project::made);
                 Ok(crate::files::project::project(
                     Path::new(&path),
                     home.as_deref(),
+                    made.as_deref(),
                 ))
             })
             .await;

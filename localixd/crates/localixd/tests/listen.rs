@@ -14,6 +14,8 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+#[path = "listen/browser.rs"]
+mod browser;
 #[path = "listen/network.rs"]
 mod network;
 // The token file widened to 0644 and narrowed back, its old mode in the warning: Unix's modes.

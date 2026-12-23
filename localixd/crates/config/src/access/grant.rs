@@ -242,6 +242,25 @@ impl AccessConfig {
         })
     }
 
+    /// The grant of this machine's browser (`browser`): chats inside `chats` alone while
+    /// `access.toml` does not list it (`DeviceGrant::browser`), else what it says.
+    #[must_use]
+    pub fn browser_grant(
+        &self,
+        today: &Date,
+        reals: Reals<'_>,
+        chats: &str,
+    ) -> Option<DeviceGrant> {
+        let browser = DeviceId::browser();
+        if self.devices.contains_key(&browser) {
+            return self.grant_for(&browser, today, reals);
+        }
+        Some(DeviceGrant {
+            paths: reals.paths,
+            ..DeviceGrant::browser((reals.real)(chats))
+        })
+    }
+
     /// How long an asked call waits for a manager, in seconds.
     #[must_use]
     pub fn ask_timeout_seconds(&self) -> u16 {

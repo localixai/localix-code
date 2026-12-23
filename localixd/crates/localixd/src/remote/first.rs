@@ -1,7 +1,7 @@
 //! The switch at a machine's first start with this version (`docs/link.md`, "Remote access"):
 //! with no `remote.json` yet, a machine that was reachable before (signed in, and an earlier
-//! `serve` kept its link's record) starts with remote access on, so an upgrade leaves no
-//! computer out of reach; any other starts off, so a fresh
+//! `serve` kept its link's record) starts with remote access on, so an upgrade that comes before
+//! the app with the switch leaves no computer out of reach; any other starts off, so a fresh
 //! install, which signs in after its first start, is off until the person turns it on. The word
 //! is written then, and said once in the log; every later start reads the file.
 

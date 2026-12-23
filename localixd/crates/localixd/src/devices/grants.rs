@@ -10,7 +10,7 @@ use localixd_contracts::ids::DeviceId;
 
 use crate::trust::AccountDevice;
 
-/// What `device` may do today by the file: `local`'s own rule, a device of the
+/// What `device` may do today by the file: `local`'s and `browser`'s own rules, a device of the
 /// account's trust log (named `account` there) by its line or the account's default, any other
 /// by its line. None for one let in nowhere.
 pub(super) fn by_file(
@@ -25,6 +25,9 @@ pub(super) fn by_file(
     };
     if *device == DeviceId::local() {
         return config.local_grant(&day, reals);
+    }
+    if *device == DeviceId::browser() {
+        return config.browser_grant(&day, reals, crate::access::BROWSER_CHATS);
     }
     match account {
         Some(name) => config.account_grant(device, name, &day, reals),
@@ -49,7 +52,7 @@ pub(super) fn may_manage(
         .is_some_and(|grant| grant.decisions.of(Capability::DevicesManage) != Decision::Deny)
 }
 
-/// Every device but `local` that manages devices by the file: those it lists and
+/// Every device but `local` and `browser` that manages devices by the file: those it lists and
 /// the account's that it does not.
 pub(super) fn managers(config: &AccessConfig, account: &[AccountDevice]) -> BTreeSet<DeviceId> {
     let name_of = |id: &DeviceId| {
@@ -61,7 +64,7 @@ pub(super) fn managers(config: &AccessConfig, account: &[AccountDevice]) -> BTre
     let unlisted = (account.iter()).map(|each| each.device.clone());
     listed
         .chain(unlisted)
-        .filter(|id| *id != DeviceId::local())
+        .filter(|id| *id != DeviceId::local() && *id != DeviceId::browser())
         .filter(|id| manages(by_file(config, id, name_of(id)).as_ref()))
         .collect()
 }

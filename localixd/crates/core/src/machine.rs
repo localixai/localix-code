@@ -13,10 +13,10 @@ use localixd_contracts::frame::ReqId;
 use serde_json::Value;
 
 use crate::input::StoreAnswer;
-use crate::io::{GitAnswer, McpCallId, ReadAnswer};
+use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, account, auth, computer, daemon, files, git, harnesses,
-    host, index, models, prefs, projects, sessions, terminals, usage, work,
+    ConnId, HarnessConn, World, access, account, auth, bridge, computer, daemon, files, git,
+    harnesses, host, index, models, prefs, projects, sessions, terminals, usage, work,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -114,7 +114,7 @@ pub enum Waiting {
     /// The sessions'.
     Sessions(sessions::Waiting),
     /// The MCP bridge's (a client's answer to a call relayed to its server).
-    Bridge(McpCallId),
+    Bridge(bridge::Relay),
     /// The index's.
     Index(index::Waiting),
     /// Access's.
@@ -216,7 +216,7 @@ pub enum Due {
     /// The sessions'.
     Sessions(sessions::Due),
     /// The MCP bridge's (a relayed call waited as long as it may).
-    Bridge(McpCallId),
+    Bridge(bridge::Relay),
     /// The index's.
     Index(index::Due),
     /// Access's.

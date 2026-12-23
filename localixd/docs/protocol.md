@@ -55,6 +55,38 @@ the command `localixd`, the arguments `["acp"]`.
 text frame per message. Whoever can open the socket is the person at the machine, the device
 `local`. A request to another path is answered 404; a request to `/acp` that is no upgrade, 426.
 
+### A browser on this machine
+
+A browser's extension needs no port and no token: the browser starts `localixd` itself through
+its native messaging. `localixd browsers` (which `install.sh` runs) writes the host file
+`ai.localix.localixd.json` into `NativeMessagingHosts` under each Chromium browser's folder that
+exists for this user, naming the program (`~/.local/bin/localixd`, which follows every update) and
+the extensions that may start it: Localix Code for Chrome
+(`crates/localixd/data/extensions.json`), those `--extension <id>[,<id>…]` names, and those the
+file let in before, so an application's installer adds its own and takes nobody else's away.
+Which one connects changes nothing the daemon does; `--remove` takes the files away. The browser starts
+`localixd chrome-extension://<id>/`, which reaches the `serve` of its folder as `localixd acp`
+does, starting one when none runs.
+
+It is not `local` but the narrower device `browser`, which any client of the socket may ask to be
+(`ws://localhost/acp?device=browser`; any other device asked for there is refused `403`). What a
+page shows an agent is written by whoever made the page, so while `access.toml` does not list
+`browser` its grant keeps it to its chats' folder, `~/.localix/chrome` (made by the host when
+missing): it may start, read, prompt, approve, configure and delete the sessions there, and read
+and write their files, `files/mkdir` making a folder for each new chat; it may not browse the
+machine, change git, open a shell, sign an agent in, name a local MCP server, update the daemon or
+manage devices. A person lets it do more by listing `[devices.browser]` in `access.toml`, as any
+device. It connects while `local` would.
+
+Each message, either way, is a 32-bit length in the machine's byte order and that much JSON. The
+first toward the browser is
+`{"hello": {"home": "/Users/me", "chats": "/Users/me/.localix/chrome", "version": "0.7.0"}}`: the
+person's home, the chats' folder by its real path, and the daemon's version. Every message
+after it, either way, is a piece of an ACP line, `{"text": "…", "more": true}` and the last with
+`"more": false`: a browser takes at most 1 MiB in one message from its host, so a piece holds at
+most 128 KiB of the line, cut on a character's edge. A line past 32 MiB, or a message that is no
+piece, ends the connection.
+
 ### The TCP port
 
 `serve --listen` or `daemon.toml` may open a TCP port as well (flags over the file,
@@ -200,6 +232,8 @@ params is refused with `-32602`, and the reason names the field.
 `ai.localix/daemon` on the answer's own `_meta` (not in the capabilities: it is data about the
 daemon, not an advertisement) is what the daemon says of itself and of this connection: its version,
 the protocol number, every harness as a name and an icon to show, the device's whole grant, and
+`browser: true` when it offers the machine's browser ([`_ai.localix/browser/serve` and
+`browser/call`](#_ailocalixbrowserserve-and-browsercall); absent from a daemon before it), and
 `machine`: this machine's device id (32 hex characters, the first 16 bytes of SHA-256 of its
 device key, as `_ai.localix/machines/list` gives other machines), the same to a client on the
 machine and to one through the relay and kept across restarts, absent while the machine has no
@@ -414,6 +448,10 @@ message, a request answered `200` with JSON and a notification or a response `20
 GET and DELETE `405` (no stream, no MCP session); an address it did not give `404`; a body with no
 `content-length` `411` and one over 4 MiB `413`; a `host` other than `127.0.0.1`, `localhost` or
 `[::1]`, or any `origin` (a page in a browser), `403`. It serves 64 connections at once.
+
+The browser a chat's client serves belongs to that chat. The machine's browser, which any program
+of the person's may drive with no chat, is served and called through the same relay
+([`_ai.localix/browser/serve` and `browser/call`](#_ailocalixbrowserserve-and-browsercall)).
 
 ### The model select, and moving a session
 
@@ -781,9 +819,11 @@ name = "Phone"
 profile = "reviewer"
 ```
 
-A method that belongs to one device rather than to a capability (`_ai.localix/trust/reset`, only
-`local`'s) is refused to any other `-32003` with the reason `not-granted` and no capability,
-whatever `access.toml` grants.
+Two methods belong to one device rather than to a capability, whatever `access.toml` grants:
+`_ai.localix/browser/serve` only to `browser`, the extension the daemon was started for, and
+`_ai.localix/browser/call` only to `local`, the person at this machine. A phone or a page given
+the `owner` profile still never drives the Chrome on the desk. Any other device is refused
+`-32003` with the reason `not-granted` and no capability.
 
 A call refused for want of a capability is `-32003`, its `data` the capability and why:
 
@@ -1026,8 +1066,8 @@ flow changes in the program.
 
 `_ai.localix/terminals/open` with source `signIn` takes `flow`, one of the method's `flows`; a flow
 the method does not declare, or a `flow` with another source, is `-32602`. With none named the
-daemon chooses by where the client is: a client on this machine (the `local` device)
-gets `browser`; a client on any other device, over the
+daemon chooses by where the client is: a client on this machine (the `local` device, or a
+browser of this machine's, `browser`) gets `browser`; a client on any other device, over the
 relay link or not, gets `device`, else `paste`; and either gets the method as given when nothing
 it prefers is declared. The answer's `flow` says which runs, absent when the method declares
 none:
@@ -1711,7 +1751,7 @@ The person's settings: one map of keys to JSON values for the machine, kept in `
 survives a restart), so every client of the daemon reads the same settings and hears when another
 changes one. The daemon stores keys and never reads a value: each client owns the schema of the
 keys it uses. A key every client shares is plain (`chat.enter-sends`); a key of one product has
-the product's name as its first segment (`app.theme`, `editor.location`). A key is segments
+the product's name as its first segment (`desktop.theme`, `vscode.location`). A key is segments
 of `a-z`, `0-9` and `-`, each starting with a letter, joined by dots
 (`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`), at most 64 bytes.
 
@@ -1732,10 +1772,10 @@ the map has none); any other is refused `-32003`.
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":48,"method":"_ai.localix/prefs/get","params":{}}
 {"jsonrpc":"2.0","id":48,"result":{"prefs":{"chat.enter-sends":true}}}
-{"jsonrpc":"2.0","id":49,"method":"_ai.localix/prefs/set","params":{"key":"app.theme","value":"dark"}}
-{"jsonrpc":"2.0","id":49,"result":{"prefs":{"chat.enter-sends":true,"app.theme":"dark"}}}
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/prefs/set","params":{"key":"desktop.theme","value":"dark"}}
+{"jsonrpc":"2.0","id":49,"result":{"prefs":{"chat.enter-sends":true,"desktop.theme":"dark"}}}
 {"jsonrpc":"2.0","id":50,"method":"_ai.localix/prefs/set","params":{"key":"chat.enter-sends","value":null}}
-{"jsonrpc":"2.0","id":50,"result":{"prefs":{"app.theme":"dark"}}}
+{"jsonrpc":"2.0","id":50,"result":{"prefs":{"desktop.theme":"dark"}}}
 ```
 
 ### `_ai.localix/work/list`, `work/get`, `work/create`, `work/update`, `work/delete`, `work/since`, `work/export`, `work/limit`
@@ -1947,6 +1987,11 @@ written nor told. A change is kept by the store before it is answered; then ever
 advertised the extension is sent `_ai.localix/projects/changed` with the list as its device may
 read it, the one that made the change too.
 
+The browser's chats' folder (`~/.localix/chrome`, which the daemon makes for this machine's
+browser), and any folder inside it, is that client's working place, not one of the person's
+projects: `open` there answers the project as above, but nothing is recorded, held, kept warm or
+told, and it never shows in the list.
+
 `open`, `pin` and `forget` need `files.read` for the root (scoped by the device's folders; a
 root found above a folder the device may read is refused with `-32003`). `list` is free and
 answers only the projects whose root the device may read. `close` is free: it lets go of this
@@ -2024,6 +2069,68 @@ in no such form would be written as it is, so a field that may carry one is name
 {"jsonrpc":"2.0","id":54,"method":"_ai.localix/daemon/restart","params":{}}
 {"jsonrpc":"2.0","id":54,"result":{}}
 ```
+
+### `_ai.localix/browser/serve` and `browser/call`
+
+The machine's browser: the MCP server a browser's extension serves (its tabs, pages, clicks and
+typing), offered to the person's other programs on this machine, so one of them can drive the
+person's own browser with their sign-ins. The extension's connection says it serves it under its
+own `serverId`, answered `{}`:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":48,"method":"_ai.localix/browser/serve","params":{"serverId":"srv-b"}}
+{"jsonrpc":"2.0","id":48,"result":{}}
+```
+
+The last connection to say so serves the browser, and a connection's close forgets its own
+declaration: the one that said so before it, if it is still connected, serves again (two
+profiles of a browser with the extension, the later one closed). A program calls it with one MCP
+request, its `method` and `params` passed on as they came:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/browser/call","params":{"method":"tools/call","params":{"name":"tabs","arguments":{}}}}
+{"jsonrpc":"2.0","id":49,"result":{"content":[{"type":"text","text":"2 tabs"}]}}
+```
+
+The daemon relays it to the serving connection as the very `mcp/message` a chat's bridge sends
+([MCP servers a client serves](#mcp-servers-a-client-serves-acp)), with a fresh `requestId` and no
+chat, so the extension answers both alike. Its `_meta` names the caller, `ai.localix/caller`: the
+calling connection's number, the same for each of its calls and another for every other
+connection in the daemon's run, so the browser keeps each caller's tabs apart and one program
+never reaches the tabs another opened:
+
+```json acp-v2 MessageMcpRequest
+{
+  "serverId": "srv-b",
+  "requestId": "localixd-browser-1",
+  "method": "tools/call",
+  "params": { "name": "tabs", "arguments": {} },
+  "_meta": { "ai.localix/caller": 7 }
+}
+```
+
+Its MCP result is the call's result. An MCP error, or an ACP error the extension answers with, is
+the call's error with the same code and message. A browser that does not answer within 120
+seconds is sent `$/cancel_request` and the call fails `-32603`; a caller that leaves has its calls
+withdrawn from the browser. The calls share the bridge's bound, 256 waiting at once. With no
+connection serving the browser (it is closed, or the extension not installed), the call is
+refused at once with `-32012`:
+
+```json acp-v2 _ai.localix/browser/call
+{
+  "jsonrpc": "2.0",
+  "id": 50,
+  "error": {
+    "code": -32012,
+    "message": "no browser is connected: it is closed, or its extension is not installed",
+    "data": { "reason": "no_browser" }
+  }
+}
+```
+
+`serve` is only for the device `browser` and `call` only for `local` ([Devices and
+grants](#devices-and-grants)); `initialize` says `browser: true` in `ai.localix/daemon` where the
+daemon offers both.
 
 ## Notifications of the extension
 
@@ -2161,7 +2268,7 @@ its value. Sent after a change that altered the map, not for one that changed no
 {
   "jsonrpc": "2.0",
   "method": "_ai.localix/prefs/changed",
-  "params": { "prefs": { "app.theme": "dark" } }
+  "params": { "prefs": { "desktop.theme": "dark" } }
 }
 ```
 
@@ -2638,6 +2745,7 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 | `-32003` | refused for want of a capability (`data`: `AccessRefusal`)                                                 |
 | `-32010` | a file changed since the `base` a write gave                                                               |
 | `-32011` | git refused the change (`data`: `GitRefusal`)                                                              |
+| `-32012` | no connection serves the machine's browser (`data`: `BrowserRefusal`)                                      |
 | `-32013` | a task changed since the revision a change gave (`data`: `WorkConflict`)                                   |
 | `-32014` | using the computer was refused (`data`: `ComputerRefusal`, its `reason`)                                   |
 | `-32015` | a terminal not opened: as many run as may run at once (`data`: `TerminalsFull`)                            |
@@ -2646,6 +2754,10 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 
 ```json localix AccessRefusal
 { "capability": "mcp.local", "reason": "denied" }
+```
+
+```json localix BrowserRefusal
+{ "reason": "no_browser" }
 ```
 
 ```json localix TerminalsFull

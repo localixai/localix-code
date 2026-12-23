@@ -4,7 +4,7 @@
 //! source needs (`Target::Terminal`); each call on an open one needs what opening it needed, of
 //! the device that calls, which only the terminal knows: the terminals family decides it with
 //! the gate's own `decision_for`, so those rows say why they pass here. A row `Only` is decided
-//! by the connection's device alone, refused for every other device as
+//! by the connection's device alone (the machine's browser), refused for every other device as
 //! for want of a grant.
 
 use super::{MethodAccess, Target};
@@ -12,7 +12,7 @@ use crate::access::Capability::{
     AccountManage, DaemonUpdate, DevicesManage, FilesRead, FilesWrite, GitWrite, SessionsPrompt,
     SessionsRead, SessionsStart, UsageRead,
 };
-use crate::ids::LOCAL_DEVICE;
+use crate::ids::{BROWSER_DEVICE, LOCAL_DEVICE};
 
 mod agent;
 
@@ -321,6 +321,22 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         MethodAccess::Only(
             LOCAL_DEVICE,
             "only the person at this machine forgets the trust log it kept",
+        ),
+    ),
+    // Who serves the person's own browser, and who drives it, is a device's identity, not a
+    // grant: a profile given to a phone must never reach the browser on the desk.
+    (
+        "_ai.localix/browser/serve",
+        MethodAccess::Only(
+            BROWSER_DEVICE,
+            "only the extension the daemon was started for serves the machine's browser",
+        ),
+    ),
+    (
+        "_ai.localix/browser/call",
+        MethodAccess::Only(
+            LOCAL_DEVICE,
+            "the person's own browser, with their sign-ins, is driven only from this machine",
         ),
     ),
 ];

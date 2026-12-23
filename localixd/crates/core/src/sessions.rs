@@ -279,6 +279,8 @@ impl Machine for Sessions {
                     raw,
                 );
             }
+            Call::BrowserServe(serve) => self.bridge.browser_serve(world, from, serve),
+            Call::BrowserCall(call) => self.bridge.browser_call(world, from, *call),
         }
     }
 
@@ -324,6 +326,7 @@ impl Machine for Sessions {
             self.leave(world, &id, conn);
         }
         self.closed.remove(&conn);
+        self.bridge.browser_closed(world, conn);
         self.bridge.closed(conn);
     }
 }

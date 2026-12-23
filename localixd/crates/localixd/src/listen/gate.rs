@@ -6,7 +6,7 @@
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::machines::MachineId;
-use localixd_contracts::ids::DeviceId;
+use localixd_contracts::ids::{BROWSER_DEVICE, DeviceId};
 use localixd_transport::{Head, Response};
 use sha2::{Digest as _, Sha256};
 
@@ -184,14 +184,17 @@ impl Gate<'_> {
             .ok_or((403, "this device may not connect"))
     }
 
-    /// The device behind the Unix socket: `local`; an address that asks for another (`?device=`)
-    /// is refused, never let in as more than it asked to be.
+    /// The device behind the Unix socket: `local`, or this machine's browser when the address
+    /// asks for it (`?device=browser`). Whoever reaches the socket could be `local`, so asking to
+    /// be the narrower device is theirs to do; no other device is reached so.
     fn by_socket(&self, head: &Head) -> Result<DeviceGrant, (u16, &'static str)> {
-        if head.param("device").is_some() {
-            return Err((403, "the socket is this machine's alone"));
-        }
+        let device = match head.param("device") {
+            None => DeviceId::local(),
+            Some(BROWSER_DEVICE) => DeviceId::browser(),
+            Some(_) => return Err((403, "the socket is this machine or its browser")),
+        };
         self.view
-            .admitted(&DeviceId::local())
+            .admitted(&device)
             .ok_or((403, "this device may not connect"))
     }
 
@@ -263,7 +266,7 @@ impl Gate<'_> {
             return refused(400, "not a device id", &[]);
         };
         if head.param("device").is_some() {
-            return refused(403, "the socket is this machine's alone", &[]);
+            return refused(403, "the socket is this machine or its browser", &[]);
         }
         if self.view.admitted(&DeviceId::local()).is_none() {
             return refused(403, "this device may not connect", &[]);

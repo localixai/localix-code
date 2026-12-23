@@ -1,7 +1,7 @@
 //! The login shell's `PATH` and environment, read once when a detached `serve`, or a daemon with
 //! a bare environment, boots (LXD-047, R6, S3, S6, S7). Harnesses are found on the daemon's
 //! `PATH` and start with its base environment, and so do `shell` terminals (`shell_marks.rs`);
-//! a daemon started by `launchd`, or an app opened from the Dock
+//! a daemon started by a browser native messaging host, `launchd`, or an app opened from the Dock
 //! inherits only the system's short `PATH` and lacks variables configured in the person's shell
 //! startup files. So the person's login shell is asked for its environment once at start
 //! (`localixd_os::Shell::login_env`, literal arguments, one deadline, bounded output; falling back
@@ -55,7 +55,7 @@ const EPHEMERAL: [&str; 19] = [
 
 /// Readies the daemon's environment `env` before anything is started with it. One that names no
 /// absolute `SHELL` is given the shell a new account gets. A bare one (a `PATH` of the system's
-/// folders alone, or none: the daemon was started by launchd, or an app opened from
+/// folders alone, or none: the daemon was started by a native host, launchd, or an app opened from
 /// the Dock) is given the login shell's `PATH` (shell-first) and missing environment variables,
 /// and so is a `serve` started `detached` (keeping its own `PATH` first when non-bare). One
 /// started directly from a terminal with a non-bare `PATH` is kept as it is.

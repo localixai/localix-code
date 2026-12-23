@@ -48,7 +48,8 @@ fn new_token() -> Result<String, DevicesError> {
 }
 
 /// A device id from its name: lowercase words joined by dashes, at most 56 characters, made
-/// unique among the file's devices; never `local`, which names who comes through the socket.
+/// unique among the file's devices; never `local` nor `browser`, which name who comes through the
+/// socket.
 fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
     let mut base = String::with_capacity(name.len());
     for ch in name.to_lowercase().chars() {
@@ -65,7 +66,8 @@ fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
     let taken = |id: &str| {
         DeviceId::try_from(id.to_owned()).is_ok_and(|id| config.devices.contains_key(&id))
     };
-    let mut id = if DeviceId::local().as_str() == base {
+    let reserved = [DeviceId::local(), DeviceId::browser()];
+    let mut id = if reserved.iter().any(|each| each.as_str() == base) {
         format!("{base}-2")
     } else {
         base.clone()
@@ -324,10 +326,11 @@ mod tests {
         assert_eq!(id_for("Local", &config).unwrap().as_str(), "local-3");
     }
 
-    /// "the id of this machine is the socket's: no program is named so"
+    /// "the ids of this machine and of its browser are the socket's: no program is named so"
     #[test]
-    fn a_programs_id_is_never_local() {
+    fn a_programs_id_is_never_local_nor_browser() {
         let none = AccessConfig::default();
+        assert_eq!(id_for("Browser", &none).unwrap().as_str(), "browser-2");
         assert_eq!(id_for("local", &none).unwrap().as_str(), "local-2");
     }
 }

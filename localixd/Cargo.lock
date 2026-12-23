@@ -1933,6 +1933,8 @@ dependencies = [
  "localixd-os",
  "rustls",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "tokio",

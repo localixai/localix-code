@@ -82,7 +82,7 @@ fn a_chat_being_made_is_its_session_once_the_store_names_it_with_what_was_declar
     let from = caller(1, 1);
     let chat = bridge.new_chat(from, 0xab, AskTarget::default());
     assert_eq!(chat, Chat::New(0xab));
-    bridge.declare(&chat, from.conn, Place::Here, &acp("b", "x-1"));
+    bridge.declare(&chat, from.conn, Place::Desktop, &acp("b", "x-1"));
     let given = bridge.servers(Some(BASE), &chat, &acp("b", "x-1"));
     assert_eq!(given[0]["url"], format!("{BASE}/new-00000000000000ab/b"));
     assert_eq!(
@@ -125,9 +125,9 @@ fn a_large_result_is_relayed_but_not_kept() {
 fn a_remote_resume_does_not_steal_window_from_a_local_holder() {
     let mut bridge = Bridge::default();
     let chat = Chat::Session(SessionId::new("s-1".into()));
-    let here = ConnId::new(1);
+    let desktop = ConnId::new(1);
     let phone = ConnId::new(2);
-    bridge.declare(&chat, here, Place::Here, &acp("window", "window/s-1"));
+    bridge.declare(&chat, desktop, Place::Desktop, &acp("window", "window/s-1"));
     bridge.declare(
         &chat,
         phone,
@@ -137,7 +137,7 @@ fn a_remote_resume_does_not_steal_window_from_a_local_holder() {
     let held = bridge.holder(&chat, "window", |_| true);
     assert_eq!(
         held.map(|it| (it.conn, it.server.0.to_string())),
-        Some((here, "window/s-1".into()))
+        Some((desktop, "window/s-1".into()))
     );
 }
 
@@ -147,8 +147,8 @@ fn closing_a_holder_falls_back_to_the_previous_live_holder() {
     let chat = Chat::Session(SessionId::new("s-1".into()));
     let first = ConnId::new(1);
     let second = ConnId::new(2);
-    bridge.declare(&chat, first, Place::Here, &acp("browser", "srv-1"));
-    bridge.declare(&chat, second, Place::Here, &acp("browser", "srv-2"));
+    bridge.declare(&chat, first, Place::Desktop, &acp("browser", "srv-1"));
+    bridge.declare(&chat, second, Place::Desktop, &acp("browser", "srv-2"));
     assert_eq!(
         bridge.holder(&chat, "browser", |_| true).map(|it| it.conn),
         Some(second)
@@ -165,16 +165,16 @@ fn closing_a_holder_falls_back_to_the_previous_live_holder() {
 }
 
 #[test]
-fn a_session_started_elsewhere_reaches_the_every_chats_server_here_until_it_closes() {
+fn a_remote_session_routes_window_to_a_local_window_host_and_falls_back_when_it_closes() {
     let mut bridge = Bridge::default();
-    let here = ConnId::new(1);
+    let desktop = ConnId::new(1);
     let phone = ConnId::new(2);
-    let here_chat = Chat::Session(SessionId::new("s-here".into()));
+    let desktop_chat = Chat::Session(SessionId::new("s-desktop".into()));
     bridge.declare(
-        &here_chat,
-        here,
-        Place::Here,
-        &everywhere("window", "window/s-here"),
+        &desktop_chat,
+        desktop,
+        Place::Desktop,
+        &everywhere("window", "window/s-desktop"),
     );
 
     let remote_chat = Chat::Session(SessionId::new("s-remote".into()));
@@ -185,18 +185,18 @@ fn a_session_started_elsewhere_reaches_the_every_chats_server_here_until_it_clos
         &acp("window", "window/s-remote-phone"),
     );
 
-    // While it is connected, the other session's calls go to it.
+    // While desktop is connected, remote session's window calls route to desktop dynamically.
     assert_eq!(
         bridge.holder(&remote_chat, "window", |_| true).map(|it| (
             it.conn,
             it.server.0.to_string(),
             it.local
         )),
-        Some((here, "window/s-remote".into(), true))
+        Some((desktop, "window/s-remote".into(), true))
     );
 
-    // Once it leaves, they go to the client that declared the server there.
-    bridge.closed(here);
+    // Once desktop disconnects, calls fall back cleanly to the remote holder.
+    bridge.closed(desktop);
     assert_eq!(
         bridge.holder(&remote_chat, "window", |_| true).map(|it| (
             it.conn,
@@ -216,19 +216,19 @@ fn everywhere(name: &str, id: &str) -> Value {
 #[test]
 fn a_server_said_to_be_every_chats_serves_one_started_elsewhere_whatever_its_name() {
     let mut bridge = Bridge::default();
-    let (desk, phone) = (ConnId::new(1), ConnId::new(3));
+    let (desk, browser, phone) = (ConnId::new(1), ConnId::new(2), ConnId::new(3));
     let [own, away] = ["s-own", "s-away"].map(|id| Chat::Session(SessionId::new(id.into())));
     bridge.declare(&away, phone, Place::Away, &acp("trades", "p-1"));
     let of = |bridge: &Bridge| {
         let holder = bridge.holder(&away, "trades", |_| true);
         holder.map(|it| (it.conn, it.server.0.to_string()))
     };
-    // A server of one chat alone, and one a device elsewhere calls every chat's, take no other's.
-    bridge.declare(&own, desk, Place::Here, &acp("trades", "d-1"));
-    bridge.declare(&own, phone, Place::Away, &everywhere("trades", "p-2"));
+    // A server of one chat alone, and one a narrower device calls every chat's, take no other's.
+    bridge.declare(&own, desk, Place::Desktop, &acp("trades", "d-1"));
+    bridge.declare(&own, browser, Place::Here, &everywhere("trades", "b-1"));
     assert_eq!(of(&bridge), Some((phone, "p-1".into())));
 
-    bridge.declare(&own, desk, Place::Here, &everywhere("trades", "d-1"));
+    bridge.declare(&own, desk, Place::Desktop, &everywhere("trades", "d-1"));
     assert_eq!(of(&bridge), Some((desk, "trades/s-away".into())));
     bridge.closed(desk);
     assert_eq!(of(&bridge), Some((phone, "p-1".into())));
@@ -288,8 +288,8 @@ proptest! {
         for step in steps {
             match step {
                 Step::Declare { chat, conn, name, id } => {
-                    let place = if conn % 2 == 0 { Place::Away } else { Place::Here };
-                    let local = place == Place::Here;
+                    let place = [Place::Away, Place::Desktop, Place::Here][usize::try_from(conn % 3).unwrap()];
+                    let local = place.on_machine();
                     let server = acp(&format!("n{name}"), &format!("id{id}"));
                     bridge.declare(&Chat::New(u64::from(chat)), ConnId::new(conn), place, &server);
                     let stack = model.entry((chat, name)).or_default();
