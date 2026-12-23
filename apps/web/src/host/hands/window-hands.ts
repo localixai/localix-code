@@ -98,6 +98,7 @@ function windowHands(parts: WindowPagesParts, calls: PageCalls, chat: string): W
     const { signal } = call
     return new HandActs<PageTab>(
       {
+        where: 'window',
         tabs,
         begins: () => () => signal.throwIfAborted(),
         page: reached((tab) => macPage(tab.id, parts.probes, parts.pages, signal)),
@@ -115,8 +116,8 @@ function windowHands(parts: WindowPagesParts, calls: PageCalls, chat: string): W
       calls.run(async (call) => answered(action, await actsOf(call).doers[action](input)))
   return {
     kinds: ['browser'],
-    description: description(),
-    fields: browserFields(),
+    description: description('window'),
+    fields: browserFields('window'),
     owns: (key) => tabs.owns(key),
     tabs: () => tabs.list(),
     acts: Object.fromEntries(ACTIONS.map((action) => [action, act(action)])),

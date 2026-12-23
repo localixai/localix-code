@@ -1,8 +1,8 @@
 # The TypeScript workspace
 
 The guide for every change under `packages/` and `apps/`, the repository's TypeScript workspace:
-the product's page (`apps/web`) and the shared packages it is built from, the extension for VS
-Code, and the catalogue (the root `AGENTS.md` sends you here; the shell's Rust keeps
+the product's page (`apps/web`) and the shared packages it is built from, the extensions for VS
+Code and Chrome, and the catalogue (the root `AGENTS.md` sends you here; the shell's Rust keeps
 Rust's checks, and the daemon its own guide). Localix Code for VS Code is an extension that puts a person's coding agents
 (Claude Code, Codex, any ACP agent they added) into VS Code and its forks, through `localixd`, the
 Localix daemon on their machine: one Agent Client Protocol endpoint over every agent, with the
@@ -16,7 +16,7 @@ the lab's workspace repository).
 ## How it is built
 
 Which package owns what across the three hosts (the page, `apps/web`, in a browser and in its
-shell; VS Code), how a thing is named across machines, and the checks that keep one stack:
+shell; Chrome; VS Code), how a thing is named across machines, and the checks that keep one stack:
 [client-architecture.md](client-architecture.md).
 
 ```
@@ -64,31 +64,32 @@ kind with no reader is not offered (`readableContext`). The `@` list is built of
 rows and levels (`packages/runtime/src/mentions/`: a level is a scope string, `scope.ts`, and
 its crumb), which each host lists from its own sources. What the composer offers by itself is
 the focused editor's file or selection (`editor`), else what the host says the chat sits beside
-(`sight`, any chip: the app's open card or terminal, VS Code's terminal). A new
+(`sight`, any chip: Chrome's tab, the app's open card or terminal, VS Code's terminal). A new
 kind of context is a kind in the contract, a face, a resolver and its reader, and rows where a
 host lists it: the type checker names every table that must take it; nothing else changes in a
 host that does not read it.
 
 ## Layout
 
-| Path                       | Layer | What it is                                                                                                                                                                                                                                                            |
-| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/contracts`       | 0     | Brands, the view model, ops, the bridge (host ↔ page), decoders, and the `window` tool's contract every host serves (`window-tool.ts`)                                                                                                                                |
-| `packages/patch`           | 1     | Unified diffs: parsed into hunks, applied forward and back, sans I/O                                                                                                                                                                                                  |
-| `packages/view`            | 1     | The view state's reducer: `apply(state, op)`, and selectors the ui draws by                                                                                                                                                                                           |
-| `packages/ui-kit`          | 1     | The lab's design tokens (`tokens.css`, `--lx-*`) and the settings primitives every Localix surface shares: sections and rows, one layout for every width. Plain CSS, React a peer; the Platform's cabinet takes it too (PLT-017)                                      |
-| `packages/core`            | 1.5   | The client: `step(state, input) → { state, ops, effects }`, sans I/O                                                                                                                                                                                                  |
-| `packages/runtime`         | 2     | A host's loop around the core, its effect table, the connection to localixd, the `@` list's rows and their order, the `window` tool over a host's port (its listing, the workspace's state lines)                                                                     |
-| `packages/transport-relay` | 2     | The link to a machine through the relay, for a page: its formats, the handshake and the transport; pure but for `browser/`, which holds WebCrypto                                                                                                                     |
-| `packages/ui`              | 2     | React components, motion, flowdown for Markdown; its tokens are the kit's                                                                                                                                                                                             |
-| `packages/hands`           | 2.5   | A browser's hands with no platform: the in-page probe (built once by `src/build`, a Vite plugin every host's config uses), the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts`; the Mac's own pages give the ports |
-| `packages/fixtures`        | 2.5   | Made-up typed data of the ui's states and the stories that play them: the dev page, the catalogue and tests take it, no product code does                                                                                                                             |
-| `apps/vscode/extension`    | 3     | The VS Code host: the daemon's process, editors, diff view, webviews                                                                                                                                                                                                  |
-| `apps/vscode/page`         | 3     | The page inside a webview: the bridge to the host, mounting the ui                                                                                                                                                                                                    |
-| `apps/web`                 | 3     | The product's page, in a browser and in its Tauri shell (`src-tauri`, the Mac and Android): the account's machines through the relay, the Mac's own localixd or the servers the phone runs for itself, each platform a strategy (`src/host/platform/`)                |
-| `apps/catalog`             | 3     | The stand the shared ui is proven on: the fixtures drawn, for development and the layout tests only, never shipped                                                                                                                                                    |
-| `config/layers.cjs`        |       | Which workspace may depend on which: the one table                                                                                                                                                                                                                    |
-| `scripts/*.ts`             |       | The workspace's checks                                                                                                                                                                                                                                                |
+| Path                       | Layer | What it is                                                                                                                                                                                                                                                                       |
+| -------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/contracts`       | 0     | Brands, the view model, ops, the bridge (host ↔ page), decoders, and the `window` tool's contract every host serves (`window-tool.ts`)                                                                                                                                           |
+| `packages/patch`           | 1     | Unified diffs: parsed into hunks, applied forward and back, sans I/O                                                                                                                                                                                                             |
+| `packages/view`            | 1     | The view state's reducer: `apply(state, op)`, and selectors the ui draws by                                                                                                                                                                                                      |
+| `packages/ui-kit`          | 1     | The lab's design tokens (`tokens.css`, `--lx-*`) and the settings primitives every Localix surface shares: sections and rows, one layout for every width. Plain CSS, React a peer; the Platform's cabinet takes it too (PLT-017)                                                 |
+| `packages/core`            | 1.5   | The client: `step(state, input) → { state, ops, effects }`, sans I/O                                                                                                                                                                                                             |
+| `packages/runtime`         | 2     | A host's loop around the core, its effect table, the connection to localixd, the `@` list's rows and their order, the `window` tool over a host's port (its listing, the workspace's state lines)                                                                                |
+| `packages/transport-relay` | 2     | The link to a machine through the relay, for a page: its formats, the handshake and the transport; pure but for `browser/`, which holds WebCrypto                                                                                                                                |
+| `packages/ui`              | 2     | React components, motion, flowdown for Markdown; its tokens are the kit's                                                                                                                                                                                                        |
+| `packages/hands`           | 2.5   | A browser's hands with no platform: the in-page probe (built once by `src/build`, a Vite plugin every host's config uses), the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts`; Chrome and the Mac's own pages give the ports |
+| `packages/fixtures`        | 2.5   | Made-up typed data of the ui's states and the stories that play them: the dev page, the catalogue and tests take it, no product code does                                                                                                                                        |
+| `apps/vscode/extension`    | 3     | The VS Code host: the daemon's process, editors, diff view, webviews                                                                                                                                                                                                             |
+| `apps/vscode/page`         | 3     | The page inside a webview: the bridge to the host, mounting the ui                                                                                                                                                                                                               |
+| `apps/chrome`              | 3     | Chrome's extension: the chat in a side panel beside a tab, the page as context, the same page client as `apps/web`'s                                                                                                                                                             |
+| `apps/web`                 | 3     | The product's page, in a browser and in its Tauri shell (`src-tauri`, the Mac and Android): the account's machines through the relay, the Mac's own localixd or the servers the phone runs for itself, each platform a strategy (`src/host/platform/`)                           |
+| `apps/catalog`             | 3     | The stand the shared ui is proven on: the fixtures drawn, for development and the layout tests only, never shipped                                                                                                                                                               |
+| `config/layers.cjs`        |       | Which workspace may depend on which: the one table                                                                                                                                                                                                                               |
+| `scripts/*.ts`             |       | The workspace's checks                                                                                                                                                                                                                                                           |
 
 ## Commands
 
@@ -119,6 +120,10 @@ host that does not read it.
   failures, against each budget, into JSON (`BENCH_OUT`, else `apps/web/test-results/bench`).
   It fails only on a broken guarantee (a change lost or applied twice, a second terminal), not on
   a budget; `BENCH_QUICK=1` takes three tries of each, to try the bench itself.
+- `bun run --cwd apps/chrome test:e2e`: the agent's hands in a real Chrome with the extension's own build, on
+  pages written to be hard (`apps/chrome/tests/site`), each case with the tab in front and with the person
+  on another one; run after a change to `packages/hands` or `apps/chrome/src/hands`. It needs Chrome for
+  Testing (`bunx playwright install chromium`) and about a minute.
 - `bun run check:full`: `check`, `test:layout`, `test:link`, then `test:relay`: the whole run on a machine with
   a browser and Rust.
 - `bun test <file>`: one test file.

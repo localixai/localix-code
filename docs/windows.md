@@ -348,8 +348,8 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
   the chat it showed last (`kept-place.ts`), Settings shut. An address in the old form
   (`?machine=…&project=…&chat=…`) is read once and written in the new one.
 - **Hosts.** The Web in a browser and in its shell (the Mac's windows, Android) start the route
-  from the page's address (`apps/web/src/host/window-route.ts`). The extension's page (VS Code)
-  has no address of its own and does not draw the window: its Settings goes through
+  from the page's address (`apps/web/src/host/window-route.ts`). The extensions' pages (VS Code,
+  Chrome) have no address of their own and do not draw the window: their Settings goes through
   the same route held in memory.
 
 ## Agents
@@ -366,4 +366,4 @@ listed. With Settings › Agents › Agent access off, every call is refused, sa
 The Mac app's web pages are worked by the agents of the Mac's own localixd alone. A window on
 another computer of the account has the same pages for the person, and a page chip carries the
 selection to its chat, but that computer's agents open, read and click nothing in them: they are
-offered its files and its terminals (`MachineWindow.hands`).
+offered its files, its terminals and, where allowed, its Chrome (`MachineWindowDeps.hands`).

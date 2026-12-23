@@ -5,8 +5,8 @@ Issues and pull requests are welcome. Keep a change small and focused.
 The repository holds one product, Localix Code: its page (`apps/web`, built from `packages/`)
 runs in a browser and in its shell (`apps/web/src-tauri`) on the Mac and the phone, each
 platform's native part a strategy of the shell (`src/platform/`) and of the page's host
-(`apps/web/src/host/platform/`). Localix Code for VS Code (`apps/vscode`)
-is a host of the same packages. The daemon, `localixd/`, has its own guide.
+(`apps/web/src/host/platform/`). Localix Code for VS Code (`apps/vscode`) and for Chrome
+(`apps/chrome`) are hosts of the same packages. The daemon, `localixd/`, has its own guide.
 [AGENTS.md](AGENTS.md) says how a change is made; [docs/typescript.md](docs/typescript.md) holds
 the layers, what each part owns and the rules S1–S24, each with the check that holds it. Name the
 rule ids a change touches.
@@ -102,6 +102,7 @@ any tag, with their results written where the release is recorded:
 | `bun run check`                            | every gate, the types and every test of the workspace                                                                       |
 | `bun run test:layout`, `bun run test:link` | every frame of the catalogue held to the geometry rules, and the link in three browsers, on a Mac (its own font and WebKit) |
 | `bun run test:relay`                       | a real page at a real daemon behind the relay, in three browsers                                                            |
+| `bun run --cwd apps/chrome test:e2e`       | the agent's hands in a real Chrome, on pages written to be hard, with the tab in front and out of sight                     |
 | `localixd/scripts/check`                   | the daemon's whole gate: its tests and benches                                                                              |
 | `server/scripts/check --all`               | the server's gate with the acceptance cases against both servers on both stores (Docker)                                    |
 

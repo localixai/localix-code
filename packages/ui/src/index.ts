@@ -45,7 +45,7 @@ export { Button, IconButton } from './controls/button.tsx'
 export type { ButtonLook, ButtonProps } from './controls/button.tsx'
 export { CopyCommand } from './controls/copy-command.tsx'
 export type { CopyCommandProps } from './controls/copy-command.tsx'
-// New Chat and History, for a host with no title bar over its chat (the app).
+// New Chat and History, for a host with no title bar over its chat (the app, Chrome's panel).
 export { ChatCorner } from './chat-corner.tsx'
 export { ChatLinks } from './chat-links.tsx'
 export type { ChatLink } from './chat-links.tsx'

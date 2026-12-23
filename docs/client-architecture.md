@@ -1,13 +1,13 @@
 # Client architecture: one stack, three hosts
 
 Status: accepted, 2026-12-12. Applies to every client of localixd in this repository: the page
-(`apps/web`) in a browser and in its shell on the Mac and Android, Localix
+(`apps/web`) in a browser and in its shell on the Mac and Android, Chrome's extension and Localix
 Code for VS Code.
 
 ## Decision
 
 Localix has one client stack and three hosts: the page, which runs in a browser and in its Tauri
-shell, and the extension for VS Code. A capability of a task (its chat, its changes,
+shell, and the extensions for Chrome and VS Code. A capability of a task (its chat, its changes,
 its terminal, its questions) is written once, in the shared packages, and every host that can
 show it gets it from there. A host adds only what its platform owns. There is one protocol, the daemon's
 SDK, and one end-to-end transport to a machine through the relay.
@@ -93,13 +93,13 @@ do is derived from what it gives (`hostAbilities`): a page draws a control only 
 host has. Nothing in a shared package asks which host it runs in; there is no `isMobile`,
 `isDesktop` or `isWeb`.
 
-|                     | The page in a browser                                                                 | The page in its shell (`apps/web/src-tauri`)                                                                                                                                                                  | VS Code                                    |
-| ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Where it runs       | A browser tab, any machine                                                            | A window on the Mac, the app on an Android phone                                                                                                                                                              | A webview beside the editor                |
-| Reaches localixd by | `transport-relay` (any of the person's machines; this computer's loopback port first) | The Mac: its own localixd's socket, carried by the shell, and the account's other machines through it; the phone: the servers it runs for itself, on a loopback port, and other machines by `transport-relay` | stdio (`localixd acp`)                     |
-| Owns                | URLs and history, browser storage, the account's sign-in                              | Each platform a strategy (`src/platform/`, `src/host/platform/`): the Mac's glass, windows, menu bar, notices and its localixd's keeper; the phone's edges, haptics, Back key and its own servers             | The editor, the workspace, its diff view   |
-| Diff view           | the shared one                                                                        | the shared one                                                                                                                                                                                                | the editor's own (`diff`, `changes` ports) |
-| Terminal            | the shared view                                                                       | the shared view                                                                                                                                                                                               | VS Code's terminal                         |
+|                     | The page in a browser                                                                 | The page in its shell (`apps/web/src-tauri`)                                                                                                                                                                  | Chrome                                          | VS Code                                    |
+| ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| Where it runs       | A browser tab, any machine                                                            | A window on the Mac, the app on an Android phone                                                                                                                                                              | The extension's side panel                      | A webview beside the editor                |
+| Reaches localixd by | `transport-relay` (any of the person's machines; this computer's loopback port first) | The Mac: its own localixd's socket, carried by the shell, and the account's other machines through it; the phone: the servers it runs for itself, on a loopback port, and other machines by `transport-relay` | Native messaging (`localixd browsers`)          | stdio (`localixd acp`)                     |
+| Owns                | URLs and history, browser storage, the account's sign-in                              | Each platform a strategy (`src/platform/`, `src/host/platform/`): the Mac's glass, windows, menu bar, notices and its localixd's keeper; the phone's edges, haptics, Back key and its own servers             | The tab as context, the extension's permissions | The editor, the workspace, its diff view   |
+| Diff view           | the shared one                                                                        | the shared one                                                                                                                                                                                                | the shared one                                  | the editor's own (`diff`, `changes` ports) |
+| Terminal            | the shared view                                                                       | the shared view                                                                                                                                                                                               | the shared view                                 | VS Code's terminal                         |
 
 An app of the lab that is no host of its own takes the chat as a page: `apps/embed`, the same client
 and ui in a frame. The app speaks to it over a port (`apps/embed/src/protocol.ts`): it carries

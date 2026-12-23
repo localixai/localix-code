@@ -13,12 +13,12 @@
 
 <p align="center">
   Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac,<br>
-  answer the agent from your phone and review the changes in a browser or VS Code.
+  answer the agent from your phone and review the changes in a browser, VS Code or Chrome.
 </p>
 
 <p align="center">
   <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
-  <a href="https://localix.ai/code"><img src="https://img.shields.io/badge/platforms-Mac%20%C2%B7%20Web%20%C2%B7%20Android%20%C2%B7%20VS%20Code-black" alt="Platforms: Mac, Web, Android, VS Code"></a>
+  <a href="https://localix.ai/code"><img src="https://img.shields.io/badge/platforms-Mac%20%C2%B7%20Web%20%C2%B7%20Android%20%C2%B7%20VS%20Code%20%C2%B7%20Chrome-black" alt="Platforms: Mac, Web, Android, VS Code, Chrome"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
@@ -73,12 +73,13 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Web | The same window in any browser, connected to the computers on your account | [Open](https://code.localix.ai) |
 | Android | Agents running on the phone itself, or a session on any of your computers | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
+| Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  devices["Mac, browser, Android,<br>VS Code"]
+  devices["Mac, browser, Android,<br>VS Code, Chrome"]
   daemon["localixd<br>on your machine"]
   agents["Claude Code, Codex,<br>Antigravity, any ACP agent"]
   work["Your projects,<br>terminals and Git"]

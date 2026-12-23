@@ -54,6 +54,13 @@ interface Place {
   readonly epoch?: string
 }
 
+/** How a page's own dialog is answered while a call runs. */
+export interface DialogAnswer {
+  readonly accept: boolean
+  /** What a prompt is given; null leaves what it offers. */
+  readonly text: string | null
+}
+
 /** A page as `interact` drives it; each throws an `Error` the agent reads. */
 export interface PagePort {
   readonly goto: (url: string) => Promise<void>
@@ -71,12 +78,23 @@ export interface PagePort {
   readonly read: (offset: number, limit: number) => Promise<PageText>
   /** What the page told since it was last asked. */
   readonly told: () => readonly Notice[]
+  /** How this call answers a dialog the page opens (null: it agrees to nothing); absent where
+   *  the host leaves the page's dialogs to the person. */
+  readonly dialog?: (answer: DialogAnswer | null) => void
 }
 
 /** A picture as a tool's answer carries it: base64 with no `data:` prefix, and its type. */
 export interface Picture {
   readonly data: string
   readonly mimeType: string
+}
+
+/** Where a picture lies on the page's view: the view's point at its corner, and how many of the
+ *  view's CSS pixels one of its own is; so that a place in it is one to press. */
+export interface Lies {
+  readonly x: number
+  readonly y: number
+  readonly scale: number
 }
 
 /** A call's answer before it is put into words. */

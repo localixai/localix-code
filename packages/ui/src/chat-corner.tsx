@@ -3,7 +3,7 @@
  * Chat (back to the start page, the chat's draft), History (the chats over the screen) and
  * Settings (its list over the screen: the account, the machines and localixd, the agents, the
  * chat's own), told to the page as the editor's title actions tell it, the editor's gear the
- * same. The app's window gives it to `mount` as its `corner`.
+ * same. The app's window and Chrome's side panel give it to `mount` as their `corner`.
  */
 import type { HostMessage } from '@localix-code/contracts'
 

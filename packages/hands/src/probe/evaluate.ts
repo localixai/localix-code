@@ -2,7 +2,9 @@
  * The probe's one way in from the native side, and every call it answers.
  */
 import { act } from './act'
+import { aim, through, type ThroughArgs } from './aim'
 import { arrive } from './arrive'
+import { give, type GiveArgs } from './give'
 import { keys, type KeysArgs } from './keys'
 import { locate, type LocateArgs, read, type ReadArgs } from './page-text'
 import { scroll, type ScrollArgs } from './scroll'
@@ -13,6 +15,7 @@ import { snapshot, type SnapshotArgs } from './snapshot'
 import { chain, KEY, messageOf, resolved, send, textOf } from './start'
 import type { ActArgs } from './target'
 import { told } from './told'
+import { grab, kept, type KeptArgs } from './typing'
 import { wait, type WaitArgs } from './wait'
 
 /** How far the page is loaded, and whether it is in sight: a page out of sight draws nothing. */
@@ -26,6 +29,11 @@ const CALLS: { readonly [name: string]: Call | null | undefined } = {
   __proto__: null,
   snapshot: (args) => snapshot(args as SnapshotArgs | null),
   act: (args) => act(args as ActArgs),
+  aim: (args) => aim(args as ActArgs),
+  through: (args) => through(args as ThroughArgs),
+  grab: (args) => grab(args as ActArgs),
+  kept: (args) => kept(args as KeptArgs),
+  give: (args) => give(args as GiveArgs),
   settle: (args) => settle(args as ActArgs | null),
   arrive,
   scroll: (args) => scroll(args as ScrollArgs),

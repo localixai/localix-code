@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Localix Code for Chrome is gone, and with it Chrome for agents in Settings › General. Agents work
-  web pages in the app's own page tabs, as before.
+- Localix Code for Chrome 0.2.0: a click or a key the page never says it heard ends the agent's step
+  after a few seconds with what is not known, and a pointer's move is made once more. The step waited
+  with no end, in a tab behind another above all.
 
 ## 0.19.0
 

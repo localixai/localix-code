@@ -53,6 +53,12 @@
         "preview/**/*.{ts,tsx}",
         "tests/**/*.ts"
       ]
+    },
+    "apps/chrome": {
+      "entry": ["src/panel/main.tsx", "src/background.ts", "vite.config.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "ignore": ["src/generated/**"],
+      "ignoreDependencies": ["react", "react-dom"]
     }
   },
   "ignoreWorkspaces": ["localixd/sdk"],

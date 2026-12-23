@@ -131,6 +131,7 @@ describe('a chat’s window', () => {
     const out = await call('c1', { action: 'open', kind: 'browser', url: 'https://example.com' })
     expect(out.isError).toBe(true)
     expect(out.text).toContain('Localix Code desktop app')
+    expect(out.text).toContain('Allow Agents to Use Chrome')
     const byUrl = await call('c1', { action: 'open', url: 'https://example.com' })
     expect(byUrl.isError).toBe(true)
     expect(byUrl.text).toContain('Localix Code desktop app')

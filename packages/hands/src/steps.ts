@@ -6,6 +6,7 @@
  */
 import type { Done } from './page.ts'
 import { message, unread } from './interact.ts'
+import type { KeyPrefix } from './keys.ts'
 import { stepOf } from './short.ts'
 
 /** One step, as an action's fields. */
@@ -25,13 +26,13 @@ export const STEP_ACTIONS = ['open', 'interact', 'screenshot', 'guide'] as const
 const named = (given: Step): Step =>
   'action' in given || Object.keys(given).length === 0 ? given : { action: 'interact', ...given }
 
-/** One step read and checked; `last` whether it is the call's last. */
-function planned(given: unknown, at: number, last: boolean): Step {
+/** One step read and checked, its tab keyed under `prefix`; `last` whether it is the call's last. */
+function planned(given: unknown, at: number, last: boolean, prefix: KeyPrefix): Step {
   const said = (why: string) => new Error(`step ${at + 1}: ${why}`)
   let step: Step
   if (typeof given === 'string') {
     try {
-      step = stepOf(given)
+      step = stepOf(given, prefix)
     } catch (error) {
       throw said(`${message(error)}; nothing was done`)
     }
@@ -60,8 +61,9 @@ function planned(given: unknown, at: number, last: boolean): Step {
   return step
 }
 
-/** Every step as an action, each checked: a step that is wrong is refused before any runs. */
-export function planSteps(given: unknown): Step[] {
+/** Every step as an action, each checked: a step that is wrong is refused before any runs. A
+ *  short step's tab is a key under `prefix`, the tabs' own. */
+export function planSteps(given: unknown, prefix: KeyPrefix = ''): Step[] {
   if (!Array.isArray(given) || given.length === 0) {
     throw new Error(
       "`steps` is a list of steps, each an action's object or a command's string (`click e12`): nothing was done",
@@ -72,11 +74,11 @@ export function planSteps(given: unknown): Step[] {
       `a call runs at most ${MOST_STEPS} steps, not ${given.length}: nothing was done`,
     )
   }
-  return given.map((step: unknown, at) => planned(step, at, at === given.length - 1))
+  return given.map((step: unknown, at) => planned(step, at, at === given.length - 1, prefix))
 }
 
 /** Why nothing more may begin, by what `goesOn` throws; null while it may. */
-function stopped(goesOn: (() => void) | undefined): string | null {
+export function stopped(goesOn: (() => void) | undefined): string | null {
   try {
     goesOn?.()
     return null

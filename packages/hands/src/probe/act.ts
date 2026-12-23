@@ -1,6 +1,6 @@
 /**
- * Actions on what a snapshot observed, done with the page's own events, since no real pointer or
- * keyboard reaches the window's own pages: the click in
+ * Actions on what a snapshot observed, done with the page's own events where no real pointer or
+ * keyboard reaches it (the window's own pages, a tab Chrome lets no debugger into): the click in
  * its kinds, the pointer resting on an element or dragging one to another, the fill and the choice
  * made on it.
  */

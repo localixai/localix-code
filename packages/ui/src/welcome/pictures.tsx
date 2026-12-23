@@ -99,6 +99,18 @@ const VSCODE = (
   </Window>
 )
 
+const CHROME = (
+  <Window>
+    <rect className="lx-pic-tab" x={42} y={9} width={44} height={10} rx={3} />
+    {[40, 50, 60, 70].map((y, index) => (
+      <Line key={y} x1={20} x2={index === 3 ? 80 : 108} y={y} look="text" />
+    ))}
+    <rect className="lx-pic-field" x={20} y={82} width={88} height={12} rx={3} />
+    <line className="lx-pic-faint" x1={124} x2={124} y1={22} y2={114} />
+    <Chat x={132} top={34} gap={18} />
+  </Window>
+)
+
 const MOBILE = (
   <>
     <rect className="lx-pic-frame" x={72} y={6} width={56} height={108} rx={12} pathLength={1} />
@@ -119,6 +131,7 @@ const MOBILE = (
 const PICTURES: { readonly [P in Product]: ReactNode } = {
   desktop: DESKTOP,
   vscode: VSCODE,
+  chrome: CHROME,
   mobile: MOBILE,
 }
 
@@ -127,6 +140,7 @@ const WINDOW_BOX = '6 4 188 112'
 const BOXES: { readonly [P in Product]: string } = {
   desktop: WINDOW_BOX,
   vscode: WINDOW_BOX,
+  chrome: WINDOW_BOX,
   mobile: '70 4 60 112',
 }
 

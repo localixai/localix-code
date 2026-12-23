@@ -29,7 +29,7 @@ localixd also dials out to the relay while the machine is signed in. `[relay] en
 
 ## Agent access
 
-Settings › General › Agent access lets the agent in a chat work the window: open terminals and files beside the chat. Off, every call of the window tool is refused.
+Settings › General › Agent access lets the agent in a chat work the window: open terminals and files beside the chat. Off, every call of the window tool is refused. Chrome for agents, off by default, decides whether the app's agents may also use your Chrome ([Web pages in a work session](browser.md#chrome-for-agents)).
 
 A terminal an agent opens is a shell as you, in the chat's folder. The app writes nothing into an agent's settings or your home.
 
@@ -39,7 +39,7 @@ The agent you choose may send your code and prompts to its own model provider, u
 
 ## Web pages
 
-What a page says is written by whoever made the page. On the Mac, a page tab is a WebKit view apart from the app, with its own cookies and storage, and only web addresses load. Do not let an agent type real passwords or card numbers, or submit personal data, unless you asked for exactly that.
+What a page says is written by whoever made the page. On the Mac, a page tab is a WebKit view apart from the app, with its own cookies and storage, and only web addresses load. Chrome's side panel gives its chats a folder of their own and no shell, Git or folder browsing ([Chrome](chrome.md#its-own-chats)). Do not let an agent type real passwords or card numbers, or submit personal data, unless you asked for exactly that.
 
 ## Local storage
 

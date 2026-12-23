@@ -37,6 +37,7 @@ function fake(change: Partial<InstallPorts> = {}): Fake {
       placed.push(`${staged}@${version}`)
       return Promise.resolve('/h/.local/bin/localixd')
     },
+    browsers: () => Promise.resolve(),
     progress: () => undefined,
     ...change,
   }
@@ -63,6 +64,7 @@ describe('an install', () => {
     expect(await runInstall(ports, '0.3.0')).toEqual({
       version: '0.3.0',
       path: '/h/.local/bin/localixd',
+      browsers: null,
     })
     expect(placed).toEqual(['/w/localixd@0.3.0'])
   })
@@ -85,6 +87,38 @@ describe('an install', () => {
     expect(shares.toSorted((a, b) => a - b)).toEqual(shares)
     expect(shares.every((share) => share >= 0 && share <= 100)).toBe(true)
     expect(shares).toContain(50) // 15 + 0.5 * (85 - 15)
+  })
+
+  // As localixd's install.sh ends: the placed program lets the Chromium browsers start it, so
+  // Localix Code for Chrome finds the daemon a client installed.
+  test('lets the browsers start the placed program, once, after it is placed', async () => {
+    const order: string[] = []
+    const { ports } = fake({
+      place: () => {
+        order.push('place')
+        return Promise.resolve('/h/.local/bin/localixd')
+      },
+      browsers: (path) => {
+        order.push(`browsers ${path}`)
+        return Promise.resolve()
+      },
+    })
+    await runInstall(ports, '0.3.0')
+    expect(order).toEqual(['place', 'browsers /h/.local/bin/localixd'])
+  })
+
+  // A released localixd older than the `browsers` command does not know it: the install stands,
+  // and why the browsers cannot start it is handed back for the log.
+  test('a failed browsers step leaves the install standing and says why', async () => {
+    const { ports, placed } = fake({
+      browsers: () => Promise.reject(new Error('localixd browsers exited with 2')),
+    })
+    expect(await runInstall(ports, '0.3.0')).toEqual({
+      version: '0.3.0',
+      path: '/h/.local/bin/localixd',
+      browsers: 'localixd browsers exited with 2',
+    })
+    expect(placed).toEqual(['/w/localixd@0.3.0'])
   })
 
   test('refuses a bad signature, so that nothing is run in its place', () =>

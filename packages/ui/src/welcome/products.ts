@@ -1,16 +1,16 @@
 /**
- * The three places Localix Code is in, a closed set (LS-TYPE-4), and what the welcome says of
+ * The four places Localix Code is in, a closed set (LS-TYPE-4), and what the welcome says of
  * each: its name, its place in a word or two and where to get it, for the welcome's cards; the
- * pictures are `pictures.tsx`. The welcome opens only in an extension (`WELCOMED`, the hosts
- * that name themselves, `Slots.here`), so only it has a first step of its own. Nothing here
+ * pictures are `pictures.tsx`. The welcome opens only in the extensions (`WELCOMED`, the hosts
+ * that name themselves, `Slots.here`), so only they have a first step of their own. Nothing here
  * asks which host runs the page.
  */
 
-export const PRODUCTS = ['desktop', 'vscode', 'mobile'] as const
+export const PRODUCTS = ['desktop', 'vscode', 'chrome', 'mobile'] as const
 export type Product = (typeof PRODUCTS)[number]
 
 /** The places the welcome opens in: each names itself to the ui (`Slots.here`). */
-export const WELCOMED = ['vscode'] as const
+export const WELCOMED = ['vscode', 'chrome'] as const
 export type Welcomed = (typeof WELCOMED)[number]
 
 /** The first step of the welcome, in the product it opens in. */
@@ -35,6 +35,11 @@ const FACES: { readonly [P in Product]: ProductFace } = {
     place: 'VS Code',
     url: 'https://marketplace.visualstudio.com/items?itemName=localix.localix-code',
   },
+  chrome: {
+    name: 'Localix Code for Chrome',
+    place: 'Chrome',
+    url: 'https://localix.ai/code/docs/chrome',
+  },
   mobile: {
     name: 'Localix Code for Android',
     place: 'Android',
@@ -46,6 +51,10 @@ const HERE: { readonly [P in Welcomed]: HereStep } = {
   vscode: {
     title: 'Your agents beside your code',
     lead: 'Chat with your agents, with what the editor knows about your project.',
+  },
+  chrome: {
+    title: 'Your agents beside any page',
+    lead: 'Ask about the page, or let the agent work in it while you watch.',
   },
 }
 

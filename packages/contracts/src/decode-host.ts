@@ -3,7 +3,7 @@
  * suggestions, inserted parts, the editor, link hits and what the host says are decoded whole; an
  * op is checked for a known name and taken as the host made it. `null` for anything else.
  */
-import type { Attaching, HostMessage } from './bridge.ts'
+import type { Attaching, HostMessage, HostTip } from './bridge.ts'
 import { SCREENS } from './bridge.ts'
 import type {
   ActiveEditor,
@@ -64,6 +64,8 @@ const hit: Decoder<LinkHit> = fields({
   folder: boolean,
 })
 
+const hostTip: Decoder<HostTip> = fields({ id: string, text: string, label: string, url: string })
+
 const attaching: Decoder<Attaching> = fields({
   id: string,
   name: string,
@@ -118,6 +120,7 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   links: fields({ type: literal('links'), base: orNull(string), hits: array(hit) }),
   icons: fields({ type: literal('icons'), theme: orNull(iconTheme) }),
   attaching: fields({ type: literal('attaching'), files: array(attaching) }),
+  tips: fields({ type: literal('tips'), tips: array(hostTip) }),
   said: fields({ type: literal('said'), text: string }),
   launch: fields({
     type: literal('launch'),

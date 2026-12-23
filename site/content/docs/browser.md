@@ -27,8 +27,8 @@ Comment on an Element lets you pick an element on the page and type a note about
 
 With the chip, the agent gets the element as the page showed it when you picked it: its role, its name, a selector, its text and its markup, with tokens, event handlers and query strings stripped. It can find the element after the page has moved on.
 
-## Pages for agents
+## Chrome for agents
 
-Agent access, in Settings › General, lets the agent in a chat work the window.
+Settings › General has two switches for the app's agents. Agent access lets the agent in a chat work the window. Chrome for agents, shown only while Agent access is on and off by default, lets the agent also work pages in your Chrome, in tabs of its own, through [Localix Code for Chrome](chrome.md). Turning it off refuses the agent's next call to Chrome and leaves its tabs open.
 
 On the Mac the agent in a chat opens and works its own page tabs through the window tool ([What agents can do](window-tool.md#web-pages)). With Agent access off it reaches no page, and a page chip in a message names the page's tools only while access is on.

@@ -4,7 +4,8 @@
 //! held to its checksum, unpacked, run once to say its version, then moved whole into
 //! `~/.localixd/bin/localixd-<version>`, so a copy that runs keeps its file. The one copy used
 //! before is kept for a rollback, and no other; `~/.local/bin/localixd` is pointed at the new one
-//! only where it already points into that folder.
+//! only where it already points into that folder. Last, as install.sh ends, the program is run
+//! with `browsers`, so the Chromium browsers may start it for Localix Code for Chrome.
 
 use std::fs::Permissions;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
@@ -13,7 +14,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use super::find;
-use super::run::{token, within_from, within_into};
+use super::run::{token, within, within_from, within_into};
 use super::version::{Version, checksum, sha256};
 use super::{fetch, warn};
 
@@ -179,6 +180,22 @@ pub(crate) fn relink(link: &Path, bins: &Path, program: &Path) -> Option<PathBuf
         warn(&why);
     }
     Some(target)
+}
+
+/// `program browsers` run, as localixd's install.sh ends: it writes the file each Chromium browser
+/// reads to start localixd for Localix Code for Chrome. Never fatal: a failure is logged, since a
+/// release older than that command does not know it. `program` is a whole path, so it needs no
+/// `PATH`.
+pub(crate) fn browsers(program: &Path) {
+    let mut run = Command::new(program);
+    run.arg("browsers");
+    if let Err(why) = within(run, TOOL_MOST, &|| {}) {
+        warn(&format!(
+            "the browsers cannot start {} ({why}); a localixd older than its browsers command \
+             does not know it",
+            program.display()
+        ));
+    }
 }
 
 /// Every copy in `bins` but those `keep` names (by their file's name) removed.

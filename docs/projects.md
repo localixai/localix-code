@@ -14,7 +14,7 @@ window shows one project at a time (docs/windows.md); the others go on working o
   at or above it with `.git`, never above the person's home, links followed, else the path
   itself (`projects/open` answers the root). A folder the person opens opens at that root.
 - **The recent list is localixd's**, one for every client of the machine (the page in a browser
-  and in its shell, VS Code): the page lists the daemon's projects in its order, pinned
+  and in its shell, VS Code, Chrome): the page lists the daemon's projects in its order, pinned
   first, then the last opened first (`_ai.localix/projects/list`, heard again on
   `projects/changed`), and a pin or a forget is sent to the daemon, whose answer is the list that
   stays (`packages/core/src/projects.ts`). The folders the workspace shows are held open in

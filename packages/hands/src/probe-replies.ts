@@ -89,9 +89,15 @@ export function readPressed(value: unknown): number {
   return count(value, 'pressed')
 }
 
-/** The `settle` call's value: whether the page said it is leaving for another document. */
-export function readSettled(value: unknown): { readonly navigating: boolean } {
-  return { navigating: isObject(value) && value['navigating'] === true }
+/** The `settle` call's value: whether the page said it is leaving for another document, and what a
+ *  real press hit instead of its target, when the page moved under it. */
+export function readSettled(value: unknown): { navigating: boolean; strayed: string | null } {
+  if (!isObject(value)) return { navigating: false, strayed: null }
+  const { strayed } = value
+  return {
+    navigating: value['navigating'] === true,
+    strayed: typeof strayed === 'string' ? strayed : null,
+  }
 }
 
 /** The `locate` call's value: where an element sits, in the viewport's CSS pixels. */

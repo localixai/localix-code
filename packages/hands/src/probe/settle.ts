@@ -3,6 +3,7 @@
  * whether it is leaving for another document. What the page asked its server for is not seen from
  * here, a world apart from the page's scripts: the host hears it and has the page settle again.
  */
+import { landed } from './aim'
 import { leaving } from './changes'
 import { subframes } from './frames'
 import { nodeOf } from './refind'
@@ -24,6 +25,8 @@ const SETTLE_WORKING = 3000
 interface Settled {
   readonly ok: true
   readonly navigating: boolean
+  /** What the press hit instead of its target, when the page moved under it (`aim.ts`). */
+  readonly strayed: string | null
   readonly ms: number
 }
 
@@ -90,7 +93,7 @@ export function settle(args: ActArgs | null): Promise<Settled> {
       observer.disconnect()
       removeEventListener('pagehide', finish)
       const ms = Math.round(performance.now() - start)
-      resolve({ ok: true, navigating: leaving, ms })
+      resolve({ ok: true, navigating: leaving, strayed: landed(), ms })
     }
     addEventListener('pagehide', finish, { once: true })
     const poll = () => {

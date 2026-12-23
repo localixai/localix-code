@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Menus</title>
+  <link rel="stylesheet" href="site.css" />
+  <style>
+    .drop {
+      position: relative;
+      display: inline-block;
+    }
+    .drop .menu {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      min-width: 160px;
+    }
+    .drop:hover .menu {
+      display: block;
+    }
+    #row {
+      padding: 8px;
+      border: 1px solid #333b46;
+    }
+    .acts {
+      visibility: hidden;
+    }
+    #row:hover .acts {
+      visibility: visible;
+    }
+  </style>
+  <main>
+    <h1>Menus</h1>
+    <section>
+      <div class="drop">
+        <button id="products">Products</button>
+        <div class="menu"><a href="#pricing" id="pricing">Pricing</a> <a href="#docs">Docs</a></div>
+      </div>
+    </section>
+    <section>
+      <div id="row">
+        Quarterly report <span class="acts"><button id="archive">Archive</button></span>
+      </div>
+    </section>
+    <section>
+      <div id="js" tabindex="0" style="cursor: pointer">Account</div>
+      <div id="jsmenu" class="menu" hidden><button id="signout">Sign out</button></div>
+    </section>
+    <section>
+      <button id="size" role="combobox" aria-expanded="false" aria-haspopup="listbox">
+        Choose a size
+      </button>
+    </section>
+    <section>
+      <div id="file" style="padding: 8px; border: 1px solid #333b46; cursor: pointer">
+        notes.txt
+      </div>
+    </section>
+    <section><span id="title" style="cursor: pointer">Untitled board</span></section>
+  </main>
+  <script>
+    window.saw = {
+      pricing: 0,
+      archived: 0,
+      signedOut: 0,
+      size: null,
+      context: 0,
+      renamed: 0,
+      trusted: null,
+    }
+    pricing.onclick = () => {
+      saw.pricing++
+    }
+    archive.onclick = () => {
+      saw.archived++
+    }
+    // Shown while the pointer is on it, by script.
+    document.getElementById('js').addEventListener('mouseenter', () => {
+      jsmenu.hidden = false
+    })
+    signout.onclick = () => {
+      saw.signedOut++
+    }
+    // A select that opens on pointerdown and draws its list elsewhere in the page.
+    size.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      if (document.getElementById('sizes')) return
+      const box = document.createElement('div')
+      box.id = 'sizes'
+      box.role = 'listbox'
+      box.className = 'menu'
+      box.style.cssText = 'position:fixed;top:260px;left:400px'
+      for (const s of ['Small', 'Medium', 'Large']) {
+        const o = document.createElement('div')
+        o.role = 'option'
+        o.textContent = s
+        o.tabIndex = -1
+        o.addEventListener('pointerup', () => {
+          saw.size = s
+          size.textContent = s
+          box.remove()
+          size.setAttribute('aria-expanded', 'false')
+        })
+        box.append(o)
+      }
+      document.body.append(box)
+      size.setAttribute('aria-expanded', 'true')
+    })
+    file.addEventListener('contextmenu', (e) => {
+      e.preventDefault()
+      saw.context++
+      const m = document.createElement('div')
+      m.role = 'menu'
+      m.className = 'menu'
+      m.innerHTML = '<div role="menuitem" tabindex="-1">Delete file</div>'
+      file.after(m)
+    })
+    title.addEventListener('dblclick', () => {
+      saw.renamed++
+      title.innerHTML = '<input aria-label="Board name">'
+      title.firstChild.focus()
+    })
+  </script>
+</html>

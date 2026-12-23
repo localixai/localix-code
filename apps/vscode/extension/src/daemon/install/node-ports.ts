@@ -2,7 +2,8 @@
  * The installer's ports on this machine: the system name (with Rosetta asked through `sysctl`),
  * downloads (`download.ts`), the signature checked by `ssh-keygen -Y verify` against the release
  * key, SHA-256, gunzip, a private work folder (removed after), the new executable run once with
- * a home of its own, and the placement plan carried out step by step; and what a localixd already installed says its version is. No shell anywhere.
+ * a home of its own, the placement plan carried out step by step, and the placed program's
+ * `browsers` run; and what a localixd already installed says its version is. No shell anywhere.
  */
 import { createHash } from 'node:crypto'
 import {
@@ -125,6 +126,11 @@ export async function nodePorts(
       })
       await applySteps(plan.steps)
       return plan.link
+    },
+    browsers: async (path) => {
+      const ran = await runLiteral(path, ['browsers'], { timeoutMs: TOOL_TIMEOUT_MS })
+      if (ran.failed !== null) throw new InstallError(`${path} browsers did not run: ${ran.failed}`)
+      if (ran.code !== 0) throw new InstallError(`${path} browsers exited with ${String(ran.code)}`)
     },
     progress,
   }

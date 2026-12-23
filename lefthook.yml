@@ -1,4 +1,4 @@
-# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`, `apps/web/`;
+# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`, `apps/chrome/`, `apps/web/`;
 # LS-GATE-3), of the daemon (`localixd/`) and of the relay (`server/`), installed by
 # `bun install` at the root through the `prepare` script. Pre-commit runs the fast gates on what is
 # staged in the workspace; pre-push the whole static gate when the push touches the workspace, and

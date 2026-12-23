@@ -35,6 +35,27 @@
         "vite": "8.4.4",
       },
     },
+    "apps/chrome": {
+      "name": "@localix-code/chrome",
+      "version": "0.2.0",
+      "dependencies": {
+        "@localix-ai/localixd-sdk": "workspace:*",
+        "@localix-code/contracts": "workspace:*",
+        "@localix-code/hands": "workspace:*",
+        "@localix-code/runtime": "workspace:*",
+        "@localix-code/ui": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@localix-ai/flowapi": "0.6.0",
+        "@tailwindcss/vite": "4.3.5",
+        "@vitejs/plugin-react": "6.3.1",
+        "chrome-types": "0.1.470",
+        "devtools-protocol": "0.0.1778591",
+        "vite": "8.4.4",
+      },
+    },
     "apps/embed": {
       "name": "@localix-code/embed",
       "version": "0.3.0",
@@ -113,7 +134,7 @@
     },
     "localixd/sdk": {
       "name": "@localix-ai/localixd-sdk",
-      "version": "0.18.0",
+      "version": "0.17.0",
       "devDependencies": {
         "@localix-ai/flowapi": "0.6.0",
         "@types/bun": "1.4.5",
@@ -467,6 +488,8 @@
     "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@workspace:localixd/sdk"],
 
     "@localix-code/catalog": ["@localix-code/catalog@workspace:apps/catalog"],
+
+    "@localix-code/chrome": ["@localix-code/chrome@workspace:apps/chrome"],
 
     "@localix-code/contracts": ["@localix-code/contracts@workspace:packages/contracts"],
 
@@ -1038,6 +1061,8 @@
 
     "chardet": ["chardet@2.2.0", "", {}, "sha512-rddelWYNPRrXq6PtNEN2S3f6t9ILzvqaN5pVgi4kqt9jHQaXIial9PznB5iSPVlQSLNaaH22ItWz3EJtQ10+OA=="],
 
+    "chrome-types": ["chrome-types@0.1.470", "", {}, "sha512-zfi3v1t+IYcpmspqnRfT1r34nrZ4ffpmmjq37x5MuT5y+l4ejGH8TmXRkgP6Ch4mIyYG9963cG0kMSdVi8bObA=="],
+
     "ci-info": ["ci-info@4.5.0", "", {}, "sha512-d1uM8k5UZEyPza1n/MG3ko8nKupKN0KJpFsipgPcgaCCvV+IqIfJ+NzTjetlLM+UcXZx3+cLrNr76+eAO7G1Mw=="],
 
     "cli-width": ["cli-width@4.1.0", "", {}, "sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ=="],
@@ -1075,6 +1100,8 @@
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 
     "detect-node-es": ["detect-node-es@1.1.0", "", {}, "sha512-ypdmJU/TbBby2Dxibuv7ZLW3Bs1QEmM7nHjEANfohJLvE0XVujisn1qPJcZxg+qDucsr+bP6fLD1rPS3AhJ7EQ=="],
+
+    "devtools-protocol": ["devtools-protocol@0.0.1778591", "", {}, "sha512-IQYSeGC0xn+izmVtyvpNzgvsPZsT2TqFZtBTuGhhG6EDe+HBHDiMhQfHLWoRQMMz1kq2upmB5q3WIkPmL5fB+Q=="],
 
     "dunder-proto": ["dunder-proto@1.0.1", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.1", "es-errors": "^1.3.0", "gopd": "^1.2.0" } }, "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A=="],
 

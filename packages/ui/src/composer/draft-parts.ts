@@ -13,9 +13,16 @@ type ImagePart = Extract<DraftPart, { kind: 'image' }>
 
 const range = (lines: Lines | null): string => (lines ? `:${lines.start}-${lines.end}` : '')
 
-/** A live page as a key: the window's page by its id. */
+/** A live page as a key: the window's page by its id, a Chrome tab by its number. */
+const TARGET_KEYS: {
+  readonly [K in PageTarget['kind']]: (target: Extract<PageTarget, { kind: K }>) => string
+} = {
+  internal: (target) => `internal:${target.id}`,
+  chrome: (target) => `chrome:${target.tab}`,
+}
+
 const targetKey = (target: PageTarget | null): string =>
-  target === null ? 'none' : `${target.kind}:${target.id}`
+  target === null ? 'none' : (TARGET_KEYS[target.kind] as (target: PageTarget) => string)(target)
 
 const REF_KEYS: {
   readonly [K in ContextRef['kind']]: (ref: Extract<ContextRef, { kind: K }>) => string

@@ -19,6 +19,9 @@ export interface PageTab extends KeyedTab {
   readonly id: string
 }
 
+/** Where a new page starts, until the agent's address loads. */
+const BLANK = 'about:blank'
+
 const tabOf = (id: string): PageTab => ({ key: `p:${id}`, id })
 
 export class PageTabs {
@@ -65,12 +68,18 @@ export class PageTabs {
   }
 
   /** The page an `open` loads in: the one named, else a new page of the chat's. */
-  async forOpen(key: unknown, url: string): Promise<PageTab> {
-    if (typeof key === 'string' && key.trim() !== '') return this.get(key)
+  async forOpen(
+    key: unknown,
+    _beside?: boolean,
+    initialUrl?: string,
+  ): Promise<{ tab: PageTab; made: null }> {
+    if (typeof key === 'string' && key.trim() !== '') return { tab: this.get(key), made: null }
     const id = newPageId()
-    this.docs.change(this.chat, (now) => opened(now, { kind: 'page', id, url }))
+    this.docs.change(this.chat, (now) =>
+      opened(now, { kind: 'page', id, url: initialUrl ?? BLANK }),
+    )
     this.last = id
-    return tabOf(id)
+    return { tab: tabOf(id), made: null }
   }
 
   /** Closes the chat's pages `keys`: the keys closed. */

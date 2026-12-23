@@ -3,15 +3,24 @@
  * host and put into its pages), the outline with refs and the page's epochs (`reading.ts`,
  * `probe-replies.ts`), `interact` over a host's page (`PagePort`), the window tool's actions over a
  * host's tabs, pages and pictures (`HandsPorts`, `acts.ts`), steps, changes since the last whole
- * read, the tool's fields, its guide and its short words. A host gives the ports: the
- * window's own pages on the Mac (Android next).
+ * read, the tool's fields, its guide and its short words. A host gives the ports: Chrome's
+ * extension, and the window's own pages on the Mac (Android next).
  */
 export type { HandAction, HandsPorts, KeyedTab, Shot, Subject } from './acts.ts'
 export { HandActs, Reads } from './acts.ts'
 export { answered } from './answer.ts'
+export type { PersonalTabs } from './dispatch.ts'
+export { doersOf, NOT_YOURS, TAB_ACTIONS } from './dispatch.ts'
 export { browserFields } from './fields.ts'
+export type { FrameRead } from './frames.ts'
+export { hasFrames, joined, placed } from './frames.ts'
+export type { GroupInfo, TabInfo, WindowTabsPort } from './groups.ts'
+export { WindowGroups } from './groups.ts'
+export type { Where } from './guide.ts'
+export type { KeyPrefix } from './keys.ts'
 export type {
   Acted,
+  DialogAnswer,
   Done,
   Interacted,
   PagePort,
@@ -37,3 +46,5 @@ export {
   readWaited,
 } from './probe-replies.ts'
 export type { Notice, PageText, PageView } from './reading.ts'
+export type { HandTab, Made, Place, Shows, TabsChrome } from './tabs.ts'
+export { HandTabs } from './tabs.ts'

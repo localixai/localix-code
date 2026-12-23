@@ -1,0 +1,42 @@
+:root {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  background: #111418;
+  color: #e6e8eb;
+}
+main {
+  max-width: 900px;
+  margin: 24px auto;
+  padding: 0 24px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: #1b2027;
+  border: 1px solid #333b46;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+section {
+  margin: 0 0 28px;
+}
+nav a {
+  margin-right: 10px;
+}
+.menu {
+  border: 1px solid #333b46;
+  background: #161a20;
+  padding: 6px;
+  border-radius: 6px;
+}

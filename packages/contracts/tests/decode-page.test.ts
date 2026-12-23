@@ -29,8 +29,8 @@ const prompt = (ref: unknown) =>
   decodeIntent({ type: 'prompt', session: 's1', key: 'k', parts: [{ kind: 'ref', ref }] })
 
 describe('a page ref', () => {
-  test('takes a window page as its target, or none', () => {
-    for (const target of [seen.target, null]) {
+  test('takes a window page and a Chrome tab as its target, or none', () => {
+    for (const target of [seen.target, { kind: 'chrome', tab: 4 }, null]) {
       const ref = { kind: 'page', ...seen, target }
       expect(prompt(ref)).toMatchObject({ parts: [{ ref }] })
     }

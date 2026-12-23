@@ -1,6 +1,6 @@
 /**
- * The controls an `interact` names, acted on in this order: fields filled, options picked,
- * then the pointer (resting, a click, a double one, a right one, a drag), each on the page
+ * The controls an `interact` names, acted on in this order: fields filled, options picked, files
+ * given, then the pointer (resting, a click, a double one, a right one, a drag), each on the page
  * as it is just then. A control is named by its ref (`e12`, `[e12]`, or the browser's own `back`,
  * `forward` and `reload`), by its name in the outline, or, where the outline has no name to give (a
  * map, a canvas), by a point of the view (`at 640,380`); the closest names are said when none has
@@ -9,7 +9,7 @@
 import { TOOLBAR } from './reading.ts'
 
 /** What an act does once its control is found, as the probe's `act` names it. */
-export type ActOp = 'type' | 'select' | 'hover' | 'click' | 'double' | 'context' | 'drag'
+export type ActOp = 'type' | 'select' | 'upload' | 'hover' | 'click' | 'double' | 'context' | 'drag'
 
 /** One act on a control: as the call named it, the value it takes, where a drag lets go. */
 export interface ControlAct {
@@ -59,6 +59,12 @@ const several = (value: unknown): string[] =>
       ? value.filter((at): at is string => typeof at === 'string')
       : []
 
+/** The files a control is given, one path or a list, as the act carries them: a line each. */
+const files = (value: unknown): [string, string][] =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.entries(value).map(([at, paths]) => [at, several(paths).join('\n')])
+    : []
+
 /** The fields that act on controls, in the order they are done. */
 const POINTER = [
   ['hover', 'hover'],
@@ -72,6 +78,7 @@ export function planActs(input: Input): ControlAct[] {
   const acts: ControlAct[] = [
     ...pairs(input['fill']).map(([at, value]): ControlAct => ({ op: 'type', at, value })),
     ...pairs(input['select']).map(([at, value]): ControlAct => ({ op: 'select', at, value })),
+    ...files(input['upload']).map(([at, value]): ControlAct => ({ op: 'upload', at, value })),
     ...POINTER.flatMap(([field, op]) =>
       several(input[field]).map((at): ControlAct => ({ op, at })),
     ),
@@ -118,6 +125,7 @@ const plain = (name: string): string =>
 const MEANT: Readonly<Partial<Record<ActOp, RegExp>>> = {
   type: /^(textbox|searchbox|combobox|spinbutton|slider|checkbox|switch|radio)$/,
   select: /^(combobox|listbox|button)$/,
+  upload: /^file$/,
 }
 
 const said1 = (element: Control): string =>
@@ -223,6 +231,7 @@ const tooMany = (found: readonly Control[], name: string): { readonly why: strin
 const DONE: Readonly<Record<ActOp, (at: string, act: ControlAct) => string>> = {
   type: (at) => `Filled ${at}.`,
   select: (at, act) => `Selected "${act.value ?? ''}" in ${at}.`,
+  upload: (at, act) => `Gave ${at} ${(act.value ?? '').split('\n').join(', ')}.`,
   hover: (at) => `Pointed at ${at}.`,
   click: (at) => `Clicked ${at}.`,
   double: (at) => `Double-clicked ${at}.`,

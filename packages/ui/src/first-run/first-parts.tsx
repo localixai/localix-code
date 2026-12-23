@@ -1,7 +1,8 @@
 /**
  * The parts a first screen is made of beyond its picture and title (`FirstLook`): the page it
  * stands on, its quiet note, a hint under the actions, how to do a thing, and a step more behind
- * a summary. Every first screen takes them from here (the phone's, the gate's), so the screens of every host are one look with one owner.
+ * a summary. Every first screen takes them from here (the phone's, the gate's, Chrome's side
+ * panel), so the screens of every host are one look with one owner.
  */
 import type { ReactNode } from 'react'
 

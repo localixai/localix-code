@@ -13,6 +13,7 @@ import type { ControlAct } from './controls.ts'
 import { controlRef, isPoint, named, planActs, saidAct } from './controls.ts'
 import { press } from './keyboard.ts'
 import type { Known } from './known.ts'
+import { inTheView } from './known.ts'
 import type { Interacted, PagePort, ProbeAct, Snapshot } from './page.ts'
 import { pick } from './pick.ts'
 import { outlineText, readText, TOOLBAR, toldBlock } from './reading.ts'
@@ -27,11 +28,13 @@ export const INTERACT_FIELDS = [
   'within',
   'fill',
   'select',
+  'upload',
   'hover',
   'click',
   'double_click',
   'right_click',
   'drag',
+  'dialog',
   'type',
   'keys',
   'key_delay_ms',
@@ -82,14 +85,14 @@ type Found = { readonly ref: string; readonly epoch: string } | { readonly why: 
 
 /** The control `at` names for an act `op`: by its ref, by a point, or by its name in the page. */
 async function find({ page, known }: Call, at: string, op: ControlAct['op']): Promise<Found> {
-  const { issued } = known
+  const { issued, lies } = known
   const ref = controlRef(at)
   if (ref === null) {
     const seen = await page.snapshot({ named: at.trim() })
     const found = named(seen.elements, at.trim(), op)
     return 'ref' in found ? { ref: found.ref, epoch: seen.epoch } : found
   }
-  if (isPoint(ref)) return { ref, epoch: issued ?? '' }
+  if (isPoint(ref)) return { ref: inTheView(ref, lies), epoch: issued ?? '' }
   if (TOOLBAR.some((control) => control === ref)) return { ref, epoch: issued ?? '' }
   if (issued !== null) return { ref, epoch: issued }
   return { why: `no snapshot of this tab named ${ref}; read the page for its refs` }
@@ -250,6 +253,16 @@ async function typed(call: Call): Promise<boolean> {
   }
 }
 
+/** What an answer to the page's own dialogs says: agree, refuse, or a prompt's text. */
+function armed({ page, input }: Call): void {
+  const said = words(input['dialog'])
+  if (said === '') return page.dialog?.(null)
+  if (page.dialog === undefined) throw new Error("this page's dialogs are the person's to answer")
+  const refuse = /^(dismiss|cancel|no|false)$/i.test(said)
+  const agree = /^(accept|ok|yes|true)$/i.test(said)
+  page.dialog({ accept: !refuse, text: refuse || agree ? null : said })
+}
+
 /**
  * The call's fields carried out on `page`, in order, then the page as it is. `known` is what the
  * agent last read of this tab: the refs it gives are that snapshot's, the places that picture's.
@@ -262,6 +275,7 @@ export async function runInteract(
 ): Promise<Interacted> {
   const call: Call = { page, input, known, report: [] }
   const stopped = () => answer({ ...call, input: {} }, true)
+  armed(call)
   if (url !== null) {
     try {
       await page.goto(url)

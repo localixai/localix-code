@@ -1,6 +1,8 @@
 /**
  * The page probe (`probe/`) built from its source into one script that runs as it is put into a
- * page, by the one build every host uses: a Vite plugin that gives the script as a module whose default export is its text (`PROBE_MODULE`: the app's page, which hands it to the
+ * page, by the one build every host uses: a Vite plugin that gives the script as a file of the
+ * host's build (Chrome's extension, `hands/probe.js`, put into a tab's isolated world), or as a
+ * module whose default export is its text (`PROBE_MODULE`: the app's page, which hands it to the
  * shell to put into a page's content world). Built once per build, never copied.
  */
 import { fileURLToPath } from 'node:url'

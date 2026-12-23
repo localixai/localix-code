@@ -1,6 +1,6 @@
 /**
  * The page client as a host composes it: with a folder it starts in that folder as before (the
- * phone); with none it reads and watches nothing and attaches nothing, until a folder is
+ * phone, Chrome); with none it reads and watches nothing and attaches nothing, until a folder is
  * chosen on the same connection; and a connection through the relay that ended for want of a
  * fresh token is made again once the host says one came (`hostEvent`), not before.
  */

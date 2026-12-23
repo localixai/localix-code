@@ -122,9 +122,9 @@ describe('the page flags kept by localixd', () => {
     driver.line({
       jsonrpc: '2.0',
       method: '_ai.localix/prefs/changed',
-      params: { prefs: { 'page.welcome-seen.vscode': true } },
+      params: { prefs: { 'page.welcome-seen.chrome': true } },
     })
-    expect(flags(driver)).toEqual({ 'welcome-seen.vscode': true })
+    expect(flags(driver)).toEqual({ 'welcome-seen.chrome': true })
   })
 
   test('a name the daemon could not keep is not sent', () => {

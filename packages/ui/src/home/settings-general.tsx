@@ -2,7 +2,8 @@
  * Settings' General section (TERM-121): how chats behave. What localixd keeps for every client of
  * the machine in use (Enter sends, thoughts, what is open as context, a finished command's notice,
  * the starred models, how a commit message is written) and, where the host serves its window to
- * its chats' agents, whether they may work it (this device's).
+ * its chats' agents, whether they may work it and, only while they may, the person's own Chrome
+ * too (both this device's).
  */
 import type { ViewState } from '@localix-code/contracts'
 import { SettingsSection } from '@localix-code/ui-kit'
@@ -33,6 +34,14 @@ export function GeneralSection({ state }: { readonly state: ViewState }) {
             on={prefs.agentAccess}
             toggle={() => setPreference('agentAccess', !prefs.agentAccess)}
           />
+          {prefs.agentAccess ? (
+            <SwitchRow
+              name="Chrome for agents"
+              detail="Agents may also work tabs of their own in your Chrome."
+              on={prefs.agentChrome}
+              toggle={() => setPreference('agentChrome', !prefs.agentChrome)}
+            />
+          ) : null}
         </SettingsSection>
       ) : null}
       <StarredModels state={state} />

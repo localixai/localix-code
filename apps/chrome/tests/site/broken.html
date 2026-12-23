@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Broken</title>
+  <link rel="stylesheet" href="site.css" />
+  <main>
+    <h1>Draft</h1>
+    <button id="save">Save draft</button>
+  </main>
+  <script>
+    window.saw = { status: 0 }
+    save.onclick = async () => {
+      saw.status = (await fetch('/api/draft', { method: 'POST' })).status
+      undefined.saved()
+    }
+  </script>
+</html>

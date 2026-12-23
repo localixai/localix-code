@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    // Chrome's extension API as Chromium's own API descriptions say it (Manifest V3 only).
+    "types": ["bun", "chrome-types"]
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

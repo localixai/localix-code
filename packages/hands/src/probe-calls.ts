@@ -1,15 +1,16 @@
 /**
- * How every host's link reads a probe call's outcome, one policy for every host's pages: which of the probe's calls change the page, so are never made twice when their outcome
+ * How every host's link reads a probe call's outcome, one policy for Chrome's tabs and the Mac's
+ * pages: which of the probe's calls change the page, so are never made twice when their outcome
  * is unknown (their document went away while they ran, and they may have done their work before
  * it went), and what the agent is told then; a read that was lost, or found no probe, made once
- * more after the host's own step (a probe put in again); what the page told kept per tab
+ * more after the host's own step (Chrome puts the probe in again); what the page told kept per tab
  * until drained; the reply's `err` an error and its `ok` the value. The host gives only how one
  * call is made.
  */
 import type { Notice } from './reading.ts'
 
 /** The probe's calls that change the page. */
-const MUTATING: ReadonlySet<string> = new Set(['act', 'keys'])
+const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'give'])
 
 /** What a call that changes the page fails with when its page went away before it answered. */
 export const unknownOutcome = (name: string): string =>

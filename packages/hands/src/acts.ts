@@ -1,19 +1,25 @@
 /**
  * The window tool's actions in a browser, each one `Done` (a report, the page, a picture): `open`
- * an address in a page of the window, `interact` in it, `screenshot`, `guide`, and `steps` of
- * them. A tab is its key here; what the host knows it by stays the host's. A page's snapshot
+ * an address in a tab (Chrome's beside the chat, one of the agent's own, a page of the window),
+ * `interact` in it, `screenshot`, `guide`, and `steps` of them. A tab is its key here; what the
+ * host knows it by (Chrome's number, the window's page id) stays the host's. A page's snapshot
  * after an act is told as its changes against what the agent last read whole (`changes.ts`), and
- * the refs the agent gives are acted in the snapshot it last read of that tab (`interact.ts`).
+ * the refs the agent gives are acted in the snapshot it last read of that tab (`interact.ts`). A
+ * tab the page opened itself is the agent's too, and is told with its page.
  */
 import { webAddress } from './address.ts'
 import { Seen } from './changes.ts'
+import type { Where } from './guide.ts'
 import { guide } from './guide.ts'
 import { message, runInteract, unread } from './interact.ts'
-import type { Done, Interacted, PagePort, Picture } from './page.ts'
+import type { KeyPrefix } from './keys.ts'
+import { tabKey } from './keys.ts'
+import type { Done, Interacted, Lies, PagePort, Picture } from './page.ts'
 import type { Known } from './known.ts'
 import { NOTHING_READ } from './known.ts'
 import type { Step } from './steps.ts'
-import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
+import { planSteps, runSteps, STEP_ACTIONS, stopped } from './steps.ts'
+import type { Made } from './tabs.ts'
 
 /** Where a tab opens when no address is given. */
 const SEARCH_PAGE = 'https://duckduckgo.com/'
@@ -25,17 +31,32 @@ export interface KeyedTab {
   readonly key: string
 }
 
-/** The tabs the agent acts in. */
+/** The tabs the agent acts in (Chrome's: `tabs.ts`). */
 interface TabsPort<T extends KeyedTab> {
   readonly get: (key: unknown) => T
-  /** The tab an `open` of `url` loads in: the one named, else a new one. */
-  readonly forOpen: (key: unknown, url: string) => Promise<T>
+  readonly forOpen: (key: unknown, beside: boolean, url?: string) => Promise<{ tab: T; made: Made }>
   readonly close: (keys: readonly string[]) => Promise<string[]>
+  /** The tabs the page of `tab` opened during the call, the agent's from now; absent where a
+   *  page's new window opens in its own tab. */
+  readonly opened?: (tab: T) => Promise<readonly T[]>
+  /** What Chrome's tab keys start with (`keys.ts`), which every answer and the guide say; none
+   *  where the tabs are not Chrome's `w` keys (the window's own pages). */
+  readonly prefix?: KeyPrefix
 }
 
-/** What a picture is of: the page in view, or one element (a ref, or a CSS selector). */
+/** What `open` adds when it made a tab, the chat's tab named by its key `beside`. */
+const MADE: Readonly<Record<Exclude<Made, null>, (beside: string) => string>> = {
+  split: (beside) => ` It is side by side with ${beside}, so the person sees both.`,
+  behind: (beside) =>
+    ` It is a tab behind ${beside} (this Chrome has no split view): the person sees ${beside}.`,
+  own: () => ' It is a tab of yours, in your own window, in the tab group Localix.',
+  page: (beside) => ` It is a tab the page opened, behind ${beside}.`,
+}
+
+/** What a picture is of: the page in view, all of it, or one element (a ref, or a CSS selector). */
 export interface Subject {
   readonly selector: string | null
+  readonly full: boolean
   /** The snapshot a ref is of. */
   readonly epoch: string | null
 }
@@ -45,14 +66,20 @@ export interface Shot {
   readonly picture: Picture
   readonly width: number
   readonly height: number
+  /** Null for one that reaches past the view (the whole page). */
+  readonly lies?: Lies | null
 }
 
 /** What the actions reach the browser through: a host's tabs, pages and pictures. */
 export interface HandsPorts<T extends KeyedTab> {
+  /** Where the hands act, which is what the guide's overview says. */
+  readonly where: Where
   readonly tabs: TabsPort<T>
   readonly page: (tab: T) => PagePort
   /** `url` loaded in `tab`, followed until it is: false when it is still loading. */
   readonly go: (tab: T, url: string) => Promise<boolean>
+  /** A tab a page opened, followed until it has something to show. */
+  readonly come?: (tab: T) => Promise<void>
   readonly shoot: (tab: T, subject: Subject) => Promise<Shot>
   /** A call begins. The answer throws, with why, once the person has stopped it: it is asked before
    *  each further thing the call would begin. Absent where nobody can. */
@@ -83,13 +110,17 @@ export class HandActs<T extends KeyedTab> {
     private readonly reads = new Reads(),
   ) {}
 
+  private get prefix(): KeyPrefix {
+    return this.ports.tabs.prefix ?? ''
+  }
+
   readonly doers: Readonly<Record<HandAction, (input: Input) => Promise<Done>>> = {
     open: (input) => this.open(input),
     interact: (input) => this.interact(input),
     screenshot: (input) => this.screenshot(input),
     close: (input) => this.close(input),
     guide: async (input) => ({
-      report: guide(input['topic']),
+      report: guide(input['topic'], this.ports.where, this.prefix),
       state: null,
       missed: false,
     }),
@@ -104,24 +135,27 @@ export class HandActs<T extends KeyedTab> {
   private async read(tab: T): Promise<Interacted> {
     const read = await runInteract(this.ports.page(tab), {}, null, NOTHING_READ)
     if (read.state !== null)
-      this.reads.known.set(tab.key, { seen: Seen.read(read.state), issued: read.epoch })
+      this.reads.known.set(tab.key, { seen: Seen.read(read.state), issued: read.epoch, lies: null })
     return read
   }
 
   private async open(input: Input): Promise<Done> {
     const url = webAddress(text(input, 'url') ?? SEARCH_PAGE)
-    const tab = await this.ports.tabs.forOpen(input['tab'], url)
+    const { tab, made } = await this.ports.tabs.forOpen(input['tab'], input['beside'] === true, url)
     const ready = await this.ports.go(tab, url)
     const read = await this.read(tab)
-    const opened = ready
-      ? `Opened ${url}.`
-      : `Opening ${url} did not finish cleanly (the page is still loading).`
+    const opened =
+      (ready
+        ? `Opened ${url}.`
+        : `Opening ${url} did not finish cleanly (the page is still loading).`) +
+      (made === null ? '' : MADE[made](tabKey(this.prefix, 1)))
     const report = joinedText([opened, read.report])
     return { report: `${tab.key} (browser): ${report}`, state: read.state, missed: false }
   }
 
   private async interact(input: Input): Promise<Done> {
     unread(input)
+    const goesOn = this.ports.begins?.()
     const tab = this.ports.tabs.get(input['tab'])
     const url = text(input, 'url')
     const done = await runInteract(
@@ -133,13 +167,34 @@ export class HandActs<T extends KeyedTab> {
     const report = done.report === '' ? `${tab.key}:` : `${tab.key}: ${done.report}`
     const outline = text(input, 'within') === null ? this.told(tab, done) : this.partly(tab, done)
     const state = joinedText([outline, done.text])
-    return { report, state, missed: done.missed }
+    // After a stop the tabs a page opened stay where Chrome put them, and the person where they are.
+    const opened = stopped(goesOn) === null ? ((await this.ports.tabs.opened?.(tab)) ?? []) : []
+    if (opened.length === 0) return { report, state, missed: done.missed }
+    return this.withOpened({ report, state, missed: done.missed }, opened)
   }
 
-  /** Closes the tab named, or the one last used. */
+  /** An answer with the tabs the page opened: the last one's page, which the act was for. */
+  private async withOpened(done: Done, opened: readonly T[]): Promise<Done> {
+    const last = opened.at(-1)
+    if (last === undefined) return done
+    await this.ports.come?.(last)
+    const read = await this.read(last)
+    const keys = opened.map((tab) => tab.key).join(', ')
+    const said = `It opened ${keys}, ${opened.length === 1 ? 'a tab' : 'tabs'} of yours now: pass \`tab: "${last.key}"\` to act there.`
+    return {
+      report: joinedText([done.report, said]),
+      state: joinedText([done.state, `## ${last.key}`, read.state]),
+      missed: done.missed,
+    }
+  }
+
+  /** Closes tabs of the agent's own: `tab`, or several `tabs`. */
   private async close(input: Input): Promise<Done> {
-    const { key: named } = this.ports.tabs.get(input['tab'])
-    const closed = await this.ports.tabs.close([named])
+    const many = input['tabs']
+    const keys = Array.isArray(many)
+      ? many.filter((key): key is string => typeof key === 'string')
+      : [this.ports.tabs.get(input['tab']).key]
+    const closed = await this.ports.tabs.close(keys)
     for (const key of closed) this.reads.known.delete(key)
     return { report: `Closed ${closed.join(', ')}.`, state: null, missed: false }
   }
@@ -156,7 +211,7 @@ export class HandActs<T extends KeyedTab> {
       return page
     }
     const { said, seen } = known?.seen?.after(page) ?? { said: null, seen: Seen.read(page) }
-    this.reads.known.set(tab.key, { seen, issued: done.epoch })
+    this.reads.known.set(tab.key, { seen, issued: done.epoch, lies: known?.lies ?? null })
     return said ?? page
   }
 
@@ -169,12 +224,16 @@ export class HandActs<T extends KeyedTab> {
   private async screenshot(input: Input): Promise<Done> {
     const tab = this.ports.tabs.get(input['tab'])
     const selector = text(input, 'selector')
-    const of = selector === null ? 'the page' : `\`${selector}\``
+    const full = input['full'] === true
+    const of = selector === null ? (full ? 'the whole page' : 'the page') : `\`${selector}\``
     const known = this.of(tab)
     try {
-      const shot = await this.ports.shoot(tab, { selector, epoch: known.issued })
+      const shot = await this.ports.shoot(tab, { selector, full, epoch: known.issued })
+      const lies = shot.lies ?? null
+      this.reads.known.set(tab.key, { ...known, lies })
+      const place = lies === null ? '' : ' A place in it is one to act on: `click` "at X,Y".'
       return {
-        report: `${tab.key}: Screenshot of ${of} (${shot.width}x${shot.height}).`,
+        report: `${tab.key}: Screenshot of ${of} (${shot.width}x${shot.height}).${place}`,
         state: null,
         missed: false,
         shot: shot.picture,
@@ -188,7 +247,7 @@ export class HandActs<T extends KeyedTab> {
   /** The call's steps, run in order; what the caller read of its pages is theirs again before
    *  each step, since a step's own reads are not the caller's. */
   private async steps(input: Input): Promise<Done> {
-    const steps = planSteps(input['steps'])
+    const steps = planSteps(input['steps'], this.prefix)
     const goesOn = this.ports.begins?.()
     const caller = this.reads.known
     const giveBack = () => {

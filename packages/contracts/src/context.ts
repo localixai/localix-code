@@ -35,11 +35,10 @@ export type ContextKind = (typeof CONTEXT_KINDS)[number]
 export const CHANGE_SCOPES = ['working', 'staged'] as const
 export type ChangeScope = (typeof CHANGE_SCOPES)[number]
 
-/** A live page a ref points at: a page document of the window by its id. */
-export interface PageTarget {
-  readonly kind: 'internal'
-  readonly id: string
-}
+/** A live page a ref points at: a page document of the window by its id, or a Chrome tab. */
+export type PageTarget =
+  | { readonly kind: 'internal'; readonly id: string }
+  | { readonly kind: 'chrome'; readonly tab: number }
 
 /** A page as the person saw it: where it lives, its address and title, and the document it was
  *  (a load's id, so a page gone on to another is told apart); null where that is not known. */

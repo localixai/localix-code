@@ -158,6 +158,30 @@ describe('runInteract, further down the page and where the focus is', () => {
   })
 })
 
+describe("runInteract, the page's own dialogs", () => {
+  test('a call says how one is answered, and one that does not agrees to nothing', async () => {
+    const said: unknown[] = []
+    const { page } = fakePage({ dialog: (answer) => void said.push(answer) })
+    for (const dialog of ['accept', 'dismiss', 'Falcons'])
+      await runInteract(page, { click: 'e2', dialog }, null, read('1'))
+    await runInteract(page, { click: 'e2' }, null, read('1'))
+    expect(said).toEqual([
+      { accept: true, text: null },
+      { accept: false, text: null },
+      { accept: true, text: 'Falcons' },
+      null,
+    ])
+  })
+
+  test("where they are the person's, a call that would answer one is refused", async () => {
+    const { page } = fakePage()
+    const answered = runInteract(page, { click: 'e2', dialog: 'accept' }, null, read('1'))
+    expect(await answered.catch((error: Error) => error.message)).toBe(
+      "this page's dialogs are the person's to answer",
+    )
+  })
+})
+
 /** A page that went on to another document (epoch 2) since the snapshot of epoch 1. */
 const movedOn = () =>
   fakePage({

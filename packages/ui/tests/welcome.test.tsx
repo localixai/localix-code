@@ -69,22 +69,22 @@ test('every product that shows the welcome has its own first step, every place a
   for (const product of PRODUCTS) expect(productFace(product).url).toStartWith('https://')
 })
 
-test('the first step says what this place does, the second shows them all', async () => {
-  const { root } = await drawn('vscode')
-  expect(root.querySelector('h1')?.textContent).toBe(hereStep('vscode').title)
+test('the first step says what this place does, the second shows all four', async () => {
+  const { root } = await drawn('chrome')
+  expect(root.querySelector('h1')?.textContent).toBe(hereStep('chrome').title)
   expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('1')
   await press(root, 'Next')
   const cards = [...root.querySelectorAll('.lx-welcome-card')]
   // This place first, so a narrow row that scrolls shows it at once; the rest in their order.
   expect(cards.map((card) => card.getAttribute('data-product'))).toEqual([
-    'vscode',
-    ...PRODUCTS.filter((each) => each !== 'vscode'),
+    'chrome',
+    ...PRODUCTS.filter((each) => each !== 'chrome'),
   ])
-  const mine = root.querySelector('[data-product="vscode"]')
+  const mine = root.querySelector('[data-product="chrome"]')
   expect(mine?.getAttribute('data-here')).toBe('true')
   expect(mine?.querySelector('a')).toBeNull()
   expect(mine?.textContent).toContain('You’re here')
-  for (const product of PRODUCTS.filter((each) => each !== 'vscode')) {
+  for (const product of PRODUCTS.filter((each) => each !== 'chrome')) {
     const card = root.querySelector(`[data-product="${product}"]`)
     expect(card?.querySelector('a')?.getAttribute('href')).toBe(productFace(product).url)
   }
@@ -99,7 +99,7 @@ test('Back returns, Start and Skip finish, Escape skips', async () => {
   await press(stepped.root, 'Start')
   expect(stepped.done()).toBe(1)
 
-  const skipped = await drawn('vscode')
+  const skipped = await drawn('chrome')
   await press(skipped.root, 'Skip')
   expect(skipped.done()).toBe(1)
 

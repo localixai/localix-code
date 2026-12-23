@@ -26,6 +26,7 @@ const OPS_OF: OpsOf = {
   focus: noOps,
   editor: noOps,
   sight: noOps,
+  tips: noOps,
   attaching: noOps,
   links: noOps,
   icons: noOps,

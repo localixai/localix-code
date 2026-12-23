@@ -121,8 +121,21 @@ export const justBelow = (r: Box): boolean =>
 
 export const DIALOG = 'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
 
-/** The open shadow tree of `e`. */
-export const shadowOf = (e: Element): ShadowRoot | null => e.shadowRoot
+/** A host's own way into a component's closed tree, which the page keeps from its scripts: Chrome
+ *  gives its extension one (`chrome.dom`); a host with none leaves the closed ones closed. */
+const SHADOWS = '__dloop_shadows'
+
+// The plain elements a page may give a tree to; the host of one holds nothing of its own.
+const HOSTS = /^(DIV|SPAN|SECTION|ARTICLE|MAIN|ASIDE|HEADER|FOOTER|NAV|P)$/
+
+/** The shadow tree of `e`, open, or closed where the host opens it. */
+export const shadowOf = (e: Element): ShadowRoot | null => {
+  if (e.shadowRoot) return e.shadowRoot
+  const open = window[SHADOWS]
+  if (!open || (!e.tagName.includes('-') && (e.childElementCount > 0 || !HOSTS.test(e.tagName))))
+    return null
+  return open(e)
+}
 
 // Every element under `root`, and under the shadow roots inside it, each shadow tree right
 // after its host: a consent dialog or a web component keeps its controls in one.

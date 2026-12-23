@@ -4,7 +4,8 @@
 //! (ads, analytics) never ends and is not the page's content. Only what began with the act or after
 //! it counts, and a request repeated at a steady pace (a poll, a heartbeat) is the page living, not
 //! answering. A wait ends with the last answer, as the page goes on to another document, or at its
-//! longest. Pure: the times are given, and who waits is a number
+//! longest. The rules are the ones a held Chrome tab is watched by
+//! (`apps/chrome/src/hands/page-watch.ts`). Pure: the times are given, and who waits is a number
 //! handed back once its wait is over.
 
 use std::collections::{HashMap, VecDeque};

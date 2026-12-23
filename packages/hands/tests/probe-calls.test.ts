@@ -1,6 +1,6 @@
 /**
  * How every host's link reads a probe call's outcome (`probe-calls.ts`): a read whose document
- * went on, or that found no probe, is made once more after the host's own step (the host puts the
+ * went on, or that found no probe, is made once more after the host's own step (Chrome puts the
  * probe in again); a call that changes the page is never made twice, its outcome unknown; the
  * page's notices are kept per tab until drained; a reply's `err` fails the call and its `ok` is
  * its value.

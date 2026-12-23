@@ -31,6 +31,9 @@
  *                 webviews); the composition                                    core, runtime
  *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, ui,
  *                 the host and the ui                                           fixtures (dev)
+ *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
+ *                 panel beside a tab (the same page client as apps/web's)       runtime, ui,
+ *                                                                               hands
  *   3 embed       apps/embed: the chat as one page for another of the lab's       contracts,
  *                 apps, in a frame; the app gives the way to localixd, what      runtime, ui
  *                 is on its screen and its tools over a port
@@ -134,8 +137,8 @@ module.exports = {
     ],
   },
   // A browser's hands with no platform (the probe, interact, the window tool's actions over a
-  // host's ports): the app's page takes it for the Mac's own pages. Vite builds the probe
-  // (`src/build`, the build its host's config uses).
+  // host's ports): Chrome's extension takes it, and the app's page for the Mac's own pages. Vite
+  // builds the probe for both (`src/build`, the one build its hosts' configs use).
   [`${SCOPE}hands`]: {
     dir: 'packages/hands',
     layer: 2.5,
@@ -175,6 +178,12 @@ module.exports = {
     dir: 'apps/embed',
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
+    npm: '*',
+  },
+  [`${SCOPE}chrome`]: {
+    dir: 'apps/chrome',
+    layer: 3,
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`, `${SCOPE}hands`],
     npm: '*',
   },
   // The product's page (TERM-120): `app/` in a browser and in its Tauri shell (`src-tauri/`, the

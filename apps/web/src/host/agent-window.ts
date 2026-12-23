@@ -4,6 +4,7 @@
  * opened listed again so its tab stays, a terminal's picture as the page draws it for a screenshot
  * (`terminalShot`), and Settings › Agents › Agent access read at each call. Where the window has
  * its own pages (the Mac's), each chat's agent drives its page tabs too (`hands/window-hands.ts`),
+ * and the person's own Chrome beside them while the settings allow it (`browser: "chrome"`),
  * and the person's stop on a page ends what the agent waits on there, until the window lets go
  * of it (`release`, as the window ends; a later window's stop stays).
  */
@@ -47,5 +48,11 @@ export function agentWindow(
     allowed: () => preferences().agentAccess,
     picture: terminalShot,
     ...(pages === null ? {} : { hands: pages.hands }),
+    // The person's own Chrome, reached through the machine's localixd: offered whenever Agent
+    // access and Allow Agents to Use Chrome are both on, including on hosts without internal pages.
+    chrome: () => ({
+      agentAccess: preferences().agentAccess,
+      agentChrome: preferences().agentChrome,
+    }),
   }
 }

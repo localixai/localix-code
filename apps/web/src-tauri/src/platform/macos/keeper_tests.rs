@@ -254,6 +254,55 @@ fn an_update_is_told_while_it_installs() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// What a test release's program runs (given as what `published` echoes first): each run's
+/// program and arguments written to `record`, its version said, and `browsers` refused with an
+/// error unless it `knows` that command (a release older than it).
+fn recording(version: &str, record: &Path, knows: bool) -> String {
+    let refuse = if knows {
+        ""
+    } else {
+        "[ \"$1\" = browsers ] && exit 2\n"
+    };
+    let record = record.display();
+    format!("\"\" >/dev/null\necho \"$0 $*\" >> '{record}'\n{refuse}echo {version}")
+}
+
+/// The `browsers` runs `record` holds, as `<program> browsers`.
+fn browsers_ran(record: &Path) -> Vec<String> {
+    let ran = std::fs::read_to_string(record).unwrap_or_default();
+    (ran.lines())
+        .filter(|line| line.ends_with(" browsers"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Each install and update the app makes ends as localixd's own installer ends: the program a
+/// connection starts is run with `browsers`, so Localix Code for Chrome can start it too. A release
+/// older than that command refuses it, and the install stands.
+#[test]
+fn each_install_and_update_lets_the_browsers_start_the_copy() {
+    let dir = folder("daemon-browsers");
+    let (private, public) = key(&dir);
+    let record = dir.join("ran");
+    let says = recording("0.1.0", &record, false);
+    let releases = published(&dir, "0.1.0", &says, &private);
+    let home = dir.join("home");
+    let daemon = keeper(&home, &releases, &public);
+    let found = daemon.ready(None).unwrap();
+    assert_eq!(found.version, Some(Version(0, 1, 0)));
+    let link = home.join(".localixd/bin/localixd");
+    let through_link = format!("{} browsers", link.display());
+    assert_eq!(browsers_ran(&record), vec![through_link.clone()]);
+    published(&dir, "0.1.1", &recording("0.1.1", &record, true), &private);
+    daemon.update();
+    assert_eq!(daemon.told().failed, None);
+    assert_eq!(
+        browsers_ran(&record),
+        vec![through_link.clone(), through_link]
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// An update the person asks for (the page's Update) says what it
 /// came to: a newer copy installed, or none newer than the copy kept, so nothing to install.
 #[test]
