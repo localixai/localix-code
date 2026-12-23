@@ -5,6 +5,8 @@
 - The chat can be put into another app of the lab: `apps/embed` builds it as one page for a frame,
   and the app gives it the way to localixd, its tools and the screen the person looks at. A screen
   is a new kind of context, `view`, with its text read from the app as the message goes.
+- An agent that calls a tool of a closed window is told which app to open by its own name: Localix
+  Code, Localix Code for Chrome or Localix Code for VS Code.
 - Your computers are no longer an MCP server for other agents, for now: neither
   `https://mcp.localix.ai/computer` nor `localixd mcp`. To work on another computer, choose it in
   Localix Code and start the agent there.

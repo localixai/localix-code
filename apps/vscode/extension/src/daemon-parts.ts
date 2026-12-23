@@ -26,6 +26,16 @@ export const locate = (): Promise<Found> => locateDaemon(config().get('daemonPat
 
 const pkg = fields({ version: string })
 
+/** What the extension calls itself to localixd: its title is what an agent is told to open when
+ * a tool of the editor's is called with the editor closed. */
+export const clientInfo = (
+  context: vscode.ExtensionContext,
+): { readonly name: string; readonly title: string; readonly version: string } => ({
+  name: 'localix.code',
+  title: 'Localix Code for VS Code',
+  version: clientVersion(context),
+})
+
 /** This extension's version, as its manifest says it. */
 export const clientVersion = (context: vscode.ExtensionContext): string =>
   pkg(context.extension.packageJSON)?.version ?? '0.0.0'
@@ -48,7 +58,7 @@ export function daemonParts(deps: {
   readonly center: NativeCenter
 }): DaemonParts {
   const { context, hub, feed, log, center } = deps
-  const client = { name: 'localix.code', version: clientVersion(context) }
+  const client = clientInfo(context)
   const notes = new HostNotes()
   const link = new DaemonLink({ feed, log, client, notes })
   const installer = new DaemonInstaller({

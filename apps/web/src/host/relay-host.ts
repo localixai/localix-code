@@ -354,7 +354,7 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
     post: forwardPost,
     connect,
     onExited,
-    client: { name: 'localix-web', title: 'Localix', version: deps.version },
+    client: { name: 'localix-web', title: 'Localix Code', version: deps.version },
     view: VIEW,
     ...(work ? { folder: work.folder } : {}),
     // A refusal shown to the person is told to the page's report by its method and code alone.

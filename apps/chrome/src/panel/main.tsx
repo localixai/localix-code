@@ -89,7 +89,11 @@ async function chat(first: Opened): Promise<void> {
       return transport ?? (await open()).transport
     },
     folder: first.hello.chats,
-    client: { name: 'localix-code-chrome', title: 'Localix Code', version: pkg.version },
+    client: {
+      name: 'localix-code-chrome',
+      title: 'Localix Code for Chrome',
+      version: pkg.version,
+    },
     view: VIEW,
     answers: (parts) =>
       panelIntents(

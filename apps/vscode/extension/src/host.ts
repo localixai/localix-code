@@ -16,7 +16,7 @@ import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
 import type { DaemonProcess } from './daemon/daemon-process.ts'
 import { daemonOnce } from './commit/daemon-once.ts'
-import { clientVersion, daemonParts, locate } from './daemon-parts.ts'
+import { clientInfo, clientVersion, daemonParts, locate } from './daemon-parts.ts'
 import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import type { DaemonInstaller } from './daemon/install/installer.ts'
 import type { ProtocolGuard } from './daemon/install/protocol-guard.ts'
@@ -298,7 +298,7 @@ export function startHost(
   })
   const watch = followProject({ context, feed, log, project, features, notes: parts.notes })
   editorTools({ context, feed, log, features, workspace: () => watch.current() })
-  const client = { name: 'localix.code', version: clientVersion(context) }
+  const client = clientInfo(context)
   return {
     chat,
     center,
