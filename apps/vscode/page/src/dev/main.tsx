@@ -61,7 +61,10 @@ const store = createPageStore({
 })
 fake = createFakeHost(store.receive, () => store.snapshot().view)
 
-store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: chosen.state }] })
+const here = WELCOMED.find((product) => product === query.get('here'))
+// A named product has not been welcomed yet: the stories' own flags say it has.
+const state = here === undefined ? chosen.state : { ...chosen.state, flags: {} }
+store.receive({ type: 'ops', ops: [{ op: 'snapshot', state }] })
 // `model=<value>`: the new chat starts on that model (and its harness), to see the picker open on it.
 const startModel = query.get('model')
 if (startModel) {
@@ -81,7 +84,6 @@ if (query.has('settled')) {
 }
 
 const element = document.getElementById('root')
-const here = WELCOMED.find((product) => product === query.get('here'))
 if (element)
   mount(element, store, {
     ...(here === undefined ? {} : { here }),
