@@ -1,13 +1,13 @@
-//! The MCP bridge's state: a client's own MCP servers (`acp`, ACP's MCP over ACP) reached by a
+//! The MCP bridge: a client's own MCP servers (`acp`, ACP's MCP over ACP) reached by a
 //! harness that speaks only `http` ones. Each `acp` server a client names is given to the harness
 //! as an `http` server of the daemon's loopback bridge, `<base>/<chat>/<name>`, where `base` is
 //! `http://127.0.0.1:<port>/mcp/<secret>` (the shell's, `World::mcp_bridge`). The address names
 //! the chat and the server's name, never the client's `serverId`: a harness keeps the servers it
-//! was first given while it holds a session open (`replay.rs`), and a client that comes back
+//! was first given while it holds a session open (`sessions/replay.rs`), and a client that comes back
 //! declares its server under a new id, so the address outlives every connection, for the run.
 //!
 //! The chat is the daemon's session id. A session `session/new` is making has none yet (the store
-//! names it once the harness answered, `made.rs`), so its address names a number the bridge drew,
+//! names it once the harness answered, `sessions/made.rs`), so its address names a number the bridge drew,
 //! `new-<16 hex>`, kept with the session's id once the store gives it ([`Bridge::made`]).
 //!
 //! Who serves a server is the client connection that last declared it, by its name, in a
@@ -31,6 +31,12 @@
 //!
 //! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
 //! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
+//!
+//! It is below the sessions, which own it and say where a chat is; it knows none of them.
+
+mod browser;
+mod calls;
+mod rpc;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -41,16 +47,19 @@ use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::SessionId;
 use serde_json::Value;
 
-use super::bridge_calls::{InFlight, Place};
-use super::bridge_rpc::Kind;
 use crate::ConnId;
 use crate::io::McpCallId;
 use crate::lru::Lru;
 use crate::machine::Caller;
+use calls::{InFlight, Place};
+use rpc::Kind;
+
+pub(crate) use calls::place_of;
+pub use calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 
 /// The most addresses kept, chats being made and servers' holders: past it the oldest go, and a
 /// harness that still calls one is answered `404`.
-pub(super) const MOST_ADDRESSES: usize = 4096;
+const MOST_ADDRESSES: usize = 4096;
 /// The most `initialize` and `tools/list` answers kept for a closed client to stand in for.
 const MOST_REMEMBERED: usize = 64;
 /// The largest answer kept so (its JSON's bytes): a larger one is relayed, not kept.
@@ -58,22 +67,22 @@ const REMEMBERED_BYTES: usize = 1 << 20;
 
 /// A chat as a bridge address names it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Chat {
+pub(crate) enum Chat {
     /// A session with the daemon's id.
     Session(SessionId),
     /// A session `session/new` is making, by the number the bridge drew for it.
     New(u64),
 }
 
-/// The server name of a Localix Code window (`window/<chat>`), served dynamically by desktop hosts.
-pub(super) const WINDOW_SERVER: &str = "window";
+/// The server name of an application's window (`window/<chat>`), served dynamically by desktop hosts.
+const WINDOW_SERVER: &str = "window";
 
 /// What an address of a session being made starts with; a session id (a UUID) never does.
 const NEW: &str = "new-";
 
 impl Chat {
     /// The chat an address's segment names: `new-` and 16 hex digits, else a session id.
-    pub(super) fn parse(segment: &str) -> Option<Self> {
+    fn parse(segment: &str) -> Option<Self> {
         if let Some(hex) = segment.strip_prefix(NEW) {
             let drawn = u64::from_str_radix(hex, 16).ok();
             return drawn.filter(|_| hex.len() == 16).map(Self::New);
@@ -99,11 +108,11 @@ struct Making {
 
 /// A client connection that serves a server, its id for it there, and whether it is local.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Holder {
-    pub(super) conn: ConnId,
-    pub(super) server: McpServerAcpId,
+struct Holder {
+    conn: ConnId,
+    server: McpServerAcpId,
     /// Whether the declaring connection is a local peer on this machine (`device.is_here()`).
-    pub(super) local: bool,
+    local: bool,
 }
 
 /// A chat's server: the key of every map below.
@@ -111,7 +120,7 @@ type Server = (Chat, String);
 
 /// The bridge's state, kept by the sessions.
 #[derive(Debug, Default)]
-pub(super) struct Bridge {
+pub(crate) struct Bridge {
     /// Every address given to a harness.
     given: Lru<Server, ()>,
     /// The chats `session/new` is making, by their number.
@@ -128,15 +137,15 @@ pub(super) struct Bridge {
     tools: Lru<Chat, Vec<Value>>,
     /// The last `initialize` and `tools/list` results relayed for each server.
     remembered: Lru<(Server, Kind), Value>,
-    /// The calls relayed to clients, waiting for their answers (`bridge_calls.rs`).
-    pub(super) calls: BTreeMap<McpCallId, InFlight>,
+    /// The calls relayed to clients, waiting for their answers (`calls.rs`).
+    calls: BTreeMap<McpCallId, InFlight>,
     /// Who said they serve the machine's browser, oldest first, one entry a connection: the last
     /// serves now, and the one before it once it leaves (`browser.rs`).
-    pub(super) browser: Vec<Holder>,
+    browser: Vec<Holder>,
     /// The browser calls relayed to it, by their callers: the connection asked and its question.
-    pub(super) browser_calls: BTreeMap<Caller, (ConnId, AskId)>,
+    browser_calls: BTreeMap<Caller, (ConnId, AskId)>,
     /// The browser calls relayed so far: each one's request id is fresh.
-    pub(super) browser_relayed: u64,
+    browser_relayed: u64,
 }
 
 impl Bridge {
@@ -145,7 +154,7 @@ impl Bridge {
     /// client was offered them); a harness that takes no `http` ones is sent none of them
     /// (`harnesses/bridged.rs`). Each address given is kept, so its messages are taken. A list that
     /// names no `acp` server (a read) is given the chat's own as they were last given.
-    pub(super) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
+    pub(crate) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
         let Some(asked) = mcp.as_array() else {
             return mcp.clone();
         };
@@ -193,7 +202,7 @@ impl Bridge {
 
     /// A `session/new` (`from`) names `acp` servers: its chat, by the number `drawn`, until the
     /// store names its session ([`Bridge::made`]), made at `place`.
-    pub(super) fn new_chat(&mut self, from: Caller, drawn: u64, place: AskTarget) -> Chat {
+    fn new_chat(&mut self, from: Caller, drawn: u64, place: AskTarget) -> Chat {
         self.making.put(drawn, Making { place, id: None });
         self.making.bound(MOST_ADDRESSES);
         self.asked.put(from, drawn);
@@ -203,7 +212,7 @@ impl Bridge {
 
     /// The store named the session `from` made: its chat is that session from now, and what was
     /// declared and kept for it while it was being made moves with it.
-    pub(super) fn made(&mut self, from: Caller, id: &SessionId) {
+    pub(crate) fn made(&mut self, from: Caller, id: &SessionId) {
         let Some(drawn) = self.asked.remove(&from) else {
             return;
         };
@@ -239,7 +248,7 @@ impl Bridge {
     }
 
     /// `conn` named `mcp` in a request on `chat`: it serves each `acp` server there from now.
-    pub(super) fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
+    pub(crate) fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
             let is_window = acp.name == WINDOW_SERVER;
             let key = (chat.clone(), acp.name);
@@ -264,12 +273,12 @@ impl Bridge {
     }
 
     /// How many calls wait for clients, a harness's and a browser call alike (S6).
-    pub(super) fn waiting(&self) -> usize {
+    fn waiting(&self) -> usize {
         self.calls.len().saturating_add(self.browser_calls.len())
     }
 
     /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
-    pub(super) fn closed(&mut self, conn: ConnId) {
+    pub(crate) fn closed(&mut self, conn: ConnId) {
         self.browser.retain(|holder| holder.conn != conn);
         self.window_hosts.retain(|&host| host != conn);
         let keys: Vec<Server> = self.holders.keys().cloned().collect();
@@ -297,7 +306,7 @@ impl Bridge {
 
     /// The chat a message to the address `<segment>/<name>` is for, when that address was given:
     /// a session being made is that session once the store named it.
-    pub(super) fn route(&self, segment: &str, name: &str) -> Option<Chat> {
+    fn route(&self, segment: &str, name: &str) -> Option<Chat> {
         let chat = Chat::parse(segment)?;
         if !self.given.contains(&(chat.clone(), name.to_owned())) {
             return None;
@@ -312,19 +321,14 @@ impl Bridge {
     }
 
     /// Where the session `session/new` is making by the number `drawn` is to be.
-    pub(super) fn made_at(&self, drawn: u64) -> Option<&AskTarget> {
+    fn made_at(&self, drawn: u64) -> Option<&AskTarget> {
         self.making.get(&drawn).map(|making| &making.place)
     }
 
     /// Who serves `name` in `chat` now among connections where `live` holds: prefers the latest
     /// live local holder in the stack, then any live desktop `"window"` host (synthesizing
     /// `window/<chat>`), and finally falls back to the latest live remote holder in the stack.
-    pub(super) fn holder(
-        &self,
-        chat: &Chat,
-        name: &str,
-        live: impl Fn(ConnId) -> bool,
-    ) -> Option<Holder> {
+    fn holder(&self, chat: &Chat, name: &str, live: impl Fn(ConnId) -> bool) -> Option<Holder> {
         let stack = self.holders.get(&(chat.clone(), name.to_owned()));
         if let Some(local) = stack.and_then(|holders| {
             holders
@@ -350,7 +354,7 @@ impl Bridge {
 
     /// Keeps a result relayed for `name` in `chat`, when it is one a closed client stands in for
     /// and small enough.
-    pub(super) fn remember(&mut self, server: (&Chat, &str), kind: Kind, result: &Value) {
+    fn remember(&mut self, server: (&Chat, &str), kind: Kind, result: &Value) {
         if !kind.remembered() {
             return;
         }
@@ -365,14 +369,14 @@ impl Bridge {
     }
 
     /// The last result of `kind` relayed for `name` in `chat`.
-    pub(super) fn remembered(&self, chat: &Chat, name: &str, kind: Kind) -> Option<&Value> {
+    fn remembered(&self, chat: &Chat, name: &str, kind: Kind) -> Option<&Value> {
         self.remembered
             .get(&((chat.clone(), name.to_owned()), kind))
     }
 }
 
 /// Whether `mcp` names an `acp` server.
-pub(super) fn has_acp(mcp: &Value) -> bool {
+pub(crate) fn has_acp(mcp: &Value) -> bool {
     mcp.as_array()
         .into_iter()
         .flatten()
@@ -401,5 +405,4 @@ fn encoded(segment: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "bridge_tests.rs"]
 mod tests;

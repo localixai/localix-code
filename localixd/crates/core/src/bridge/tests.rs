@@ -209,17 +209,20 @@ fn a_remote_session_routes_window_to_a_local_window_host_and_falls_back_when_it_
 
 #[test]
 fn closed_tool_message_matches_server_kind() {
-    let window = super::super::bridge_rpc::closed(&json!(1), "window", Kind::ToolsCall, None);
+    let window = rpc::closed(&json!(1), "window", Kind::ToolsCall, None);
     let window_text = window["result"]["content"][0]["text"]
         .as_str()
         .unwrap_or_default();
-    assert!(window_text.contains("Localix Code window"), "{window_text}");
+    assert!(
+        window_text.contains("application this chat's window is of"),
+        "{window_text}"
+    );
     assert!(
         !window_text.contains("Chrome's side panel"),
         "{window_text}"
     );
 
-    let browser = super::super::bridge_rpc::closed(&json!(2), "browser", Kind::ToolsCall, None);
+    let browser = rpc::closed(&json!(2), "browser", Kind::ToolsCall, None);
     let browser_text = browser["result"]["content"][0]["text"]
         .as_str()
         .unwrap_or_default();

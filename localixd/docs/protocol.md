@@ -423,7 +423,7 @@ are a client's own `mcp/message` notifications: the bridge keeps no stream back 
 When no open connection serves the server (the chat's browser panel was closed, or its device may
 serve the chat no more), the bridge
 answers itself so the agent's turn goes on: `tools/call` with a result whose `isError` is true and
-whose text says the browser panel of this chat is closed; `tools/list` and `initialize` with the
+whose text says that what serves these tools (the chat's browser panel, an application) is not open; `tools/list` and `initialize` with the
 last result a client gave for that server (kept for 64 servers, 1 MiB each), else an error; `ping`
 with `{}`; anything else with an error. A client that does not answer within 120 seconds is sent
 `$/cancel_request` for it, and the harness reads an error (`-32603`); at most 256 calls wait for

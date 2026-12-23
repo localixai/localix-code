@@ -3,7 +3,7 @@
 //! own state with no chat (`bridge.rs`): the last connection that said it serves the browser
 //! does, under its `serverId`, until it closes; then the one that said so before it, if it is
 //! still here (two Chrome profiles with the extension, one of them closed). A call goes to it as the very `mcp/message` a
-//! harness's call does, through the same relay, bound and deadline (`bridge_calls.rs`), so the
+//! harness's call does, through the same relay, bound and deadline (`calls.rs`), so the
 //! extension answers both alike; its answer, an MCP result or error, is the caller's. Each call
 //! names its caller's connection (`ai.localix/caller`), so the browser keeps each caller's tabs
 //! apart.
@@ -22,15 +22,14 @@ use localixd_contracts::meta::MetaKey;
 use localixd_contracts::wire::Meta;
 use serde_json::{Value, json};
 
-use super::bridge::Holder;
-use super::bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay, relay};
-use super::{Due, Sessions};
+use super::calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay, place_of, relay};
+use super::{Bridge, Holder};
 use crate::machine::{self, Caller, Reply};
 use crate::{ConnId, Level, Log, World};
 
-impl Sessions {
+impl Bridge {
     /// `from`'s connection serves the machine's browser from now, before any that said so earlier.
-    pub(super) fn browser_serve(
+    pub(crate) fn browser_serve(
         &mut self,
         world: &mut World,
         from: Caller,
@@ -39,26 +38,23 @@ impl Sessions {
         let holder = Holder {
             conn: from.conn,
             server: McpServerAcpId::new(serve.server_id),
-            local: super::bridge_calls::place_of(world, from.conn).on_machine(),
+            local: place_of(world, from.conn).on_machine(),
         };
-        self.bridge
-            .browser
-            .retain(|before| before.conn != from.conn);
-        let replaced = !self.bridge.browser.is_empty();
-        self.bridge.browser.push(holder);
+        self.browser.retain(|before| before.conn != from.conn);
+        let replaced = !self.browser.is_empty();
+        self.browser.push(holder);
         world.log(Log::new(Level::Info, "browser.served").with("replaced", replaced));
         world.answer_with(from.conn, from.req, &Bare::default());
     }
 
     /// One MCP request to the browser, relayed to the connection that serves it.
-    pub(super) fn browser_call(
+    pub(crate) fn browser_call(
         &mut self,
         world: &mut World,
         from: Caller,
         call: BrowserCallParams,
     ) {
         let holder = self
-            .bridge
             .browser
             .iter()
             .rev()
@@ -67,12 +63,12 @@ impl Sessions {
         let Some(holder) = holder else {
             return world.answer(from.conn, from.req, Err(no_browser()));
         };
-        if self.bridge.waiting() >= MOST_MCP_CALLS {
+        if self.waiting() >= MOST_MCP_CALLS {
             let error = failed("too many MCP calls wait for their clients");
             return world.answer(from.conn, from.req, Err(error));
         }
-        self.bridge.browser_relayed = self.bridge.browser_relayed.saturating_add(1);
-        let request_id = format!("localixd-browser-{}", self.bridge.browser_relayed);
+        self.browser_relayed = self.browser_relayed.saturating_add(1);
+        let request_id = format!("localixd-browser-{}", self.browser_relayed);
         // The caller's connection, so the browser keeps each caller's tabs apart (D4: our key,
         // added by the daemon alone).
         let caller =
@@ -85,15 +81,15 @@ impl Sessions {
             return world.answer(from.conn, from.req, Err(error));
         };
         let ask = relay(world, holder.conn, asked, Relay::Browser(from));
-        self.bridge.browser_calls.insert(from, (holder.conn, ask));
+        self.browser_calls.insert(from, (holder.conn, ask));
     }
 
     /// The browser's answer to a call relayed to it: the caller's result or error.
     pub(super) fn browser_answered(&mut self, world: &mut World, from: Caller, reply: Reply) {
-        let Some((conn, _)) = self.bridge.browser_calls.remove(&from) else {
+        let Some((conn, _)) = self.browser_calls.remove(&from) else {
             return;
         };
-        world.disarm(&machine::Due::Sessions(Due::Mcp(Relay::Browser(from))));
+        world.disarm(&machine::Due::Bridge(Relay::Browser(from)));
         let answer = match reply {
             Reply::Rpc(Ok(answer)) => match serde_json::from_value::<MessageMcpResponse>(answer) {
                 Ok(MessageMcpResponse::Result {
@@ -117,7 +113,7 @@ impl Sessions {
 
     /// The browser did not answer a call in time: withdrawn from it, the call fails.
     pub(super) fn browser_due(&mut self, world: &mut World, from: Caller) {
-        let Some((conn, ask)) = self.bridge.browser_calls.remove(&from) else {
+        let Some((conn, ask)) = self.browser_calls.remove(&from) else {
             return;
         };
         world.withdraw(conn, ask);
@@ -131,17 +127,16 @@ impl Sessions {
 
     /// `conn` closed: the browser calls it made are withdrawn from the browser, as no one waits
     /// for them. Its serving the browser ends with the bridge's own close.
-    pub(super) fn browser_closed(&mut self, world: &mut World, conn: ConnId) {
+    pub(crate) fn browser_closed(&mut self, world: &mut World, conn: ConnId) {
         let left: Vec<Caller> = self
-            .bridge
             .browser_calls
             .keys()
             .filter(|from| from.conn == conn)
             .copied()
             .collect();
         for from in left {
-            if let Some((asked, ask)) = self.bridge.browser_calls.remove(&from) {
-                world.disarm(&machine::Due::Sessions(Due::Mcp(Relay::Browser(from))));
+            if let Some((asked, ask)) = self.browser_calls.remove(&from) {
+                world.disarm(&machine::Due::Bridge(Relay::Browser(from)));
                 world.withdraw(asked, ask);
             }
         }

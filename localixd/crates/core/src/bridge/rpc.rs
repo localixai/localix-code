@@ -64,14 +64,17 @@ const INVALID_REQUEST: i64 = -32600;
 const INVALID_PARAMS: i64 = -32602;
 const INTERNAL: i64 = -32603;
 
-/// The text a `tools/call` reads when no client serves the server.
-pub(super) const CLOSED_TOOL: &str = "The browser panel of this chat is closed: open the chat in \
-                                      Chrome's side panel to use the browser.";
+/// The server name of the browser beside a chat, which the side panel of Chrome serves.
+const BROWSER_SERVER: &str = "browser";
 
-/// The text a `tools/call` to `"window"` reads when no client serves the session's window.
-pub(super) const CLOSED_WINDOW: &str = "The Localix Code window for this session is not open: \
-                                        open Localix Code on the computer to use the internal \
-                                        browser, files, or terminals.";
+/// What a `tools/call` reads when no client serves the server, by what serves it: which
+/// application a chat's window is of is not known here, so none is named.
+const CLOSED_BROWSER: &str = "The browser panel of this chat is closed: open the chat in Chrome's \
+                              side panel to use the browser.";
+const CLOSED_WINDOW: &str = "The application this chat's window is of is not open: open it on the \
+                             computer to use its pages, files or terminals.";
+const CLOSED_APPLICATION: &str = "The application that serves these tools is not open: open it, \
+                                  with this chat, to use them.";
 
 /// What any other call of a server no client serves is answered with.
 const CLOSED: &str = "the client that serves this MCP server is not connected";
@@ -146,10 +149,10 @@ pub(super) fn closed(id: &Value, server: &str, kind: Kind, last: Option<&Value>)
     match (kind, last) {
         (Kind::Initialize | Kind::ToolsList, Some(last)) => result(id, last.clone()),
         (Kind::ToolsCall, _) => {
-            let text = if server == super::bridge::WINDOW_SERVER {
-                CLOSED_WINDOW
-            } else {
-                CLOSED_TOOL
+            let text = match server {
+                super::WINDOW_SERVER => CLOSED_WINDOW,
+                BROWSER_SERVER => CLOSED_BROWSER,
+                _ => CLOSED_APPLICATION,
             };
             result(
                 id,

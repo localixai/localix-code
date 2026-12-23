@@ -15,8 +15,8 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, account, auth, computer, daemon, files, git, harnesses,
-    host, index, models, prefs, projects, sessions, terminals, usage, work,
+    ConnId, HarnessConn, World, access, account, auth, bridge, computer, daemon, files, git,
+    harnesses, host, index, models, prefs, projects, sessions, terminals, usage, work,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -113,6 +113,8 @@ pub enum Waiting {
     Pool(harnesses::Waiting),
     /// The sessions'.
     Sessions(sessions::Waiting),
+    /// The MCP bridge's (a client's answer to a call relayed to its server).
+    Bridge(bridge::Relay),
     /// The index's.
     Index(index::Waiting),
     /// Access's.
@@ -158,6 +160,7 @@ impl Waiting {
                 .passed_for()
                 .map(|from| (from, Capability::SessionsApprove)),
             Self::Pool(_)
+            | Self::Bridge(_)
             | Self::Index(_)
             | Self::Access(_)
             | Self::Files(_)
@@ -187,6 +190,7 @@ impl Waiting {
             }
             Self::Pool(_)
             | Self::Sessions(_)
+            | Self::Bridge(_)
             | Self::Index(_)
             | Self::Access(_)
             | Self::Files(_)
@@ -211,6 +215,8 @@ pub enum Due {
     Pool(harnesses::Due),
     /// The sessions'.
     Sessions(sessions::Due),
+    /// The MCP bridge's (a relayed call waited as long as it may).
+    Bridge(bridge::Relay),
     /// The index's.
     Index(index::Due),
     /// Access's.

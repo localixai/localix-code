@@ -15,10 +15,6 @@ mod announced;
 mod announced_props;
 mod asks;
 mod book;
-mod bridge;
-mod bridge_calls;
-mod bridge_rpc;
-mod browser;
 mod call;
 mod cancelled;
 mod close;
@@ -89,7 +85,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
-pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use event::Event;
 pub use made::Making;
@@ -116,15 +111,13 @@ use wait::Wait;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Waiting(Wait);
 
-/// What the sessions keep due, each one moment at most (a relayed call one of its own).
+/// What the sessions keep due, each one moment at most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {
     /// Text chunks waiting to go as one (`merge.rs`).
     Merge,
     /// The harness learned before any session took too long (`learning.rs`).
     Learn,
-    /// A call relayed to a client's MCP server waited as long as it may (`bridge_calls.rs`).
-    Mcp(Relay),
     /// A session opening waited longer than [`OPEN_MS`] without progress (`opening.rs`, S6).
     Open,
     /// A session's file is to be printed: the daemon's own work in it went quiet (`outside.rs`).
@@ -168,7 +161,7 @@ pub struct Sessions {
     /// What each harness's definition says the sessions read by path (`rules.rs`).
     rules: BTreeMap<HarnessId, Rules>,
     /// The MCP bridge: the client's own (`acp`) servers each harness reaches (`bridge.rs`).
-    bridge: bridge::Bridge,
+    pub(crate) bridge: crate::bridge::Bridge,
     /// Deadlines for session openings waiting on a harness answer (`opening.rs`, S6).
     opening: BTreeMap<SessionId, opening::Opening>,
 }
@@ -286,8 +279,8 @@ impl Machine for Sessions {
                     raw,
                 );
             }
-            Call::BrowserServe(serve) => self.browser_serve(world, from, serve),
-            Call::BrowserCall(call) => self.browser_call(world, from, *call),
+            Call::BrowserServe(serve) => self.bridge.browser_serve(world, from, serve),
+            Call::BrowserCall(call) => self.bridge.browser_call(world, from, *call),
         }
     }
 
@@ -319,7 +312,6 @@ impl Machine for Sessions {
         match due {
             Due::Merge => self.merge_due(world),
             Due::Learn => self.learn_due(world),
-            Due::Mcp(call) => self.mcp_due(world, call),
             Due::Open => self.open_due(world),
             Due::Settle => self.settle_due(world),
         }
@@ -334,7 +326,7 @@ impl Machine for Sessions {
             self.leave(world, &id, conn);
         }
         self.closed.remove(&conn);
-        self.browser_closed(world, conn);
+        self.bridge.browser_closed(world, conn);
         self.bridge.closed(conn);
     }
 }

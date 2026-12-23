@@ -106,13 +106,13 @@ picker offers every harness however often it is opened; each client is shown the
 may use (`picker::shown_to`, `note_for`). Tests: `tests/moves/restart.rs`, `remade_props.rs`,
 `values.rs`; the conformance case `session_reopened_by_a_new_daemon` runs it over five daemons.
 
-The MCP bridge is b's too (`sessions/bridge.rs` its state, `bridge_rpc.rs` the JSON-RPC it reads
-and answers, `bridge_calls.rs` the calls): a client's `acp` MCP servers are given to the harness
+The MCP bridge is a module of its own below b, which owns it and says where a chat is (`bridge.rs` its state, `bridge/rpc.rs` the JSON-RPC it reads
+and answers, `bridge/calls.rs` the calls): a client's `acp` MCP servers are given to the harness
 as the bridge's `http` server where the session's params are made, `Input::Mcp` is a message the
 harness posted there, relayed to the client that last declared the server as `mcp/message`
-(`Wait::Mcp`, its deadline `Due::Mcp`), and `Effect::Mcp` the reply the shell's listener
+(`Waiting::Bridge`, its deadline `Due::Bridge`), and `Effect::Mcp` the reply the shell's listener
 (`crates/localixd/src/mcp.rs`) writes back. Tests: `tests/mcp.rs`, the model in
-`sessions/bridge_tests.rs`, and `crates/localixd/tests/mcp.rs` through a real harness.
+`bridge/tests.rs`, and `crates/localixd/tests/mcp.rs` through a real harness.
 
 ### c: the index
 

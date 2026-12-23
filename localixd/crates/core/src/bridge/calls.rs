@@ -1,25 +1,24 @@
-//! The MCP bridge's calls (`bridge.rs` has its state): a request a harness posted to a client's
+//! The bridge's calls (`bridge.rs` has its state): a request a harness posted to a client's
 //! server becomes an ACP `mcp/message` request to the connection that serves it, and the client's
 //! answer the harness's response; a notification or a response is taken and not passed on. Only
 //! that connection is asked, never every watcher. A call waits for it at most [`MCP_CALL_WITHIN_MS`]
 //! (S6), through the core's one timer (E5), and is then withdrawn and answered with an error; a
-//! server no connection serves is answered by the bridge itself (`bridge_rpc::closed`). A connection
+//! server no connection serves is answered by the bridge itself (`rpc::closed`). A connection
 //! serves a chat only while its device's grant reaches it ([`may_serve`], S1). A call to
 //! the machine's browser (`browser.rs`) is relayed, bounded and timed by the same machinery; the
 //! [`Relay`] says whose call it is.
 
 use std::time::Duration;
 
-use localixd_contracts::access::AskTarget;
+use localixd_contracts::access::{AskTarget, Capability, Decision};
 use localixd_contracts::acp::{MessageMcpRequest, MessageMcpResponse};
 use localixd_contracts::frame::AskId;
-use localixd_contracts::ids::{DeviceId, HarnessId};
+use localixd_contracts::ids::{DeviceId, SessionId};
 use serde_json::{Value, json};
 
-use super::bridge::{Chat, has_acp};
-use super::bridge_rpc::{self, Kind, Message};
-use super::narrowed::{may_serve, place};
-use super::{Due, Sessions, Wait, Waiting};
+use super::rpc::{self, Kind, Message};
+use super::{Bridge, Chat, has_acp};
+use crate::access::{Need, decision_for};
 use crate::io::{McpCall, McpCallId, McpReply};
 use crate::machine::{self, Caller, Reply};
 use crate::{ConnId, Level, Log, World};
@@ -50,70 +49,70 @@ pub(super) struct InFlight {
     ask: AskId,
 }
 
-impl Sessions {
-    /// The servers a `session/new` (`from`) names, as its harness is given them: when one is
-    /// `acp`, the chat is drawn and `from`'s connection serves them from now.
-    pub(super) fn bridged_new(
+/// Where a session is that has the daemon's id; none for one that is not live.
+pub(crate) type Placed<'a> = &'a dyn Fn(&World, &SessionId) -> Option<AskTarget>;
+
+impl Bridge {
+    /// The servers a `session/new` (`from`) names for a session at `at`, as its harness is given
+    /// them: when one is `acp`, the chat is drawn and `from`'s connection serves them from now.
+    pub(crate) fn new_servers(
         &mut self,
         world: &mut World,
         from: Caller,
-        (cwd, harness): (&str, &HarnessId),
+        at: AskTarget,
         mcp: &Value,
     ) -> Value {
         if !has_acp(mcp) {
             return mcp.clone();
         }
-        let made_at = place(world, cwd, harness);
-        let chat = self.bridge.new_chat(from, world.random(), made_at);
+        let chat = self.new_chat(from, world.random(), at);
         let place = place_of(world, from.conn);
-        self.bridge.declare(&chat, from.conn, place, mcp);
-        self.bridge.servers(world.mcp_bridge(), &chat, mcp)
+        self.declare(&chat, from.conn, place, mcp);
+        self.servers(world.mcp_bridge(), &chat, mcp)
     }
 
     /// Where a chat is now: its session, or the one being made.
-    fn chat_place(&self, world: &World, chat: &Chat) -> Option<AskTarget> {
+    fn chat_place(&self, world: &World, chat: &Chat, placed: Placed<'_>) -> Option<AskTarget> {
         match chat {
-            Chat::Session(id) => {
-                let live = self.live.get(id)?;
-                Some(place(world, &live.cwd, &live.harness))
-            }
-            Chat::New(drawn) => self.bridge.made_at(*drawn).cloned(),
+            Chat::Session(id) => placed(world, id),
+            Chat::New(drawn) => self.made_at(*drawn).cloned(),
         }
     }
 
     /// `conn`'s grant was replaced: each call it was asked for a chat it may serve no more is taken
     /// back from it, and answered as for a server no client serves.
-    pub(super) fn mcp_regranted(&mut self, world: &mut World, conn: ConnId) {
-        let unserved: Vec<McpCallId> = (self.bridge.calls.iter())
+    pub(crate) fn regranted(&mut self, world: &mut World, conn: ConnId, placed: Placed<'_>) {
+        let unserved: Vec<McpCallId> = self
+            .calls
+            .iter()
             .filter(|(_, flight)| {
-                let at = (flight.conn == conn).then(|| self.chat_place(world, &flight.chat));
+                let at =
+                    (flight.conn == conn).then(|| self.chat_place(world, &flight.chat, placed));
                 at.is_some_and(|at| !at.is_some_and(|at| may_serve(world, conn, &at)))
             })
             .map(|(call, _)| *call)
             .collect();
         for call in unserved {
-            let Some(flight) = self.bridge.calls.remove(&call) else {
+            let Some(flight) = self.calls.remove(&call) else {
                 continue;
             };
             world.withdraw(conn, flight.ask);
-            world.disarm(&machine::Due::Sessions(Due::Mcp(Relay::Harness(call))));
-            let last = self
-                .bridge
-                .remembered(&flight.chat, &flight.name, flight.kind);
-            let response = bridge_rpc::closed(&flight.id, &flight.name, flight.kind, last);
+            world.disarm(&machine::Due::Bridge(Relay::Harness(call)));
+            let last = self.remembered(&flight.chat, &flight.name, flight.kind);
+            let response = rpc::closed(&flight.id, &flight.name, flight.kind, last);
             world.mcp_reply(call, McpReply::Answer(response));
         }
     }
 
     /// A message a harness posted to the bridge.
-    pub(crate) fn mcp(&mut self, world: &mut World, call: McpCall) {
+    pub(crate) fn posted(&mut self, world: &mut World, call: McpCall, placed: Placed<'_>) {
         let McpCall {
             id,
             chat,
             server,
             message,
         } = call;
-        let Some(chat) = self.bridge.route(&chat, &server) else {
+        let Some(chat) = self.route(&chat, &server) else {
             return world.mcp_reply(id, McpReply::Unknown);
         };
         let (rpc, method, kind, params) = match Message::read(message) {
@@ -127,17 +126,17 @@ impl Sessions {
             Message::Refused(response) => return world.mcp_reply(id, McpReply::Answer(response)),
             Message::Invalid(response) => return world.mcp_reply(id, McpReply::Invalid(response)),
         };
-        let holder = self.chat_place(world, &chat).and_then(|at| {
+        let holder = self.chat_place(world, &chat, placed).and_then(|at| {
             let serves = |conn| may_serve(world, conn, &at);
-            self.bridge.holder(&chat, &server, serves)
+            self.holder(&chat, &server, serves)
         });
         let Some(holder) = holder else {
-            let last = self.bridge.remembered(&chat, &server, kind);
-            let response = bridge_rpc::closed(&rpc, &server, kind, last);
+            let last = self.remembered(&chat, &server, kind);
+            let response = rpc::closed(&rpc, &server, kind, last);
             return world.mcp_reply(id, McpReply::Answer(response));
         };
-        if self.bridge.waiting() >= MOST_MCP_CALLS {
-            let response = bridge_rpc::failed(&rpc, "too many MCP calls wait for their clients");
+        if self.waiting() >= MOST_MCP_CALLS {
+            let response = rpc::failed(&rpc, "too many MCP calls wait for their clients");
             return world.mcp_reply(id, McpReply::Answer(response));
         }
         // The server's id names the chat to the client (ids are not reused on one connection);
@@ -146,7 +145,7 @@ impl Sessions {
             MessageMcpRequest::new(holder.server, format!("localixd-{}", id.get()), method)
                 .params(params);
         let Ok(asked) = world.serialized(&request) else {
-            let response = bridge_rpc::failed(&rpc, "the call could not be relayed");
+            let response = rpc::failed(&rpc, "the call could not be relayed");
             return world.mcp_reply(id, McpReply::Answer(response));
         };
         let ask = relay(world, holder.conn, asked, Relay::Harness(id));
@@ -158,11 +157,11 @@ impl Sessions {
             conn: holder.conn,
             ask,
         };
-        self.bridge.calls.insert(id, flight);
+        self.calls.insert(id, flight);
     }
 
     /// The client's answer to a call relayed to it, to whoever made the call.
-    pub(super) fn mcp_answered(&mut self, world: &mut World, relay: Relay, reply: Reply) {
+    pub(crate) fn answered(&mut self, world: &mut World, relay: Relay, reply: Reply) {
         match relay {
             Relay::Harness(call) => self.harness_answered(world, call, reply),
             Relay::Browser(from) => self.browser_answered(world, from, reply),
@@ -170,7 +169,7 @@ impl Sessions {
     }
 
     /// A call's client did not answer in time: the call is withdrawn from it and fails.
-    pub(super) fn mcp_due(&mut self, world: &mut World, relay: Relay) {
+    pub(crate) fn due(&mut self, world: &mut World, relay: Relay) {
         match relay {
             Relay::Harness(call) => self.harness_due(world, call),
             Relay::Browser(from) => self.browser_due(world, from),
@@ -179,36 +178,32 @@ impl Sessions {
 
     /// The client's answer to a harness's call relayed to it: the harness's response.
     fn harness_answered(&mut self, world: &mut World, call: McpCallId, reply: Reply) {
-        let Some(flight) = self.bridge.calls.remove(&call) else {
+        let Some(flight) = self.calls.remove(&call) else {
             return;
         };
-        world.disarm(&machine::Due::Sessions(Due::Mcp(Relay::Harness(call))));
+        world.disarm(&machine::Due::Bridge(Relay::Harness(call)));
         let response = match reply {
             Reply::Rpc(Ok(answer)) => match serde_json::from_value::<MessageMcpResponse>(answer) {
                 Ok(MessageMcpResponse::Result { result, .. }) => {
                     let server = (&flight.chat, flight.name.as_str());
-                    self.bridge.remember(server, flight.kind, &result);
-                    bridge_rpc::result(&flight.id, result)
+                    self.remember(server, flight.kind, &result);
+                    rpc::result(&flight.id, result)
                 }
                 Ok(MessageMcpResponse::Error { error, .. }) => {
                     json!({ "jsonrpc": "2.0", "id": flight.id, "error": error })
                 }
-                Ok(_) | Err(_) => {
-                    bridge_rpc::failed(&flight.id, "the client's answer is no MCP response")
-                }
+                Ok(_) | Err(_) => rpc::failed(&flight.id, "the client's answer is no MCP response"),
             },
             // The client went while it was asked: answered as for a server no client serves.
             Reply::Rpc(Err(_)) if world.peers().get(flight.conn).is_none() => {
-                let last = self
-                    .bridge
-                    .remembered(&flight.chat, &flight.name, flight.kind);
-                bridge_rpc::closed(&flight.id, &flight.name, flight.kind, last)
+                let last = self.remembered(&flight.chat, &flight.name, flight.kind);
+                rpc::closed(&flight.id, &flight.name, flight.kind, last)
             }
             Reply::Rpc(Err(error)) => {
-                bridge_rpc::error(&flight.id, i64::from(i32::from(error.code)), &error.message)
+                rpc::error(&flight.id, i64::from(i32::from(error.code)), &error.message)
             }
             Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {
-                bridge_rpc::failed(&flight.id, "the client's answer is no MCP response")
+                rpc::failed(&flight.id, "the client's answer is no MCP response")
             }
         };
         world.mcp_reply(call, McpReply::Answer(response));
@@ -217,7 +212,7 @@ impl Sessions {
     /// A harness's call whose client did not answer in time: withdrawn from it and answered with
     /// an error.
     fn harness_due(&mut self, world: &mut World, call: McpCallId) {
-        let Some(flight) = self.bridge.calls.remove(&call) else {
+        let Some(flight) = self.calls.remove(&call) else {
             return;
         };
         world.withdraw(flight.conn, flight.ask);
@@ -226,14 +221,14 @@ impl Sessions {
             "the client did not answer within {} s",
             MCP_CALL_WITHIN_MS / 1000
         );
-        let response = bridge_rpc::failed(&flight.id, &message);
+        let response = rpc::failed(&flight.id, &message);
         world.mcp_reply(call, McpReply::Answer(response));
     }
 }
 
 /// Where a connection that serves a server is, by its device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Place {
+pub(crate) enum Place {
     /// The machine's own client (`DeviceId::local`), whose window may serve every chat's.
     Desktop,
     /// Another device on this machine, the browser's: narrower than the desktop, so it serves
@@ -251,7 +246,7 @@ impl Place {
 }
 
 /// Where `conn`'s device is.
-pub(super) fn place_of(world: &World, conn: ConnId) -> Place {
+pub(crate) fn place_of(world: &World, conn: ConnId) -> Place {
     match world.peers().get(conn).map(|peer| &peer.grant().device) {
         Some(device) if *device == DeviceId::local() => Place::Desktop,
         Some(device) if device.is_here() => Place::Here,
@@ -261,9 +256,22 @@ pub(super) fn place_of(world: &World, conn: ConnId) -> Place {
 
 /// Asks `conn` the `mcp/message` `asked` for `relay`, with the call's one deadline (E5, S6).
 pub(super) fn relay(world: &mut World, conn: ConnId, asked: Value, relay: Relay) -> AskId {
-    let waiting = machine::Waiting::Sessions(Waiting(Wait::Mcp { call: relay }));
-    let ask = world.ask_client(conn, "mcp/message", asked, waiting);
+    let ask = world.ask_client(conn, "mcp/message", asked, machine::Waiting::Bridge(relay));
     let due = world.now().after(Duration::from_millis(MCP_CALL_WITHIN_MS));
-    world.arm(due, machine::Due::Sessions(Due::Mcp(relay)));
+    world.arm(due, machine::Due::Bridge(relay));
     ask
+}
+
+/// Whether `conn` is here and its device may still serve MCP servers of a session at `at`: it may
+/// read that session, and start one there, as declaring them needs.
+fn may_serve(world: &World, conn: ConnId, at: &AskTarget) -> bool {
+    world.peers().get(conn).is_some_and(|peer| {
+        let needs = [Capability::SessionsRead, Capability::SessionsStart].map(|capability| Need {
+            capability,
+            target: at.clone(),
+        });
+        needs
+            .iter()
+            .all(|need| decision_for(peer.grant(), need, false) != Decision::Deny)
+    })
 }

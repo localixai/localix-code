@@ -42,7 +42,7 @@ const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
 /// client's answer, so the core's error is what a harness reads; this one only stands in when
 /// the daemon is ending.
 const REPLY_WITHIN: Duration =
-    Duration::from_millis(localixd_core::sessions::MCP_CALL_WITHIN_MS + 5_000);
+    Duration::from_millis(localixd_core::bridge::MCP_CALL_WITHIN_MS + 5_000);
 
 /// Starts the bridge on a free loopback port, its tasks in `tasks`: its link for the core's
 /// replies and the base of its addresses (`http://127.0.0.1:<port>/mcp/<secret>`). None when no

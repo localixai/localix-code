@@ -84,7 +84,7 @@ impl Sessions {
         let mcp = self.spares.servers(harness);
         // A spare is made before any client says it serves a server, so none would answer its
         // harness's first MCP calls (`bridge.rs`): chats with a client's own servers take none.
-        if super::bridge::has_acp(&mcp) {
+        if crate::bridge::has_acp(&mcp) {
             return self.let_spare_go(world, harness);
         }
         if let Some(spare) = self.spares.kept.get(harness) {

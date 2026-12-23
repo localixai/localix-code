@@ -284,6 +284,6 @@ fn local_window_host_is_preferred_over_remote_clients_and_serves_remote_sessions
         panic!("expected closed window answer");
     };
     let text = closed["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains("Localix Code window"), "{text}");
+    assert!(text.contains("application this chat's window"), "{text}");
     assert!(!text.contains("Chrome's side panel"), "{text}");
 }

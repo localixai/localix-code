@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 
 use super::feed::JoinFrom;
 use super::live::Live;
+use super::narrowed::place;
 use super::wait::{MadeWait, StoredWait};
 use super::{Event, Sessions, Wait, Waiting, narrowed, picker};
 use crate::effect::StoreCall;
@@ -130,7 +131,9 @@ impl Sessions {
             return self.keep_spare(world, &harness, cwd);
         }
         // A client's own (`acp`) servers reach the harness through the bridge (`bridge.rs`).
-        let made = json!({ "cwd": cwd, "mcpServers": self.bridged_new(world, from, (cwd, &harness), &mcp) });
+        let at = place(world, cwd, &harness);
+        let servers = self.bridge.new_servers(world, from, at, &mcp);
+        let made = json!({ "cwd": cwd, "mcpServers": servers });
         let waiting = Wait::Made(Box::new(MadeWait {
             from,
             harness: harness.clone(),

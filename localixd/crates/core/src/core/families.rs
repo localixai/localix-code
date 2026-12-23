@@ -84,6 +84,9 @@ impl Core {
                 Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {}
             },
             Waiting::Sessions(waiting) => self.sessions.answered(&mut self.world, waiting, reply),
+            Waiting::Bridge(relay) => {
+                self.sessions.bridge.answered(&mut self.world, relay, reply);
+            }
             Waiting::Index(waiting) => self.index.answered(&mut self.world, waiting, reply),
             Waiting::Access(waiting) => self.access.answered(&mut self.world, waiting, reply),
             Waiting::Files(waiting) => self.files.answered(&mut self.world, waiting, reply),
@@ -114,6 +117,7 @@ impl Core {
             Due::Pool(harnesses::Due::Initialize(conn)) => self.world.initialize_due(conn),
             Due::Pool(harnesses::Due::Ask(ask)) => self.harness_ask_due(ask),
             Due::Sessions(due) => self.sessions.due(&mut self.world, due),
+            Due::Bridge(relay) => self.sessions.bridge.due(&mut self.world, relay),
             Due::Index(due) => self.index.due(&mut self.world, due),
             Due::Access(due) => self.access.due(&mut self.world, due),
             Due::Files(due) => self.files.due(&mut self.world, due),

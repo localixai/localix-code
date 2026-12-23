@@ -39,7 +39,7 @@ impl Sessions {
             self.streams
                 .counted(id, super::stream::Stream::forget_history);
         }
-        let chat = super::bridge::Chat::Session(id.clone());
+        let chat = crate::bridge::Chat::Session(id.clone());
         let servers = self.bridge.servers(world.mcp_bridge(), &chat, &mcp);
         let mut request =
             json!({ "sessionId": live.harness_session, "cwd": cwd, "mcpServers": servers });

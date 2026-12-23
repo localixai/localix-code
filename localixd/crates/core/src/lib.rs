@@ -36,6 +36,7 @@ pub mod access;
 pub mod account;
 pub mod auth;
 pub mod boundary;
+pub mod bridge;
 pub mod cancel;
 pub mod computer;
 pub mod daemon;

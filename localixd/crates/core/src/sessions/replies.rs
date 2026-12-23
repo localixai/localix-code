@@ -41,8 +41,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Tied { .. }
         | Wait::Settled { .. }
         | Wait::Checked { .. }
-        | Wait::LetGo { .. }
-        | Wait::Mcp { .. } => None,
+        | Wait::LetGo { .. } => None,
     }
 }
 
@@ -199,7 +198,6 @@ impl Sessions {
             (Wait::OptionsOf { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
                 self.options_of_record(world, from, &id, record);
             }
-            (Wait::Mcp { call }, reply) => self.mcp_answered(world, call, reply),
             (wait, reply) => return Some((wait, reply)),
         }
         None

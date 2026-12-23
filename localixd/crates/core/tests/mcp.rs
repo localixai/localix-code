@@ -25,7 +25,7 @@ mod rig;
 mod seen;
 
 use localixd_contracts::frame::AskId;
-use localixd_core::sessions::MCP_CALL_WITHIN_MS;
+use localixd_core::bridge::MCP_CALL_WITHIN_MS;
 use localixd_core::{ConnId, Input, McpCall, McpCallId, McpReply};
 use rig::{CWD, Got, Rig};
 use serde_json::{Value, json};

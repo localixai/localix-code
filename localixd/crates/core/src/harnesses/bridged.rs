@@ -1,5 +1,5 @@
 //! The bridge's servers a harness is sent, by what it advertised: ACP gives an agent an `http` MCP
-//! server only when its `initialize` said it takes them (`sessions/bridge.rs` says why that is read as each
+//! server only when its `initialize` said it takes them (`bridge.rs` says why that is read as each
 //! request goes to the harness).
 
 use localixd_contracts::acp::McpServer;

@@ -302,7 +302,7 @@
 "vt: unsafe_code" = 1
 
 [methods]
-"core: sessions::Sessions" = 227
+"core: sessions::Sessions" = 215
 "core: terminals::Terminal" = 44
 "localixd: trust::Keeper" = 55
 "vt: ghostty::Core" = 65

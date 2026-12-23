@@ -12,6 +12,11 @@ Every change a person who runs localixd would notice. The format is
   holds a conversation with an agent, with the types of ACP and of the `_ai.localix/*` extension
   written from the daemon's own schemas.
 
+### Changed
+
+- An agent that calls a tool of an application that is closed is told so without naming Localix Code:
+  the application may be another. Its words for the browser beside a chat are as they were.
+
 ### Removed
 
 - `localixd mcp` and the remote MCP server `code-mcp` with its address

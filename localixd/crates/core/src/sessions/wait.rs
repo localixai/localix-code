@@ -190,9 +190,6 @@ pub(super) enum Wait {
     /// A session file's print, or the file found, once the daemon's own work in it went quiet
     /// (`outside.rs`).
     Settled { id: SessionId },
-    /// The client's answer to a call relayed to its MCP server: a harness's, or a browser call
-    /// (`bridge_calls.rs`).
-    Mcp { call: super::bridge_calls::Relay },
     /// A session file's print at use: what is queued for the session waits for it.
     Checked { id: SessionId },
 }

@@ -27,7 +27,7 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId};
 use localixd_contracts::ids::DeviceId;
-use localixd_core::sessions::MCP_CALL_WITHIN_MS;
+use localixd_core::bridge::MCP_CALL_WITHIN_MS;
 use localixd_core::{ConnId, Input};
 use rig::{Got, Rig};
 use serde_json::{Value, json};

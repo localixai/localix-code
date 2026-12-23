@@ -64,7 +64,12 @@ pub(super) const MODULES: &[(&str, May)] = &[
     ("prefs", FAMILY),
     ("projects", FAMILY),
     ("protocol", FAMILY),
-    ("sessions", FAMILY),
+    // The client's tools a chat's harness reaches: the sessions own it, and it knows none of them.
+    ("bridge", FAMILY),
+    (
+        "sessions",
+        May::Name(&[KIT, PORTS, FRAME, SHARED, &["bridge"]]),
+    ),
     ("terminals", FAMILY),
     ("usage", FAMILY),
     ("work", FAMILY),
