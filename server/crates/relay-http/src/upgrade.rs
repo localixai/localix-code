@@ -53,8 +53,6 @@ pub(crate) enum Turned {
 pub(crate) enum Admission {
     /// A device's bearer token.
     Bearer,
-    /// A device's or MCP resource's bearer token (`/v1/connect/<device>`).
-    Client,
     /// A page's ticket, `?ticket=…`, for this purpose.
     Ticket(Purpose),
 }
@@ -81,7 +79,6 @@ pub(crate) async fn accept(
     let key = upgradable(relay, req.headers())?;
     let admitted = match how {
         Admission::Bearer => crate::bearer::admit(relay, endpoint, req.headers()).await?,
-        Admission::Client => crate::bearer::admit_client(relay, endpoint, req.headers()).await?,
         Admission::Ticket(purpose) => redeem(relay, req, &purpose)?,
     };
     take(relay, req, &key, admitted)

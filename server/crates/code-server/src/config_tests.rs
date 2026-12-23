@@ -234,45 +234,6 @@ fn the_proxies_in_front_are_named_and_read_strictly() {
 }
 
 #[test]
-fn mcp_resources_are_validated_strictly() {
-    let device = "34750f98bd59fcfc946da45aaabe933b";
-    let table = |list: &str, devices: &str| {
-        plus(&format!(
-            "[relay.mcp]\nresources = [{list}]\ndevices = [{devices}]"
-        ))
-    };
-    let one = "\"https://mcp.localix.ai/computer\"";
-    // Without its servers' devices named, any key would open a stream with a resource's token.
-    let short = "\"34750f98\"";
-    let twice = format!("\"{device}\", \"{device}\"");
-    for bad in ["", short, twice.as_str()] {
-        let why = table(one, bad).unwrap_err();
-        assert!(why.starts_with("relay.mcp.devices"), "{bad}: {why}");
-    }
-    assert!(
-        plus("[relay.mcp]").is_ok(),
-        "no resource, no server to name"
-    );
-    let mcp = |list: &str| table(list, &format!("\"{device}\""));
-    let ok = mcp(one).unwrap();
-    assert_eq!(ok.relay.mcp.devices, [device]);
-    assert_eq!(
-        ok.relay.mcp.resources,
-        vec!["https://mcp.localix.ai/computer"]
-    );
-    for bad in [
-        "\"https://mcp.localix.ai/computer\", \"https://mcp.localix.ai/computer\"",
-        "\"https://code.localix.ai/relay\"",
-        "\"http://mcp.localix.ai/computer\"",
-    ] {
-        assert!(
-            mcp(bad).unwrap_err().starts_with("relay.mcp.resources"),
-            "{bad}"
-        );
-    }
-}
-
-#[test]
 fn the_command_is_serve_or_migrate() {
     let args = |a: &[&str]| command_from(a.iter().map(|s| (*s).to_owned()));
     assert_eq!(args(&["migrate"]).ok(), Some(Command::Migrate));

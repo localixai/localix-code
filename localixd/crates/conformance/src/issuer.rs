@@ -358,20 +358,6 @@ pub fn web_token(issuer: &str, audience: &str, subject: &str, lasts_s: u64, n: u
     access_token((issuer, audience), subject, "localix-web", lasts_s, &jti)
 }
 
-/// An access token of the fake issuer for a remote MCP resource (`code-mcp`).
-#[must_use]
-pub fn mcp_token(
-    issuer: &str,
-    resource: &str,
-    subject: &str,
-    client_id: &str,
-    lasts_s: u64,
-    n: u64,
-) -> String {
-    let jti = format!("mcp-{n}");
-    access_token((issuer, resource), subject, client_id, lasts_s, &jti)
-}
-
 /// An access token of the fake issuer at `issuer` for `audience`, named `jti`, lasting `lasts_s`
 /// seconds from now.
 fn access_token(

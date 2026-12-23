@@ -12,8 +12,6 @@ fn policy() -> Policy {
         address: Address::parse("https://relay.example").unwrap(),
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new("code-web"), ClientId::new("localix-web")],
-        mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
-        mcp_devices: vec![],
     }
 }
 
@@ -158,36 +156,4 @@ fn a_pages_token_is_taken_only_as_a_pages_and_a_devices_only_as_a_devices() {
         ..policy
     };
     assert_eq!(no_pages.admit_page(&page, now), Err(Refusal::OtherClient));
-}
-
-#[test]
-fn an_mcp_token_is_admitted_only_for_configured_resources_and_a_person() {
-    let policy = policy();
-    let now = Timestamp::from_secs(10);
-    let mcp = TokenClaims {
-        aud: vec![String::from("https://mcp.example/computer")],
-        client_id: String::from("dyn-client-1"),
-        ..claims()
-    };
-    assert_eq!(policy.admit_mcp(&mcp, now), Ok(Sub::new("ada")));
-    assert_eq!(policy.admit(&mcp, now), Err(Refusal::OtherAudience));
-    assert_eq!(policy.admit_page(&mcp, now), Err(Refusal::OtherAudience));
-    let service = TokenClaims {
-        sub: String::from("dyn-client-1"),
-        ..mcp.clone()
-    };
-    assert_eq!(policy.admit_mcp(&service, now), Err(Refusal::OtherClient));
-    assert_eq!(
-        policy.admit_mcp(&claims(), now),
-        Err(Refusal::OtherAudience)
-    );
-    assert_eq!(
-        policy.admit_mcp(&mcp, Timestamp::from_secs(1000)),
-        Err(Refusal::Expired)
-    );
-    let none = Policy {
-        mcp_resources: vec![],
-        ..policy
-    };
-    assert_eq!(none.admit_mcp(&mcp, now), Err(Refusal::OtherAudience));
 }

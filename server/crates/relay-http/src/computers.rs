@@ -9,7 +9,7 @@
 //! (`watches.rs`), and each change made here wakes the account's held requests.
 //! `401` for a refused token and `503` while the store cannot be reached, as everywhere.
 
-use crate::bearer::{admit, admit_either, admit_list};
+use crate::bearer::{admit, admit_either};
 use crate::log::json;
 use crate::ops::ComputersList;
 use crate::relay::Relay;
@@ -88,7 +88,7 @@ pub(crate) const REVISION: &str = "revision";
 /// revision is another, else held until it changes (`200`) or the bound or the token's end
 /// passes (`304`); `429` past the account's held requests, `400` for a `wait` that cannot be one.
 pub(crate) async fn list(relay: Arc<Relay>, req: Request<Body>) -> Response<Body> {
-    let admitted = match admit_list(&relay, "computers", req.headers()).await {
+    let admitted = match admit_either(&relay, "computers", req.headers()).await {
         Ok((admitted, _page)) => admitted,
         Err(turned) => return turned.answer(),
     };

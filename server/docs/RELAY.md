@@ -54,7 +54,7 @@ an id of another form, is `404`.
 2. **The bearer token.** `Authorization: Bearer <access token>`: an RS256 JWT of the configured
    issuer (RFC 9068, `typ: at+jwt`, a `kid` the issuer publishes) with `iss` the issuer, `aud`
    the relay's address (a string, or an array holding it), `client_id` on the configured list,
-   and `exp` not passed (an MCP resource's token is taken for less: "MCP servers"). The signature
+   and `exp` not passed. The signature
    is checked locally against the issuer's JWKS, read from its discovery at start, again when a
    token names a `kid` the relay does not hold, and again before a token is judged once the keys
    held are 10 minutes old, so a key the issuer withdraws is refused soon after; at most once per
@@ -418,24 +418,6 @@ whatever a client sent. Anyone may dial as a guest, so a machine takes one only 
 fewer than three quarters of its `streams_per_device` (24 of 32): the last quarter waits for the
 devices of its account, which guests can never keep out. A guest past that is `4429 limited`.
 
-## MCP servers
-
-An MCP server (localixd's `code-mcp`) acts for a person on their computers. The person approves an
-MCP client at the issuer for the server's own address, and the client's token names that address
-as its `aud`, not the relay's; the server passes it on to reach the person's machines. With
-`[relay.mcp]` the relay takes a token whose `aud` is one of `resources`, of any client the issuer
-registered and whose `sub` is a person, for these alone:
-
-- `GET /v1/machines` and `GET /v1/computers`, by the bearer.
-- `GET /v1/connect/<device>`, when the device that gives the proof is one of `devices`: the MCP
-  servers' own. From any other device it closes `4403 untrusted`, before the machine is asked
-  anything: the token says what the person let the server do, and one who merely holds it, the
-  client included, is not the server.
-
-`code-mcp` prints its device id when it starts (`device <id>`). The id is that of the key made from
-`MCP_SERVER_KEY` (32 bytes in hexadecimal); without that variable the key, and so the id, is new at
-every start, so a server named here has it set. `resources` with no `devices` stops the start.
-
 ## Machines
 
 `GET /v1/machines` with the bearer token (no proof; a device's or a page's) answers `200`, `Cache-Control: no-store`,
@@ -575,7 +557,7 @@ seconds, what is left is closed `1012` and the process exits 0.
 | 4401 | `token` | a renewing token refused; the session a page's socket was opened under ended |
 | 4401 | `expired` | the deadline of the device's latest token passed |
 | 4403 | `proof` | the proof is wrong or late |
-| 4403 | `untrusted` | a stream of a device the log does not hold, to a machine that does not admit by the account; a stream asked with an MCP resource's token from a device that is not a named MCP server's |
+| 4403 | `untrusted` | a stream of a device the log does not hold, to a machine that does not admit by the account |
 | 4404 | `offline` | a trusted machine away; an id not this device's; a guest's machine not on its link |
 | 4404 | `no_pairing` | no link holds a guest's nameplate now |
 | 4410 | `removed` | the log removed the device |
@@ -649,10 +631,6 @@ origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopba
 [[relay.pages]]
 client = "localix-web"                  # the installed app's own sign-in
 origins = ["https://tauri.localhost", "tauri://localhost"]
-
-[relay.mcp]                             # optional: MCP resource URLs admitted on read/connect endpoints ("MCP servers")
-resources = ["https://mcp.localix.ai/computer"]
-devices = ["34750f98bd59fcfc946da45aaabe933b"]  # required with resources: the device ids of the servers behind them
 
 [session]                               # SESSION.md, "Configuration"
 client = "code-web"

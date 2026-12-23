@@ -39,24 +39,6 @@ pub(crate) async fn admit(
     Err(turned(relay, endpoint, token, refusal))
 }
 
-/// The account of the request's bearer token on `endpoint`, a device's or MCP resource's, or the
-/// answer that refuses it.
-pub(crate) async fn admit_client(
-    relay: &Relay,
-    endpoint: &'static str,
-    headers: &HeaderMap,
-) -> Result<Admitted, Turned> {
-    let token = token_of(headers);
-    let refusal = match token {
-        Some(token) => match relay.gate.admit_client(token).await {
-            Ok(admitted) => return Ok(admitted),
-            Err(refusal) => refusal,
-        },
-        None => Refusal::NoToken,
-    };
-    Err(turned(relay, endpoint, token, refusal))
-}
-
 /// The account of the request's bearer token on `endpoint`, a device's or a page's (`true`), or
 /// the answer that refuses it. Verifies the token's signature once.
 pub(crate) async fn admit_either(
@@ -73,25 +55,6 @@ pub(crate) async fn admit_either(
         headers,
         token,
         relay.gate.admit_either(token).await,
-    )
-}
-
-/// The account of the request's bearer token on `endpoint`, a device's, page's (`true`), or MCP
-/// resource's, or the answer that refuses it.
-pub(crate) async fn admit_list(
-    relay: &Relay,
-    endpoint: &'static str,
-    headers: &HeaderMap,
-) -> Result<(Admitted, bool), Turned> {
-    let Some(token) = token_of(headers) else {
-        return Err(turned(relay, endpoint, None, Refusal::NoToken));
-    };
-    admit_page_checked(
-        relay,
-        endpoint,
-        headers,
-        token,
-        relay.gate.admit_list(token).await,
     )
 }
 

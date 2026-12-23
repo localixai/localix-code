@@ -123,8 +123,6 @@ pub enum Lie {
 pub struct Options {
     issuer: String,
     web: Vec<String>,
-    /// Each MCP resource and the device id of the server behind it.
-    mcp_servers: Vec<(String, String)>,
     step: Duration,
     whole: Duration,
     requests: usize,
@@ -137,7 +135,6 @@ impl Options {
         Self {
             issuer: issuer.to_owned(),
             web: Vec::new(),
-            mcp_servers: Vec::new(),
             step: Duration::from_secs(60),
             whole: Duration::from_secs(300),
             requests: 1000,
@@ -148,15 +145,6 @@ impl Options {
     #[must_use]
     pub fn web(mut self, origin: &str) -> Self {
         self.web.push(origin.to_owned());
-        self
-    }
-
-    /// Admitting MCP resource tokens whose audience is `resource` for listing, and for connecting
-    /// from the device `server`, the MCP server's own.
-    #[must_use]
-    pub fn mcp_server(mut self, resource: &str, server: &str) -> Self {
-        self.mcp_servers
-            .push((resource.to_owned(), server.to_owned()));
         self
     }
 

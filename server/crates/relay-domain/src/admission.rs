@@ -6,7 +6,7 @@
 //! once per gap: a token can make the relay ask, never make it ask often (LS-EVT-1: an event, never
 //! a period).
 
-use crate::{ClientId, DeviceId, Sub, Timestamp};
+use crate::{ClientId, Sub, Timestamp};
 use crate::{Moment, Span};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -164,12 +164,6 @@ pub struct Policy {
     /// whose tokens are taken only for a page's few requests (docs/RELAY.md, "Pages"); none when
     /// the relay serves no page.
     pub pages: Vec<ClientId>,
-    /// MCP resource addresses whose user access tokens are admitted for listing computers and
-    /// connecting to machines (`GET /v1/machines`, `GET /v1/computers`, `GET /v1/connect/<device>`).
-    pub mcp_resources: Vec<Address>,
-    /// The devices of the servers behind those addresses: the only ones that may open a stream
-    /// with such a token (docs/RELAY.md, "MCP servers").
-    pub mcp_devices: Vec<DeviceId>,
 }
 
 impl Policy {
@@ -189,39 +183,6 @@ impl Policy {
     pub fn admit_page(&self, claims: &TokenClaims, now: Timestamp) -> Result<Sub, Refusal> {
         let page = self.pages.iter().any(|c| c.as_str() == claims.client_id);
         self.judge(claims, now, page)
-    }
-
-    /// The account an MCP resource's user token with `claims` speaks for at `now`, or why it does
-    /// not. Any dynamically registered client of the issuer is accepted when its `aud` names one
-    /// of `mcp_resources` and its `sub` names a person (`sub != client_id`).
-    ///
-    /// # Errors
-    /// The first `Refusal` the claims earn; `OtherAudience` when no MCP resource matches.
-    pub fn admit_mcp(&self, claims: &TokenClaims, now: Timestamp) -> Result<Sub, Refusal> {
-        if claims.iss != self.issuer {
-            return Err(Refusal::OtherIssuer);
-        }
-        let matches = self
-            .mcp_resources
-            .iter()
-            .any(|res| claims.aud.iter().any(|a| a == res.as_str()));
-        if !matches {
-            return Err(Refusal::OtherAudience);
-        }
-        if claims.sub.is_empty() || claims.sub == claims.client_id {
-            return Err(Refusal::OtherClient);
-        }
-        if Timestamp::from_secs(claims.exp).has_passed(now) {
-            return Err(Refusal::Expired);
-        }
-        Ok(Sub::new(claims.sub.as_str()))
-    }
-
-    /// Whether `device`, proven, may open a stream with an MCP resource's token: the server the
-    /// token is meant for acts on it, and nobody who only holds one.
-    #[must_use]
-    pub fn is_mcp_server(&self, device: &DeviceId) -> bool {
-        self.mcp_devices.contains(device)
     }
 
     /// The claims judged in order, the client already found on the list or not.

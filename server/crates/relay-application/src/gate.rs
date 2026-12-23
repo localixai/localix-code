@@ -7,7 +7,7 @@ use crate::keys::{HeldKeys, KEYS_KEPT};
 use crate::ports::{Entropy, IssuerKeys, Ticks, TokenRead, TokenReader};
 use relay_domain::Sub;
 use relay_domain::{
-    Challenge, Challenged, Close, Crypto, DeviceId, Policy, Proven, Refusal, Span, TokenClaims,
+    Challenge, Challenged, Close, Crypto, Policy, Proven, Refusal, Span, TokenClaims,
 };
 use std::sync::Arc;
 
@@ -36,8 +36,6 @@ pub struct Admitted {
     pub client: String,
     /// Its `gid`: the grant (the sign-in) it was issued under, when the issuer names one.
     pub grant: Option<String>,
-    /// Whether it is an MCP resource's token, not one for the relay itself.
-    pub mcp: bool,
 }
 
 /// Admits connections.
@@ -129,47 +127,6 @@ impl Gate {
         Ok((self.admitted(token, account, claims), page))
     }
 
-    /// The account a device's or MCP resource's `token` speaks for (used on `/v1/connect`).
-    ///
-    /// # Errors
-    /// Why it is refused; `KeysUnavailable` while no key could be fetched yet.
-    pub async fn admit_client(&self, token: &str) -> Result<Admitted, Refusal> {
-        let claims = self.claims(token).await?;
-        let now = self.clock.now();
-        let (account, mcp) = match self.config.policy.admit(&claims, now) {
-            Ok(account) => (account, false),
-            Err(Refusal::OtherAudience | Refusal::OtherClient) => {
-                (self.config.policy.admit_mcp(&claims, now)?, true)
-            }
-            Err(refusal) => return Err(refusal),
-        };
-        let admitted = self.admitted(token, account, claims);
-        Ok(Admitted { mcp, ..admitted })
-    }
-
-    /// The account a device's, page's (`true`), or MCP resource's `token` speaks for (used on
-    /// `GET /v1/machines` and `GET /v1/computers`).
-    ///
-    /// # Errors
-    /// Why it is refused; `KeysUnavailable` while no key could be fetched yet.
-    pub async fn admit_list(&self, token: &str) -> Result<(Admitted, bool), Refusal> {
-        let claims = self.claims(token).await?;
-        let now = self.clock.now();
-        let mcp = |claims| self.config.policy.admit_mcp(claims, now);
-        let (account, page, mcp) = match self.config.policy.admit(&claims, now) {
-            Ok(account) => (account, false, false),
-            Err(Refusal::OtherClient) => match self.config.policy.admit_page(&claims, now) {
-                Ok(account) => (account, true, false),
-                Err(Refusal::OtherClient) => (mcp(&claims)?, false, true),
-                Err(refusal) => return Err(refusal),
-            },
-            Err(Refusal::OtherAudience) => (mcp(&claims)?, false, true),
-            Err(refusal) => return Err(refusal),
-        };
-        let admitted = self.admitted(token, account, claims);
-        Ok((Admitted { mcp, ..admitted }, page))
-    }
-
     fn admitted(&self, token: &str, account: Sub, claims: TokenClaims) -> Admitted {
         let token_digest = self.crypto.sha256(token.as_bytes());
         Admitted {
@@ -178,15 +135,7 @@ impl Gate {
             exp: claims.exp,
             client: claims.client_id,
             grant: claims.gid,
-            mcp: false,
         }
-    }
-
-    /// Whether `device`, proven, may open a stream with the token admitted as `admitted`: any may
-    /// with a token for the relay; with an MCP resource's, the configured servers alone.
-    #[must_use]
-    pub fn opens_streams(&self, admitted: &Admitted, device: &DeviceId) -> bool {
-        !admitted.mcp || self.config.policy.is_mcp_server(device)
     }
 
     /// SHA-256 of `bytes`, through the relay's crypto port.

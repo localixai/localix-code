@@ -7,7 +7,7 @@ mod checks;
 
 pub(crate) use bounds::{Limits, RelayTiming, SessionTiming};
 use checks::{distinct, is_path, valid_issuer, valid_url};
-use relay_domain::{Address, DeviceId};
+use relay_domain::Address;
 use relay_http::TrustedProxies;
 use serde::Deserialize;
 use std::net::SocketAddr;
@@ -43,8 +43,6 @@ pub(crate) struct RelayConfig {
     #[serde(default)]
     pub(crate) pages: Vec<PagesConfig>,
     #[serde(default)]
-    pub(crate) mcp: McpConfig,
-    #[serde(default)]
     pub(crate) trusted_proxies: Vec<String>,
     pub(crate) client_ip_header: Option<String>,
 }
@@ -55,15 +53,6 @@ pub(crate) struct RelayConfig {
 pub(crate) struct PagesConfig {
     pub(crate) client: String,
     pub(crate) origins: Vec<String>,
-}
-
-/// `[relay.mcp]`: MCP resource addresses admitted on read/connect endpoints, and the device ids of
-/// the servers behind them, which alone open streams with their tokens.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub(crate) struct McpConfig {
-    pub(crate) resources: Vec<String>,
-    pub(crate) devices: Vec<String>,
 }
 
 /// `[session]`: browser session configuration.
@@ -161,27 +150,6 @@ impl PagesConfig {
 }
 
 impl RelayConfig {
-    fn check_mcp(&self) -> Result<(), &'static str> {
-        let McpConfig { resources, devices } = &self.mcp;
-        let resources_ok = resources
-            .iter()
-            .all(|res| res != &self.url && valid_url(res, true))
-            && distinct(resources.iter().map(String::as_str));
-        let devices_ok = devices.iter().all(|d| DeviceId::parse(d).is_some())
-            && distinct(devices.iter().map(String::as_str));
-        if !resources_ok {
-            Err("relay.mcp.resources: distinct valid URLs other than relay.url")
-        } else if !devices_ok {
-            Err("relay.mcp.devices: distinct device ids, 32 lowercase hex digits each")
-        } else if !resources.is_empty() && devices.is_empty() {
-            Err(
-                "relay.mcp.devices: required with resources (the id each MCP server prints at start)",
-            )
-        } else {
-            Ok(())
-        }
-    }
-
     /// The proxies in front, whose word on a guest's address is taken. The server speaks no TLS
     /// itself, so an https address is served through one, and unnamed it would stand for every
     /// guest's address.
@@ -217,7 +185,6 @@ impl Config {
         let session = self.check_session();
         let bounds = self.check_bounds();
         relay
-            .and_then(|()| self.relay.check_mcp())
             .and_then(|()| self.relay.proxies().map(drop))
             .and(session)
             .and(bounds)

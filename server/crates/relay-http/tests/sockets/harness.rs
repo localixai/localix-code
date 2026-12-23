@@ -37,9 +37,6 @@ pub(crate) const PATH: &str = "/relay";
 pub(crate) const PAGE: &str = "https://page.example";
 pub(crate) const OTHER_PAGE: &str = "https://other.page.example";
 
-/// The seed of the device of the MCP server the relay is configured with.
-pub(crate) const MCP_SERVER: u8 = 90;
-
 /// A client's socket.
 pub(crate) type Client = WebSocketStream<TcpStream>;
 
@@ -122,8 +119,6 @@ impl Lab {
             address: Address::parse(&origin).unwrap(),
             clients: vec![ClientId::new("localixd")],
             pages: vec![ClientId::new("code-web")],
-            mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
-            mcp_devices: vec![DeviceId::parse(&Device::new(MCP_SERVER).id()).unwrap()],
         };
         let ticks = Arc::new(MonotonicTicks::new());
         let ports = GatePorts {

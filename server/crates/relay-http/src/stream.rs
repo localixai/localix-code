@@ -5,8 +5,7 @@
 //! dial of an id the device does not hold are all `4404`; a device at its most streams is `4429`.
 //! Either end outside its account's trust log is `4403` (docs/RELAY.md, "Admission by the log"),
 //! unless the machine admits by the account: then every client of its account reaches it
-//! ("Admission by the account"). An MCP resource's token opens a stream from the device of a
-//! configured MCP server alone ("MCP servers"); any other is `4403`.
+//! ("Admission by the account").
 
 use crate::held::HeldWs;
 use crate::metrics::Endpoint;
@@ -75,9 +74,6 @@ pub(crate) async fn connect(relay: Arc<Relay>, ws: HeldWs, who: Who, machine: De
     let client = &who.proven.device;
     let account = &who.proven.account;
     let named = (Endpoint::Connect, Some(client));
-    if !relay.gate.opens_streams(&who.admitted, client) {
-        return refuse(&relay, ws, named, Close::Untrusted).await;
-    }
     if let Err(why) = trust::reaches(&relay, account, &machine, Some(client)).await {
         return refuse(&relay, ws, named, why).await;
     }
