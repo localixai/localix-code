@@ -106,7 +106,7 @@
     },
     "apps/web": {
       "name": "@localix-code/web",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "dependencies": {
         "@localix-code/contracts": "workspace:*",
         "@localix-code/hands": "workspace:*",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.19.0
+
 - The chat can be put into another app of the lab: `apps/embed` builds it as one page for a frame,
   and the app gives it the way to localixd, its tools and the screen the person looks at. A screen
   is a new kind of context, `view`, with its text read from the app as the message goes.
