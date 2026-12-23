@@ -233,8 +233,13 @@ export interface MachineWindow {
 /** A request passed on as it came, to the client made below. */
 type Forward = (method: string, params: unknown) => Promise<unknown>
 
-/** The server each chat declares its window under; the core makes the id the chat's own. */
-const WINDOW_SERVER = { name: 'window', serverId: 'window' }
+/** The server each chat declares its window under; the core makes the id the chat's own. On the
+ *  machine it is of, the window serves every chat there, one started on a phone too. */
+const WINDOW_SERVER = {
+  name: 'window',
+  serverId: 'window',
+  _meta: { 'ai.localix/everyChat': true },
+}
 
 interface MachineWorkspace {
   readonly folder: string
