@@ -120,7 +120,7 @@ v<version>` says beforehand what the gate will say of the version.
 
 1. `gate`: the tag is on `main` and names that version. The daemon is not part of the gate, so
    the Mac build starts at once.
-2. `macos`, on GitHub's Mac in the `release` environment (its Apple secrets): `bun run tauri build
+2. `macos`, on a Mac of its own (below) in the `release` environment (its Apple secrets): `bun run tauri build
    --no-bundle` in `apps/web` builds the page and the program before any secret is on the machine,
    then `bun run tauri bundle --bundles app,dmg` packs that program and builds nothing, the app
    signed with the Developer ID, notarized and stapled by Tauri, the disk image signed, notarized
@@ -131,7 +131,7 @@ v<version>` says beforehand what the gate will say of the version.
    90`, the extension's check), so **the daemon is out before the app**; then `SHA256SUMS`, a
    build provenance attestation per file, and the GitHub release of `Localix-Code-macos.dmg` and
    `Localix-Code-macos.zip` with the version's `CHANGELOG.md` section as notes, marked Latest.
-4. `update`, on GitHub's Mac: the update manifest every app of 0.10.0 or later reads
+4. `update`, on a Mac of its own: the update manifest every app of 0.10.0 or later reads
    (`https://dl.localix.ai/localix-code/app/manifest.json`, `apps/web/scripts/update-manifest.mjs`),
    made from the released app with its zip beside it, signed with `LOCALIXD_RELEASE_KEY` (the key
    localixd's releases are signed by) under the namespace `localix-code-update`, refused when the
@@ -144,6 +144,14 @@ What uploads there (this job, the daemon's release and `localixd-ghostty.yml`) r
 `.github/wrangler`, installed from its lockfile with no install script (`npm ci --ignore-scripts`).
 To raise it: the version in its `package.json`, then `npm install --package-lock-only
 --ignore-scripts` in that folder, and commit both files.
+
+### The Macs the releases run on
+
+A Mac job runs on GitHub's `macos-15`, or, while the repository's variable `MAC_RUNNER` is set, on
+the runner it names: a virtual Mac on the lab's own machine, made new for that one job and deleted
+after it (the workspace's `lab-mac-ci`), for the days GitHub has none to give. Such a Mac is given
+the same secrets, so it is held to the same rule as GitHub's: nothing of another job is ever on it,
+and its runner is registered only while a job of our own push waits, since the repository is public.
 
 ### The server's images
 

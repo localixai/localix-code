@@ -1,6 +1,6 @@
 # A release of Localix Code's app from a tag `v<version>` (CONTRIBUTING.md, "Releasing"): the one
 # product's shell, apps/web/src-tauri (Tauri 2) around the page, for macOS on Apple silicon.
-# Localix Code.app is built on GitHub's Mac runner, signed with the project's Developer ID and
+# Localix Code.app is built on a Mac made for the job (CONTRIBUTING.md), signed with the project's Developer ID and
 # notarized by Apple, as a disk image (Localix-Code-macos.dmg, itself signed, notarized and
 # stapled) and as the zip install.sh fetches (Localix-Code-macos.zip, the stapled app kept whole by
 # `ditto`). SHA256SUMS lists both, and install.sh checks against it; each file also carries a build
@@ -68,7 +68,7 @@ jobs:
   macos:
     needs: gate
     if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    runs-on: macos-15
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     environment: release
     timeout-minutes: 90
     steps:
@@ -345,7 +345,7 @@ jobs:
   update:
     needs: [gate, release]
     if: ${{ !cancelled() && github.ref_type == 'tag' && needs.release.result == 'success' }}
-    runs-on: macos-15
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 20
     permissions:
       contents: read
