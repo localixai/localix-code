@@ -72,6 +72,7 @@ impl Machine for Protocol {
                 // newer daemon answers an older client in its own terms (`meta::spoken`).
                 let protocol = spoken(advertised(request.capabilities.meta.as_ref()));
                 world.peers.initialized(from.conn, speaks(&request));
+                world.peers.introduced(from.conn, &request.info);
                 world.peers.speaking(from.conn, protocol);
                 world.peers.taking(from.conn, takes(&request));
                 let answer = initialize_response(world, from.conn, protocol, self.machine.clone())

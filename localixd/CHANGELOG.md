@@ -14,8 +14,12 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
-- An agent that calls a tool of an application that is closed is told so without naming Localix Code:
-  the application may be another. Its words for the browser beside a chat are as they were.
+- An agent that calls a tool of an application that is closed is told which one to open, by the
+  name the application gave itself when it connected, and no longer that it is Localix Code.
+- A terminal's programs read `TERM_PROGRAM=localixd` (it was `localix-code`): the terminal is
+  localixd's, whichever application shows it. A setting of yours that looks for the old name needs
+  the new one.
+- A call to the machine's browser with no browser connected says so without naming one extension.
 
 ### Removed
 

@@ -2,7 +2,7 @@
 //! from the daemon's environment as this system names them, and which of its variables every
 //! program the daemon starts for the person is given (S3's base set). The pure crates are handed
 //! these as data, never the names of the variables. And where the person's Chromium browsers keep
-//! their own folders, for a native messaging host's file (Localix Code for Chrome).
+//! their own folders, for a native messaging host's file.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;

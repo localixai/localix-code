@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::acp::Implementation;
 
 use crate::{ConnId, DeviceGrant};
 
@@ -43,9 +44,26 @@ enum Hello {
 pub struct Peer {
     grant: DeviceGrant,
     hello: Hello,
+    called: Option<String>,
     protocol: u32,
     takes: Takes,
     follows: bool,
+}
+
+/// The most characters kept of what a client calls itself.
+const MOST_CALLED: usize = 64;
+
+/// What a client calls itself for a person, of its `initialize`'s `info`: its title, else its
+/// name, on one line and bounded; none when that is blank. It is the client's word, so it is
+/// quoted to people and agents and nothing else is made of it.
+fn called(info: &Implementation) -> Option<String> {
+    let said = [info.title.as_deref(), Some(info.name.as_str())];
+    said.into_iter().flatten().find_map(|said| {
+        let spaced = said.replace(char::is_control, " ");
+        let words: Vec<&str> = spaced.split_whitespace().collect();
+        let line: String = words.join(" ").chars().take(MOST_CALLED).collect();
+        (!line.is_empty()).then_some(line)
+    })
 }
 
 impl Peer {
@@ -66,6 +84,12 @@ impl Peer {
     #[must_use]
     pub const fn initialized(&self) -> bool {
         matches!(self.hello, Hello::Said(_))
+    }
+
+    /// What it calls itself, for a person ([`called`]); none until it said `initialize`.
+    #[must_use]
+    pub fn called(&self) -> Option<&str> {
+        self.called.as_deref()
     }
 
     /// Whether it said `initialize` advertising the extension, so the daemon may send it
@@ -141,6 +165,7 @@ impl Peers {
             Peer {
                 grant,
                 hello: Hello::Waiting,
+                called: None,
                 protocol: localixd_contracts::meta::LOCALIX_PROTOCOL,
                 takes: Takes::default(),
                 follows: false,
@@ -151,6 +176,13 @@ impl Peers {
     pub(crate) fn initialized(&mut self, conn: ConnId, speaks: Speaks) {
         if let Some(peer) = self.open.get_mut(&conn) {
             peer.hello = Hello::Said(speaks);
+        }
+    }
+
+    /// Keeps what a connection's `initialize` said it is.
+    pub(crate) fn introduced(&mut self, conn: ConnId, info: &Implementation) {
+        if let Some(peer) = self.open.get_mut(&conn) {
+            peer.called = called(info);
         }
     }
 

@@ -26,7 +26,7 @@ in all, each name not empty and without `=` or NUL, each value without NUL (a na
 takes its last value); anything else, or `env` for another source, is `-32602`. Its program then
 has exactly those variables, and the person's shell its marks' over them. Every terminal's
 program then gets the terminal's own variables on top, as a terminal sets them: `TERM=xterm-256color`,
-`COLORTERM=truecolor`, `CLICOLOR=1`, `TERM_PROGRAM=localix-code` and `TERM_PROGRAM_VERSION` (the
+`COLORTERM=truecolor`, `CLICOLOR=1`, `TERM_PROGRAM=localixd` and `TERM_PROGRAM_VERSION` (the
 daemon's version), with `NO_COLOR`, `FORCE_COLOR` and `CLICOLOR_FORCE` taken out, since a
 pseudo-terminal shows colour; and, on macOS, `LANG=en_US.UTF-8` when none of `LC_ALL`, `LC_CTYPE`
 and `LANG` is set, since an app started from the Finder has none and a program would read text as

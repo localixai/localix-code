@@ -22,8 +22,8 @@ pub struct Settings {
     pub issuer: Issuer,
     /// Milliseconds since the Unix epoch at `Now` zero.
     pub wall_ms: u64,
-    /// The relay's address (`daemon.toml`'s `[relay] url`, `https://code.localix.ai/relay`), whose
-    /// access token is kept beside the account's own; `None` with the relay off.
+    /// The relay's address (`daemon.toml`'s `[relay] url`, else the default one), whose access
+    /// token is kept beside the account's own; `None` with the relay off.
     pub relay: Option<String>,
     /// This run's randomness, from the system's source: each DPoP proof's `jti` is drawn from it
     /// with the proof's count and moment, so no two proofs repeat one, even of two runs that

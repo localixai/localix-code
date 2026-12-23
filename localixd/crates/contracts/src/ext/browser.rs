@@ -1,4 +1,4 @@
-//! The machine's browser: the MCP server Localix Code for Chrome serves (its tabs, pages and
+//! The machine's browser: the MCP server its extension serves (its tabs, pages and
 //! clicks), offered to the person's other programs on this machine. The extension's connection
 //! says it serves it (`_ai.localix/browser/serve`); a program of the person's calls it
 //! (`_ai.localix/browser/call`), and the daemon relays each call to that connection as the ACP
@@ -17,8 +17,8 @@ use crate::wire::{Meta, Open, Variant, present};
 pub const NO_BROWSER: i32 = -32012;
 
 /// What a call is told when no connection serves the browser.
-pub const NO_BROWSER_MESSAGE: &str = "Localix Code for Chrome is not connected: Chrome is closed, \
-                                      or the extension is not installed";
+pub const NO_BROWSER_MESSAGE: &str = "no browser is connected: it is closed, or its extension \
+                                      is not installed";
 
 /// `_ai.localix/browser/serve`'s params: the connection serves the machine's browser.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,7 +58,7 @@ pub struct BrowserCallResult(pub Meta);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BrowserRefusalReason {
-    /// No connection serves the browser: Chrome is closed, or the extension is not installed.
+    /// No connection serves the browser: it is closed, or the extension is not installed.
     NoBrowser,
 }
 

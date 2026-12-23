@@ -64,15 +64,7 @@ const INVALID_REQUEST: i64 = -32600;
 const INVALID_PARAMS: i64 = -32602;
 const INTERNAL: i64 = -32603;
 
-/// The server name of the browser beside a chat, which the side panel of Chrome serves.
-const BROWSER_SERVER: &str = "browser";
-
-/// What a `tools/call` reads when no client serves the server, by what serves it: which
-/// application a chat's window is of is not known here, so none is named.
-const CLOSED_BROWSER: &str = "The browser panel of this chat is closed: open the chat in Chrome's \
-                              side panel to use the browser.";
-const CLOSED_WINDOW: &str = "The application this chat's window is of is not open: open it on the \
-                             computer to use its pages, files or terminals.";
+/// What a `tools/call` reads when no client serves the server and the one that did gave no name.
 const CLOSED_APPLICATION: &str = "The application that serves these tools is not open: open it, \
                                   with this chat, to use them.";
 
@@ -142,18 +134,23 @@ pub(super) fn failed(id: &Value, message: &str) -> Value {
     error(id, INTERNAL, message)
 }
 
-/// The response to the request `id` of `kind` when no client serves its `server`: the last
-/// answer of `initialize` or `tools/list` (`last`) when there is one, a result the agent reads for
-/// `tools/call`, `{}` for `ping`, else an error, so a turn goes on.
-pub(super) fn closed(id: &Value, server: &str, kind: Kind, last: Option<&Value>) -> Value {
+/// The response to the request `id` of `kind` when no client serves its server, which `client`
+/// (as it calls itself) served last: the last answer of `initialize` or `tools/list` (`last`)
+/// when there is one, a result the agent reads for `tools/call`, `{}` for `ping`, else an error,
+/// so a turn goes on.
+pub(super) fn closed(id: &Value, client: Option<&str>, kind: Kind, last: Option<&Value>) -> Value {
     match (kind, last) {
         (Kind::Initialize | Kind::ToolsList, Some(last)) => result(id, last.clone()),
         (Kind::ToolsCall, _) => {
-            let text = match server {
-                super::WINDOW_SERVER => CLOSED_WINDOW,
-                BROWSER_SERVER => CLOSED_BROWSER,
-                _ => CLOSED_APPLICATION,
-            };
+            let text = client.map_or_else(
+                || CLOSED_APPLICATION.to_owned(),
+                |client| {
+                    format!(
+                        "{client} serves these tools, and it is not open: open it, with this \
+                         chat, to use them."
+                    )
+                },
+            );
             result(
                 id,
                 json!({ "content": [{ "type": "text", "text": text }], "isError": true }),

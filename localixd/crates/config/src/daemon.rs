@@ -27,7 +27,7 @@
 //! issuer = "https://id.localix.ai"  # who signs the person in (the default)
 //!
 //! [relay]
-//! url = "https://code.localix.ai/relay"  # linked to while signed in (the default)
+//! url = "https://relay.example.com/relay"  # linked to while signed in, in place of the default
 //! enabled = true                     # the default
 //! admission = "account"              # every device of the account (the default), or "log"
 //! ```

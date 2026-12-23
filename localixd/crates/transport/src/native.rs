@@ -1,5 +1,5 @@
-//! ACP over Chromium's native messaging, for `localixd` started by a browser for Localix Code for
-//! Chrome: each message is a 32-bit length in this machine's byte order and that many bytes of
+//! ACP over Chromium's native messaging, for `localixd` started by a browser for an extension of
+//! its own: each message is a 32-bit length in this machine's byte order and that many bytes of
 //! JSON (Chromium's own framing). A browser takes at most 1 MiB in one message from its host, and
 //! an ACP line may be far longer, so a line goes as pieces, `{"text": …, "more": true}` until the
 //! last, whose `more` is false; each piece's text is at most `piece` bytes of UTF-8, cut on a

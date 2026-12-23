@@ -323,7 +323,7 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
             "only the person at this machine forgets the trust log it kept",
         ),
     ),
-    // Who serves the person's own Chrome, and who drives it, is a device's identity, not a
+    // Who serves the person's own browser, and who drives it, is a device's identity, not a
     // grant: a profile given to a phone must never reach the browser on the desk.
     (
         "_ai.localix/browser/serve",
@@ -336,7 +336,7 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/browser/call",
         MethodAccess::Only(
             LOCAL_DEVICE,
-            "the person's own Chrome, with their sign-ins, is driven only from this machine",
+            "the person's own browser, with their sign-ins, is driven only from this machine",
         ),
     ),
 ];

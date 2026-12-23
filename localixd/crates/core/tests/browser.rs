@@ -147,7 +147,7 @@ fn with_no_browser_served_a_call_fails_saying_so() {
     assert_eq!(answered(&mut rig, app, req), Err(NO_BROWSER));
     assert_eq!(rig.refusals[&req], json!({ "reason": "no_browser" }));
     let said = rig.said[&req].clone();
-    assert!(said.contains("Localix Code for Chrome"), "{said}");
+    assert!(said.starts_with("no browser is connected"), "{said}");
 }
 
 #[test]

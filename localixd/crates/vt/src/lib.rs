@@ -39,6 +39,6 @@ pub const TERM: &str = "xterm-256color";
 
 /// The terminal's name a terminal's programs are told (`TERM_PROGRAM`), and its version
 /// (`TERM_PROGRAM_VERSION`): what the core answers a program that asks (XTVERSION), together.
-pub const PROGRAM: &str = "localix-code";
+pub const PROGRAM: &str = "localixd";
 /// The terminal's version, as [`PROGRAM`]'s.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

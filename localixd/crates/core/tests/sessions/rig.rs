@@ -280,10 +280,15 @@ impl Rig {
 
     /// A client connects on a device with `grant` and says `initialize`.
     pub(crate) fn client_with(&mut self, grant: DeviceGrant) -> ConnId {
+        self.client_called(grant, &json!({ "name": "t", "version": "0" }))
+    }
+
+    /// The same, saying `who` it is (`initialize`'s `info`).
+    pub(crate) fn client_called(&mut self, grant: DeviceGrant, who: &Value) -> ConnId {
         self.conns += 1;
         let conn = ConnId::new(self.conns);
         self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
-        let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "t", "version": "0" } });
+        let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": who });
         self.request(conn, "initialize", info);
         self.got.remove(&conn);
         conn

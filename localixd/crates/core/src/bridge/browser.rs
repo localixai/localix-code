@@ -1,12 +1,12 @@
-//! The machine's browser: the MCP server Localix Code for Chrome serves, offered to the person's
+//! The machine's browser: the MCP server its extension serves, offered to the person's
 //! other programs (`_ai.localix/browser/serve`, `_ai.localix/browser/call`). It is the bridge's
 //! own state with no chat (`bridge.rs`): the last connection that said it serves the browser
 //! does, under its `serverId`, until it closes; then the one that said so before it, if it is
-//! still here (two Chrome profiles with the extension, one of them closed). A call goes to it as the very `mcp/message` a
-//! harness's call does, through the same relay, bound and deadline (`calls.rs`), so the
-//! extension answers both alike; its answer, an MCP result or error, is the caller's. Each call
-//! names its caller's connection (`ai.localix/caller`), so the browser keeps each caller's tabs
-//! apart.
+//! still here (two profiles of a browser with the extension, one of them closed). A call goes to
+//! it as the very `mcp/message` a harness's call does, through the same relay, bound and deadline
+//! (`calls.rs`), so the extension answers both alike; its answer, an MCP result or error, is the
+//! caller's. Each call names its caller's connection (`ai.localix/caller`), so the browser keeps
+//! each caller's tabs apart.
 //!
 //! Which device may serve and which may call is the gate's (`Only` rows, S1): the core here
 //! only relays. With nobody serving, a call is refused with `-32012`, never held (E5): a browser
@@ -119,9 +119,7 @@ impl Bridge {
         world.withdraw(conn, ask);
         world.log(Log::new(Level::Warn, "browser.call_unanswered"));
         let seconds = MCP_CALL_WITHIN_MS / 1000;
-        let error = failed(&format!(
-            "Localix Code for Chrome did not answer within {seconds} s"
-        ));
+        let error = failed(&format!("the browser did not answer within {seconds} s"));
         world.answer(from.conn, from.req, Err(error));
     }
 

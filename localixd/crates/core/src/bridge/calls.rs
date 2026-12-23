@@ -66,8 +66,7 @@ impl Bridge {
             return mcp.clone();
         }
         let chat = self.new_chat(from, world.random(), at);
-        let place = place_of(world, from.conn);
-        self.declare(&chat, from.conn, place, mcp);
+        self.declared(world, &chat, from.conn, mcp);
         self.servers(world.mcp_bridge(), &chat, mcp)
     }
 
@@ -98,8 +97,7 @@ impl Bridge {
             };
             world.withdraw(conn, flight.ask);
             world.disarm(&machine::Due::Bridge(Relay::Harness(call)));
-            let last = self.remembered(&flight.chat, &flight.name, flight.kind);
-            let response = rpc::closed(&flight.id, &flight.name, flight.kind, last);
+            let response = self.closed_answer(&flight.id, &flight.chat, &flight.name, flight.kind);
             world.mcp_reply(call, McpReply::Answer(response));
         }
     }
@@ -131,8 +129,7 @@ impl Bridge {
             self.holder(&chat, &server, serves)
         });
         let Some(holder) = holder else {
-            let last = self.remembered(&chat, &server, kind);
-            let response = rpc::closed(&rpc, &server, kind, last);
+            let response = self.closed_answer(&rpc, &chat, &server, kind);
             return world.mcp_reply(id, McpReply::Answer(response));
         };
         if self.waiting() >= MOST_MCP_CALLS {
@@ -196,8 +193,7 @@ impl Bridge {
             },
             // The client went while it was asked: answered as for a server no client serves.
             Reply::Rpc(Err(_)) if world.peers().get(flight.conn).is_none() => {
-                let last = self.remembered(&flight.chat, &flight.name, flight.kind);
-                rpc::closed(&flight.id, &flight.name, flight.kind, last)
+                self.closed_answer(&flight.id, &flight.chat, &flight.name, flight.kind)
             }
             Reply::Rpc(Err(error)) => {
                 rpc::error(&flight.id, i64::from(i32::from(error.code)), &error.message)
@@ -228,7 +224,7 @@ impl Bridge {
 
 /// Where a connection that serves a server is, by its device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Place {
+pub(super) enum Place {
     /// The machine's own client (`DeviceId::local`), whose window may serve every chat's.
     Desktop,
     /// Another device on this machine, the browser's: narrower than the desktop, so it serves
@@ -246,7 +242,7 @@ impl Place {
 }
 
 /// Where `conn`'s device is.
-pub(crate) fn place_of(world: &World, conn: ConnId) -> Place {
+pub(super) fn place_of(world: &World, conn: ConnId) -> Place {
     match world.peers().get(conn).map(|peer| &peer.grant().device) {
         Some(device) if *device == DeviceId::local() => Place::Desktop,
         Some(device) if device.is_here() => Place::Here,

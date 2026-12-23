@@ -421,11 +421,11 @@ are a client's own `mcp/message` notifications: the bridge keeps no stream back 
 ```
 
 When no open connection serves the server (the chat's browser panel was closed, or its device may
-serve the chat no more), the bridge
-answers itself so the agent's turn goes on: `tools/call` with a result whose `isError` is true and
-whose text says that what serves these tools (the chat's browser panel, an application) is not open; `tools/list` and `initialize` with the
-last result a client gave for that server (kept for 64 servers, 1 MiB each), else an error; `ping`
-with `{}`; anything else with an error. A client that does not answer within 120 seconds is sent
+serve the chat no more), the bridge answers itself so the agent's turn goes on: `tools/call` with a result whose `isError` is true and
+whose text says which application is not open, by what the client that last served the server
+called itself in `initialize` (`info`: its `title`, else its `name`; one line, at most 64
+characters); `tools/list` and `initialize` with the last result a client gave for that server
+(kept for 64 servers, 1 MiB each), else an error; `ping` with `{}`; anything else with an error. A client that does not answer within 120 seconds is sent
 `$/cancel_request` for it, and the harness reads an error (`-32603`); at most 256 calls wait for
 clients at once.
 
@@ -2058,9 +2058,9 @@ in no such form would be written as it is, so a field that may carry one is name
 
 ### `_ai.localix/browser/serve` and `browser/call`
 
-The machine's browser: the MCP server Localix Code for Chrome serves (its tabs, pages, clicks and
-typing), offered to the person's other programs on this machine, so the desktop app can drive the
-person's own Chrome with their sign-ins. The extension's connection says it serves it under its
+The machine's browser: the MCP server a browser's extension serves (its tabs, pages, clicks and
+typing), offered to the person's other programs on this machine, so one of them can drive the
+person's own browser with their sign-ins. The extension's connection says it serves it under its
 own `serverId`, answered `{}`:
 
 ```jsonl acp-v2
@@ -2069,8 +2069,8 @@ own `serverId`, answered `{}`:
 ```
 
 The last connection to say so serves the browser, and a connection's close forgets its own
-declaration: the one that said so before it, if it is still connected, serves again (two Chrome
-profiles with the extension, the later one closed). A program calls it with one MCP
+declaration: the one that said so before it, if it is still connected, serves again (two
+profiles of a browser with the extension, the later one closed). A program calls it with one MCP
 request, its `method` and `params` passed on as they came:
 
 ```jsonl acp-v2
@@ -2099,7 +2099,7 @@ Its MCP result is the call's result. An MCP error, or an ACP error the extension
 the call's error with the same code and message. A browser that does not answer within 120
 seconds is sent `$/cancel_request` and the call fails `-32603`; a caller that leaves has its calls
 withdrawn from the browser. The calls share the bridge's bound, 256 waiting at once. With no
-connection serving the browser (Chrome closed, or the extension not installed), the call is
+connection serving the browser (it is closed, or the extension not installed), the call is
 refused at once with `-32012`:
 
 ```json acp-v2 _ai.localix/browser/call
@@ -2108,7 +2108,7 @@ refused at once with `-32012`:
   "id": 50,
   "error": {
     "code": -32012,
-    "message": "Localix Code for Chrome is not connected: Chrome is closed, or the extension is not installed",
+    "message": "no browser is connected: it is closed, or its extension is not installed",
     "data": { "reason": "no_browser" }
   }
 }

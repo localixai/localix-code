@@ -92,9 +92,8 @@ text!(
 /// The device of the person at this machine: whoever holds the Unix socket or runs `acp`.
 pub const LOCAL_DEVICE: &str = "local";
 
-/// The device of a browser on this machine whose extension the daemon starts for (native
-/// messaging, `localixd chrome-extension://<id>/`): it comes through the Unix socket as `local`
-/// does, and asks to be this narrower device.
+/// The device of a browser on this machine whose extension starts the daemon (native messaging):
+/// it comes through the Unix socket as `local` does, and asks to be this narrower device.
 pub const BROWSER_DEVICE: &str = "browser";
 
 impl DeviceId {

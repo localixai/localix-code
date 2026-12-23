@@ -4,7 +4,7 @@
 //!
 //! The daemon stores keys and never reads a value: each client owns the schema of the keys it
 //! uses. Some keys are shared by every client (`chat.enter-sends`), some belong to one product,
-//! whose name is then the key's first segment (`desktop.theme`, `vscode.location`). What the
+//! whose name is then the key's first segment (`desktop.theme`, `editor.location`). What the
 //! daemon holds a key and a value to is only what keeps the map bounded (S6): a key's form and
 //! length, here, and a value's size and the number of keys, which the core checks.
 

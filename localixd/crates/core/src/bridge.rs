@@ -36,6 +36,7 @@
 
 mod browser;
 mod calls;
+mod closed;
 mod rpc;
 
 use std::collections::BTreeMap;
@@ -54,7 +55,6 @@ use crate::machine::Caller;
 use calls::{InFlight, Place};
 use rpc::Kind;
 
-pub(crate) use calls::place_of;
 pub use calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 
 /// The most addresses kept, chats being made and servers' holders: past it the oldest go, and a
@@ -130,6 +130,9 @@ pub(crate) struct Bridge {
     /// Who serves each server now, oldest first, one entry a connection: local holders take
     /// precedence over remote ones, and closing a holder falls back to the previous live one.
     holders: Lru<Server, Vec<Holder>>,
+    /// What the client that last declared each server calls itself (`Peer::called`), kept once it
+    /// closed: whom the agent is told to open.
+    served_by: Lru<Server, String>,
     /// Live connections of the desktop that have declared `"window"`, oldest first, one entry a
     /// connection, never the browser's narrower device: they can dynamically serve `"window/<chat>"` for sessions started remotely.
     window_hosts: Vec<ConnId>,
@@ -220,17 +223,8 @@ impl Bridge {
             made.id = Some(id.clone());
         }
         let (was, now) = (Chat::New(drawn), Chat::Session(id.clone()));
-        let moving: Vec<Server> = self
-            .holders
-            .keys()
-            .filter(|(chat, _)| *chat == was)
-            .cloned()
-            .collect();
-        for (chat, name) in moving {
-            if let Some(holder) = self.holders.remove(&(chat, name.clone())) {
-                self.holders.put((now.clone(), name), holder);
-            }
-        }
+        moved(&mut self.holders, &was, &now);
+        moved(&mut self.served_by, &was, &now);
         if let Some(own) = self.tools.remove(&was) {
             self.tools.put(now.clone(), own);
         }
@@ -247,8 +241,8 @@ impl Bridge {
         }
     }
 
-    /// `conn` named `mcp` in a request on `chat`: it serves each `acp` server there from now.
-    pub(crate) fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
+    /// `conn` serves each `acp` server of `mcp` in `chat` from now, from where it is.
+    fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
             let is_window = acp.name == WINDOW_SERVER;
             let key = (chat.clone(), acp.name);
@@ -372,6 +366,20 @@ impl Bridge {
     fn remembered(&self, chat: &Chat, name: &str, kind: Kind) -> Option<&Value> {
         self.remembered
             .get(&((chat.clone(), name.to_owned()), kind))
+    }
+}
+
+/// What `servers` keeps for the chat `was` is the chat `now`'s from here on.
+fn moved<V>(servers: &mut Lru<Server, V>, was: &Chat, now: &Chat) {
+    let names: Vec<Server> = servers
+        .keys()
+        .filter(|(chat, _)| chat == was)
+        .cloned()
+        .collect();
+    for server in names {
+        if let Some(value) = servers.remove(&server) {
+            servers.put((now.clone(), server.1), value);
+        }
     }
 }
 

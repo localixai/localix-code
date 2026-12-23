@@ -220,7 +220,7 @@ fn the_latest_declarer_is_asked_and_a_closed_one_is_stood_in_for() {
         call["result"]["content"][0]["text"]
             .as_str()
             .unwrap()
-            .contains("closed")
+            .contains("is not open")
     );
     assert_eq!(
         closed(&mut rig, 4, "tools/list")["result"],
