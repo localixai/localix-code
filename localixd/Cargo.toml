@@ -249,6 +249,13 @@ tokio-rustls = { version = "=0.26.4", default-features = false, features = ["rin
 # WebSockets (a page's socket, a stream with no relay) under tokio-tungstenite 0.30.0, the copy it
 # already links.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+# The repository's structure rules only (`crates/localixd/tests/layers/structure.rs`): the sources
+# read as Rust, so a comment or a string names no module and a path in a macro does. Already in the
+# tree for the derives, tests alone link them. Lost: cargo-modules (tells that a cycle is there,
+# keeps no baseline), cargo-pup (needs a nightly compiler), a reading by regular expressions.
+proc-macro2 = { version = "=1.0.107", default-features = false }
+quote = { version = "=1.0.47", default-features = false }
+syn = { version = "=3.0.10", default-features = false, features = ["full", "parsing", "printing", "clone-impls"] }
 # The relay itself, Localix Code's (`../server`, its own workspace), for the link's conformance and
 # the browser rig only (`localixd-conformance`, R5): every link case runs against the real relay in
 # the process, its trust logs in memory and its issuer the fake one, so the daemon is held to the
@@ -290,6 +297,8 @@ print_stdout = "deny"
 print_stderr = "deny"
 exit = "deny"
 mem_forget = "deny"
+cognitive_complexity = "deny"
+allow_attributes_without_reason = "deny"
 disallowed_methods = "deny"
 disallowed_types = "deny"
 clone_on_ref_ptr = "deny"

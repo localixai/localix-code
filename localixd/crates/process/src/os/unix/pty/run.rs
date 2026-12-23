@@ -58,6 +58,10 @@ impl Terminal {
     ///
     /// # Errors
     /// [`ProcessError::Wait`] when waiting for the program fails; its group is killed then.
+    #[expect(
+        clippy::cognitive_complexity,
+        reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+    )]
     pub(super) async fn run_until_gone(
         mut self,
         control: mpsc::Receiver<Control>,

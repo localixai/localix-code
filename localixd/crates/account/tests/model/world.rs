@@ -91,7 +91,10 @@ impl World {
 
     /// Simulates the OS sleeping for `by`: real UTC wall time and the issuer's clock advance,
     /// while monotonic `self.now` pauses, and the shell passes the live wall clock to `Account`.
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "each test binary that takes the model uses its own part of it"
+    )]
     pub(crate) fn sleep_os(&mut self, by: Duration) {
         let ms = u64::try_from(by.as_millis()).unwrap();
         self.wall_sleep_ms = self.wall_sleep_ms.saturating_add(ms);

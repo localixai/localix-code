@@ -138,6 +138,10 @@ fn offered(options: &Value) -> Vec<String> {
         .collect()
 }
 
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 fn run(ops: &[Op]) {
     let mut rig = Rig::with_harnesses(&["alpha", "beta", "gamma"]);
     let (one, two) = (rig.client(), rig.client());

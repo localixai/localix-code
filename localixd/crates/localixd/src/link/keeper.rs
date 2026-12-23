@@ -171,6 +171,10 @@ pub(super) async fn start_on(
 }
 
 impl Keeper {
+    #[expect(
+        clippy::cognitive_complexity,
+        reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+    )]
     async fn run(
         mut self,
         mut mail: mpsc::Receiver<KeeperMail>,

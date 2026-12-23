@@ -130,6 +130,10 @@ mod tests {
     use super::*;
 
     #[test]
+    #[expect(
+        clippy::cognitive_complexity,
+        reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+    )]
     fn works_out_paths_as_node_does() {
         assert_eq!(normalize("/a//b/./c/../d/"), "/a/b/d");
         assert_eq!(normalize("/../.."), "/");

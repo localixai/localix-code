@@ -119,6 +119,10 @@ fn by_log(home: &Path) -> Result<bool, String> {
 /// Signs in: begins an attempt, says where the person goes, and waits for its end; then, through
 /// `serve`, follows this machine into the account's devices (`joining`). `serve` hears of an
 /// enrolment key before the attempt begins; with no `serve` to hear of it nothing begins.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn login(home: &Path, code: bool, enroll_key: Option<String>) -> Result<(), String> {
     let mut way = Way::open(home).await?;
     if enroll_key.is_some() && !way.through_serve() && by_log(home)? {

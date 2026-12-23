@@ -62,6 +62,10 @@ proptest.workspace = true
 serde_json.workspace = true
 # The digest a test's registry pins for the archive it serves.
 sha2.workspace = true
+# The sources read as Rust, for the structure rules (`tests/layers/structure.rs`).
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
 # Temporary repositories and folders, removed when a test ends (test-fixture-raii).
 tempfile.workspace = true
 tokio = { workspace = true, features = [

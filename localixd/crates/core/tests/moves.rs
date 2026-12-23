@@ -130,6 +130,10 @@ pub(crate) fn told_options(got: &[Got]) -> Vec<Value> {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 fn before_a_turn_a_model_of_another_harness_moves_the_session_there_under_its_id() {
     let mut rig = Rig::with_harnesses(&["alpha", "beta"]);
     let me = rig.client();

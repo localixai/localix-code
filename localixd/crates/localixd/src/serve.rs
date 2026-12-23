@@ -166,6 +166,10 @@ async fn claim(socket: &Path) -> Result<Option<Socket>, RunError> {
 }
 
 /// Serves in this process: on the folder's socket for `serve` (given its `flags`), else on stdio.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn serve(
     home: &Path,
     env: &BTreeMap<String, String>,

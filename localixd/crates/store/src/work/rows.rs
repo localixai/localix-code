@@ -38,6 +38,10 @@ fn chat(session: Option<String>, harness: Option<String>) -> Result<Option<Chat>
     }
 }
 
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 pub(super) fn task(row: &Row<'_>) -> rusqlite::Result<Option<WorkRecord>> {
     let (id, project, title): (String, String, String) = (row.get(0)?, row.get(1)?, row.get(2)?);
     let (archived, session): (Option<i64>, Option<String>) = (row.get(6)?, row.get(7)?);

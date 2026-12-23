@@ -155,6 +155,10 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    #[expect(
+        clippy::cognitive_complexity,
+        reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+    )]
     fn a_tag_is_read_once_into_its_kind() {
         let kind = |tag: &str| Kind::of(&json!({ "sessionUpdate": tag }));
         assert_eq!(kind("user_message_chunk"), Kind::UserMessageChunk);

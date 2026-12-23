@@ -55,6 +55,10 @@ pub(super) fn spawn(dialing: Dialing) -> AbortHandle {
     tokio::spawn(run(dialing)).abort_handle()
 }
 
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn run(dialing: Dialing) {
     let Dialing {
         generation,

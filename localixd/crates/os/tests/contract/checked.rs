@@ -104,6 +104,10 @@ fn an_entry_is_made_only_where_nothing_is_and_removed_as_itself() {
 /// Each call by a path with a link before its end: refused, and what the link leads to as it was.
 #[cfg(unix)]
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 fn no_call_goes_through_a_link_on_the_way() {
     let dir = tempfile::tempdir().unwrap();
     let dir = real(dir.path());

@@ -20,6 +20,10 @@ use crate::shell::Mail;
 /// Reads what `call` asks and mails the core the answer; a files call is carried out with the
 /// search listings of `files` (`crate::files`), a check of the harnesses with `catalog`, the
 /// daemon's own facts and log with `itself` (`crate::itself`).
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 pub async fn read(
     mailbox: Mailbox,
     files: Option<FilesLink>,

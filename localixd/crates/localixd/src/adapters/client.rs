@@ -45,6 +45,10 @@ pub(super) struct Serving {
 
 /// Serves `serving` until it ends; the daemon is told to shut down once, when the connection that
 /// ends it has nothing left but turns, or has ended.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 pub(super) async fn serve(serving: Serving) {
     let Serving {
         lines,

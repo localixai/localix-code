@@ -96,6 +96,10 @@ impl GitShell {
         GitAnswer::Ended(self.ended(&call.root, call.op).await)
     }
 
+    #[expect(
+        clippy::cognitive_complexity,
+        reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+    )]
     async fn ended(&self, root: &Root, op: GitOp) -> Result<GitDone, GitFailure> {
         let hide = &self.hide;
         match op {

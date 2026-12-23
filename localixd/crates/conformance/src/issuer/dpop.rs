@@ -71,6 +71,10 @@ pub(super) struct Proven {
 }
 
 /// The proof in `header` (the `DPoP` header's one value) when it is good for `target`.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 pub(super) fn check(
     header: Option<&str>,
     target: &Target<'_>,

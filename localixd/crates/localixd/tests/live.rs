@@ -38,6 +38,10 @@ fn fake_config(home: &Home, model: &str) -> Config {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 fn the_whole_scenario_on_the_fake_finds_nothing() {
     let home = Home::new();
     let report = live::run(&fake_config(&home, "fake/smart"));

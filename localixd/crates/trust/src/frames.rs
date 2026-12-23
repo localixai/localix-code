@@ -251,6 +251,10 @@ pub struct Heard {
 
 /// Reads an enrolment frame; `None` for any other text, or one that breaks the format.
 #[must_use]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 pub fn read(text: &str) -> Option<Heard> {
     if text.len() > MAX_FRAME_BYTES {
         return None;

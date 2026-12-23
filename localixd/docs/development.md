@@ -37,8 +37,9 @@ fuzz/           cargo-fuzz targets, a workspace of its own (V5, nightly); `scrip
 sdk/            `@localix-ai/localixd-sdk`, the TypeScript client, generated from the two schemas (D3)
 ```
 
-The number is the layer (`AGENTS.md`, R1-R6): dependencies point inward only, the pure layers do
-no I/O, and `crates/localixd/tests/layers.rs` checks both on every manifest and source.
+The number is the layer (`AGENTS.md`, R1-R8): dependencies point inward only, the pure layers do
+no I/O, and `crates/localixd/tests/layers.rs` checks both on every manifest and source. Inside a
+crate it holds the modules too (R7, R8): the core's by their own table, the others to no new cycle.
 
 Which system the daemon runs on is decided at the bottom alone (R6). A port names what an adapter
 needs of the system and has one implementation per system, chosen once where the port is

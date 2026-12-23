@@ -32,6 +32,10 @@ use support::{
 };
 
 /// What one daemon did over its TCP port, in order.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn tcp_run() -> Vec<String> {
     let home = Home::new();
     let port = free_port();

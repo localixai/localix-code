@@ -251,6 +251,10 @@ where
 /// socket is read only while a place for the next frame is reserved, so a reader that does not
 /// read stops the reading here, never the writing, and outbound writes never block `close_now` or
 /// inbound reads.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn run<T>(
     socket: WebSocketStream<T>,
     commands: mpsc::Receiver<Out>,

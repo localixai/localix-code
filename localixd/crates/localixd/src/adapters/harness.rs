@@ -46,6 +46,10 @@ impl Adapters {
 }
 
 /// Launches a harness off the shell task, drives its ACP pipes, and reports its exit (S3, D3).
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn run_harness(
     spawn: Spawn,
     outbox: localixd_acp::Outbox<localixd_contracts::frame::ToHarness>,

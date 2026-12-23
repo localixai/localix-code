@@ -205,6 +205,10 @@ async fn changes(fast: &mut Client, report: &mut Report, mut told: usize) {
 }
 
 /// One run with `stalled` clients that stop reading after `initialize`.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn scenario(stalled: usize) -> Report {
     let (post, mailbox) = mpsc::channel(MAILBOX);
     let store = StoreLink::start(SqliteStore::open_in_memory().unwrap());

@@ -91,6 +91,10 @@ fn apply(world: &mut World, op: &Op, pages: &mut u64, calls: &mut Vec<localixd_a
     }
 }
 
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 fn promises(world: &World) {
     let snapshot = world.account.snapshot();
     let Open::Known(state) = snapshot.state.clone() else {

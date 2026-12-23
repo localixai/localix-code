@@ -78,6 +78,10 @@ pub(super) fn spawn(dialing: Dialing) -> mpsc::Sender<Order> {
     orders
 }
 
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
     let token = &dialing.token;
     let admit = |challenge: &str| dialing.admission.answer(token, challenge, None);

@@ -139,6 +139,10 @@ impl Kept {
 }
 
 /// The task: what earlier daemons left taken over and stopped, then each note kept.
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn keep(folder: PathBuf, log: Logger, mut notes: mpsc::Receiver<Note>) {
     let me = std::process::id();
     let found = table::everything().await;

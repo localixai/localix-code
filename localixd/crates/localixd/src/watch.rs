@@ -114,6 +114,10 @@ struct Task {
     ends: Option<ends::Ends>,
 }
 
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
     let (reports, mut seen) = mpsc::channel(QUEUE);
     let (found, mut git_dirs) = mpsc::channel(QUEUE);

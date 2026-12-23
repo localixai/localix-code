@@ -128,6 +128,10 @@ pub(super) async fn serve(
 /// Answers the browser's handshake: its device and channel once it is let in,
 /// or `None` once the stream is closed unserved (`4400` a frame that did not open, `4403` an
 /// unknown or revoked key or no such invite, `4426` a first byte of another scheme).
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "over the limit when the lint came (2026-12-23); split when it next changes"
+)]
 async fn handshake(
     dialing: &Responder,
     sender: &mut StreamSender,
