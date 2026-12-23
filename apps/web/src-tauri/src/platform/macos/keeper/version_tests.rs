@@ -1,34 +1,8 @@
-//! Tests of a release's version, the checksum listed for a file and a file's own.
+//! Tests of the checksum listed for a file and a file's own.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use super::*;
 use crate::platform::macos::keeper::run::tests::folder;
-
-#[test]
-fn a_version_is_three_numbers_and_a_later_one_is_newer() {
-    let version = |text: &str| Version::read(text);
-    assert_eq!(version("0.1.5"), Some(Version(0, 1, 5)));
-    assert_eq!(version("v0.1.5"), Some(Version(0, 1, 5)));
-    // A build's own mark (`0.1.5+4089808-1794411590`) is of the same version.
-    assert_eq!(version("0.1.5+4089808-1794411590"), Some(Version(0, 1, 5)));
-    assert!(version("0.1.10") > version("0.1.9"));
-    assert!(version("0.2.0") > version("0.1.99"));
-    assert!(version("1.0.0") > version("0.99.99"));
-    // What is not a release's version is none: a pre-release, a word, a number too many.
-    for odd in [
-        "0.2.0-beta.1",
-        "latest",
-        "1.2",
-        "1.2.3.4",
-        "",
-        "v",
-        "1.-2.3",
-        "1.2.x",
-    ] {
-        assert_eq!(version(odd), None, "{odd}");
-    }
-    assert_eq!(Version(0, 2, 0).to_string(), "0.2.0");
-}
 
 #[test]
 fn a_file_s_checksum_is_the_one_listed_for_its_name() {

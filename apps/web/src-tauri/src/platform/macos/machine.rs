@@ -25,7 +25,6 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use find::Unreached;
-pub(crate) use find::login_path;
 use ws::{ConnectError, Heard, Writer};
 
 use super::keeper::{Keeper, held};
@@ -98,7 +97,7 @@ pub(crate) fn begin(keeper: &Arc<Keeper>) {
 
 /// The socket's WebSocket at `target`, with `serve` started first only when no daemon listens.
 fn connected(keeper: &Keeper, target: &str) -> Result<(ws::Reader, Writer, UnixStream), Unreached> {
-    let socket = find::socket().ok_or(Unreached::NoHome)?;
+    let socket = localixd_sdk::find::socket().ok_or(Unreached::NoHome)?;
     match ws::connect(&socket, target) {
         Ok(triple) => return Ok(triple),
         Err(ConnectError::Upgrade(why)) => return Err(Unreached::Socket(why.to_string())),

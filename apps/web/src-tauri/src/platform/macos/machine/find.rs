@@ -1,29 +1,21 @@
-//! This Mac's localixd, as the desktop app starts it (ported from
-//! `apps/desktop/src/desk/term/daemon.rs`, TERM-120): where its shared `serve` listens
-//! (`daemon.sock` in `LOCALIXD_HOME`, else `~/.localixd`), the login shell's PATH (an app
-//! started from the Finder has only the system's), and `serve` made to run when none answers by
-//! the copy the keeper chooses (`keeper.rs`), installed first when there is none: `localixd acp`
-//! with nothing to say starts one in the background and ends.
+//! This Mac's localixd, as the app starts it: `serve` made to run when none answers, by the copy the
+//! keeper chooses (`keeper.rs`), installed first when there is none: `localixd acp` with nothing to
+//! say starts one in the background and ends. Where `serve` listens and the login shell's PATH (an
+//! app started from the Finder has only the system's) are the SDK's to say.
 
-use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use localixd_sdk::find::{login_path, socket};
+
 use super::super::keeper::{Keeper, held};
 
-/// Cached login shell PATH once successfully resolved, avoiding repeated 5 s shell spawns.
-static CACHED_PATH: Mutex<Option<String>> = Mutex::new(None);
 /// Serializes `start()` calls so `begin()` and concurrent `machine_open()` never race.
 static STARTING: Mutex<()> = Mutex::new(());
 
 /// How long `acp` may take to have its `serve` listening: it waits 20 s itself.
 const START_MOST: Duration = Duration::from_secs(25);
-/// How long the login shell may take to say its PATH (a version manager's setup is slow).
-const ASK_MOST: Duration = Duration::from_secs(5);
-const MARK: &str = "__LOCALIX_PATH__";
-
 /// Why this Mac's localixd is not reached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Unreached {
@@ -49,53 +41,6 @@ impl Unreached {
     }
 }
 
-/// Where `serve` listens, given `LOCALIXD_HOME` and `HOME`.
-pub(crate) fn socket_in(
-    localixd_home: Option<OsString>,
-    home: Option<OsString>,
-) -> Option<PathBuf> {
-    let folder = match localixd_home {
-        Some(folder) => PathBuf::from(folder),
-        None => PathBuf::from(home?).join(".localixd"),
-    };
-    Some(folder.join("daemon.sock"))
-}
-
-/// Where `serve` listens on this Mac.
-pub(crate) fn socket() -> Option<PathBuf> {
-    socket_in(std::env::var_os("LOCALIXD_HOME"), std::env::var_os("HOME"))
-}
-
-/// The login shell's PATH, cached once resolved, or none when it does not say it in time.
-pub(crate) fn login_path() -> Option<String> {
-    if let Some(cached) = held(&CACHED_PATH).clone() {
-        return Some(cached);
-    }
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-    let mut asked = Command::new(shell);
-    asked.args([
-        "-l",
-        "-i",
-        "-c",
-        &format!("printf '\\n{MARK}%s{MARK}\\n' \"$PATH\""),
-    ]);
-    asked
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let said = run_within(asked, ASK_MOST).ok()?.stdout;
-    let found = path_in(&String::from_utf8_lossy(&said))?;
-    *held(&CACHED_PATH) = Some(found.clone());
-    Some(found)
-}
-
-/// The PATH between the marks in what the shell printed (its own greeting may come first).
-pub(crate) fn path_in(out: &str) -> Option<String> {
-    let start = out.find(MARK)? + MARK.len();
-    let end = out[start..].find(MARK)? + start;
-    Some(out[start..end].to_owned()).filter(|path| !path.is_empty())
-}
-
 /// Makes `serve` run: `localixd acp` with nothing to say starts it and ends. The copy is the one
 /// the keeper chooses, installed now when there is none.
 pub(crate) fn start(keeper: &Keeper) -> Result<(), Unreached> {
@@ -105,7 +50,7 @@ pub(crate) fn start(keeper: &Keeper) -> Result<(), Unreached> {
     }
     let path = login_path();
     let found = keeper
-        .ready(path.as_deref().map(OsStr::new))
+        .ready(path.as_deref())
         .map_err(Unreached::NotInstalled)?;
     let mut command = Command::new(found.program);
     if let Some(path) = &path {
@@ -149,31 +94,9 @@ fn stopped(pid: u32, most: Duration) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{path_in, run_within, socket_in};
-    use std::path::PathBuf;
+    use super::run_within;
     use std::process::{Command, Stdio};
     use std::time::Duration;
-
-    #[test]
-    fn serve_listens_in_localixds_folder() {
-        let home = Some("/Users/a".into());
-        assert_eq!(
-            socket_in(None, home.clone()),
-            Some(PathBuf::from("/Users/a/.localixd/daemon.sock"))
-        );
-        assert_eq!(
-            socket_in(Some("/tmp/x".into()), home),
-            Some(PathBuf::from("/tmp/x/daemon.sock"))
-        );
-        assert_eq!(socket_in(None, None), None);
-    }
-
-    #[test]
-    fn the_path_is_read_between_the_marks() {
-        let out = "Welcome!\n__LOCALIX_PATH__/usr/bin:/bin__LOCALIX_PATH__\n";
-        assert_eq!(path_in(out).as_deref(), Some("/usr/bin:/bin"));
-        assert_eq!(path_in("nothing"), None);
-    }
 
     #[test]
     fn a_child_is_heard_to_its_end_and_a_late_one_is_stopped() {

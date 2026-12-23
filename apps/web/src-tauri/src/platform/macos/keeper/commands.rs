@@ -5,18 +5,17 @@
 //! of its own: it never installs and never starts anything, then checks for an update only where
 //! the copy used is the one the app keeps.
 
-use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
+use localixd_sdk::find::login_path;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State, Wry};
 
 use super::run::within;
 use super::{Keeper, Origin, Told, Updated, warn};
-use crate::platform::macos::machine::login_path;
 
 /// How long the Finder's `open -R` may take.
 const ASKED_MOST: Duration = Duration::from_secs(20);
@@ -97,11 +96,6 @@ impl Keeper {
     }
 }
 
-/// The login shell's `PATH`, as a connection's copy runs with it.
-fn path() -> Option<OsString> {
-    login_path().map(OsString::from)
-}
-
 /// `job` run on a blocking thread, its answer or why it was lost.
 async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> T + Send + 'static,
@@ -127,7 +121,7 @@ pub(crate) fn begin(app: &AppHandle<Wry>, keeper: &Arc<Keeper>) {
     let begun = std::thread::Builder::new()
         .name("localixd-look".into())
         .spawn(move || {
-            let found = looking.first_look(path().as_deref());
+            let found = looking.first_look(login_path().as_deref());
             if found.is_some_and(|found| found.from == Origin::Kept) {
                 looking.update();
             }
@@ -156,7 +150,7 @@ pub(crate) async fn keeper_update(keeper: State<'_, Arc<Keeper>>) -> Result<Upda
 pub(crate) async fn keeper_install(keeper: State<'_, Arc<Keeper>>) -> Result<ToldShown, String> {
     let keeper = Arc::clone(&keeper);
     blocking(move || {
-        let ready = keeper.ready(path().as_deref());
+        let ready = keeper.ready(login_path().as_deref());
         ready.map_err(|why| format!("localixd could not be installed: {why}"))?;
         Ok(keeper.shown())
     })
@@ -168,7 +162,7 @@ fn used(keeper: &Keeper) -> Result<std::path::PathBuf, String> {
     let used = keeper
         .told()
         .used
-        .or_else(|| keeper.look(path().as_deref()));
+        .or_else(|| keeper.look(login_path().as_deref()));
     let used = used.ok_or("there is no localixd on this Mac yet")?;
     Ok(used.program)
 }

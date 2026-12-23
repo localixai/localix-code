@@ -14,6 +14,8 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
+pub(crate) use localixd_sdk::find::{self as sdk, bins, installed, link as own_link, newest};
+
 use super::version::Version;
 use super::{held, run};
 
@@ -56,58 +58,15 @@ pub(crate) struct Found {
     pub(crate) from: Origin,
 }
 
-/// localixd's own folder of programs under `home`.
-pub(crate) fn bins(home: &Path) -> PathBuf {
-    home.join(".localixd/bin")
-}
-
-/// The app's link in localixd's folder of programs, to the copy in use: never a copy itself.
-pub(crate) fn own_link(bins: &Path) -> PathBuf {
-    bins.join("localixd")
-}
-
-/// The places looked in, in order: each `PATH` folder's `localixd`, `~/.local/bin/localixd`,
-/// then the app's link in localixd's home, else the newest copy there.
+/// The places looked in, in order (the SDK's).
 pub(crate) fn places(path: Option<&OsStr>, home: Option<&Path>) -> Vec<(PathBuf, Origin)> {
-    let listed = path.into_iter().flat_map(std::env::split_paths);
-    let mut places: Vec<(PathBuf, Origin)> = listed
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .map(|dir| (dir.join("localixd"), Origin::Path))
-        .collect();
-    if let Some(home) = home {
-        places.push((home.join(".local/bin/localixd"), Origin::LocalBin));
-        let link = own_link(&bins(home));
-        if link.is_file() {
-            places.push((link, Origin::Kept));
-        } else if let Some((_, newest)) = newest(&bins(home)) {
-            places.push((newest, Origin::Kept));
-        }
-    }
-    places
-}
-
-/// Every `localixd-<version>` file in `bins`: a whole version only, so a copy being moved in
-/// (`.localixd-…`) or anything else there is none.
-pub(crate) fn installed(bins: &Path) -> Vec<(Version, PathBuf)> {
-    let Ok(entries) = std::fs::read_dir(bins) else {
-        return vec![];
+    let places = sdk::places(path, home).into_iter();
+    let from = |from| match from {
+        sdk::Origin::Path => Origin::Path,
+        sdk::Origin::LocalBin => Origin::LocalBin,
+        sdk::Origin::Kept => Origin::Kept,
     };
-    (entries.filter_map(Result::ok))
-        .filter_map(|entry| {
-            let name = entry.file_name();
-            let written = name.to_str()?.strip_prefix("localixd-")?;
-            let version = Version::read(written).filter(|read| read.to_string() == written)?;
-            let path = entry.path();
-            path.is_file().then_some((version, path))
-        })
-        .collect()
-}
-
-/// The newest copy in `bins`.
-pub(crate) fn newest(bins: &Path) -> Option<(Version, PathBuf)> {
-    installed(bins)
-        .into_iter()
-        .max_by_key(|(version, _)| *version)
+    places.map(|(at, of)| (at, from(of))).collect()
 }
 
 /// Whether `program` is a copy in `bins`, itself or through links: one the app keeps up to date.
