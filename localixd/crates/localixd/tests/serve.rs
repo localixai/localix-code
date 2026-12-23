@@ -195,12 +195,10 @@ async fn serve_logs_to_the_file_it_is_given() {
         .env("LOCALIXD_LOG_FILE", &file)
         .spawn()
         .unwrap();
-    let socket = home.path().join("daemon.sock");
+    // Until it is said, and not until the socket answers: that is a moment before.
+    let said = || std::fs::read_to_string(&file).unwrap_or_default();
     tokio::time::timeout(WITHIN, async {
-        while localixd_transport::Socket::connect(&socket, 1024)
-            .await
-            .is_err()
-        {
+        while !said().contains("socket.listening") {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
@@ -211,7 +209,7 @@ async fn serve_logs_to_the_file_it_is_given() {
         .await
         .unwrap()
         .unwrap();
-    let text = std::fs::read_to_string(&file).unwrap();
+    let text = said();
     let listening: Value = text
         .lines()
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
