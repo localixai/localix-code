@@ -18,7 +18,7 @@ use crate::host::Host;
 use crate::index::Index;
 use crate::input::{ClientEvent, Input};
 use crate::io::WatchEvent;
-use crate::machine::{Caller, Event, Machine, Reply, Waiting};
+use crate::machine::{Caller, Machine, Reply, Waiting};
 use crate::models::Models;
 use crate::prefs::Prefs;
 use crate::projects::Projects;
@@ -35,6 +35,7 @@ mod builders;
 mod families;
 mod grants;
 mod harness_events;
+mod told;
 
 /// The daemon's state, and the one place it changes.
 #[derive(Debug)]
@@ -269,18 +270,7 @@ impl Core {
                     self.route_reply(waiting, Reply::Rpc(Err(gone("the client"))));
                 }
                 self.world.withdraw_passed(conn);
-                self.protocol.closed(&mut self.world, conn);
-                self.sessions.closed(&mut self.world, conn);
-                self.index.closed(&mut self.world, conn);
-                self.access.closed(&mut self.world, conn);
-                self.files.closed(&mut self.world, conn);
-                self.git.closed(&mut self.world, conn);
-                self.host.closed(&mut self.world, conn);
-                self.usage.closed(&mut self.world, conn);
-                self.terminals.closed(&mut self.world, conn);
-                self.computer.closed(&mut self.world, conn);
-                self.projects.closed(&mut self.world, conn);
-                self.daemon.closed(&mut self.world, conn);
+                self.left(conn);
             }
         }
     }
@@ -306,21 +296,6 @@ impl Core {
                 self.held.insert(hold, (from, call));
             }
         }
-    }
-
-    /// One event to the core (a held call released) and then to every machine.
-    fn deliver(&mut self, event: &Event) {
-        if let Event::Access(access::Event::Released { hold, verdict }) = event {
-            self.released(*hold, verdict.clone());
-        }
-        self.protocol.event(&mut self.world, event);
-        self.sessions.event(&mut self.world, event);
-        self.index.event(&mut self.world, event);
-        self.access.event(&mut self.world, event);
-        self.files.event(&mut self.world, event);
-        self.host.event(&mut self.world, event);
-        self.usage.event(&mut self.world, event);
-        self.computer.event(&mut self.world, event);
     }
 
     fn unparsed(&mut self, from: &'static str, error: &Error) {
