@@ -8,6 +8,17 @@
 - Your computers are no longer an MCP server for other agents, for now: neither
   `https://mcp.localix.ai/computer` nor `localixd mcp`. To work on another computer, choose it in
   Localix Code and start the agent there.
+- Agents work in your Chrome far more reliably (Localix Code for Chrome). Their clicks and keys are
+  real ones, so menus that open on hover, new windows, the clipboard, drag and drop, rich text
+  editors and lists a page draws itself take them. They attach files, answer a page's own dialogs,
+  fill fields inside frames of other sites (a card form), find a text far down a long page, and go
+  on working when you switch to another tab. The answer to an act says what the page did: a request
+  that failed, a dialog, a download, a new tab. On a set of 86 hard cases in a real Chrome all pass;
+  of the 29 the version before was tried on, it did 11 with the tab in front and 10 behind another.
+- This comes with the extension's next version, which is not in the Chrome Web Store yet.
+- For that the extension asks Chrome for a new permission, the debugger. While an agent acts, Chrome
+  shows a bar that says so, and Cancel on it stops the agent. Updating the extension from 0.1, Chrome
+  turns it off until you accept the permission.
 
 ## 0.18.0
 
