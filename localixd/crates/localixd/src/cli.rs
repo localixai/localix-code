@@ -36,6 +36,8 @@ pub enum Command {
     Stop,
     /// `browsers [--remove]`.
     Browsers {
+        /// The extensions to let in beside those let in already.
+        extensions: Vec<String>,
         /// Take the host files away.
         remove: bool,
     },
@@ -222,7 +224,7 @@ fn dispatch(command: Command) -> ExitCode {
             crate::serve::run(mode, &ListenFlags::default())
         }
         Command::Stop => crate::stop::run(),
-        Command::Browsers { remove } => crate::browsers::run(remove),
+        Command::Browsers { remove, extensions } => crate::browsers::run(remove, &extensions),
         Command::Harnesses { json } => crate::listing::run(json),
         Command::Harness(Harness::Check { id }) => crate::check::run(&id),
         Command::Harness(Harness::Added(added)) => crate::added::run(&added),

@@ -6,8 +6,14 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-23
+
 ### Added
 
+- An application serves its tools to every chat of the machine, those started on another device
+  included, by saying so where it names the server (`ai.localix/everyChat`), whatever the server is
+  called. Until now only a server named `window` was.
+- `localixd browsers --extension <id>` lets another extension start localixd. Those let in before stay.
 - A client for applications in Rust, `localixd-sdk` (`sdk-rust/`): it finds localixd, starts it, and
   holds a conversation with an agent, with the types of ACP and of the `_ai.localix/*` extension
   written from the daemon's own schemas.

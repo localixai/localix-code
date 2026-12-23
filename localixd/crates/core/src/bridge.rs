@@ -43,9 +43,10 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use localixd_contracts::access::AskTarget;
-use localixd_contracts::acp::{McpServer, McpServerAcpId, McpServerHttp};
+use localixd_contracts::acp::{McpServer, McpServerAcp, McpServerAcpId, McpServerHttp};
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::SessionId;
+use localixd_contracts::meta::MetaKey;
 use serde_json::Value;
 
 use crate::ConnId;
@@ -74,8 +75,9 @@ pub(crate) enum Chat {
     New(u64),
 }
 
-/// The server name of an application's window (`window/<chat>`), served dynamically by desktop hosts.
-const WINDOW_SERVER: &str = "window";
+/// The one server served to every chat with no `ai.localix/everyChat` on it: what clients older
+/// than the key (0.16.0 and before) declare. It goes with them.
+const EVERY_CHATS_BEFORE_THE_KEY: &str = "window";
 
 /// What an address of a session being made starts with; a session id (a UUID) never does.
 const NEW: &str = "new-";
@@ -133,9 +135,10 @@ pub(crate) struct Bridge {
     /// What the client that last declared each server calls itself (`Peer::called`), kept once it
     /// closed: whom the agent is told to open.
     served_by: Lru<Server, String>,
-    /// Live connections of the desktop that have declared `"window"`, oldest first, one entry a
-    /// connection, never the browser's narrower device: they can dynamically serve `"window/<chat>"` for sessions started remotely.
-    window_hosts: Vec<ConnId>,
+    /// The servers the machine's own clients serve to every chat (`ai.localix/everyChat`), by
+    /// connection and name, oldest first; never the browser's narrower device (S1). Each serves a
+    /// chat started from another device under the id `<name>/<chat>`.
+    everywhere: Vec<(ConnId, String)>,
     /// The `acp` servers each chat was last given, for a read that names none.
     tools: Lru<Chat, Vec<Value>>,
     /// The last `initialize` and `tools/list` results relayed for each server.
@@ -244,7 +247,11 @@ impl Bridge {
     /// `conn` serves each `acp` server of `mcp` in `chat` from now, from where it is.
     fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
-            let is_window = acp.name == WINDOW_SERVER;
+            if place == Place::Desktop && every_chats(&acp) {
+                let host = (conn, acp.name.clone());
+                self.everywhere.retain(|each| *each != host);
+                self.everywhere.push(host);
+            }
             let key = (chat.clone(), acp.name);
             let holder = Holder {
                 conn,
@@ -258,10 +265,6 @@ impl Bridge {
             } else {
                 self.holders.put(key, vec![holder]);
             }
-            if is_window && place == Place::Desktop {
-                self.window_hosts.retain(|&host| host != conn);
-                self.window_hosts.push(conn);
-            }
         }
         self.holders.bound(MOST_ADDRESSES);
     }
@@ -274,7 +277,7 @@ impl Bridge {
     /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
     pub(crate) fn closed(&mut self, conn: ConnId) {
         self.browser.retain(|holder| holder.conn != conn);
-        self.window_hosts.retain(|&host| host != conn);
+        self.everywhere.retain(|(host, _)| *host != conn);
         let keys: Vec<Server> = self.holders.keys().cloned().collect();
         for server in keys {
             let empty = if let Some(stack) = self.holders.get_mut(&server) {
@@ -320,8 +323,8 @@ impl Bridge {
     }
 
     /// Who serves `name` in `chat` now among connections where `live` holds: prefers the latest
-    /// live local holder in the stack, then any live desktop `"window"` host (synthesizing
-    /// `window/<chat>`), and finally falls back to the latest live remote holder in the stack.
+    /// live local holder in the stack, then the machine's own client that serves it to every
+    /// chat (under `<name>/<chat>`), and finally falls back to the latest live remote holder in the stack.
     fn holder(&self, chat: &Chat, name: &str, live: impl Fn(ConnId) -> bool) -> Option<Holder> {
         let stack = self.holders.get(&(chat.clone(), name.to_owned()));
         if let Some(local) = stack.and_then(|holders| {
@@ -332,12 +335,11 @@ impl Bridge {
         }) {
             return Some(local.clone());
         }
-        if name == WINDOW_SERVER
-            && let Some(&conn) = self.window_hosts.iter().rev().find(|&&conn| live(conn))
-        {
+        let mut everywhere = self.everywhere.iter().rev();
+        if let Some(&(conn, _)) = everywhere.find(|(conn, each)| each == name && live(*conn)) {
             return Some(Holder {
                 conn,
-                server: McpServerAcpId::new(format!("{WINDOW_SERVER}/{}", chat.segment())),
+                server: McpServerAcpId::new(format!("{name}/{}", chat.segment())),
                 local: true,
             });
         }
@@ -392,11 +394,18 @@ pub(crate) fn has_acp(mcp: &Value) -> bool {
 }
 
 /// The `acp` server an entry of `mcpServers` is, read as the schema's type (never by its text).
-fn acp_of(entry: &Value) -> Option<localixd_contracts::acp::McpServerAcp> {
+fn acp_of(entry: &Value) -> Option<McpServerAcp> {
     if let McpServer::Acp(acp) = serde_json::from_value::<McpServer>(entry.clone()).ok()? {
         return Some(acp);
     }
     None
+}
+
+/// Whether an `acp` server is one its client serves to every chat of the machine.
+fn every_chats(acp: &McpServerAcp) -> bool {
+    let said = acp.meta.as_ref();
+    said.and_then(|meta| meta.get(MetaKey::EveryChat.as_str())) == Some(&Value::Bool(true))
+        || acp.name == EVERY_CHATS_BEFORE_THE_KEY
 }
 
 /// A path segment with every byte but the unreserved ones (RFC 3986) percent-encoded.

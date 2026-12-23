@@ -106,6 +106,8 @@ pub enum MetaKey {
     Origin,
     /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
     Caller,
+    /// [`EveryChatMeta`] on an `acp` server a client declares.
+    EveryChat,
     /// [`LeftMeta`] on a step's update whose heavy parts stay with the daemon.
     Left,
     /// [`TimesMeta`] on each `session/list` entry.
@@ -118,7 +120,7 @@ pub enum MetaKey {
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -138,6 +140,7 @@ impl MetaKey {
         Self::Outdated,
         Self::Origin,
         Self::Caller,
+        Self::EveryChat,
         Self::Left,
         Self::Times,
         Self::Chat,
@@ -167,6 +170,7 @@ impl MetaKey {
             Self::Outdated => "ai.localix/outdated",
             Self::Origin => "ai.localix/origin",
             Self::Caller => "ai.localix/caller",
+            Self::EveryChat => "ai.localix/everyChat",
             Self::Left => "ai.localix/left",
             Self::Times => "ai.localix/times",
             Self::Chat => "ai.localix/chat",
@@ -430,6 +434,10 @@ pub type SessionMeta = SubagentSession;
 /// calling connection's number, the same for each of its calls and another for every other
 /// connection in the daemon's run, so the browser keeps each caller's tabs apart.
 pub type CallerMeta = Count;
+/// `ai.localix/everyChat` on an `acp` server of `mcpServers`: `true` when the machine's own client
+/// serves it to every chat here, those started from another device too. The daemon then asks that
+/// client for any chat's server of the name, under the id `<name>/<chat>`.
+pub type EveryChatMeta = True;
 /// `ai.localix/approvals` on a mode value: `false` when the agent acts without asking under it.
 pub type ApprovalsMeta = False;
 /// `ai.localix/terminals` under a v1 client's `clientCapabilities._meta` (`{}`): it takes a

@@ -293,6 +293,7 @@ export type {
   ChatMeta,
   SessionMeta,
   CallerMeta,
+  EveryChatMeta,
   ProtocolMeta,
   Cursor,
   DaemonMeta,

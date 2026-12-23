@@ -216,11 +216,18 @@ pub(crate) const ROOT: Spec = Spec {
         ),
         leaf(
             "browsers",
-            "let the Chromium browsers here start localixd for Localix Code for Chrome (install.sh \
-             does this)",
+            "let the extensions of the Chromium browsers here start localixd (install.sh does this)",
             &[],
-            &[flag("--remove", "take that away again")],
+            &[
+                valued(
+                    "--extension <ids>",
+                    "--extension",
+                    "let these in too, comma separated, beside those let in already",
+                ),
+                flag("--remove", "take that away again"),
+            ],
             |given| Command::Browsers {
+                extensions: given.list("--extension").unwrap_or_default(),
                 remove: given.flag("--remove"),
             },
         ),

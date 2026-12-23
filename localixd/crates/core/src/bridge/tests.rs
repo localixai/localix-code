@@ -207,6 +207,33 @@ fn a_remote_session_routes_window_to_a_local_window_host_and_falls_back_when_it_
     );
 }
 
+/// `name` declared as a server its client serves to every chat.
+fn everywhere(name: &str, id: &str) -> Value {
+    let meta = json!({ "ai.localix/everyChat": true });
+    json!([{ "type": "acp", "name": name, "serverId": id, "_meta": meta }])
+}
+
+#[test]
+fn a_server_said_to_be_every_chats_serves_one_started_elsewhere_whatever_its_name() {
+    let mut bridge = Bridge::default();
+    let (desk, browser, phone) = (ConnId::new(1), ConnId::new(2), ConnId::new(3));
+    let [own, away] = ["s-own", "s-away"].map(|id| Chat::Session(SessionId::new(id.into())));
+    bridge.declare(&away, phone, Place::Away, &acp("trades", "p-1"));
+    let of = |bridge: &Bridge| {
+        let holder = bridge.holder(&away, "trades", |_| true);
+        holder.map(|it| (it.conn, it.server.0.to_string()))
+    };
+    // A server of one chat alone, and one a narrower device calls every chat's, take no other's.
+    bridge.declare(&own, desk, Place::Desktop, &acp("trades", "d-1"));
+    bridge.declare(&own, browser, Place::Here, &everywhere("trades", "b-1"));
+    assert_eq!(of(&bridge), Some((phone, "p-1".into())));
+
+    bridge.declare(&own, desk, Place::Desktop, &everywhere("trades", "d-1"));
+    assert_eq!(of(&bridge), Some((desk, "trades/s-away".into())));
+    bridge.closed(desk);
+    assert_eq!(of(&bridge), Some((phone, "p-1".into())));
+}
+
 #[test]
 fn a_closed_client_that_gave_no_name_is_not_given_one() {
     let answer = rpc::closed(&json!(1), None, Kind::ToolsCall, None);

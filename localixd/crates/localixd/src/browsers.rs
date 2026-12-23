@@ -1,7 +1,7 @@
-//! Localix Code for Chrome starts `localixd` itself, so a person who installed it types nothing
+//! A browser's extension starts `localixd` itself, so a person who installed one types nothing
 //! more: a Chromium browser runs a native messaging host it finds by a file named for the host in
 //! `NativeMessagingHosts` under its own folder, and only for the extensions that file lists
-//! (`allowed_origins`). `localixd browsers` writes that file for each browser here (`install.sh`
+//! (`allowed_origins`, `browsers/allowed.rs`). `localixd browsers` writes that file for each browser here (`install.sh`
 //! runs it); the browser then starts `localixd chrome-extension://<id>/`, which carries its
 //! messages to the `serve` of this machine, starting one when none runs, as `localixd acp` does.
 //! The connection is the device `browser`, asked for on the Unix socket (`?device=browser`): a
@@ -13,6 +13,8 @@
 //! are and which `localixd` answers (`hello`); every message after it is a piece of an ACP line
 //! (`localixd_transport::native`).
 
+mod allowed;
+
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -23,11 +25,10 @@ use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines, native, native_frame};
 use serde::Serialize;
 use tokio::io::AsyncWriteExt as _;
 
+pub use allowed::ORIGIN_PREFIX;
+
 /// The host's name, as the extension asks for it (`chrome.runtime.connectNative`).
 pub const HOST: &str = "ai.localix.localixd";
-
-/// The extensions that may start the host: Localix Code for Chrome, by the id its key gives it.
-const EXTENSIONS: [&str; 1] = ["nnpccconldndckkkfgjhnininfjmapfp"];
 
 /// Where the host reaches `serve` on its socket: as this machine's browser, not as `local`.
 pub const BROWSER_URL: &str = "ws://localhost/acp?device=browser";
@@ -45,10 +46,6 @@ pub fn chats_folder(home: &Path, env: &BTreeMap<String, String>) -> std::io::Res
     Ok(real.to_string_lossy().into_owned())
 }
 
-/// How a browser starts the host: the first argument is the extension's origin, as
-/// `chrome-extension://<id>/`.
-pub const ORIGIN_PREFIX: &str = "chrome-extension://";
-
 /// The file a browser reads to find the host.
 #[derive(Serialize)]
 struct Manifest<'a> {
@@ -60,17 +57,15 @@ struct Manifest<'a> {
     allowed_origins: Vec<String>,
 }
 
-/// The host file's text for the program at `program`.
+/// The host file's text for the program at `program`, which lets in the extensions of `origins`.
 #[must_use]
-pub fn manifest(program: &Path) -> String {
+pub fn manifest(program: &Path, origins: Vec<String>) -> String {
     let manifest = Manifest {
         name: HOST,
-        description: "localixd, for Localix Code for Chrome",
+        description: "localixd, for the extensions let in",
         path: &program.to_string_lossy(),
         kind: "stdio",
-        allowed_origins: (EXTENSIONS.iter())
-            .map(|id| format!("{ORIGIN_PREFIX}{id}/"))
-            .collect(),
+        allowed_origins: origins,
     };
     let mut text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
     text.push('\n');
@@ -144,9 +139,16 @@ fn take_away(file: &Path) -> Option<Outcome> {
     }
 }
 
-/// `localixd browsers [--remove]`: writes the host file in each browser installed here, or takes
-/// it away; says which, and exits 1 only when one could not be written.
-pub fn run(remove: bool) -> ExitCode {
+/// `localixd browsers [--extension <ids>] [--remove]`: writes the host file in each browser
+/// installed here, letting in the extensions `named` beside those let in already, or takes it
+/// away; says which, and exits 1 only when one could not be written or an id is none.
+pub fn run(remove: bool, named: &[String]) -> ExitCode {
+    if let Some(id) = named.iter().find(|id| !allowed::is_id(id)) {
+        complain(&format!(
+            "{id} is no extension's id: 32 letters from a to p"
+        ));
+        return ExitCode::from(1);
+    }
     let env = Native::environment();
     let Some(home) = Native::home(&env) else {
         complain("no home is set, so no browser's folder can be found");
@@ -156,7 +158,6 @@ pub fn run(remove: bool) -> ExitCode {
         complain("this program's own path cannot be read");
         return ExitCode::from(1);
     };
-    let text = manifest(&program);
     let installed: Vec<BrowserFolder> = Native::browser_folders(Path::new(home))
         .into_iter()
         .filter(|browser| browser.folder.is_dir())
@@ -167,12 +168,14 @@ pub fn run(remove: bool) -> ExitCode {
         let outcome = if remove {
             take_away(&file)
         } else {
-            Some(put(&file, &text))
+            let written = std::fs::read_to_string(&file).ok();
+            let origins = allowed::origins(written.as_deref(), named);
+            Some(put(&file, &manifest(&program, origins)))
         };
         let said = match outcome {
             None => continue,
-            Some(Outcome::Written | Outcome::Kept) => "Localix Code for Chrome can start localixd",
-            Some(Outcome::Removed) => "Localix Code for Chrome no longer starts localixd",
+            Some(Outcome::Written | Outcome::Kept) => "its extensions let in can start localixd",
+            Some(Outcome::Removed) => "no extension starts localixd any more",
             Some(Outcome::Failed(why)) => {
                 failed = true;
                 complain(&format!(
@@ -240,7 +243,8 @@ mod tests {
 
     #[test]
     fn the_host_file_names_the_program_and_lets_in_the_extension_alone() {
-        let text = manifest(Path::new("/home/person/.local/bin/localixd"));
+        let program = Path::new("/home/person/.local/bin/localixd");
+        let text = manifest(program, allowed::origins(None, &[]));
         let read: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(read["name"], HOST);
         assert_eq!(read["type"], "stdio");

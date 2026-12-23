@@ -171,8 +171,8 @@ if [ "$previous" != "$bins/localixd-$version" ]; then
   mv -f "$link.new" "$link"
 fi
 say "Installed localixd $version: $link -> $bins/localixd-$version"
-# Localix Code for Chrome starts localixd itself in each Chromium browser this writes a file for.
-"$link" browsers >&2 || say "Localix Code for Chrome: run localixd browsers to let a browser start it"
+# An extension starts localixd itself in each Chromium browser this writes a file for.
+"$link" browsers >&2 || say "Run localixd browsers to let a browser's extension start localixd"
 case ":$PATH:" in
   *":${link%/*}:"*) ;;
   *) say "Add ${link%/*} to your PATH to run localixd by name" ;;

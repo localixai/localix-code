@@ -24,23 +24,11 @@ const BROWSER_WORDS: &[&str] = &["chrome", "chromium"];
 const NO_BROWSER_NAMED: &[&str] = &["contracts", "core"];
 
 /// What names a client still: the file, the word, and why it is there.
-const KNOWN: &[(&str, &str, &str)] = &[
-    (
-        "contracts/src/relay.rs",
-        "code.localix",
-        "the relay a machine links through until `[relay] url` names another",
-    ),
-    (
-        "localixd/src/browsers.rs",
-        "localix code",
-        "the one extension a browser lets start localixd, by its id",
-    ),
-    (
-        "localixd/src/cli/spec.rs",
-        "localix code",
-        "`localixd browsers` says which extension it is for",
-    ),
-];
+const KNOWN: &[(&str, &str, &str)] = &[(
+    "contracts/src/relay.rs",
+    "code.localix",
+    "the relay a machine links through until `[relay] url` names another",
+)];
 
 /// Each word a file's working code says, of those refused there.
 fn said() -> Vec<(String, &'static str)> {

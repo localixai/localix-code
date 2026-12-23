@@ -57,11 +57,14 @@ text frame per message. Whoever can open the socket is the person at the machine
 
 ### A browser on this machine
 
-Localix Code for Chrome needs no port and no token: the browser starts `localixd` itself through
+A browser's extension needs no port and no token: the browser starts `localixd` itself through
 its native messaging. `localixd browsers` (which `install.sh` runs) writes the host file
 `ai.localix.localixd.json` into `NativeMessagingHosts` under each Chromium browser's folder that
 exists for this user, naming the program (`~/.local/bin/localixd`, which follows every update) and
-the one extension that may start it; `--remove` takes the files away. The browser starts
+the extensions that may start it: Localix Code for Chrome
+(`crates/localixd/data/extensions.json`), those `--extension <id>[,<id>…]` names, and those the
+file let in before, so an application's installer adds its own and takes nobody else's away.
+Which one connects changes nothing the daemon does; `--remove` takes the files away. The browser starts
 `localixd chrome-extension://<id>/`, which reaches the `serve` of its folder as `localixd acp`
 does, starting one when none runs.
 
@@ -395,6 +398,18 @@ such servers out of what a harness is given. So does a harness that did not adve
 servers in its `initialize` answer (`session.mcp.http`, v1's `mcpCapabilities.http`), as ACP has a
 client give `http` ones only to an agent that did: its chat starts without the client's servers,
 the rest of the list given as it came, and the daemon logs `mcp.not_given` at `debug`.
+
+A client on this machine (the device `local`) may serve a server to every chat here, those another
+device started and named one of the same name in too, by `"ai.localix/everyChat": true` in the
+server's `_meta`: an application's window on the desk, where a chat begun on a phone finds its
+tools. From then until it closes it is asked for such a chat's calls under the id `<name>/<chat>`,
+before a client elsewhere that declared the server and after one on this machine that declared it
+in that very chat. From any other device the key says nothing. A server named `window` counts as
+said to be so without it, for clients of 0.16.0 and before.
+
+```json acp-v2 McpServerAcp
+{ "name": "window", "serverId": "window/draft-1", "_meta": { "ai.localix/everyChat": true } }
+```
 
 A request the harness posts there goes as `mcp/message` to the one connection that last declared
 the server for that session (by `session/new` or `session/resume`), never to the other watchers;
@@ -2545,6 +2560,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/provider`  | a model of a harness that groups its own models: its group and its own name                                                                                  |
 | `ai.localix/terminals` | `clientCapabilities._meta` of a v1 client's `initialize`: it takes a command's output                                                                        |
 | `ai.localix/state`     | `clientCapabilities._meta` of a v1 client's `initialize`: it takes each `state_update`                                                                       |
+| `ai.localix/everyChat` | an `acp` server the machine's own client serves to every chat here                                                                                           |
 
 `ai.localix/harness` on a session or a list entry is the harness's id and name; on `session/new`
 and `session/options` it is the id alone:

@@ -76,9 +76,9 @@ describe('manifestOf', () => {
 
   test('its key gives the id localixd lets start it', () => {
     expect(idOf(manifest.key)).toBe(EXTENSION_ID)
-    // localixd writes the host file for this id alone (`localixd browsers`).
+    // localixd lets this id in without being told (`localixd browsers`).
     const daemon = readFileSync(
-      resolve(import.meta.dir, '../../../localixd/crates/localixd/src/browsers.rs'),
+      resolve(import.meta.dir, '../../../localixd/crates/localixd/data/extensions.json'),
       'utf8',
     )
     expect(daemon).toContain(`"${EXTENSION_ID}"`)

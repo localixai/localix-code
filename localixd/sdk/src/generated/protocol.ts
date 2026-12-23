@@ -651,7 +651,7 @@ export interface AgentRequests {
    */
   "_ai.localix/daemon/logs/follow": { params: T.DaemonLogsFollowParams; result: T.DaemonLogsFollowResult };
   /**
-   * This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (Localix Code for Chrome) may call it; any other is refused with -32003.
+   * This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (an extension the browser started the daemon for) may call it; any other is refused with -32003.
    */
   "_ai.localix/browser/serve": { params: T.BrowserServeParams; result: T.BrowserServeResult };
   /**
@@ -1117,6 +1117,10 @@ export interface MetaKeys {
    */
   "ai.localix/caller": T.CallerMeta;
   /**
+   * On an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>.
+   */
+  "ai.localix/everyChat": T.EveryChatMeta;
+  /**
    * On a session/request_permission or an elicitation/create a subagent asks in a session of its own: the chat it works in, whose watchers the question is put to (sessionId stays the subagent's); not on a chat's own question.
    */
   "ai.localix/chat": T.ChatMeta;
@@ -1175,6 +1179,7 @@ export interface MetaCarriers {
   "ConfigOptionUpdate": { "ai.localix/place"?: T.PlaceMeta };
   "SessionConfigSelectOption": { "ai.localix/approvals"?: T.ApprovalsMeta; "ai.localix/provider"?: T.ProviderMeta };
   "MessageMcpRequest": { "ai.localix/caller"?: T.CallerMeta };
+  "McpServerAcp": { "ai.localix/everyChat"?: T.EveryChatMeta };
   "RequestPermissionRequest": { "ai.localix/chat"?: T.ChatMeta };
   "CreateElicitationRequest": { "ai.localix/chat"?: T.ChatMeta };
 }

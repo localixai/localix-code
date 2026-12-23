@@ -462,7 +462,7 @@
       "_ai.localix/browser/serve": {
         "request": "#/$defs/BrowserServeParams",
         "result": "#/$defs/BrowserServeResult",
-        "description": "This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (Localix Code for Chrome) may call it; any other is refused with -32003."
+        "description": "This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (an extension the browser started the daemon for) may call it; any other is refused with -32003."
       },
       "_ai.localix/browser/call": {
         "request": "#/$defs/BrowserCallParams",
@@ -962,6 +962,15 @@
         "in": ["MessageMcpRequest"]
       }
     ],
+    "ai.localix/everyChat": [
+      {
+        "on": "an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>",
+        "schema": {
+          "$ref": "#/$defs/EveryChatMeta"
+        },
+        "in": ["McpServerAcp"]
+      }
+    ],
     "ai.localix/chat": [
       {
         "on": "a session/request_permission or an elicitation/create a subagent asks in a session of its own: the chat it works in, whose watchers the question is put to (sessionId stays the subagent's); not on a chat's own question",
@@ -1397,6 +1406,10 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
+    },
+    "EveryChatMeta": {
+      "type": "boolean",
+      "const": true
     },
     "ProtocolMeta": {
       "type": "integer",
