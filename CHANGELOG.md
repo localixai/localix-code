@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Your computers are no longer an MCP server for other agents, for now: neither
+  `https://mcp.localix.ai/computer` nor `localixd mcp`. To work on another computer, choose it in
+  Localix Code and start the agent there.
+
 ## 0.18.0
 
 - A page shown again after its connection died without a word connects again each time. In Firefox,

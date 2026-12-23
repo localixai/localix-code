@@ -105,12 +105,11 @@ describe('images', () => {
     })
   })
 
-  test('builds the unified code-server, the Web and MCP as their GHCR images, for linux/amd64', () => {
+  test('builds the unified code-server, and the Web as their GHCR images, for linux/amd64', () => {
     const images = job('images').strategy?.matrix.include.map((each) => each['image'])
     expect(images).toEqual([
       'ghcr.io/localixai/localix-code-server',
       'ghcr.io/localixai/localix-code-web',
-      'ghcr.io/localixai/localix-code-mcp',
     ])
     expect(script('images')).toContain('--platform linux/amd64')
   })

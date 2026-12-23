@@ -68,10 +68,9 @@ const CARDS: Card[] = [
   {
     tag: 'Devices',
     title: 'All your computers, every device',
-    text: 'Add each computer that runs your agents and switch between them in one window, or reach them from any MCP client over HTTPS. Sign in on another device and the work is there: the agent keeps running where it runs, and what passes between devices is end-to-end encrypted.',
+    text: 'Add each computer that runs your agents and switch between them in one window. Sign in on another device and the work is there: the agent keeps running where it runs, and what passes between devices is end-to-end encrypted.',
     links: [
       { href: `${DOCS}/devices`, label: 'Connect another device' },
-      { href: `${DOCS}/mcp`, label: 'Remote MCP' },
       { href: `${DOCS}/sync`, label: 'How devices sync' },
     ],
     media: shot('phone'),

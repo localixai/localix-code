@@ -5,15 +5,13 @@
 #   ghcr.io/localixai/localix-code-server  server/Dockerfile: unified code-server (relay + session)
 #   ghcr.io/localixai/localix-code-web     apps/web/Dockerfile: the page (`bun run build:app`)
 #                                          served as static files by nginx on 8080
-#   ghcr.io/localixai/localix-code-mcp     localixd/mcp.Dockerfile: code-mcp, the remote
-#                                          Streamable HTTP MCP server for Localix Computers
 #
 # Each is tagged with the version and with the commit, and carries a build provenance attestation
 # (`gh attestation verify oci://<image>:<version> -R localixai/localix-code`); the job summary
 # names each digest, which a deployment pins. A version once published is never replaced: a
 # second build of it fails before pushing, and a fix is the next version.
 #
-# The version is server/Cargo.toml's (`[workspace.package]`), the one version of the three images.
+# The version is server/Cargo.toml's (`[workspace.package]`), the one version of both images.
 # Nothing is pushed before the gate: the tag is on main and names that version. No check runs
 # here: the checks are the person's own before the tag (CONTRIBUTING.md, "Releasing"). The page
 # is built here with the Bun of the root package.json, from the lockfile, with no LOCALIX_ACCOUNT:
@@ -86,10 +84,6 @@ jobs:
             image: ghcr.io/localixai/localix-code-web
             context: apps/web
             file: apps/web/Dockerfile
-          - name: mcp
-            image: ghcr.io/localixai/localix-code-mcp
-            context: .
-            file: localixd/mcp.Dockerfile
     env:
       IMAGE: ${{ matrix.image }}
       CONTEXT: ${{ matrix.context }}

@@ -6,3 +6,6 @@
 # The Store was removed from the app; its page goes to the docs' start.
 /docs/store /docs 301
 /docs/store/ /docs 301
+# The MCP server was removed; its page goes to connecting another computer.
+/docs/mcp /docs/devices 302
+/docs/mcp/ /docs/devices 302
