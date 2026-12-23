@@ -12,6 +12,7 @@
 import type { DialogAnswer } from '@localix-code/hands'
 
 import type { Debug, Send } from './debug.ts'
+import { heardInput } from './heard-input.ts'
 import type { Dialog } from './page-watch.ts'
 import { isLocal, PageWatch } from './page-watch.ts'
 
@@ -195,7 +196,7 @@ export class HeldTabs {
     const url = await this.addressOf(tab)
     const awaited = new Map<string, (params: unknown) => void>()
     const kept: Kept = {
-      send: this.sender(tab, url),
+      send: heardInput(this.sender(tab, url)),
       watch: new PageWatch(),
       running: 0,
       armed: null,
