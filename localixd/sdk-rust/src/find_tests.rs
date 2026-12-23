@@ -8,9 +8,25 @@ use std::time::Duration;
 
 #[test]
 fn a_version_is_three_numbers() {
-    assert_eq!(Version::read("0.16.0"), Some(Version(0, 16, 0)));
-    assert!(Version(0, 9, 9) < Version(0, 10, 0));
-    for text in ["", "1.2", "1.2.3.4", "1.2.x", "+1.2.3", "1..3"] {
+    for text in ["0.16.0", "v0.16.0", "0.16.0+4089808-1794411590"] {
+        assert_eq!(Version::read(text), Some(Version(0, 16, 0)), "{text}");
+    }
+    assert_eq!(Version(0, 16, 0).to_string(), "0.16.0");
+    assert!(Version(0, 1, 9) < Version(0, 1, 10));
+    assert!(Version(0, 1, 99) < Version(0, 2, 0));
+    assert!(Version(0, 99, 99) < Version(1, 0, 0));
+    for text in [
+        "",
+        "1.2",
+        "1.2.3.4",
+        "1.2.x",
+        "v",
+        "latest",
+        "1.-2.3",
+        "+1.2.3",
+        "1..3",
+        "0.2.0-next.1",
+    ] {
         assert_eq!(Version::read(text), None, "{text}");
     }
 }
@@ -26,6 +42,8 @@ fn the_persons_path_comes_first_then_the_installers_places() {
         "localixd-0.16.0",
         ".localixd-0.17.0",
         "localixd-next",
+        "localixd-v0.18.0",
+        "localixd-0.19",
     ] {
         copy(name);
     }

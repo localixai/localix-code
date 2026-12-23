@@ -2,7 +2,6 @@
 //! SDK's types (AGENTS.md D3). What the record hides (`<noise>`: a time, a size) is of no type, and a
 //! message that has any is left out; the deliberately wrong ones are answered with an error by the
 //! daemon in the record too.
-#![cfg(feature = "all")]
 #![allow(
     clippy::unwrap_used,
     clippy::panic,

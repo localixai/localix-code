@@ -138,7 +138,7 @@ for check in $checks; do
     # its tests, those that talk to the daemon and to an agent of the test kit among them.
     sdk-rust)
       run sdk-fmt cargo fmt --check --manifest-path sdk-rust/Cargo.toml
-      for features in "" "--features all"; do
+      for features in "--no-default-features" "" "--features all"; do
         # shellcheck disable=SC2086 # no word, or two
         run sdk-lint cargo clippy --locked --all-targets $features --manifest-path sdk-rust/Cargo.toml -- -D warnings
       done

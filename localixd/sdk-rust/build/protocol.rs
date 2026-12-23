@@ -26,7 +26,7 @@ const CONVERSATION: [&str; 8] = [
     "elicitation/create",
 ];
 
-struct Failed(String);
+pub(crate) struct Failed(String);
 
 impl fmt::Debug for Failed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -34,7 +34,8 @@ impl fmt::Debug for Failed {
     }
 }
 
-fn main() -> Result<(), Failed> {
+/// Writes the module into `OUT_DIR`.
+pub(crate) fn write() -> Result<(), Failed> {
     let set = |name: &str| env::var_os(name).ok_or_else(|| Failed(format!("{name} is not set")));
     let contracts = PathBuf::from(set("CARGO_MANIFEST_DIR")?).join(CONTRACTS);
     let mut texts = Vec::new();
@@ -69,12 +70,12 @@ fn main() -> Result<(), Failed> {
     let files = files.ok_or_else(|| Failed("flowapi wrote no files".to_owned()))?;
     let folder = PathBuf::from(set("OUT_DIR")?).join("protocol");
     for file in files {
-        write(&folder.join(&file.path), &file.text)?;
+        put(&folder.join(&file.path), &file.text)?;
     }
     Ok(())
 }
 
-fn write(path: &Path, text: &str) -> Result<(), Failed> {
+fn put(path: &Path, text: &str) -> Result<(), Failed> {
     let folder = path.parent().unwrap_or(path);
     let done = fs::create_dir_all(folder).and_then(|()| fs::write(path, text));
     done.map_err(|e| Failed(format!("{}: {e}", path.display())))

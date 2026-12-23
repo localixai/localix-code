@@ -57,9 +57,10 @@ async fn ask(folder: &str) -> Result<(), Box<dyn std::error::Error>> {
 `Connection` has the whole protocol: `request` takes a method the daemon has, and gives that
 method's result; `heard` gives what the daemon asks and tells in between, in order.
 
-Without a feature the crate has the eight methods a conversation takes, so that a small program
+As it is taken the crate has the eight methods a conversation takes, so that a small program
 stays small: they are 0.7 MB of a program built for size. The feature `all` has every method of ACP
-and of the extension (`connection.request::<agent::AiLocalixMachineInfo>(&None)`).
+and of the extension (`connection.request::<agent::AiLocalixMachineInfo>(&None)`). With
+`default-features = false` it is `find` alone and depends on nothing.
 
 `Connection::over` takes any pair of streams. `handshake` and `protocol` do no I/O at all, for an
 application with a transport of its own.

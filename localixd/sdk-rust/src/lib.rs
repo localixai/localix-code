@@ -10,28 +10,44 @@
 //!   the agent is done or waits for a person;
 //! - [`protocol`]: the protocol itself, and [`handshake`] its greeting, both with no I/O.
 //!
-//! README.md has an example, which is built with the tests.
+//! All but [`find`] are the feature `client`, which is on unless it is turned off; `all` adds every
+//! method there is. README.md has an example, which is built with the tests.
 
 pub mod find;
+#[cfg(feature = "client")]
 pub mod handshake;
+#[cfg(feature = "client")]
 pub mod protocol;
 
+#[cfg(feature = "client")]
 mod chat;
+#[cfg(feature = "client")]
 mod connection;
+#[cfg(feature = "client")]
 mod failed;
+#[cfg(feature = "client")]
 mod lines;
+#[cfg(feature = "client")]
 mod program;
+#[cfg(feature = "client")]
 mod turn;
+#[cfg(feature = "client")]
 mod who;
 
+#[cfg(feature = "client")]
 pub use chat::{Chat, Place};
+#[cfg(feature = "client")]
 pub use connection::{Connection, Heard};
+#[cfg(feature = "client")]
 pub use failed::{ConnectError, Failed};
+#[cfg(feature = "client")]
 pub use program::{Localixd, command};
+#[cfg(feature = "client")]
 pub use turn::Outcome;
+#[cfg(feature = "client")]
 pub use who::Who;
 
 /// The README's example, built as it stands there.
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "client"))]
 #[doc = include_str!("../README.md")]
 struct Readme;

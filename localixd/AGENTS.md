@@ -14,7 +14,7 @@ handshake's check, `readMeta`, line framing; `tsconfig.core.json` checks it with
 types, P1); `src/node/` holds Node's transports (`localixd acp` on stdio, the `serve` socket's
 WebSocket); `scripts/gen.ts` generates; `tests/` reads the conformance traces through the
 decoders. Its `README.md` says how to use and change it.
-`sdk-rust/` is the Rust client, `localixd-sdk`, taken by its git tag: `build.rs` writes the
+`sdk-rust/` is the Rust client, `localixd-sdk`, taken by its git tag: `build/` writes the
 protocol from the same two schemas, and around it are where the daemon is found, the connection
 and a conversation with an agent. It is a workspace of its own, for an application builds it
 beside its own crates (D7 pins the daemon's alone). The lints, headers and 300 lines hold there

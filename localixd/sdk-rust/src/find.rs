@@ -44,20 +44,29 @@ pub enum Origin {
     Kept,
 }
 
-/// Three numbers, the later the greater.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Version(pub u64, pub u64, pub u64);
+/// A release's version: three numbers, the later the greater. A pre-release has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version(pub u32, pub u32, pub u32);
 
 impl Version {
-    /// Reads `1.2.3`, and nothing else.
+    /// Read from a tag or from what a build says of itself: `v0.1.5`, `0.1.5`,
+    /// `0.1.5+4089808-1794411590` (the mark after `+` is the build's, of the same version).
     #[must_use]
     pub fn read(text: &str) -> Option<Self> {
+        let text = text.strip_prefix('v').unwrap_or(text);
+        let text = text.split_once('+').map_or(text, |(version, _)| version);
         let mut parts = text.split('.').map(|part| {
             let digits = !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
             part.parse().ok().filter(|_| digits)
         });
         let read = Self(parts.next()??, parts.next()??, parts.next()??);
         parts.next().is_none().then_some(read)
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.0, self.1, self.2)
     }
 }
 
@@ -81,8 +90,8 @@ pub fn places(path: Option<&OsStr>, home: Option<&Path>) -> Vec<(PathBuf, Origin
     let mut places: Vec<_> = listed.map(|f| (f.join(PROGRAM), Origin::Path)).collect();
     if let Some(home) = home {
         places.push((home.join(".local/bin").join(PROGRAM), Origin::LocalBin));
-        let bins = home.join(".localixd/bin");
-        let link = bins.join(PROGRAM);
+        let bins = bins(home);
+        let link = link(&bins);
         if link.is_file() {
             places.push((link, Origin::Kept));
         } else if let Some((_, newest)) = newest(&bins) {
@@ -92,17 +101,36 @@ pub fn places(path: Option<&OsStr>, home: Option<&Path>) -> Vec<(PathBuf, Origin
     places
 }
 
-/// The newest copy in a folder of `localixd-<version>` files. One that is being written there has
-/// another name.
+/// localixd's own folder of programs under `home`: a `localixd-<version>` each.
 #[must_use]
-pub fn newest(bins: &Path) -> Option<(Version, PathBuf)> {
-    let entries = std::fs::read_dir(bins).ok()?.filter_map(Result::ok);
+pub fn bins(home: &Path) -> PathBuf {
+    home.join(".localixd/bin")
+}
+
+/// The link in localixd's folder of programs, to the copy in use: never a copy itself.
+#[must_use]
+pub fn link(bins: &Path) -> PathBuf {
+    bins.join(PROGRAM)
+}
+
+/// Every copy in localixd's folder of programs. One that is being written there has another name.
+#[must_use]
+pub fn installed(bins: &Path) -> Vec<(Version, PathBuf)> {
+    let entries = std::fs::read_dir(bins).into_iter().flatten().flatten();
     let copies = entries.filter_map(|entry| {
         let name = entry.file_name();
-        let version = name.to_str()?.strip_prefix("localixd-")?;
-        let version = Version::read(version.strip_suffix(".exe").unwrap_or(version))?;
+        let written = name.to_str()?.strip_prefix("localixd-")?;
+        let written = written.strip_suffix(".exe").unwrap_or(written);
+        let version = Version::read(written).filter(|read| read.to_string() == written)?;
         Some((version, entry.path())).filter(|(_, at)| at.is_file())
     });
+    copies.collect()
+}
+
+/// The newest of them.
+#[must_use]
+pub fn newest(bins: &Path) -> Option<(Version, PathBuf)> {
+    let copies = installed(bins).into_iter();
     copies.max_by_key(|(version, _)| *version)
 }
 
@@ -111,6 +139,12 @@ pub fn newest(bins: &Path) -> Option<(Version, PathBuf)> {
 pub fn folder() -> Option<PathBuf> {
     let named = std::env::var_os("LOCALIXD_HOME").map(PathBuf::from);
     named.or_else(|| Some(std::env::home_dir()?.join(".localixd")))
+}
+
+/// Where the daemon listens for the programs of this computer (its Unix socket).
+#[must_use]
+pub fn socket() -> Option<PathBuf> {
+    Some(folder()?.join("daemon.sock"))
 }
 
 /// The PATH of the person's login shell, where it says one. It is asked until it did, and then never
