@@ -58,7 +58,7 @@
     },
     "apps/vscode/extension": {
       "name": "localix-code",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "devDependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",

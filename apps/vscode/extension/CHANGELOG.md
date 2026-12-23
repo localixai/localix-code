@@ -5,7 +5,7 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
-## [0.15.0] - 2026-12-23
+## [0.16.0] - 2026-12-23
 
 ### Fixed
 

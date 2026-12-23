@@ -52,8 +52,8 @@
   reads as a row, as they were meant to.
 - A long chat reads back to its first message. Its pictures and long output, most of its weight, no
   longer come with the history: they load when you open the step they are in. Scrolling up brings
-  far more at a time, on a phone's network too. It takes localixd 0.16.0 on the computer;
-  with an earlier one a chat opens as it did.
+  far more at a time, on a phone's network too. It takes localixd 0.16.0 on the computer (the
+  phone's own server installs it); with an earlier one a chat opens as it did.
 - Older messages that are slow to come say so at the top of the chat, and a chat whose oldest
   messages the computer no longer keeps says that, where both looked like the chat's beginning.
 - An answer or a step cut between two parts of the history is whole again; the part above was lost.
