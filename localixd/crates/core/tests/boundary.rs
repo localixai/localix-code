@@ -22,7 +22,7 @@ mod rig;
 )]
 mod seen;
 
-use localixd_core::access::boundary::TRACE_KEYS;
+use localixd_core::boundary::TRACE_KEYS;
 use rig::{CWD, Got, Rig};
 use serde_json::{Value, json};
 

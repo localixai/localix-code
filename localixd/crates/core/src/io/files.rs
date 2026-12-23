@@ -108,7 +108,7 @@ pub enum ReadAnswer {
     Log(Result<LogTail, String>),
     /// What a [`ReadCall::Harnesses`] found, every harness as at boot; or why the check could
     /// not be made (a `harnesses.toml` that no longer reads).
-    Harnesses(Result<Vec<crate::harnesses::HarnessEntry>, String>),
+    Harnesses(Result<Vec<crate::entry::HarnessEntry>, String>),
     /// What a [`ReadCall::HarnessChange`] did: what the person should know of it, a line each;
     /// or why it was not made.
     HarnessChanged(Result<Vec<String>, ChangeFailure>),

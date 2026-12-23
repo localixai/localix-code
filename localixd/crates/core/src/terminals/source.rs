@@ -11,7 +11,6 @@
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::access::{AskTarget, Capability};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::sign_in::AuthFlow;
 use localixd_contracts::ext::terminals::{COMMAND_MOST, TerminalEnvVar, TerminalSource};
@@ -19,7 +18,6 @@ use localixd_contracts::ids::HarnessId;
 use serde_json::json;
 
 use super::environment::{given, terminal_own};
-use crate::access::Need;
 use crate::harnesses::{HarnessEntry, Launch, Pool};
 
 /// The terminal type every terminal's program is told: the one its screen is.
@@ -198,26 +196,4 @@ fn run_alone(
         env,
         flow: None,
     })
-}
-
-/// What opening a terminal of `source` in `folder` needs, and what reaching it later needs of any
-/// device, the one that opened it passing on an `ask` too (`Terminal::reachable`): `harness` (the access row's, `sessions.start`) for a harness's
-/// command in the folder, `agents.login` for a sign-in, `terminals.shell` for a shell in the
-/// folder.
-#[must_use]
-pub fn need_of(harness: Capability, source: &TerminalSource, folder: Option<String>) -> Need {
-    let (capability, folder, harness_id) = match source {
-        TerminalSource::Harness { harness_id } => (harness, folder, Some(harness_id.clone())),
-        TerminalSource::SignIn { harness_id, .. } => {
-            (Capability::AgentsLogin, None, Some(harness_id.clone()))
-        }
-        TerminalSource::Shell { .. } => (Capability::TerminalsShell, folder, None),
-    };
-    Need {
-        capability,
-        target: AskTarget {
-            folder,
-            harness: harness_id,
-        },
-    }
 }

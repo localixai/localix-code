@@ -21,7 +21,7 @@ use crate::{ConnId, HarnessConn, World};
 
 impl Sessions {
     /// A harness's `session/update`, with the `_meta` its update came with before the boundary's
-    /// cut (`access::boundary::said`), read only by the harness's `subagents` rules (D4).
+    /// cut (`boundary::said`), read only by the harness's `subagents` rules (D4).
     pub(crate) fn harness_update(
         &mut self,
         world: &mut World,

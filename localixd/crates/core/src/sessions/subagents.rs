@@ -1,7 +1,7 @@
 //! `ai.localix/subagent`: an update made by or launching a subagent the harness runs in its
 //! session, read by path from the harness's definition's `subagents` ([`Subagents`], D1). A path
 //! whose first key is `_meta` is read in the update's own `_meta` as the harness sent it (the
-//! boundary hands it over before the cut, `access::boundary::said`, D4); any other in the update
+//! boundary hands it over before the cut, `boundary::said`, D4); any other in the update
 //! as it goes on. Nothing of the harness's `_meta` is passed on: only the daemon's word, put in
 //! the update's own `_meta` like its place (`places.rs`), so a history page keeps it.
 

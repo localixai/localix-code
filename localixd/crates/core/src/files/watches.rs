@@ -11,11 +11,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use localixd_contracts::access::Capability;
 use localixd_contracts::ext::files::FilesChanged;
 use localixd_contracts::ext::notifications::{FilesChangedNote, Notify};
 
-use crate::access::allows;
+use crate::access::may_read;
 use crate::io::{ListingCall, WatchCall};
 use crate::{ConnId, World};
 
@@ -154,12 +153,4 @@ impl Watches {
             .collect::<BTreeSet<_>>()
             .len()
     }
-}
-
-/// Whether the connection's device may read `root`'s files now.
-pub(crate) fn may_read(world: &World, conn: ConnId, root: &str) -> bool {
-    let Some(peer) = world.peers().get(conn) else {
-        return false;
-    };
-    allows(peer.grant(), Capability::FilesRead, Some(root), None)
 }

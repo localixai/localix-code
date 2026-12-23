@@ -53,6 +53,15 @@ pub fn params<T: DeserializeOwned>(params: Value) -> Result<T, Error> {
     serde_json::from_value(params).map_err(|error| Error::invalid_params().data(error.to_string()))
 }
 
+/// The params of a method that may come without any: none, or `null`, is `{}`.
+pub(crate) fn given(params: Value) -> Value {
+    if params.is_null() {
+        Value::Object(serde_json::Map::new())
+    } else {
+        params
+    }
+}
+
 /// Deserializes `params` by reference into `T` without cloning the underlying JSON tree.
 ///
 /// # Errors

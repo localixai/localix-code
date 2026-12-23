@@ -60,13 +60,12 @@ use serde_json::{Value, json};
 pub use call::Call;
 pub use frames::FRAME_MS;
 pub use process::LINEAGE;
-pub use source::{Marks, Shell, TERM, need_of};
+pub use source::{Marks, Shell, TERM};
 
 use self::source::Run;
 use self::terminal::{Life, Terminal};
 use crate::access::refusal;
-use crate::input::Ended;
-use crate::io::{Bytes, ReadAnswer, TerminalCall, TerminalEvent};
+use crate::io::{Bytes, Ended, ReadAnswer, TerminalCall, TerminalEvent};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, Level, Log, World};
 use localixd_vt::Engine;
@@ -367,8 +366,8 @@ impl Machine for Terminals {
             // The folder the call named, as access decided on it; a sign-in that named none runs
             // in the home.
             Reply::Read(ReadAnswer::Folder(answer)) => match &opening.params.cwd {
-                Some(cwd) => crate::files::said::same_folder(cwd, answer),
-                None => crate::files::said::work_folder(&opening.cwd, answer),
+                Some(cwd) => crate::folder::same_folder(cwd, answer),
+                None => crate::folder::work_folder(&opening.cwd, answer),
             },
             Reply::Rpc(Err(error)) => Err(error),
             Reply::Rpc(Ok(_)) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {

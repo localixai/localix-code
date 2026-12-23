@@ -47,7 +47,7 @@ fn core_modules() -> Counts {
         let may = (core::MODULES.iter())
             .find(|(module, _)| *module == taken.from)
             .is_some_and(|(_, may)| may.name(&taken.to));
-        if !may && taken.name != core::TOLD {
+        if !may && !core::TOLD.contains(&taken.name.as_str()) {
             *found
                 .entry(format!("{} -> {}::{}", taken.file, taken.to, taken.name))
                 .or_default() += 1;

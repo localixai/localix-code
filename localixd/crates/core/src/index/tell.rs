@@ -3,7 +3,6 @@
 //! and harnesses); a harness's first read ending, whole or failed, as
 //! `_ai.localix/sessions/pending`, to each device that may list it.
 
-use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::notifications::{Notify, SessionsChangedNote};
 use localixd_contracts::ext::sessions::{SessionEntry, SessionOp};
 use localixd_contracts::ids::{HarnessId, SessionId};
@@ -17,22 +16,8 @@ use localixd_contracts::wire::Meta;
 use super::Index;
 use super::changes::Where;
 use super::rows::Row;
+use crate::access::may_list;
 use crate::{ConnId, World};
-
-/// Whether a device may list a session in this folder and harness.
-pub(crate) fn may_list(grant: &DeviceGrant, folder: Option<&str>, harness: &HarnessId) -> bool {
-    if grant.decisions.of(Capability::SessionsRead) == Decision::Deny {
-        return false;
-    }
-    if grant.folders.is_none() && grant.harnesses.is_none() {
-        return true;
-    }
-    let target = AskTarget {
-        folder: folder.map(str::to_owned),
-        harness: Some(harness.clone()),
-    };
-    grant.decide(Capability::SessionsRead, &target) != Decision::Deny
-}
 
 /// Select recipients before serializing. Both list notifications require the extension.
 /// Only connection IDs survive the borrow, even for devices with large grants.
@@ -74,7 +59,7 @@ impl Index {
         &mut self,
         world: &mut World,
         session: &SessionId,
-        shown: &crate::sessions::Shown,
+        shown: &crate::sessions::event::Shown,
         at: Option<Timestamp>,
     ) {
         let (Some(turn_id), Some(at)) = (shown.turn.clone(), at) else {

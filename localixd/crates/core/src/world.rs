@@ -12,7 +12,7 @@ use localixd_contracts::frame::{AskId, ReqId, ToHarness};
 use localixd_contracts::time::{Now, Timestamp};
 use serde_json::Value;
 
-use crate::access::boundary;
+use crate::boundary;
 use crate::clock::Deadlines;
 use crate::effect::{Effect, Log, StoreCall};
 use crate::harnesses::Pool;
@@ -23,6 +23,9 @@ use crate::peers::Peers;
 use crate::{ConnId, HarnessConn};
 
 mod clients;
+mod running;
+
+pub(crate) use running::running;
 
 /// Where a request in flight went, so the end of that peer fails it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

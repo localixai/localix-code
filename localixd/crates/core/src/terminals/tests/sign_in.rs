@@ -168,7 +168,7 @@ fn a_sign_in_closed_is_told_its_opening_connection_alone() {
     assert_eq!(rig.call(OTHER_HERE, follow, json!({})), Ok(json!({})));
     let answer = open(&mut rig, HERE, None).unwrap();
     let id = serde_json::from_value(answer["terminalId"].clone()).unwrap();
-    let ended = crate::io::TerminalEvent::Exited(crate::input::Ended::CLOSED);
+    let ended = crate::io::TerminalEvent::Exited(crate::io::Ended::CLOSED);
     rig.terminals.heard(&mut rig.world, &id, ended);
     // The rig fails on a word to a connection past the third.
     rig.settle();
@@ -250,7 +250,7 @@ fn a_sign_in_closed_by_a_grant_is_told_its_opener() {
     let answer = open(&mut rig, PHONE, None).unwrap();
     let id = serde_json::from_value(answer["terminalId"].clone()).unwrap();
     lower(&mut rig);
-    let ended = crate::io::TerminalEvent::Exited(crate::input::Ended::CLOSED);
+    let ended = crate::io::TerminalEvent::Exited(crate::io::Ended::CLOSED);
     rig.terminals.heard(&mut rig.world, &id, ended);
     rig.settle();
     assert_eq!(rig.exits, vec![(PHONE, json!({ "closed": true }))]);

@@ -41,7 +41,7 @@ let due = core.next_due();         // the one moment the shell arms, re-read aft
   answers another version reaches it as `LOWER_VERSION`.
 - The `_meta` boundary (D4) is cut in one place each way: every frame to a harness goes through
   `World::send_harness`, every frame from one through `Input::from_harness`, both with
-  `access::boundary` (`tests/boundary.rs`). No family cuts `_meta` itself. Before the cut,
+  `boundary` (`tests/boundary.rs`). No family cuts `_meta` itself. Before the cut,
   `boundary::said` reads the `_meta` of a `session/update`'s update or of an answer's result as
   it came, carried beside the cut frame (`HarnessEvent::Notified`/`Answered`'s `said`) for usage
   alone, which takes a window's numbers out of it and passes none of it on.

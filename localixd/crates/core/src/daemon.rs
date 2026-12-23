@@ -26,7 +26,6 @@ use localixd_contracts::ext::daemon::{
     DaemonInfoResult, DaemonLog, DaemonLogsFollowParams, DaemonLogsParams, DaemonLogsResult,
     LOG_LINES_DEFAULT, RESTART_GRACE_SECONDS,
 };
-use localixd_contracts::ext::machine::DaemonInfo;
 use localixd_contracts::ext::notifications::{DaemonLogNote, Notify};
 use localixd_contracts::meta::LOCALIX_PROTOCOL;
 use localixd_contracts::wire::{Count, OpenKind};
@@ -34,10 +33,9 @@ use serde_json::{Value, json};
 
 use crate::access::internal_details;
 use crate::access::touches::{Touched, Touches};
-use crate::files::given;
 use crate::io::{LogAsk, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, given, params};
 use crate::{ConnId, Effect, HarnessConn, Level, Log, World};
 
 pub mod lines;
@@ -213,7 +211,7 @@ impl Daemon {
             }
         };
         let result = DaemonInfoResult {
-            daemon: running(world)?,
+            daemon: crate::world::running(world)?,
             protocol: Count::new(u64::from(LOCALIX_PROTOCOL))
                 .map_err(|_out_of_range| Error::internal_error())?,
             pid: facts.pid,
@@ -250,22 +248,6 @@ fn answered_logs(world: &mut World, reply: Reply) -> Result<Value, Error> {
         meta: None,
     };
     world.serialized(&result)
-}
-
-/// The daemon's version, start and uptime, as `_ai.localix/machine/info` and
-/// `_ai.localix/daemon/info` both say them.
-///
-/// # Errors
-/// `-32603` when the clock gave no start (a wall clock past the year 9999).
-pub(crate) fn running(world: &World) -> Result<DaemonInfo, Error> {
-    let started_at = world.started_at().ok_or_else(Error::internal_error)?;
-    let uptime = Count::new(world.now().as_millis() / 1000)
-        .map_err(|_out_of_range| Error::internal_error())?;
-    Ok(DaemonInfo {
-        version: world.version().to_owned(),
-        started_at,
-        uptime_seconds: uptime,
-    })
 }
 
 impl Machine for Daemon {

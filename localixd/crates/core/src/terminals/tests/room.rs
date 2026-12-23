@@ -11,7 +11,7 @@ use super::super::{Call, TerminalLimits};
 use super::rig::Rig;
 use crate::ConnId;
 use crate::effect::Effect;
-use crate::input::Ended;
+use crate::io::Ended;
 use crate::io::TerminalEvent;
 use crate::machine::{Caller, Machine as _};
 use crate::route::{Family as _, Parsed};

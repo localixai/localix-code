@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use super::picker;
 use crate::World;
-use crate::usage::Path;
+use crate::harnesses::Path;
 
 /// Updates whose field at `field` is one of `is`.
 #[derive(Debug, Clone, PartialEq, Eq)]

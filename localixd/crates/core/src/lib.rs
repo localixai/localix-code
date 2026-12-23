@@ -21,6 +21,8 @@
 mod clock;
 mod core;
 mod effect;
+mod entry;
+mod folder;
 mod ids;
 mod input;
 mod io;
@@ -33,6 +35,7 @@ mod world;
 pub mod access;
 pub mod account;
 pub mod auth;
+pub mod boundary;
 pub mod cancel;
 pub mod computer;
 pub mod daemon;
@@ -55,8 +58,9 @@ pub use clock::Deadlines;
 pub use core::Core;
 pub use daemon::Restart;
 pub use effect::{Effect, Level, Log, Spawn, StoreCall};
-pub use harnesses::{Checked, HarnessEntry, Launch};
-pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
+pub use entry::{Checked, HarnessEntry, Launch};
+pub use input::{ClientEvent, HarnessEvent, Input, StoreAnswer};
+pub use io::Ended;
 pub use io::Typing;
 pub use io::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use io::{

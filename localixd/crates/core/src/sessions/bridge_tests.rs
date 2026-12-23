@@ -9,8 +9,8 @@ use localixd_contracts::frame::ReqId;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::super::bridge_given::for_harness;
 use super::*;
+use crate::harnesses::for_harness;
 
 const BASE: &str = "http://127.0.0.1:9/mcp/s";
 

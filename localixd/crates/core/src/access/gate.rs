@@ -246,7 +246,7 @@ pub fn needs_of(
                 }
             };
             match &reach.terminal {
-                Some(source) => vec![crate::terminals::need_of(capability, source, folder)],
+                Some(source) => vec![super::need_of(capability, source, folder)],
                 None => vec![need(at(folder, None))],
             }
         }

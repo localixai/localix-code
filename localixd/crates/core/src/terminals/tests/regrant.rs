@@ -206,7 +206,7 @@ fn a_shell_closed_by_a_grant_is_told_its_opener() {
     let mut rig = with_agent(phone(Decisions::all(Decision::Allow), None));
     let id = opens(&mut rig, &json!({"kind": "shell"}));
     regrant(&mut rig, phone(Decisions::all(Decision::Deny), None));
-    let ended = TerminalEvent::Exited(crate::input::Ended::CLOSED);
+    let ended = TerminalEvent::Exited(crate::io::Ended::CLOSED);
     rig.terminals.heard(&mut rig.world, &id, ended);
     rig.settle();
     assert_eq!(rig.exits, vec![(PHONE, json!({"closed": true}))]);

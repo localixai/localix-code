@@ -97,7 +97,7 @@ impl Work {
         let task = self.book.work.get(&answer.work.work_id);
         let chat = task.and_then(|task| task.chat.as_ref());
         let shown = chat.is_some_and(|chat| {
-            crate::index::may_list(grant, Some(answer.work.root.as_str()), &chat.harness)
+            crate::access::may_list(grant, Some(answer.work.root.as_str()), &chat.harness)
         });
         if !shown {
             answer.work.session_id = None;

@@ -21,8 +21,7 @@ use serde_json::Value;
 use super::live::{Live, Work};
 use super::{Sessions, Wait, Waiting};
 use crate::access::touches::Touched;
-use crate::access::{Access, Need, decision_for};
-use crate::index::may_list;
+use crate::access::{Access, Need, decision_for, may_list};
 use crate::{ConnId, World, machine};
 
 impl Sessions {

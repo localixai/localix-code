@@ -43,11 +43,11 @@ impl Work {
             }
             ChatFor::Create { root, asked } => (root, asked),
         };
-        if !crate::index::under_folder(&record.cwd, &root, world.paths) {
+        if !crate::folder::under_folder(&record.cwd, &root, world.paths) {
             let error = invalid("that chat is in another folder");
             return world.answer(from.conn, from.req, Err(error));
         }
-        if !crate::index::may_list(&grant, Some(&record.cwd), &chat.harness) {
+        if !crate::access::may_list(&grant, Some(&record.cwd), &chat.harness) {
             let error = refused(Capability::SessionsRead);
             return world.answer(from.conn, from.req, Err(error));
         }

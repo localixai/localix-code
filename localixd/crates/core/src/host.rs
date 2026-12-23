@@ -17,10 +17,9 @@ use localixd_contracts::ids::HarnessId;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
-use crate::files::given;
 use crate::io::{HarnessChange, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, given, params};
 use crate::{ConnId, HarnessConn, World, harnesses, sessions};
 
 mod check;
@@ -196,7 +195,7 @@ fn info(
     let Reply::Read(ReadAnswer::Machine(Some(facts))) = reply else {
         return Err(localixd_contracts::acp::Error::internal_error().data("no machine facts"));
     };
-    let daemon = crate::daemon::running(world)?;
+    let daemon = crate::world::running(world)?;
     let facts = *facts;
     let result = MachineInfoResult {
         os: facts.os,
@@ -209,7 +208,7 @@ fn info(
         memory: facts.memory,
         daemon,
         // The home is a path of the person's: only a device that may read there is told it.
-        home: (facts.home).filter(|home| crate::files::may_read(world, from.conn, home)),
+        home: (facts.home).filter(|home| crate::access::may_read(world, from.conn, home)),
         meta: None,
     };
     world.serialized(&result)

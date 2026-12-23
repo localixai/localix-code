@@ -5,8 +5,10 @@
 
 mod account;
 mod ask;
+mod computer;
 mod daemon_facts;
 mod devices;
+mod ended;
 mod files;
 mod files_call;
 mod find;
@@ -19,8 +21,10 @@ mod watch;
 
 pub use account::{AccountAnswer, AccountAsk, TrustAsk};
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
+pub use computer::{ComponentHello, ComputerCall, ComputerEvent};
 pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};
+pub use ended::Ended;
 pub use files::{FolderRead, Print, ProjectRead, ReadAnswer, ReadCall, RootKind};
 pub use files_call::{FileRead, FilesCall, FilesDone, FilesFailure, FilesOp, ReadSlice};
 pub use find::{FindAsk, Found};

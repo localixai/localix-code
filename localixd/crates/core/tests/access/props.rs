@@ -8,8 +8,8 @@ use std::net::Ipv4Addr;
 use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant, PathFlavor};
 use localixd_contracts::ext::terminals::TerminalSource;
 use localixd_contracts::protocol::{AGENT_ACCESS_V2, EXTENSION_ACCESS, MethodAccess, Target};
-use localixd_core::access::boundary::crossed;
 use localixd_core::access::{Need, Reach, decision_for, needs_of, reaches_this_machine};
+use localixd_core::boundary::crossed;
 use proptest::prelude::*;
 
 use crate::models::{

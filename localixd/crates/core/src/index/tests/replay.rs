@@ -15,7 +15,7 @@ use proptest::test_runner::RngSeed;
 use super::super::changes::{Changes, Where};
 use crate::harnesses::Pool;
 use crate::numbered::CHANGES_KEPT;
-use crate::sessions::epoch_of;
+use crate::numbered::epoch_of;
 use crate::{ConnId, Effect, Speaks, World};
 
 fn location(visible: bool) -> Where {

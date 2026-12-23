@@ -17,8 +17,8 @@ use localixd_contracts::protocol::Target;
 use localixd_contracts::wire::Meta;
 use serde_json::json;
 
-use super::boundary::asked_harness;
 use super::said::invalid;
+use crate::boundary::asked_harness;
 use crate::machine;
 use crate::route::Call;
 
@@ -209,7 +209,7 @@ pub trait Touches {
 
     /// The call names `folder` from now on, the real path the gate decided it on, in place of the
     /// one the client wrote. A family that works in the folder takes it, reads it again as it
-    /// starts and refuses one that leads elsewhere by then (`files::said::same_folder`): between
+    /// starts and refuses one that leads elsewhere by then (`folder::same_folder`): between
     /// the two a link may be put in its place. One that decides on what it finds itself (the
     /// projects, whose root may be above the folder) keeps the client's.
     ///

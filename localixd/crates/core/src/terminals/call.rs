@@ -17,8 +17,7 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
-use crate::files::given;
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, given, params};
 
 /// A client's request of the daemon's terminals.
 #[derive(Debug, PartialEq)]

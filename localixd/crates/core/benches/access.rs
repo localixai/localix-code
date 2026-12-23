@@ -20,8 +20,8 @@ use localixd_contracts::frame::{Inbound, ReqId};
 use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::protocol::Target;
 use localixd_contracts::time::Now;
-use localixd_core::access::boundary::crossing;
 use localixd_core::access::{Reach, decision_for, needs_of, reaches_this_machine};
+use localixd_core::boundary::crossing;
 use localixd_core::{Boot, ClientEvent, ConnId, Core, HarnessEntry, Input, Launch};
 use serde_json::json;
 

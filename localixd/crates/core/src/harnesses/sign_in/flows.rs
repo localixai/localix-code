@@ -12,46 +12,10 @@
 //! `paste`, which finish on whatever device the person holds; either gets the method as given
 //! when nothing it prefers is declared.
 
-use std::collections::BTreeMap;
-
 use localixd_contracts::ext::sign_in::{AuthFlow, AuthMethodKind};
 
 use super::{SignInMethod, SignInRun};
-use crate::harnesses::HarnessEntry;
-
-/// A definition's rule for one terminal sign-in method; the shell leaves out each variant whose
-/// least version the machine's command does not meet, or meets unknown.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignInRule {
-    /// The method's id, as the harness lists it or as this declares it.
-    pub method: String,
-    /// A terminal method the harness does not list, which this declares.
-    pub declared: Option<Declared>,
-    /// How the method as given signs in, when known.
-    pub flow: Option<AuthFlow>,
-    /// The other ways it signs in.
-    pub variants: Vec<FlowChange>,
-}
-
-/// A declared terminal method: the harness's interactive command with these arguments.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Declared {
-    /// Its name, to show.
-    pub name: String,
-    /// The arguments after the harness's interactive command.
-    pub args: Vec<String>,
-}
-
-/// A variant: what changes in the method's program for it to sign in by `flow`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FlowChange {
-    /// How it signs in.
-    pub flow: AuthFlow,
-    /// The arguments after the method's own.
-    pub args: Vec<String>,
-    /// The variables set over the method's.
-    pub env: BTreeMap<String, String>,
-}
+use crate::entry::{Declared, HarnessEntry, SignInRule};
 
 /// A variant as the daemon runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,7 +143,7 @@ mod tests {
     fn run(args: &[&str]) -> SignInRun {
         SignInRun {
             argv: args.iter().map(|arg| (*arg).to_owned()).collect(),
-            env: BTreeMap::new(),
+            env: std::collections::BTreeMap::new(),
         }
     }
 

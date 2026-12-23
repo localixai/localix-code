@@ -6,7 +6,8 @@ use localixd_contracts::stream::Cursor;
 use serde_json::{Value, json};
 
 use super::stream::{Sent, Stream};
-use super::streams::{Limits, STREAM_LIMITS, Streams, epoch_of};
+use super::streams::{Limits, STREAM_LIMITS, Streams};
+use crate::numbered::epoch_of;
 
 fn note(text: &str) -> Value {
     json!({ "sessionId": "s", "update": { "sessionUpdate": "agent_message_chunk", "messageId": "m", "content": { "type": "text", "text": text } } })

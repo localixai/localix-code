@@ -40,7 +40,7 @@ use serde_json::{Value, json};
 
 pub use self::asking::FRESH_MS;
 pub use crate::io::{Ask, AskCall};
-pub use limits::{Limits, Named, Path, Resets, ResetsIn, UsedOf, WindowAt};
+pub use limits::{Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
 
 use self::board::Entry;
 use crate::access::touches::{Touched, Touches};

@@ -1,46 +1,4 @@
 [core-modules]
-"access/gate.rs -> terminals::need_of" = 1
-"access/unread.rs -> terminals::need_of" = 1
-"auth.rs -> files::given" = 1
-"computer.rs -> files::given" = 1
-"daemon.rs -> files::given" = 1
-"effect.rs -> computer::ComputerCall" = 1
-"git.rs -> files::given" = 1
-"git.rs -> files::real_root" = 1
-"git.rs -> files::said" = 1
-"harnesses/start.rs -> sessions::for_harness" = 1
-"host.rs -> daemon::running" = 1
-"host.rs -> files::given" = 1
-"host.rs -> files::may_read" = 1
-"index.rs -> sessions::Shown" = 1
-"index.rs -> sessions::epoch_of" = 1
-"index/own.rs -> sessions::Making" = 1
-"index/tell.rs -> sessions::Shown" = 1
-"input.rs -> access::boundary" = 1
-"input.rs -> computer::ComputerEvent" = 1
-"io/files.rs -> harnesses::HarnessEntry" = 1
-"io/terminal.rs -> input::Ended" = 1
-"models.rs -> files::given" = 1
-"prefs.rs -> files::given" = 1
-"projects.rs -> files::given" = 1
-"projects.rs -> files::may_read" = 1
-"projects/said.rs -> files::may_read" = 1
-"projects/said.rs -> files::said" = 1
-"sessions/feed.rs -> index::may_list" = 1
-"sessions/held_at.rs -> computer::Place" = 1
-"sessions/narrowed.rs -> index::may_list" = 1
-"sessions/rules.rs -> usage::Path" = 1
-"terminals.rs -> files::said" = 1
-"terminals/call.rs -> files::given" = 1
-"work.rs -> files::given" = 1
-"work.rs -> sessions::epoch_of" = 1
-"work/asked.rs -> index::may_list" = 1
-"work/asked.rs -> index::under_folder" = 1
-"work/book.rs -> index::may_list" = 1
-"work/chat.rs -> index::may_list" = 1
-"work/chat.rs -> index::under_folder" = 1
-"work/links.rs -> index::under_folder" = 1
-"work/receipt.rs -> index::may_list" = 1
 
 [cycles]
 "account: attempt -> machine" = 1

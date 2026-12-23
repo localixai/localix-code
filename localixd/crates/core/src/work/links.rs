@@ -71,7 +71,7 @@ pub(super) fn relinked(
             let Some((_, cwd)) = terminals.iter().find(|(id, _)| id == terminal_id) else {
                 return Err(invalid("no such terminal"));
             };
-            if !crate::index::under_folder(cwd, root, world.paths) {
+            if !crate::folder::under_folder(cwd, root, world.paths) {
                 return Err(invalid("that terminal is in another folder"));
             }
         }

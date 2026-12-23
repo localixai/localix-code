@@ -4,7 +4,8 @@
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::time::Now;
 
-use super::{Making, Shown};
+/// What an event carries, for who hears it.
+pub(crate) use super::{Making, Shown};
 
 /// What the sessions tell the other machines.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -87,7 +87,7 @@ impl Index {
         world: &mut World,
         session: &SessionId,
         (harness, cwd): (&HarnessId, &str),
-        making: sessions::Making,
+        making: sessions::event::Making,
     ) {
         let listed = self.rows.get(session).is_some();
         let before = self
@@ -98,11 +98,13 @@ impl Index {
         let same = before.as_ref().filter(|before| &before.harness == harness);
         // A client's making decides it; raised again, the session stays what it was.
         let origin = match (making, &before) {
-            (sessions::Making::Again, Some(before)) => before.origin,
-            (sessions::Making::New | sessions::Making::Again, _) => SessionOrigin::Made,
+            (sessions::event::Making::Again, Some(before)) => before.origin,
+            (sessions::event::Making::New | sessions::event::Making::Again, _) => {
+                SessionOrigin::Made
+            }
         };
         let now = stamp(world);
-        if before.is_none() && making == sessions::Making::New {
+        if before.is_none() && making == sessions::event::Making::New {
             mark(world, session, Mark::Made(world.wall_millis()));
         }
         let row = Row {

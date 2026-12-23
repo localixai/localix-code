@@ -1,10 +1,11 @@
 //! A folder's repository: the `_ai.localix/git/*` methods. A call's root is read first as the
 //! machine has it (S2, `ReadCall::Folder`: the folder access decided on, else refused), then the shell drives `localixd-git`'s operation for it
 //! over the person's own git (`Effect::Git`) and its answer or refusal is said in ACP's codes
-//! (`files::said`). Nothing is read on a timer: a client reads again when
+//! (`said.rs`). Nothing is read on a timer: a client reads again when
 //! `_ai.localix/files/changed` says the repository changed.
 
 mod parse;
+mod said;
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::files::Root;
@@ -12,10 +13,10 @@ use localixd_contracts::ext::git::GitCommitResult;
 use serde_json::{Value, json};
 
 use crate::access::touches::{Touched, Touches};
-use crate::files::{given, real_root, said};
+use crate::folder::{real_root, same_folder};
 use crate::io::{GitAnswer, GitCall, GitDone, GitOp, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed};
+use crate::route::{Family, Parsed, given};
 use crate::{ConnId, HarnessConn, World};
 
 /// A `_ai.localix/git/*` call: its method, the folder it names and what it asks.
@@ -110,7 +111,7 @@ impl Machine for Git {
         let other = || Error::internal_error().data("an answer of another kind");
         match (waiting, reply) {
             (Waiting::Root { from, root, op }, Reply::Read(ReadAnswer::Folder(read))) => {
-                match said::same_folder(&root, read) {
+                match same_folder(&root, read) {
                     Ok(folder) => Self::rooted(world, from, folder, op),
                     Err(error) => world.answer(from.conn, from.req, Err(error)),
                 }

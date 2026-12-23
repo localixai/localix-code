@@ -4,7 +4,7 @@
 use localixd_contracts::ids::SessionId;
 
 use super::Sessions;
-use crate::computer::Place;
+use crate::machine::Place;
 
 impl Sessions {
     /// Where a live session runs; none for one this run does not hold.

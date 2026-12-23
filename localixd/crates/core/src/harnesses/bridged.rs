@@ -1,5 +1,5 @@
 //! The bridge's servers a harness is sent, by what it advertised: ACP gives an agent an `http` MCP
-//! server only when its `initialize` said it takes them (`bridge.rs` says why that is read as each
+//! server only when its `initialize` said it takes them (`sessions/bridge.rs` says why that is read as each
 //! request goes to the harness).
 
 use localixd_contracts::acp::McpServer;
@@ -17,7 +17,7 @@ pub(crate) fn for_harness(base: &str, capabilities: Option<&Value>, servers: &mu
     let Some(list) = servers.as_array_mut() else {
         return 0;
     };
-    if crate::harnesses::advertises(capabilities, &TAKES_HTTP) {
+    if super::advertises(capabilities, &TAKES_HTTP) {
         return 0;
     }
     let under = format!("{base}/");

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::ids::TerminalId;
 
-use crate::input::Ended;
+use crate::io::Ended;
 
 /// Bytes a terminal wrote or is typed; `Debug` gives their count alone (S7).
 #[derive(Clone, PartialEq, Eq, Default)]

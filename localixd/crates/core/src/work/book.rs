@@ -119,7 +119,7 @@ impl Book {
     /// The same, for a task in `root`: one whose project the store has not kept yet too.
     pub(super) fn said(task: &WorkRecord, root: &str, grant: &DeviceGrant) -> Option<WorkEntry> {
         let session_id = (task.chat.as_ref())
-            .filter(|chat| crate::index::may_list(grant, Some(root), &chat.harness))
+            .filter(|chat| crate::access::may_list(grant, Some(root), &chat.harness))
             .map(|chat| chat.session.clone());
         Some(WorkEntry {
             work_id: task.id.clone(),

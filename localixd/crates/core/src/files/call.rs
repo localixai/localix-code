@@ -4,7 +4,7 @@
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::files::{
     AtEntry, FILE_READ_BYTES, FilesCopyParams, FilesDeleteParams, FilesListParams, FilesReadParams,
-    FilesRenameParams, FilesSearchParams, FilesWriteParams, InRoot, ReadLength, Root,
+    FilesRenameParams, FilesSearchParams, FilesWriteParams, InRoot, ReadLength,
 };
 use localixd_contracts::wire::Whole;
 use serde_json::Value;
@@ -49,23 +49,9 @@ fn read(asked: FilesReadParams) -> Result<Box<FilesReadParams>, Error> {
     Ok(Box::new(asked))
 }
 
-/// A real path as the root a call names.
-pub(crate) fn real_root(folder: String) -> Result<Root, Error> {
-    Root::try_from(folder).map_err(|_too_long| Error::internal_error().data("a root too long"))
-}
-
-/// The params of a method that may come without any: none, or `null`, is `{}`.
-pub(crate) fn given(params: Value) -> Value {
-    if params.is_null() {
-        Value::Object(serde_json::Map::new())
-    } else {
-        params
-    }
-}
-
 impl Family for Call {
     fn parse(method: &str, given: Value) -> Parsed<Self> {
-        let given = self::given(given);
+        let given = crate::route::given(given);
         Parsed::Mine(match method {
             "_ai.localix/files/list" => params(given).map(|p| Self::List(Box::new(p))),
             "_ai.localix/files/read" => params(given).and_then(read).map(Self::Read),
@@ -212,7 +198,7 @@ impl Touches for Call {
             Self::Search(p) => &mut p.root,
             Self::Watch(p) | Self::Unwatch(p) => &mut p.root,
         };
-        *root = real_root(folder)?;
+        *root = crate::folder::real_root(folder)?;
         Ok(())
     }
 }

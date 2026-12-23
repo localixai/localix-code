@@ -13,9 +13,9 @@ use localixd_contracts::stream::GapReason;
 use serde_json::{Map, Value, json};
 
 use super::Sessions;
-use super::epoch_of;
 use super::stream::Sent;
 use crate::machine;
+use crate::numbered::epoch_of;
 use crate::{ConnId, World};
 
 /// The ACP notification of a session update.
@@ -54,7 +54,7 @@ pub(super) fn covers(world: &World, conn: ConnId, folder: &str, harness: &Harnes
     world
         .peers()
         .get(conn)
-        .is_some_and(|peer| crate::index::may_list(peer.grant(), Some(folder), harness))
+        .is_some_and(|peer| crate::access::may_list(peer.grant(), Some(folder), harness))
 }
 
 /// Sends a client an update, its picker as the client's device may use it (`picker::shown`) in

@@ -12,15 +12,14 @@ use localixd_contracts::store::ProjectRecord;
 use localixd_contracts::time::Timestamp;
 
 use super::PinRefused;
-use crate::access::{internal_details, invalid_reason};
-use crate::files::may_read;
+use crate::access::{internal_details, invalid_reason, may_read};
 use crate::io::FolderRead;
 use crate::machine::Caller;
 use crate::{ConnId, Peer, World};
 
 /// `-32602` for a folder that is not one, by the path as the call named it (S2).
 pub(super) fn refused(world: &mut World, from: Caller, asked: &str, read: FolderRead) {
-    let error = crate::files::said::work_folder(asked, read).err();
+    let error = crate::folder::work_folder(asked, read).err();
     let error = error.unwrap_or_else(Error::internal_error);
     world.answer(from.conn, from.req, Err(error));
 }

@@ -23,7 +23,7 @@ use super::settle::Pace;
 use super::view::{Look, Viewer};
 use super::waits::Waits;
 use crate::access::{Need, decision_for};
-use crate::input::Ended;
+use crate::io::Ended;
 use crate::io::TerminalCall;
 use crate::{ConnId, Peer, World};
 

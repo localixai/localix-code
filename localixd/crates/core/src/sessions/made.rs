@@ -11,13 +11,13 @@ use localixd_contracts::store::HarnessFacts;
 use localixd_contracts::wire::Meta;
 use serde_json::{Map, Value, json};
 
-use super::epoch_of;
 use super::feed::JoinFrom;
 use super::live::Live;
 use super::wait::{MadeWait, StoredWait};
 use super::{Event, Sessions, Wait, Waiting, narrowed, picker};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
+use crate::numbered::epoch_of;
 use crate::{ConnId, Level, Log, World};
 
 /// Why a session is raised `Created`: where it came from is decided once, by its making.

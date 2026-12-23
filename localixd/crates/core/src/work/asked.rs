@@ -221,10 +221,10 @@ impl Work {
         id: &WorkId,
         found: &Found,
     ) -> Result<(), Error> {
-        if !crate::index::under_folder(&found.cwd, root, world.paths) {
+        if !crate::folder::under_folder(&found.cwd, root, world.paths) {
             return Err(invalid("that chat is in another folder"));
         }
-        if !crate::index::may_list(grant, Some(&found.cwd), &found.chat.harness) {
+        if !crate::access::may_list(grant, Some(&found.cwd), &found.chat.harness) {
             return Err(refused(Capability::SessionsRead));
         }
         let owner = self.book.chats.get(&found.chat.session);

@@ -1,13 +1,11 @@
-//! How the files and git calls' failures are said to a client, in ACP's codes with the SDK's
-//! wording: a refusal's kind in its data, a failure of the machine the daemon's own internal error.
+//! How the files calls' failures are said to a client, in ACP's codes with the SDK's wording: a refusal's kind in its data, a failure of the machine the daemon's own internal error.
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::files::{FILE_CONFLICT, FilesErrorKind};
-use localixd_contracts::ext::git::GIT_REFUSED;
 use serde_json::json;
 
 use crate::access::{internal_details, invalid};
-use crate::io::{FilesFailure, FolderRead, GitFailure};
+use crate::io::FilesFailure;
 
 /// A refusal's kind as its data says it.
 fn kind_name(kind: FilesErrorKind) -> serde_json::Value {
@@ -39,45 +37,5 @@ pub(crate) fn files_failure(failure: &FilesFailure) -> Error {
     match failure {
         FilesFailure::Refused { kind, path } => files_refusal(*kind, path),
         FilesFailure::Failed(words) => internal_details(words),
-    }
-}
-
-/// A git call that did not end with an answer: git's refusal
-/// as `-32011`, a hidden path as `-32602` naming it `outside`.
-pub(crate) fn git_failure(failure: &GitFailure) -> Error {
-    match failure {
-        GitFailure::Refused(refusal) => {
-            let data = serde_json::to_value(refusal).unwrap_or_default();
-            Error::new(GIT_REFUSED, refusal.message.clone()).data(data)
-        }
-        GitFailure::Hidden { path } => invalid(
-            &format!("outside: {path}"),
-            json!({ "path": path, "kind": kind_name(FilesErrorKind::Outside) }),
-        ),
-        GitFailure::Failed(words) => internal_details(words),
-    }
-}
-
-/// The folder a call was allowed in, `decided` by its real path: refused when what is there now
-/// leads elsewhere, or is no folder. Nothing was done, so the call may be sent again.
-pub(crate) fn same_folder(decided: &str, read: FolderRead) -> Result<String, Error> {
-    let now = work_folder(decided, read)?;
-    if now == decided {
-        Ok(now)
-    } else {
-        Err(invalid("the folder changed", json!({ "cwd": decided })))
-    }
-}
-
-/// A root that is not a folder on this machine, by the path as written; the
-/// real path of one that is.
-pub(crate) fn work_folder(root: &str, read: FolderRead) -> Result<String, Error> {
-    match read {
-        FolderRead::Real(path) => Ok(path),
-        FolderRead::Missing => Err(invalid(
-            "no such folder on this machine",
-            json!({ "cwd": root }),
-        )),
-        FolderRead::NotAFolder => Err(invalid("not a folder", json!({ "cwd": root }))),
     }
 }

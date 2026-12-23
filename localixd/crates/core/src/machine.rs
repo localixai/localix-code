@@ -37,6 +37,15 @@ pub struct HarnessCaller {
     pub req: ReqId,
 }
 
+/// Where a live session runs, as the core tells one family of another's session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    /// Its folder.
+    pub cwd: String,
+    /// Its harness.
+    pub harness: localixd_contracts::ids::HarnessId,
+}
+
 /// The answer to something a machine asked, by where it was asked.
 #[derive(Debug, PartialEq)]
 pub enum Reply {

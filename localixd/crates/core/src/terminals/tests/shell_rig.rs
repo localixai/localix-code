@@ -5,8 +5,7 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::{Value, json};
 
 use super::rig::Rig;
-use crate::input::Ended;
-use crate::io::{Bytes, TerminalEvent};
+use crate::io::{Bytes, Ended, TerminalEvent};
 
 impl Rig {
     /// A rig with one shell terminal of `cols` by `rows` opened by connection 1, which views it.

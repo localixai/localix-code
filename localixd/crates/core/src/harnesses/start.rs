@@ -311,7 +311,7 @@ impl World {
 impl World {
     /// A frame as it goes to `harness`, whose `initialize` answer is known by now: a request's
     /// `mcpServers` keep the MCP bridge's `http` servers only when it advertised `http` ones
-    /// (`sessions::for_harness`), said in the log when any is cut.
+    /// (`bridged.rs`), said in the log when any is cut.
     fn sent(&mut self, harness: &HarnessId, frame: Queued) -> ToHarness {
         match frame {
             Queued::Request {
@@ -321,9 +321,7 @@ impl World {
             } => {
                 let caps = self.pool.capabilities.get(harness);
                 let cut = match (self.mcp_bridge.as_deref(), params.get_mut("mcpServers")) {
-                    (Some(base), Some(servers)) => {
-                        crate::sessions::for_harness(base, caps, servers)
-                    }
+                    (Some(base), Some(servers)) => super::for_harness(base, caps, servers),
                     (None, _) | (_, None) => 0,
                 };
                 if cut > 0 {

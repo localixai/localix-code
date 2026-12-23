@@ -90,8 +90,8 @@ impl super::Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::numbered::epoch_of;
     use crate::sessions::streams::STREAM_LIMITS;
-    use crate::sessions::streams::epoch_of;
 
     fn update(tag: &str, n: usize) -> Value {
         json!({ "sessionId": "s", "update": { "sessionUpdate": tag, "messageId": format!("m{n}"), "content": { "type": "text", "text": "x" } } })

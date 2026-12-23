@@ -7,10 +7,11 @@ use localixd_contracts::meta::{ListMeta, MetaKey};
 use localixd_contracts::wire::{Meta, True};
 use serde::Serialize;
 
-use super::listing::{LIST_PAGE, decode, page_of, under_folder};
-use super::tell::may_list;
+use super::listing::{LIST_PAGE, decode, page_of};
 use super::{Index, changes::Where};
 use crate::World;
+use crate::access::may_list;
+use crate::folder::under_folder;
 use crate::machine::Caller;
 
 /// `session/list`'s answer.

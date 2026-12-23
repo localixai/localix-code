@@ -178,7 +178,7 @@ impl Note {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sessions::streams::epoch_of;
+    use crate::numbered::epoch_of;
     use serde_json::json;
 
     fn cursor(seq: u64) -> Cursor {

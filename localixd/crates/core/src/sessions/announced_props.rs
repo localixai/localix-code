@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 
 use super::note::Note;
 use super::stream::Stream;
-use super::streams::{STREAM_LIMITS, epoch_of};
+use super::streams::STREAM_LIMITS;
+use crate::numbered::epoch_of;
 use localixd_contracts::ids::SessionId;
 
 const CHAT: &str = "chat";

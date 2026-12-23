@@ -10,7 +10,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Meta;
 
 use super::Core;
-use crate::access::boundary;
+use crate::boundary;
 use crate::harnesses;
 use crate::input::HarnessEvent;
 use crate::machine::{HarnessCaller, Machine, Reply, Waiting};

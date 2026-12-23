@@ -11,6 +11,25 @@ use localixd_contracts::stream::{Cursor, Epoch};
 /// How many of the latest changes are kept for a client that comes back (`since`).
 pub const CHANGES_KEPT: usize = 1_000;
 
+/// A fresh epoch from two of the run's random numbers: 9 bytes as 12 URL-safe characters
+/// (base64url).
+pub(crate) fn epoch_of(high: u64, low: u64) -> Epoch {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let bits = (u128::from(high) << 64 | u128::from(low)) & ((1_u128 << 72) - 1);
+    let text: String = (0..12)
+        .map(|at| {
+            let six = usize::try_from((bits >> (66 - 6 * at)) & 63).unwrap_or(0);
+            char::from(ALPHABET.get(six).copied().unwrap_or(b'A'))
+        })
+        .collect();
+    Epoch::try_from(text).unwrap_or_else(|_never| fallback_epoch())
+}
+
+/// An epoch that always parses; twelve URL-safe characters are one, so it is never used.
+fn fallback_epoch() -> Epoch {
+    Epoch::try_from("localixd-epoch".to_owned()).unwrap_or_else(|_never| fallback_epoch())
+}
+
 /// The numbered items of one run.
 #[derive(Debug, Clone)]
 pub(crate) struct Numbered<T> {

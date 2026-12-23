@@ -115,7 +115,7 @@ impl Log {
 mod tests {
     use super::*;
     use crate::numbered::CHANGES_KEPT;
-    use crate::sessions::epoch_of;
+    use crate::numbered::epoch_of;
 
     fn task(n: u8) -> WorkId {
         WorkId::new(format!("w-{n}"))

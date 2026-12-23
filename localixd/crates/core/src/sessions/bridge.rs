@@ -20,7 +20,7 @@
 //! serves them. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
 //!
 //! A harness is sent the bridge's `http` servers only when its `initialize` advertised `http` MCP
-//! servers (`bridge_given.rs`): ACP gives an agent an `http` server only then, and an agent that
+//! servers (`harnesses/bridged.rs`): ACP gives an agent an `http` server only then, and an agent that
 //! takes `stdio` ones alone refuses the whole `session/new` that names another. Its capabilities
 //! are known only once it answered, after a request that starts it was made, so the servers are
 //! cut as each request goes to it (`harnesses/start.rs`), never when the request is made.
@@ -143,7 +143,7 @@ impl Bridge {
     /// The servers a harness is given for `chat`: each `acp` one as the bridge's `http` server
     /// under `base`, every other as it came; with no bridge, the `acp` ones are left out (no
     /// client was offered them); a harness that takes no `http` ones is sent none of them
-    /// (`bridge_given.rs`). Each address given is kept, so its messages are taken. A list that
+    /// (`harnesses/bridged.rs`). Each address given is kept, so its messages are taken. A list that
     /// names no `acp` server (a read) is given the chat's own as they were last given.
     pub(super) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
         let Some(asked) = mcp.as_array() else {

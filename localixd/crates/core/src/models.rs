@@ -23,10 +23,9 @@ use serde_json::Value;
 use crate::access::touches::{Touched, Touches};
 use crate::access::{internal_details, invalid_reason};
 use crate::effect::StoreCall;
-use crate::files::given;
 use crate::input::StoreAnswer;
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, given, params};
 use crate::{ConnId, HarnessConn, Level, Log, Peer, World};
 
 /// A client's request of the starred models.

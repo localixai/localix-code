@@ -10,7 +10,7 @@ use super::book::{Bounds, History};
 use super::note::Note;
 use super::stream::Stream;
 use super::streams::Limits;
-use super::streams::epoch_of;
+use crate::numbered::epoch_of;
 
 /// Where the model says the page before `end` starts: the oldest turn opening within both
 /// bounds; all of it when it fits whole; else cut between two notes, at least one given.

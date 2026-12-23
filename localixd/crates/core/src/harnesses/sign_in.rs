@@ -20,9 +20,9 @@ use localixd_contracts::ids::HarnessId;
 use serde_json::Value;
 
 use super::{HarnessEntry, Pool};
-use crate::access::boundary::SIGN_IN_PROGRAM;
+use crate::boundary::SIGN_IN_PROGRAM;
 
-pub use flows::{Declared, FlowChange, SignInRule, SignInVariant};
+pub use flows::SignInVariant;
 
 mod flows;
 

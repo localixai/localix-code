@@ -14,8 +14,6 @@ mod serve;
 mod tell;
 
 /// Whether a device may list a session: what its updates and questions reach (`sessions`).
-pub(crate) use listing::under_folder;
-pub(crate) use tell::may_list;
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -141,7 +139,7 @@ pub struct Index {
 /// A live session's turn as a list shows it, and since when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Turn {
-    shown: crate::sessions::Shown,
+    shown: crate::sessions::event::Shown,
     since: Option<Timestamp>,
 }
 
@@ -176,7 +174,7 @@ impl Index {
     fn changes(&mut self, world: &mut World) -> &mut Changes {
         self.changes.get_or_insert_with(|| {
             let (high, low) = (world.random(), world.random());
-            Changes::new(crate::sessions::epoch_of(high, low))
+            Changes::new(crate::numbered::epoch_of(high, low))
         })
     }
 }

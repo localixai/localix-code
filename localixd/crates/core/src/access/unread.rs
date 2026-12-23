@@ -55,9 +55,7 @@ pub(super) fn refused(
 ) -> Option<Capability> {
     // What a terminal opened runs decides the capability, not its method's row.
     let needed = match (&reach.terminal, target) {
-        (Some(source), Target::Terminal) => {
-            crate::terminals::need_of(capability, source, None).capability
-        }
+        (Some(source), Target::Terminal) => super::need_of(capability, source, None).capability,
         _ => capability,
     };
     let anywhere = grant.decide(needed, &AskTarget::default());

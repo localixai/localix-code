@@ -31,13 +31,13 @@ pub use list::{List, PinRefused};
 use self::said::{answer_list, answer_made, answer_opened, pin_refused, refused, tell};
 
 use crate::access::internal_details;
+use crate::access::may_read;
 use crate::access::touches::{Touched, Touches};
 use crate::effect::StoreCall;
-use crate::files::{given, may_read};
 use crate::input::StoreAnswer;
 use crate::io::{FolderRead, ProjectRead, ReadAnswer, ReadCall, RootKind};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, given, params};
 use crate::{ConnId, HarnessConn, Level, Log, World};
 
 /// A client's request of the projects.

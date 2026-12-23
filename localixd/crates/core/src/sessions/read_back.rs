@@ -1,7 +1,7 @@
 //! A history read back by its harness before the session is opened. A chat the daemon does not
 //! remember (`remembered.rs`) has its history with its harness alone. Opening the session there
 //! gives it, but starts the agent's program first, which takes a second or more; a harness that
-//! says it reads sessions (`access::boundary::reads_sessions`) gives the history without that, as
+//! says it reads sessions (`boundary::reads_sessions`) gives the history without that, as
 //! the same updates a replay is: from disk in a moment, or no sooner than an opening where it
 //! starts the same program to read (`benches/results/2026-12-22-fast-core.md`). So the client is
 //! answered with what was read, and the session is opened behind it, asked for no history

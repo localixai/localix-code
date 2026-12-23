@@ -78,7 +78,7 @@ pub enum Input {
     Terminal(TerminalId, TerminalEvent),
     /// The machine's own component's word on using the computer (LXD-043), through the system
     /// port: who it is, a permit begun or ended, a person's touch.
-    Computer(crate::computer::ComputerEvent),
+    Computer(crate::io::ComputerEvent),
     /// A message a harness posted to the MCP bridge: a client's `acp` server reached as the
     /// daemon's loopback `http` one. Answered exactly once by an [`Effect::Mcp`](crate::Effect::Mcp)
     /// with its id.
@@ -119,11 +119,11 @@ impl Input {
 
     /// A harness's frame as the core takes it, cut at the `_meta` boundary (D4) and parsed as
     /// [`Input::from_client`] does. What its update or answer said in its own `_meta` is read
-    /// first, for usage alone ([`boundary::said`](crate::access::boundary::said)).
+    /// first, for usage alone ([`boundary::said`](crate::boundary::said)).
     #[must_use]
     pub fn from_harness(harness: HarnessConn, frame: Inbound) -> Self {
-        let said = crate::access::boundary::said(&frame).map(Box::new);
-        let event = match crate::access::boundary::from_harness(frame) {
+        let said = crate::boundary::said(&frame).map(Box::new);
+        let event = match crate::boundary::from_harness(frame) {
             Inbound::Request {
                 req,
                 method,
@@ -203,34 +203,7 @@ pub enum HarnessEvent {
     /// Its connection closed (its output ended); [`HarnessEvent::Ended`] follows.
     Closed,
     /// Its process ended, on its own or stopped.
-    Ended(Ended),
-}
-
-/// How a harness process ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Ended {
-    /// Its exit code, when it exited.
-    pub code: Option<i32>,
-    /// The signal that ended it, when one did.
-    pub signal: Option<i32>,
-    /// Whether the daemon stopped it.
-    pub stopped: bool,
-}
-
-impl Ended {
-    /// An end nothing is known of: a process that did not start, or could not be waited for.
-    pub const UNKNOWN: Self = Self {
-        code: None,
-        signal: None,
-        stopped: false,
-    };
-    /// A terminal's program ended by its close, which the daemon carried out for a client: no
-    /// code or signal is news of it.
-    pub(crate) const CLOSED: Self = Self {
-        code: None,
-        signal: None,
-        stopped: true,
-    };
+    Ended(crate::io::Ended),
 }
 
 /// The store's answer, one per [`StoreCall`](crate::StoreCall) kind.

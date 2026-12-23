@@ -2,8 +2,10 @@
 //! `crates/core` may name which. The order of the rows is the order of the layers, the lowest
 //! first. A module takes its row here before it is written.
 
-/// What needs nothing of the core: values and small stores of them.
-const KIT: &[&str] = &["clock", "ids", "lru", "numbered", "peers"];
+/// What needs nothing of the core: values, small stores of them and rules over one of them.
+const KIT: &[&str] = &[
+    "boundary", "clock", "entry", "ids", "lru", "numbered", "peers",
+];
 
 /// What the core says to the shell and hears from it.
 const PORTS: &[&str] = &["effect", "io", "input"];
@@ -11,11 +13,13 @@ const PORTS: &[&str] = &["effect", "io", "input"];
 /// What every family is made with: its trait, the calls' reading, the world it is lent.
 const FRAME: &[&str] = &["machine", "route", "world"];
 
-/// What every family may name of the others: who may do what, and the harnesses' pool.
-const SHARED: &[&str] = &["access", "harnesses"];
+/// What every family may name beside: who may do what, the folder a call names, and the
+/// harnesses' pool.
+const SHARED: &[&str] = &["access", "folder", "harnesses"];
 
-/// A family's `Event` is told to every other (`machine::Event`), so any may name it.
-pub(super) const TOLD: &str = "Event";
+/// A family's `Event` is told to every other (`machine::Event`), so any may name it, and what it
+/// carries by the module it is written in.
+pub(super) const TOLD: [&str; 2] = ["Event", "event"];
 
 /// Which modules a module may name, by the groups they are in.
 #[derive(Debug, Clone, Copy)]
@@ -28,7 +32,9 @@ pub(super) enum May {
 
 /// Every top module of the core.
 pub(super) const MODULES: &[(&str, May)] = &[
+    ("boundary", May::Name(&[])),
     ("clock", May::Name(&[])),
+    ("entry", May::Name(&[])),
     ("ids", May::Name(&[])),
     ("lru", May::Name(&[])),
     ("numbered", May::Name(&[])),
@@ -43,6 +49,7 @@ pub(super) const MODULES: &[(&str, May)] = &[
     ("route", May::All),
     ("world", May::Name(&[KIT, PORTS, &["machine"], SHARED])),
     ("access", May::Name(&[KIT, PORTS, FRAME])),
+    ("folder", May::Name(&[PORTS, &["access"]])),
     ("harnesses", May::Name(&[KIT, PORTS, FRAME, &["access"]])),
     ("account", FAMILY),
     ("auth", FAMILY),

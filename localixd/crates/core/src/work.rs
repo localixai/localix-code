@@ -40,11 +40,10 @@ use self::asked::Change;
 use self::book::Book;
 use self::change::invalid;
 use crate::access::touches::{Touched, Touches};
-use crate::files::given;
 use crate::input::StoreAnswer;
 use crate::io::{ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, given, params};
 use crate::{ConnId, HarnessConn, World};
 
 pub use crate::numbered::CHANGES_KEPT;
@@ -233,7 +232,7 @@ impl Work {
     fn log(&mut self, world: &mut World) -> &mut log::Log {
         self.log.get_or_insert_with(|| {
             let (high, low) = (world.random(), world.random());
-            log::Log::new(crate::sessions::epoch_of(high, low))
+            log::Log::new(crate::numbered::epoch_of(high, low))
         })
     }
 

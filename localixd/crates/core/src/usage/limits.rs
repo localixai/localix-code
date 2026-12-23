@@ -12,10 +12,8 @@ use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::{Meta, Percent};
 use serde_json::Value;
 
+use crate::harnesses::Path;
 use crate::io::Ask;
-
-/// Keys from one object into the objects inside it, in order.
-pub type Path = Vec<String>;
 
 /// Out of what a window's use is said.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

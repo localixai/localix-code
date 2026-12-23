@@ -19,8 +19,6 @@ mod tests;
 mod turns;
 mod watches;
 
-pub(crate) use watches::may_read;
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -31,12 +29,12 @@ use localixd_contracts::ids::DeviceId;
 use serde_json::Value;
 
 pub use call::{Call, Then};
-pub(crate) use call::{given, real_root};
 pub use turns::Turn;
 
 use self::turns::Turns;
 use self::watches::Watches;
 use crate::access::{refusal, refused};
+use crate::folder::{same_folder, work_folder};
 use crate::io::{FilesCall, FilesDone, FilesFailure, FilesOp, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, Peer, World, access, projects};
@@ -286,9 +284,9 @@ impl Machine for Files {
                 let read = match reply {
                     // To stop following is let through by no folder: what is there now is enough.
                     Reply::Read(ReadAnswer::Folder(read)) if *then == Then::Unwatch => {
-                        said::work_folder(&root, read)
+                        work_folder(&root, read)
                     }
-                    Reply::Read(ReadAnswer::Folder(read)) => said::same_folder(&root, read),
+                    Reply::Read(ReadAnswer::Folder(read)) => same_folder(&root, read),
                     other @ (Reply::Rpc(_) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_)) => {
                         Err(unexpected(&other))
                     }

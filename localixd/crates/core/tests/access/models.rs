@@ -3,8 +3,8 @@
 
 use localixd_contracts::access::{AskTarget, Capability, Decision, Decisions, DeviceGrant};
 use localixd_contracts::ids::{DeviceId, HarnessId};
-use localixd_core::access::boundary::{crossed, crosses};
 use localixd_core::access::{Need, decision_for};
+use localixd_core::boundary::{crossed, crosses};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
 use serde_json::{Map, Value};

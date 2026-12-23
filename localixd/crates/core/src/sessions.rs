@@ -17,7 +17,6 @@ mod asks;
 mod book;
 mod bridge;
 mod bridge_calls;
-mod bridge_given;
 mod bridge_rpc;
 mod browser;
 mod call;
@@ -26,7 +25,7 @@ mod close;
 mod commands;
 mod delete;
 mod elicit;
-mod event;
+pub(crate) mod event;
 mod feed;
 mod folder;
 mod fresh;
@@ -91,16 +90,12 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
 pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
-/// The bridge's servers a harness is sent, by what it advertised (the pool's sends).
-pub(crate) use bridge_given::for_harness;
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use event::Event;
 pub use made::Making;
 pub use opening::OPEN_MS;
 pub use outside::OWN_WRITES_MS;
 pub use rules::{Match, Rules, Subagents};
-/// A fresh epoch for a stream, the session list's too.
-pub(crate) use streams::epoch_of;
 pub use turn_state::Shown;
 
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
