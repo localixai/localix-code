@@ -1,0 +1,51 @@
+# The Rust client of localixd, for an application that runs agents through it. A workspace of its
+# own and not a member of the daemon's: an application takes it beside its own crates, so what it
+# depends on is a range, where the daemon pins each version exactly (AGENTS.md D7).
+[workspace]
+
+[package]
+name = "localixd-sdk"
+description = "The Rust client of localixd: ACP v2 and the daemon's _ai.localix/* extension, typed from the daemon's own schemas."
+version = "0.16.0"
+edition = "2024"
+rust-version = "1.91"
+license = "MIT"
+repository = "https://github.com/localixai/localix-code"
+publish = false
+
+[features]
+# Without it: what finding the daemon, greeting it and holding a conversation take. With it: every
+# method of ACP and of the extension. A program carries what reads each method a side is sent.
+all = []
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+tokio = { version = "1.40", default-features = false, features = ["io-util", "process", "rt", "sync", "time"] }
+
+[build-dependencies]
+flowapi = { git = "https://github.com/localixai/flowapi", tag = "v0.6.0" }
+flowapi-rpc = { git = "https://github.com/localixai/flowapi", tag = "v0.6.0" }
+flowapi-rpc-rust = { git = "https://github.com/localixai/flowapi", tag = "v0.6.0" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.40", default-features = false, features = ["macros", "rt-multi-thread"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unreachable_pub = "deny"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+cognitive_complexity = "deny"
+map_err_ignore = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+allow_attributes_without_reason = "deny"

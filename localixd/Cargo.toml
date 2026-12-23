@@ -16,9 +16,10 @@
 resolver = "3"
 # `benches/` is the budget gate over every crate's criterion benchmarks (V7). `fuzz/` is
 # cargo-fuzz's own workspace (nightly and libFuzzer, AGENTS.md V5), kept out of this one so
-# stable builds, clippy and cargo deny never link libFuzzer.
+# stable builds, clippy and cargo deny never link libFuzzer. `sdk-rust/` is the Rust client: an
+# application builds it beside its own crates, so its dependencies are ranges and not these pins.
 members = ["crates/*", "benches"]
-exclude = ["fuzz"]
+exclude = ["fuzz", "sdk-rust"]
 
 [workspace.package]
 version = "0.16.0"

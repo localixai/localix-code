@@ -35,6 +35,7 @@ crates/
 benches/        criterion budgets for every crate (V7), and `compare` (V8)
 fuzz/           cargo-fuzz targets, a workspace of its own (V5, nightly); `scripts/fuzz [SECONDS]`
 sdk/            `@localix-ai/localixd-sdk`, the TypeScript client, generated from the two schemas (D3)
+sdk-rust/       `localixd-sdk`, the Rust client, generated from the same two; a workspace of its own
 ```
 
 The number is the layer (`AGENTS.md`, R1-R8): dependencies point inward only, the pure layers do

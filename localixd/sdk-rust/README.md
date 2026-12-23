@@ -1,0 +1,78 @@
+# localixd-sdk
+
+The Rust client of [localixd](../README.md), for an application that runs coding agents through it.
+It speaks ACP v2 and the daemon's `_ai.localix/*` extension, with every type and method written at
+build time from the daemon's own schemas ([flowapi](https://github.com/localixai/flowapi)). The
+TypeScript client is [beside it](../sdk/README.md); both are held to the same schemas and the same
+daemon.
+
+```toml
+[dependencies]
+localixd-sdk = { git = "https://github.com/localixai/localix-code", tag = "localixd-v<version>" }
+```
+
+Its version is the daemon's. It needs tokio, and Rust 1.91.
+
+## A conversation
+
+```rust,no_run
+use localixd_sdk::protocol::types::{ClientCapabilities, ContentBlock, Implementation, TextContent};
+use localixd_sdk::{Chat, Localixd, Outcome, Place, Who};
+
+async fn ask(folder: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let us = Implementation::new("my-app".to_owned(), "1.0.0".to_owned());
+    let command = localixd_sdk::command().await?;
+    let mut daemon = Localixd::start(command, us, ClientCapabilities::new()).await?;
+    let on = &mut daemon.connection;
+
+    let mut chat = Chat::begin(on, &Place::new(folder), &Who::default(), "Morning check").await?;
+    let says = TextContent::new("What changed since yesterday?".to_owned());
+    chat.say(on, vec![ContentBlock::Text(says)], "2026-12-23").await?;
+    match chat.outcome(on).await? {
+        Outcome::Said(answer) => println!("{answer}"),
+        Outcome::Asks(question) => println!("it waits for a person: {question}"),
+        Outcome::Stopped => println!("somebody stopped it"),
+        Outcome::BrokeOff(why) => println!("it broke off: {why}"),
+    }
+    Ok(())
+}
+```
+
+- `command` finds localixd on the person's own PATH, then where its installer puts it, and gives
+  `localixd acp`, which joins the daemon that runs or starts one. `find` has the parts, with no
+  async runtime.
+- `Chat::begin` begins a conversation and `Chat::resume` goes on with one by its id, in another run
+  of the application too. `chat.who()` is the agent that answers with what the person chose of it: a
+  text to keep, and to begin the next one with.
+- `Place::with_tools` gives the agent a program that serves MCP on its standard streams.
+- A message is taken once under one key, however often it is sent.
+- `outcome` is of the turn that answers what was said, not of another's in the same conversation. It
+  is what the agent said last, or the question it asks. The question stays open: a client that shows
+  conversations answers it.
+- Nothing has a time limit. Set your own around a wait; a wait on `heard`, `quiet` or `outcome` may
+  be dropped and called again.
+
+## Anything else
+
+`Connection` has the whole protocol: `request` takes a method the daemon has, and gives that
+method's result; `heard` gives what the daemon asks and tells in between, in order.
+
+Without a feature the crate has the eight methods a conversation takes, so that a small program
+stays small: they are 0.7 MB of a program built for size. The feature `all` has every method of ACP
+and of the extension (`connection.request::<agent::AiLocalixMachineInfo>(&None)`).
+
+`Connection::over` takes any pair of streams. `handshake` and `protocol` do no I/O at all, for an
+application with a transport of its own.
+
+## Changing it
+
+The protocol is not written here: change the daemon's schemas, and both clients follow. From
+`localixd/`:
+
+```sh
+scripts/check --only sdk-rust   # lints and tests, with the daemon and an agent of its test kit
+```
+
+`tests/protocol.rs` holds the version, the protocol's number and the oldest daemon to the daemon's
+source and the TypeScript SDK; `tests/traces.rs` reads the daemon's recorded conversations;
+`tests/live.rs` holds conversations with the daemon itself.

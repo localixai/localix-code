@@ -3,10 +3,10 @@
 #
 #   scripts/check            everything: shellcheck, fmt, clippy, tests (the conformance suite
 #                            too), every bench once (its fixture, not its budget), deny, notices,
-#                            install, the SDK (sdk/, with bun on PATH)
+#                            install, the SDKs (sdk/, with bun on PATH; sdk-rust/)
 #   scripts/check --fast     shellcheck, fmt, clippy and the layer rules: no daemon is started
 #   scripts/check --only a,b the named checks alone (shell, fmt, clippy, layers, test, benches,
-#                            deny, notices, install, sdk, version)
+#                            deny, notices, install, sdk, sdk-rust, version)
 #   scripts/check --clean ... first delete target/debug when it holds over 15 GB, unless another
 #                            cargo or rustc runs on the machine; then any of the above
 #
@@ -21,7 +21,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-all="shell fmt clippy layers test benches deny notices install sdk version"
+all="shell fmt clippy layers test benches deny notices install sdk sdk-rust version"
 # The cargo-deny and cargo-nextest this gate is written for.
 deny_version=0.22.2
 nextest_version=0.9.150
@@ -133,6 +133,18 @@ for check in $checks; do
       command -v bun >/dev/null 2>&1 || { echo "check: sdk needs bun on PATH" >&2; exit 1; }
       [ -d sdk/node_modules ] || run sdk-deps sh -c 'cd .. && bun install --frozen-lockfile'
       run sdk sh -c 'cd sdk && bun run check'
+      ;;
+    # The Rust client (D3): a workspace of its own, linted as it is taken and with every method, then
+    # its tests, those that talk to the daemon and to an agent of the test kit among them.
+    sdk-rust)
+      run sdk-fmt cargo fmt --check --manifest-path sdk-rust/Cargo.toml
+      for features in "" "--features all"; do
+        # shellcheck disable=SC2086 # no word, or two
+        run sdk-lint cargo clippy --locked --all-targets $features --manifest-path sdk-rust/Cargo.toml -- -D warnings
+      done
+      run sdk-daemon cargo build --locked -p localixd -p localixd-testkit --bins
+      export LOCALIXD_SDK_BIN="${CARGO_TARGET_DIR:-$root/target}/debug"
+      run sdk-test cargo test --locked --features all --manifest-path sdk-rust/Cargo.toml -- --include-ignored
       ;;
     *) echo "check: no check named $check ($all)" >&2; exit 2 ;;
   esac

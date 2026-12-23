@@ -6,6 +6,12 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- A client for applications in Rust, `localixd-sdk` (`sdk-rust/`): it finds localixd, starts it, and
+  holds a conversation with an agent, with the types of ACP and of the `_ai.localix/*` extension
+  written from the daemon's own schemas.
+
 ### Removed
 
 - `localixd mcp` and the remote MCP server `code-mcp` with its address

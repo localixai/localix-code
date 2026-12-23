@@ -129,7 +129,7 @@ handshake itself. `initializeParams(client, capabilities)` is what `connect` sen
 - `{ ok: true, extension: false, daemon }`: plain ACP (`daemon` may be `null`);
 - `{ ok: false, failure }`: the `version`, `protocol` or `meta` failure above.
 
-`ACP_VERSION` (2), `LOCALIX_PROTOCOL` (the extension's number, 5 today) and `PROTOCOL_KEY` are
+`ACP_VERSION` (2), `LOCALIX_PROTOCOL` (the extension's number, 6 today) and `PROTOCOL_KEY` are
 exported for the same use.
 
 ### Values a newer daemon adds
