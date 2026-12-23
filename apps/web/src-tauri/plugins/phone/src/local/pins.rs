@@ -46,10 +46,10 @@ pub const BUILTIN: Pins = Pins {
         size: 63_136_600,
     },
     localixd: Download {
-        version: Cow::Borrowed("0.16.0"),
-        url: Cow::Borrowed("https://dl.localix.ai/localixd/0.16.0/localixd-0.16.0-linux-arm64.gz"),
-        sha256: Cow::Borrowed("a3d520e657d4f9c7bc136ead35e5f891063e00e713d496e20af96398373a8af8"),
-        size: 10_128_790,
+        version: Cow::Borrowed("0.17.0"),
+        url: Cow::Borrowed("https://dl.localix.ai/localixd/0.17.0/localixd-0.17.0-linux-arm64.gz"),
+        sha256: Cow::Borrowed("f4538da4649baf78b9edb3d811b105371aa91871ec5805d5244a7fa0bab8f1d2"),
+        size: 9_692_068,
     },
     system: Cow::Borrowed("2"),
 };
@@ -122,7 +122,7 @@ mod tests {
         for download in [&BUILTIN.ubuntu, &BUILTIN.node, &BUILTIN.localixd] {
             assert_eq!(download.fault(false), None);
         }
-        assert_eq!(BUILTIN.localixd.file(), "localixd-0.16.0-linux-arm64.gz");
+        assert_eq!(BUILTIN.localixd.file(), "localixd-0.17.0-linux-arm64.gz");
     }
 
     #[test]
