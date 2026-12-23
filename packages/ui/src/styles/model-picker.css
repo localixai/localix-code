@@ -645,6 +645,15 @@
   white-space: nowrap;
 }
 
+/* The mode named in a host that always shows it: as quiet as the model's name beside it. */
+.lx-model-chip-mode {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  color: var(--lx-fg-soft);
+  white-space: nowrap;
+}
 .lx-model-chip-danger {
   display: inline-flex;
   flex: none;

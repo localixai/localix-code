@@ -56,6 +56,8 @@ export interface ContextReaders {
   readonly pages?: () => readonly PageRef[]
   /** A card of the chat's project's board: its column, note and what happened to it. */
   readonly card?: (card: string) => Promise<string | null>
+  /** A screen of the app the chat is part of, in that app's words for an agent. */
+  readonly view?: (at: string) => Promise<string | null>
   readonly log: (text: string) => void
 }
 
@@ -78,6 +80,7 @@ const NEEDS: { readonly [K in ContextKind]: ReaderName | null } = {
   page: 'page',
   element: 'page',
   card: 'card',
+  view: 'view',
 }
 
 /** The kinds of chip a host with these readers can put into a prompt. */
@@ -196,6 +199,13 @@ const RESOLVERS: RefResolvers = {
       { source: 'card', label: ref.label, ref: ref.card },
       (await read.card?.(ref.card)) ?? null,
       'the card is no longer on the board',
+    ),
+  view: async (ref, read) =>
+    context(
+      read,
+      { source: 'view', label: ref.label, ref: ref.at },
+      (await read.view?.(ref.at)) ?? null,
+      'it could not be read',
     ),
   // The core fills a chat's text from its transcript; the host only names it.
   session: async (ref) => ({

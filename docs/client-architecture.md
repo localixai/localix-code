@@ -101,6 +101,12 @@ host has. Nothing in a shared package asks which host it runs in; there is no `i
 | Diff view           | the shared one                                                                        | the shared one                                                                                                                                                                                                | the shared one                                  | the editor's own (`diff`, `changes` ports) |
 | Terminal            | the shared view                                                                       | the shared view                                                                                                                                                                                               | the shared view                                 | VS Code's terminal                         |
 
+An app of the lab that is no host of its own takes the chat as a page: `apps/embed`, the same client
+and ui in a frame. The app speaks to it over a port (`apps/embed/src/protocol.ts`): it carries
+localixd's messages, names the programs that serve its tools, and offers the screen in front as a
+`view`, an address only the app reads whose text it gives as the message is sent. Such an app has no
+copy of the chat and no knowledge of its insides (Flowtrade is the first).
+
 A native part (VS Code's diff view) draws the same state through an interface the shared stack
 defines. It never carries its own copy of the logic behind it.
 

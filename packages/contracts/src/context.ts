@@ -28,6 +28,7 @@ export const CONTEXT_KINDS = [
   'page',
   'element',
   'card',
+  'view',
 ] as const
 export type ContextKind = (typeof CONTEXT_KINDS)[number]
 
@@ -88,7 +89,8 @@ export interface ElementEvidence {
  * it is still open and what an agent may do with it), its text read only on an agent's ask;
  * `element` the person's note on one element of a page, its evidence taken as it was picked;
  * `card` a card of the chat's project's board by its id, read at send (its column, note and
- * history). `label` is what the chip says.
+ * history); `view` a screen of the app the chat is part of, by an address only that app reads (a
+ * trader, a bot, an order book), its text taken from the app at send. `label` is what the chip says.
  */
 export type ContextRef =
   | { readonly kind: 'file'; readonly path: string; readonly lines: Lines | null }
@@ -141,6 +143,7 @@ export type ContextRef =
       readonly label: string
     }
   | { readonly kind: 'card'; readonly card: string; readonly label: string }
+  | { readonly kind: 'view'; readonly at: string; readonly label: string }
 
 /** A web page's chip: the page in front, or one picked from the `@` list's pages. */
 export type PageRef = Extract<ContextRef, { readonly kind: 'page' }>

@@ -25,7 +25,7 @@ export function repoFiles(): string[] {
  * `site/` is outside.
  */
 export const WORKSPACE =
-  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/web|apps\/catalog)\//
+  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/embed|apps\/web|apps\/catalog)\//
 
 /** A workspace's tests folder. */
 export const WORKSPACE_TESTS = new RegExp(`${WORKSPACE.source}tests/`)

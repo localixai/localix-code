@@ -56,6 +56,22 @@
         "vite": "8.4.4",
       },
     },
+    "apps/embed": {
+      "name": "@localix-code/embed",
+      "version": "0.2.0",
+      "dependencies": {
+        "@localix-ai/localixd-sdk": "workspace:*",
+        "@localix-code/contracts": "workspace:*",
+        "@localix-code/runtime": "workspace:*",
+        "@localix-code/ui": "workspace:*",
+        "react": "19.3.1",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@vitejs/plugin-react": "6.3.1",
+        "vite": "8.4.4",
+      },
+    },
     "apps/vscode/extension": {
       "name": "localix-code",
       "version": "0.16.0",
@@ -478,6 +494,8 @@
     "@localix-code/contracts": ["@localix-code/contracts@workspace:packages/contracts"],
 
     "@localix-code/core": ["@localix-code/core@workspace:packages/core"],
+
+    "@localix-code/embed": ["@localix-code/embed@workspace:apps/embed"],
 
     "@localix-code/fixtures": ["@localix-code/fixtures@workspace:packages/fixtures"],
 

@@ -24,6 +24,7 @@ export const CONTEXT_SOURCES = [
   'page',
   'element',
   'card',
+  'view',
 ] as const
 /** Where a `context` part's text came from. */
 export type ContextSource = (typeof CONTEXT_SOURCES)[number]

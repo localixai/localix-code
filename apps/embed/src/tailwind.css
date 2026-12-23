@@ -1,0 +1,5 @@
+/*
+ * The page's Tailwind: the ui's base (its theme over the chat's tokens and a reset that touches
+ * only controls drawn with utilities). The page has no classes of its own.
+ */
+@import '@localix-code/ui/tailwind.css';

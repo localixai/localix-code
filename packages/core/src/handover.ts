@@ -30,6 +30,7 @@ const READ_BY_CORE: { readonly [K in ContextSource]: boolean } = {
   page: false,
   element: false,
   card: false,
+  view: false,
 }
 
 /** The chat a part hands over and still has to be read, or null for any other part. */

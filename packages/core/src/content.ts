@@ -151,6 +151,7 @@ const CONTEXT_MIMES: Readonly<Record<ContextSource, string>> = {
   page: 'text/plain',
   element: 'text/plain',
   card: 'text/plain',
+  view: 'text/plain',
 }
 
 const BLOCKS: {

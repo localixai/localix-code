@@ -90,7 +90,13 @@
     },
     {
       // The ui and the pages are React: hooks' rules, keys and accessibility hold there too.
-      "files": ["packages/ui/**", "apps/vscode/page/**", "apps/chrome/**", "apps/catalog/**"],
+      "files": [
+        "packages/ui/**",
+        "apps/vscode/page/**",
+        "apps/chrome/**",
+        "apps/embed/**",
+        "apps/catalog/**"
+      ],
       "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y"]
     },
     {
@@ -101,6 +107,7 @@
         "apps/web/app/vite.config.ts",
         "apps/chrome/vite.config.ts",
         "apps/chrome/vite.e2e.config.ts",
+        "apps/embed/vite.config.ts",
         "apps/catalog/vite.config.ts",
         "apps/catalog/playwright.config.ts",
         "apps/web/playwright.config.ts",

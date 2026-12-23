@@ -34,6 +34,9 @@
  *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
  *                 panel beside a tab (the same page client as apps/web's)       runtime, ui,
  *                                                                               hands
+ *   3 embed       apps/embed: the chat as one page for another of the lab's       contracts,
+ *                 apps, in a frame; the app gives the way to localixd, what      runtime, ui
+ *                 is on its screen and its tools over a port
  *   3 web         apps/web: the product's page, in a browser and in its Tauri   contracts,
  *                 shell, reaching the account's machines through the relay      runtime,
  *                 (the page client on a relay transport, one per machine); the  transport-relay,
@@ -169,6 +172,12 @@ module.exports = {
     dir: 'apps/catalog',
     layer: 3,
     uses: [`${SCOPE}ui`, `${SCOPE}fixtures`],
+    npm: '*',
+  },
+  [`${SCOPE}embed`]: {
+    dir: 'apps/embed',
+    layer: 3,
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
     npm: '*',
   },
   [`${SCOPE}chrome`]: {

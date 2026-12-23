@@ -42,6 +42,7 @@ const REF_KEYS: {
   page: (ref) => `page:${targetKey(ref.target)}:${ref.url}`,
   element: (ref) => `element:${ref.id}`,
   card: (ref) => `card:${ref.card}`,
+  view: (ref) => `view:${ref.at}`,
 }
 
 /** What tells two refs apart: a selection and a file range over the same lines are one. */

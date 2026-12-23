@@ -134,6 +134,35 @@
   padding: var(--lx-space-2) var(--lx-space-3) 0;
 }
 
+/* What the chat is linked to, before the corner's actions: as many chips as fit, the last one cut. */
+.lx-chat-links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  padding-left: var(--lx-space-1);
+  overflow: hidden;
+}
+.lx-chat-links > .lx-chip {
+  min-width: 0;
+}
+/* Offered, it has no ring: a ring is what is linked. */
+.lx-chat-links > .lx-chip[data-offered] {
+  box-shadow: none;
+}
+.lx-chat-link-note {
+  flex: none;
+  color: var(--lx-fg-soft);
+  font-variant-numeric: tabular-nums;
+}
+.lx-chat-link-note[data-tone='up'] {
+  color: var(--lx-ok);
+}
+.lx-chat-link-note[data-tone='down'] {
+  color: var(--lx-error);
+}
+
 /* A layer gone down into from the chat (a panel, a subagent's steps) has the top line to itself:
    its head, Back and where it stands, is that line, and the corner gives way to it until it
    shuts, so the screen never stacks the corner's row over the layer's head. The welcome has the

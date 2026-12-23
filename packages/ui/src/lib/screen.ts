@@ -44,9 +44,14 @@ export const isPhone = (): boolean => matches(PHONE_QUERY)
 export const usePhone = (): boolean => useMedia(PHONE_QUERY)
 
 /** Whether the page has the window's look (`data-look='window'`), which only a host that is a
- *  window of its own sets (the Web and its shells); set once, as the page starts. */
-const windowLook = (): boolean =>
-  typeof document !== 'undefined' && document.documentElement.dataset['look'] === 'window'
+ *  window of its own sets (the Web and its shells), and is no frame in another app's window
+ *  (`data-frame`), whose width is a panel's and says nothing of the screen; set once, as the page
+ *  starts. */
+const windowLook = (): boolean => {
+  if (typeof document === 'undefined') return false
+  const { look, frame } = document.documentElement.dataset
+  return look === 'window' && frame === undefined
+}
 
 /** Whether the page is a phone's window: the window's look under 40rem. An editor's or a side
  *  panel's page (VS Code's, Chrome's), however narrow, keeps its chat as it is: what a phone's

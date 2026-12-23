@@ -12,7 +12,7 @@
 import type { Action, HostMessage, Intent, ViewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
-import type { McpServerAcp, Transport } from '@localix-ai/localixd-sdk'
+import type { McpServer, McpServerAcp, Transport } from '@localix-ai/localixd-sdk'
 
 import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
@@ -82,6 +82,9 @@ export interface PageClientDeps {
    * chat whose agent calls (its id). Each chat is granted its own: `tools` decides what it holds.
    */
   readonly mcp?: { readonly server: McpServerAcp; readonly tools: (chat: string) => Toolbox }
+  /** Servers of the host's own that an agent starts or calls by itself (a program on the machine,
+   *  an address), named in each session beside `mcp`. */
+  readonly servers?: readonly McpServer[]
   /** Where a change is shown (a turn's diff, its Review all; none: the chat offers neither), and
    *  where a refusal shown to the person is reported (`refused`). */
   readonly ports?: Pick<EffectPorts, 'diff' | 'changes' | 'refused'>
@@ -180,9 +183,9 @@ function bootLoop(
   if (at.first !== null) {
     loop.feed({ kind: 'workspace', workspace: workspaceOf(at.first, NO_FOLDER_GIT) })
   }
-  if (deps.mcp !== undefined) {
-    loop.feed({ kind: 'mcp', servers: [{ type: 'acp', ...deps.mcp.server }] })
-  }
+  const own: McpServer[] = deps.mcp === undefined ? [] : [{ type: 'acp', ...deps.mcp.server }]
+  const servers = [...own, ...(deps.servers ?? [])]
+  if (servers.length > 0) loop.feed({ kind: 'mcp', servers })
 }
 
 function createLinkStack(

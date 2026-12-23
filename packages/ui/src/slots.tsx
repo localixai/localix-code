@@ -46,6 +46,9 @@ export interface Slots {
   /** The chat is a pane of a bigger window (the web's workspace): the model picker rises over the
    *  composer, the chat's own width, rather than a drawer over the whole window. */
   readonly pickerOverComposer?: boolean
+  /** The composer always names the mode, not only one that acts unasked: for an app where what
+   *  the agent does without a question costs money. */
+  readonly modeInSight?: true
   /**
    * The host's own way of adding agents, shown in the agents panel after those on the machine
    * (the phone puts the agents its own server installs there, each with its progress); none

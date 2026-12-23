@@ -25,6 +25,8 @@ apps/web/test-results/
 apps/web/playwright-report/
 # The kit's packed tarball for a host outside the workspace (`bun run pack` in packages/ui-kit).
 packages/ui-kit/out/
+# The chat's, for another app of the lab (`bun run pack` in apps/embed).
+apps/embed/out/
 
 # Screenshots taken while looking at a change land where they were taken; a picture the
 # product or its README shows lives in assets/, site/public/ or beside its app, never at the root.

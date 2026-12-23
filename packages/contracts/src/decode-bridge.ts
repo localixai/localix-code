@@ -78,6 +78,7 @@ export const ref = tagged<'kind', ContextRef>('kind', {
     label: string,
   }),
   card: fields({ kind: literal('card'), card: string, label: string }),
+  view: fields({ kind: literal('view'), at: string, label: string }),
 })
 
 export const part = tagged<'kind', DraftPart>('kind', {

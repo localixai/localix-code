@@ -40,6 +40,7 @@ const GLYPHS = [
   'page',
   'element',
   'card',
+  'view',
 ] as const
 export type Glyph = (typeof GLYPHS)[number]
 
@@ -188,6 +189,7 @@ const FACES: Faces = {
       ref.label,
       `${roleWords(ref.element.role)} on ${ref.page.label}\n${ref.page.url}\n${ref.note}`,
     ),
+  view: (ref) => labelled('view', ref.label, `${ref.label}, open beside the chat`),
   card: (ref) => labelled('card', ref.label, `Card ${ref.card} of the board: ${ref.label}`),
 }
 
@@ -204,6 +206,7 @@ export const SOURCE_GLYPHS: { readonly [S in ContextSource]: Glyph } = {
   page: 'page',
   element: 'element',
   card: 'card',
+  view: 'view',
 }
 
 /** An element's role as its chip's hover says it: a box with no role of its own is "An element". */

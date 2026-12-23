@@ -1,6 +1,7 @@
 /**
  * The unified model, mode and effort control in the composer's row: its harness's mark, short
- * model name, active effort level, and a warning mode badge when the agent acts unasked. Where
+ * model name, active effort level, and a warning mode badge when the agent acts unasked (or the mode always, where the host asks for
+ * it: `Slots.modeInSight`). Where
  * the row runs out of room the name is cut at its end, never the mark. A press or Cmd/Ctrl+. in
  * the field opens the picker drawer (`model-panel.tsx`), asking the machine once to check its
  * agents again; a right press opens the recent models instead (`recent-menu.tsx`).
@@ -11,6 +12,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
 import { Popover } from '../../controls/popover.tsx'
 import { useHost } from '../../host.tsx'
+import { useSlots } from '../../slots.tsx'
 import { Codicon, Icon } from '../../icons/icon.tsx'
 import type { ModeFace, ModelFace } from '../picker-face.ts'
 import { ModelPanel } from './model-panel.tsx'
@@ -33,6 +35,20 @@ export interface ModelChipProps {
   readonly setOpen: (open: boolean) => void
   /** Gives the focus back to the composer's field. */
   readonly restore: () => void
+}
+
+/** The mode's glyph and name, in the warning tone when the agent acts unasked; a guarded mode is
+ *  named only where the host asks for it. */
+function ModeBadge({ mode }: { readonly mode: ModeFace | null }) {
+  const always = useSlots().modeInSight === true
+  if (mode === null || !(always || mode.look.danger)) return null
+  const { danger, codicon } = mode.look
+  return (
+    <span className={danger ? 'lx-model-chip-danger' : 'lx-model-chip-mode'}>
+      <Codicon name={codicon} size={13} className={danger ? 'lx-mode-danger' : ''} />
+      <span>{mode.name}</span>
+    </span>
+  )
 }
 
 export const ModelChip = memo(function ModelChip(props: ModelChipProps) {
@@ -59,7 +75,6 @@ export const ModelChip = memo(function ModelChip(props: ModelChipProps) {
     restore()
   }, [setOpen, restore])
   const closeRecent = useCallback(() => setRecent(false), [])
-  const danger = mode?.look.danger === true
   const aria = mode ? `Model: ${face.title} (${mode.title})` : `Model: ${face.title}`
   const tip = [face.title, mode?.title, 'Right-click for recent models'].filter(Boolean).join('\n')
   return (
@@ -83,12 +98,7 @@ export const ModelChip = memo(function ModelChip(props: ModelChipProps) {
         <HarnessIcon svg={face.tab?.icon ?? null} name={face.tab?.name ?? ''} size={16} />
         <span className="lx-foot-chip-text lx-model-short">{face.short}</span>
         {face.effort ? <span className="lx-model-chip-effort">{face.effort}</span> : null}
-        {danger && mode ? (
-          <span className="lx-model-chip-danger">
-            <Codicon name={mode.look.codicon} size={13} className="lx-mode-danger" />
-            <span>{mode.name}</span>
-          </span>
-        ) : null}
+        <ModeBadge mode={mode} />
         <Icon name="chevron-down" size={12} className="lx-chooser-chevron" />
       </button>
       <PickerFrame

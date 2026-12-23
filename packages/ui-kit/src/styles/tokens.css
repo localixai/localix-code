@@ -598,12 +598,13 @@
 }
 
 /* A phone (the window's look under 40rem, as `usePhone` reads it; an editor's or a side panel's
-   page, narrow as it may be, keeps the editor's scale): text read at a phone's distance, its
+   page, or a frame in another app's window (`data-frame`), narrow as it may be, keeps the
+   editor's scale): text read at a phone's distance, its
    body 16 as the phone's systems set theirs (Android's body 16sp, iOS's 17pt), a title 17, a
    heading 20, a first screen's 28, code 14; and in the dark a true black ground, which an OLED
    screen draws as no light, so the system's bars and the page are one. */
 @media (max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem) {
-  :root[data-look='window'] {
+  :root[data-look='window']:not([data-frame]) {
     --lx-text-base: 16px;
     --lx-text-xs: 12px;
     --lx-text-sm: 14px;
@@ -683,7 +684,7 @@
 
 /* On a phone the same steps from the phone's own scale. */
 @media (max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem) {
-  :root[data-look='window'][data-text='small'] {
+  :root[data-look='window']:not([data-frame])[data-text='small'] {
     --lx-text-base: 15px;
     --lx-text-xs: 11px;
     --lx-text-sm: 13px;
@@ -692,7 +693,7 @@
     --lx-text-xl: 18px;
   }
 
-  :root[data-look='window'][data-text='large'] {
+  :root[data-look='window']:not([data-frame])[data-text='large'] {
     --lx-text-base: 18px;
     --lx-text-xs: 13px;
     --lx-text-sm: 16px;

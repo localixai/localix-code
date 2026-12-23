@@ -33,6 +33,7 @@ const CODICON_NAMES: { readonly [G in Glyph]: string } = {
   page: 'globe',
   element: 'inspect',
   card: 'project',
+  view: 'link',
 }
 
 /** The glyphs the editor's file icon theme draws instead, when a path is given. */

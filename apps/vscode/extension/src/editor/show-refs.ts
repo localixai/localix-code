@@ -65,6 +65,8 @@ const SHOWS: Shows = {
   element: (ref) => openWebUrl(ref.page.url),
   // A card's chip comes only from the app's chat; the editor has no board to show.
   card: () => Promise.resolve(),
+  // A screen of an app comes only from a chat inside that app.
+  view: () => Promise.resolve(),
 }
 
 export function showRef(ref: ContextRef): Thenable<unknown> {

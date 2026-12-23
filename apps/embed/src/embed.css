@@ -1,0 +1,6 @@
+/* In an app whose window is glass (`data-glass`, as the window's own page is told) the app has drawn
+   the coat over it already: the chat lies on that, and a second coat would make it darker than what
+   stands beside it. */
+html[data-glass][data-frame][data-look] {
+  background: transparent;
+}

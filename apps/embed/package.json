@@ -1,0 +1,26 @@
+{
+  "name": "@localix-code/embed",
+  "version": "0.2.0",
+  "private": true,
+  "description": "The chat of Localix Code as one page for another app of the lab, in a frame.",
+  "type": "module",
+  "exports": {
+    "./protocol": "./src/protocol.ts"
+  },
+  "scripts": {
+    "build": "vite build",
+    "pack": "bun scripts/pack.ts"
+  },
+  "dependencies": {
+    "@localix-ai/localixd-sdk": "workspace:*",
+    "@localix-code/contracts": "workspace:*",
+    "@localix-code/runtime": "workspace:*",
+    "@localix-code/ui": "workspace:*",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4"
+  }
+}

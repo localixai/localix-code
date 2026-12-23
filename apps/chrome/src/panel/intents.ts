@@ -47,6 +47,7 @@ const SHOWS: Shows = {
   issue: nothing,
   pull: nothing,
   card: nothing,
+  view: nothing,
   page: (ref) => showPage(pageAt(ref)),
   element: (ref) => showPage(pageAt(ref.page)),
 }
