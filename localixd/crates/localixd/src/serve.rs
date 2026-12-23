@@ -41,8 +41,6 @@ enum RunError {
     Unprotected(#[from] Unprotected),
     #[error("the bridge to `localixd serve`: {0}")]
     Bridge(#[source] std::io::Error),
-    #[error("no localixd serve could be reached or started for the browser")]
-    NotReached,
     #[error("the runtime: {0}")]
     Runtime(#[source] std::io::Error),
     #[error("{0}")]
@@ -58,9 +56,6 @@ pub enum Mode {
     Embedded,
     /// `acp`: through a running `serve`, else as `Embedded`.
     Acp,
-    /// A browser's native messaging host (`crate::browsers`): through a running `serve`, started
-    /// when none runs; never on its own, as the sessions a browser shows are the machine's.
-    Native,
 }
 
 /// Runs the daemon in `mode`, `serve` listening as `flags` and `daemon.toml` say; its exit code.
@@ -79,7 +74,7 @@ fn logger(mode: Mode, env: &BTreeMap<String, String>, home: &Path) -> Logger {
     let log = Logger::from_settings(env);
     match mode {
         Mode::Serve => log.with_access_log(home),
-        Mode::Embedded | Mode::Acp | Mode::Native => log,
+        Mode::Embedded | Mode::Acp => log,
     }
 }
 
@@ -104,17 +99,6 @@ async fn daemon(
                 };
                 return bridge(daemon, reach).await.map(|()| Ending::Done);
             }
-        }
-        Mode::Native => {
-            let chats = crate::browsers::chats_folder(&home, env).map_err(RunError::Bridge)?;
-            let url = crate::browsers::BROWSER_URL;
-            let Some(daemon) = crate::autostart::reach(&home, &socket, url, env, log).await else {
-                return Err(RunError::NotReached);
-            };
-            return crate::browsers::host(daemon, env, &chats)
-                .await
-                .map(|()| Ending::Done)
-                .map_err(RunError::Bridge);
         }
         Mode::Embedded => {}
         // Before anything is read or probed: a `serve` started while one runs says which, at once.

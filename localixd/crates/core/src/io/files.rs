@@ -153,10 +153,6 @@ pub enum RootKind {
     Folder,
     /// The person's home: listed, never kept warm (it holds everything).
     Home,
-    /// A folder the daemon made for a client (the browser's chats), or one inside it: the
-    /// client's own working place, not one of the person's projects, so never listed, held or
-    /// told to the other clients.
-    Made,
 }
 
 /// What a folder asked as a project turned out to be.

@@ -7817,11 +7817,6 @@ export type ChatMeta = string;
  */
 export type SessionMeta = string;
 
-/**
- * Not checked by this type: minimum, maximum.
- */
-export type CallerMeta = number;
-
 export type EveryChatMeta = true;
 
 /**
@@ -7839,8 +7834,6 @@ export type DaemonMeta = {
   protocol: number;
   harnesses: HarnessSummary[];
   access?: DeviceGrant;
-  /** The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none. */
-  browser?: true;
   /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key. */
   machine?: string;
   /** What the daemon takes of devices beyond protocol 5, said to a client that speaks 6 or later: `roles`, a device of the account is given a role from a client (`_ai.localix/trust/approve`'s `grant`, `_ai.localix/devices/set`) and listed with none. */
@@ -10283,45 +10276,6 @@ export type DaemonLogsFollowResult = {
   _meta?: {
     [key: string]: unknown;
   };
-  [key: string]: unknown;
-};
-
-export type BrowserServeParams = {
-  serverId: string;
-  _meta?: {
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-};
-
-export type BrowserServeResult = {
-  _meta?: {
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-};
-
-export type BrowserCallParams = {
-  method: string;
-  params?: {
-    [key: string]: unknown;
-  };
-  _meta?: {
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-};
-
-/**
- * The MCP result the browser answered, as it came.
- */
-export type BrowserCallResult = {
-  [key: string]: unknown;
-};
-
-export type BrowserRefusal = {
-  /** A reason a client does not know is shown as it came. */
-  reason: "no_browser" | string;
   [key: string]: unknown;
 };
 

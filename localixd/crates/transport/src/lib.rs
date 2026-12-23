@@ -2,8 +2,7 @@
 //! message, on the Unix socket (0600, the device `local`),
 //! the TCP port (a device's token or a browser's ticket) and the sockets out to the relay
 //! (`wss://`); and
-//! ACP on stdio, newline-delimited, for `localixd acp`, or in Chromium's native messaging for a
-//! browser that starts `localixd` (`native`). Each is lines in, lines out, bounded (32
+//! ACP on stdio, newline-delimited, for `localixd acp`. Each is lines in, lines out, bounded (32
 //! MiB a message from a client, S6): [`Lines`] is what `localixd-acp` serves a connection over, so
 //! the shell hands it on as it comes.
 //!
@@ -15,7 +14,6 @@
 
 mod error;
 mod lines;
-mod native;
 mod os;
 mod served;
 mod socket;
@@ -24,7 +22,6 @@ mod wss;
 
 pub use error::{Pid, TransportError};
 pub use lines::{LineSink, LineStream, Lines, over, stdio};
-pub use native::{NATIVE_PIECE_BYTES, native, native_frame, native_over};
 pub use os::LocalStream;
 pub use served::outgoing::REVOKED_CLOSE;
 pub use served::{Body, Head, Request, Response, read_request};

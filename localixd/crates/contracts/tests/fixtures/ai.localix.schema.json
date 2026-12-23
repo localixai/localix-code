@@ -459,16 +459,6 @@
         "result": "#/$defs/DaemonLogsFollowResult",
         "description": "With `on`, sends this connection `_ai.localix/daemon/log` with each line the daemon writes from now on, until it calls again with `on` false or closes. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003."
       },
-      "_ai.localix/browser/serve": {
-        "request": "#/$defs/BrowserServeParams",
-        "result": "#/$defs/BrowserServeResult",
-        "description": "This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (an extension the browser started the daemon for) may call it; any other is refused with -32003."
-      },
-      "_ai.localix/browser/call": {
-        "request": "#/$defs/BrowserCallParams",
-        "result": "#/$defs/BrowserCallResult",
-        "description": "One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003."
-      },
       "_ai.localix/auth/status": {
         "request": "#/$defs/AuthStatusParams",
         "result": "#/$defs/AuthStatusResult",
@@ -953,15 +943,6 @@
         "in": ["SessionInfo", "SessionEntry"]
       }
     ],
-    "ai.localix/caller": [
-      {
-        "on": "an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run",
-        "schema": {
-          "$ref": "#/$defs/CallerMeta"
-        },
-        "in": ["MessageMcpRequest"]
-      }
-    ],
     "ai.localix/everyChat": [
       {
         "on": "an acp server of mcpServers: true when the machine's own client serves it to every chat here, those started from another device too; the daemon asks it for any chat's server of the name under the id <name>/<chat>",
@@ -1027,12 +1008,6 @@
       "message": "git refused the change",
       "data": {
         "$ref": "#/$defs/GitRefusal"
-      }
-    },
-    "-32012": {
-      "message": "no connection serves the machine's browser",
-      "data": {
-        "$ref": "#/$defs/BrowserRefusal"
       }
     },
     "-32013": {
@@ -1402,11 +1377,6 @@
       "type": "string",
       "minLength": 1
     },
-    "CallerMeta": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
     "EveryChatMeta": {
       "type": "boolean",
       "const": true
@@ -1439,11 +1409,6 @@
         },
         "access": {
           "$ref": "#/$defs/DeviceGrant"
-        },
-        "browser": {
-          "description": "The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none.",
-          "type": "boolean",
-          "const": true
         },
         "machine": {
           "description": "This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key.",
@@ -8337,93 +8302,6 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/daemon/logs/follow"
-    },
-    "BrowserServeParams": {
-      "type": "object",
-      "properties": {
-        "serverId": {
-          "type": "string"
-        },
-        "_meta": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {}
-        }
-      },
-      "required": ["serverId"],
-      "x-side": "agent",
-      "x-method": "_ai.localix/browser/serve"
-    },
-    "BrowserServeResult": {
-      "type": "object",
-      "properties": {
-        "_meta": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {}
-        }
-      },
-      "x-side": "agent",
-      "x-method": "_ai.localix/browser/serve"
-    },
-    "BrowserCallParams": {
-      "type": "object",
-      "properties": {
-        "method": {
-          "type": "string"
-        },
-        "params": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {}
-        },
-        "_meta": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {}
-        }
-      },
-      "required": ["method"],
-      "x-side": "agent",
-      "x-method": "_ai.localix/browser/call"
-    },
-    "BrowserCallResult": {
-      "description": "The MCP result the browser answered, as it came.",
-      "type": "object",
-      "propertyNames": {
-        "type": "string"
-      },
-      "additionalProperties": {},
-      "x-side": "agent",
-      "x-method": "_ai.localix/browser/call"
-    },
-    "BrowserRefusal": {
-      "type": "object",
-      "properties": {
-        "reason": {
-          "description": "A reason a client does not know is shown as it came.",
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "no_browser"
-            },
-            {
-              "title": "other",
-              "type": "string",
-              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
-            }
-          ]
-        }
-      },
-      "required": ["reason"]
     },
     "ModelsFavoritesChangedNotification": {
       "type": "object",

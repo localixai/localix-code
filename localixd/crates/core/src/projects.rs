@@ -7,9 +7,7 @@
 //! device may read that root (S1), makes or freshens its record and holds it for the connection.
 //! A root held by any connection, on the list and not the person's home is warm: the files family
 //! hears [`Event::Warmed`] and follows it, keeping its search listing (`files.rs`), until
-//! [`Event::Cooled`] once no connection holds it (closed, gone) or it leaves the list. A folder
-//! the daemon made for a client (the browser's chats, [`RootKind::Made`]) is that client's
-//! working place, not one of the person's projects: its open is answered and nothing is kept. Warming is
+//! [`Event::Cooled`] once no connection holds it (closed, gone) or it leaves the list. Warming is
 //! events only (E5): no timer, no sweep. A change to the list is written whole to the store and
 //! answered, and told, only once kept; a refusal puts the list back. The list's order and bounds
 //! are `list.rs`'s; what is said on the wire, `said.rs`'s.
@@ -28,7 +26,7 @@ use serde_json::{Value, json};
 
 pub use list::{List, PinRefused};
 
-use self::said::{answer_list, answer_made, answer_opened, pin_refused, refused, tell};
+use self::said::{answer_list, answer_opened, pin_refused, refused, tell};
 
 use crate::access::internal_details;
 use crate::access::may_read;
@@ -173,7 +171,6 @@ impl Projects {
             return world.answer(from.conn, from.req, Err(error));
         }
         match kind {
-            RootKind::Made => return answer_made(world, from, &root, repo),
             RootKind::Home => {
                 self.homes.insert(root.clone());
             }

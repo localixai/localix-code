@@ -25,16 +25,12 @@
 //! are known only once it answered, after a request that starts it was made, so the servers are
 //! cut as each request goes to it (`harnesses/start.rs`), never when the request is made.
 //!
-//! A `window` the desktop declares (the device `local`) also serves the chats no client on this
-//! machine holds one for; one any other device declares, the browser's on this machine too,
-//! serves the chats it was declared in alone (S1).
-//!
-//! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
-//! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
+//! A server the device `local` declares as every chat's (`ai.localix/everyChat`) also serves the
+//! chats no client on this machine holds one of its name for; one any other device declares serves
+//! the chats it was declared in alone (S1).
 //!
 //! It is below the sessions, which own it and say where a chat is; it knows none of them.
 
-mod browser;
 mod calls;
 mod closed;
 mod rpc;
@@ -44,7 +40,6 @@ use std::fmt::Write as _;
 
 use localixd_contracts::access::AskTarget;
 use localixd_contracts::acp::{McpServer, McpServerAcp, McpServerAcpId, McpServerHttp};
-use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::MetaKey;
 use serde_json::Value;
@@ -56,7 +51,7 @@ use crate::machine::Caller;
 use calls::{InFlight, Place};
 use rpc::Kind;
 
-pub use calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
+pub use calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS};
 
 /// The most addresses kept, chats being made and servers' holders: past it the oldest go, and a
 /// harness that still calls one is answered `404`.
@@ -74,10 +69,6 @@ pub(crate) enum Chat {
     /// A session `session/new` is making, by the number the bridge drew for it.
     New(u64),
 }
-
-/// The one server served to every chat with no `ai.localix/everyChat` on it: what clients older
-/// than the key (0.16.0 and before) declare. It goes with them.
-const EVERY_CHATS_BEFORE_THE_KEY: &str = "window";
 
 /// What an address of a session being made starts with; a session id (a UUID) never does.
 const NEW: &str = "new-";
@@ -136,7 +127,7 @@ pub(crate) struct Bridge {
     /// closed: whom the agent is told to open.
     served_by: Lru<Server, String>,
     /// The servers the machine's own clients serve to every chat (`ai.localix/everyChat`), by
-    /// connection and name, oldest first; never the browser's narrower device (S1). Each serves a
+    /// connection and name, oldest first; no other device's (S1). Each serves a
     /// chat started from another device under the id `<name>/<chat>`.
     everywhere: Vec<(ConnId, String)>,
     /// The `acp` servers each chat was last given, for a read that names none.
@@ -145,13 +136,6 @@ pub(crate) struct Bridge {
     remembered: Lru<(Server, Kind), Value>,
     /// The calls relayed to clients, waiting for their answers (`calls.rs`).
     calls: BTreeMap<McpCallId, InFlight>,
-    /// Who said they serve the machine's browser, oldest first, one entry a connection: the last
-    /// serves now, and the one before it once it leaves (`browser.rs`).
-    browser: Vec<Holder>,
-    /// The browser calls relayed to it, by their callers: the connection asked and its question.
-    browser_calls: BTreeMap<Caller, (ConnId, AskId)>,
-    /// The browser calls relayed so far: each one's request id is fresh.
-    browser_relayed: u64,
 }
 
 impl Bridge {
@@ -247,7 +231,7 @@ impl Bridge {
     /// `conn` serves each `acp` server of `mcp` in `chat` from now, from where it is.
     fn declare(&mut self, chat: &Chat, conn: ConnId, place: Place, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
-            if place == Place::Desktop && every_chats(&acp) {
+            if place == Place::Here && every_chats(&acp) {
                 let host = (conn, acp.name.clone());
                 self.everywhere.retain(|each| *each != host);
                 self.everywhere.push(host);
@@ -256,7 +240,7 @@ impl Bridge {
             let holder = Holder {
                 conn,
                 server: acp.server_id,
-                local: place.on_machine(),
+                local: place == Place::Here,
             };
             if let Some(stack) = self.holders.get_mut(&key) {
                 stack.retain(|entry| entry.conn != conn);
@@ -269,14 +253,8 @@ impl Bridge {
         self.holders.bound(MOST_ADDRESSES);
     }
 
-    /// How many calls wait for clients, a harness's and a browser call alike (S6).
-    fn waiting(&self) -> usize {
-        self.calls.len().saturating_add(self.browser_calls.len())
-    }
-
     /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
     pub(crate) fn closed(&mut self, conn: ConnId) {
-        self.browser.retain(|holder| holder.conn != conn);
         self.everywhere.retain(|(host, _)| *host != conn);
         let keys: Vec<Server> = self.holders.keys().cloned().collect();
         for server in keys {
@@ -405,7 +383,6 @@ fn acp_of(entry: &Value) -> Option<McpServerAcp> {
 fn every_chats(acp: &McpServerAcp) -> bool {
     let said = acp.meta.as_ref();
     said.and_then(|meta| meta.get(MetaKey::EveryChat.as_str())) == Some(&Value::Bool(true))
-        || acp.name == EVERY_CHATS_BEFORE_THE_KEY
 }
 
 /// A path segment with every byte but the unreserved ones (RFC 3986) percent-encoded.

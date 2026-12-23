@@ -97,8 +97,6 @@
 "localixd: bridge -> autostart" = 1
 "localixd: bridge -> log" = 1
 "localixd: bridge -> stop" = 1
-"localixd: browsers -> access" = 1
-"localixd: browsers -> bridge" = 1
 "localixd: catalog -> adapters" = 1
 "localixd: catalog -> boot" = 1
 "localixd: catalog -> log" = 1
@@ -110,7 +108,6 @@
 "localixd: cli -> acp_machine" = 1
 "localixd: cli -> added" = 1
 "localixd: cli -> autostart" = 1
-"localixd: cli -> browsers" = 1
 "localixd: cli -> check" = 1
 "localixd: cli -> devices_command" = 1
 "localixd: cli -> link_command" = 1
@@ -182,7 +179,6 @@
 "localixd: node -> registry" = 1
 "localixd: own -> access" = 1
 "localixd: progress -> cli" = 1
-"localixd: reads -> access" = 1
 "localixd: reads -> adapters" = 1
 "localixd: reads -> catalog" = 1
 "localixd: reads -> files" = 1
@@ -202,7 +198,6 @@
 "localixd: serve -> autostart" = 1
 "localixd: serve -> boot" = 1
 "localixd: serve -> bridge" = 1
-"localixd: serve -> browsers" = 1
 "localixd: serve -> catalog" = 1
 "localixd: serve -> cli" = 1
 "localixd: serve -> devices" = 1

@@ -58,7 +58,7 @@ What the script checks and where it puts things: [Running localixd](docs/running
 installs its ACP adapter itself and keeps it at the registry's version (`npm install -g`; with a
 Node.js of its own in `~/.localixd/node` when you have none), telling your client each step, and
 an agent that speaks ACP by itself is found where it is, also when you install it while the
-daemon runs. When launched outside a shell (by a browser native messaging host, `launchd`, or an
+daemon runs. When launched outside a shell (by `launchd`, or an
 app), the daemon reads your login shell's `PATH` and environment once at start (bounded) so user
 tool directories and version managers are found, and reports any harness whose runtime is still
 missing instead of silently dropping its sessions. To add another:
@@ -145,9 +145,7 @@ localixd acp --machine <device>
 - **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
   and every agent that takes `http` MCP servers reaches it as a server on this machine (one that
   takes only `stdio` ones starts its chat without it); while the client is closed, the agent is
-  told so and its turn goes on. Localix Code for Chrome also serves the machine's browser, which
-  the person's other programs here (the desktop app) drive with one call each
-  ([protocol](docs/protocol.md#_ailocalixbrowserserve-and-browsercall)); a phone never can.
+  told so and its turn goes on.
 - **One small binary.** A single Rust executable with nothing else to install, and it stays quiet
   at rest.
 
@@ -156,7 +154,6 @@ localixd acp --machine <device>
 | From                             | How                                                                                            | Read                                                                                  |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
-| Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets that extension, and any other `--extension <id>` names, start it from each Chromium browser here (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
 | a phone, a browser or another machine, anywhere | `localixd login` signs the machine in and `localixd remote on` lets the account's devices reach it, `localixd serve` keeps its link to the relay open; by the log a phone or a browser pairs once by a code from `localixd devices add` (on the network door, `[listen] door`, or through the relay), another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Pairing from anywhere](docs/link.md#pairing-from-anywhere), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
 | your own client or relay         | ACP v2 or v1 with the `_ai.localix/*` extension; a relay carries sealed frames it cannot open  | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
@@ -175,7 +172,7 @@ box), kept across restarts; the daemon never reads a credential to learn it. It 
 models the person starred, one list for every client of the machine (`_ai.localix/models/favorites`,
 `favorite`, and `favorites_changed` to each client at a change), and the person's settings, one
 map of keys to JSON values every client reads and sets, a key of one product under its name
-(`desktop.theme`) and a shared one plain (`_ai.localix/prefs/get`, `prefs/set`, and
+(`app.theme`) and a shared one plain (`_ai.localix/prefs/get`, `prefs/set`, and
 `prefs/changed` to each client at a change), and the projects the person opened, one list of
 recent and pinned folders for every client, each a repository's root or a plain folder
 (`_ai.localix/projects/list`, `open`, `close`, `pin`, `forget`, and `projects/changed` to each

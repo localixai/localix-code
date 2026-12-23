@@ -5,7 +5,7 @@
 //!
 //! The daemon keeps keys and never reads a value (D1 in spirit: a value is a client's, as a
 //! model's value is a harness's); each client owns the schema of the keys it uses, and a key's
-//! first segment may name the product that owns it (`desktop.theme`). The map is read from the
+//! first segment may name the product that owns it (`app.theme`). The map is read from the
 //! store once, at boot ([`Core::with_prefs`](crate::Core::with_prefs)), and held here; a change
 //! is written to the store one key at a time and answered, and told, only once the store has
 //! kept it, so a client never sees a setting a restart would lose. A call that changes nothing

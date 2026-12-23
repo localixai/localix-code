@@ -269,14 +269,6 @@ const OWN: &[(&str, Support)] = &[
         "_ai.localix/daemon/logs/follow",
         done("`_ai.localix/daemon/log` as lines are written, until off or closed"),
     ),
-    (
-        "_ai.localix/browser/serve",
-        done("this connection serves the machine's browser; the last to say so, until it closes"),
-    ),
-    (
-        "_ai.localix/browser/call",
-        done("relayed as `mcp/message` to the browser's connection, 120 s; `-32012` with none"),
-    ),
     ("_ai.localix/auth/status", done("the keeper's snapshot")),
     ("_ai.localix/auth/begin", done("loopback PKCE, or device")),
     ("_ai.localix/auth/cancel", done("ended `cancelled`")),

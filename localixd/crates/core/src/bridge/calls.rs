@@ -4,16 +4,14 @@
 //! that connection is asked, never every watcher. A call waits for it at most [`MCP_CALL_WITHIN_MS`]
 //! (S6), through the core's one timer (E5), and is then withdrawn and answered with an error; a
 //! server no connection serves is answered by the bridge itself (`rpc::closed`). A connection
-//! serves a chat only while its device's grant reaches it ([`may_serve`], S1). A call to
-//! the machine's browser (`browser.rs`) is relayed, bounded and timed by the same machinery; the
-//! [`Relay`] says whose call it is.
+//! serves a chat only while its device's grant reaches it ([`may_serve`], S1).
 
 use std::time::Duration;
 
 use localixd_contracts::access::{AskTarget, Capability, Decision};
 use localixd_contracts::acp::{MessageMcpRequest, MessageMcpResponse};
 use localixd_contracts::frame::AskId;
-use localixd_contracts::ids::{DeviceId, SessionId};
+use localixd_contracts::ids::SessionId;
 use serde_json::{Value, json};
 
 use super::rpc::{self, Kind, Message};
@@ -27,15 +25,6 @@ use crate::{ConnId, Level, Log, World};
 pub const MCP_CALL_WITHIN_MS: u64 = 120_000;
 /// The most calls waiting for clients at once; one more is answered with an error.
 pub const MOST_MCP_CALLS: usize = 256;
-
-/// Whose call a question relayed to a client is: what its answer and its deadline go back to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Relay {
-    /// A harness's request posted to the bridge, by the shell's number for it.
-    Harness(McpCallId),
-    /// A client's `_ai.localix/browser/call`.
-    Browser(Caller),
-}
 
 /// A harness's call relayed to a client, waiting for its answer.
 #[derive(Debug, Clone, PartialEq)]
@@ -96,7 +85,7 @@ impl Bridge {
                 continue;
             };
             world.withdraw(conn, flight.ask);
-            world.disarm(&machine::Due::Bridge(Relay::Harness(call)));
+            world.disarm(&machine::Due::Bridge(call));
             let response = self.closed_answer(&flight.id, &flight.chat, &flight.name, flight.kind);
             world.mcp_reply(call, McpReply::Answer(response));
         }
@@ -132,7 +121,7 @@ impl Bridge {
             let response = self.closed_answer(&rpc, &chat, &server, kind);
             return world.mcp_reply(id, McpReply::Answer(response));
         };
-        if self.waiting() >= MOST_MCP_CALLS {
+        if self.calls.len() >= MOST_MCP_CALLS {
             let response = rpc::failed(&rpc, "too many MCP calls wait for their clients");
             return world.mcp_reply(id, McpReply::Answer(response));
         }
@@ -145,7 +134,7 @@ impl Bridge {
             let response = rpc::failed(&rpc, "the call could not be relayed");
             return world.mcp_reply(id, McpReply::Answer(response));
         };
-        let ask = relay(world, holder.conn, asked, Relay::Harness(id));
+        let ask = relay(world, holder.conn, asked, id);
         let flight = InFlight {
             id: rpc,
             kind,
@@ -157,28 +146,12 @@ impl Bridge {
         self.calls.insert(id, flight);
     }
 
-    /// The client's answer to a call relayed to it, to whoever made the call.
-    pub(crate) fn answered(&mut self, world: &mut World, relay: Relay, reply: Reply) {
-        match relay {
-            Relay::Harness(call) => self.harness_answered(world, call, reply),
-            Relay::Browser(from) => self.browser_answered(world, from, reply),
-        }
-    }
-
-    /// A call's client did not answer in time: the call is withdrawn from it and fails.
-    pub(crate) fn due(&mut self, world: &mut World, relay: Relay) {
-        match relay {
-            Relay::Harness(call) => self.harness_due(world, call),
-            Relay::Browser(from) => self.browser_due(world, from),
-        }
-    }
-
     /// The client's answer to a harness's call relayed to it: the harness's response.
-    fn harness_answered(&mut self, world: &mut World, call: McpCallId, reply: Reply) {
+    pub(crate) fn answered(&mut self, world: &mut World, call: McpCallId, reply: Reply) {
         let Some(flight) = self.calls.remove(&call) else {
             return;
         };
-        world.disarm(&machine::Due::Bridge(Relay::Harness(call)));
+        world.disarm(&machine::Due::Bridge(call));
         let response = match reply {
             Reply::Rpc(Ok(answer)) => match serde_json::from_value::<MessageMcpResponse>(answer) {
                 Ok(MessageMcpResponse::Result { result, .. }) => {
@@ -207,7 +180,7 @@ impl Bridge {
 
     /// A harness's call whose client did not answer in time: withdrawn from it and answered with
     /// an error.
-    fn harness_due(&mut self, world: &mut World, call: McpCallId) {
+    pub(crate) fn due(&mut self, world: &mut World, call: McpCallId) {
         let Some(flight) = self.calls.remove(&call) else {
             return;
         };
@@ -225,36 +198,26 @@ impl Bridge {
 /// Where a connection that serves a server is, by its device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Place {
-    /// The machine's own client (`DeviceId::local`), whose window may serve every chat's.
-    Desktop,
-    /// Another device on this machine, the browser's: narrower than the desktop, so it serves
-    /// what its own chats declare and no other chat's window (S1).
+    /// On this machine (`DeviceId::local`): it may serve every chat's, and before a client
+    /// elsewhere.
     Here,
     /// A device elsewhere.
     Away,
 }
 
-impl Place {
-    /// Whether it is on this machine: a chat is served by such a client before one elsewhere.
-    pub(super) const fn on_machine(self) -> bool {
-        matches!(self, Self::Desktop | Self::Here)
-    }
-}
-
 /// Where `conn`'s device is.
 pub(super) fn place_of(world: &World, conn: ConnId) -> Place {
     match world.peers().get(conn).map(|peer| &peer.grant().device) {
-        Some(device) if *device == DeviceId::local() => Place::Desktop,
         Some(device) if device.is_here() => Place::Here,
         Some(_) | None => Place::Away,
     }
 }
 
-/// Asks `conn` the `mcp/message` `asked` for `relay`, with the call's one deadline (E5, S6).
-pub(super) fn relay(world: &mut World, conn: ConnId, asked: Value, relay: Relay) -> AskId {
-    let ask = world.ask_client(conn, "mcp/message", asked, machine::Waiting::Bridge(relay));
+/// Asks `conn` the `mcp/message` `asked` for `call`, with the call's one deadline (E5, S6).
+fn relay(world: &mut World, conn: ConnId, asked: Value, call: McpCallId) -> AskId {
+    let ask = world.ask_client(conn, "mcp/message", asked, machine::Waiting::Bridge(call));
     let due = world.now().after(Duration::from_millis(MCP_CALL_WITHIN_MS));
-    world.arm(due, machine::Due::Bridge(relay));
+    world.arm(due, machine::Due::Bridge(call));
     ask
 }
 

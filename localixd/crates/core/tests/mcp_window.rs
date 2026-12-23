@@ -1,5 +1,5 @@
-//! Local desktop preference and fallback routing for the `window` MCP server across local and
-//! remote clients, and who serves a chat's server no more once its grant changed (S1).
+//! Who serves an application's server said to be every chat's (`ai.localix/everyChat`), of the clients here and
+//! those elsewhere, and who serves a chat's server no more once its grant changed (S1).
 
 #![allow(
     clippy::unwrap_used,
@@ -30,7 +30,8 @@ use serde_json::{Value, json};
 const BASE: &str = "http://127.0.0.1:4100/mcp/secret";
 
 fn window(id: &str) -> Value {
-    json!([{ "type": "acp", "name": "window", "serverId": id }])
+    let every = json!({ "ai.localix/everyChat": true });
+    json!([{ "type": "acp", "name": "window", "serverId": id, "_meta": every }])
 }
 
 /// A web/phone device with the owner's decisions, in `folder` alone when one is given.
@@ -106,35 +107,6 @@ fn session_with_window(rig: &mut Rig, conn: ConnId, cwd: &str, id: &str) -> (Str
     let answer = Rig::answer_to(&rig.drain(conn), req).unwrap();
     let session = answer["sessionId"].as_str().unwrap().to_owned();
     (session, url.to_owned())
-}
-
-#[test]
-fn the_browser_s_device_serves_a_window_of_its_own_chats_alone() {
-    let mut rig = Rig::new().bridged(BASE);
-    let phone = remote_client(&mut rig);
-    let (_, phones) = session_with_window(&mut rig, phone, CWD, "window/phone");
-    let browser = rig.client_with(DeviceGrant::browser("/work/chrome".to_owned()));
-    let (own, browsers) = session_with_window(&mut rig, browser, "/work/chrome", "window/x");
-    // Opened again with its window, as made with it: still its own chat's alone.
-    let again =
-        json!({ "sessionId": own, "cwd": "/work/chrome", "mcpServers": window("window/x") });
-    rig.request(browser, "session/resume", again);
-    rig.drain(browser);
-
-    let _ = post(&mut rig, 1, &phones, request(1, "tools/call"));
-    let asks = |got: Vec<Got>| got.iter().filter(|got| matches!(got, Got::Ask(..))).count();
-    assert_eq!(
-        asks(rig.drain(browser)),
-        0,
-        "another chat's call is not its"
-    );
-    let (ask, params) = asked_mcp(&mut rig, phone);
-    assert_eq!(params["serverId"], "window/phone");
-    rig.answer_ask(phone, ask, json!({ "result": { "content": [] } }));
-
-    let _ = post(&mut rig, 2, &browsers, request(2, "tools/call"));
-    let (_, params) = asked_mcp(&mut rig, browser);
-    assert_eq!(params["serverId"], "window/x");
 }
 
 #[test]
@@ -270,8 +242,8 @@ fn local_window_host_is_preferred_over_remote_clients_and_serves_remote_sessions
     assert_eq!(params["serverId"], format!("window/{remote_session}"));
     rig.answer_ask(desktop, ask, json!({ "result": { "content": [] } }));
 
-    // When desktop closes, remote session falls back to phone; when phone also closes, the window
-    // closed message is returned instead of Chrome's side-panel message.
+    // When desktop closes, remote session falls back to phone; when phone also closes, the call is
+    // answered that no window is open.
     rig.close(desktop);
     let _ = post(&mut rig, 3, &remote_url, request(3, "tools/call"));
     let (ask, params) = asked_mcp(&mut rig, phone);

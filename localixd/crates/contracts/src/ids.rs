@@ -92,10 +92,6 @@ text!(
 /// The device of the person at this machine: whoever holds the Unix socket or runs `acp`.
 pub const LOCAL_DEVICE: &str = "local";
 
-/// The device of a browser on this machine whose extension starts the daemon (native messaging):
-/// it comes through the Unix socket as `local` does, and asks to be this narrower device.
-pub const BROWSER_DEVICE: &str = "browser";
-
 impl DeviceId {
     /// [`LOCAL_DEVICE`].
     #[must_use]
@@ -103,17 +99,11 @@ impl DeviceId {
         Self(LOCAL_DEVICE.to_owned())
     }
 
-    /// [`BROWSER_DEVICE`].
-    #[must_use]
-    pub fn browser() -> Self {
-        Self(BROWSER_DEVICE.to_owned())
-    }
-
-    /// Whether it is a device at this machine ([`LOCAL_DEVICE`], [`BROWSER_DEVICE`]): a browser
-    /// it opens reaches this machine's loopback.
+    /// Whether it is at this machine ([`LOCAL_DEVICE`]): a browser it opens reaches this machine's
+    /// loopback.
     #[must_use]
     pub fn is_here(&self) -> bool {
-        self.0 == LOCAL_DEVICE || self.0 == BROWSER_DEVICE
+        self.0 == LOCAL_DEVICE
     }
 }
 
@@ -131,14 +121,6 @@ mod tests {
         }
         let refused = HarnessId::try_from("a\"b".to_owned()).unwrap_err();
         assert_eq!(refused.to_string(), r#"not a harness id: "a\"b""#);
-    }
-
-    #[test]
-    fn the_browser_device_is_a_device_id() {
-        assert_eq!(
-            DeviceId::try_from(BROWSER_DEVICE.to_owned()).unwrap(),
-            DeviceId::browser()
-        );
     }
 
     #[test]

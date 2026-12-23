@@ -11,7 +11,6 @@ use crate::ext::Bare;
 use crate::ext::account::{
     AuthBeginParams, AuthBeginResult, AuthCancelParams, AuthSignOutResult, AuthStatusResult,
 };
-use crate::ext::browser::{BrowserCallParams, BrowserCallResult, BrowserServeParams};
 use crate::ext::computer::{
     ComputerBeginParams, ComputerBeginResult, ComputerEndParams, ComputerStatus,
     ComputerStatusParams,
@@ -391,10 +390,6 @@ methods! {
     DaemonLogs = "_ai.localix/daemon/logs": DaemonLogsParams => DaemonLogsResult;
     /// Sends this connection `_ai.localix/daemon/log` as lines are written, or stops it.
     DaemonLogsFollow = "_ai.localix/daemon/logs/follow": DaemonLogsFollowParams => Bare;
-    /// This connection serves the machine's browser (only the device `browser`).
-    BrowserServe = "_ai.localix/browser/serve": BrowserServeParams => Bare;
-    /// One MCP request to the machine's browser (only the device `local`).
-    BrowserCall = "_ai.localix/browser/call": BrowserCallParams => BrowserCallResult;
     /// Where the sign-in to the person's Localix Account stands on this machine.
     AuthStatus = "_ai.localix/auth/status": Bare => AuthStatusResult;
     /// Starts a sign-in, or answers the one of that way already waiting.

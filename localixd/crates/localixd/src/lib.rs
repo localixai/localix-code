@@ -15,7 +15,6 @@ pub mod assembly;
 pub mod autostart;
 pub mod boot;
 pub mod bridge;
-pub mod browsers;
 pub mod catalog;
 pub mod check;
 pub mod cli;

@@ -6,6 +6,17 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Removed
+
+- A server named `window` is no longer every chat's by its name: an application says so
+  (`ai.localix/everyChat`), as Localix Code does since 0.19.0. With an older one, a chat started on
+  another device does not reach the window here.
+- What was there for one browser's extension: the command `localixd browsers`, the device `browser`
+  (`?device=browser` on the socket is refused), `_ai.localix/browser/serve` and `browser/call` with
+  the error `-32012`, `browser` in `ai.localix/daemon`, and the special place of
+  `~/.localix/chrome`, whose chats stay as they are. The file earlier versions left in a browser's
+  `NativeMessagingHosts` (`ai.localix.localixd.json`) does nothing now and may be deleted.
+
 ### Fixed
 
 - A chat whose agent gives it no title is listed by the first line of your first message. It stayed

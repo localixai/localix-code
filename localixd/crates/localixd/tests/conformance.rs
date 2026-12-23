@@ -17,8 +17,6 @@ mod access;
 mod account;
 #[path = "conformance/acp.rs"]
 mod acp;
-#[path = "conformance/browser.rs"]
-mod browser;
 #[path = "conformance/bytes.rs"]
 mod bytes;
 #[path = "conformance/cases.rs"]
@@ -229,7 +227,6 @@ cases!(
     computer_unavailable_and_refused,
     projects_opened_pinned_and_kept,
     daemon_info_logs_and_restart_refused,
-    browser_call_without_one_refused,
     account_embedded_keeps_none,
     trust_embedded_reach_none,
 );

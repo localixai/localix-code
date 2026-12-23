@@ -5,7 +5,6 @@
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
 use crate::ext::account::{AuthAttempt, AuthEnded, LocalixAccount};
-use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
 use crate::ext::computer::{COMPUTER_REFUSED, ComputerRefusal};
 use crate::ext::daemon::LogEntry;
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
@@ -35,10 +34,9 @@ use crate::ext::work::{
     WorkResource, WorkStepEntry,
 };
 use crate::meta::{
-    ApprovalsMeta, AtMeta, CallerMeta, ChatMeta, DaemonMeta, EveryChatMeta, HarnessMeta,
-    HarnessPick, LeftMeta, ListMeta, MetaKey, OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta,
-    ProtocolMeta, ProviderMeta, SessionMeta, StateMeta, SubagentMeta, TerminalsMeta, TimesMeta,
-    TurnEnded, TurnMeta,
+    ApprovalsMeta, AtMeta, ChatMeta, DaemonMeta, EveryChatMeta, HarnessMeta, HarnessPick, LeftMeta,
+    ListMeta, MetaKey, OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta,
+    SessionMeta, StateMeta, SubagentMeta, TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta, PageMeta};
 use crate::wire::{Open, OpenKind};
@@ -83,7 +81,6 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<DeviceGrant>("DeviceGrant");
     visit.shape::<AccessRefusal>("AccessRefusal");
     visit.shape::<GitRefusal>("GitRefusal");
-    visit.shape::<BrowserRefusal>("BrowserRefusal");
     visit.shape::<HarnessUsage>("HarnessUsage");
     visit.shape::<Project>("Project");
     work_shapes(visit);
@@ -127,7 +124,6 @@ pub fn visit(visit: &mut impl Visit) {
     each_meta(visit);
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
-    visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");
     visit.error::<WorkConflict>(WORK_CONFLICT, "WorkConflict");
     visit.error::<ComputerRefusal>(COMPUTER_REFUSED, "ComputerRefusal");
     visit.error::<TerminalsFull>(TERMINALS_FULL, "TerminalsFull");
@@ -160,7 +156,6 @@ fn each_meta(visit: &mut impl Visit) {
     visit.meta::<OriginMeta>(MetaKey::Origin, "OriginMeta");
     visit.meta::<LeftMeta>(MetaKey::Left, "Left");
     visit.meta::<TimesMeta>(MetaKey::Times, "TimesMeta");
-    visit.meta::<CallerMeta>(MetaKey::Caller, "CallerMeta");
     visit.meta::<EveryChatMeta>(MetaKey::EveryChat, "EveryChatMeta");
     visit.meta::<ChatMeta>(MetaKey::Chat, "ChatMeta");
     visit.meta::<SessionMeta>(MetaKey::Session, "SessionMeta");
