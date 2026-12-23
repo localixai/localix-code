@@ -11,8 +11,7 @@
  * whose contract this extension is built on (`installTarget`). Where a localixd is found (one too
  * old for this client), it goes ahead only when that is newer than it: the same version would
  * speak the same protocol, so the pages are told there is nothing newer instead (the core's
- * `newest`). Each install ends with the
- * placed program's `browsers`, whose failure is logged. Updates are `daemon-updates.ts`'s.
+ * `newest`). Updates are `daemon-updates.ts`'s.
  */
 import { homedir } from 'node:os'
 
@@ -162,7 +161,7 @@ export class DaemonInstaller {
           try {
             const work = await nodePorts(abort.signal, report)
             try {
-              return this.browsersLogged(await runInstall(work.ports, version))
+              return await runInstall(work.ports, version)
             } finally {
               await work.dispose()
             }
@@ -178,15 +177,6 @@ export class DaemonInstaller {
         { location },
       ),
     )
-  }
-
-  /** `installed`, its `browsers` failure logged: Localix Code for Chrome cannot start it. */
-  private browsersLogged(installed: Installed): Installed {
-    if (installed.browsers !== null)
-      this.deps.log.warn(
-        `localixd ${installed.version}: the browsers cannot start it (${installed.browsers}); a localixd older than its browsers command does not know it`,
-      )
-    return installed
   }
 
   /** Asks, then installs ours and points `localix.daemonPath` at its link (relinking it). */

@@ -67,11 +67,6 @@ export interface Preferences {
   readonly haptics: boolean
   /** Whether the agents of this window's chats reach it (the `window` tool), where a host serves it. */
   readonly agentAccess: boolean
-  /**
-   * Whether those agents may also work the person's own Chrome (Localix Code for Chrome, through
-   * localixd), offered as `browser: "chrome"`; off until chosen, and never without `agentAccess`.
-   */
-  readonly agentChrome: boolean
 }
 
 export const DEFAULTS: Preferences = {
@@ -84,7 +79,6 @@ export const DEFAULTS: Preferences = {
   textSize: 'default',
   haptics: true,
   agentAccess: true,
-  agentChrome: false,
 }
 
 const KEPT = 'lx-preferences'
@@ -168,8 +162,6 @@ function decodePreferences(raw: string | null): Preferences {
     haptics: typeof kept['haptics'] === 'boolean' ? kept['haptics'] : DEFAULTS.haptics,
     agentAccess:
       typeof kept['agentAccess'] === 'boolean' ? kept['agentAccess'] : DEFAULTS.agentAccess,
-    agentChrome:
-      typeof kept['agentChrome'] === 'boolean' ? kept['agentChrome'] : DEFAULTS.agentChrome,
   }
 }
 

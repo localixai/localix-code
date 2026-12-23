@@ -20,8 +20,6 @@ Your projects stay on the machine that runs them. Your devices connect to that m
 | Open tabs, panes, unsaved drafts and the window's layout | In each app, window or browser's own storage. |
 | Which devices reach a computer | Those signed in to its account, while its Remote Access is on; or the account's trust log, signed by your devices, on a computer set to admit by it. |
 
-Chrome's side panel keeps its chats apart: each starts in a folder of its own, and its history shows only those chats ([Chrome](chrome.md)).
-
 ## Catching up
 
 localixd holds the truth about sessions, work, terminals and questions. A device that connects again reads what it missed from localixd and draws it, so two devices on one machine show the same chat.
@@ -42,4 +40,4 @@ The relay carries end-to-end encrypted traffic between your devices and your mac
 
 ## What needs an account
 
-Working on the machine you sit at in VS Code or Chrome needs no account. The Mac app, the Android app and the Web at code.localix.ai sign in to a Localix Account first. Reaching a machine from another device needs the account and the relay at code.localix.ai ([Connect another device](devices.md#what-works-today)).
+Working on the machine you sit at in VS Code needs no account. The Mac app, the Android app and the Web at code.localix.ai sign in to a Localix Account first. Reaching a machine from another device needs the account and the relay at code.localix.ai ([Connect another device](devices.md#what-works-today)).

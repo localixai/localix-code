@@ -5,7 +5,7 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Start anywhere, finish anywhere. Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android, VS Code or Chrome. Free, MIT.';
+  'Start anywhere, finish anywhere. Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android or VS Code. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
@@ -81,7 +81,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Code: start anywhere, finish anywhere. It runs coding agents on your own computers and lets you continue the same work from any device, with all your computers in one window. Each task gets a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and extensions for VS Code and Chrome.',
+  llms: '> Localix Code: start anywhere, finish anywhere. It runs coding agents on your own computers and lets you continue the same work from any device, with all your computers in one window. Each task gets a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and an extension for VS Code.',
 };
 
 export default site;

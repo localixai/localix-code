@@ -1,13 +1,13 @@
 /**
  * A page and an element of it as a chip names them (`ContextRef`'s `page` and `element`), decoded
- * at the edge like every other ref: a page's target is a page of the window or a Chrome tab, and
+ * at the edge like every other ref: a page's target is a page of the window, and
  * an element's evidence keeps to its limits (`ELEMENT_LIMITS`), so a page that lies about its
  * markup cannot grow a prompt.
  */
 import type { ElementEvidence, PageTarget } from './context.ts'
 import { ELEMENT_LIMITS } from './context.ts'
 import type { Decoder } from './decode.ts'
-import { fields, literal, number, orNull, string, tagged } from './decode.ts'
+import { fields, literal, number, orNull, string } from './decode.ts'
 
 /** A string of at most `most` characters. */
 export const within =
@@ -15,10 +15,7 @@ export const within =
   (input) =>
     typeof input === 'string' && input.length <= most ? input : null
 
-const target = tagged<'kind', PageTarget>('kind', {
-  internal: fields({ kind: literal('internal'), id: string }),
-  chrome: fields({ kind: literal('chrome'), tab: number }),
-})
+const target: Decoder<PageTarget> = fields({ kind: literal('internal'), id: string })
 
 /** An `http:` or `https:` URL of bounded length; rejects other schemes such as `file:` or `javascript:`. */
 const webUrl: Decoder<string> = (input) => {

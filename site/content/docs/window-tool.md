@@ -34,4 +34,4 @@ Settings › General › Agent access turns the tool off for every chat. Off, a 
 
 ## Other places
 
-In VS Code the same tool lists the workspace (its folders, branch, uncommitted files and problems) and opens the editor's files and terminals ([VS Code](vscode.md)). In Chrome's side panel the agent works the page through the same tool ([Chrome](chrome.md#the-agent-in-the-page)). Web pages for the app's agents are covered in [Web pages in a work session](browser.md#chrome-for-agents).
+In VS Code the same tool lists the workspace (its folders, branch, uncommitted files and problems) and opens the editor's files and terminals ([VS Code](vscode.md)). Web pages for the app's agents are covered in [Web pages in a work session](browser.md#pages-for-agents).

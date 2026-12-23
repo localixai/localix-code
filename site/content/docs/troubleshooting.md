@@ -23,7 +23,6 @@ Each client needs a localixd at least as new as the one it was built for.
 
 - The Mac app and VS Code update the copy they installed in `~/.localixd/bin`. A copy you installed another way is yours to update.
 - When a newer localixd is ready but the old one is kept because it runs work, the Event Center says so, with a row to Settings › localixd, where Restart localixd starts the new one. A restart ends the work the old one runs.
-- Chrome's panel shows one screen with the command to paste when localixd is missing or too old.
 
 ## A phone install stopped
 

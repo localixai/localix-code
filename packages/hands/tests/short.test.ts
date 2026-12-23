@@ -25,30 +25,30 @@ describe('words', () => {
 describe('stepOf', () => {
   test('each verb is one action', () => {
     expect(stepOf('open localhost:3000')).toEqual({ action: 'open', url: 'localhost:3000' })
-    expect(stepOf('goto w2 example.com')).toEqual({
+    expect(stepOf('goto p:2 example.com')).toEqual({
       action: 'interact',
-      tab: 'w2',
+      tab: 'p:2',
       url: 'example.com',
     })
     expect(stepOf('click e6')).toEqual({ action: 'interact', click: 'e6' })
-    expect(stepOf('click w1 e6 "Create account"')).toEqual({
+    expect(stepOf('click p:1 e6 "Create account"')).toEqual({
       action: 'interact',
-      tab: 'w1',
+      tab: 'p:1',
       click: ['e6', 'Create account'],
     })
-    expect(stepOf('fill w1 e4 ada@example.com e5 secret')).toEqual({
+    expect(stepOf('fill p:1 e4 ada@example.com e5 secret')).toEqual({
       action: 'interact',
-      tab: 'w1',
+      tab: 'p:1',
       fill: { e4: 'ada@example.com', e5: 'secret' },
     })
-    expect(stepOf('select w1 e7 Extra Large')).toEqual({
+    expect(stepOf('select p:1 e7 Extra Large')).toEqual({
       action: 'interact',
-      tab: 'w1',
+      tab: 'p:1',
       select: { e7: 'Extra Large' },
     })
-    expect(stepOf('press w1 Tab Enter --delay 20')).toEqual({
+    expect(stepOf('press p:1 Tab Enter --delay 20')).toEqual({
       action: 'interact',
-      tab: 'w1',
+      tab: 'p:1',
       keys: ['Tab', 'Enter'],
       key_delay_ms: 20,
     })
@@ -62,47 +62,30 @@ describe('stepOf', () => {
       read: true,
       offset: 8000,
     })
-    expect(stepOf('shot w2 --of main')).toEqual({
+    expect(stepOf('shot p:2 --of main')).toEqual({
       action: 'screenshot',
-      tab: 'w2',
+      tab: 'p:2',
       selector: 'main',
     })
   })
 
   test('a first word that looks like a tab is a tab only when what the verb needs follows', () => {
-    expect(stepOf('wait w3 ready')).toEqual({ action: 'interact', tab: 'w3', wait_for: 'ready' })
-    expect(stepOf('wait w3')).toEqual({ action: 'interact', wait_for: 'w3' })
+    expect(stepOf('wait p:3 ready')).toEqual({ action: 'interact', tab: 'p:3', wait_for: 'ready' })
+    expect(stepOf('wait p:3')).toEqual({ action: 'interact', wait_for: 'p:3' })
     expect(stepOf('click e3')).toEqual({ action: 'interact', click: 'e3' })
-    expect(stepOf('fill -- w1 text')).toEqual({ action: 'interact', fill: { w1: 'text' } })
+    expect(stepOf('fill -- p:1 text')).toEqual({ action: 'interact', fill: { 'p:1': 'text' } })
   })
 
   test('what is wrong says how the step is written', () => {
     expect(() => stepOf('fill e4')).toThrow('fill: e4 has no text: fill [TAB] REF TEXT [REF TEXT]…')
     expect(() => stepOf('press Enter --wait')).toThrow('press: no option `--wait`')
     expect(() => stepOf('wait ready --ms soon')).toThrow('`--ms` takes a number, not `soon`')
-    expect(() => stepOf('show w2')).toThrow('no command `show`')
-    expect(() => stepOf('close w2')).toThrow('no command `close`')
+    expect(() => stepOf('show p:2')).toThrow('no command `show`')
+    expect(() => stepOf('close p:2')).toThrow('no command `close`')
     expect(() => stepOf('clik e3')).toThrow('no command `clik`, did you mean `click`?')
     expect(() => stepOf('eval 1+1')).toThrow('no command `eval`')
     expect(() => stepOf('list')).toThrow('no command `list`')
     expect(() => stepOf('')).toThrow('a step is empty')
-  })
-})
-
-describe('a step under a prefix', () => {
-  test('takes a tab keyed with it first, and a bare key too, to be refused by name', () => {
-    expect(stepOf('wait c:w3 ready', 'c:')).toEqual({
-      action: 'interact',
-      tab: 'c:w3',
-      wait_for: 'ready',
-    })
-    expect(stepOf('click c:w1 e6', 'c:')).toEqual({ action: 'interact', tab: 'c:w1', click: 'e6' })
-    expect(stepOf('click w1 e6', 'c:')).toEqual({ action: 'interact', tab: 'w1', click: 'e6' })
-    expect(stepOf('wait c:w3', 'c:')).toEqual({ action: 'interact', wait_for: 'c:w3' })
-  })
-
-  test('with none, a prefixed word is no tab', () => {
-    expect(stepOf('click c:w1 e6')).toEqual({ action: 'interact', click: ['c:w1', 'e6'] })
   })
 })
 

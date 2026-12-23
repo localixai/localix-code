@@ -7,13 +7,12 @@
  * fails, is no text, or does not come within a short while, is none (said in the debug log): it
  * never holds the message back. A page tab not loaded yet (a restored tab opens as it first
  * shows) is open all the same: its document's address, no load and no selection; only a page with
- * no tab in the window is closed (null). A Chrome tab is the Chrome extension's to tell, never this
- * window's. Every page tab of the window, loaded or not, is listed once for the `@` list
+ * no tab in the window is closed (null). Every page tab of the window, loaded or not, is listed once for the `@` list
  * (`@ › Pages`), as the page in front is offered, so a page attached from either is one chip.
  */
-import type { PageRef, PageTarget } from '@localix-code/contracts'
+import type { PageRef } from '@localix-code/contracts'
 import { readSelection } from '@localix-code/hands'
-import type { PageLive, ReadPage } from '@localix-code/runtime'
+import type { ReadPage } from '@localix-code/runtime'
 import type { DocsStore, PageState, WebPages } from '@localix-code/ui'
 import { pageOf, pageSight, pageTitles } from '@localix-code/ui'
 
@@ -90,42 +89,20 @@ function selectionOf(reading: PageReading, id: string): Promise<string> {
 }
 
 /** Where a reader looks: the window's pages, their tabs, and what the hands add. */
-interface Reading {
-  readonly pages: WebPages
-  readonly docs: WindowDocs
-  readonly reading: PageReading | null
-}
-
-const READS: {
-  readonly [K in PageTarget['kind']]: (
-    target: Extract<PageTarget, { kind: K }>,
-    from: Reading,
-  ) => Promise<PageLive | null>
-} = {
-  internal: async (target, { pages, docs, reading }) => {
-    const agent = reading?.agent() ?? false
-    const state = stateNow(pages, target.id)
-    if (state === null) {
-      const url = pageDocs(docs).get(target.id)
-      if (url === undefined) return null
-      return { url, title: '', epoch: null, selection: '', agent }
-    }
-    const selection = reading === null ? '' : await selectionOf(reading, target.id)
-    return { url: state.url, title: state.title, epoch: state.epoch, selection, agent }
-  },
-  chrome: async () => null,
-}
-
 /** The reader of the window's `pages` and their tabs (`docs`), with what its hands add where it
  *  has them. */
 export const pageReader =
   (pages: WebPages, docs: WindowDocs, reading: PageReading | null = null): ReadPage =>
-  (target) => {
-    const read = READS[target.kind] as (
-      target: PageTarget,
-      from: Reading,
-    ) => Promise<PageLive | null>
-    return read(target, { pages, docs, reading })
+  async ({ id }) => {
+    const agent = reading?.agent() ?? false
+    const state = stateNow(pages, id)
+    if (state === null) {
+      const url = pageDocs(docs).get(id)
+      if (url === undefined) return null
+      return { url, title: '', epoch: null, selection: '', agent }
+    }
+    const selection = reading === null ? '' : await selectionOf(reading, id)
+    return { url: state.url, title: state.title, epoch: state.epoch, selection, agent }
   }
 
 /** Every page tab of the window as chips name them, for the `@` list: a live page as it is now,

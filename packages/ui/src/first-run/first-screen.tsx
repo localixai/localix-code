@@ -13,8 +13,6 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { ProductPicture } from '../welcome/pictures.tsx'
-import type { Product } from '../welcome/products.ts'
 import type { AccountAsk } from '../home/needs-account.tsx'
 import { JoinPage } from './computer-setup.tsx'
 import { FirstInstall } from './first-install.tsx'
@@ -54,12 +52,9 @@ export interface FirstScreenProps {
 
 /**
  * The first screen's look, one for every empty start: the lab's mark, as a new chat's, the
- * product's name and one question, then the actions that answer it. A host with a picture of its
- * own (Chrome's side panel) shows that instead, in motion, still with reduced motion.
+ * product's name and one question, then the actions that answer it.
  */
 export function FirstLook(props: {
-  /** A host's own picture (Chrome's side panel); else the lab's mark. */
-  readonly product?: Product
   /** A host's own title for the step; else the product's name. */
   readonly title?: string
   readonly lead: string
@@ -68,11 +63,7 @@ export function FirstLook(props: {
   return (
     <>
       <div className="lx-first-top">
-        {props.product === undefined ? (
-          <span className="lx-empty-mark" aria-hidden="true" />
-        ) : (
-          <ProductPicture product={props.product} size="hero" live />
-        )}
+        <span className="lx-empty-mark" aria-hidden="true" />
         <h1 className="lx-first-title">{props.title ?? 'Localix Code'}</h1>
         <p className="lx-first-lead">{props.lead}</p>
       </div>

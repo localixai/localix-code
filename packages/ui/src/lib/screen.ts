@@ -54,7 +54,7 @@ const windowLook = (): boolean => {
 }
 
 /** Whether the page is a phone's window: the window's look under 40rem. An editor's or a side
- *  panel's page (VS Code's, Chrome's), however narrow, keeps its chat as it is: what a phone's
+ *  panel's page (VS Code's), however narrow, keeps its chat as it is: what a phone's
  *  chat leaves out (the field's keys, the mode's name, the tips) stays there. */
 export const usePhoneWindow = (): boolean => usePhone() && windowLook()
 

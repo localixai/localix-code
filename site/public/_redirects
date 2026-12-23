@@ -1,8 +1,13 @@
-# Cloudflare Pages: short, stable addresses the app and the Chrome Web Store link to.
-/chrome /docs/chrome 302
-/chrome/ /docs/chrome 302
-/chrome/privacy /chrome-privacy 301
-/chrome/privacy/ /chrome-privacy 301
+# Cloudflare Pages: short, stable addresses.
+# The extension for Chrome was removed; its pages go to the docs' start.
+/chrome /docs 301
+/chrome/ /docs 301
+/chrome/privacy /docs 301
+/chrome/privacy/ /docs 301
+/chrome-privacy /docs 301
+/chrome-privacy/ /docs 301
+/docs/chrome /docs 301
+/docs/chrome/ /docs 301
 # The Store was removed from the app; its page goes to the docs' start.
 /docs/store /docs 301
 /docs/store/ /docs 301

@@ -38,17 +38,14 @@ describe('planActs', () => {
       double_click: 'e7',
       click: 'e6',
       hover: 'e5',
-      upload: { e4: ['a.png', 'b.png'] },
     })
     expect(acts.map((act) => [act.op, act.at])).toEqual([
-      ['upload', 'e4'],
       ['hover', 'e5'],
       ['click', 'e6'],
       ['double', 'e7'],
       ['context', 'e8'],
       ['drag', 'e3'],
     ])
-    expect(acts.at(0)?.value).toBe('a.png\nb.png')
     expect(acts.at(-1)?.to).toBe('e9')
   })
 

@@ -50,7 +50,7 @@ export const drawn = (): Promise<unknown> =>
 
 /** The point an act names where the outline has no name to give (a map, a canvas): `at 640,380`,
  *  in CSS pixels of the view, as a picture of the page shows it; null for a ref. */
-export const pointOf = (ref: unknown): { readonly x: number; readonly y: number } | null => {
+const pointOf = (ref: unknown): { readonly x: number; readonly y: number } | null => {
   const said = /^at (\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/.exec(textOf(ref ?? ''))
   return said ? { x: Number(said[1]), y: Number(said[2]) } : null
 }
@@ -64,7 +64,7 @@ function onPoint({ x, y }: { readonly x: number; readonly y: number }): Target {
 }
 
 /** An element in a few words, for a refusal: its tag and what it is called. */
-export const saidOf = (e: Element): string => `${e.tagName.toLowerCase()} "${nameOf(e)}"`
+const saidOf = (e: Element): string => `${e.tagName.toLowerCase()} "${nameOf(e)}"`
 
 // What covers a target, named so the next step can deal with it: the dialog it belongs to (by
 // its label or first heading), or the one beside it (a backdrop is the dialog's sibling, often

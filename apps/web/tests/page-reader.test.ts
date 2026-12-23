@@ -116,10 +116,9 @@ describe('the window reads its pages for a message', () => {
     ])
   })
 
-  test('a page the window no longer has, and a Chrome tab, are none', async () => {
+  test('a page the window no longer has is none', async () => {
     const read = pageReader(pagesOf(new Map()), docsOf([]))
     expect(await read({ kind: 'internal', id: 'gone' })).toBeNull()
-    expect(await read({ kind: 'chrome', tab: 7 })).toBeNull()
   })
 
   test('a page tab not loaded yet is open at its address, with no load and no selection', async () => {

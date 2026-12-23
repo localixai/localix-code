@@ -14,9 +14,6 @@ import { daemonFiles } from '../daemon-files.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { withWindow } from '../mcp/protocol.ts'
 import type { ToolImage } from '../mcp/tool-info.ts'
-import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
-import { givenFiles } from '../chrome/given-files.ts'
-import { CHROME_FIELDS, CHROME_WORDS, chromeListing, withChrome } from './chrome.ts'
 import type { WindowHands } from './hands.ts'
 import { openKind, withHands } from './hands.ts'
 import { lineOf, MOST_INPUT, textOf, typed, waitOf } from './input.ts'
@@ -54,9 +51,6 @@ export interface DaemonWindowParts {
   /** The window's own pages a chat's agent drives (the Mac's in-app browser): the hands of chat
    *  `chat`; absent where the window has no pages. */
   readonly hands?: (chat: string) => WindowHands
-  /** The person's own Chrome (`browser: "chrome"`), where the host reaches it: in the schema only
-   *  while it is offered; a call for it otherwise refused with why. */
-  readonly chrome?: ChromeBrowser
 }
 
 const DESCRIPTION =
@@ -70,10 +64,7 @@ const REFUSED =
   'The person turned Agent access off (Settings › Agents): this chat cannot reach the window.'
 
 const NO_INTERNAL_BROWSER =
-  'The internal browser requires the Localix Code desktop app on the computer. Open Localix Code on the computer to use the internal browser, or enable Allow Agents to Use Chrome in Settings › Agents.'
-
-const USE_CHROME_BROWSER =
-  'The internal browser requires the Localix Code desktop app on the computer. Open Localix Code on the computer to use the internal browser, or pass `browser: "chrome"` to open a page in Chrome.'
+  'The internal browser requires the Localix Code desktop app on the computer. Open Localix Code on the computer to use the internal browser.'
 
 /** A new terminal's size until the person shows it, when their screen sizes it. */
 const SIZE = { cols: 120, rows: 32 }
@@ -138,10 +129,8 @@ function fileShown(docs: WindowDocs, chat: string, path: string, input: Input): 
 }
 
 /** The error thrown when `open` asks for a kind this host cannot open. */
-function unsupportedOpen(parts: DaemonWindowParts, kind: string): never {
-  if (kind === 'browser') {
-    throw new Error(parts.chrome?.offered() === true ? USE_CHROME_BROWSER : NO_INTERNAL_BROWSER)
-  }
+function unsupportedOpen(kind: string): never {
+  if (kind === 'browser') throw new Error(NO_INTERNAL_BROWSER)
   throw new Error(`\`kind\` is file or terminal here, not ${kind}`)
 }
 
@@ -192,7 +181,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
     open: (input) => {
       const kind = openKind(input)
       const open = OPENS[kind]
-      return open === undefined ? unsupportedOpen(parts, kind) : open(input)
+      return open === undefined ? unsupportedOpen(kind) : open(input)
     },
     interact: async (input) => {
       const key = textOf(input, 'tab') ?? ''
@@ -225,47 +214,27 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
   }
 }
 
-/** The tool of one chat, with Chrome offered or not. */
-function toolOf(parts: DaemonWindowParts, chat: string, offered: boolean): WindowTool {
+/** The tool of one chat. */
+function toolOf(parts: DaemonWindowParts, chat: string): WindowTool {
   const hands = parts.hands?.(chat) ?? null
-  const chrome = parts.chrome ?? null
-  const withIt = offered && chrome !== null
-  const kinds = ['terminal', 'file', ...(hands?.kinds ?? [])]
-  const fields = { ...hands?.fields, ...(withIt ? CHROME_FIELDS : {}) }
-  const words = [DESCRIPTION, hands?.description, withIt ? CHROME_WORDS : undefined]
+  const words = [DESCRIPTION, hands?.description]
   return windowTool({
-    kinds: withIt && !kinds.includes('browser') ? [...kinds, 'browser'] : kinds,
+    kinds: ['terminal', 'file', ...(hands?.kinds ?? [])],
     description: words.filter((part) => part !== undefined).join('\n\n'),
     state: () => [],
     tabs: () => [...parts.docs.tabs(chat), ...(hands?.tabs() ?? [])],
-    acts: withChrome(withHands(actsOf(parts, chat), hands), chrome, {
-      chat,
-      offered: withIt,
-      files: (paths) => givenFiles(parts.request, paths),
-    }),
-    ...(Object.keys(fields).length === 0 ? {} : { fields }),
+    acts: withHands(actsOf(parts, chat), hands),
+    ...(hands?.fields === undefined ? {} : { fields: hands.fields }),
   })
 }
 
-/** The tool of one chat; `allowed` read at each call, so the switch takes effect at once, and
- *  Chrome's offer read at each listing and call, so its schema follows the setting. */
+/** The tool of one chat; `allowed` read at each call, so the switch takes effect at once. */
 function chatWindow(parts: DaemonWindowParts, chat: string): WindowTool {
-  const plain = toolOf(parts, chat, false)
-  const chrome = parts.chrome ?? null
-  const full = chrome === null ? plain : toolOf(parts, chat, true)
-  const now = () => (chrome?.offered() === true ? full : plain)
-  const call = async (input: Readonly<Record<string, unknown>>) => {
-    const out = await now().call(input)
-    if (input['action'] !== 'list' || out.isError || chrome === null) return out
-    const listed = await chromeListing(chrome, chat)
-    return listed === null ? out : { ...out, text: `${out.text}\n\n${listed}` }
-  }
+  const tool = toolOf(parts, chat)
   return {
-    get info() {
-      return now().info
-    },
+    info: tool.info,
     call: (input) =>
-      parts.allowed() ? call(input) : Promise.resolve({ text: REFUSED, isError: true }),
+      parts.allowed() ? tool.call(input) : Promise.resolve({ text: REFUSED, isError: true }),
   }
 }
 

@@ -34,7 +34,7 @@ It cannot read a message or learn a device's private key, and a frame it changes
 
 ## When the relay is not needed
 
-A browser on the same computer as localixd, signed in and approved, connects to it on the loopback port with the same handshake, and no frame passes through the relay. The Mac app, VS Code and Chrome reach their own computer's localixd directly.
+A browser on the same computer as localixd, signed in and approved, connects to it on the loopback port with the same handshake, and no frame passes through the relay. The Mac app and VS Code reach their own computer's localixd directly.
 
 ## Running your own relay
 

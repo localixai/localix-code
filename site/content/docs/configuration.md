@@ -4,7 +4,7 @@ Localix Code needs no configuration to run. This page lists the settings it has,
 
 ## Settings
 
-Settings (⌘,) is one page on every device. Most of it is kept in that device's own storage: the theme, fonts, shortcuts, Agent access and Chrome for agents. What localixd keeps applies to every client of the machine: Enter sends, what is open as context, finished-command notices, starred models and commit message rules.
+Settings (⌘,) is one page on every device. Most of it is kept in that device's own storage: the theme, fonts, shortcuts and Agent access. What localixd keeps applies to every client of the machine: Enter sends, what is open as context, finished-command notices, starred models and commit message rules.
 
 ## Variables
 
@@ -49,4 +49,3 @@ enabled = true
 | Browser | Settings, open tabs and drafts in that browser's storage; its device keys in IndexedDB; the sign-in in a cookie of code.localix.ai, kept by Localix Code's session service. |
 | Android | Servers in `files/s/<id>` of the app's private storage; account tokens sealed in `files/kept.json`. |
 | VS Code | Its settings, under `localix.*`. |
-| Chrome | Each side panel chat's folder under `~/.localix/chrome/`. |

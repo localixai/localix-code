@@ -4,7 +4,7 @@ Your projects stay on the computer that runs them, and your other devices connec
 
 ## What works today
 
-A device on the same computer connects to it directly: the Mac app, VS Code and Chrome talk to the Localix Code engine on their own computer (localixd).
+A device on the same computer connects to it directly: the Mac app and VS Code talk to the Localix Code engine on their own computer (localixd).
 
 Reaching a computer from a different device goes through your Localix Account and the relay at code.localix.ai. Sign in to the same account on both and turn on Remote Access on the computer. The device then lists the computer and connects to it, with no code and nothing to approve. The Web at https://code.localix.ai, the Mac app and the Android app sign in first; VS Code keeps the account in its Settings.
 

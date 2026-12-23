@@ -24,18 +24,6 @@ import type { PromptPart } from './transcript.ts'
 import type { WorkIntent } from './work-intents.ts'
 
 /**
- * A tip the host offers over the composer while it stands, said before the chat's own: its words
- * and the web page its one action opens (Localix Code for Chrome, when an agent's page found no
- * Chrome to open in).
- */
-export interface HostTip {
-  readonly id: string
-  readonly text: string
-  readonly label: string
-  readonly url: string
-}
-
-/**
  * A file the person picked, from the moment they picked it until it is a chip of the draft: what
  * the composer shows meanwhile. A preview is an address of the page's own (a picture, a video's
  * first frame), good while the page lives.
@@ -106,8 +94,6 @@ export type HostMessage =
   | { readonly type: 'links'; readonly base: string | null; readonly hits: readonly LinkHit[] }
   /** The file icon theme, on `ready` and whenever the theme or the colour theme changes. */
   | { readonly type: 'icons'; readonly theme: FileIconTheme | null }
-  /** The tips the host offers now, the whole list each time; none when it offers nothing. */
-  | { readonly type: 'tips'; readonly tips: readonly HostTip[] }
   /** One line the host says over the composer for what the person just did and what came of it
    *  (files that could not be attached, and why): a warning they may hide. */
   | { readonly type: 'said'; readonly text: string }

@@ -27,7 +27,7 @@ export interface HostPlaces {
 
 export interface Slots {
   /**
-   * Which of Localix Code's places this page is, where it shows the welcome (the editor, Chrome):
+   * Which of Localix Code's places this page is, where it shows the welcome (the editor):
    * the welcome opens on that place's own step and marks it among the four. A host that names
    * none shows no welcome.
    */

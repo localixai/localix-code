@@ -990,14 +990,10 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   being fetched or installed is a row of its "In Progress" section: a quiet dot, the work's
   words, a still hairline bar under them and its share in the time's place where it is known;
   it has no x and goes when the work ends. One that is ready is a row of "Updates" with Restart
-  and What's New (its notes, in Chrome); one that failed says why, with Try Again. The bell
+  and What's New (its notes, in the person's browser); one that failed says why, with Try Again. The bell
   has three states: at rest the bell alone; work going on, a still ring on its shoulder (its
   share when one thing works and says it); something new, the dot, which wins over the ring.
   Any part of the app says its news and its work as a source of the center (`desk/center/`).
-- **An offer is said over the chats, never in a bar of the window.** What the app offers (today
-  Localix Code for Chrome, the first time an agent's page finds it not connected) is a tip over
-  every chat's composer, before the chat's own, its button opening its page; × hides it in that
-  chat, and it goes everywhere once what it offers is done.
 - **Notices** don't carry the only copy of something important:
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;

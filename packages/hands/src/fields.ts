@@ -1,15 +1,11 @@
 /**
  * The `window` tool's fields a page takes beyond those every host shares (`contracts`'
- * `window-tool.ts`), each with its words, by where the hands act: what a place has not (the
- * person's own tabs, a page's dialogs, two tabs side by side) is not in its schema.
+ * `window-tool.ts`), each with its words.
  */
-import { GROUP_COLORS } from './groups.ts'
-import type { Where } from './guide.ts'
-
 type Fields = Readonly<Record<string, object>>
 
 const REFS =
-  'by its ref (e12), its name in the outline (Create account), or a place in the last picture (at 640,380)'
+  'by its ref (e12), its name in the outline (Create account), or a place of the view (at 640,380)'
 
 /** A control, or several in order. */
 const controls = (description: string): object => ({
@@ -24,7 +20,6 @@ const values = (description: string): object => ({
   description,
 })
 
-/** What a page takes wherever it is. */
 const PAGE: Fields = {
   url: { type: 'string', description: 'browser: an address to open.' },
   find: {
@@ -88,60 +83,5 @@ const PAGE: Fields = {
   },
 }
 
-/** What a page in Chrome takes besides. */
-const CHROME: Fields = {
-  dialog: {
-    type: 'string',
-    description:
-      'browser: how a confirm or a prompt the page opens in this call is answered: "accept", "dismiss", or a prompt\'s text; none: refused, and told.',
-  },
-  upload: {
-    type: 'object',
-    additionalProperties: {
-      anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
-    },
-    description:
-      'browser: files of this computer for a file field, a button that asks for one, or a place to drop them, by whole paths: {"e5": "/Users/ada/report.pdf"}.',
-  },
-  full: { type: 'boolean', description: 'screenshot: the whole page, past the view.' },
-  tabs: {
-    type: 'array',
-    items: { type: 'string' },
-    description: 'close: several of your tabs by key.',
-  },
-}
-
-/** What the person's tabs beside the chat take. */
-const PERSONS: Fields = {
-  beside: {
-    type: 'boolean',
-    description:
-      "open: a second page in a tab of yours beside the chat's, side by side, to compare or work in while the person keeps theirs.",
-  },
-  ids: {
-    type: 'array',
-    items: { type: 'integer' },
-    description: "group, ungroup, close: the person's tabs by id, as `tabs` lists them.",
-  },
-  group: {
-    type: 'integer',
-    description:
-      "group: an existing group's id, to add `ids` to it or change it; ungroup: a group to undo.",
-  },
-  title: { type: 'string', description: "group: the group's name." },
-  color: {
-    type: 'string',
-    enum: [...GROUP_COLORS],
-    description: "group: the group's colour.",
-  },
-  collapsed: { type: 'boolean', description: 'group: fold the group (true) or open it.' },
-}
-
-const BY_PLACE: Readonly<Record<Where, Fields>> = {
-  beside: { ...PAGE, ...CHROME, ...PERSONS },
-  own: { ...PAGE, ...CHROME },
-  window: PAGE,
-}
-
-/** Each field's JSON Schema, by name, where the hands act in `where`. */
-export const browserFields = (where: Where): Fields => BY_PLACE[where]
+/** Each field's JSON Schema, by name. */
+export const browserFields = (): Fields => PAGE

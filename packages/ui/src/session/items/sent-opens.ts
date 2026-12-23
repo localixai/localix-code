@@ -1,7 +1,6 @@
 /**
  * What a click on a gathered context's chip in a sent message opens, beside the text that was
- * sent. A page, and comments on its elements, open the page at its address (in Chrome: the tab
- * that shows it, or a new one); the page it came from (its target, its load) is not known any
+ * sent. A page, and comments on its elements, open the page at its address; the page it came from (its target, its load) is not known any
  * more. The chip asks this only of a host that has pages. Every other source, and a page sent
  * before its address was kept, opens nothing: its chip shows the text.
  */

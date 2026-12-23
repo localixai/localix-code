@@ -44,10 +44,10 @@ test('the ui importing the runtime is refused, by name and by path', () => {
 
 test('an app importing another app is refused', () => {
   const rules = refused(
-    `apps/chrome/src/layer-probe-${process.pid}.ts`,
+    `apps/embed/src/layer-probe-${process.pid}.ts`,
     "export * from '../../web/src/host/account-config.ts'\n",
   )
-  expect(rules).toEqual(['LS-ARCH-2-chrome'])
+  expect(rules).toEqual(['LS-ARCH-2-embed'])
 })
 
 test('an import the layers allow passes', () => {

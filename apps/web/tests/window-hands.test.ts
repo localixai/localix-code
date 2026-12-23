@@ -7,13 +7,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { FilesPort } from '@localix-code/ui'
-import { createPageStore } from '@localix-code/ui'
-
-import { agentWindow } from '../src/host/agent-window.ts'
 import { drawn, rig, text } from './support/window-hands.ts'
-
-const files = () => ({}) as FilesPort
 
 /** `url` asked for in a page that shows a.test while its load of b.test is on its way: the address
  *  told stays the shown page's until the other's load commits. */
@@ -154,7 +148,7 @@ describe('what comes after an act in a page', () => {
   })
 })
 
-describe("acting in the window's pages and Chrome access", () => {
+describe("acting in the window's pages", () => {
   test('an act goes through the probe on the snapshot the agent read', async () => {
     const { window, asked } = rig()
     const hands = window.hands('c')
@@ -215,21 +209,5 @@ describe("acting in the window's pages and Chrome access", () => {
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     )
     expect(why).toStartWith('there is no page `p:other` beside this chat')
-  })
-
-  test('agentWindow offers Chrome access even when the host has no internal pages', () => {
-    const { docs } = rig()
-    const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
-    const win = agentWindow({ store, docs, files, act: () => undefined }, null)
-    try {
-      expect(win.hands).toBeUndefined()
-      expect(win.chrome).toBeDefined()
-      expect(win.chrome?.()).toMatchObject({
-        agentAccess: expect.any(Boolean),
-        agentChrome: expect.any(Boolean),
-      })
-    } finally {
-      win.release()
-    }
   })
 })

@@ -37,4 +37,3 @@ apps/embed/out/
 /*.gif
 
 # The extension built with the hands' bench beside it, for its end-to-end run.
-apps/chrome/dist-e2e/

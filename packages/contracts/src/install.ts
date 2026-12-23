@@ -1,6 +1,6 @@
 /**
  * Where a person gets Localix Code onto a computer, the same words in every host: the one line
- * that installs localixd (the page's connection screen and its join line, Chrome's setup, the VS
+ * that installs localixd (the page's connection screen and its join line, the VS
  * Code extension's terminal), the places the Mac app and the VS Code extension come from, and the
  * lines for a computer without the app.
  */

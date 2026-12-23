@@ -49,8 +49,7 @@ impl Keeper {
     }
 
     /// `version` installed into `bins`, `~/.local/bin/localixd` pointed at it where it pointed
-    /// into `bins`, the copies but it and the one used before removed, and the browsers let
-    /// start the program a connection starts. Holds the install.
+    /// into `bins`, and the copies but it and the one used before removed. Holds the install.
     fn put(&self, home: &Path, bins: &Path, version: Version) -> Result<PathBuf, String> {
         let before = find::newest(bins).map(|(_, copy)| copy);
         let source = fetched::Source {
@@ -68,15 +67,13 @@ impl Keeper {
         keep.extend(before.as_deref());
         fetched::prune(bins, &keep);
         // Started through the app's link, which a daemon follows to the next version.
-        let started = match fetched::point(bins, &program) {
+        Ok(match fetched::point(bins, &program) {
             Ok(()) => find::own_link(bins),
             Err(why) => {
                 warn(&why);
                 program
             }
-        };
-        fetched::browsers(&started);
-        Ok(started)
+        })
     }
 
     /// The copy in localixd's home brought up to the latest release, when there is one there: as

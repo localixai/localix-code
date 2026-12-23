@@ -1,7 +1,6 @@
 /**
  * Filling a field: what kind it is and how it takes a value. A field of the browser's own (a date,
- * a range, a colour) has its value set whole; a box is ticked by a press; text is typed, by the
- * host's real keyboard where it has one (`grab`, then `kept`), else here (`fill`): set at once
+ * a range, a colour) has its value set whole; a box is ticked by a press; text is set at once
  * through the field's own setter, typed again a key at a time where the page rewrote it, and put
  * into an editor the way its own page hears typing.
  */
@@ -9,11 +8,9 @@ import { choose, type Done, OK } from './choose'
 import { nameOf } from './names'
 import { WHOLE } from './formats'
 import { physicalCode } from './keys'
-import { begin } from './begin'
-import { nodeOf } from './refind'
 import { inputIs, type Loose, viewOf } from './seen'
-import { missing, part, textOf } from './start'
-import { type ActArgs, pause, usable } from './target'
+import { missing, part } from './start'
+import { pause } from './target'
 import { clip, tell } from './told'
 
 // Letters and digits are compared, so a mask's own spaces, dashes and brackets count as kept.
@@ -120,39 +117,6 @@ function selectAll(e: Loose): void {
   selection?.selectAllChildren(e)
 }
 
-/** What is left for the host's real keyboard and pointer once a field was made ready. */
-interface Grabbed {
-  /** The text to type where the focus is now; what was there is selected. */
-  readonly text?: string
-  /** Whether it goes in as keys, one a character, as a page that reads keys needs. */
-  readonly keyed?: boolean
-  /** Something is selected, so an empty text is a deletion. */
-  readonly held?: boolean
-  /** The box is to be pressed: it is not as asked. */
-  readonly press?: true
-}
-
-// What a keyboard types a key at a time: one line of plain characters, short enough.
-const KEYED = /^[\x20-\x7e]{1,80}$/
-
-/** A field made ready for the host's keyboard: set here where it is not typed into, else in
- *  focus with what it holds selected, and what to type. */
-export async function grab(args: ActArgs): Promise<Grabbed> {
-  begin()
-  const text = textOf(args.value ?? '')
-  const { e } = await usable(args)
-  const way = wayOf(e, text)
-  if (way === 'choose') choose(e, text)
-  if (way === 'whole' && isField(e)) setWhole(e, text)
-  if (way === 'tick' && ticked(e) !== ON.test(text)) return { press: true }
-  if (way !== 'text' && way !== 'rich') return {}
-  e.focus?.({ preventScroll: true })
-  const held = shown(e).trim() !== ''
-  if (held) selectAll(e)
-  if (way === 'rich' && text.includes('\n') && (await pastedWhole(e, text))) return {}
-  return { text, keyed: way === 'text' && KEYED.test(text), held }
-}
-
 /** How long an editor may take to learn where the caret is, which some hold back. */
 const CARET_MS = 120
 
@@ -162,33 +126,6 @@ async function pastedWhole(e: Loose, text: string): Promise<boolean> {
   if (!pasted(e, text)) return false
   await pause(30)
   return comparable(shown(e)).includes(comparable(text))
-}
-
-/** What the check after typing is asked: the act, and whether the host tries no more. */
-export interface KeptArgs extends ActArgs {
-  readonly last?: boolean
-}
-
-// Whether typing went on in the fields after `e`: a code spread over a box for each digit.
-const spread = (e: Loose, text: string): boolean => {
-  const now = e.ownerDocument.activeElement
-  const has = shown(e)
-  return now !== null && now !== e && isField(now) && has !== '' && text.startsWith(has)
-}
-
-/** After the keyboard typed: whether the field kept it; told to the agent when it did not and the
- *  host has no other way to try. A field that went away with what was typed (a tag made, a step
- *  passed) has taken it. */
-export function kept(args: KeptArgs): { kept: boolean } {
-  const e = nodeOf(args.ref)
-  const text = textOf(args.value ?? '')
-  if (!e?.isConnected || spread(e, text)) return { kept: true }
-  if (same(shown(e), text)) {
-    e.dispatchEvent(new (viewOf(e).Event)('change', { bubbles: true }))
-    return { kept: true }
-  }
-  if (args.last === true) tellKept(e, text)
-  return { kept: false }
 }
 
 /** What a field kept of what was typed, told to the agent (never a password's). */

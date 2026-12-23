@@ -49,15 +49,8 @@ const URL_LIMIT = 400
 const cut = (text: string, most: number): string =>
   text.length <= most ? text : `${text.slice(0, most)}…`
 
-/** A target's id as the agent's tools name it: `p:<id>` for the window's pages, `c:<tab>` for Chrome. */
-const TARGET_IDS: {
-  readonly [K in PageTarget['kind']]: (t: Extract<PageTarget, { kind: K }>) => string
-} = {
-  internal: (target) => `p:${target.id}`,
-  chrome: (target) => `c:${target.tab}`,
-}
-const targetId = (target: PageTarget): string =>
-  (TARGET_IDS[target.kind] as (target: PageTarget) => string)(target)
+/** A target's id as the agent's tools name it. */
+const targetId = (target: PageTarget): string => `p:${target.id}`
 
 /** Pages the person saw as one: the same target, load and address. */
 const pageKey = (page: PageSeen): string =>

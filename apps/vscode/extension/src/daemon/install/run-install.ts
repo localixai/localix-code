@@ -4,11 +4,7 @@
  * (it must print its version), and only then the placement. Any failure is an `InstallError` saying
  * why, and nothing is placed; a release that failed its check is a `Refused`, and one with no build
  * for this system is a `NoBuild`, which names the systems it has (read from the signed sums).
- * Placed, the program is run with `browsers`, as localixd's install.sh ends, so the Chromium browsers may start it for
- * Localix Code for Chrome; that step never fails the install.
  */
-import { describeError } from '@localix-code/runtime'
-
 import { buildFile, builtSystems, listed, parseVersion, RELEASES } from './release.ts'
 
 export class InstallError extends Error {}
@@ -46,8 +42,6 @@ export interface InstallPorts {
   runVersion(path: string): Promise<string>
   /** Places the checked executable; the link's path. */
   place(staged: string, version: string): Promise<string>
-  /** Runs `<path> browsers`; rejects with why it failed. */
-  browsers(path: string): Promise<void>
   /** What the install is doing, and how far it is (0 to 100). */
   progress(text: string, share: number): void
 }
@@ -55,11 +49,6 @@ export interface InstallPorts {
 export interface Installed {
   readonly version: string
   readonly path: string
-  /**
-   * Why the browsers cannot start it (`browsers` failed: a release older than that command does
-   * not know it), for the log; null when they can.
-   */
-  readonly browsers: string | null
 }
 
 /** Where each step starts on the progress bar (0 to 100); the download fills up to the check. */
@@ -99,9 +88,5 @@ export async function runInstall(ports: InstallPorts, wanted: string): Promise<I
   }
   ports.progress(`Installing localixd ${version}`, STEPS.place)
   const path = await ports.place(staged, version)
-  const browsers = await ports.browsers(path).then(
-    () => null,
-    (error: unknown) => describeError(error),
-  )
-  return { version, path, browsers }
+  return { version, path }
 }

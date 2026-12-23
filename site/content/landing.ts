@@ -17,8 +17,6 @@ const SHOTS = {
   chat: 'A work session’s chat: Claude Code searched the cart’s code, read three files, edited two and ran the tests, then said what changed, with the two changed files and their lines under its answer',
   board: 'The project’s board: cards in Backlog, Todo, Doing, Review and Done, with the agent’s chat beside it',
   git: 'Git beside the chat: the branch’s two changed files on the left and cart.ts’s diff in a tab, the agent’s promo code added to total()',
-  chrome:
-    'A travel site’s cancellation rules in Chrome, with the Localix Code side panel explaining that a Suite booked 10 days out can still be cancelled for free and that today is the last day to move the dates for free',
   phone: 'Localix Code on an Android phone: the same work session, with the agent’s edits, the test run and the two changed files',
   mobile:
     'Three screens of the Localix Code Android app: the shop’s changed files in Git, the agent’s finished answer with its tests, and the review of the cart’s changes',
@@ -80,7 +78,7 @@ const CARDS: Card[] = [
 const landing: LandingContent = {
   hero: {
     title: { rest: 'Start anywhere. Finish anywhere.' },
-    lede: 'Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac, answer the agent from your phone and review the changes in a browser, VS Code or Chrome.',
+    lede: 'Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac, answer the agent from your phone and review the changes in a browser or VS Code.',
     under: 'Free and open source, MIT',
     links: [
       { label: 'Get started', href: `${DOCS}/getting-started` },
@@ -100,7 +98,6 @@ const landing: LandingContent = {
       { name: 'Mac', text: 'Agents, terminals, files, diffs, Git and the project board in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.webp', alt: SHOTS.window, ...SHOT } },
       { name: 'Web', text: 'The same window in any browser, connected to your computers.', label: 'Open code.localix.ai', href: 'https://code.localix.ai', image: { src: '/shots/computers.webp', alt: SHOTS.computers, ...SHOT } },
       { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.webp', alt: SHOTS.vscode, ...PLACE } },
-      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, ...SHOT } },
       { name: 'Android', text: 'Switch computers, answer agents and review changes; or run agents on the phone itself, in Ubuntu inside the app.', label: 'Localix Code on Android', href: `${DOCS}/phone`, image: { src: '/shots/mobile.webp', alt: SHOTS.mobile, ...SHOT } },
     ],
   },

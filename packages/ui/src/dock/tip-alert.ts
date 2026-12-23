@@ -1,16 +1,13 @@
 /**
  * The tip over the composer, the quietest thing said there and only when nothing else is
- * (`alerts.ts` puts it last); in a phone's window only the host's. A new one is picked when a
+ * (`alerts.ts` puts it last), and never in a phone's window. A new one is picked when a
  * chat opens and when the person sends a message, the least seen first (`lib/tips.ts`); a tip
  * with words to try types them into the composer for the person to finish, and × hides tips while
- * this chat screen is open. What the host offers (`tips` it says) comes before the chat's own,
- * while it stands: its action opens its page, and × hides that one alone.
+ * this chat screen is open.
  */
-import type { HostTip, Item, SessionView } from '@localix-code/contracts'
+import type { Item, SessionView } from '@localix-code/contracts'
 import { useEffect, useRef, useState } from 'react'
 import { useComposerNow } from '../composer/composer-handle.tsx'
-import { listenTo } from '../composer/signals.ts'
-import { useHost } from '../host.tsx'
 import type { Tip } from '../lib/tips.ts'
 import { pickTip, tipPool } from '../lib/tips.ts'
 import { COARSE_QUERY, matches, usePhoneWindow } from '../lib/screen.ts'
@@ -31,37 +28,11 @@ function moment(session: SessionView): string {
   return `${session.id}:${sent.length}`
 }
 
-/** The host's tips, as it says them now. */
-function useHostTips(): readonly HostTip[] {
-  const host = useHost()
-  const [tips, setTips] = useState<readonly HostTip[]>([])
-  useEffect(() => listenTo(host, { tips: (signal) => setTips(signal.tips) }), [host])
-  return tips
-}
-
+/** The chat's tip. A phone's composer says nothing over itself unasked: its screen is the chat's,
+ *  as a phone's chat apps keep theirs. */
 export function useTipAlert(session: SessionView, enterSends: boolean): Alert | null {
-  const offered = useHostAlert()
   const own = useOwnTip(session, enterSends)
-  // A phone's composer says nothing over itself unasked: its screen is the chat's, as a phone's
-  // chat apps keep theirs. What the host offers (an action of its own) still says itself.
-  const phone = usePhoneWindow()
-  return offered ?? (phone ? null : own)
-}
-
-/** The first of the host's tips the person did not hide. */
-function useHostAlert(): Alert | null {
-  const tips = useHostTips()
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
-  const tip = tips.find((one) => !hidden.has(one.id))
-  if (!tip) return null
-  return {
-    tone: 'tip',
-    icon: null,
-    text: tip.text,
-    aside: null,
-    action: { label: tip.label, href: tip.url },
-    hide: () => setHidden((now) => new Set([...now, tip.id])),
-  }
+  return usePhoneWindow() ? null : own
 }
 
 /** The chat's own tip, picked anew at each moment. */

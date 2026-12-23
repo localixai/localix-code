@@ -85,7 +85,7 @@ function Asking(props: FaceProps<'asking'>) {
       detail={detail}
       yes="Hide"
       solo
-      picture={<ProductPicture product="chrome" size="hero" live />}
+      picture={<ProductPicture product="desktop" size="hero" live />}
       onYes={props.hide}
       onClose={props.hide}
       body={

@@ -38,6 +38,6 @@ test('every picture hugs its frame, and all of them are one height', () => {
 test('a picture is drawn at its size, by its own class', () => {
   const hero = renderToStaticMarkup(<ProductPicture product="mobile" size="hero" live />)
   expect(hero).toContain('class="lx-pic lx-pic-hero lx-pic-live"')
-  const thumb = renderToStaticMarkup(<ProductPicture product="chrome" size="thumb" />)
+  const thumb = renderToStaticMarkup(<ProductPicture product="desktop" size="thumb" />)
   expect(thumb).toContain('class="lx-pic lx-pic-thumb"')
 })

@@ -15,8 +15,9 @@ Localix Code is one product: one page and one shell, with each platform a strate
   strategy of the shell (`src/platform/<system>.rs`, one trait) and of the page's host
   (`apps/web/src/host/platform/`: a capability the platform has, absent where it has none).
   Nothing in the ui asks which system it is on.
-- **The extensions** are hosts of the same packages, apart from `apps/web`: Localix Code for VS
-  Code (`apps/vscode`) and for Chrome (`apps/chrome`).
+- **The extension** for VS Code (`apps/vscode`) is a host of the same packages, apart from
+  `apps/web`. The one for Chrome was taken out (2026-12-23): it is on the branch
+  `archive/chrome-extension`.
 - **The former apps** (the native macOS app and the phone app) are not in this tree. They are in
   git history and on the branch `archive/old-apps` (on this machine the worktree
   `.worktrees/archive`) for reference: a thing ported from them is taken from there into the

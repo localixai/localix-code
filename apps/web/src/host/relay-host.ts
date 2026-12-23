@@ -1,6 +1,6 @@
 /**
  * One machine of the account, reached from the page (TERM-118 E5.4): the runtime's page client
- * (`createPageClient`, the phone's and Chrome's) on the transport `connect` makes, through the
+ * (`createPageClient`) on the transport `connect` makes, through the
  * relay (`relayConnect`) or a daemon's loopback port on this computer. `relayConnect` tries the
  * machine's own port on this computer first when the target names one (localixd `docs/link.md`,
  * "The same stream on this machine"): the same handshake decides whether the machine there is
@@ -17,12 +17,11 @@
 import type { HostMessage, ViewId, WorkspaceAsk } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
 import type { Log, PageActions, PageClient } from '@localix-code/runtime'
-import type { ChromeParts, DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
+import type { DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
 import {
   attachAnswers,
   createPageClient,
   cardReader,
-  chromeBrowser,
   daemonTerminal,
   daemonWindow,
   pageActions,
@@ -225,9 +224,6 @@ export interface MachineWindow {
   readonly picture?: DaemonWindowParts['picture']
   /** The window's own pages a chat's agent drives (`DaemonWindowParts.hands`), where it has them. */
   readonly hands?: DaemonWindowParts['hands']
-  /** The person's settings that offer their own Chrome to the agents (`chromeBrowser`), read at
-   *  each call; absent where the window offers no Chrome (its machine is not this computer). */
-  readonly chrome?: ChromeParts['access']
 }
 
 /** A request passed on as it came, to the client made below. */
@@ -261,7 +257,6 @@ function windowServer(
       allowed: served.allowed,
       ...(served.picture ? { picture: served.picture } : {}),
       ...(served.hands ? { hands: served.hands } : {}),
-      ...(served.chrome ? { chrome: chromeBrowser({ request, access: served.chrome }) } : {}),
     }),
   }
 }

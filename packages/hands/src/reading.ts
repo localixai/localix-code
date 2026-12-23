@@ -36,7 +36,7 @@ export interface PageText {
 }
 
 /** One thing the page told besides its content (probe/told.ts): words it announced, a field it
- *  refused. Its dialogs are the person's in Chrome, so they are not among them. */
+ *  refused. Its dialogs are the person's, so they are not among them. */
 export interface Notice {
   readonly kind: string
   readonly text: string
@@ -50,7 +50,7 @@ function head(text: string, most: number): string {
 }
 
 /** `text` cut to `most` characters, with `…` where it was. */
-export function clipped(text: string, most: number): string {
+function clipped(text: string, most: number): string {
   const kept = head(text, most)
   return kept.length < text.length ? `${kept}…` : kept
 }

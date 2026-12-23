@@ -102,11 +102,10 @@ describe('a page ref', () => {
     expect(properties.action.enum).toEqual(expect.arrayContaining(tools))
   })
 
-  test('names a Chrome tab c:<tab> and offers no actions when agent access is off', async () => {
-    const tab: ContextRef = { ...page, target: { kind: 'chrome', tab: 4 } }
-    const { parts } = await send([tab], live({ agent: false }))
+  test('offers no actions when agent access is off', async () => {
+    const { parts } = await send([page], live({ agent: false }))
     expect(JSON.parse(text(parts[0]).split('\n')[0] ?? '')).toEqual({
-      tab: 'c:4',
+      tab: 'p:7',
       title: 'Profile',
       url: seen.url,
       status: 'open',

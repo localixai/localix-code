@@ -35,9 +35,8 @@ describe('readSnapshot', () => {
   })
 
   test('a settle that names no navigation is none, and says what a press hit instead', () => {
-    expect(readSettled({ navigating: true })).toEqual({ navigating: true, strayed: null })
-    expect(readSettled(null)).toEqual({ navigating: false, strayed: null })
-    expect(readSettled({ strayed: 'div "Ad"' }).strayed).toBe('div "Ad"')
+    expect(readSettled({ navigating: true })).toEqual({ navigating: true })
+    expect(readSettled(null)).toEqual({ navigating: false })
   })
 
   test('an act says a dropdown the page drew itself, and nothing of any other', () => {
