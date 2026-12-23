@@ -12,7 +12,7 @@ It does not read your history, cookies, list of downloads, clipboard or saved pa
 
 ## When the agent acts in a page
 
-Versions after 0.1 use Chrome's debugger to give a page the agent's clicks, keys and files, to take its picture and to keep it working while you look at another tab. Only the tab the agent works in is attached, from the agent's first act until its turn ends, and Chrome shows a bar that says so. Cancel on the bar stops the agent. Version 0.1 does not use the debugger.
+The extension uses Chrome's debugger to give a page the agent's clicks, keys and files, to take its picture and to keep it working while you look at another tab. Only the tab the agent works in is attached, from the agent's first act until its turn ends, and Chrome shows a bar that says so. Cancel on the bar stops the agent.
 
 While a tab is attached the agent is also told the text of the page's own dialogs, the names of files the page began to download, and requests to the page's own site that failed (their path without its query, and the error). On addresses of your own computer, such as `localhost`, it is told the errors in the page's console too.
 

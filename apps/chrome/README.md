@@ -45,8 +45,8 @@ your other tabs: it cannot list, group or close them, and a screenshot is given 
 surely of its own tab (one taken while you switched tabs is refused). The extension's worker
 serves them for as long as Chrome runs (`_ai.localix/browser/serve`, below).
 
-It is in the [Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp): `docs/` holds the listing, the permissions and privacy
-page and the release checklist.
+It is not in the Chrome Web Store yet: `docs/` holds what its listing will say, the permissions
+and privacy page and the release checklist.
 
 ## Trying it
 

@@ -22,7 +22,18 @@ Localix Code for Chrome puts a chat beside the page you are on, in Chrome's side
 
    The installer lets every Chromium browser on this computer start localixd (`localixd browsers`).
 
-2. Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp), or build from [the repository](https://github.com/localixai/localix-code): `bun install`, then `bun run --cwd apps/chrome build`, open `chrome://extensions`, turn on Developer mode and choose Load unpacked with `apps/chrome/dist`.
+2. Build the extension from [the repository](https://github.com/localixai/localix-code) with [Bun](https://bun.sh):
+
+   ```sh
+   git clone https://github.com/localixai/localix-code
+   cd localix-code
+   bun install
+   bun run --cwd apps/chrome build
+   ```
+
+3. Open `chrome://extensions`, turn on Developer mode, press Load unpacked and choose `apps/chrome/dist`.
+
+The extension is not in the Chrome Web Store yet.
 
 It needs Chrome 123 or later.
 
@@ -38,11 +49,11 @@ The page the chat is beside is offered to the message as a chip: its address, it
 
 ## The agent in the page
 
-The panel's agent reads the page as an outline where each control has a ref. It clicks, fills forms, picks options and waits for the text that shows something worked, by those refs or by a control's name. Versions after 0.1 also open menus that show on hover, drag, attach a file, answer the page's own dialogs, work in frames of other sites and go on when you switch to another tab. It loads addresses in the tab the chat is beside, so you see each page it opens. When a second page helps, it opens one beside yours, in Chrome's split view where your Chrome has it, and closes it when done.
+The panel's agent reads the page as an outline where each control has a ref. It clicks, fills forms, picks options and waits for the text that shows something worked, by those refs or by a control's name. It also opens menus that show on hover, drags, attaches a file, answers the page's own dialogs, works in frames of other sites and goes on when you switch to another tab. It loads addresses in the tab the chat is beside, so you see each page it opens. When a second page helps, it opens one beside yours, in Chrome's split view where your Chrome has it, and closes it when done.
 
 Ask it to tidy your tabs and it sees their titles and addresses, nothing inside them, and groups, names, folds or closes the ones you asked about. It never closes the tab the chat is beside.
 
-Versions after 0.1 give the page real clicks and keys through Chrome's debugger. While the agent acts, Chrome shows a bar at the top of its windows, "Localix Code started debugging this browser", and takes it away when the agent's turn ends. Cancel on the bar stops the agent in your browser until you write to it again. Reading the page in front of you shows no bar. When you update from 0.1, Chrome turns the extension off until you accept the new permission; it asks in its menu and on `chrome://extensions`. Version 0.1 has no such permission and shows no bar.
+The agent gives the page real clicks and keys through Chrome's debugger. While the agent acts, Chrome shows a bar at the top of its windows, "Localix Code started debugging this browser", and takes it away when the agent's turn ends. Cancel on the bar stops the agent in your browser until you write to it again. Reading the page in front of you shows no bar.
 
 ## Its own chats
 
