@@ -57,7 +57,6 @@ pub(crate) const CASES: &[Case] = &[
             &["nope", "--help"],
             &["serve", "--help"],
             &["acp", "--help"],
-            &["mcp", "--help"],
             &["harnesses", "--help"],
             &["harness"],
             &["harness", "--help"],

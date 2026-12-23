@@ -118,8 +118,7 @@ contract, never said on the wire.
   so only when that is smaller, for bodies of 1 KiB or more; any other bit set is a protocol
   error. A message is at most 32 MiB before compression (localixd S6); a larger one, or one that
   would inflate past it, ends the channel `RESET 413`. A side may take less than that of its peer
-  and end the channel the same way: the remote MCP server takes 10 MiB of a computer. Messages
-  arrive whole and in order.
+  and end the channel the same way. Messages arrive whole and in order.
 - **`latest`**: `messages` on the wire, and the sender's promise that each message is the whole
   state, or a change from the one it sent before. While the channel has no credit the sender
   keeps only what it would send next (the newest state, or the changes since the last sent folded

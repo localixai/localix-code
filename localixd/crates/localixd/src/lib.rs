@@ -42,7 +42,6 @@ pub mod login_path;
 pub mod machine;
 pub mod manage;
 pub mod mcp;
-pub mod mcp_stdio;
 pub mod node;
 pub mod own;
 pub mod probes;

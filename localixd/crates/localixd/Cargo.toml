@@ -25,10 +25,6 @@ localixd-files = { path = "../files" }
 localixd-fs = { path = "../fs" }
 localixd-git = { path = "../git" }
 localixd-link = { path = "../link" }
-# Sans-IO MCP protocol and computer tools catalog (`localixd mcp`, R2, P1).
-localixd-mcp = { path = "../mcp" }
-# Shared MCP tool executor over ACP connections (`localixd mcp` and `code-mcp`).
-localixd-mcp-runner = { path = "../mcp-runner" }
 localixd-trust = { path = "../trust" }
 localixd-http = { path = "../http" }
 localixd-harness = { path = "../harness" }
@@ -61,7 +57,6 @@ tokio = { workspace = true, features = [
 [dev-dependencies]
 localixd-bench = { path = "../../benches" }
 localixd-conformance = { path = "../conformance" }
-localixd-mcp-server = { path = "../mcp-server" }
 localixd-testkit = { path = "../testkit" }
 proptest.workspace = true
 serde_json.workspace = true

@@ -208,47 +208,6 @@ pub(crate) const ROOT: Spec = Spec {
             },
         ),
         leaf(
-            "mcp",
-            "MCP server on stdin and stdout for this computer and the account's other computers \
-             (end-to-end encrypted through localixd serve and the relay)",
-            &[],
-            &[
-                valued(
-                    "--machine <machine>",
-                    "--machine",
-                    "default remote computer by name or device id when `computer` is omitted",
-                ),
-                valued(
-                    "--project <project>",
-                    "--project",
-                    "initial project by name or path from `list_projects`",
-                ),
-                valued(
-                    "--cwd <path>",
-                    "--cwd",
-                    "initial working directory (relative to `--project` when set)",
-                ),
-                flag(
-                    "--local-only",
-                    "expose only this computer (omit `list_computers` and `computer`)",
-                ),
-                valued(
-                    "--tools <set>",
-                    "--tools",
-                    "tool set to expose: `core` (default) or `full` (adds interactive terminals)",
-                ),
-            ],
-            |given| {
-                Command::Mcp(crate::mcp_stdio::McpFlags {
-                    machine: given.value("--machine"),
-                    project: given.value("--project"),
-                    cwd: given.value("--cwd"),
-                    local_only: given.flag("--local-only"),
-                    tools: given.value("--tools"),
-                })
-            },
-        ),
-        leaf(
             "stop",
             "stop the localixd serve of this folder, if one runs",
             &[],

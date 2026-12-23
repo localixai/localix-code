@@ -1587,9 +1587,6 @@ dependencies = [
  "localixd-harness",
  "localixd-http",
  "localixd-link",
- "localixd-mcp",
- "localixd-mcp-runner",
- "localixd-mcp-server",
  "localixd-os",
  "localixd-process",
  "localixd-registry",
@@ -1855,51 +1852,6 @@ dependencies = [
  "thiserror",
  "voprf",
  "zeroize",
-]
-
-[[package]]
-name = "localixd-mcp"
-version = "0.16.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "localixd-mcp-runner"
-version = "0.16.0"
-dependencies = [
- "futures",
- "localixd-contracts",
- "localixd-mcp",
- "localixd-transport",
- "proptest",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "localixd-mcp-server"
-version = "0.16.0"
-dependencies = [
- "axum",
- "ed25519-dalek",
- "futures",
- "localixd-channels",
- "localixd-contracts",
- "localixd-e2e",
- "localixd-http",
- "localixd-link",
- "localixd-mcp",
- "localixd-mcp-runner",
- "localixd-process",
- "localixd-transport",
- "rsa",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tokio",
- "toml",
 ]
 
 [[package]]

@@ -45,8 +45,6 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("config", Some(&["contracts", "harness"])),
     // ACP v1 spoken to a v1 client or harness over the core's v2 frames (D3).
     ("acp1", Some(&["contracts"])),
-    // Sans-IO MCP (2026-07-28 and legacy) protocol and tool catalog for `localixd mcp` (R2, P1).
-    ("mcp", Some(&[])),
     // 2: adapters. Under them the system (R6): `os`, the ports every adapter shares (private
     // files, the person's places, their shell), one implementation per system; it names no crate
     // of ours. An adapter's own ports (a process tree, a terminal, an endpoint) stay in its `os`
@@ -59,12 +57,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // The Windows side of its ports is made of `os`'s safe Windows pieces (R6, P5).
     ("process", Some(&["contracts", "os"])),
     ("http", Some(&["contracts", "os"])),
-    // Shared MCP tool executor over ACP connections (`localixd mcp` and `code-mcp`).
-    ("mcp-runner", Some(&["contracts", "mcp", "transport"])),
     // 3: the app
     ("localixd", None),
-    // Remote Streamable HTTP MCP server (`code-mcp`) over the Localix relay.
-    ("mcp-server", None),
     // tests
     // `test-program`'s raw console input on Windows is `os`'s (P5).
     ("testkit", Some(&["contracts", "core", "os"])),
@@ -90,7 +84,6 @@ const PURE: &[&str] = &[
     "harness",
     "config",
     "acp1",
-    "mcp",
 ];
 
 /// The vendor crates a pure crate may take: computation only, no runtime, no I/O. A new one is a

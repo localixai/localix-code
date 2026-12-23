@@ -6,6 +6,13 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Removed
+
+- `localixd mcp` and the remote MCP server `code-mcp` with its address
+  `https://mcp.localix.ai/computer`, for now. An agent works on another computer when you start its
+  chat there. An MCP client set up with either no longer starts it: take it out of its settings.
+  The MCP servers a client serves its own chats are not touched.
+
 ## [0.16.0] - 2026-12-23
 
 ### Added
