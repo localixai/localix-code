@@ -11,7 +11,7 @@ use syn::Item;
 pub(super) fn of(items: &[Item]) -> BTreeMap<String, usize> {
     let mut found = BTreeMap::new();
     for item in items {
-        count(&super::source::trees(item.to_token_stream()), &mut found);
+        count(&super::names::trees(item.to_token_stream()), &mut found);
     }
     found
 }
@@ -22,7 +22,7 @@ fn count(code: &[TokenTree], found: &mut BTreeMap<String, usize>) {
         let TokenTree::Group(group) = tree else {
             continue;
         };
-        let inner = super::source::trees(group.stream());
+        let inner = super::names::trees(group.stream());
         let attribute = group.delimiter() == Delimiter::Bracket
             && matches!(at.checked_sub(1).map(|before| &code[before]),
                 Some(TokenTree::Punct(punct)) if matches!(punct.as_char(), '#' | '!'));
@@ -40,7 +40,7 @@ fn set_aside(attribute: &[TokenTree], found: &mut BTreeMap<String, usize>) {
         let [TokenTree::Ident(word), TokenTree::Group(group)] = pair else {
             continue;
         };
-        let inner = super::source::trees(group.stream());
+        let inner = super::names::trees(group.stream());
         if word == "allow" || word == "expect" {
             for lint in inner.split(is_comma) {
                 let lint: String = lint.iter().map(ToString::to_string).collect();

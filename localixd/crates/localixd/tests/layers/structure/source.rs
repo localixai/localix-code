@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens as _;
 use syn::{Attribute, ImplItem, Item, Meta};
 
@@ -34,19 +33,43 @@ pub(super) struct Source {
 }
 
 /// One file: its module path under the crate, and its items that are not for tests alone.
-struct File {
-    shown: String,
-    path: Vec<String>,
-    items: Vec<Item>,
+pub(super) struct File {
+    pub(super) shown: String,
+    pub(super) path: Vec<String>,
+    pub(super) items: Vec<Item>,
 }
 
 /// Reads the crate whose sources are under `src`.
 pub(super) fn read(src: &Path) -> Source {
-    let files = files(src);
+    let mut found = Vec::new();
+    under(src, &mut found);
+    let texts = (found.into_iter()).map(|path| {
+        let text = std::fs::read_to_string(&path).unwrap();
+        (path.strip_prefix(src).unwrap().to_path_buf(), text)
+    });
+    of(texts.collect())
+}
+
+/// Every Rust file under `dir`.
+fn under(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            under(&path, found);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// A crate of these files, each by its path under `src`.
+pub(super) fn of(mut texts: Vec<(PathBuf, String)>) -> Source {
+    texts.sort();
+    let files = files(texts);
     let modules: BTreeSet<String> = (files.iter())
         .filter_map(|file| file.path.first().cloned())
         .collect();
-    let root = reexported(&files, &modules);
+    let root = super::names::reexported(&files, &modules);
     let mut source = Source {
         modules,
         ..Source::default()
@@ -58,7 +81,7 @@ pub(super) fn read(src: &Path) -> Source {
         let Some(own) = file.path.first() else {
             continue;
         };
-        for (to, name) in names(file, &source.modules, &root) {
+        for (to, name) in super::names::of(file, &source.modules, &root) {
             if to != *own {
                 source.taken.insert(Taken {
                     from: own.clone(),
@@ -77,43 +100,34 @@ pub(super) fn read(src: &Path) -> Source {
     source
 }
 
-/// Every file of working code under `src`: what a `#[cfg(test)]` declares is left out with all
-/// that lies under it.
-fn files(src: &Path) -> Vec<File> {
-    let mut found = Vec::new();
-    super::super::sources(src, &mut found);
-    found.sort();
-    let mut tests: Vec<PathBuf> = Vec::new();
+/// The files of working code: what a `#[cfg(test)]` declares is left out with all that lies under
+/// it.
+fn files(texts: Vec<(PathBuf, String)>) -> Vec<File> {
+    let mut left_out: Vec<PathBuf> = Vec::new();
     let mut files = Vec::new();
-    for path in found {
-        let text = std::fs::read_to_string(&path).unwrap();
+    for (path, text) in texts {
         let parsed =
             syn::parse_file(&text).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
         let (for_tests, items): (Vec<Item>, Vec<Item>) = (parsed.items.into_iter())
             .partition(|item| attributes(item).iter().any(only_for_tests));
-        tests.extend(
-            for_tests
-                .iter()
-                .filter_map(|item| declared(&path, src, item)),
-        );
+        left_out.extend(for_tests.iter().filter_map(|item| declared(&path, item)));
         files.push((path, items));
     }
     (files.into_iter())
         .filter(|(path, _)| {
             let folder = path.with_extension("");
-            !(tests.iter())
+            !(left_out.iter())
                 .any(|test| *path == *test || folder.starts_with(test.with_extension("")))
         })
         .map(|(path, items)| {
-            let inner = path.strip_prefix(src).unwrap();
-            let mut parts: Vec<String> = (inner.with_extension("").iter())
+            let mut parts: Vec<String> = (path.with_extension("").iter())
                 .map(|part| part.to_string_lossy().into_owned())
                 .collect();
             if parts.len() == 1 && matches!(parts[0].as_str(), "lib" | "main") {
                 parts.clear();
             }
             File {
-                shown: inner.display().to_string(),
+                shown: path.display().to_string(),
                 path: parts,
                 items,
             }
@@ -122,7 +136,7 @@ fn files(src: &Path) -> Vec<File> {
 }
 
 /// The file a `mod x;` in `file` declares, by its `#[path]` or by its name.
-fn declared(file: &Path, src: &Path, item: &Item) -> Option<PathBuf> {
+fn declared(file: &Path, item: &Item) -> Option<PathBuf> {
     let Item::Mod(module) = item else {
         return None;
     };
@@ -139,7 +153,7 @@ fn declared(file: &Path, src: &Path, item: &Item) -> Option<PathBuf> {
     if let Some(named) = named {
         return Some(beside.join(named.trim_matches('"')));
     }
-    let root = file.parent() == Some(src) && matches!(file.file_stem()?.to_str()?, "lib" | "main");
+    let root = beside == Path::new("") && matches!(file.file_stem()?.to_str()?, "lib" | "main");
     let folder = if root {
         beside.to_path_buf()
     } else {
@@ -191,158 +205,4 @@ fn methods(item: &Item) -> Option<(String, usize)> {
         .filter(|inner| matches!(inner, ImplItem::Fn(_)))
         .count();
     Some((of.path.segments.last()?.ident.to_string(), methods))
-}
-
-/// What the crate's root gives under a name of its own (`pub use world::World`): the name to the
-/// module it is of.
-fn reexported(files: &[File], modules: &BTreeSet<String>) -> BTreeMap<String, String> {
-    let mut given = BTreeMap::new();
-    for file in files.iter().filter(|file| file.path.is_empty()) {
-        for item in &file.items {
-            let Item::Use(item) = item else { continue };
-            for path in expanded(&trees(item.tree.to_token_stream())) {
-                if let [module, .., name] = path.as_slice()
-                    && modules.contains(module)
-                {
-                    given.insert(name.clone(), module.clone());
-                }
-            }
-        }
-    }
-    given
-}
-
-/// The top modules `file` names, each with what it takes of it. A module imported whole
-/// (`use crate::index`) is read on: what it takes is what follows `index::`.
-fn names(
-    file: &File,
-    modules: &BTreeSet<String>,
-    root: &BTreeMap<String, String>,
-) -> BTreeSet<(String, String)> {
-    let mut found = BTreeSet::new();
-    let mut whole = BTreeSet::new();
-    let code: Vec<TokenTree> = (file.items.iter())
-        .flat_map(|item| trees(item.to_token_stream()))
-        .collect();
-    for path in absolute(&code, &file.path) {
-        match path.as_slice() {
-            [module] if modules.contains(module) => {
-                whole.insert(module.clone());
-            }
-            [module, itself] if modules.contains(module) && itself == "self" => {
-                whole.insert(module.clone());
-            }
-            [module, name, ..] if modules.contains(module) => {
-                found.insert((module.clone(), name.clone()));
-            }
-            [name, ..] => {
-                if let Some(module) = root.get(name) {
-                    found.insert((module.clone(), name.clone()));
-                }
-            }
-            [] => {}
-        }
-    }
-    for module in whole {
-        let mut taken = after(&code, &module);
-        if taken.is_empty() {
-            taken.insert(module.clone());
-        }
-        found.extend(taken.into_iter().map(|name| (module.clone(), name)));
-    }
-    found
-}
-
-/// The first name after each `module::` of `code`.
-fn after(code: &[TokenTree], module: &str) -> BTreeSet<String> {
-    let mut found = BTreeSet::new();
-    for (at, tree) in code.iter().enumerate() {
-        match tree {
-            TokenTree::Ident(ident) if ident == module && !continues(code, at) => {
-                if let Some(TokenTree::Ident(name)) = past_colons(&code[at + 1..]).first() {
-                    found.insert(name.to_string());
-                }
-            }
-            TokenTree::Group(group) => found.extend(after(&trees(group.stream()), module)),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => {}
-        }
-    }
-    found
-}
-
-/// Whether the name at `at` goes on a path (the `index` of `crate::index`), not starts one: a
-/// type after its `:` starts one.
-fn continues(code: &[TokenTree], at: usize) -> bool {
-    let colon =
-        |tree: &TokenTree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == ':');
-    at.checked_sub(2)
-        .is_some_and(|before| code[before..at].iter().all(colon))
-}
-
-/// Every path of `code` that starts at the crate's root, by `crate` or by enough `super`s of a
-/// file whose module path is `own`: the names after the root.
-fn absolute(code: &[TokenTree], own: &[String]) -> Vec<Vec<String>> {
-    let mut found = Vec::new();
-    for (at, tree) in code.iter().enumerate() {
-        match tree {
-            TokenTree::Ident(ident) if ident == "crate" => {
-                found.extend(expanded(past_colons(&code[at + 1..])));
-            }
-            TokenTree::Ident(ident) if ident == "super" && !continues(code, at) => {
-                let mut rest = past_colons(&code[at + 1..]);
-                let mut up = 1;
-                while matches!(rest.first(), Some(TokenTree::Ident(next)) if next == "super") {
-                    rest = past_colons(&rest[1..]);
-                    up += 1;
-                }
-                if up == own.len() {
-                    found.extend(expanded(rest));
-                }
-            }
-            TokenTree::Group(group) => found.extend(absolute(&trees(group.stream()), own)),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => {}
-        }
-    }
-    found
-}
-
-/// What follows a `::`; nothing when none is there.
-fn past_colons(code: &[TokenTree]) -> &[TokenTree] {
-    match code {
-        [TokenTree::Punct(one), TokenTree::Punct(two), rest @ ..]
-            if one.as_char() == ':' && two.as_char() == ':' =>
-        {
-            rest
-        }
-        _ => &[],
-    }
-}
-
-/// The paths a path or an import tree at the start of `code` stands for: `a::{b, c::D}` is
-/// `a::b` and `a::c::D`.
-fn expanded(code: &[TokenTree]) -> Vec<Vec<String>> {
-    match code.first() {
-        Some(TokenTree::Ident(ident)) => {
-            let rest = expanded(past_colons(&code[1..]));
-            if rest.is_empty() {
-                return vec![vec![ident.to_string()]];
-            }
-            (rest.into_iter())
-                .map(|path| std::iter::once(ident.to_string()).chain(path).collect())
-                .collect()
-        }
-        Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::Brace => {
-            trees(group.stream())
-                .split(|tree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == ','))
-                .flat_map(expanded)
-                .collect()
-        }
-        Some(TokenTree::Group(_) | TokenTree::Punct(_) | TokenTree::Literal(_)) | None => {
-            Vec::new()
-        }
-    }
-}
-
-pub(super) fn trees(stream: TokenStream) -> Vec<TokenTree> {
-    stream.into_iter().collect()
 }

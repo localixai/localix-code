@@ -3,17 +3,14 @@
 
 use std::collections::BTreeSet;
 
-use super::source::{Source, read};
+use super::source::{Source, of};
 
 /// A crate of these files, read.
 fn crate_of(files: &[(&str, &str)]) -> Source {
-    let home = tempfile::tempdir().unwrap();
-    for (name, text) in files {
-        let path = home.path().join(name);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
-    }
-    read(home.path())
+    let texts = files
+        .iter()
+        .map(|(name, text)| (name.into(), (*text).to_owned()));
+    of(texts.collect())
 }
 
 /// `from -> to::name` of all a crate's modules take of each other.

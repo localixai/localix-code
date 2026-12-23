@@ -1,14 +1,19 @@
 //! What a crate looks like inside, held as its place among the crates is: the core's modules by
 //! their own table, no new cycle between the modules of any crate, no type that grows without
-//! end, no new exception to a lint. What the code does not meet yet is counted in `structure/baseline.toml`, which only
-//! shrinks.
+//! end, no new exception to a lint. What the code does not meet yet is counted in
+//! `structure/baseline.toml`, which only shrinks.
+//!
+//! `structure/core.rs` is this repository's own. The other files are the lab's, the same in each
+//! of its Rust repositories (LS-ARCH-3): a change goes to the workspace's template first.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
 use std::sync::OnceLock;
 
 use super::{LAYERS, crates_dir};
-use baseline::Counts;
-use source::Source;
+use baseline::{Baseline, Counts, Rules};
+use rules::Crates;
 
 #[path = "structure/baseline.rs"]
 mod baseline;
@@ -16,26 +21,51 @@ mod baseline;
 mod core;
 #[path = "structure/exceptions.rs"]
 mod exceptions;
+#[path = "structure/names.rs"]
+mod names;
 #[path = "structure/reader.rs"]
 mod reader;
+#[path = "structure/rules.rs"]
+mod rules;
 #[path = "structure/source.rs"]
 mod source;
-
-/// How many methods a type may have over all its `impl`s: past it, it holds more than one thing
-/// and is split by what each part owns, not over more files.
-const MOST_METHODS: usize = 40;
 
 const CORE_MODULES: &str = "core-modules";
 const CYCLES: &str = "cycles";
 const METHODS: &str = "methods";
 const EXCEPTIONS: &str = "exceptions";
 
+/// `file` as the commit before has it.
+fn committed(file: &Path) -> Option<String> {
+    let name = file.file_name()?.to_str()?;
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(file.parent()?)
+        .args(["show", &format!("HEAD:./{name}")])
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn baseline() -> Baseline {
+    Baseline {
+        file: crates_dir().join("localixd/tests/layers/structure/baseline.toml"),
+        committed,
+        record: "cargo test -p localixd --test layers structure::record -- --ignored",
+    }
+}
+
 /// Every crate's sources, read once.
-fn crates() -> &'static BTreeMap<&'static str, Source> {
-    static READ: OnceLock<BTreeMap<&str, Source>> = OnceLock::new();
+fn crates() -> &'static Crates {
+    static READ: OnceLock<Crates> = OnceLock::new();
     READ.get_or_init(|| {
         (LAYERS.iter())
-            .map(|(dir, _)| (*dir, source::read(&crates_dir().join(dir).join("src"))))
+            .map(|(dir, _)| {
+                let src = crates_dir().join(dir).join("src");
+                ((*dir).to_owned(), source::read(&src))
+            })
             .collect()
     })
 }
@@ -48,60 +78,16 @@ fn core_modules() -> Counts {
             .find(|(module, _)| *module == taken.from)
             .is_some_and(|(_, may)| may.name(&taken.to));
         if !may && !core::TOLD.contains(&taken.name.as_str()) {
-            *found
-                .entry(format!("{} -> {}::{}", taken.file, taken.to, taken.name))
-                .or_default() += 1;
+            let place = format!("{} -> {}::{}", taken.file, taken.to, taken.name);
+            *found.entry(place).or_default() += 1;
         }
     }
     found
 }
 
-/// The dependencies between modules that lie on a cycle, by crate and pair. The core's are its
-/// table's.
+/// The cycles of every crate but the core, whose modules have their table.
 fn cycles() -> Counts {
-    let mut found = Counts::new();
-    for (dir, source) in crates().iter().filter(|(dir, _)| **dir != "core") {
-        let edges: BTreeSet<(&str, &str)> = (source.taken.iter())
-            .map(|taken| (taken.from.as_str(), taken.to.as_str()))
-            .collect();
-        for (from, to) in &edges {
-            if reaches(&edges, to, from) {
-                found.insert(format!("{dir}: {from} -> {to}"), 1);
-            }
-        }
-    }
-    found
-}
-
-/// Whether a walk along `edges` leads from `from` to `to`.
-fn reaches(edges: &BTreeSet<(&str, &str)>, from: &str, to: &str) -> bool {
-    let mut seen = BTreeSet::from([from]);
-    let mut next = vec![from];
-    while let Some(at) = next.pop() {
-        if at == to {
-            return true;
-        }
-        let ahead = edges.iter().filter(|(from, _)| *from == at);
-        next.extend(ahead.map(|(_, to)| *to).filter(|to| seen.insert(to)));
-    }
-    false
-}
-
-/// The types with more than [`MOST_METHODS`].
-fn methods() -> Counts {
-    (crates().iter())
-        .flat_map(|(dir, source)| source.methods.iter().map(move |(of, n)| (dir, of, *n)))
-        .filter(|(_, _, n)| *n > MOST_METHODS)
-        .map(|(dir, of, n)| (format!("{dir}: {of}"), n))
-        .collect()
-}
-
-/// The lints set aside in working code, by crate.
-fn set_aside() -> Counts {
-    (crates().iter())
-        .flat_map(|(dir, source)| source.exceptions.iter().map(move |(of, n)| (dir, of, *n)))
-        .map(|(dir, of, n)| (format!("{dir}: {of}"), n))
-        .collect()
+    rules::cycles(crates().iter().filter(|(name, _)| *name != "core"))
 }
 
 #[test]
@@ -114,32 +100,37 @@ fn arch1_every_module_of_the_core_has_its_row() {
 
 #[test]
 fn arch4_a_module_of_the_core_names_only_what_its_row_lets_it() {
-    baseline::hold(CORE_MODULES, &core_modules());
+    baseline().hold(CORE_MODULES, &core_modules());
 }
 
 #[test]
 fn arch3_no_new_cycle_between_the_modules_of_a_crate() {
-    baseline::hold(CYCLES, &cycles());
+    baseline().hold(CYCLES, &cycles());
 }
 
 #[test]
 fn repo2_no_type_has_too_many_methods() {
-    baseline::hold(METHODS, &methods());
+    baseline().hold(METHODS, &rules::methods(crates()));
 }
 
 #[test]
 fn gate5_no_new_exception_to_a_lint() {
-    baseline::hold(EXCEPTIONS, &set_aside());
+    baseline().hold(EXCEPTIONS, &rules::set_aside(crates()));
+}
+
+#[test]
+fn gate6_the_baseline_only_shrinks() {
+    baseline().only_shrinks();
 }
 
 /// Not a check: writes the baseline from the code, once violations went away.
 #[test]
 #[ignore = "writes structure/baseline.toml"]
 fn record() {
-    baseline::write(&BTreeMap::from([
+    baseline().write(&Rules::from([
         (CORE_MODULES.to_owned(), core_modules()),
         (CYCLES.to_owned(), cycles()),
-        (METHODS.to_owned(), methods()),
-        (EXCEPTIONS.to_owned(), set_aside()),
+        (METHODS.to_owned(), rules::methods(crates())),
+        (EXCEPTIONS.to_owned(), rules::set_aside(crates())),
     ]));
 }
