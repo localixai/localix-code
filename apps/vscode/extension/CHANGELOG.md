@@ -5,6 +5,14 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-23
+
+### Changed
+
+- An agent that uses the editor's tools in a chat whose VS Code window is closed is told to open
+  Localix Code for VS Code, by that name. This needs the localixd of this release, 0.17.0, which the
+  extension offers to install.
+
 ## [0.16.0] - 2026-12-23
 
 ### Fixed
