@@ -175,7 +175,7 @@ Every change a person who runs localixd would notice. The format is
 - On Windows a chat continued in its agent's own terminal is read anew when it is opened again. The
   folder the agent keeps its sessions in was never found there, so the chat went on without what was
   said outside.
-- Localix CLI is added at its release 0.13.0; `harness add localix-cli` and the clients' list gave
+- Localix CLI is added at its release 0.14.1; `harness add localix-cli` and the clients' list gave
   0.9.0.
 - `code-mcp` reads the issuer's signing keys again once those it holds are ten minutes old, so a
   key the issuer withdraws is refused soon after, whether or not the caller that had them read waits
