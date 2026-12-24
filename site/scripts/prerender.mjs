@@ -3,7 +3,8 @@
 // Then writes each docs page as a whole HTML file (/docs/ci is dist/docs/ci.html, which
 // Cloudflare Pages serves at that URL with no redirect), and the files that list them.
 // Runs after `vite build` and `vite build --ssr`, then removes the server bundle.
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,11 +44,25 @@ const missing = [...ssr.REPO_FILES].filter((path) => !existsSync(repo + path));
 if (missing.length > 0) {
   throw new Error(`The docs link to files the repository does not have:\n  ${missing.join('\n  ')}`);
 }
+// A picture of the docs keeps its name when it is taken again, and a browser may hold the former one
+// for hours. Its address carries a mark of its content, so a new picture is a new address.
+const picture = new RegExp(`((?:src|href)="${base}/)((?!assets/)[^"?#]+\\.(?:webp|png|jpe?g|gif))"`, 'g');
+const marks = new Map();
+const markOf = (path) => {
+  if (!marks.has(path)) {
+    const file = [dist, repo].map((root) => root + path).find((at) => existsSync(at));
+    marks.set(path, file ? createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10) : '');
+  }
+  return marks.get(path);
+};
+const marked = (text) =>
+  text.replace(picture, (all, before, path) => (markOf(path) ? `${before}${path}?v=${markOf(path)}"` : all));
+
 const template = await readFile(`${dist}docs.html`, 'utf8');
 for (const route of [...ssr.DOCS_ROUTES, ...ssr.SOLO_ROUTES]) {
   const file = `${dist}${route.slice(1)}.html`;
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, ssr.renderDocsPage(route, template));
+  await writeFile(file, marked(ssr.renderDocsPage(route, template)));
 }
 await writeFile(`${dist}${ssr.SEARCH_INDEX.slice(1)}`, ssr.searchIndex());
 for (const { file, text } of ssr.markdownPages()) await writeFile(dist + file, text);

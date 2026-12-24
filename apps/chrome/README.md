@@ -39,7 +39,7 @@ It needs Chrome 123 or later.
 
 ## The side panel
 
-Press the toolbar button on any page, or ⌘⇧L on a Mac and Alt+L elsewhere. A key another extension took is set at `chrome://extensions/shortcuts`. Chrome starts localixd for the panel, so there is no port, token or file to set, and it works only on this computer. If localixd is missing or too old, the panel shows one screen with the command to paste, and opens the chat as soon as localixd answers.
+Press the toolbar button on any page, or ⌘⇧L on a Mac and Alt+L elsewhere. A key another extension took is set at `chrome://extensions/shortcuts`. Chrome starts localixd for the panel, so there is no port, token or file to set, and it works only on this computer. If localixd is missing or too old, the panel shows one screen with what to do: on a Mac the app to download, with the command behind Install with Terminal instead, and on Linux the command to paste. It opens the chat as soon as localixd answers.
 
 New Session, Session History and Settings are in the panel's corner.
 
