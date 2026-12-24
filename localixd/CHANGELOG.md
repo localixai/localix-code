@@ -14,6 +14,8 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- The TypeScript SDK's `stdioTransport` closes in a window with Node beside it (an Electron app).
+  Its deadline used the page's timer there and threw, so the process was not asked to stop.
 - A chat whose agent gives it no title is listed by the first line of your first message. It stayed
   without one.
 

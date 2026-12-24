@@ -5,6 +5,9 @@
  * request read before is still answered, and a turn goes on in `serve` for whoever watches.
  */
 import { spawn } from 'node:child_process'
+// Node's own timers, whose handles unref: in a window with Node beside it the global ones are the
+// page's, and return a number.
+import { clearTimeout, setTimeout } from 'node:timers'
 
 import { EMPTY_LINES, line, MAX_LINE, splitLines } from '../lines.js'
 import type { Transport } from '../transport.js'
