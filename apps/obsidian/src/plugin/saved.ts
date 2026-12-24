@@ -17,6 +17,9 @@ function light(draft: unknown): unknown {
 
 export function lightSaved(saved: unknown): unknown {
   if (!isObject(saved) || !isObject(saved['drafts'])) return saved
-  const drafts = Object.entries(saved['drafts']).map(([key, draft]) => [key, light(draft)])
+  const drafts = Object.entries(saved['drafts']).map(([key, draft]): readonly [string, unknown] => [
+    key,
+    light(draft),
+  ])
   return { ...saved, drafts: Object.fromEntries(drafts) }
 }
