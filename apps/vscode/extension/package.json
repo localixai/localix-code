@@ -2,7 +2,7 @@
   "name": "localix-code",
   "displayName": "Localix Code for VS Code",
   "version": "0.18.0",
-  "description": "Claude Code, Codex or any ACP agent in a chat beside your code. Downloads localixd, our open-source daemon, to run them.",
+  "description": "Claude Code, Codex or any ACP agent in a chat beside your code. It sees your open file, selection, problems and changes. Free and open source.",
   "categories": [
     "AI",
     "Chat"

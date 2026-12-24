@@ -1,8 +1,8 @@
 /**
  * The apps' READMEs, made from the site's docs: what a person is told of an app is written once, in
  * `site/content/docs/<page>.md`, and its folder's README (and the marketplaces') is that page with
- * its links and pictures made to work where the README is read. The table under a page's Settings
- * is made too, from the extension's own manifest. Nothing here is edited in a README.
+ * its links and pictures made to work where the README is read. The table of VS
+ * Code's settings is made too, in the page that lists them, from the extension's own manifest. Nothing here is edited in a README.
  *
  *   bun run readmes          writes what changed
  *   bun run check:readmes    fails naming each file that is not what its page makes
@@ -22,8 +22,6 @@ interface App {
   /** Its README, and any made for a place that serves no files of the repository. */
   readonly readme: string
   readonly outside?: string
-  /** Where its settings are declared. */
-  readonly manifest?: string
 }
 
 const APPS: readonly App[] = [
@@ -32,13 +30,18 @@ const APPS: readonly App[] = [
     title: 'Localix Code for VS Code',
     readme: 'apps/vscode/README.md',
     outside: 'apps/vscode/extension/README.md',
-    manifest: 'apps/vscode/extension/package.json',
   },
   { page: 'chrome', title: 'Localix Code for Chrome', readme: 'apps/chrome/README.md' },
   { page: 'obsidian', title: 'Localix Code for Obsidian', readme: 'apps/obsidian/README.md' },
   { page: 'figma', title: 'Localix Code for Figma', readme: 'apps/figma/README.md' },
   { page: 'web', title: 'Localix Code on the Web', readme: 'apps/web/README.md' },
 ]
+
+/** The page with a table of settings, and the manifest that declares them. */
+const SETTINGS = {
+  page: 'site/content/docs/vscode-reference.md',
+  manifest: 'apps/vscode/extension/package.json',
+}
 
 /** How the README in `file` reaches a file of the repository. */
 function readerOf(app: App, file: string): Reader {
@@ -65,12 +68,11 @@ async function keep(file: string, text: string): Promise<void> {
   else await Bun.write(file, text)
 }
 
+const listed = await Bun.file(SETTINGS.page).text()
+await keep(SETTINGS.page, withSettings(listed, await Bun.file(SETTINGS.manifest).json()))
 let made = 0
 for (const app of APPS) {
-  const source = `site/content/docs/${app.page}.md`
-  const written = await Bun.file(source).text()
-  const page = app.manifest ? withSettings(written, await Bun.file(app.manifest).json()) : written
-  await keep(source, page)
+  const page = await Bun.file(`site/content/docs/${app.page}.md`).text()
   for (const file of [app.readme, ...(app.outside ? [app.outside] : [])]) {
     await keep(file, asReadme(page, readerOf(app, file)))
     made += 1

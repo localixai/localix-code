@@ -32,7 +32,7 @@ const docs: DocsConfig = {
     {
       title: 'Reference',
       blurb: 'Keys, settings, files on disk, the window tool and fixes for common problems.',
-      pages: ['shortcuts', 'configuration', 'window-tool', 'troubleshooting'],
+      pages: ['shortcuts', 'configuration', 'vscode-reference', 'window-tool', 'troubleshooting'],
     },
   ],
   unlisted: {},

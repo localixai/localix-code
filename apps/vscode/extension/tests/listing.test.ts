@@ -1,7 +1,7 @@
 /**
  * What the marketplaces show of the extension, read from the files they are made from: the
- * manifest's listing fields, the icon's real size, the README's first screen (what it is, that it
- * downloads and runs a native daemon, which systems) and its install paths. A listing that drifts
+ * manifest's listing fields, the icon's real size, the README's first screen (what a person gets),
+ * what it says it downloads and runs, the systems and the install paths. A listing that drifts
  * from this is rejected by a marketplace or reads as something it is not.
  */
 import { describe, expect, test } from 'bun:test'
@@ -40,6 +40,8 @@ const root = join(import.meta.dir, '..')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Manifest
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
 const firstScreen = readme.slice(0, readme.indexOf('\n## '))
+const installs = /\n## What it installs\n([\s\S]*?)\n## /.exec(readme)?.[1] ?? ''
+const reference = readFileSync(join(root, '../../../site/content/docs/vscode-reference.md'), 'utf8')
 
 describe('the manifest', () => {
   test('the icon is a 256 by 256 PNG, the size the gallery asks for on a Retina screen', () => {
@@ -102,11 +104,10 @@ describe('the manifest', () => {
     ])
   })
 
-  test('the description says what it is and that it downloads a daemon', () => {
+  test('the description says what it is, in the reader’s words', () => {
     expect(manifest.description.length).toBeLessThanOrEqual(250)
     expect(manifest.description).toMatch(/Claude Code/)
-    expect(manifest.description).toMatch(/download/i)
-    expect(manifest.description).toMatch(/localixd/)
+    expect(manifest.description).not.toMatch(/localixd|daemon/i)
   })
 
   test('the categories are the two the gallery has for this', () => {
@@ -115,16 +116,22 @@ describe('the manifest', () => {
 })
 
 describe('the README', () => {
-  test('its first screen says it downloads and runs a native daemon, from where, verified how', () => {
-    expect(firstScreen).toMatch(/downloads/)
-    expect(firstScreen).toMatch(/localixd/)
-    expect(firstScreen).toContain('dl.localix.ai')
-    expect(firstScreen).toMatch(/signature|signed/)
-    expect(firstScreen).toMatch(/hash|SHA-?256/)
+  test('its first screen is what a person gets, with no word of the parts under it', () => {
+    expect(firstScreen).toMatch(/Claude Code, Codex or any ACP agent/)
+    expect(firstScreen).not.toMatch(/localixd|daemon|signature/i)
   })
 
-  test('its first screen names the systems: macOS and Linux', () => {
-    expect(firstScreen).toContain('macOS and Linux')
+  test('a section of its own says it downloads a program, from where, checked how, and the way out', () => {
+    expect(installs).toMatch(/downloads/)
+    expect(installs).toContain('dl.localix.ai')
+    expect(installs).toMatch(/signature/)
+    expect(installs).toMatch(/SHA-?256/)
+    expect(installs).toContain('localix.autoInstall')
+  })
+
+  test('it names the systems it runs on, and the one it does not', () => {
+    expect(readme).toContain('macOS or Linux')
+    expect(readme).toMatch(/no Windows version yet/)
   })
 
   test('its identifier in the marketplaces is localix.localix-code', () => {
@@ -132,18 +139,18 @@ describe('the README', () => {
     expect(`${manifest.publisher}.${manifest.name}`).toBe('localix.localix-code')
   })
 
-  test('it installs from the marketplaces, with the .vsix as the way around them', () => {
+  test('it installs from the marketplaces, with the .vsix in the reference', () => {
     expect(readme).toContain(
       'https://marketplace.visualstudio.com/items?itemName=localix.localix-code',
     )
     expect(readme).toContain('https://open-vsx.org/extension/localix/localix-code')
-    expect(readme).toContain('ext install localix.localix-code')
+    expect(reference).toContain('ext install localix.localix-code')
     expect(readme).not.toMatch(/until it is in the marketplaces/i)
     expect(readme).not.toMatch(/code-\d+\.\d+\.\d+\.vsix/)
   })
 
-  test('it tells a person who installed a .vsix to install from a marketplace once', () => {
-    expect(readme).toMatch(/\.vsix[^.]*never\s+updates/)
+  test('the reference tells a person who installed a .vsix to install from a marketplace once', () => {
+    expect(reference).toMatch(/\.vsix[^.]*never\s+updates/)
   })
 
   test('its pictures are https and not SVG (a marketplace refuses the others)', () => {

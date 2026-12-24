@@ -5,6 +5,11 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Changed
+
+- The extension's page is short: what it does, how to start and what it installs. The settings, the
+  commands and the details of localixd are in the docs.
+
 ## [0.18.0] - 2026-12-23
 
 ### Changed
