@@ -172,6 +172,7 @@ cases!(
     remote::link_remote_answers_reads_a_diff_and_types_on_in_a_terminal,
     ports::link_a_browser_reaches_a_port_of_the_machine,
     ports::link_a_port_closes_as_the_shell_is_denied,
+    ports::link_a_port_says_its_server_closed_while_the_browser_keeps_it,
     sign_in::link_sign_in_by_a_code_from_another_device,
     identity::link_machine_named_alike_on_the_machine_and_through_the_relay,
     web::link_web_page_enrolls_and_reaches_the_machine,

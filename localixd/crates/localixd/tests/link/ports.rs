@@ -2,7 +2,8 @@
 //! while the device may not run a shell here; once the person allows it (the files read at the
 //! open, S1), the browser opens a `tcp` channel to a server listening on the machine's loopback,
 //! its bytes reach the server and the server's come back, both ends close; a port with nothing on
-//! it is refused `502`, a port number that is no port `400`. A port open as the device is denied the
+//! it is refused `502`, a port number that is no port `400`. A server that closes a connection the
+//! browser keeps open is told to it at once, and one that listens on `::1` alone is reached. A port open as the device is denied the
 //! shell closes, both its ends.
 
 use std::io::{Read as _, Write as _};
@@ -116,6 +117,37 @@ pub(crate) fn link_a_browser_reaches_a_port_of_the_machine(rig: &mut Rig) -> Out
         matches!(&said, Heard::Closed(id, 400, _) if *id == bad),
         || format!("port 0: {said:?}"),
     )
+}
+
+/// "`END` either way shuts that way of the socket, and is sent as soon as the socket sends no more":
+/// a browser keeps a connection for its next request, and the server lets go of it idle.
+pub(crate) fn link_a_port_says_its_server_closed_while_the_browser_keeps_it(
+    rig: &mut Rig,
+) -> Outcome {
+    let (_browser, mut web) = rig.paired()?;
+    let device = web.device().ok_or_else(|| Failure("no device".into()))?;
+    ran_ok(
+        &rig.command(&["devices", "allow", &device, "terminals.shell"])?,
+        "devices allow",
+    )?;
+    told_the_shell(&mut web, "allow")?;
+    let listener =
+        TcpListener::bind("[::1]:0").map_err(|error| Failure(format!("bind ::1: {error}")))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| Failure(format!("address: {error}")))?
+        .port();
+    let id = web.open_port(port)?;
+    let said = web.stream_said()?;
+    ensure(said == Heard::Accepted(id), || format!("open: {said:?}"))?;
+    let (socket, _) = listener
+        .accept()
+        .map_err(|error| Failure(format!("accept: {error}")))?;
+    drop(socket);
+    let said = web.stream_said()?;
+    ensure(said == Heard::Done(id), || {
+        format!("the server closed: {said:?}")
+    })
 }
 
 /// "a port stays open while its device may run a shell here: denied it, the channel is reset `403`

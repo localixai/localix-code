@@ -1,16 +1,16 @@
 //! A served stream's `tcp` channels (`docs/channels.md`, "Services", "Ports"): each a connection to
-//! a port on this machine's loopback, a preview of a site the person is building seen on another
-//! device. A device may open one when it may run a shell here, as access's files say at the open
-//! (S1): from that shell it could reach the port anyway, so the channel gives it nothing more. Once
-//! it may not, by the files as they are when grants change, its open ports close, `RESET 403`. The
-//! channel is answered once that is known and the port answers: `ACCEPT`, `REJECT 403` for a
-//! device that may not, `REJECT 502` when nothing listens. Bytes pass both ways with the channel's
-//! credit: what the device sent is granted back once written to the socket, and the socket is read
-//! only while the channel holds less than its window unsent, so a slow device holds back only its
-//! own port.
+//! a port on this machine's loopback, either of its addresses, a preview of a site the person is
+//! building seen on another device. A device may open one when it may run a shell here, as access's
+//! files say at the open (S1): from that shell it could reach the port anyway, so the channel gives
+//! it nothing more. Once it may not, by the files as they are when grants change, its open ports
+//! close, `RESET 403`. The channel is answered once that is known and the port answers: `ACCEPT`,
+//! `REJECT 403` for a device that may not, `REJECT 502` when nothing listens. Bytes pass both ways
+//! with the channel's credit: what the device sent is granted back once written to the socket, and
+//! the socket is read only while the channel holds less than its window unsent, so a slow device
+//! holds back only its own port.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -52,6 +52,8 @@ pub(super) enum PortEvent {
     Read(ChannelId, Vec<u8>),
     /// Bytes of the device's written to the socket: their credit goes back.
     Wrote(ChannelId, usize),
+    /// The socket sends no more, while the device still may: an idle connection its server let go.
+    Ended(ChannelId),
     /// The socket ended both ways.
     Closed(ChannelId),
     /// Whether the device may still have ports open, its grant read again.
@@ -184,8 +186,12 @@ async fn carry(
         );
         return;
     }
-    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let dialled = tokio::time::timeout(CONNECT_WITHIN, TcpStream::connect(address)).await;
+    // A server told to listen on `localhost` may stand on either of its addresses.
+    let addresses = [
+        SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        SocketAddr::from((Ipv6Addr::LOCALHOST, port)),
+    ];
+    let dialled = tokio::time::timeout(CONNECT_WITHIN, TcpStream::connect(&addresses[..])).await;
     let Ok(Ok(socket)) = dialled else {
         drop(events.send(PortEvent::Connected(id, Err(NOTHING))).await);
         return;
@@ -221,6 +227,9 @@ async fn read(
         permit.forget();
         room.add_permits(CHUNK - read);
         if read == 0 {
+            // Told at once: a browser that keeps the connection for its next request would send
+            // that request to nobody.
+            drop(events.send(PortEvent::Ended(id)).await);
             return;
         }
         let chunk = buffer.get(..read).unwrap_or_default().to_vec();
@@ -319,6 +328,9 @@ impl super::Carrier {
             PortEvent::Granted(true) => {}
             PortEvent::Granted(false) => self.close_ports(),
             PortEvent::Wrote(id, bytes) => self.endpoint.consumed(id, bytes),
+            PortEvent::Ended(id) => {
+                let _ended = self.endpoint.session().end(id);
+            }
             PortEvent::Closed(id) => {
                 let _ended = self.endpoint.session().end(id);
                 self.ports.closed(id);

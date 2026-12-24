@@ -135,7 +135,7 @@ A service is a name a channel's `OPEN` gives. The machine serves those below; an
 | --- | --- | --- | --- | --- |
 | `acp` | `messages` | interactive | `{}`; between machines `{"trust": <head>}` | one ACP connection: each message a JSON-RPC message ([protocol.md](protocol.md)); `ACCEPT` between machines `{"trust": <head>}` ([trust.md](trust.md)) |
 | `terminals` | `messages` | interactive | `{}`, opened by the machine | the device's terminals' frames, each message one `_ai.localix/terminals/frame` notification of its ACP connection ([terminals.md](terminals.md)); the machine opens it at the first frame, so a key's echo never waits behind a long answer on `acp`. A frame is the rows changed since the one before, so it is not yet `latest`: that needs the daemon to draw a viewer that fell behind anew |
-| `tcp` | `stream` | bulk | `{"port": N}`, N from 1 to 65 535 | one TCP connection to `127.0.0.1:N` on the machine ("Ports") |
+| `tcp` | `stream` | bulk | `{"port": N}`, N from 1 to 65 535 | one TCP connection to `127.0.0.1:N` on the machine, or `[::1]:N` where nothing answers there ("Ports") |
 
 Who may open what is the machine's to decide, by the same grant as every request (localixd S1).
 
@@ -143,7 +143,7 @@ Who may open what is the machine's to decide, by the same grant as every request
 
 `tcp` is how a device sees a site the person runs on the machine (a dev server, its live reload
 over a WebSocket): the device's own app listens on its loopback and carries each connection it
-accepts as one `tcp` channel. It reaches only the machine's loopback (`127.0.0.1`), and only for a
+accepts as one `tcp` channel. It reaches only the machine's loopback (`127.0.0.1`, `::1`), and only for a
 device whose grant allows `terminals.shell`, read from access's files at each open: from a shell
 it could reach any such port anyway, so the channel gives it nothing new, and no second list of
 ports is kept beside the grant. A device that may run a shell no more keeps none open: as its grant
@@ -154,7 +154,7 @@ changes, each is `RESET 403` and its socket closes.
 - Bytes pass both ways by credit: the machine grants the device's bytes back once its socket took
   them, and reads the socket only while less than the window waits unsent, so a slow device holds
   back its own port and nothing else.
-- `END` either way shuts that way of the socket; the socket's close ends the channel; `RESET` or
+- `END` either way shuts that way of the socket, and is sent as soon as the socket sends no more; the socket's close ends the channel; `RESET` or
   the stream's end closes the socket.
 
 ## The handshake

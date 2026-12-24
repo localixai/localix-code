@@ -14,6 +14,9 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- A page of this computer opened on another device could hang on its first request after a pause:
+  the server had closed the idle connection, and the device was never told. It is told at once now.
+- A port whose server listens on `::1` alone, as some development servers do, is reached too.
 - The TypeScript SDK's `stdioTransport` closes in a window with Node beside it (an Electron app).
   Its deadline used the page's timer there and threw, so the process was not asked to stop.
 - A chat whose agent gives it no title is listed by the first line of your first message. It stayed
