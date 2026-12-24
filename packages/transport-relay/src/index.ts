@@ -3,10 +3,12 @@
  * hosts take it: the SDK's transport over the sealed stream, this computer's own port, the page's
  * enrolment into its account's trust log and what it keeps of it, and what a page asks of the
  * relay and the session service. Its formats, handshake, frames and machines are the package's
- * own, and its tests take them from their files.
+ * own, and its tests take them from their files. A page with no account pairs with this computer's
+ * localixd by a code instead (`pairThisComputer`, `pairedTransport`).
  */
 export type { Crypto } from './crypto/port.ts'
 export { webCrypto } from './browser/webcrypto.ts'
+export { scriptCrypto } from './browser/script-crypto.ts'
 export { deviceId } from './protocol/identity.ts'
 export { Conflict } from './trust/log.ts'
 export { deviceKeys, forgetLog, snapshot } from './browser/store.ts'
@@ -26,6 +28,9 @@ export {
 export { seenOf, watchQuery } from './browser/computers-seen.ts'
 export { PORT_LOST, Ports } from './channels/ports.ts'
 export type { PortHeard, PortStream } from './channels/ports.ts'
+export { PairError, pairThisComputer } from './browser/pair.ts'
+export type { Paired, PairFailure } from './browser/pair.ts'
+export { pairedTransport } from './transport/paired-transport.ts'
 export { relayTransport } from './transport/relay-transport.ts'
 export { LOCAL_ADDRESS, answersHere } from './browser/local.ts'
 export { machineHere } from './browser/here.ts'

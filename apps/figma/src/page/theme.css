@@ -1,0 +1,67 @@
+/*
+ * Figma's theme under the chat's tokens: grounds, inks and lines from the variables Figma gives a
+ * plugin's page (`themeColors`), so the chat follows the person's light or dark and Figma's own
+ * greys. Code's hues are the kit's light and dark pair for a page on another app's ground
+ * (`data-look='browser'`, tokens.css). The accent stays the ink, as everywhere.
+ */
+:root {
+  --lx-font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --lx-suggest-font: var(--lx-font);
+  --lx-bg: var(--figma-color-bg, #2c2c2c);
+  --lx-ground: var(--figma-color-bg, #2c2c2c);
+  --lx-fg: var(--figma-color-text, #ffffff);
+  /* Figma's own second ink is half its text in the light, under 4.5 to 1: a step firmer here. */
+  --lx-fg-soft: color-mix(in srgb, var(--lx-fg) 74%, transparent);
+  --lx-fg-faint: color-mix(in srgb, var(--lx-fg) 66%, transparent);
+  --lx-icon-fg: var(--lx-fg-soft);
+  --lx-line: var(--figma-color-border, #444444);
+  --lx-field-bg: var(--figma-color-bg-secondary, #383838);
+  --lx-field-border: var(--figma-color-border, var(--lx-line));
+  --lx-popover-bg: var(--figma-color-bg, #2c2c2c);
+  --lx-raised: var(--figma-color-bg-secondary, #383838);
+  --lx-popover-border: var(--figma-color-border, var(--lx-line-strong));
+  --lx-on-ink: var(--figma-color-bg, #2c2c2c);
+  --lx-on-error: var(--figma-color-bg, #2c2c2c);
+  --lx-error: var(--figma-color-text-danger, #fca397);
+  --lx-warning: var(--figma-color-text-warning, #f7d15f);
+  --lx-ok: var(--figma-color-text-success, #79d297);
+  --lx-added: var(--figma-color-text-success, #79d297);
+  --lx-removed: var(--figma-color-text-danger, #fca397);
+  --lx-scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.42));
+  --lx-shadow-color: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.45));
+}
+
+/* The window's own corner, over the page's: two short lines, as a system's grip, inside the round of
+   Figma's window, shown when the corner is pointed at or reached by the keyboard. */
+.figma-resize {
+  position: fixed;
+  inset: auto 0 0 auto;
+  z-index: var(--lx-z-sticky);
+  width: var(--lx-space-4);
+  height: var(--lx-space-4);
+  padding: 0;
+  border: 0;
+  color: var(--lx-fg-soft);
+  background: linear-gradient(
+      135deg,
+      transparent 50%,
+      currentColor 50% 55%,
+      transparent 55% 65%,
+      currentColor 65% 70%,
+      transparent 70%
+    )
+    no-repeat;
+  opacity: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.figma-resize:is(:active, :focus-visible) {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .figma-resize:hover {
+    opacity: 1;
+  }
+}

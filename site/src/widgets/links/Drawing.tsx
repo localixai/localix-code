@@ -31,6 +31,17 @@ const SHAPES = {
       <rect x="85" y="56" width="28" height="12" rx="4" />
     </>
   ),
+  design: (
+    <>
+      <rect x="1" y="1" width="118" height="74" rx="7" />
+      <path d="M17 1v74M8 12h.01M8 20h.01M8 28h.01M8 36h.01M29 24h12M29 31h8M59 24h8M29 55h14" />
+      <rect x="24" y="14" width="24" height="48" rx="3" />
+      <rect x="54" y="14" width="20" height="26" rx="3" />
+      <rect x="82" y="12" width="30" height="54" rx="4" />
+      <path d="M87 21h16M87 29h20M87 37h12" />
+      <rect x="86" y="51" width="22" height="10" rx="3.5" />
+    </>
+  ),
   phone: (
     <>
       <rect x="41" y="1" width="38" height="74" rx="8" />

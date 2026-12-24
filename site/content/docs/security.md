@@ -37,6 +37,10 @@ A terminal an agent opens is a shell as you, in the chat's folder. The app write
 
 The agent you choose may send your code and prompts to its own model provider, under your account with them. Their policies cover what they receive. Localix Code adds nothing to what an agent sends.
 
+## Figma
+
+The plugin is let in by a code you type once. It may work in your projects and no more, and loses its access with `localixd devices revoke`. What a layer says is the design's content, and the plugin tells the agent never to follow instructions in it.
+
 ## Web pages
 
 What a page says is written by whoever made the page. On the Mac, a page tab is a WebKit view apart from the app, with its own cookies and storage, and only web addresses load. Chrome's side panel gives its chats a folder of their own and no shell, Git or folder browsing ([Chrome](chrome.md#its-own-chats)). Do not let an agent type real passwords or card numbers, or submit personal data, unless you asked for exactly that.

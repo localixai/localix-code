@@ -4,7 +4,6 @@ import type { LandingContent } from '@/shared/config';
 // (public/live/) are the app's own interface, written down from one shop's story by
 // `bun run site-frames` in apps/catalog; the stills are the apps' own windows on the same story.
 const DOCS = '/docs';
-const GITHUB = 'https://github.com/localixai/localix-code';
 const WINDOW = { width: 1200, height: 640 };
 /** What the live screens say as they are pressed, the same story on a phone and in a window. */
 const SAYS = {
@@ -101,8 +100,16 @@ const landing: LandingContent = {
         sends: 'Sum up this note',
         answer: 'Summary added',
         text: 'Work on your notes with the agent beside them.',
-        // Its docs page takes this place once it is written.
-        link: { label: 'The Obsidian plugin', href: `${GITHUB}/tree/main/apps/obsidian` },
+        link: { label: 'The Obsidian plugin', href: `${DOCS}/obsidian` },
+      },
+      {
+        name: 'Figma',
+        shape: 'design',
+        relayed: false,
+        sends: 'Build this frame',
+        answer: 'signin.tsx added',
+        text: 'Turn the frame you select into code, or have a new screen drawn. For now you build this one from the repository.',
+        link: { label: 'The Figma plugin', href: `${DOCS}/figma` },
       },
       {
         name: 'Phone',

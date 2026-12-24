@@ -16,7 +16,7 @@ Localix Code is one product: one page and one shell, with each platform a strate
   (`apps/web/src/host/platform/`: a capability the platform has, absent where it has none).
   Nothing in the ui asks which system it is on.
 - **The extensions** are hosts of the same packages, apart from `apps/web`: Localix Code for VS
-  Code (`apps/vscode`), for Chrome (`apps/chrome`) and for Obsidian (`apps/obsidian`).
+  Code (`apps/vscode`), for Chrome (`apps/chrome`), for Obsidian (`apps/obsidian`) and for Figma (`apps/figma`).
 - **The former apps** (the native macOS app and the phone app) are not in this tree. They are in
   git history and on the branch `archive/old-apps` (on this machine the worktree
   `.worktrees/archive`) for reference: a thing ported from them is taken from there into the

@@ -2,17 +2,22 @@
  * The daemon's interop vectors (`localixd/crates/e2e/tests/fixtures/interop.json`, read from
  * there, never copied) run against a `Crypto`: the same function under Bun and, bundled, in every
  * browser engine (`apps/web/tests/e2e/crypto-engines.e2e.test.ts`). Each group says what failed,
- * so the result compares across engines. Fixed keys are made here, by importing the vectors'
- * secrets: the package itself can only make fresh ones.
+ * so the result compares across engines.
  */
 import vectors from '../../../../localixd/crates/e2e/tests/fixtures/interop.json' with { type: 'json' }
 
-import type { AgreementKey, Crypto } from '../../src/crypto/port.ts'
+import type { Crypto, PrivateKey } from '../../src/crypto/port.ts'
 import { CryptoError } from '../../src/crypto/port.ts'
-import { base64url, hex, unhex, utf8 } from '../../src/protocol/bytes.ts'
+import { concat, hex, unhex, utf8 } from '../../src/protocol/bytes.ts'
 import { CipherState } from '../../src/noise/cipher.ts'
 import { DEFAULT_OPTIONS, FrameError, Opener, Sealer } from '../../src/noise/frames.ts'
-import { deviceId, fingerprint, proofMessage } from '../../src/protocol/identity.ts'
+import {
+  deviceId,
+  fingerprint,
+  pairingCode,
+  pairingKeys,
+  proofMessage,
+} from '../../src/protocol/identity.ts'
 
 /** A vector's hex as bytes WebCrypto takes as they are. */
 const bytes = (text: string): Uint8Array<ArrayBuffer> => {
@@ -21,17 +26,18 @@ const bytes = (text: string): Uint8Array<ArrayBuffer> => {
   return read.slice()
 }
 
-/** An X25519 key pair from a vector's secret: test-only, by JWK import. */
-async function fixedAgreementKey(secret: Uint8Array, publicKey: Uint8Array): Promise<AgreementKey> {
-  const jwk = { kty: 'OKP', crv: 'X25519', d: base64url(secret), x: base64url(publicKey) }
-  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'X25519' }, false, ['deriveBits'])
-  return { private: key, public: publicKey }
-}
+/** What PKCS #8 puts before an X25519 key's 32 bytes. */
+const X25519_PKCS8 = bytes('302e020100300506032b656e04220420')
+
+/** Each engine's own private half of an Ed25519 key in PKCS #8. */
+type SignerOf = (pkcs8: Uint8Array<ArrayBuffer>) => Promise<PrivateKey>
+const webSigner: SignerOf = (pkcs8) =>
+  crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign'])
 
 /** X25519's base point, `u = 9`: a secret's public key is the secret agreed with it. */
 const BASE = Uint8Array.from({ length: 32 }, (_, at) => (at === 0 ? 9 : 0))
 
-type Group = (engine: Crypto, facts: Facts) => Promise<string[]>
+type Group = (engine: Crypto, facts: Facts, signerOf: SignerOf) => Promise<string[]>
 
 /** What an engine was found to do where the vectors allow two ways. */
 export interface Facts {
@@ -41,7 +47,8 @@ export interface Facts {
 const checkIdentities = async (engine: Crypto): Promise<string[]> => {
   const out: string[] = []
   for (const one of vectors.identities) {
-    const key = await fixedAgreementKey(bytes(one.secret), bytes(one.public))
+    const secret = concat(X25519_PKCS8, bytes(one.secret))
+    const key = await engine.agreementOf({ secret, public: bytes(one.public) })
     const derived = hex(await engine.agree(key, BASE))
     if (derived !== one.public) out.push(`${one.secret}: public ${derived}`)
     const print = await fingerprint(engine, bytes(one.public))
@@ -62,7 +69,21 @@ const checkLowOrder = async (engine: Crypto): Promise<string[]> => {
   }
 }
 
-const checkProof = async (engine: Crypto, facts: Facts): Promise<string[]> => {
+const checkCodes = async (engine: Crypto): Promise<string[]> => {
+  const out: string[] = []
+  for (const one of vectors.codes.parsed) {
+    const read = pairingCode(one.text)
+    if (read !== one.code) out.push(`${JSON.stringify(one.text)} read as ${read}`)
+  }
+  for (const one of vectors.codes.keys) {
+    const keys = await pairingKeys(engine, one.code)
+    if (hex(keys.nameplate) !== one.nameplate || hex(keys.psk) !== one.psk)
+      out.push(`${one.code}: keys`)
+  }
+  return out
+}
+
+const checkProof = async (engine: Crypto, facts: Facts, signerOf: SignerOf): Promise<string[]> => {
   const proof = vectors.proof
   const message = proofMessage(
     proof.origin,
@@ -70,13 +91,7 @@ const checkProof = async (engine: Crypto, facts: Facts): Promise<string[]> => {
     await engine.sha256(utf8(proof.token)),
   )
   const out = hex(message) === proof.message ? [] : [`message ${hex(message)}`]
-  const key = await crypto.subtle.importKey(
-    'pkcs8',
-    bytes(proof.pkcs8),
-    { name: 'Ed25519' },
-    false,
-    ['sign'],
-  )
+  const key = await signerOf(bytes(proof.pkcs8))
   const signature = await engine.sign({ private: key, public: bytes(proof.public) }, message)
   // RFC 8032's signature is deterministic, and most engines make the vector's bytes; one
   // engine adds randomness, which every verifier, the relay's strict one too, accepts. The
@@ -143,18 +158,22 @@ const checkDecode = async (engine: Crypto): Promise<string[]> => {
 /** Each group's failures (none when it holds), and the engine's facts. */
 export async function runVectors(
   engine: Crypto,
+  signerOf: SignerOf = webSigner,
 ): Promise<{ results: Record<string, string[]>; facts: Facts }> {
   const facts: Facts = {}
   const groups: Record<string, Group> = {
     identities: checkIdentities,
     low_order: checkLowOrder,
+    codes: checkCodes,
     proof: checkProof,
     rekey: checkRekey,
     decode: checkDecode,
   }
   const results: Record<string, string[]> = {}
   for (const [name, group] of Object.entries(groups)) {
-    results[name] = await group(engine, facts).catch((error: unknown) => [`threw ${String(error)}`])
+    results[name] = await group(engine, facts, signerOf).catch((error: unknown) => [
+      `threw ${String(error)}`,
+    ])
   }
   return { results, facts }
 }

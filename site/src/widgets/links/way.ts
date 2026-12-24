@@ -17,6 +17,12 @@ export function lineOf(at: number, count: number): [Point, Point, Point, Point] 
   ];
 }
 
+/** The middle of the lines that go through the relay, across: where the relay stands on them. */
+export function relayAt(relayed: readonly boolean[]): number {
+  const middles = relayed.flatMap((through, at) => (through ? [pointOn(lineOf(at, relayed.length), 0.5).x] : []));
+  return middles.reduce((sum, x) => sum + x, 0) / Math.max(middles.length, 1);
+}
+
 export function pointOn([a, b, c, d]: [Point, Point, Point, Point], t: number): Point {
   const u = 1 - t;
   const of = (p: number, q: number, r: number, s: number) => u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * s;

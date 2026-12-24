@@ -44,6 +44,11 @@
   as in other apps. The app could also leave from under an open sheet you had not touched yet.
 - On Android, opened again while its last window was still closing (right after an update, for one),
   the app opened no page tab and saved no file until it was started anew.
+- Localix Code for Figma: your agents in a chat beside the design. The frame you select goes with your
+  message, and the agent reads its layout, colours, type and components by their names, to build it
+  in your project. It also draws: a screen as named layers with auto layout, and changes to the ones
+  you mean, each step taken back with one undo. The plugin is connected once with a code from
+  `localixd devices add`. It is built from the repository (`apps/figma`), not in Figma's Community yet.
 - Localix Code for Obsidian 0.1.0: your agents in a chat beside your notes. The open note and the
   lines you selected go with your message, `@` finds notes by name or alias, and a `[[link]]` in an
   answer opens the note at its heading. The agent sees what is open, reads links, tags and

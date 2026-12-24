@@ -7,7 +7,7 @@ Code for VS Code, and Localix Code for Obsidian.
 ## Decision
 
 Localix has one client stack and three hosts: the page, which runs in a browser and in its Tauri
-shell, and the extensions for Chrome and VS Code. A capability of a task (its chat, its changes,
+shell, and the extensions for Chrome, VS Code, Obsidian and Figma. A capability of a task (its chat, its changes,
 its terminal, its questions) is written once, in the shared packages, and every host that can
 show it gets it from there. A host adds only what its platform owns. There is one protocol, the daemon's
 SDK, and one end-to-end transport to a machine through the relay.
@@ -115,6 +115,13 @@ is listed in asks. The page is in a frame of the chat's
 tab, so neither's styles reach the other; the plugin answers it over a port (`src/bridge.ts`). It
 owns the vault: the open note as context, the top of the `@` list, where a `[[link]]` leads, and the
 agent's tools over Obsidian's index. It has no diff view of its own and offers none.
+
+Figma's plugin (`apps/figma`) is a page with neither Node nor an origin: Figma opens it in a frame
+whose origin is `null`, beside a half of its own that alone reaches the file. It takes the page client
+as Chrome does and reaches this computer's `localixd` on the loopback port by `transport-relay`,
+paired once by a code, since nothing but a key of its own can say who such a page is. Its other half
+answers it over messages (`src/bridge.ts`): the selection as context (a `view`), the design in words
+and pictures and the layers drawn or changed as the agent's tools, and what it keeps between openings.
 
 A native part (VS Code's diff view) draws the same state through an interface the shared stack
 defines. It never carries its own copy of the logic behind it.

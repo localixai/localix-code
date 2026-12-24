@@ -12,7 +12,7 @@ import { syncLog } from '../../src/browser/log-sync.ts'
 import { keptRequests } from '../../src/browser/requests.ts'
 import { commit, deviceKeys, forgetLog, snapshot } from '../../src/browser/store.ts'
 import type { Scope } from '../../src/browser/store.ts'
-import { webCrypto } from '../../src/browser/webcrypto.ts'
+import { handleOf, webCrypto } from '../../src/browser/webcrypto.ts'
 import { hex } from '../../src/protocol/bytes.ts'
 import { deviceId } from '../../src/protocol/identity.ts'
 import { relayTransport } from '../../src/transport/relay-transport.ts'
@@ -56,8 +56,11 @@ async function keys(account: string): Promise<Record<string, unknown>> {
     agreement: hex(made.agreement.public),
     signs: (await webCrypto.sign(made.signing, new Uint8Array(3))).length === 64,
     agrees: (await webCrypto.agree(made.agreement, peer.public)).length === 32,
-    readable: (await readable(made.signing.private)) || (await readable(made.agreement.private)),
-    extractable: made.signing.private.extractable || made.agreement.private.extractable,
+    readable:
+      (await readable(handleOf(made.signing.private))) ||
+      (await readable(handleOf(made.agreement.private))),
+    extractable:
+      handleOf(made.signing.private).extractable || handleOf(made.agreement.private).extractable,
   }
 }
 
@@ -88,8 +91,8 @@ async function request(
     signer: kept.accepted?.signer ?? null,
     same: hex(kept.ephemeral.public) === hex(ephemeral.public),
     agrees: (await webCrypto.agree(kept.ephemeral, peer.public)).length === 32,
-    extractable: kept.ephemeral.private.extractable,
-    readable: await readable(kept.ephemeral.private),
+    extractable: handleOf(kept.ephemeral.private).extractable,
+    readable: await readable(handleOf(kept.ephemeral.private)),
   }
 }
 

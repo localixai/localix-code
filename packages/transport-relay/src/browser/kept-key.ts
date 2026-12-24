@@ -6,9 +6,11 @@
  * form for every engine, no private byte in the clear, and nothing of it readable from the store
  * without the engine. In memory the private half is always a handle that cannot be read out: the
  * pair is extractable only for the moment it is wrapped, and the handle handed on is unwrapped
- * from that. Every X25519 key the page makes is made here, so any of them can be kept.
+ * from that. Every X25519 key the page makes is made here, so any of them can be kept. A host with no
+ * IndexedDB, whose store takes bytes alone, keeps its private half as bytes (`bareAgreement`): that
+ * store is then what guards it.
  */
-import type { AgreementKey } from '../crypto/port.ts'
+import type { AgreementKey, BareAgreement, PrivateKey } from '../crypto/port.ts'
 import { CryptoError } from '../crypto/port.ts'
 import { plain } from '../protocol/bytes.ts'
 
@@ -26,7 +28,7 @@ const X25519 = { name: 'X25519' } as const
 const subtle = (): SubtleCrypto => globalThis.crypto.subtle
 
 /** Each handle's kept form, while the handle lives: what a store writes for a key it is given. */
-const forms = new WeakMap<CryptoKey, KeptAgreement>()
+const forms = new WeakMap<PrivateKey, KeptAgreement>()
 
 /** The key `kept` holds, its private half a handle that cannot be read out. */
 export async function takenAgreement(kept: KeptAgreement): Promise<AgreementKey> {
@@ -60,6 +62,22 @@ export async function freshAgreement(): Promise<{
   const open = new Uint8Array(await subtle().exportKey('raw', made.publicKey))
   const kept: KeptAgreement = { public: open, wrapped, iv, under }
   return { key: await takenAgreement(kept), kept }
+}
+
+/** A fresh X25519 pair as bytes. */
+export async function bareAgreement(): Promise<BareAgreement> {
+  const made = await subtle().generateKey(X25519, true, ['deriveBits'])
+  return {
+    public: new Uint8Array(await subtle().exportKey('raw', made.publicKey)),
+    secret: new Uint8Array(await subtle().exportKey('pkcs8', made.privateKey)),
+  }
+}
+
+/** The key `bare` holds, its private half a handle that cannot be read out. */
+export async function agreementOf(bare: BareAgreement): Promise<AgreementKey> {
+  const secret = plain(bare.secret)
+  const handle = await subtle().importKey('pkcs8', secret, X25519, false, ['deriveBits'])
+  return { private: handle, public: bare.public }
 }
 
 /** The kept form of a key made or taken here; an error for one that was not. */

@@ -8,7 +8,7 @@
 import { expect, test } from 'bun:test'
 
 import { freshAgreement, keptOf, takenAgreement } from '../src/browser/kept-key.ts'
-import { webCrypto } from '../src/browser/webcrypto.ts'
+import { handleOf, webCrypto } from '../src/browser/webcrypto.ts'
 
 test('a key taken back from its kept form agrees as the key first made did', async () => {
   const { key, kept } = await freshAgreement()
@@ -33,9 +33,9 @@ test('the kept form holds no X25519 handle and no private byte in the clear', as
 
 test('the handle in memory cannot be read out, whichever way the key came', async () => {
   const { key, kept } = await freshAgreement()
-  expect(key.private.extractable).toBe(false)
-  expect((await takenAgreement(kept)).private.extractable).toBe(false)
-  expect((await webCrypto.agreementKey()).private.extractable).toBe(false)
+  expect(handleOf(key.private).extractable).toBe(false)
+  expect(handleOf((await takenAgreement(kept)).private).extractable).toBe(false)
+  expect(handleOf((await webCrypto.agreementKey()).private).extractable).toBe(false)
 })
 
 test('every key the page makes can be kept: its kept form is known by its handle', async () => {

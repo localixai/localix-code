@@ -6,7 +6,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { webCrypto } from '../src/browser/webcrypto.ts'
+import { handleOf, webCrypto } from '../src/browser/webcrypto.ts'
 import type { Crypto } from '../src/crypto/port.ts'
 import { CryptoError } from '../src/crypto/port.ts'
 import { CipherState } from '../src/noise/cipher.ts'
@@ -74,7 +74,7 @@ test('a key of low order is refused, and a fresh key cannot be read out', async 
   )
   expect(refused).toBe('bad_key')
   const signing = await webCrypto.signingKey()
-  for (const key of [own.private, signing.private]) {
+  for (const key of [own.private, signing.private].map(handleOf)) {
     expect(key.extractable).toBe(false)
     expect(
       await crypto.subtle.exportKey('pkcs8', key).then(

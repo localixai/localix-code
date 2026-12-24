@@ -36,6 +36,7 @@ const APPS: readonly App[] = [
   },
   { page: 'chrome', title: 'Localix Code for Chrome', readme: 'apps/chrome/README.md' },
   { page: 'obsidian', title: 'Localix Code for Obsidian', readme: 'apps/obsidian/README.md' },
+  { page: 'figma', title: 'Localix Code for Figma', readme: 'apps/figma/README.md' },
   { page: 'web', title: 'Localix Code on the Web', readme: 'apps/web/README.md' },
 ]
 

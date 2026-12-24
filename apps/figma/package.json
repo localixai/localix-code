@@ -1,0 +1,26 @@
+{
+  "name": "@localix-code/figma",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && bun scripts/build.ts"
+  },
+  "dependencies": {
+    "@localix-ai/localixd-sdk": "workspace:*",
+    "@localix-code/contracts": "workspace:*",
+    "@localix-code/runtime": "workspace:*",
+    "@localix-code/transport-relay": "workspace:*",
+    "@localix-code/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "1.143.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@vitejs/plugin-react": "6.3.1",
+    "esbuild": "0.28.2",
+    "vite": "8.4.4"
+  }
+}

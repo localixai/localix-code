@@ -178,7 +178,7 @@ export type LandingContent = {
     relay: string;
     places: {
       name: string;
-      shape: 'mac' | 'code' | 'chrome' | 'notes' | 'phone' | 'web';
+      shape: 'mac' | 'code' | 'chrome' | 'notes' | 'design' | 'phone' | 'web';
       /** Its line goes through the relay, sealed. */
       relayed: boolean;
       sends: string;

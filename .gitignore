@@ -40,3 +40,6 @@ apps/obsidian/build/
 
 # The extension built with the hands' bench beside it, for its end-to-end run.
 apps/chrome/dist-e2e/
+
+# The page Figma's plugin is built around, before it is one document.
+apps/figma/build/

@@ -23,7 +23,7 @@ const MAX_MESSAGE = 65_535
 export const ikPrologue = (): Uint8Array =>
   concat(utf8('localix-e2e/1'), Uint8Array.of(0, IK_HEADER))
 
-class HandshakeError extends Error {
+export class HandshakeError extends Error {
   constructor(detail: string) {
     super(`handshake: ${detail}`)
   }

@@ -96,6 +96,7 @@
         "apps/chrome/**",
         "apps/embed/**",
         "apps/obsidian/**",
+        "apps/figma/**",
         "apps/catalog/**"
       ],
       "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y"]
@@ -110,6 +111,7 @@
         "apps/chrome/vite.e2e.config.ts",
         "apps/embed/vite.config.ts",
         "apps/obsidian/vite.config.ts",
+        "apps/figma/vite.config.ts",
         "apps/obsidian/src/plugin/main.ts",
         "apps/catalog/vite.config.ts",
         "apps/catalog/playwright.config.ts",

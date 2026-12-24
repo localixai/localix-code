@@ -35,7 +35,7 @@ bun run --cwd apps/web preview           # the page with its test machines, http
 
 ## The apps' descriptions
 
-What a person is told of VS Code, Chrome, Obsidian and the Web is written once, in
+What a person is told of VS Code, Chrome, Obsidian, Figma and the Web is written once, in
 `site/content/docs/<page>.md`. `bun run readmes` makes the READMEs in `apps/` and the marketplaces'
 from those pages, and the table of the extension's settings from its `package.json`; never edit a
 README there. `bun run check:readmes` (in `check:static` and before a commit) fails when they differ.
@@ -60,6 +60,13 @@ git push origin main 0.1.0`. The `obsidian-release` workflow builds the three fi
 them, waits for the localixd the plugin is built for and makes the GitHub release, never Latest. The
 catalogue takes it from there. Its policies let no plugin install or update what it depends on, so
 the plugin only finds `localixd`; what it reaches and reads is said in its README.
+
+## Localix Code for Figma
+
+`bun run --cwd apps/figma build` builds the two halves of the plugin into `apps/figma/dist/`, which
+Figma's desktop app loads by its `manifest.json` (Plugins → Development). It has no release yet:
+Figma takes a plugin from that app, by hand, and no build publishes one. How it is made is in
+[apps/figma/DEVELOPMENT.md](apps/figma/DEVELOPMENT.md).
 
 ## Localix Code for VS Code
 

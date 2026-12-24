@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
+import { cn } from '../kit/cn.ts'
 import { ProductPicture } from '../welcome/pictures.tsx'
 import type { Product } from '../welcome/products.ts'
 
@@ -29,10 +30,16 @@ export function FirstStarting(props: { readonly product: Product; readonly words
   )
 }
 
-/** A quiet line under the actions; `status` when it changes as things happen. */
-export function FirstHint(props: { readonly status?: boolean; readonly children: ReactNode }) {
+/** A quiet line under the actions; `status` when it changes as things happen, `problem` when it
+ *  says what went wrong with the last press, said at once. */
+export function FirstHint(props: {
+  readonly status?: boolean
+  readonly problem?: boolean
+  readonly children: ReactNode
+}) {
+  const role = props.problem ? 'alert' : props.status ? 'status' : undefined
   return (
-    <p className="lx-first-hint" {...(props.status ? { role: 'status' } : {})}>
+    <p className={cn('lx-first-hint', props.problem && 'lx-first-problem')} role={role}>
       {props.children}
     </p>
   )

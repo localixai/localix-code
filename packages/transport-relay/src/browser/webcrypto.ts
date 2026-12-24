@@ -3,11 +3,12 @@
  * browser, in Bun and in Node. Long-lived keys are made not extractable. Nothing else is used:
  * an engine without one of these fails, never falls back.
  */
-import type { AgreementKey, Crypto, SigningKey } from '../crypto/port.ts'
+import type { AgreementKey, Crypto, PrivateKey, SigningKey } from '../crypto/port.ts'
 import { CryptoError } from '../crypto/port.ts'
 import { strictForm } from '../crypto/strict.ts'
-import { joined, plain } from '../protocol/bytes.ts'
-import { freshAgreement } from './kept-key.ts'
+import { plain } from '../protocol/bytes.ts'
+import { deflateRaw, inflateRaw } from './deflate.ts'
+import { agreementOf, bareAgreement, freshAgreement } from './kept-key.ts'
 
 const subtle = (): SubtleCrypto => globalThis.crypto.subtle
 
@@ -18,11 +19,21 @@ async function signingPair(): Promise<SigningKey> {
   return { private: made.privateKey, public: raw }
 }
 
+/** The engine's handle of a key; a key held as bytes is another engine's. */
+export function handleOf(key: PrivateKey): CryptoKey {
+  if (key instanceof Uint8Array) throw new CryptoError('bad_key', 'a key of another engine')
+  return key
+}
+
 async function agree(own: AgreementKey, peer: Uint8Array): Promise<Uint8Array> {
   // One engine refuses a key of low order as it is imported, the others as it is used.
   try {
     const key = await subtle().importKey('raw', plain(peer), { name: 'X25519' }, false, [])
-    const bits = await subtle().deriveBits({ name: 'X25519', public: key }, own.private, 256)
+    const bits = await subtle().deriveBits(
+      { name: 'X25519', public: key },
+      handleOf(own.private),
+      256,
+    )
     const shared = new Uint8Array(bits)
     if (shared.every((byte) => byte === 0)) throw new Error('all zero')
     return shared
@@ -55,39 +66,15 @@ function aes(key: Uint8Array): Promise<CryptoKey> {
   return made
 }
 
-async function piped(data: Uint8Array, stream: CompressionStream | DecompressionStream) {
-  return new Blob([plain(data)]).stream().pipeThrough(stream).getReader()
-}
-
-async function inflateRaw(data: Uint8Array, limit: number): Promise<Uint8Array> {
-  const reader = await piped(data, new DecompressionStream('deflate-raw'))
-  const parts: Uint8Array[] = []
-  let length = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      length += value.length
-      if (length > limit) {
-        await reader.cancel()
-        throw new CryptoError('too_large', 'a body inflates past the limit')
-      }
-      parts.push(value)
-    }
-  } catch (error) {
-    if (error instanceof CryptoError) throw error
-    throw new CryptoError('inflate', String(error))
-  }
-  return joined(parts)
-}
-
 export const webCrypto: Crypto = {
   // Made so that a store can keep it (`kept-key.ts`): the handle handed on cannot be read out.
   agreementKey: async () => (await freshAgreement()).key,
+  bareAgreement,
+  agreementOf,
   agree,
   signingKey: signingPair,
   sign: async (key, message) =>
-    new Uint8Array(await subtle().sign('Ed25519', key.private, plain(message))),
+    new Uint8Array(await subtle().sign('Ed25519', handleOf(key.private), plain(message))),
   verify: async (signer, message, signature) => {
     if (!strictForm(signer, signature)) return false
     try {
@@ -106,6 +93,11 @@ export const webCrypto: Crypto = {
     const algorithm = { name: 'HKDF', hash: 'SHA-256', salt: plain(salt), info: plain(info) }
     return new Uint8Array(await subtle().deriveBits(algorithm, key, bytes * 8))
   },
+  pbkdf2Sha256: async (password, salt, rounds, bytes) => {
+    const key = await subtle().importKey('raw', plain(password), 'PBKDF2', false, ['deriveBits'])
+    const algorithm = { name: 'PBKDF2', hash: 'SHA-256', salt: plain(salt), iterations: rounds }
+    return new Uint8Array(await subtle().deriveBits(algorithm, key, bytes * 8))
+  },
   seal: async (key, nonce, plaintext, ad) => {
     const algorithm = { name: 'AES-GCM', iv: plain(nonce), additionalData: plain(ad) }
     return new Uint8Array(await subtle().encrypt(algorithm, await aes(key), plain(plaintext)))
@@ -118,12 +110,6 @@ export const webCrypto: Crypto = {
       throw new CryptoError('decrypt', String(error))
     }
   },
-  deflateRaw: async (data) => {
-    const reader = await piped(data, new CompressionStream('deflate-raw'))
-    const parts: Uint8Array[] = []
-    for (let next = await reader.read(); !next.done; next = await reader.read())
-      parts.push(next.value)
-    return joined(parts)
-  },
+  deflateRaw,
   inflateRaw,
 }

@@ -8,6 +8,9 @@
   },
   "dependencies": {
     "@localix-ai/localixd-sdk": "workspace:*",
-    "@localix-code/contracts": "workspace:*"
+    "@localix-code/contracts": "workspace:*",
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1"
   }
 }

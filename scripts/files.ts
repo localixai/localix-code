@@ -20,12 +20,12 @@ export function repoFiles(): string[] {
 
 /**
  * A workspace's own folder: the shared packages (`packages/*`), the editor's apps
- * (`apps/vscode/*`), the browser's extension (`apps/chrome`), the notes app's plugin (`apps/obsidian`), the catalogue and the one product
+ * (`apps/vscode/*`), the browser's extension (`apps/chrome`), the notes app's plugin (`apps/obsidian`), the design app's (`apps/figma`), the catalogue and the one product
  * (`apps/web`: the page, in a browser and in its shell's builds for the Mac and the phone);
  * `site/` is outside.
  */
 export const WORKSPACE =
-  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/embed|apps\/obsidian|apps\/web|apps\/catalog)\//
+  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/embed|apps\/obsidian|apps\/figma|apps\/web|apps\/catalog)\//
 
 /** A workspace's tests folder. */
 export const WORKSPACE_TESTS = new RegExp(`${WORKSPACE.source}tests/`)

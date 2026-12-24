@@ -6,7 +6,7 @@ const docs: DocsConfig = {
   index: {
     title: 'Localix Code docs',
     description:
-      'How to run coding agents on your own machines with Localix Code, and work with them from the Mac app, a browser, Android, VS Code, Obsidian and Chrome.',
+      'How to run coding agents on your own machines with Localix Code, and work with them from the Mac app, a browser, Android, VS Code, Obsidian, Figma and Chrome.',
   },
   groups: [
     {
@@ -17,7 +17,7 @@ const docs: DocsConfig = {
     {
       title: 'Apps and extensions',
       blurb: 'Each place you can open Localix Code, with what it needs and what it can do.',
-      pages: ['mac', 'web', 'phone', 'android-server', 'vscode', 'obsidian', 'chrome'],
+      pages: ['mac', 'web', 'phone', 'android-server', 'vscode', 'obsidian', 'figma', 'chrome'],
     },
     {
       title: 'Your work',

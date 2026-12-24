@@ -25,7 +25,6 @@
 }
 .links-places {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -39,7 +38,7 @@
   border: 0;
   background: none;
   color: var(--muted);
-  font: 500 clamp(0.75rem, 0.6rem + 0.6vw, 1rem) / 1.2 var(--text);
+  font: 500 clamp(0.6875rem, 0.52rem + 0.7vw, 1rem) / 1.2 var(--text);
   cursor: pointer;
   transition: color 300ms ease;
 }
@@ -112,8 +111,7 @@
 .links-relay {
   position: absolute;
   top: 50%;
-  left: 68.3%;
-  width: 21%;
+  width: 17%;
   margin: 0;
   padding: 0.45rem 0;
   border: 1px solid var(--line-strong);

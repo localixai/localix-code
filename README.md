@@ -13,12 +13,12 @@
 
 <p align="center">
   Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac,<br>
-  answer the agent from your phone and review the changes in a browser, VS Code or Chrome.
+  answer the agent from your phone and review the changes in a browser or in VS Code.
 </p>
 
 <p align="center">
   <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
-  <a href="https://localix.ai/code"><img src="https://img.shields.io/badge/platforms-Mac%20%C2%B7%20Web%20%C2%B7%20Android%20%C2%B7%20VS%20Code%20%C2%B7%20Chrome-black" alt="Platforms: Mac, Web, Android, VS Code, Chrome"></a>
+  <a href="https://localix.ai/code"><img src="https://img.shields.io/badge/platforms-Mac%20%C2%B7%20Web%20%C2%B7%20Android%20%C2%B7%20VS%20Code%20%C2%B7%20Chrome%20%C2%B7%20Obsidian%20%C2%B7%20Figma-black" alt="Platforms: Mac, Web, Android, VS Code, Chrome, Obsidian, Figma"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
@@ -73,19 +73,21 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Web | The same window in any browser, connected to the computers on your account | [Open](https://code.localix.ai) |
 | Android | Agents running on the phone itself, or a session on any of your computers | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
-| Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](apps/obsidian) |
+| Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](https://localix.ai/code/docs/obsidian) |
+| Figma | A frame turned into code, or a screen drawn as real layers | [Figma](https://localix.ai/code/docs/figma) |
 | Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
 In Obsidian the plugin talks only to `localixd` on your computer, has no telemetry and installs
 nothing. Your agent sends its provider what you attach and what it reads, may work outside the vault as
 it does in a terminal, and usually needs an account with that provider. The
-[plugin's README](apps/obsidian) says it in full.
+[plugin's README](apps/obsidian) says it in full. The plugin for Figma reaches `localixd` alone too, by a
+code you type once, and is [built from this repository](apps/figma) for now.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  devices["Mac, browser, Android,<br>VS Code, Chrome"]
+  devices["Mac, browser, Android,<br>VS Code, Chrome,<br>Obsidian, Figma"]
   daemon["localixd<br>on your machine"]
   agents["Claude Code, Codex,<br>Antigravity, any ACP agent"]
   work["Your projects,<br>terminals and Git"]

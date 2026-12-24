@@ -82,6 +82,8 @@ export { modeLook } from './composer/mode-look.ts'
 export { valueName } from './composer/model/model-catalog.ts'
 export { beginSignIn } from './home/sign-in-page.ts'
 export { AccountButton } from './home/account-foot.tsx'
+// An id made in the window, where `crypto.randomUUID` is not offered too (a page not secure).
+export { uuid } from './lib/prompt-key.ts'
 export { applyPreferences, followOtherWindows, preferences } from './lib/preferences.ts'
 export { terminalShot } from './terminals/terminal-shot.ts'
 export { followWindowTitle } from './workspace/window-title.ts'

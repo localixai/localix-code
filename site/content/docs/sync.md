@@ -42,4 +42,4 @@ The relay carries end-to-end encrypted traffic between your devices and your mac
 
 ## What needs an account
 
-Working on the machine you sit at in VS Code or Chrome needs no account. The Mac app, the Android app and the Web at code.localix.ai sign in to a Localix Account first. Reaching a machine from another device needs the account and the relay at code.localix.ai ([Connect another device](devices.md#what-works-today)).
+Working on the machine you sit at in VS Code, Chrome, Obsidian or Figma needs no account. The Mac app, the Android app and the Web at code.localix.ai sign in to a Localix Account first. Reaching a machine from another device needs the account and the relay at code.localix.ai ([Connect another device](devices.md#what-works-today)).

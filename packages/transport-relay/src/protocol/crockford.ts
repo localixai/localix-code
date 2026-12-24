@@ -1,6 +1,8 @@
 /**
- * Crockford's base 32 as the link writes fingerprints (localixd `docs/link.md`, "Fingerprints"):
- * five bits a character, most significant first, shown in groups of four.
+ * Crockford's base 32 as the link writes codes and fingerprints (localixd `docs/link.md`,
+ * "Pairing codes", "Fingerprints"): five bits a character, most significant first; a typed code
+ * read in any case with hyphens and the spaces a page's text may hold dropped, I and L as 1, O
+ * as 0; shown in groups of four.
  */
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -17,6 +19,24 @@ export function encode(bytes: Uint8Array, count: number): string {
     out += ALPHABET.charAt(value)
   }
   return out
+}
+
+/** The spaces a typed code may hold: what a page's `\s` matches. */
+const SPACE = /^\s$/u
+
+/** Exactly `count` base-32 characters read from typed text, or null. */
+export function read(text: string, count: number): string | null {
+  let out = ''
+  for (const char of text) {
+    if (char === '-' || SPACE.test(char)) continue
+    for (const upper of char.toUpperCase()) {
+      const known = upper === 'I' || upper === 'L' ? '1' : upper === 'O' ? '0' : upper
+      if (!ALPHABET.includes(known) || known.length !== 1) return null
+      out += known
+      if (out.length > count) return null
+    }
+  }
+  return out.length === count ? out : null
 }
 
 /** Characters shown in groups of four, `XXXX-XXXX-XXXX`. */

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { LANDING, onSite } from '@/shared/config';
 import { Drawing } from './Drawing';
 import { LETTERS, useRound } from './useRound';
-import { lineOf } from './way';
+import { lineOf, relayAt } from './way';
 import './Links.css';
 
 /** A place's line as a path of a box a hundred wide and high. */
@@ -34,7 +34,7 @@ function LinksOf({ title, lede, more, places, computer, relay }: NonNullable<typ
         </p>
       </header>
       <div ref={root} className="links-map" data-phase={phase}>
-        <ul className="links-places">
+        <ul className="links-places" style={{ gridTemplateColumns: `repeat(${places.length}, minmax(0, 1fr))` }}>
           {places.map((each, index) => (
             <li key={each.name}>
               <button type="button" aria-pressed={index === at} onClick={() => choose(index)}>
@@ -53,7 +53,7 @@ function LinksOf({ title, lede, more, places, computer, relay }: NonNullable<typ
           <div ref={field} className="links-letters" aria-hidden="true">
             {Array.from({ length: LETTERS }, (_, index) => <span key={index} />)}
           </div>
-          <p className="links-relay">{relay}</p>
+          <p className="links-relay" style={{ left: `${relayAt(places.map((each) => each.relayed)) * 100}%` }}>{relay}</p>
         </div>
         <div className="links-computer">
           <p>{computer.name}</p>

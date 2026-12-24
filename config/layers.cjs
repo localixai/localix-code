@@ -35,6 +35,10 @@
  *   3 obsidian    apps/obsidian: the notes app's plugin: the page client with   contracts, view,
  *                 the vault as its folder, and the page in a frame beside the    core, runtime,
  *                 notes                                                         local-daemon, ui
+ *   3 figma       apps/figma: the design app's plugin: the chat in its window,     contracts,
+ *                 paired with this computer's localixd by a code, and the        runtime,
+ *                 file's layers read for the agent                              transport-relay,
+ *                                                                               ui
  *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, ui,
  *                 the host and the ui                                           fixtures (dev)
  *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
@@ -78,7 +82,13 @@ module.exports = {
     dir: 'packages/transport-relay',
     layer: 2,
     uses: [`${SCOPE}contracts`],
-    npm: ['@localix-ai/localixd-sdk'],
+    npm: [
+      '@localix-ai/localixd-sdk',
+      // The link's algorithms in script, for a page that is given no WebCrypto (Figma's frame).
+      '@noble/ciphers',
+      '@noble/curves',
+      '@noble/hashes',
+    ],
   },
   // The lab's tokens and shared primitives (PLT-017): nothing of ours below it, React the host's.
   [`${SCOPE}ui-kit`]: {
@@ -190,6 +200,12 @@ module.exports = {
       `${SCOPE}local-daemon`,
       `${SCOPE}ui`,
     ],
+    npm: '*',
+  },
+  [`${SCOPE}figma`]: {
+    dir: 'apps/figma',
+    layer: 3,
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}transport-relay`, `${SCOPE}ui`],
     npm: '*',
   },
   [`${SCOPE}vscode-page`]: {
