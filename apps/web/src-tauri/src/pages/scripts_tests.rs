@@ -2,7 +2,8 @@
 
 #![allow(clippy::unwrap_used)]
 
-use super::{FindAsk, Found, find_call, found_of, pick_call};
+use super::{FindAsk, Found, cover_call, find_call, found_of, pick_call};
+use crate::pages::geometry::Rect;
 
 #[test]
 fn the_find_is_called_with_the_uis_ask() {
@@ -52,4 +53,22 @@ fn a_pick_is_called_under_its_ask_with_its_way_back() {
         &call[..40]
     );
     assert!(call.contains("ElementEvidence"));
+}
+
+#[test]
+fn what_the_ui_stands_over_is_told_as_boxes() {
+    let cover = Rect {
+        x: 1.0,
+        y: 2.5,
+        width: 3.0,
+        height: 4.0,
+    };
+    let call = cover_call(&[cover]);
+    assert!(
+        call.starts_with(
+            r#"globalThis.localixCovers = [{"x":1.0,"y":2.5,"width":3.0,"height":4.0}];"#
+        ),
+        "{call}"
+    );
+    assert!(cover_call(&[]).starts_with("globalThis.localixCovers = [];"));
 }

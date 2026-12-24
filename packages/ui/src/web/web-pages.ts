@@ -14,15 +14,33 @@
  */
 import type { ElementEvidence } from '@localix-code/contracts'
 
-/** Where a page shows, in the page's CSS pixels; `revision` grows with every change, so a late
- *  place is dropped. Null hides the page: its tab is not in front, or something is drawn over it
- *  (a menu, a dialog), which a native view would otherwise cover. */
-export interface PagePlace {
+/** An opening in a page, where the ui draws and takes the presses itself: its place as the page's
+ *  own is given, and its corners' radius. */
+export interface PageCut {
   readonly x: number
   readonly y: number
   readonly width: number
   readonly height: number
-  readonly revision: number
+  readonly radius: number
+}
+
+/** How a page stands under what the ui has over it. */
+export interface PageUnder {
+  readonly cuts: readonly PageCut[]
+  /** No press is the page's: a menu or a dialog waits for its answer. */
+  readonly still: boolean
+  /** Dimmed, as all else is under a dialog. */
+  readonly dim: boolean
+}
+
+/** Where a page shows, in the page's CSS pixels, and how it stands under the ui where the platform
+ *  can cut it (`WebPages.over`). Null hides the page: its tab is not in front, or something is drawn
+ *  over it that a native view with no cuts would cover. */
+export interface PagePlace extends Partial<PageUnder> {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
 }
 
 /** An element the person picked: its evidence as it was then, and the page it was on (its address,
@@ -32,6 +50,28 @@ export interface PickedElement {
   readonly url: string
   readonly title: string
   readonly epoch: string | null
+}
+
+/** What is shown of the person's comments in a page: each one's number on its element, found by its
+ *  selector, and the element being written about. */
+export interface PageMarks {
+  readonly marks: readonly { readonly n: number; readonly selector: string }[]
+  readonly on: string | null
+}
+
+/** Where the element written about stands: its selector, its box in the page's own viewport (null
+ *  while it is not in the page) and that viewport's width, which says the scale it is drawn at. */
+export interface PageStands {
+  readonly on: string
+  readonly box: Pick<PageCut, 'x' | 'y' | 'width' | 'height'> | null
+  readonly width: number
+}
+
+/** What a platform gives that cuts a page where the ui stands over it (`PagePlace`, `cuts`). */
+export interface PageOver {
+  /** Hears where the element written about (`marks`, `on`) stands, as the page scrolls and
+   *  changes; returns the way to stop. */
+  readonly stands: (id: string, heard: (at: PageStands) => void) => () => void
 }
 
 /** A page's state as the platform tells it. */
@@ -48,6 +88,9 @@ export interface PageState {
    *  on one load is told apart from the page gone on; null before the first, or where the
    *  platform does not tell. */
   readonly epoch: string | null
+  /** The computer elsewhere whose own server this is, by its name: an address of the loopback that
+   *  was opened through that computer. */
+  readonly on?: string
   /** The file the address was, by its name, where that is why no page came. */
   readonly file?: string
   /** A file the page shown led to, which pages do not keep: offered until the page moves on. */
@@ -74,7 +117,11 @@ export interface Found {
 /** A step of find in page: a new query (the first match from the top), the match above (`back`)
  *  or below the one shown, or the end of the find, its marks cleared. */
 export type FindAsk =
-  | { readonly type: 'query'; readonly text: string; readonly matchCase: boolean }
+  | {
+      readonly type: 'query'
+      readonly text: string
+      readonly matchCase: boolean
+    }
   | { readonly type: 'step'; readonly back: boolean }
   | { readonly type: 'close' }
 
@@ -89,8 +136,9 @@ export interface WebPages {
   readonly open: (id: string, url: string) => void
   /** Ends page `id`; its native view and what it holds go. */
   readonly close: (id: string) => void
-  /** Lays page `id` over `place`, or hides it with null. */
-  readonly place: (id: string, place: PagePlace | null) => void
+  /** Lays page `id` over `place`, or hides it with null. `revision` grows with every change, a
+   *  hiding too, so one that comes late is dropped. */
+  readonly place: (id: string, place: PagePlace | null, revision: number) => void
   /** Back, forward, reload, stop loading, or a typed address. */
   readonly go: (id: string, where: Going) => void
   /** Hears page `id`'s state as it changes, the last told at once (nothing for a page not live,
@@ -104,8 +152,18 @@ export interface WebPages {
   /** The person picks an element of page `id` to comment on: resolves with its evidence, taken as
    *  it was picked (`ElementEvidence`), and the page it was on; null when they gave up. */
   readonly pick: (id: string) => Promise<PickedElement | null>
+  /** Shows the person's comments in page `id` by their numbers, and the element being written
+   *  about, in the place of what was shown; they stay through the page's own changes and go with
+   *  its document. */
+  readonly marks: (id: string, marks: PageMarks) => void
   /** Lets go of the pick under way in page `id`, as given up: the next press there is the page's. */
   readonly unpick: (id: string) => void
+  /** Brings the keys to the window from the page that was pressed, with the keyboard on the screen
+   *  where there is one: a field of the ui took the caret. Absent where the caret does it. */
+  readonly keys?: () => void
+  /** The page is cut where the ui stands over it. Absent where the platform cannot: the page is
+   *  hidden under a menu, and a note is at its foot. */
+  readonly over?: PageOver
   /** The pages live now, by id, in the order they were opened: opened and not yet closed. */
   readonly live: () => readonly string[]
 }

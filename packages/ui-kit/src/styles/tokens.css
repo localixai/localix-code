@@ -138,6 +138,8 @@
   --lx-scrim: rgb(0 0 0 / 0.42);
   /* What stands over a picture or a video, whatever it shows and whatever the theme is. */
   --lx-on-media: #fff;
+  /* A comment's number, the same on the page it is on (`marks.js`) and in the message. */
+  --lx-comment: #0a84ff;
   --lx-media-shade: rgb(0 0 0 / 0.55);
   --lx-warning: #e2b450;
   --lx-ok: #72c48b;

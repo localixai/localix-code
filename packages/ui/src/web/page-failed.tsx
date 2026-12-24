@@ -2,7 +2,8 @@
  * What stands in a web page's place when it did not come: why, in one sentence, the address it was
  * for, and what to press. A page is tried again or opened in the person's own browser; a file, which
  * pages here do not keep, goes to the browser. An address of this device itself (`localhost`) opened
- * beside a computer that is elsewhere says so: the server the agent started is on that computer. A
+ * beside a computer that is elsewhere says so, unless it was opened through that computer (`on`):
+ * the server the agent started is there. A
  * file that a page shown led to is a row over it (`FileOffered`), as nothing can be drawn on a page.
  */
 import { Button, IconButton, LinkButton } from '../controls/button.tsx'
@@ -47,7 +48,7 @@ export function PageFailed(props: {
       </p>
       {file ? <p className="lx-connection-detail">Your browser can download this file.</p> : null}
       <p className="lx-connection-detail lx-web-failed-at">{state.url}</p>
-      {far !== null && onThisDevice(state.url) ? (
+      {far !== null && state.on === undefined && onThisDevice(state.url) ? (
         <p className="lx-connection-detail">
           {`This address is this device’s own. A server on ${far} is opened there.`}
         </p>

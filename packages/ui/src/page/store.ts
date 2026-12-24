@@ -96,6 +96,18 @@ function makeReceivers(at: {
   }
 }
 
+/** Keeps `one` in `set` until the returned call. */
+function add<T>(set: Set<T>, one: T): () => void {
+  set.add(one)
+  return () => set.delete(one)
+}
+
+/** Two endings as one. */
+const both = (one: () => void, other: () => void) => () => {
+  one()
+  other()
+}
+
 export function createPageStore({ post, saved, save }: StoreOptions): PageStore {
   let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' }, asked: null }
   let currentSave = save
@@ -149,6 +161,8 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     },
     readDraft: drafts.read,
     writeDraft: drafts.write,
+    draftKey: chatNow,
+    followDrafts: (heard) => both(drafts.follow(heard), add(listeners, heard)),
     listen: signals.listen,
     signal,
     links: { read: links.read, subscribe: links.subscribe },
@@ -156,10 +170,7 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
 
   return {
     host,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe: (listener) => add(listeners, listener),
     snapshot: () => snap,
     receive: (message) => {
       const receive = receivers[message.type] as (message: HostMessage) => void

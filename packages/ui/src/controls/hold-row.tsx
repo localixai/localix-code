@@ -1,7 +1,7 @@
 /**
  * A row whose actions a long press opens, in the ui's one menu (under a finger its bottom sheet,
  * as a file's row in the Files tree does): a phone's lists leave the sideways swipe to their pages
- * (Sessions, Files, Git, Terminals, the computers' tabs), so a row takes none of it. The row is
+ * (Sessions, Files, Git, Tabs, the computers' tabs), so a row takes none of it. The row is
  * pressed as ever; the lifted finger's click is not the row's. The actions are also one button a
  * keyboard and a reader reach, kept out of sight, and a right click opens them under a mouse.
  * Nothing is done by the hold itself; an action that cannot be undone asks first, where the

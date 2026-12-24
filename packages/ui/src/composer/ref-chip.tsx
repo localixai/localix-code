@@ -9,6 +9,7 @@
 import type { ContextRef, DraftPart, Intent } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import type { FC, KeyboardEvent } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { useCan } from '../abilities.tsx'
 import { useEnlarged } from '../controls/picture-view.tsx'
@@ -23,6 +24,8 @@ import { RefGlyph } from './ref-glyph.tsx'
 
 interface ChipProps {
   readonly part: DraftPart
+  /** A comment's number on its page. */
+  readonly n?: number | null
   readonly post: (intent: Intent) => void
   readonly remove: () => void
 }
@@ -73,11 +76,13 @@ const previewOf = (target: ContextRef) =>
 function RefBody({
   target,
   face,
+  n = null,
   post,
   remove,
 }: {
   readonly target: ContextRef
   readonly face: RefFace
+  readonly n?: number | null
   readonly post: ChipProps['post']
   readonly remove?: () => void
 }) {
@@ -89,6 +94,8 @@ function RefBody({
         <span className="lx-chip-media">
           <AttachThumb preview={preview} />
         </span>
+      ) : n !== null ? (
+        <span className="lx-chip-n">{n}</span>
       ) : (
         <RefGlyph glyph={face.glyph} size={13} path={'path' in target ? target.path : null} />
       )}
@@ -145,14 +152,21 @@ export function useImageChip(part: ImagePart, name: string, post: ChipProps['pos
 
 const VIEWS: Views = {
   text: () => null,
-  ref: ({ part, post, remove }) => {
+  ref: function DraftRef({ part, n = null, post, remove }) {
     const face = refFace(part.ref)
+    const chip = useRef<HTMLSpanElement>(null)
+    // A comment made on a page comes into sight in the row, which may be longer than the field.
+    useEffect(() => {
+      if (n !== null) chip.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }, [n])
     return (
       <span
+        ref={chip}
         className={previewOf(part.ref) ? 'lx-chip lx-chip-image' : 'lx-chip'}
         data-vscode-context={contextOf(part.ref, face)}
+        data-comment={n === null ? undefined : ''}
       >
-        <RefBody target={part.ref} face={face} post={post} remove={remove} />
+        <RefBody target={part.ref} face={face} n={n} post={post} remove={remove} />
         <Remove remove={remove} name={face.label} />
       </span>
     )

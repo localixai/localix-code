@@ -229,6 +229,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   override fun onPause(activity: AppCompatActivity) {
+    if (activity !== this.activity) return
     notices.setForeground(false)
   }
 
@@ -250,7 +251,12 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     shared.handleIntent(intent)
   }
 
+  /**
+   * Android tells every window's end to the plugins of the window that stands now: opened anew
+   * while the last one still closes, the app hears that one's end, which is not its own.
+   */
   override fun onDestroy(activity: AppCompatActivity) {
+    if (activity !== this.activity) return
     web?.removeJavascriptInterface("LocalixWindow")
     activity.findViewById<View>(android.R.id.content)?.let { content ->
       ViewCompat.setOnApplyWindowInsetsListener(content, null)
@@ -441,9 +447,28 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       back?.take()
     }
 
+    /** Whether Back would leave the app now (`BackFollow.leaves`). */
+    @JavascriptInterface
+    fun backLeaves(leaves: Boolean) {
+      back?.leaves(leaves)
+    }
+
     /** The edges' strips the system keeps for its Back gesture, in the page's pixels. */
     @JavascriptInterface
     fun edges(): String = edges
+
+    /**
+     * The page's own field took the caret while a web page over it had the keys: the app's view
+     * takes them, and the keyboard rises for it.
+     */
+    @JavascriptInterface
+    fun keys() {
+      activity.runOnUiThread {
+        val view = web ?: return@runOnUiThread
+        view.requestFocus()
+        WindowCompat.getInsetsController(activity.window, view).show(WindowInsetsCompat.Type.ime())
+      }
+    }
 
     @JavascriptInterface
     fun toBack() {

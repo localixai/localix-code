@@ -67,6 +67,7 @@ function Leaf(props: {
         props.rect === null && 'inset-0',
         hidden && 'invisible',
       )}
+      inert={hidden}
       style={props.rect === null ? undefined : place(props.rect)}
       onPointerDownCapture={focused ? undefined : props.focus}
       onFocusCapture={focused ? undefined : props.focus}

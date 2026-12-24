@@ -18,7 +18,7 @@ export const SITE = `<!doctype html><html style="height:100%"><body style="margi
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked>Save notifications by email</label>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button style="font:inherit;padding:8px 14px;border:1px solid #d4d4da;border-radius:6px;background:#fff">Cancel</button>
-        <button style="font:inherit;padding:8px 14px;border:0;border-radius:6px;background:#e8e8ec;color:#1d1d21">Save Changes</button>
+        <button id="save" style="font:inherit;padding:8px 14px;border:0;border-radius:6px;background:#e8e8ec;color:#1d1d21">Save Changes</button>
       </div>
     </section>
   </main>

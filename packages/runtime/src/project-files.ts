@@ -251,6 +251,16 @@ export function filesOf(request: Request, root: string) {
         return unread(error)
       }
     },
+    slice: async (path: string, offset: number, length: number) => {
+      const read = await request('_ai.localix/files/read', {
+        ...fileTarget(root, path),
+        bytes: true,
+        offset,
+        length,
+      })
+      if (read.data === undefined) throw new Error(NOTES.binary)
+      return { data: bytesOf(read.data), size: read.size, modified: read.modified }
+    },
     download: (path: string, hooks?: DownloadHooks): Promise<Bytes> =>
       downloadEntry(request, root, path, hooks),
     save: async (path: string, text: string, base: string | null): Promise<Saved> => {

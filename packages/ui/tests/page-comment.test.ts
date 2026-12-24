@@ -11,7 +11,7 @@ import { ELEMENT_LIMITS } from '@localix-code/contracts'
 
 import { refKey } from '../src/composer/draft-parts.ts'
 import { refFace } from '../src/composer/ref-face.ts'
-import { commentRef } from '../src/web/page-comment.tsx'
+import { commentRef } from '../src/web/page-comments.ts'
 
 const element: ElementEvidence = {
   role: 'button',
@@ -62,18 +62,18 @@ describe('a comment for the agent', () => {
     expect(refKey(long.ref)).not.toBe(refKey(other.ref))
   })
 
-  test('reads as a chip named by its element, the role, page and note on hover', () => {
+  test('reads as a chip by what was written, the element, its role and page on hover', () => {
     const face = refFace(commentRef(picked, 'make it primary', { page: 'p1', id: 'c1' }).ref)
     expect(face).toEqual({
       glyph: 'element',
-      label: 'Save Changes',
+      label: 'make it primary',
       suffix: '',
-      title: `button on Profile\n${picked.url}\nmake it primary`,
+      title: `Save Changes: button on Profile\n${picked.url}\nmake it primary`,
       open: null,
     })
     const plain = { ...picked, element: { ...element, role: 'generic' } }
     expect(refFace(commentRef(plain, 'x', { page: 'p1', id: 'c3' }).ref).title).toStartWith(
-      'An element on Profile',
+      'Save Changes: An element on Profile',
     )
   })
 })

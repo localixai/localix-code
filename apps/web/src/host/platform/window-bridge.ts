@@ -13,6 +13,10 @@ interface Bridge {
   readonly setGround?: (hex: string) => void
   readonly toBack?: () => void
   readonly takeBack?: () => void
+  /** Whether Back would leave the app now, so the system may show it as it goes. */
+  readonly backLeaves?: (leaves: boolean) => void
+  /** The keys come to the page, the keyboard shown, from a web page that had them. */
+  readonly keys?: () => void
   /** The edges' strips as JSON (`{"left":24,"right":24}`, the page's pixels). */
   readonly edges?: () => string
 }
@@ -61,6 +65,9 @@ export function windowLight(light: boolean): void {
   window.setLight?.(light)
 }
 
+/** Brings the keys to the page, the keyboard shown; nothing where the caret does it. */
+export const windowKeys = (): void => bridge()?.keys?.()
+
 export const windowToBack = (): void => bridge()?.toBack?.()
 
 /** Tells the window the page takes Back from now on; false where it has no bridge for it. */
@@ -70,6 +77,9 @@ export function windowTakeBack(): boolean {
   window.takeBack()
   return true
 }
+
+/** Tells the window whether Back would leave the app now. */
+export const windowBackLeaves = (leaves: boolean): void => bridge()?.backLeaves?.(leaves)
 
 /** The strips at the screen's edges as the window last measured them; null where it cannot. */
 export function windowEdges(): { readonly left: number; readonly right: number } | null {

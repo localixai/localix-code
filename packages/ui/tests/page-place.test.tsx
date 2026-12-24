@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { act, useRef } from 'react'
+import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { usePagePlace } from '../src/web/page-place.ts'
@@ -28,15 +29,20 @@ const frame = () => {
 }
 
 let told: (PagePlace | null)[] = []
+let revisions: number[] = []
 const pages: WebPages = {
   open: () => undefined,
   close: () => undefined,
-  place: (_id, place) => void told.push(place),
+  place: (_id, place, revision) => {
+    told.push(place)
+    revisions.push(revision)
+  },
   go: () => undefined,
   follow: () => () => undefined,
   find: () => Promise.resolve({ at: 0, total: 0 }),
   size: () => undefined,
   pick: () => Promise.resolve(null),
+  marks: () => undefined,
   unpick: () => undefined,
   live: () => [],
 }
@@ -66,7 +72,11 @@ function Slot() {
 }
 
 /** A page's slot inside a sheet, as a phone opens it; the sheet over the whole screen. */
-function mount(): { readonly sheet: HTMLElement; readonly slot: Element } {
+function mount(): {
+  readonly sheet: HTMLElement
+  readonly slot: Element
+  readonly root: Root
+} {
   const sheet = document.createElement('section')
   sheet.setAttribute('role', 'dialog')
   sheet.setAttribute('aria-modal', 'true')
@@ -77,11 +87,12 @@ function mount(): { readonly sheet: HTMLElement; readonly slot: Element } {
   act(frame)
   const slot = sheet.querySelector('[data-slot]')
   if (slot === null) throw new Error('no slot')
-  return { sheet, slot }
+  return { sheet, slot, root }
 }
 
 beforeEach(() => {
   told = []
+  revisions = []
   document.body.replaceChildren()
 })
 
@@ -90,7 +101,12 @@ describe("a page's place", () => {
     const { slot } = mount()
     box(slot, [0, 100, 400, 700])
     act(resize)
-    expect(told.at(-1)).toEqual({ x: 0, y: 100, width: 400, height: 700, revision: told.length })
+    expect(told.at(-1)).toEqual({
+      x: 0,
+      y: 100,
+      width: 400,
+      height: 700,
+    })
   })
 
   test('a sheet the page’s own rose over hides nothing, one that rises over it does', async () => {
@@ -140,6 +156,69 @@ describe("a page's place", () => {
   })
 })
 
+describe('a page that can be cut', () => {
+  test('it stays round a menu, takes no press, and is dim under a dialog', async () => {
+    const own = pages.over
+    Object.assign(pages, { over: { stands: () => () => undefined } })
+    try {
+      const { slot } = mount()
+      box(slot, [0, 100, 400, 700])
+      const put = async (role: string, at: readonly [number, number, number, number]) => {
+        const layer = document.createElement('div')
+        layer.setAttribute('role', role)
+        if (role === 'dialog') layer.setAttribute('aria-modal', 'true')
+        box(layer, at)
+        act(() => document.body.append(layer))
+        await act(async () => {
+          await Promise.resolve()
+          frame()
+        })
+        return layer
+      }
+      const menu = await put('menu', [10, 120, 200, 100])
+      const cut = { x: 10, y: 120, width: 200, height: 100, radius: 0 }
+      expect(told.at(-1)).toMatchObject({ y: 100, cuts: [cut], still: true, dim: false })
+      menu.remove()
+      await put('dialog', [50, 300, 300, 200])
+      expect(told.at(-1)).toMatchObject({ cuts: [{ y: 300 }], still: true, dim: true })
+    } finally {
+      Object.assign(pages, { over: own })
+    }
+  })
+})
+
+describe('a page and its tab', () => {
+  test('a page handed from the phone’s sheet to its tab is placed anew, and not hidden after', () => {
+    const { slot, root } = mount()
+    box(slot, [0, 100, 400, 700])
+    act(resize)
+    const tab = mount()
+    box(tab.slot, [60, 150, 690, 600])
+    act(resize)
+    act(() => root.unmount())
+    expect(told.at(-1)).toMatchObject({ x: 60, y: 150 })
+    act(() => tab.root.unmount())
+    expect(told.at(-1)).toBeNull()
+    // One count for both slots and for the hiding: whatever comes late is told apart.
+    expect(revisions).toEqual(revisions.toSorted((one, two) => one - two))
+    expect(new Set(revisions).size).toBe(revisions.length)
+  })
+
+  test('a tab behind another keeps its room and its page is not shown there', async () => {
+    const { sheet, slot } = mount()
+    box(slot, [0, 100, 400, 700])
+    act(resize)
+    expect(told.at(-1)).not.toBeNull()
+    await act(async () => {
+      ;(slot as HTMLElement).style.visibility = 'hidden'
+      sheet.inert = true
+      await Promise.resolve()
+      frame()
+    })
+    expect(told.at(-1)).toBeNull()
+  })
+})
+
 describe('what a motion of the ui moves', () => {
   test("an unrelated element's transition does not measure the slot again", () => {
     const { slot } = mount()
@@ -168,5 +247,23 @@ describe('what a motion of the ui moves', () => {
     })
     expect(measured).toBe(0)
     expect(told.length).toBe(before)
+  })
+})
+
+describe('a column that glides', () => {
+  test('the page stands where the column goes, not where it is drawn on the way', () => {
+    const { sheet, slot } = mount()
+    // Drawn 484 points to the right of its place: the side beside it was just shut.
+    box(slot, [562, 190, 1707, 1290])
+    sheet.style.transform = 'matrix(1, 0, 0, 1, 484, 0)'
+    Object.assign(sheet, { getAnimations: () => [{ id: 'lx-glide' }] })
+    Object.assign(globalThis, {
+      DOMMatrixReadOnly: class {
+        m41 = 484
+        m42 = 0
+      },
+    })
+    act(resize)
+    expect(told.at(-1)).toEqual({ x: 78, y: 190, width: 1707, height: 1290 })
   })
 })

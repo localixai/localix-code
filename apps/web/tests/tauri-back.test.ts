@@ -4,7 +4,9 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 
-import { onBack, onTold, toldOf } from '../src/host/platform/tauri-back.ts'
+import type { BackAct } from '@localix-code/ui'
+
+import { holdsBack, onBack, onTold, toldOf } from '../src/host/platform/tauri-back.ts'
 
 // A moment of the gesture also makes the open layer follow it, which reads the document: here
 // one with no layer open, so only the press is seen. The global is put back at the file's end,
@@ -22,33 +24,41 @@ afterAll(() => {
   else Reflect.deleteProperty(globalThis, 'document')
 })
 
-/** What one press does, by whether something was open and the page has history. */
-const press = (closes: boolean, canGoBack: boolean) => {
+/** What one press does where the ui says `act`. */
+const press = (act: (did: string[]) => BackAct) => {
   const did: string[] = []
-  onBack(
-    {
-      closeTop: () => (did.push('close'), closes),
-      historyBack: () => did.push('history'),
-      toBack: () => did.push('behind'),
-    },
-    canGoBack,
-  )
+  onBack({ ...deps(did), act: () => act(did) }, true)
   return did
 }
 
-describe('one press', () => {
-  test('shuts what is open first, and only that', () => {
-    expect(press(true, true)).toEqual(['close'])
+/** Gives the page an account of its own history; none, as an old web view. */
+const own = (canGoBack?: boolean) =>
+  Object.defineProperty(globalThis, 'navigation', {
+    value: canGoBack === undefined ? undefined : { canGoBack },
+    configurable: true,
   })
 
-  test('else steps back, else puts the app behind', () => {
-    expect(press(false, true)).toEqual(['close', 'history'])
-    expect(press(false, false)).toEqual(['close', 'behind'])
+describe('one press', () => {
+  test('does the one thing the ui names, and only that', () => {
+    expect(press((did) => ({ kind: 'inside', run: () => did.push('page') }))).toEqual(['page'])
+    expect(press(() => ({ kind: 'layer' }))).toEqual(['close'])
+    expect(press((did) => ({ kind: 'list', run: () => did.push('list') }))).toEqual(['list'])
+    expect(press(() => ({ kind: 'history' }))).toEqual(['history'])
+    expect(press(() => ({ kind: 'leave' }))).toEqual(['behind'])
+  })
+
+  test('the page’s own history is believed over the web view’s', () => {
+    own(true)
+    expect(holdsBack(false)).toBe(true)
+    own()
+    expect(holdsBack(true)).toBe(true)
+    Reflect.deleteProperty(globalThis, 'navigation')
   })
 })
 
 const deps = (did: string[]) => ({
-  closeTop: () => (did.push('close'), true),
+  act: (): BackAct => ({ kind: 'layer' }),
+  shut: () => did.push('close'),
   historyBack: () => did.push('history'),
   toBack: () => did.push('behind'),
 })

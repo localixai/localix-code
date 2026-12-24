@@ -1,29 +1,34 @@
 /**
- * A web page as a document of a work session (TERM-136): its bar, its find row and comment row
+ * A web page as a document of a work session (TERM-136): its bar, its find row
  * under the bar, and the place under them the platform lays the page itself in (`usePagePlace`).
  * The page opens as its tab first shows and lives until its tab closes (`PageKeeper`); while
  * another tab is in front it keeps running out of sight. A thin line runs under the bar while it
  * loads; a page that did not come leaves why and what to press in its place (`page-failed.tsx`). In
- * a phone's sheet the address is the sheet's head and the bar is at the foot (`web-foot.tsx`). Find is the terminal's row, read from the top
+ * a phone's sheet the address is the sheet's head and the bar is at the foot (`web-foot.tsx`). While
+ * comments are made their bar and the note at its element are over the page where the platform cuts
+ * it (`note-over.tsx`), else at its foot (`page-note.tsx`). Find is the terminal's row, read from the top
  * as the chat's is. Where the platform shows no pages (a browser, the editor), the tab says so and
  * opens its address outside.
  */
 import type { TerminalFindStep } from '@localix-code/contracts'
+import type { RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { LinkButton } from '../controls/button.tsx'
 import { ProgressBar } from '../controls/progress-bar.tsx'
-import { useHost } from '../host.tsx'
+import { offerInside } from '../lib/back-steps.ts'
 import { useFinder } from '../lib/finders.ts'
-import { uuid } from '../lib/prompt-key.ts'
-import { usePhoneWindow } from '../lib/screen.ts'
+import { COARSE_QUERY, matches, usePhoneWindow } from '../lib/screen.ts'
 import { TerminalFind } from '../terminals/terminal-find.tsx'
+import { NoteOver } from './note-over.tsx'
 import type { NamedSize } from './page-address.ts'
-import { CommentRow, commentRef } from './page-comment.tsx'
 import { FileOffered, PageFailed } from './page-failed.tsx'
 import { useFittedFrame } from './page-fit.ts'
+import { CommentBar, PageNote } from './page-note.tsx'
 import { usePagePlace } from './page-place.ts'
 import { usePageState } from './page-state.ts'
+import type { PageCommenting } from './use-comments.ts'
+import { usePageComments } from './use-comments.ts'
 import type { WebBarProps } from './web-bar.tsx'
 import { WebBar } from './web-bar.tsx'
 import { useWebPages } from './web-context.ts'
@@ -33,8 +38,8 @@ import type {
   FindAsk,
   Found,
   Going,
+  PageOver,
   PageState,
-  PickedElement,
   WebPages,
 } from './web-pages.ts'
 
@@ -87,50 +92,9 @@ function usePageFind(pages: WebPages, id: string) {
   return { open, found, field, ask, show, close }
 }
 
-/** A comment for the agent: picking an element in the page, then the note's row. Pressed again,
- *  its button lets go of either. */
-function usePageComment(pages: WebPages, id: string) {
-  const host = useHost()
-  const [picking, setPicking] = useState(false)
-  const [picked, setPicked] = useState<PickedElement | null>(null)
-  // The pick under way: the answer of one let go says nothing of the next.
-  const turn = useRef(0)
-  const start = () => {
-    turn.current += 1
-    if (picked !== null) return setPicked(null)
-    if (picking) {
-      setPicking(false)
-      return pages.unpick(id)
-    }
-    const mine = turn.current
-    const ended = (got: PickedElement | null) => {
-      if (turn.current !== mine) return
-      setPicking(false)
-      if (got !== null) setPicked(got)
-    }
-    setPicking(true)
-    pages.pick(id).then(ended, () => ended(null))
-  }
-  const send = (note: string) => {
-    if (picked === null) return
-    host.signal({
-      type: 'insert',
-      parts: [commentRef(picked, note, { page: id, id: `comment-${uuid()}` })],
-    })
-    setPicked(null)
-  }
-  return { picking, picked, start, send, close: () => setPicked(null) }
-}
-
-/** The rows between the bar and the page, as nothing of the ui can be drawn on it: find, what the
- *  pick waits for, a file the page led to, the comment's note. */
-function Rows(props: {
-  readonly phone: boolean
-  readonly state: PageState
-  readonly find: ReturnType<typeof usePageFind>
-  readonly comment: ReturnType<typeof usePageComment>
-}) {
-  const { phone, state, find, comment } = props
+/** The rows between the bar and the page: find, and a file the page led to. */
+function Rows(props: { readonly state: PageState; readonly find: ReturnType<typeof usePageFind> }) {
+  const { state, find } = props
   const [hidden, setHidden] = useState<FileOffer | null>(null)
   const offer = state.offer ?? null
   return (
@@ -146,18 +110,45 @@ function Rows(props: {
           field={find.field}
         />
       ) : null}
-      {comment.picking ? (
-        <p className="lx-web-said">
-          {phone ? 'Tap an element in the page.' : 'Click an element in the page. Escape gives up.'}
-        </p>
-      ) : null}
       {offer !== null && offer !== hidden ? (
         <FileOffered offer={offer} close={() => setHidden(offer)} />
       ) : null}
-      {comment.picked !== null ? (
-        <CommentRow picked={comment.picked} send={comment.send} close={comment.close} />
-      ) : null}
     </>
+  )
+}
+
+const noKeys = () => undefined
+
+interface MakingProps {
+  readonly over: PageOver | null
+  readonly comments: PageCommenting
+  readonly keys: () => void
+}
+
+/** What is over the page while comments are made: the note at its element, else the mode's bar. */
+function Over(
+  props: MakingProps & { readonly page: string; readonly frame: RefObject<HTMLElement | null> },
+) {
+  const { over, page, comments, frame, keys } = props
+  const { writing } = comments
+  if (over === null || !comments.on) return null
+  if (writing === null) return <CommentBar press="Click" over comments={comments} />
+  return (
+    <NoteOver over={over} page={page} writing={writing} frame={frame}>
+      <PageNote writing={writing} comments={comments} keys={keys} />
+    </NoteOver>
+  )
+}
+
+/** The foot of a page: the page's own bar on a phone, nothing in a window; and where nothing can be
+ *  over the page, the comments' bar or the note in its place while they are made. */
+function Foot(props: MakingProps & { readonly bar: WebBarProps | null }) {
+  const { bar, over, comments, keys } = props
+  if (over !== null || !comments.on) return bar === null ? null : <WebFoot {...bar} />
+  if (comments.writing !== null)
+    return <PageNote writing={comments.writing} comments={comments} keys={keys} />
+  return (
+    <CommentBar press={matches(COARSE_QUERY) ? 'Tap' : 'Click'} over={false} comments={comments} />
   )
 }
 
@@ -166,7 +157,7 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
   const phone = usePhoneWindow()
   const state = useOpenPage(pages, id, props.url)
   const find = usePageFind(pages, id)
-  const comment = usePageComment(pages, id)
+  const comments = usePageComments(pages, id, state)
   const [size, setSize] = useState<NamedSize | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const slot = useRef<HTMLDivElement>(null)
@@ -180,6 +171,20 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
   usePagePlace(pages, id, frame, state.failed === null && state.epoch !== null)
   useEffect(() => pages.size(id, size), [pages, id, size])
   const go = (where: Going) => pages.go(id, where)
+  // A phone's note stays at the foot, by the keyboard.
+  const over = phone ? null : (pages.over ?? null)
+  const keys = pages.keys ?? noKeys
+  // The system's Back takes a comment being made away first, then goes back in the page; only then
+  // does its sheet shut.
+  const undo = useRef(comments.back)
+  undo.current = comments.back
+  useEffect(() => {
+    if (!comments.on && !state.back) return undefined
+    return offerInside(
+      () => root.current,
+      () => (comments.on ? undo.current() : pages.go(id, 'back')),
+    )
+  }, [pages, id, comments.on, state.back])
   const bar: WebBarProps = {
     state,
     go,
@@ -187,8 +192,9 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
     sized: setSize,
     finding: find.open,
     find: () => (find.open ? find.close() : find.show()),
-    commenting: comment.picking || comment.picked !== null,
-    comment: comment.start,
+    commenting: comments.on,
+    comment: comments.toggle,
+    comments: comments.count,
     page: id,
   }
   return (
@@ -197,7 +203,7 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
       <div className="lx-web-loading" data-on={state.loading ? '' : undefined}>
         {state.loading ? <ProgressBar share={null} label="Loading the page" /> : null}
       </div>
-      <Rows phone={phone} state={state} find={find} comment={comment} />
+      <Rows state={state} find={find} />
       <div ref={slot} className="lx-web-slot" data-sized={size === null ? undefined : true}>
         {state.failed === null ? (
           <div
@@ -208,8 +214,11 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
         ) : (
           <PageFailed state={state} said={state.failed} again={() => go({ url: state.url })} />
         )}
+        {state.failed === null ? (
+          <Over over={over} page={id} comments={comments} frame={frame} keys={keys} />
+        ) : null}
       </div>
-      {phone ? <WebFoot {...bar} /> : null}
+      <Foot bar={phone ? bar : null} over={over} comments={comments} keys={keys} />
     </div>
   )
 }

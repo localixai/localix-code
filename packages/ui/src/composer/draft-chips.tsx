@@ -7,7 +7,7 @@ import { memo } from 'react'
 
 import { AttachingChip } from './attaching-chip.tsx'
 import { ChipRow } from './chip-row.tsx'
-import { attachedAlready } from './draft-parts.ts'
+import { attachedAlready, commentNumber, isComment } from './draft-parts.ts'
 import { ImplicitChip, RefChip } from './ref-chip.tsx'
 import type { OnTheirWay } from './use-attaching.ts'
 import type { Implicit } from './use-implicit.ts'
@@ -16,6 +16,8 @@ interface ChipsProps {
   readonly way: OnTheirWay
   readonly implicit: Implicit
   readonly parts: readonly DraftPart[]
+  /** The comments are lit as this grows, and each as it comes. */
+  readonly lit: number
   readonly detach: (index: number) => void
   readonly post: (intent: Intent) => void
 }
@@ -28,6 +30,7 @@ export const DraftChips = memo(function DraftChips({
   way,
   implicit,
   parts,
+  lit,
   detach,
   post,
 }: ChipsProps) {
@@ -44,8 +47,14 @@ export const DraftChips = memo(function DraftChips({
         />
       ) : null}
       {parts.map((part, index) => (
-        // oxlint-disable-next-line react/no-array-index-key
-        <RefChip key={index} part={part} post={post} remove={() => detach(index)} />
+        <RefChip
+          // oxlint-disable-next-line react/no-array-index-key
+          key={isComment(part) ? `${index}-${lit}` : index}
+          part={part}
+          n={commentNumber(parts, index)}
+          post={post}
+          remove={() => detach(index)}
+        />
       ))}
       {way.files.map((file) => (
         <AttachingChip key={file.id} file={file} cancel={() => way.cancel(file.id)} />

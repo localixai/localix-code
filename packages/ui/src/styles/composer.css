@@ -273,6 +273,34 @@
   font-size: var(--lx-text-xs);
 }
 
+/* A comment on a page: its number as the page has it, lit once as it comes, or as the person is
+   brought to it, so what was written there is found here. */
+.lx-chip-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--lx-glyph-row);
+  height: var(--lx-glyph-row);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-comment);
+  color: var(--lx-on-media);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.lx-chip[data-comment] {
+  animation: lx-chip-lit 1.2s var(--lx-ease-soft);
+}
+
+@keyframes lx-chip-lit {
+  from {
+    box-shadow: inset 0 0 0 1px var(--lx-comment);
+    background: color-mix(in srgb, var(--lx-comment) 35%, transparent);
+  }
+}
+
 .lx-chip-main {
   display: inline-flex;
   align-items: center;

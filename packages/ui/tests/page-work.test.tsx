@@ -73,6 +73,7 @@ function Bar() {
       finding={false}
       find={() => undefined}
       commenting={false}
+      comments={0}
       comment={() => undefined}
       page="p4"
     />

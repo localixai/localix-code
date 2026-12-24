@@ -232,10 +232,17 @@ impl Teller {
         }
     }
 
-    /// A post of one of Localix's scripts: a pick's end, or a hands call's reply.
+    /// A post of one of Localix's scripts: a pick's end, where the element written about stands, or
+    /// a hands call's reply.
     fn posted(&self, body: &str) {
-        if let Some(Posted::Picked { ask, picked }) = posted_of(body) {
-            self.picked(ask, picked);
+        if let Some(posted) = posted_of(body) {
+            match posted {
+                Posted::Picked { ask, picked } => self.picked(ask, picked),
+                Posted::Stands(stands) => {
+                    let id = self.id.clone();
+                    self.tell(&Told::Page(PageTold::Stands { id, stands }));
+                }
+            }
         } else if let Some(reply) = reply_of(body) {
             let told =
                 self.waits

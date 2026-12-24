@@ -24,6 +24,8 @@ export {
   WATCH_TIMEOUT_MS,
 } from './browser/deadline.ts'
 export { seenOf, watchQuery } from './browser/computers-seen.ts'
+export { PORT_LOST, Ports } from './channels/ports.ts'
+export type { PortHeard, PortStream } from './channels/ports.ts'
 export { relayTransport } from './transport/relay-transport.ts'
 export { LOCAL_ADDRESS, answersHere } from './browser/local.ts'
 export { machineHere } from './browser/here.ts'

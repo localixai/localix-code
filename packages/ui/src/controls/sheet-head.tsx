@@ -19,6 +19,8 @@ export interface SheetHead {
   readonly lead?: ReactNode
   /** After the name, before Close: a diff's steps, a file's view. */
   readonly tools?: ReactNode
+  /** What Close does where it is more than putting the sheet by. */
+  readonly shut?: () => void
 }
 
 export function SheetHeadRow(props: {
@@ -29,7 +31,8 @@ export function SheetHeadRow(props: {
   /** Back before the name, for a page opened inside the sheet. */
   readonly back?: () => void
 }) {
-  const { title, head, close, back } = props
+  const { title, head, back } = props
+  const close = props.close && (head.shut ?? props.close)
   return (
     <div className="lx-sheet-head" data-back={back ? '' : undefined}>
       {back ? (

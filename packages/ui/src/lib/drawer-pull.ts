@@ -60,7 +60,7 @@ const still = (element: HTMLElement): void => {
 }
 
 /** Puts the drawer `shown` pixels out, with no motion of its own. */
-function place({ sheet, pushed }: DrawerParts, shown: number, width: number): void {
+export function place({ sheet, pushed }: DrawerParts, shown: number, width: number): void {
   const at = placesAt(shown, width)
   if (sheet) {
     still(sheet)
@@ -82,25 +82,36 @@ interface Release {
   readonly open: boolean
 }
 
-/** Glides the drawer from where the finger left it to open or shut at its speed, then `done`. */
-function glide({ parts, drag, speed, open }: Release, done: () => void): number | null {
-  const { sheet, pushed } = parts
-  const shown = Math.min(drag.width, drag.shown)
-  const ms = glideMs((open ? drag.width : 0) - shown, speed, reducedMotion())
-  if (!sheet || ms === 0) {
-    done()
-    return null
-  }
+/** Sets the drawer gliding to `shown` pixels out in `ms`. */
+export function glideTo(
+  { sheet, pushed }: DrawerParts,
+  shown: number,
+  width: number,
+  ms: number,
+): void {
   const motion = (...properties: string[]): string =>
     properties.map((property) => `${property} ${ms}ms ${SETTLE_EASE}`).join(', ')
-  const at = placesAt(open ? drag.width : 0, drag.width)
-  sheet.style.transition = motion('transform', 'opacity')
-  sheet.style.transform = at.sheet
-  sheet.style.opacity = at.opacity
+  const at = placesAt(shown, width)
+  if (sheet) {
+    sheet.style.transition = motion('transform', 'opacity')
+    sheet.style.transform = at.sheet
+    sheet.style.opacity = at.opacity
+  }
   for (const part of pushed) {
     part.style.transition = motion('transform')
     part.style.transform = at.pushed
   }
+}
+
+/** Glides the drawer from where the finger left it to open or shut at its speed, then `done`. */
+function glide({ parts, drag, speed, open }: Release, done: () => void): number | null {
+  const shown = Math.min(drag.width, drag.shown)
+  const ms = glideMs((open ? drag.width : 0) - shown, speed, reducedMotion())
+  if (!parts.sheet || ms === 0) {
+    done()
+    return null
+  }
+  glideTo(parts, open ? drag.width : 0, drag.width, ms)
   return window.setTimeout(done, ms)
 }
 
@@ -108,7 +119,7 @@ function glide({ parts, drag, speed, open }: Release, done: () => void): number 
  * Gives the drawer back its own styles where the finger left it: with no motion of its own, so
  * nothing plays again from where its styles would start, and its animations ended at once.
  */
-function release({ sheet, pushed }: DrawerParts): void {
+export function release({ sheet, pushed }: DrawerParts): void {
   for (const element of [sheet, ...pushed]) {
     if (!element) continue
     element.style.transition = 'none'

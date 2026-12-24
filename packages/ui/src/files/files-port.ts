@@ -4,6 +4,8 @@
  * never throws for a refusal: a sentence the ui shows as it is.
  */
 
+import type { Slice } from '../lib/media-stream.ts'
+
 /** A file opened to edit: its text and the hash a save names as its base; none there; or why
  * there is no text to edit (binary, too large, unreadable). */
 export type Opened =
@@ -52,6 +54,9 @@ export interface FilesPort {
   readonly open: (path: string) => Promise<Opened>
   /** The file's bytes; absent where the host cannot read them, and a picture is then its note. */
   readonly bytes?: (path: string) => Promise<Bytes>
+  /** A part of the file, for a film or a sound played as it comes (`lib/media-stream.ts`); rejects
+   *  with why it could not be read. Absent where the host reads files whole alone. */
+  readonly slice?: (path: string, offset: number, length: number) => Promise<Slice>
   /** Reads the file's full bytes (chunked past the 4 MiB preview cap) for downloading. */
   readonly download?: (path: string, hooks?: DownloadHooks) => Promise<Bytes>
   /** Writes `text` over the version `base` names; null base: the file must not exist. */

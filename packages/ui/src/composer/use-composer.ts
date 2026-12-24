@@ -22,6 +22,8 @@ import { useRowPicks } from './use-row-picks.ts'
 import { useSuggest } from './use-suggest.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { offerCaret } from '../lib/caret.ts'
+import type { Sent } from '../lib/message-ways.ts'
+import { useMessageWays } from '../lib/message-ways.ts'
 
 /** Puts the caret where an edit left it, once the field shows the edit; a field opened on a kept
  *  draft has it after the last word, where the next one goes. */
@@ -76,6 +78,41 @@ function useStableActs(acts: {
   }
 }
 
+/** The field's own signs, written from the buttons: an `@` at the caret, a `/` at the start. */
+const signsOf = (
+  input: RefObject<HTMLTextAreaElement | null>,
+  draft: Draft,
+  edit: (next: Draft & { caret: number }) => void,
+) => ({
+  mention: () => {
+    input.current?.focus()
+    const at = input.current?.selectionStart ?? draft.text.length
+    edit({ ...withMention(draft.text, at), parts: draft.parts })
+  },
+  command: () => {
+    input.current?.focus()
+    edit({ ...withCommand(draft.text), parts: draft.parts })
+  },
+})
+
+/** The message as the window beside it reaches it: sent, or shown with the caret in its field.
+ *  Returned: a number that grows each time it is shown, its comments lit then. */
+function useReached(
+  key: string,
+  input: RefObject<HTMLTextAreaElement | null>,
+  send: () => Sent | null,
+): number {
+  const [lit, setLit] = useState(0)
+  useMessageWays(key, {
+    send,
+    show: () => {
+      offerCaret(input.current)
+      setLit((value) => value + 1)
+    },
+  })
+  return lit
+}
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const input = useRef<HTMLTextAreaElement>(null)
@@ -96,16 +133,18 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     update(() => ({ text: next.text, parts: next.parts }))
     suggest.refresh(next.text, next.caret)
   }
-  const send = () => {
-    if (!ready) return
-    if (going) return way.wait()
+  const send = (): Sent | null => {
+    if (!ready) return null
+    if (going) return (way.wait(), 'later')
     feelTouch('send')
     host.post({ type: 'prompt', session: session.id, key: newPromptKey(), parts })
     setSent((value) => value + 1)
     clear()
     implicit.reset()
     suggest.close()
+    return busy ? 'later' : 'now'
   }
+  const lit = useReached(session.id, input, send)
   const stop = () => host.post({ type: 'cancel', session: session.id })
   const { pick, toLevel } = useRowPicks(suggest, draft, edit)
   const onKeyDown = keyHandler({
@@ -123,15 +162,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const { attach, restore, detach: rawDetach } = draftEdits(update, input)
   const stable = useStableActs({
     press: () => (stops ? stop() : send()),
-    mention: () => {
-      input.current?.focus()
-      const at = input.current?.selectionStart ?? draft.text.length
-      edit({ ...withMention(draft.text, at), parts: draft.parts })
-    },
-    command: () => {
-      input.current?.focus()
-      edit({ ...withCommand(draft.text), parts: draft.parts })
-    },
+    ...signsOf(input, draft, edit),
     detach: rawDetach,
   })
   return {
@@ -144,6 +175,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     way,
     stops,
     sent,
+    lit,
     pick,
     /** Back to a crumb's level (null: the top), from the breadcrumb. */
     jump: (scope: string | null) => toLevel({ type: 'jump', scope }),

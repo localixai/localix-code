@@ -84,6 +84,7 @@ test('the branches ask shows Git and leaves the branch menu to open, spent once 
   function Probe() {
     left = useWorkspaceAsks(asks, {
       open: () => undefined,
+      tabAt: () => null,
       showSide: (view) => shown.push(view),
       files: {} as FilesPort,
     })

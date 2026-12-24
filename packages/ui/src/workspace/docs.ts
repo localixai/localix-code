@@ -168,6 +168,13 @@ export function opened(now: WorkDocs, doc: Doc): WorkDocs {
   return { ...now, docs, front: key, ...withSplits(focusedIn(now.splits, key)) }
 }
 
+/** The tab that shows the page at `url`, or null: an address opened again goes to it. */
+export function pageAt(now: WorkDocs, url: string): Doc | null {
+  const same = (one: string | undefined) => one !== undefined && URL.parse(one)?.href === asked
+  const asked = URL.parse(url)?.href
+  return now.docs.find((doc) => same(pageOf(doc)?.url)) ?? null
+}
+
 /** Whether a closed document can open again: a terminal's shell ends with its tab. */
 const reopens = (doc: Doc): boolean => terminalOf(doc) === null
 

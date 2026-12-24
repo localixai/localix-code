@@ -167,6 +167,15 @@ The machine's menu switches among all of them and adds one (Add Machine…, the 
   its own loopback port, or through the relay for the account's own devices), so a well-formed
   code is answered with that, and the account is the way to a computer.
 
+- **A page of the computer.** `localhost:3000` in a page tab is the chosen computer's
+  (`src/host/far-pages.ts`): the shell listens on that port of the phone
+  (`plugins/phone/src/ports.rs`), and each connection is a `tcp` stream of the relay connection the
+  window has (localixd `docs/channels.md`), held only while a tab shows the page.
+
+- **A film of the computer.** Played as it comes: the page listens on a port of the phone and
+  answers its player's ranges with parts of the file (`src/host/media-server.ts`), over the
+  connection the window has. The Mac app and a browser read the file whole first.
+
 Which account a build signs in to is chosen when the page is built (`LOCALIX_ACCOUNT`,
 `src/host/account-place.ts`): `local` is the platform run on this computer
 (localix-platform `scripts/local up`, the phone reaching its `localhost:8787` by `adb reverse`),
@@ -238,7 +247,10 @@ edges where Android's Back gesture begins, which the app reads from the system (
 insets, so they follow the person's Back sensitivity and are none with the three buttons) and
 never takes from it. As the Back gesture goes (Android 13 and later) the sheet it would shut sinks
 and the drawer slides with the finger; let go, it leaves from there, taken back, it returns, and
-under Reduce Motion Back only shuts. A long press on a chat, a file or folder of the tree or a
+under Reduce Motion Back only shuts. Back has one order (`packages/ui/src/lib/back-steps.ts`): a page
+tab goes back in its own history, the layer on top shuts, an open chat leads to the list (the chat
+leans aside as the finger goes), the history steps back, and with nothing left the app is left, on
+Android 16 and later by the system's own animation. A long press on a chat, a file or folder of the tree or a
 changed file in Git is felt and lifts the row: lifted there, its actions open as a bottom sheet;
 moved on, the row is dragged under the finger onto a folder (the move asks first) or, past the
 screen's right edge, out of the drawer and into the chat as a chip. A swipe down over the chat

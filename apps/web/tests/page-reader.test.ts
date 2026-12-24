@@ -41,6 +41,7 @@ function pagesOf(live: ReadonlyMap<string, PageState>): WebPages {
     find: () => Promise.resolve({ at: 0, total: 0 }),
     size: none,
     pick: () => Promise.resolve(null),
+    marks: () => undefined,
     unpick: () => undefined,
     live: () => [...live.keys()],
   }

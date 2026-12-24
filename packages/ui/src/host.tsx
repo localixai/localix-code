@@ -59,6 +59,11 @@ export interface UiHost {
   readonly navigate: (route: Route) => void
   readonly readDraft: (key: string) => Draft
   readonly writeDraft: (key: string, draft: Draft) => void
+  /** The key of the draft in front: the open chat's, or the new chat's. Absent, with
+   *  `followDrafts`, where nothing beside the composer reads a draft. */
+  readonly draftKey?: () => string
+  /** Calls `heard` as a draft or the chat in front changes; the returned call stops it. */
+  readonly followDrafts?: (heard: () => void) => () => void
   /** Hears signals until the returned function is called. */
   readonly listen: (listener: (signal: Signal) => void) => () => void
   /** Hands listeners a signal as if the host sent it: Add to Chat on a link puts it in the composer. */

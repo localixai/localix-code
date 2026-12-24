@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use super::{Going, Named, Place};
+use super::{Going, Named, Opening, Place};
 use crate::pages::geometry::Rect;
 
 #[test]
@@ -24,17 +24,39 @@ fn each_step_has_the_word_androids_view_takes() {
 }
 
 #[test]
-fn a_place_is_its_rectangle_and_revision() {
-    let place: Place =
-        serde_json::from_str(r#"{"x":1,"y":2,"width":3,"height":4,"revision":9}"#).unwrap();
-    assert_eq!(place.revision, 9);
+fn a_place_is_its_rectangle() {
+    let place: Place = serde_json::from_str(r#"{"x":1,"y":2,"width":3,"height":4}"#).unwrap();
     assert_eq!(
-        place.rect(),
+        place.rect,
         Rect {
             x: 1.0,
             y: 2.0,
             width: 3.0,
             height: 4.0
         }
+    );
+}
+
+#[test]
+fn a_place_says_what_the_ui_has_over_the_page() {
+    let bare: Place = serde_json::from_str(r#"{"x":1,"y":2,"width":3,"height":4}"#).unwrap();
+    assert!(bare.cuts.is_empty() && !bare.still && !bare.dim);
+    let under: Place = serde_json::from_str(
+        r#"{"x":0,"y":0,"width":800,"height":600,"still":true,"dim":true,
+            "cuts":[{"x":10,"y":20,"width":30,"height":40,"radius":12}]}"#,
+    )
+    .unwrap();
+    assert!(under.still && under.dim);
+    assert_eq!(
+        under.cuts,
+        [Opening {
+            rect: Rect {
+                x: 10.0,
+                y: 20.0,
+                width: 30.0,
+                height: 40.0
+            },
+            radius: 12.0
+        }]
     );
 }

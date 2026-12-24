@@ -37,7 +37,7 @@ import { agentWindow } from './agent-window.ts'
 import type { Hub } from './machines.ts'
 import type { PageActs } from './page-acts.ts'
 import { actOf } from './page-acts.ts'
-import { devicePages } from './platform/device-pages.ts'
+import { devicePages, farPagesOf } from './platform/device-pages.ts'
 import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import type { PageProbes } from './platform/port.ts'
@@ -95,6 +95,9 @@ export interface MachineWindowDeps {
   /** The agents of this window's machine act in those pages through `probes`: only the window of
    *  the device's own localixd. Another machine's agents open, read and work no page here. */
   readonly hands?: true
+  /** The account's computer the window is on, by its device id, where it is reached through the
+   *  relay: an address of the loopback opens that computer's server (`farPagesOf`). */
+  readonly far?: string
   /** A window read in the background (another computer's projects in the sheet of where the
    *  person works): it follows neither the page's title nor its address and keeps no place, until
    *  the pool turns the page to it (`WarmWindowPool.acquire`). */
@@ -242,7 +245,7 @@ function windowMeta(deps: MachineWindowDeps) {
 export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const { at } = deps
   const { storage, name, carry, folder, docsKey } = windowMeta(deps)
-  const pages = devicePages()
+  const pages = deps.far === undefined ? devicePages() : farPagesOf(deps.far, at.name)
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
   const chatKey = keyed(`${at.kept}.route.${at.folder}`, name)
   const draftsKey = keyed(`${at.kept}.drafts.${at.folder}`, name)

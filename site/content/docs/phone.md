@@ -32,6 +32,20 @@ The chat fills the screen. A file, a diff or a terminal rises over it as a sheet
 
 A long press on a chat, a file or a changed file lifts its row and opens its actions. Dragged instead, a file goes onto a folder to move it, or out of the drawer into the chat as context. A swipe down over the chat puts the keyboard away.
 
+## Tabs
+
+The drawer's last page, Tabs, lists the web pages and terminals open in the chat. Tap one to show it, tap its cross to close it; closing a terminal ends its shell. Close All Pages closes the pages and leaves the terminals. Under an open page, the number in the bar says how many tabs there are and opens this list.
+
+## A page running on your computer
+
+On a computer, an address like `localhost:3000` opens the page that runs there, wherever the phone is: tap the link in the chat, or type it in a page tab. It goes inside the encrypted connection the app already has to that computer, so nothing is opened to the network. The computer has to let this device use its terminal.
+
+The phone listens on the same port of its own while the tab is open, and other apps on the phone can reach it during that time. A page that itself calls a second port, such as an API on `localhost:4000`, does not reach it yet.
+
+## Films and sounds
+
+A film or a sound from the computer plays in the app as it comes: it starts at once, and you can jump to any place without waiting for the rest. While it is open the phone serves it to its own player at an address on the phone itself, under a name no other app can guess.
+
 ## Files from the phone
 
 + › Attach files or images… takes a file from the system's chooser. An image goes to the chat as an image. Another file is written into `/tmp/localix-attachments` on the machine and attached by its path. A file over 20 MB is refused, with why.

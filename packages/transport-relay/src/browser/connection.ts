@@ -24,8 +24,9 @@ import { Opener, RECORD_OPTIONS, Sealer } from '../noise/frames.ts'
 import { plain, unbase64url, utf8 } from '../protocol/bytes.ts'
 import type { Head, Log } from '../trust/log.ts'
 import { byAccount, byLog } from '../trust/payload.ts'
-import type { Dialled } from '../channels/dialled.ts'
+import type { Dialled, Heard } from '../channels/dialled.ts'
 import { linesOf } from '../channels/dialled.ts'
+import type { Ports } from '../channels/ports.ts'
 import { holdsKeys } from '../trust/state.ts'
 import { AdmissionCarrier } from './admit.ts'
 import { failureOf } from './failures.ts'
@@ -52,6 +53,9 @@ export interface Target {
   /** Told how many bytes of what was sent still wait to go, as each message joins them and each
    *  record leaves: a long message's progress, since the machine grants room as it takes it. */
   readonly leaving?: (left: number) => void
+  /** The machine's ports this connection carries (`channels/ports.ts`): given the connection once
+   *  it stands, and ended with it. */
+  readonly ports?: Ports
 }
 
 /** How a connection through the relay ended, as its transport says it: the reason the SDK's
@@ -144,12 +148,14 @@ export class BrowserConnection {
         this.held.carrier?.frames?.socket.close(1000)
         this.held.local?.socket.close(1000)
       },
-      end: (e) =>
+      end: (e) => {
+        this.target.ports?.drop()
         this.delivery.end({
           kind: e.why,
           detail: this.state.failure?.detail ?? '',
           retryAfter: this.state.failure?.retryAfter ?? null,
-        }),
+        })
+      },
     }
     ;(effects[effect.kind] as (e: ConnectionEffect) => void)(effect)
   }
@@ -306,6 +312,7 @@ export class BrowserConnection {
   }
 
   private deliver(attempt: number): void {
+    if (this.held.dialled) this.target.ports?.attach(this.held.dialled, () => this.flush())
     this.flush()
     void this.pump(attempt)
   }
@@ -326,6 +333,7 @@ export class BrowserConnection {
         for (let record = dialled.nextRecord(); record !== null; record = dialled.nextRecord()) {
           frames.socket.send(plain(await ciphers.sealer.seal(record)))
           this.target.leaving?.(dialled.left())
+          this.target.ports?.sent()
         }
       })
       .catch(() => {
@@ -341,15 +349,17 @@ export class BrowserConnection {
     if (!ciphers || !dialled || !frames) return
     for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
       let messages: string[]
+      let heard: Heard[]
       try {
         if (typeof frame === 'string') throw new Error('a text frame on a stream')
-        const heard = await dialled.receive(await ciphers.opener.open(frame))
+        heard = await dialled.receive(await ciphers.opener.open(frame))
         messages = linesOf(heard)
       } catch {
         // A frame that does not open, or a record the channels refuse, ends the stream.
         frames.socket.close(4400, 'e2e_failed')
         return this.tell({ kind: 'closed', attempt, code: 4400, route })
       }
+      for (const one of heard) this.target.ports?.hear(one)
       // Credit the channel gave back goes out with whatever waits.
       this.flush()
       for (const message of messages) this.delivery.message(message)

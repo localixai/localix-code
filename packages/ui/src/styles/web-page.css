@@ -137,57 +137,134 @@
   height: var(--lx-glyph-lg);
 }
 
-/* The rows under the bar: their words start where the bar's first glyph does. */
-.lx-web-comment {
+/* A comment being made, in the place of the page's bar: the ask, then the note in a field as the
+   chat's own. */
+.lx-web-ask > p {
+  flex: 1;
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+}
+
+/* In the page's bar the ask is as high as the buttons it stands in place of, its words set in as
+   the field's are. */
+.lx-web-foot > p {
   display: flex;
-  flex: none;
   align-items: center;
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
-  border-bottom: 1px solid var(--lx-line-soft);
+  min-height: var(--lx-touch);
+  padding-left: var(--lx-space-1);
 }
 
-.lx-web-comment-on {
-  flex: 0 1 auto;
-  max-width: 40%;
-  overflow: hidden;
-  color: var(--lx-fg-soft);
-  font-family: var(--lx-mono);
-  font-size: var(--lx-text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lx-web-note {
+  flex: none;
+  padding: var(--lx-space-2) var(--lx-space-3);
 }
 
-.lx-web-comment-field {
+/* One line, its buttons on the line of the words: as it grows they stay at its foot. */
+.lx-web-note-field {
+  --lx-note-line: var(--lx-send-size, var(--lx-control-md));
+  display: flex;
+  align-items: flex-end;
+  padding: var(--lx-space-1);
+}
+
+.lx-web-note-field > .lx-composer-field {
+  position: relative;
+  display: grid;
   flex: 1;
   min-width: 0;
-  font-size: var(--lx-text-sm);
 }
 
-/* Under a finger no smaller than any field's words, or the page zooms to it. */
-@media (pointer: coarse) {
-  .lx-web-comment-field {
-    font-size: var(--lx-field-text-touch);
-  }
+.lx-web-note-field :is(.lx-composer-sizer, .lx-composer-input) {
+  min-height: var(--lx-note-line);
+  padding: calc((var(--lx-note-line) - 1.5em) / 2) var(--lx-space-2)
+    calc((var(--lx-note-line) - 1.5em) / 2) var(--lx-space-3);
 }
 
-/* On a phone the note has the row to itself, what it is about over it and its buttons under. */
-.lx-web-doc[data-phone] .lx-web-comment {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  padding: var(--lx-space-3) var(--lx-space-4);
+.lx-web-note-field > .lx-icon-button {
+  width: var(--lx-note-line);
+  height: var(--lx-note-line);
 }
 
-.lx-web-doc[data-phone] :is(.lx-web-comment-on, .lx-web-comment-field) {
-  flex: 1 0 100%;
-  max-width: none;
+/* How many comments wait in the message: on the corner of the comments' control. */
+.lx-web-commenting {
+  position: relative;
+  display: grid;
+}
+
+.lx-web-count {
+  position: absolute;
+  top: var(--lx-space-1);
+  right: var(--lx-space-1);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* The number of open tabs in a tab's own outline, as wide as the glyphs beside it. */
+.lx-tab-count {
+  display: grid;
+  place-items: center;
+  min-width: var(--lx-glyph-lg);
+  height: var(--lx-glyph-lg);
+  padding: 0 var(--lx-space-0);
+  border: 1px solid currentcolor;
+  border-radius: var(--lx-radius-1);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .lx-web-slot {
   display: flex;
   flex: 1;
   min-height: 0;
+  position: relative;
   overflow: hidden;
+}
+
+/* A note at its element, over the page: the page is cut to this shape alone (`note-over.tsx`), so it
+   has a solid ground, no shadow, and its margin is only the space it keeps. */
+.lx-web-over {
+  position: absolute;
+  top: calc(-1 * var(--lx-space-2));
+  left: calc(-1 * var(--lx-space-2));
+  width: min(22rem, calc(100% - 2 * var(--lx-space-2)));
+  margin: var(--lx-space-2);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
+}
+
+.lx-web-over > .lx-web-note {
+  padding: 0;
+}
+
+/* The mode's bar over the page's foot. */
+.lx-web-pill {
+  position: absolute;
+  bottom: var(--lx-space-4);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 0;
+  max-width: calc(100% - 2 * var(--lx-space-4));
+  padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-4);
+  border: 1px solid var(--lx-composer-border);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
+  translate: -50% 0;
+}
+
+.lx-web-pill > p {
+  flex: none;
+  margin-right: var(--lx-space-2);
+  font-size: var(--lx-text-sm);
+  white-space: nowrap;
 }
 
 .lx-web-frame {

@@ -186,8 +186,9 @@ const FACES: Faces = {
   element: (ref) =>
     labelled(
       'element',
-      ref.label,
-      `${roleWords(ref.element.role)} on ${ref.page.label}\n${ref.page.url}\n${ref.note}`,
+      // By what the person wrote: two comments on one button read apart.
+      ref.note === '' ? ref.label : ref.note,
+      `${ref.label}: ${roleWords(ref.element.role)} on ${ref.page.label}\n${ref.page.url}\n${ref.note}`,
     ),
   view: (ref) => labelled('view', ref.label, `${ref.label}, open beside the chat`),
   card: (ref) => labelled('card', ref.label, `Card ${ref.card} of the board: ${ref.label}`),

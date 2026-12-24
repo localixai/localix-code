@@ -14,7 +14,14 @@ import { keyIn } from '../src/lib/project-key.ts'
 import type { AskedShows } from '../src/workspace/asks.ts'
 import { createWorkspaceAsks, useWorkspaceAsks } from '../src/workspace/asks.ts'
 import type { Doc } from '../src/workspace/docs.ts'
-import { docKey, frontOf, NO_DOCS, normalizeDocPath, opened } from '../src/workspace/docs.ts'
+import {
+  docKey,
+  frontOf,
+  NO_DOCS,
+  normalizeDocPath,
+  opened,
+  pageAt,
+} from '../src/workspace/docs.ts'
 import { imageOf, keepImage } from '../src/workspace/images.ts'
 
 const page = new Window()
@@ -84,6 +91,14 @@ test('opened collapses equivalent relative file and diff paths onto one tab', ()
   expect(docKey({ kind: 'file', path: './src/cart.ts' })).toBe('f:src/cart.ts')
 })
 
+test('an address already open is its own tab again, however it is written', () => {
+  const shown: Doc = { kind: 'page', id: 'p1', url: 'http://localhost:3000/' }
+  const now = opened(opened(NO_DOCS, shown), { kind: 'terminal', id: 't1' })
+  expect(pageAt(now, 'http://localhost:3000')).toEqual(shown)
+  expect(pageAt(now, 'http://localhost:3000/cart')).toBeNull()
+  expect(pageAt(now, 'not an address')).toBeNull()
+})
+
 test('useWorkspaceAsks normalizes absolute project paths with root and deduplicates image asks', async () => {
   const asks = createWorkspaceAsks()
   let docs = NO_DOCS
@@ -96,6 +111,7 @@ test('useWorkspaceAsks normalizes absolute project paths with root and deduplica
       open: (doc: Doc) => {
         docs = opened(docs, doc)
       },
+      tabAt: () => null,
       showSide: () => undefined,
       root: '/work/app',
       files,

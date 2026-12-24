@@ -90,11 +90,8 @@ test('the drawer follows a finger out and back, and Back shuts it', async ({ pag
   await drag(page, 300, 120)
   await page.waitForTimeout(500)
   await expect(drawer).toHaveAttribute('data-open', 'true')
-  await page.getByRole('tab', { name: 'Terminals' }).click()
-  await expect(page.getByRole('tab', { name: 'Terminals' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await page.getByRole('tab', { name: 'Tabs' }).click()
+  await expect(page.getByRole('tab', { name: 'Tabs' })).toHaveAttribute('aria-selected', 'true')
   // The row slides to its last page before the swipe is the drawer's.
   await page.waitForTimeout(600)
   await drag(page, 300, 60)
@@ -175,12 +172,12 @@ test('a drawer tab pressed is chosen at once, and the pages come to it past thos
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
   await page.getByRole('button', { name: 'Show the sidebar', exact: true }).click()
   const tab = (name: string) => page.getByRole('tab', { name, exact: true })
-  await tab('Terminals').click()
-  await expect(tab('Terminals')).toHaveAttribute('aria-selected', 'true')
-  // The slide passed Files and Git: it came to rest on Terminals, not on a page between.
+  await tab('Tabs').click()
+  await expect(tab('Tabs')).toHaveAttribute('aria-selected', 'true')
+  // The slide passed Files and Git: it came to rest on Tabs, not on a page between.
   await page.waitForTimeout(800)
-  await expect(tab('Terminals')).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('tabpanel', { name: 'Terminals' })).not.toHaveAttribute('inert')
+  await expect(tab('Tabs')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel', { name: 'Tabs' })).not.toHaveAttribute('inert')
   await tab('Sessions').click()
   await page.waitForTimeout(800)
   await expect(tab('Sessions')).toHaveAttribute('aria-selected', 'true')

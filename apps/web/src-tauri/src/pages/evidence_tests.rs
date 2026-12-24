@@ -1,7 +1,7 @@
 //! A picked element's evidence read back from the pick's post, held to the contract's limits
 //! (`packages/contracts/src/context.ts`, `ELEMENT_LIMITS`, read as text and never built).
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::panic)]
 
 use serde_json::json;
 
@@ -24,7 +24,9 @@ fn button() -> serde_json::Value {
 
 #[test]
 fn a_picked_elements_evidence_is_read_whole() {
-    let Posted::Picked { ask, picked } = posted_of(&post(&button())).unwrap();
+    let Posted::Picked { ask, picked } = posted_of(&post(&button())).unwrap() else {
+        panic!("a pick was posted");
+    };
     assert_eq!(ask, 7);
     let picked = picked.unwrap();
     assert_eq!(
@@ -40,7 +42,9 @@ fn each_part_is_cut_to_its_limit_and_a_cut_selector_is_none() {
     long["text"] = json!("t".repeat(900));
     long["html"] = json!("h".repeat(9000));
     long["selector"] = json!(format!("div > {}", "a".repeat(900)));
-    let Posted::Picked { picked, .. } = posted_of(&post(&long)).unwrap();
+    let Posted::Picked { picked, .. } = posted_of(&post(&long)).unwrap() else {
+        panic!("a pick was posted");
+    };
     let element = picked.unwrap().element;
     assert_eq!(element.name.chars().count(), LIMITS.name);
     assert_eq!(element.text.chars().count(), LIMITS.text);
@@ -70,6 +74,25 @@ fn a_pick_given_up_and_what_is_not_ours_read_as_such() {
         None,
         "evidence with no box is no evidence"
     );
+}
+
+#[test]
+fn where_the_element_written_about_stands_is_read_and_told_the_same() {
+    let said = json!({ "on": "#pay", "box": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 },
+        "width": 800.0 });
+    let mut body = said.clone();
+    body["kind"] = json!("stands");
+    let Some(Posted::Stands(stands)) = posted_of(&body.to_string()) else {
+        panic!("a place was posted");
+    };
+    assert_eq!(serde_json::to_value(&stands).unwrap(), said);
+    body["box"] = json!(null);
+    assert!(matches!(
+        posted_of(&body.to_string()),
+        Some(Posted::Stands(gone)) if gone.bounds.is_none()
+    ));
+    body["on"] = json!("a".repeat(900));
+    assert_eq!(posted_of(&body.to_string()), None);
 }
 
 #[test]

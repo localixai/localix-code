@@ -29,9 +29,11 @@ export interface Drafts {
   readonly all: () => Readonly<Record<string, Draft>>
   readonly read: (key: string) => Draft
   readonly write: (key: string, draft: Draft) => void
-  /** Puts `parts` into the chat `key`: `tell` offers them to its composer, which writes them to
+  /** Puts `parts` into the chat `key`: `offer` offers them to its composer, which writes them to
    *  the draft at once; where none did, they are kept in it here. */
-  readonly insert: (key: string, parts: readonly DraftPart[], tell: () => void) => void
+  readonly insert: (key: string, parts: readonly DraftPart[], offer: () => void) => void
+  /** Calls `heard` at each change of a draft; the returned call stops it. */
+  readonly follow: (heard: () => void) => () => void
   /** Saves now what waits to be saved. */
   readonly flush: () => void
   /** Another project's drafts in the place of these. */
@@ -41,6 +43,10 @@ export interface Drafts {
 export function createDrafts(first: Readonly<Record<string, Draft>>, persist: () => void): Drafts {
   let drafts: Record<string, Draft> = { ...first }
   let saving: ReturnType<typeof setTimeout> | undefined
+  const listeners = new Set<() => void>()
+  const tell = () => {
+    for (const listener of listeners) listener()
+  }
   const read = (key: string): Draft => drafts[key] ?? EMPTY_DRAFT
   return {
     all: () => drafts,
@@ -49,13 +55,19 @@ export function createDrafts(first: Readonly<Record<string, Draft>>, persist: ()
       drafts = updateDrafts(drafts, key, draft)
       clearTimeout(saving)
       saving = setTimeout(persist, SAVE_DELAY)
-    },
-    insert: (key, parts, tell) => {
-      const before = read(key)
       tell()
+    },
+    follow: (heard) => {
+      listeners.add(heard)
+      return () => listeners.delete(heard)
+    },
+    insert: (key, parts, offer) => {
+      const before = read(key)
+      offer()
       if (read(key) !== before) return
       drafts = updateDrafts(drafts, key, insertParts(before, parts))
       persist()
+      tell()
     },
     flush: () => {
       if (saving === undefined) return
@@ -65,6 +77,7 @@ export function createDrafts(first: Readonly<Record<string, Draft>>, persist: ()
     },
     replace: (next) => {
       drafts = { ...next }
+      tell()
     },
   }
 }

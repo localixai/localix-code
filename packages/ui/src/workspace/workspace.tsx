@@ -27,6 +27,7 @@ import { type DocsStore, useWorkDocs } from './docs-store.ts'
 import { frontOf } from './docs.ts'
 import { startsOf } from './empty-window.tsx'
 import type { OpenProject } from './chat-project.ts'
+import { ChatFrontContext } from '../lib/message-ways.ts'
 import { useFront, useOver, useTerminals } from './front.ts'
 import type { LayoutStore } from './layout-store.ts'
 import { useLaidOut } from './layout-store.ts'
@@ -162,6 +163,7 @@ function useWindow(props: WorkspaceProps) {
     work,
     changed: git.files,
     layer: sideFold.top !== null,
+    chat: chatOf(route) !== null,
   })
   // The phone's top line names no chat; it only knows whether the one shown is new.
   const phoneTitle = { fresh: chatOf(route) === null }
@@ -174,8 +176,9 @@ function useWindow(props: WorkspaceProps) {
     setSide(next)
     if (!fits) over.set(true)
   }
-  const hands = { open: front.open, showSide, root: folder, files: readers.files }
-  const asked = useWorkspaceAsks(props.asks, hands)
+  const { open } = front
+  const own = { open, tabAt: work.pageAt, showSide }
+  const asked = useWorkspaceAsks(props.asks, { ...own, root: folder, files: readers.files })
   const switches = props.openProject !== undefined
   const find = useFind({
     store,
@@ -216,8 +219,7 @@ function useWindow(props: WorkspaceProps) {
     find,
     places,
     phone,
-    phonePage: phoneWork.page,
-    useLayer: phoneWork.useLayer,
+    phoneWork,
   }
 }
 /** The window bar's parts: the host's lead, the side's place, the phone's top line. */
@@ -281,7 +283,7 @@ export function Workspace(props: WorkspaceProps) {
   // The window always holds its side, a project open or not (docs/windows.md, The side).
   const project = props.folder !== ''
   return (
-    <WindowScope store={store} docs={props.docs} slots={offerSlots(props, data.useLayer)}>
+    <WindowScope store={store} docs={props.docs} slots={offerSlots(props, data.phoneWork.useLayer)}>
       <div className="lx-ground lx-window" data-phone={data.phone || undefined}>
         <TitleBar {...titleOf(data, props)} />
         <div className="lx-window-body">
@@ -314,21 +316,23 @@ export function Workspace(props: WorkspaceProps) {
                 phone={data.phone ? data : null}
               />
 
-              <Panes
-                adding={data.terminal.adding}
-                places={data.places}
-                store={store}
-                readers={readers}
-                {...behindSheet(data.phone, work, front)}
-                merged={data.laid.merged}
-                chat={data.chat}
-                changed={changed}
-                title={data.chatTitle}
-                starts={data.starts}
-                tabWays={tabWaysOf(data, props)}
-                project={project}
-                away={data.top !== null}
-              />
+              <ChatFrontContext.Provider value={front.showChat}>
+                <Panes
+                  adding={data.terminal.adding}
+                  places={data.places}
+                  store={store}
+                  readers={readers}
+                  {...behindSheet(data.phone, work, front)}
+                  merged={data.laid.merged}
+                  chat={data.chat}
+                  changed={changed}
+                  title={data.chatTitle}
+                  starts={data.starts}
+                  tabWays={tabWaysOf(data, props)}
+                  project={project}
+                  away={data.top !== null}
+                />
+              </ChatFrontContext.Provider>
               <LayerMain layer={data.top} store={store} nav={!data.fits} />
             </div>
             {data.phone ? null : (
@@ -339,7 +343,8 @@ export function Workspace(props: WorkspaceProps) {
         {data.phone ? (
           <PhoneSheet
             key={sessionOf(data.route)}
-            page={data.phonePage}
+            page={data.phoneWork.page}
+            tabs={data.phoneWork.tabs}
             canDownload={props.onDisk === undefined}
             {...{ store, readers, changed }}
           />

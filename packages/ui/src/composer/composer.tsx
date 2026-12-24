@@ -179,6 +179,7 @@ export function Composer(props: ComposerProps) {
         way={c.way}
         implicit={c.implicit}
         parts={c.draft.parts}
+        lit={c.lit}
         detach={c.detach}
         post={host.post}
       />

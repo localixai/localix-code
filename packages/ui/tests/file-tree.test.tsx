@@ -305,7 +305,7 @@ test('what the chat asked to show in one project is not looked for in another', 
   const heard: (string | undefined)[] = []
   function Asked(props: { readonly root: string }) {
     const files = port(props.root)
-    const hands = { open: nothing, showSide: nothing, root: props.root, files }
+    const hands = { open: nothing, tabAt: () => null, showSide: nothing, root: props.root, files }
     const shows = useWorkspaceAsks(asks, hands)
     heard.push(shows.revealed?.path)
     return null

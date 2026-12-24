@@ -55,7 +55,9 @@ turn's changes, the project's board and web pages, each a document with a key of
   opens it outside). It lives while some session has its tab and ends with the last one
   (`page-keeper.tsx`); its tab is named by its title once it comes, and the address it moves to is
   kept, so it opens there again. Over it: Back, Forward, Reload (Stop while loading), the address,
-  Page Size, Find (the terminal's row, read from the top) and Comment on an Element, which puts
+  Page Size, Find (the terminal's row, read from the top) and Comment on an Element, a mode that stays until Done (`web/use-comments.ts`; on a phone at the
+  page's foot, `web/page-note.tsx`): each comment lives in the message's draft and is shown in the
+  page by its number (`web/page-comments.ts`, the shell's `marks.js`), which puts
   one chip into the composer, the way a file is attached: the element as the page showed it and
   the person's note (`page-comment.tsx`). The page in front is offered as the message's context,
   and any open page is attached from `@` › Pages, as the same chip. Anything drawn over a page (a menu, a dialog) hides its view while it is up, and nothing of it
@@ -247,7 +249,7 @@ from the left (`phone-drawer.tsx`).
   line naming each with Back.
 - **The drawer** opens on where the person is, as a switcher: the machine a small line over the
   project, the project its title, each with a chevron and its menu a sheet; no glyph, no path.
-  Then Sessions, Files, Git and Terminals, a tab pressed chosen at once while the pages slide; at the
+  Then Sessions, Files, Git and Tabs, a tab pressed chosen at once while the pages slide; at the
   foot New Session and a capsule of Search, Settings and the account.
 - **A new chat** is the lab's mark alone and the composer under it: "Ask anything", the mode its
   glyph alone, the model, Send a round 40-point button; no tip over it.
@@ -323,7 +325,7 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
   | Place                                                                                      | Over                   | Back, and the swipe that is Back                                       |
   | ------------------------------------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------------------- |
   | The chat                                                                                   | nothing (the root)     | the app goes behind the others; a swipe to the right opens the drawer  |
-  | The drawer (Sessions, Files, Git, Terminals)                                               | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
+  | The drawer (Sessions, Files, Git, Tabs)                                               | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
   | A sheet (a file, a change, a terminal, a choice, where to work)                            | the chat or the drawer | what it was opened over; a swipe down                                  |
   | A sheet's own page (Open Folder, a computer's page)                                        | its sheet              | the sheet's page before it (its ‹)                                     |
   | Settings' list                                                                             | the chat               | the chat; a swipe to the right                                         |

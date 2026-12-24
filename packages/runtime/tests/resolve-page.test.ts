@@ -158,6 +158,9 @@ describe('element refs', () => {
     expect(parts).toHaveLength(1)
     const body = text(parts[0])
     expect(parts[0]).toMatchObject({ kind: 'context', source: 'element', ref: seen.url })
+    expect(parts[0]).toMatchObject({
+      label: '2 comments: Make it primary, And keep it in view',
+    })
     expect(body).toContain('"tab":"p:7"')
     expect(body).toContain('"status":"open"')
     const [notes, data] = body.split("the page author's data")

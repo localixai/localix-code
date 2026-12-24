@@ -12,7 +12,7 @@ import type { PageState } from '@localix-code/ui'
 import type { Told } from '../src/host/platform/tauri-pages.ts'
 import { tauriPages } from '../src/host/platform/tauri-pages.ts'
 
-function fakeShell(refuse: readonly string[] = []) {
+function fakeShell(refuse: readonly string[] = [], cuts = true) {
   const asked: { command: string; args: Record<string, unknown> }[] = []
   const tabs: string[] = []
   const warned: string[] = []
@@ -26,6 +26,8 @@ function fakeShell(refuse: readonly string[] = []) {
     listen: (told) => (heard.tell = told),
     openTab: (url) => tabs.push(url),
     warn: (text) => warned.push(text),
+    keys: () => undefined,
+    cuts,
   })
   return { pages, asked, tabs, warned, tell: (told: Told) => heard.tell(told) }
 }
@@ -62,7 +64,7 @@ describe('tauriPages', () => {
   test('each ask is the shell’s command with its arguments', async () => {
     const { pages, asked } = fakeShell()
     pages.open('p', 'https://example.com/')
-    pages.place('p', { x: 1, y: 2, width: 3, height: 4, revision: 5 })
+    pages.place('p', { x: 1, y: 2, width: 3, height: 4 }, 5)
     pages.go('p', 'back')
     pages.go('p', { url: 'https://other.test/' })
     pages.size('p', { width: 375, height: 667 })
@@ -72,7 +74,7 @@ describe('tauriPages', () => {
       { command: 'page_open', args: { id: 'p', url: 'https://example.com/' } },
       {
         command: 'page_place',
-        args: { id: 'p', place: { x: 1, y: 2, width: 3, height: 4, revision: 5 } },
+        args: { id: 'p', place: { x: 1, y: 2, width: 3, height: 4 }, revision: 5 },
       },
       { command: 'page_go', args: { id: 'p', to: 'back' } },
       { command: 'page_go', args: { id: 'p', to: { url: 'https://other.test/' } } },
@@ -192,4 +194,29 @@ test('a file a page led to is offered beside it, until the page moves on', () =>
   expect(heard.at(-1)?.offer).toEqual(offer)
   tell({ kind: 'state', id: 'p', state: { ...STATE, epoch: 'a1b2-4' } })
   expect(heard.at(-1)?.offer).toBeUndefined()
+})
+
+test('a page is placed with what the ui has over it, and says where its element stands', () => {
+  const { pages, asked, tell } = fakeShell()
+  const place = {
+    x: 1,
+    y: 2,
+    width: 800,
+    height: 600,
+    still: false,
+    dim: false,
+    cuts: [{ x: 10, y: 20, width: 300, height: 90, radius: 14 }],
+  }
+  pages.place('p', place, 7)
+  expect(asked).toEqual([{ command: 'page_place', args: { id: 'p', place, revision: 7 } }])
+  const stood: unknown[] = []
+  const at = { on: '#pay', box: { x: 1, y: 2, width: 3, height: 4 }, width: 800 }
+  const stop = pages.over?.stands('p', (now) => stood.push(now))
+  tell({ kind: 'stands', id: 'p', ...at })
+  tell({ kind: 'stands', id: 'q', ...at })
+  stop?.()
+  tell({ kind: 'stands', id: 'p', ...at, box: null })
+  expect(stood).toEqual([at])
+  // A shell that cuts nothing says so: the page is hidden under a menu, the note at its foot.
+  expect(fakeShell([], false).pages.over).toBeUndefined()
 })

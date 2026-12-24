@@ -63,7 +63,7 @@ const REFS: Refs = {
   issue: (ref) => gathered('issue', `#${ref.number} ${ref.label}`, `${ref.repo}#${ref.number}`),
   pull: (ref) => gathered('pull', `#${ref.number} ${ref.label}`, `${ref.repo}#${ref.number}`),
   page: (ref) => gathered('page', ref.label, ref.url),
-  element: (ref) => gathered('element', `Comments on ${ref.page.label}`, ref.page.url),
+  element: (ref) => gathered('element', ref.note || ref.label, ref.page.url),
   card: (ref) => gathered('card', ref.label, ref.card),
   view: (ref) => gathered('view', ref.label, ref.at),
 }

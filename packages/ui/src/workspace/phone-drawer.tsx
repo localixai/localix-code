@@ -4,7 +4,7 @@
  * as one switch (the project as the drawer's title over its machine, `place-rows.tsx`) opening a
  * sheet of projects and machines, and at the line's end the shown page's own acts
  * (`drawer-acts.ts`); under them the pages, swiped or tapped: Chats, Files, Git and
- * Terminals; past the last page a swipe closes it. At its foot, floating, New Chat (its pencil
+ * Tabs, the chat's open web pages and terminals; past the last page a swipe closes it. At its foot, floating, New Chat (its pencil
  * and its name, the drawer's one primary action) and a capsule of Search, Settings and the
  * account's picture
  * (its menu a sheet, where the host has no place of its own for it); Search turns the foot into a field that narrows
@@ -27,11 +27,13 @@ import { AccountButton } from '../home/account-foot.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { usePageSelector } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
+import { pushedBy } from '../lib/drawer-lean.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import type { DocsStore } from './docs-store.ts'
 import { CloseDrawer } from './crumbs-face.ts'
 import { afterBack } from './phone-back.ts'
-import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
+import { DrawerChats, DrawerTabList } from './phone-drawer-lists.tsx'
+import type { DrawerTabs } from './phone-work.ts'
 import type { SideProps, SideView } from './side.tsx'
 import { SidePages, shownView, sideViews } from './side.tsx'
 
@@ -46,6 +48,10 @@ export interface PhoneDrawerProps extends Omit<SideProps, 'fold' | 'sessionSearc
     readonly open: (id: string) => void
     readonly add: () => void
   }
+  /** Brings the web page `id` in front, in its sheet. */
+  readonly openPage: (id: string) => void
+  /** Its page of the chat's tabs, come to from a page's own bar too. */
+  readonly tabs: DrawerTabs
   readonly settings: () => void
 }
 
@@ -54,7 +60,10 @@ const FOOT_GLYPHS = { search: glyph('search'), stop: glyph('cross') }
 const NEW_GLYPH = <Icon name="edit" size={18} />
 const GEAR_GLYPH = glyph('gear')
 
-/** The drawer's pages: the side's views, then the terminals. */
+/** The drawer's own page beside the side's views: the chat's open tabs. */
+const TABS = 'tabs'
+
+/** The drawer's pages: the side's views, then the tabs. */
 function pagesOf(
   props: PhoneDrawerProps,
   offered: readonly SideView[],
@@ -66,19 +75,18 @@ function pagesOf(
     ...(offered.includes('files') ? [{ id: 'files', label: 'Files', body: side.files }] : []),
     ...(offered.includes('git') ? [{ id: 'git', label: 'Git', body: side.git }] : []),
     {
-      id: 'terminals',
-      label: 'Terminals',
-      body: <DrawerTerminals store={props.store} docs={props.docs} terminals={props.terminals} />,
+      id: TABS,
+      label: 'Tabs',
+      body: (
+        <DrawerTabList
+          store={props.store}
+          docs={props.docs}
+          terminals={props.terminals}
+          openPage={props.openPage}
+        />
+      ),
     },
   ]
-}
-
-/** What the drawer pushes aside as it opens: the chat beside it and the window's top line. */
-function pushedBy(drawer: HTMLElement | null): readonly HTMLElement[] {
-  const line = drawer?.closest('.lx-window')?.querySelector(':scope > .lx-title-line')
-  return [drawer?.nextElementSibling, line].filter(
-    (part): part is HTMLElement => part instanceof HTMLElement,
-  )
 }
 
 /** Shut, the drawer keeps out of the keyboard's and the reader's way; open, it takes the focus. */
@@ -137,7 +145,8 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
   }
   const offered = sideViews(props.folder, projects)
   const pages = pagesOf(props, offered, close)
-  const chosen = pages.findIndex((page) => page.id === shownView(props.view, offered))
+  const at = props.tabs.shown ? TABS : shownView(props.view, offered)
+  const chosen = pages.findIndex((page) => page.id === at)
   const start = { label: 'New Session', glyph: NEW_GLYPH, run: () => leave(props.newSession) }
   const settings = [{ label: 'Settings', glyph: GEAR_GLYPH, run: () => leave(props.settings) }]
   return (
@@ -165,6 +174,7 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
                 choose={(index) => {
                   const view = offered.find((each) => each === pages[index]?.id)
                   if (view !== undefined) props.setView(view)
+                  props.tabs.set(pages[index]?.id === TABS)
                 }}
               />
             </>

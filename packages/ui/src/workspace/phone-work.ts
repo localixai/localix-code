@@ -12,13 +12,15 @@
 
 import type { Entry, Group } from '@localix-code/view/git'
 import { isFile, rows } from '@localix-code/view/git'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { GitFile } from '../files/shapes.ts'
 import { gitListMode } from '../git/editing.ts'
+import type { PhoneTabs } from '../lib/phone-tabs.ts'
 import type { Slots } from '../slots.tsx'
+import { useBackToList } from './back-to-list.ts'
 import type { Doc } from './docs.ts'
-import { byKind, docKey, frontOf } from './docs.ts'
+import { byKind, docKey, frontOf, pageOf } from './docs.ts'
 import type { Front, Work } from './front.ts'
 import { usePhoneLayers } from './phone-layers.ts'
 import { leavesOf } from './pane-tree.ts'
@@ -43,7 +45,10 @@ export interface DiffSteps {
 /** The sheet a phone shows over its chat: its document, how Back shuts it, and a diff's steps. */
 export interface PhonePage {
   readonly doc: Doc
+  /** Puts the sheet by: Back, a swipe down, a tap above it. */
   readonly back: () => void
+  /** The sheet's Close: a web page's tab goes with it, as a browser's does. */
+  readonly shut: () => void
   readonly steps: DiffSteps | null
 }
 
@@ -132,6 +137,45 @@ export function closePhoneSheet(
   front.toChat()
 }
 
+/** The drawer's page of the chat's tabs, and how it is come to from elsewhere. */
+export interface DrawerTabs extends PhoneTabs {
+  /** The drawer stands on them. */
+  readonly shown: boolean
+  readonly set: (shown: boolean) => void
+}
+
+function useDrawerTabs(at: {
+  readonly phone: boolean
+  readonly drawer: Drawer
+  readonly front: Front
+  readonly work: Work
+}): DrawerTabs {
+  const [shown, set] = useState(false)
+  const { phone, drawer } = at
+  // The screen unfolded or folded: a drawer left open would stand over the panes, or the panes'
+  // side over the chat.
+  const was = useRef(phone)
+  useEffect(() => {
+    if (was.current === phone) return
+    was.current = phone
+    drawer.set(false)
+  }, [phone, drawer])
+  return {
+    count: at.work.docs.docs.filter(staysOpenOnPhone).length,
+    shown,
+    set,
+    chat: () => {
+      drawer.set(false)
+      at.front.toChat()
+    },
+    show: () => {
+      at.front.toChat()
+      set(true)
+      drawer.set(true)
+    },
+  }
+}
+
 /** The phone's sheet over the chat, and the hook every sheet and dialog of the window reports
  *  itself through (`Slots.useLayer`), each layer a step of Back. */
 export function usePhoneWork(at: {
@@ -143,7 +187,13 @@ export function usePhoneWork(at: {
   readonly changed: readonly GitFile[]
   /** One of the app's pages (Settings) stands over the chat as the side's layer. */
   readonly layer: boolean
-}): { readonly page: PhonePage | null; readonly useLayer: Slots['useLayer'] } {
+  /** The route is an open chat's, not a new one's. */
+  readonly chat: boolean
+}): {
+  readonly page: PhonePage | null
+  readonly useLayer: Slots['useLayer']
+  readonly tabs: DrawerTabs
+} {
   const { phone, drawer, front } = at
   const list = useSyncExternalStore(gitListMode.watch, gitListMode.read)
   const doc = phone ? pageDoc(at.work.docs, front.chatFront) : null
@@ -153,11 +203,17 @@ export function usePhoneWork(at: {
   // route, under these: Back takes the sheets and the drawer off first, then goes where the
   // entry before names.
   const useLayer = usePhoneLayers(phone, [{ open: drawer.open, close: () => drawer.set(false) }])
-  if (doc === null) return { page: null, useLayer }
+  useBackToList({ phone, chat: at.chat && !at.layer, drawer })
+  const tabs = useDrawerTabs(at)
+  if (doc === null) return { page: null, useLayer, tabs }
   const back = () => closePhoneSheet(doc, at.work, front)
   const steps =
     paneStepsOf(at.work) ?? diffStepsOf(doc, () => stepsOrder(at.changed, list), at.front, at.work)
-  return { page: { doc, back, steps }, useLayer }
+  const shut = () => {
+    at.work.close(docKey(doc))
+    front.toChat()
+  }
+  return { page: { doc, back, shut: pageOf(doc) === null ? back : shut, steps }, useLayer, tabs }
 }
 
 /** A split's pane on its page: its place among the split's panes, and the step to the next. */

@@ -98,6 +98,8 @@ localix-code-update = { path = "update", features = ["signing"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-localix-phone = { path = "plugins/phone" }
+# The bytes of a computer's port, which cross to the page as text (`src/platform/android/ports.rs`).
+base64 = "0.23.1"
 
 # The account's sign-in coming back from the person's browser to the app by its own scheme, on
 # the phone and the Mac alike.

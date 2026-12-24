@@ -186,7 +186,13 @@ test('a line the chat asked of a file that never opened is not another projectâ€
   ]
   const asks = createWorkspaceAsks()
   function Asked() {
-    useWorkspaceAsks(asks, { open: nothing, showSide: nothing, root: first.root, files: first })
+    useWorkspaceAsks(asks, {
+      open: nothing,
+      tabAt: () => null,
+      showSide: nothing,
+      root: first.root,
+      files: first,
+    })
     return null
   }
   const drawn = place()

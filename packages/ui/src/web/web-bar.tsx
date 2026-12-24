@@ -8,6 +8,7 @@ import { IconButton } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { commentsWords } from './comments-words.ts'
 import { AddressField } from './address-field.tsx'
 import type { NamedSize } from './page-address.ts'
 import { PAGE_SIZES } from './page-address.ts'
@@ -62,12 +63,22 @@ export interface WebBarProps {
   readonly find: () => void
   readonly commenting: boolean
   readonly comment: () => void
+  /** How many comments the page has in the message being written. */
+  readonly comments: number
   /**
    * The page's id: while an agent works in it, a control after the address stops the agent. It
    * comes in ahead of the others, so none of them moves under the pointer as it comes and goes.
    */
   readonly page: string
 }
+
+/** How many comments wait in the message, on the corner of the control before it. */
+export const CommentCount = ({ count }: { readonly count: number }) =>
+  count === 0 ? null : (
+    <span className="lx-web-count" role="status" aria-label={commentsWords(count)}>
+      {count}
+    </span>
+  )
 
 /** Stop the Agent, while an agent acts in page `page`; nothing otherwise. */
 export function StopAgent({ page }: { readonly page: string }) {
@@ -109,12 +120,15 @@ export function WebBar(props: WebBarProps) {
       <StopAgent page={props.page} />
       <SizeMenu size={props.size} sized={props.sized} />
       <IconButton icon="search" label="Find" aria-pressed={props.finding} onClick={props.find} />
-      <IconButton
-        icon="chat"
-        label="Comment on an Element"
-        aria-pressed={props.commenting}
-        onClick={props.comment}
-      />
+      <span className="lx-web-commenting">
+        <IconButton
+          icon="chat"
+          label="Comment on an Element"
+          aria-pressed={props.commenting}
+          onClick={props.comment}
+        />
+        <CommentCount count={props.comments} />
+      </span>
       <a
         className="lx-icon-button lx-icon-button-md"
         href={state.url}

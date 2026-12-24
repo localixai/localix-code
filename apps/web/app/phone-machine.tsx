@@ -94,6 +94,7 @@ export function LivePhoneMachine(props: PhoneWindow) {
         at,
         route: { ...location.route, port },
         connect: reachOf(machine, reaches),
+        ...(machine.kind === 'account' ? { far: machine.own } : {}),
         ...(machine.kind === 'phone' ? { actions: { install } } : {}),
         acts: reaches.account,
         missed: () => feelTouch('error'),
@@ -110,6 +111,7 @@ export function LivePhoneMachine(props: PhoneWindow) {
       machineWindow({
         at: where,
         connect: reachOf(other, reaches),
+        ...(other.kind === 'account' ? { far: other.own } : {}),
         acts: reaches.account,
         hub,
         quiet: true,
@@ -208,6 +210,7 @@ function Machine(
         machines: machinesOf(list, parts, sheets, (id) => ownParts(reaches, id, sheets.keys)),
         agentWindow: true,
         browse: parts.browse,
+        pages: parts.pages,
         ...(machine.kind === 'phone'
           ? {
               agentsOffer: (

@@ -138,6 +138,7 @@ impl Platform for Macos {
                 pages::page_find,
                 pages::page_size,
                 pages::page_pick,
+                pages::page_marks,
                 pages::page_unpick,
                 pages::hands_commands::page_hands_install,
                 pages::hands_commands::page_hands,
@@ -204,6 +205,7 @@ impl Platform for Macos {
         "returns",
         "pages",
         "page-hands",
+        "page-cut",
         "downloads",
     ];
 }

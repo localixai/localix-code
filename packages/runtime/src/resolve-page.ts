@@ -170,6 +170,12 @@ const evidenceLine = (element: ElementEvidence): string =>
     viewport: [element.viewport.width, element.viewport.height],
   })
 
+/** The comments by what the person wrote, as their chip in the sent message says them. */
+function wordsOf(group: readonly ElementRef[]): string {
+  const words = cut(group.map(({ note, label }) => note || label).join(', '), TITLE_LIMIT)
+  return group.length === 1 ? words : `${group.length} comments: ${words}`
+}
+
 /** The group of comments on one page, or null for a comment another of its group stands for. */
 export async function resolveElement(ref: ElementRef, view: PageView): Promise<PromptPart | null> {
   const group = view.group(ref)
@@ -192,7 +198,7 @@ export async function resolveElement(ref: ElementRef, view: PageView): Promise<P
   return {
     kind: 'context',
     source: 'element',
-    label: `Comments on ${seen.label}`,
+    label: wordsOf(group),
     text,
     ref: seen.url,
   }

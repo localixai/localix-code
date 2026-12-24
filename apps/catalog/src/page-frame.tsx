@@ -5,7 +5,7 @@
  * Each state is reached as a person reaches it, by pressing the bar's controls and typing; `working`
  * is a page an agent acts in; on a phone's width it stands under its sheet's head; `browser` is the tab where the platform shows no pages.
  */
-import type { FindAsk, Found, PagePlace, PageState, WebPages } from '@localix-code/ui'
+import type { FindAsk, Found, PageCut, PagePlace, PageState, WebPages } from '@localix-code/ui'
 import { HostProvider, WebPagesContext, createPageStore, pageWorkBegins } from '@localix-code/ui'
 import { PageHead, SheetHeadRow, WebDoc } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
@@ -60,9 +60,14 @@ const STATES: Readonly<Record<string, PageFrame>> = {
     },
   },
   offer: {
-    state: { ...loaded, offer: { url: `${AT}/export.csv`, name: 'export-december.csv' } },
+    state: {
+      ...loaded,
+      offer: { url: `${AT}/export.csv`, name: 'export-december.csv' },
+    },
   },
-  'not-encrypted': { state: { ...loaded, url: 'http://192.168.1.20:3000/', title: 'Shop' } },
+  'not-encrypted': {
+    state: { ...loaded, url: 'http://192.168.1.20:3000/', title: 'Shop' },
+  },
   more: { state: loaded, press: ['More'] },
   'address-edited': { state: loaded, press: ['localhost'] },
   'size-menu': { state: loaded, press: ['Page Size'] },
@@ -75,7 +80,20 @@ const STATES: Readonly<Record<string, PageFrame>> = {
     picks: true,
     typed: 'Make this the primary action and keep it in view',
   },
-  'address-wrong': { state: loaded, press: ['Address'], typed: 'acme settings', enter: true },
+  /** One comment made: where it goes from here. */
+  commented: {
+    state: loaded,
+    press: ['Comment on an Element'],
+    picks: true,
+    typed: 'Make this the primary action',
+    enter: true,
+  },
+  'address-wrong': {
+    state: loaded,
+    press: ['Address'],
+    typed: 'acme settings',
+    enter: true,
+  },
   'long-address': { state: { ...loaded, url: LONG } },
   working: { state: loaded, working: true },
   browser: { state: null },
@@ -100,6 +118,12 @@ const FOUND: { readonly [K in FindAsk['type']]: Found } = {
 }
 const find = (_id: string, ask: FindAsk): Promise<Found> => Promise.resolve(FOUND[ask.type])
 
+/** A rounded rectangle as a path's words. */
+const shape = ({ x, y, width, height, radius: r }: PageCut) =>
+  `M${x + r} ${y}h${width - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${height - 2 * r}` +
+  `a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - width}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - height}` +
+  `a${r} ${r} 0 0 1 ${r} ${-r}z`
+
 /** The stand-in: the site drawn in a box of its own, moved where the page is placed. */
 function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
   // A document of its own, as the platform's page is: nothing of it is the window's.
@@ -108,16 +132,35 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
   view.hidden = true
   view.title = 'Page'
   view.srcdoc = SITE
+  // Drawn: its site is there and the ui has given it its place.
+  const shown = (async () => {
+    while (view.clientWidth === 0 || !view.contentDocument?.querySelector('#save')) await drawn()
+  })()
+  // Cut where the ui stands over it, as the Mac's shell cuts it (`slot.rs`).
   const place = (_id: string, at: PagePlace | null) => {
     view.hidden = at === null
     if (at === null) return
+    const { x, y, width, height, cuts = [], dim = false } = at
+    const whole = shape({ x: 0, y: 0, width, height, radius: 0 })
+    const holes = cuts.map((cut) => shape({ ...cut, x: cut.x - x, y: cut.y - y }))
     Object.assign(view.style, {
-      left: `${at.x}px`,
-      top: `${at.y}px`,
-      width: `${at.width}px`,
-      height: `${at.height}px`,
+      left: `${x}px`,
+      top: `${y}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+      opacity: dim ? '0.4' : '',
+      clipPath: cuts.length === 0 ? '' : `path(evenodd, "${whole}${holes.join('')}")`,
     })
   }
+  // The element where the drawn site has it now.
+  const standing = () => {
+    const save = view.contentDocument?.querySelector(SAVE_CHANGES.selector)?.getBoundingClientRect()
+    if (save === undefined) return SAVE_CHANGES
+    const { x, y, width, height } = save
+    const viewport = { width: view.clientWidth, height: view.clientHeight }
+    return { ...SAVE_CHANGES, box: { x, y, width, height }, viewport }
+  }
+  const pressed = new Set<string>()
   const opened = new Set<string>()
   return {
     open: (id) => void opened.add(id),
@@ -130,16 +173,19 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
     },
     find,
     size: () => undefined,
+    // One press: the pick that waits after it is never answered.
     pick: () =>
-      frame.picks === true
-        ? Promise.resolve({
-            element: SAVE_CHANGES,
+      frame.picks === true && !pressed.has('pick') && pressed.add('pick')
+        ? shown.then(() => ({
+            element: standing(),
             url: frame.state.url,
             title: frame.state.title,
             epoch: EPOCH,
-          })
+          }))
         : new Promise(() => undefined),
+    marks: () => undefined,
     unpick: () => undefined,
+    over: { stands: () => () => undefined },
     live: () => [...opened],
   }
 }
@@ -163,8 +209,11 @@ async function play(frame: PageFrame): Promise<void> {
   }
   await drawn()
   const field = document.activeElement
-  if (frame.typed !== undefined && field instanceof HTMLInputElement) {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+  if (
+    frame.typed !== undefined &&
+    (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
+  ) {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(
       field,
       frame.typed,
     )
@@ -179,7 +228,11 @@ async function play(frame: PageFrame): Promise<void> {
 export function drawPage(root: HTMLElement, name: string): void {
   root.className = 'catalog-frame catalog-web'
   const frame = STATES[name] ?? { state: loaded }
-  const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+  const store = createPageStore({
+    post: () => undefined,
+    saved: null,
+    save: () => undefined,
+  })
   const pages = frame.state === null ? null : standIn({ ...frame, state: frame.state })
   // Under 40rem the page is a phone's: its name is the sheet's head, its bar at the foot.
   const phone = matchMedia('(max-width: 39.99rem)').matches

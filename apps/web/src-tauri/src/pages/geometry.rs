@@ -78,6 +78,24 @@ pub(crate) fn fitted(slot: Rect, size: Option<(f64, f64)>) -> (Rect, (f64, f64),
     (frame, (width, height), scale)
 }
 
+/// `cut` in the CSS pixels of the page placed at `place` and laid out at `size`; both are the ui's,
+/// from the top-left of the app's web view.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn in_page(place: Rect, size: Option<(f64, f64)>, cut: Rect) -> Rect {
+    let (view, (width, _), _) = fitted(place, size);
+    let scale = if width > 0.0 && view.width > 0.0 {
+        view.width / width
+    } else {
+        1.0
+    };
+    Rect {
+        x: (cut.x - place.x - view.x) / scale,
+        y: (cut.y - place.y - (place.height - view.y - view.height)) / scale,
+        width: cut.width / scale,
+        height: cut.height / scale,
+    }
+}
+
 #[cfg(test)]
 #[path = "geometry_tests.rs"]
 mod tests;

@@ -1,6 +1,6 @@
 /**
  * The phone drawer's lists: the project's sessions by day, narrowed by the foot's search; and the
- * active session's terminals, one opening as the sheet over the chat.
+ * active session's open tabs, web pages and terminals, one opening as the sheet over the chat.
  */
 import type { TerminalEntry } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
@@ -8,17 +8,18 @@ import { useSyncExternalStore } from 'react'
 import type { PageStore } from '../page/store.ts'
 import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
-import { TerminalList } from '../terminals/terminal-list.tsx'
+import { usePageTitles } from '../web/page-keeper.tsx'
 import type { DraftChat } from '../home/session-draft.tsx'
 import type { DocsStore } from './docs-store.ts'
 import type { WorkDocs } from './docs.ts'
-import { terminalOf } from './docs.ts'
+import { closed, docKey, pageOf, terminalOf } from './docs.ts'
 import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
 import { afterBack } from './phone-back.ts'
 import { RecentProjects } from './recent-projects.tsx'
 import { sessionOf } from './route.ts'
 import { usePageSelector } from './snapshot.ts'
+import { TabList } from './tab-list.tsx'
 import { useTabNames } from './tab-names.ts'
 
 /** Filters daemon terminals to the active session's own terminals only, matching desktop tabs. */
@@ -109,20 +110,30 @@ export function DrawerChats(props: {
 const phoneDraft = (draft: DraftChat | null): DraftChat | null =>
   draft === null || draft.shown ? null : draft
 
-export function DrawerTerminals(props: {
+/** The active chat's open tabs: its web pages, then its terminals. */
+export function DrawerTabList(props: {
   readonly store: PageStore
   readonly docs: DocsStore
   readonly terminals: { readonly open: (id: string) => void; readonly add: () => void }
+  readonly openPage: (id: string) => void
 }) {
   const { session, list } = usePageSelector(props.store, (snap) => ({
     session: sessionOf(snap.route),
     list: snap.view.terminals.list,
   }))
   const activeDocs = useSyncExternalStore(props.docs.subscribe, () => props.docs.get(session))
-  const own = scopeDrawerTerminals(list, activeDocs)
+  const titles = usePageTitles()
+  const pages = activeDocs.docs.map(pageOf).filter((page) => page !== null)
+  const closePages = (ids: readonly string[]) =>
+    props.docs.change(session, (now) =>
+      ids.reduce((left, id) => closed(left, docKey({ kind: 'page', id, url: '' })), now),
+    )
   return (
-    <TerminalList
-      list={own}
+    <TabList
+      pages={pages.map(({ id, url }) => ({ id, url, title: titles.get(id) ?? null }))}
+      openPage={props.openPage}
+      closePages={closePages}
+      list={scopeDrawerTerminals(list, activeDocs)}
       open={props.terminals.open}
       start={props.terminals.add}
       close={(id) => props.store.host.post({ type: 'term.close', id })}

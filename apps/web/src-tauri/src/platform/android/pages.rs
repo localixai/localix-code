@@ -17,7 +17,7 @@ use std::sync::{Mutex, PoisonError};
 use tauri::{Manager, WebviewWindow};
 
 use crate::pages::asks::{Going, MOST_PAGES, Place, Size};
-use crate::pages::scripts::FindAsk;
+use crate::pages::scripts::{FindAsk, Marks};
 use work::Job;
 
 /// The pages opened and not yet closed, by id: the limit is held as the ui asks, so an open past
@@ -72,14 +72,22 @@ pub(crate) fn page_close(window: WebviewWindow, id: String) -> Result<(), String
     queue(&window, Job::Close { id })
 }
 
-/// Lays page `id` over `place`, or hides it; a place older than the last one is dropped.
+/// Lays page `id` over `place`, or hides it; a word older than the last one is dropped.
 #[tauri::command]
 pub(crate) fn page_place(
     window: WebviewWindow,
     id: String,
     place: Option<Place>,
+    revision: u64,
 ) -> Result<(), String> {
-    queue(&window, Job::Place { id, place })
+    queue(
+        &window,
+        Job::Place {
+            id,
+            place,
+            revision,
+        },
+    )
 }
 
 /// Back, Forward, Reload, Stop, or an address typed, in page `id`.
@@ -113,6 +121,12 @@ pub(crate) fn page_size(
 #[tauri::command]
 pub(crate) fn page_pick(window: WebviewWindow, id: String, ask: u64) -> Result<(), String> {
     queue(&window, Job::Pick { id, ask })
+}
+
+/// Shows the person's comments in page `id`, in the place of those before.
+#[tauri::command]
+pub(crate) fn page_marks(window: WebviewWindow, id: String, marks: Marks) -> Result<(), String> {
+    queue(&window, Job::Marks { id, marks })
 }
 
 /// Lets go of the pick under way in page `id`, which is told as nothing picked.

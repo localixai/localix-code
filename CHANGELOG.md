@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- On Android an address of the computer you are on (`localhost:3000`, `127.0.0.1:5173`) opens in the
+  app: the page your agent started on the Mac shows on the phone, wherever you are, with its live
+  reload. It goes inside the encrypted connection the app already has to that computer, for a device
+  that may use its terminal, and the phone listens on that port only while the page is open. Before,
+  the app said the address was the phone's own. A page that itself calls another port of the computer
+  does not reach it yet.
+- After the relay restarted while the app was in front, a computer could stay away until you left
+  the app and came back. Now it is asked after again, each time a little later, until it answers.
+- A web page beside the chat stands in its place when the side is shut or opened. It could stay where
+  it was before, over the chat, until something else in the window moved.
+- Comments on a web page show where they are: a number on each element, there until the message is
+  sent, also after a reload. The mode stays on until Done, so one comment follows another; an element
+  pressed again opens its own comment to change or delete, and what you typed is kept when you press
+  another. A comment's chip taken out of the message takes its number off the page.
+- On the Mac a comment is written at its element: the field opens under what you clicked, over the
+  page, and goes with it as the page scrolls. It was a line at the top of the page, far from it. The
+  comments' bar is over the page's foot, so nothing on the page moves as you turn the mode on.
+- A page's comments say where they went: the bar has how many are in your message, Send sends them
+  from the page, and To Message brings you to the message to write more. A comment's chip there has
+  the number the page shows, and is lit as it comes.
+- On the Mac the cursor over a web page is the page's own. Over a link or a button it could go back
+  and forth between the hand and the arrow, and stay the arrow.
+- On the Mac a web page stays in sight under a menu, a search or a dialog. It was hidden meanwhile.
+- On a phone a comment is made at the page's foot: the page stays where it is, what you tap is
+  outlined, and you write in a field like the chat's, right over the keyboard. A comment's chip in
+  the message reads what you wrote, on every device.
+- Films and sounds play whatever their size. On Android they play as they come from your computer:
+  they start at once and seek to any place, and nothing is downloaded whole. In a browser and in the
+  Mac app they are read first, up to 128 MB, with how far that is. Before, anything over 4 MB was
+  too large to show.
+- On a phone the drawer's last page is Tabs: the chat's open web pages and terminals together, each
+  with its own Close, and Close All Pages. The bar under a page shows how many tabs are open and
+  leads there. A page's Close ends its tab; a swipe down only puts it by.
+- An address that is open already goes to its tab, instead of opening another of the same page.
+- A foldable phone unfolded with a page open shows the page. It was black until you folded it back,
+  and a page behind the chat could lie over it in a narrow window.
+- Android's Back goes one step back. In a page you opened in the app it goes back in that page before
+  it closes it; from a chat it leads to the list of chats; only from there, or from a new chat, does
+  it leave the app. On Android 16 and later the home screen shows from under the app as you swipe,
+  as in other apps. The app could also leave from under an open sheet you had not touched yet.
+- On Android, opened again while its last window was still closing (right after an update, for one),
+  the app opened no page tab and saved no file until it was started anew.
 - Localix Code for Obsidian 0.1.0: your agents in a chat beside your notes. The open note and the
   lines you selected go with your message, `@` finds notes by name or alias, and a `[[link]]` in an
   answer opens the note at its heading. The agent sees what is open, reads links, tags and

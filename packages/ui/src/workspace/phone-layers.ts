@@ -10,6 +10,7 @@
 import type { RefObject } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 
+import { useBackLayer } from '../lib/back-steps.ts'
 import type { BackLayer } from './phone-back.ts'
 import { usePhoneBack } from './phone-back.ts'
 
@@ -55,6 +56,7 @@ export function usePhoneLayers(phone: boolean, under: readonly BackLayer[]): Use
   // steps given back with its own in one go.
   const outlived = sheets.filter((sheet) => sheet.over > open)
   const kept = sheets.filter((sheet) => sheet.over <= open)
+  useBackLayer(sheets.length > 0)
   usePhoneBack(phone, [...under, ...kept.map((sheet) => ({ open: true, close: sheet.close }))])
   useEffect(() => {
     for (const sheet of outlived) sheet.close()

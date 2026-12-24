@@ -15,6 +15,7 @@ import {
   moved,
   NO_DOCS,
   opened,
+  pageAt,
   reopened,
   sessionsOf,
   terminalOf,
@@ -148,6 +149,8 @@ export function useWorkDocs(store: DocsStore, session: string, ended?: (terminal
     held: useCallback((id: string) => heldBy(store, id), [store]),
     reopen: useCallback(() => change(reopened), [change]),
     show: useCallback((key: string) => change((now) => fronted(now, key)), [change]),
+    /** The session's tab that shows the page at an address; null for none. */
+    pageAt: (url: string) => pageAt(docs, url),
     move: useCallback(
       (key: string, before: string | null) => change((now) => moved(now, key, before)),
       [change],

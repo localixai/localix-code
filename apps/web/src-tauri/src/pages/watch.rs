@@ -153,7 +153,9 @@ impl Watch {
         if origin_of(origin).as_ref() != Some(&shown) {
             return None;
         }
-        let Posted::Picked { ask, picked } = posted_of(body)?;
+        let Posted::Picked { ask, picked } = posted_of(body)? else {
+            return None;
+        };
         if self.picking != Some(ask) {
             return None;
         }

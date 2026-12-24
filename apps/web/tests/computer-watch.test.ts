@@ -4,7 +4,9 @@
  * holds one request the relay answers when the list changes (`?wait=<revision>`), and asks again
  * as each is answered; a `304` asks again with the same revision; a refusal, `429`, `5xx` or a
  * network failure stops the watch until the page's next event (shown again, the network back, a
- * connection's end: `refresh`), never on a timer. Hidden or signed out, the held request is
+ * connection's end: `refresh`), unless a connection waits on a computer that is away: then it is
+ * asked again, each time later (found on Android on 2026-12-23: the relay restarted with the app in
+ * front, and the window never came back). Hidden or signed out, the held request is
  * cancelled. Only the newest ask's answer is taken, so a late one never puts an older list back.
  * The relay here is a fake that holds each request until the test answers it.
  */
@@ -77,8 +79,13 @@ const listed = (rows: readonly Computer[], revision: string | null): Watched => 
   revision,
 })
 
-function listOf(relay: ReturnType<typeof fakeRelay>, shown = () => true) {
+function listOf(
+  relay: ReturnType<typeof fakeRelay>,
+  shown = () => true,
+  later?: (missed: number, ask: () => void) => () => void,
+) {
   return computerList({
+    ...(later ? { later } : {}),
     first: [OFF],
     ask: relay.ask,
     shown,
@@ -220,4 +227,70 @@ test('the session gone stops the watch', async () => {
   await relay.last().answer('ended')
   expect(relay.asked).toHaveLength(2)
   expect(list.now()).toHaveLength(1)
+})
+
+test('the relay restarting under an open window: the list is asked again until it answers', async () => {
+  const relay = fakeRelay()
+  const waits: { readonly missed: number; readonly ask: () => void }[] = []
+  let off = 0
+  const list = listOf(
+    relay,
+    () => true,
+    (missed, ask) => {
+      waits.push({ missed, ask })
+      return () => void (off += 1)
+    },
+  )
+  void list.refresh()
+  await relay.last().answer(listed([ON], '1'))
+  // It says every computer is off as it stops, then the next asks fail.
+  await relay.last().answer(listed([OFF], '2'))
+  let reached: Computer | null = null
+  void list.online(OFF.device).then((row) => (reached = row))
+  await relay.last().fail(new Error('502'))
+  expect(waits.map((each) => each.missed)).toEqual([0])
+  waits[0]?.ask()
+  await relay.last().fail(new Error('502'))
+  expect(waits.map((each) => each.missed)).toEqual([0, 1])
+  waits[1]?.ask()
+  await relay.last().answer(listed([ON], '1'))
+  expect(reached as Computer | null).toEqual(ON)
+  // Answered, the next miss is a first one; signed out, nothing is asked again.
+  expect(relay.open()).toHaveLength(1)
+  list.stop()
+  expect(waits).toHaveLength(2)
+  expect(off).toBeGreaterThan(0)
+})
+
+test('with no connection waiting, a failed ask is left for the page’s next event', async () => {
+  const relay = fakeRelay()
+  let later = 0
+  const list = listOf(
+    relay,
+    () => true,
+    () => {
+      later += 1
+      return () => undefined
+    },
+  )
+  void list.refresh()
+  await relay.last().answer(listed([ON], '1'))
+  await relay.last().fail(new Error('502'))
+  expect([later, relay.open().length]).toEqual([0, 0])
+})
+
+test('a connection that starts to wait after the list stopped has it read', async () => {
+  const relay = fakeRelay()
+  const list = listOf(relay)
+  void list.refresh()
+  await relay.last().answer(listed([ON], '1'))
+  await relay.last().answer(listed([OFF], '2'))
+  // The relay is gone before the window's own connection was told so.
+  await relay.last().fail(new Error('502'))
+  expect(relay.open()).toHaveLength(0)
+  let reached: Computer | null = null
+  void list.online(OFF.device).then((row) => (reached = row))
+  expect(relay.last().wait).toBeNull()
+  await relay.last().answer(listed([ON], '1'))
+  expect(reached as Computer | null).toEqual(ON)
 })

@@ -114,3 +114,20 @@ export function draftParts(draft: Draft, implicit: ContextRef | null): DraftPart
     ? []
     : [...text, ...all, ...images]
 }
+
+/** Whether `part` is a comment on an element of a page. */
+export const isComment = (
+  part: DraftPart,
+): part is Extract<DraftPart, { kind: 'ref' }> & {
+  readonly ref: Extract<ContextRef, { kind: 'element' }>
+} => 'ref' in part && 'element' in part.ref
+
+/** The number the comment at `index` has on its page, as the page shows it; null for any other. */
+export function commentNumber(parts: readonly DraftPart[], index: number): number | null {
+  const own = parts[index]
+  if (own === undefined || !isComment(own)) return null
+  const page = targetKey(own.ref.page.target)
+  return parts
+    .slice(0, index + 1)
+    .filter((part) => isComment(part) && targetKey(part.ref.page.target) === page).length
+}

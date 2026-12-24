@@ -56,6 +56,7 @@ export function fakePages() {
     find: () => Promise.resolve({ at: 0, total: 0 }),
     size: () => undefined,
     pick: () => Promise.resolve(null),
+    marks: () => undefined,
     unpick: () => undefined,
     live: () => [...states.keys()],
   }

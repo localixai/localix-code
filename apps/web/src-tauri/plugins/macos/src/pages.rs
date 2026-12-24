@@ -9,14 +9,17 @@
 //! own, the one world whose message handler is registered, so no script of the page can post to
 //! it. Its delegate (`delegate.rs`) asks the listener before each navigation and tells it what the
 //! page does. It keeps the person's selection when it loses the keyboard (`selection.rs`), and says
-//! what it asks its server for (`requests.rs`). Every call is on the main thread, as AppKit and
+//! what it asks its server for (`requests.rs`). The pointer is followed by the view it is on alone
+//! (`pointer.rs`). Every call is on the main thread, as AppKit and
 //! WebKit ask.
 
 mod asks;
 mod delegate;
+mod pointer;
 mod requests;
 mod selection;
 mod shot;
+mod slot;
 mod small;
 
 use block2::RcBlock;
@@ -32,6 +35,8 @@ use delegate::PageDelegate;
 
 pub use requests::after;
 pub use shot::Snapshot;
+use slot::PageSlot;
+pub use slot::{Cut, Over};
 
 /// What a page's view says now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -204,7 +209,7 @@ fn store(main: MainThreadMarker) -> Retained<WKWebsiteDataStore> {
 
 /// One page: the slot laid over the window's page, its WebKit view and its delegate.
 pub struct Page {
-    slot: Retained<NSView>,
+    slot: Retained<PageSlot>,
     web: Retained<WKWebView>,
     delegate: Retained<PageDelegate>,
     world: Retained<WKContentWorld>,
@@ -254,19 +259,12 @@ impl Page {
             (web, world)
         };
         delegate.follow(&web);
-        let slot = NSView::initWithFrame(
-            NSView::alloc(main),
-            rect(Frame {
-                x: 0.0,
-                y: 0.0,
-                width: 0.0,
-                height: 0.0,
-            }),
-        );
+        let slot = PageSlot::new(main);
         slot.setHidden(true);
         slot.addSubview(&web);
         // Over the app's own web view, its sibling: added last, drawn on top.
         content.addSubview(&slot);
+        pointer::watch();
         Some(Self {
             slot,
             web,
@@ -305,8 +303,9 @@ impl Page {
         })
     }
 
-    /// Shows the page where `shown` says, or hides it; it keeps loading and running hidden.
-    pub fn show(&self, shown: Option<Shown>) {
+    /// Shows the page where `shown` says, with what the ui has over it, or hides it; it keeps
+    /// loading and running hidden.
+    pub fn show(&self, shown: Option<Shown>, over: &Over) {
         let Some(shown) = shown else {
             self.give_back_keys();
             return self.slot.setHidden(true);
@@ -320,11 +319,15 @@ impl Page {
             // SAFETY: a property write of the page's view, on the main thread.
             unsafe { view.setPageZoom(shown.zoom) };
         }
+        if self.slot.leave(over) {
+            self.give_back_keys();
+        }
         self.slot.setHidden(false);
     }
 
     /// The keys go back to the app's web view while the page has them, as it hides or goes: a
-    /// page out of sight never keeps the keyboard. The page takes them only by the person's click.
+    /// page out of sight never keeps the keyboard, nor one over which the ui has a field. The page
+    /// takes them only by the person's click.
     fn give_back_keys(&self) {
         let Some(window) = self.slot.window() else {
             return;

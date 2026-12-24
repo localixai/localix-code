@@ -5,9 +5,11 @@
 //! RFC 8252's private-use scheme; `tauri.android.conf.json`), the page's few secrets kept in the
 //! app's private files (the phone plugin's `kept_*` commands), what other apps share into this one
 //! (the phone plugin's `shared`), and web pages inside the window
-//! (`pages`, the capability `pages`; the agent's hands in them are the Mac's alone).
+//! (`pages`, the capability `pages`; the agent's hands in them are the Mac's alone), a port of
+//! another computer listened for here among them (`ports`, the capability `loopback`).
 
 mod pages;
+mod ports;
 
 use tauri::{Builder, Wry};
 
@@ -32,7 +34,14 @@ impl Platform for Android {
                 pages::page_find,
                 pages::page_size,
                 pages::page_pick,
+                pages::page_marks,
                 pages::page_unpick,
+                ports::port_listen,
+                ports::port_stop,
+                ports::port_write,
+                ports::port_end,
+                ports::port_drop,
+                ports::port_took,
             ])
     }
 
@@ -50,6 +59,7 @@ impl Platform for Android {
         "shared",
         "recents",
         "pages",
+        "loopback",
         "downloads",
     ];
 }

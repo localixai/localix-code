@@ -57,12 +57,24 @@ pub(crate) struct Picked {
     pub(crate) title: String,
 }
 
+/// Where the element a comment is written about stands (`scripts/marks.js`): its selector, its box
+/// in the page's viewport, none while it is not there, and that viewport's width.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Stands {
+    pub(crate) on: String,
+    #[serde(rename = "box")]
+    pub(crate) bounds: Option<Rect>,
+    pub(crate) width: f64,
+}
+
 /// What Localix's own scripts post to the native side.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum Posted {
     /// A pick ended: what was picked, or null when the person gave up.
     Picked { ask: u64, picked: Option<Picked> },
+    /// Where the element written about stands now.
+    Stands(Stands),
 }
 
 /// `text` cut to at most `most` characters.
@@ -92,11 +104,15 @@ fn held(picked: Picked) -> Picked {
 
 /// What a script posted, held to the limits; none when it is nothing of ours.
 pub(crate) fn posted_of(body: &str) -> Option<Posted> {
-    let Posted::Picked { ask, picked } = serde_json::from_str(body).ok()?;
-    Some(Posted::Picked {
-        ask,
-        picked: picked.map(held),
-    })
+    match serde_json::from_str(body).ok()? {
+        Posted::Picked { ask, picked } => Some(Posted::Picked {
+            ask,
+            picked: picked.map(held),
+        }),
+        Posted::Stands(stands) => {
+            (stands.on.chars().count() <= LIMITS.selector).then_some(Posted::Stands(stands))
+        }
+    }
 }
 
 #[cfg(test)]

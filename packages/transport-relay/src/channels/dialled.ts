@@ -88,6 +88,16 @@ export class Dialled {
     this.session.end(id)
   }
 
+  /** Lets byte stream `id` go at once, both ways. */
+  dropStream(id: number): void {
+    this.session.reset(id, 0, '')
+  }
+
+  /** How many bytes sent on byte stream `id` wait to go. */
+  leftOn(id: number): number {
+    return this.session.left(id)
+  }
+
   /** The device took `bytes` of byte stream `id`: they are granted back. */
   taken(id: number, bytes: number): void {
     this.session.consumed(id, bytes)

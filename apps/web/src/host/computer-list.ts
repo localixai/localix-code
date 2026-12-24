@@ -5,7 +5,10 @@
  * the list changes from the revision last read (`?wait=`), asked again as each is answered, so a
  * computer whose remote access is turned on again is noticed with no reload. Nothing is timed
  * (LS-EVT-1): a `304` at the relay's bound asks again at once; a refusal, `429`, `5xx` or no
- * network stops the watch until the page's next event, which reads the list anew. Hidden or
+ * network stops the watch until the page's next event, which reads the list anew. But for one
+ * case: a connection waits on a computer that is away (`online`), and an ask failed. The relay
+ * restarting says every computer is off and then fails the next ask, and no event of the page comes
+ * after it, so the list is asked again, each time later than the last, until it answers. Hidden or
  * signed out (`stop`), the held request is cancelled. One list holds one request at a time: an
  * event while one is held (the page focused, a connection's end) waits for its answer, since it
  * answers as soon as the list changes; only an answer of the list's current run is taken, so a
@@ -29,6 +32,20 @@ export interface ComputerListDeps {
   readonly shown: () => boolean
   /** The window's entries of the computers, as they stand now. */
   readonly entries: (computers: readonly Computer[]) => readonly Listed[]
+  /** Runs `ask` once, later with each ask missed in a row; returns how to call it off. Left out,
+   *  a wait drawn at random under a bound that doubles from one second to thirty. */
+  readonly later?: (missed: number, ask: () => void) => () => void
+}
+
+const LATER = { first: 1000, most: 30_000 } as const
+
+const nothing = (): void => undefined
+
+function later(missed: number, ask: () => void): () => void {
+  const bound = Math.min(LATER.most, LATER.first * 2 ** Math.min(missed, 16))
+  // Half of it at least, so every open window of an account does not ask at once.
+  const timer = setTimeout(ask, bound * (0.5 + Math.random() / 2))
+  return () => clearTimeout(timer)
 }
 
 export interface ComputerList extends MachineSource {
@@ -88,6 +105,8 @@ function heldRows(deps: ComputerListDeps) {
         for (const go of waiters) go(row)
       }
     },
+    /** A connection waits on a computer that is away. */
+    awaited: () => waiting.size > 0,
     online: (device: string): Promise<Computer> => {
       const row = rows.find((each) => each.device === device)
       if (on(row)) return Promise.resolve(row)
@@ -96,19 +115,45 @@ function heldRows(deps: ComputerListDeps) {
   }
 }
 
+/** An ask made again after one that failed, each later than the last until one is answered. */
+function repeats(run: NonNullable<ComputerListDeps['later']>) {
+  let [missed, cancel] = [0, nothing]
+  return {
+    again: (ask: () => void) => {
+      cancel()
+      cancel = run(missed, ask)
+      missed += 1
+    },
+    answered: () => {
+      missed = 0
+    },
+    off: () => cancel(),
+  }
+}
+
+/** Lets go whoever waited for the run's next answer. */
+function told(run: Run): void {
+  for (const go of run.heard.splice(0)) go()
+}
+
 export function computerList(deps: ComputerListDeps): ComputerList {
   const held = heldRows(deps)
+  const repeat = repeats(deps.later ?? later)
   let run: Run | null = null
+  /** A connection waits on the list, and nothing reads it. */
+  const wanted = () => run === null && held.awaited() && deps.shown()
   const live = (mine: Run) => run === mine && !mine.cancel.signal.aborted
   const end = (mine: Run) => {
     if (run === mine) run = null
     told(mine)
   }
-  const told = (mine: Run) => {
-    for (const go of mine.heard.splice(0)) go()
+  /** An ask failed: with a connection waiting and the window shown, the list is asked again. */
+  const miss = () => {
+    if (wanted()) repeat.again(() => void refresh())
   }
   /** Takes an answer; the revision to hold the list at next, or null to stop. */
   const take = (answer: Watched, asked: string | null): string | null => {
+    repeat.answered()
     if (answer === 'ended') return null
     if (answer.computers === null) return answer.revision
     held.put(answer.computers)
@@ -122,11 +167,15 @@ export function computerList(deps: ComputerListDeps): ComputerList {
     while (wait !== null && live(mine) && deps.shown()) {
       const asked: string = wait
       const answer = await deps.ask(asked, mine.cancel.signal).catch(() => null)
-      if (answer === null || !live(mine)) break
+      if (!live(mine)) break
+      if (answer === null) {
+        end(mine)
+        return miss()
+      }
       wait = take(answer, asked)
       told(mine)
     }
-    end(mine)
+    return end(mine)
   }
   const refresh = (): Promise<void> => {
     if (run?.reading) return run.reading
@@ -134,6 +183,7 @@ export function computerList(deps: ComputerListDeps): ComputerList {
     // no second one is asked (the relay holds a few per account; one more is refused).
     const holding = run
     if (holding !== null) return new Promise((go) => holding.heard.push(go))
+    repeat.off()
     const mine: Run = { cancel: new AbortController(), reading: null, heard: [] }
     run = mine
     mine.reading = deps.ask(null, mine.cancel.signal).then(
@@ -146,7 +196,9 @@ export function computerList(deps: ComputerListDeps): ComputerList {
       },
       () => {
         mine.reading = null
+        const stopped = !live(mine)
         end(mine)
+        if (!stopped) miss()
       },
     )
     return mine.reading
@@ -158,11 +210,17 @@ export function computerList(deps: ComputerListDeps): ComputerList {
     refresh,
     stop: () => {
       const stopped = run
+      repeat.off()
       run?.cancel.abort()
       run = null
       if (stopped !== null) told(stopped)
     },
-    online: held.online,
+    online: (device) => {
+      const row = held.online(device)
+      // The list stopped before anyone waited on it: whoever waits now has it read.
+      if (wanted()) void refresh()
+      return row
+    },
     changed: held.tell,
   }
 }

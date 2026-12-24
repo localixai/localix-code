@@ -18,7 +18,7 @@ use crate::pages::geometry::Rect;
 use crate::pages::heard::{Heard, heard_on, ran};
 use crate::pages::laid::{Screen, laid};
 use crate::pages::policy::{self, ALLOWED};
-use crate::pages::scripts::{FindAsk, UNPICK, find_call, pick_call};
+use crate::pages::scripts::{FindAsk, Marks, UNPICK, find_call, marks_call, pick_call};
 use crate::pages::state::{ANDROID_DOMAIN, Unloaded};
 use crate::pages::told::{EVENT, Told};
 use crate::pages::watch::Watch;
@@ -40,6 +40,7 @@ pub(super) enum Job {
     Place {
         id: String,
         place: Option<Place>,
+        revision: u64,
     },
     Size {
         id: String,
@@ -60,6 +61,10 @@ pub(super) enum Job {
     },
     Unpick {
         id: String,
+    },
+    Marks {
+        id: String,
+        marks: Marks,
     },
     /// A word of a page's view, as Kotlin sent it.
     Heard(String),
@@ -141,17 +146,19 @@ impl Keeper {
                     drop(native.close(&id));
                 }
             }
-            Job::Place { id, place } => {
+            Job::Place {
+                id,
+                place,
+                revision,
+            } => {
                 let Some(kept) = self.kept.get_mut(&id) else {
                     return;
                 };
-                if let Some(place) = place {
-                    if place.revision < kept.revision {
-                        return;
-                    }
-                    kept.revision = place.revision;
+                if revision < kept.revision {
+                    return;
                 }
-                kept.place = place.map(Place::rect);
+                kept.revision = revision;
+                kept.place = place.map(|place| place.rect);
                 lay(native, &id, kept);
             }
             Job::Size { id, size } => {
@@ -167,6 +174,11 @@ impl Keeper {
             Job::Unpick { id } => {
                 if self.kept.contains_key(&id) {
                     drop(native.run(&id, UNPICK));
+                }
+            }
+            Job::Marks { id, marks } => {
+                if self.kept.contains_key(&id) {
+                    drop(native.run(&id, &marks_call(&marks, "null")));
                 }
             }
             Job::Heard(text) => {

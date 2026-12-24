@@ -11,6 +11,7 @@ import { admitsByLog } from '@localix-code/contracts'
 
 import type { Opened } from './account-gate.ts'
 import type { Transport } from './platform/port.ts'
+import { farPortsOf } from './platform/device-pages.ts'
 import { relayConnect } from './relay-host.ts'
 
 export interface ComputerReachDeps {
@@ -32,6 +33,7 @@ export const computerReach =
     const byLog = admitsByLog(row)
     if (byLog) await deps.joined
     const { session } = deps.opened
+    const ports = farPortsOf(device)
     await session.refreshIfStale?.().catch(() => undefined)
     return relayConnect({
       reach: session.reach,
@@ -40,6 +42,7 @@ export const computerReach =
       local: deps.local,
       opened: session.opened,
       ...(byLog || row.noise === null ? {} : { byAccount: { noise: row.noise } }),
+      ...(ports === null ? {} : { ports: ports.connecting }),
       ...(deps.ended ? { ended: deps.ended } : {}),
     })()
   }

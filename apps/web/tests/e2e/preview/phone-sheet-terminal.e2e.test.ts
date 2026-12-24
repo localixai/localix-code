@@ -1,6 +1,6 @@
 /**
  * New Terminal on a phone (390×844 under a finger), against the preview's real machine over the
- * relay, whose answer comes a while after the press: the drawer's Terminals → New Terminal rises
+ * relay, whose answer comes a while after the press: the drawer's Tabs → New Terminal rises
  * the new shell in the document's sheet, ready to type into; Back shuts it to the drawer, and New
  * Terminal again rises a second shell, never the first one again or nothing.
  */
@@ -21,7 +21,7 @@ const shell = (page: Page) =>
 /** The terminals the drawer lists, past its New Terminal. */
 const listed = (page: Page) =>
   page
-    .getByRole('tabpanel', { name: 'Terminals' })
+    .getByRole('tabpanel', { name: 'Tabs' })
     .locator('.lx-session-button')
     .filter({ hasNotText: 'New Terminal' })
 
@@ -30,10 +30,10 @@ test('New Terminal rises its own shell in the sheet, each time', async ({ page }
   await page.goto('/')
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
   await page.getByRole('button', { name: 'Show the sidebar', exact: true }).click()
-  await page.getByRole('tab', { name: 'Terminals', exact: true }).click()
-  // The pages' row settles on Terminals before a row in it is pressed.
+  await page.getByRole('tab', { name: 'Tabs', exact: true }).click()
+  // The pages' row settles on Tabs before a row in it is pressed.
   await page.waitForTimeout(600)
-  const panel = page.getByRole('tabpanel', { name: 'Terminals' })
+  const panel = page.getByRole('tabpanel', { name: 'Tabs' })
   const newTerminal = panel.getByRole('button', { name: 'New Terminal' })
   await expect(newTerminal).toBeVisible()
   await expect(panel.getByText('Asking for the terminals…')).toHaveCount(0)

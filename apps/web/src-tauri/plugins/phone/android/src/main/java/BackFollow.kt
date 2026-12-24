@@ -1,9 +1,16 @@
 package ai.localix.code.phone
 
+import android.os.Build
 import android.webkit.WebView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import android.window.SystemOnBackInvokedCallbacks
+import androidx.annotation.RequiresApi
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 
 /**
@@ -16,6 +23,11 @@ import org.json.JSONObject
  * It is added once the page says it takes Back (`LocalixWindow.takeBack`), after the callback
  * Tauri's own app plugin adds at its start, so it is the one the system asks: until then Back
  * goes the way it went (Tauri's event), so a page still loading is never left without one.
+ *
+ * With nothing left to go back to (`leaves`), Android 16 and later is given Back itself: the
+ * system's own callback steps the app behind the others and shows the home screen from under it as
+ * the finger goes, as it does for every app. Before Android 16 there is no such callback, and the
+ * page asks for the same at the commit.
  */
 class BackFollow(private val activity: ComponentActivity, private val web: () -> WebView?) {
   private var added = false
@@ -39,6 +51,45 @@ class BackFollow(private val activity: ComponentActivity, private val web: () ->
       added = true
       activity.onBackPressedDispatcher.addCallback(activity, callback)
     }
+  }
+
+  /** The system's own way out, asked for once and held: the system keeps it only while someone
+   *  else does, and a second ask then answers with nothing. */
+  private var wayOut: OnBackInvokedCallback? = null
+  private var handed = false
+
+  /** Whether Back would leave the app now, as the page says each time that changes. */
+  fun leaves(leaves: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+    activity.runOnUiThread { if (leaves) handOver() else takeAgain() }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+  private fun handOver() {
+    // The keyboard takes Back first, by its own callback at the same priority: the one added last
+    // is asked, so with the keyboard up the page keeps Back.
+    if (handed || keyboardUp()) return
+    val system: OnBackInvokedCallback? =
+      wayOut ?: SystemOnBackInvokedCallbacks.moveTaskToBackCallback(activity)
+    // None given: Back stays the page's, which steps the app behind at the commit.
+    if (system == null) return
+    wayOut = system
+    handed = true
+    activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(
+      OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+      system,
+    )
+  }
+
+  private fun keyboardUp(): Boolean =
+    ViewCompat.getRootWindowInsets(activity.window.decorView)
+      ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+  @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+  private fun takeAgain() {
+    if (!handed) return
+    handed = false
+    wayOut?.let { activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
   }
 
   private fun tell(phase: String, progress: Float) {

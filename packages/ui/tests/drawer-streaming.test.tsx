@@ -115,6 +115,8 @@ function Side(props: { readonly store: PageStore; readonly open: boolean }) {
       set={() => {}}
       places={null}
       terminals={{ open: () => {}, add: () => {} }}
+      openPage={() => {}}
+      tabs={{ count: 0, shown: false, set: () => {}, show: () => {}, chat: () => {} }}
       settings={() => {}}
     />
   )

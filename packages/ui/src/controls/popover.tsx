@@ -13,6 +13,7 @@ import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { useBackLayer } from '../lib/back-steps.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { onFloating } from './dialog-hooks.ts'
 
@@ -349,6 +350,7 @@ export function Popover(props: PopoverProps) {
     panel,
     escape: props.escape ?? true,
   })
+  useBackLayer(open)
   const moves = motionOf({ still: useReducedMotion() ?? false, over, side: resolvedSide })
   const floating = (
     <>

@@ -349,14 +349,15 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   Stop, its facts, then its acts, what removes it last and in the error tone. The line's end holds
   the shown tab's own acts instead of a band over the tab's list.
 - **A row's actions open on a long press** (`HoldRow`, and a chat's own menu): a project, a
-  computer, and a chat in the drawer's Sessions (Stop while it works, Rename, Delete…), a terminal
-  in its Terminals (Close Terminal, which ends its shell), as a file's row in Files does. They are
+  computer, and a chat in the drawer's Sessions (Stop while it works, Rename, Delete…), as a file's
+  row in Files does. An open tab's row in the drawer's Tabs has its Close in sight, a cross at its
+  end, as a browser's tabs do (a terminal's ends its shell). The actions are
   the ui's one menu, under a finger its bottom sheet, what removes last and in the error tone; a
   keyboard and a reader reach them through the row's one out-of-sight button. They open at the
   hold, with the finger still down and a tick of the haptics, never on the lift; a move after the
   hold shuts them and drags the row instead. A sheet of actions has no title: its rows, each with
   its glyph before the words, no lines between them and no edge over the sheet, in the sheet's
-  own colour. A phone's sideways swipe belongs to its pages (Sessions, Files, Git, Terminals, the
+  own colour. A phone's sideways swipe belongs to its pages (Sessions, Files, Git, Tabs, the
   computers' tabs), so no row takes one (owner, 2026-12-20).
 - **A phone's surfaces stand on one level.** No hairline under a row of tabs (the shown one's
   line alone), no frame round a search (a soft veil, the focus's line when typed in, the frame
@@ -1198,7 +1199,7 @@ wait.
   shutting plays it back (`lib/drawer-pull.ts`, `styles/drawer.css`; owner, 2026-12-20). The
   chat is pushed aside, never covered, and no control on it marks the drawer open.
 - **A row of pages is turned by the app, never by the browser's snap** (`drawer/use-pager.ts`,
-  `lib/pager.ts`: the drawer's Sessions, Files, Git, Terminals; the computers in where to work).
+  `lib/pager.ts`: the drawer's Sessions, Files, Git, Tabs; the computers in where to work).
   A touch's axis is fixed after a few pixels; sideways, the row has it while it has a page that
   way, one to one under the finger, and as the finger lets go a flick turns a page its way, else
   past half a page, else back, gliding by the settling ease. Up and down is the lists' own

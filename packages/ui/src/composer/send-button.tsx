@@ -20,6 +20,8 @@ export interface SendButtonProps {
   /** Bumped on each send, so the arrow plays its launch. */
   readonly sent: number
   readonly press: () => void
+  /** What the arrow does, where it is not Send. */
+  readonly says?: string
 }
 
 export const SendButton = memo(function SendButton({
@@ -28,10 +30,11 @@ export const SendButton = memo(function SendButton({
   ready,
   sent,
   press,
+  says = 'Send',
 }: SendButtonProps) {
   const still = useReducedMotion() ?? false
   const live = stop || ready
-  const label = stop ? 'Stop (Escape)' : queues ? 'Queue: sends when the turn ends' : 'Send'
+  const label = stop ? 'Stop (Escape)' : queues ? 'Queue: sends when the turn ends' : says
   return (
     <motion.button
       type="button"

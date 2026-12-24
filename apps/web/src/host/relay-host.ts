@@ -14,10 +14,9 @@
  * (`attachAnswers`). Each chat's agent is served the window beside it (`window`, as a server of
  * this client's own over ACP), where the host gives one.
  */
-import type { HostMessage, ViewId, WorkspaceAsk } from '@localix-code/contracts'
-import { viewId } from '@localix-code/contracts'
-import type { Log, PageActions, PageClient } from '@localix-code/runtime'
-import type { ChromeParts, DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
+import { type HostMessage, type ViewId, viewId, type WorkspaceAsk } from '@localix-code/contracts'
+import type { ChromeParts, DaemonWindowParts, Log } from '@localix-code/runtime'
+import type { PageActions, PageClient, WindowDocs } from '@localix-code/runtime'
 import {
   attachAnswers,
   createPageClient,
@@ -31,7 +30,7 @@ import {
   workspaceAnswers,
   workspacePorts,
 } from '@localix-code/runtime'
-import type { Crypto, Reach, Scope } from '@localix-code/transport-relay'
+import type { Crypto, Ports, Reach, Scope } from '@localix-code/transport-relay'
 import { relayTransport, webCrypto } from '@localix-code/transport-relay'
 import type { DocsStore, WebPages } from '@localix-code/ui'
 
@@ -59,6 +58,8 @@ export interface MachineTarget {
   /** The machine admits every device of its account (TERM-150): the Noise key the relay's list
    *  of computers gives it; none, it admits by the log. */
   readonly byAccount?: { readonly noise: string }
+  /** The machine's ports the next connection carries (`far-ports.ts`); none, it carries none. */
+  readonly ports?: () => Ports
   /** Told as each connection ends (the account's computers are read again then); none, not told. */
   readonly ended?: () => void
 }
@@ -169,6 +170,7 @@ export function relayConnect(
       machine: target.machine,
       local: target.local,
       ...(target.byAccount ? { byAccount: target.byAccount } : {}),
+      ...(target.ports ? { ports: target.ports() } : {}),
     })
     const { opened, ended } = target
     return Promise.resolve(

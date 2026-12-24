@@ -29,6 +29,7 @@ function keptPort(first: Files): KeptPort {
       },
       open: (path) => now.open(path),
       bytes: (path) => now.bytes(path),
+      slice: (path, offset, length) => now.slice(path, offset, length),
       download: (path, hooks) => now.download(path, hooks),
       save: (path, text, base) => now.save(path, text, base),
       create: (path, what) => now.create(path, what),

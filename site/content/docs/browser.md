@@ -23,7 +23,7 @@ The page tab in front is offered as the message's context, the way the file in f
 
 ## Comment on an element
 
-Comment on an Element lets you pick an element on the page and type a note about it. Comment then puts one chip in the composer, named by the element. Point at it to see the page, the element's role and your note, and remove it if you change your mind. Your own words in the message stay as you wrote them.
+Comment on an Element turns on a mode that stays until Done. Click an element and write what should change; then click the next one. Each comment is a chip in the composer, named by your note, and a number on its element in the page, which stays there until the message is sent, a reload included. Click an element that has a number to change its comment or delete it. Take a chip out of the message and its number goes too. On a phone it is all at the foot of the page, and Open Chat takes you to the message. Your own words in the message stay as you wrote them.
 
 With the chip, the agent gets the element as the page showed it when you picked it: its role, its name, a selector, its text and its markup, with tokens, event handlers and query strings stripped. It can find the element after the page has moved on.
 

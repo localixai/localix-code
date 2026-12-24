@@ -99,6 +99,7 @@ class PagesPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   override fun onPause(activity: AppCompatActivity) {
+    if (activity !== this.activity) return
     pages.values.forEach { it.pause() }
   }
 
@@ -106,7 +107,12 @@ class PagesPlugin(private val activity: Activity) : Plugin(activity) {
     pages.values.forEach { it.resume() }
   }
 
+  /**
+   * Android tells every window's end to the plugins of the window that stands now: opened anew
+   * while the last one still closes, the app hears that one's end, which is not its own.
+   */
   override fun onDestroy(activity: AppCompatActivity) {
+    if (activity !== this.activity) return
     pages.keys.toList().forEach { forget(it) }
     web = null
     events = null

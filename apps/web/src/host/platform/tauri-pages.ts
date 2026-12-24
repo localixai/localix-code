@@ -1,7 +1,7 @@
 /**
  * The in-app browser over the macOS shell (TERM-136, `pages`; `src-tauri/src/platform/macos/
  * pages`): the ui's `WebPages` as the shell's commands, and what each page tells this window as
- * the shell's one event, `page`, of five kinds: its state, an address it asked a window for
+ * the shell's one event, `page`, of six kinds: its state, an address it asked a window for
  * (opened here as a page tab of its own, `openInside`), a file it led to (offered in
  * its state to the person's own browser), where a find stands and what a pick came
  * to (each matched to its ask by a number: the element's evidence, the page's address and title,
@@ -9,9 +9,17 @@
  * (`epoch`, new at each navigation the page commits), so a follower hears the last one at once;
  * until the first, the address it was opened at, loading, with no load yet.
  */
-import type { FindAsk, Found, PageState, PickedElement, WebPages } from '@localix-code/ui'
+import type {
+  FindAsk,
+  Found,
+  PageStands,
+  PageState,
+  PickedElement,
+  WebPages,
+} from '@localix-code/ui'
 
 import { pageAsks } from './page-asks.ts'
+import { tauriOver } from './tauri-over.ts'
 
 /** What the pick answers: the element's evidence and the page it was on (`PickedElement`). */
 type Picked = PickedElement | null
@@ -26,8 +34,19 @@ export type Told =
       readonly url: string
       readonly name: string
     }
-  | { readonly kind: 'found'; readonly id: string; readonly ask: number; readonly found: Found }
-  | { readonly kind: 'picked'; readonly id: string; readonly ask: number; readonly picked: Picked }
+  | {
+      readonly kind: 'found'
+      readonly id: string
+      readonly ask: number
+      readonly found: Found
+    }
+  | {
+      readonly kind: 'picked'
+      readonly id: string
+      readonly ask: number
+      readonly picked: Picked
+    }
+  | ({ readonly kind: 'stands'; readonly id: string } & PageStands)
 
 /** What the pages take of the shell, given so a test can play it. */
 export interface PagesShell {
@@ -37,6 +56,10 @@ export interface PagesShell {
   /** Opens an address as a page tab of its own, where the window can (`openInside`). */
   readonly openTab: (url: string) => void
   readonly warn: (text: string) => void
+  /** Brings the keys from a page to the window (`WebPages.keys`). */
+  readonly keys: () => void
+  /** Whether the shell cuts an opening in a page for what the ui draws over it (`cuts` of its place). */
+  readonly cuts: boolean
 }
 
 const NONE: Found = { at: 0, total: 0 }
@@ -69,12 +92,15 @@ export function tauriPages(shell: PagesShell): WebPages {
     })
   const quiet = (command: string, args: Record<string, unknown>) =>
     void call(command, args).catch(() => undefined)
+  const noted = tauriOver()
   const tell = (id: string, state: PageState) => {
     if (!opened.has(id)) return
     states.set(id, state)
     for (const follower of followers.get(id) ?? []) follower(state)
   }
-  const hearers: { readonly [K in Told['kind']]: (told: Extract<Told, { kind: K }>) => void } = {
+  const hearers: {
+    readonly [K in Told['kind']]: (told: Extract<Told, { kind: K }>) => void
+  } = {
     state: ({ id, state }) => {
       // A file offered beside a page stays offered while that same load is shown.
       const before = states.get(id)
@@ -88,6 +114,7 @@ export function tauriPages(shell: PagesShell): WebPages {
     },
     found: ({ ask, found }) => finds.answer(ask, found),
     picked: ({ ask, picked }) => picks.answer(ask, picked),
+    stands: ({ id, on, box, width }) => noted.stood(id, { on, box, width }),
   }
   // Each kind's own hearer; the union's member for a kind, which TS cannot pick for an index. The
   // agent's hands' kinds are theirs (`tauri-hands.ts`).
@@ -108,7 +135,7 @@ export function tauriPages(shell: PagesShell): WebPages {
       followers.delete(id)
       quiet('page_close', { id })
     },
-    place: (id, place) => quiet('page_place', { id, place }),
+    place: (id, place, revision) => quiet('page_place', { id, place, revision }),
     go: (id, to) => quiet('page_go', { id, to }),
     follow: (id, heard) => {
       const own = followers.get(id) ?? new Set()
@@ -124,10 +151,13 @@ export function tauriPages(shell: PagesShell): WebPages {
     find: (id, find: FindAsk) => finds.wait(id, (ask) => call('page_find', { id, find, ask })),
     size: (id, size) => quiet('page_size', { id, size }),
     pick: (id) => picks.wait(id, (ask) => call('page_pick', { id, ask })),
+    marks: (id, marks) => quiet('page_marks', { id, marks }),
     unpick: (id) => {
       picks.stop(id, 'let go')
       quiet('page_unpick', { id })
     },
+    keys: shell.keys,
+    ...(shell.cuts ? { over: noted.over } : {}),
     live: () => [...opened],
   }
 }

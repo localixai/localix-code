@@ -34,11 +34,16 @@ export function useDraft(key: string, input: RefObject<HTMLTextAreaElement | nul
   )
   const clear = useCallback(() => update(() => EMPTY_DRAFT), [update])
   // What came between this field's first drawing and its listening is in the kept draft already.
+  // So is what another part of the ui changes in it later (a page's comments).
   useEffect(() => {
-    const kept = host.readDraft(key)
-    if (kept === latest.current) return
-    latest.current = kept
-    setDraft(kept)
+    const read = () => {
+      const kept = host.readDraft(key)
+      if (kept === latest.current) return
+      latest.current = kept
+      setDraft(kept)
+    }
+    read()
+    return host.followDrafts?.(read)
   }, [host, key])
   useEffect(
     () =>

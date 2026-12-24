@@ -1,6 +1,6 @@
 //! A page's place from CSS pixels to the content view, flipped or not, and a size of its own.
 
-use super::{Host, Rect, fitted, slot_frame};
+use super::{Host, Rect, fitted, in_page, slot_frame};
 
 const fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect {
@@ -70,4 +70,21 @@ fn a_size_of_its_own_is_laid_out_whole_and_scaled_down_to_fit() {
     let (wide, layout, scale) = fitted(slot, Some((1600.0, 900.0)));
     assert_eq!(wide, rect(0.0, 150.0, 800.0, 450.0));
     assert_eq!((layout, scale), ((1600.0, 900.0), 0.5));
+}
+
+#[test]
+fn a_note_over_a_page_is_told_in_the_pages_own_pixels() {
+    let place = rect(200.0, 100.0, 800.0, 600.0);
+    let note = rect(300.0, 150.0, 320.0, 80.0);
+    assert_eq!(in_page(place, None, note), rect(100.0, 50.0, 320.0, 80.0));
+    // Laid out at twice the slot's width and drawn at half, at the slot's top.
+    assert_eq!(
+        in_page(place, Some((1600.0, 900.0)), note),
+        rect(200.0, 100.0, 640.0, 160.0)
+    );
+    // A phone's size stands in the slot's middle.
+    assert_eq!(
+        in_page(place, Some((300.0, 400.0)), note),
+        rect(-150.0, 50.0, 320.0, 80.0)
+    );
 }

@@ -7,13 +7,16 @@
  * ("‹ 2 of 4 ›", a split's panes the same) or a file's own actions (`file-actions.tsx`: Save while
  * it holds typed text, a drawn file's turn to its text), and Close; a web page's name there is its
  * address too (`web/page-head.tsx`). A swipe down (once the text under the
- * finger is scrolled to its top), a tap above the sheet, Close and Back shut it; a terminal's
+ * finger is scrolled to its top), a tap above the sheet, Close and Back shut it (Close ends a web
+ * page's tab too, as a browser's does; put by, it waits in the drawer's Tabs); a terminal's
  * screen keeps every drag for its own history and keys, so its sheet moves by its head alone. The document is drawn as a pane draws it, in a pane
  * of its own (`SHEET_PANE`), so a terminal is sized to the sheet; the last one stays in the sheet
  * as it slides away.
  */
 import { useRef } from 'react'
 
+import type { PhoneTabs } from '../lib/phone-tabs.ts'
+import { PhoneTabsContext } from '../lib/phone-tabs.ts'
 import { SHEET_STOPS } from '../lib/sheet-moves.ts'
 import { Drawer } from '../controls/drawer.tsx'
 import { FileActions } from '../editor/file-actions.tsx'
@@ -77,6 +80,8 @@ export interface PhoneSheetProps {
   readonly store: PageStore
   readonly readers: WorkspaceReaders
   readonly changed: unknown
+  /** The chat's open tabs, for the page in the sheet to lead to. */
+  readonly tabs: PhoneTabs
   /** Offers Download in the sheet's header when viewing files on a remote computer. */
   readonly canDownload?: boolean | undefined
 }
@@ -115,6 +120,7 @@ export function PhoneSheet(props: PhoneSheetProps) {
             head: {
               lead: <TabGlyph doc={doc} />,
               tools,
+              shut: shown.shut,
               ...(web === null ? {} : { name: <PageHead id={web.id} url={web.url} /> }),
             },
           })}
@@ -124,7 +130,9 @@ export function PhoneSheet(props: PhoneSheetProps) {
         data-kind={kind}
         data-vaul-no-drag={kind === 'terminal' ? '' : undefined}
       >
-        <PaneBody {...{ doc, store, readers, changed }} pane={SHEET_PANE} />
+        <PhoneTabsContext.Provider value={props.tabs}>
+          <PaneBody {...{ doc, store, readers, changed }} pane={SHEET_PANE} />
+        </PhoneTabsContext.Provider>
       </div>
     </Drawer>
   )

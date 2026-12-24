@@ -6,18 +6,20 @@
  * over the chat slides to the right over what Back goes to (`page-back.ts`). Let go
  * past the system's point, the layer finishes leaving from where it stands (the host shuts it as
  * Back does); taken back, it returns to its place. Under Reduce Motion nothing follows: Back
- * only shuts. A menu and a dialog do not follow: Back shuts them as it always has.
+ * only shuts. A menu and a dialog do not follow: Back shuts them as it always has. From an open chat
+ * Back leads to the list, and the chat leans aside to show it (`drawer-lean.ts`). A page tab that
+ * goes back in its own history stays where it is, and so does the window when the app is left: the
+ * system shows that itself.
  *
  * Only `transform` and `opacity` are written, and nothing is read from the page between them but
  * the layer's size, once, as the gesture starts.
  */
+import type { BackAct } from './back-steps.ts'
+import { topLayer } from './back-steps.ts'
+import { lean, leanTo, shutDrawer } from './drawer-lean.ts'
 import { SETTLE_EASE } from './fling.ts'
 import { pageParts, pageUnderNow } from './page-back.ts'
 import { reducedMotion } from './screen.ts'
-
-/** What is open over the page and shuts on Back, newest last (`closeTop` in the host). */
-export const BACK_LAYERS =
-  '.lx-popover, .lx-dialog, [role="dialog"][aria-modal="true"]:not(.lx-nav-drawer)'
 
 export const BACK_PHASES = ['start', 'progress', 'cancel', 'commit'] as const
 type BackPhase = (typeof BACK_PHASES)[number]
@@ -66,7 +68,7 @@ interface Following {
 
 /** The layer the next Back would shut, when it is one that follows. */
 function followingNow(): Following | null {
-  const top = [...document.querySelectorAll<HTMLElement>(BACK_LAYERS)].at(-1)
+  const top = topLayer()
   if (top !== undefined) {
     if (!top.matches('[data-vaul-drawer]')) return null
     const veil = document.querySelector<HTMLElement>('.lx-drawer-veil[data-touch]')
@@ -81,6 +83,8 @@ function followingNow(): Following | null {
 }
 
 let now: Following | null = null
+/** The drawer coming in under the chat, where Back leads to the list. */
+let leaning: ReturnType<typeof shutDrawer> = null
 
 function put(at: Following, transform: string, veil: number, ms: number): void {
   const motion = ms > 0 ? `${ms}ms ${SETTLE_EASE}` : null
@@ -106,29 +110,42 @@ function release(at: Following): void {
   }
 }
 
+/** The acts that take away what stands on the screen, which then follows. */
+const FOLLOWS: { readonly [K in BackAct['kind']]: boolean } = {
+  inside: false,
+  layer: true,
+  list: false,
+  history: true,
+  leave: false,
+}
+
 /** What each phase does to the layer that follows. */
-const PHASE: { readonly [P in BackPhase]: (step: BackStep) => void } = {
-  start: () => {
+const PHASE: { readonly [P in BackPhase]: (step: BackStep, act: BackAct) => void } = {
+  start: (_step, { kind }) => {
     if (now) release(now)
-    now = reducedMotion() ? null : followingNow()
+    const still = reducedMotion()
+    now = still || !FOLLOWS[kind] ? null : followingNow()
+    leaning = still || kind !== 'list' ? null : shutDrawer()
   },
   progress: ({ progress }) => {
+    if (leaning) lean(leaning, GIVE.drawer * Math.min(1, Math.max(0, progress)))
     if (!now) return
     const at = givenWay(now.follower, progress, now.size)
     put(now, at.transform, at.veil, 0)
   },
   cancel: () => {
-    const at = now
-    now = null
+    const [at, chat] = [now, leaning]
+    now = leaning = null
+    if (chat) leanTo(chat, false, SETTLE_MS)
     if (!at) return
     put(at, 'translate3d(0, 0, 0)', 1, SETTLE_MS)
     setTimeout(() => release(at), SETTLE_MS)
   },
   commit: () => {
-    const at = now
-    now = null
-    if (!at) return
-    FINISH[at.follower](at)
+    const [at, chat] = [now, leaning]
+    now = leaning = null
+    if (chat) leanTo(chat, true, SETTLE_MS)
+    if (at) FINISH[at.follower](at)
   },
 }
 
@@ -166,8 +183,8 @@ const FINISH: { readonly [F in Follower]: (at: Following) => void } = {
   },
 }
 
-/** Follows one moment of the system's Back gesture. */
-export function followBack(step: BackStep): void {
+/** Follows one moment of the system's Back gesture, which would do `act`. */
+export function followBack(step: BackStep, act: BackAct): void {
   if (typeof document === 'undefined') return
-  PHASE[step.phase](step)
+  PHASE[step.phase](step, act)
 }

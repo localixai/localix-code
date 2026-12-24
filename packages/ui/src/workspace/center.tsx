@@ -245,6 +245,8 @@ export function Center(props: CenterProps) {
         ref={pane}
         data-pane-room
         className={cn('relative min-h-0 flex-1', chatFront && 'invisible')}
+        // Said as well as styled: a web page's native view hears it and goes (`page-place.ts`).
+        inert={chatFront}
         onPointerDownCapture={props.use}
         onFocusCapture={props.use}
       >

@@ -20,6 +20,7 @@ import type {
   PageStore,
   WorkspaceAsks,
   WorkspaceReaders,
+  WebPages,
 } from '@localix-code/ui'
 import {
   AddMachine,
@@ -57,6 +58,8 @@ export interface MachineAppParts {
   readonly openProject: (path: string, chat?: string) => void
   /** Opens the machine in use's own sheet; none where the machine has none. */
   readonly manageServer?: () => void
+  /** The pages as this machine's window has them (`MachineWindow.pages`); none, the device's. */
+  readonly pages?: WebPages | null
   /** Adds a machine whatever the list holds (a phone's own server); else as the account adds. */
   readonly addAlways?: boolean
   /** The machine's own sheets, over the window. */
@@ -222,7 +225,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
     <div className="lx-ground lx-viewport">
       {/* The device's pages, in every window it draws (`device-pages.ts`); none where a link
           opens outside. */}
-      <WebPagesContext.Provider value={devicePages()}>
+      <WebPagesContext.Provider value={parts.pages ?? devicePages()}>
         <Workspace
           key={machine.id}
           lead={lead}

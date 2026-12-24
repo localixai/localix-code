@@ -18,6 +18,7 @@ import { watchBackKey } from './tauri-back.ts'
 import { thisMachineHome, thisMachineTransport } from './tauri-machine.ts'
 import { tauriComputerFiles } from './tauri-drops.ts'
 import { createTauriFileSaver } from './tauri-downloads.ts'
+import { tauriLoopback } from './tauri-loopback.ts'
 import { tauriKept } from './tauri-kept.ts'
 import { tauriKeeper } from './tauri-keeper.ts'
 import { tauriNotices } from './tauri-notices.ts'
@@ -31,7 +32,7 @@ import { tauriPages } from './tauri-pages.ts'
 import { hearUntil } from './tauri-hear.ts'
 import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
-import { windowLight } from './window-bridge.ts'
+import { windowKeys, windowLight } from './window-bridge.ts'
 import { followTitle, openAppWindow } from './tauri-windows.ts'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 
@@ -96,7 +97,7 @@ const shellCalls = (prefix: string): ShellCalls => ({
 })
 
 /** The in-app browser over the shell's commands; this window hears its own pages' events. */
-const shellPages = () =>
+const shellPages = (cuts: boolean) =>
   tauriPages({
     invoke: (command, args) => invoke(command, args),
     listen: (heard) =>
@@ -109,6 +110,8 @@ const shellPages = () =>
       else inside(url)
     },
     warn,
+    keys: windowKeys,
+    cuts,
   })
 
 /** The probe in the window's pages over the shell's commands: its source the hands' own build,
@@ -197,7 +200,8 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     updates: given('updates', shellCalls('')),
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
     followTitle: has('windows') ? () => followTitle(warn) : null,
-    pages: has('pages') ? shellPages() : null,
+    pages: has('pages') ? shellPages(has('page-cut')) : null,
+    loopback: given('loopback', tauriLoopback(warn)),
     // The agent's hands in those pages are a capability of their own: a shell whose pages carry no
     // probe (Android's) names `pages` alone, and the window tool offers no hands there.
     pageProbes: has('page-hands') ? shellProbes() : null,

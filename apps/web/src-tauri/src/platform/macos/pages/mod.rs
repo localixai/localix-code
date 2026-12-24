@@ -20,18 +20,20 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use localix_macos::pages::{Frame, Page, Shown, Step};
+use localix_macos::pages::{Cut, Frame, Over, Page, Shown, Step};
 use objc2::MainThreadMarker;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::pages::asks::{Going, MOST_PAGES, Named, Place, Size};
-use crate::pages::geometry::{Host, Rect, fitted, slot_frame};
+use crate::pages::geometry::{Host, Rect, fitted, in_page, slot_frame};
 use crate::pages::policy;
-use crate::pages::scripts::{FindAsk, UNPICK, find_call, found_of, pick_call};
+use crate::pages::scripts::{
+    FindAsk, Marks, UNPICK, cover_call, find_call, found_of, marks_call, pick_call,
+};
 use crate::pages::state::Unloaded;
 use teller::{Heeded, Teller};
 
-/// The pick's way back: Localix's own message handler, registered in Localix's world alone.
+/// The scripts' way back: Localix's own message handler, registered in Localix's world alone.
 const POST: &str = "(body) => globalThis.webkit.messageHandlers.localixPages.postMessage(body)";
 
 /// A page, its teller, its window and where the ui last placed it.
@@ -39,7 +41,7 @@ struct Kept {
     page: Page,
     teller: Rc<Teller>,
     label: String,
-    place: Option<Rect>,
+    place: Option<Place>,
     revision: u64,
     size: Option<(f64, f64)>,
 }
@@ -58,15 +60,38 @@ fn with_page<T>(id: &str, work: impl FnOnce(&mut Kept) -> T) -> Option<T> {
     PAGES.with_borrow_mut(|pages| pages.get_mut(id).map(work))
 }
 
+/// What of `kept`'s page the ui stands over, in the page's own CSS pixels.
+fn covers(kept: &Kept) -> Vec<Rect> {
+    let place = kept.place.as_ref();
+    place.map_or_else(Vec::new, |place| {
+        let cuts = place.cuts.iter();
+        cuts.map(|cut| in_page(place.rect, kept.size, cut.rect))
+            .collect()
+    })
+}
+
 /// Lays `kept` where the ui last placed it, at its size, or hides it.
 fn lay(kept: &Kept) {
-    let shown = kept.place.zip(kept.page.host()).map(|(place, host)| {
-        let host = Host {
-            frame: rect_of(host.frame),
-            flipped: host.flipped,
-            zoom: host.zoom,
-        };
-        let slot = slot_frame(host, place);
+    let host = kept.page.host().map(|host| Host {
+        frame: rect_of(host.frame),
+        flipped: host.flipped,
+        zoom: host.zoom,
+    });
+    let placed = kept.place.as_ref().zip(host);
+    let over = placed.map(|(place, host)| Over {
+        cuts: place
+            .cuts
+            .iter()
+            .map(|cut| Cut {
+                frame: frame_of(slot_frame(host, cut.rect)),
+                radius: cut.radius * host.zoom,
+            })
+            .collect(),
+        still: place.still,
+        dim: place.dim,
+    });
+    let shown = placed.map(|(place, host)| {
+        let slot = slot_frame(host, place.rect);
         let (view, _, zoom) = fitted(slot, kept.size);
         Shown {
             slot: frame_of(slot),
@@ -74,7 +99,7 @@ fn lay(kept: &Kept) {
             zoom,
         }
     });
-    kept.page.show(shown);
+    kept.page.show(shown, &over.unwrap_or_default());
 }
 
 const fn rect_of(frame: Frame) -> Rect {
@@ -143,19 +168,22 @@ pub(crate) fn page_close(id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Lays page `id` over `place`, or hides it; a place older than the last one is dropped.
+/// Lays page `id` over `place`, or hides it; a word older than the last one is dropped.
 #[tauri::command]
-pub(crate) fn page_place(id: String, place: Option<Place>) -> Result<(), String> {
+pub(crate) fn page_place(id: String, place: Option<Place>, revision: u64) -> Result<(), String> {
     main_thread()?;
     with_page(&id, |kept| {
-        if let Some(place) = place {
-            if place.revision < kept.revision {
-                return;
-            }
-            kept.revision = place.revision;
+        if revision < kept.revision {
+            return;
         }
-        kept.place = place.map(Place::rect);
+        kept.revision = revision;
+        let covered = covers(kept);
+        kept.place = place;
         lay(kept);
+        let covers = covers(kept);
+        if covers != covered {
+            kept.page.run(&cover_call(&covers), |_| {});
+        }
     });
     Ok(())
 }
@@ -219,6 +247,14 @@ pub(crate) fn page_pick(id: String, ask: u64) -> Result<(), String> {
         });
     })
     .ok_or_else(|| format!("no page {id}"))
+}
+
+/// Shows the person's comments in page `id`, in the place of those before.
+#[tauri::command]
+pub(crate) fn page_marks(id: String, marks: Marks) -> Result<(), String> {
+    main_thread()?;
+    with_page(&id, |kept| kept.page.run(&marks_call(&marks, POST), |_| {}));
+    Ok(())
 }
 
 /// Lets go of the pick under way in page `id`, which is told as nothing picked.

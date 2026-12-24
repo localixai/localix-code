@@ -6,6 +6,7 @@ import type { PageStore } from '@localix-code/ui'
 import {
   setComputerFiles,
   setFileSaver,
+  setMediaStream,
   setClipboardReader,
   takeAnywhereKeys,
   setTouchPlayer,
@@ -13,8 +14,9 @@ import {
   watchLinks,
 } from '@localix-code/ui'
 
+import { mediaServer } from '../media-server.ts'
 import { browserPlatform } from './browser.ts'
-import { setDevicePages } from './device-pages.ts'
+import { setDeviceLoopback, setDevicePages } from './device-pages.ts'
 import type { Platform } from './port.ts'
 import { inShell, shellCapabilities } from './shell.ts'
 import { tauriPlatform } from './tauri.ts'
@@ -51,6 +53,8 @@ export function startPlatform(platform: Platform): {
   if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
   setFileSaver(platform.saveFile)
   setDevicePages(platform.pages)
+  setDeviceLoopback(platform.loopback)
+  setMediaStream(platform.loopback === null ? null : mediaServer(platform.loopback))
   return {
     cues: (store) => (haptics === null ? () => undefined : watchCues(store)),
   }

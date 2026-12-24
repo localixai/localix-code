@@ -49,6 +49,8 @@ export function createWorkspaceAsks(): WorkspaceAsks {
 /** What the workspace does an ask with. */
 interface Hands {
   readonly open: (doc: Doc) => void
+  /** The tab that shows the page at an address already; null for none. */
+  readonly tabAt: (url: string) => Doc | null
   readonly showSide: (view: SideView) => void
   readonly reveal: (path: string) => void
   /** Opens the Git view's branch menu. */
@@ -123,6 +125,10 @@ export function useWorkspaceAsks(
   latest.current = { ...hands, ...own }
   useEffect(() => asks?.listen((ask) => carry(ask, latest.current)), [asks])
   const pages = useWebPages() !== null
-  useOpenInside(pages ? (url) => latest.current.open({ kind: 'page', id: newPageId(), url }) : null)
+  const show = (url: string) => {
+    const { open, tabAt } = latest.current
+    open(tabAt(url) ?? { kind: 'page', id: newPageId(), url })
+  }
+  useOpenInside(pages ? show : null)
   return { revealed: revealed?.root === hands.root ? (revealed?.shown ?? null) : null, branchMenu }
 }

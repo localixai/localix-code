@@ -48,6 +48,21 @@
   transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
+/* A tab's row on a phone: the tab, then its own Close. */
+.lx-tab-row {
+  display: flex;
+  align-items: center;
+}
+
+.lx-tab-row .lx-session-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-tab-row .lx-line-button {
+  color: var(--lx-fg-faint);
+}
+
 @media (hover: hover) {
   .lx-session-button:hover {
     background: var(--lx-veil-2);

@@ -1,14 +1,14 @@
 //! What a page tells the window that shows it (TERM-136), on every system: one event, `page`, of
-//! five kinds the window's page reads (`tauri-pages.ts`, `Told`): the page's state as the ui reads
+//! six kinds the window's page reads (`tauri-pages.ts`, `Told`): the page's state as the ui reads
 //! it (`state.rs`) with the load it shows (`epoch.rs`), an address the page asked a window for (the
 //! ui opens it as a page tab), a file a page it shows led to (the person's browser can take it),
-//! where a find stands, and what was picked to comment on with the
-//! load it was picked on. A system whose pages carry the agent's hands tells their kinds beside
+//! where a find stands, what was picked to comment on with the load it was picked on, and where the
+//! element written about stands. A system whose pages carry the agent's hands tells their kinds beside
 //! these (the Mac's `teller.rs`). Pure.
 
 use serde::Serialize;
 
-use super::evidence::Picked;
+use super::evidence::{Picked, Stands};
 use super::scripts::Found;
 use super::state::PageState;
 
@@ -44,6 +44,12 @@ pub(crate) enum Told {
         id: String,
         ask: u64,
         picked: Option<PickedOn>,
+    },
+    /// Where the element a comment is written about stands now.
+    Stands {
+        id: String,
+        #[serde(flatten)]
+        stands: Stands,
     },
 }
 

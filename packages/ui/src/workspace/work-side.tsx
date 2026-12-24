@@ -7,7 +7,8 @@ import { draftsOf } from '../editor/drafts.ts'
 import type { AppPage } from '../slots.tsx'
 import { PlacesProvider } from '../slots.tsx'
 import type { AskedShows } from './asks.ts'
-import { frontOf, pathOf, renamed } from './docs.ts'
+import { docKey, frontOf, pathOf, renamed } from './docs.ts'
+import type { DrawerTabs } from './phone-work.ts'
 import type { Front, Terminals, Work } from './front.ts'
 import { startSession } from './front.ts'
 import { PhoneDrawer } from './phone-drawer.tsx'
@@ -75,6 +76,7 @@ export interface WorkSideProps {
   readonly phone: {
     readonly drawer: { readonly open: boolean; readonly set: (open: boolean) => void }
     readonly terminal: Terminals
+    readonly phoneWork: { readonly tabs: DrawerTabs }
     readonly places: { readonly page: (page: AppPage) => void }
   } | null
 }
@@ -124,6 +126,8 @@ export function WorkSide(props: WorkSideProps) {
           open: (id) => front.open({ kind: 'terminal', id }),
           add: phone.terminal.add,
         }}
+        openPage={(id) => front.show(docKey({ kind: 'page', id, url: '' }))}
+        tabs={phone.phoneWork.tabs}
         settings={() => phone.places.page('settings')}
       />
     )

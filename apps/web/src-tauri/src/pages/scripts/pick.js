@@ -1,6 +1,8 @@
 /**
  * Pick an element of a page to comment on (TERM-136): the element under the pointer outlined (a
- * frame in a closed shadow root of its own, gone when the pick ends), a click or a tap picks it
+ * frame in a closed shadow root of its own, gone when the pick ends, and unseen from a scroll or the
+ * pointer's leaving until it moves over the page again,
+ * nor under what the ui has over the page, `localixCovers`), a click or a tap picks it
  * and the page does not get it, Escape gives up, and so does a later pick, which takes this one's
  * outline away; the pick's end is named on no global. What was picked is posted as
  * `{"kind":"picked","ask","picked":{"element","url","title"}|null}` through `send`, the system's
@@ -24,7 +26,19 @@
   host.style.cssText = 'all:initial'
   document.documentElement.append(host)
   let over = null
+  // The Mac's view hears the pointer where the ui stands over it too (`cover_call`).
+  const covered = ({ clientX, clientY }) =>
+    (globalThis.localixCovers ?? []).some(({ x, y, width, height }) => {
+      const [left, top] = [clientX - x, clientY - y]
+      return left >= 0 && top >= 0 && left < width && top < height
+    })
+  // What was under the pointer has moved, or the pointer went off the page.
+  const unmark = () => {
+    over = null
+    frame.style.display = 'none'
+  }
   const mark = (event) => {
+    if (covered(event)) return unmark()
     const target = event.target
     if (!(target instanceof Element) || target === host) return
     over = target
@@ -33,6 +47,9 @@
       display: 'block', left: `${box.left}px`, top: `${box.top}px`,
       width: `${box.width}px`, height: `${box.height}px`,
     })
+  }
+  const left = (event) => {
+    if (event.relatedTarget === null) unmark()
   }
   const swallow = (event) => {
     event.preventDefault()
@@ -46,6 +63,8 @@
     ended = true
     gone?.disconnect()
     removeEventListener('mousemove', mark, true)
+    removeEventListener('scroll', unmark, true)
+    removeEventListener('mouseout', left, true)
     removeEventListener('click', picking, true)
     removeEventListener('keydown', key, true)
     for (const type of SWALLOWED) removeEventListener(type, swallow, true)
@@ -56,7 +75,9 @@
     // An outline taken away (a later pick) ends this pick before the click reaches the next.
     if (!host.isConnected) return end(null)
     swallow(event)
-    const target = over ?? event.target
+    // A comment's number pressed is the element it stands for (`marks.js`).
+    const marked = document.querySelector('localix-marks')?.at?.(event.clientX, event.clientY)
+    const target = marked ?? over ?? event.target
     if (!(target instanceof Element)) return end(null)
     end({ element: evidence(target), url: location.href, title: document.title })
   }
@@ -67,6 +88,8 @@
     end(null)
   }
   addEventListener('mousemove', mark, true)
+  addEventListener('scroll', unmark, true)
+  addEventListener('mouseout', left, true)
   addEventListener('click', picking, true)
   addEventListener('keydown', key, true)
   for (const type of SWALLOWED) addEventListener(type, swallow, true)

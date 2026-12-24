@@ -110,17 +110,40 @@ function drawnOffset(el: HTMLElement): { x: number; y: number } {
   return { x: matrix.m41, y: matrix.m42 }
 }
 
+const GLIDE = 'lx-glide'
+
+/** How far `el` is drawn from where the layout put it, by the glides of what holds it: a native
+ *  view stands where its column goes, never on the way there (`web/page-place.ts`). */
+export function glidingBy(el: Element): { readonly x: number; readonly y: number } {
+  let [x, y] = [0, 0]
+  for (let at = el.parentElement; at !== null; at = at.parentElement) {
+    if (!at.getAnimations?.().some(({ id }) => id === GLIDE)) continue
+    const off = drawnOffset(at)
+    x += off.x
+    y += off.y
+  }
+  return { x, y }
+}
+
+const laidOut = new Set<() => void>()
+
+/** Calls `heard` after each layout of the views that glide, a move that changes no size too. */
+export function onLayout(heard: () => void): () => void {
+  laidOut.add(heard)
+  return () => laidOut.delete(heard)
+}
+
 /** Plays `glide` on `el`, the one it played before let go of from where it is drawn now. */
 function play(el: HTMLElement, glide: Glide, reduced: boolean): void {
   const style = getComputedStyle(document.documentElement)
   for (const running of el.getAnimations()) {
-    if (running.id === 'lx-glide' || running.id === 'lx-glide-in') running.cancel()
+    if (running.id === GLIDE || running.id === 'lx-glide-in') running.cancel()
   }
   if (glide.x !== 0 || glide.y !== 0) {
     el.animate([{ transform: `translate(${glide.x}px, ${glide.y}px)` }, { transform: 'none' }], {
       duration: ms(style, '--lx-t-settle', 250),
       easing: style.getPropertyValue('--lx-spring').trim() || 'ease-out',
-      id: 'lx-glide',
+      id: GLIDE,
     })
   }
   if (glide.fade) {
@@ -201,6 +224,7 @@ export function useGlide(root: RefObject<HTMLElement | null>, off: boolean): voi
         ? new Map(found.map((each) => [each.view, each.laid]))
         : glided(found, known, reduce.matches)
       seeded = true
+      for (const heard of laidOut) heard()
     })
     observer.observe(row)
     return () => {

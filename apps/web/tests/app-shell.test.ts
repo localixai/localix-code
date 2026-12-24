@@ -7,7 +7,6 @@ import { describe, expect, test } from 'bun:test'
 import { browserPlatform } from '../src/host/platform/browser.ts'
 import { capabilitiesOf } from '../src/host/platform/shell.ts'
 import { tauriPlatform } from '../src/host/platform/tauri.ts'
-import { onBack } from '../src/host/platform/tauri-back.ts'
 import { isLight, viewportOf } from '../src/host/platform/tauri-ground.ts'
 
 describe('what the platform has', () => {
@@ -97,34 +96,6 @@ describe('notices routing', () => {
       if (before === undefined) Reflect.deleteProperty(globalThis, 'window')
       else Object.defineProperty(globalThis, 'window', before)
     }
-  })
-})
-
-/** What one press of Back does with something open over the page or not. */
-const press = (open: boolean, canGoBack: boolean) => {
-  const done: string[] = []
-  onBack(
-    {
-      closeTop: () => {
-        if (open) done.push('close')
-        return open
-      },
-      historyBack: () => done.push('history'),
-      toBack: () => done.push('behind'),
-    },
-    canGoBack,
-  )
-  return done
-}
-
-describe('Back on Android', () => {
-  test('shuts what is open over the page first', () => {
-    expect(press(true, true)).toEqual(['close'])
-  })
-
-  test('else steps back in the page, else puts the app behind the others, never closing it', () => {
-    expect(press(false, true)).toEqual(['history'])
-    expect(press(false, false)).toEqual(['behind'])
   })
 })
 

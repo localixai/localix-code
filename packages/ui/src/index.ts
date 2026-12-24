@@ -107,10 +107,14 @@ export { FLICK, track, velocity } from './lib/fling.ts'
 export type { Sample } from './lib/fling.ts'
 export { moreToTheRight, scrollsSideways } from './lib/swipe.ts'
 export { feelTouch, HAND_TOUCHES, setTouchPlayer } from './lib/feel.ts'
+export { setMediaStream } from './lib/media-stream.ts'
+export type { ReadSlice, Slice, Stream } from './lib/media-stream.ts'
 export { setClipboardReader } from './lib/clipboard.ts'
 export { setGestureEdges } from './lib/edges.ts'
 export type { BackStep } from './lib/back-follow.ts'
-export { BACK_LAYERS, BACK_PHASES, followBack } from './lib/back-follow.ts'
+export { BACK_PHASES, followBack } from './lib/back-follow.ts'
+export type { BackAct } from './lib/back-steps.ts'
+export { backLeaves, backNow, watchBack } from './lib/back-steps.ts'
 // What an app around the page gives it: the hand's cues of each chat, and links that leave it.
 export { watchCues } from './lib/cue-watch.ts'
 export { watchLinks } from './page/link-leave.tsx'
@@ -135,13 +139,18 @@ export { setComputerFiles } from './drag/computer.ts'
 export type { ComputerFiles, ComputerPlace, Walked } from './drag/computer.ts'
 export { WebPagesContext } from './web/web-context.ts'
 export { newPageId, openInside } from './web/in-app.ts'
+export { onThisDevice } from './web/page-address.ts'
 export { pageTitles } from './web/page-keeper.tsx'
 export { pageSight } from './web/page-sight.ts'
 export { pageWorkBegins, setPageWorkStop, stopPageWork, usePageWorking } from './web/page-work.ts'
 export type {
   FindAsk,
   Found,
+  PageCut,
+  PageOver,
   PagePlace,
+  PageStands,
+  PageUnder,
   PageSize,
   PageState,
   PickedElement,

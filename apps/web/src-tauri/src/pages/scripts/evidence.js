@@ -53,7 +53,7 @@
   const stable = (id) => id !== '' && !/\d{4,}/.test(id)
   const selectorOf = (e) => {
     const steps = []
-    for (let n = e; n && n.nodeType === 1 && steps.length < 8; n = n.parentElement) {
+    for (let n = e; n && n.nodeType === 1 && steps.length < 24; n = n.parentElement) {
       if (stable(n.id)) {
         steps.unshift(`#${CSS.escape(n.id)}`)
         break
