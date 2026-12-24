@@ -1,7 +1,8 @@
 // The kit page's script. The page is whole HTML from the build; this mounts the components that
-// answer to a press (the install command, the download, the tour), and writes beside each token its value in force and,
+// answer to a press (the install command, the download, the tour, the statistics card), and writes beside each token its value in force and,
 // for a text colour, its contrast on the ground it is used on.
 import { createRoot } from 'react-dom/client';
+import { consentCard } from '@/features/consent';
 import { Download } from '@/features/download';
 import { InstallCommand } from '@/features/install-command';
 import { Tour } from '@/features/tour';
@@ -23,6 +24,9 @@ for (const island of document.querySelectorAll<HTMLElement>('[data-island="downl
 }
 for (const island of document.querySelectorAll<HTMLElement>('[data-island="tour"]')) {
   if (island.dataset.tour) createRoot(island).render(<Tour tour={JSON.parse(island.dataset.tour) as TourContent} />);
+}
+for (const island of document.querySelectorAll<HTMLElement>('[data-island="consent"]')) {
+  island.append(consentCard(JSON.parse(island.dataset.copy ?? '{}') as Parameters<typeof consentCard>[0], true));
 }
 
 const probe = document.createElement('span');

@@ -1,1 +1,1 @@
-export { consentMarkup, OPEN, startConsent } from './card';
+export { consentCard, OPEN, startConsent } from './card';

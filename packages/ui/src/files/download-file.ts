@@ -115,7 +115,7 @@ function triggerBrowserDownload(data: Uint8Array, name: string, type: string): v
   anchor.href = url
   anchor.download = name
   anchor.rel = 'noopener'
-  anchor.style.display = 'none'
+  anchor.hidden = true
   document.body.append(anchor)
   anchor.click()
   anchor.remove()

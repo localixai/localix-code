@@ -59,7 +59,7 @@ export function CardText(props: {
   useLayoutEffect(() => {
     const node = field.current
     if (!title || node === null) return
-    node.style.height = 'auto'
+    node.style.removeProperty('height')
     node.style.height = `${node.scrollHeight}px`
   }, [title, draft])
   const leave = () => {

@@ -67,7 +67,7 @@ export function Film({ src, label }: { src: string; label: string }) {
         theme: themed(node),
       });
       // Measured before it is shown: the recording is printed once, then wiped.
-      node.style.visibility = 'hidden';
+      node.setAttribute('data-measuring', '');
       term.open(node);
       // Playback has its own controls. The terminal never accepts keyboard input.
       if (term.textarea) term.textarea.tabIndex = -1;
@@ -94,7 +94,7 @@ export function Film({ src, label }: { src: string; label: string }) {
         if (rows !== term.rows) term.resize(cols, rows);
       };
       fit();
-      node.style.visibility = '';
+      node.removeAttribute('data-measuring');
       const resized = new ResizeObserver(fit);
       resized.observe(node);
       window.addEventListener('resize', fit);

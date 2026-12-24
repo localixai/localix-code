@@ -18,6 +18,10 @@
   border-radius: 14px;
   background: var(--panel);
 }
+/* The recording is printed once to be measured, then wiped, before anything is shown. */
+.film[data-measuring] {
+  visibility: hidden;
+}
 .film .xterm-viewport {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;

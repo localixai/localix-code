@@ -71,7 +71,7 @@ export function useRound(all: Exchange[], root: RefObject<HTMLElement | null>, f
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
-      for (const span of spans) span.style.opacity = '0';
+      for (const span of spans) span.style.removeProperty('opacity');
     };
   }, [phase, at]);
   return {

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { renderMarkdown } from '@/entities/doc';
-import { consentMarkup } from '@/features/consent';
 import { Download } from '@/features/download';
 import { Get } from '@/features/get';
 import { InstallCommand } from '@/features/install-command';
@@ -152,7 +151,7 @@ export function Components() {
         from="features/consent"
         note="Shown only on a site with `analytics` in `content/site.ts`, to a visitor who has not answered, over the page's lower corner. Its two answers are one variant: no is as easy as yes. The footer's Cookie settings opens it again."
       >
-        <div dangerouslySetInnerHTML={{ __html: consentMarkup(SITE.analytics ?? CONSENT, true) }} />
+        <div data-island="consent" data-copy={JSON.stringify(SITE.analytics ?? CONSENT)} />
       </Specimen>
 
       <Specimen id="prose" title="Prose" from="entities/doc" note="A docs page's text, written in markdown: headings with anchors, lists, code blocks with a Copy, tables that scroll inside their frame on a phone.">

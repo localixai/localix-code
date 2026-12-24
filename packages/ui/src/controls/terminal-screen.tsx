@@ -126,8 +126,7 @@ const ScreenRow = memo(function ScreenRow({
   return (
     <span className="lx-signin-row" data-row={y}>
       {cells.map((cell, at) => (
-        // The cells are the row's, in place: a cell's column is what it is.
-        // eslint-disable-next-line react/no-array-index-key
+        // oxlint-disable-next-line react/no-array-index-key -- a cell is its column in the row
         <span key={at} className={at === cursor ? 'lx-signin-cursor' : undefined}>
           <span style={at === cursor ? undefined : styleOf(cell.look)}>{cell.text}</span>
         </span>
@@ -217,8 +216,7 @@ export function TerminalScreen({
   const measure = useRef<HTMLSpanElement>(null)
   const linkUi = useScreenLinks(pre, measure, screen, links)
   const lines = screen.lines.map((row, y) => (
-    // The rows are the screen's, in place: a row's index is what it is.
-    // eslint-disable-next-line react/no-array-index-key
+    // oxlint-disable-next-line react/no-array-index-key -- a row is its place on the screen
     <ScreenRow key={y} y={y} row={row} cursor={type ? cursorAt(screen.cursor, y) : null} />
   ))
   const onCopy = (event: ClipboardEvent) => {

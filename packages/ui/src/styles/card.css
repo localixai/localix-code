@@ -76,6 +76,8 @@
 /* The title: text at rest, a field when pointed at or typed in. */
 textarea.lx-card-title {
   width: 100%;
+  /* As tall as its lines, which `card-fields.tsx` measures. */
+  height: auto;
   min-height: 0;
   resize: none;
   overflow: hidden;

@@ -20,12 +20,12 @@ Your coding agents beside your notes. Ask about the note you have open, let an a
    curl -fsSL https://dl.localix.ai/install.sh | sh
    ```
 
-2. Put the plugin's three files into your vault. It is not in Obsidian's community catalogue yet, so they come from [its release](https://github.com/localixai/localix-code/releases/tag/0.1.0). In a terminal, from the vault's folder:
+2. Put the plugin's three files into your vault. It is not in Obsidian's community catalogue yet, so they come from [its release](https://github.com/localixai/localix-code/releases/tag/0.1.1). In a terminal, from the vault's folder:
 
    ```sh
    mkdir -p .obsidian/plugins/localix-code
    cd .obsidian/plugins/localix-code
-   curl -fsSLO "https://github.com/localixai/localix-code/releases/download/0.1.0/{main.js,manifest.json,styles.css}"
+   curl -fsSLO "https://github.com/localixai/localix-code/releases/download/0.1.1/{main.js,manifest.json,styles.css}"
    ```
 
 3. Turn on Localix Code in Settings › Community plugins.

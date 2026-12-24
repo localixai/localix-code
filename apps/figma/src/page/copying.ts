@@ -10,7 +10,7 @@ function copySelected(text: string): boolean {
   const held = document.createElement('textarea')
   held.value = text
   held.setAttribute('aria-hidden', 'true')
-  held.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none'
+  held.className = 'figma-copied'
   document.body.append(held)
   held.select()
   const copied = document.execCommand('copy')

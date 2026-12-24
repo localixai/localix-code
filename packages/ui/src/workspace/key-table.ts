@@ -215,6 +215,7 @@ export const equalChord = (a: string, b: string, mac: boolean): boolean =>
  * Whether this page runs on a Mac (or an iPhone or iPad), where ⌘ is the command key: the one
  * check every key and keycap asks, by the browser's platform, else its user agent.
  */
-export const onMac = (): boolean =>
-  typeof navigator !== 'undefined' &&
-  /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent)
+export const onMac = (
+  browser: Pick<Navigator, 'platform' | 'userAgent'> | undefined = globalThis.navigator,
+): boolean =>
+  browser !== undefined && /mac|iphone|ipad/i.test(browser.platform || browser.userAgent)

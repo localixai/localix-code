@@ -38,7 +38,7 @@
     "package": "bun run --cwd apps/vscode/extension package",
     "test": "bun test ./packages ./apps/vscode ./apps/chrome/tests ./apps/embed/tests ./apps/obsidian/tests ./apps/figma/tests ./apps/web/tests ./apps/catalog/tests",
     "check": "bun run check:static && bun run test",
-    "prepare": "lefthook install && bun run --cwd localixd/sdk build"
+    "prepare": "bun scripts/prepare.ts"
   },
   "devDependencies": {
     "@swc/core": "1.16.31",

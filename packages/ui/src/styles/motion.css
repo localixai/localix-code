@@ -292,3 +292,17 @@
     animation: none;
   }
 }
+
+/* A layer under a finger goes with it one to one, over whatever its own sheet or a glide would
+   play: `data-pulled` while the finger or its glide has it (`lib/drawer-pull.ts`), seen even
+   where it rests out of sight, and `data-still` while no transition may start. A sheet
+   (`.lx-ground` itself) and its veil lie on the document, outside any ground. */
+:is(.lx-app, .lx-ground) [data-pulled] {
+  visibility: visible !important;
+  animation: none !important;
+}
+
+:is(.lx-app, .lx-ground) [data-still],
+:is(.lx-ground, .lx-drawer-veil)[data-still] {
+  transition: none !important;
+}

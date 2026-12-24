@@ -61,6 +61,54 @@ for (const [told, moved] of [
     await expect(drawer).toHaveCount(0)
   })
 
+test('the drawer under a finger plays nothing of its own, and is given back as it is let go', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/?window=chat&story=pictures&appearance=dark')
+  await page.locator('html[data-pressed]').waitFor({ state: 'attached' })
+  const finger = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y: 420 }],
+    })
+  await touch('touchStart', 100)
+  for (const x of [120, 150, 190, 220]) await touch('touchMove', x)
+
+  const sheet = page.locator('.lx-nav-drawer')
+  const chat = page.locator('.lx-nav-drawer + *')
+  await expect(sheet).toHaveCSS('visibility', 'visible')
+  for (const layer of [sheet, chat]) {
+    await expect(layer).toHaveCSS('animation-name', 'none')
+    await expect(layer).toHaveCSS('transition-property', 'none')
+  }
+  await expect(chat).toHaveCSS('transform', /^matrix\(1, 0, 0, 1, \d+, 0\)$/)
+
+  for (const x of [280, 340]) await touch('touchMove', x)
+  await touch('touchEnd')
+  await expect(sheet).toHaveAttribute('data-open', 'true')
+  for (const layer of [sheet, chat]) {
+    await expect(layer).not.toHaveAttribute('data-pulled')
+    await expect(layer).not.toHaveAttribute('data-still')
+    expect(await layer.evaluate((node: HTMLElement) => node.style.length)).toBe(0)
+  }
+})
+
+test('a sheet and its veil, which lie on the document, can be held still too', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/?window=chat&story=pictures&appearance=dark')
+  await page.locator('html[data-pressed]').waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Add' }).first().tap()
+  for (const layer of [page.locator('[data-vaul-drawer]'), page.locator('.lx-drawer-veil')]) {
+    await layer.evaluate((node: HTMLElement) => {
+      node.style.transition = 'opacity 1s'
+      node.setAttribute('data-still', '')
+    })
+    await expect(layer).toHaveCSS('transition-property', 'none')
+  }
+})
+
 test('the first screen, whose steps slide in, leaves a swipe across it to the drawer', async ({
   page,
 }) => {

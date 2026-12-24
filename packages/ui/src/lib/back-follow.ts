@@ -102,11 +102,12 @@ function release(at: Following): void {
   at.peek?.removeAttribute('data-peek')
   for (const element of [at.layer, at.veil]) {
     if (!element) continue
-    element.style.transition = 'none'
+    element.setAttribute('data-still', '')
     element.style.removeProperty('transform')
     element.style.removeProperty('opacity')
     void element.getBoundingClientRect()
     element.style.removeProperty('transition')
+    element.removeAttribute('data-still')
   }
 }
 

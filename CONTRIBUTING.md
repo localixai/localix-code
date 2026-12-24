@@ -54,6 +54,11 @@ already in the marketplaces: they stay until every listed version reads the site
 Obsidian's community catalogue reads it from the default branch. The version is there and in
 `apps/obsidian/package.json`, and the build stops when they differ.
 
+The catalogue reads the whole repository at each release, the site and the other clients too, and
+an error anywhere keeps the version out of it. `check:quality` holds the ones it named for us
+(`static-style`, `raw-html`, `asks-system`): a style on an element is its sheet's, by an attribute
+or a class. It also installs a clean copy with no `git`, so `scripts/prepare.ts` must run without.
+
 It releases on a tag that is the version alone, as the catalogue asks: set both versions, name the
 section of [apps/obsidian/CHANGELOG.md](apps/obsidian/CHANGELOG.md) after it, then `git tag 0.1.0 &&
 git push origin main 0.1.0`. The `obsidian-release` workflow builds the three files once, attests

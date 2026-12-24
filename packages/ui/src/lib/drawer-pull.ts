@@ -54,9 +54,19 @@ export function placesAt(shown: number, width: number) {
   }
 }
 
+/**
+ * Marks an element as the finger's: `data-pulled` holds its own animation off until it is let go,
+ * `data-still` its transitions while it goes one to one (`styles/motion.css`).
+ */
 const still = (element: HTMLElement): void => {
-  element.style.animation = 'none'
-  element.style.transition = 'none'
+  element.setAttribute('data-pulled', '')
+  element.setAttribute('data-still', '')
+}
+
+/** Lets an element glide in `transition`, still with no animation of its own. */
+const glides = (element: HTMLElement, transition: string): void => {
+  element.style.transition = transition
+  element.removeAttribute('data-still')
 }
 
 /** Puts the drawer `shown` pixels out, with no motion of its own. */
@@ -64,7 +74,6 @@ export function place({ sheet, pushed }: DrawerParts, shown: number, width: numb
   const at = placesAt(shown, width)
   if (sheet) {
     still(sheet)
-    sheet.style.visibility = 'visible'
     sheet.style.transform = at.sheet
     sheet.style.opacity = at.opacity
   }
@@ -93,12 +102,12 @@ export function glideTo(
     properties.map((property) => `${property} ${ms}ms ${SETTLE_EASE}`).join(', ')
   const at = placesAt(shown, width)
   if (sheet) {
-    sheet.style.transition = motion('transform', 'opacity')
+    glides(sheet, motion('transform', 'opacity'))
     sheet.style.transform = at.sheet
     sheet.style.opacity = at.opacity
   }
   for (const part of pushed) {
-    part.style.transition = motion('transform')
+    glides(part, motion('transform'))
     part.style.transform = at.pushed
   }
 }
@@ -122,13 +131,14 @@ function glide({ parts, drag, speed, open }: Release, done: () => void): number 
 export function release({ sheet, pushed }: DrawerParts): void {
   for (const element of [sheet, ...pushed]) {
     if (!element) continue
-    element.style.transition = 'none'
-    for (const name of ['animation', 'transform', 'opacity', 'visibility'])
-      element.style.removeProperty(name)
+    element.setAttribute('data-still', '')
+    element.removeAttribute('data-pulled')
+    for (const name of ['transform', 'opacity']) element.style.removeProperty(name)
     for (const animation of element.getAnimations()) animation.finish()
     // Read once with no motion, so the styles' own transition starts only from here.
     void element.getBoundingClientRect()
     element.style.removeProperty('transition')
+    element.removeAttribute('data-still')
   }
 }
 

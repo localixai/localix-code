@@ -9,6 +9,10 @@
  *   test-sleep    LS-EVT-1   a test waits for what it asserts, never for a number of
  *                            milliseconds: a fixed sleep passes on a quiet machine and fails on a
  *                            loaded runner (`packages/ui/tests/support/until.ts` waits instead)
+ *   static-style, raw-html, asks-system
+ *                            what Obsidian's catalogue refuses a release for, wherever in the
+ *                            repository it stands (it reads the site too): a fixed style written
+ *                            on an element, HTML from a string, the system by `navigator`
  *
  * `bun scripts/check-quality.ts --update` writes the baseline when a rule is first added to an
  * existing codebase; after that the baseline only shrinks.
@@ -23,6 +27,12 @@ const RULES: Record<string, RegExp> = {
     `\\.${KIND}\\s*[!=]==?\\s*['"\`]|['"\`]\\s*[!=]==?\\s*[\\w.]+\\.${KIND}\\b`,
   ),
   'ts-enum': /^\s*(?:export\s+)?(?:declare\s+)?(?:const\s+)?enum\s/,
+}
+const CATALOGUE: Record<string, RegExp> = {
+  'static-style':
+    /\.style\.\w+\s*=\s*(?:'[^']*'|"[^"]*"|`[^`$]*`)|\.style\.setProperty\(\s*'(?!--)[^']*',\s*'/,
+  'raw-html': /\.(?:inner|outer)HTML\s*=[^=]|\.insertAdjacentHTML\(/,
+  'asks-system': /\bnavigator\.(?:platform|userAgent)\b/,
 }
 const CORE_IO =
   /\b(?:Bun\.|process\.|Date\.now\(|new Date\(|fetch\(|Math\.random\(|crypto\.|set(?:Timeout|Interval)\(|window\.|document\.|globalThis\.)/
@@ -40,6 +50,15 @@ for (const file of workspaceSources()) {
     }
     if (pure.some((dir) => file.startsWith(dir)) && CORE_IO.test(line)) {
       found.push({ rule: 'core-io', file })
+    }
+  }
+}
+
+const site = [...new Bun.Glob('site/src/**/*.{ts,tsx}').scanSync('.')]
+for (const file of [...workspaceSources(), ...site]) {
+  for (const line of codeLines(await Bun.file(file).text())) {
+    for (const [rule, pattern] of Object.entries(CATALOGUE)) {
+      if (pattern.test(line)) found.push({ rule, file })
     }
   }
 }

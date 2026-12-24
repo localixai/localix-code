@@ -68,7 +68,7 @@ function useFitHeight(open: boolean) {
 function measureOwn(sheet: HTMLElement): { readonly height: number; readonly fits: boolean } {
   const kept = sheet.style.height
   const grown = sheet.hasAttribute('data-grown')
-  sheet.style.height = ''
+  sheet.style.removeProperty('height')
   sheet.removeAttribute('data-grown')
   const height = Math.round(sheet.getBoundingClientRect().height)
   const fits = !holdsMore(sheet)

@@ -99,7 +99,8 @@ if (search) {
     search.showModal();
     attached ??= import('./docs-search').then((module) => module.attach(search));
   };
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const browser = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const mac = /mac|iphone|ipad/i.test(browser.userAgentData?.platform || browser.platform);
   for (const button of document.querySelectorAll<HTMLElement>('[data-search-open]')) {
     const key = button.querySelector('[data-search-key]');
     if (key && mac) key.textContent = '⌘K';

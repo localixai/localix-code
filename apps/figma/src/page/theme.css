@@ -65,3 +65,11 @@
     opacity: 1;
   }
 }
+
+/* What Copy selects for a moment (`copying.ts`), out of sight. */
+.figma-copied {
+  position: fixed;
+  inset: 0 auto auto 0;
+  opacity: 0;
+  pointer-events: none;
+}

@@ -96,7 +96,7 @@
     },
     "apps/obsidian": {
       "name": "@localix-code/obsidian",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",

@@ -263,7 +263,7 @@ export function pictureHands(parts: PictureParts): PictureHands {
   fly.enter()
   // One picture, not two: its small one is out of sight until it is back.
   const small = parts.small()
-  if (small !== null) small.style.visibility = 'hidden'
+  small?.setAttribute('data-flown', '')
   const unwatch = watchFingers(parts.stage, answers(fly), parts.held)
   const resized = () => {
     fly.state.size = sizes(parts)
@@ -276,7 +276,7 @@ export function pictureHands(parts: PictureParts): PictureHands {
       ratio === 'rest' ? fly.settle(REST) : fly.zoomTo(STILL, fly.place.now().scale * ratio),
     drop() {
       window.removeEventListener('resize', resized)
-      if (small !== null) small.style.removeProperty('visibility')
+      small?.removeAttribute('data-flown')
       unwatch()
       fly.place.drop()
     },

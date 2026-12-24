@@ -4,8 +4,22 @@
  * picture then and keeps it), from the tokens, so it follows the theme.
  */
 
-const FILE = '<path d="M4 1.5h5L12.5 5v9.5h-8.5z" /><path d="M9 1.5V5h3.5" />'
-const FOLDER = '<path d="M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z" />'
+/** The two glyphs, as the strokes of each. */
+const FILE = ['M4 1.5h5L12.5 5v9.5h-8.5z', 'M9 1.5V5h3.5']
+const FOLDER = ['M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z']
+const SVG = 'http://www.w3.org/2000/svg'
+
+function glyphOf(strokes: readonly string[]): SVGElement {
+  const glyph = document.createElementNS(SVG, 'svg')
+  glyph.setAttribute('viewBox', '0 0 16 16')
+  glyph.setAttribute('aria-hidden', 'true')
+  for (const stroke of strokes) {
+    const path = document.createElementNS(SVG, 'path')
+    path.setAttribute('d', stroke)
+    glyph.append(path)
+  }
+  return glyph
+}
 
 /** Sets the chip for `names` (the first shown, the rest counted) on a drag starting now. */
 export function setDragChip(
@@ -16,8 +30,7 @@ export function setDragChip(
   if (typeof document === 'undefined' || names.length === 0) return
   const chip = document.createElement('div')
   chip.className = 'lx-drag-chip'
-  const glyph = folder ? FOLDER : FILE
-  chip.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${glyph}</svg>`
+  chip.append(glyphOf(folder ? FOLDER : FILE))
   const name = document.createElement('span')
   name.textContent = names[0] ?? ''
   chip.append(name)

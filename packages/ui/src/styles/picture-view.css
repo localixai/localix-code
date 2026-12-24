@@ -13,6 +13,11 @@
   -webkit-touch-callout: none;
 }
 
+/* One picture, not two: its small one is out of sight until the large one is back in its place. */
+:is(.lx-app, .lx-ground) [data-flown] {
+  visibility: hidden !important;
+}
+
 .lx-picture-ground {
   position: absolute;
   inset: 0;
