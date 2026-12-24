@@ -108,7 +108,7 @@ const landing: LandingContent = {
         relayed: false,
         sends: 'Build this frame',
         answer: 'signin.tsx added',
-        text: 'Turn the frame you select into code, or have a new screen drawn. For now you build this one from the repository.',
+        text: 'Turn the frame you select into code, or have a new screen drawn.',
         link: { label: 'The Figma plugin', href: `${DOCS}/figma` },
       },
       {

@@ -21,23 +21,17 @@ The plugin is connected once with a code, the selected frame goes with your mess
    localixd serve --detach
    ```
 
-2. Build the plugin from [the repository](https://github.com/localixai/localix-code) with [Bun](https://bun.sh). It is not in Figma's Community yet.
-
-   ```sh
-   git clone https://github.com/localixai/localix-code
-   cd localix-code
-   bun install
-   bun run --cwd apps/figma build
-   ```
-
-3. In Figma's desktop app open a design file, then Plugins › Development › Import plugin from manifest…, and choose `apps/figma/dist/manifest.json`.
+2. Download [the plugin](https://github.com/localixai/localix-code/releases/download/figma-v0.1.0/localix-code-figma.zip) and unzip it into a folder that will stay, such as Documents: Figma reads the plugin from there each time.
+3. In Figma's desktop app open a design file, then Plugins › Development › Import plugin from manifest…, and choose `manifest.json` in that folder.
 4. Run it from Plugins › Development › Localix Code. It shows one command; run it in a terminal and type the code it prints:
 
    ```sh
    localixd devices add --profile work
    ```
 
-You need Figma's desktop app on a Mac. A plugin that is not published runs only there, and localixd has no Windows release yet. The code works once and lasts ten minutes. Figma lets a plugin start no program, so this is how localixd knows that the one asking is yours.
+The plugin comes from [its release](https://github.com/localixai/localix-code/releases/tag/figma-v0.1.0) and is not in Figma's Community. For a newer version, put its files in the same folder in place of the former ones.
+
+You need Figma's desktop app on a Mac. A plugin from a file runs only there, and localixd has no Windows release yet. The code works once and lasts ten minutes. Figma lets a plugin start no program, so this is how localixd knows that the one asking is yours.
 
 ## What it does
 
@@ -63,6 +57,8 @@ Closing the plugin does not stop the agent: the turn goes on in localixd. It can
 - Only the layers you ask for are written into the file, nothing of the chat. People you share the file with see the design alone.
 - The plugin may read and change files in your projects and start chats there. It cannot sign anyone in, update anything or let another device in.
 - Figma keeps the plugin's key, your drafts and the window's size on this computer. The key is not encrypted there. `localixd devices list` shows the plugin, and `localixd devices revoke <id>` ends its access at once.
+
+The whole of it is in [the privacy policy](https://localix.ai/code/figma-privacy).
 
 ---
 

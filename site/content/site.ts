@@ -15,13 +15,14 @@ const site: SiteConfig = {
   github: GITHUB,
   // The site is a folder of the product's repository, not a repository of its own.
   sourceDir: 'site',
-  // Every place it is ready to be used in. Android, Chrome and Figma are still built from the repository:
+  // Every place it is ready to be used in. Android and Chrome are still built from the repository:
   // each becomes a way of its own once it can be had without that.
   ways: [
     { name: 'Mac', on: ['mac'], text: 'Free. Apple silicon, macOS 13 or later.', action: { label: 'Download for Mac', href: `${RELEASE}/Localix-Code-macos.dmg` } },
     { name: 'Browser', on: ['phone', 'windows', 'other'], text: 'Free. Nothing to install, on a phone too.', action: { label: 'Open in a browser', href: 'https://code.localix.ai' } },
     { name: 'VS Code', text: 'Free. Cursor and others take it [from Open VSX](https://open-vsx.org/extension/localix/localix-code).', action: { label: 'Install in VS Code', href: 'https://marketplace.visualstudio.com/items?itemName=localix.localix-code' } },
     { name: 'Obsidian', text: 'Free. Installed from its release for now, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Get the plugin', href: '/docs/obsidian' } },
+    { name: 'Figma', text: 'Free. For Figma’s app on a Mac, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Get the plugin', href: '/docs/figma' } },
     { name: 'Linux', on: ['linux'], text: 'Free. Then work there [from a browser](/docs/getting-started#on-a-server-or-without-the-app).', command: 'curl -fsSL https://dl.localix.ai/install.sh | sh' },
   ],
   image: {

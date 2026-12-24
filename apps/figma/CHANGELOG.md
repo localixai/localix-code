@@ -4,6 +4,8 @@ What a person who uses Localix Code for Figma would notice.
 
 ## [Unreleased]
 
+## [0.1.0]
+
 - Your coding agents in a chat beside the design. The layers you select go with your message, and the
   agent reads them, sees them and takes icons as SVG, with the names of your styles, variables and
   components.

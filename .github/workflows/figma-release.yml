@@ -1,0 +1,88 @@
+# A tag `figma-v<version>` releases Localix Code for Figma: one archive a person unzips and Figma's
+# desktop app imports by its manifest, since Figma's Community takes a plugin by hand alone.
+#
+# `build` is the gate and the build: the tag on main and naming the version, then the archive built
+# once with a build provenance attestation (`gh attestation verify FILE -R localixai/localix-code`),
+# with the CHANGELOG section as the notes. The checks ran before the tag (CONTRIBUTING.md,
+# "Releasing"). It waits for no localixd: the plugin works with those already released.
+#
+# A re-run (`gh run rerun --failed`) finishes what is left: a release that exists is edited, and a
+# file already there is not replaced. Never marked Latest: install.sh and the app's updater read
+# releases/latest, which must stay the app's own `v*` release.
+name: figma-release
+on:
+  push:
+    tags: ['figma-v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+concurrency:
+  group: figma-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: localix
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # mints the OIDC token that signs the attestation
+      attestations: write # records it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: the tag is the plugin's version
+        run: |
+          version="$(jq -r .version apps/figma/package.json)"
+          test "figma-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, package.json $version"; exit 1; }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          # A job that publishes restores no cache another run wrote.
+          no-cache: true
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd localixd/sdk build
+      - run: bun run --cwd apps/figma build && bun apps/figma/scripts/archive.ts
+      - name: stage the archive and the notes
+        run: |
+          mkdir -p release/files
+          cp apps/figma/build/localix-code-figma.zip release/files/
+          awk -v v="${GITHUB_REF_NAME#figma-v}" 'index($0, "## [" v "]") == 1 {on=1; next} /^## \[/ {on=0} on' \
+            apps/figma/CHANGELOG.md > release/notes.md
+          test -s release/notes.md || { echo "no CHANGELOG section for $GITHUB_REF_NAME"; exit 1; }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/files/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: [build]
+    runs-on: localix
+    timeout-minutes: 10
+    permissions:
+      contents: write # creates or edits the GitHub release and uploads the files
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Localix Code for Figma ${GITHUB_REF_NAME#figma-v}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file release/notes.md --latest=false
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file release/notes.md --latest=false
+          fi
+          there="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"
+          file=localix-code-figma.zip
+          grep -qx "$file" <<<"$there" || gh release upload "$GITHUB_REF_NAME" "release/files/$file"

@@ -67,7 +67,7 @@
       "ignoreDependencies": ["react", "electron"]
     },
     "apps/figma": {
-      "entry": ["src/page/main.tsx", "src/plugin/main.ts", "scripts/build.ts", "vite.config.ts"],
+      "entry": ["src/page/main.tsx", "src/plugin/main.ts", "scripts/*.ts", "vite.config.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/*.ts"],
       "ignoreDependencies": ["@figma/plugin-typings"]
     },

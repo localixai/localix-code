@@ -64,9 +64,15 @@ the plugin only finds `localixd`; what it reaches and reads is said in its READM
 ## Localix Code for Figma
 
 `bun run --cwd apps/figma build` builds the two halves of the plugin into `apps/figma/dist/`, which
-Figma's desktop app loads by its `manifest.json` (Plugins → Development). It has no release yet:
-Figma takes a plugin from that app, by hand, and no build publishes one. How it is made is in
+Figma's desktop app loads by its `manifest.json` (Plugins → Development). How it is made is in
 [apps/figma/DEVELOPMENT.md](apps/figma/DEVELOPMENT.md).
+
+It releases on its own tag: set the version in `apps/figma/package.json`, name the section of
+[apps/figma/CHANGELOG.md](apps/figma/CHANGELOG.md) after it and put the version into the two links
+of `site/content/docs/figma.md` (`bun run readmes`), then `git tag figma-v<version> && git push origin
+main figma-v<version>`. The `figma-release` workflow builds the plugin once, attests its archive and
+makes the GitHub release, never Latest. Figma's Community takes a plugin from its app alone, by hand,
+and its guidelines are against a chat with an agent in a plugin: it is not published there.
 
 ## Localix Code for VS Code
 

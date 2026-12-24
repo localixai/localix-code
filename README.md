@@ -81,7 +81,7 @@ In Obsidian the plugin talks only to `localixd` on your computer, has no telemet
 nothing. Your agent sends its provider what you attach and what it reads, may work outside the vault as
 it does in a terminal, and usually needs an account with that provider. The
 [plugin's README](apps/obsidian) says it in full. The plugin for Figma reaches `localixd` alone too, by a
-code you type once, and is [built from this repository](apps/figma) for now.
+code you type once ([README](apps/figma), [privacy](https://localix.ai/code/figma-privacy)).
 
 ## How it works
 
