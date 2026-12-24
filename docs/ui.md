@@ -1228,15 +1228,14 @@ wait.
   - a list of steps (a flow's, an install's opened, the agents being made ready) is one list,
     the flow's `Steps`: the one under way on its plate, a done one's dot, why one stopped;
   - a toast arrives on the settling spring and leaves quicker, a little down and smaller (0.22 s).
-- **A flow a person watches** (another computer joining the account, a server set up on the
-  phone) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
+- **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the
   flow while the screen's own ask stays quiet; its place in the account (`trust/changed`); and
   the account's machines read again as it joins, until it is online in them; the end opens it.
-  The phone's first server shows its own install plan step by step (`installSteps`). In a
+  In a
   dialog it stands in `FlowDialog` (the one dialog's card with no head or foot of its own); its
-  way out before the end (Close, Skip for Now) is a quiet button at its foot. Its parts:
+  way out before the end (Close) is a quiet button at its foot. Its parts:
   - its head: the title, a line that rolls as the flow moves on, and a disc (the thing's glyph
     while it waits, a turning ring, a check drawn on the "ok" colour, the warning glyph);
   - one thick bar per step (the ui's one `ProgressBar`, `thick`), filled by the step's share,
@@ -1417,7 +1416,7 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   (Running, Setting Up…, Updating…), its uptime under it, said once; the copy the app keeps (Show
   Copy in Finder) and the engine's name and version only under Advanced.
 - **This Computer** (TERM-150, `machines/this-computer-section.tsx`): where the host runs the
-  computer itself (the Mac app, the editor's panel, a phone's own server; `RUNS_HERE`) and the
+  computer itself (the Mac app, the editor's panel; `RUNS_HERE`) and the
   engine says it, the Remote Access switch (the ui's `SwitchRow`) with one sentence of what it does
   while off and what its link is doing while on, and, while on, Open on Your Phone… (the ui's one
   dialog with the address and its QR code, `address-code.tsx`, which holds the address alone: the

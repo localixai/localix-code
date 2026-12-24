@@ -155,8 +155,8 @@ any tag, with their results written where the release is recorded:
 Run what the change touches; before a tag, what the release ships.
 
 The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
-each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
-(TERM-120). The version is `apps/web/package.json`'s (the shell's `tauri.conf.json` reads it) and
+each step is there), for macOS on Apple silicon, and for Android once it is let out ("The phone's
+app" below); Linux has no release yet (TERM-120). The version is `apps/web/package.json`'s (the shell's `tauri.conf.json` reads it) and
 the same in `apps/web/src-tauri/Cargo.toml` and its `Cargo.lock`; it must be above every earlier
 `v*` tag, the former macOS app's included (0.9.0 was its last), since the release becomes the
 repository's Latest, which `install.sh` and the site download. Set the version, rename
@@ -190,6 +190,25 @@ What uploads there (this job, the daemon's release and `localixd-ghostty.yml`) r
 `.github/wrangler`, installed from its lockfile with no install script (`npm ci --ignore-scripts`).
 To raise it: the version in its `package.json`, then `npm install --package-lock-only
 --ignore-scripts` in that folder, and commit both files.
+
+### The phone's app
+
+The same tag builds the Android app beside the Mac's while the repository's variable
+`ANDROID_RELEASE` is `true`, as it is since 0.20.0 (`gh variable set ANDROID_RELEASE --body true -R localixai/localix-code`);
+unset, a tag releases the Mac alone. The job `android`, on GitHub's machine, builds two files with no
+key there: the APK a person downloads, and the bundle for Google Play (`LOCALIX_CODE_CHANNEL=play`).
+Only then `apps/web/scripts/android-sign.sh` signs both with the key in the `release` environment
+(`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`) and refuses a file of any other certificate,
+since Android installs an update only over the same key. The APK joins the release, `SHA256SUMS`, the
+attestation, the update manifest and dl.localix.ai. With the variable on, a failed Android build holds
+the whole release: one manifest names both apps. The bundle stays on the run (artifact
+`google-play`) and is uploaded to the Play Console by hand, with the words of
+`apps/web/docs/play-listing.md`. The app there is registered with this same key, so an app from the
+site and one from the store can update each other. Run by hand (`gh workflow run release.yml --ref
+main`) the job makes both files and publishes nothing.
+
+The site's page of the phone (`site/content/docs/phone.md`) and its landing download the APK from the
+latest release, so a release without it takes that download away.
 
 ### The Macs the releases run on
 

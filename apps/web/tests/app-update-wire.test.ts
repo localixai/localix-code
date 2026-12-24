@@ -10,7 +10,6 @@ import { UPDATE_EVENT, updateStateOf } from '../src/host/app-update-wire.ts'
 const state = (app: unknown) => ({
   version: '0.1.0',
   app,
-  auto: true,
   checking: false,
   checked: 1_733_400_000,
   error: null,
@@ -37,16 +36,16 @@ describe("the app's update", () => {
     })
   })
 
-  test('the look and the setting read, the time in milliseconds', () => {
-    const read = updateStateOf({ ...state({ state: 'current' }), auto: false, error: 'offline' })
+  test('the look reads, the time in milliseconds', () => {
+    const read = updateStateOf({ ...state({ state: 'current' }), error: 'offline' })
     expect(read?.checked).toBe(1_733_400_000_000)
-    expect(read?.auto).toBe(false)
     expect(read?.error).toBe('offline')
     expect(read?.signed).toBe(true)
-    expect(updateStateOf({ ...state({ state: 'current' }), auto: undefined })?.auto).toBeNull()
     expect(read?.finish).toBe('installer')
     const mac = updateStateOf({ ...state({ state: 'ready', to: '0.2.0' }), finish: 'restart' })
     expect(mac?.finish).toBe('restart')
+    const store = updateStateOf({ ...state({ state: 'current' }), finish: 'store' })
+    expect(store?.finish).toBe('store')
   })
 
   test('what does not read is dropped', () => {

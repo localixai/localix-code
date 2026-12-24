@@ -25,8 +25,6 @@ import { RUNS_HERE } from './machine-list.ts'
 export interface RemoteModel {
   readonly on: boolean
   readonly link: RemoteLink
-  /** The computer is a phone's own server: nothing on it asks to be followed "from your phone". */
-  readonly phone: boolean
   /** Where another device opens the account's computers, as the host's account names it
    *  (`MachinesSlot.opensAt`); null where the host names none. */
   readonly address: string | null
@@ -67,12 +65,10 @@ export function remoteIn(
   machines: MachinesSlot | undefined,
 ): RemoteModel | null {
   const { remote } = account
-  const way = wayOf(machines)
-  if (remote === null || !RUNS_HERE[way] || phase !== 'ready') return null
+  if (remote === null || !RUNS_HERE[wayOf(machines)] || phase !== 'ready') return null
   return {
     on: remote.on,
     link: remote.link,
-    phone: way === 'phone',
     address: machines?.opensAt ?? null,
     account: ACCOUNT[account.state],
     signInPage: account.attempt?.url ?? null,

@@ -83,7 +83,6 @@ const IN_THE_APP: { readonly [K in ComputerStateKind]: boolean } = {
  *  found by the knock it makes there): only there does a link into the app open it. */
 const ON_IT: { readonly [W in MachineWay]: boolean } = {
   this: false,
-  phone: false,
   local: true,
   direct: false,
   relay: false,

@@ -72,7 +72,7 @@ export * from './workspace/index.ts'
 export type { CrumbServer, CrumbsProps, CrumbWork } from './workspace/crumbs.tsx'
 export { Crumbs } from './workspace/crumbs.tsx'
 // The machines a window can reach, as a host gives them to the machines screen.
-export type { MachineEntry, MachineWay, MachinesSlot, StatusLine } from './machines/machine-list.ts'
+export type { MachineEntry, MachineWay, MachinesSlot } from './machines/machine-list.ts'
 export { AddMachine } from './machines/add-machine.tsx'
 export { AccessAsks } from './home/access-ask.tsx'
 export { HostProvider } from './host.tsx'
@@ -123,7 +123,6 @@ export { watchLinks } from './page/link-leave.tsx'
 export type { LinkActions } from './page/link-leave.tsx'
 export type { HandTouch } from './lib/feel.ts'
 export * from './first-run/index.ts'
-export * from './servers/index.ts'
 // What a computer's app around the page gives it: the localixd it keeps, and its menu bar made
 // from the one shortcut table, its items done as their keys are.
 export type { Keeper, KeeperTold, KeeperUpdated, KeptCopy } from './home/keeper.ts'

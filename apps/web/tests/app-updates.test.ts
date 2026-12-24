@@ -8,7 +8,6 @@ import { shellUpdates } from '../src/host/app-updates.ts'
 const current = {
   version: '0.4.0',
   app: { state: 'current' },
-  auto: true,
   checking: false,
   checked: 1_765_000_000,
   error: null,
@@ -73,20 +72,19 @@ test('each action asks the shell and takes its answer', async () => {
   const fake = fakeShell({
     update_state: current,
     update_check: { ...current, checking: true },
-    update_set_auto: { ...current, auto: false },
+    update_app: { ...current },
   })
   const updates = shellUpdates(fake.shell)
   await updates.load()
   await updates.check()
   expect(updates.snapshot()?.checking).toBe(true)
-  await updates.setAuto(false)
-  expect(updates.snapshot()?.auto).toBe(false)
+  await updates.updateApp()
+  expect(updates.snapshot()?.checking).toBe(false)
   expect(fake.calls.map((call) => call.command)).toEqual([
     'update_state',
     'update_check',
-    'update_set_auto',
+    'update_app',
   ])
-  expect(fake.calls.at(-1)?.args).toEqual({ on: false })
 })
 
 test('dispose unlistens update events and ignores subsequent notifications', async () => {

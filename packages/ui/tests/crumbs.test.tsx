@@ -148,7 +148,6 @@ test('computer menu drops duplicate or blank details and keeps leading icons', a
         server="m1"
         pickServer={() => undefined}
         addServer={() => undefined}
-        manageServer={() => undefined}
         manageServers={() => undefined}
         work={{ store, folder: '/w/shop', openProject: () => undefined }}
       />,
@@ -169,13 +168,12 @@ test('computer menu drops duplicate or blank details and keeps leading icons', a
     { label: 'RSARYEV', detail: null, hasLead: true },
     { label: 'Studio', detail: 'studio.local', hasLead: true },
     { label: 'Workbox', detail: null, hasLead: true },
-    { label: 'Manage Computer…', detail: null, hasLead: true },
     { label: 'Add Computer…', detail: null, hasLead: true },
     { label: 'Computers…', detail: null, hasLead: true },
   ])
   // One line, between the computers and what is done with them.
   const lines = [...document.querySelectorAll('[role="separator"]')]
-  expect(lines.map((line) => line.nextElementSibling?.textContent)).toEqual(['Manage Computer…'])
+  expect(lines.map((line) => line.nextElementSibling?.textContent)).toEqual(['Add Computer…'])
   await act(async () => root.unmount())
   node.remove()
 })

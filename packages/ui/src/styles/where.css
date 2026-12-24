@@ -96,3 +96,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A computer's own page in the sheet: inset from its edges, scrolling inside it while its grip
+   stays put. */
+.lx-where-own {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-where-own-page {
+  padding: var(--lx-space-3) var(--lx-space-5) max(var(--lx-space-8), env(safe-area-inset-bottom));
+}

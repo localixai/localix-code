@@ -311,16 +311,6 @@ test('adding an agent by its command is one row over the registry, its form fold
   await act(async () => root.unmount())
 })
 
-test("the host's own way of adding agents stands after those on the machine, before the registry", async () => {
-  const { element, root } = await drawn(stateWith({}), [], {
-    agentsOffer: <section>Add to this phone</section>,
-  })
-  const text = element.textContent ?? ''
-  expect(text.indexOf('Add to this phone')).toBeGreaterThan(text.indexOf('On This Computer'))
-  expect(text.indexOf('Add to this phone')).toBeLessThan(text.indexOf('Add from the ACP Registry'))
-  await act(async () => root.unmount())
-})
-
 test('a row says a state only when it is not ready, then the account or the sign-in', () => {
   const base = stateWith({}).agents
   const who = { label: 'Pro', active: true, email: 'a@b.c', name: null, organization: null }

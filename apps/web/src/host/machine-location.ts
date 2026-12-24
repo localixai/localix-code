@@ -91,14 +91,6 @@ export const inPlaceHere = (onNavigate: () => void): Here => ({
   },
 })
 
-/** The page started again on the machine `id`, its last project, wherever the window stands now
- *  (a machine just made, which the page's list does not hold yet). */
-export function startOnMachine(id: string, here: Pick<Here, 'href' | 'go'> = pageHere()): void {
-  const url = new URL(here.href)
-  url.hash = writeRoute({ ...NO_PLACE, machine: id })
-  here.go(url)
-}
-
 type Machine = {
   readonly id: string
   readonly name: string

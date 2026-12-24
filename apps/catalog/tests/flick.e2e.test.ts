@@ -109,10 +109,8 @@ test('a sheet and its veil, which lie on the document, can be held still too', a
   }
 })
 
-test('the first screen, whose steps slide in, leaves a swipe across it to the drawer', async ({
-  page,
-}) => {
-  await page.goto('/?control=phone-install&at=stopped')
+test('the first screen leaves a swipe across it to the drawer', async ({ page }) => {
+  await page.goto('/?gate=add-computer')
   // A box that scrolls sideways keeps the swipes that start in it (`lib/swipe.ts`).
   await expect(page.locator('.lx-first')).toHaveCSS('overflow-x', 'hidden')
 })

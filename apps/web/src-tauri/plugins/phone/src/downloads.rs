@@ -3,7 +3,7 @@
 
 use tauri::{AppHandle, Wry};
 
-use crate::local::bridge::{SavedDownload, run};
+use crate::bridge::{SavedDownload, run};
 
 type Answer<T> = Result<T, String>;
 

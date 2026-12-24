@@ -50,12 +50,6 @@ export interface Slots {
    *  the agent does without a question costs money. */
   readonly modeInSight?: true
   /**
-   * The host's own way of adding agents, shown in the agents panel after those on the machine
-   * (the phone puts the agents its own server installs there, each with its progress); none
-   * elsewhere. The ui names no agent itself (S21).
-   */
-  readonly agentsOffer?: ReactNode
-  /**
    * A host with its own stack of layers (the phone's Back closes the top one) is told when a
    * dialog of the ui opens and closes, and how to close it. A hook: called on every render.
    */

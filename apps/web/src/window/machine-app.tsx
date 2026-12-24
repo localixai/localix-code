@@ -2,9 +2,8 @@
  * The window of one machine on every host (the app, a browser, the dev preview): the window bar (the lab's mark, then the crumbs: machine,
  * project, chat), the workspace under it. The machine crumb picks another machine of the account
  * or adds one; the project crumb opens a project of the machine, or a folder walked to under it.
- * A machine the app runs itself (a phone's own server) adds its own: its sheet from the machine's
- * menu (`manageServer`), what stands where a new chat would while it cannot be reached (`noDaemon`,
- * a stopped server's cover), and its sheets over the window (`over`).
+ * A host adds what stands where a new chat would while there is no machine to reach (`noDaemon`),
+ * and its own sheets over the window (`over`).
  */
 import type { Request } from '@localix-code/runtime'
 import { commonFolder, consoleLog, folderBrowser, parentFolder } from '@localix-code/runtime'
@@ -56,16 +55,10 @@ export interface MachineAppParts {
   readonly closeProject: () => void
   readonly request: Request
   readonly openProject: (path: string, chat?: string) => void
-  /** Opens the machine in use's own sheet; none where the machine has none. */
-  readonly manageServer?: () => void
   /** The pages as this machine's window has them (`MachineWindow.pages`); none, the device's. */
   readonly pages?: WebPages | null
-  /** Adds a machine whatever the list holds (a phone's own server); else as the account adds. */
-  readonly addAlways?: boolean
   /** The machine's own sheets, over the window. */
   readonly over?: ReactNode
-  /** The machine's own way of adding agents, on the agents page (a phone's own server). */
-  readonly agentsOffer?: ReactNode
   /** The localixd the app keeps for this machine (this Mac's own), for its status item and Settings. */
   readonly keeper?: Keeper
   readonly onDisk?: OnDisk
@@ -79,7 +72,7 @@ export interface MachineAppParts {
   readonly machines?: MachinesSlot
   /** The window has no Localix Account to show (a browser with no machine): the side leaves it out. */
   readonly noAccount?: true
-  /** What a new chat shows with no machine to reach (the phone's after Skip, `phone-none.tsx`). */
+  /** What a new chat shows with no machine to reach (`no-machine.tsx`). */
   readonly noDaemon?: ReactNode
   /** Makes a key a new machine joins the account with, on the machine in use: Add Machine… then
    *  opens the window's own way to add one (`AddMachine`). */
@@ -94,7 +87,6 @@ export interface MachineAppParts {
 /** What the machine's window adds to the workspace where it has it; the machines screen's Add
  *  Machine… is the window's one way to add a machine (`add`), as the crumbs' menu offers it. */
 const ownParts = (parts: MachineAppParts, add: () => void) => ({
-  ...(parts.agentsOffer ? { agentsOffer: parts.agentsOffer } : {}),
   ...(parts.keeper ? { keeper: parts.keeper } : {}),
   ...(parts.onDisk ? { onDisk: parts.onDisk } : {}),
   // Only an app adds Settings of its own: with none, the page is in a browser's tab.
@@ -152,12 +144,10 @@ function AddHere(props: {
   )
 }
 
-/** The host's own way to add a machine where it has one (the stand's second machine, a phone's
- *  server); else the window's `AddMachine` dialog (`openAdd`), with or without an enroll key. */
+/** The host's own way to add a machine where it has one (the stand's second machine); else the window's `AddMachine` dialog (`openAdd`), with or without an enroll key. */
 function addServerOf(parts: MachineAppParts, openAdd: () => void): () => void {
-  const { add, enrollKey, list, addAlways } = parts
-  if (add !== undefined && enrollKey === undefined && (list.length < 2 || addAlways === true))
-    return () => void add()
+  const { add, enrollKey, list } = parts
+  if (add !== undefined && enrollKey === undefined && list.length < 2) return () => void add()
   return openAdd
 }
 
@@ -197,7 +187,6 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       server={machine.id}
       pickServer={parts.select}
       addServer={addServer}
-      {...(parts.manageServer ? { manageServer: parts.manageServer } : {})}
       {...(parts.browse ? { browse: parts.browse } : {})}
       work={work}
     />

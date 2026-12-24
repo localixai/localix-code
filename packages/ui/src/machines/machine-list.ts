@@ -2,27 +2,24 @@
  * The machines a window can reach, as its host knows them, and what the machines screen says of
  * each in words. The host knows a machine before reaching it (its name, the way to it, when its
  * link came); the machine in use says the rest itself (`ViewState.system`, `machine`, `devices`).
- * A host lists them in its own order, this computer (or this phone's own server) first.
+ * A host lists them in its own order, this computer first.
  */
 import type { Admission, ComputerState } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
 
 import { ago } from '../home/app-updates.ts'
 
 /**
  * How the window reaches a machine: the localixd this host runs itself (`this`: the app's, the
- * editor's, over its socket), a server this phone runs (`phone`), a localixd on this computer the
- * page reaches by its loopback port (`local`: a browser on it), straight at its address
+ * editor's, over its socket), a localixd on this computer the page reaches by its loopback port (`local`: a browser on it), straight at its address
  * (`direct`), or through the account's relay (`relay`).
  */
-const MACHINE_WAYS = ['this', 'phone', 'local', 'direct', 'relay'] as const
+const MACHINE_WAYS = ['this', 'local', 'direct', 'relay'] as const
 export type MachineWay = (typeof MACHINE_WAYS)[number]
 
 /** The ways to a computer the host runs itself: only there may its remote access be turned on
  *  and off (localixd takes that from a client on the computer alone), TERM-150. */
 export const RUNS_HERE: { readonly [W in MachineWay]: boolean } = {
   this: true,
-  phone: true,
   local: false,
   direct: false,
   relay: false,
@@ -31,7 +28,6 @@ export const RUNS_HERE: { readonly [W in MachineWay]: boolean } = {
 /** The ways that reach a machine from afar; the rest are a localixd of this device. */
 export const FAR_WAYS: { readonly [W in MachineWay]: boolean } = {
   this: false,
-  phone: false,
   local: false,
   direct: true,
   relay: true,
@@ -55,19 +51,6 @@ export interface MachineEntry {
   readonly admission?: Admission
 }
 
-/** localixd's own line on a machine's page, under `word` where its host knows the machine's
- *  state better than the link (a server of this phone says its shell's phase); with no word, the
- *  link's own. */
-export type StatusLine = (word?: string) => ReactNode
-
-/** A host's own parts of a machine's page. `status` draws the page's first line, given
- *  localixd's line to show under the host's own word while the machine runs. */
-interface OwnParts {
-  readonly status?: (link: StatusLine) => ReactNode
-  readonly top: ReactNode
-  readonly end: ReactNode
-}
-
 /** What a host gives the machines screen: its list and what it can do with them. */
 export interface MachinesSlot {
   readonly list: readonly MachineEntry[]
@@ -77,17 +60,9 @@ export interface MachinesSlot {
   readonly pick: (id: string) => void
   /** Adds a machine; none where the host cannot. */
   readonly add?: () => void
-  /** The host's ways to add a computer as a page inside a sheet (`SheetStack`): what the sheet of
-   *  where the person works opens over its computers with Back, rather than leaving for `add`'s
-   *  sheet of its own. None where adding is a sheet or a dialog alone. */
-  readonly adding?: ReactNode
   /** Reads the account's machines again (a computer just joined the account); resolves once the
    *  list is read. None where the host's list follows itself or cannot be read again. */
   readonly refresh?: () => Promise<void>
-  /** What the host itself does to a machine it runs (a phone's own server), as the parts of that
-   *  machine's page: `top` under its state (start or stop), `end` after its pages (rename,
-   *  repair, remove last). Null for a machine the host runs none of. */
-  readonly own?: (id: string) => OwnParts | null
   /** What this device is called on the devices list ("This browser", "This Mac"). */
   readonly self?: string
   /**
@@ -112,7 +87,6 @@ export interface MachinesSlot {
 /** How each way reads in a machine's line. */
 export const WAY_WORDS: { readonly [W in MachineWay]: string } = {
   this: 'This computer',
-  phone: 'On this phone',
   local: 'On this computer',
   direct: 'Direct',
   relay: 'Through your account',

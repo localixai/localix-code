@@ -7,7 +7,7 @@ it lays itself out, in the layers of `docs/client-architecture.md`.
 ## Hierarchy
 
 ```text
-machine                          a localixd: the Mac's own, a server of the phone, the account's
+machine                          a localixd: the Mac's own, the account's
                                  computers (listed on their link or away, TERM-150)
 └─ project                       a folder on it (docs/projects.md)
    └─ session                    a chat (optional until started) and what it has open beside it: a row of the side's Sessions
@@ -325,7 +325,7 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
   | Place                                                                                      | Over                   | Back, and the swipe that is Back                                       |
   | ------------------------------------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------------------- |
   | The chat                                                                                   | nothing (the root)     | the app goes behind the others; a swipe to the right opens the drawer  |
-  | The drawer (Sessions, Files, Git, Tabs)                                               | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
+  | The drawer (Sessions, Files, Git, Tabs)                                                    | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
   | A sheet (a file, a change, a terminal, a choice, where to work)                            | the chat or the drawer | what it was opened over; a swipe down                                  |
   | A sheet's own page (Open Folder, a computer's page)                                        | its sheet              | the sheet's page before it (its ‹)                                     |
   | Settings' list                                                                             | the chat               | the chat; a swipe to the right                                         |

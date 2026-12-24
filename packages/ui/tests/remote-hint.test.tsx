@@ -34,7 +34,6 @@ const NOW = 1_800_000_000_000
 const OFF: RemoteModel = {
   on: false,
   link: 'offline',
-  phone: false,
   address: null,
   account: 'in',
   signInPage: null,
@@ -96,11 +95,10 @@ test('closed, it is kept and does not come back', () => {
   again.done()
 })
 
-test('none under a minute, with remote access on, on a phone’s own server, or from afar', () => {
+test('none under a minute, with remote access on, or from afar', () => {
   for (const [since, remote] of [
     [NOW - 30_000, OFF],
     [NOW - 61_000, { ...OFF, on: true, link: 'connected' }],
-    [NOW - 61_000, { ...OFF, phone: true }],
     [NOW - 61_000, null],
   ] as const) {
     const { element, done } = draw(since, remote)

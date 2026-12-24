@@ -2,8 +2,7 @@
  * The app's own updates where its shell takes them (the phone's app and the Mac's, TERM-120): the
  * app's version and its update (current, available, downloading, ready, handed to the system's
  * installer, failed), how one that is ready is finished (the system's installer on a phone, a
- * restart on a computer), whether the phone's servers bring their updates in on their own, the
- * last look and why it failed. The host reads it from its shell and acts through `AppUpdates`; a host that takes
+ * restart on a computer, the store's own where the app came from one), the last look and why it failed. The host reads it from its shell and acts through `AppUpdates`; a host that takes
  * no updates gives none, and nothing of it shows. Settings' words for each state are here. Pure.
  */
 
@@ -28,8 +27,6 @@ export interface AppUpdateState {
   /** The app's own version. */
   readonly version: string
   readonly app: AppUpdate
-  /** Servers bring updates in on their own when idle; null where the app runs no servers. */
-  readonly auto: boolean | null
   readonly checking: boolean
   /** When the manifest was last read, in milliseconds since the epoch. */
   readonly checked: number | null
@@ -37,8 +34,9 @@ export interface AppUpdateState {
   readonly error: string | null
   /** This build has a release key; without one it takes no update. */
   readonly signed: boolean
-  /** How an update that is ready is finished: the system's installer, or a restart into it. */
-  readonly finish: 'installer' | 'restart'
+  /** How an update that is ready is finished: the system's installer, a restart into it, or the
+   *  store the app came from, which brings it in itself. */
+  readonly finish: 'installer' | 'restart' | 'store'
 }
 
 /** The app's updates, through the host's shell. */
@@ -51,7 +49,6 @@ export interface AppUpdates {
   /** Downloads the app's update; once it is ready, the system's installer asks the person, or
    *  the app restarts as it. */
   readonly updateApp: () => Promise<void>
-  readonly setAuto: (on: boolean) => Promise<void>
 }
 
 const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1e6))} MB`
@@ -101,6 +98,7 @@ const SAID: Said = {
 /** The app's update in words, for the line under its version. */
 export function updateSaid(state: AppUpdateState, now: number): string {
   if (!state.signed) return 'This build takes no updates'
+  if (state.finish === 'store') return 'Google Play keeps the app up to date'
   const said = SAID[state.app.state] as (app: AppUpdate, s: AppUpdateState, n: number) => string
   return said(state.app, state, now)
 }
@@ -125,9 +123,10 @@ const ACTIONS: Actions = {
   failed: (app) => (app.to === null ? 'Check' : 'Retry'),
 }
 
-/** The one action the row offers, by its words; none in a build that takes no updates. */
+/** The one action the row offers, by its words; none in a build that takes no updates, or whose
+ *  store brings them. */
 export function updateAction(state: AppUpdateState): Action | null {
-  if (!state.signed) return null
+  if (!state.signed || state.finish === 'store') return null
   const act = ACTIONS[state.app.state] as (app: AppUpdate, s: AppUpdateState) => Action | null
   return act(state.app, state)
 }

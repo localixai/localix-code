@@ -163,7 +163,6 @@ test('a bell rung unseen and a program’s note are what programs say; a failure
 const appUpdate = (app: AppUpdate, error: string | null = null): AppUpdateState => ({
   version: '0.1.0',
   app,
-  auto: null,
   checking: false,
   checked: null,
   error,

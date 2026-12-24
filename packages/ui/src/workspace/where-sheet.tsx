@@ -3,9 +3,9 @@
  * drawer's top line and from the project's pill over the composer (`where.ts`). It opens at once
  * at most of the screen's height (a place's `SHEET_STOPS`), so nothing in it moves it; a swipe up takes the rest.
  * Its top is the account's computers as the drawer's own tabs (`DrawerPages`): a press or a swipe
- * sideways turns to a computer's page, the one in use first shown; + and the gear open, as the
- * sheet's next page with Back (`SheetStack`), the host's ways to add a computer
- * (`MachinesSlot.adding`) and the computer shown's own page (`MachineOwn`: its state, its Log,
+ * sideways turns to a computer's page, the one in use first shown; + leaves for the host's way to
+ * add a computer, and the gear opens, as the sheet's next page with Back (`SheetStack`), the
+ * computer shown's own page (`MachineOwn`: its state, its Log,
  * what is done to it), so the sheet never hands the person to Settings. Each page is that
  * computer's projects with Open Folder over them (`where-place.tsx`): the one in use's from the
  * window, another's from the host without turning the window to it (`CrumbsProps.browse`), read
@@ -138,32 +138,26 @@ function OwnPage(props: {
   readonly open: () => void
 }) {
   const { view } = usePageSnapshot(props.store)
-  // Inset and scrolled as every page of a sheet is (a server's sheet, its Keys).
   return (
-    <div className="lx-server-scroll">
-      <div className="lx-server-sheet lx-dpanel">
+    <div className="lx-where-own">
+      <div className="lx-where-own-page lx-dpanel">
         <MachineOwn state={view} id={props.id} back={props.back} open={props.open} />
       </div>
     </div>
   )
 }
 
-/** + and the gear over the computers: each opens its page in the sheet where the host gives one,
- *  else leaves the sheet for the host's own way. */
+/** + and the gear over the computers: the first leaves the sheet for the host's way to add one, the
+ *  second opens the computer's page in the sheet where the host gives one, else leaves for it. */
 function Tools(props: CrumbsProps & { readonly shown: MachineRow | undefined }) {
   const { shown, work } = props
   const stack = useSheetStack()
   const slot = useSlots().machines
-  const adding = slot?.adding
   const current = useCurrentMachine(props)
   const details = useMachineDetails(props)
   const pick = useSwitchMachine(props)
   const leave = useLeaveWhere()
   const add = props.addServer
-  const addPage = () => {
-    if (stack && adding) stack.push({ title: 'Add Computer', body: adding })
-    else if (add) leave(add)
-  }
   const ownPage = (row: MachineRow) => {
     // The page is drawn from the host's list; a host with none leaves for its own way.
     if (stack === null || work === null || slot === undefined)
@@ -177,7 +171,7 @@ function Tools(props: CrumbsProps & { readonly shown: MachineRow | undefined }) 
   }
   return (
     <>
-      {add || adding ? <IconButton icon="plus" label="Add Computer" onClick={addPage} /> : null}
+      {add ? <IconButton icon="plus" label="Add Computer" onClick={() => leave(add)} /> : null}
       {shown ? (
         <IconButton icon="gear" label={`Manage ${shown.name}`} onClick={() => ownPage(shown)} />
       ) : null}

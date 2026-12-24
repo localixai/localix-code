@@ -110,7 +110,8 @@ const TURN = readFileSync(join(import.meta.dirname, 'site-turn.js'), 'utf8')
 
 /** The product's mark, a file beside the frames: the styles name it by its place on this disk. */
 const MARK = join(APP, '..', '..', 'packages', 'ui', 'src', 'styles', 'localix-mark.svg')
-const beside = (rule: string) => rule.replaceAll(/url\((['"]?)[^)'"]*\/localix-mark\.svg\1\)/g, 'url(mark.svg)')
+const beside = (rule: string) =>
+  rule.replaceAll(/url\((['"]?)[^)'"]*\/localix-mark\.svg\1\)/g, 'url(mark.svg)')
 
 function pageOf(frame: Frame, moments: readonly Awaited<ReturnType<typeof moment>>[]): string {
   const [first] = moments
@@ -147,7 +148,12 @@ try {
     await page.setViewportSize({ width: frame.width, height: frame.height })
     await page.goto(`file://${file}#${frame.still}`)
     await page.waitForTimeout(500)
-    await page.screenshot({ path: join(OUT, `${frame.name}.jpg`), type: 'jpeg', quality: 60, scale: 'css' })
+    await page.screenshot({
+      path: join(OUT, `${frame.name}.jpg`),
+      type: 'jpeg',
+      quality: 60,
+      scale: 'css',
+    })
     console.log(
       `${frame.name}: ${Math.round(html.length / 1024)} KB, ${Bun.gzipSync(Buffer.from(html)).length >> 10} KB sent`,
     )

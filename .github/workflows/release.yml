@@ -11,8 +11,15 @@
 # After the release, the signed update manifest every app of this channel reads
 # (https://dl.localix.ai/localix-code/app/manifest.json, apps/web/src-tauri/update/src/trust.rs)
 # names this version's zip beside it, so an app of 0.10.0 or later updates itself; an app before
-# 0.10.0 takes the release from releases/latest. Linux and Android are not released here yet:
-# install.sh's Linux archive and the phone's APK are to come.
+# 0.10.0 takes the release from releases/latest. Linux is not released here yet: install.sh's Linux
+# archive is to come.
+#
+# The phone's app is built beside the Mac's (`android`): the APK a person downloads and the bundle
+# for Google Play, whose app the store alone updates. The bundle stays on the run, to be uploaded
+# to the store by hand. A tag builds and publishes the APK only while the repository's variable
+# ANDROID_RELEASE is `true`; until then a tag is the Mac's alone, and a run by hand still makes both
+# files to try. With it on, nothing is published until both apps are made, since one manifest names
+# them both: an app left out of it would be told it is the newest.
 #
 # The version is apps/web/package.json's, the shell's Cargo.toml's the same
 # (apps/web/scripts/check-version.sh). Nothing is built before the gate: the tag names that version
@@ -262,9 +269,89 @@ jobs:
           rm -f "$RUNNER_TEMP/localix-code-signing.p12" "$RUNNER_TEMP/apple-api-key.p8" \
             "$RUNNER_TEMP/keychains-before.txt"
 
+  # The phone's app, on a machine of GitHub's own. As on the Mac, every dependency's code runs
+  # before the key is on the machine: Gradle leaves both files unsigned, and what signs them is the
+  # SDK's own tools (apps/web/scripts/android-sign.sh), which hold them to the lab's one certificate.
+  android:
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.result != 'failure' && (github.ref_type != 'tag' || vars.ANDROID_RELEASE == 'true') }}
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 90
+    outputs:
+      code: ${{ steps.sign.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
+          bun-version-file: package.json
+      # The image has the SDK's manager and JDK 21; what the app is built with is named here.
+      - name: Android SDK, NDK and the Rust target
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # `yes` ends by a closed pipe, which is no failure.
+          (yes || true) | "$manager" --licenses > /dev/null
+          "$manager" --install "platforms;android-37.0" "platforms;android-36" \
+            "build-tools;37.0.0" "ndk;$NDK_VERSION" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          cd apps/web/src-tauri
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-linux-android
+        env:
+          NDK_VERSION: 29.0.14206865
+      - run: bun install --frozen-lockfile
+      - name: Build the APK, and the bundle for Google Play
+        run: |
+          set -euo pipefail
+          (cd apps/web/src-tauri && cargo fetch --locked)
+          cd apps/web
+          bun run tauri android build --apk --target aarch64 --ci
+          LOCALIX_CODE_CHANNEL=play bun run tauri android build --aab --target aarch64 --ci
+      - id: sign
+        name: Sign both and check them
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD; do
+            [ -n "${!name}" ] || { echo "the secret $name is not set in the release environment" >&2; exit 1; }
+          done
+          umask 077
+          keystore="$RUNNER_TEMP/android-release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$keystore"
+          mkdir -p dist play
+          built=apps/web/src-tauri/gen/android/app/build/outputs
+          code="$(apps/web/scripts/android-sign.sh "$keystore" \
+            "$built/apk/universal/release/app-universal-release-unsigned.apk" dist/Localix-Code-android.apk)"
+          [[ "$code" =~ ^[1-9][0-9]*$ ]] || { echo "no version code: '$code'" >&2; exit 1; }
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          apps/web/scripts/android-sign.sh "$keystore" \
+            "$built/bundle/universalRelease/app-universal-release.aab" play/Localix-Code-play.aab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: google-play
+          path: play/
+          if-no-files-found: error
+          retention-days: 14
+
   release:
-    needs: [gate, macos]
-    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.gate.result == 'success' && needs.macos.result == 'success' }}
+    needs: [gate, macos, android]
+    # `android` is skipped while Android is not released by tags; failed, it holds the release.
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.gate.result == 'success' && needs.macos.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: localix
     # The daemon's wait below, and the release after it.
     timeout-minutes: 100
@@ -287,11 +374,20 @@ jobs:
         with:
           name: apple-darwin
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.android.result == 'success'
+        with:
+          name: android
+          path: dist
       # Computed here, after the download, so the sums are those of the files as they are published.
       - name: Every file, and its checksum
+        env:
+          ANDROID: ${{ needs.android.result }}
         run: |
           cd dist
           files="Localix-Code-macos.zip Localix-Code-macos.dmg"
+          [ "$ANDROID" != success ] ||
+            files="$files Localix-Code-android.apk"
           for file in $files; do
             [ -s "$file" ] || { echo "missing $file"; exit 1; }
           done
@@ -304,6 +400,8 @@ jobs:
           subject-checksums: dist/SHA256SUMS
       # The notes: the version's section of CHANGELOG.md, then where to get it and how to check it.
       - name: Notes from CHANGELOG.md
+        env:
+          ANDROID: ${{ needs.android.result }}
         run: |
           version=${GITHUB_REF_NAME#v}
           awk -v v="$version" '$0 == "## " v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > section.md
@@ -315,6 +413,8 @@ jobs:
             echo "### Download"
             echo
             echo "- **macOS 13+, Apple silicon:** [Localix-Code-macos.dmg]($base/Localix-Code-macos.dmg), signed and notarized. Open it and drag Localix Code to Applications."
+            [ "$ANDROID" != success ] ||
+              echo "- **Android, 64-bit ARM:** [Localix-Code-android.apk]($base/Localix-Code-android.apk). Open it on the phone and let the browser install it; the app then updates itself."
             echo "- **From a terminal:** \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.sh | sh\`"
             echo
             echo "Checksums are in [SHA256SUMS]($base/SHA256SUMS)."
@@ -330,8 +430,9 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Localix Code ${GITHUB_REF_NAME#v}" \
               --notes-file notes.md
           fi
-          gh release upload "$GITHUB_REF_NAME" dist/Localix-Code-macos.zip dist/Localix-Code-macos.dmg \
-            dist/SHA256SUMS --clobber
+          # What SHA256SUMS names, and it: nothing goes up that it does not list.
+          awk '{ print "dist/" $2 }' dist/SHA256SUMS |
+            xargs gh release upload "$GITHUB_REF_NAME" dist/SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
 
   # The signed update manifest (apps/web/scripts/update-manifest.mjs), after the release: made on
@@ -343,7 +444,7 @@ jobs:
   # only that step's environment and a scratch folder removed on exit, in a job that installs no
   # package of a registry; `upload` puts what it signed on dl.localix.ai.
   update:
-    needs: [gate, release]
+    needs: [gate, android, release]
     if: ${{ !cancelled() && github.ref_type == 'tag' && needs.release.result == 'success' }}
     runs-on: macos-15
     timeout-minutes: 20
@@ -359,6 +460,11 @@ jobs:
         with:
           name: apple-darwin
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.android.result == 'success'
+        with:
+          name: android
+          path: dist
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -371,6 +477,8 @@ jobs:
         name: Write and sign the manifest
         env:
           LOCALIXD_RELEASE_KEY: ${{ secrets.LOCALIXD_RELEASE_KEY }}
+          # The APK's version code; none where this release has no APK.
+          ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
           set -euo pipefail
           [ -n "$LOCALIXD_RELEASE_KEY" ] || { echo "the secret LOCALIXD_RELEASE_KEY is not set" >&2; exit 1; }
@@ -387,9 +495,17 @@ jobs:
           # The prod RELEASE_KEY is the one quoted key in trust.rs (rustfmt may wrap its line).
           grep -qF "\"$public\";" apps/web/src-tauri/update/src/trust.rs ||
             { echo "trust.rs does not hold this key's public half" >&2; exit 1; }
+          phone=()
+          if [ -f dist/Localix-Code-android.apk ]; then
+            phone=(--apk dist/Localix-Code-android.apk --code "$ANDROID_CODE"
+              --url "$DOWNLOADS/localix-code/app/$version/Localix-Code-android.apk")
+          fi
+          # An empty list under `set -u` is an error in the Mac's own bash 3.2, hence the `+`.
           node apps/web/scripts/update-manifest.mjs --key "$scratch/key" --version "$version" \
             --out dist/update --mac-app "dist/app/Localix Code.app" \
-            --mac-url "$DOWNLOADS/localix-code/app/$version/Localix-Code-macos.zip"
+            --mac-url "$DOWNLOADS/localix-code/app/$version/Localix-Code-macos.zip" \
+            ${phone[@]+"${phone[@]}"}
+          [ "${#phone[@]}" = 0 ] || cp dist/Localix-Code-android.apk dist/update/
           printf '%s namespaces="%s" %s\n' "$namespace" "$namespace" "$public" > "$scratch/signers"
           ssh-keygen -Y verify -f "$scratch/signers" -I "$namespace" -n "$namespace" \
             -s dist/update/manifest.json.sig < dist/update/manifest.json
@@ -402,9 +518,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The signed manifest and its zip to dl.localix.ai, by wrangler, on a machine the release key was
-  # never on. A version's zip goes up once and is never replaced; the manifest, read anew by every
-  # app, goes last.
+  # The signed manifest and the apps it names to dl.localix.ai, by wrangler, on a machine the release
+  # key was never on. A version's zip and APK go up once and are never replaced; the manifest, read
+  # anew by every app, goes last.
   upload:
     needs: update
     if: ${{ !cancelled() && github.ref_type == 'tag' && needs.update.result == 'success' }}
@@ -439,18 +555,26 @@ jobs:
           set -euo pipefail
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "the secret CLOUDFLARE_API_TOKEN is not set" >&2; exit 1; }
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "the secret CLOUDFLARE_ACCOUNT_ID is not set" >&2; exit 1; }
-          zip="localix-code/app/$VERSION/Localix-Code-macos.zip"
-          # The query keeps a cached answer out of it.
-          seen="$(curl -s -o /dev/null -w '%{http_code}' "$DOWNLOADS/$zip?run=$GITHUB_RUN_ID")"
-          case "$seen" in
-            404) ;;
-            200) echo "$zip is on dl.localix.ai already: a version's zip is never replaced" >&2; exit 1 ;;
-            *) echo "could not tell whether $zip is there (HTTP $seen)" >&2; exit 1 ;;
-          esac
+          apps=(Localix-Code-macos.zip)
+          [ ! -f dist/update/Localix-Code-android.apk ] || apps+=(Localix-Code-android.apk)
+          for app in "${apps[@]}"; do
+            at="localix-code/app/$VERSION/$app"
+            # The query keeps a cached answer out of it.
+            seen="$(curl -s -o /dev/null -w '%{http_code}' "$DOWNLOADS/$at?run=$GITHUB_RUN_ID")"
+            case "$seen" in
+              404) ;;
+              200) echo "$at is on dl.localix.ai already: a version's app is never replaced" >&2; exit 1 ;;
+              *) echo "could not tell whether $at is there (HTTP $seen)" >&2; exit 1 ;;
+            esac
+          done
           put() {
             .github/wrangler/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/$1" --file="$2" \
               --content-type="$3" --cache-control="$4" --remote
           }
-          put "$zip" dist/update/Localix-Code-macos.zip application/zip 'public, max-age=31536000, immutable'
+          for app in "${apps[@]}"; do
+            kind=application/zip
+            [ "$app" != Localix-Code-android.apk ] || kind=application/vnd.android.package-archive
+            put "localix-code/app/$VERSION/$app" "dist/update/$app" "$kind" 'public, max-age=31536000, immutable'
+          done
           put localix-code/app/manifest.json.sig dist/update/manifest.json.sig 'text/plain; charset=utf-8' no-cache
           put localix-code/app/manifest.json dist/update/manifest.json application/json no-cache

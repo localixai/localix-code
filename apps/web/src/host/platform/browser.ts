@@ -121,7 +121,7 @@ export const browserPlatform: Platform = {
   resume: watchResume,
   look: null,
   thisMachine: null,
-  servers: null,
+  phone: null,
   keeper: null,
   menuBar: null,
   anywhereKey: null,

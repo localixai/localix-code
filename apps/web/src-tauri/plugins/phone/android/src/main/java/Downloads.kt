@@ -1,12 +1,15 @@
 package ai.localix.code.phone
 
+import android.Manifest
 import android.app.Activity
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -138,12 +141,23 @@ class Downloads(private val activity: Activity) {
     entries.forEach(::cleanup)
   }
 
-  /** Opens a saved file with Android's registered viewer or installer. */
+  /** Whether this build may hand an APK to Android's installer: its manifest asks to. A build of
+   *  Google Play does not, and Android would refuse it without a word. */
+  private val installs: Boolean by lazy {
+    @Suppress("DEPRECATION")
+    val asked = activity.packageManager
+      .getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions
+    asked.orEmpty().contains(Manifest.permission.REQUEST_INSTALL_PACKAGES)
+  }
+
+  /** Opens a saved file with Android's registered viewer or installer; an APK this build may not
+   *  hand to the installer is shown in the system's Downloads, where the person opens it. */
   fun open(uriString: String, rawMime: String) {
     val uri = Uri.parse(uriString)
     val mime = resolveOpenMime(uri, rawMime, "")
     val intent = viewIntent(uri, mime)
     if (
+      installs &&
       mime.equals(APK_MIME, ignoreCase = true) &&
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
       !activity.packageManager.canRequestPackageInstalls()
@@ -180,10 +194,15 @@ class Downloads(private val activity: Activity) {
     activity.startActivity(chooser)
   }
 
-  private fun viewIntent(uri: Uri, mime: String): Intent = Intent(Intent.ACTION_VIEW).apply {
-    setDataAndType(uri, mime)
-    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-  }
+  private fun viewIntent(uri: Uri, mime: String): Intent =
+    if (!installs && mime.equals(APK_MIME, ignoreCase = true)) {
+      Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    } else {
+      Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mime)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    }
 
   private fun resolveOpenMime(uri: Uri, rawMime: String, fallbackName: String): String {
     val name = fallbackName.ifBlank {

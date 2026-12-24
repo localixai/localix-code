@@ -11,7 +11,6 @@ const NOW = 1_800_000_000_000
 const state = (app: AppUpdate, more: Partial<AppUpdateState> = {}): AppUpdateState => ({
   version: '0.1.0',
   app,
-  auto: true,
   checking: false,
   checked: null,
   error: null,
@@ -77,4 +76,14 @@ test('a build with no release key takes no updates and offers nothing', () => {
   const unsigned = state({ state: 'current' }, { signed: false })
   expect(updateSaid(unsigned, NOW)).toBe('This build takes no updates')
   expect(updateAction(unsigned)).toBeNull()
+})
+
+test('an app its store updates says so and offers nothing', () => {
+  const store = { finish: 'store' } as const
+  for (const more of [store, { ...store, error: 'io: refused' }, { ...store, checking: true }]) {
+    expect(updateSaid(state({ state: 'current' }, more), NOW)).toBe(
+      'Google Play keeps the app up to date',
+    )
+    expect(updateAction(state({ state: 'current' }, more))).toBeNull()
+  }
 })

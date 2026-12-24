@@ -1,8 +1,8 @@
 /**
- * The chat client of a host that is a page (the phone's WebView, the browser's side panel): the
+ * The chat client of a host that is a page (a browser, the apps' web view, a side panel): the
  * shared core, run in the page by the runtime's loop, the same one the editor's extension and the
- * app's window run. The page is the core's whole host: the link to localixd over the WebSocket of
- * its loopback port (`daemonPort`, `connectDaemon`), a timer, the one view the screen is, and the
+ * app's window run. The page is the core's whole host: the link to localixd over the
+ * transport its host makes (`daemonPort`), a timer, the one view the screen is, and the
  * files through the daemon (`daemonFiles`). What the core posts to its view goes to the page's
  * store (`@localix-code/ui`), and what the person does comes back from it as intents, answered by
  * the host's own table first. What only an editor has (its diff editors, its status bar) a page

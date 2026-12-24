@@ -20,8 +20,6 @@ fn a_signed_whole_manifest_is_read_with_an_app_per_platform() -> Result<(), Stri
         "localix-code-0.2.0-darwin-aarch64.zip"
     );
     assert_eq!(manifest.app("windows-x86_64"), None, "no app is no fault");
-    assert_eq!(manifest.localixd.min.as_deref(), Some("0.8.0"));
-    assert!(manifest.agents.contains_key("future-agent"));
     Ok(())
 }
 
@@ -71,8 +69,7 @@ fn a_signed_manifest_that_is_not_whole_is_still_refused() {
             "https",
         ),
         ("3333333333333333", "33", "SHA-256"),
-        ("2222222222222222", "22", "SHA-256"),
-        (r#""min": "0.8.0""#, r#""min": "soon""#, "soon"),
+        (r#""min": "0.1.0""#, r#""min": "soon""#, "soon"),
         (r#""size": 42000000"#, r#""size": 0"#, "size"),
         (r#""code": 2000,"#, "", "version code"),
     ] {
@@ -102,4 +99,18 @@ fn a_test_build_may_take_plain_http() {
     let text = SAMPLE.replace("https://", "http://");
     let sig = sign(&key(3), text.as_bytes(), NAMESPACE);
     assert!(decode(text.as_bytes(), &sig, &key_line(&key(3)), true, None).is_ok());
+}
+
+/// Apps up to 0.19 take a manifest only with the layers of a phone's server in it, so a release
+/// still writes them; this one reads the apps alone, with them or without.
+#[test]
+fn the_layers_an_older_app_asks_for_are_passed_over() -> Result<(), String> {
+    let with: serde_json::Value = serde_json::from_str(SAMPLE).map_err(|e| e.to_string())?;
+    let mut without = with.clone();
+    let fields = without.as_object_mut().ok_or("not an object")?;
+    for layer in ["ubuntu", "node", "localixd", "system", "agents"] {
+        assert!(fields.remove(layer).is_some(), "{layer} is in the sample");
+    }
+    assert_eq!(decoded(SAMPLE, None)?, decoded(&without.to_string(), None)?);
+    Ok(())
 }

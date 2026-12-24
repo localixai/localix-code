@@ -76,12 +76,7 @@ export const FRAMES: readonly Frame[] = [
       {
         name: 'ask',
         story: 'shop-ask',
-        ways: [
-          ...ANSWERS,
-          ['^Events', 'events'],
-          ...LINE,
-          ...CHANGES,
-        ],
+        ways: [...ANSWERS, ['^Events', 'events'], ...LINE, ...CHANGES],
         next: '^\\W*1?\\W*Allow',
       },
       {
@@ -96,7 +91,13 @@ export const FRAMES: readonly Frame[] = [
         ways: [...LINE, ...FIELD, ...CHANGES],
         next: '^Review all',
       },
-      { name: 'changes', story: 'shop-done', changes: true, ways: [['^Close', 'back']], next: '^Close' },
+      {
+        name: 'changes',
+        story: 'shop-done',
+        changes: true,
+        ways: [['^Close', 'back']],
+        next: '^Close',
+      },
       {
         name: 'refused',
         story: 'shop-refused',
@@ -115,9 +116,21 @@ export const FRAMES: readonly Frame[] = [
         ],
         next: '^SAVE10',
       },
-      { name: 'new', story: 'shop-done', press: ['New Session'], ways: LINE, next: '^Show the sidebar' },
+      {
+        name: 'new',
+        story: 'shop-done',
+        press: ['New Session'],
+        ways: LINE,
+        next: '^Show the sidebar',
+      },
       { name: 'models', story: 'shop-done', press: ['Model'], ways: BACK, next: '^Claude Opus' },
-      { name: 'add', story: 'shop-done', press: ['Add to the message'], ways: BACK, next: '^Add Context' },
+      {
+        name: 'add',
+        story: 'shop-done',
+        press: ['Add to the message'],
+        ways: BACK,
+        next: '^Add Context',
+      },
       ...CHATS,
     ],
   },

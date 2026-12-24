@@ -14,6 +14,10 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// The build's channel, the one the Rust side takes (`src-tauri/update/build.rs`): `play` is the
+// build Google Play installs and updates.
+val byStore = providers.environmentVariable("LOCALIX_CODE_CHANNEL").orNull == "play"
+
 android {
     compileSdk = 37
     namespace = "ai.localix.code"
@@ -25,6 +29,9 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // A release comes out unsigned, and `apps/web/scripts/android-sign.sh` signs it: no build step
+    // of a dependency ever runs beside the key.
+    if (byStore) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -57,17 +64,9 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    // proot and the libraries it links, native libraries of the phone plugin (made by
-    // `apps/web/scripts/android-proot.sh`): Android lets an app start a program only from its
-    // native library folder, so they are unpacked there on install, not kept in the APK.
-    packaging {
-        jniLibs.useLegacyPackaging = true
-        // Built and stripped already; proot's loader is a program, which a strip must not touch.
-        jniLibs.keepDebugSymbols.add("**/libproot.so")
-        jniLibs.keepDebugSymbols.add("**/libproot-loader.so")
-        jniLibs.keepDebugSymbols.add("**/libtalloc.so")
-        jniLibs.keepDebugSymbols.add("**/libandroid-shmem.so")
-    }
+    // The APK a person downloads from the lab is packed small; Google Play packs what it sends itself,
+    // and wants the library as it lies.
+    packaging.jniLibs.useLegacyPackaging = !byStore
 }
 
 kotlin {

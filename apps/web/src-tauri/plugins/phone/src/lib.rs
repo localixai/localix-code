@@ -1,29 +1,32 @@
 //! The phone plugin: what is native on a phone for Localix Code's app. On Android its Kotlin
 //! class (`android/src/main/java/PhonePlugin.kt`) is loaded with the window: it draws the window
-//! edge to edge and gives the page its bridge; and the plugin runs the phone's own servers
-//! ([`local`]): an Ubuntu system under proot in the app's storage with localixd and the agents a
-//! person chose, started on a loopback port the page connects to, kept alive by a foreground
-//! service. The page asks for them with the plugin's commands (`commands`, Android only) and hears
-//! each change as an event (`local://server`, `local://open`). It keeps the page's few secrets
-//! (an account's refresh token) in the app's private files ([`kept`]). The crate also builds a
+//! edge to edge and gives the page its bridge. The page asks for the rest with the plugin's commands
+//! (`commands`, Android only): its few secrets (an account's refresh token) kept in the app's private
+//! files ([`kept`]), the app's own update ([`update`]), the downloads, the notices, what another app
+//! shared and the last chats. The crate also builds a
 //! second Tauri plugin, the in-app browser's native side for the shell ([`init_pages`],
 //! `localix-pages`, `PagesPlugin.kt`): each web page a `WebView` of its own over the app's. Each
 //! plugin registers one Kotlin class (`kotlin.rs`). On iOS and on a computer both are there and do
-//! nothing; the servers' pure parts are built and tested everywhere.
+//! nothing; the pure parts are built and tested everywhere.
 
 pub mod kept;
-pub mod local;
 pub mod notices;
 pub mod ports;
 pub mod recents;
 pub mod shared;
 pub mod update;
 
+mod whole;
+
 #[cfg(test)]
 mod android_res_tests;
 #[cfg(test)]
 mod android_rules_tests;
+#[cfg(test)]
+mod scratch;
 
+#[cfg(target_os = "android")]
+pub mod bridge;
 #[cfg(target_os = "android")]
 mod commands;
 #[cfg(target_os = "android")]
@@ -36,8 +39,8 @@ use tauri::Wry;
 use tauri::plugin::{Builder, TauriPlugin};
 
 /// Builds the plugin. On Android it registers its Kotlin class (`kotlin.rs`), which draws the
-/// window and gives the page its bridge as the window is made, its handle kept for the servers
-/// (`local::bridge`), and answers the servers' commands.
+/// window and gives the page its bridge as the window is made, its handle kept for the Rust side
+/// (`bridge`), and answers the page's commands.
 pub fn init() -> TauriPlugin<Wry> {
     let builder = Builder::new(kotlin::PHONE);
     #[cfg(target_os = "android")]
@@ -45,10 +48,7 @@ pub fn init() -> TauriPlugin<Wry> {
         .invoke_handler(commands::handler())
         .setup(|app, api| {
             use tauri::Manager as _;
-            app.manage(local::bridge::Bridge(kotlin::register(
-                &api,
-                kotlin::PHONE,
-            )?));
+            app.manage(bridge::Bridge(kotlin::register(&api, kotlin::PHONE)?));
             Ok(())
         })
         .on_event(|app, event| {

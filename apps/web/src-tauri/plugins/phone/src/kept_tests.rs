@@ -8,7 +8,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt as _;
 
 use super::{FILE, Seal, VERSION, read, write};
-use crate::local::scratch::Scratch;
+use crate::scratch::Scratch;
 
 /// A stand-in for the phone's keystore: each phone's key is its `id`; sealed text is the text
 /// reversed behind that id, which only the same id opens.

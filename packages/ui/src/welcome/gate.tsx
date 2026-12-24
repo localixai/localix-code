@@ -15,7 +15,7 @@ import type { FC } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { FirstLook } from '../first-run/first-screen.tsx'
+import { FirstLook } from '../first-run/first-look.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { PRESS } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'

@@ -126,7 +126,7 @@ class NoticeAnswerReceiver : BroadcastReceiver() {
     if (!Notices.answered(app, told)) return
     // The press lets the app start its service from the background: it stays up while the page
     // links again and the answer goes out.
-    KeepAliveService.hold(app, KeepAliveService.ANSWER, KeptWords("Sending your answer"))
+    KeepAliveService.hold(app, KeepAliveService.ANSWER, "Sending your answer")
     Handler(Looper.getMainLooper()).postDelayed(
       { KeepAliveService.hold(app, KeepAliveService.ANSWER, null) }, SENDING_MS
     )

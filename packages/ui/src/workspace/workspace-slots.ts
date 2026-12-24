@@ -13,7 +13,6 @@ import type { MachinesSlot } from '../machines/machine-list.ts'
 
 /** What of the workspace's props its pages are handed. */
 interface Offered {
-  readonly agentsOffer?: ReactNode
   readonly keeper?: Keeper
   readonly app?: AppSettings
   readonly agentWindow?: true
@@ -23,12 +22,11 @@ interface Offered {
   readonly openProject?: ((path: string) => void) | undefined
 }
 
-/** The workspace's own pages' slots: the host's offer of agents and its keeper, where it has them,
+/** The workspace's own pages' slots: the host's keeper, where it has one,
  *  and the window's stack of layers its sheets and dialogs report themselves to (a phone's Back,
  *  `phone-layers.ts`). */
 export const offerSlots = (props: Offered, useLayer: Slots['useLayer']): Slots => ({
   ...(useLayer ? { useLayer } : {}),
-  ...(props.agentsOffer ? { agentsOffer: props.agentsOffer } : {}),
   ...(props.keeper ? { keeper: props.keeper } : {}),
   ...(props.app ? { app: props.app } : {}),
   ...(props.agentWindow ? { agentWindow: true } : {}),

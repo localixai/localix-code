@@ -51,9 +51,12 @@ test('a query keeps the machines whose name holds every word, any case or accent
 })
 
 test('a machine this device runs is told from one it reaches from afar, or cannot reach', () => {
-  const ways = (['this', 'phone', 'local', 'direct', 'relay'] as const).map(
-    (way): MachineEntry => ({ id: way, name: way, detail: '', way }),
-  )
+  const ways = (['this', 'local', 'direct', 'relay'] as const).map((way): MachineEntry => ({
+    id: way,
+    name: way,
+    detail: '',
+    way,
+  }))
   const rows = machineRows(ways, [device('v', 'VPS', 'linux')], 'this', 0)
-  expect(rows.filter(isOwn).map((row) => row.id)).toEqual(['this', 'phone', 'local'])
+  expect(rows.filter(isOwn).map((row) => row.id)).toEqual(['this', 'local'])
 })

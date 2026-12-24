@@ -135,39 +135,6 @@ fn all() -> Vec<(String, String)> {
         .collect()
 }
 
-/// Each press of the notice's Stop goes to the Rust side, which alone knows what runs: a press
-/// waits for no call of Rust's, and never takes the service down while programs still end. Only a
-/// service that keeps nothing (a press started it anew) ends itself.
-#[test]
-fn a_press_of_stop_is_told_and_lets_nothing_go() {
-    let service = kotlin("KeepAliveService.kt");
-    let started = body(&service, "override fun onStartCommand(");
-    let press = body(started, "if (intent?.action == STOP) {");
-    assert!(press.contains("stops?.send("), "a press is lost: {press}");
-    assert!(!press.contains("hold("), "a press lets it go: {press}");
-    assert!(
-        press.contains("if (kept().none) stopSelf(startId)"),
-        "{press}"
-    );
-    let set: usize = all()
-        .iter()
-        .map(|(_, text)| text.matches("KeepAliveService.stops = ").count())
-        .sum();
-    assert_eq!(set, 1, "Rust's channel is set once and never dropped");
-}
-
-/// What the servers' notice says and offers is Rust's to know (`local::live`'s `notice`).
-#[test]
-fn the_servers_notice_says_what_rust_tells() {
-    let service = kotlin("KeepAliveService.kt");
-    let drawn = body(&service, "private fun serverNotice(");
-    assert!(
-        drawn.contains("if (servers.stop)") && drawn.contains("servers.detail"),
-        "{drawn}"
-    );
-    assert!(!service.contains("Your agents keep working"), "{drawn}");
-}
-
 /// The updater waits on its calls to Android's installer: an activity that goes answers them.
 #[test]
 fn an_installer_that_closes_answers_who_waits() {
@@ -224,4 +191,59 @@ fn a_long_name_is_cut_before_its_extension() {
         "{clean}"
     );
     assert!(body(&downloads, "fun shorten(").contains("splitName("));
+}
+
+/// A build of Google Play carries no right to install apps: the app's manifest takes it out, and
+/// what opens a saved APK asks the manifest before it asks Android, which throws without the right.
+#[test]
+fn a_store_build_installs_no_app() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../gen/android/app");
+    let read = |file: &str| fs::read_to_string(app.join(file)).unwrap_or_default();
+    let play = read("src/play/AndroidManifest.xml");
+    assert!(
+        play.contains("android.permission.REQUEST_INSTALL_PACKAGES")
+            && play.contains("tools:node=\"remove\""),
+        "{play}"
+    );
+    let gradle = read("build.gradle.kts");
+    assert!(gradle.contains("LOCALIX_CODE_CHANNEL") && gradle.contains("src/play/AndroidManifest"));
+    let downloads = kotlin("Downloads.kt");
+    let open = body(&downloads, "fun open(");
+    let (Some(installs), Some(asked)) = (
+        open.find("installs &&"),
+        open.find("canRequestPackageInstalls("),
+    ) else {
+        panic!("{open}");
+    };
+    assert!(installs < asked, "{open}");
+}
+
+/// The app is a phone's and a tablet's: a launcher entry for a television makes a store hold it to
+/// a television's rules (a banner, a remote's keys).
+#[test]
+fn the_app_is_no_televisions() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../gen/android/app/src/main");
+    let manifest = fs::read_to_string(app.join("AndroidManifest.xml")).unwrap_or_default();
+    assert!(manifest.contains("android.intent.category.LAUNCHER"));
+    assert!(!manifest.to_lowercase().contains("leanback"), "{manifest}");
+}
+
+/// The app's files hold agents' keys as they were typed: Android copies them to no cloud and to no
+/// other phone.
+#[test]
+fn nothing_of_the_app_is_backed_up() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../gen/android/app/src/main");
+    let read = |file: &str| fs::read_to_string(app.join(file)).unwrap_or_default();
+    let manifest = read("AndroidManifest.xml");
+    assert!(manifest.contains("android:allowBackup=\"false\""));
+    assert!(manifest.contains("android:dataExtractionRules=\"@xml/data_extraction\""));
+    let rules = read("res/xml/data_extraction.xml");
+    for domain in ["root", "file", "database", "sharedpref", "external"] {
+        let line = format!("<exclude domain=\"{domain}\" path=\".\" />");
+        assert_eq!(
+            rules.matches(&line).count(),
+            2,
+            "{domain}: cloud and transfer"
+        );
+    }
 }

@@ -4,7 +4,7 @@
  * opens; a key that could not be made (the machine in use not reached) leaves the plain line, by
  * which that computer joins with a code. It is a story dialog, the app's picture in motion.
  */
-import { INSTALL_COMMAND } from '@localix-code/contracts'
+import { JOIN_COMMAND } from '@localix-code/contracts'
 import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -27,7 +27,7 @@ async function draw(enrollKey: () => Promise<string>): Promise<void> {
 
 test('the line installs localixd and joins it with the key', () => {
   expect(joinLine('lxe_abc')).toBe(
-    'curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --enroll-key=lxe_abc',
+    'curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote --enroll-key=lxe_abc',
   )
 })
 
@@ -45,7 +45,7 @@ test('a key that could not be made leaves the plain line: that computer joins by
   await draw(() => Promise.reject(new Error('localixd is not connected')))
   expect(document.body.textContent).not.toContain('could not make a key')
   expect(document.body.textContent).not.toContain('--enroll-key')
-  expect(document.querySelector('.lx-command')?.textContent).toContain(INSTALL_COMMAND)
+  expect(document.querySelector('.lx-command')?.textContent).toContain(JOIN_COMMAND)
 })
 
 test('it tells its story with the app’s picture, in motion', async () => {

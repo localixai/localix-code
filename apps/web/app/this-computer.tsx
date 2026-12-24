@@ -9,7 +9,6 @@
  */
 import type { Joining } from '@localix-code/contracts'
 import { answersHere, LOCAL_ADDRESS } from '@localix-code/transport-relay'
-import { AddComputer } from '@localix-code/ui'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 
@@ -33,7 +32,8 @@ import { addressOf, findHere } from '../src/host/this-computer.ts'
 import { showJoin } from '../src/window/join-step.tsx'
 import { webAccount } from '../src/host/web-account.ts'
 import { SignInFirst } from './account-steps.tsx'
-import { NoMachine, noneParts } from './no-machine.tsx'
+import { NoComputerYet } from './no-computer-yet.tsx'
+import { noneParts } from './no-machine.tsx'
 import type { WebSide } from './this-computer-window.tsx'
 import { thisComputerWindow } from './this-computer-window.tsx'
 
@@ -119,26 +119,6 @@ async function hasLocalDaemon(local: string): Promise<boolean> {
       : [answersHere(local), answersHere(LOCAL_ADDRESS)]
   const results = await Promise.all(checks)
   return results.some(Boolean)
-}
-
-/** The window of an account with no computer: Add Your Computer in its new chat. Shown again,
- *  the list is read, and a computer that came opens the page anew onto it. */
-function NoComputerYet(props: {
-  readonly parts: ReturnType<typeof noneParts>
-  readonly opened: Opened
-  readonly installed: boolean
-}) {
-  useEffect(
-    () =>
-      followWake(window, () => {
-        void props.opened.session.computers().then(
-          (found) => found !== 'ended' && found.length > 0 && location.reload(),
-          () => undefined,
-        )
-      }),
-    [props.opened],
-  )
-  return <NoMachine parts={props.parts} ways={<AddComputer installed={props.installed} />} />
 }
 
 /** The window the account opened onto: its computers, This Computer first where one is here. */

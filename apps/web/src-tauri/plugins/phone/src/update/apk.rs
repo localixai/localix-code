@@ -10,13 +10,12 @@ use std::sync::Arc;
 
 use tauri::Manager as _;
 
+use super::fetch::{self, per_mille};
 use super::manifest::{Manifest, Phone as _};
 use super::status::AppState;
 use super::store;
 use super::updater::Updater;
-use crate::local::bridge::{Bridge, InstallStatus};
-use crate::local::fetch;
-use crate::local::progress::per_mille;
+use crate::bridge::{Bridge, InstallStatus};
 
 fn folder(dir: &Path) -> PathBuf {
     dir.join("apk")
@@ -42,7 +41,7 @@ pub fn ready_or(dir: &Path, manifest: Option<&Manifest>, state: AppState) -> App
             AppState::Ready { to }
         }
         AppState::Current => {
-            drop(crate::local::servers::remove_tree(&folder(dir)));
+            drop(fs::remove_dir_all(folder(dir)));
             AppState::Current
         }
         other => other,
@@ -137,7 +136,7 @@ fn clear_others(dir: &Path, keep: &str) -> std::io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         if name != keep && name.to_string_lossy() != part {
-            crate::local::servers::remove_tree(&entry.path())?;
+            fs::remove_file(entry.path())?;
         }
     }
     Ok(())

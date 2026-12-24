@@ -23,7 +23,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::local::servers::write_whole;
+use crate::whole::write_whole;
 
 /// The file's name in the app's private files.
 pub const FILE: &str = "kept.json";

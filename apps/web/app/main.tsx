@@ -1,7 +1,7 @@
 /**
  * The Web's page as the app builds it (TERM-120): the shared ui in the Tauri shell (`src-tauri`)
  * or a browser, with what its platform gives it started first (`src/host/platform/`). It reaches
- * no rig: its machines are this computer's, the phone's own and the account's.
+ * no rig: its machines are this computer's and the account's.
  */
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
@@ -71,9 +71,8 @@ function macAccount(on: typeof platform): PageAccount | null {
 
 /** Opens an address in the person's own browser: an agent's sign-in, the account's. */
 const browse = browseOf(platform)
-// This computer's own localixd, where the shell reaches it; the servers this phone runs, where
-// it runs them (with the account's machines); in a browser, the account's computers, the one here
-// found with no code (`this-computer.tsx`).
+// This computer's own localixd, where the shell reaches it; on a phone, the account's computers
+// (`phone.tsx`); in a browser, the same, the one here found with no code (`this-computer.tsx`).
 if (platform.thisMachine !== null) {
   // Signed in first (TERM-122); then the Mac's window. Wire wake/network/shell-wake to every
   // local and remote-through-Mac daemon host so minimizing or sleeping recovers immediately.
@@ -109,9 +108,9 @@ if (platform.thisMachine !== null) {
         signedIn={() => thisComputerWindow(platform, { machine, machines, signed: account })}
       />,
     )
-} else if (platform.servers !== null && platform.kept !== null)
+} else if (platform.phone !== null && platform.kept !== null && platform.returns !== null)
   phoneWindow({
-    servers: platform.servers,
+    shell: platform.phone,
     kept: platform.kept,
     browse,
     returns: platform.returns,
@@ -120,5 +119,5 @@ if (platform.thisMachine !== null) {
     notices: platform.notices,
     shared: platform.shared,
     recents: platform.recents,
-  }).then(show, fallBack("this phone's machines"))
+  }).then(show, fallBack("this phone's window"))
 else browserWindow(platform).then(show, fallBack('this computer'))

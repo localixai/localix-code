@@ -1,6 +1,5 @@
 /**
- * Adding an agent: the host's own way first (`Slots.agentsOffer`, the phone's agents installed on
- * its own server), then how many the ACP registry has and the way to add one by its command (a row
+ * Adding an agent: how many the ACP registry has and the way to add one by its command (a row
  * that opens its form), then the registry's agents, searched and each added by its button. The
  * list holds every one of them, those already on the machine and those a person installs
  * themselves on shelves of their own (`registry-list.tsx`); an agent is on the machine by its id or
@@ -16,7 +15,6 @@ import type { ReactNode } from 'react'
 import { useAgents } from '../agents-context.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
-import { useSlots } from '../slots.tsx'
 import { showToast } from '../toast/store.ts'
 import { installing } from './agent-install.tsx'
 import { Group } from './daemon-rows.tsx'
@@ -191,10 +189,8 @@ export function AgentCatalog({
   /** Beside the heading: the way to the agents already here. */
   readonly manage?: ReactNode
 }) {
-  const offer = useSlots().agentsOffer
   return (
     <>
-      {offer ?? null}
       <div className="lx-agents-top">
         <h2 className="lx-agents-head">Add from the ACP Registry</h2>
         {manage}
@@ -214,7 +210,6 @@ export function AgentCatalog({
 /** Settings' Agents: the catalog as a group of its own, its search beside the group's title;
  *  `paged` where it is a page of its own (a phone's Add an Agent), which its head names. */
 export function RegistryGroup({ agents, harnesses, paged }: Props & { readonly paged: boolean }) {
-  const offer = useSlots().agentsOffer
   const frame: Frame = (search, list) => (
     <Group
       head={paged ? undefined : 'Add from the ACP Registry'}
@@ -224,10 +219,5 @@ export function RegistryGroup({ agents, harnesses, paged }: Props & { readonly p
       {list}
     </Group>
   )
-  return (
-    <>
-      {offer ?? null}
-      <Catalog agents={agents} harnesses={harnesses} frame={frame} bounded inPlace={paged} />
-    </>
-  )
+  return <Catalog agents={agents} harnesses={harnesses} frame={frame} bounded inPlace={paged} />
 }

@@ -35,7 +35,6 @@ afterAll(() => page.happyDOM.close())
 const OFF: RemoteModel = {
   on: false,
   link: 'offline',
-  phone: false,
   address: 'https://code.localix.ai',
   account: 'in',
   signInPage: null,
@@ -110,7 +109,6 @@ test('no step where it cannot be turned on here, where it is on, or before the f
   for (const [remote, flags] of [
     [null, {}],
     [{ ...OFF, on: true, link: 'connected' }, {}],
-    [{ ...OFF, phone: true }, {}],
     [OFF, null],
   ] as const) {
     const step = draw(remote, flags)

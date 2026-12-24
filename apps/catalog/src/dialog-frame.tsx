@@ -5,7 +5,7 @@
  * pages (`link`) and where it does not or for mail (`link-outside`), and the stories: Add Machine
  * (`add`, with no machine in use to hear the new one), Add Another Computer as a machine of the
  * account hears it (`add-watch`, `add-code`: `join-story.tsx`) and a terminal that is off
- * (`shell-off`), and a phone's servers' sheets (`add-server`, `server`: `servers-story.tsx`).
+ * (`shell-off`).
  * Presses go nowhere; it stays open.
  */
 import type { DialogProps, UiHost } from '@localix-code/ui'
@@ -16,7 +16,6 @@ import { createRoot } from 'react-dom/client'
 
 import { JoinStory } from './join-story.tsx'
 import { LinkStory } from './link-story.tsx'
-import { AddComputerSignedOutStory, AddServerStory, ServerStory } from './servers-story.tsx'
 
 const none = () => undefined
 const LINK =
@@ -67,9 +66,6 @@ const OWN: Readonly<Record<string, () => ReactNode>> = {
   'shell-off': () => <ShellOff device="4c769ca19f77" machine="okak’s MacBook Pro" close={none} />,
   link: () => <LinkStory url={LINK} inside />,
   'link-outside': () => <LinkStory url="mailto:dana@acme.dev" inside={false} />,
-  'add-server': () => <AddServerStory />,
-  'add-computer-out': () => <AddComputerSignedOutStory />,
-  server: () => <ServerStory />,
 }
 
 export function drawDialog(root: HTMLElement, kind: string): void {

@@ -12,7 +12,7 @@ use tauri::Runtime;
 use tauri::ipc::Channel;
 use tauri::plugin::PluginHandle;
 
-use crate::local::bridge::{BridgeError, told};
+use crate::bridge::{BridgeError, told};
 
 /// The Kotlin side of the pages, kept in the app's state as their plugin loads (`crate::init_pages`).
 pub struct Pages<R: Runtime>(pub(crate) PluginHandle<R>);

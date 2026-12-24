@@ -186,7 +186,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
           other: (device: string) => thisMachineTransport(device),
         }
       : null,
-    servers: has('servers') ? shellCalls(PHONE) : null,
+    phone: has('phone') ? shellCalls(PHONE) : null,
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
     anywhereKey: given('anywhere-key', anywhereKey),

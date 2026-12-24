@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A build for Google Play (`LOCALIX_CODE_CHANNEL=play`): the store installs and updates the app,
+     and forbids an app to update itself or to install others, so the right the phone plugin's
+     manifest asks for is taken out. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+</manifest>

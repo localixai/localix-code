@@ -9,7 +9,7 @@ import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Intent, PhoneServer, ViewState } from '@localix-code/contracts'
+import type { Intent, ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { askMachine, askSettings } from '../src/home/settings-at.ts'
@@ -17,7 +17,6 @@ import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { MachinesSlot } from '../src/machines/machine-list.ts'
 import { MachinesPage } from '../src/machines/machines-page.tsx'
-import { ServerState } from '../src/servers/server-own.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
 import { stopRoute } from '../src/workspace/window-router.ts'
 import { openPage } from './support/page.ts'
@@ -227,86 +226,4 @@ test('with no machine the list says so in one quiet line, and offers to add one'
   act(() => buttons(element, 'Add Computer…')[0]?.click())
   expect(added).toEqual(['add'])
   done()
-})
-
-/** A server of this phone the shell says runs, holding localixd 0.9.0. */
-const RUNNING: PhoneServer = {
-  id: 's1',
-  name: 'This phone',
-  agents: ['claude'],
-  port: 4100,
-  phase: 'running',
-  why: null,
-  job: null,
-  installed: true,
-  versions: {
-    ubuntu: '24.04',
-    node: '22.12.0',
-    localixd: '0.9.0',
-    system: null,
-    agents: {},
-    refused: null,
-  },
-  offer: { layers: [], urgent: false },
-  waiting: false,
-}
-
-const TOO_OLD = {
-  ...READY,
-  connection: {
-    ...READY.connection,
-    phase: 'failed',
-    problem: {
-      title: 'localixd 0.9.0 is older than this client needs',
-      detail: 'Update the one that is older.',
-      actions: ['install', 'logs'],
-    },
-  },
-} satisfies ViewState
-
-const PHONE: MachinesSlot = {
-  list: [{ id: 'phone:s1', name: 'This phone', detail: 'Running', way: 'phone' }],
-  current: 'phone:s1',
-  pick: () => undefined,
-  own: () => ({
-    status: (link) => <ServerState server={RUNNING} running={link} />,
-    top: null,
-    end: null,
-  }),
-}
-
-test('a server of this phone says its own state on the list, Online where it says none', () => {
-  for (const [detail, said] of [
-    ['Installing 40%', 'Installing 40%'],
-    ['', 'Online'],
-  ]) {
-    const { element, done } = draw(READY, {
-      ...PHONE,
-      list: PHONE.list.map((entry) => ({ ...entry, detail: detail ?? '' })),
-    })
-    expect(element.textContent).toContain(said ?? '')
-    expect(element.textContent).not.toContain('In use')
-    done()
-  }
-})
-
-// The phone's own server's state is the shell's, the one the machines' list and the drawer say:
-// a server that runs reads Running on its page too, its link's trouble the line under it, never
-// "Not running" or "Stopped" beside a list that says Running.
-test('a server of this phone reads its own state on its page, its link’s trouble under it', () => {
-  const closed: ViewState = {
-    ...TOO_OLD,
-    connection: { ...TOO_OLD.connection, phase: 'stopped', problem: null },
-  }
-  for (const state of [TOO_OLD, closed]) {
-    const { element, done } = draw(state, PHONE)
-    openRow(element, 'This phone')
-    const head = element.querySelector('.lx-dstatus')
-    expect(head?.querySelector('[role="status"]')?.textContent).toBe('Running')
-    expect(head?.textContent).not.toContain('Not running')
-    expect(head?.textContent).not.toContain('Stopped')
-    if (state === TOO_OLD)
-      expect(head?.textContent).toContain('localixd 0.9.0 is older than this client needs')
-    done()
-  }
 })

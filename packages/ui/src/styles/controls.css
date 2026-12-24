@@ -733,6 +733,11 @@ button.lx-setting:enabled:active {
 /* A row of two lines (`Row` with `detail`): its name, and under it a softer line; both cut with an
    ellipsis, never wrapped. Whatever else it holds (a status dot, a value, a switch, a chevron)
    stands at the row's middle, as in a row of one line. */
+/* A row that removes: its name in the error tone, nothing at its end. */
+.lx-setting[data-danger] .lx-setting-name {
+  color: var(--lx-error);
+}
+
 .lx-setting[data-two] {
   padding-block: var(--lx-space-2);
 }

@@ -117,7 +117,7 @@ mod android {
     use tauri::{AppHandle, Emitter as _, Wry};
 
     use super::{Notice, answered, tap_key};
-    use crate::local::bridge::{Bridge, BridgeError};
+    use crate::bridge::{Bridge, BridgeError};
 
     /// Syncs `now`, then gives Kotlin a channel for the presses where it has none: at the first
     /// sync, and at the first after the activity was made anew. A press that waited goes out then;
@@ -160,7 +160,7 @@ pub(crate) async fn notices(
     now: Vec<Notice>,
 ) -> Result<(), String> {
     let told = app.clone();
-    crate::local::bridge::run(app, move |bridge| android::sync(told, bridge, &now)).await
+    crate::bridge::run(app, move |bridge| android::sync(told, bridge, &now)).await
 }
 
 /// Takes what the agents do now, shown while the person is away.
@@ -170,7 +170,7 @@ pub(crate) async fn working(
     app: tauri::AppHandle<tauri::Wry>,
     now: Option<Work>,
 ) -> Result<(), String> {
-    crate::local::bridge::run(app, move |bridge| bridge.work(now.as_ref())).await
+    crate::bridge::run(app, move |bridge| bridge.work(now.as_ref())).await
 }
 
 #[cfg(test)]

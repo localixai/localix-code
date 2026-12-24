@@ -3,8 +3,7 @@
  * answers, one shape from every system: the update channel's `UpdateView`, told by the phone
  * plugin's `src/update/commands.rs` and the Mac's `src/platform/macos/update/commands.rs`), read
  * once at the edge into the ui's shape (`AppUpdateState`): the app's version and its update, how
- * one ready is finished, whether a phone's servers update on their own (none where it runs none),
- * the last look for the manifest and why it failed. Anything that does not read is dropped.
+ * one ready is finished, and the last look for the manifest and why it failed. Anything that does not read is dropped.
  */
 import type { AppUpdate, AppUpdateState } from '@localix-code/ui'
 
@@ -40,7 +39,11 @@ const APP_STATES: Readonly<
 const STATE_NAMES = Object.keys(APP_STATES) as AppUpdate['state'][]
 
 /** How an update that is ready is finished; a shell that says none has the system's installer. */
-const FINISHES = ['installer', 'restart'] as const satisfies readonly AppUpdateState['finish'][]
+const FINISHES = [
+  'installer',
+  'restart',
+  'store',
+] as const satisfies readonly AppUpdateState['finish'][]
 
 function appOf(value: unknown): AppUpdate | null {
   const at = obj(value)
@@ -57,7 +60,6 @@ export function updateStateOf(value: unknown): AppUpdateState | null {
   return {
     version,
     app,
-    auto: typeof at['auto'] === 'boolean' ? at['auto'] : null,
     checking: at['checking'] === true,
     checked: checked === null ? null : checked * 1000,
     error: str(at['error']),

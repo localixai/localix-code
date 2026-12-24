@@ -25,17 +25,16 @@ import { ProjectChoice } from './project-choice.tsx'
  *  the sessions and the foot opens Settings, so the chat repeats none of them. */
 function useChatSlots(places: HostPlaces) {
   // The host's own, given to the workspace's scope, reach the chat's too.
-  const { agentsOffer, noDaemon, openProject } = useSlots()
+  const { noDaemon, openProject } = useSlots()
   return useMemo(
     () => ({
       places,
       ownAccount: true,
       pickerOverComposer: true,
-      ...(agentsOffer ? { agentsOffer } : {}),
       ...(noDaemon ? { noDaemon } : {}),
       ...(openProject ? { openProject } : {}),
     }),
-    [places, agentsOffer, noDaemon, openProject],
+    [places, noDaemon, openProject],
   )
 }
 

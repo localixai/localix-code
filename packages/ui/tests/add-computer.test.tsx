@@ -2,7 +2,7 @@
  * Add Your Computer (TERM-150): an account with no computer, or whose computers are all gone,
  * says what to do in one short sentence, offers the Mac app (or Open Localix Code where it is
  * already here) as its one way, and keeps the command line for a server
- * under a disclosure, closed at first: one script, a row per line, one Copy. No daemon's name
+ * under a disclosure, closed at first: one line that does it all, with Copy. No daemon's name
  * anywhere but there.
  */
 import { afterAll, expect, test } from 'bun:test'
@@ -34,19 +34,14 @@ test('one sentence and one way, the Mac app, a link to its place', async () => {
   expect(linksOf(root)).toEqual([['Download for Mac', 'https://localix.ai/code/']])
 })
 
-test('the command line waits under Without the App, closed, as one script with one Copy', async () => {
+test('the command line waits under Without the App, closed, as one line with Copy', async () => {
   const root = await drawn()
   const more = root.querySelector('details')
   expect(more?.querySelector('summary')?.textContent).toBe('Without the App')
   expect(more?.hasAttribute('open')).toBe(false)
-  const lines = [...(more?.querySelectorAll('.lx-first-script-line') ?? [])].map((line) =>
-    line.textContent?.trim(),
+  expect(more?.querySelector('.lx-command')?.textContent).toContain(
+    'curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote',
   )
-  expect(lines).toEqual([
-    'curl -fsSL https://dl.localix.ai/install.sh | sh',
-    'localixd login',
-    'localixd remote on',
-  ])
   expect(more?.querySelectorAll('button[aria-label^="Copy"]').length).toBe(1)
   // The daemon is named under the disclosure alone.
   const outside = (root.textContent ?? '').replace(more?.textContent ?? '', '')

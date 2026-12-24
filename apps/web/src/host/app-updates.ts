@@ -3,8 +3,7 @@
  * (the phone plugin's on Android, the shell's own on macOS): the state the shell reads at the
  * start, when it also looks for a newer manifest (at most every six hours; again as the app comes
  * back to the front), then each `update://state` it tells. The actions answer at once; their
- * progress comes by the same event. A phone server's update is the servers' own
- * (`phone/servers.ts`), told by the server's event.
+ * progress comes by the same event.
  */
 import type { AppUpdates, AppUpdateState } from '@localix-code/ui'
 
@@ -56,6 +55,5 @@ export function shellUpdates(shell: ShellCalls): ShellUpdates {
     },
     check: () => ask('update_check'),
     updateApp: () => ask('update_app'),
-    setAuto: (on) => ask('update_set_auto', { on }),
   }
 }

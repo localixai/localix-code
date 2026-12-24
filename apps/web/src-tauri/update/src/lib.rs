@@ -1,6 +1,6 @@
 //! Localix Code's one update channel (TERM-120): what every system's app takes its updates by,
 //! so the format and the trust have one owner. A release publishes one manifest ([`manifest`])
-//! with the app for each platform and the phone's server layers, signed with the release key
+//! with the app for each platform, signed with the release key
 //! ([`sshsig`]); a build reads it from the one address its channel fixes ([`trust`]), compares
 //! versions ([`version`]), takes each download only whole ([`download`]) and tells the page where
 //! its update stands in one shape ([`status`]). How a build is fetched and installed is each

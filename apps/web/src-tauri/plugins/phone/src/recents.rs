@@ -21,5 +21,5 @@ pub(crate) async fn recents(
     app: tauri::AppHandle<tauri::Wry>,
     now: Vec<Recent>,
 ) -> Result<(), String> {
-    crate::local::bridge::run(app, move |bridge| bridge.show_recents(&now)).await
+    crate::bridge::run(app, move |bridge| bridge.show_recents(&now)).await
 }

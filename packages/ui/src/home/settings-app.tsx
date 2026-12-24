@@ -2,8 +2,7 @@
  * What Settings adds under a finger (the text's size) and where the host is an app with more of
  * its own (`Slots.app`, the phone's and the Mac's app): the hand's touches on or off (where the
  * app plays them), the app's own updates with the one action that fits (Check, Update, Install,
- * Restart, Retry) and the download's bar, whether the phone's servers update on their own (where
- * it runs any), and About: the app's version (where the update's row does not say it), where the
+ * Restart, Retry) and the download's bar, and About: the app's version (where the update's row does not say it), where the
  * app and the lab live, Buy Us a Coffee, and the open-source programs the app carries, each opened outside the app.
  * A host with none of these gives none, and nothing of them shows.
  */
@@ -101,14 +100,6 @@ function UpdatesSection({ updates }: { readonly updates: AppUpdates }) {
           </Button>
         )}
       </SettingsRow>
-      {state.auto === null ? null : (
-        <SwitchRow
-          name="Update servers automatically"
-          detail={state.auto ? 'When a server is idle.' : 'Each server waits for your tap.'}
-          on={state.auto}
-          toggle={() => void updates.setAuto(!state.auto)}
-        />
-      )}
     </SettingsSection>
   )
 }

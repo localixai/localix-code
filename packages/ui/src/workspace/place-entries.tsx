@@ -12,7 +12,6 @@ import type { CrumbsProps } from './crumbs-props.ts'
 
 const MANAGE = '\u0000manage'
 const ADD = '\u0000add'
-const MANAGE_ONE = '\u0000manage-one'
 const CLOSE_PROJECT = '\u0000close'
 const OPEN_FOLDER = '\u0000open'
 
@@ -31,9 +30,6 @@ export function machineEntries(
   machines: (() => void) | undefined,
 ): ListEntry[] {
   const commands: ListEntry[] = [
-    ...(props.manageServer
-      ? [{ id: MANAGE_ONE, label: 'Manage Computer…', lead: <Icon name="gear" /> }]
-      : []),
     ...(props.addServer ? [{ id: ADD, label: 'Add Computer…', lead: <Icon name="plus" /> }] : []),
     ...(machines ? [{ id: MANAGE, label: 'Computers…', lead: <Icon name="computer" /> }] : []),
   ]
@@ -55,7 +51,6 @@ export function machineEntries(
 /** What a machine's entry does when picked; false for an id that is not the machines'. */
 export function pickMachine(props: CrumbsProps, machines: (() => void) | undefined, id: string) {
   if (id === MANAGE) machines?.()
-  else if (id === MANAGE_ONE) props.manageServer?.()
   else if (id === ADD) props.addServer?.()
   else if (props.servers.some((each) => each.id === id)) {
     if (id !== props.server) props.pickServer(id)

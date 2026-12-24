@@ -1,8 +1,8 @@
 //! Where the app's updates stand, as the page reads it (`update://state`), the same shape from
 //! every system: the app's own version and its update (current, available, downloading, ready,
 //! handed to the system's installer, or failed with why), how an update ready is finished (the
-//! system's installer, or a restart into the new app), whether a phone's servers update on their
-//! own (none where there are none), the last look for the manifest and why it failed.
+//! system's installer, a restart into the new app, or the store it came from), the last look for the
+//! manifest and why it failed.
 
 use serde::Serialize;
 
@@ -72,6 +72,8 @@ pub enum Finish {
     Installer,
     /// The app puts it in its own place and starts again as it (macOS).
     Restart,
+    /// The store the app came from brings it in, and the app offers nothing itself (Google Play).
+    Store,
 }
 
 /// Everything the page shows of updates.
@@ -81,9 +83,6 @@ pub struct UpdateView {
     pub version: String,
     /// The app's update.
     pub app: AppState,
-    /// Whether a phone's servers bring updates in on their own; none where the app runs none.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub auto: Option<bool>,
     /// Whether a look for the manifest is under way.
     pub checking: bool,
     /// When the manifest was last read, in seconds since the epoch.
@@ -138,13 +137,12 @@ mod tests {
     }
 
     #[test]
-    fn a_view_without_servers_says_no_auto_and_how_it_finishes() {
+    fn a_view_says_how_an_update_finishes() {
         let view = UpdateView {
             version: "0.1.0".to_owned(),
             app: AppState::Ready {
                 to: "0.2.0".to_owned(),
             },
-            auto: None,
             checking: false,
             checked: None,
             error: None,
@@ -152,7 +150,6 @@ mod tests {
             finish: Finish::Restart,
         };
         let json = serde_json::to_string(&view).unwrap_or_default();
-        assert!(!json.contains("auto"), "{json}");
         assert!(json.contains(r#""finish":"restart""#), "{json}");
     }
 }

@@ -132,7 +132,6 @@ impl Updater {
         UpdateView {
             version: self.given.current.clone(),
             app: inner.app.clone(),
-            auto: None,
             checking: inner.checking,
             checked: inner.checked,
             error: inner.error.clone(),

@@ -27,7 +27,6 @@ afterEach(async () => {
 const AVAILABLE: AppUpdateState = {
   version: '0.1.0',
   app: { state: 'available', to: '0.2.0', size: 41e6, urgent: false },
-  auto: true,
   checking: false,
   checked: null,
   error: null,
@@ -41,7 +40,6 @@ function updates(state: AppUpdateState, asked: string[]): AppUpdates {
     snapshot: () => state,
     check: async () => void asked.push('check'),
     updateApp: async () => void asked.push('update'),
-    setAuto: async (on) => void asked.push(`auto ${on}`),
   }
 }
 
@@ -102,12 +100,11 @@ test('a build that takes no updates shows no Updates', async () => {
   expect(node.textContent).toContain('Version 0.1.0')
 })
 
-test('an app with no servers shows no servers’ setting, and Restart finishes a ready update', async () => {
+test('Restart finishes a ready update', async () => {
   const asked: string[] = []
   const ready: AppUpdateState = {
     ...AVAILABLE,
     app: { state: 'ready', to: '0.2.0' },
-    auto: null,
     finish: 'restart',
   }
   const node = await draw({
@@ -117,7 +114,6 @@ test('an app with no servers shows no servers’ setting, and Restart finishes a
     open: () => undefined,
   })
   expect(node.textContent).toContain('0.2.0 is ready · restart to install it')
-  expect(node.textContent).not.toContain('Update servers automatically')
   await act(async () => button(node, 'Restart', 'Localix Code 0.1.0')?.click())
   expect(asked).toEqual(['update'])
 })

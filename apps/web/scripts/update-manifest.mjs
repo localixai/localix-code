@@ -4,8 +4,7 @@
  * Makes the one update manifest a release of Localix Code's app publishes for every system, and
  * signs it: `manifest.json` (format 2: under `apps`, the app for each platform, `android` with its
  * version code and APK, `darwin-aarch64` with its zipped `.app`, each with its address, size and
- * SHA-256; the pins of a phone server's system from `src-tauri/plugins/phone/pins.json`; the
- * agents' versions; each layer's lowest safe version `min`) and `manifest.json.sig`, an OpenSSH
+ * SHA-256 and its lowest safe version `min`; and the layers an app up to 0.19 asks for, `LAYERS`) and `manifest.json.sig`, an OpenSSH
  * signature (`ssh-keygen -Y sign`) under the namespace `localix-code-update` by the release key
  * whose public half every app carries (`src-tauri/update/src/trust.rs`). An app takes the
  * manifest only when the signature checks.
@@ -13,26 +12,22 @@
  *   node scripts/update-manifest.mjs --key <private key> --version <x.y.z> --out <folder>
  *     [--apk <file> --code <versionCode> --url <where the APK is published>]
  *     [--mac-app <Localix Code.app> --mac-url <where its zip is published> [--mac-version <v>]]
- *     [--pins <pins.json>] [--serial <n>] [--dev true] [--agents claude=2.1.30,codex=0.9.0]
- *     [--min-app <v>] [--min-localixd <v>] [--min-node <v>] [--min-ubuntu <v>] [--min-system <v>]
- *     [--min-agent claude=2.1.0,...]
+ *     [--serial <n>] [--dev true] [--min-app <v>]
  *
  * At least one app is named. The Mac's bundle is zipped (`ditto`, the bundle kept whole) into
  * `--out` under the last part of `--mac-url`. A dev build's app (an APK signed with the debug key,
  * a bundle signed ad hoc, as `scripts/dev-updates.mjs` builds them) is refused unless
  * `--dev true`, and a release's with it.
- * An urgent patch is a release whose `min` is raised: servers below it show it as urgent. The
+ * An urgent patch is a release whose `min` is raised: an app below it shows it as urgent. The
  * serial (seconds since the epoch unless given) only grows: the app refuses an older manifest.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { basename, join } from 'node:path'
 
 const NAMESPACE = 'localix-code-update'
-const here = dirname(fileURLToPath(import.meta.url))
 
 function args(argv) {
   const out = {}
@@ -45,14 +40,32 @@ function args(argv) {
   return out
 }
 
-/** `claude=2.1.30,codex=0.9.0` as a map. */
-function pairs(text) {
-  return Object.fromEntries(
-    (text ?? '')
-      .split(',')
-      .filter(Boolean)
-      .map((pair) => pair.split('=')),
-  )
+/**
+ * What a phone's own server was made from, while the app ran one. No app of today reads it, but an
+ * app up to 0.19, on the Mac too, takes a manifest only with these in it: without them it would
+ * never hear of a newer app. They stay as they last were, and go once no such app is left.
+ */
+const LAYERS = {
+  ubuntu: {
+    version: '24.04.5',
+    url: 'https://cdimage.ubuntu.com/ubuntu-base/releases/24.04.5/release/ubuntu-base-24.04.5-base-arm64.tar.gz',
+    sha256: 'a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2',
+    size: 29936675,
+  },
+  node: {
+    version: '26.14.0',
+    url: 'https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.gz',
+    sha256: '206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7',
+    size: 63136600,
+  },
+  localixd: {
+    version: '0.17.0',
+    url: 'https://dl.localix.ai/localixd/0.17.0/localixd-0.17.0-linux-arm64.gz',
+    sha256: 'f4538da4649baf78b9edb3d811b105371aa91871ec5805d5244a7fa0bab8f1d2',
+    size: 9692068,
+  },
+  system: { version: '2' },
+  agents: {},
 }
 
 function need(given, name) {
@@ -90,38 +103,15 @@ function main() {
   const version = need(given, 'version')
   if (given.apk === undefined && given['mac-app'] === undefined)
     throw new Error('name an app: --apk, --mac-app or both')
-  const pins = JSON.parse(
-    readFileSync(given.pins ?? resolve(here, '../src-tauri/plugins/phone/pins.json'), 'utf8'),
-  )
-  // A release's app is typed by the SDK in this repository; the daemon its servers install is the
-  // pin's. They must be one version, or the phone runs a daemon older than the contract the app
-  // speaks: release localixd first, then move the pin (`src-tauri/plugins/phone/pins.json`). A dev build tries an
-  // unreleased daemon through `dev-updates.mjs` instead.
-  const sdk = JSON.parse(readFileSync(resolve(here, '../../../localixd/sdk/package.json'), 'utf8'))
-  if (given.dev !== 'true' && pins.localixd.version !== sdk.version) {
-    throw new Error(
-      `the app takes localixd's SDK ${sdk.version} but would install localixd ${pins.localixd.version}: release localixd ${sdk.version} and move its pin first`,
-    )
-  }
   mkdirSync(out, { recursive: true })
   const apps = {}
   if (given.apk !== undefined) apps.android = android(given, version)
   if (given['mac-app'] !== undefined) apps['darwin-aarch64'] = mac(given, version, out)
-  const agents = Object.fromEntries(
-    Object.entries(pairs(given.agents)).map(([agent, pinned]) => [
-      agent,
-      withMin({ version: pinned }, pairs(given['min-agent'])[agent]),
-    ]),
-  )
   const manifest = {
     format: 2,
     serial: Number(given.serial ?? Math.floor(Date.now() / 1000)),
     apps,
-    ubuntu: withMin(pins.ubuntu, given['min-ubuntu']),
-    node: withMin(pins.node, given['min-node']),
-    localixd: withMin(pins.localixd, given['min-localixd']),
-    system: withMin({ version: pins.system }, given['min-system']),
-    agents,
+    ...LAYERS,
   }
   const file = join(out, 'manifest.json')
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)

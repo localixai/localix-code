@@ -49,7 +49,9 @@ function hint() {
   node.classList.add('hint')
 }
 
-for (const one of drawn) for (const node of one.querySelectorAll('[contenteditable]')) node.removeAttribute('contenteditable')
+for (const one of drawn)
+  for (const node of one.querySelectorAll('[contenteditable]'))
+    node.removeAttribute('contenteditable')
 addEventListener('click', (event) => {
   event.preventDefault()
   const node = event.target.closest(PRESSED)

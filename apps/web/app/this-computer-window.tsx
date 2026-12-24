@@ -13,12 +13,12 @@
  * app's own link (`ai.localix.code://settings/remote`, `app-links.ts`) opens the first window on
  * Settings › This Computer.
  */
-import type { PageClient } from '@localix-code/runtime'
 import type { AppSettings } from '@localix-code/ui'
 import type { ReactNode } from 'react'
 import { useEffect, useSyncExternalStore } from 'react'
 
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
+import { enrollKeyOf } from '../src/host/enroll-key.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import type { WarmWindowPool } from '../src/host/window-pool.ts'
 import { inPlaceRoutePort } from '../src/host/window-pool.ts'
@@ -75,11 +75,6 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
 }
 
 const webActs = (web: WebSide | undefined) => (web ? { join: web.join, remove: web.remove } : {})
-
-const enrollKeyOf = (request: PageClient['request']) => () =>
-  request('_ai.localix/trust/enrollKey', { label: 'Added from Localix Code' }).then(
-    (made) => (made as { readonly key: string }).key,
-  )
 
 function buildComputerAppProps(args: {
   readonly platform: Platform

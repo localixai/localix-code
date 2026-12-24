@@ -20,7 +20,7 @@ import { MachineAbout } from '../machines/machine-about.tsx'
 import { systemSaid } from '../machines/machine-facts.ts'
 import { DeviceAccess } from '../machines/device-access.tsx'
 import type { DeviceAct } from '../machines/device-roles.ts'
-import type { MachineEntry, StatusLine } from '../machines/machine-list.ts'
+import type { MachineEntry } from '../machines/machine-list.ts'
 import { FAR_WAYS } from '../machines/machine-list.ts'
 import { ThisComputerSection } from '../machines/this-computer-section.tsx'
 import { Fold } from '../controls/fold.tsx'
@@ -105,9 +105,7 @@ function MainRows(props: {
   readonly state: ViewState
   readonly entry: MachineEntry
   readonly own: ReactNode
-  readonly end: ReactNode
   readonly advanced: ReactNode
-  readonly status: ((link: StatusLine) => ReactNode) | undefined
   readonly show: (sub: Sub) => void
 }) {
   const { state, entry, show } = props
@@ -122,13 +120,10 @@ function MainRows(props: {
       : offered.includes('logs')
         ? () => host.post({ type: 'daemon', action: 'logs' })
         : null
-  const status = (word?: string) => (
-    <Status state={state} far={FAR_WAYS[entry.way]} {...(word === undefined ? {} : { word })} />
-  )
   return (
     <>
       <ThisComputerSection />
-      {props.status ? props.status(status) : status()}
+      <Status state={state} far={FAR_WAYS[entry.way]} />
       {props.own}
       <Fold summary="Advanced">
         <Group>
@@ -154,7 +149,6 @@ function MainRows(props: {
           ) : null}
         </Group>
       </Fold>
-      {props.end}
     </>
   )
 }
@@ -165,13 +159,8 @@ export function DaemonPanel(props: {
   readonly head?: { readonly title: string; readonly back: () => void }
   /** The host's own rows for this machine (its update, its server's sheet, Forget). */
   readonly own?: ReactNode
-  /** The host's own rows after the machine's pages: what is done to it, what removes it last. */
-  readonly end?: ReactNode
   /** The host's own rows under Advanced, first: the copy of the engine its app keeps. */
   readonly advanced?: ReactNode
-  /** Draws the page's first line in place of localixd's own state, given localixd's line to
-   *  show under the host's word while the machine runs. */
-  readonly status?: (link: StatusLine) => ReactNode
 }) {
   const { state } = props
   const host = useHost()
@@ -197,9 +186,7 @@ export function DaemonPanel(props: {
       state={state}
       entry={entry}
       own={props.own ?? null}
-      end={props.end ?? null}
       advanced={props.advanced ?? null}
-      status={props.status}
       show={show}
     />
   )

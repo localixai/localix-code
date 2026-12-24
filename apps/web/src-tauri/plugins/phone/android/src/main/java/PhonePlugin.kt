@@ -66,13 +66,7 @@ class DownloadOpenArgs {
   var name: String = ""
 }
 
-/** What the foreground service shows; no text stops it. */
-@InvokeArg
-class KeepArgs {
-  var now: KeptWords? = null
-}
-
-/** The channel Kotlin tells Rust on: the notices tapped (`Notices`), or the presses of Stop. */
+/** The channel Kotlin tells Rust of the notices tapped on (`Notices`). */
 @InvokeArg
 class ListenArgs {
   lateinit var events: Channel
@@ -146,8 +140,7 @@ class NoticesArgs {
  * person's Back away along that edge, and Android allows it only along a part of the edge.
  * The page takes Back through `BackFollow`, which tells it the gesture as it goes.
  *
- * Its commands are the Rust side's: the servers this phone runs (`LocalServers`), the app's own
- * update (`AppInstaller`), the Keystore that seals the page's kept secrets (`KeptSeal`), the saved
+ * Its commands are the Rust side's: where the app's files are, the app's own update (`AppInstaller`), the Keystore that seals the page's kept secrets (`KeptSeal`), the saved
  * files (`Downloads`), the notices and what the agents do (`Notices`), what other apps share
  * (`SharedIn`) and the last chats in the icon's menu (`Shortcuts`). The page has no permission for
  * any of them.
@@ -156,7 +149,6 @@ class NoticesArgs {
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /** The page's view, painted anew when the app comes back to the front. */
   private var web: WebView? = null
-  private val servers = LocalServers(activity)
   private val installer = AppInstaller(activity)
   private val downloads = Downloads(activity)
   private val notices = Notices(activity)
@@ -268,26 +260,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     web = null
   }
 
+  /** The app's files folder, where the Rust side keeps the page's secrets and the app's update. */
   @Command
   fun paths(invoke: Invoke) {
-    invoke.resolve(servers.paths())
-  }
-
-  @Command
-  fun resolvers(invoke: Invoke) {
-    invoke.resolve(servers.resolvers())
-  }
-
-  @Command
-  fun keep(invoke: Invoke) {
-    servers.keep(invoke.parseArgs(KeepArgs::class.java).now)
-    invoke.resolve()
-  }
-
-  @Command
-  fun notifications(invoke: Invoke) {
-    servers.askNotifications()
-    invoke.resolve()
+    invoke.resolve(JSObject().put("files", activity.filesDir.absolutePath))
   }
 
   /** Registers the channel used to report tapped Android notifications back to Rust. */
@@ -352,13 +328,6 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   fun open(invoke: Invoke) {
     val text = invoke.parseArgs(SealArgs::class.java).text
     invoke.answer { JSObject().put("text", KeptSeal.open(text)) }
-  }
-
-  /** Tells Rust each press of Stop in the service's notification from now on. */
-  @Command
-  fun stopListen(invoke: Invoke) {
-    KeepAliveService.stops = invoke.parseArgs(ListenArgs::class.java).events
-    invoke.resolve()
   }
 
   /** Starts a streaming save into `Downloads/Localix Code` (`Downloads`). */
@@ -430,7 +399,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /**
    * What the page may tell the window: a touch to play (`Haptics`), whether its ground is light,
    * to step behind the other apps when Back has nothing left to close (the app is not closed:
-   * the phone's server runs in it), that it takes Back, and what the edges' strips are. Nothing
+   * its link to a computer goes on), that it takes Back, and what the edges' strips are. Nothing
    * else is exposed.
    */
   inner class Bridge {

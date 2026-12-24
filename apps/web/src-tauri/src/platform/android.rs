@@ -52,7 +52,7 @@ impl Platform for Android {
         "links",
         "back-key",
         "ground",
-        "servers",
+        "phone",
         "returns",
         "kept",
         "notices",

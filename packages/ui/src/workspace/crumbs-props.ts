@@ -23,9 +23,6 @@ export interface CrumbsProps {
   readonly manageServers?: () => void
   /** Adds a machine to the account ("Add Machine…"); none where the host cannot. */
   readonly addServer?: () => void
-  /** Opens the machine in use's own sheet ("Manage Machine…": a phone's own server, its state,
-   *  stop, remove, keys); none where the host has none. */
-  readonly manageServer?: () => void
   /** The project open and its chats, when the workspace is shown. */
   readonly work: CrumbWork | null
   /** Another computer of the list, to show its projects and folders in the sheet of where the

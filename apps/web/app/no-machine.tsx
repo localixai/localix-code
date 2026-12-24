@@ -1,9 +1,8 @@
 /**
- * A window with no machine, on every host (a phone after Skip, a browser whose account has
- * no computer, an app whose machines could not be read): the workspace a machine's window is,
+ * A window with no machine, on every host (a browser or a phone whose account
+ * has no computer, an app whose machines could not be read): the workspace a machine's window is,
  * its crumbs or top line, its side or drawer, Settings and Machines, with nothing to reach, never
- * a gate in its place. Its new chat shows the ways to a machine the host has (`Slots.noDaemon`,
- * the first screen's steps in its place), and Machines adds one where the host can. Nothing is
+ * a gate in its place. Its new chat shows the ways to a machine the host has (`Slots.noDaemon`). Nothing is
  * asked of a machine: the page stays as a page starts, and every request is refused.
  */
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
@@ -72,24 +71,17 @@ export interface NoMachineProps {
   readonly parts: ReturnType<typeof noneParts>
   /** What the new chat shows: the host's ways to a machine. */
   readonly ways: ReactNode
-  /** Adds a machine (the crumbs' Add Machine…, Machines' Add Machine…); none where the host's
-   *  one way is the new chat's. */
-  readonly add?: () => void
-  /** The host's sheets over the window (a phone's Add Machine). */
-  readonly over?: ReactNode
   /** What the host's app adds to Settings of its own. */
   readonly app?: AppSettings
 }
 
 export function NoMachine(props: NoMachineProps) {
-  const { add } = props
   const { account, ...parts } = props.parts
   useEffect(() => openBareRoute(PAGE_ROUTE_PORT), [])
   const machines: MachinesSlot = {
     list: [],
     current: NO_MACHINE.id,
     pick: () => undefined,
-    ...(add ? { add } : {}),
     ...(account ? { account: true as const } : {}),
   }
   return (
@@ -101,14 +93,12 @@ export function NoMachine(props: NoMachineProps) {
         machine: NO_MACHINE,
         list: [],
         select: machines.pick,
-        ...(add ? { add: () => Promise.resolve(add()), addAlways: true as const } : {}),
         closed: false,
         closeProject: () => undefined,
         request: refuse,
         openProject: () => undefined,
         machines,
         noDaemon: props.ways,
-        ...(props.over ? { over: props.over } : {}),
         ...(props.app ? { app: props.app } : {}),
       }}
     />

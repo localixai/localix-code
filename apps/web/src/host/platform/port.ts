@@ -23,7 +23,7 @@ import type { Notice, Picture } from '@localix-code/hands'
 import type { Loopback } from '../far-ports.ts'
 import type { KeptShell } from '../phone/kept.ts'
 
-/** The shell's commands and events as a part of the page calls them (the phone's servers, the
+/** The shell's commands and events as a part of the page calls them (the phone's own, the
  *  app's updates); a fake in a test. */
 export interface ShellCalls {
   readonly invoke: (command: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>
@@ -51,11 +51,11 @@ export interface Platform {
    *  under it); null where the window has no material. */
   readonly look: ((light: boolean) => void) | null
   /** This computer's own localixd as one of the page's machines, reached by the shell (macOS);
-   *  null where the page reaches machines only through the relay or a phone's own servers. */
+   *  null where the page reaches machines only through the relay. */
   readonly thisMachine: ThisMachine | null
-  /** The servers this phone runs for itself, through the shell's phone plugin (Android); null
-   *  where the app runs none, so nothing of them shows. */
-  readonly servers: ShellCalls | null
+  /** What the shell's phone plugin answers (Android): the app's own update; null off a phone, whose
+   *  window is its own (`app/phone.tsx`). */
+  readonly phone: ShellCalls | null
   /** The localixd this computer's app finds, installs and keeps up to date (macOS); null where the
    *  app keeps none, so its status item and Settings rows do not show. */
   readonly keeper: Keeper | null

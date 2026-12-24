@@ -41,9 +41,6 @@ const DIALOGS = [
   ['?gate=join-code', 'Allow This Browser, its code', 'Stories'],
   ['?gate=join-code-timed', 'Allow This Browser, its code and its time', 'Stories'],
   ['?dialog=shell-off', 'Terminals Are Off', 'Stories'],
-  ['?dialog=add-server', 'Add Computer on a phone, its two places', 'Stories'],
-  ['?dialog=add-computer-out', 'Add Computer on the computer, signed out', 'Stories'],
-  ['?dialog=server', 'A phone server, its sheet', 'Stories'],
   ['?dialog=remove', 'Remove', 'Questions'],
   ['?dialog=link', 'A link asks where it opens', 'Questions'],
   ['?dialog=link-outside', 'A mail link asks', 'Questions'],
@@ -52,14 +49,6 @@ const DIALOGS = [
   ['?dialog=access', 'A device asks for a terminal', 'Questions'],
   ['?gate=join-stopped', 'Ask Again', 'Questions'],
   ['?gate=join-limited', 'Ask Again, after a wait', 'Questions'],
-] as const
-
-/** The phone's first server set up, each state alone (`phone-story.tsx`). */
-const PHONE_SETUP = [
-  ['0', 'Installing, the first step'],
-  ['4', 'Installing, half way'],
-  ['stopped', 'Installing, stopped'],
-  ['ready', 'Installed, ready'],
 ] as const
 
 const SIGN_IN = [
@@ -276,13 +265,6 @@ export const ENTRIES: readonly Entry[] = [
     label,
     group: `Dialogs · ${kind}`,
     src,
-    fit: 'window' as const,
-  })),
-  ...PHONE_SETUP.map(([at, label]) => ({
-    id: `phone-setup:${at}`,
-    label,
-    group: 'Phone · First server',
-    src: `?control=phone-install&at=${at}`,
     fit: 'window' as const,
   })),
   ...SIGN_IN.map(([step, label]) => ({

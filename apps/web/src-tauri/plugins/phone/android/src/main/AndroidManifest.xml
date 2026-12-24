@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The servers this app runs on the phone and the agents at work elsewhere: the foreground
-         service that keeps the app alive for them, its notification (a live one on Android 16), the wake lock that lets a turn go on with the screen off, the network's
-         resolvers written into each server's system, package install permission for APK
-         downloads and updates, and the devices on the person's own network, which a page they
-         open may be on (`LocalNetwork`). -->
+    <!-- The agents at work on the person's computers: the foreground service that keeps the app's
+         link to them alive and its notification (a live one on Android 16); package install
+         permission for APK downloads and updates; and the devices on the person's own network, which
+         a page they open may be on (`LocalNetwork`). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -21,7 +19,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs the person's own coding-agent server (localixd) on the phone, and keeps the link to their computer while an agent they started works there" />
+                android:value="Keeps the encrypted link to the person's own computer while a coding agent they started works there, so that its questions and its end reach them" />
         </service>
         <!-- The answers given on a notice (`NoticeAnswers`): the app's own notices alone reach it. -->
         <receiver

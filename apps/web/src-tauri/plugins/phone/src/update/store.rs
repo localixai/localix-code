@@ -1,22 +1,16 @@
-//! What the process knows of updates between looks: the manifest the phone holds (checked when it
-//! was read, kept in `u/manifest.json` with its signature and checked again when the app starts)
-//! and whether servers update on their own. Taking a manifest makes the process take its pins
-//! ([`pins::adopt`]), so new servers, labels and the prepared system follow it.
+//! The manifest the phone holds between looks: checked when it was read, kept in `u/manifest.json`
+//! with its signature and checked again when the app starts.
 
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
-use super::manifest::{self, Manifest, Phone as _};
-use super::record::Record;
+use super::manifest::{self, Manifest};
 use super::trust;
-use crate::local::pins;
-use crate::local::servers::write_whole;
+use crate::whole::write_whole;
 
 static MANIFEST: RwLock<Option<Arc<Manifest>>> = RwLock::new(None);
-static AUTO: AtomicBool = AtomicBool::new(true);
 
 /// The manifest the phone holds, if it holds one.
 pub fn manifest() -> Option<Arc<Manifest>> {
@@ -26,22 +20,8 @@ pub fn manifest() -> Option<Arc<Manifest>> {
         .clone()
 }
 
-/// Whether servers bring updates in on their own.
-pub fn auto() -> bool {
-    AUTO.load(Ordering::Relaxed)
-}
-
-/// Sets whether servers bring updates in on their own, and keeps it in `dir`.
-pub fn set_auto(dir: &Path, on: bool) -> io::Result<()> {
-    AUTO.store(on, Ordering::Relaxed);
-    let mut record = Record::read(dir);
-    record.auto = on;
-    record.write(dir)
-}
-
-/// Takes a checked manifest for the process: it and its pins.
+/// Takes a checked manifest for the process.
 pub fn hold(manifest: Manifest) {
-    pins::adopt(&manifest.pins());
     *MANIFEST
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(manifest));
@@ -59,10 +39,9 @@ pub fn keep(dir: &Path, bytes: &[u8], sig: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// At the app's start: the setting and the manifest kept in `dir`, checked again by the release
-/// key; a kept one that no longer checks is left out.
+/// At the app's start: the manifest kept in `dir`, checked again by the release key; a kept one that
+/// no longer checks is left out.
 pub fn load(dir: &Path) {
-    AUTO.store(Record::read(dir).auto, Ordering::Relaxed);
     let (Ok(bytes), Ok(sig)) = (
         fs::read(dir.join("manifest.json")),
         fs::read_to_string(dir.join("manifest.json.sig")),
@@ -79,7 +58,7 @@ pub fn load(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::local::scratch::Scratch;
+    use crate::scratch::Scratch;
 
     #[test]
     fn a_kept_manifest_and_its_signature_lie_there_whole_and_alone() -> io::Result<()> {

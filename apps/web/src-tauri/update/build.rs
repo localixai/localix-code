@@ -1,7 +1,9 @@
 //! The build's update channel, the one place every system's app takes it from.
 //!
-//! `LOCALIX_CODE_CHANNEL` is `prod` (also when unset) or `dev`. A prod build trusts only the
-//! release key and reads only the published manifest. A dev build, for trying an unreleased app
+//! `LOCALIX_CODE_CHANNEL` is `prod` (also when unset), `play` or `dev`. A prod build trusts only the
+//! release key and reads only the published manifest. A `play` build (`cfg(play_channel)`) is a prod
+//! build that Google Play installs and updates: it takes the servers' updates from the same manifest
+//! and never its own app from it. A dev build, for trying an unreleased app
 //! or localixd, is compiled with `cfg(dev_channel)`: it reads its updates from the Mac that serves
 //! them (`scripts/dev-updates.mjs`, port 8766; `LOCALIX_CODE_DEV_HOST`, else the device's own
 //! loopback, which `adb reverse` carries to the Mac for a phone) and trusts the Mac's test key
@@ -17,15 +19,16 @@ use std::process::exit;
 const DEV_PORT: u16 = 8766;
 
 fn main() {
-    println!("cargo::rustc-check-cfg=cfg(dev_channel)");
+    println!("cargo::rustc-check-cfg=cfg(dev_channel, play_channel)");
     println!("cargo::rerun-if-env-changed=LOCALIX_CODE_CHANNEL");
     println!("cargo::rerun-if-env-changed=LOCALIX_CODE_DEV_HOST");
     println!("cargo::rerun-if-env-changed=LOCALIX_CODE_DEV_HOME");
     match env::var("LOCALIX_CODE_CHANNEL").as_deref() {
         Err(_) | Ok("prod") => {}
+        Ok("play") => println!("cargo::rustc-cfg=play_channel"),
         Ok("dev") => dev(),
         Ok(other) => fail(&format!(
-            "LOCALIX_CODE_CHANNEL is prod or dev, not {other:?}"
+            "LOCALIX_CODE_CHANNEL is prod, play or dev, not {other:?}"
         )),
     }
 }

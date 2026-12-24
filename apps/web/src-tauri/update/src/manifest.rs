@@ -1,8 +1,8 @@
 //! The release's manifest, one for the product on every system: the newest app for each platform
 //! (`apps`, keyed by [`crate::PLATFORMS`]' names: its version, where its build is, its size and
-//! SHA-256, its lowest safe version `min`, and for Android its version code), the pins a phone's
-//! server is made from (Ubuntu, Node.js, localixd), the revision of the server's system packages
-//! and the agents' versions. An urgent patch is a raised `min`.
+//! SHA-256, its lowest safe version `min`, and for Android its version code). An urgent patch is a
+//! raised `min`. A release also writes the layers an app up to 0.19 asks for
+//! (`scripts/update-manifest.mjs`); what this app does not know it passes over.
 //!
 //! It is taken only whole: signed by the release key ([`crate::sshsig`]), of a format this app
 //! reads, with every download's digest and address whole, and never older than the one already
@@ -22,27 +22,6 @@ pub const FORMAT: u32 = 2;
 
 /// The platform whose app carries a version code.
 const ANDROID: &str = "android";
-
-/// A pinned layer: its download and the lowest safe version.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Pinned {
-    /// The download.
-    #[serde(flatten)]
-    pub download: Download,
-    /// The lowest safe version, when there is one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min: Option<String>,
-}
-
-/// A layer known by its version alone: the system's packages, an agent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Revision {
-    /// The newest version.
-    pub version: String,
-    /// The lowest safe version, when there is one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min: Option<String>,
-}
 
 /// The app's newest release for one platform.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,17 +63,6 @@ pub struct Manifest {
     pub serial: u64,
     /// The app for each platform it is published for.
     pub apps: BTreeMap<String, AppRelease>,
-    /// Ubuntu's base system, for a phone's servers.
-    pub ubuntu: Pinned,
-    /// Node.js, for a phone's servers.
-    pub node: Pinned,
-    /// localixd, for a phone's servers.
-    pub localixd: Pinned,
-    /// The revision of a server's system packages.
-    pub system: Revision,
-    /// The agents' versions by their key (`claude`, `codex`, `llx`), where known.
-    #[serde(default)]
-    pub agents: BTreeMap<String, Revision>,
 }
 
 impl Manifest {
@@ -117,21 +85,13 @@ impl Manifest {
         if self.apps.get(ANDROID).is_some_and(|app| app.code.is_none()) {
             return Some("the manifest's Android app has no version code".to_owned());
         }
-        let apps = self.apps.values().map(AppRelease::download);
-        let layers = [&self.ubuntu, &self.node, &self.localixd].map(|p| p.download.clone());
-        let mut downloads = apps.chain(layers);
+        let mut downloads = self.apps.values().map(AppRelease::download);
         if let Some(fault) = downloads.find_map(|d| d.fault(plain_http)) {
             return Some(fault);
         }
-        let revisions = std::iter::once(&self.system).chain(self.agents.values());
-        let app_mins = self.apps.values().map(|app| app.min.as_ref());
-        let mins = [&self.ubuntu.min, &self.node.min, &self.localixd.min];
-        let mut words = revisions
-            .flat_map(|r| [Some(&r.version), r.min.as_ref()])
-            .chain(app_mins)
-            .chain(mins.into_iter().map(Option::as_ref))
-            .flatten();
-        words
+        self.apps
+            .values()
+            .filter_map(|app| app.min.as_ref())
             .find(|word| Version::parse(word).is_none())
             .map(|word| format!("the manifest names a version that does not read: {word}"))
     }

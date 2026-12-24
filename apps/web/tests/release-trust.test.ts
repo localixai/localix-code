@@ -148,6 +148,35 @@ describe("the Mac's signed builds", () => {
   })
 })
 
+describe("the phone's signed build", () => {
+  const { steps = [] } = job('release.yml', 'android')
+  const signs = steps.findIndex((step) =>
+    Object.values(step.env ?? {}).some((value) => value.includes('secrets.ANDROID_')),
+  )
+
+  test("runs on GitHub's, and its key is there only once everything is built", () => {
+    expectHosted('release.yml android', job('release.yml', 'android'))
+    const builds = steps.findLastIndex((step) =>
+      /\btauri android\b|\bbun install\b|\bcargo\b|\bsdkmanager\b/.test(step.run ?? ''),
+    )
+    expect(builds).toBeGreaterThan(0)
+    expect(signs).toBeGreaterThan(builds)
+    // The key is one step's: no other step, and no other job, is given it.
+    expect(jobsWith('secrets.ANDROID_').map(({ at }) => at)).toEqual(['release.yml android'])
+    expect(steps.slice(signs + 1).every((step) => !JSON.stringify(step).includes('secrets.'))).toBe(
+      true,
+    )
+  })
+
+  test("the store's bundle is built by the store's channel, and never published", () => {
+    const run = steps.map((step) => step.run ?? '').join('\n')
+    expect(run).toContain('LOCALIX_CODE_CHANNEL=play bun run tauri android build --aab')
+    expect(run).toContain('bun run tauri android build --apk')
+    for (const name of ['release', 'update', 'upload'])
+      expect(JSON.stringify(job('release.yml', name)), name).not.toMatch(/google-play|\.aab/)
+  })
+})
+
 describe('the packages a release runs', () => {
   test('a job with the release key installs none', () => {
     const signers = jobsWith('secrets.LOCALIXD_RELEASE_KEY')

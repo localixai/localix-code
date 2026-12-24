@@ -1,6 +1,6 @@
 /**
- * The core's `spawn` and `kill` for a host that reaches localixd over its loopback port (the
- * phone, the browser): the daemon is not the host's child but one that is already running, so to
+ * The core's `spawn` and `kill` for a host that reaches a localixd already running (through the
+ * relay, or the app's own by its shell): the daemon is not the host's child but one that is already running, so to
  * start it is to connect, and to stop it is to close that connection. The core
  * hears the same events as from a process: `spawned` once a socket is open, then the SDK's
  * `connected` or `refused`, and `exited` once the socket ended and the SDK delivered all before
@@ -17,7 +17,11 @@ import { watched } from '../link.ts'
 import { describeError } from '../log.ts'
 import type { Transport } from '@localix-ai/localixd-sdk'
 
-import type { SocketEnd } from './socket.ts'
+/** How a transport with no relay behind it ended: whether on purpose, and the words for the person. */
+interface PlainEnd {
+  readonly clean: boolean
+  readonly words: string
+}
 
 export interface DaemonDeps {
   readonly feed: (event: HostEvent) => void
@@ -38,7 +42,7 @@ export interface DaemonPort {
   dispose(): Promise<void>
 }
 
-const isEnd = (value: unknown): value is SocketEnd =>
+const isEnd = (value: unknown): value is PlainEnd =>
   typeof value === 'object' && value !== null && 'clean' in value && 'words' in value
 
 const KINDS: ReadonlySet<unknown> = new Set(END_KINDS)

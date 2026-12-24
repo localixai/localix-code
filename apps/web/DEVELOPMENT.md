@@ -9,7 +9,7 @@ the page never asks which system it is on.
 - `app/`: the page as the app builds it (`bun run build:app` into `dist-app/`), no rig.
 - `preview/`: the developer's preview at a real localixd behind the test relay (`bun run preview`).
 - `src/host/`: the host around the shared ui: the account's session, the relay, the platform's
-  port, and the phone's own servers (`src/host/phone/`).
+  port, and what the phone's window keeps (`src/host/phone/`).
 - `src/styles/`: the Web's own sheets, for the app and the preview alike.
 - `src-tauri/`: the shell, one crate with a strategy per system (`src/platform/*.rs`), and the
   phone plugin (`plugins/phone`): Android's native side, Rust and Kotlin.
@@ -30,63 +30,11 @@ the page never asks which system it is on.
   `ANDROID_HOME` and `NDK_HOME` set). The shell's checks: `cargo fmt --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` in
   `src-tauri`.
-
-## Servers on this phone
-
-On Android the app opens its own machine first: a server of this phone in place opens at once,
-with no choice (started if it stands stopped); one still being set up opens on its install; else a
-machine of the account (`src/host/phone/first-run.ts`). Only with none does the first screen ask
-(`FirstScreen`, the old app's, ported whole): the phone's picture, "Localix Code", "Where should
-your agents run?", two cards at the thumb, On this phone and On your computer, and Skip for Now.
-Each card opens a step of its own with a back arrow; each step is an entry of the page's history,
-so Android's Back steps back too. On this phone lists the agents to put in a server (Claude Code,
-Codex, Localix CLI, each with its mark and size, about how much it downloads in all) and Set up,
-then Installing Ubuntu as a flow watched step by step (each step of the phone's plan with what it
-does now, Retry where it stopped, Skip for Now, the seal and Open Chat at the end), then
-the chat. On your computer takes the code `localixd devices add` shows there, and offers the
-account quietly beside it (below). Skip is kept: from then on the app opens the window with no
-machine (`app/no-machine.tsx`), never the first screen again: the workspace with its top line, its
-drawer, Settings, Machines (Add Machine…) and Sign In where the app has an account, and its new
-chat showing the same ways in its place (no Skip), each step closed by its back arrow. The phone
-plugin (`src-tauri/plugins/phone/src/local`, its commands in
-`src/commands.rs`) then makes the server in the app's own storage with no root, each step marked
-when done so a second run resumes where the first stopped:
-
-| Step                | What                                                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ubuntu 24.04        | Ubuntu's base system for arm64, checked against its published SHA-256, unpacked in Rust (symbolic links kept, hard links copied, nothing outside its folder) |
-| System tools        | apt from Ubuntu's archive: libatomic1, ca-certificates, git, curl, less                                                                                      |
-| Node.js 26          | the `linux-arm64` tarball, SHA-256 pinned, into `/usr/local`                                                                                                 |
-| localixd            | the static `linux-arm64` release from dl.localix.ai, SHA-256 pinned (`plugins/phone/pins.json`)                                                              |
-| Settings and access | the network's resolvers, hosts, the phone's trusted roots, the browser opener, and this app's device token                                                   |
-| The agents chosen   | each with the ACP adapter localixd runs it through, at the version localixd's registry lists                                                                 |
-| Agents ready        | `localixd harnesses --json`: every agent chosen must be one localixd can run, or the install stops with which and why                                        |
-| Start               | `localixd serve --listen 127.0.0.1:<free port> --origin https://tauri.localhost`, running once its log says it listens                                       |
-
-Each server has its own Ubuntu (`files/s/<id>`), downloads are cached once for all, and the system
-prepared for the first is copied for the next. The install shows in one line with its thin bar; a
-tap opens every step; a failure says where and why, with Retry. Manage Machine… (the machine's
-menu) opens the server's sheet: Start or Stop, Rename, Repair (every step again, the person's files
-kept), Remove (asked first, with the room it frees), its agents' Keys (an API key or token, kept by
-the app outside the page's storage, 0600), and its versions with an update when one waits.
-
-The chat reaches a running server as any machine: the page asks the shell for its port and this
-app's device token at each connection, trades the token for a ticket, and opens
-`ws://127.0.0.1:<port>/acp?ticket=…`; the token is never kept in the page's storage nor written to
-a log. A server that stands stopped puts its Start where the workspace was. This app's device is
-made with the owner's profile and allowed `terminals.shell` (no profile grants it), so the
-workspace's terminals open in the server's Ubuntu; what localixd prints while it makes the device
-is never told to the install's lines, since it holds the token.
-
-A foreground service (`KeepAliveService.kt`, special use, a partial wake lock) keeps the servers
-alive in the background and during an install; its notification has Stop. The same service, with no
-wake lock, keeps the link while an agent works and the app is not open. Programs run under
-proot, shipped as the phone plugin's native libraries (`plugins/phone/android/src/main/jniLibs`,
-made by `scripts/android-proot.sh` from Termux's pinned packages), since Android starts a program
-only from the app's native library folder. A web page opened in the app may be
-plain HTTP (`plugins/phone/android/src/release`, one setting for every web view of an app); the
-app's own page speaks it to `127.0.0.1` alone, by its CSP (`tauri.conf.json`), and a test holds
-both.
+- Android, a release: the same with no `--debug` leaves an unsigned APK, and
+  `scripts/android-sign.sh` signs it with the lab's key and checks it (its header). For Google Play,
+  `LOCALIX_CODE_CHANNEL=play` with `--aab`: a build the store updates, with no update of its own
+  and no right to install apps. A phone with a debug build takes a release only after the debug
+  build is uninstalled, since the two keys differ.
 
 ## A Localix Account in a browser
 
@@ -144,9 +92,10 @@ service is beside it.
 
 ## The ways to a machine (Android)
 
-The app's machines are one list (`src/host/phone/machines.ts`), each listed under a key that says
-its kind: this phone's servers, the machines of the person's Localix Account, and other machines.
-The machine's menu switches among all of them and adds one (Add Machine…, the same three ways).
+The app's machines are the computers of the person's Localix Account, as a browser's are
+(`app/phone.tsx`): sign-in first, then the list, or Add Your Computer where it is empty. The phone
+runs no machine of its own; agents on a phone are localixd's in Termux (its `docs/running.md`), a
+computer of the account like any other.
 
 - **Localix Account.** The Web's way in (`account-gate.ts`, PKCE as the page client
   `localix-web`), with the phone's own two edges, as an app signs in (RFC 8252): the request
@@ -161,11 +110,6 @@ The machine's menu switches among all of them and adds one (Add Machine…, the 
   in the account's trust log once, approved on one of its machines (`localixd devices approve`).
   The page is served as `https://tauri.localhost` on Android (`useHttpsScheme`), a secure origin
   the account's relay and its page client take.
-- **A computer by its code.** No port, token or folder is typed anywhere. The phone reads the
-  12-character code (`src/host/phone/pairing.ts`) and says at once when what was typed is not
-  one; a code alone does not yet reach the computer from a phone (localixd pairs a code only on
-  its own loopback port, or through the relay for the account's own devices), so a well-formed
-  code is answered with that, and the account is the way to a computer.
 
 - **A page of the computer.** `localhost:3000` in a page tab is the chosen computer's
   (`src/host/far-pages.ts`): the shell listens on that port of the phone
@@ -201,16 +145,16 @@ The phone's part is `src-tauri/plugins/phone/src/update`. Settings › Updates s
 version with the one action that fits (Check, Update, Install, Retry) and the download's bar; the
 APK is checked against the manifest's SHA-256 (a kept download only while it still matches) and
 handed to Android's installer, and what the installer, the person or Play Protect answers after
-its prompt is said on the row in plain words. Servers bring a newer localixd, system or agent in
-on their own while idle, unless Update servers automatically is off. A build has no release key
-until the owner sets one (`src-tauri/update/src/trust.rs`): it then says it takes no updates. The app asks Android for
-`REQUEST_INSTALL_PACKAGES` only once the release channel is chosen, since a debug-signed build
-with it is blocked by Play Protect.
+its prompt is said on the row in plain words. A build for
+Google Play (`LOCALIX_CODE_CHANNEL=play`, `BY_STORE` in `src-tauri/update/src/trust.rs`) looks for
+nothing: the store updates the app, the row says so, and
+`gen/android/app/src/play` takes `REQUEST_INSTALL_PACKAGES` out of the manifest. An APK a person
+downloaded is then shown in the system's Downloads, where Android lets them open it.
 
 A dev build (`LOCALIX_CODE_CHANNEL=dev`) reads its manifest from this Mac under a test key:
 `scripts/dev-updates.mjs key`, then `app` (build, publish, install), `app --version 0.1.1
---install false` (a newer app to be offered), `localixd` (this tree's localixd for the servers),
-and `serve` (port 8766, carried by `adb reverse`). Its files are in `~/.localix-code-dev/web` or
+--install false` (a newer app to be offered) and
+`serve` (port 8766, carried by `adb reverse`). Its files are in `~/.localix-code-dev/web` or
 `$LOCALIX_CODE_DEV_HOME`; `scripts/update-manifest.mjs` signs a manifest and refuses a
 debug-signed APK (or an ad hoc Mac bundle) in a release's, and a release's in a dev one.
 
@@ -360,8 +304,8 @@ the machine in use says the rest itself (`machine/info`, `daemon/info`, `devices
   (`machines/list`, asked each time a window on This Mac links, kept in the app's storage,
   `src/host/this-machine-others.ts`, `app/this-computer-list.tsx`), reached through its socket at
   `/acp?machine=<device>`. Choosing one opens it in the same window, which keeps it.
-- On Android: this phone's servers first, then the account's machines (`app/phone-machine.tsx`),
-  each reached by its kind (`reachOf`, `app/phone-reach.ts`); a server of the phone has Manage.
+- On Android: the account's machines (`app/phone-machine.tsx`),
+  each reached through the relay (`reachOf`, `app/phone-reach.ts`).
 - Every place a device's code is typed or shown uses one control, the code's cells
   (`packages/ui/src/controls/code-cells.tsx`).
 

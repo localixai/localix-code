@@ -18,7 +18,6 @@ import {
 import { AccountStates } from './account-story.tsx'
 import { Alerts } from './alert-frame.tsx'
 import { DevicesStory } from './devices-story.tsx'
-import { PhoneInstall } from './phone-story.tsx'
 
 /** Each primitive's page, by name, in the order the catalogue lists them. */
 export const CONTROLS: Readonly<
@@ -39,7 +38,6 @@ export const CONTROLS: Readonly<
   alerts: { label: 'Lines over the composer', draw: () => <Alerts /> },
   account: { label: 'The window’s own account', draw: () => <AccountStates /> },
   devices: { label: 'A machine’s devices', draw: () => <DevicesStory /> },
-  'phone-install': { label: 'Phone: first server setup', draw: () => <PhoneInstall /> },
 }
 
 export function drawControl(root: HTMLElement, name: string): void {

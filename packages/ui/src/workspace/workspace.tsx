@@ -97,7 +97,6 @@ export interface WorkspaceProps {
   readonly onDisk?: OnDisk
   /** What an app adds to Settings of its own (its updates, About). */
   readonly app?: AppSettings
-  readonly agentsOffer?: ReactNode
   readonly keeper?: Keeper
   readonly agentWindow?: true
   /** The page is in a browser's tab: Settings asks its permission for alerts. */

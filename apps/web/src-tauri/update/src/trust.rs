@@ -28,6 +28,10 @@ pub const MANIFEST_URL: &str = env!("LOCALIX_CODE_DEV_URL");
 /// the signed digests) and whose apps are signed by no one.
 pub const TEST_BUILD: bool = cfg!(dev_channel);
 
+/// Whether a store installs and updates this app (`LOCALIX_CODE_CHANNEL=play`), so the app never
+/// offers itself a build of its own: Google Play forbids any other way to update an app it gave.
+pub const BY_STORE: bool = cfg!(play_channel);
+
 /// Whether this build has a release key to check updates with: without one it takes none.
 pub fn signed() -> bool {
     !RELEASE_KEY.trim().is_empty()

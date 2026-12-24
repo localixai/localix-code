@@ -40,7 +40,7 @@ pub struct Missed {
 #[cfg(target_os = "android")]
 #[tauri::command]
 pub(crate) async fn shared(app: tauri::AppHandle<tauri::Wry>) -> Result<Vec<Shared>, String> {
-    crate::local::bridge::run(app, |bridge| bridge.take_shared()).await
+    crate::bridge::run(app, |bridge| bridge.take_shared()).await
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
-//! What a phone takes of a signed manifest: its APK and its servers' pins; a manifest with no
-//! Android app offers no APK. The format's own checks are the channel's (`localix-code-update`).
+//! What a phone takes of a signed manifest: its APK; a manifest with no Android app offers none, and
+//! neither does any to an app a store updates. The format's own checks are the channel's (`localix-code-update`).
 
 use localix_code_update::sshsig::NAMESPACE;
 use localix_code_update::testing::{SAMPLE, key, key_line, sign};
@@ -12,18 +12,13 @@ fn decoded(text: &str) -> Result<Manifest, String> {
 }
 
 #[test]
-fn a_phone_takes_its_apk_and_its_servers_pins() -> Result<(), String> {
+fn a_phone_takes_its_apk() -> Result<(), String> {
     let manifest = decoded(SAMPLE)?;
     assert_eq!(manifest.android().and_then(|app| app.code), Some(2000));
     assert_eq!(
         manifest.apk().map(|apk| apk.file().to_owned()).as_deref(),
         Some("localix-code-0.2.0.apk")
     );
-    assert_eq!(
-        manifest.pins().localixd.file(),
-        "localixd-0.8.0-linux-arm64.gz"
-    );
-    assert_eq!(manifest.pins().system, "2");
     Ok(())
 }
 
@@ -33,6 +28,14 @@ fn a_manifest_with_no_android_app_offers_no_apk() -> Result<(), String> {
     let text = text.replacen("\"code\": 2000,", "", 1);
     let manifest = decoded(&text)?;
     assert_eq!(manifest.apk(), None);
-    assert_eq!(manifest.pins().node.version, "26.14.0");
+    Ok(())
+}
+
+#[test]
+fn an_app_of_a_store_is_offered_no_apk() -> Result<(), String> {
+    let manifest = decoded(SAMPLE)?;
+    let app = manifest.app(ANDROID);
+    assert!(offered_here(app, false).is_some());
+    assert_eq!(offered_here(app, true), None);
     Ok(())
 }

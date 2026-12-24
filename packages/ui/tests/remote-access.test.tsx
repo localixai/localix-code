@@ -50,7 +50,7 @@ function stateOf(remote: RemoteAccessView | null): ViewState {
 /** Where the stand's page is opened from another device, as its host names it. */
 const STAND = 'http://localhost:8787/code'
 
-const slotOf = (way: 'this' | 'local' | 'relay' | 'phone'): MachinesSlot => ({
+const slotOf = (way: 'this' | 'local' | 'relay'): MachinesSlot => ({
   list: [{ id: 'm', name: 'Studio', detail: '', way }],
   current: 'm',
   pick: () => undefined,
@@ -65,14 +65,12 @@ test('remote access is the host’s own computer’s alone, where localixd says 
   expect(remoteOf(OFF)).toEqual({
     on: false,
     link: 'offline',
-    phone: false,
     address: null,
     account: 'in',
     signInPage: null,
   })
   expect(remoteOf(ON, slotOf('this'))?.on).toBe(true)
   expect(remoteOf(ON, slotOf('this'))?.address).toBe(STAND)
-  expect(remoteOf(ON, slotOf('phone'))?.phone).toBe(true)
   // A browser on that computer, or any device from afar, cannot turn it on: there is none.
   expect(remoteOf(ON, slotOf('local'))).toBeNull()
   expect(remoteOf(ON, slotOf('relay'))).toBeNull()

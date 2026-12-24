@@ -85,7 +85,7 @@ export function Commands() {
       <Specimen name="A line longer than its box scrolls sideways">
         <div className="catalog-narrow">
           <CopyCommand
-            command="curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --enroll-key=lxe_2f9c1a7e4b"
+            command="curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote --enroll-key=lxe_2f9c1a7e4b"
             label="Copy"
           />
         </div>

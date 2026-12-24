@@ -14,7 +14,7 @@ export const SHELL_CAPABILITIES = [
   'ground',
   'window-look',
   'this-machine',
-  'servers',
+  'phone',
   'keeper',
   'menu-bar',
   'computer-files',

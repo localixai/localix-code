@@ -1,11 +1,8 @@
 /*
- * The first screen (`first-run/`), on the phone alone and in a window's new chat with no
- * machine: a column no wider than a phone, the lab's mark and its words in the middle of what is
- * left and the actions at the thumb (under a mouse, right under what they act on); each step
- * slides in from the side it was reached from, under its back arrow and title. The places are
- * rows on the page's own ground, as the drawer's lists are; this phone's agents are rows a
- * hairline apart. Colours come only from the tokens; under a mouse a place is a compact row a
- * step above the ground.
+ * The first screens (`first-run/`): the way in and an account with no computer, alone or in a
+ * window's new chat: a column no wider than a phone, the lab's mark and its words in the middle of
+ * what is left and the actions at the thumb (under a mouse, right under what they act on). Colours
+ * come only from the tokens.
  */
 /* The first screen's own type scale (`--lx-first-*`, the token sheet's): a step over the
    editor's, and the phone's own scale on a phone; larger or smaller with Settings' Text size. */
@@ -45,21 +42,10 @@
   animation: lx-first-on var(--lx-duration-item) var(--lx-ease-soft) both;
 }
 
-.lx-first-step[data-way='back'] {
-  animation-name: lx-first-back;
-}
-
 @keyframes lx-first-on {
   from {
     opacity: 0;
     transform: translateX(var(--lx-space-7));
-  }
-}
-
-@keyframes lx-first-back {
-  from {
-    opacity: 0;
-    transform: translateX(calc(-1 * var(--lx-space-7)));
   }
 }
 
@@ -108,17 +94,6 @@
 .lx-first-problem {
   margin: 0;
   color: var(--lx-error);
-}
-
-/* The first server's setup, as a flow (`FirstInstall`): the column a dialog's width, its note
-   under it. */
-.lx-first-flow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-5);
-  width: min(var(--lx-dialog-width), 100%);
-  margin-inline: auto;
-  padding-block-start: var(--lx-space-7);
 }
 
 /* A step's actions stay in sight on a short screen (landscape, large text): the step scrolls
@@ -209,36 +184,6 @@
   }
 }
 
-/* The command lines behind a summary (`add-computer.tsx`): one quiet script, a row per line,
-   never wrapped (a line wider than the column scrolls), a faint prompt that is not copied, and
-   one Copy for all of it. */
-.lx-first-script {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--lx-space-1);
-  padding: var(--lx-space-2) var(--lx-space-1) var(--lx-space-2) var(--lx-space-3);
-  border: 1px solid var(--lx-line-soft);
-  border-radius: var(--lx-radius-3);
-  text-align: left;
-}
-
-.lx-first-script > pre {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  color: var(--lx-fg-soft);
-  font: var(--lx-text-xs) / 1.8 var(--lx-mono);
-  white-space: pre;
-}
-
-.lx-first-script-line::before {
-  content: '$ ';
-  color: var(--lx-fg-faint);
-  user-select: none;
-}
-
 /* The summary is quiet text, never a boxed control: the keyboard's focus lights its words. */
 .lx-first-more > summary:focus-visible {
   outline: none;
@@ -247,20 +192,23 @@
   text-underline-offset: var(--lx-space-1);
 }
 
-/* A steady screen stays centred: what its summary opens lies under the column, outside its
-   layout, so opening it moves nothing above. */
-.lx-first[data-steady] .lx-first-more {
-  position: relative;
-}
+/* Under a mouse a steady screen stays centred: what its summary opens lies under the column, outside
+   its layout, so opening it moves nothing above. Under a finger the actions stand at the screen's
+   foot, with no room under them: what opens takes its place there and the actions rise over it. */
+@media (pointer: fine) {
+  .lx-first[data-steady] .lx-first-more {
+    position: relative;
+  }
 
-.lx-first[data-steady] .lx-first-more[open] > summary {
-  margin-bottom: 0;
-}
+  .lx-first[data-steady] .lx-first-more[open] > summary {
+    margin-bottom: 0;
+  }
 
-.lx-first[data-steady] .lx-first-more[open] > :not(summary) {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(100% + var(--lx-space-2));
+  .lx-first[data-steady] .lx-first-more[open] > :not(summary) {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + var(--lx-space-2));
+  }
 }
 
 .lx-first-more[data-said] p {
@@ -287,117 +235,9 @@
   }
 }
 
-/* A step's top: the back arrow at the left, the title centred over the step. */
-.lx-first-head {
-  display: grid;
-  grid-template-columns:
-    calc(var(--lx-space-8) + var(--lx-space-4)) 1fr
-    calc(var(--lx-space-8) + var(--lx-space-4));
-  align-items: center;
-  margin: calc(-1 * var(--lx-space-4)) calc(-1 * var(--lx-space-3)) var(--lx-space-2);
-}
-
-.lx-first-head-title {
-  margin: 0;
-  font-size: var(--lx-first-large);
-  font-weight: 600;
-  text-align: center;
-}
-
-.lx-first-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--lx-space-8) + var(--lx-space-4));
-  height: calc(var(--lx-space-8) + var(--lx-space-4));
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-round);
-  background: transparent;
-  color: var(--lx-fg);
-}
-
-.lx-first-back:active {
-  background: var(--lx-veil-3);
-}
-
-/* The two places a person's agents run, as rows one over the other: on the page's own ground, a
-   press veiling the row. */
-.lx-where-ways {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
-}
-
-.lx-where-way {
-  display: grid;
-  /* The glyph's column is the glyph's own width (a way's mark or its 20 glyph), so it never
-     runs into the words, whatever the look's spacing steps are. */
-  grid-template-columns: auto 1fr;
-  column-gap: var(--lx-space-4);
-  row-gap: var(--lx-space-1);
-  align-content: center;
-  align-items: center;
-  width: 100%;
-  min-height: calc(var(--lx-space-8) + var(--lx-space-7) + var(--lx-space-1));
-  padding: var(--lx-space-3) var(--lx-space-4);
-  border: 0;
-  border-radius: var(--lx-radius-4);
-  background: transparent;
-  color: var(--lx-fg);
-  font: inherit;
-  text-align: left;
-}
-
-.lx-where-way:active {
-  background: var(--lx-veil-2);
-}
-
-/* The glyph alone, in the soft ink, 24px as the drawer's rows draw theirs. */
-.lx-where-way-icon {
-  display: grid;
-  grid-row: span 2;
-  place-items: center;
-  color: var(--lx-fg-soft);
-}
-
-.lx-where-way-title {
-  font-size: var(--lx-first-large);
-  font-weight: 600;
-}
-
-.lx-where-way-about {
-  grid-column: 2;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-first-small);
-  line-height: 1.35;
-}
-
-/* This phone's agents: the note, the card of rows, and Set up at the thumb. */
-.lx-first-new {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--lx-space-6);
-}
-
-.lx-first-new > .lx-button-block {
-  margin-top: auto;
-}
-
 /* The main button's words at the scale's body size, as every word of the first screen. */
 .lx-first .lx-button-block {
   font-size: var(--lx-first-body);
-}
-
-.lx-first-group {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.lx-first-group > * + * {
-  box-shadow: inset 0 1px 0 var(--lx-line-soft);
 }
 
 .lx-first-row {
@@ -435,12 +275,6 @@
   overflow-wrap: anywhere;
 }
 
-.lx-first-row-detail {
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-first-small);
-  overflow-wrap: anywhere;
-}
-
 /* Under a mouse (a browser, a computer's app) there is no thumb to reach: the ways stand in one
    centred column at a reading width, each step as tall as it is, its action right under its
    field, never at the window's foot. */
@@ -450,13 +284,8 @@
   }
 
   .lx-first-step,
-  .lx-first-top,
-  .lx-first-new {
+  .lx-first-top {
     flex: none;
-  }
-
-  .lx-first-new > .lx-button-block {
-    margin-top: 0;
   }
 
   /* In place, nothing scrolls under them: no ground of their own, which over the Mac's glass was a
@@ -493,33 +322,6 @@
     padding-top: var(--lx-space-2);
   }
 
-  .lx-where-way {
-    row-gap: 0;
-    min-height: calc(var(--lx-space-8) + var(--lx-space-3));
-    padding: var(--lx-space-2) var(--lx-space-3);
-    border-radius: var(--lx-radius-3);
-    background: color-mix(in srgb, var(--lx-fg) 4%, var(--lx-bg));
-  }
-
-  @media (hover: hover) {
-    .lx-where-way:hover {
-      background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
-    }
-  }
-
-  .lx-where-way:active {
-    background: color-mix(in srgb, var(--lx-fg) 10%, var(--lx-bg));
-  }
-
-  .lx-where-way-icon svg {
-    width: var(--lx-space-5);
-    height: var(--lx-space-5);
-  }
-
-  .lx-where-way-title {
-    font-weight: 500;
-  }
-
   /* A computer's screen: the main action a control's height, not a thumb's slab. */
   .lx-first .lx-button-block {
     height: calc(var(--lx-space-8) + var(--lx-space-1));
@@ -532,8 +334,7 @@
   }
 
   /* Under a mouse a step only fades in: a sideways slide on every draw reads as a jump. */
-  .lx-first-step,
-  .lx-first-step[data-way='back'] {
+  .lx-first-step {
     animation-name: lx-first-fade;
   }
 }
@@ -543,16 +344,4 @@
   .lx-first-more[open] > :not(summary) {
     animation: none;
   }
-}
-
-/* On your computer on a page of its own (`computer-setup.tsx`, `JoinPage`): what to do, the
-   ways, and the sign-in line, a step apart. */
-.lx-join-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-4);
-}
-
-.lx-join-page > p {
-  margin: 0;
 }

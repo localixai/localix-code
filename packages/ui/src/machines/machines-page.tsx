@@ -38,8 +38,7 @@ function OwnRows(props: { readonly entry: MachineEntry }) {
   )
 }
 
-/** The machine in use's own page, with the host's parts for it: what starts or stops it under
- *  its state, what else is done to it after its pages. */
+/** The machine in use's own page. */
 function InUse(props: {
   readonly state: ViewState
   readonly slot: MachinesSlot
@@ -48,25 +47,17 @@ function InUse(props: {
 }) {
   const { slot, row } = props
   const entry = row.entry ?? slot.list[0]
-  const own = entry ? (slot.own?.(entry.id) ?? null) : null
   const kept = useKeeper()
   return (
     <DaemonPanel
       state={props.state}
       head={{ title: row.name, back: props.back }}
-      own={
-        <>
-          {own?.top ?? null}
-          {entry ? <OwnRows entry={entry} /> : null}
-        </>
-      }
-      end={own?.end ?? null}
+      own={entry ? <OwnRows entry={entry} /> : null}
       advanced={
         kept !== null && entry?.way === 'this' ? (
           <KeptCopyRow keeper={kept.keeper} told={kept.told} />
         ) : null
       }
-      {...(own?.status ? { status: own.status } : {})}
     />
   )
 }

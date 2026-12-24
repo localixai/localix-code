@@ -98,7 +98,7 @@ fn a_newer_app_is_offered_made_ready_and_put_in_place() {
     updater.check().unwrap();
     let view = updater.view();
     assert!(matches!(view.app, AppState::Available { ref to, .. } if to == "0.2.0"));
-    assert!(view.checked.is_some() && view.signed && view.auto.is_none());
+    assert!(view.checked.is_some() && view.signed);
     updater.fetch_app();
     assert_eq!(updater.view().app, AppState::Ready { to: "0.2.0".into() });
     // Started again with the update still ready on disk: ready at once.

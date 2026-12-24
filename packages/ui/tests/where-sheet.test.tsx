@@ -236,13 +236,12 @@ test('a host that holds one computer at a time offers to use the other', async (
   expect(done.picked).toEqual(['m2'])
 })
 
-test('the gear and + open their pages in the sheet, with Back to the computers', async () => {
+test('the gear opens its page in the sheet, with Back to the computers', async () => {
   const store = storeOf([project('/Users/me/app')], '/Users/me')
   const machines: MachinesSlot = {
     list: SERVERS.map((each) => ({ ...each, way: 'relay' as const })),
     current: 'm1',
     pick: () => undefined,
-    adding: <p className="adding">The two places</p>,
   }
   await draw({ store, folder: '', openProject: () => undefined, folders: way }, {}, machines)
   await press(button('Manage RSARYEV'))
@@ -255,8 +254,4 @@ test('the gear and + open their pages in the sheet, with Back to the computers',
   await press(button('Back'))
   await until(() => document.querySelector('.lx-sheet-stack-page[inert]') === null)
   expect(row(panel('RSARYEV'), 'app')).toBeTruthy()
-  await press(button('Add Computer'))
-  await until(() => document.querySelector('.adding') !== null)
-  expect(top()?.getAttribute('aria-label')).toBe('Add Computer')
-  expect(whereShown()).toBe(true)
 })

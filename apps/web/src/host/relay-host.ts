@@ -183,8 +183,8 @@ export function relayConnect(
 
 export interface MachineHostDeps {
   /**
-   * A new connection to the machine for each attempt: through the relay (`relayConnect`), or a
-   * daemon's loopback port on this computer (the runtime's `connectDaemon`).
+   * A new connection to the machine for each attempt: through the relay (`relayConnect`), or the
+   * app's own localixd by its shell.
    */
   readonly connect: () => Promise<Transport>
   /** What the core says to the screen. */

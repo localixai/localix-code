@@ -1,8 +1,7 @@
 /**
  * The agents panel, over the screen: the harnesses the daemon knows, each signed in or out by its
  * own ways and, when it was added from the ACP registry or by its command, removed; then (under a
- * finger one step away, on a page of its own, Add an Agent) the
- * host's own way of adding agents (`Slots.agentsOffer`, the phone's), a form, folded over the list,
+ * finger one step away, on a page of its own, Add an Agent) a form, folded over the list,
  * that adds one by its command, and the registry's agents, each added by its button. Opening
  * it asks the daemon for the registry's list and each signing harness's state; what is being
  * done, the daemon's steps and what went wrong are said in it. An agent being added is among

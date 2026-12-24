@@ -1,25 +1,22 @@
 //! The app's updater while it runs: looks for the manifest when the app starts and each time it
-//! comes back to the front (at most once every six hours, [`offer::due`]) and when the person asks,
+//! comes back to the front (at most once every six hours, [`localix_code_update::due`]) and when the person asks,
 //! on a thread of its own; takes a manifest only when it checks ([`manifest::decode`]); keeps it;
-//! has the servers bring their updates in ([`servers`]); and tells the page where it all stands
-//! (`update://state`). Nothing here runs on a timer.
+//! and tells the page where it all stands (`update://state`). Nothing here runs on a timer. An app
+//! of a store never looks.
 
 use std::io::Read as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use localix_code_update::due;
 use tauri::{AppHandle, Emitter as _, Wry};
 
 use super::manifest::{self, Manifest, Phone as _};
-use super::offer;
 use super::record::Record;
-use super::servers;
 use super::status::{AppState, Finish, UpdateView, offered};
 use super::store;
-use super::trust::{MANIFEST_URL, RELEASE_KEY, TEST_BUILD};
-use crate::local::manager::Manager;
-use crate::local::pins;
+use super::trust::{BY_STORE, MANIFEST_URL, RELEASE_KEY, TEST_BUILD};
 
 /// The most a manifest and its signature may be.
 const MANIFEST_LIMIT: u64 = 1024 * 1024;
@@ -48,10 +45,10 @@ fn now() -> u64 {
 }
 
 impl Updater {
-    /// The updater of the app whose files folder is `files`; the manifest kept there was taken
-    /// when the servers' manager was made.
+    /// The updater of the app whose files folder is `files`, with the manifest kept there taken.
     pub fn new(app: AppHandle<Wry>, files: &str) -> Self {
         let dir = PathBuf::from(files).join("u");
+        store::load(&dir);
         let version = app.package_info().version.to_string();
         let state = store::manifest()
             .and_then(|m| m.android().map(|app| offered(&version, app)))
@@ -85,12 +82,15 @@ impl Updater {
         UpdateView {
             version: self.version(),
             app: inner.app.clone(),
-            auto: Some(store::auto()),
             checking: inner.checking,
             checked: Record::read(&self.dir).checked,
             error: inner.error.clone(),
             signed: !RELEASE_KEY.trim().is_empty(),
-            finish: Finish::Installer,
+            finish: if BY_STORE {
+                Finish::Store
+            } else {
+                Finish::Installer
+            },
         }
     }
 
@@ -110,34 +110,29 @@ impl Updater {
         self.lock().app.clone()
     }
 
-    /// Looks for the manifest when it is due or `forced`, on a thread of its own; when it is not
-    /// due, the servers still bring in what the held manifest offers.
-    pub fn look(self: &Arc<Self>, manager: &Arc<Manager>, forced: bool) {
-        let due = forced || offer::due(Record::read(&self.dir).checked, now());
+    /// Looks for the manifest when it is due or `forced`, on a thread of its own.
+    pub fn look(self: &Arc<Self>, forced: bool) {
+        if BY_STORE {
+            return;
+        }
         {
             let mut inner = self.lock();
-            if inner.checking {
+            let due = forced || due(Record::read(&self.dir).checked, now());
+            if inner.checking || !due {
                 return;
             }
-            inner.checking = due;
+            inner.checking = true;
         }
         let updater = Arc::clone(self);
-        let manager = Arc::clone(manager);
         std::thread::spawn(move || {
-            if due {
-                updater.tell();
-                let looked = updater.fetch_and_take();
-                {
-                    let mut inner = updater.lock();
-                    inner.checking = false;
-                    inner.error = looked.err();
-                }
-                updater.tell();
+            updater.tell();
+            let looked = updater.fetch_and_take();
+            {
+                let mut inner = updater.lock();
+                inner.checking = false;
+                inner.error = looked.err();
             }
-            servers::apply_all(&manager);
-            for record in manager.shelf.list() {
-                manager.tell(&record.id);
-            }
+            updater.tell();
         });
     }
 
@@ -152,9 +147,7 @@ impl Updater {
         let mut record = Record::read(&self.dir);
         record.checked = Some(now());
         record.write(&self.dir).map_err(|e| e.to_string())?;
-        let before = pins::current();
         store::hold(taken.clone());
-        servers::carry_later(&before, &pins::current());
         self.take_app(&taken);
         Ok(())
     }

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.20.0
+
+- The Android app no longer sets up a server of its own on the phone ("On this phone"). Agents still
+  run on a phone: the line that adds a server now works in Termux too, and the phone becomes one of
+  your computers, on every device of your account. The app signs in first, as the browser does. A
+  server an earlier build set up goes with that build: move what you need out of it first.
+- Adding a computer without the app is one line, where it was three: it installs localixd, signs the
+  computer in and turns its Remote Access on. It needs the localixd released with this version.
+- Android copies nothing of the app to a cloud or to another phone any more. Before, a phone's backup
+  could take the app's files along, an agent's key among them.
+- The Android app is out: a signed APK in the release, for 64-bit ARM phones, which then updates
+  itself. A build made from the repository before has to be uninstalled first, since the keys differ.
 - On Android an address of the computer you are on (`localhost:3000`, `127.0.0.1:5173`) opens in the
   app: the page your agent started on the Mac shows on the phone, wherever you are, with its live
   reload. It goes inside the encrypted connection the app already has to that computer, for a device

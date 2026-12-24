@@ -24,16 +24,14 @@ const DOTS: { readonly [T in MachineRow['tone']]: 'done' | 'waiting' | 'failed' 
   offline: undefined,
 }
 
-/** One computer. A server this phone runs says its own state at the end (Running, Stopped,
- *  Installing 40%), in its host's words. */
+/** One computer. */
 function ComputerRow(props: { readonly row: MachineRow; readonly open: (id: string) => void }) {
   const { row } = props
-  const server = row.entry?.way === 'phone' ? row.entry : null
   return (
     <Row
       name={row.name}
-      value={server ? server.detail || 'Online' : row.word}
-      {...(server || row.said === '' ? {} : { detail: row.said })}
+      value={row.word}
+      {...(row.said === '' ? {} : { detail: row.said })}
       faint={!REACHED[row.status]}
       lead={<span className="lx-strip-dot" data-phase={DOTS[row.tone]} aria-hidden="true" />}
       open={() => props.open(row.id)}
@@ -41,9 +39,10 @@ function ComputerRow(props: { readonly row: MachineRow; readonly open: (id: stri
   )
 }
 
-/** The list's groups: this device's servers apart on a phone, one group anywhere else. */
+/** The list's groups: on a phone the computer this device is itself (localixd in Termux, found by a
+ *  browser there) apart; one group anywhere else. */
 function groupsOf(shown: readonly MachineRow[], phone: boolean) {
-  if (!phone) return [{ head: 'Computers', rows: shown }]
+  if (!phone || !shown.some(isOwn)) return [{ head: 'Computers', rows: shown }]
   return [
     { head: 'This device', rows: shown.filter(isOwn) },
     { head: 'Other computers', rows: shown.filter((row) => !isOwn(row)) },
