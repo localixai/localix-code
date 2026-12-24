@@ -16,7 +16,7 @@ A new session offers the lines you selected, `@` attaches what the editor knows,
 
 1. Install Localix Code from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.localix-code). In an editor built on VS Code, take it from [Open VSX](https://open-vsx.org/extension/localix/localix-code).
 2. Open the chat: Ctrl+Cmd+L on macOS, Ctrl+Shift+Alt+L on Linux.
-3. Press `+` in the model picker, choose your agent and sign in to it there if it asks.
+3. Press Add a Coding Agent…, choose yours and sign in to it if it asks.
 
 You need VS Code 1.96 or later on macOS or Linux. There is no Windows version yet. In a remote window (SSH, WSL, a container, Codespaces) your agents run on the remote machine, where the folder is.
 

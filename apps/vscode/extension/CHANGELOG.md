@@ -5,10 +5,14 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
 ### Changed
 
 - The extension's page is short: what it does, how to start and what it installs. The settings, the
   commands and the details of localixd are in the docs.
+- It installs localixd 0.18.0. A chat its agent gives no title is listed by the first line of your
+  first message, where it had no title before.
 
 ## [0.18.0] - 2026-12-23
 
