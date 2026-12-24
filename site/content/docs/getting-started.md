@@ -8,9 +8,9 @@ Get the app, sign in, turn on Remote Access, and give an agent its first task. Y
 >
 > [![The cart file and the agent’s test results in the Mac app](../../public/shots/window.webp)](../../public/shots/window.webp)
 > #### Chrome
-> Ask about a cancellation policy beside the page in Chrome.
+> Ask about the page you are on: here, its coffee recipe worked out for 20 grams.
 >
-> [![A travel site’s cancellation rules beside the agent’s explanation in Chrome](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
+> [![A coffee's page beside the chat, where the agent answers with the page's recipe worked out for 20 grams](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
 > #### Android
 > Review a project session from your phone.
 >

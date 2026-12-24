@@ -14,7 +14,7 @@ Localix Code on an Android phone: the same work sessions, files and terminals, l
 
 ## Install
 
-The Android app is not in Google Play yet. To try it, build it from [the repository](https://github.com/localixai/localix-code) as [its README](https://github.com/localixai/localix-code/blob/main/apps/web/README.md#build) describes. It is built for 64-bit ARM phones. Which Android versions it runs well on has not been measured on real phones yet.
+The Android app is not in Google Play yet. To try it, build it from [the repository](https://github.com/localixai/localix-code) as [its notes for developers](https://github.com/localixai/localix-code/blob/main/apps/web/DEVELOPMENT.md#build) describes. It is built for 64-bit ARM phones. Which Android versions it runs well on has not been measured on real phones yet.
 
 ## Choose where agents run
 

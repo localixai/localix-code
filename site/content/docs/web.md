@@ -1,20 +1,22 @@
 # Web
 
-The same window in a browser tab: work sessions, terminals, files, Git and the board of one of your computers. The browser holds no agent and no project of its own.
+Your agents, terminals, files, Git and board in a browser tab, on any of your computers. Open https://code.localix.ai, sign in and go on where you left off. The code and the agents stay on your machine: the browser holds neither, and what passes between them is encrypted end to end.
+
+The [Mac app](mac.md) and the [Android app](phone.md) are this same window with a computer or a phone of their own behind it.
 
 > [!TABS] Walkthrough
-> #### Connect
-> Sign in and choose a computer with Remote Access enabled.
+> #### Go on with a task
+> The agent added a promo code to the shop's cart on your computer. The browser shows the same session, with the files it changed.
 >
-> [![The Computers page: two computers online, the MacBook Pro in use with its projects](../../public/shots/computers.webp)](../../public/shots/computers.webp)
-> #### Resume
-> Open a project and follow a card back to its work session.
+> [![Localix Code in a browser: the sessions on the left, and the agent's answer with the two files it changed](../../public/shots/web.webp)](../../public/shots/web.webp)
+> #### Review the change
+> Read each file line by line beside the chat. The files stay on the connected computer.
 >
-> [![Project tasks grouped by status beside a chat](../../public/shots/board.webp)](../../public/shots/board.webp)
-> #### Review
-> Review the changes in the browser. The files stay on the connected computer.
+> [![The two changed files as a diff, beside the chat](../../public/shots/web-changes.webp)](../../public/shots/web-changes.webp)
+> #### Answer the agent
+> It asks before it runs the tests. Allow it here, or from your phone.
 >
-> [![The discount calculation highlighted in the cart diff](../../public/shots/git.webp)](../../public/shots/git.webp)
+> [![The agent asks to run the tests: Allow, Always allow or Deny](../../public/shots/web-ask.webp)](../../public/shots/web-ask.webp)
 
 ## Open it
 

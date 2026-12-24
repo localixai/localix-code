@@ -742,7 +742,7 @@
           "default": "",
           "scope": "resource",
           "editPresentation": "multilineText",
-          "markdownDescription": "A repository's rules for **Generate Commit Message**, set in its `.vscode/settings.json` to share them with the team: there they win over your own rules, which you set in Manage localixd, under Chat, for every client."
+          "markdownDescription": "A repository's rules for **Generate Commit Message**, set in its `.vscode/settings.json` to share them with the team: there they win over your own rules, which you set in Settings, under General, for every client."
         },
         "localix.editorTools": {
           "type": "boolean",

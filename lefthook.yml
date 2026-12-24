@@ -29,6 +29,10 @@ pre-commit:
     - name: test-layout
       glob: '{packages/**,apps/vscode/**}'
       run: bun scripts/check-test-layout.ts
+    # The apps' READMEs are made from the site's docs (`bun run readmes`).
+    - name: readmes
+      glob: '{site/content/docs/*.md,apps/*/README.md,apps/vscode/extension/{README.md,package.json},scripts/readme*.ts}'
+      run: bun run check:readmes
     # The daemon (localixd/, its own Cargo workspace): its fast gate, as it ran in its own
     # repository (localixd/scripts/check --fast: format, lints, layers, the fast tests).
     - name: localixd

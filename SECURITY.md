@@ -28,7 +28,7 @@ The README's Security section has the full list; the main facts:
 
 The extension runs in your editor as you. It speaks to `localixd`, the daemon on your machine, and
 to nothing else: it starts no agent and names none ([docs/typescript.md](docs/typescript.md), rule
-S21). From [`apps/vscode/extension/README.md`](apps/vscode/extension/README.md), "Privacy":
+S21). What a person is told of it is in [the docs](https://localix.ai/code/docs/vscode#privacy); in full:
 
 - **The daemon.** It starts `localixd acp` and speaks the Agent Client Protocol to it over
   standard input and output. What reaches an agent's provider is up to the agent and the daemon you
@@ -41,8 +41,8 @@ S21). From [`apps/vscode/extension/README.md`](apps/vscode/extension/README.md),
   read issues and pull requests from api.github.com. The token stays in the editor and is never
   logged; only the text of an issue or pull request you attach reaches an agent.
 - **Your files.** It reads what you attach or what you add as context (the selection, a file,
-  problems, a terminal's last command, a repository's changes), when you send. Attachments are
-  limited to 5 MB each. A code block goes to the cursor, a new file or the terminal, where one line
+  problems, a terminal's last command, a repository's changes), when you send. An image goes
+  as a picture up to 4 MiB, any other file by its path. A code block goes to the cursor, a new file or the terminal, where one line
   is typed and never run; a block of several lines, which a shell would run as they come, is shown
   to you first and goes in only when you press Run.
 - **A shell.** One command runs through your login shell, once a run, to find `node`, `npm` and

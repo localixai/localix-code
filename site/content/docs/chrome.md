@@ -1,16 +1,16 @@
 # Chrome
 
-Localix Code for Chrome puts a chat beside the page you are on, in Chrome's side panel. Its agents run on the same computer through localixd, and the page is offered as context.
+A chat beside the page you are on, in Chrome's side panel. Ask about the page, or let your agent work in it while you watch: fill a form, compare two pages, sort your tabs. The agents are your own, Claude Code, Codex or any ACP agent, and run on this computer through localixd.
 
 > [!TABS] Walkthrough
-> #### Read a page
-> In this example, the trip starts in ten days. Ask if you can still cancel the suite for free and check the answer against the policy.
+> #### Try a page
+> The agent filled in the shop's checkout, applied the promo code and checked the new total. It stopped before Pay, as asked.
 >
-> [![A travel site’s cancellation rules beside the agent’s explanation in Chrome](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
-> #### Fill a form
-> Ask the agent to fill in a trip request. Check the details before asking it to submit the form.
+> [![A coffee shop's checkout filled in by the agent, the promo code taken off the total, and the agent's report in Chrome's side panel](../../public/shots/chrome-form.webp)](../../public/shots/chrome-form.webp)
+> #### Ask about a page
+> The answer takes the recipe from the page and works it out for the coffee you have.
 >
-> [![A trip booking filled in by the agent and left unsent, with the terms box for the person to tick](../../public/shots/chrome-form.webp)](../../public/shots/chrome-form.webp)
+> [![A coffee's page beside the chat, where the agent answers with the page's recipe worked out for 20 grams](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
 
 ## Install
 
@@ -39,9 +39,9 @@ It needs Chrome 123 or later.
 
 ## The side panel
 
-Press the toolbar button, or Alt+L, on any page. Chrome starts localixd for the panel, so there is no port, token or file to set, and it works only on this computer. If localixd is missing or too old, the panel shows one screen with the command to paste, and opens the chat as soon as localixd answers.
+Press the toolbar button on any page, or ⌘⇧L on a Mac and Alt+L elsewhere. A key another extension took is set at `chrome://extensions/shortcuts`. Chrome starts localixd for the panel, so there is no port, token or file to set, and it works only on this computer. If localixd is missing or too old, the panel shows one screen with the command to paste, and opens the chat as soon as localixd answers.
 
-New Chat and Chat History are in the panel's corner.
+New Session, Session History and Settings are in the panel's corner.
 
 ## The page as context
 
@@ -63,6 +63,20 @@ What a page says is written by whoever made the page, so the panel's chats are k
 
 The extension can also serve the app's agents, in tabs of their own, only while you allow it in the app's Settings. [Web pages in a work session](browser.md#chrome-for-agents) says how.
 
+## What it asks Chrome for
+
+| Permission | Why |
+| --- | --- |
+| `sidePanel` | The chat beside a tab |
+| `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it |
+| `scripting` | Your selection, read only when a message carries the page, and the agent's reads and acts in its tabs |
+| `debugger` | The agent's clicks, keys and screenshots in the tab it works in, held only while it acts |
+| `webNavigation` | When a page the agent opened has loaded, and which tabs that page opened |
+| `tabGroups` | Sorting your tabs into groups when you ask, and the group Localix for the app's agents |
+| `contextMenus` | Ask Localix Code about… in the right-click menu |
+| `storage` | What a right-click asks about, until the panel takes it |
+| Every site | Reading and acting in the page wherever its tab has gone since the panel opened |
+
 ## Privacy
 
-The extension talks only to the localixd that Chrome starts on this computer. [Its privacy policy](https://localix.ai/code/chrome/privacy) says what it reads and where that goes.
+The extension has no telemetry, and its pages reach no address on the network. It talks only to the localixd that Chrome starts on this computer. [Its privacy policy](https://localix.ai/code/chrome/privacy) says what it reads and where that goes.

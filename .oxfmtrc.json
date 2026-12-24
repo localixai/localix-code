@@ -4,5 +4,12 @@
   "semi": false,
   "singleQuote": true,
   "trailingComma": "all",
-  "ignorePatterns": ["bun.lock", "**/node_modules/**", "**/src/generated/**", "**/dist/**"]
+  "ignorePatterns": [
+    "bun.lock",
+    "**/node_modules/**",
+    "**/src/generated/**",
+    "**/dist/**",
+    "apps/*/README.md",
+    "apps/vscode/extension/README.md"
+  ]
 }

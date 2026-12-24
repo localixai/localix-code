@@ -79,7 +79,7 @@ turn's changes, the project's board and web pages, each a document with a key of
   the person (`alert`, `confirm`, `prompt`, files, a name and password) is put by the system's own
   means, and a page out of sight on the Mac asks nothing. A page may be plain `http`, as in any
   browser, and a phone's head says so (`Not Encrypted`); the app's own page is held to loopback by
-  its CSP (`apps/web/README.md`, This Mac).
+  its CSP (`apps/web/DEVELOPMENT.md`, This Mac).
 - **A link asks where it opens**, every time (`page/link-leave.tsx`): the ui's menu at the link,
   the address as a small line with Copy at its end, then Open in Localix Code (a page tab of the
   session in front, where the window shows pages) and Open in Browser; a mail link has Open. An

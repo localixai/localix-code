@@ -33,6 +33,19 @@ bun run --cwd apps/web preview           # the page with its test machines, http
 - The former apps (the native macOS app and the phone app) are not in this tree; they are on the
   branch `archive/old-apps` and in git history, for reference only.
 
+## The apps' descriptions
+
+What a person is told of VS Code, Chrome, Obsidian and the Web is written once, in
+`site/content/docs/<page>.md`. `bun run readmes` makes the READMEs in `apps/` and the marketplaces'
+from those pages, and the table of the extension's settings from its `package.json`; never edit a
+README there. `bun run check:readmes` (in `check:static` and before a commit) fails when they differ.
+Notes for who changes the code are in the `DEVELOPMENT.md` beside each README.
+
+A picture is one file, `site/public/shots/`. The Web's are taken from the landing's live frames, so
+after a change of the ui run `bun run --cwd apps/catalog site-frames`, then `site-stills`.
+`assets/vscode-dark.png` and `assets/vscode-chat-dark.png` are shown by the README of versions
+already in the marketplaces: they stay until every listed version reads the site's.
+
 ## Localix Code for Obsidian
 
 `bun run --cwd apps/obsidian build` builds the chat's page and the plugin around it into
