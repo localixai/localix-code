@@ -57,8 +57,7 @@
 <summary><strong>On a VPS, a dedicated server or any Linux machine</strong></summary>
 
 ```sh
-curl -fsSL https://dl.localix.ai/install.sh | sh   # on a server, it signs in with a code
-localixd remote on
+curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote   # on a server, it signs in with a code
 ```
 
 Then open [code.localix.ai](https://code.localix.ai) or the Android app with the same Localix Account and pick the machine. See [Getting started](https://localix.ai/code/docs/getting-started) and [Mac](https://localix.ai/code/docs/mac).
@@ -71,7 +70,7 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | --- | --- | --- |
 | Mac | Agents, terminals, files, diffs, Git and the project board in one window | [Download](https://localix.ai/code) |
 | Web | The same window in any browser, connected to the computers on your account | [Open](https://code.localix.ai) |
-| Android | Agents running on the phone itself, or a session on any of your computers | [Android](https://localix.ai/code/docs/phone) |
+| Android | A session on any of your computers, or on the phone itself with Termux | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
 | Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](https://localix.ai/code/docs/obsidian) |
 | Figma | A frame turned into code, or a screen drawn as real layers | [Figma](https://localix.ai/code/docs/figma) |
@@ -105,7 +104,7 @@ Every surface speaks to `localixd` on the machine that runs your agents. Devices
 | [Getting started](https://localix.ai/code/docs/getting-started) | First session, Remote Access and headless setup |
 | [Connecting agents](https://localix.ai/code/docs/agents) | Registry agents, sign-in flows and custom ACP commands |
 | [Connect another device](https://localix.ai/code/docs/devices) | Switching machines from Web and Android without pairing codes |
-| [Your Android as a server](https://localix.ai/code/docs/android-server) | Running agents directly on the phone in Ubuntu |
+| [Agents on the phone](https://localix.ai/code/docs/phone#agents-on-the-phone) | Running agents on the phone itself, in Termux |
 | [Security](https://localix.ai/code/docs/security) | What the app, localixd and the relay can reach |
 
 ## Support

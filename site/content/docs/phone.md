@@ -1,30 +1,66 @@
 # Android
 
-Localix Code on an Android phone: the same work sessions, files and terminals, laid out for one hand. Your agents can run in a Linux system on the phone itself.
+Localix Code on an Android phone: the same work sessions, files and terminals, laid out for one hand. Your agents work on your computers, or [on the phone itself](#agents-on-the-phone).
 
 > [!TABS] Walkthrough
 > #### On the go
 > Check the test result and the two changed files from your phone.
 >
 > [![The changed files, an agent’s finished answer and the review of its changes on Android](../../public/shots/mobile.webp)](../../public/shots/mobile.webp)
-> #### Run locally
-> Choose **On this phone** to set up Ubuntu without a separate computer. See [the setup walkthrough](android-server.md).
+> #### On the phone itself
+> One line in Termux, and the phone is one of your computers.
 >
-> [![Ubuntu downloading on the phone at step one of nine](../../public/shots/setup-0.webp)](../../public/shots/setup-0.webp)
+> [![Termux after the install: localixd running, Remote Access on, and the sign-in opening in the browser](../../public/shots/termux.webp)](../../public/shots/termux.webp)
 
 ## Install
 
-The Android app is not in Google Play yet. To try it, build it from [the repository](https://github.com/localixai/localix-code) as [its notes for developers](https://github.com/localixai/localix-code/blob/main/apps/web/DEVELOPMENT.md#build) describes. It is built for 64-bit ARM phones. Which Android versions it runs well on has not been measured on real phones yet.
+Download [`Localix-Code-android.apk`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-android.apk) on the phone and open it. Android asks once to let your browser install apps. The app is built for 64-bit ARM phones with Android 7 or later, and then updates itself from Settings › Updates. Each release lists the file's SHA-256 in `SHA256SUMS`.
 
-## Choose where agents run
+It is new on Android and has been tried in an emulator more than on real phones. It is not in Google Play yet. [Its notes for developers](https://github.com/localixai/localix-code/blob/main/apps/web/DEVELOPMENT.md#build) say how to build it yourself.
 
-The first screen asks "Where should your agents run?"
+## Pick a computer
 
-- On this phone sets up a Linux system inside the app and runs your agents there. [Your Android as a server](android-server.md) covers it.
-- On your computer is for a computer elsewhere. Signed in to your Localix Account, the phone lists the account's computers and reaches any whose Remote Access is on, with no code; one that is off or asleep stays in the list and says so, and shows again when you come back to the app. A computer set up to let devices in only by approval still asks once for the six-digit code it shows ([Connect another device](devices.md#approve-a-device)).
-- Skip for Now opens the window with no machine. The first screen does not come back, and Machines (Add Machine…) has the same choices.
+Sign in to your Localix Account, and the app lists the account's computers and reaches any whose Remote Access is on, with no code. One that is off or asleep stays in the list and says so, and shows again when you come back to the app. A computer set up to let devices in only by approval still asks once for the six-digit code it shows ([Connect another device](devices.md#approve-a-device)).
 
-Once the phone has a server, the app opens on it.
+An account with no computer yet shows Add Your Computer.
+
+## Agents on the phone
+
+A phone can be one of your computers: Claude Code, Codex and the others run on it, with no other machine. They need Linux, which [Termux](https://termux.dev), a free terminal app, gives them.
+
+1. Install Termux from [F-Droid](https://f-droid.org/packages/com.termux/) or [its releases on GitHub](https://github.com/termux/termux-app/releases). The version in Google Play has not been tried with this.
+2. Open Termux, paste this line and press Enter:
+
+   ```sh
+   curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote
+   ```
+
+3. The browser opens. Sign in with the account you use in Localix Code.
+4. Open Localix Code. The phone is in the list of computers, and [Settings › Agents](agents.md) adds the agents you want.
+
+The line asks nothing and needs no root. It downloads about 200 MB and takes about 800 MB on the phone, before the agents: Ubuntu, Node.js, Git and localixd, all inside Termux. It took a little over a minute in an emulator; a real phone may need longer.
+
+### Keep it running
+
+Termux shows a notification while it is open, and the agents work as long as it does, with the screen off too. Android may still close it. Open Termux again, and localixd starts by itself. Two settings help:
+
+- Let Termux run without battery limits, in Android's settings for the app.
+- If an agent stops in the middle of long work, turn on **Developer options › Disable child process restrictions** (Android 14 and later).
+
+### Work in it
+
+`localixd` in Termux is the one in Ubuntu: `localixd remote status` says whether other devices reach the phone. For a shell inside, where `apt`, `npm` and your projects are:
+
+```sh
+proot-distro login localix
+```
+
+Run the install line again to update localixd. To remove all of it, projects too:
+
+```sh
+proot-distro remove localix
+rm $PREFIX/bin/localixd $PREFIX/etc/profile.d/localixd.sh
+```
 
 ## A work session on a small screen
 

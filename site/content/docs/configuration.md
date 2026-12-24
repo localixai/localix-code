@@ -47,6 +47,6 @@ enabled = true
 | --- | --- |
 | Mac app | Settings, open tabs and drafts in its own storage; where each window was in `window.json` in the app's data. |
 | Browser | Settings, open tabs and drafts in that browser's storage; its device keys in IndexedDB; the sign-in in a cookie of code.localix.ai, kept by Localix Code's session service. |
-| Android | Servers in `files/s/<id>` of the app's private storage; account tokens sealed in `files/kept.json`. |
+| Android | Account tokens, sealed, in `files/kept.json` of the app's private storage. |
 | VS Code | Its settings, under `localix.*`. |
 | Chrome | Each side panel chat's folder under `~/.localix/chrome/`. |

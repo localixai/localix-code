@@ -47,7 +47,7 @@ What a page says is written by whoever made the page. On the Mac, a page tab is 
 
 ## Local storage
 
-Each device keeps its layout, drafts and settings in its own storage. On Android, account tokens are sealed by a key of the Android Keystore, and agent keys are kept by the app outside the page's storage. On a machine, localixd's keys are files readable only by you.
+Each device keeps its layout, drafts and settings in its own storage. On Android, account tokens are sealed by a key of the Android Keystore. On a machine, localixd's keys are files readable only by you.
 
 ## Removing a device
 

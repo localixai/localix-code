@@ -2,7 +2,7 @@
 
 Your agents, terminals, files, Git and board in a browser tab, on any of your computers. Open https://code.localix.ai, sign in and go on where you left off. The code and the agents stay on your machine: the browser holds neither, and what passes between them is encrypted end to end.
 
-The [Mac app](mac.md) and the [Android app](phone.md) are this same window with a computer or a phone of their own behind it.
+The [Mac app](mac.md) and the [Android app](phone.md) are this same window as an app of its own.
 
 > [!TABS] Walkthrough
 > #### Go on with a task

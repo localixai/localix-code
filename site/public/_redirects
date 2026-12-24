@@ -9,3 +9,6 @@
 # The MCP server was removed; its page goes to connecting another computer.
 /docs/mcp /docs/devices 302
 /docs/mcp/ /docs/devices 302
+# The phone's own server left the app: agents on a phone run in Termux.
+/docs/android-server /docs/phone 301
+/docs/android-server/ /docs/phone 301

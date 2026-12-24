@@ -5,7 +5,7 @@
 }
 .get-tabs {
   display: flex;
-  gap: clamp(0.9rem, 4.2vw, 1.5rem);
+  gap: clamp(0.9rem, 4.2vw, 1.3rem);
   overflow-x: auto;
   scrollbar-width: none;
 }

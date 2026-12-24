@@ -27,7 +27,7 @@ A computer is where your projects live and agents do their work. It shows up in 
 | [Mac](mac.md) | An Apple silicon Mac and a Localix Account. The app sets up everything it needs itself. |
 | [VS Code](vscode.md) | VS Code. The extension sets up what it needs on the same computer; a Localix Account is for Remote Access. |
 | [Chrome](chrome.md) | Localix Code on the same computer. |
-| [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run on the phone itself, or on a computer of the account. |
+| [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run on a computer of the account, or [on the phone itself](phone.md#agents-on-the-phone) with Termux. |
 | [Web](web.md) | A browser and a Localix Account, with a computer of the account whose Remote Access is on. |
 
 The Mac app, the Android app and the Web sign in to your Localix Account first, with GitHub or Google. Each place but the Web then starts on the computer it sits on. Reaching another computer goes through your account, which [Connect another device](devices.md) describes.
@@ -48,16 +48,15 @@ Open the app and sign in with GitHub or Google. Once it is set up, it asks once 
 
 ## On a server, or without the app
 
-A computer without the desktop app (a VPS, a dedicated server, a spare machine at home or a Mac you only reach over SSH) gets the same thing from two lines:
+A computer without the desktop app (a VPS, a dedicated server, a spare machine at home or a Mac you only reach over SSH) gets the same thing from one line:
 
 ```sh
-curl -fsSL https://dl.localix.ai/install.sh | sh
-localixd remote on
+curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote
 ```
 
 ![A Linux server’s terminal: localixd installed with one line and signing in with a code](../../public/shots/server.webp)
 
-The installer starts localixd and signs the computer in to your account. On a server with no desktop it prints a link and a code: open the link on any device where you are signed in and enter the code. On a desktop it opens the sign-in page instead. To sign in again later, run `localixd login --code`. `localixd remote on` turns Remote Access on; `localixd remote off` and `localixd remote status` do what they say.
+The installer starts localixd, turns Remote Access on and signs the computer in to your account. On a server with no desktop it prints a link and a code: open the link on any device where you are signed in and enter the code. On a desktop it opens the sign-in page instead. To sign in again later, run `localixd login --code`. `localixd remote on` turns Remote Access on; `localixd remote off` and `localixd remote status` do what they say.
 
 ## Open a project
 
