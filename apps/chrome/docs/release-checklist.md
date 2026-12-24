@@ -18,10 +18,14 @@ was seen in this build, not remembered from the last one.
 
 - [ ] `apps/chrome/package.json` and the manifest's version agree, and are above the store's.
 - [ ] `bun run check` at the root passes, and `bun run --cwd apps/chrome test:e2e`.
-- [ ] `bun run --cwd apps/chrome build`, then zip `apps/chrome/dist` alone. The zip holds no source
-      map pointing outside it, no test file and no `key` the store rejects (the store keeps the id
-      by its own key; the manifest's `key` matches it, so localixd's host file keeps working).
-- [ ] The extension's id after a store install is `nnpccconldndckkkfgjhnininfjmapfp`.
+- [ ] `bun run --cwd apps/chrome build`, then zip what is inside `apps/chrome/dist`. The zip holds no
+      source map and no test file.
+- [ ] The first upload has no `key` in its `manifest.json`: the store refuses one on a new item and
+      gives the item an id of its own. Before it is submitted, the store's public key (Package, View
+      public key) becomes `KEY` and its id `EXTENSION_ID` in `src/manifest.ts`, the id is added to
+      `localixd/crates/localixd/data/extensions.json`, and a localixd that has it is released: an
+      older one does not let the store's extension start it.
+- [ ] The extension's id after a store install is `EXTENSION_ID`.
 
 ## Seen in Chrome
 
@@ -45,6 +49,6 @@ Load the zip's folder unpacked in a clean profile of the oldest Chrome the manif
 ## Store dashboard
 
 - [ ] Screenshots retaken (1280×800, `docs/store-listing.md`'s list), each looked at.
-- [ ] Privacy policy live at `https://localix.ai/code/chrome/privacy` and matching this build.
+- [ ] Privacy policy live at `https://localix.ai/code/chrome-privacy` and matching this build.
 - [ ] Data disclosure and Limited Use answered as `docs/store-listing.md` says.
 - [ ] Submitted; the review's answer written to map item CHR-001.

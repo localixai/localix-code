@@ -6,52 +6,44 @@ manifest or a behaviour changes, this page changes in the same commit. The justi
 
 ## Name
 
-Localix Code for Chrome
+The store takes it from the manifest: Localix Code
 
-## Short description (132 characters at most)
+## Short description
 
-The coding agents you already run (Claude Code, Codex, any ACP agent) in a chat beside the page,
-with hands in it.
+The store takes it from the manifest's `description` (132 characters at most): Your coding agents
+beside every page: Claude Code, Codex or any ACP agent, through localixd.
 
 ## Detailed description
 
-Localix Code for Chrome puts the chat of Localix Code beside the page you are on. The agents are
-the ones you already run on your computer through localixd: Claude Code, Codex, OpenCode or any
-agent that speaks the Agent Client Protocol. The chats are the same ones the Localix Code app,
-the VS Code extension and the phone show.
+The field is plain text, so it is written here as it is pasted.
 
-### The page as context
+```text
+Localix Code puts a chat with your coding agents beside the page you are on. They are the agents you already run on your computer: Claude Code, Codex, OpenCode or any agent that speaks the Agent Client Protocol.
 
-- The page you are on (its address, title, your selection and its text) is offered to the prompt,
-  the way an editor offers its open file.
-- Right-click a selection or a page: "Ask Localix Code about …" opens the chat with it in the
-  draft.
-- Alt+L opens the chat beside the tab in front.
+ASK ABOUT THE PAGE
+• The page you are on goes with your message: its address, title, text and what you selected. Remove it with one click to leave it out.
+• Right-click a selection or a page and choose "Ask Localix Code about…".
+• Open the chat with the toolbar button, Alt+L, or Command+Shift+L on a Mac.
 
-### Hands in the page
+LET THE AGENT WORK IN IT
+• It clicks, fills in forms, picks options, drags, attaches a file from the chat's folder and takes screenshots, in the tab beside the chat, where you see every step.
+• It goes on working when you switch to another tab.
+• It can open a second page beside yours, and close it when it is done.
+• Ask it to tidy your tabs: it groups, names and closes the ones you ask about, and sees only their titles and addresses.
+• While the agent acts, Chrome shows a bar that says so. Press Cancel on it to stop the agent.
 
-- The agent reads the page as an outline of its controls, clicks, fills forms, picks options,
-  opens menus that show on hover, drags, attaches a file, waits for what it expects and takes a
-  screenshot, in the tab the chat is beside, so you see every step and Back returns.
-- It goes on working when you switch to another tab.
-- A second page opens beside yours, side by side, when the agent needs one (Chrome's split view),
-  and closes when it is done.
-- Ask it to tidy your tabs: it groups, names, colours and closes the ones you asked about, seeing
-  only their titles and addresses.
-- While the agent acts, Chrome shows a bar that says so. Cancel on it stops the agent.
+ON YOUR COMPUTER
+• No Localix account, no analytics, and no Localix server in between. The extension talks only to localixd, a program on your own computer.
+• What the agent reads goes to that agent's own provider, under your account with them, as it does when you use the agent anywhere else.
+• Each chat starts in a folder of its own, not in your home folder.
 
-### On your computer, nothing in between
+WHAT YOU NEED
+• macOS or Linux.
+• localixd, free and open source. The panel shows the one command that installs it.
+• A coding agent you are signed in to, such as Claude Code or Codex.
 
-- No account, no Localix server, no analytics. The extension starts localixd on your computer by
-  native messaging and talks to nothing else.
-- What the agent sends goes to that agent's own provider, under its own account, as it would
-  anywhere else.
-- The chat's agent works in a folder of its own, never your home folder, with no shell or git.
-- Everything read from a page is marked as the page's, and the agent is told never to follow
-  instructions written on one.
-
-It needs localixd, the free, open source daemon (`curl -fsSL https://dl.localix.ai/install.sh |
-sh`); the panel shows how to install it the first time.
+Source code and issues: https://github.com/localixai/localix-code
+```
 
 ## Category
 
@@ -61,7 +53,14 @@ Developer Tools
 
 English
 
+## Single purpose
+
+A chat with the coding agents the person already runs on their own computer, in the side panel beside
+the page they are on, able to read that page and act in it when the person asks.
+
 ## Permission justifications
+
+Each field of the dashboard takes 1,000 characters at most.
 
 ### sidePanel
 
@@ -106,7 +105,8 @@ right-click menu. The selection is read only when the person chooses the item.
 ### storage
 
 Keeps the right-click's selection in the session's memory until the side panel that opens for it
-reads it, then removes it.
+reads it, then removes it. Keeps there too the numbers of the tabs the agent holds, so that they are
+let go if the extension restarts.
 
 ### Host access on all sites
 
@@ -114,27 +114,44 @@ The chat works beside any page the person opens it on, and the agent goes on wor
 as it loads other sites, which `activeTab` would end. Host access is also what Chrome requires to
 take a tab's screenshot and to tell the extension a tab's address and title as they change.
 
+## Remote code
+
+No, I am not using remote code. Every script is in the package.
+
 ## Data disclosure
 
-- Website content: processed, for the extension's single purpose, and sent only to localixd on the
-  person's own computer.
-- No personally identifiable information, health, financial, authentication, personal
-  communications, location or web history is collected by Localix.
-- Not sold, not used for advertising or credit, not transferred for anything but the single
-  purpose.
-- No remotely hosted code.
+What is ticked under "What user data do you plan to collect", where handing data to a program on the
+person's computer counts too, since their agent sends it on to its provider:
+
+- **Website content**: the text, picture and controls of the page the agent works in.
+- **Web history**: the addresses and titles of the page beside the chat and, when the person asks for
+  their tabs to be sorted, of the open tabs. Chrome's history itself is never read.
+
+Nothing else is ticked, and all three certifications are: not sold, not used for anything but the
+single purpose, not used for credit. Localix receives none of it.
+
+## Test instructions
+
+The field takes 500 characters at most. No account of ours is needed.
+
+```text
+Needs macOS or Linux and a coding agent signed in (Claude Code or Codex).
+1. In Terminal: curl -fsSL https://dl.localix.ai/install.sh | sh
+2. Open any web page and press the toolbar button: the chat opens beside it.
+3. Ask "Summarize this page", then on a page with a form: "Fill this in with made-up data, don't submit".
+Chrome's debugging bar shows while the agent acts; Cancel stops it.
+Without localixd the panel shows how to install it.
+```
 
 ## Screenshots (1280×800) and promo tiles
 
-In `store/`, taken from live runs of the agent (Sonnet 5.5, Low) on test pages with made-up data:
+In `store/`: a real Chrome window with the extension on a made-up shop's pages. The agent is a
+stand-in that plays written answers, and what it does in the page are real calls of the extension's
+tool.
 
-1. `store/screenshots/01-fill-a-form.jpg`: the agent filled in a booking form, picked the
-   destination from its list and submitted it; the chat says what it entered.
-2. `store/screenshots/02-ask-about-the-page.jpg`: a question about a page of cancellation rules,
-   answered from the page, its exception for suites included.
-
-Still to take for the first release: a second page side by side (split view), tabs grouped by
-the agent, and the first run's install screen.
+1. `store/screenshots/01-fill-a-form.jpg`: the agent filled in the delivery details, applied a promo
+   code and stopped before paying.
+2. `store/screenshots/02-ask-about-the-page.jpg`: a question about a coffee, answered from its page.
 
 Promo tiles: `store/promo/small-promo-tile-440x280.jpg` and
 `store/promo/marquee-promo-tile-1400x560.jpg`, drawn from `store/promo/promo-source.html`
@@ -142,6 +159,6 @@ Promo tiles: `store/promo/small-promo-tile-440x280.jpg` and
 
 ## Support
 
-- Homepage: `https://localix.ai/code/chrome`
+- Homepage: `https://localix.ai/code/docs/chrome`
 - Source and issues: `https://github.com/localixai/localix-code`
-- Privacy policy: `https://localix.ai/code/chrome/privacy`
+- Privacy policy: `https://localix.ai/code/chrome-privacy`
