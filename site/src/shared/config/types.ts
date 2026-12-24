@@ -27,6 +27,8 @@ export type SiteConfig = {
    *  then the build for the reader's system, the first build when the system has none or is not
    *  known, and the install command is not shown. */
   downloads?: Build[];
+  /** Every way to have the product, a tab each: the first screen's and the page end's action. */
+  ways?: Way[];
   /** The install command, one tab per way in (a tab row shows only with several): the page's
    *  first action for a product with no builds to download. */
   install?: (readonly [label: string, command: string])[];
@@ -67,6 +69,13 @@ export type SiteConfig = {
  *  needs in a few words, and the words of the quiet link to it beside another build's button. */
 export type Build = { os: 'macos' | 'linux' | 'windows'; label: string; href: string; note?: string; also: string };
 
+/** What the page is read on. */
+export type Device = 'mac' | 'linux' | 'windows' | 'phone' | 'other';
+
+/** A way to have the product: the place, one line of what it is or needs, and the one thing to do,
+ *  a link or a command to run. `on` is the readers it is shown to first. */
+export type Way = { name: string; on?: Device[]; text: string } & ({ action: NavLink } | { command: string });
+
 /** The docs' one table of contents: content/docs/nav.ts. A page is its file's name under
  *  content/docs without `.md`, reached at /docs/<name>; its title is its first heading and its
  *  description its first paragraph. */
@@ -104,6 +113,26 @@ export type Card = { tag?: string; title: string; text: string; media?: Media; l
  *  pixels), its name, one line, and the way in. */
 export type Place = { name: string; text: string; href: string; label: string; image: { src: string; alt: string; width: number; height: number } };
 
+/** A screen of the product as a page of its own under public/ (`/live/phone.html`), at the size in
+ *  pixels it was made for, and what it shows, in words. */
+export type LiveFrame = {
+  src: string;
+  label: string;
+  width: number;
+  height: number;
+  /** A screen that is pressed: what is said under it, by the moment it shows; `stray` answers a
+   *  control that is only in the app, and `again` is the way back to the start. */
+  says?: { moments: Record<string, string>; stray: string; again: string };
+  /** A picture of it, shown until it comes. */
+  still?: string;
+};
+
+/** One place of a walk: its tab, what happens there in a line, and the product there. */
+export type WalkStep = { place: string; text: string; link?: NavLink } & (
+  | { live: LiveFrame }
+  | { image: { src: string; alt: string; width: number; height: number } }
+);
+
 /** The landing: content/landing.ts. `code` between backticks in a text is drawn as code. A
  *  section left out is not drawn. */
 export type LandingContent = {
@@ -115,7 +144,7 @@ export type LandingContent = {
     title: { before?: string; chip?: string; after?: string; rest: string };
     lede: string;
     /** The small line under the first action; it takes [links](/docs). */
-    under: string;
+    under?: string;
     /** Other ways in, as outlined actions beside the download. */
     links?: NavLink[];
     /** A recorded terminal session (asciinema v3) under public/, and what it shows, in words. */
@@ -126,13 +155,48 @@ export type LandingContent = {
     /** A picture in the demo's place (a file under public/, with its size in pixels); a hero
      *  shows one demo, the picture when it is set. */
     picture?: { src: string; alt: string; width: number; height: number };
+    /** The product live on a phone. The first screen is then the large one (widgets/stage): the
+     *  headline breaks where `title.rest` has a line break, and `picture`, `tour` and `film` are
+     *  not shown. */
+    live?: LiveFrame;
+    /** The same story in the product's window, for a page wide enough to show one: `live` is then
+     *  for a narrower page alone. */
+    window?: LiveFrame;
+    /** What the product works with, as a row of icons (files under public/, black on nothing) and
+     *  the words after them. */
+    works?: { label: string; items: { name: string; icon: string }[]; more: string };
   };
+  /** One piece of work followed through the places the product runs. */
+  walk?: { title: string; lede: string; steps: WalkStep[] };
+  /** Every place the product runs, joined to the computer the work is on: what each says there, and
+   *  the answer that comes to all. */
+  links?: {
+    title: string;
+    lede: string;
+    more: NavLink;
+    computer: { name: string; waits: string };
+    relay: string;
+    places: {
+      name: string;
+      shape: 'mac' | 'code' | 'chrome' | 'notes' | 'phone' | 'web';
+      /** Its line goes through the relay, sealed. */
+      relayed: boolean;
+      sends: string;
+      answer: string;
+      text: string;
+      link: NavLink;
+    }[];
+  };
+  /** What passes between two ends, and what the one between them sees of it. */
+  wire?: { title: string; text: string; link: NavLink; ends: [string, string]; between: { name: string; sees: string } };
+  /** Three facts anyone can check. */
+  facts?: { value: string; text: string }[];
   /** Where the product runs, as a row of equal links under the hero: a picture of it there,
    *  its name, one line and the way in (`label`, at `href`). */
   places?: { title: string; aside?: string; items: Place[] };
   /** The cards, one sliding over another under their heading. `aside` is the short line at the
    *  heading's right. */
-  loop: { title: string; aside?: string; cards: Card[] };
+  loop?: { title: string; aside?: string; cards: Card[] };
   /** The docs as columns, a column a group of content/docs/nav.ts, a row a page. */
   docs?: { title: string };
   /** The latest releases, read from CHANGELOG.md; `more` is the link at the heading's right. */

@@ -54,7 +54,9 @@ function pages(): Plugin {
           const html: string | undefined = entry.renderDocsPage(route, template);
           res.statusCode = html === undefined ? 404 : 200;
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
-          res.end(await server.transformIndexHtml(route, html ?? entry.renderNotFound(template)));
+          // Vite puts the base before a picture's address, which a rendered page has already.
+          const page = (html ?? entry.renderNotFound(template)) as string;
+          res.end(await server.transformIndexHtml(route, page.replaceAll(`src="${BASE}/`, 'src="/')));
         })().catch(next);
       });
       server.watcher.on('change', (file) => {

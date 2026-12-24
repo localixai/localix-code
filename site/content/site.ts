@@ -1,11 +1,11 @@
 import type { SiteConfig } from '@/shared/config';
 
 // What the site knows about itself: the product's name, where the site is published, the
-// repository, the builds a reader downloads.
+// repository, the ways to have it.
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Start anywhere, finish anywhere. Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android, VS Code or Chrome. Free, MIT.';
+  'Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android, VS Code, Chrome or Obsidian. Open source, free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
@@ -15,9 +15,14 @@ const site: SiteConfig = {
   github: GITHUB,
   // The site is a folder of the product's repository, not a repository of its own.
   sourceDir: 'site',
-  // The app's builds: the landing offers the one for the reader's system, macOS's otherwise.
-  downloads: [
-    { os: 'macos', label: 'Download for macOS', href: `${RELEASE}/Localix-Code-macos.dmg`, note: 'Apple Silicon, macOS 13 or later', also: 'Also for macOS' },
+  // Every place it is ready to be used in. Android and Chrome are still built from the repository:
+  // each becomes a way of its own once it can be had without that.
+  ways: [
+    { name: 'Mac', on: ['mac'], text: 'Free. Apple silicon, macOS 13 or later.', action: { label: 'Download for Mac', href: `${RELEASE}/Localix-Code-macos.dmg` } },
+    { name: 'Browser', on: ['phone', 'windows', 'other'], text: 'Free. Nothing to install, on a phone too.', action: { label: 'Open in a browser', href: 'https://code.localix.ai' } },
+    { name: 'VS Code', text: 'Free. Cursor and others take it [from Open VSX](https://open-vsx.org/extension/localix/localix-code).', action: { label: 'Install in VS Code', href: 'https://marketplace.visualstudio.com/items?itemName=localix.localix-code' } },
+    { name: 'Obsidian', text: 'Free. Built from source for now, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Get the plugin', href: `${GITHUB}/tree/main/apps/obsidian` } },
+    { name: 'Linux', on: ['linux'], text: 'Free. Then work there [from a browser](/docs/getting-started#on-a-server-or-without-the-app).', command: 'curl -fsSL https://dl.localix.ai/install.sh | sh' },
   ],
   image: {
     path: '/og.jpg',
@@ -32,30 +37,26 @@ const site: SiteConfig = {
       { label: 'Changelog', href: `${GITHUB}/blob/main/CHANGELOG.md` },
       { label: 'GitHub', href: GITHUB },
     ],
-    action: { label: 'Download', href: '/#start' },
+    action: { label: 'Get it', href: '/#start' },
   },
   maker: { label: 'Localix Lab', href: 'https://localix.ai' },
   support: { label: 'Buy us a coffee', href: 'https://buymeacoffee.com/localix' },
   footer: {
-    note: 'Localix Code is MIT-licensed and open source.',
+    note: 'MIT-licensed',
     links: [
       { label: 'Docs', href: '/docs' },
       { label: 'GitHub', href: GITHUB },
-      { label: 'Releases', href: `${GITHUB}/releases` },
       { label: 'Changelog', href: `${GITHUB}/blob/main/CHANGELOG.md` },
     ],
     ecosystem: {
-      label: 'Localix Lab',
       links: [
-        { label: 'All projects', href: 'https://localix.ai' },
-        { label: 'Code', href: 'https://localix.ai/code' },
         { label: 'CLI', href: 'https://localix.ai/cli' },
         { label: 'Twin', href: 'https://localix.ai/twin' },
-        { label: 'Plugins', href: 'https://localix.ai/plugins' },
+        { label: 'Plugins', href: 'https://github.com/localixai/plugins' },
         { label: 'flowdown', href: 'https://localix.ai/flowdown' },
-        { label: 'flowschema', href: 'https://localix.ai/flowschema' },
-        { label: 'flowapi', href: 'https://localix.ai/flowapi' },
-        { label: 'Grammar', href: 'https://localix.ai/grammar' },
+        { label: 'flowschema', href: 'https://github.com/localixai/flowschema' },
+        { label: 'flowapi', href: 'https://github.com/localixai/flowapi' },
+        { label: 'Grammar', href: 'https://github.com/localixai/localix-grammar' },
         { label: 'Privacy', href: 'https://localix.ai/privacy' },
         { label: 'X', href: 'https://x.com/localixai' },
       ],
@@ -65,7 +66,7 @@ const site: SiteConfig = {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Android, Linux, Web',
-    softwareVersion: '0.15.1',
+    softwareVersion: '0.19.0',
     downloadUrl: `${RELEASE}/Localix-Code-macos.dmg`,
     sameAs: GITHUB,
     screenshot: 'https://localix.ai/code/shots/pair.webp',

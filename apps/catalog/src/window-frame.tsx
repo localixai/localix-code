@@ -202,7 +202,7 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
     ) : isAway(name) ? (
       <AwayWindow name={name} />
     ) : name === 'chat' ? (
-      <ChatWindow story={query.get('story') ?? 'long'} />
+      <ChatWindow story={query.get('story') ?? 'long'} changes={query.has('changes')} />
     ) : (
       <Framed name={name} query={query} />
     )

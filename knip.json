@@ -29,9 +29,16 @@
       "ignoreDependencies": ["react", "react-dom"]
     },
     "apps/catalog": {
-      "entry": ["src/main.tsx", "vite.config.ts", "playwright.config.ts", "tests/**/*.e2e.test.ts"],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
-      "ignoreDependencies": ["react", "react-dom", "tailwindcss"]
+      "entry": [
+        "src/main.tsx",
+        "vite.config.ts",
+        "playwright.config.ts",
+        "tests/**/*.e2e.test.ts",
+        "scripts/*.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/*.ts"],
+      "ignoreDependencies": ["react", "react-dom", "tailwindcss"],
+      "ignoreBinaries": ["uvx"]
     },
     "apps/web": {
       "entry": [

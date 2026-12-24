@@ -6,6 +6,7 @@
  * why from the one owner (`home/machine-wait.tsx`), never a composer's skeleton.
  */
 import { CWD, listState } from '@localix-code/fixtures'
+import type { WorkspaceAsks } from '@localix-code/ui'
 import { Crumbs, Workspace } from '@localix-code/ui'
 import { useState } from 'react'
 
@@ -52,21 +53,28 @@ function stateOf(now: number): ViewState {
 export function ProjectWindow(props: {
   readonly parts: ReturnType<typeof partsOf>
   readonly machines: ReturnType<typeof computersSlot>
+  /** The open project's folder, and its computer's name. */
+  readonly folder?: string
+  readonly computer?: string
+  /** What the chat asks of the window, where the frame answers it. */
+  readonly asks?: WorkspaceAsks
 }) {
   const { store, docs, layout } = props.parts
-  const work = { store, folder: CWD, openProject: none, closeProject: none }
+  const { folder = CWD, computer = 'Studio' } = props
+  const work = { store, folder, openProject: none, closeProject: none }
   return (
     <Workspace
       store={store}
       readers={READERS}
-      folder={CWD}
+      folder={folder}
       docs={docs}
       layout={layout}
       openProject={none}
       machines={props.machines}
+      {...(props.asks ? { asks: props.asks } : {})}
       lead={
         <Crumbs
-          servers={[{ id: 'm1', name: 'Studio', detail: '' }]}
+          servers={[{ id: 'm1', name: computer, detail: '' }]}
           server="m1"
           pickServer={none}
           addServer={none}

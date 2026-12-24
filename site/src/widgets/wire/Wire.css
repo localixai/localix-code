@@ -1,0 +1,67 @@
+/* Two ends that hold the keys and a middle that does not. */
+.wire {
+  margin-top: var(--section);
+  padding-block: var(--section);
+  border-top: 1px solid var(--line);
+}
+.wire-head {
+  display: grid;
+  gap: 1.25rem;
+}
+.wire-head a {
+  color: var(--white);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.2em;
+}
+.wire-way {
+  display: grid;
+  margin-top: clamp(2.25rem, 5vw, 4.5rem);
+}
+.wire-way p {
+  margin: 0;
+}
+.wire-end {
+  display: grid;
+  place-items: center;
+  min-height: 6rem;
+  padding: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--card);
+  font: 600 clamp(1.25rem, 1rem + 0.9vw, 1.75rem) / 1.2 var(--display);
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.wire-between {
+  display: grid;
+  gap: 0.75rem;
+  align-content: center;
+  justify-items: center;
+  overflow: hidden;
+  padding: 1.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.wire-between code {
+  color: var(--faint);
+  font: 400 0.9375rem / 1.75 var(--mono);
+  text-align: center;
+  white-space: pre;
+}
+@media (min-width: 60rem) {
+  .wire-head {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 3rem;
+  }
+  .wire-way {
+    grid-template-columns: 1fr 1.5fr 1fr;
+  }
+  .wire-end {
+    min-height: 12rem;
+  }
+  .wire-between {
+    border-block: 1px solid var(--line-strong);
+  }
+}

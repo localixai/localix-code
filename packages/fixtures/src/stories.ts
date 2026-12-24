@@ -26,6 +26,7 @@ import {
   user,
 } from './fixtures.ts'
 import { editBody, TEST_OUTPUT, turn } from './scenes.ts'
+import { SHOP_STORIES } from './shop-stories.ts'
 import type { Beat, Story } from './story-types.ts'
 import { streamBeats } from './stream-story.ts'
 import { TRANSCRIPT_STORIES } from './transcript-stories.ts'
@@ -65,6 +66,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...LOG_STORIES,
   ...ASK_STORIES,
   ...MARKDOWN_STORIES,
+  ...SHOP_STORIES,
   list: (now) => ({ state: listState(now), route: { kind: 'home' }, beats: [] }),
   'list-empty': (now) => ({
     state: {

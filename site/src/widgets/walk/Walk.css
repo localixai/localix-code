@@ -1,0 +1,137 @@
+/* A piece of work through the places it goes: tabs, a line, and the product as large as the page. */
+.walk {
+  padding-top: calc(var(--section) * 1.15);
+}
+.walk-head {
+  display: grid;
+  gap: 1.25rem;
+}
+.walk-head p,
+.wire-head p {
+  max-width: 28em;
+  margin: 0;
+  color: var(--soft);
+  font-size: var(--step-1);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.walk-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: clamp(1.75rem, 3.5vw, 3rem) 0 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.walk-tabs button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soft);
+  font: 500 1rem / 1 var(--text);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+.walk-tabs button:active {
+  transform: scale(0.97);
+}
+.walk-tabs button[aria-selected='true'] {
+  background: var(--white);
+  color: var(--black);
+}
+.walk-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .walk-tabs button:not([aria-selected='true']):hover {
+    color: var(--white);
+  }
+}
+.walk-says {
+  min-height: 3em;
+  max-width: 38em;
+  margin: 1.25rem 0 1.5rem;
+  color: var(--soft);
+  line-height: 1.5;
+}
+.walk-says a {
+  color: var(--white);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.2em;
+}
+.walk-shot {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  position: relative;
+  background: var(--card);
+  aspect-ratio: 1200 / 640;
+}
+.walk-screen {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 200ms ease,
+    visibility 200ms;
+}
+.walk-screen[data-on] {
+  visibility: visible;
+  opacity: 1;
+}
+.walk-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* A narrow page: the places one under another, each its name and what it is for. */
+.walk-list {
+  margin: 2.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.walk-list li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+.walk-list h3 {
+  margin: 0;
+  font: 600 1.25rem / 1.3 var(--display);
+}
+.walk-list .walk-says {
+  min-height: 0;
+  margin: 0.4rem 0 0;
+}
+@media (max-width: 47.99rem) {
+  .walk-wide {
+    display: none;
+  }
+}
+@media (min-width: 48rem) {
+  .walk-list {
+    display: none;
+  }
+}
+@media (min-width: 60rem) {
+  .walk-head {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 3rem;
+  }
+  .walk-says {
+    min-height: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-screen {
+    transition: none;
+  }
+}

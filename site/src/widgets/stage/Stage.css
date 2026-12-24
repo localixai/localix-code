@@ -1,0 +1,259 @@
+/* The first screen: a large promise at the left, the product on a phone at the right, its foot
+   under the window's edge. On a phone the words come first and the product follows at once. */
+.stage {
+  display: grid;
+  gap: 2.25rem;
+  padding-top: 1.75rem;
+  overflow: clip;
+}
+.stage h1 {
+  margin: 0;
+  font: 600 clamp(2.25rem, 11.3vw, 4rem) / 0.96 var(--display);
+  letter-spacing: -0.045em;
+}
+.stage h1 span {
+  display: block;
+}
+.stage-lede {
+  max-width: 27em;
+  margin: 1.4rem 0 0;
+  color: var(--soft);
+  font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.3rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.stage .get {
+  margin-top: 1.75rem;
+}
+.stage-works {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.15rem;
+  margin: 1.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.stage-works img {
+  display: block;
+  opacity: 0.86;
+  filter: invert(1);
+}
+/* Two lines are kept for the words, so nothing under them moves as they change. */
+.stage-says {
+  min-height: 3em;
+  margin: 1.1rem 0 0;
+  color: var(--soft);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+.stage-says button {
+  padding: 0.5rem 0.25rem;
+  margin: -0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+/* The screen: the clock's room over the page and the home bar's under it, as a phone keeps them. */
+.stage-screen {
+  position: relative;
+  overflow: hidden;
+  padding: 2.4rem 0 1.5rem;
+  border-radius: 2.75rem;
+  background: var(--card);
+}
+.stage-screen::before {
+  position: absolute;
+  top: 1.05rem;
+  left: 2.1rem;
+  color: var(--white);
+  font: 600 0.9375rem / 1 var(--text);
+  content: '9:41';
+}
+.stage-screen::after {
+  position: absolute;
+  bottom: 0.55rem;
+  left: 50%;
+  width: 7.5rem;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--muted);
+  transform: translateX(-50%);
+  content: '';
+}
+/* The two devices of one chat. The window stands alone, then makes room for the phone, both on
+   their transforms alone; `--w` and `--p` are their widths, and all the rest follows from them. */
+.scene {
+  --w: min(100%, 34rem);
+  --move: 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+  margin-top: 1.5rem;
+}
+.scene .stage-says {
+  min-height: 3em;
+  margin: 0 0 0.9rem;
+}
+.scene-devices {
+  position: relative;
+}
+.scene-desk {
+  overflow: hidden;
+  width: var(--w);
+  margin-inline: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  transition: transform var(--move);
+}
+.scene-phone {
+  position: relative;
+  width: min(86%, 21rem);
+  margin: -4rem auto 0;
+  padding: 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 3.2rem;
+  background: var(--raised);
+  box-shadow: 0 -1rem 4rem rgb(0 0 0 / 70%);
+  opacity: 0;
+  transform: translateY(5rem);
+  transition:
+    transform var(--move),
+    opacity 400ms ease;
+}
+.scene[data-both] .scene-phone {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 47.99rem) {
+  /* The statistics card has an Allow of its own, and would lie over the scene's. */
+  html[data-scene] #consent-card,
+  html[data-scene] .consent {
+    visibility: hidden;
+  }
+  .stage-copy,
+  .stage-text {
+    display: contents;
+  }
+  .stage {
+    gap: 0;
+  }
+  .scene {
+    order: 1;
+  }
+  .stage-works {
+    order: 2;
+    justify-content: center;
+    margin-top: 1.5rem;
+  }
+}
+/* Room for both side by side: the promise in one line, what it is and the ways in under it. */
+@media (min-width: 48rem) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title'
+      'lede lede'
+      'ways ways'
+      'works works'
+      'scene scene';
+    align-items: center;
+    gap: 0 clamp(1.5rem, 5vw, 5rem);
+    padding-top: clamp(1rem, 4svh, 3rem);
+  }
+  .stage-copy,
+  .stage-text {
+    display: contents;
+  }
+  .stage h1 {
+    grid-area: title;
+    font-size: clamp(2.9rem, 6.15vw, 5.6rem);
+    white-space: nowrap;
+  }
+  .stage h1 span {
+    display: inline;
+  }
+  .stage-lede {
+    grid-area: lede;
+    margin-top: 1.25rem;
+  }
+  .stage .get {
+    grid-area: ways;
+    margin-top: 1.25rem;
+  }
+  .stage-works {
+    grid-area: works;
+    margin-top: 0.9rem;
+  }
+  .scene {
+    grid-area: scene;
+    container-type: inline-size;
+    margin-top: clamp(1.25rem, 3svh, 2rem);
+  }
+  /* As wide as the height allows, and never so wide that the two together pass the page's edge. */
+  .scene-devices {
+    --small: 0.86;
+    --w: min(max(41rem, (100svh - var(--bar) - 20rem) * 1.875), 100cqw / 1.08);
+    --p: calc(var(--w) * 0.272);
+    --group: calc(var(--w) * var(--small) + var(--p) * 0.8);
+  }
+  .scene .stage-says {
+    min-height: 1.5em;
+  }
+  .scene-desk {
+    transform-origin: left center;
+  }
+  .scene[data-both] .scene-desk {
+    transform: translateX(calc((var(--w) - var(--group)) / 2)) scale(var(--small));
+  }
+  .scene-phone {
+    position: absolute;
+    top: 50%;
+    left: calc(50% + var(--group) / 2 - var(--p));
+    width: var(--p);
+    margin: 0;
+    padding: calc(var(--p) * 0.028);
+    border-radius: calc(var(--p) * 0.15);
+    box-shadow: 0 1rem 4rem rgb(0 0 0 / 70%);
+    transform: translate(6rem, -50%);
+  }
+  .scene[data-both] .scene-phone {
+    transform: translate(0, -50%);
+  }
+  .scene-phone .stage-screen {
+    padding: calc(var(--p) * 0.1) 0 calc(var(--p) * 0.065);
+    border-radius: calc(var(--p) * 0.125);
+  }
+  .scene-phone .stage-screen::before {
+    top: calc(var(--p) * 0.045);
+    left: calc(var(--p) * 0.09);
+    font-size: calc(var(--p) * 0.04);
+  }
+  .scene-phone .stage-screen::after {
+    bottom: calc(var(--p) * 0.022);
+    width: 34%;
+  }
+}
+@media (min-width: 60rem) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    grid-template-areas:
+      'title title'
+      'lede ways'
+      'works ways'
+      'scene scene';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-desk,
+  .scene-phone {
+    transition: none;
+  }
+}

@@ -1,0 +1,96 @@
+/* The ways to have the product: a row of places as plain words, the one shown lit, one thing to
+   press, and one quiet line. No frame: the button is the only shape. */
+.get {
+  min-width: 0;
+}
+.get-tabs {
+  display: flex;
+  gap: clamp(0.9rem, 4.2vw, 1.5rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.get-tabs button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 clamp(0.875rem, 3.9vw, 1rem) / 1 var(--text);
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+.get-tabs button:hover,
+.get-tabs button[aria-selected='true'] {
+  color: var(--white);
+}
+.get-tabs button:focus-visible {
+  outline-offset: -3px;
+  box-shadow: none;
+}
+/* The button and the command are one height, so nothing under them moves from tab to tab. */
+.get-panel {
+  margin-top: 0.4rem;
+}
+.get-panel .action,
+.get-command {
+  box-sizing: border-box;
+  height: 3.25rem;
+  padding-inline: 1.65rem;
+  font-size: 1.0625rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.get-command {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--white);
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+/* One line always: where it is longer than the room, its end fades and is copied all the same. */
+.get-command code {
+  overflow: hidden;
+  font: 400 clamp(0.71875rem, 3vw, 0.875rem) / 1 var(--mono);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.get-command svg {
+  flex: none;
+  color: var(--soft);
+}
+.get-panel p {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.get-panel p a {
+  color: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (hover: hover) and (pointer: fine) {
+  .get-command:hover {
+    border-color: var(--faint);
+  }
+  .get-panel p a:hover {
+    color: var(--white);
+  }
+}
+@media (max-width: 36rem) {
+  .get-command {
+    gap: 0.6rem;
+    padding-inline: 1.1rem;
+  }
+}
+@media (max-width: 27rem) {
+  .get-command code {
+    mask-image: linear-gradient(to right, var(--black) calc(100% - 1rem), transparent);
+  }
+}

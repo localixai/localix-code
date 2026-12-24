@@ -1,6 +1,7 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { track } from '@/shared/analytics';
 import { shellLine } from '@/shared/lib/highlight';
+import { useTabs } from '@/shared/lib/tabs';
 import { Check, Copy, Tokens } from '@/shared/ui';
 import './InstallCommand.css';
 
@@ -8,29 +9,15 @@ import './InstallCommand.css';
  *  only when there are several) and Copy, and under it the command, whole: it wraps rather than
  *  hiding its end. */
 export function InstallCommand({ tabs }: { tabs: readonly (readonly [string, string])[] }) {
-  const [shown, setShown] = useState(0);
+  const several = tabs.length > 1;
+  const { shown, row, tab, panel } = useTabs(tabs.length);
   const command = tabs[shown]?.[1] ?? '';
   const [result, setResult] = useState<'Copy' | 'Copied' | 'Selected'>('Copy');
   const line = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  const id = useId();
-  const row = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const several = tabs.length > 1;
 
-  const show = (at: number) => {
-    setShown(at);
-    setResult('Copy');
-  };
-  /** The tabs as one stop of the keyboard, the arrows moving between them (WAI-ARIA's tabs). */
-  const move = (event: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const to = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : step && (shown + step + tabs.length) % tabs.length;
-    if (to === undefined) return;
-    event.preventDefault();
-    show(to);
-    row.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[to]?.focus();
-  };
+  useEffect(() => setResult('Copy'), [shown]);
 
   const copy = async () => {
     try {
@@ -57,18 +44,9 @@ export function InstallCommand({ tabs }: { tabs: readonly (readonly [string, str
     <div className={several ? 'install-box tabbed' : 'install-box'}>
       {several && (
         <div className="install-bar">
-          <div ref={row} className="install-tabs" role="tablist" aria-label="Ways to install" onKeyDown={move}>
+          <div {...row} className="install-tabs" aria-label="Ways to install">
             {tabs.map(([name], at) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                id={`${id}-tab-${at}`}
-                aria-selected={at === shown}
-                aria-controls={`${id}-panel`}
-                tabIndex={at === shown ? 0 : -1}
-                onClick={() => show(at)}
-              >
+              <button key={name} {...tab(at)}>
                 {name}
               </button>
             ))}
@@ -76,7 +54,7 @@ export function InstallCommand({ tabs }: { tabs: readonly (readonly [string, str
           {copyButton}
         </div>
       )}
-      <div className="install" {...(several && { id: `${id}-panel`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${shown}` })}>
+      <div className="install" {...(several && panel(shown))}>
         <code>
           <span className="tk-prompt" aria-hidden="true">$ </span>
           <span ref={line} className="install-line">

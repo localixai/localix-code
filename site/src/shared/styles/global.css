@@ -221,3 +221,10 @@ a.label {
     transition: none;
   }
 }
+/* A section's heading on a page of few, large sections. */
+.big {
+  margin: 0;
+  font: 600 clamp(2.4rem, 1.4rem + 4vw, 4.75rem) / 0.99 var(--display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}

@@ -59,3 +59,11 @@
 .closing-steps a:hover {
   text-decoration-color: currentColor;
 }
+
+.closing .get {
+  max-width: 32rem;
+  margin-top: clamp(2.25rem, 4vw, 3.25rem);
+}
+.closing .get + .closing-links {
+  margin-top: 1.25rem;
+}

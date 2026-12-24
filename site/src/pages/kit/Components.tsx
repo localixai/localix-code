@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { renderMarkdown } from '@/entities/doc';
 import { consentMarkup } from '@/features/consent';
 import { Download } from '@/features/download';
+import { Get } from '@/features/get';
 import { InstallCommand } from '@/features/install-command';
 import { Tour } from '@/features/tour';
 import { SITE } from '@/shared/config';
@@ -65,6 +66,12 @@ export function Components() {
           </Download>
         </div>
       </Specimen>
+
+      {SITE.ways && (
+        <Specimen id="get" title="Ways to have it" from="features/get" note="For a product used in several places: one frame, a tab a place, and under it one line and the one thing to do there, a link or a command to copy. On the page the reader's own device is shown first.">
+          <Get ways={SITE.ways} />
+        </Specimen>
+      )}
 
       <Specimen id="tour" title="Tour and chapters" from="features/tour, shared/ui/Chapters" note="An app's window in a few stills of one size, in the hero in place of the recording. The scenes follow each other while the frame is in view, and never with reduced motion. The row under it is the recording's too: a chapter goes to its part and stops the turning, and the button at the right plays or pauses.">
         <div data-island="tour" className="kit-tour" data-tour={JSON.stringify(TOUR)}>

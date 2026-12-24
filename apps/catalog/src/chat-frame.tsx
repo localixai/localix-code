@@ -6,22 +6,41 @@
  * catalogue's list, since on a phone a chat scrolls under the title line, where the list's geometry
  * rule would read its words as crowding the line's glyphs.
  */
-import { CWD, story } from '@localix-code/fixtures'
+import { CWD, SHOP_CHANGES, story } from '@localix-code/fixtures'
+import { createWorkspaceAsks } from '@localix-code/ui'
 import { useState } from 'react'
 
 import { ProjectWindow } from './away-frame.tsx'
 import { computersSlot, partsOf } from './window-parts.tsx'
 
-export function ChatWindow(props: { readonly story: string }) {
-  const [parts] = useState(() => {
+/** `changes` opens what the shop's task changed, as Open diff and Review all do. */
+export function ChatWindow(props: { readonly story: string; readonly changes: boolean }) {
+  const [{ parts, folder, asks }] = useState(() => {
     const { state, route } = story(props.story, Date.now())
-    const name = CWD.split('/').at(-1) ?? 'project'
+    // The story's own project, so its side lists that project's chats.
+    const at = Object.values(state.open)[0]?.cwd ?? CWD
+    const name = at.split('/').at(-1) ?? 'project'
     const made = partsOf({
       ...state,
-      workspace: { ...state.workspace, folders: [{ path: CWD, name }] },
+      workspace: { ...state.workspace, folders: [{ path: at, name }] },
     })
     made.store.receive({ type: 'route', route })
-    return made
+    const asked = createWorkspaceAsks()
+    if (props.changes)
+      asked.ask({
+        kind: 'compare',
+        files: SHOP_CHANGES,
+        title: `${SHOP_CHANGES.length} files changed`,
+      })
+    return { parts: made, folder: at, asks: asked }
   })
-  return <ProjectWindow parts={parts} machines={computersSlot({ kind: 'ready' })} />
+  return (
+    <ProjectWindow
+      parts={parts}
+      machines={computersSlot({ kind: 'ready' })}
+      folder={folder}
+      asks={asks}
+      computer={folder === CWD ? 'Studio' : 'MacBook Pro'}
+    />
+  )
 }

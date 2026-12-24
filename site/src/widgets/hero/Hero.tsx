@@ -30,7 +30,7 @@ export function Hero() {
         </h1>
         <p className="lede">{rich(lede)}</p>
         {SITE.downloads ? (
-          <Download builds={SITE.downloads} after={rich(under)}>
+          <Download builds={SITE.downloads} after={rich(under ?? '')}>
             {links?.map((link) => (
               <Action key={link.href} href={onSite(link.href)}>
                 {link.label}
@@ -40,7 +40,7 @@ export function Hero() {
         ) : (
           <>
             {SITE.install && <InstallCommand tabs={SITE.install} />}
-            <p className="hero-under">{rich(under)}</p>
+            <p className="hero-under">{rich(under ?? '')}</p>
           </>
         )}
       </div>

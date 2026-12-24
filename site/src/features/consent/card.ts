@@ -29,12 +29,26 @@ export function startConsent(): void {
   const copy = SITE.analytics;
   if (!copy || !measurementId()) return;
   resumeAnalytics();
-  if (!storedAnswer() && !privacySignal()) show(copy, false);
+  if (!storedAnswer() && !privacySignal()) onceRead(() => show(copy, false));
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || !event.target.closest(`[${OPEN}]`)) return;
     event.preventDefault();
     show(copy, true);
   });
+}
+
+/** Runs `ask` once the reader has gone past the first screen, or at once on a page that has no
+ *  more than one: what the page is for is seen before it is asked anything. */
+function onceRead(ask: () => void): void {
+  const past = () => window.scrollY > window.innerHeight * 0.6;
+  const short = () => document.documentElement.scrollHeight <= window.innerHeight * 1.5;
+  if (past() || short()) return ask();
+  const heard = () => {
+    if (!past()) return;
+    removeEventListener('scroll', heard);
+    ask();
+  };
+  addEventListener('scroll', heard, { passive: true });
 }
 
 function show(copy: { notice: string; privacy?: string | undefined }, asked: boolean): void {

@@ -4,7 +4,7 @@
 import { SITE } from '@/shared/config';
 
 export type AnalyticsEvents = {
-  /** The landing's install command copied; `method` is the tab's label from `SITE.install`. */
+  /** The landing's install command copied; `method` is the tab's label from `SITE.install` or `SITE.ways`. */
   install_copied: { method: string };
   /** A docs code block copied. */
   code_copied: Record<string, never>;
@@ -18,8 +18,8 @@ export type AnalyticsEvent = keyof AnalyticsEvents;
 
 /** Each string parameter's closed set; a value outside it drops the event. */
 const SETS: { readonly [P in string]?: () => readonly string[] } = {
-  // A site may have no install command: its config can leave it out.
-  method: () => (SITE.install ?? []).map(([label]) => label),
+  // A site may have neither: its config can leave them out.
+  method: () => [...(SITE.install ?? []).map(([label]) => label), ...(SITE.ways ?? []).map((way) => way.name)],
 };
 
 /** The event's parameters as GA4 takes them, or undefined when one is outside its set. */
