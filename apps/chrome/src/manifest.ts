@@ -24,10 +24,11 @@
  * and title seen as they change, with no `tabs` permission (Chrome tells them to an extension that
  * may reach the page; Chrome's own pages stay unnamed). The pages reach no address: localixd is a program Chrome starts, not a server.
  *
- * `key` is the extension's public key: it fixes the extension's id
- * (`nnpccconldndckkkfgjhnininfjmapfp`), the one localixd lets start it (`localixd browsers`),
- * whether it is loaded unpacked or installed from the store. Its private half is the lab's, kept
- * out of this repository.
+ * `key` is the extension's public key: it fixes the id of the extension loaded unpacked
+ * (`nnpccconldndckkkfgjhnininfjmapfp`). Its private half is the lab's, kept out of this
+ * repository. The store signs what it installs with a key of its own, so there the id is
+ * `hpnkphckdijgfakclemldfecipodkole`, and the package sent to it carries no `key`
+ * (`docs/release-checklist.md`). localixd lets both start it (`localixd browsers`).
  */
 
 import type { Root as SchemaManifest } from './generated/manifest-schema.ts'
@@ -87,7 +88,7 @@ const CSP = "script-src 'self'; object-src 'self'; connect-src 'self'"
 const KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzO4yWVuod9Bn7C4jEFhAV/3o3gYdEksaIoWf9/pjirP9umbKUJHkKoayS1it+/zDYlzT1+hdv2MJJk8kHB8TeiH6K/AIaHJg7H3bAjrlnroQmTHb6NXDEZfXaq/aCjI2NSOoMP3J0bWrOm/fANvbvNIm0rRwaujC4KxrPRZvdo2aYK2fLsARYxje99Ip4wVy34p3x26DfbfrmVN1cd8a5Xa1XAkAMGkiI6UUT7602gHVuOOCjz6iMB/pMVK6gibDET8zd41DNmu+t8NHipd8OoK16ps1kzs+X8ZRYY+Tl7A4KB8fi86pNmDsNR/LxjNYx4n3D3UbVuxPgQ4FBwreDQIDAQAB'
 
-/** The id Chrome gives the extension, by its key: the one localixd lets start it. */
+/** The id Chrome gives the extension loaded unpacked, by its key. */
 export const EXTENSION_ID = 'nnpccconldndckkkfgjhnininfjmapfp'
 
 export function manifestOf(version: string): Manifest {

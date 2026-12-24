@@ -20,12 +20,10 @@ was seen in this build, not remembered from the last one.
 - [ ] `bun run check` at the root passes, and `bun run --cwd apps/chrome test:e2e`.
 - [ ] `bun run --cwd apps/chrome build`, then zip what is inside `apps/chrome/dist`. The zip holds no
       source map and no test file.
-- [ ] The first upload has no `key` in its `manifest.json`: the store refuses one on a new item and
-      gives the item an id of its own. Before it is submitted, the store's public key (Package, View
-      public key) becomes `KEY` and its id `EXTENSION_ID` in `src/manifest.ts`, the id is added to
-      `localixd/crates/localixd/data/extensions.json`, and a localixd that has it is released: an
-      older one does not let the store's extension start it.
-- [ ] The extension's id after a store install is `EXTENSION_ID`.
+- [ ] The zip's `manifest.json` has no `key`: that one is of the extension loaded unpacked, and the
+      store signs with its own.
+- [ ] The localixd people install lets the store's extension start it (0.18.0 and later).
+- [ ] The extension's id after a store install is `hpnkphckdijgfakclemldfecipodkole`.
 
 ## Seen in Chrome
 

@@ -4,7 +4,8 @@ What a person is told of it is in [the README](README.md), made from the site's 
 what its store listing will say, the permissions and privacy page and the release checklist.
 
 `bun install`, then `bun run --cwd apps/chrome build`; Chrome loads `apps/chrome/dist` (Load
-unpacked). Its id is `nnpccconldndckkkfgjhnininfjmapfp`, fixed by the manifest's key.
+unpacked). Its id is `nnpccconldndckkkfgjhnininfjmapfp`, fixed by the manifest's key; the one
+the Chrome Web Store installs is `hpnkphckdijgfakclemldfecipodkole`.
 
 It is also the browser of the app's agents: an agent in Localix Code's chat that opens a web page
 opens it in your Chrome, in tabs of its own gathered in a tab group named Localix (`c:w1`, `c:w2`,
@@ -17,7 +18,7 @@ serves them for as long as Chrome runs (`_ai.localix/browser/serve`, below).
 
 The pages run only the extension's own scripts and reach no address (`content_security_policy`
 in `src/manifest.ts`): localixd is a program Chrome starts, not a server the panel calls. Only
-this extension may start it, since localixd's host file names this extension's id alone. The text read from a page goes to
+this extension may start it, since localixd's host file names its two ids alone. The text read from a page goes to
 the agent marked as the page's, written by whoever made the page.
 
 ## How it is built
