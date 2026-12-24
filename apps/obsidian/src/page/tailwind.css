@@ -1,0 +1,2 @@
+/* The ui's Tailwind base; the page has no utilities of its own. */
+@import '@localix-code/ui/tailwind.css';

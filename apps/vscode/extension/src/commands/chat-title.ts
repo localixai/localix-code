@@ -9,7 +9,7 @@
 import type { CoreIntent, HostMessage, ViewId } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { RouteTitle } from '../webview/route-title.ts'
+import type { RouteTitle } from '@localix-code/view'
 
 export interface TitleDeps {
   readonly sidebar: ViewId

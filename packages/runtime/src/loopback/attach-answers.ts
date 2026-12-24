@@ -7,7 +7,7 @@
  * guess. A file goes into the draft as it arrives; one taken back never does. Those that could not
  * go are said by the host once all are through, in the person's words, with why.
  */
-import type { AttachKind, Attaching, HostMessage } from '@localix-code/contracts'
+import type { AttachKind, Attaching, HostMessage, PickedFile } from '@localix-code/contracts'
 
 import type { HostIntents } from '../intent-router.ts'
 import type { Request } from '../daemon-files.ts'
@@ -16,14 +16,6 @@ import { logFailure } from '../log.ts'
 import type { Missed } from './attach.ts'
 import { bytesOf } from '../base64.ts'
 import { checkSize, missedOf, missedText, partOf } from './attach.ts'
-
-/** A file of the device: what is known of it at once, and its bytes when asked. */
-export interface PickedFile {
-  readonly name: string
-  readonly size: number
-  readonly preview: Attaching['preview']
-  readonly read: () => Promise<Uint8Array>
-}
 
 export interface AttachAnswerDeps {
   readonly request: Request

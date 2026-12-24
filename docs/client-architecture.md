@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-12. Applies to every client of localixd in this repository: the page
 (`apps/web`) in a browser and in its shell on the Mac and Android, Chrome's extension and Localix
-Code for VS Code.
+Code for VS Code, and Localix Code for Obsidian.
 
 ## Decision
 
@@ -30,6 +30,7 @@ between them and the hosts; it does not repeat them.
 | 2     | `packages/transport-relay`                  | The end-to-end transport to a machine through the relay: pairing, the Noise channel, sealed frames, reconnect. Implements the SDK's `Transport`                                 | contracts, the SDK                                   |
 | 2     | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                                                               | contracts, view, ui-kit                              |
 | 2.5   | `packages/hands`                            | A browser's hands with no platform: the in-page probe and its one build, the outline and refs, `interact` over a host's `PagePort`, the window tool's actions over `HandsPorts` | runtime (the window tool's types)                    |
+| 2.5   | `packages/local-daemon`                     | localixd on this computer, for a host with Node beside it: found, installed from its signed release, kept current, started over stdio; what it says goes through the host's port               | core, runtime, the SDK                               |
 | 2.5   | `packages/fixtures`                         | Made-up typed data of the UI's states and the stories that play them, for development and tests only                                                                            | contracts, view, ui (types)                          |
 | 3     | `apps/*`                                    | One host each: composition, the platform's adapters; `apps/catalog` is the stand the shared UI is proven on (TERM-119)                                                          | the packages above                                   |
 
@@ -106,6 +107,13 @@ and ui in a frame. The app speaks to it over a port (`apps/embed/src/protocol.ts
 localixd's messages, names the programs that serve its tools, and offers the screen in front as a
 `view`, an address only the app reads whose text it gives as the message is sent. Such an app has no
 copy of the chat and no knowledge of its insides (Flowtrade is the first).
+
+Obsidian's plugin (`apps/obsidian`) stands between the two extensions. It runs in Obsidian's window,
+which has both a page and Node, so it takes the page client Chrome takes and starts `localixd acp`
+as VS Code does (`packages/local-daemon`), one for each chat. The page is in a frame of the chat's
+tab, so neither's styles reach the other; the plugin answers it over a port (`src/bridge.ts`). It
+owns the vault: the open note as context, the top of the `@` list, where a `[[link]]` leads, and the
+agent's tools over Obsidian's index. It has no diff view of its own and offers none.
 
 A native part (VS Code's diff view) draws the same state through an interface the shared stack
 defines. It never carries its own copy of the logic behind it.

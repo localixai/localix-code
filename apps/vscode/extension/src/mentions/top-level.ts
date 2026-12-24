@@ -8,11 +8,11 @@
 import type { Suggestion } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import { selectionLines } from '../commands/selection.ts'
+import { selectionLines } from '@localix-code/runtime'
 import type { RepoSummary } from '../project/project-git.ts'
 import { countProblems } from '../context/problems.ts'
 import { relativePath, workspaceRoots } from '../workspace-path.ts'
-import { SLOW_BUDGET_MS, withinBudget } from './budget.ts'
+import { SLOW_BUDGET_MS, withinBudget } from '@localix-code/runtime'
 import { budgeted } from './budgeted.ts'
 import type { Found, MentionSources } from './level-types.ts'
 import { kindRows, sessionRows } from './level-rows.ts'

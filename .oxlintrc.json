@@ -95,12 +95,13 @@
         "apps/vscode/page/**",
         "apps/chrome/**",
         "apps/embed/**",
+        "apps/obsidian/**",
         "apps/catalog/**"
       ],
       "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y"]
     },
     {
-      // Vite and Playwright read their configuration from a default export.
+      // Vite and Playwright read their configuration from a default export, Obsidian its plugin.
       "files": [
         "apps/vscode/page/vite.config.ts",
         "apps/vscode/page/vite.dev.config.ts",
@@ -108,6 +109,8 @@
         "apps/chrome/vite.config.ts",
         "apps/chrome/vite.e2e.config.ts",
         "apps/embed/vite.config.ts",
+        "apps/obsidian/vite.config.ts",
+        "apps/obsidian/src/plugin/main.ts",
         "apps/catalog/vite.config.ts",
         "apps/catalog/playwright.config.ts",
         "apps/web/playwright.config.ts",

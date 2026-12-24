@@ -53,6 +53,14 @@ export interface Attaching {
   readonly into?: string
 }
 
+/** A file of the device, picked by the person: what is known of it at once, and its bytes when asked. */
+export interface PickedFile {
+  readonly name: string
+  readonly size: number
+  readonly preview: Attaching['preview']
+  readonly read: () => Promise<Uint8Array>
+}
+
 export const SCREENS = ['history', 'settings', 'agents', 'usage', 'daemon'] as const
 /**
  * A layer a page opens over its chat when a host's action asks: the chat history, Settings on its

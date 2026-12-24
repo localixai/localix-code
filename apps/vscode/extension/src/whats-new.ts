@@ -6,7 +6,7 @@
 import * as vscode from 'vscode'
 
 import type { NativeCenter } from './notify/center.ts'
-import { wasUpdated } from './daemon/install/update-policy.ts'
+import { wasUpdated } from '@localix-code/local-daemon'
 
 const LAST_VERSION = 'localix.lastVersion'
 

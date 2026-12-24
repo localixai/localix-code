@@ -11,8 +11,8 @@ import { basename } from 'node:path'
 import type { ActiveEditor, HostMessage } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import { selectionLines } from '../commands/selection.ts'
-import { EditorSettle, pushRecent } from './debounce.ts'
+import { selectionLines } from '@localix-code/runtime'
+import { EditorSettle, pushRecent } from '@localix-code/runtime'
 
 function activeEditorOf(editor: vscode.TextEditor | undefined): ActiveEditor | null {
   if (editor === undefined || editor.document.uri.scheme !== 'file') return null

@@ -27,6 +27,7 @@ export { mount, Page, PageScope, placeOf } from './page/page.tsx'
 export { UiScope } from './scope.tsx'
 export type { UiScopeProps } from './scope.tsx'
 export { createPageStore } from './page/store.ts'
+export { savedState } from './page/saved.ts'
 export type { PageStore, Saved, StoreOptions } from './page/store.ts'
 
 // The layout primitives a screen is put together with (docs/client-architecture.md).

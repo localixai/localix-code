@@ -5,10 +5,10 @@
  */
 import { connect } from '@localix-ai/localixd-sdk'
 import { stdioTransport } from '@localix-ai/localixd-sdk/node'
+import type { Found } from '@localix-code/local-daemon'
+import { childEnv } from '@localix-code/local-daemon'
 import type { Log } from '@localix-code/runtime'
 
-import type { Found } from '../daemon/find-binary.ts'
-import { childEnv } from '../daemon/shell-path.ts'
 import type { OnceConnect } from './ask-once.ts'
 
 export interface DaemonOnceDeps {

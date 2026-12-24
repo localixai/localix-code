@@ -50,6 +50,7 @@
     "@localix-ai/localixd-sdk": "workspace:*",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
+    "@localix-code/local-daemon": "workspace:*",
     "@localix-code/runtime": "workspace:*",
     "@localix-code/view": "workspace:*",
     "@types/node": "26.6.12",

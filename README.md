@@ -73,6 +73,7 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Web | The same window in any browser, connected to the computers on your account | [Open](https://code.localix.ai) |
 | Android | Agents running on the phone itself, or a session on any of your computers | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
+| Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](apps/obsidian) |
 | Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
 ## How it works

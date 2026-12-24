@@ -39,7 +39,7 @@ that opens gets a `snapshot` and then the ops after it. The ui never sees the wi
 **The protocol is `@localix-ai/localixd-sdk`'s**, the daemon's own client (`localixd/sdk`): ACP v2
 and `_ai.localix/*` types, method tables and decoders generated from the daemon's schemas, the
 JSON-RPC peer, `connect` and `readMeta`. The workspace keeps no copy of any of it.
-`apps/vscode/extension/src/daemon/` holds the edge: `daemon-process.ts` starts `localixd acp` with the
+`packages/local-daemon/src/` holds the edge: `daemon-process.ts` starts `localixd acp` with the
 SDK's `stdioTransport` (wire order, the stop sequence stdin, `SIGTERM`, `SIGKILL` and the window
 flag are the SDK's); the transport is the host's, so a refused connection leaves the process to
 `stop`. The connection is every host's, in `packages/runtime/src/link.ts`: `watched` only adds the
@@ -85,6 +85,7 @@ host that does not read it.
 | `packages/fixtures`        | 2.5   | Made-up typed data of the ui's states and the stories that play them: the dev page, the catalogue and tests take it, no product code does                                                                                                                                        |
 | `apps/vscode/extension`    | 3     | The VS Code host: the daemon's process, editors, diff view, webviews                                                                                                                                                                                                             |
 | `apps/vscode/page`         | 3     | The page inside a webview: the bridge to the host, mounting the ui                                                                                                                                                                                                               |
+| `apps/obsidian`            | 3     | Obsidian's plugin: the page client with the vault as its folder, the page in a frame beside the notes, localixd started as VS Code starts it |
 | `apps/chrome`              | 3     | Chrome's extension: the chat in a side panel beside a tab, the page as context, the same page client as `apps/web`'s                                                                                                                                                             |
 | `apps/web`                 | 3     | The product's page, in a browser and in its Tauri shell (`src-tauri`, the Mac and Android): the account's machines through the relay, the Mac's own localixd or the servers the phone runs for itself, each platform a strategy (`src/host/platform/`)                           |
 | `apps/catalog`             | 3     | The stand the shared ui is proven on: the fixtures drawn, for development and the layout tests only, never shipped                                                                                                                                                               |

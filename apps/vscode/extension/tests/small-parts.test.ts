@@ -9,7 +9,7 @@ import type { HarnessId } from '@localix-code/contracts'
 import { NOTHING_HELD } from '@localix-code/core'
 
 import { attachAs, MAX_IMAGE_BYTES } from '../src/attach/attachment.ts'
-import { selectionLines } from '../src/commands/selection.ts'
+import { selectionLines } from '@localix-code/runtime'
 import { DiffStore, parseSideQuery } from '../src/diff/diff-store.ts'
 import { decodePersisted } from '../src/persisted.ts'
 import { statusText } from '../src/status/status-text.ts'

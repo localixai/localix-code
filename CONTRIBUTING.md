@@ -33,6 +33,13 @@ bun run --cwd apps/web preview           # the page with its test machines, http
 - The former apps (the native macOS app and the phone app) are not in this tree; they are on the
   branch `archive/old-apps` and in git history, for reference only.
 
+## Localix Code for Obsidian
+
+`bun run --cwd apps/obsidian build` builds the chat's page and the plugin around it into
+`apps/obsidian/dist/` (`main.js`, `manifest.json`, `styles.css`). Copy that folder into a vault as
+`.obsidian/plugins/localix-code`. The version is in both `manifest.json` and `package.json`, and the
+build stops when they differ.
+
 ## Localix Code for VS Code
 
 The extension is a host of the same packages (`apps/vscode/`). `bun run build` builds its page

@@ -24,11 +24,17 @@
  *   2.5 hands     a browser's hands with no platform: the in-page probe, the    runtime (its
  *                 outline and refs, interact over a page's port, the window      window tool's
  *                 tool's actions over a host's ports, steps, guide               types)
+ *   2.5 local-    localixd on this computer, for a host with Node beside it:     contracts, core,
+ *     daemon      found, installed, kept current and started over its stdio       runtime
  *   2.5 fixtures  made-up typed data of the ui's states, for development and   contracts, view,
  *                 tests only: no product code takes it (the catalogue, the       ui (its types)
  *                 editor's dev page and tests do)
  *   3 extension   apps/vscode/extension: the VS Code host (process, editors,   contracts, view,
- *                 webviews); the composition                                    core, runtime
+ *                 webviews); the composition                                    core, runtime,
+ *                                                                               local-daemon
+ *   3 obsidian    apps/obsidian: the notes app's plugin: the page client with   contracts, view,
+ *                 the vault as its folder, and the page in a frame beside the    core, runtime,
+ *                 notes                                                         local-daemon, ui
  *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, ui,
  *                 the host and the ui                                           fixtures (dev)
  *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
@@ -145,6 +151,14 @@ module.exports = {
     uses: [`${SCOPE}runtime`],
     npm: ['vite'],
   },
+  // localixd on this computer for a host with Node beside it (the editor's extension, the notes
+  // app's plugin): its process, its install and its updates; what they say goes through a port.
+  [`${SCOPE}local-daemon`]: {
+    dir: 'packages/local-daemon',
+    layer: 2.5,
+    uses: [`${SCOPE}contracts`, `${SCOPE}core`, `${SCOPE}runtime`],
+    npm: ['@localix-ai/localixd-sdk'],
+  },
   [`${SCOPE}fixtures`]: {
     dir: 'packages/fixtures',
     layer: 2.5,
@@ -156,7 +170,26 @@ module.exports = {
   'localix-code': {
     dir: 'apps/vscode/extension',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}core`, `${SCOPE}runtime`],
+    uses: [
+      `${SCOPE}contracts`,
+      `${SCOPE}view`,
+      `${SCOPE}core`,
+      `${SCOPE}runtime`,
+      `${SCOPE}local-daemon`,
+    ],
+    npm: '*',
+  },
+  [`${SCOPE}obsidian`]: {
+    dir: 'apps/obsidian',
+    layer: 3,
+    uses: [
+      `${SCOPE}contracts`,
+      `${SCOPE}view`,
+      `${SCOPE}core`,
+      `${SCOPE}runtime`,
+      `${SCOPE}local-daemon`,
+      `${SCOPE}ui`,
+    ],
     npm: '*',
   },
   [`${SCOPE}vscode-page`]: {

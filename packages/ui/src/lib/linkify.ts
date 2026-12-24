@@ -2,7 +2,8 @@
  * Paths written in the agent's Markdown, found before the host is asked whether they are files:
  * inline code that reads as a path (`src/a.ts`, `a.ts:12`, `./x.tsx`, `a.ts#L3-L9`, `~/x`, an
  * absolute path), a Markdown link whose target is a path rather than a web address, and a bare
- * path in prose (a slash and an extension, nothing more daring). A line suffix (`:12`, `:12:4`,
+ * path in prose (a slash and an extension, nothing more daring), and a note's link (`[[Note]]`,
+ * `[[Note#Heading|words]]`), which only a host with notes finds. A line suffix (`:12`, `:12:4`,
  * `:3-9`, `#L3-L9`) is split off and read as a range. Pure: the host has the last word (`links`).
  */
 import type { Lines } from '@localix-code/contracts'
@@ -49,11 +50,15 @@ const NAMED = /(?:^|[\\/])[\w@+-][\w.@+-]*\.[a-z][\w]{0,11}$/i
 /** A package name (`@scope/pkg`) or a chain of names with no folder (`a.b.c.d`) is no path. */
 const PACKAGE = /^@[\w-]+\/[\w.-]+$/
 
+/** A note's file, whose name is words: the one kind of path with spaces worth asking about. */
+const SPACED_NOTE = /^[\p{L}\p{N}_.~/][^`|;&<>$*"\\]*\.md$/iu
+
 /** Whether inline code reads as a path worth asking the host about. */
 export function isPathLike(text: string): boolean {
   const written = text.trim()
   if (written.length < 3 || written.length > 400 || URLISH.test(written)) return false
   const { path } = splitLines(written)
+  if (SPACED_NOTE.test(path)) return true
   if (!PATH_CHARS.test(path.replace(/^[a-z]:/i, '')) || PACKAGE.test(path) || path.endsWith('.'))
     return false
   if (ROOTED.test(path)) return /[\w]/.test(path.replace(ROOTED, ''))
@@ -86,7 +91,30 @@ export function linkTarget(href: string): string | null {
 export interface Span {
   readonly start: number
   readonly end: number
+  /** What the host is asked about. */
   readonly text: string
+  /** The link's own words, where it has some. */
+  readonly label?: string
+}
+
+/** A note's link in prose: its target (a name or a path, a heading after `#`), then its words. */
+const NOTE = /\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]/g
+
+/** How a note's link reads with no words of its own: `Note`, or `Note > Heading`. */
+const noteWords = (target: string): string => target.split('#').filter(Boolean).join(' > ')
+
+/** The notes' links in a run of prose, in order, each asked about in its brackets. */
+function noteSpans(text: string): Span[] {
+  if (!text.includes('[[')) return []
+  return Array.from(text.matchAll(NOTE), (found) => {
+    const target = (found[1] ?? '').trim()
+    return {
+      start: found.index,
+      end: found.index + found[0].length,
+      text: `[[${target}]]`,
+      label: found[2]?.trim() || noteWords(target),
+    }
+  })
 }
 
 /**
@@ -112,4 +140,13 @@ export function bareSpans(text: string): Span[] {
     spans.push({ start, end: start + written.length, text: written })
   }
   return spans
+}
+
+/** Every link of a run of prose, in order: the notes', and the paths outside them. */
+export function proseSpans(text: string): Span[] {
+  const notes = noteSpans(text)
+  const paths = bareSpans(text).filter(
+    (path) => !notes.some((note) => path.start < note.end && note.start < path.end),
+  )
+  return [...notes, ...paths].toSorted((a, b) => a.start - b.start)
 }

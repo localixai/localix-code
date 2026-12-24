@@ -4,10 +4,9 @@
  * becomes a chip; what could not go is said to the person; a closed chooser attaches nothing.
  */
 import { expect, test } from 'bun:test'
-import type { Attaching, HostMessage, ViewId } from '@localix-code/contracts'
+import type { Attaching, HostMessage, PickedFile, ViewId } from '@localix-code/contracts'
 
 import { standIn } from '../src/index.ts'
-import type { PickedFile } from '../src/loopback/attach-answers.ts'
 import { attachAnswers } from '../src/loopback/attach-answers.ts'
 import { MAX_FILE_BYTES } from '../src/loopback/attach.ts'
 

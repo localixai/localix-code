@@ -9,7 +9,8 @@ import * as vscode from 'vscode'
 import type { WindowTab } from '@localix-code/runtime'
 import type { TerminalCapture } from '../context/terminal-capture.ts'
 import { relativePath } from '../workspace-path.ts'
-import { Keys, placeText, ranText } from './window-parts.ts'
+import { Keys, placeText } from '@localix-code/runtime'
+import { ranText } from './window-parts.ts'
 
 /** What is said of a file the person changed and has not saved: what is on disk is not what they
  *  see, and a write there would clash with theirs. */

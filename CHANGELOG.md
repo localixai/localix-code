@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Localix Code for Obsidian 0.1.0: your agents in a chat beside your notes. The open note and the
+  lines you selected go with your message, `@` finds notes by name or alias, and a `[[link]]` in an
+  answer opens the note at its heading. The agent sees what is open, reads links, tags and
+  properties, and renames a note through Obsidian so its links follow. It is built from the
+  repository (`apps/obsidian`), not in Obsidian's catalogue yet.
+- A note's file written with spaces in its name (`Projects/Garden app.md`) is a link in the chat, in
+  every app whose folder has it. Such a path stayed plain text.
 - Localix Code for Chrome 0.2.0: a click or a key the page never says it heard ends the agent's step
   after a few seconds with what is not known, and a pointer's move is made once more. The step waited
   with no end, in a tab behind another above all.

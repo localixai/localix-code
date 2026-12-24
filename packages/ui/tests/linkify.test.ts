@@ -4,7 +4,14 @@
  */
 import { expect, test } from 'bun:test'
 
-import { bareSpans, isPathLike, lineSuffix, linkTarget, splitLines } from '../src/lib/linkify.ts'
+import {
+  bareSpans,
+  isPathLike,
+  lineSuffix,
+  linkTarget,
+  proseSpans,
+  splitLines,
+} from '../src/lib/linkify.ts'
 
 test('a line suffix is read off in every written form', () => {
   expect(splitLines('a.ts')).toEqual({ path: 'a.ts', lines: null })
@@ -77,6 +84,13 @@ test('a link target is a path unless it is a web address, a mail or an anchor', 
   expect(linkTarget('')).toBeNull()
 })
 
+test('a note’s file is asked about with the spaces of its name', () => {
+  expect(isPathLike('Projects/Garden app.md')).toBe(true)
+  expect(isPathLike('Заметки о саде.md')).toBe(true)
+  expect(isPathLike('cat a.md | wc')).toBe(false)
+  expect(isPathLike('see it.')).toBe(false)
+})
+
 const texts = (text: string) => bareSpans(text).map((span) => span.text)
 
 test('bare paths in prose are found conservatively', () => {
@@ -94,4 +108,20 @@ test('bare paths in prose are found conservatively', () => {
   expect(texts('a retry.ts alone')).toEqual([])
   const [span] = bareSpans('x src/a.ts y')
   expect(span).toEqual({ start: 2, end: 10, text: 'src/a.ts' })
+})
+
+test('a note’s link is found by its brackets, with its own words or its target’s', () => {
+  expect(
+    proseSpans('See [[Daily/2026-12-24]], [[Plan#Next steps]] and [[Plan|the plan]].'),
+  ).toEqual([
+    { start: 4, end: 24, text: '[[Daily/2026-12-24]]', label: 'Daily/2026-12-24' },
+    { start: 26, end: 45, text: '[[Plan#Next steps]]', label: 'Plan > Next steps' },
+    { start: 50, end: 67, text: '[[Plan]]', label: 'the plan' },
+  ])
+  // A path inside a note's link is the note's; one beside it is its own.
+  expect(proseSpans('[[notes/a.md]] and src/b.ts').map((span) => span.text)).toEqual([
+    '[[notes/a.md]]',
+    'src/b.ts',
+  ])
+  expect(proseSpans('if [ -f x ]; then a[[0]')).toEqual([])
 })

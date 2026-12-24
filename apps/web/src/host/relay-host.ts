@@ -39,7 +39,7 @@ import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
 import { tellRefused } from './page-errors.ts'
 import { hearLeaving, outgoing } from './outgoing.ts'
-import { pickFiles } from './pick-files.ts'
+import { pickFiles } from '@localix-code/ui/pick-files'
 
 /** The SDK's transport, as the relay's and the loopback port's both are. */
 type Transport = ReturnType<typeof relayTransport>

@@ -1,0 +1,49 @@
+/*
+ * Obsidian's theme under the chat's tokens: each `--lx-*` colour, face and size taken from the
+ * variables every Obsidian theme sets, so the chat looks like the vault it sits in. The frame has
+ * a document of its own: `dress.ts` copies the variables named here from the window around it, and
+ * again whenever the theme changes. The accent stays the ink, as everywhere.
+ */
+:root {
+  --lx-font: var(--font-interface, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  --lx-mono: var(--font-monospace, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  --lx-bg: var(--background-secondary, #0b0b0b);
+  --lx-ground: var(--background-secondary, #0b0b0b);
+  --lx-fg: var(--text-normal, #f4f4f2);
+  --lx-fg-soft: var(--text-muted, #b0b0ad);
+  --lx-icon-fg: var(--icon-color, var(--lx-fg-soft));
+  --lx-line: var(--background-modifier-border, color-mix(in srgb, var(--lx-fg) 10%, transparent));
+  --lx-field-bg: var(--background-modifier-form-field, #141413);
+  --lx-field-border: var(--background-modifier-border, var(--lx-line));
+  --lx-popover-bg: var(--background-primary, #161615);
+  --lx-raised: var(--background-primary, #161615);
+  --lx-popover-border: var(--background-modifier-border-hover, var(--lx-line-strong));
+  /* The `@` list is a menu of notes, not of code: the interface's face. */
+  --lx-suggest-font: var(--lx-font);
+  --lx-on-ink: var(--background-primary, #0b0b0b);
+  --lx-on-error: var(--background-primary, #0b0b0b);
+  --lx-link: var(--link-color, var(--lx-fg));
+  --lx-link-active: var(--link-color-hover, var(--lx-link));
+  --lx-selection: var(--text-selection, var(--lx-veil-4));
+  --lx-error: var(--text-error, #f2706a);
+  --lx-warning: var(--text-warning, #e2b450);
+  --lx-ok: var(--text-success, #72c48b);
+  --lx-added: var(--text-success, #72c48b);
+  --lx-removed: var(--text-error, #e5736a);
+  --lx-code-bg: var(--code-background, var(--lx-veil-1));
+  --lx-code-keyword: var(--code-keyword, #d38ad8);
+  --lx-code-string: var(--code-string, #93c98b);
+  --lx-code-number: var(--code-value, #dcc27a);
+  --lx-code-literal: var(--code-value, #8ab4e8);
+  --lx-code-function: var(--code-function, #8ab4e8);
+  --lx-code-type: var(--code-important, #7fc8cf);
+  --lx-code-variable: var(--code-property, #9cc4f0);
+  --lx-code-tag: var(--code-tag, #e5847d);
+  --lx-code-comment: var(--code-comment, var(--lx-fg-faint));
+}
+
+/* A chat among the notes lies on the notes' ground; what floats over it is the docks'. */
+:root[data-place='editor'] {
+  --lx-bg: var(--background-primary, #0b0b0b);
+  --lx-ground: var(--background-primary, #0b0b0b);
+}

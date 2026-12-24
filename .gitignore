@@ -27,6 +27,8 @@ apps/web/playwright-report/
 packages/ui-kit/out/
 # The chat's, for another app of the lab (`bun run pack` in apps/embed).
 apps/embed/out/
+# The page the notes app's plugin is built around.
+apps/obsidian/build/
 
 # Screenshots taken while looking at a change land where they were taken; a picture the
 # product or its README shows lives in assets/, site/public/ or beside its app, never at the root.

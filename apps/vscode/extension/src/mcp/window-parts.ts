@@ -1,54 +1,11 @@
 /**
- * The pure half of this window's `window` tool: the stable keys its tabs are listed under (`f1`
- * for an editor's file, `t2` for a terminal) and what the listing says of each, and what a
+ * The pure half of this window's `window` tool: what the listing says of a terminal, and what a
  * terminal answers to what was typed into it, followed by its output's events and one timeout,
  * never by polling. What an agent's input reads as is the runtime's (`window/input.ts`), every
  * host's alike.
  */
 import type { Execution } from '../context/terminal-ring.ts'
 import type { Mark } from '../context/terminal-screen.ts'
-
-/** Keys of one prefix, given in order and kept while their thing lives. */
-export class Keys<T> {
-  private readonly byThing = new Map<T, string>()
-  private next = 1
-
-  constructor(private readonly prefix: string) {}
-
-  /** The key of `thing`, given now if it has none. */
-  of(thing: T): string {
-    const known = this.byThing.get(thing)
-    if (known !== undefined) return known
-    const key = `${this.prefix}${this.next}`
-    this.next += 1
-    this.byThing.set(thing, key)
-    return key
-  }
-
-  /** The thing of `key` among `living`; null when it is gone or was never given. */
-  find(key: string, living: readonly T[]): T | null {
-    return living.find((thing) => this.byThing.get(thing) === key) ?? null
-  }
-
-  /** Lets go of what is no longer `living`. */
-  keep(living: readonly T[]): void {
-    for (const thing of this.byThing.keys()) if (!living.includes(thing)) this.byThing.delete(thing)
-  }
-}
-
-/** Lines of a file, from 0, that the person's cursor is on or that they selected. */
-interface Place {
-  readonly from: number
-  readonly to: number
-  /** Whether it is a cursor alone. */
-  readonly empty: boolean
-}
-
-/** Where the person is in a file, for the listing. */
-export function placeText({ from, to, empty }: Place): string {
-  if (empty) return `line ${to + 1}`
-  return from === to ? `a part of line ${to + 1} selected` : `lines ${from + 1}-${to + 1} selected`
-}
 
 /** What a terminal named `name` runs, or how the last command it ran ended, for the listing. */
 export function ranText(name: string, last: Execution | null): string {

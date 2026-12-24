@@ -5,3 +5,5 @@
 export { apply, applyAll, EMPTY_STATE } from './apply.ts'
 export { applyFrame, terminalNames } from './terminal.ts'
 export * from './usage.ts'
+export type { RouteTitle } from './route-title.ts'
+export { allowedActions, routeIn, routeTitle } from './route-title.ts'

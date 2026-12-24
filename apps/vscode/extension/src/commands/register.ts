@@ -19,7 +19,7 @@ import { ASK_COMMAND, askParts, FIX_COMMAND, fixParts } from './code-actions.ts'
 import { actionArgs, scmRoot, terminalName } from './command-args.ts'
 import { editorRequestCommands } from './editor-requests.ts'
 import { changeRefs, fixProblemsParts, reviewChangesParts } from './request-parts.ts'
-import { selectionLines } from './selection.ts'
+import { selectionLines } from '@localix-code/runtime'
 import { DAEMON_SETTINGS, settingsQuery } from './settings-places.ts'
 import { webviewMenuCommands } from './webview-menus.ts'
 

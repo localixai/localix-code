@@ -17,9 +17,7 @@ import './tailwind.css'
 import './editor-theme.css'
 
 import { decodeHostMessage } from '@localix-code/contracts'
-import type { Draft, Saved } from '@localix-code/ui'
-
-import { createPageStore, mount } from '@localix-code/ui'
+import { createPageStore, mount, savedState } from '@localix-code/ui'
 
 interface VsCodeApi {
   readonly postMessage: (message: unknown) => void
@@ -28,27 +26,6 @@ interface VsCodeApi {
 }
 
 declare function acquireVsCodeApi(): VsCodeApi
-
-/** Chips a draft keeps across a reload; a state saved by an older page may hold other parts. */
-const CHIP_KINDS: ReadonlySet<unknown> = new Set(['ref', 'image'])
-
-function cleanDraft(draft: Draft): Draft {
-  const parts = Array.isArray(draft.parts) ? draft.parts : []
-  return {
-    text: typeof draft.text === 'string' ? draft.text : '',
-    parts: parts.filter((part: { readonly kind?: unknown }) => CHIP_KINDS.has(part.kind)),
-  }
-}
-
-function savedState(raw: unknown): Saved | null {
-  if (typeof raw !== 'object' || raw === null || !('route' in raw) || !('drafts' in raw))
-    return null
-  const saved = raw as Saved
-  const drafts = Object.fromEntries(
-    Object.entries(saved.drafts).map(([key, draft]) => [key, cleanDraft(draft)]),
-  )
-  return { ...saved, drafts }
-}
 
 const vscode = acquireVsCodeApi()
 const store = createPageStore({

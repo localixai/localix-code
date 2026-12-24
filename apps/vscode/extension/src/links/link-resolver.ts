@@ -13,7 +13,7 @@ import type { FilesChangedNotification } from '@localix-ai/localixd-sdk'
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
 
-import { SLOW_BUDGET_MS, withinBudget } from '../mentions/budget.ts'
+import { SLOW_BUDGET_MS, withinBudget } from '@localix-code/runtime'
 import type { ProjectFiles } from '../project/project-files.ts'
 import { Lru } from './lru.ts'
 import type { OnDisk } from './resolve-link.ts'

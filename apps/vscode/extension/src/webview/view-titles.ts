@@ -8,9 +8,9 @@
 import type { HostMessage, Intent, Route, ViewId, ViewState } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { RouteTitle } from './route-title.ts'
+import type { RouteTitle } from '@localix-code/view'
 import type { HubWatcher } from './view-hub.ts'
-import { allowedActions, routeIn, routeTitle } from './route-title.ts'
+import { allowedActions, routeIn, routeTitle } from '@localix-code/view'
 
 export interface TitlePorts {
   readonly state: () => ViewState

@@ -54,6 +54,11 @@
         "tests/**/*.ts"
       ]
     },
+    "apps/obsidian": {
+      "entry": ["src/page/main.tsx", "src/plugin/main.ts", "scripts/build.ts", "vite.config.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/*.ts"],
+      "ignoreDependencies": ["react", "electron"]
+    },
     "apps/chrome": {
       "entry": ["src/panel/main.tsx", "src/background.ts", "vite.config.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],

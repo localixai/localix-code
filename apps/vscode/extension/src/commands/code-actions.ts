@@ -6,7 +6,7 @@
 import type { DraftPart, Lines } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import { selectionLines } from './selection.ts'
+import { selectionLines } from '@localix-code/runtime'
 
 export const FIX_COMMAND = 'localix.fixWithLocalix'
 export const ASK_COMMAND = 'localix.askAboutSelection'

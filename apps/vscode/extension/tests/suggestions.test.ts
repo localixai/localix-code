@@ -7,8 +7,8 @@ import { describe, expect, test } from 'bun:test'
 
 import type { SymbolKind } from '@localix-code/contracts'
 
-import { withinBudget } from '../src/mentions/budget.ts'
-import type { Scheduler } from '../src/mentions/budget.ts'
+import { withinBudget } from '@localix-code/runtime'
+import type { Scheduler } from '@localix-code/runtime'
 import type { SymbolRow } from '../src/mentions/pick-symbols.ts'
 import { pickSymbols } from '../src/mentions/pick-symbols.ts'
 

@@ -31,6 +31,7 @@ import { ProjectWatch } from '../project-watch.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { runEffect } from '../registry.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
+import type { DaemonPort } from './port.ts'
 import { daemonPort } from './port.ts'
 
 /** The core's file ports of the daemon's files: a file's text and its replacement. */
@@ -50,11 +51,9 @@ interface AnswerParts extends PageParts {
   readonly readers: ContextReaders
 }
 
-export interface PageClientDeps {
+interface PageClientParts {
   /** What the core says to the screen, for the page's store. */
   readonly post: (message: HostMessage) => void
-  /** A new connection to localixd, or a rejection with words for the person. */
-  readonly connect: () => Promise<Transport>
   /**
    * The folder new chats start in, in the daemon's own file system. Left out, none is chosen
    * yet: no files are read or watched until `setFolder` names one (never a guess like home).
@@ -86,9 +85,26 @@ export interface PageClientDeps {
    *  an address), named in each session beside `mcp`. */
   readonly servers?: readonly McpServer[]
   /** Where a change is shown (a turn's diff, its Review all; none: the chat offers neither), and
-   *  where a refusal shown to the person is reported (`refused`). */
-  readonly ports?: Pick<EffectPorts, 'diff' | 'changes' | 'refused'>
+   *  where a refusal shown to the person is reported (`refused`). A host with surfaces of its own
+   *  also takes what is told outside the chat (`notify`) and how the chats stand (`status`). */
+  readonly ports?: Partial<Pick<EffectPorts, 'diff' | 'changes' | 'refused' | 'notify' | 'status'>>
 }
+
+/** How localixd is reached: by a connection the host opens, or by a process it keeps itself. */
+type Reached =
+  | {
+      /** A new connection to localixd, or a rejection with words for the person. */
+      readonly connect: () => Promise<Transport>
+    }
+  | {
+      /** The host's own daemon: it tells `feed` how it goes and gives `open` each connection. */
+      readonly daemon: (parts: {
+        readonly feed: (event: HostEvent) => void
+        readonly open: (transport: Transport) => Promise<void>
+      }) => DaemonPort
+    }
+
+export type PageClientDeps = PageClientParts & Reached
 
 export interface PageClient {
   /** What the person did, as an intent from the screen. */
@@ -101,11 +117,14 @@ export interface PageClient {
   readonly project: ProjectWatch
   /** Another folder chosen (or none), on the same connection: watched, read and started in. */
   readonly setFolder: (folder: string | null) => void
-  /** What the host hears of its own network and account, that it has no newer localixd for one
-   *  that is too old, and a reason to doubt the connection (`wake`): the core decides what
-   *  follows. */
+  /** What the host hears of its own network and account, of the localixd it looks for and
+   *  installs (none found, none for this system, none newer than one too old, one to try again),
+   *  and a reason to doubt the connection (`wake`): the core decides what follows. */
   readonly hostEvent: (
-    event: Extract<HostEvent, { kind: 'network' | 'token' | 'newest' | 'wake' }>,
+    event: Extract<
+      HostEvent,
+      { kind: 'network' | 'token' | 'newest' | 'wake' | 'missing' | 'unsupported' | 'retry' }
+    >,
   ) => void
 }
 
@@ -201,13 +220,17 @@ function createLinkStack(
     client: deps.client,
     ...(deps.mcp === undefined ? {} : { mcp: chatTools(deps.mcp, served) }),
   })
-  const daemon = daemonPort({
-    feed,
-    connect: deps.connect,
-    open: (t) => link.open(t),
-    ...(deps.chance ? { chance: deps.chance } : {}),
-    ...(deps.onExited ? { onExited: deps.onExited } : {}),
-  })
+  const open = (transport: Transport): Promise<void> => link.open(transport)
+  const daemon =
+    'daemon' in deps
+      ? deps.daemon({ feed, open })
+      : daemonPort({
+          feed,
+          connect: deps.connect,
+          open,
+          ...(deps.chance ? { chance: deps.chance } : {}),
+          ...(deps.onExited ? { onExited: deps.onExited } : {}),
+        })
   return { link, daemon }
 }
 
@@ -236,9 +259,9 @@ export function createPageClient(deps: PageClientDeps): PageClient {
       if (!closed) deps.post(message)
     },
     ...ports(daemonFiles(request, roots)),
-    ...deps.ports,
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
     status: () => undefined,
+    ...deps.ports,
     served: (key, chat) => rememberServed(served, key, chat),
     persist: () => undefined,
     timer: (at) => due.arm(closed ? null : at),

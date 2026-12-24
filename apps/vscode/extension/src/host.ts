@@ -14,12 +14,14 @@ import * as vscode from 'vscode'
 
 import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
-import type { DaemonProcess } from './daemon/daemon-process.ts'
+import type {
+  DaemonInstaller,
+  DaemonProcess,
+  DaemonUpdates,
+  ProtocolGuard,
+} from '@localix-code/local-daemon'
 import { daemonOnce } from './commit/daemon-once.ts'
 import { clientInfo, clientVersion, daemonParts, locate } from './daemon-parts.ts'
-import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
-import type { DaemonInstaller } from './daemon/install/installer.ts'
-import type { ProtocolGuard } from './daemon/install/protocol-guard.ts'
 import { announceUpdate } from './whats-new.ts'
 import { DiffView, diffPorts } from './diff/diff-view.ts'
 import { DueTimer } from './due-timer.ts'

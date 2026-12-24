@@ -11,7 +11,9 @@ import { typed, waitOf } from '@localix-code/runtime'
 import type { Execution } from '../src/context/terminal-ring.ts'
 import { executionText } from '../src/context/terminal-ring.ts'
 import { TerminalScreen } from '../src/context/terminal-screen.ts'
-import { answerTo, Keys, placeText, ranText } from '../src/mcp/window-parts.ts'
+import { Keys, placeText } from '@localix-code/runtime'
+
+import { answerTo, ranText } from '../src/mcp/window-parts.ts'
 
 describe('the window tool in VS Code', () => {
   test('a key stays with its thing, and a new thing never takes a gone one', () => {

@@ -87,22 +87,37 @@ async function folderLevel(
   return filterLevel(text, dirRows(trimmed(path), entriesOf(answer))).slice(0, MAX_ENTRIES)
 }
 
-async function searched(request: Request, folder: string, text: string, pages?: OpenPages) {
-  const [found, board] = await Promise.all([
-    request('_ai.localix/files/search', { root: folder, query: text, limit: 30 }),
-    boardTop(request, folder),
-  ])
-  const rows = found.matches.flatMap(
+/** What localixd finds of `text` in the whole folder. */
+async function found(request: Request, folder: string, text: string) {
+  const { matches } = await request('_ai.localix/files/search', {
+    root: folder,
+    query: text,
+    limit: 30,
+  })
+  return matches.flatMap(
     ({ path, kind }) =>
       FOUND_ROWS[kind]?.(path.startsWith('/') ? path : joinPath(folder, path), path) ?? [],
   )
+}
+
+async function searched({ request, pages, own }: MentionFrom, folder: string, text: string) {
+  const [rows, board] = await Promise.all([
+    own?.(text) ?? found(request, folder, text),
+    boardTop(request, folder),
+  ])
   return rankSuggestions(text, [...board, ...pagesTop(pages), ...rows])
 }
+
+/** The host's rows for what is typed at the top; they are ranked here as every row is. */
+export type OwnRows = (text: string) => readonly Suggestion[]
 
 /** Where the `@` rows come from: localixd, and the window's open pages where it has any. */
 export interface MentionFrom {
   readonly request: Request
   readonly pages?: OpenPages
+  /** The top of the list as the host knows its folder itself (a vault's notes, by their other
+   *  names too), in place of localixd's listing and search of it. */
+  readonly own?: OwnRows
 }
 
 /** The `@` rows for `text` at `scope` (null: the top), the chat's folder being `folder`. */
@@ -112,7 +127,7 @@ export async function mentionLevel(
   text: string,
   scope: string | null,
 ): Promise<MentionLevel> {
-  const { request, pages } = from
+  const { request, pages, own } = from
   const level = parseScope(scope)
   if (level.level === 'dir') {
     const root = trimmed(folder)
@@ -130,9 +145,9 @@ export async function mentionLevel(
   if (text === '') {
     const [board, entries] = await Promise.all([
       boardTop(request, folder),
-      folderLevel(request, folder, folder, ''),
+      own?.('') ?? folderLevel(request, folder, folder, ''),
     ])
     return { results: [...board, ...pagesTop(pages), ...entries], crumbs: [] }
   }
-  return { results: await searched(request, folder, text, pages), crumbs: [] }
+  return { results: await searched(from, folder, text), crumbs: [] }
 }

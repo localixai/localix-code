@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
+    "./pick-files": "./src/lib/pick-files.ts",
     "./styles.css": "./src/styles/index.css",
     "./page.css": "./src/styles/page.css",
     "./tailwind.css": "./src/styles/tailwind/index.css"

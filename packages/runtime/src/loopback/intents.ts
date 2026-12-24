@@ -15,6 +15,7 @@ import type { Action, CoreIntent, HostMessage, ViewId } from '@localix-code/cont
 import type { HostIntents } from '../intent-router.ts'
 import type { Log } from '../log.ts'
 import { logFailure } from '../log.ts'
+import type { OwnRows } from '../mentions/daemon-level.ts'
 import { mentionLevel } from '../mentions/daemon-level.ts'
 import { promptChain } from '../prompt-chain.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
@@ -35,6 +36,8 @@ export interface PageIntentDeps extends PageParts {
    * chip the composer offers is one the message can read.
    */
   readonly readers: Omit<ContextReaders, 'log'>
+  /** The top of the `@` list as the host knows its folder itself. */
+  readonly rows?: OwnRows
   /** The answers this page gives its own way, made from the shared ones. */
   readonly own?: (shared: HostIntents) => Partial<HostIntents>
 }
@@ -83,7 +86,11 @@ export function pageIntents(deps: PageIntentDeps, view: ViewId): HostIntents {
           partial: false,
         })
       void mentionLevel(
-        { request: deps.request, ...(deps.readers.pages ? { pages: deps.readers.pages } : {}) },
+        {
+          request: deps.request,
+          ...(deps.readers.pages ? { pages: deps.readers.pages } : {}),
+          ...(deps.rows ? { own: deps.rows } : {}),
+        },
         folder,
         intent.text,
         intent.scope,

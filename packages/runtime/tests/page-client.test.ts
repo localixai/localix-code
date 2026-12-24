@@ -11,7 +11,6 @@ import { viewId } from '@localix-code/contracts'
 import type { Transport, TransportListener } from '@localix-ai/localixd-sdk'
 
 import { createPageClient } from '../src/loopback/client.ts'
-import type { PageClientDeps } from '../src/loopback/client.ts'
 import { pageIntents } from '../src/loopback/intents.ts'
 
 const VIEW = viewId('page') as ViewId
@@ -37,7 +36,7 @@ function endingTransport(reason: unknown): Transport {
   }
 }
 
-function client(folder: string | undefined, connect: PageClientDeps['connect']) {
+function client(folder: string | undefined, connect: () => Promise<Transport>) {
   const posted: HostMessage[] = []
   const page = createPageClient({
     post: (message) => posted.push(message),
@@ -121,4 +120,44 @@ describe('the page client', () => {
     await new Promise((done) => setTimeout(done, 700))
     expect(connects).toBe(1)
   })
+})
+
+test('a host with a daemon of its own starts it by that, and tells what it looks for', async () => {
+  const posted: HostMessage[] = []
+  let starts = 0
+  let end: (() => void) | null = null
+  const page = createPageClient({
+    post: (message) => posted.push(message),
+    daemon: ({ feed }) => ({
+      start: async () => {
+        starts += 1
+        end = () => feed({ kind: 'missing', searched: ['/usr/local/bin/localixd'] })
+      },
+      stop: async () => undefined,
+      dispose: async () => undefined,
+    }),
+    client: { name: 'test', title: 'Test', version: '0' },
+    view: VIEW,
+    answers: (parts) =>
+      pageIntents(
+        {
+          ...parts,
+          post: (m) => posted.push(m),
+          copy: () => Promise.resolve(),
+          log: quiet,
+          readers: {},
+        },
+        VIEW,
+      ),
+    readers: () => ({ log: () => undefined }),
+    daemonActions: ['retry', 'install'],
+    log: quiet,
+  })
+  page.act({ type: 'ready' })
+  expect(starts).toBe(1)
+  ;(end as (() => void) | null)?.()
+  expect(JSON.stringify(posted)).toContain('localixd is not installed')
+  page.hostEvent({ kind: 'retry' })
+  expect(starts).toBe(2)
+  await page.close()
 })

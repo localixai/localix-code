@@ -63,8 +63,13 @@ module.exports = {
       severity: 'error',
       from: {},
       // `vscode` is the editor's own module, given to the extension at run time (types only here);
-      // the hands' probe is a module of the page's own build (`probeBuild`, `virtual:`).
-      to: { couldNotResolve: true, pathNot: ['^vscode$', '^virtual:localix-hands-probe$'] },
+      // the hands' probe is a module of the page's own build (`probeBuild`, `virtual:`), as the
+      // built page is of the notes app's plugin (`apps/obsidian/scripts/build.ts`), whose app
+      // gives it `obsidian`, `electron` and the notes' editor.
+      to: {
+        couldNotResolve: true,
+        pathNot: ['^vscode$', '^electron$', '^obsidian$', '^virtual:localix-'],
+      },
     },
   ],
   options: {

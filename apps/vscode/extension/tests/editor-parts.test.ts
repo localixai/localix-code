@@ -1,82 +1,18 @@
 /**
- * The editor's pure parts: the implicit editor settling on one replaced timeout and posting only
- * a change, the recent files, the changed-file marks from the view state (and which paths
- * changed), command arguments parsed at the edge, fence languages and the picker's sections.
+ * The editor's pure parts: the changed-file marks from the view state (and which paths changed),
+ * command arguments parsed at the edge, fence languages and the picker's sections.
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { ActiveEditor, SessionView, ToolItem, ViewState } from '@localix-code/contracts'
+import type { SessionView, ToolItem, ViewState } from '@localix-code/contracts'
 import { itemId, sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { actionArgs, scmRoot, terminalName } from '../src/commands/command-args.ts'
 import { changedFiles, changedPaths, marksMayChange } from '../src/decorations/changed-files.ts'
-import { EditorSettle, pushRecent } from '../src/editor/debounce.ts'
 import { languageId } from '../src/editor/fence-language.ts'
-import type { Scheduler } from '../src/mentions/budget.ts'
 import { bySection } from '../src/pick/pick-sections.ts'
 import { fileRow } from '@localix-code/runtime'
-
-function fakeScheduler() {
-  const pending = new Set<() => void>()
-  let sets = 0
-  const scheduler: Scheduler = {
-    set: (run) => {
-      sets += 1
-      pending.add(run)
-      return () => pending.delete(run)
-    },
-  }
-  const flush = (): void => {
-    const runs = [...pending]
-    pending.clear()
-    for (const run of runs) run()
-  }
-  return { scheduler, flush, pending: () => pending.size, sets: () => sets }
-}
-
-const editor = (path: string, selection: ActiveEditor['selection'] = null): ActiveEditor => ({
-  path,
-  label: path,
-  language: 'typescript',
-  selection,
-})
-
-describe('EditorSettle', () => {
-  test('a burst of changes keeps one timeout and posts the last state once', () => {
-    const clock = fakeScheduler()
-    const posted: (ActiveEditor | null)[] = []
-    const settle = new EditorSettle((value) => posted.push(value), clock.scheduler)
-    let now = editor('/a.ts')
-    for (const path of ['/a.ts', '/b.ts', '/c.ts']) {
-      now = editor(path)
-      settle.changed(() => now)
-      expect(clock.pending()).toBe(1)
-    }
-    clock.flush()
-    expect(posted).toEqual([editor('/c.ts')])
-    expect(settle.current()).toEqual(editor('/c.ts'))
-  })
-
-  test('the same state again posts nothing; a new selection does', () => {
-    const clock = fakeScheduler()
-    const posted: (ActiveEditor | null)[] = []
-    const settle = new EditorSettle((value) => posted.push(value), clock.scheduler)
-    settle.seed(editor('/a.ts'))
-    settle.changed(() => editor('/a.ts'))
-    clock.flush()
-    settle.changed(() => editor('/a.ts', { start: 2, end: 4 }))
-    clock.flush()
-    settle.changed(() => null)
-    clock.flush()
-    expect(posted).toEqual([editor('/a.ts', { start: 2, end: 4 }), null])
-  })
-
-  test('recent files: newest first, each once, bounded', () => {
-    expect(pushRecent(['/b', '/a'], '/a')).toEqual(['/a', '/b'])
-    expect(pushRecent(['/b', '/c'], '/a', 2)).toEqual(['/a', '/b'])
-  })
-})
 
 function stateWith(tools: readonly ToolItem[]): ViewState {
   const id = sessionId('s1')

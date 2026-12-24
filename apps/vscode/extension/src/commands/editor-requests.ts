@@ -3,14 +3,13 @@
  * (Explain, Review, Write Tests) and the Test Explorer's "Fix with Localix" on a failed test's
  * message. Each puts the chips and what to do into the chat; the person sends it.
  */
-import type { DraftPart } from '@localix-code/contracts'
+import type { DraftPart, Lines } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import type { Chat } from '../chat.ts'
 import { testFailureArgs } from './command-args.ts'
 import { explainParts, reviewParts, testFailureParts, testsParts } from './request-parts.ts'
-import type { Lines } from './selection.ts'
-import { selectionLines } from './selection.ts'
+import { selectionLines } from '@localix-code/runtime'
 
 type Ask = (path: string, lines: Lines) => readonly DraftPart[]
 
