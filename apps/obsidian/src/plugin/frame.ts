@@ -11,7 +11,8 @@ import { START } from '../bridge.ts'
 
 const POLICY = [
   `default-src 'none'`,
-  `img-src data: blob: https:`,
+  // No address of the web: a picture an answer names would tell its server it was read.
+  `img-src data: blob:`,
   `media-src data: blob:`,
   `style-src 'unsafe-inline'`,
   `script-src blob:`,

@@ -22,7 +22,6 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzip } from 'node:zlib'
 
-import type { Net } from '../ports.ts'
 import { download } from './download.ts'
 import type { Step } from './placement.ts'
 import { binsOf, linkOf, placementPlan } from './placement.ts'
@@ -69,7 +68,6 @@ export async function installedVersion(path: string): Promise<string | null> {
 export async function nodePorts(
   cancel: AbortSignal,
   progress: (text: string, share: number) => void,
-  net?: Net,
 ): Promise<{ readonly ports: InstallPorts; dispose(): Promise<void> }> {
   if (process.getuid?.() === 0)
     throw new InstallError('the editor runs as root: localixd installs for a person, not root')
@@ -77,7 +75,7 @@ export async function nodePorts(
   const home = homedir()
   const ports: InstallPorts = {
     system: async () => systemName(process.platform, process.arch, await translated()),
-    fetch: (url, maxBytes, onFraction) => download(url, maxBytes, { cancel, onFraction, net }),
+    fetch: (url, maxBytes, onFraction) => download(url, maxBytes, { cancel, onFraction }),
     verify: async (sums, signature) => {
       await writeFile(join(work, 'signers'), signersLine())
       await writeFile(join(work, 'SHA256SUMS.sig'), signature)

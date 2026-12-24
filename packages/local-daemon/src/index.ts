@@ -4,7 +4,7 @@
  * its stdio. What it says and asks goes through the host's own surfaces (`ports.ts`), so nothing
  * here knows an editor.
  */
-export type { DaemonCenter, Memory, Net, Report } from './ports.ts'
+export type { DaemonCenter, Memory, Report } from './ports.ts'
 export { DaemonProcess } from './daemon-process.ts'
 export type { Found } from './find-binary.ts'
 export { locateDaemon } from './locate.ts'

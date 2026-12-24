@@ -20,12 +20,10 @@ test('notes dragged from Obsidian are read from its links, other text is none', 
   expect(droppedPaths('obsidian://open?vault=v')).toEqual([])
 })
 
-test('settings kept badly are each read or left at their default', () => {
-  expect(readSettings(null)).toEqual({ daemonPath: '', autoInstall: true })
-  expect(readSettings({ daemonPath: 7, autoInstall: false })).toEqual({
-    daemonPath: '',
-    autoInstall: false,
-  })
+test('a setting kept badly is left at its default', () => {
+  expect(readSettings(null)).toEqual({ daemonPath: '' })
+  expect(readSettings({ daemonPath: 7 })).toEqual({ daemonPath: '' })
+  expect(readSettings({ daemonPath: '/opt/localixd' })).toEqual({ daemonPath: '/opt/localixd' })
 })
 
 test('a saved chat keeps its words and chips, and leaves its pictures out of the workspace', () => {

@@ -77,10 +77,7 @@ export class ChatPane {
     })
     this.client = this.connect()
     this.stops = [
-      parts.engine.join({
-        hear: (event) => this.client.hostEvent(event),
-        setup: (step) => this.post({ type: 'setup', step }),
-      }),
+      parts.engine.join(() => this.back()),
       parts.tracker.onChange((editor) => this.post({ type: 'editor', editor })),
     ]
   }
@@ -151,7 +148,6 @@ export class ChatPane {
       log: parts.log,
       mcp: { server: obsidianServer(), tools: () => parts.tools },
       ports: {
-        status: ({ running }) => engine.running(running),
         notify: (_level, text, session) => parts.notify(this, text, session),
       },
     })
@@ -164,11 +160,14 @@ export class ChatPane {
   private fromClient(message: HostMessage): void {
     this.post(message)
     if (!('ops' in message)) return
-    const before = this.state
-    this.state = applyAll(before, message.ops)
-    if (this.state.connection !== before.connection)
-      this.parts.engine.connection(this.state.connection)
+    this.state = applyAll(this.state, message.ops)
     this.rename()
+  }
+
+  /** The person came back to the window: localixd may be installed by now, or the connection gone. */
+  private back(): void {
+    const missing = this.state.connection.phase === 'missing'
+    this.client.hostEvent({ kind: missing ? 'retry' : 'wake' })
   }
 
   /** The tab says the chat's name. */

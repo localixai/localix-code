@@ -37,8 +37,16 @@ bun run --cwd apps/web preview           # the page with its test machines, http
 
 `bun run --cwd apps/obsidian build` builds the chat's page and the plugin around it into
 `apps/obsidian/dist/` (`main.js`, `manifest.json`, `styles.css`). Copy that folder into a vault as
-`.obsidian/plugins/localix-code`. The version is in both `manifest.json` and `package.json`, and the
-build stops when they differ.
+`.obsidian/plugins/localix-code`. The plugin's `manifest.json` is at the repository's root, where
+Obsidian's community catalogue reads it from the default branch. The version is there and in
+`apps/obsidian/package.json`, and the build stops when they differ.
+
+It releases on a tag that is the version alone, as the catalogue asks: set both versions, name the
+section of [apps/obsidian/CHANGELOG.md](apps/obsidian/CHANGELOG.md) after it, then `git tag 0.1.0 &&
+git push origin main 0.1.0`. The `obsidian-release` workflow builds the three files once, attests
+them, waits for the localixd the plugin is built for and makes the GitHub release, never Latest. The
+catalogue takes it from there. Its policies let no plugin install or update what it depends on, so
+the plugin only finds `localixd`; what it reaches and reads is said in its README.
 
 ## Localix Code for VS Code
 

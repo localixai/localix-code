@@ -76,6 +76,11 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](apps/obsidian) |
 | Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
+In Obsidian the plugin talks only to `localixd` on your computer, has no telemetry and installs
+nothing. Your agent sends its provider what you attach and what it reads, may work outside the vault as
+it does in a terminal, and usually needs an account with that provider. The
+[plugin's README](apps/obsidian) says it in full.
+
 ## How it works
 
 ```mermaid

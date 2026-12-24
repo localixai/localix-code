@@ -19,7 +19,7 @@ import { homedir } from 'node:os'
 import { DAEMON_VERSION } from '@localix-ai/localixd-sdk'
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
-import type { DaemonCenter, Net } from '../ports.ts'
+import type { DaemonCenter } from '../ports.ts'
 import type { Found } from '../find-binary.ts'
 import type { ToolCommand } from '../tool-command.ts'
 import { installedVersion, nodePorts } from './node-ports.ts'
@@ -58,7 +58,6 @@ export interface InstallerDeps {
   readonly inTerminal?: () => void
   /** The host's name in what it says ("Localix Code for VS Code"). */
   readonly product: string
-  readonly net?: Net
 }
 
 export class DaemonInstaller {
@@ -129,7 +128,7 @@ export class DaemonInstaller {
    * is then said. A copy found that says no version is replaced.
    */
   private async targetOverFound(): Promise<string | null> {
-    const latest = await latestRelease(this.deps.net).catch(() => null)
+    const latest = await latestRelease().catch(() => null)
     const target = installTarget(latest, DAEMON_VERSION)
     const found = await this.deps.locate()
     const have = found.found ? await installedVersion(found.path) : null
@@ -168,7 +167,7 @@ export class DaemonInstaller {
           this.deps.setup(message)
         }
         try {
-          const work = await nodePorts(signal, report, this.deps.net)
+          const work = await nodePorts(signal, report)
           try {
             return this.browsersLogged(await runInstall(work.ports, version))
           } finally {

@@ -31,25 +31,28 @@ on in `localixd`.
 
 ## Install
 
-The plugin is not in Obsidian's community catalogue yet. Build it with [Bun](https://bun.sh):
+1. Install `localixd`, unless the Mac app or VS Code already did:
 
-```sh
-git clone https://github.com/localixai/localix-code
-cd localix-code
-bun install
-bun run --cwd apps/obsidian build
-```
+   ```sh
+   curl -fsSL https://dl.localix.ai/install.sh | sh
+   ```
 
-Copy the folder `apps/obsidian/dist` into your vault as `.obsidian/plugins/localix-code`, then turn
-on **Localix Code** in Settings › Community plugins.
+2. Build the plugin with [Bun](https://bun.sh). It is not in Obsidian's community catalogue yet.
+
+   ```sh
+   git clone https://github.com/localixai/localix-code
+   cd localix-code
+   bun install
+   bun run --cwd apps/obsidian build
+   ```
+
+3. Copy the folder `apps/obsidian/dist` into your vault as `.obsidian/plugins/localix-code`, then
+   turn on **Localix Code** in Settings › Community plugins.
+4. Open the chat from the ribbon and add an agent in its Settings.
 
 You need Obsidian 1.13 or later on macOS or Linux. Phones and tablets are not supported, because the
-agents run on your computer.
-
-**It downloads and runs a program.** When no `localixd` is found, the plugin downloads it from
-`dl.localix.ai` as you open the chat. It checks the release's signature and hash before anything is
-placed in `~/.localixd/bin`. Turn off **Install localixd automatically** to be asked first. Then add
-an agent in the chat's Settings.
+agents run on your computer. The plugin never installs or updates `localixd` or an agent by itself:
+when `localixd` is missing, the chat shows the command above and looks again when you come back.
 
 ## Commands
 
@@ -65,11 +68,19 @@ in the chat.
 | Add note or selection to chat | Puts the note, or the lines you selected, into the message |
 | Chat settings | Agents, models and the chat |
 
-## What leaves your computer
+## Network, files and accounts
 
-The plugin has no server and sends no statistics. Your agent sends its provider what you attach and
-what it reads in the vault, as it does in a terminal. The agent has the access you give it: a mode
-that asks shows each step before it is taken.
+- The plugin makes no network request of its own and has no telemetry. It starts `localixd` on your
+  computer and talks to it directly.
+- `localixd` starts your agent, and the agent sends its provider (Anthropic, OpenAI or whichever you
+  chose) your messages, what you attach and what it reads. Most agents need an account or a key with
+  their provider, some of them paid. Localix Code needs no account.
+- `localixd` fetches the public list of agents and, for an agent you add, its adapter from npm. It
+  reaches Localix's servers only when you sign in to use your computer from another device. See
+  [its documentation](https://localixd.localix.ai/).
+- An agent works in the vault's folder and may read, change or run things outside it, as it does in
+  a terminal. In a mode that asks, you see each step before it is taken. The plugin itself looks
+  outside the vault only for the `localixd` program.
 
 A link to a file outside the vault is shown in the system's file manager and never opened, so an
 agent's words cannot start a program.
@@ -80,3 +91,7 @@ agent's words cannot start a program.
 and the chat's do not touch. `src/plugin` runs the shared client (`packages/runtime`) and answers it
 with Obsidian; `packages/local-daemon` finds, installs and starts `localixd`, as it does for VS Code.
 The build puts the page into `main.js`, since a plugin is three files.
+
+## License
+
+MIT, as the rest of [Localix Code](../../LICENSE).

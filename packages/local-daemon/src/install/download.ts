@@ -5,8 +5,6 @@
  */
 import { describeError } from '@localix-code/runtime'
 
-import type { Net } from '../ports.ts'
-import { processNet } from '../ports.ts'
 import { parseVersion, RELEASES } from './release.ts'
 import { InstallError } from './run-install.ts'
 
@@ -46,7 +44,6 @@ export interface DownloadOptions {
   /** Aborted when the person stops the install. */
   readonly cancel: AbortSignal
   readonly onFraction?: ((fraction: number) => void) | undefined
-  readonly net?: Net | undefined
 }
 
 export async function download(
@@ -54,14 +51,14 @@ export async function download(
   maxBytes: number,
   options: DownloadOptions,
 ): Promise<Uint8Array> {
-  const { cancel, onFraction, net = processNet } = options
+  const { cancel, onFraction } = options
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(TIMEOUT_MS)])
   let at = url
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     if (!at.startsWith('https://')) throw new InstallError(`${at} is not https: refused`)
     let response: Response
     try {
-      response = await net(at, {
+      response = await fetch(at, {
         redirect: 'manual',
         signal,
         headers: { 'User-Agent': 'localix.code' },
@@ -82,11 +79,7 @@ export async function download(
 }
 
 /** The latest release's version, or null when dl.localix.ai does not say. */
-export async function latestRelease(net: Net = processNet): Promise<string | null> {
-  const response = await net(`${RELEASES}/latest`, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(15_000),
-    headers: {},
-  })
+export async function latestRelease(): Promise<string | null> {
+  const response = await fetch(`${RELEASES}/latest`, { signal: AbortSignal.timeout(15_000) })
   return response.ok ? parseVersion(await response.text()) : null
 }

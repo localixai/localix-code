@@ -8,9 +8,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 function light(draft: unknown): unknown {
   if (!isObject(draft) || !Array.isArray(draft['parts'])) return draft
+  const parts: readonly unknown[] = draft['parts']
   return {
     ...draft,
-    parts: draft['parts'].filter((part) => !isObject(part) || part['kind'] !== 'image'),
+    parts: parts.filter((part) => !isObject(part) || part['kind'] !== 'image'),
   }
 }
 

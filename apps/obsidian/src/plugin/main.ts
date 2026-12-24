@@ -13,7 +13,6 @@ import { addIcon, MarkdownView, Notice, Plugin } from 'obsidian'
 import { mark } from 'virtual:localix-page'
 
 import { obsidianTools } from './agent-tools.ts'
-import { askOurs, obsidianCenter } from './center.ts'
 import type { ChatPane, PaneParts } from './chat-pane.ts'
 import { CHAT_ICON, CHAT_VIEW, ChatView } from './chat-view.ts'
 import { Chats, registerCommands } from './commands.ts'
@@ -60,7 +59,7 @@ export default class LocalixPlugin extends Plugin {
       new LocalixSettingTab(this.app, this, {
         now: () => this.own,
         change: async (changed) => {
-          this.own = { ...this.own, ...changed }
+          this.own = changed
           await this.saveData(this.own)
         },
         openChat: () => {
@@ -77,24 +76,8 @@ export default class LocalixPlugin extends Plugin {
     const page = pageAddress()
     const reveal = new Reveal(app, vault)
     const tracker = new NoteTracker(app, vault)
-    const engine = new Engine({
-      settings: () => this.own,
-      center: obsidianCenter(),
-      memory: {
-        get: (key) => app.loadLocalStorage(key) as unknown,
-        update: async (key, value) => app.saveLocalStorage(key, value),
-      },
-      log,
-      takeOurs: async (link) => {
-        if (!(await askOurs(app, link))) return false
-        this.own = { ...this.own, daemonPath: link }
-        await this.saveData(this.own)
-        return true
-      },
-      openPlugins: () => this.settingsWindow('community-plugins'),
-    })
+    const engine = new Engine({ settings: () => this.own, log })
     this.register(() => {
-      engine.dispose()
       tracker.dispose()
       page.release()
     })
@@ -110,7 +93,6 @@ export default class LocalixPlugin extends Plugin {
       notes: new Notes(app, vault),
       tools: obsidianTools({ app, vault, reveal, index: noteIndex(app) }),
       actions: {
-        install: () => engine.install(),
         settings: () => this.settingsWindow(this.manifest.id),
       },
       notify: (pane, text, session) => this.notify(pane, text, session),

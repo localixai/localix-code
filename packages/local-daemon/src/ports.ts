@@ -1,8 +1,6 @@
 /**
  * What the install and the updates need of the host they run in: its own surfaces for what they
- * say and ask (an editor's notifications, a notes app's notices), a place for one remembered
- * moment, and a way to download where the host's own `fetch` cannot (a page's is held to its
- * origin).
+ * say and ask (an editor's notifications), and a place for one remembered moment.
  */
 import type { AttentionEvent, ProgressEvent, SettledEvent } from '@localix-code/core'
 
@@ -28,16 +26,3 @@ export interface Memory {
   get(key: string): unknown
   update(key: string, value: unknown): PromiseLike<void>
 }
-
-/** A request that follows no redirect by itself. */
-export type Net = (
-  url: string,
-  options: {
-    readonly redirect: 'manual'
-    readonly signal: AbortSignal
-    readonly headers: Readonly<Record<string, string>>
-  },
-) => Promise<Response>
-
-/** The process's own `fetch`, read at each call. */
-export const processNet: Net = (url, options) => fetch(url, options)

@@ -1,6 +1,7 @@
 /**
  * The plugin as Obsidian loads it, into `dist/`: `main.js` (the plugin with the built page inside
  * it as text), `manifest.json` and `styles.css`. Run after the page's own build (`vite build`).
+ * The manifest is at the repository's root, where Obsidian's community catalogue reads it.
  *
  *   bun run build        (in apps/obsidian)
  */
@@ -9,7 +10,7 @@ import { cpSync, mkdirSync, readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { join } from 'node:path'
 
-import manifest from '../manifest.json'
+import manifest from '../../../manifest.json'
 import pkg from '../package.json'
 
 const root = join(import.meta.dir, '..')
@@ -58,4 +59,5 @@ await build({
     },
   ],
 })
-for (const file of ['manifest.json', 'styles.css']) cpSync(join(root, file), join(dist, file))
+cpSync(join(root, '../../manifest.json'), join(dist, 'manifest.json'))
+cpSync(join(root, 'styles.css'), join(dist, 'styles.css'))

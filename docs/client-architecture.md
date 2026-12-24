@@ -110,7 +110,8 @@ copy of the chat and no knowledge of its insides (Flowtrade is the first).
 
 Obsidian's plugin (`apps/obsidian`) stands between the two extensions. It runs in Obsidian's window,
 which has both a page and Node, so it takes the page client Chrome takes and starts `localixd acp`
-as VS Code does (`packages/local-daemon`), one for each chat. The page is in a frame of the chat's
+as VS Code does (`packages/local-daemon`), one for each chat; it installs none, as the catalogue it
+is listed in asks. The page is in a frame of the chat's
 tab, so neither's styles reach the other; the plugin answers it over a port (`src/bridge.ts`). It
 owns the vault: the open note as context, the top of the `@` list, where a `[[link]]` leads, and the
 agent's tools over Obsidian's index. It has no diff view of its own and offers none.

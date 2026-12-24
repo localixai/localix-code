@@ -3,7 +3,7 @@
   "name": "Localix Code",
   "version": "0.1.0",
   "minAppVersion": "1.13.0",
-  "description": "Claude Code, Codex or any ACP agent in a chat beside your notes. Downloads localixd, our open-source daemon, to run them.",
+  "description": "Chat with your coding agents beside your notes: Claude Code, Codex or any agent of the Agent Client Protocol, run by localixd on your computer.",
   "author": "Localix Lab",
   "authorUrl": "https://localix.ai",
   "isDesktopOnly": true

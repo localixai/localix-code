@@ -11,10 +11,3 @@
   height: 100%;
   border: 0;
 }
-
-/* A notice's buttons, under its words. */
-.localix-notice-actions {
-  display: flex;
-  gap: var(--size-4-2);
-  margin-top: var(--size-4-2);
-}

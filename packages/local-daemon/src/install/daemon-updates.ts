@@ -11,7 +11,7 @@ import { homedir } from 'node:os'
 import { DAEMON_VERSION } from '@localix-ai/localixd-sdk'
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
-import type { DaemonCenter, Memory, Net } from '../ports.ts'
+import type { DaemonCenter, Memory } from '../ports.ts'
 import type { Found } from '../find-binary.ts'
 import type { DaemonInstaller } from './installer.ts'
 import type { InstallKind } from './install-kind.ts'
@@ -31,7 +31,6 @@ export interface UpdateDeps {
   /** Stops and starts the daemon (the restart command's path). */
   readonly restart: () => Promise<void>
   readonly memory: Memory
-  readonly net?: Net
 }
 
 const LAST_CHECK = 'localix.lastDaemonCheck'
@@ -118,7 +117,7 @@ export class DaemonUpdates {
     const found = await foundKind(this.deps.locate)
     const route = found === null ? null : this.byKind[found.kind]
     if (this.disposed || found === null || route === null) return
-    const latest = await latestRelease(this.deps.net)
+    const latest = await latestRelease()
     if (this.disposed || latest === null) return
     // Stamp only once the release lookup succeeded so offline checks retry on the next focus.
     void this.deps.memory.update(LAST_CHECK, Date.now()).then(undefined, () => undefined)
@@ -158,8 +157,7 @@ export class DaemonUpdates {
   }
 
   private async throughNpm(path: string, wanted: string | null, asked = true): Promise<void> {
-    const version =
-      wanted ?? installTarget(await latestRelease(this.deps.net).catch(() => null), DAEMON_VERSION)
+    const version = wanted ?? installTarget(await latestRelease().catch(() => null), DAEMON_VERSION)
     const result = await this.deps.center.work(
       {
         kind: 'progress',
