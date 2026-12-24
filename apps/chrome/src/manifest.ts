@@ -104,14 +104,14 @@ export function manifestOf(version: string): Manifest {
     // theme follows the system's appearance with, in 123.
     minimum_chrome_version: '123',
     icons: {
-      '16': 'icons/32.png',
+      '16': 'icons/16.png',
       '32': 'icons/32.png',
-      '48': 'icons/128.png',
+      '48': 'icons/48.png',
       '128': 'icons/128.png',
     },
     action: {
       default_title: 'Open Localix Code beside this tab',
-      default_icon: { '16': 'icons/32.png', '32': 'icons/32.png' },
+      default_icon: { '16': 'icons/16.png', '32': 'icons/32.png' },
     },
     // The toolbar button's own shortcut: it opens the chat beside the tab in front, as a click.
     // On macOS, Option+L types a symbol in text fields, so mac binds Command+Shift+L instead.

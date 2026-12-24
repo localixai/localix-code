@@ -51,6 +51,8 @@
   installed. It is built from the repository (`apps/obsidian`), not in Obsidian's catalogue yet.
 - A note's file written with spaces in its name (`Projects/Garden app.md`) is a link in the chat, in
   every app whose folder has it. Such a path stayed plain text.
+- Localix Code for Chrome 0.2.1: its icon is drawn for each size, larger and on a tile with round
+  corners. It was one small picture scaled, and blurred in Chrome's toolbar.
 - Localix Code for Chrome 0.2.0: a click or a key the page never says it heard ends the agent's step
   after a few seconds with what is not known, and a pointer's move is made once more. The step waited
   with no end, in a tab behind another above all.

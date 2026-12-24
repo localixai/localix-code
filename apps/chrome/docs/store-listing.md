@@ -149,12 +149,12 @@ In `store/`: a real Chrome window with the extension on a made-up shop's pages. 
 stand-in that plays written answers, and what it does in the page are real calls of the extension's
 tool.
 
-1. `store/screenshots/01-fill-a-form.jpg`: the agent filled in the delivery details, applied a promo
+1. `store/screenshots/01-fill-a-form.png`: the agent filled in the delivery details, applied a promo
    code and stopped before paying.
-2. `store/screenshots/02-ask-about-the-page.jpg`: a question about a coffee, answered from its page.
+2. `store/screenshots/02-ask-about-the-page.png`: a question about a coffee, answered from its page.
 
-Promo tiles: `store/promo/small-promo-tile-440x280.jpg` and
-`store/promo/marquee-promo-tile-1400x560.jpg`, drawn from `store/promo/promo-source.html`
+Promo tiles: `store/promo/small-promo-tile-440x280.png` and
+`store/promo/marquee-promo-tile-1400x560.png`, drawn from `store/promo/promo-source.html`
 (`store/README.md`). The images hold no personal data. Look at each one before uploading.
 
 ## Support

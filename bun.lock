@@ -38,7 +38,7 @@
     },
     "apps/chrome": {
       "name": "@localix-code/chrome",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
