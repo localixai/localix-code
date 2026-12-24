@@ -236,7 +236,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_host_file_names_the_program_and_lets_in_the_extension_alone() {
+    fn the_host_file_names_the_program_and_lets_in_our_extensions_alone() {
         let program = Path::new("/home/person/.local/bin/localixd");
         let text = manifest(program, allowed::origins(None, &[]));
         let read: serde_json::Value = serde_json::from_str(&text).unwrap();
@@ -245,7 +245,10 @@ mod tests {
         assert_eq!(read["path"], "/home/person/.local/bin/localixd");
         assert_eq!(
             read["allowed_origins"],
-            serde_json::json!(["chrome-extension://nnpccconldndckkkfgjhnininfjmapfp/"])
+            serde_json::json!([
+                "chrome-extension://hpnkphckdijgfakclemldfecipodkole/",
+                "chrome-extension://nnpccconldndckkkfgjhnininfjmapfp/"
+            ])
         );
     }
 

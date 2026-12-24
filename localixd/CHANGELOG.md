@@ -6,6 +6,13 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
+### Added
+
+- `localixd browsers` lets in Localix Code for Chrome as the Chrome Web Store installs it, beside the
+  one built from its repository.
+
 ### Removed
 
 - A server named `window` is no longer every chat's by its name: an application says so

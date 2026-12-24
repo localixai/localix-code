@@ -69,7 +69,11 @@ pub(super) fn origins(written: Option<&str>, named: &[String]) -> Vec<String> {
 mod tests {
     use super::*;
 
-    const OURS: &str = "chrome-extension://nnpccconldndckkkfgjhnininfjmapfp/";
+    /// The store's own and the one built from the repository: Chrome gives each its id.
+    const OURS: [&str; 2] = [
+        "chrome-extension://hpnkphckdijgfakclemldfecipodkole/",
+        "chrome-extension://nnpccconldndckkkfgjhnininfjmapfp/",
+    ];
 
     #[test]
     fn the_built_in_list_reads_and_holds_ids() {
@@ -82,7 +86,7 @@ mod tests {
         let other = "a".repeat(32);
         let origin = format!("{ORIGIN_PREFIX}{other}/");
         let first = origins(None, std::slice::from_ref(&other));
-        assert_eq!(first, [OURS.to_owned(), origin]);
+        assert_eq!(first, [OURS[0], OURS[1], &origin]);
         let written = serde_json::json!({ "allowed_origins": first }).to_string();
         assert_eq!(origins(Some(&written), &[]), first);
         assert_eq!(origins(Some(&written), &[other]), first);
@@ -91,8 +95,8 @@ mod tests {
     #[test]
     fn what_is_no_extension_is_not_carried_over() {
         let written = r#"{ "allowed_origins": ["https://x.example/", "chrome-extension://*/"] }"#;
-        assert_eq!(origins(Some(written), &[]), [OURS]);
-        assert_eq!(origins(Some("not json"), &[]), [OURS]);
+        assert_eq!(origins(Some(written), &[]), OURS);
+        assert_eq!(origins(Some("not json"), &[]), OURS);
         assert!(!is_id("nnpccconldndckkkfgjhnininfjmapf") && !is_id(&"z".repeat(32)));
     }
 }

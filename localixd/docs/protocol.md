@@ -61,8 +61,8 @@ A browser's extension needs no port and no token: the browser starts `localixd` 
 its native messaging. `localixd browsers` (which `install.sh` runs) writes the host file
 `ai.localix.localixd.json` into `NativeMessagingHosts` under each Chromium browser's folder that
 exists for this user, naming the program (`~/.local/bin/localixd`, which follows every update) and
-the extensions that may start it: Localix Code for Chrome
-(`crates/localixd/data/extensions.json`), those `--extension <id>[,<id>…]` names, and those the
+the extensions that may start it: Localix Code for Chrome, from the store and built from its
+repository (`crates/localixd/data/extensions.json`), those `--extension <id>[,<id>…]` names, and those the
 file let in before, so an application's installer adds its own and takes nobody else's away.
 Which one connects changes nothing the daemon does; `--remove` takes the files away. The browser starts
 `localixd chrome-extension://<id>/`, which reaches the `serve` of its folder as `localixd acp`
