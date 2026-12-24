@@ -24,7 +24,15 @@
 # desktop it opens the sign-in page in the browser; elsewhere it prints a code to type on any
 # device. `login` then says that remote access is off and that `localixd remote on` turns it on
 # (for a computer signed in already, `localixd remote status` says where it stands).
+# --remote (or LOCALIXD_REMOTE=1) turns it on at the end, so the line is all a person runs.
 # --no-login (or LOCALIXD_NO_LOGIN=1) installs and stops there.
+#
+# In Termux on Android the same line puts localixd into an Ubuntu of its own, since the agents are
+# built for Linux and not for Android: Termux's own proot-distro sets one up under the name
+# `localix`, apart from any other the person has, and this script installs localixd in it. A command
+# `localixd` in Termux runs the one inside; `localixd serve --detach` keeps it running there with
+# Termux's wake lock, and each new Termux session starts it when it is not running, since Android
+# ends what runs in the background. `proot-distro remove localix` takes all of it away.
 #
 # LOCALIXD_VERSION (or --version=) picks a version, else `latest` names it; LOCALIXD_RELEASE_URL
 # moves where releases are read from (an https:// or file:// address).
@@ -35,6 +43,14 @@ set -eu
 RELEASE_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK5CuI8tXq/x7kk80Jfo+zFAY5yprwcOv1uasCxYLHkt"
 NAMESPACE="localixd-release"
 RELEASES="https://dl.localix.ai/localixd"
+# The Ubuntu of a phone: Docker's official image of Ubuntu 24.04 with git, curl and OpenSSH in it,
+# so that nothing is installed under proot, where a package manager is slow.
+UBUNTU="buildpack-deps:24.04-scm"
+# Its Node.js, which most agents run on, of the line with long support (a newer one asks for a library
+# the image has not): nodejs.org's own archives, each with its SHA-256.
+NODE=24.24.0
+NODE_ARM64=b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8
+NODE_X64=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937
 
 say() { printf '%s\n' "$*" >&2; }
 fail() {
@@ -90,13 +106,15 @@ system() {
 version="${LOCALIXD_VERSION:-}"
 enroll_key="${LOCALIXD_ENROLL_KEY:-}"
 no_login="${LOCALIXD_NO_LOGIN:-}"
+remote="${LOCALIXD_REMOTE:-}"
 for arg in "$@"; do
   case "$arg" in
     --version=*) version="${arg#--version=}" ;;
     --enroll-key=*) enroll_key="${arg#--enroll-key=}" ;;
     --no-login) no_login=1 ;;
+    --remote) remote=1 ;;
     -h | --help)
-      say "usage: install.sh [--version=<version>] [--enroll-key=<key>] [--no-login]"
+      say "usage: install.sh [--version=<version>] [--enroll-key=<key>] [--remote] [--no-login]"
       exit 0
       ;;
     *) fail "unknown argument $arg" ;;
@@ -108,78 +126,154 @@ done
 android() { [ -n "${ANDROID_ROOT:-}" ] || [ -e /system/build.prop ]; }
 [ "$(id -u)" != 0 ] || android || fail "run this as yourself, not as root"
 [ -n "${HOME:-}" ] || fail "HOME is not set"
-command -v ssh-keygen >/dev/null 2>&1 || fail "ssh-keygen (OpenSSH) is needed to check the release"
-command -v gzip >/dev/null 2>&1 || fail "gzip is needed to unpack the release"
+# Termux itself, not a Linux distribution run in it.
+termux() { [ "$(uname -o 2>/dev/null || true)" = Android ] && [ -n "${PREFIX:-}" ] && command -v pkg >/dev/null 2>&1; }
+
+# Installs the release for this user on this system, and names it `link`.
+install_here() {
+  command -v ssh-keygen >/dev/null 2>&1 || fail "ssh-keygen (OpenSSH) is needed to check the release"
+  command -v gzip >/dev/null 2>&1 || fail "gzip is needed to unpack the release"
+
+
+  if [ -z "$version" ]; then
+    fetch "$releases/latest" "$work/latest"
+    version="$(head -n 1 "$work/latest" | tr -d '[:space:]')"
+  fi
+  # A version is three numbers: nothing else becomes part of a path.
+  case "$version" in
+    '' | *[!0-9.]* | .* | *. | *..*) fail "$version is not a version" ;;
+  esac
+  [ "$(printf '%s' "$version" | tr -cd . | wc -c | tr -d ' ')" = 2 ] || fail "$version is not a version"
+  base="$releases/$version"
+  file="localixd-$version-$(system).gz"
+
+  fetch "$base/SHA256SUMS" "$work/SHA256SUMS"
+  fetch "$base/SHA256SUMS.sig" "$work/SHA256SUMS.sig"
+  printf '%s namespaces="%s" %s\n' "$NAMESPACE" "$NAMESPACE" "$RELEASE_KEY" >"$work/signers"
+  ssh-keygen -Y verify -f "$work/signers" -I "$NAMESPACE" -n "$NAMESPACE" \
+    -s "$work/SHA256SUMS.sig" <"$work/SHA256SUMS" >/dev/null 2>&1 ||
+    fail "the release's signature is not the release key's: nothing was installed"
+  expected="$(listed "$work/SHA256SUMS" "$file")"
+  [ -n "$expected" ] || fail "localixd $version has no build for $(system): nothing was installed"
+  fetch "$base/$file" "$work/$file"
+  [ "$(sha256 "$work/$file")" = "$expected" ] ||
+    fail "$file is not the file that was signed: nothing was installed"
+  gzip -dc "$work/$file" >"$work/localixd" || fail "could not unpack $file"
+  chmod 755 "$work/localixd"
+  [ "$(LOCALIXD_HOME="$work/home" "$work/localixd" --version 2>/dev/null)" = "$version" ] ||
+    fail "localixd $version does not run here: nothing was installed"
+
+  home="$HOME/.localixd"
+  bins="$home/bin"
+  mkdir -p "$bins"
+  chmod 700 "$home"
+  link="$HOME/.local/bin/localixd"
+  previous="$(readlink "$link" 2>/dev/null || true)"
+
+  # The same file installed already stays as it is: a `localixd serve` follows the file it started
+  # from and retires when it is replaced, so a repeat of the install line would end it. Another file
+  # is moved into place whole, so a running daemon keeps the file it started from until then.
+  if [ -f "$bins/localixd-$version" ] &&
+    [ "$(sha256 "$bins/localixd-$version")" = "$(sha256 "$work/localixd")" ]; then
+    say "localixd $version is installed already: its file is left as it is"
+  else
+    mv -f "$work/localixd" "$bins/.localixd-$version.$$"
+    mv -f "$bins/.localixd-$version.$$" "$bins/localixd-$version"
+  fi
+  for old in "$bins"/localixd-*; do
+    [ -e "$old" ] || continue
+    case "$old" in "$bins/localixd-$version" | "$previous") ;; *) rm -f "$old" ;; esac
+  done
+
+  mkdir -p "${link%/*}"
+  if [ "$previous" != "$bins/localixd-$version" ]; then
+    ln -sfn "$bins/localixd-$version" "$link.new"
+    mv -f "$link.new" "$link"
+  fi
+  say "Installed localixd $version: $link -> $bins/localixd-$version"
+  # An extension starts localixd itself in each Chromium browser this writes a file for.
+  "$link" browsers >&2 || say "Run localixd browsers to let a browser's extension start localixd"
+  case ":$PATH:" in
+    *":${link%/*}:"*) ;;
+    *) say "Add ${link%/*} to your PATH to run localixd by name" ;;
+  esac
+}
+
+# The command `localixd` of Termux: the one of the phone's Ubuntu. `serve --detach` cannot be the
+# daemon's own there: proot ends what it started as it ends, so the daemon runs in a proot that
+# stays, in the background of Termux, and this waits for the line it says once it listens.
+termux_command() {
+  cat <<COMMAND
+#!$PREFIX/bin/sh
+# localixd in the phone's Ubuntu (proot-distro's "localix"), made by https://dl.localix.ai/install.sh
+inside() {
+  proot-distro login localix -- env \${LOCALIXD_ENROLL_KEY:+LOCALIXD_ENROLL_KEY="\$LOCALIXD_ENROLL_KEY"} \\
+    /root/.local/bin/localixd "\$@"
+}
+[ "\${1:-} \${2:-}" = "serve --detach" ] || { inside "\$@"; exit; }
+command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
+log="\$HOME/.localixd.log"
+: >"\$log"
+(trap '' HUP; inside serve </dev/null >"\$log" 2>&1 &)
+tries=0
+until grep -Eq 'serving on|already running' "\$log"; do
+  tries=\$((tries + 1))
+  [ "\$tries" -le 60 ] || { echo "localixd: serve did not start:" >&2; tail -n 5 "\$log" >&2; exit 1; }
+  sleep 0.5
+done
+COMMAND
+}
+
+# Everything on a phone, in Termux: proot-distro, its Ubuntu, localixd in it and its command here.
+install_in_termux() {
+  system >/dev/null
+  if ! command -v proot-distro >/dev/null 2>&1; then
+    say "Installing proot-distro, which runs Linux in Termux..."
+    # No question may be asked: the answers would be read from this script.
+    DEBIAN_FRONTEND=noninteractive pkg install -y --no-install-recommends \
+      -o Dpkg::Options::=--force-confnew proot-distro </dev/null >"$work/pkg" 2>&1 ||
+      { tail -n 15 "$work/pkg" >&2; fail "Termux could not install proot-distro"; }
+  fi
+  inside() { proot-distro login localix -- "$@" </dev/null; }
+  if ! inside true >/dev/null 2>&1; then
+    say "Installing Ubuntu for your agents..."
+    proot-distro install --name localix "$UBUNTU" </dev/null >"$work/ubuntu" 2>&1 ||
+      { tail -n 15 "$work/ubuntu" >&2; fail "proot-distro could not install Ubuntu"; }
+    # The image it was unpacked from is not kept twice.
+    proot-distro clear-cache </dev/null >/dev/null 2>&1 || true
+  fi
+  if ! inside node -v >/dev/null 2>&1; then
+    say "Installing Node.js in it..."
+    case "$(system)" in *-arm64) arch=arm64 digest=$NODE_ARM64 ;; *) arch=x64 digest=$NODE_X64 ;; esac
+    # shellcheck disable=SC2016 # expanded by the shell inside.
+    inside sh -euc 'cd /tmp && curl -fsSLo node.tgz "$1" && echo "$2  node.tgz" | sha256sum -c - &&
+      tar -xzf node.tgz -C /usr/local --strip-components=1 --no-same-owner && rm node.tgz && node -v' node \
+      "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-$arch.tar.gz" "$digest" >"$work/node" 2>&1 ||
+      { tail -n 5 "$work/node" >&2; fail "could not install Node.js"; }
+  fi
+  # The same script, inside: this one was read from a pipe and has no file to hand over.
+  # shellcheck disable=SC2016 # expanded by the shell inside.
+  inside env LOCALIXD_VERSION="$version" LOCALIXD_RELEASE_URL="$releases" LOCALIXD_NO_LOGIN=1 \
+    sh -c 'curl -fsSL "$1" | sh' install "${releases%/localixd}/install.sh" >"$work/inside" 2>&1 ||
+    { cat "$work/inside" >&2; exit 1; }
+  say "Installed $(sed -n 's/^Installed \(localixd [0-9.]*\):.*/\1/p' "$work/inside" | head -n 1) in it."
+  link="$PREFIX/bin/localixd"
+  termux_command >"$link.new"
+  chmod 755 "$link.new"
+  mv -f "$link.new" "$link"
+  mkdir -p "$PREFIX/etc/profile.d"
+  # shellcheck disable=SC2016 # expanded by the session that reads it.
+  printf '%s\n' '# Starts localixd again with a Termux session, when it does not run (its installer).' \
+    '(localixd serve --detach >/dev/null 2>&1 &)' >"$PREFIX/etc/profile.d/localixd.sh"
+}
 
 releases="${LOCALIXD_RELEASE_URL:-$RELEASES}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
+if termux; then install_in_termux; else install_here; fi
 
-if [ -z "$version" ]; then
-  fetch "$releases/latest" "$work/latest"
-  version="$(head -n 1 "$work/latest" | tr -d '[:space:]')"
-fi
-# A version is three numbers: nothing else becomes part of a path.
-case "$version" in
-  '' | *[!0-9.]* | .* | *. | *..*) fail "$version is not a version" ;;
-esac
-[ "$(printf '%s' "$version" | tr -cd . | wc -c | tr -d ' ')" = 2 ] || fail "$version is not a version"
-base="$releases/$version"
-file="localixd-$version-$(system).gz"
-
-fetch "$base/SHA256SUMS" "$work/SHA256SUMS"
-fetch "$base/SHA256SUMS.sig" "$work/SHA256SUMS.sig"
-printf '%s namespaces="%s" %s\n' "$NAMESPACE" "$NAMESPACE" "$RELEASE_KEY" >"$work/signers"
-ssh-keygen -Y verify -f "$work/signers" -I "$NAMESPACE" -n "$NAMESPACE" \
-  -s "$work/SHA256SUMS.sig" <"$work/SHA256SUMS" >/dev/null 2>&1 ||
-  fail "the release's signature is not the release key's: nothing was installed"
-expected="$(listed "$work/SHA256SUMS" "$file")"
-[ -n "$expected" ] || fail "localixd $version has no build for $(system): nothing was installed"
-fetch "$base/$file" "$work/$file"
-[ "$(sha256 "$work/$file")" = "$expected" ] ||
-  fail "$file is not the file that was signed: nothing was installed"
-gzip -dc "$work/$file" >"$work/localixd" || fail "could not unpack $file"
-chmod 755 "$work/localixd"
-[ "$(LOCALIXD_HOME="$work/home" "$work/localixd" --version 2>/dev/null)" = "$version" ] ||
-  fail "localixd $version does not run here: nothing was installed"
-
-home="$HOME/.localixd"
-bins="$home/bin"
-mkdir -p "$bins"
-chmod 700 "$home"
-link="$HOME/.local/bin/localixd"
-previous="$(readlink "$link" 2>/dev/null || true)"
-
-# The same file installed already stays as it is: a `localixd serve` follows the file it started
-# from and retires when it is replaced, so a repeat of the install line would end it. Another file
-# is moved into place whole, so a running daemon keeps the file it started from until then.
-if [ -f "$bins/localixd-$version" ] &&
-  [ "$(sha256 "$bins/localixd-$version")" = "$(sha256 "$work/localixd")" ]; then
-  say "localixd $version is installed already: its file is left as it is"
-else
-  mv -f "$work/localixd" "$bins/.localixd-$version.$$"
-  mv -f "$bins/.localixd-$version.$$" "$bins/localixd-$version"
-fi
-for old in "$bins"/localixd-*; do
-  [ -e "$old" ] || continue
-  case "$old" in "$bins/localixd-$version" | "$previous") ;; *) rm -f "$old" ;; esac
-done
-
-mkdir -p "${link%/*}"
-if [ "$previous" != "$bins/localixd-$version" ]; then
-  ln -sfn "$bins/localixd-$version" "$link.new"
-  mv -f "$link.new" "$link"
-fi
-say "Installed localixd $version: $link -> $bins/localixd-$version"
-# An extension starts localixd itself in each Chromium browser this writes a file for.
-"$link" browsers >&2 || say "Run localixd browsers to let a browser's extension start localixd"
-case ":$PATH:" in
-  *":${link%/*}:"*) ;;
-  *) say "Add ${link%/*} to your PATH to run localixd by name" ;;
-esac
-
-# A desktop has a browser for the sign-in page; elsewhere a code is typed on another device.
-desktop() { [ "$(uname -s)" = Darwin ] || [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }
+# A desktop, and a phone, has a browser for the sign-in page; elsewhere a code is typed on another device.
+desktop() { termux || [ "$(uname -s)" = Darwin ] || [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }
 
 # Opens the first sign-in address `login` prints in this desktop's browser, passing every line on.
 open_address() {
@@ -191,7 +285,8 @@ open_address() {
         [ -n "$opened" ] && continue
         opened=1
         address=$(printf '%s\n' "$line" | sed 's/^[[:space:]]*//')
-        if command -v open >/dev/null 2>&1; then open "$address" 2>/dev/null || true
+        if termux; then termux-open-url "$address" >/dev/null 2>&1 || true
+        elif command -v open >/dev/null 2>&1; then open "$address" 2>/dev/null || true
         elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$address" >/dev/null 2>&1 || true
         fi
         ;;
@@ -201,7 +296,7 @@ open_address() {
 
 if [ -n "$no_login" ]; then
   say ""
-  say "Next: localixd login, then localixd serve (keep it running, for example in tmux)."
+  say "Next: localixd login, then localixd serve --detach to start it."
   exit 0
 fi
 
@@ -215,8 +310,10 @@ else
   say "localixd serve is not running: localixd serve --detach starts it."
 fi
 
-# Remote access is a switch on this computer, off until its person turns it on: `login` ends
-# by saying where it stands, and so does this for a computer signed in already.
+# Remote access is a switch on this computer, off until its person turns it on, here with --remote:
+# before the sign-in, so that its last line says that the other devices reach it. `login` ends by
+# saying where it stands, and so does this for a computer signed in already.
+if [ -n "$remote" ]; then "$link" remote on >&2 || say "Remote access is off: localixd remote on turns it on."; fi
 if "$link" account 2>/dev/null | grep -q '^Signed in as'; then
   say "$("$link" account 2>/dev/null)"
   "$link" remote status >&2 || true

@@ -37,7 +37,7 @@
 
 ## Quick start
 
-**1. Install** on macOS, Linux or Android (Termux, or a distribution under proot):
+**1. Install** on macOS, Linux or Android (in [Termux](https://termux.dev)):
 
 ```sh
 curl -fsSL https://dl.localix.ai/install.sh | sh

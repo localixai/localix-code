@@ -19,12 +19,12 @@ With `--enroll-key=<key>` (or `LOCALIXD_ENROLL_KEY`), the key Add Machine makes 
 account, a computer that admits by the log joins the account's devices at once; one that admits
 by account (the default) needs no key: signed in is connected. It ends by saying that remote
 access is off and that `localixd remote on` turns it on: until then the account's other devices
-see this computer in their list, as off, and cannot reach it. `--no-login` (or `LOCALIXD_NO_LOGIN=1`) installs
+see this computer in their list, as off, and cannot reach it. With `--remote` (or
+`LOCALIXD_REMOTE=1`) the line turns it on itself, before the sign-in. `--no-login` (or `LOCALIXD_NO_LOGIN=1`) installs
 and stops there, for `localixd login` and `localixd serve` by hand.
 
 To build it yourself instead, see the [README](https://github.com/localixai/localix-code/blob/main/localixd/README.md#building-from-source). The daemon is one static executable for macOS and
-Linux, arm64 and x86_64, on glibc or musl; Android runs the Linux one, in Termux or in a Linux
-distribution under proot.
+Linux, arm64 and x86_64, on glibc or musl; Android runs the Linux one.
 
 With Node 18 or newer, `npx localixd <command>` runs it and `npm i -g localixd` installs it.
 The package `localixd` is a small launcher; npm adds the one platform package that fits
@@ -47,6 +47,27 @@ running. A new version is not started by the install itself: a `serve` already r
 program replaced and retires once no turn is in flight, and the next `acp`, or the install's
 `serve --detach`, starts the new version (below). `LOCALIXD_RELEASE_URL` reads releases from
 elsewhere (`https://`, or a `file://` mirror, as `scripts/install-test` does).
+
+### On Android, in Termux
+
+The same line in Termux sets up a Linux for localixd and the agents, which are built for Linux and not
+for Android. It asks nothing, needs no root and leaves alone any other distribution the person has:
+
+1. `proot-distro`, Termux's own, where it is missing;
+2. an Ubuntu named `localix`, from Docker's official `buildpack-deps:24.04-scm` (Ubuntu 24.04 with Git,
+   curl and OpenSSH in it, so no package is installed under proot, where that is slow);
+3. Node.js in it, nodejs.org's archive checked against the SHA-256 the script holds;
+4. localixd in it, by this same script, its signature checked as anywhere;
+5. a command `localixd` in Termux (`$PREFIX/bin/localixd`), which runs the one inside.
+
+`localixd serve --detach` there keeps the daemon in a proot of its own in the background, under
+Termux's wake lock, and returns once it listens; its words go to `~/.localixd.log` in Termux. Android
+ends background programs when it wants the memory, so each new Termux session starts the daemon when
+it is not running (`$PREFIX/etc/profile.d/localixd.sh`). The sign-in opens in the phone's browser.
+Everything of it is in Termux: `proot-distro remove localix` and those two files take it away.
+
+Termux comes from F-Droid or its GitHub releases. The one in Google Play starts programs in another
+way, which the daemon's executable does not fit outside a distribution, and is not tried.
 
 ## Running it
 

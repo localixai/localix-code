@@ -60,8 +60,8 @@ release() {
     # The stand-in's own $1, not this script's: kept literal on purpose.
     # shellcheck disable=SC2016
     # `serve --detach` fails where the case put `serve-fails` in its HOME; `login` ends with the
-    # line about remote access, as the daemon's does.
-    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s\nelif [ "$1 $2" = "serve --detach" ] && [ -e "$HOME/serve-fails" ]; then echo "localixd: serve did not start: no socket" >&2; exit 1\nelif [ "$1" = login ]; then echo "Remote access is off: localixd remote on lets your other devices reach this computer."\nelse echo %s; fi\n' \
+    # line about remote access, as the daemon's does; `remote on` is written down.
+    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s\nelif [ "$1 $2" = "serve --detach" ] && [ -e "$HOME/serve-fails" ]; then echo "localixd: serve did not start: no socket" >&2; exit 1\nelif [ "$1" = remote ]; then echo "$1 $2" >>"$HOME/said"\nelif [ "$1 $2" = "serve " ]; then echo "localixd: serving on here"\nelif [ "$1" = login ]; then echo "  https://id.localix.ai/oauth/authorize?x=1"; echo "Remote access is off: localixd remote on lets your other devices reach this computer."\nelse echo %s; fi\n' \
       "$version" "$name" | gzip -n -c >"$folder/$name"
   done
   # `<sha256>  <name>` for every build, in byte order of the names, as localixd-release.yml
@@ -174,6 +174,89 @@ done
 kept=$(find "$home/.localixd/bin" -type f | sed 's|.*/||' | LC_ALL=C sort | tr '\n' ' ')
 check [ "$kept" = "localixd-1.1.0 localixd-1.2.0 " ] &&
   check [ "$(installed "$home" --version)" = 1.2.0 ] && done_case
+
+# 3b
+start "--remote turns remote access on before the sign-in"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3
+home=$(new_dir home) && install "$mirror" "$home" -- --remote
+check [ "$status" = 0 ] && check grep -qx "remote on" "$home/said" && done_case
+
+# In Termux: `uname -o`, pkg, proot-distro and the browser are stand-ins on PATH that write down how
+# they were called. proot-distro's `login localix -- …` runs the command here, as root's own home.
+termux() {
+  mirror=$1 home=$2
+  shift 2
+  prefix="$home/usr"
+  mkdir -p "$prefix/bin" "$prefix/etc"
+  ln -sf /bin/sh "$prefix/bin/sh"
+  cat >"$prefix/bin/uname" <<'STUB'
+#!/bin/sh
+[ "$1" = -o ] && { echo Android; exit 0; }
+exec /usr/bin/uname "$@"
+STUB
+  cat >"$prefix/bin/pkg" <<'STUB'
+#!/bin/sh
+echo "pkg $*" >>"$HOME/calls"
+# A question asked here would eat the script on standard input.
+[ -z "$(cat)" ] || { echo "pkg was given the script to read" >&2; exit 1; }
+cp "$HOME/proot-distro" "$PREFIX/bin/proot-distro"
+STUB
+  cat >"$home/proot-distro" <<'STUB'
+#!/bin/sh
+echo "proot-distro $*" >>"$HOME/calls"
+case "$1" in
+  install) mkdir -p "$HOME/ubuntu" ;;
+  clear-cache) ;;
+  login)
+    [ -d "$HOME/ubuntu" ] || exit 1
+    shift 3
+    case "$1 $2" in
+      "node -v") [ -e "$HOME/ubuntu/node" ]; exit ;;
+      "sh -euc") echo "$5 $6" >"$HOME/ubuntu/node"; exit ;;
+    esac
+    # What runs inside has a home of its own; /root is this stand-in's.
+    for word in "$@"; do
+      case "$word" in /root/*) word="$HOME/ubuntu/${word#/root/}" ;; esac
+      set -- "$@" "$word"
+      shift
+    done
+    # The script inside is read over https from beside the releases: here, the copy under test.
+    case "$*" in *"curl -fsSL"*) HOME="$HOME/ubuntu" PATH=/usr/bin:/bin exec env "$2" "$3" "$4" sh "$SCRIPT" ;; esac
+    HOME="$HOME/ubuntu" exec "$@"
+    ;;
+esac
+STUB
+  cat >"$prefix/bin/termux-open-url" <<'STUB'
+#!/bin/sh
+echo "open $1" >>"$HOME/calls"
+STUB
+  chmod 755 "$prefix/bin/"* "$home/proot-distro"
+  status=0
+  (cd "$home" && env -i HOME="$home" PREFIX="$prefix" SCRIPT="$script" PATH="$prefix/bin:/usr/bin:/bin" \
+    LOCALIXD_RELEASE_URL="file://$mirror/localixd" sh -s -- "$@" <"$script") \
+    >"$home.out" 2>"$home.err" || status=$?
+}
+
+# 3c
+start "in Termux: an Ubuntu of its own, localixd in it, its command, and the sign-in in the browser"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3
+home=$(new_dir home) && termux "$mirror" "$home" --remote
+check [ "$status" = 0 ] &&
+  check grep -q "^pkg install -y .*proot-distro" "$home/calls" &&
+  check grep -q "^proot-distro install --name localix " "$home/calls" &&
+  check grep -Eq "nodejs.org/dist/v24[0-9.]*/node-v24.*tar.gz [0-9a-f]{64}$" "$home/ubuntu/node" &&
+  check [ "$("$home/ubuntu/.local/bin/localixd" --version)" = 1.2.3 ] &&
+  check [ -x "$home/usr/bin/localixd" ] &&
+  check grep -qF "localixd serve --detach" "$home/usr/etc/profile.d/localixd.sh" &&
+  check grep -qx "remote on" "$home/ubuntu/said" &&
+  check grep -q "^open https://id.localix.ai/oauth/authorize" "$home/calls" && done_case
+
+# 3d
+start "in Termux, run again, it installs nothing twice"
+before=$(grep -cE "^pkg|proot-distro install" "$home/calls")
+termux "$mirror" "$home" --remote
+check [ "$status" = 0 ] &&
+  check [ "$(grep -cE "^pkg|proot-distro install" "$home/calls")" = "$before" ] && done_case
 
 # refuse <what> <said> <release options...> [-- install args...]: the script exits 1, says
 # <said>, and leaves nothing installed.

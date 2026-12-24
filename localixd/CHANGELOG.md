@@ -6,6 +6,16 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
+### Added
+
+- The install line works in Termux on Android, from an empty Termux to a running daemon with no
+  question: it sets up an Ubuntu of its own with Git and Node.js, where the agents run, and a command
+  `localixd` that reaches it. Before, it stopped for want of `ssh-keygen`.
+- `install.sh --remote` turns remote access on, so one line installs localixd, signs the computer in
+  and lets the account's other devices reach it.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

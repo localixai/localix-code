@@ -6,7 +6,7 @@
 [package]
 name = "localixd-sdk"
 description = "The Rust client of localixd: ACP v2 and the daemon's _ai.localix/* extension, typed from the daemon's own schemas."
-version = "0.18.0"
+version = "0.19.0"
 edition = "2024"
 rust-version = "1.91"
 license = "MIT"
