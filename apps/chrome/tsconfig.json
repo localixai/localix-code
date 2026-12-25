@@ -6,5 +6,5 @@
     // Chrome's extension API as Chromium's own API descriptions say it (Manifest V3 only).
     "types": ["bun", "chrome-types"]
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "scripts", "vite.config.ts"]
 }

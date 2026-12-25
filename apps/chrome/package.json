@@ -1,10 +1,11 @@
 {
   "name": "@localix-code/chrome",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "package": "bun scripts/package.ts",
     "test:e2e": "vite build --config vite.e2e.config.ts --logLevel warn && bun test --path-ignore-patterns none --max-concurrency 3 ./tests/e2e",
     "gen": "mkdir -p src/generated && flowapi schema/chrome-manifest.json -o src/generated/manifest-schema.ts --quiet"
   },

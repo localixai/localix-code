@@ -22,18 +22,9 @@ A chat beside the page you are on, in Chrome's side panel. Ask about the page, o
 
    The installer lets every Chromium browser on this computer start localixd (`localixd browsers`).
 
-2. Build the extension from [the repository](https://github.com/localixai/localix-code) with [Bun](https://bun.sh):
+2. Add [Localix Code from the Chrome Web Store](https://chromewebstore.google.com/detail/localix-code/hpnkphckdijgfakclemldfecipodkole). Chrome updates it by itself.
 
-   ```sh
-   git clone https://github.com/localixai/localix-code
-   cd localix-code
-   bun install
-   bun run --cwd apps/chrome build
-   ```
-
-3. Open `chrome://extensions`, turn on Developer mode, press Load unpacked and choose `apps/chrome/dist`.
-
-The extension is not in the Chrome Web Store yet.
+3. Open any page and press ⌘⇧L on a Mac or Alt+L elsewhere. To keep its button in the toolbar, press the puzzle piece and pin Localix Code.
 
 It needs Chrome 123 or later, on a Mac with Apple silicon or on Linux.
 

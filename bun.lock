@@ -38,7 +38,7 @@
     },
     "apps/chrome": {
       "name": "@localix-code/chrome",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
@@ -96,7 +96,7 @@
     },
     "apps/obsidian": {
       "name": "@localix-code/obsidian",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",

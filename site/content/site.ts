@@ -17,14 +17,14 @@ const site: SiteConfig = {
   github: GITHUB,
   // The site is a folder of the product's repository, not a repository of its own.
   sourceDir: 'site',
-  // Every place it is ready to be used in. Chrome is still built from the repository: it becomes a
-  // way of its own once it can be had without that.
+  // Every place it is ready to be used in.
   ways: [
     { name: 'Mac', on: ['mac'], text: 'Free. Apple silicon, macOS 13 or later.', action: { label: 'Download for Mac', href: `${RELEASE}/Localix-Code-macos.dmg` } },
     { name: 'Browser', on: ['phone', 'windows', 'other'], text: 'Free. Nothing to install, on a phone too.', action: { label: 'Open in a browser', href: 'https://code.localix.ai' } },
     { name: 'Android', text: 'Free. 64-bit ARM phones, Android 7 or later. [Your agents can run on the phone too](/docs/phone#agents-on-the-phone).', action: { label: 'Download the APK', href: `${RELEASE}/Localix-Code-android.apk` } },
     { name: 'VS Code', text: 'Free. Cursor and others take it [from Open VSX](https://open-vsx.org/extension/localix/localix-code).', action: { label: 'Install in VS Code', href: 'https://marketplace.visualstudio.com/items?itemName=localix.localix-code' } },
-    { name: 'Obsidian', text: 'Free. Installed from its release for now, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Get the plugin', href: '/docs/obsidian' } },
+    { name: 'Chrome', text: 'Free. On a Mac or Linux, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Add to Chrome', href: 'https://chromewebstore.google.com/detail/localix-code/hpnkphckdijgfakclemldfecipodkole' } },
+    { name: 'Obsidian', text: 'Free. In Obsidian’s own catalogue, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Get the plugin', href: '/docs/obsidian' } },
     { name: 'Figma', text: 'Free. For Figma’s app on a Mac, with [localixd](/docs/getting-started#on-a-server-or-without-the-app).', action: { label: 'Get the plugin', href: '/docs/figma' } },
     { name: 'Linux', on: ['linux'], text: 'Free. Then work there [from a browser](/docs/getting-started#on-a-server-or-without-the-app).', command: 'curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote' },
   ],

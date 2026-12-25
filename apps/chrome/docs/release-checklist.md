@@ -18,10 +18,9 @@ was seen in this build, not remembered from the last one.
 
 - [ ] `apps/chrome/package.json` and the manifest's version agree, and are above the store's.
 - [ ] `bun run check` at the root passes, and `bun run --cwd apps/chrome test:e2e`.
-- [ ] `bun run --cwd apps/chrome build`, then zip what is inside `apps/chrome/dist`. The zip holds no
-      source map and no test file.
-- [ ] The zip's `manifest.json` has no `key`: that one is of the extension loaded unpacked, and the
-      store signs with its own.
+- [ ] `bun run --cwd apps/chrome build && bun run --cwd apps/chrome package /tmp` makes the zip the
+      tag will send: no source map, and no `key` in its manifest (that one is of the extension loaded
+      unpacked, and the store signs with its own).
 - [ ] The localixd people install lets the store's extension start it (0.18.0 and later).
 - [ ] The extension's id after a store install is `hpnkphckdijgfakclemldfecipodkole`.
 
@@ -49,4 +48,6 @@ Load the zip's folder unpacked in a clean profile of the oldest Chrome the manif
 - [ ] Screenshots retaken (1280×800, `docs/store-listing.md`'s list), each looked at.
 - [ ] Privacy policy live at `https://localix.ai/code/chrome-privacy` and matching this build.
 - [ ] Data disclosure and Limited Use answered as `docs/store-listing.md` says.
+- [ ] `git tag chrome-v<version>` on `main`, pushed: `chrome-release.yml` uploads the package and
+      submits it. The listing's words and pictures are changed in the dashboard by hand.
 - [ ] Submitted; the review's answer written to map item CHR-001.

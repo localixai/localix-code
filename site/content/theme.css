@@ -57,3 +57,13 @@
   font: 500 0.875rem/1.5 var(--text);
   margin-bottom: 0.5rem;
 }
+
+/* Eight places to have it: closer together, one row beside the headline, and two on a phone, where
+   a row that scrolled hid the last of them. */
+.get .get-tabs {
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+.get .get-tabs button {
+  font-size: 0.9375rem;
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Localix Code for Chrome is in the Chrome Web Store, and Chrome keeps it up to date.
 - A localixd too old for the app is told in plain words, with the command that updates it where the app
   cannot do it itself. It named two protocol numbers.
 

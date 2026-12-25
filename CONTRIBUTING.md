@@ -79,6 +79,14 @@ main figma-v<version>`. The `figma-release` workflow builds the plugin once, att
 makes the GitHub release, never Latest. Figma's Community takes a plugin from its app alone, by hand,
 and its guidelines are against a chat with an agent in a plugin: it is not published there.
 
+## Localix Code for Chrome
+
+How it is built is in [apps/chrome/DEVELOPMENT.md](apps/chrome/DEVELOPMENT.md). It releases on its own
+tag: set the version in `apps/chrome/package.json`, go through
+[the checklist](apps/chrome/docs/release-checklist.md), then `git tag chrome-v<version> && git push origin
+main chrome-v<version>`. The `chrome-release` workflow builds the package once, uploads it to the Chrome
+Web Store and submits it. Google reviews every version, and the store publishes it once it passes.
+
 ## Localix Code for VS Code
 
 The extension is a host of the same packages (`apps/vscode/`). `bun run build` builds its page

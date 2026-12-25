@@ -14,7 +14,13 @@ on:
   # checked out or executed here, the job only reads its jobs through the API and asks a re-run.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows:
-      [localixd-release, Release, server-release, vscode-release, obsidian-release, figma-release]
+      - localixd-release
+      - Release
+      - server-release
+      - vscode-release
+      - obsidian-release
+      - figma-release
+      - chrome-release
     types: [completed]
 
 permissions: {}

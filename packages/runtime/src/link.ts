@@ -323,6 +323,8 @@ export class DaemonLink {
         `an answer from localixd to no request (${each.id ?? '?'}): ${each.message}`,
       notification: (each) =>
         `a ${each.method} from localixd was not read: ${describe(each.error)}`,
+      request: (each) => `a ${each.method} from localixd was not answered: ${describe(each.error)}`,
+      unknown: (each) => `a ${each.method} from localixd is not known here: it may be newer`,
     }
     const say = ISSUES[issue.kind] as (issue: PeerIssue) => string
     this.deps.log.warn(say(issue))

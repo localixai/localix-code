@@ -72,8 +72,8 @@
       "ignoreDependencies": ["@figma/plugin-typings"]
     },
     "apps/chrome": {
-      "entry": ["src/panel/main.tsx", "src/background.ts", "vite.config.ts"],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "entry": ["src/panel/main.tsx", "src/background.ts", "scripts/*.ts", "vite.config.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "scripts/*.ts"],
       "ignore": ["src/generated/**"],
       "ignoreDependencies": ["react", "react-dom"]
     }
