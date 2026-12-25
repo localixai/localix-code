@@ -45,8 +45,9 @@ describe('connection', () => {
     driver.event({ kind: 'connected', answer })
     const problem = driver.view.connection.problem
     expect(problem?.title).toBe('This localixd is older than this client needs')
-    expect(problem?.detail).toContain('this localixd speaks no protocol number')
-    expect(problem?.title).not.toContain('unknown')
+    expect(problem?.detail).toBe(
+      'Update localixd on its computer, then try again. Your chats stay.',
+    )
   })
 
   test('a refused initialize is a problem with a retry', () => {
@@ -99,16 +100,14 @@ describe('connection', () => {
 })
 
 describe('a greeting that does not go through', () => {
-  test('a daemon of another protocol is a problem that names its own protocol', () => {
+  test('a daemon of another protocol is a problem that says what to update', () => {
     const driver = new Driver()
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult(LOCALIX_PROTOCOL + 1))
     expect(driver.view.connection.phase).toBe('failed')
-    expect(driver.view.connection.problem?.detail).toContain(
-      `built for protocol ${LOCALIX_PROTOCOL}`,
-    )
     expect(driver.view.connection.problem).toMatchObject({
       title: 'localixd 0.1.0 needs a newer client',
+      detail: 'Update Localix Code here, then try again.',
       actions: ['update-extension', 'show-extension', 'logs'],
     })
     expect(driver.count('session/list')).toBe(0)

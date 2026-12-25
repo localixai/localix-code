@@ -1,16 +1,27 @@
 /**
- * The chat's entries in Obsidian: its commands (no key is taken; the person binds their own), the
- * ribbon, and Add to Chat in a note's and an editor's menus. Each finds the chat in sight, else
- * opens one in the right dock.
+ * The chat's entries in Obsidian: its commands, two of them with a key Obsidian leaves free, the
+ * ribbon where a person shows it, a button at the top of every note, and Add to Chat in a note's and
+ * an editor's menus. Each finds the chat in sight, else opens one in the right dock. As the person turns the plugin on, the chat opens by itself and says
+ * where it is from then on (`welcome`).
  */
 import type { DraftPart, HostMessage } from '@localix-code/contracts'
-import type { MarkdownFileInfo, Plugin, WorkspaceLeaf } from 'obsidian'
-import { TFile, TFolder } from 'obsidian'
+import type { Hotkey, MarkdownFileInfo, Plugin, WorkspaceLeaf } from 'obsidian'
+import { MarkdownView, Notice, Platform, TFile, TFolder } from 'obsidian'
 
 import type { ChatPane } from './chat-pane.ts'
 import { CHAT_ICON, CHAT_VIEW, ChatView } from './chat-view.ts'
 import { selectedLines } from './note-tracker.ts'
 import { wholePath } from './vault-paths.ts'
+
+/** The keys the chat comes with; the person changes them in Settings › Hotkeys. */
+const KEYS = { open: 'L', add: 'A' } as const
+const hotkeys = (key: string): Hotkey[] => [{ modifiers: ['Mod', 'Shift'], key }]
+/** A key of the chat as this system writes it. */
+export const keyOf = (command: keyof typeof KEYS): string =>
+  `${Platform.isMacOS ? '⇧⌘' : 'Ctrl+Shift+'}${KEYS[command]}`
+
+/** How long the word of where the chat is stays, in milliseconds. */
+const WELCOME_MS = 12_000
 
 export class Chats {
   constructor(
@@ -27,6 +38,25 @@ export class Chats {
       leaves[0] ??
       (await this.made(workspace.getRightLeaf(false)))
     return this.show(leaf)
+  }
+
+  /** The keyboard to the chat, or from it back to the note the person was in. */
+  async turn(): Promise<void> {
+    const { workspace } = this.plugin.app
+    const note = workspace.getMostRecentLeaf()
+    const there = workspace.getActiveViewOfType(ChatView)
+    if (there !== null && note !== null && note !== there.leaf && there.containerEl.isShown())
+      return workspace.setActiveLeaf(note, { focus: true })
+    ;(await this.open()).focus()
+  }
+
+  /** The chat for one who has just turned the plugin on, and how to come to it again. */
+  async welcome(): Promise<Notice> {
+    await this.open()
+    return new Notice(
+      `Localix Code is in the right sidebar. Open it with ${keyOf('open')} or its icon at the top of a note.`,
+      WELCOME_MS,
+    )
   }
 
   /** A new chat in a tab among the notes. */
@@ -74,7 +104,12 @@ type Run = (work: Promise<unknown>) => void
 export function registerCommands(plugin: Plugin, chats: Chats, run: Run): void {
   const command = (id: string, name: string, work: () => Promise<unknown>): void =>
     void plugin.addCommand({ id, name, callback: () => run(work()) })
-  command('open', 'Open chat', async () => (await chats.open()).focus())
+  plugin.addCommand({
+    id: 'open',
+    name: 'Open chat',
+    hotkeys: hotkeys(KEYS.open),
+    callback: () => run(chats.turn()),
+  })
   command('new', 'New session', () => chats.tell({ type: 'route', route: { kind: 'home' } }))
   command('open-tab', 'Open chat in a new tab', async () => (await chats.openTab()).focus())
   command('history', 'Session history', () => chats.tell({ type: 'show', screen: 'history' }))
@@ -82,6 +117,7 @@ export function registerCommands(plugin: Plugin, chats: Chats, run: Run): void {
   plugin.addCommand({
     id: 'add',
     name: 'Add note or selection to chat',
+    hotkeys: hotkeys(KEYS.add),
     editorCallback: (editor, { file }: MarkdownFileInfo) => {
       if (file !== null) run(chats.add([chats.partOf(file, selectedLines(editor))]))
     },
@@ -89,7 +125,33 @@ export function registerCommands(plugin: Plugin, chats: Chats, run: Run): void {
   plugin.addRibbonIcon(CHAT_ICON, 'Open Localix Code', () =>
     run(chats.open().then((pane) => pane.focus())),
   )
+  registerButtons(plugin, chats, run)
   registerMenus(plugin, chats, run)
+}
+
+/** The chat's button at the top of every note: Obsidian hides its ribbon until it is asked for. */
+function registerButtons(plugin: Plugin, chats: Chats, run: Run): void {
+  const { workspace } = plugin.app
+  const buttons = new Map<MarkdownView, HTMLElement>()
+  const put = (): void => {
+    const open = new Set<MarkdownView>()
+    workspace.iterateAllLeaves(({ view }) => {
+      if (!(view instanceof MarkdownView)) return
+      open.add(view)
+      if (buttons.has(view)) return
+      const title = `Open Localix Code (${keyOf('open')})`
+      buttons.set(
+        view,
+        view.addAction(CHAT_ICON, title, () => run(chats.open().then((pane) => pane.focus()))),
+      )
+    })
+    for (const view of buttons.keys()) if (!open.has(view)) buttons.delete(view)
+  }
+  workspace.onLayoutReady(put)
+  plugin.registerEvent(workspace.on('layout-change', put))
+  plugin.register(() => {
+    for (const button of buttons.values()) button.remove()
+  })
 }
 
 function registerMenus(plugin: Plugin, chats: Chats, run: Run): void {

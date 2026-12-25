@@ -20,16 +20,8 @@ A new session offers to ask about the open note, `@` finds a note by its alias, 
    curl -fsSL https://dl.localix.ai/install.sh | sh
    ```
 
-2. Put the plugin's three files into your vault. It is not in Obsidian's community catalogue yet, so they come from [its release](https://github.com/localixai/localix-code/releases/tag/0.1.1). In a terminal, from the vault's folder:
-
-   ```sh
-   mkdir -p .obsidian/plugins/localix-code
-   cd .obsidian/plugins/localix-code
-   curl -fsSLO "https://github.com/localixai/localix-code/releases/download/0.1.1/{main.js,manifest.json,styles.css}"
-   ```
-
-3. Turn on Localix Code in Settings › Community plugins.
-4. Open the chat from the ribbon and add an agent in its Settings.
+2. In Obsidian open Settings › Community plugins › Browse, find Localix Code, then Install and Enable. Or press Add to Obsidian on [its page](https://community.obsidian.md/plugins/localix-code).
+3. The chat opens in the right sidebar. Add an agent in its Settings.
 
 You need Obsidian 1.13 or later on a Mac with Apple silicon or on Linux. Phones and tablets are not supported, because the agents run on your computer. The plugin never installs or updates localixd or an agent by itself: when localixd is missing, the chat shows the command above and looks again when you come back.
 
@@ -43,20 +35,20 @@ You need Obsidian 1.13 or later on a Mac with Apple silicon or on Linux. Phones 
 - You see each change, with its lines and an Undo, and you answer before the agent acts when its mode is to ask.
 - It wears your theme. Colours and faces come from the vault's theme, light or dark.
 
-The chat opens in the right dock from the ribbon. You can also open it in a tab or move it to a window of its own, and have several at once. Closing a chat does not stop its agent: the turn goes on in localixd.
+To open the chat again press ⇧⌘L (Ctrl+Shift+L on Linux) or its icon at the top of a note. Where you show Obsidian's ribbon, the icon is there too. You can also open it in a tab or move it to a window of its own, and have several at once. Closing a chat does not stop its agent: the turn goes on in localixd.
 
 ## Commands
 
-No command takes a key: set your own in Settings › Hotkeys. Obsidian's keys also work while you type in the chat.
+Two commands have a key of their own. Change them, or give one to the rest, in Settings › Hotkeys. Obsidian's keys also work while you type in the chat.
 
-| Command | What it does |
-| --- | --- |
-| Open chat | Shows the chat, or opens one in the right dock |
-| New session | Starts a new chat |
-| Open chat in a new tab | A chat among your notes |
-| Session history | Your earlier chats |
-| Add note or selection to chat | Puts the note, or the lines you selected, into the message |
-| Chat settings | Agents, models and the chat |
+| Command | Key | What it does |
+| --- | --- | --- |
+| Open chat | ⇧⌘L | Shows the chat, or opens one in the right dock. Pressed in the chat, goes back to your note |
+| New session | | Starts a new chat |
+| Open chat in a new tab | | A chat among your notes |
+| Session history | | Your earlier chats |
+| Add note or selection to chat | ⇧⌘A | Puts the note, or the lines you selected, into the message |
+| Chat settings | | Agents, models and the chat |
 
 ## Network, files and accounts
 

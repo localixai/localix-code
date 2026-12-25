@@ -99,10 +99,12 @@ function mismatchProblem(daemon: string, newer: boolean) {
   return newer
     ? {
         title: `${daemon} needs a newer client`,
+        detail: 'Update Localix Code here, then try again.',
         actions: ['update-extension', 'show-extension', 'logs'] as const,
       }
     : {
         title: `${daemon} is older than this client needs`,
+        detail: 'Update localixd on its computer, then try again. Your chats stay.',
         actions: ['install', 'logs'] as const,
       }
 }
@@ -132,11 +134,11 @@ const named = (version: string | null, start: boolean): string =>
 
 function mismatch(tx: Tx, version: string | null, protocol: number | null): void {
   const said = protocol === null ? 'no protocol number' : `protocol ${protocol}`
-  const detail = `This client was built for protocol ${LOCALIX_PROTOCOL} of localixd; ${named(version, false)} speaks ${said}. Update the one that is older.`
-  log(tx, 'error', detail)
+  const why = `This client was built for protocol ${LOCALIX_PROTOCOL} of localixd; ${named(version, false)} speaks ${said}. Update the one that is older.`
+  log(tx, 'error', why)
   settleDoubt(tx)
   const newer = protocol !== null && protocol > LOCALIX_PROTOCOL
-  const { title, actions } = mismatchProblem(named(version, true), newer)
+  const { title, detail, actions } = mismatchProblem(named(version, true), newer)
   setConnection(tx, {
     phase: 'failed',
     daemon: protocol === null || version === null ? null : { version, protocol },

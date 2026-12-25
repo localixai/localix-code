@@ -187,10 +187,13 @@ export class ChatPane {
     this.rename()
   }
 
-  /** The person came back to the window: localixd may be installed by now, or the connection gone. */
+  /** The person came back to the window: localixd may be installed or updated by
+   *  now, or the connection gone. */
   private back(): void {
-    const missing = this.state.connection.phase === 'missing'
-    if (missing) return this.client.hostEvent({ kind: 'retry' })
+    const { phase, problem } = this.state.connection
+    const mended =
+      phase === 'missing' || (phase === 'failed' && problem?.actions.includes('install'))
+    if (mended) return this.client.hostEvent({ kind: 'retry' })
     this.client.hostEvent({ kind: 'presence', shown: true, online: true, away: 0, moved: false })
   }
 

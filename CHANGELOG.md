@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A localixd too old for the app is told in plain words, with the command that updates it where the app
+  cannot do it itself. It named two protocol numbers.
+
 ## 0.21.0
 
 - What an agent does in a chat reads in plain words now: a command by what it is for ("Run the

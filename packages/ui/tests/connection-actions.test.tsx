@@ -3,8 +3,7 @@
  * no log of its own draws Retry alone, where it used to draw Install and Show logs that did
  * nothing when pressed. A system localixd is not published for offers nothing to press.
  */
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
+import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -15,22 +14,10 @@ import { AbilitiesProvider } from '../src/abilities.tsx'
 import { ConnectionScreen } from '../src/home/connection-screen.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
+import { openPage } from './support/page.ts'
 
-const page = new Window()
-
-beforeAll(() => {
-  Object.assign(globalThis, {
-    window: page,
-    document: page.document,
-    HTMLElement: page.HTMLElement,
-    Element: page.Element,
-    Node: page.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  })
-})
-afterAll(async () => {
-  await page.happyDOM.close()
-})
+const page = openPage()
+afterAll(() => page.close())
 
 /** A host whose members all do nothing. */
 function idleHost(): UiHost {
@@ -74,8 +61,20 @@ async function buttons(
   actions: readonly Action[] = ['install', 'logs', 'retry'],
 ): Promise<string[]> {
   const root = await drawn(does, failed(actions))
-  return [...root.querySelectorAll('button')].map((button) => button.textContent ?? '')
+  return [...root.querySelectorAll('.lx-connection-actions button')].map(
+    (button) => button.textContent ?? '',
+  )
 }
+
+/** The command drawn to copy for an old localixd, for a host that does `does`. */
+const command = async (does: readonly Action[]) =>
+  (await drawn(does, failed(['install', 'logs']))).querySelector('.lx-connection-command')
+    ?.textContent
+
+test('an old localixd shows the command that updates it, where the host does not itself', async () => {
+  expect(await command(['retry', 'settings'])).toContain('install.sh')
+  expect(await command(['install', 'logs'])).toBeUndefined()
+})
 
 test('a host that only retries draws Retry alone', async () => {
   expect(await buttons(['retry', 'settings'])).toEqual(['Retry'])

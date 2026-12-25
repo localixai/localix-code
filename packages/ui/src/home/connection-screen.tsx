@@ -1,7 +1,8 @@
 /**
  * What the chat shows when the daemon is not there to talk to: `missing` (no `localixd` on this
  * machine: the one command that installs it, to copy, and Retry), and `failed` or `stopped` (the
- * daemon's own words and the actions the problem offers). A settled problem (localixd is not
+ * daemon's own words and the actions the problem offers; where an install would mend it and the host
+ * does none, the same command, which updates it too). A settled problem (localixd is not
  * published for this system yet) is a fact, not a failure: a status with its link to read more
  * and nothing to press, since nothing here would change it. Calm, centred, one primary action.
  * While the host sets the daemon up, its progress instead (`setup-progress.tsx`).
@@ -85,6 +86,25 @@ function ReadMore({ link }: { readonly link: ProblemLink }) {
   )
 }
 
+/** The command that installs localixd, and updates it: for one that is not there, or one an install
+ *  would mend where the host does none itself. */
+function ByHand(props: {
+  readonly missing: boolean
+  readonly problem: Problem
+  readonly post: (intent: Intent) => void
+}) {
+  const done = useDaemonActions()
+  const mends = props.problem.actions.includes('install') && !done.includes('install')
+  if (!props.missing && !mends) return null
+  return (
+    <CopyCommand
+      command={INSTALL_COMMAND}
+      copy={(text) => props.post({ type: 'copy', text })}
+      className="lx-connection-command"
+    />
+  )
+}
+
 const MISSING: Problem = {
   title: 'Set Up Localix Code on This Computer',
   detail:
@@ -125,13 +145,7 @@ export function ConnectionScreen({
         {problem.title}
       </h1>
       <p className="lx-connection-detail">{problem.detail}</p>
-      {missing && !settled ? (
-        <CopyCommand
-          command={INSTALL_COMMAND}
-          copy={(text) => post({ type: 'copy', text })}
-          className="lx-connection-command"
-        />
-      ) : null}
+      {settled ? null : <ByHand missing={missing} problem={problem} post={post} />}
       {actions.length > 0 ? <Actions actions={actions} post={post} /> : null}
       {problem.link ? <ReadMore link={problem.link} /> : null}
     </section>

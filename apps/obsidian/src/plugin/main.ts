@@ -46,12 +46,14 @@ function run(work: Promise<unknown>): void {
 
 export default class LocalixPlugin extends Plugin {
   private own: OwnSettings = readSettings(null)
+  private chats: Chats | null = null
 
   override async onload(): Promise<void> {
     this.own = readSettings(await this.loadData())
     addIcon(CHAT_ICON, iconOf(mark))
     const vault = vaultFolder(this.app)
     const chats = new Chats(this, vault)
+    this.chats = chats
     const parts = this.parts(vault)
     this.registerView(CHAT_VIEW, (leaf) => new ChatView(leaf, parts))
     registerCommands(this, chats, run)
@@ -64,11 +66,20 @@ export default class LocalixPlugin extends Plugin {
         },
         openChat: () => {
           this.settingsWindow('close')
+          run(chats.open().then((pane) => pane.focus()))
+        },
+        openSettings: () => {
+          this.settingsWindow('close')
           run(chats.tell({ type: 'show', screen: 'settings' }))
         },
       }),
     )
     this.follow(parts)
+  }
+
+  /** The person turned the plugin on: the chat is there at once, not behind an icon to be found. */
+  override onUserEnable(): void {
+    if (this.chats !== null) run(this.chats.welcome())
   }
 
   private parts(vault: string): PaneParts {
