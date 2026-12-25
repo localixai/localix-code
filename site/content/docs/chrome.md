@@ -35,7 +35,7 @@ A chat beside the page you are on, in Chrome's side panel. Ask about the page, o
 
 The extension is not in the Chrome Web Store yet.
 
-It needs Chrome 123 or later.
+It needs Chrome 123 or later, on a Mac with Apple silicon or on Linux.
 
 ## The side panel
 
@@ -79,4 +79,4 @@ The extension can also serve the app's agents, in tabs of their own, only while 
 
 ## Privacy
 
-The extension has no telemetry, and its pages reach no address on the network. It talks only to the localixd that Chrome starts on this computer. [Its privacy policy](https://localix.ai/code/chrome/privacy) says what it reads and where that goes.
+The extension has no telemetry, and its own code reaches no address on the network; a picture an answer shows from the web is loaded from its address. It talks only to the localixd that Chrome starts on this computer. [Its privacy policy](https://localix.ai/code/chrome/privacy) says what it reads and where that goes.

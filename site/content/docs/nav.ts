@@ -22,7 +22,7 @@ const docs: DocsConfig = {
     {
       title: 'Your work',
       blurb: 'Projects, work sessions and what you open beside an agent.',
-      pages: ['projects', 'terminals', 'files', 'board', 'browser'],
+      pages: ['projects', 'terminals', 'files', 'board', 'browser', 'emulators'],
     },
     {
       title: 'Access and security',

@@ -11,7 +11,7 @@ const SAYS = {
     work: 'You gave Claude Code a task at your desk. It is writing the tests.',
     ask: 'It needs a yes, and you have left the desk. Press Allow on the phone.',
     run: 'The tests run on your computer. Both screens follow.',
-    done: 'All 8 tests pass. Press Review all to read the change.',
+    done: 'All 8 tests pass, and the iPhone shows the new total. Press Review all to read the change.',
     changes: 'This is what it wrote, line by line.',
     refused: 'You said no, so it stopped there. The change is still yours to read.',
     events: 'Whichever chat needs you is listed here.',
@@ -43,7 +43,7 @@ const landing: LandingContent = {
     window: {
       src: '/live/window.html#work',
       still: '/live/window.jpg',
-      label: 'The Localix Code window: Claude Code added a promo code to a shop’s cart and asks to run the tests. Press Allow to let it.',
+      label: 'The Localix Code window: Claude Code added a promo code to a shop’s cart and asks to run the tests, with the cart’s code and the checkout on an iPhone beside the chat. Press Allow to let it.',
       ...WINDOW,
       says: SAYS,
     },

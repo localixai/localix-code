@@ -44,6 +44,8 @@ Text you left unsaved stays as the file's draft when its tab closes, and comes b
 | A picture (SVG too), a film, a sound, a PDF | A view that shows or plays it. |
 | Anything else (an archive, a program) | One line that says so. |
 
+A film or a sound plays as it comes, from any place, on another device too. In a browser inside another app, which gives a page no way to do that, it is loaded whole first, up to 128 MB.
+
 ## Git
 
 Git in the side lists the project's changes. Each opens its diff. A turn's changes show under the agent's answer in the chat, and open as one diff of what that turn did.

@@ -197,12 +197,13 @@
     container-type: inline-size;
     margin-top: clamp(1.25rem, 3svh, 2rem);
   }
-  /* As wide as the height allows, and never so wide that the two together pass the page's edge. */
+  /* As wide as the height allows, and never so wide that the two together pass the page's edge. The
+     phone only laps the window's edge: the chat's own buttons stand there. */
   .scene-devices {
     --small: 0.86;
-    --w: min(max(41rem, (100svh - var(--bar) - 20rem) * 1.875), 100cqw / 1.08);
+    --w: min(max(41rem, (100svh - var(--bar) - 20rem) * 1.875), 100cqw / 1.125);
     --p: calc(var(--w) * 0.272);
-    --group: calc(var(--w) * var(--small) + var(--p) * 0.8);
+    --group: calc(var(--w) * var(--small) + var(--p) * 0.96);
   }
   .scene .stage-says {
     min-height: 1.5em;

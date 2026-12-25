@@ -1,4 +1,6 @@
 import type { SiteConfig } from '@/shared/config';
+// By its name: the whole manifest would go into the page's script with it.
+import { version } from '../../apps/web/package.json';
 
 // What the site knows about itself: the product's name, where the site is published, the
 // repository, the ways to have it.
@@ -68,7 +70,8 @@ const site: SiteConfig = {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Android, Linux, Web',
-    softwareVersion: '0.19.0',
+    // The app's own, read as the site is built: a release changes CHANGELOG.md, which rebuilds it.
+    softwareVersion: version,
     downloadUrl: `${RELEASE}/Localix-Code-macos.dmg`,
     sameAs: GITHUB,
     screenshot: 'https://localix.ai/code/shots/pair.webp',

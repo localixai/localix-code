@@ -18,7 +18,7 @@ Claude Code, Codex or any ACP agent in a chat beside your code. The agent sees t
 2. Open the chat: Ctrl+Cmd+L on macOS, Ctrl+Shift+Alt+L on Linux.
 3. Press Add a Coding Agent…, choose yours and sign in to it if it asks.
 
-You need VS Code 1.96 or later on macOS or Linux. There is no Windows version yet. In a remote window (SSH, WSL, a container, Codespaces) your agents run on the remote machine, where the folder is.
+You need VS Code 1.96 or later on macOS or Linux, and a Mac needs Apple silicon. There is no Windows version yet. In a remote window (SSH, WSL, a container, Codespaces) your agents run on the remote machine, where the folder is.
 
 ## What you can do
 

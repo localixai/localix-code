@@ -22,7 +22,7 @@ A page is given only a file the agent names, read by localixd from the chat's ow
 
 Everything the extension reads goes to one place: localixd, the program Chrome starts on your computer by native messaging. localixd hands it to the coding agent you chose (such as Claude Code or Codex), which sends it to that agent's own model provider under your account with them, as it does when you use that agent anywhere else. Their policies apply to what they receive.
 
-The extension's pages connect to no address on the network. Localix runs no server for it and collects nothing: no account, no analytics, no telemetry, no advertising. Nothing is sold or shared.
+The extension's own code connects to no address on the network. A picture that an agent's answer shows from the web is loaded from its address, as any page would load it. Localix runs no server for it and collects nothing: no account, no analytics, no telemetry, no advertising. Nothing is sold or shared.
 
 ## What stays on your computer
 

@@ -24,13 +24,15 @@ A computer is where your projects live and agents do their work. It shows up in 
 
 | Place | What it needs today |
 | --- | --- |
-| [Mac](mac.md) | An Apple silicon Mac and a Localix Account. The app sets up everything it needs itself. |
+| [Mac](mac.md) | An Apple silicon Mac. The app sets up everything it needs itself; a Localix Account is for reaching this Mac from other devices. |
 | [VS Code](vscode.md) | VS Code. The extension sets up what it needs on the same computer; a Localix Account is for Remote Access. |
 | [Chrome](chrome.md) | Localix Code on the same computer. |
-| [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run on a computer of the account, or [on the phone itself](phone.md#agents-on-the-phone) with Termux. |
+| [Obsidian](obsidian.md) | Obsidian 1.13 or later on a Mac with Apple silicon or on Linux, with localixd. |
+| [Figma](figma.md) | Figma's desktop app on a Mac with Apple silicon, with localixd. |
+| [Android](phone.md) | A 64-bit ARM phone. Agents run on a computer of your Localix Account, or [on the phone itself](phone.md#agents-on-the-phone) with no account. |
 | [Web](web.md) | A browser and a Localix Account, with a computer of the account whose Remote Access is on. |
 
-The Mac app, the Android app and the Web sign in to your Localix Account first, with GitHub or Google. Each place but the Web then starts on the computer it sits on. Reaching another computer goes through your account, which [Connect another device](devices.md) describes.
+The Android app and the Web sign in to your Localix Account first, with GitHub or Google. The Mac app asks at its first start, and Not Now opens the window on this Mac without an account. Each place but the Web then starts on the computer it sits on. Reaching another computer goes through your account, which [Connect another device](devices.md) describes.
 
 ## Install on a Mac
 
@@ -44,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install
 
 ## Sign in and turn on Remote Access
 
-Open the app and sign in with GitHub or Google. Once it is set up, it asks once about Remote Access: Turn On lets your phone and other browsers reach this Mac, and shows the address to open there, code.localix.ai, with a QR code of it. Not Now keeps it off; you can turn it on later in Settings › Computers › your Mac, or with the globe at the right end of the composer's row. On your phone, open code.localix.ai, sign in with the same account and pick the Mac. There is no code to type and nothing to approve.
+Open the app and sign in with GitHub or Google, or press Not Now to work on this Mac alone and sign in later in Settings › Localix Account. Once you are signed in, it asks once about Remote Access: Turn On lets your phone and other browsers reach this Mac, and shows the address to open there, code.localix.ai, with a QR code of it. Not Now keeps it off; you can turn it on later in Settings › Computers › your Mac, or with Remote Access in the model picker. On your phone, open code.localix.ai, sign in with the same account and pick the Mac. There is no code to type and nothing to approve.
 
 ## On a server, or without the app
 
@@ -70,4 +72,4 @@ Start a work session with New Work Session (⌥⌘N). Its agent is one that runs
 
 Ask for something small, such as "add a SAVE10 promo code to the cart and run the tests". The agent's chat sits beside the terminals and files it opens, and the files it changed show under its answer. Review them in Git in the side, or in [the editor](files.md).
 
-Give the next task its own work session. Each one keeps its documents, and agents in different sessions work side by side.
+Give the next task its own work session. Each one keeps its documents, and agents in different sessions work side by side. Sessions of one project share its files, so two agents can change the same file at once.

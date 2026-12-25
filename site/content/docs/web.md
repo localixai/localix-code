@@ -20,7 +20,7 @@ The [Mac app](mac.md) and the [Android app](phone.md) are this same window as an
 
 ## Open it
 
-Open https://code.localix.ai and sign in to your Localix Account with GitHub or Google. The window opens on your account's computers, with no code to type. A computer whose Remote Access is off stays in the list and says where to turn it on; one that is asleep or closed says when it was last seen. An account with no computer yet shows Add Your Computer, with the Mac app and the VS Code extension.
+Open https://code.localix.ai and sign in to your Localix Account with GitHub or Google. The window opens on your account's computers, with no code to type. A computer whose Remote Access is off stays in the list and says where to turn it on; one that is asleep or closed says when it was last seen. An account with no computer yet shows Add Your Computer, with the Mac app, and under Without the App the one line for a server.
 
 A computer set up to let devices in only by approval still asks once, Allow This Browser, with a six-digit code to approve on a computer of the account ([Connect another device](devices.md#approve-a-device)).
 
@@ -36,13 +36,15 @@ This Computer is then first in Computers and opens when you choose no other.
 
 ## Terminals from a browser
 
-No role grants a browser a shell. When it asks for a terminal, a Localix Code window open on that computer, such as the Mac app, asks you in a dialog: Allow or Deny. With nobody there to ask, allow it by hand:
+A browser signed in to your account opens a terminal on a computer without asking: it may do everything there that you may. [Security and privacy](security.md#access-grants) says how to give your devices less.
+
+A browser let in with a narrower role, or paired by a code from `localixd devices add`, asks first. A Localix Code window open on that computer, such as the Mac app, asks you in a dialog: Allow or Deny. With nobody there to ask, allow it by hand:
 
 ```sh
 localixd devices allow <id> terminals.shell
 ```
 
-`localixd devices` lists the browser with its id.
+`localixd devices list` shows the browser with its id.
 
 ## Your other machines
 

@@ -3,7 +3,7 @@
 A machine holds projects, and a project holds work sessions. A work session is a task's chat with the terminals, files and pages you open beside it.
 
 ```text
-machine          where localixd runs: this Mac, a phone's server, another computer
+machine          where localixd runs: this Mac, a phone in Termux, another computer
 └─ project       a folder on that machine
    └─ work session   a chat and its documents: files, diffs, terminals, pages, the board
 ```
@@ -12,7 +12,7 @@ machine          where localixd runs: this Mac, a phone's server, another comput
 
 A project is a folder on one machine. Its work sessions, board, files and Git belong to it, and two copies of a repository on two machines are two projects.
 
-Which project a path is in is localixd's to say: the nearest folder at or above it with `.git`, never above your home. Open Folder… (⌘O) opens a folder at that root. On the Mac it is macOS's own open panel; on another machine, a phone's server or in a browser it is the window's folder browser.
+Which project a path is in is localixd's to say: the nearest folder at or above it with `.git`, never above your home. Open Folder… (⌘O) opens a folder at that root. On the Mac it is macOS's own open panel; on another machine, a phone in Termux or in a browser it is the window's folder browser.
 
 The recent list is localixd's, the same for every client of the machine. The crumbs at the top name the machine, the project and the chat; the project's step is a menu of the machine's projects, with Open Folder… and Close Project (⌃⌘W). Switch Project (⌃⌘P) opens the list.
 
@@ -22,7 +22,7 @@ An agent in another project never moves the window. Its events wait in the Event
 
 The side lists the project's work sessions, with Files and Git beside them. New Work Session (⌥⌘N) starts one, and what you open in it before its first message goes with the chat that message starts. Search Sessions (⇧⌘A) searches them.
 
-Sessions that an agent started elsewhere, in a terminal or another app, fold under one line at the foot of the list, such as "3 Other Sessions". One you open here stays with the rest.
+The list holds the chats started through the machine's localixd, here or in another app that uses it. A session you started with an agent's own command in a terminal is not in it.
 
 Each session keeps its own documents: a row of tabs beside the chat, one in front. Going back to a session brings back its files and terminals. ⌘1…⌘9 show its tabs by their place, and Tab History (⌘Y) lists what it closed.
 

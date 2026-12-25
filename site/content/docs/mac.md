@@ -15,10 +15,14 @@ The Mac app is a window for your work sessions, with this Mac's own localixd beh
 > Check the project board for tasks waiting for your review.
 >
 > [![Project tasks grouped by status beside a chat](../../public/shots/board.webp)](../../public/shots/board.webp)
+> #### Devices
+> Run the change on an iPhone and an Android phone without leaving the window. See [Emulators and virtual machines](emulators.md).
+>
+> [![An iPhone and an Android phone side by side in the Mac app, beside the chat](../../public/shots/devices.webp)](../../public/shots/devices.webp)
 
 ## Download
 
-Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications. It is signed with a Developer ID and notarized by Apple. It is a regular Mac app with a Dock icon, a menu bar and ⌘Q. The first time it opens, it asks you to sign in to your Localix Account with GitHub or Google, in your browser.
+Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications. It is signed with a Developer ID and notarized by Apple. It is a regular Mac app with a Dock icon, a menu bar and ⌘Q. The first time it opens, it asks you to sign in to your Localix Account with GitHub or Google, in your browser. Not Now opens the window on this Mac without an account, which you need only to reach this Mac from other devices.
 
 ## Install from a terminal
 
@@ -32,17 +36,17 @@ The script takes the latest release, checks it against the release's `SHA256SUMS
 
 The app reaches this Mac's localixd through its socket. It looks for localixd where your login shell looks: `LOCALIX_CODE_LOCALIXD` when you set it, then your shell's `PATH`, then `~/.local/bin`, then the copies in `~/.localixd/bin`. A copy older than the app needs counts as missing.
 
-As it opens, before you sign in, the app starts localixd; with none, it first installs the latest signed release into `~/.localixd/bin`, checking the checksums' signature and the archive's checksum. It updates only a copy it put there, at its start and at most hourly. Settings › localixd shows the version and the state, with Restart.
+As it opens, before you sign in, the app starts localixd; with none, it first installs the latest signed release into `~/.localixd/bin`, checking the checksums' signature and the archive's checksum. It updates only a copy it put there, at its start and at most hourly. Settings › Computers › this computer shows its state, with Restart and Check for Updates.
 
 ## Updates
 
-From 0.10.0 the app updates itself. It reads one signed list of releases on dl.localix.ai, downloads a newer one, checks its checksum, its signature and its notarization, and Settings › Updates then offers Restart. The new app takes the old one's place whole when it restarts, and your projects and settings stay. An app in a disk image, or in a folder you cannot write, does not replace itself.
+From 0.10.0 the app updates itself. It reads one signed list of releases on dl.localix.ai, downloads a newer one, checks its checksum, its signature and its notarization, and Settings › About then offers Restart. The new app takes the old one's place whole when it restarts, and your projects and settings stay. An app in a disk image, or in a folder you cannot write, does not replace itself.
 
 Localix Code 0.9.0 and earlier take 0.10.0 from its release on GitHub, the way they always updated.
 
 ## What the Mac adds
 
-The Mac's window has its glass, menus made from the shortcut table, several windows (⌘N) and notices while you are in another app. It shows [web pages](browser.md) inside the window as tabs of a work session, which no other place does yet.
+The Mac's window has its glass, menus made from the shortcut table, several windows (⌘N) and notices while you are in another app. It shows [web pages](browser.md) inside the window as tabs of a work session, as the [Android app](phone.md#tabs) does, and only on the Mac can an agent work in them.
 
 ## Build from source
 

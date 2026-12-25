@@ -23,6 +23,7 @@ What you attach is read when you send: a selection as its current text, a reposi
 - Edits open in the editor's diff view, a turn's in one multi-file diff, and the explorer marks the files agents changed.
 - Paths in an answer open at their lines. A code block goes to the cursor, a new file or the terminal, where it is typed and not run.
 - The composer shows the plan, the messages waiting their turn and the subagents at work. The branch and the changed files stand over it.
+- A message sent while the agent works waits in localixd and goes when the turn ends, with the editor closed too. After Stop, a failed turn or a restart of localixd the messages wait for Resume.
 - The sparkle in the Source Control title writes the commit message from the staged changes, in the repository's style. The agent runs in a mode that only reads, and commits nothing.
 
 A turn ends when it is done or when you stop it. Closing a tab or the editor does not stop an agent.
@@ -74,13 +75,13 @@ The download goes into `~/.localixd/bin` with a link at `~/.local/bin/localixd`.
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-localixd builds exist for macOS and Linux, on arm64 and x64. On Windows the panel says where localixd runs instead of installing it.
+localixd builds exist for macOS on Apple silicon, and for Linux on arm64 or x64. On Windows the panel says where localixd runs instead of installing it.
 
 Every window shares one localixd, so a chat keeps running when its window closes, and the Mac app, the terminal and VS Code on that machine see the same sessions.
 
 ## Remote Access
 
-Remote Access lets your phone and other browsers signed in to the same account reach this computer. It starts off. Turn it on in Settings › Computers › this computer, or with the globe at the right end of the composer's row; while it is on, Open on Your Phone… shows the address to open there and its QR code. Turning it off ends those connections and leaves the editor's own chat as it was.
+Remote Access lets your phone and other browsers signed in to the same account reach this computer. It starts off. Turn it on in Settings › Computers › this computer, or with Remote Access in the model picker; while it is on, Open on Your Phone… shows the address to open there and its QR code. Turning it off ends those connections and leaves the editor's own chat as it was.
 
 ## Restricted Mode
 

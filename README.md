@@ -32,8 +32,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/pair-dark.jpg" width="860" alt="The same Localix Code session in the Mac app, beside the diff of its changes, and in the Android app"><br>
-  <sub>One session on the Mac and on the phone</sub>
+  <img src="assets/code-dark.jpg" width="860" alt="Localix Code on the Mac: the cart's code, an iPhone with the shop's checkout and the promo code taken off, and the chat where the agent added it"><br>
+  <sub>The code, the app on an iPhone and the agent, in one window</sub>
 </p>
 
 ## Why Localix Code

@@ -21,7 +21,7 @@ Your coding agents beside the design. Select a frame and ask for it in your proj
    localixd serve --detach
    ```
 
-2. Download [the plugin](https://github.com/localixai/localix-code/releases/download/figma-v0.1.0/localix-code-figma.zip) and unzip it into a folder that will stay, such as Documents: Figma reads the plugin from there each time.
+2. Download [the plugin](https://github.com/localixai/localix-code/releases/download/figma-v0.1.1/localix-code-figma.zip) and unzip it into a folder that will stay, such as Documents: Figma reads the plugin from there each time.
 3. In Figma's desktop app open a design file, then Plugins › Development › Import plugin from manifest…, and choose `manifest.json` in that folder.
 4. Run it from Plugins › Development › Localix Code. It shows one command; run it in a terminal and type the code it prints:
 
@@ -29,7 +29,7 @@ Your coding agents beside the design. Select a frame and ask for it in your proj
    localixd devices add --profile work
    ```
 
-The plugin comes from [its release](https://github.com/localixai/localix-code/releases/tag/figma-v0.1.0) and is not in Figma's Community. For a newer version, put its files in the same folder in place of the former ones.
+The plugin comes from [its release](https://github.com/localixai/localix-code/releases/tag/figma-v0.1.1) and is not in Figma's Community. For a newer version, put its files in the same folder in place of the former ones.
 
 You need Figma's desktop app on a Mac. A plugin from a file runs only there, and localixd has no Windows release yet. The code works once and lasts ten minutes. Figma lets a plugin start no program, so this is how localixd knows that the one asking is yours.
 

@@ -7,55 +7,56 @@ Localix Code on an Android phone: the same work sessions, files and terminals, l
 > Check the test result and the two changed files from your phone.
 >
 > [![The changed files, an agent’s finished answer and the review of its changes on Android](../../public/shots/mobile.webp)](../../public/shots/mobile.webp)
-> #### On the phone itself
-> One line in Termux, and the phone is one of your computers.
+> #### In Termux
+> One line, and Termux is one of your computers.
 >
 > [![Termux after the install: localixd running, Remote Access on, and the sign-in opening in the browser](../../public/shots/termux.webp)](../../public/shots/termux.webp)
 
 ## Install
 
-Download [`Localix-Code-android.apk`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-android.apk) on the phone and open it. Android asks once to let your browser install apps. The app is built for 64-bit ARM phones with Android 7 or later, and then updates itself from Settings › Updates. Each release lists the file's SHA-256 in `SHA256SUMS`.
+Download [`Localix-Code-android.apk`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-android.apk) on the phone and open it. Android asks once to let your browser install apps. The app is built for 64-bit ARM phones with Android 7 or later, and then updates itself from Settings › About. Each release lists the file's SHA-256 in `SHA256SUMS`.
 
 It is new on Android and has been tried in an emulator more than on real phones. It is not in Google Play yet. [Its notes for developers](https://github.com/localixai/localix-code/blob/main/apps/web/DEVELOPMENT.md#build) say how to build it yourself.
 
+## The first start
+
+1. Sign in to your Localix Account, or press Not Now: agents on the phone itself need no account.
+2. With no computer on the account yet, choose your agent and press Continue: the app brings it in with a small Linux to work in, opens the agent's sign-in, then your first chat. Or press Use a Computer Instead and install Localix Code there; it appears by itself.
+3. Choose an agent. Localix CLI is here already; Claude Code, Codex, OpenCode, Pi and the others are a press away, with the download's progress in the row.
+4. Sign in to that agent. The chat opens with it.
+
+Close the app at any point, and it goes on from there.
+
 ## Pick a computer
 
-Sign in to your Localix Account, and the app lists the account's computers and reaches any whose Remote Access is on, with no code. One that is off or asleep stays in the list and says so, and shows again when you come back to the app. A computer set up to let devices in only by approval still asks once for the six-digit code it shows ([Connect another device](devices.md#approve-a-device)).
-
-An account with no computer yet shows Add Your Computer.
+The app lists the account's computers and reaches any whose Remote Access is on, with no code. One that is off or asleep stays in the list and says so, and shows again when you come back to the app. A computer set up to let devices in only by approval still asks once for the six-digit code it shows ([Connect another device](devices.md#approve-a-device)).
 
 ## Agents on the phone
 
-A phone can be one of your computers: Claude Code, Codex and the others run on it, with no other machine. They need Linux, which [Termux](https://termux.dev), a free terminal app, gives them.
+A phone can be one of your computers, with no other machine and no root. It gets a small Linux of its own: Ubuntu 24.04 with Git, curl, ripgrep, Node.js and Localix CLI. It is 76 MB to download, once, and takes about 360 MB of the app's storage. A download that breaks off goes on from where it stopped. Each agent you add takes its own room: about 500 MB for Claude Code.
 
-1. Install Termux from [F-Droid](https://f-droid.org/packages/com.termux/) or [its releases on GitHub](https://github.com/termux/termux-app/releases). The version in Google Play has not been tried with this.
-2. Open Termux, paste this line and press Enter:
+The server goes on with the screen off and the app closed, and its notification has Stop. New chats start in `/root/projects`. In the list of computers, the gear beside This phone has Stop, Rename, Repair (Linux and localixd again; your files stay), New Server and Remove.
 
-   ```sh
-   curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote
-   ```
+To reach the phone from your other devices, sign in and turn on Remote Access there.
 
-3. The browser opens. Sign in with the account you use in Localix Code.
-4. Open Localix Code. The phone is in the list of computers, and [Settings › Agents](agents.md) adds the agents you want.
+Two settings help with long work:
 
-The line asks nothing and needs no root. It downloads about 200 MB and takes about 800 MB on the phone, before the agents: Ubuntu, Node.js, Git and localixd, all inside Termux. It took a little over a minute in an emulator; a real phone may need longer.
+- Let Localix Code run without battery limits, in Android's settings for the app.
+- If an agent stops in the middle, turn on **Developer options › Disable child process restrictions** (Android 14 and later).
 
-### Keep it running
+### A model on the phone
 
-Termux shows a notification while it is open, and the agents work as long as it does, with the screen off too. Android may still close it. Open Termux again, and localixd starts by itself. Two settings help:
+The app brings no model of its own. A program that serves one can be installed in the server's terminal like any other, and Localix CLI pointed at its address.
 
-- Let Termux run without battery limits, in Android's settings for the app.
-- If an agent stops in the middle of long work, turn on **Developer options › Disable child process restrictions** (Android 14 and later).
+### In Termux instead
 
-### Work in it
-
-`localixd` in Termux is the one in Ubuntu: `localixd remote status` says whether other devices reach the phone. For a shell inside, where `apt`, `npm` and your projects are:
+If you live in [Termux](https://termux.dev), one line makes it a computer of your account:
 
 ```sh
-proot-distro login localix
+curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --remote
 ```
 
-Run the install line again to update localixd. To remove all of it, projects too:
+It downloads about 200 MB and takes about 800 MB: Ubuntu, Node.js, Git and localixd, inside Termux from [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app/releases). Agents work while Termux is open; opened again, localixd starts by itself. `proot-distro login localix` is a shell inside, and the line run again updates localixd. To remove all of it, projects too:
 
 ```sh
 proot-distro remove localix
@@ -67,6 +68,10 @@ rm $PREFIX/bin/localixd $PREFIX/etc/profile.d/localixd.sh
 The chat fills the screen. A file, a diff or a terminal rises over it as a sheet, and the side is a drawer from the left: swipe right across the chat to pull it out, left to push it shut. Neither swipe starts at the screen's edges, where Android's Back gesture begins, and Back shuts the sheet or the drawer.
 
 A long press on a chat, a file or a changed file lifts its row and opens its actions. Dragged instead, a file goes onto a folder to move it, or out of the drawer into the chat as context. A swipe down over the chat puts the keyboard away.
+
+## While the app is away
+
+If an agent was at work when you left the app, the phone stays connected and tells you when the agent asks something or finishes. Once nothing is at work, the connection ends. A task that begins later, on your computer for example, is not announced on the phone: open the app to see it.
 
 ## Tabs
 
@@ -80,12 +85,12 @@ The phone listens on the same port of its own while the tab is open, and other a
 
 ## Films and sounds
 
-A film or a sound from the computer plays in the app as it comes: it starts at once, and you can jump to any place without waiting for the rest. While it is open the phone serves it to its own player at an address on the phone itself, under a name no other app can guess.
+A film or a sound from the computer plays in the app as it comes: it starts at once, you can jump to any place without waiting for the rest, and it goes to full screen. While it is open the phone serves it to its own player at an address on the phone itself, under a name no other app can guess.
 
 ## Files from the phone
 
-+ › Attach files or images… takes a file from the system's chooser. An image goes to the chat as an image. Another file is written into `/tmp/localix-attachments` on the machine and attached by its path. A file over 20 MB is refused, with why.
+Press + › Attach files or images… to take a file from the system's chooser. An image goes to the chat as an image. Another file is written into `/tmp/localix-attachments` on the machine and attached by its path. A file over 20 MB is refused, with why.
 
 ## Settings on the phone
 
-Settings is the same page as everywhere, with the phone's own rows: Text size, Haptic feedback and Updates. Settings › Updates checks for a newer app, downloads it, checks its checksum and hands it to Android's installer.
+Settings is the same page as everywhere, with the phone's own rows: Text size, Haptic feedback and Updates. Updates, in Settings › About, checks for a newer app, downloads it, checks its checksum and hands it to Android's installer.
