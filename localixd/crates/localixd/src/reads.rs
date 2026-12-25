@@ -34,7 +34,9 @@ pub async fn read(
 ) {
     let answer = match call {
         ReadCall::Folder(path) => {
-            let read = localixd_fs::bounded(READ_DEADLINE, move || Ok(folder(Path::new(&path))));
+            let read = localixd_fs::bounded(READ_DEADLINE, move || {
+                Ok(crate::files::place::folder(Path::new(&path)))
+            });
             // A read that panicked or did not end in time (a mount that stopped answering) tells
             // the request nothing is there, never holds it (LXD-048).
             ReadAnswer::Folder(read.await.unwrap_or(FolderRead::Missing))
@@ -115,19 +117,6 @@ pub async fn read(
 /// Why the daemon cannot say of itself: only before `Adapters::serve_itself`.
 const UNSET: &str = "the daemon's own places are not set up";
 
-/// What is at `path`: a folder by its real path, links followed, or why not. Access decides on
-/// the real path, so a folder the system gives none for is missing, never taken as written.
-fn folder(path: &Path) -> FolderRead {
-    match std::fs::metadata(path) {
-        Ok(meta) if meta.is_dir() => localixd_fs::view::real(path)
-            .map_or(FolderRead::Missing, |real| {
-                FolderRead::Real(real.to_string_lossy().into_owned())
-            }),
-        Ok(_) => FolderRead::NotAFolder,
-        Err(_) => FolderRead::Missing,
-    }
-}
-
 /// The core's print of a session file, from the file system adapter's.
 fn core_print(print: localixd_fs::session::Print) -> Print {
     Print {
@@ -135,25 +124,5 @@ fn core_print(print: localixd_fs::session::Print) -> Print {
         ino: print.id.index,
         size: print.size,
         tail: print.tail,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used, reason = "test code: a failure is the test's")]
-
-    use super::*;
-
-    /// A folder is decided on by its real path, so one the system will not give it for is not
-    /// there: on macOS a folder named by its number on its volume (`/.vol`).
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn a_folder_with_no_real_path_is_missing() {
-        use localixd_os::{Native, PrivateFiles as _};
-        let dir = tempfile::TempDir::new().unwrap();
-        let id = Native::file_id(dir.path()).unwrap();
-        let named = format!("/.vol/{}/{}", id.device, id.index);
-        assert!(std::fs::metadata(&named).unwrap().is_dir());
-        assert_eq!(folder(Path::new(&named)), FolderRead::Missing);
     }
 }

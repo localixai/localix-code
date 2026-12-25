@@ -1,5 +1,5 @@
 //! A server on this machine answering each path with its bytes, 404 for any other, counting
-//! what it was asked (the Bun daemon's `fakeFetch`).
+//! what it was asked, in all and path by path (the Bun daemon's `fakeFetch`).
 
 use std::collections::BTreeMap;
 use std::sync::{
@@ -10,15 +10,21 @@ use std::sync::{
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 
-/// A running server: its address and how many requests came.
+/// A running server: its address, how many requests came, and how many for each path it has.
 pub(crate) struct Server {
     pub(crate) base: String,
     asked: Arc<AtomicUsize>,
+    each: Arc<BTreeMap<String, AtomicUsize>>,
 }
 
 impl Server {
     pub(crate) fn asked(&self) -> usize {
         self.asked.load(Ordering::SeqCst)
+    }
+
+    /// How many requests came for `path`.
+    pub(crate) fn asked_for(&self, path: &str) -> usize {
+        self.each[path].load(Ordering::SeqCst)
     }
 }
 
@@ -32,10 +38,16 @@ pub(crate) async fn serve_with(routes: impl FnOnce(&str) -> BTreeMap<String, Vec
     let base = format!("http://{}", listener.local_addr().unwrap());
     let asked = Arc::new(AtomicUsize::new(0));
     let (counted, routes) = (Arc::clone(&asked), Arc::new(routes(&base)));
+    let paths = routes
+        .keys()
+        .map(|path| (path.clone(), AtomicUsize::new(0)));
+    let each: Arc<BTreeMap<String, AtomicUsize>> = Arc::new(paths.collect());
+    let counts = Arc::clone(&each);
     tokio::spawn(async move {
         loop {
             let (mut socket, _) = listener.accept().await.unwrap();
             let (routes, counted) = (Arc::clone(&routes), Arc::clone(&counted));
+            let counts = Arc::clone(&counts);
             tokio::spawn(async move {
                 let mut request = Vec::new();
                 let mut buffer = [0u8; 1024];
@@ -51,6 +63,9 @@ pub(crate) async fn serve_with(routes: impl FnOnce(&str) -> BTreeMap<String, Vec
                 counted.fetch_add(1, Ordering::SeqCst);
                 let line = String::from_utf8_lossy(&request).into_owned();
                 let path = line.split(' ').nth(1).unwrap_or("/").to_owned();
+                if let Some(count) = counts.get(&path) {
+                    count.fetch_add(1, Ordering::SeqCst);
+                }
                 let (status, body) = routes
                     .get(&path)
                     .map_or((404, b"not found".to_vec()), |body| (200, body.clone()));
@@ -64,5 +79,5 @@ pub(crate) async fn serve_with(routes: impl FnOnce(&str) -> BTreeMap<String, Vec
             });
         }
     });
-    Server { base, asked }
+    Server { base, asked, each }
 }

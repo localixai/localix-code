@@ -147,6 +147,13 @@ impl FakeWorld {
                 );
                 self.pending.push(Input::Account(ask, none));
             }
+            // Nor any device with a screen.
+            Effect::Screens(ask, _) => {
+                let none = localixd_core::ScreensAnswer::Failed(
+                    "this daemon runs no devices: run localixd serve".to_owned(),
+                );
+                self.pending.push(Input::Screens(ask, none));
+            }
             Effect::Watch(WatchCall::FollowInstall { place }) => {
                 self.installs.insert(place);
             }

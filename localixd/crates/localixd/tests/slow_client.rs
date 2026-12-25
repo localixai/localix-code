@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use localixd::adapters::{Accepted, Adapters, STANDS_STILL};
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
-use localixd::store::StoreLink;
+use localixd::store::{Queues, StoreLink};
 use localixd_acp::{BACKLOG, OUTBOX};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
@@ -211,7 +211,7 @@ async fn changes(fast: &mut Client, report: &mut Report, mut told: usize) {
 )]
 async fn scenario(stalled: usize) -> Report {
     let (post, mailbox) = mpsc::channel(MAILBOX);
-    let store = StoreLink::start(SqliteStore::open_in_memory().unwrap());
+    let store = StoreLink::start(SqliteStore::open_in_memory().unwrap(), Queues::Kept);
     let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
     let shell = tokio::spawn(async move {
         shell::run(Core::new(boot(7)), mailbox, &mut adapters).await;

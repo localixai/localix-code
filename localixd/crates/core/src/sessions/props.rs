@@ -65,8 +65,8 @@ enum Step {
     Push(usize, bool),
     /// A turn's end.
     Fold,
-    /// A page of a running turn.
-    Cover,
+    /// A page cut of what is here, a running turn's included.
+    Page,
     /// A replay of so many updates, kept.
     Replay(usize),
     /// The session opened anew in its harness.
@@ -79,7 +79,7 @@ fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         6 => (1..200_usize, any::<bool>()).prop_map(|(size, said)| Step::Push(size, said)),
         2 => Just(Step::Fold),
-        1 => Just(Step::Cover),
+        1 => Just(Step::Page),
         1 => (0..6_usize).prop_map(Step::Replay),
         1 => Just(Step::Forget),
         1 => Just(Step::Shed),
@@ -107,7 +107,7 @@ proptest! {
             match step {
                 Step::Push(size, said) => drop(stream.push(note(size, said), 0)),
                 Step::Fold => stream.fold(),
-                Step::Cover => stream.cover(),
+                Step::Page => stream.ready_to_cut(),
                 Step::Replay(count) => {
                     stream.begin_replay();
                     (0..count).for_each(|size| drop(stream.record(note(size, true))));

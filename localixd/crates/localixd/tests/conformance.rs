@@ -45,6 +45,8 @@ mod page;
 mod prefs;
 #[path = "conformance/projects.rs"]
 mod projects;
+#[path = "conformance/queue.rs"]
+mod queue;
 #[path = "conformance/reopen.rs"]
 mod reopen;
 #[path = "conformance/restart.rs"]
@@ -109,6 +111,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| usage::shape(case))
         .or_else(|| models::shape(case))
         .or_else(|| prefs::shape(case))
+        .or_else(|| queue::shape(case))
         .or_else(|| work::shape(case))
         .or_else(|| work_board::shape(case))
         .or_else(|| projects::shape(case))
@@ -223,6 +226,7 @@ cases!(
     terminals_restored_settled_cleared,
     models_starred_told_and_kept,
     prefs_set_told_and_kept,
+    queue_put_edited_and_sent,
     work_made_renamed_and_kept,
     work_deleted_and_given_by_since,
     work_on_the_board,

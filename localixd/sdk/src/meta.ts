@@ -27,6 +27,7 @@ import {
   decodePlaceMeta,
   decodePromptMeta,
   decodeProtocolMeta,
+  decodeQueue,
   decodeSessionMeta,
   decodeSubagentMeta,
   decodeTurnMeta,
@@ -63,7 +64,11 @@ const carriers: CarrierDecoders = {
   },
   AgentCapabilities: { 'ai.localix/protocol': decodeProtocolMeta },
   NewSessionResponse: harness,
-  ResumeSessionResponse: { ...harness, 'ai.localix/page': decodePageMeta },
+  ResumeSessionResponse: {
+    ...harness,
+    'ai.localix/page': decodePageMeta,
+    'ai.localix/queue': decodeQueue,
+  },
   SessionInfo: {
     ...harness,
     'ai.localix/turn': decodeTurnMeta,

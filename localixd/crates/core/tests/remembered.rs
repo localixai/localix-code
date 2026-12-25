@@ -23,7 +23,7 @@ mod seen;
 #[allow(dead_code, reason = "shared by several targets, each using part of it")]
 mod updates;
 
-use chats::{DIR, a_turn, ends, file, models, open, page, print, prompt, texts};
+use chats::{DIR, a_turn, ends, file, kinds, models, open, page, print, prompt, texts};
 use rig::{Got, Rig};
 use serde_json::{Value, json};
 use updates::{said, state};
@@ -181,6 +181,98 @@ fn a_chat_whose_file_changed_since_is_replayed_by_its_harness() {
     );
     let resumed = rig.take("session/resume");
     assert_eq!(resumed.params["replayFrom"], json!({ "type": "start" }));
+}
+
+/// The harness takes the prompt it was put, and its turn has said `words` so far.
+fn turning(rig: &mut Rig, words: &str) {
+    let asked = rig.take("session/prompt");
+    rig.answer(&asked, json!({ "messageId": format!("m-{words}") }));
+    rig.update("h-1", &state("running"));
+    rig.update("h-1", &said(words, words));
+}
+
+/// The harness made its context shorter: no history of the book's, told beside it.
+fn compacted() -> Value {
+    json!({ "sessionUpdate": "compaction_update", "compactionId": "c1", "status": "completed" })
+}
+
+/// A chat whose second turn runs in a new process of its harness, which alone has its history: its
+/// file changed while it was stopped, and the prompt that opened it there asked for none.
+fn running_again() -> (Rig, String) {
+    let (mut rig, id) = stopped();
+    rig.prints.insert(file("h-1"), print(240));
+    let one = rig.client();
+    prompt(&mut rig, one, &id);
+    let opening = rig.take("session/resume");
+    assert!(opening.params.get("replayFrom").is_none());
+    rig.answer(&opening, json!({ "configOptions": models("a") }));
+    turning(&mut rig, "gone on");
+    rig.update("h-1", &compacted());
+    rig.update("h-1", &state("idle"));
+    prompt(&mut rig, one, &id);
+    turning(&mut rig, "going");
+    (rig, id)
+}
+
+/// The harness is not asked for the history while a turn runs: one of ACP v1 would have to end the
+/// turn to give it (D6), and what any says of the turn meanwhile would be taken for history. A
+/// client is let in with what the daemon saw since the chat was opened there, no more of it than
+/// it asks for, and one that opens it after the turn is given the whole.
+#[test]
+fn a_history_with_the_harness_alone_is_what_was_seen_of_it_while_a_turn_runs() {
+    let (mut rig, id) = running_again();
+    let two = rig.client();
+    let newest = json!({ "type": "_ai.localix/page", "turns": 1 });
+    let req = open(&mut rig, two, &id, &newest);
+    assert!(!rig.was_asked("session/resume"));
+    let answer = Rig::answer_to(&rig.drain(two), req).unwrap();
+    let given = &answer["_meta"]["ai.localix/page"];
+    assert_eq!(texts(&given["updates"]), ["go on", "going"]);
+    let last = ["agent_message", "state_update"];
+    assert!(kinds(&given["updates"]).ends_with(&last), "{given}");
+    // The rest of what was seen is read back; what was before it may have gone on elsewhere.
+    let older = json!({ "sessionId": id, "before": given["older"], "turns": 6 });
+    let req = rig.request(two, "_ai.localix/session/history", older);
+    let answer = Rig::answer_to(&rig.drain(two), req).unwrap();
+    let notes = answer["updates"].as_array().unwrap().iter();
+    let notes: Vec<Value> = notes.map(|update| json!({ "update": update })).collect();
+    assert_eq!(texts(&Value::Array(notes)), ["go on", "gone on"]);
+    assert_eq!(answer["complete"], false, "its harness has more");
+    assert_eq!(answer.get("older"), None);
+    // The turn goes on for both, and its harness is asked again once it ended.
+    rig.update("h-1", &said("done", "done"));
+    let live = Value::Array(Rig::updates(&rig.drain(two)));
+    assert_eq!(texts(&live), ["done"]);
+    rig.update("h-1", &state("idle"));
+    let three = rig.client();
+    open(&mut rig, three, &id, &page());
+    let asked = rig.take("session/resume");
+    assert_eq!(asked.params["replayFrom"], json!({ "type": "start" }));
+}
+
+/// The same of a tail, sent before the answer; the whole of it is the harness's to give or refuse.
+#[test]
+fn a_tail_asked_for_while_a_turn_runs_is_what_was_seen_and_the_whole_is_the_harnesses() {
+    let (mut rig, id) = running_again();
+    let two = rig.client();
+    let newest = json!({ "type": "_ai.localix/tail", "turns": 1 });
+    let req = open(&mut rig, two, &id, &newest);
+    assert!(!rig.was_asked("session/resume"));
+    let got = rig.drain(two);
+    assert!(Rig::answer_to(&got, req).is_ok());
+    let sent = Rig::updates(&got);
+    let end = (sent.iter())
+        .find(|note| note["update"]["sessionUpdate"] == "replay_complete")
+        .unwrap();
+    assert_eq!(end["_meta"]["ai.localix/history"]["complete"], false);
+    assert_eq!(texts(&Value::Array(sent)), ["go on", "going"]);
+    let three = rig.client();
+    let req = open(&mut rig, three, &id, &json!({ "type": "start" }));
+    let asked = rig.take("session/resume");
+    rig.refuse(&asked, -32602, "Invalid params");
+    let got = rig.drain(three);
+    assert_eq!(Rig::answer_to(&got, req), Err(-32602));
+    assert_eq!(Rig::updates(&got), Vec::<Value>::new());
 }
 
 /// A chat opened and left again before its harness had it is let go as any idle one.

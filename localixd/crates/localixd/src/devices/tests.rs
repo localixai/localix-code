@@ -131,7 +131,7 @@ fn local_listed_by_a_change_keeps_its_shell() {
         .local_grant(
             &today,
             localixd_config::access::Reals {
-                paths: crate::access::paths(),
+                paths: crate::platform::paths(),
                 real: &|folder: &str| folder.to_owned(),
             },
         )
@@ -240,7 +240,7 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
     std::fs::write(trust.join(crate::trust::LOG_FILE), log.to_string()).unwrap();
     let today = localixd_contracts::time::Date::try_from("2026-12-13".to_owned()).unwrap();
     let reals = localixd_config::access::Reals {
-        paths: crate::access::paths(),
+        paths: crate::platform::paths(),
         real: &|folder: &str| folder.to_owned(),
     };
     let device = DeviceId::try_from(id.to_owned()).unwrap();

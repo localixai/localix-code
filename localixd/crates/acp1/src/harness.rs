@@ -30,6 +30,10 @@ pub enum Unsayable {
     Malformed(#[source] serde_json::Error),
 }
 
+/// Why a session's history is not given back while a turn runs in it.
+const MID_TURN: &str =
+    "replayFrom: a turn runs, and ACP v1 gives a history back only between turns";
+
 /// What a request of the core's to the harness was, to say the harness's answer to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Sent {
@@ -114,6 +118,17 @@ impl HarnessV1 {
             open: Bounded::new(MAX_SESSIONS),
         };
         Ok((codec, v2))
+    }
+
+    /// The last id it made of its own.
+    #[must_use]
+    pub const fn ids(&self) -> Ids {
+        self.ids
+    }
+
+    /// Its ids go on from `last`: those the harness's process before this one was given.
+    pub fn go_on_from(&mut self, last: Ids) {
+        self.ids = self.ids.max(last);
     }
 
     /// A v2 frame of the core's for the harness → v1 frames for it (`on`), v2 frames back to the
@@ -237,7 +252,8 @@ impl HarnessV1 {
     ///
     /// # Errors
     /// `-32602` for a cursor v1 has not, never another in its place (v2 session setup,
-    /// "replayFrom"), and for a harness that opens no session again.
+    /// "replayFrom"), for a harness that opens no session again, and for a history asked for while
+    /// a turn runs: v1 gives one back only to a session loaded anew, which would end the turn (D6).
     fn resume(
         &mut self,
         params: &Value,
@@ -253,6 +269,10 @@ impl HarnessV1 {
             Some(_) | None => return Err(json::invalid_params("replayFrom")),
         };
         let replay = replay.is_some();
+        let turning = |id: &String| (self.sent).any(|sent| *sent == Sent::Prompt(id.clone()));
+        if v1 == "session/load" && session.as_ref().is_some_and(turning) {
+            return Err(json::invalid_params(MID_TURN));
+        }
         let params = crate::session::setup_down(params, lost);
         if let Some(id) = &session {
             self.session(id, lost).unasked = v1 == "session/load" && !replay;

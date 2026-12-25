@@ -53,6 +53,9 @@ pub enum Effect {
     /// A call to the keeper of the Localix Account sign-in (`_ai.localix/auth/*`); its answer
     /// comes back as [`Input::Account`](crate::Input::Account).
     Account(AskId, crate::io::AccountAsk),
+    /// A call to the keeper of the machine's devices with a screen (`_ai.localix/screens/*`); its
+    /// answer comes back as [`Input::Screens`](crate::Input::Screens).
+    Screens(AskId, crate::io::ScreensAsk),
     /// A terminal's PTY opened, typed into, resized or closed (`terminals`); what it writes and
     /// its end come back as [`Input::Terminal`](crate::Input::Terminal).
     Terminal(TerminalCall),
@@ -134,6 +137,8 @@ pub enum StoreCall {
     SetProjects(Vec<ProjectRecord>),
     /// Keeps one change of the person's work with its receipt, in one transaction.
     SaveWork(Box<localixd_contracts::store::WorkWrite>),
+    /// Keeps one change of a session's queue, in one transaction.
+    SaveQueue(Box<localixd_contracts::store::QueueWrite>),
     /// Keeps one of the person's settings: `value` under `key`, or the key forgotten when none.
     SetPref {
         /// The key.

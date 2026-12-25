@@ -86,7 +86,7 @@ pub fn run(command: &Added) -> ExitCode {
                 match command {
                     Added::Available => available(&home, &env).await,
                     Added::Add { id, force } => {
-                        let watching = crate::progress::watch(&env);
+                        let watching = crate::progress::watch(&env, crate::cli::help::width(true));
                         let added = add(
                             &home,
                             id,

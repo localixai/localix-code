@@ -26,8 +26,10 @@ use super::tar::{Member, sha256, tar_gz};
 mod ends;
 
 /// An npm that installs a package globally as npm lays one out: under `--prefix`, else
-/// `npm_config_prefix`; it fails where it cannot write. It says each spec it was asked.
+/// `npm_config_prefix`; it fails where it cannot write. It says each spec it was asked. Asked only
+/// to resolve one, it writes no lock: nothing is then downloaded ahead of it.
 const FAKE_NPM: &str = r#"#!/bin/sh
+case " $* " in *" --package-lock-only "*) exit 0 ;; esac
 prefix="$npm_config_prefix"
 for arg in "$@"; do
   case "$arg" in --prefix=*) prefix="${arg#--prefix=}" ;; esac
@@ -268,7 +270,7 @@ async fn with_no_npm_a_nodejs_of_its_own_is_installed_first() {
     let root = tempfile::tempdir().unwrap();
     let mut machine = Machine::new(root.path(), "1.2.3");
     std::fs::remove_file(machine.bin.join("npm")).unwrap();
-    let platform = localixd::registry::this_platform().unwrap();
+    let platform = localixd::platform::this_platform().unwrap();
     let system = localixd_registry::node::system(platform).unwrap();
     let folder = format!("node-v26.1.0-{system}");
     let archive = tar_gz(&[

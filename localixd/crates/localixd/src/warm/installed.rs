@@ -15,8 +15,8 @@ use super::Warm;
 use super::report::Report;
 use crate::added::{install_entry, installed_version, read_installed};
 use crate::install::Limits;
+use crate::platform::this_platform;
 use crate::progress::Progress;
-use crate::registry::this_platform;
 
 /// Upgrades each harness in `harnesses.installed.json` whose unpacked version differs from what
 /// `entries` now lists, reporting each as an install step of `report`. Returns whether any
@@ -47,7 +47,7 @@ pub(super) async fn upgrade_installed(
         if at == entry.version.as_str() {
             continue;
         }
-        if definition_for(entry, platform, crate::access::paths(), &folder).is_err() {
+        if definition_for(entry, platform, crate::platform::paths(), &folder).is_err() {
             continue;
         }
         let step = report.add(
@@ -58,21 +58,17 @@ pub(super) async fn upgrade_installed(
         );
         jobs.push((definition.id.clone(), at.to_owned(), entry, step));
     }
-    let progress = Progress::none();
     let mut upgraded = false;
     for (id, prior, entry, step) in jobs {
         report.run(step).await;
-        let ended = install_entry(
-            home,
-            entry,
-            env,
-            Limits::default(),
-            &progress,
-            &[prior.as_str()],
-        )
-        .await
-        .map(drop)
-        .map_err(|error| error.to_string());
+        let progress = Progress::none();
+        let keep = [prior.as_str()];
+        let installing = install_entry(home, entry, env, Limits::default(), &progress, &keep);
+        let ended = report
+            .counted(step, &progress, Box::pin(installing))
+            .await
+            .map(drop)
+            .map_err(|error| error.to_string());
         if ended.is_ok() {
             upgraded = true;
         }

@@ -23,6 +23,8 @@ fn step(kind: PreparingKind, harness: Option<&str>, state: PreparingState) -> Pr
         version: None,
         state: state.into(),
         error: None,
+        received: None,
+        size: None,
     }
 }
 

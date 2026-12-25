@@ -471,7 +471,7 @@ place, the oldest ended one is let go of, and those who hear of it are told `exi
 `closed: true`, as for a close. With as many running as may run, `open` is refused with the
 daemon's own code, `-32015`, how many may run (`most`) and why (`reason`), so a client can say
 what to do: close one. Terminals live with the daemon: when it stops or restarts, their programs
-are stopped with it.
+are stopped with it. An update waits for them ([running](running.md)).
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":13,"method":"_ai.localix/terminals/open","params":{"source":{"kind":"shell"},"cwd":"/home/ana/shop","cols":40,"rows":3}}

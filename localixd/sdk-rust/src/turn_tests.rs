@@ -11,12 +11,17 @@ use crate::protocol::{Agent, Client, Event, Peer};
 use serde_json::{Value, json};
 
 fn heard(message: Value) -> Heard {
-    let mut peer: Peer<Client, Agent, ()> = Peer::new();
+    heard_by(&mut Peer::new(), message)
+}
+
+/// The same of a connection that is told more than once: only what it was asked is withdrawn.
+fn heard_by(peer: &mut Peer<Client, Agent, ()>, message: Value) -> Heard {
     let mut message = message;
     message["jsonrpc"] = json!("2.0");
     match peer.receive(&message.to_string()).next().unwrap() {
         Event::Request(asked) => Heard::Request(asked),
         Event::Notification(told) => Heard::Notification(told),
+        Event::Cancelled(id) => Heard::Cancelled(id),
         other => panic!("{other:?}"),
     }
 }
@@ -135,6 +140,26 @@ fn a_question_ends_the_wait_whoever_of_its_agents_asks() {
             Some(Outcome::Asks(question.to_owned()))
         );
     }
+}
+
+/// An agent working through another may ask two things at once.
+#[test]
+fn a_question_answered_elsewhere_is_no_question_any_more() {
+    let mut peer = Peer::new();
+    let mut turn = Turn::of("a".to_owned());
+    turn.hear(running());
+    for (id, title) in [(1, "Buy"), (2, "Sell")] {
+        let asks = json!({"id": id, "method": "session/request_permission",
+            "params": {"sessionId": "a", "title": title, "options": []}});
+        turn.hear(heard_by(&mut peer, asks));
+        assert_eq!(turn.question(), Some(title));
+    }
+    for (id, left) in [(2, Some("Buy")), (1, None)] {
+        let answered = json!({"method": "$/cancel_request", "params": {"requestId": id}});
+        turn.hear(heard_by(&mut peer, answered));
+        assert_eq!(turn.question(), left);
+    }
+    assert_eq!(turn.listen("more".to_owned(), [taken("more")]), None);
 }
 
 fn idle() -> Heard {

@@ -128,6 +128,46 @@ fn a_replay_of_a_session_not_open_there_loads_it_at_once() {
     );
 }
 
+/// A turn ends only by `session/cancel` (D6): a close would end it, and v1 says nothing of a load
+/// beside one.
+#[test]
+fn a_replay_asked_for_while_a_turn_runs_is_refused_and_the_turn_goes_on() {
+    for close in [true, false] {
+        let mut harness = harness(close);
+        opened(&mut harness);
+        let prompt = json!({ "sessionId": "s1", "prompt": [{ "type": "text", "text": "hi" }] });
+        sent(&mut harness, 2, "session/prompt", prompt);
+        let step = harness.to_harness(ToHarness::Request {
+            ask: ask(3),
+            method: "session/resume",
+            params: replay(),
+        });
+        assert!(step.on.is_empty(), "the harness hears nothing: {step:?}");
+        let [
+            Inbound::Answer {
+                ask: refused,
+                result: Err(error),
+            },
+        ] = &step.back[..]
+        else {
+            panic!("{step:?}")
+        };
+        assert_eq!((*refused, i32::from(error.code)), (ask(3), -32602));
+        // The turn's own end is the harness's to say, and its history can be asked for then.
+        let step = answer(&mut harness, 2, json!({ "stopReason": "end_turn" }));
+        let idle =
+            json!({ "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn" });
+        assert_eq!(rig::updates_to_core(&step.on), [idle]);
+        let on = sent(&mut harness, 4, "session/resume", replay());
+        let asked = if close {
+            "session/close"
+        } else {
+            "session/load"
+        };
+        assert_eq!(methods(&on), [asked]);
+    }
+}
+
 #[test]
 fn a_session_the_core_closed_is_loaded_at_once() {
     let mut harness = harness(true);

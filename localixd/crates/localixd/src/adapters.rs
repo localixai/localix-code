@@ -18,6 +18,7 @@ mod harness;
 mod lane;
 mod owed;
 mod revocations;
+mod screens;
 mod serving;
 mod tasks;
 mod terminals;
@@ -133,6 +134,9 @@ pub struct Adapters {
     /// The keeper of the person's sign-in (`Adapters::serve_account`); none, as for
     /// `acp --embedded`, and every account call says the daemon keeps none.
     account: crate::account::AccountLink,
+    /// The program that runs the machine's devices with a screen (`Adapters::serve_screens`); none,
+    /// as for `acp --embedded`, and every screens call says the daemon runs none.
+    screens: screens::ScreensLink,
     /// The terminals' PTYs.
     terminals: TerminalsLink,
     /// Where the core's replies to the MCP bridge go (`Adapters::serve_mcp`); none before it
@@ -151,6 +155,7 @@ impl Adapters {
             watch: WatchLink::start(mailbox.clone()),
             devices: crate::devices::DevicesLink::new(mailbox.clone(), log),
             account: crate::account::AccountLink::new(mailbox.clone()),
+            screens: screens::ScreensLink::new(mailbox.clone(), log),
             terminals: TerminalsLink::new(from_terminals.post.clone(), log),
             mailbox,
             from_harnesses: Lane::new(),
@@ -239,6 +244,7 @@ impl Executor for Adapters {
             }
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
             Effect::Account(ask, call) => self.account.call(&mut self.tasks, ask, call),
+            Effect::Screens(ask, call) => self.screens.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
             // No component of the machine is built in yet (LXD-043 A, B4): the core lets none in
             // without the OS user, which this shell never gives, so no ask reaches here; one
@@ -335,7 +341,10 @@ impl Executor for Adapters {
             Input::Terminal(id, TerminalEvent::Exited(_) | TerminalEvent::Failed(_)) => {
                 self.terminals.gone(id);
             }
-            Input::Grants(_) => self.revocations.regranted(),
+            Input::Grants(grants) => {
+                self.revocations.regranted();
+                self.screens.regranted(grants);
+            }
             Input::Client(..)
             | Input::Terminal(..)
             | Input::Computer(_)
@@ -345,6 +354,8 @@ impl Executor for Adapters {
             | Input::Git(..)
             | Input::Devices(..)
             | Input::Account(..)
+            | Input::Screens(..)
+            | Input::ScreensComing(..)
             | Input::AccountChanged(_)
             | Input::TrustChanged(_)
             | Input::TrustRequest(_)

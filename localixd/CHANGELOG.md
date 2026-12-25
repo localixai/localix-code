@@ -6,6 +6,86 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-25
+
+### Added
+
+- A chat's queue is on the machine. A message sent while the agent works waits in localixd and goes
+  when the turn ends, with every window closed too, and every device shows the same queue. It
+  survives a restart of localixd, which then waits for you before it sends the rest
+  (`_ai.localix/queue/put`, `get`, `remove`, `now`, `resume`, told as `_ai.localix/queue/changed` and
+  in the answer that opens a chat, `ai.localix/queue`). A stop or a failed turn makes the queue wait
+  too. A message is never sent twice after a lost connection, and one that was on its way as localixd
+  stopped is marked as possibly sent. A new chat whose first message waits is in the list after a
+  restart. An update of localixd waits for the queues that go on. The words of a message leave
+  `daemon.db` once it is sent or taken out. `session/prompt` works as before.
+- The TypeScript SDK sends no message longer than localixd takes (32 MiB): the request fails alone, with
+  the reason, where the connection was lost before.
+- The TypeScript SDK's `connect` takes `ahead`: what a client asks there goes right behind
+  `initialize`, and over the relay in the same first message, so a chat is read again a round trip
+  sooner.
+- The machine's virtual machines, emulators and simulators are listed, made, started,
+  stopped and deleted (`_ai.localix/screens/list`, `create`, `start`, `stop`, `remove`, told as `screens/changed`), and their screens are seen
+  and touched live: from elsewhere by a stream's `screen` channel
+  ([docs/channels.md](docs/channels.md#screens)), on the machine itself at a one-use address of the
+  loopback (`screens/open`). They are run by `twin`: the person's own when it is new enough, else a release
+  localixd downloads the first time a client asks (`screens/install`). They need the right to a shell.
+- A device reads a file as it goes: a film starts at once on a phone or in a browser and jumps to a
+  place never read, its bytes beside the chat's messages and never in their way (the `files` service
+  of a stream's channels, [docs/channels.md](docs/channels.md#files)). It reaches what
+  `_ai.localix/files/read` does, under the same right.
+- Pi (`pi-acp`) is an adapter localixd knows, as Claude Code's and Codex's are: it is installed for a
+  `pi` found on PATH, and without one says that `pi` is what is missing.
+- An agent offered first has its icon before it is added, so a person choosing one sees its mark.
+- A client is told how much of an agent is downloaded as it is added, up to four times a second: a
+  step of `_ai.localix/harnesses/preparing` has `received` and, once known, `size`, in bytes. So has
+  an adapter the daemon installs on its own, and its Node.js.
+- An agent from npm whose program is a package of its own for each platform (Codex, 148 MB) is
+  counted too: localixd downloads that package itself, checks it against the SHA-512 npm resolved it
+  to, and gives it to npm's cache, from where npm installs it. `localixd harness add` draws its bar.
+  Where it cannot, npm downloads it as before, without a count.
+
+### Changed
+
+- The extension's protocol is 7. A client of 5 or 6 is served as before; the SDKs of this version
+  ask an older localixd to be updated, as their clients keep no queue of their own.
+- A client reading files of another machine through this one (`localixd acp --machine`, the socket's
+  `/acp?machine=`) fills a long link: the other machine is let ahead by what the link holds in a
+  round trip, up to 1 MiB while the reading lasts, where 256 KiB used under half of 20 Mbit/s at
+  150 ms. A slow link keeps its short queue.
+- `daemon.db` is format 14: an older file is migrated in place, with a copy kept beside it.
+- The agents offered first are Localix CLI, Claude Code, Codex, OpenCode and Pi, then the others as
+  before. Claude's agent and Pi are named as people know them (Claude Code, Pi), in the registry's list
+  and once added; one added before keeps its name until its next version.
+
+### Fixed
+
+- A long chat no longer opens empty on a machine with many of them. Once the histories in memory
+  filled their 256 MiB, the one being read for a client could be dropped halfway, and the client was
+  given a chat with nothing in it. The other chats now make room for it. A page that is not the whole
+  history says so in every case, and says that a turn runs when one does, so the rest is read once
+  the turn ended.
+- What a client writes in the `_meta` of a prompt for itself is told to no other client of the chat.
+- Opening a chat on another device no longer stops the agent at work in it. An agent of ACP v1 gives
+  a chat's history back only once its turn is over, and could lose the turn to being asked: the
+  device now shows what the agent did since localixd last opened the chat there, and the whole
+  history the next time the chat is opened after the turn.
+- After an agent of ACP v1 was updated or ended, a chat still open could show your next message
+  twice, and another device could show neither it nor its answer until the chat was opened again.
+  The daemon's own message ids began anew with the agent's process, and are now given once.
+- An update no longer ends the programs running in terminals. A daemon whose file was replaced waits
+  for them as it waits for turns; an open shell counts too. A restart a person asks for does not wait.
+- An update no longer leaves a computer that is reached from other devices without a daemon. One with
+  remote access on, or started by `localixd serve --detach`, runs the new version itself.
+- In Termux an install or update whose download fails says so and stops, where it said "Installed"
+  and left the old version in place.
+- In Termux a new session no longer empties the running daemon's log, `~/.localixd.log`; it is moved
+  aside past 5 MB.
+- `_ai.localix/git/apply` applies a block to its own file when the person's git leaves out the `a/`
+  and `b/` prefixes (`diff.noprefix`).
+- The Rust SDK: `Chat::question` forgets a question answered on another client, and a request let go
+  while it is being written no longer breaks the connection's next message.
+
 ## [0.19.0] - 2026-12-24
 
 ### Added

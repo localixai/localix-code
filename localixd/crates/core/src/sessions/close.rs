@@ -28,7 +28,7 @@ impl Sessions {
             let may_cancel = (world.peers().get(from.conn))
                 .is_some_and(|peer| peer.may(Capability::SessionsCancel));
             if live.peers.is_empty() && live.running && may_cancel {
-                self.cancel(world, id);
+                super::cancelled::stopped(self, world, id);
             }
             return world.answer(from.conn, from.req, Ok(json!({})));
         }

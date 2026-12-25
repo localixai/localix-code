@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 use crate::ConnId;
+use crate::machine::Caller;
 
 fn said(message: &str) -> Value {
     json!({ "sessionUpdate": "user_message", "messageId": message, "content": [{ "type": "text", "text": "words the harness chose" }] })
@@ -20,11 +21,11 @@ fn echoed(keys: &mut PromptKeys, session: &SessionId, message: &str) -> Value {
     update
 }
 
-fn caller(req: u64) -> Caller {
-    Caller {
+fn caller(req: u64) -> By {
+    By::Client(Caller {
         conn: ConnId::new(1),
         req: ReqId::new(req),
-    }
+    })
 }
 
 fn s(id: &str) -> SessionId {
@@ -113,6 +114,23 @@ fn two_prompts_in_flight_the_answer_corrects_an_echo_bound_to_the_other() {
     let key = |name: &str| Some(json!({ "idempotencyKey": name }));
     assert_eq!(key_of(&echoed(&mut keys, &session, "mb")), key("b"));
     assert_eq!(key_of(&echoed(&mut keys, &session, "ma")), key("a"));
+}
+
+/// A harness whose ids begin anew with its process gives one it gave before: that message alone is
+/// told with the wrong key, and every one after it with its own, once.
+#[test]
+fn an_id_given_twice_does_not_bring_back_the_prompt_it_was_of() {
+    let mut keys = PromptKeys::default();
+    let session = s("s");
+    for key in ["a", "b"] {
+        keys.taking(&session, key);
+        echoed(&mut keys, &session, "m1");
+        keys.took(&session, key, "m1");
+    }
+    keys.taking(&session, "c");
+    let next = echoed(&mut keys, &session, "m2");
+    assert_eq!(key_of(&next), Some(json!({ "idempotencyKey": "c" })));
+    assert!(keys.took(&session, "c", "m2"), "the harness reported it");
 }
 
 #[test]

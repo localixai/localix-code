@@ -10,9 +10,9 @@ use localixd_contracts::acp::CancelSessionNotification;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
-use super::{Sessions, ours};
+use super::{Event, Sessions, ours};
 use crate::access::{Access, allows};
-use crate::{ConnId, World};
+use crate::{ConnId, World, machine};
 
 /// The notification's method.
 const CANCEL: &str = "session/cancel";
@@ -30,7 +30,7 @@ impl Sessions {
         let child = cancel.session_id.0.as_ref();
         if self.live.get(&id).is_some() {
             if self.may_cancel(world, conn, &id) {
-                self.cancel(world, &id);
+                stopped(self, world, &id);
             }
         } else if let Some((harness, parent)) = self.live.subagent_watched_by(child, conn)
             && self.may_cancel(world, conn, &parent)
@@ -54,4 +54,18 @@ impl Sessions {
         let _unsent = Access::not_granted(world, &device, CANCEL, capability);
         false
     }
+}
+
+/// A client stopped the session's work: its queue hears it first, so nothing of it goes on after.
+pub(super) fn stopped(sessions: &mut Sessions, world: &mut World, id: &SessionId) {
+    let running = sessions
+        .live
+        .get(id)
+        .is_some_and(super::live::Live::turning);
+    let session = id.clone();
+    world.emit(machine::Event::Sessions(Event::Stopped {
+        session,
+        running,
+    }));
+    super::queued::stop(sessions, world, id);
 }

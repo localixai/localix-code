@@ -455,6 +455,26 @@ export interface AgentRequests {
    */
   "_ai.localix/session/step": { params: T.SessionStepParams; result: T.SessionStepResult };
   /**
+   * Puts a prompt at the end of the session's queue, or with instead in the place of the first of the prompts named, which go in the same step (an edit, a merge); when one of them is no longer waiting it is refused with -32602 and nothing changes. With no turn running and nothing before it, it goes to the agent at once. It is kept across restarts before the answer. A key put before adds nothing, whatever became of its prompt, so a call whose answer was lost is made again as it was. At most 32 prompts and 32 MiB a session, past which it is refused with -32602. Every client watching the session is told the queue as _ai.localix/queue/changed.
+   */
+  "_ai.localix/queue/put": { params: T.QueuePutParams; result: T.QueuePutResult };
+  /**
+   * One prompt of the queue whole, for a client that was told it light and gives it back to a person to edit.
+   */
+  "_ai.localix/queue/get": { params: T.QueueGetParams; result: T.QueueGetResult };
+  /**
+   * Takes a prompt out of the queue. removed says whether this call did: one on its way to the agent, or sent, stays. state says what became of it, so a client whose answer was lost learns it by asking again.
+   */
+  "_ai.localix/queue/remove": { params: T.QueueRemoveParams; result: T.QueueRemoveResult };
+  /**
+   * Puts a prompt first and lets the queue go on: a running turn is stopped for it (which needs sessions.cancel too), and that stop does not hold the queue.
+   */
+  "_ai.localix/queue/now": { params: T.QueueNowParams; result: T.QueueNowResult };
+  /**
+   * Lets a queue that stands go on: its first prompt goes when no turn runs. Of a queue that does not stand it changes nothing.
+   */
+  "_ai.localix/queue/resume": { params: T.QueueResumeParams; result: T.QueueResumeResult };
+  /**
    * The changes to the session list after `cursor` (a `session/list` or `_ai.localix/sessions/changed` cursor), the last per session, that this client may list; `reset` when they are no longer kept or the cursor is of another daemon run: read `session/list` again. `pending`: the harnesses still being read for the first time, as `session/list` would name them now; absent when none is. Answered from memory.
    */
   "_ai.localix/sessions/since": { params: T.SessionsSinceParams; result: T.SessionsSinceResult };
@@ -718,6 +738,34 @@ export interface AgentRequests {
    * Forgets the log kept here after a conflict or a split and reads it anew from the relay. Only the person at this machine (the device `local`) may.
    */
   "_ai.localix/trust/reset": { params?: T.TrustResetParams; result: T.TrustResetResult };
+  /**
+   * The devices with a screen on this machine (virtual machines, emulators, simulators), read from the program that runs them at the call. Needs terminals.shell.
+   */
+  "_ai.localix/screens/list": { params?: T.ScreensListParams; result: T.ScreensListResult };
+  /**
+   * Starts a device; answers once its screen can be opened, or `-32600` with why not. `screens/changed` is told as it begins and once it ended.
+   */
+  "_ai.localix/screens/start": { params: T.ScreensStartParams; result: T.ScreensStartResult };
+  /**
+   * Stops a device, kept as it runs where that is possible; answers once it is down. `screens/changed` is told after.
+   */
+  "_ai.localix/screens/stop": { params: T.ScreensStopParams; result: T.ScreensStopResult };
+  /**
+   * Deletes a device with all that is in it, stopped first where it runs; answers once it is gone. `screens/changed` is told after.
+   */
+  "_ai.localix/screens/remove": { params: T.ScreensRemoveParams; result: T.ScreensRemoveResult };
+  /**
+   * Downloads the program that runs the devices, `twin`, into the daemon's own folder: the release this daemon pins, held to its SHA-256. Answers once it is there, or `-32600` with why not. `screens/changed` is told as its bytes come, at most four times a second.
+   */
+  "_ai.localix/screens/install": { params?: T.ScreensInstallParams; result: T.ScreensInstallResult };
+  /**
+   * Makes a device of the system asked for, under a name the daemon gives it, and starts it as `screens/start` does. Answers with its name once it is made, or `-32600` with why not in the program's own words; `screens/changed` has it `starting` before the answer. Asked again while one of that system is being made, it is the same one. Needs terminals.shell.
+   */
+  "_ai.localix/screens/create": { params: T.ScreensCreateParams; result: T.ScreensCreateResult };
+  /**
+   * The live screen of a running device for a client on this machine: an address of the loopback, good for one connection. A client elsewhere opens a `screen` channel instead (docs/channels.md) and is refused `not-here`.
+   */
+  "_ai.localix/screens/open": { params: T.ScreensOpenParams; result: T.ScreensOpenResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -840,6 +888,10 @@ export interface ClientNotifications {
    */
   "_ai.localix/harnesses/preparing": T.HarnessesPreparingNotification;
   /**
+   * A session's queue changed: a prompt put, sent, edited or taken out, or the queue held or let go on. The whole of it now, never a difference, to every client watching the session that advertised the extension, the one that made the change included.
+   */
+  "_ai.localix/queue/changed": T.QueueChangedNotification;
+  /**
    * A watcher did not get every update of a session after its cursor; `reason` says whether the whole history follows (`restart`, `expired`) or it resumes after `cursor` (`behind`).
    */
   "_ai.localix/session/gap": T.SessionGapNotification;
@@ -947,6 +999,10 @@ export interface ClientNotifications {
    * A project's limit changed (by any client): the project now. Only to clients whose device may read it.
    */
   "_ai.localix/work/projectChanged": T.WorkProjectChangedNotification;
+  /**
+   * A device was started or stopped by a client: the devices as `screens/list` answers them. Sent to every client whose device may use them (terminals.shell). A device started by other means is seen at the next list.
+   */
+  "_ai.localix/screens/changed": T.ScreensChangedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */
@@ -1128,6 +1184,10 @@ export interface MetaKeys {
    * On an update of _ai.localix/session/history that is a subagent's: the session it is of, which a session/update names in its sessionId; not on the chat's own.
    */
   "ai.localix/session": T.SessionMeta;
+  /**
+   * On the session/resume result: the prompts that wait in the session's queue; absent when none does.
+   */
+  "ai.localix/queue": T.Queue;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
@@ -1136,7 +1196,7 @@ export interface MetaCarriers {
   "AgentCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta };
   "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta };
   "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };
-  "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta };
+  "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta; "ai.localix/queue"?: T.Queue };
   "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
   "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
@@ -1622,9 +1682,15 @@ export interface ProtocolTables {
 
 /**
  * What the peer is told of the protocol: the notification that cancels a request, where it has
- * one, its property naming the request, and the code a cancelled request is answered with.
+ * one, its property naming the request, and the code a cancelled request is answered with; and the
+ * notifications each side takes, so that one it does not know is told of.
  */
-export const protocol: ProtocolDescriptor = { cancel: { method: "$/cancel_request", id: "requestId", code: -32800 } };
+export const protocol: ProtocolDescriptor = {
+  cancel: { method: "$/cancel_request", id: "requestId", code: -32800 },
+  notifications: {
+    "client": ["auth/status_update", "elicitation/complete", "session/update", "$/cancel_request", "_ai.localix/access/changed", "_ai.localix/devices/changed", "_ai.localix/daemon/log", "_ai.localix/files/changed", "_ai.localix/harnesses/changed", "_ai.localix/harnesses/preparing", "_ai.localix/queue/changed", "_ai.localix/session/gap", "_ai.localix/session/state", "_ai.localix/session/terminal", "_ai.localix/sessions/changed", "_ai.localix/sessions/pending", "_ai.localix/terminals/bell", "_ai.localix/terminals/clipboard", "_ai.localix/terminals/exited", "_ai.localix/terminals/folder", "_ai.localix/terminals/frame", "_ai.localix/terminals/notice", "_ai.localix/terminals/secret", "_ai.localix/terminals/status", "_ai.localix/terminals/step", "_ai.localix/terminals/title", "_ai.localix/terminals/foreground", "_ai.localix/usage/changed", "_ai.localix/work/changed", "_ai.localix/work/deleted", "_ai.localix/computer/changed", "_ai.localix/models/favorites_changed", "_ai.localix/prefs/changed", "_ai.localix/projects/changed", "_ai.localix/auth/changed", "_ai.localix/trust/changed", "_ai.localix/trust/request", "_ai.localix/work/projectChanged", "_ai.localix/screens/changed"],
+  },
+};
 
 /**
  * A peer of side `client`, the one this module was written for, talking to side `to`, with a handler for every request its side handles:

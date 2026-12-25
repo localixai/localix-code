@@ -25,6 +25,8 @@ mod browser;
 mod by_account;
 #[path = "link/declined.rs"]
 mod declined;
+#[path = "link/files.rs"]
+mod files;
 #[path = "link/granted.rs"]
 mod granted;
 #[path = "link/identity.rs"]
@@ -57,6 +59,9 @@ mod remote_set;
 mod removed;
 #[path = "link/rig.rs"]
 mod rig;
+#[cfg(unix)]
+#[path = "link/screens.rs"]
+mod screens;
 #[path = "link/sign_in.rs"]
 mod sign_in;
 #[path = "link/tamper.rs"]
@@ -108,6 +113,15 @@ fn check(case: &str, body: fn(&mut Rig) -> Outcome) {
     if let Err(Failure(why)) = run(case, body) {
         panic!("{case}: {why}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn link_a_browser_sees_and_touches_a_screen_of_the_machine() {
+    check(
+        "link_a_browser_sees_and_touches_a_screen_of_the_machine",
+        screens::link_a_browser_sees_and_touches_a_screen_of_the_machine,
+    );
 }
 
 /// One test for each case.
@@ -173,6 +187,11 @@ cases!(
     ports::link_a_browser_reaches_a_port_of_the_machine,
     ports::link_a_port_closes_as_the_shell_is_denied,
     ports::link_a_port_says_its_server_closed_while_the_browser_keeps_it,
+    files::link_a_browser_reads_a_file_from_any_place,
+    files::link_a_file_comes_no_faster_than_the_browser_lets_it,
+    files::link_a_file_is_refused_as_files_read_refuses_it,
+    files::link_a_file_ends_as_the_right_to_read_it_is_taken,
+    files::link_a_file_cut_short_is_said,
     sign_in::link_sign_in_by_a_code_from_another_device,
     identity::link_machine_named_alike_on_the_machine_and_through_the_relay,
     web::link_web_page_enrolls_and_reaches_the_machine,

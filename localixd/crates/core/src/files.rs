@@ -359,7 +359,8 @@ impl Machine for Files {
             | machine::Event::Sessions(_)
             | machine::Event::Index(_)
             | machine::Event::Peer(_)
-            | machine::Event::Auth(_) => {}
+            | machine::Event::Auth(_)
+            | machine::Event::Queue(_) => {}
         }
     }
 

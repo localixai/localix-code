@@ -26,7 +26,7 @@ fn listening() -> Result<(TcpListener, u16), Failure> {
 }
 
 /// Waits until the daemon told the browser its grant says `decision` of the shell.
-fn told_the_shell(web: &mut crate::browser::Session, decision: &str) -> Outcome {
+pub(crate) fn told_the_shell(web: &mut crate::browser::Session, decision: &str) -> Outcome {
     for _ in 0..100 {
         let changed = web.told("_ai.localix/access/changed")?;
         if changed["access"]["decisions"]["terminals.shell"] == decision {
@@ -69,7 +69,9 @@ pub(crate) fn link_a_browser_reaches_a_port_of_the_machine(rig: &mut Rig) -> Out
 
     let id = web.open_port(port)?;
     let said = web.stream_said()?;
-    ensure(said == Heard::Accepted(id), || format!("open: {said:?}"))?;
+    ensure(said == Heard::Accepted(id, Vec::new()), || {
+        format!("open: {said:?}")
+    })?;
     let (mut socket, _) = listener.accept().map_err(io("accept"))?;
 
     // The browser's bytes reach the server whole, and its end ends the server's reading.
@@ -95,10 +97,11 @@ pub(crate) fn link_a_browser_reaches_a_port_of_the_machine(rig: &mut Rig) -> Out
             Heard::Done(from) if from == id => break,
             other @ (Heard::Line(_)
             | Heard::Ended
-            | Heard::Accepted(_)
+            | Heard::Accepted(..)
             | Heard::Bytes(..)
             | Heard::Done(_)
-            | Heard::Closed(..)) => return Err(Failure(format!("on the port: {other:?}"))),
+            | Heard::Closed(..)
+            | Heard::Pong) => return Err(Failure(format!("on the port: {other:?}"))),
         }
     }
     ensure(back == answer, || {
@@ -139,7 +142,9 @@ pub(crate) fn link_a_port_says_its_server_closed_while_the_browser_keeps_it(
         .port();
     let id = web.open_port(port)?;
     let said = web.stream_said()?;
-    ensure(said == Heard::Accepted(id), || format!("open: {said:?}"))?;
+    ensure(said == Heard::Accepted(id, Vec::new()), || {
+        format!("open: {said:?}")
+    })?;
     let (socket, _) = listener
         .accept()
         .map_err(|error| Failure(format!("accept: {error}")))?;
@@ -164,7 +169,9 @@ pub(crate) fn link_a_port_closes_as_the_shell_is_denied(rig: &mut Rig) -> Outcom
     told_the_shell(&mut web, "allow")?;
     let id = web.open_port(port)?;
     let said = web.stream_said()?;
-    ensure(said == Heard::Accepted(id), || format!("open: {said:?}"))?;
+    ensure(said == Heard::Accepted(id, Vec::new()), || {
+        format!("open: {said:?}")
+    })?;
     let io = |error: std::io::Error| Failure(format!("the port's socket: {error}"));
     let (mut socket, _) = listener.accept().map_err(io)?;
     socket.set_read_timeout(Some(WITHIN)).map_err(io)?;

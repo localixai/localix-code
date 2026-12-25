@@ -1,6 +1,7 @@
 //! Every session's stream under one memory budget: past `total_bytes` the largest stream gives up
-//! its oldest updates (and the book they cover) first, a quarter at a time. A stream emptied so
-//! keeps its epoch and its count: a client of it is told `expired`, not `restart`.
+//! its oldest updates (and the book they cover) first, a quarter at a time. A history a harness is
+//! giving is what a client waits for, so it gives last, and never its newest part. A stream emptied
+//! so keeps its epoch and its count: a client of it is told `expired`, not `restart`.
 
 use std::collections::BTreeMap;
 
@@ -9,7 +10,7 @@ use localixd_contracts::stream::Epoch;
 use serde_json::Value;
 
 use super::note::Note;
-use super::stream::Stream;
+use super::stream::{Recorded, Stream};
 
 /// How much of a session's stream is kept (S6): per session by count and by bytes as sent, and
 /// across every session. A long turn's text, merged into runs, is a few thousand updates; a
@@ -34,6 +35,14 @@ pub(crate) const STREAM_LIMITS: Limits = Limits {
 /// The most empty stream tombstones retained at once (S6); active sessions and streams holding
 /// buffered bytes are never evicted here.
 const MAX_EMPTY_STREAMS: usize = 4_096;
+
+/// How streams make room: what each is weighed by, and what it gives up at a time.
+type Giving = (fn(&Stream) -> usize, fn(&mut Stream) -> Option<usize>);
+
+/// The bytes a stream keeps beside a replay under way.
+fn held(stream: &Stream) -> usize {
+    stream.bytes() - stream.replay.as_ref().map_or(0, Recorded::bytes)
+}
 
 /// Every session's stream, by our session id.
 #[derive(Debug, Clone)]
@@ -150,21 +159,27 @@ impl Streams {
         Some(result)
     }
 
-    /// Within the budget again: the largest streams' oldest updates go, a quarter at a time.
+    /// Within the budget again: the largest streams' oldest updates go, a quarter at a time; the
+    /// replays under way give only once nothing else is held.
     fn trim(&mut self) {
         while self.total > self.limits.total_bytes {
+            let (weight, give): Giving = if self.by_id.values().any(|stream| held(stream) > 0) {
+                (held, Stream::shed)
+            } else {
+                (Stream::bytes, |stream| stream.replay.as_mut()?.shed())
+            };
             let Some(largest) = self
                 .by_id
                 .values_mut()
-                .max_by_key(|stream| stream.bytes())
-                .filter(|stream| stream.bytes() > 0)
+                .max_by_key(|stream| weight(stream))
+                .filter(|stream| weight(stream) > 0)
             else {
                 return;
             };
-            let target = largest.bytes() / 4 * 3;
+            let target = weight(largest) / 4 * 3;
             let mut progressed = false;
-            while largest.bytes() > target {
-                let Some(freed) = largest.shed() else { break };
+            while weight(largest) > target {
+                let Some(freed) = give(largest) else { break };
                 self.total = self.total.saturating_sub(freed);
                 progressed = true;
             }

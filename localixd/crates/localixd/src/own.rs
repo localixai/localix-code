@@ -23,7 +23,7 @@ pub struct Own {
 
 /// Whether `path` is `folder` or in it, compared as this system compares names.
 fn within(path: &str, folder: &str) -> bool {
-    crate::access::paths().within(path, folder)
+    crate::platform::paths().within(path, folder)
 }
 
 /// `path` with its letters in one case. A link's name has no real path to compare by, so another

@@ -134,6 +134,7 @@ impl Rig {
                 | Effect::Read(..)
                 | Effect::FollowLog(_)
                 | Effect::Devices(..)
+                | Effect::Screens(..)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)
                 | Effect::Mcp(..) => {}
@@ -216,18 +217,6 @@ fn chat() -> DeviceGrant {
         decisions: Decisions::all(Decision::Deny).with(Capability::SessionsRead, Decision::Allow),
         ..DeviceGrant::owner()
     }
-}
-
-/// "any device may read where the sign-in stands"
-#[test]
-fn any_device_reads_the_status() {
-    let mut rig = Rig::new(Keeper::Runs);
-    let conn = rig.client(chat());
-    let status = rig
-        .call(conn, "_ai.localix/auth/status", json!({}))
-        .unwrap();
-    assert_eq!(status, json!({ "state": "signedOut" }));
-    assert!(matches!(rig.asked.as_slice(), [AccountAsk::Status]));
 }
 
 /// "a begin, a cancel and a sign-out need account.manage; the keeper is never asked"

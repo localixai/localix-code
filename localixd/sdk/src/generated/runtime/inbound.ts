@@ -8,7 +8,7 @@
 // arrives, the other side's for results. Every handler is called, and every request settled,
 // before `deliver` returns; only a handler's own work goes on after it.
 
-import type { MethodDecoders } from './decode.js'
+import type { Decoded, MethodDecoders } from './decode.js'
 import { codes, PeerError, RpcError } from './errors.js'
 import type { CommonOptions, HandlerContext, NotificationContext, PeerIssue, ProtocolDescriptor, RpcId, SignalLike } from './types.js'
 
@@ -48,7 +48,11 @@ export interface State {
   readonly incoming: Map<string, Controller>
   readonly handlers: Map<string, AnyHandler>
   readonly notifications: Map<string, AnyNotificationHandler>
-  readonly send: (message: unknown) => void
+  /**
+   * Hands a frame to every subscriber; with none, the frame waits for one. The first throw at it
+   * goes to `refused`: at once or, where the frame waited, when it is handed over.
+   */
+  readonly send: (frame: string, refused: Refused) => void
   /** Lets the code a settled request resumed run: a turn of the host's event loop. */
   readonly turn: (run: () => void) => void
   /** The messages received and not delivered yet, oldest first (`queue.ts`). */
@@ -66,10 +70,13 @@ export interface State {
   closed: boolean
 }
 
+/** What a frame's maker does with a subscriber's throw at it; `taken` when another subscriber took the frame. */
+export type Refused = (error: unknown, taken: boolean) => void
+
 /** A message waiting its turn, and where its answer goes once there is one. */
 export interface Waiting {
   readonly message: unknown
-  readonly answer: (reply: Message | undefined) => void
+  readonly answer: (reply: string | undefined) => void
 }
 
 /** An id as a map's key: `1` and `"1"` are two requests. */
@@ -99,17 +106,49 @@ export function failure(id: RpcId | null, code: number, message: string, data?: 
 }
 
 function report(state: State, issue: PeerIssue): void {
-  state.options.onIssue?.(issue)
+  try {
+    state.options.onIssue?.(issue)
+  } catch {
+    // No one is left to tell; what waits behind the issue goes on.
+  }
 }
+
+/**
+ * A reply as the text of its frame; one JSON cannot write is an internal error, so the other side
+ * never waits in vain, and `lost` is told why.
+ */
+export function written(reply: Message, lost?: (error: unknown) => void): string {
+  const id = reply['id'] as RpcId | null
+  const unwritten = (error: unknown): string => {
+    lost?.(error)
+    return JSON.stringify(failure(id, codes.internalError, `Internal error: the answer cannot be written as JSON: ${thrown(error)}`))
+  }
+  try {
+    const frame = JSON.stringify(reply)
+    // JSON leaves out a function, a symbol and an object whose `toJSON` gives nothing: it does not throw.
+    return frame === JSON.stringify({ jsonrpc: '2.0', id }) ? unwritten(new TypeError('it leaves the result out')) : frame
+  } catch (e) {
+    return unwritten(e)
+  }
+}
+
+/** Sends a frame no caller waits for, a reply or a cancel: a subscriber's throw is an issue. */
+export const sendOwn = (state: State, frame: string): void => state.send(frame, unsent(state, frame))
+
+/** Reports a subscriber's throw at a frame no caller waits for. */
+export const unsent = (state: State, frame: string) => (e: unknown): void => report(state, { kind: 'frame', frame, message: thrown(e) })
+
+/** What a throw says. */
+const thrown = (e: unknown): string => (e instanceof Error ? e['message'] : String(e))
 
 /**
  * Delivers one message: calls its handler, or settles the request it answers, before returning,
  * and gives `answer` the reply once there is one (`undefined` for none). True when it settled a
  * request, whose awaiting code must run before the next message is delivered.
  */
-export function deliver(state: State, m: unknown, answer: (reply: Message | undefined) => void): boolean {
+export function deliver(state: State, m: unknown, answer: (reply: string | undefined) => void): boolean {
   const invalid = (id: RpcId | null, why: string): false => {
-    answer(failure(id, codes.invalidRequest, `Invalid Request: ${why}`))
+    answer(written(failure(id, codes.invalidRequest, `Invalid Request: ${why}`)))
     return false
   }
   if (!isObject(m)) return invalid(null, 'not an object')
@@ -122,7 +161,10 @@ export function deliver(state: State, m: unknown, answer: (reply: Message | unde
     if (params !== undefined && typeof params !== 'object') return invalid(told, '`params` is neither an object nor an array')
     if (!('id' in m)) void notification(state, m['method'], params).then(() => answer(undefined))
     else if (id !== null && !isId(id)) return invalid(null, 'an id is a string, a number or null')
-    else void request(state, id, m['method'], params).then(answer)
+    else {
+      const method = m['method']
+      void request(state, id, method, params).then((reply) => answer(written(reply, (error) => report(state, { kind: 'request', id, method, error }))))
+    }
     return false
   }
   // With neither, under the id of a request in flight it is that one's answer, and ends the wait.
@@ -133,17 +175,29 @@ export function deliver(state: State, m: unknown, answer: (reply: Message | unde
 }
 
 async function request(state: State, id: RpcId | null, method: string, raw: unknown): Promise<Message> {
+  // The host's own code failed: told here, for the other side alone would hear of it.
+  const failed = (error: unknown): Message => {
+    report(state, { kind: 'request', id, method, error })
+    return failure(id, codes.internalError, thrown(error))
+  }
   const handler = state.handlers.get(method)
   if (handler === undefined) return failure(id, codes.methodNotFound, `Method not found: ${method}`)
+  // Params left out are decoded only to be refused: where the method lets them be, its handler gets
+  // `undefined`, as its type says.
   let params = raw
   const decode = own(sideDecoders(state, state.options.as)?.requests, method)?.params
-  if (decode !== undefined && raw !== undefined) {
-    const d = decode(raw)
+  if (decode !== undefined) {
+    let d: Decoded<unknown>
+    try {
+      d = decode(raw)
+    } catch (e) {
+      return failed(e)
+    }
     if (!d.ok) {
       const { path, message } = d.error
       return failure(id, codes.invalidParams, `Invalid params at ${path || '/'}: ${message}`, { path, message })
     }
-    params = d.value
+    if (raw !== undefined) params = d.value
   }
   const k = key(id)
   const controller = makeController()
@@ -156,13 +210,22 @@ async function request(state: State, id: RpcId | null, method: string, raw: unkn
     const code = state.descriptor.cancel?.code
     const cancelled = code === undefined ? state.options.cancelled : { code, message: 'Request cancelled' }
     if (controller.signal.aborted && cancelled !== undefined) return failure(id, cancelled.code, cancelled.message)
-    return failure(id, codes.internalError, e instanceof Error ? e['message'] : String(e))
+    return failed(e)
   } finally {
     if (state.incoming.get(k) === controller) state.incoming.delete(k)
   }
 }
 
+/** Takes a notification; what the host's own code throws on the way is an issue. */
 async function notification(state: State, method: string, raw: unknown): Promise<void> {
+  try {
+    await take(state, method, raw)
+  } catch (e) {
+    report(state, { kind: 'notification', method, error: e })
+  }
+}
+
+async function take(state: State, method: string, raw: unknown): Promise<void> {
   const cancel = state.descriptor.cancel
   if (cancel !== undefined && method === cancel.method) {
     const id = isObject(raw) ? raw[cancel.id] : undefined
@@ -180,19 +243,19 @@ async function notification(state: State, method: string, raw: unknown): Promise
     }
   }
   const handler = state.notifications.get(method)
-  if (handler === undefined) return
+  if (handler === undefined) {
+    const named = own(state.descriptor.notifications, state.options.as)
+    if (named !== undefined && !named.includes(method) && method !== progress?.method) report(state, { kind: 'unknown', method })
+    return
+  }
   let params = raw
   const decode = own(sideDecoders(state, state.options.as)?.notifications, method)
-  if (decode !== undefined && raw !== undefined) {
+  if (decode !== undefined) {
     const d = decode(raw)
     if (!d.ok) return report(state, { kind: 'notification', method, error: d.error })
-    params = d.value
+    if (raw !== undefined) params = d.value
   }
-  try {
-    await handler(params, { method })
-  } catch (e) {
-    report(state, { kind: 'notification', method, error: e })
-  }
+  await handler(params, { method })
 }
 
 /** Settles the request a response answers; false when it answers none in flight. */
@@ -221,9 +284,13 @@ function response(state: State, m: Message): boolean {
     return true
   }
   const decode = own(sideDecoders(state, state.options.to)?.requests, p.method)?.result
-  const d = decode === undefined ? { ok: true as const, value: m['result'] } : decode(m['result'])
-  if (d.ok) p.resolve(d.value)
-  else p.reject(new PeerError(p.method, { kind: 'decode', error: d.error }))
+  try {
+    const d = decode === undefined ? { ok: true as const, value: m['result'] } : decode(m['result'])
+    if (d.ok) p.resolve(d.value)
+    else p.reject(new PeerError(p.method, { kind: 'decode', error: d.error }))
+  } catch (e) {
+    p.reject(e)
+  }
   return true
 }
 

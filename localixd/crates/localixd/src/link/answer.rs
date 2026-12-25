@@ -31,7 +31,9 @@ use crate::access_log::{AccessEvent, Via};
 use crate::adapters::Mailbox;
 use crate::devices::{KeyRefusal, NotEnrolled};
 use crate::log::Logger;
+use crate::reading::Finder;
 use crate::trust::TrustHandle;
+use crate::twin::Twin;
 
 /// How long a browser has to complete the Noise handshake on its stream (S6).
 const HANDSHAKE_WITHIN: Duration = Duration::from_secs(30);
@@ -46,6 +48,10 @@ pub(super) struct Responder {
     pub keeper: mpsc::Sender<KeeperMail>,
     /// The shell's mailbox, where a served stream becomes a client connection.
     pub mailbox: Mailbox,
+    /// What finds the files a device reads.
+    pub find: Finder,
+    /// What shows the screens of this machine's devices.
+    pub twin: Twin,
     /// The log.
     pub log: Logger,
     /// The account's trust log.
@@ -116,6 +122,8 @@ pub(super) async fn serve(
             let to = sealed::To {
                 mailbox: dialing.mailbox.clone(),
                 keeper: dialing.keeper.clone(),
+                find: Arc::clone(&dialing.find),
+                twin: dialing.twin.clone(),
                 log: dialing.log,
             };
             sealed::serve(sender, frames, held, served, orders, to).await;

@@ -27,7 +27,7 @@ pub use turn::{TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState, TurnS
 /// read every one of them open, so a client of 4 is told to update rather than refusing a newer
 /// daemon's answer. A raise keeps [`OLDEST_CLIENT_PROTOCOL`] where it was for at least one
 /// release, and the daemon's version rises with it (`scripts/version-check`).
-pub const LOCALIX_PROTOCOL: u32 = 6;
+pub const LOCALIX_PROTOCOL: u32 = 7;
 
 /// The oldest protocol whose clients this daemon still serves: a connection whose client says a
 /// number from here to [`LOCALIX_PROTOCOL`] is spoken to in that number ([`spoken`]), so a newer
@@ -116,11 +116,13 @@ pub enum MetaKey {
     Chat,
     /// [`SessionMeta`] on an update of older history that is a subagent's.
     Session,
+    /// [`crate::ext::queue::Queue`] on the answer to a `session/resume`, when prompts wait.
+    Queue,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -145,6 +147,7 @@ impl MetaKey {
         Self::Times,
         Self::Chat,
         Self::Session,
+        Self::Queue,
     ];
 
     /// The key as `_meta` holds it.
@@ -175,6 +178,7 @@ impl MetaKey {
             Self::Times => "ai.localix/times",
             Self::Chat => "ai.localix/chat",
             Self::Session => "ai.localix/session",
+            Self::Queue => "ai.localix/queue",
         }
     }
 }

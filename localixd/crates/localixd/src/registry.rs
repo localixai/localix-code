@@ -17,10 +17,9 @@ use localixd_registry::archive::{ICON_FETCH_MAX_BYTES, REGISTRY_MAX_BYTES};
 use localixd_registry::cache::{REGISTRY_CACHE_FILE, RegistryCache};
 use localixd_registry::entry::Refused;
 use localixd_registry::parse::NotAgents;
-use localixd_registry::platform::{has_musl_loader, platform_of};
 use localixd_registry::{
-    Answer, DetectMachine, Detected, Detection, Entry, FileEntry, FileStat, Platform, REGISTRY_URL,
-    Read, Snapshot,
+    Answer, DetectMachine, Detected, Detection, Entry, FileEntry, FileStat, REGISTRY_URL, Read,
+    Snapshot,
 };
 
 /// How long one request to the registry, an icon or a build may take, redirects and body
@@ -53,6 +52,13 @@ impl Source {
             allow_file: given.is_some(),
             client: Client::new(REQUEST_DEADLINE),
         }
+    }
+
+    /// Whether it is the published registry, not one the person names in its place: a machine given
+    /// its own is asked for nothing elsewhere that nobody there chose.
+    #[must_use]
+    pub fn published(&self) -> bool {
+        self.url == REGISTRY_URL
     }
 }
 
@@ -208,20 +214,6 @@ pub async fn fetch_icon(source: &Source, entry: &Entry) -> (Option<String>, Opti
     }
 }
 
-/// This machine's platform, as the registry names it.
-#[must_use]
-pub fn this_platform() -> Option<Platform> {
-    let os = std::env::consts::OS;
-    let musl = os == "linux" && {
-        let names: Vec<String> = view::list(Path::new("/lib"))
-            .into_iter()
-            .map(|entry| entry.name)
-            .collect();
-        has_musl_loader(&names)
-    };
-    platform_of(os, std::env::consts::ARCH, musl)
-}
-
 /// The machine as detection sees it: PATH as a harness would start with it, and the builds
 /// `harness add` put in the daemon's home (their real path too) excluded. The rest of the home is
 /// looked in: the Node.js and the adapters the daemon installs with npm are found there. A
@@ -238,7 +230,7 @@ pub fn machine(home: &Path, env: &BTreeMap<String, String>) -> DetectMachine {
     }
     DetectMachine {
         path: env.get("PATH").cloned(),
-        platform: this_platform(),
+        platform: crate::platform::this_platform(),
         excluded,
         programs: Native::program_extensions(),
     }
@@ -246,7 +238,7 @@ pub fn machine(home: &Path, env: &BTreeMap<String, String>) -> DetectMachine {
 
 /// `path` as detection writes it: with `/` on every system (a Windows path keeps its drive).
 fn detected(path: &str) -> String {
-    match crate::access::paths() {
+    match crate::platform::paths() {
         PathFlavor::Windows => path.replace('\\', "/"),
         PathFlavor::Posix => path.to_owned(),
     }

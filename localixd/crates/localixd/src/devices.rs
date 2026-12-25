@@ -46,8 +46,8 @@ pub(crate) use roles::forget_roles;
 pub use roles::{ROLES_MIGRATED, grant_joined, migrate_at_start, migrate_roles, set_role};
 pub(crate) use rule::capabilities_of;
 pub use rule::{allow_asked, capability_name, rule_device};
-pub(crate) use view::read_view_at;
 pub use view::{AccessView, KeyRefusal, read_view};
+pub(crate) use view::{let_in, read_view_at};
 
 pub(crate) use localixd_contracts::wire::base64::encode_url as base64url;
 pub(crate) use localixd_contracts::wire::hex::encode as encode_hex;

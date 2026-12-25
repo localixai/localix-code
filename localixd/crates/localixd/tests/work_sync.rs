@@ -20,8 +20,16 @@ mod away;
 #[path = "work_sync/links.rs"]
 mod links;
 #[path = "work_sync/rig.rs"]
+#[allow(
+    dead_code,
+    reason = "shared by two test targets, each using part of it"
+)]
 mod rig;
 #[path = "work_sync/wire.rs"]
+#[allow(
+    dead_code,
+    reason = "shared by two test targets, each using part of it"
+)]
 mod wire;
 
 use std::time::Duration;

@@ -114,6 +114,19 @@ harness posted there, relayed to the client that last declared the server as `mc
 (`crates/localixd/src/mcp.rs`) writes back. Tests: `tests/mcp.rs`, the model in
 `bridge/tests.rs`, and `crates/localixd/tests/mcp.rs` through a real harness.
 
+### The queues
+
+`src/queue.rs` (`queue/`) serves `_ai.localix/queue/*`: a line a session (`queue/line.rs`), each a state
+machine that holds what the store kept and does one write at a time (`queue/step.rs`,
+`queue/decide.rs`), so a call is decided on the queue as it is. The queues name no session's state:
+the core settles them once a step is over (`Core::settle_queues`), telling each line whether a turn
+of its session runs, and what is to go, to stop or to be told is a `queue::Event` the sessions hear
+(`sessions/queued.rs`), which answer with `sessions::Event::{Ended, Stopped, Prompted}`. A prompt is
+marked in the store before it is handed over, so one that was on its way as the daemon stopped is
+told as `unsure` and goes again only by a person's word. Tests: `tests/queue.rs` and `tests/queue/`
+(the races one by one, a restart, the devices' rights, and `props.rs`, random runs against what a
+person may count on).
+
 ### c: the index
 
 Owns `src/index.rs` and `src/index/`. Serves `session/list`, `_ai.localix/sessions/since` and

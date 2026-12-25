@@ -3,8 +3,8 @@
 //! relay carries bytes it cannot read, change, drop, repeat or reorder unseen. The stream's `acp`
 //! channel reaches the shell as a client connection of its device, like any other
 //! ([`Accepted`]): its messages go to the core in order, the core's answers go back as messages of
-//! that channel. A channel to a service this daemon does not serve is refused `404`; a stream
-//! holds one `acp` channel. One reading task opens frames, so a slow core never stops them being
+//! that channel. Its byte streams are ports and files ([`streams`]); a channel to a service
+//! this daemon does not serve is refused `404`; a stream holds one `acp` channel. One reading task opens frames, so a slow core never stops them being
 //! read; this one task owns the channels, and while a message waits for the core it reads no
 //! further record, which holds the device back through the relay.
 //!
@@ -17,10 +17,13 @@
 
 mod behind;
 mod conn;
+mod dial;
+mod files;
 mod grant;
 mod ports;
 mod records;
 mod send;
+mod streams;
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -51,7 +54,9 @@ use super::answer::{ACP, Served};
 use super::stream::{Held, Order, close_bounded, next};
 use crate::adapters::{Accepted, Mailbox};
 use crate::log::Logger;
+use crate::reading::Finder;
 use crate::shell::Mail;
+use crate::twin::Twin;
 use conn::{sink, stream};
 use send::{Sent, Ways};
 use wait::Woke;
@@ -71,6 +76,10 @@ pub(super) struct To {
     pub mailbox: Mailbox,
     /// The keeper, which reads a device's grant anew.
     pub keeper: mpsc::Sender<KeeperMail>,
+    /// What finds the files its device reads.
+    pub find: Finder,
+    /// What shows the screens of this machine's devices.
+    pub twin: Twin,
     /// The log.
     pub log: Logger,
 }
@@ -115,11 +124,19 @@ struct Carrier {
     /// (`docs/channels.md`, "Services"): frames go there, beside the `acp` channel, so a key's
     /// echo never waits behind a long answer.
     terminals: Option<ChannelId>,
-    /// The device's `tcp` channels to this machine's ports.
+    /// The device's `tcp` and `screen` channels.
     ports: ports::Ports,
-    /// Told by the shell that grants changed: the open ports are looked at again.
+    /// The device's `files` channels.
+    files: files::Files,
+    /// What finds the file of each.
+    find: Finder,
+    /// What shows a device's screen.
+    twin: Twin,
+    /// What the ports' and the files' tasks say, and where.
+    streams: (streams::Tell, mpsc::Receiver<streams::StreamEvent>),
+    /// Told by the shell that grants changed: what is open is held to them again.
     regranted: Arc<Notify>,
-    /// The device, whose grant a port's open reads anew.
+    /// The device, whose grant a port's or a file's open reads anew.
     device: DeviceId,
     /// The keeper, which reads it.
     keeper: mpsc::Sender<KeeperMail>,
@@ -157,6 +174,7 @@ pub(super) async fn serve(
         orders,
         device: grant.device.to_string(),
     };
+    let streams = streams::queue();
     let mut carrier = Carrier {
         mailbox: to.mailbox.clone(),
         endpoint,
@@ -165,7 +183,11 @@ pub(super) async fn serve(
         conn: None,
         acp_by: Instant::now() + ACP_WITHIN,
         terminals: None,
-        ports: ports::Ports::new(),
+        ports: ports::Ports::new(streams.0.clone()),
+        files: files::Files::new(streams.0.clone()),
+        streams,
+        find: to.find,
+        twin: to.twin,
         regranted: Arc::default(),
         device,
         keeper: to.keeper,
@@ -289,7 +311,7 @@ impl Carrier {
             (ways, log),
         )
         .await;
-        self.ports_sent();
+        self.streams_sent();
         let after = self.unsent();
         self.behind.flushed((before, after), Instant::now());
         sent
@@ -301,20 +323,20 @@ impl Carrier {
             Woke::Failed(true) => Step::Close(Close::Failed),
             Woke::Failed(false) | Woke::Body(None) => Step::Over,
             Woke::Revoked(true) => Step::Revoked,
-            Woke::Revoked(false) | Woke::Order(Some(Order::Adopt)) | Woke::Port(None) => Step::Go,
+            Woke::Revoked(false) | Woke::Order(Some(Order::Adopt)) | Woke::Stream(None) => Step::Go,
             Woke::Order(Some(Order::Close) | None) => Step::Bye,
             Woke::Silent => Step::Bound(1008, "no acp in time"),
             Woke::Late => TOO_FAR,
             Woke::Regranted => {
-                self.check_ports();
+                self.regrant();
                 Step::Go
             }
             Woke::Room(permit) => self.hand_on(permit),
             Woke::Body(Some(body)) => self.take(&body).await,
             Woke::Line(Some(text)) => self.answer(&text),
             Woke::Line(None) => self.core_gone(),
-            Woke::Port(Some(event)) => {
-                self.port_event(event);
+            Woke::Stream(Some(event)) => {
+                self.stream_event(event);
                 Step::Go
             }
         }

@@ -1,4 +1,4 @@
--- user_version 13
+-- user_version 14
 
 -- table favorites on favorites
 CREATE TABLE favorites (
@@ -44,6 +44,31 @@ CREATE TABLE projects (
   )
 
 -- index sqlite_autoindex_projects_1 on projects, made by SQLite
+
+-- table queue on queue
+CREATE TABLE queue (
+    session text not null references sessions (id) on delete cascade,
+    key text not null,
+    place integer not null,
+    device text not null,
+    at integer not null,
+    prompt text not null,
+    going integer not null check (going in (0, 1)),
+    primary key (session, key)
+  )
+
+-- index sqlite_autoindex_queue_1 on queue, made by SQLite
+
+-- table queue_spent on queue_spent
+CREATE TABLE queue_spent (
+    session text not null references sessions (id) on delete cascade,
+    key text not null,
+    sent integer not null check (sent in (0, 1)),
+    kept_until integer not null,
+    primary key (session, key)
+  )
+
+-- index sqlite_autoindex_queue_spent_1 on queue_spent, made by SQLite
 
 -- table sessions on sessions
 CREATE TABLE sessions (

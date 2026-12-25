@@ -1,6 +1,8 @@
 //! Ids the translator makes itself (a message, a plan, a tool call a v1 party needs and the
 //! other side did not give): a counter per translator, no clock and no randomness (P1), under a
-//! prefix no agent uses, so one run's ids repeat exactly.
+//! prefix no agent uses, so one run's ids repeat exactly. A session outlives its harness's process,
+//! so the translator of the next process goes on from the last one's counter: two messages of a
+//! session never share an id.
 
 /// The prefix of every id the translator makes.
 pub(crate) const PREFIX: &str = "lxd1-";
@@ -18,9 +20,9 @@ pub(crate) enum Made {
     ToolCall,
 }
 
-/// The counter of one translator.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Ids {
+/// The counter of one translator, at the last id it made.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Ids {
     next: u64,
 }
 

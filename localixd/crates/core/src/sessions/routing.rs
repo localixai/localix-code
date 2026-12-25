@@ -14,7 +14,8 @@ use serde_json::{Value, json};
 use super::call::{HarnessNote, Update};
 use super::kinds::Kind;
 use super::live::Replay;
-use super::stream::Sent;
+use super::stream::{Recorded, Sent};
+use super::streams::Streams;
 use super::{Event, Sessions, subagents};
 use crate::machine;
 use crate::{ConnId, HarnessConn, World};
@@ -138,7 +139,9 @@ impl Sessions {
         if let Some(Replay { to, tail, page }) = replay {
             let Some(to) = to else { return };
             if kind == Kind::ReplayComplete {
-                self.end_replay(world, id, to, tail, page);
+                if !stray_end(&mut self.streams, id) {
+                    self.end_replay(world, id, to, tail, page);
+                }
                 return;
             }
             self.touch_open(world, id);
@@ -291,6 +294,16 @@ impl Sessions {
         let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
         super::feed::send(world, to, &folder, placed);
     }
+}
+
+/// Whether a replay's end is that of one withdrawn before it, said late: the one under way has given
+/// nothing yet.
+fn stray_end(streams: &mut Streams, id: &SessionId) -> bool {
+    let stray = streams.counted(id, |stream| {
+        let begun = stream.replay.as_ref().is_some_and(Recorded::begun);
+        std::mem::take(&mut stream.owes_end) && !begun
+    });
+    stray.unwrap_or(false)
 }
 
 /// A `session_message` names its two ends by the harness's session ids; the one of a session a

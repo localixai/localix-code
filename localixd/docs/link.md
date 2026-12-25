@@ -3,8 +3,10 @@
 Another device of a person reaches their machine through the Localix relay. While the machine is
 signed in to a Localix Account ([account.md](account.md)), localixd dials out to the relay and
 keeps a WebSocket open to it; the relay carries each stream another device of the same account
-opens to the machine as binary frames it cannot read. Which devices are the account's is the
-account's trust log ([trust.md](trust.md)), which the devices sign and the relay only stores. The relay protocol is `localix-relay/1`;
+opens to the machine as binary frames it cannot read. Which devices are the account's is the relay's
+word by default ([by account](#admission-by-account-or-by-the-log)); a machine set to go by the log
+takes it from the account's trust log ([trust.md](trust.md)), which the devices sign and the relay
+only stores. The relay protocol is `localix-relay/1`;
 what follows is enough to write a relay, or the side of a device that opens a stream.
 
 ```text
@@ -410,6 +412,8 @@ handshake's first byte ([below](#the-first-frame)).
 ([running.md](running.md)), is carried to that machine: `IK` to the Noise key the trust log holds
 for it, with where this machine's log stands and the client's `initialize` in message 1
 ([below](#opening-ik)), then each line sealed into one frame and each frame opened into one line.
+While answers come without a pause (a film read by slices) that machine is let as far ahead as the
+link holds in a round trip, 256 KiB to 1 MiB, and back to 256 KiB after a second of quiet.
 A machine not in the log, not online, or out of reach is told to the client as the answer to its
 `initialize`, so it says why.
 
@@ -603,7 +607,7 @@ lower-case hex:
 
 A device already paired that manages devices can invite another the same way: it makes a code,
 sends the machine its nameplate and key over its own stream (`_ai.localix/devices/invite`,
-[protocol.md](protocol.md#ai-localix-devices-invite)), and the new device pairs with the code
+[protocol.md](protocol.md#_ailocalixdevicesinvite)), and the new device pairs with the code
 within ten minutes. The code is that device's word: once it is revoked, or may manage devices no
 more, its code pairs nobody (`4403 no_invite`).
 
@@ -660,7 +664,11 @@ account, to the key the trust log holds for this one.
 
 1. Device: `0x01 || message 1`, whose payload is the first record of the stream's channels
    ([channels.md](channels.md), "The handshake"): its `acp` channel opened and its `initialize`
-   request as the channel's first message. Between two machines of the account the channel's
+   request as the channel's first message. More messages may follow it in the record, answered after
+   it in their order. Whoever carries message 1 can say it again, so a device puts nothing there that
+   changes a chat or runs anything: the pages of Localix Code put `session/resume` alone. One said
+   again declares the chat's own MCP servers for a stream nobody reads, so their calls wait until the
+   device resumes the chat; whoever carries the stream can stop them as well by closing it. Between two machines of the account the channel's
    params are `{"trust": <head>}`, where the head is where the sender's log stands, `{"logId",
    "seq", "head"}` (`{"seq": 0}` with no log). A payload that starts with `{` is a device of the
    version before channels, closed `4426 update`.

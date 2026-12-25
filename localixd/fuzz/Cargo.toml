@@ -159,6 +159,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "registry_npm_lock"
+path = "fuzz_targets/registry_npm_lock.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "registry_shim"
 path = "fuzz_targets/registry_shim.rs"
 test = false

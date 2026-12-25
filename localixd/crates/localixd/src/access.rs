@@ -9,14 +9,15 @@ use std::path::Path;
 use std::time::Duration;
 
 use localixd_config::access::{AccessConfig, Reals, absolute_folder};
-use localixd_contracts::access::{Decision, Decisions, DeviceGrant, PathFlavor};
+use localixd_contracts::access::{Decision, Decisions, DeviceGrant};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::{Date, Timestamp};
 use localixd_core::access::Settings;
-use localixd_os::{Native, PathStyle, Places as _};
+use localixd_os::{Native, Places as _};
 
 use crate::boot::BootError;
 use crate::clock::unix_millis;
+use crate::platform::paths;
 
 /// The file's name in the daemon's folder.
 pub const ACCESS_FILE: &str = "access.toml";
@@ -29,16 +30,6 @@ pub const BROWSER_CHATS: &str = "~/.localix/chrome";
 #[must_use]
 pub fn browser_chats_of(person: &str) -> String {
     absolute_folder(BROWSER_CHATS, person, paths())
-}
-
-/// How this machine writes a path, as the core and the grants are told it (R6: the system's
-/// style is the edge's word, data above it).
-#[must_use]
-pub fn paths() -> PathFlavor {
-    match Native::path_style() {
-        PathStyle::Posix => PathFlavor::Posix,
-        PathStyle::Windows => PathFlavor::Windows,
-    }
 }
 
 /// What `access.toml` says now.

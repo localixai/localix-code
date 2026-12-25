@@ -1,7 +1,8 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
 //! people gave, the models they starred, the settings their clients keep, the projects they
-//! opened, their work (each project's identity, each task, a day's receipts of changes), and
+//! opened, their work (each project's identity, each task, a day's receipts of changes), the
+//! prompts that wait in their sessions' queues, and
 //! each harness's last facts (its options, slash commands, sign-in methods and plan
 //! windows).
 //! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, migrated
@@ -9,8 +10,10 @@
 
 use serde::{Deserialize, Serialize};
 
+mod queue;
 mod work;
 
+pub use queue::{QueueKept, QueueRow, QueueWrite, SpentKey};
 pub use work::{
     Chat, ProjectIdentity, Receipt, TaskStep, WorkChange, WorkKept, WorkRecord, WorkWrite,
 };
@@ -330,4 +333,18 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write; then nothing of it is kept.
     fn save_work(&mut self, write: &WorkWrite) -> Result<(), StoreError>;
+
+    /// Every queue kept: read once, at boot. A damaged row reads as nothing (S4).
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn queues(&self) -> Result<QueueKept, StoreError>;
+
+    /// Keeps one change of a session's queue, in one transaction. A session forgotten
+    /// ([`Store::remove`]) takes its queue with it.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write (a prompt of a session not
+    /// known among them); then nothing of it is kept.
+    fn save_queue(&mut self, write: &QueueWrite) -> Result<(), StoreError>;
 }

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::HarnessId;
-use crate::wire::{Meta, Open, True, Variant, present};
+use crate::wire::{Count, Meta, Open, True, Variant, present};
 
 /// Whether a harness can run here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -218,6 +218,21 @@ pub struct PreparingStep {
         skip_serializing_if = "Option::is_none"
     )]
     pub error: Option<String>,
+    /// While it runs, the bytes it has downloaded so far; absent when it downloads nothing the
+    /// daemon counts.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub received: Option<Count>,
+    /// The bytes it downloads in all; absent until known.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub size: Option<Count>,
 }
 
 /// `_ai.localix/harnesses/preparing`: the daemon makes harnesses ready on its own, every step at

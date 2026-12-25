@@ -16,7 +16,7 @@ use std::time::Duration;
 use localixd::adapters::{Accepted, Adapters};
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
-use localixd::store::StoreLink;
+use localixd::store::{Queues, StoreLink};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
 use localixd_core::{Core, Input};
@@ -42,7 +42,7 @@ async fn requests_sent_without_waiting_are_all_answered() {
     let dir = tempfile::tempdir().unwrap();
     let (post, mailbox) = mpsc::channel(MAILBOX);
     let store = SqliteStore::open(&dir.path().join("daemon.db")).unwrap();
-    let store = StoreLink::start(store);
+    let store = StoreLink::start(store, Queues::Kept);
     let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
     let shell = tokio::spawn(async move {
         shell::run(Core::new(boot(7)), mailbox, &mut adapters).await;

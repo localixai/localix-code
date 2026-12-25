@@ -65,13 +65,51 @@ pub(crate) struct Stream {
     next: u64,
     bytes: usize,
     kept: Option<Kept>,
+    /// The last update when the book was last forgotten: what came before it may not be next to
+    /// what came after.
+    forgotten: u64,
+    /// The last update when a turn last ended.
+    ended: u64,
     books: u64,
     ids: PlaceIds,
     live: PlaceState,
     /// The turn's state as last said, and its number.
     state: Option<(u64, Note)>,
     /// A replay under way, recorded to become the book at its end.
-    replay: Option<History>,
+    pub(crate) replay: Option<Recorded>,
+    /// A replay was withdrawn before its end, which its harness may still say.
+    pub(crate) owes_end: bool,
+}
+
+/// A history as its harness gives it, so far.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Recorded {
+    history: History,
+    /// Its oldest notes went for want of room, so the harness has more to give.
+    trimmed: bool,
+}
+
+impl Recorded {
+    /// Its bytes.
+    pub(crate) const fn bytes(&self) -> usize {
+        self.history.bytes()
+    }
+
+    /// Whether anything of the session's history came yet.
+    pub(crate) fn begun(&self) -> bool {
+        let mut notes = self.history.notes(0, self.history.len());
+        self.trimmed || notes.any(|note| note.kind().of_history())
+    }
+
+    /// Gives up what matters least, as [`Stream::shed`] does; its newest part stays, and the
+    /// harness is asked again next time for what went.
+    pub(crate) fn shed(&mut self) -> Option<usize> {
+        let before = self.bytes();
+        if self.history.lighten_oldest().is_none() {
+            self.trimmed |= self.history.drop_oldest();
+        }
+        Some(before - self.bytes()).filter(|freed| *freed > 0)
+    }
 }
 
 mod replaying;
@@ -90,11 +128,14 @@ impl Stream {
             next: 1,
             bytes: 0,
             kept: None,
+            forgotten: 0,
+            ended: 0,
             books: 0,
             ids: PlaceIds::default(),
             live: PlaceState::default(),
             state: None,
             replay: None,
+            owes_end: false,
         };
         if born {
             stream.kept = Some(stream.booked(History::default(), 0));
@@ -142,7 +183,7 @@ impl Stream {
     }
 
     pub(crate) fn bytes(&self) -> usize {
-        self.bytes + self.replay.as_ref().map_or(0, History::bytes)
+        self.bytes + self.replay.as_ref().map_or(0, Recorded::bytes)
     }
 
     /// The book, read only: what a tail and its pages are cut from.
@@ -211,11 +252,28 @@ impl Stream {
     /// Takes the updates after the book into it as a turn ends, so a tail and its pages are cut
     /// from one history.
     pub(crate) fn fold(&mut self) {
+        self.ended = self.last();
         self.cover();
         if let Some(kept) = self.kept.as_mut() {
             kept.settled = kept.at;
         }
         self.bound();
+    }
+
+    /// Readies its newest part to be cut: what a running turn did so far is taken into the book.
+    /// With no book, its harness not asked for the history (`open.rs`), one is made of what was
+    /// seen since the last was forgotten: not all of it, so the harness is asked after the turn.
+    pub(crate) fn ready_to_cut(&mut self) {
+        if self.kept.is_none() && self.last() > 0 {
+            let before = self.forgotten.max(self.floor() - 1);
+            let seen = self.booked(History::newest_part(), before);
+            self.kept = Some(Kept {
+                settled: self.ended.max(before),
+                trimmed: true,
+                ..seen
+            });
+        }
+        self.cover();
     }
 
     /// Takes the updates after the book into it, as a replay would give them now (what was said
@@ -243,6 +301,7 @@ impl Stream {
     /// The book is no longer known to be the harness's (the session opened anew there). What it
     /// shared with the updates kept is theirs alone again.
     pub(crate) fn forget_history(&mut self) {
+        self.forgotten = self.last();
         let Some(kept) = self.kept.take() else {
             return;
         };
@@ -279,7 +338,7 @@ impl Stream {
         let held: std::collections::BTreeMap<*const u8, usize> = texts
             .map(|note| (note.json().as_str().as_ptr(), note.bytes()))
             .collect();
-        held.values().sum::<usize>() + self.replay.as_ref().map_or(0, History::bytes)
+        held.values().sum::<usize>() + self.replay.as_ref().map_or(0, Recorded::bytes)
     }
 }
 

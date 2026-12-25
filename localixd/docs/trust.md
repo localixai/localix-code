@@ -36,7 +36,10 @@ localixd login [--enroll-key <key>]      # sign in, then join (LOCALIXD_ENROLL_K
 The first machine of an account to sign in finds no log and writes its first entry, `genesis`: it
 is the account's one device. Every later machine, after `localixd login`, asks to join and prints
 a six-digit code; on a device already in the log, `localixd devices requests` shows the request
-and `localixd devices approve <code>` lets it in when the code typed is the one shown. A machine
+and `localixd devices approve <code>` lets it in when the code typed is the one shown. Both sides
+speak over their links, so both need remote access on (`localixd remote on`,
+[link.md](link.md#remote-access)): with it off the new machine asks nothing and shows no code, and
+the other hears of no request. A machine
 with no screen joins with an enrolment key instead, made on a device of the log, used once. A
 relay that cannot be reached leaves the sign-in standing: `login` says why the account's devices
 were not reached, and `localixd devices join` asks once the relay answers. The

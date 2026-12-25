@@ -37,6 +37,11 @@ mod npm;
 // npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
 // (on Windows npm writes `.cmd` files): a Unix case.
 #[cfg(unix)]
+#[path = "registry/npm_ahead.rs"]
+mod npm_ahead;
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/npm_refused.rs"]
 mod npm_refused;
 #[path = "registry/refused.rs"]
@@ -45,6 +50,10 @@ mod refused;
 mod server;
 #[path = "registry/tar.rs"]
 mod tar;
+// twin runs on a Mac with Apple silicon alone, and is played by a `/bin/sh` script.
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[path = "registry/twin.rs"]
+mod twin;
 // npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
 // (on Windows npm writes `.cmd` files): a Unix case.
 #[cfg(unix)]

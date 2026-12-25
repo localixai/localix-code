@@ -279,6 +279,13 @@ pub fn read(home: &Path) -> Result<bool, String> {
     first::kept(home).map(|on| on.unwrap_or(false))
 }
 
+/// Whether remote access is on in `home` now; a file that does not read is off.
+pub(crate) async fn is_on(home: &Path) -> bool {
+    let home = home.to_owned();
+    let read = tokio::task::spawn_blocking(move || read(&home)).await;
+    matches!(read, Ok(Ok(true)))
+}
+
 /// Writes `remote.json` in `home` private and whole (S4; blocking).
 ///
 /// # Errors

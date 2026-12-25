@@ -1,7 +1,8 @@
 //! What the list shows of the sessions the daemon made (D5, LXD-051): every one its harness keeps
-//! and the person wrote in, read once as the daemon starts, and each thing learned of one kept as
-//! it comes. A session an agent had of its own (`found`), one kept before the store said (null),
-//! or one made and never written in, is never listed.
+//! and the person wrote in, and one whose prompt still waits in its queue, read once as the daemon
+//! starts, and each thing learned of one kept as it comes. A session an agent had of its own
+//! (`found`), one kept before the store said (null), or one made and never written in, is never
+//! listed.
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionOrigin;
@@ -16,10 +17,13 @@ const LISTED_MOST: i64 = 20_000;
 
 // A session listed is one the person wrote in: a prompt kept (step 13), or a title, theirs or the
 // one its first prompt or harness gave. A made one never written in (an agent that refused its
-// first turn before step 13, a chat opened and left) has nothing to show and is not listed.
+// first turn before step 13, a chat opened and left) has nothing to show and is not listed. One
+// whose first prompt waits in its queue (step 14) is kept by no harness yet, and is listed: the
+// prompt goes by the person's word, which they give in the chat.
 const LISTED: &str = "select id, harness, harness_session, cwd, title, auto_title, created_at, \
-     prompted_at, message_at from sessions where origin = 'made' and kept = 1 \
-     and (prompted_at is not null or auto_title is not null or title is not null) \
+     prompted_at, message_at, kept from sessions where origin = 'made' and ((kept = 1 \
+     and (prompted_at is not null or auto_title is not null or title is not null)) \
+     or id in (select session from queue)) \
      order by coalesce(prompted_at, created_at) desc limit ?1";
 const MADE: &str = "update sessions set created_at = ?1 where id = ?2 and created_at is null";
 const TITLED: &str = "update sessions set auto_title = ?1 where id = ?2";
@@ -29,8 +33,8 @@ const MESSAGED: &str =
     "update sessions set message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
 
 impl SqliteStore {
-    /// Every session the daemon made that its harness keeps. A row whose harness is not a
-    /// harness id (a file damaged by hand) is left out (S4).
+    /// Every session the daemon made that its harness keeps, or that has a prompt waiting. A row
+    /// whose harness is not a harness id (a file damaged by hand) is left out (S4).
     ///
     /// # Errors
     /// [`Error::Sqlite`] when SQLite refuses the read.
@@ -45,7 +49,7 @@ impl SqliteStore {
                 harness_session: row.get(2)?,
                 cwd: row.get(3)?,
                 title: row.get(4)?,
-                kept: true,
+                kept: row.get(9)?,
                 origin: SessionOrigin::Made,
                 listed: listed_at(row, 5)?,
             }))

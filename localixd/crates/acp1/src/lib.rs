@@ -40,6 +40,7 @@ mod tests;
 
 pub use client::ClientV1;
 pub use harness::{HarnessV1, Unsayable};
+pub use ids::Ids;
 pub use step::{Loss, Reason, Step};
 
 use serde_json::Value;

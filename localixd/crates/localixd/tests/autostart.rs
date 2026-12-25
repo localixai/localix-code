@@ -15,6 +15,9 @@
 
 #[path = "autostart/fixture.rs"]
 mod fixture;
+#[cfg(unix)]
+#[path = "autostart/updated.rs"]
+mod updated;
 
 use fixture::{Client, Stopper, daemon_log, localixd, localixd_at, serve_pid};
 use localixd_conformance::Home;

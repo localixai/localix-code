@@ -22,7 +22,6 @@ use localixd_contracts::ext::account::{AuthBeginParams, AuthCancelParams, AuthSn
 use localixd_contracts::ext::notifications::{AuthChangedNote, Notify};
 use localixd_contracts::ext::remote::RemoteSetParams;
 use localixd_contracts::ext::trust::{TrustRequestNote, TrustState};
-use localixd_contracts::ids::DeviceId;
 use serde_json::{Value, json};
 
 use crate::access::refusal;
@@ -176,12 +175,6 @@ impl Account {
     }
 }
 
-/// Whether `conn` is a client on this machine: the socket's or the embedded bridge's `local`.
-/// Remote access is that machine's own switch (`docs/link.md`, "Remote access").
-fn at_this_machine(world: &World, conn: ConnId) -> bool {
-    (world.peers().get(conn)).is_some_and(|peer| peer.grant().device == DeviceId::local())
-}
-
 /// Whether the device of `conn` may manage the account (start, end or cancel a sign-in).
 fn manages(world: &World, conn: ConnId) -> bool {
     (world.peers().get(conn)).is_some_and(|peer| peer.may(Capability::AccountManage))
@@ -217,7 +210,7 @@ impl Machine for Account {
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
         // Remote access is the computer's own switch: a device that came through the relay
         // would end its own way in (S1, `docs/link.md`, "Remote access").
-        if matches!(call, Call::Remote(_)) && !at_this_machine(world, from.conn) {
+        if matches!(call, Call::Remote(_)) && !world.at_this_machine(from.conn) {
             let refused = refusal(RefusalReason::NotHere, Some(Capability::AccountManage));
             world.answer(from.conn, from.req, Err(refused));
             return;

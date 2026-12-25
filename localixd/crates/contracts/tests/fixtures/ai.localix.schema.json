@@ -214,6 +214,31 @@
         "result": "#/$defs/SessionStepResult",
         "description": "One step of a session whole, as the daemon keeps it: every update of the tool call and of the terminals it shows, oldest first. For a step a light page gave without its heavy parts (`ai.localix/left`), when a person opens it; a part the daemon keeps no more is still marked so. Answered from memory."
       },
+      "_ai.localix/queue/put": {
+        "request": "#/$defs/QueuePutParams",
+        "result": "#/$defs/QueuePutResult",
+        "description": "Puts a prompt at the end of the session's queue, or with instead in the place of the first of the prompts named, which go in the same step (an edit, a merge); when one of them is no longer waiting it is refused with -32602 and nothing changes. With no turn running and nothing before it, it goes to the agent at once. It is kept across restarts before the answer. A key put before adds nothing, whatever became of its prompt, so a call whose answer was lost is made again as it was. At most 32 prompts and 32 MiB a session, past which it is refused with -32602. Every client watching the session is told the queue as _ai.localix/queue/changed."
+      },
+      "_ai.localix/queue/get": {
+        "request": "#/$defs/QueueGetParams",
+        "result": "#/$defs/QueueGetResult",
+        "description": "One prompt of the queue whole, for a client that was told it light and gives it back to a person to edit."
+      },
+      "_ai.localix/queue/remove": {
+        "request": "#/$defs/QueueRemoveParams",
+        "result": "#/$defs/QueueRemoveResult",
+        "description": "Takes a prompt out of the queue. removed says whether this call did: one on its way to the agent, or sent, stays. state says what became of it, so a client whose answer was lost learns it by asking again."
+      },
+      "_ai.localix/queue/now": {
+        "request": "#/$defs/QueueNowParams",
+        "result": "#/$defs/QueueNowResult",
+        "description": "Puts a prompt first and lets the queue go on: a running turn is stopped for it (which needs sessions.cancel too), and that stop does not hold the queue."
+      },
+      "_ai.localix/queue/resume": {
+        "request": "#/$defs/QueueResumeParams",
+        "result": "#/$defs/QueueResumeResult",
+        "description": "Lets a queue that stands go on: its first prompt goes when no turn runs. Of a queue that does not stand it changes nothing."
+      },
       "_ai.localix/sessions/since": {
         "request": "#/$defs/SessionsSinceParams",
         "result": "#/$defs/SessionsSinceResult",
@@ -543,6 +568,41 @@
         "request": "#/$defs/TrustResetParams",
         "result": "#/$defs/TrustResetResult",
         "description": "Forgets the log kept here after a conflict or a split and reads it anew from the relay. Only the person at this machine (the device `local`) may."
+      },
+      "_ai.localix/screens/list": {
+        "request": "#/$defs/ScreensListParams",
+        "result": "#/$defs/ScreensListResult",
+        "description": "The devices with a screen on this machine (virtual machines, emulators, simulators), read from the program that runs them at the call. Needs terminals.shell."
+      },
+      "_ai.localix/screens/start": {
+        "request": "#/$defs/ScreensStartParams",
+        "result": "#/$defs/ScreensStartResult",
+        "description": "Starts a device; answers once its screen can be opened, or `-32600` with why not. `screens/changed` is told as it begins and once it ended."
+      },
+      "_ai.localix/screens/stop": {
+        "request": "#/$defs/ScreensStopParams",
+        "result": "#/$defs/ScreensStopResult",
+        "description": "Stops a device, kept as it runs where that is possible; answers once it is down. `screens/changed` is told after."
+      },
+      "_ai.localix/screens/remove": {
+        "request": "#/$defs/ScreensRemoveParams",
+        "result": "#/$defs/ScreensRemoveResult",
+        "description": "Deletes a device with all that is in it, stopped first where it runs; answers once it is gone. `screens/changed` is told after."
+      },
+      "_ai.localix/screens/install": {
+        "request": "#/$defs/ScreensInstallParams",
+        "result": "#/$defs/ScreensInstallResult",
+        "description": "Downloads the program that runs the devices, `twin`, into the daemon's own folder: the release this daemon pins, held to its SHA-256. Answers once it is there, or `-32600` with why not. `screens/changed` is told as its bytes come, at most four times a second."
+      },
+      "_ai.localix/screens/create": {
+        "request": "#/$defs/ScreensCreateParams",
+        "result": "#/$defs/ScreensCreateResult",
+        "description": "Makes a device of the system asked for, under a name the daemon gives it, and starts it as `screens/start` does. Answers with its name once it is made, or `-32600` with why not in the program's own words; `screens/changed` has it `starting` before the answer. Asked again while one of that system is being made, it is the same one. Needs terminals.shell."
+      },
+      "_ai.localix/screens/open": {
+        "request": "#/$defs/ScreensOpenParams",
+        "result": "#/$defs/ScreensOpenResult",
+        "description": "The live screen of a running device for a client on this machine: an address of the loopback, good for one connection. A client elsewhere opens a `screen` channel instead (docs/channels.md) and is refused `not-here`."
       }
     },
     "client": {
@@ -574,6 +634,10 @@
       "_ai.localix/harnesses/preparing": {
         "notification": "#/$defs/HarnessesPreparingNotification",
         "description": "The daemon makes harnesses ready on its own (the registry fetched, a Node.js of its own, an adapter of an agent on PATH installed or upgraded): every step and where it stands, whole each time one moves, `done` once none waits or runs. Steps naming a harness the device may not use are left out."
+      },
+      "_ai.localix/queue/changed": {
+        "notification": "#/$defs/QueueChangedNotification",
+        "description": "A session's queue changed: a prompt put, sent, edited or taken out, or the queue held or let go on. The whole of it now, never a difference, to every client watching the session that advertised the extension, the one that made the change included."
       },
       "_ai.localix/session/gap": {
         "notification": "#/$defs/SessionGapNotification",
@@ -682,6 +746,10 @@
       "_ai.localix/work/projectChanged": {
         "notification": "#/$defs/WorkProjectChangedNotification",
         "description": "A project's limit changed (by any client): the project now. Only to clients whose device may read it."
+      },
+      "_ai.localix/screens/changed": {
+        "notification": "#/$defs/ScreensChangedNotification",
+        "description": "A device was started or stopped by a client: the devices as `screens/list` answers them. Sent to every client whose device may use them (terminals.shell). A device started by other means is seen at the next list."
       }
     }
   },
@@ -1013,6 +1081,15 @@
           "SessionMessage",
           "SessionMessageChunk"
         ]
+      }
+    ],
+    "ai.localix/queue": [
+      {
+        "on": "the session/resume result: the prompts that wait in the session's queue; absent when none does",
+        "schema": {
+          "$ref": "#/$defs/Queue"
+        },
+        "in": ["ResumeSessionResponse"]
       }
     ]
   },
@@ -3896,6 +3973,18 @@
               },
               "error": {
                 "type": "string"
+              },
+              "received": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "While the step runs, the bytes it has downloaded so far; absent when it downloads nothing the daemon counts."
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The bytes the step downloads in all; absent until known."
               }
             },
             "required": ["kind", "state"]
@@ -4837,6 +4926,408 @@
       "required": ["updates"],
       "x-side": "agent",
       "x-method": "_ai.localix/session/step"
+    },
+    "QueuedState": {
+      "description": "Where a prompt put in a queue stands. waiting: it waits for its turn; sending: it is on its way to the agent, which has not taken it yet, and can be taken back no more; unsure: the daemon stopped or the agent's process ended while it was on its way, so the agent may have it, and it goes again only when a person says so (queue/resume, or queue/now of it); sent: the agent took it, so it is in the queue no more; removed: it was taken out before it went. A value a client does not know is shown as waiting.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "waiting"
+        },
+        {
+          "type": "string",
+          "const": "sending"
+        },
+        {
+          "type": "string",
+          "const": "unsure"
+        },
+        {
+          "type": "string",
+          "const": "sent"
+        },
+        {
+          "type": "string",
+          "const": "removed"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
+    },
+    "QueueError": {
+      "description": "Why the agent did not take a prompt, as it or the daemon said: a JSON-RPC error.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "message": {
+          "type": "string"
+        },
+        "data": {}
+      },
+      "required": ["code", "message"]
+    },
+    "QueueHeld": {
+      "description": "A queue that stands until a person says it goes on (queue/resume).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "cancelled: a person stopped the turn before it; error: that turn failed, or the agent did not take the first prompt; restarted: the daemon was started again. A value a client does not know is shown as a queue that stands.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "error"
+            },
+            {
+              "type": "string",
+              "const": "restarted"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "error": {
+          "$ref": "#/$defs/QueueError"
+        }
+      },
+      "required": ["reason"]
+    },
+    "QueuedPrompt": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "The prompt's key: what a client names it by, and the idempotencyKey the agent gets it with.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "prompt": {
+          "description": "Its ACP content blocks, light: a text over 4 KiB is cut to its beginning and a picture's data is empty. queue/get gives them whole.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "at": {
+          "description": "When it was put, in milliseconds since the Unix epoch.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "$ref": "#/$defs/QueuedState"
+        },
+        "left": {
+          "description": "How many bytes of it were left out; absent when it is whole.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["key", "prompt", "at", "state"]
+    },
+    "Queue": {
+      "description": "A session's queue, always whole. held is absent when its next prompt goes by itself.",
+      "type": "object",
+      "properties": {
+        "prompts": {
+          "description": "The next to go first; at most 32.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueuedPrompt"
+          }
+        },
+        "stands": {
+          "description": "A number that grows each time a person stops the session or something else makes the queue stand, and never comes back, over a restart too: what queue/now and queue/resume made again name.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "held": {
+          "$ref": "#/$defs/QueueHeld"
+        }
+      },
+      "required": ["prompts", "stands"]
+    },
+    "QueuePutParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The prompt's key, a new one for each prompt.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "prompt": {
+          "description": "Its ACP content blocks, as session/prompt takes them; at least one.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "instead": {
+          "description": "The keys of the waiting prompts it takes the place of, all of them or none.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "resume": {
+          "description": "The person goes on with a session that was stopped: a queue that stands, or will once the turn stopped has ended, goes on, this prompt first. No turn is stopped for it; over a queue that does not stand it changes nothing.",
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "key", "prompt"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/put"
+    },
+    "QueuePutResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/QueuedState"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["state"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/put"
+    },
+    "QueueGetParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The prompt's key.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "key"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/get"
+    },
+    "QueueGetResult": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "description": "Its content blocks, whole; absent when it is not in the queue.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "state": {
+          "$ref": "#/$defs/QueuedState"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/get"
+    },
+    "QueueRemoveParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The prompt's key.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "key"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/remove"
+    },
+    "QueueRemoveResult": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "description": "Whether this call took it out: it was in the queue, and will not be sent.",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/QueuedState"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["removed"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/remove"
+    },
+    "QueueNowParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The prompt's key.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "stands": {
+          "description": "The queue's stands as the client was told it last before the person said it, named by a call made again since its answer was lost: once something made the queue stand since, the call lets nothing go.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "key"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/now"
+    },
+    "QueueNowResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/QueuedState"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/now"
+    },
+    "QueueResumeParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "stands": {
+          "description": "The queue's stands as the client was told it last before the person said it, named by a call made again since its answer was lost: once something made the queue stand since, the call lets nothing go.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/resume"
+    },
+    "QueueResumeResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/queue/resume"
+    },
+    "QueueChangedNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "queue": {
+          "$ref": "#/$defs/Queue"
+        }
+      },
+      "required": ["sessionId", "queue"],
+      "x-side": "client",
+      "x-method": "_ai.localix/queue/changed"
     },
     "SessionRenameParams": {
       "type": "object",
@@ -11704,6 +12195,402 @@
       "required": ["project", "cursor"],
       "x-side": "client",
       "x-method": "_ai.localix/work/projectChanged"
+    },
+    "ScreenDevice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The device by its name, which is what a client asks for it by.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "name": {
+          "description": "What a person calls it.",
+          "type": "string"
+        },
+        "os": {
+          "description": "Its system as the program names it: `ios`, `android`, `macos`, `linux`.",
+          "type": "string"
+        },
+        "state": {
+          "description": "Whether it runs, is stopped, or was asked to start and is not up yet.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "running"
+            },
+            {
+              "type": "string",
+              "const": "stopped"
+            },
+            {
+              "type": "string",
+              "const": "starting"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "image": {
+          "description": "What it was made from, where that is known.",
+          "type": "string"
+        }
+      },
+      "required": ["id", "name", "os", "state"]
+    },
+    "ScreensListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/list"
+    },
+    "ScreensListResult": {
+      "type": "object",
+      "properties": {
+        "devices": {
+          "description": "The devices, by name; none unless `twin` is `here`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenDevice"
+          }
+        },
+        "twin": {
+          "description": "Whether the program that runs them is on this machine: `here`; `missing`, and `screens/install` brings it; `old`, the person's own is too old, and `screens/install` brings one that is not; `coming`, on its way; `unavailable`, it runs on no machine of this kind.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "here"
+            },
+            {
+              "type": "string",
+              "const": "missing"
+            },
+            {
+              "type": "string",
+              "const": "old"
+            },
+            {
+              "type": "string",
+              "const": "coming"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "received": {
+          "description": "How many bytes of the program came, while it is on its way.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "size": {
+          "description": "How many bytes the program is, where there is one to download and its size is known.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["devices", "twin"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/list"
+    },
+    "ScreensStartParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The device by its name, which is what a client asks for it by.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/start"
+    },
+    "ScreensStartResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/start"
+    },
+    "ScreensStopParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The device by its name, which is what a client asks for it by.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/stop"
+    },
+    "ScreensStopResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/stop"
+    },
+    "ScreensRemoveParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The device by its name, which is what a client asks for it by.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/remove"
+    },
+    "ScreensRemoveResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/remove"
+    },
+    "ScreensInstallParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/install"
+    },
+    "ScreensInstallResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/install"
+    },
+    "ScreensCreateParams": {
+      "type": "object",
+      "properties": {
+        "os": {
+          "description": "The system of the new device. An iPhone needs Xcode on this machine and an Android phone needs Android Studio with a device made in it; the first Linux machine downloads its system.",
+          "type": "string",
+          "enum": ["ios", "android", "linux"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["os"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/create"
+    },
+    "ScreensCreateResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The new device by its name: the kind it is, with a number where that is taken (`iphone`, `iphone-2`).",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/create"
+    },
+    "ScreensOpenParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The device by its name, which is what a client asks for it by.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/open"
+    },
+    "ScreensOpenResult": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "A WebSocket on this machine's loopback, taken once within 10 seconds: its binary frames are the bytes of a `screen` channel, both ways.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["url"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/screens/open"
+    },
+    "ScreensChangedNotification": {
+      "type": "object",
+      "properties": {
+        "devices": {
+          "description": "The devices, by name; none unless `twin` is `here`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenDevice"
+          }
+        },
+        "twin": {
+          "description": "Whether the program that runs them is on this machine: `here`; `missing`, and `screens/install` brings it; `old`, the person's own is too old, and `screens/install` brings one that is not; `coming`, on its way; `unavailable`, it runs on no machine of this kind.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "here"
+            },
+            {
+              "type": "string",
+              "const": "missing"
+            },
+            {
+              "type": "string",
+              "const": "old"
+            },
+            {
+              "type": "string",
+              "const": "coming"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "received": {
+          "description": "How many bytes of the program came, while it is on its way.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "size": {
+          "description": "How many bytes the program is, where there is one to download and its size is known.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["devices", "twin"],
+      "x-side": "client",
+      "x-method": "_ai.localix/screens/changed"
     }
   }
 }

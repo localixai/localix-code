@@ -67,5 +67,11 @@
     "command": "amp",
     "package": "amp-acp",
     "url": "https://ampcode.com/docs/cli"
+  },
+  {
+    "harness": "pi-acp",
+    "command": "pi",
+    "package": "pi-acp",
+    "url": "https://github.com/earendil-works/pi"
   }
 ]

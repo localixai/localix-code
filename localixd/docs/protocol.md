@@ -194,13 +194,13 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 ### The extension
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
-contract's protocol number, 6 today. The daemon puts it in every `initialize` answer
+contract's protocol number, 7 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client), and in `ai.localix/daemon`'s `protocol`: the number
 the connection speaks. That is the client's own number while the daemon still serves it (from the
 oldest it keeps, 5 today, to its own), so a newer daemon answers an older client in its terms;
-the SDK works with a daemon of its own number alone (`OLDEST_DAEMON_PROTOCOL`, 6 today), since
-its clients rely on roles (`devices/list` rows with no role, `devices/set`, approval's `grant`),
-so a client meeting an older daemon asks for its update rather than half-working;
+the SDK works with a daemon of its own number alone (`OLDEST_DAEMON_PROTOCOL`, 7 today), since
+its clients send every prompt through the daemon's queue (`_ai.localix/queue/*`) and keep none of
+their own, so a client meeting an older daemon asks for its update rather than half-working;
 otherwise it is the daemon's number, and the client knows which side is behind: a number below
 its own is an older daemon, which the client updates to its own version (the SDK's version is the
 daemon's), and a number above it a daemon that has dropped it. A new method, a new optional field
@@ -208,7 +208,7 @@ and a new value of an enum a client receives (every one is open) raise no number
 client must follow raises it, the daemon keeps serving the clients of the release before, and the
 daemon's version rises with any change to the contract (`scripts/version-check`). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `queue/changed`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
 `_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
 `ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
@@ -510,6 +510,9 @@ A prompt sent again with an `idempotencyKey` already taken in the session is not
 harness again: it is answered as the first was, with the same `messageId`. A prompt sent with no
 key gets one of the daemon's own. Either way the person's message, as the harness reports it,
 carries the key under `ai.localix/prompt`, so a client can match the echo to what it sent. A
+prompt sent while a turn runs goes to the harness at once, which joins it to that turn or answers it
+after; one that is to wait for the turn's end is put in the session's queue instead
+([`_ai.localix/queue/*`](#_ailocalixqueueput-queueget-queueremove-queuenow-queueresume)). A
 prompt needs `sessions.prompt`. The `_meta` keys on each update are described
 [below](#meta-keys).
 
@@ -581,7 +584,8 @@ forms and links alike, tied to a session or to a request.
 `state_update` whose stop reason is `cancelled`. A client going away never cancels a turn: the
 turn goes on, and its questions wait for a watcher. It needs `sessions.cancel` in the session's
 folder and harness; as a notification has no answer, one from a device without it does nothing (the
-daemon's log says `access.refused`), and a grant that says `ask` counts as no.
+daemon's log says `access.refused`), and a grant that says `ask` counts as no. The prompts that wait
+in the session's queue stand after it, however the turn ends, until a person lets them go on.
 
 ```json acp-v2
 {
@@ -705,7 +709,12 @@ chat whose turn ended with work going on beside it ends with that `state_update`
 in it. A
 cursor the daemon cannot resume from is answered with the newest page, with no
 `_ai.localix/session/gap`. When the harness replays the session first, the answer waits for its
-answer. The session's options and commands are the answer's own (`configOptions`,
+answer. While a turn runs the harness is not asked for a page or a tail, as one of ACP v1 would have
+to end the turn to give its history back. When the daemon does not hold that history, the page or
+the tail is then what it saw since the session was last opened there, within the same bounds, its
+`complete` false, and the harness is asked at the first opening after the turn. The whole history
+(`start`) is asked for all the same; a harness of ACP v1 refuses it with `-32602` until the turn
+ends. The session's options and commands are the answer's own (`configOptions`,
 `availableCommands`), so a page has no `config_option_update` and no `available_commands_update`;
 a client that comes back any other way is sent the last of each alone. Older history is read with
 `_ai.localix/session/history`, `before` set to `older`.
@@ -956,7 +965,8 @@ the ids whose state changed. Asked by a client, never run on a timer. Needs `ses
 Every agent the ACP registry lists, fetched now: how each would be installed on this machine
 (`install`), or why it cannot be (`unavailable`), and whether it is `added`. An `icon` is there
 when the daemon keeps one. The list comes in the order to offer it: the agents of the daemon's
-`crates/registry/data/rank.json` first, in its order (the best known), then the rest as the
+`crates/registry/data/rank.json` first, in its order (the best known, by the names people know them
+by, each with its icon), then the rest as the
 registry lists them; a client keeps that order. Needs `daemon.update`.
 
 ```jsonl acp-v2
@@ -1132,7 +1142,9 @@ most `length` bytes from `offset` as `data` (fewer near the end, none past it), 
 file's `size` and `modified`, and no `text` and no `hash`, which only a read of all of it gives;
 `binary` is said of the slice. The daemon reads that slice alone, never the rest of the file. A
 client reading slices compares `size` and `modified` to tell the file changed between them.
-`offset` or `length` without `bytes` is refused with `-32602`.
+`offset` or `length` without `bytes` is refused with `-32602`. Over a stream of channels a device
+reads such a file as plain bytes instead, beside its messages and under the same right
+([channels.md](channels.md#files)).
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":14,"method":"_ai.localix/files/read","params":{"root":"/home/ana/shop","path":"demo.mp4","bytes":true,"offset":4194304,"length":4}}
@@ -1486,6 +1498,83 @@ updates. Needs `sessions.read`.
 {"jsonrpc":"2.0","id":41,"result":{"updates":[{"sessionUpdate":"tool_call_update","toolCallId":"toolu_01","title":"Read shot.png","status":"completed","rawOutput":"the whole of it"}]}}
 ```
 
+### `_ai.localix/queue/put`, `queue/get`, `queue/remove`, `queue/now`, `queue/resume`
+
+A session's queue: the prompts a person sent while a turn ran. The daemon keeps it and sends its
+first prompt to the agent when the turn ends, one at a time, whether or not a client is connected.
+A client shows the queue it is told and asks for changes; it keeps none of its own. The queue is
+always told whole: in the answer that opens the session (`ai.localix/queue`, absent when nothing
+waits) and as [`_ai.localix/queue/changed`](#notifications-of-the-extension) after each change.
+`session/prompt` is not queued: it goes to the agent at once, as ACP has it.
+
+`put` adds a prompt at the end, under a `key` the client makes anew for each: a text of 1 to 200
+characters, which is also the `idempotencyKey` the agent gets the prompt with. With no turn running
+and nothing before it, it goes at once. With `instead`, it takes the place of the first of the
+prompts named, and all of them go in the same step (an edit, a merge); when one of them no longer
+waits, the call is refused `-32602` and nothing changes. With `"resume": true` the person goes on
+with a session that was stopped: a queue that stands, or that will once the turn just stopped has
+ended, goes on with this prompt first; no turn is stopped for it, and over a queue that does not
+stand it is a put like any other. The answer's `state` says where the prompt stands, once
+`daemon.db` has it:
+
+| `state`   | What it means                                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `waiting` | it waits for its turn                                                                                                                                              |
+| `sending` | it is on its way to the agent, which has not taken it yet: it can be taken back no more                                                                            |
+| `unsure`  | the daemon stopped, or the agent's process ended, while it was on its way: the agent may have it. It goes again only by a person's word (`resume`, or `now` of it) |
+| `sent`    | the agent took it, and it is in the queue no more                                                                                                                  |
+| `removed` | it was taken out, or another took its place, before it went                                                                                                        |
+
+A key counts once. Put again, it adds nothing whatever became of its prompt, and the answer says
+what did (`sent` and `removed` for a day, across restarts), so a client whose connection dropped
+before the answer makes the same call again. A session's queue holds at most 32 prompts and 32 MiB,
+and all of them together 256 MiB; past that a put is refused `-32602` with the reason in `data`. Of
+the blocks' `_meta`, trace keys alone are kept: what a client writes there for itself is told to no
+other.
+
+`get` gives one prompt whole: the queue is told light, a text over 4 KiB cut to its beginning and a
+picture's `data` empty, with the bytes left out in `left`. `remove` takes one out; `removed` says
+whether this call did, so a client that takes a prompt back to edit fills its field only on `true`.
+One on its way or sent stays, and `state` says so. `now` puts one first and lets the queue go on; a
+turn that runs is stopped for it, and that stop does not hold the queue. `resume` lets a queue that
+stands go on.
+
+A queue stands (`held`) after a turn a person stopped (`cancelled`), after one that failed or a
+prompt its agent did not take (`error`, with the agent's own `error` in the second case), and after
+the daemon was started again (`restarted`). Nothing of it goes until `resume`, `now` or a put with
+`resume`. A daemon that is told to end or to restart sends no more of a queue and keeps what is put
+meanwhile; one whose program was replaced ends once no turn runs and no queue goes on, so an update
+leaves no queue half sent. The queues are the `serve`'s that holds the folder: a daemon that serves
+on its own (`acp --embedded`) shows none of them, and keeps its own only as long as it runs.
+
+`stands` is a number that grows each time a person stops the session or something else makes the
+queue stand, and never comes back, over a restart too. A client whose connection dropped before the
+answer of a `now` or a `resume` makes the call again with the `stands` it was told last before the
+person said it: when something made the queue stand since, another device's stop or an agent that
+ended with the prompt, the call lets nothing go. Without `stands`, a call is a word said now.
+
+Each call needs `sessions.prompt` in the session's folder and harness, and `now` also
+`sessions.cancel` while a turn runs. The device a prompt came from is asked for `sessions.prompt`
+again when its turn comes: one that may send it no more leaves the queue unsent, and the prompts of a
+revoked device leave it at once (`queue.dropped` in the log). `-32002` for a session the daemon does
+not know. A session deleted takes its queue with it.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":42,"method":"_ai.localix/queue/put","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","key":"5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f61","prompt":[{"type":"text","text":"then run the tests"}]}}
+{"jsonrpc":"2.0","id":42,"result":{"state":"waiting"}}
+{"jsonrpc":"2.0","method":"_ai.localix/queue/changed","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","queue":{"prompts":[{"key":"5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f61","prompt":[{"type":"text","text":"then run the tests"}],"at":1795953600000,"state":"waiting"}],"stands":1795953000000}}}
+{"jsonrpc":"2.0","id":43,"method":"_ai.localix/queue/put","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","key":"0b8f6c1e-77d2-4c55-9a3e-2f1d6a9b7c10","prompt":[{"type":"text","text":"then run the fast tests"}],"instead":["5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f61"]}}
+{"jsonrpc":"2.0","id":43,"result":{"state":"waiting"}}
+{"jsonrpc":"2.0","id":44,"method":"_ai.localix/queue/get","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","key":"0b8f6c1e-77d2-4c55-9a3e-2f1d6a9b7c10"}}
+{"jsonrpc":"2.0","id":44,"result":{"prompt":[{"type":"text","text":"then run the fast tests"}],"state":"waiting"}}
+{"jsonrpc":"2.0","id":45,"method":"_ai.localix/queue/now","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","key":"0b8f6c1e-77d2-4c55-9a3e-2f1d6a9b7c10"}}
+{"jsonrpc":"2.0","id":45,"result":{"state":"waiting"}}
+{"jsonrpc":"2.0","id":46,"method":"_ai.localix/queue/remove","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","key":"0b8f6c1e-77d2-4c55-9a3e-2f1d6a9b7c10"}}
+{"jsonrpc":"2.0","id":46,"result":{"removed":false,"state":"sending"}}
+{"jsonrpc":"2.0","id":47,"method":"_ai.localix/queue/resume","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","stands":1795953000001}}
+{"jsonrpc":"2.0","id":47,"result":{}}
+```
+
 ### `_ai.localix/devices/invite`
 
 Holds a one-time invite for one more browser, by the nameplate and pre-shared key of a pairing
@@ -1632,6 +1721,52 @@ said). Read with the account's own token, so it needs `account.manage`; from the
 
 What the person puts right is `-32600` with the reason: the machine is not signed in, or the relay
 refused the account's token. An embedded daemon answers `-32603` as it does the sign-in's.
+
+### `_ai.localix/screens/list`, `screens/start`, `screens/stop`, `screens/remove`, `screens/install`, `screens/create`, `screens/open`
+
+The devices with a screen on this machine: virtual machines, emulators and simulators, run by a program
+of the machine, `twin`: the person's own (on the daemon's `PATH`, or where its installer puts it) when it
+is as new as the release this daemon pins, else that release in the daemon's folder. (The person's own
+devices, paired with this machine, are `_ai.localix/devices/*`.) They need `terminals.shell`: from a
+shell a device could run the program itself.
+
+- `list` answers `devices`, each with its `id`, `name`, `os` (`ios`, `android`, `macos`, `linux`),
+  `state` (`running`, `stopped`, or `starting` for one a client asked to start) and the `image` it was
+  made from where that is known; and `twin`: `here`; `missing` or `old` (the person's own is too old), with the `size` in bytes of what `install` downloads; `coming`, with `received` and `size`; or
+  `unavailable`, on a machine twin does not run on. Read from the program at each call.
+- `start` answers once the device's screen can be opened, which is a minute or two for an emulator
+  started from nothing. Asked again meanwhile, it waits for the same start.
+- `stop` answers once the device is down, suspended where it can be.
+- `remove` deletes the device with all that is in it, stopped first where it runs, and answers once it
+  is gone. The person was asked by the client.
+- `install` downloads the pinned release into the daemon's own folder, held to its SHA-256, and answers
+  once it is there. Nothing is downloaded before a client asks. Its bytes are told as they come, at most
+  four times a second.
+- `create` makes a device of the `os` asked for (`ios`, `android` or `linux`) and answers its `id` once
+  it is made, its start already under way; who wants to hear how that ends asks `start` for it. Its name
+  is its kind, with a number where that is taken: `iphone`, `iphone-2`, `android`, `linux`. Asked again
+  while one of that system is being made, it is the same one. An iPhone needs Xcode on the machine and
+  an Android phone a device made in Android Studio, and it is refused in the program's words where they
+  are not there; the first Linux machine downloads its system, which takes minutes.
+- `open` answers `url`, where a client on this machine sees and touches the screen: a WebSocket of the
+  loopback, at a port opened for this one view, under a name nobody can guess, taken once within ten
+  seconds under the subprotocol `localix-screen.v1`. Its binary frames are the bytes of a `screen`
+  channel ([channels.md](channels.md#screens)), both ways, cut anywhere. The connection's end ends the
+  view; it closes `1000` when the screen ended and `4502`, with why, when it showed nothing. A device
+  that came another way opens a `screen` channel instead and is refused `-32003` with `not-here`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":61,"method":"_ai.localix/screens/list","params":{}}
+{"jsonrpc":"2.0","id":61,"result":{"devices":[{"id":"phone","name":"phone","os":"ios","state":"running"},{"id":"desk","name":"desk","os":"linux","state":"stopped","image":"ubuntu"}],"twin":"here"}}
+{"jsonrpc":"2.0","id":62,"method":"_ai.localix/screens/open","params":{"id":"phone"}}
+{"jsonrpc":"2.0","id":62,"result":{"url":"ws://127.0.0.1:53211/0f3c"}}
+{"jsonrpc":"2.0","id":63,"method":"_ai.localix/screens/create","params":{"os":"ios"}}
+{"jsonrpc":"2.0","id":63,"result":{"id":"iphone"}}
+```
+
+What the program refuses is `-32600` with its own words as the reason; a daemon that runs no devices
+(`acp --embedded`) answers `-32603`. Each start and stop is told as
+`_ai.localix/screens/changed` ([below](#notifications-of-the-extension)).
 
 ### `_ai.localix/trust/*`
 
@@ -2175,6 +2310,32 @@ outside the daemon. `session` is the entry as `session/list` would give it now, 
 }
 ```
 
+`_ai.localix/queue/changed`: the queue of a session this client watches changed. A prompt was put,
+edited, sent or taken out, or the queue stands or goes on. `queue` is the whole of it now, the next
+to go first and light, never a difference; the client that made the change is told too.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/queue/changed",
+  "params": {
+    "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03",
+    "queue": {
+      "prompts": [
+        {
+          "key": "5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f61",
+          "prompt": [{ "type": "text", "text": "then run the tests" }],
+          "at": 1795953600000,
+          "state": "waiting"
+        }
+      ],
+      "stands": 1795953000001,
+      "held": { "reason": "cancelled" }
+    }
+  }
+}
+```
+
 `_ai.localix/harnesses/changed`: a harness was installed, upgraded, removed or found missing, or offers other
 models than it did (its models are asked with `session/options`).
 It carries every harness the device may use, as `harnesses/list` gives them, and the ids that
@@ -2199,7 +2360,11 @@ A step's `kind` is `registry` (the registry's first fetch), `runtime` (a Node.js
 own), `adapter` (one adapter installed or upgraded, with its `harness`, `name` and `version`) or
 `install` (an agent a client asked to add, with its `harness`);
 its `state` is `waiting`, `running`, `done` or `failed`, with an `error` when it failed. `done` is
-true once every step has ended; `harnesses/changed` follows. Steps of a harness the device may
+true once every step has ended; `harnesses/changed` follows. While a step runs and downloads,
+`received` is how many bytes it has so far and `size` how many it downloads in all; `size` is
+absent until it is known, and both are when the daemon counts nothing (npm resolves, or downloads
+by itself). They are told as they move, at most about four times a second, and the last of them
+stays until the step ends: what is left then is unpacking and installing. Steps of a harness the device may
 not use are left out.
 
 ```json acp-v2
@@ -2220,7 +2385,9 @@ not use are left out.
         "harness": "codex-acp",
         "name": "Codex",
         "version": "0.4.0",
-        "state": "running"
+        "state": "running",
+        "received": 61155047,
+        "size": 148284980
       }
     ],
     "done": false
@@ -2271,6 +2438,11 @@ its value. Sent after a change that altered the map, not for one that changed no
   "params": { "prefs": { "desktop.theme": "dark" } }
 }
 ```
+
+`_ai.localix/screens/changed`: a client started or stopped one of the machine's devices: all of them
+now, as `screens/list` answers. Told as the program's bytes come, as a start begins and as a start or a stop ends, whatever came of
+it, to every client whose device may use them (`terminals.shell`). A device started by other means is
+seen at the next list.
 
 `_ai.localix/computer/changed`: where using the computer stands changed, as `computer/status`
 answers it; only to a client that named the computer protocol.
@@ -2552,6 +2724,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/history`   | the `replay_complete` of a tail                                                                                                                              |
 | `ai.localix/left`      | an update of a step given light: the bytes left out of it                                                                                                    |
 | `ai.localix/page`      | the `session/resume` result when `replayFrom` was `_ai.localix/page`: the history in the answer                                                              |
+| `ai.localix/queue`     | the `session/resume` result when prompts wait: the session's queue                                                                                           |
 | `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
 | `ai.localix/chat`      | the params of a `session/request_permission` or an `elicitation/create` a subagent asks in a session of its own: the chat it works in                        |
 | `ai.localix/session`   | an update of `_ai.localix/session/history` that is a subagent's: the session it is of                                                                        |
@@ -2667,6 +2840,28 @@ them:
 
 ```json localix ai.localix/page
 { "from": "after", "updates": [], "cursor": "Kq3vX9mT2bLw:42", "complete": true }
+```
+
+`ai.localix/queue`, on the answer of a `session/resume`, is the session's queue, as
+`_ai.localix/queue/changed` tells it after:
+
+```json localix ai.localix/queue
+{
+  "prompts": [
+    {
+      "key": "5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f61",
+      "prompt": [
+        { "type": "text", "text": "what is wrong here?" },
+        { "type": "image", "mimeType": "image/png", "data": "" }
+      ],
+      "at": 1795953600000,
+      "state": "unsure",
+      "left": 48213
+    }
+  ],
+  "stands": 1795953000000,
+  "held": { "reason": "restarted" }
+}
 ```
 
 A subagent a harness runs in a session of its own is said by ACP's `subagent_update` in the

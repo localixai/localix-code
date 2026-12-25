@@ -18,7 +18,8 @@ use localixd_registry::node::{
 };
 
 use crate::install::{Build, InstallError, Limits, install_build};
-use crate::registry::this_platform;
+use crate::platform::this_platform;
+use crate::progress::Progress;
 
 /// How long one download of the distribution may take: 50 MiB on a slow line.
 const REQUEST_DEADLINE: Duration = Duration::from_secs(300);
@@ -78,21 +79,29 @@ pub fn widen(env: &mut BTreeMap<String, String>, home: &Path) {
 }
 
 /// The npm to install with: the first on `env`'s `PATH` (the person's, else the daemon's own),
-/// else the daemon's own, installed now.
+/// else the daemon's own, installed now, its download counted by `progress`.
 ///
 /// # Errors
 /// [`NodeError`] when there is none and it cannot be installed.
-pub async fn npm(home: &Path, env: &BTreeMap<String, String>) -> Result<PathBuf, NodeError> {
+pub async fn npm(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    progress: &Progress,
+) -> Result<PathBuf, NodeError> {
     let path = env.get("PATH").map(String::as_str);
     if let Some(found) = localixd_fs::command::find_command("npm", path, home) {
         return Ok(found);
     }
-    install(home, env).await?;
+    install(home, env, progress).await?;
     Ok(bin(home).join("npm"))
 }
 
 /// The newest long-term-support Node.js, installed into the daemon's folder and linked.
-async fn install(home: &Path, env: &BTreeMap<String, String>) -> Result<(), NodeError> {
+async fn install(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    progress: &Progress,
+) -> Result<(), NodeError> {
     let dist = env
         .get("LOCALIXD_NODE_DIST")
         .map_or(NODE_DIST_URL, String::as_str);
@@ -121,7 +130,7 @@ async fn install(home: &Path, env: &BTreeMap<String, String>) -> Result<(), Node
         target: &target,
         digest: &digest,
     };
-    let node = install_build(build, &dir, &client, Limits::default()).await?;
+    let node = install_build(build, &dir, &client, Limits::default(), progress).await?;
     let target_bin = node.parent().map_or_else(|| dir.clone(), Path::to_path_buf);
     link(&bin(home), &target_bin)
 }

@@ -4,7 +4,7 @@
 
 /// What needs nothing of the core: values, small stores of them and rules over one of them.
 const KIT: &[&str] = &[
-    "boundary", "clock", "entry", "ids", "lru", "numbered", "peers",
+    "boundary", "clock", "entry", "ids", "light", "lru", "numbered", "peers",
 ];
 
 /// What the core says to the shell and hears from it.
@@ -36,6 +36,7 @@ pub(super) const MODULES: &[(&str, May)] = &[
     ("clock", May::Name(&[])),
     ("entry", May::Name(&[])),
     ("ids", May::Name(&[])),
+    ("light", May::Name(&[])),
     ("lru", May::Name(&[])),
     ("numbered", May::Name(&[])),
     ("peers", May::Name(&[])),
@@ -64,6 +65,8 @@ pub(super) const MODULES: &[(&str, May)] = &[
     ("prefs", FAMILY),
     ("projects", FAMILY),
     ("protocol", FAMILY),
+    ("queue", FAMILY),
+    ("screens", FAMILY),
     // The client's tools a chat's harness reaches: the sessions own it, and it knows none of them.
     ("bridge", FAMILY),
     (

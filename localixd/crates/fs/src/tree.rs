@@ -227,30 +227,77 @@ pub struct Slice {
 /// # Errors
 /// [`Error::NotAFile`], [`Error::Missing`], or the system's failure to open or read it.
 pub fn read_slice(path: &Path, offset: u64, length: u64) -> Result<Slice, Error> {
-    let Some((mut file, meta)) = Native::open_file(path).map_err(Error::io("open", path))? else {
-        return Err(Error::NotAFile {
-            path: path.to_path_buf(),
-        });
-    };
-    let modified = modified_ms(&meta).ok_or_else(|| Error::Io {
-        op: "stat",
-        path: path.to_path_buf(),
-        source: std::io::Error::other("a modified time the wire cannot hold"),
-    })?;
-    let size = meta.len();
-    let wanted = length.min(size.saturating_sub(offset));
-    let mut bytes = Vec::with_capacity(usize::try_from(wanted).unwrap_or(0));
-    if wanted > 0 {
-        file.seek(SeekFrom::Start(offset))
-            .map_err(Error::io("seek", path))?;
-        (&mut file)
-            .take(wanted)
-            .read_to_end(&mut bytes)
-            .map_err(Error::io("read", path))?;
-    }
+    let mut file = OpenFile::at(path, offset)?;
+    let (size, modified) = (file.size, file.modified);
+    let bytes = file.next(length.min(size.saturating_sub(offset)))?;
     Ok(Slice {
         size,
         modified,
         bytes,
     })
+}
+
+/// A file open to be read as it goes, from one place on.
+#[derive(Debug)]
+pub struct OpenFile {
+    size: u64,
+    modified: NonNegative,
+    file: fs::File,
+    path: PathBuf,
+}
+
+impl OpenFile {
+    /// The file at `path`, a real path (a link is not a file), open at byte `offset`.
+    ///
+    /// # Errors
+    /// [`Error::NotAFile`], [`Error::Missing`], or the system's failure to open it.
+    pub fn at(path: &Path, offset: u64) -> Result<Self, Error> {
+        let Some((mut file, meta)) = Native::open_file(path).map_err(Error::io("open", path))?
+        else {
+            return Err(Error::NotAFile {
+                path: path.to_path_buf(),
+            });
+        };
+        let modified = modified_ms(&meta).ok_or_else(|| Error::Io {
+            op: "stat",
+            path: path.to_path_buf(),
+            source: std::io::Error::other("a modified time the wire cannot hold"),
+        })?;
+        let size = meta.len();
+        if offset > 0 {
+            file.seek(SeekFrom::Start(offset))
+                .map_err(Error::io("seek", path))?;
+        }
+        Ok(Self {
+            size,
+            modified,
+            file,
+            path: path.to_path_buf(),
+        })
+    }
+
+    /// The whole file's size as it was opened, by `lstat`.
+    #[must_use]
+    pub const fn size(&self) -> u64 {
+        self.size
+    }
+
+    /// Last modified as it was opened, milliseconds since the epoch with their fraction.
+    #[must_use]
+    pub const fn modified(&self) -> NonNegative {
+        self.modified
+    }
+
+    /// The next `most` bytes; fewer only where the file ends.
+    ///
+    /// # Errors
+    /// The system's failure to read it.
+    pub fn next(&mut self, most: u64) -> Result<Vec<u8>, Error> {
+        let mut bytes = Vec::with_capacity(usize::try_from(most).unwrap_or(0));
+        (&mut self.file)
+            .take(most)
+            .read_to_end(&mut bytes)
+            .map_err(Error::io("read", &self.path))?;
+        Ok(bytes)
+    }
 }

@@ -152,6 +152,32 @@ fn a_block_is_staged_unstaged_and_reverted_and_refused_once_it_moved() {
     assert_eq!(repo.read("a.txt").as_deref(), Some("one\n"));
 }
 
+/// Git's own settings of the names in a diff are the person's: one that leaves out `a/` and `b/`
+/// must not make `git apply` strip the file's folder and change another file of the same name.
+#[test]
+fn a_block_is_applied_to_its_own_file_when_the_config_leaves_out_the_prefixes() {
+    let repo = Repo::committed();
+    repo.write("src/a.txt", "one\n");
+    repo.git(&["add", "src/a.txt"]);
+    repo.git(&["commit", "-q", "-m", "second"]);
+    repo.git(&["config", "diff.noprefix", "true"]);
+    let changed = block((1, 1), (1, 1), &["-one", "+ONE"]);
+    for path in ["src/a.txt", "a.txt"] {
+        repo.write(path, "ONE\n");
+        repo.op(Apply::start(
+            &repo.root(),
+            (&entry(path), None),
+            GitBlockAction::Stage,
+            changed.clone(),
+            &Hide::nothing(),
+        ))
+        .unwrap();
+        let staged = repo.git(&["diff", "--cached", "--name-only"]);
+        assert_eq!(staged, format!("{path}\n"));
+        repo.git(&["reset", "-q", "--hard"]);
+    }
+}
+
 #[test]
 fn the_changes_as_one_patch_and_a_commit_as_git_shows_it() {
     let repo = Repo::new(true);

@@ -1,8 +1,8 @@
 //! The store adapter, layer 2 (AGENTS.md R3): `localixd_contracts::store::Store` over SQLite in
 //! the store's format (`STORE_VERSION`, WAL; `tests/fixtures/README.md`), so the daemon opens a
 //! machine's `daemon.db` and keeps every session id clients hold. The tables: `sessions`,
-//! `harness_facts`, `favorites`, `prefs`, `projects`, and the work's `project_ids`, `work`,
-//! `work_resources`, `work_steps` and `work_receipts`.
+//! `harness_facts`, `favorites`, `prefs`, `projects`, the work's `project_ids`, `work`,
+//! `work_resources`, `work_steps` and `work_receipts`, and the queues' `queue` and `queue_spent`.
 //! Files 0600 with their `-wal` and `-shm` (S4); a damaged entry read as nothing known. A file
 //! of an older released format is migrated in place, step by step, a copy of it kept beside it
 //! first; one of a newer or never released format is refused untouched (AGENTS.md M1-M9:
@@ -26,6 +26,7 @@ mod migrate;
 mod port;
 mod prefs;
 mod projects;
+mod queue;
 mod schema;
 mod sessions;
 mod sessions_listed;
@@ -104,6 +105,9 @@ impl SqliteStore {
             conn.pragma_update(None, "journal_size_limit", 67_108_864_i64)
                 .map_err(Error::sqlite("set journal size limit"))?;
         }
+        // What is deleted is overwritten, a person's message that left its queue among it (D5).
+        conn.pragma_update_and_check(None, "secure_delete", "ON", |_| Ok(()))
+            .map_err(Error::sqlite("enable secure delete"))?;
         conn.pragma_update(None, "foreign_keys", "ON")
             .map_err(Error::sqlite("enable foreign keys"))?;
         Ok(Self { conn, migrated })

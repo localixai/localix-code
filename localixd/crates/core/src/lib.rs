@@ -10,11 +10,11 @@
 //! Inside, one [`Machine`] per concern, each lent the shared [`World`] for one step and routed in
 //! `core.rs`: [`protocol`] (`initialize`), [`access`] (the gate every request passes first),
 //! [`auth`] (a harness signed in), [`account`] (the person's Localix Account), [`sessions`],
-//! [`index`] (their list), [`work`] (the person's tasks), [`projects`] (the folders they opened,
+//! [`queue`] (the prompts that wait in one), [`index`] (their list), [`work`] (the person's tasks), [`projects`] (the folders they opened,
 //! kept warm while held), [`models`] (the models they starred), [`prefs`] (the settings their
 //! clients keep), [`files`], [`git`], [`terminals`], [`computer`] (the screen used from a turn),
 //! [`usage`] (each harness's usage, as it says it in its `_meta` by its `limits`), [`host`] (the
-//! machine and its harnesses), [`daemon`] (the daemon about itself), and the harness pool
+//! machine and its harnesses), [`screens`] (the machine's devices with a screen), [`daemon`] (the daemon about itself), and the harness pool
 //! ([`harnesses`], part of the world).
 //! `README.md` says which helper owns which module and how one plugs in.
 
@@ -26,6 +26,7 @@ mod folder;
 mod ids;
 mod input;
 mod io;
+mod light;
 mod lru;
 mod machine;
 mod numbered;
@@ -49,7 +50,9 @@ pub mod models;
 pub mod prefs;
 pub mod projects;
 pub mod protocol;
+pub mod queue;
 pub mod route;
+pub mod screens;
 pub mod sessions;
 pub mod terminals;
 pub mod usage;
@@ -76,6 +79,7 @@ pub use io::{
 };
 pub use io::{FindAsk, Found};
 pub use io::{McpCall, McpCallId, McpReply};
+pub use io::{ScreensAnswer, ScreensAsk};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};
 pub use peers::{Peer, Peers, Speaks, Takes};

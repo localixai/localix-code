@@ -43,6 +43,13 @@ impl Adapters {
         self.git = Some(git);
     }
 
+    /// What finds the files the link's devices read on the go (`crate::files::reading`), for the
+    /// daemon whose own folder is `home`.
+    #[must_use]
+    pub fn finder(home: &std::path::Path) -> crate::reading::Finder {
+        crate::files::reading::finder(home)
+    }
+
     /// Checks the harnesses against the machine again with `catalog` from now on, on a client's
     /// `_ai.localix/harnesses/refresh`.
     pub fn serve_harnesses(&mut self, catalog: std::sync::Arc<crate::catalog::Catalog>) {
@@ -67,6 +74,11 @@ impl Adapters {
         relay: Option<crate::account::RelayParts>,
     ) {
         self.account.serve(keeper, relay, &mut self.tasks);
+    }
+
+    /// Carries the screens calls out with `twin` from now on (`localixd serve`).
+    pub fn serve_screens(&mut self, twin: crate::twin::Twin) {
+        self.screens.serve(twin);
     }
 
     /// Keeps each harness's process group with `groups` from now on (`crate::groups`).

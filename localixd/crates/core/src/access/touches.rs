@@ -225,6 +225,7 @@ impl Touches for Call {
         match self {
             Self::Protocol(call) => call.touches(),
             Self::Sessions(call) => call.touches(),
+            Self::Queue(call) => call.touches(),
             Self::Index(call) => call.touches(),
             Self::Access(call) => call.touches(),
             Self::Files(call) => call.touches(),
@@ -240,6 +241,7 @@ impl Touches for Call {
             Self::Computer(call) => call.touches(),
             Self::Daemon(call) => call.touches(),
             Self::Account(call) => call.touches(),
+            Self::Screens(call) => call.touches(),
         }
     }
 
@@ -250,6 +252,7 @@ impl Touches for Call {
             Self::Git(call) => call.decided(folder),
             Self::Terminals(call) => call.decided(folder),
             Self::Protocol(_)
+            | Self::Queue(_)
             | Self::Index(_)
             | Self::Access(_)
             | Self::Host(_)
@@ -261,7 +264,8 @@ impl Touches for Call {
             | Self::Work(_)
             | Self::Computer(_)
             | Self::Daemon(_)
-            | Self::Account(_) => Ok(()),
+            | Self::Account(_)
+            | Self::Screens(_) => Ok(()),
         }
     }
 }

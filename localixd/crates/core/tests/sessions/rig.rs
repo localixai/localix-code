@@ -54,11 +54,15 @@ pub(crate) struct Rig {
     pub(crate) notified: Vec<(&'static str, Value)>,
     pub(crate) got: BTreeMap<ConnId, Vec<Got>>,
     pub(crate) records: BTreeMap<String, SessionRecord>,
+    /// The sessions' queues as the store keeps them.
+    pub(crate) queues: localixd_contracts::store::QueueKept,
     /// The machine's session files by path, as a print read finds them; the paths read, in order.
     pub(crate) prints: BTreeMap<String, Print>,
     pub(crate) printed: Vec<String>,
     /// The roots a session's file was looked for under.
     pub(crate) found: Vec<String>,
+    /// When it was started, on the wall clock.
+    pub(crate) wall_ms: u64,
     next_req: u64,
     pub(crate) conns: u64,
     pub(crate) store_ids: u64,
@@ -120,6 +124,15 @@ impl Rig {
         harnesses: Vec<HarnessEntry>,
         facts: BTreeMap<HarnessId, HarnessFacts>,
     ) -> Self {
+        Self::booted_at(harnesses, facts, 1_700_000_000_000)
+    }
+
+    /// The same, started at `wall_ms` on the wall clock.
+    pub(crate) fn booted_at(
+        harnesses: Vec<HarnessEntry>,
+        facts: BTreeMap<HarnessId, HarnessFacts>,
+        wall_ms: u64,
+    ) -> Self {
         let default_harness = harnesses.first().map(|entry| entry.summary.id.clone());
         let boot = Boot {
             version: "0.1.0".into(),
@@ -127,7 +140,7 @@ impl Rig {
             default_harness,
             harness_idle_ms: localixd_core::harnesses::IDLE_MS,
             seed: 7,
-            wall_ms: 1_700_000_000_000,
+            wall_ms,
             access: localixd_core::access::Settings::default(),
             facts: facts.clone(),
             learn_in: None,
@@ -137,6 +150,7 @@ impl Rig {
         };
         Self {
             core: Core::new(boot),
+            wall_ms,
             now: 0,
             harness: None,
             spawned: BTreeMap::new(),
@@ -144,6 +158,7 @@ impl Rig {
             notified: Vec::new(),
             got: BTreeMap::new(),
             records: BTreeMap::new(),
+            queues: localixd_contracts::store::QueueKept::default(),
             prints: BTreeMap::new(),
             printed: Vec::new(),
             found: Vec::new(),
@@ -261,6 +276,7 @@ impl Rig {
                 Effect::CloseClient(_)
                 | Effect::Terminal(_)
                 | Effect::Devices(..)
+                | Effect::Screens(..)
                 | Effect::Account(..)
                 | Effect::Watch(_)
                 | Effect::Listing(_)

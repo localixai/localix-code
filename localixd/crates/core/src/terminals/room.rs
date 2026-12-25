@@ -17,13 +17,19 @@ use crate::{Level, Log, World};
 const EXITED: &str = "_ai.localix/terminals/exited";
 
 impl Terminals {
+    /// How many have a program that has not ended, those still opening and those being closed
+    /// counted.
+    pub(crate) fn running(&self) -> usize {
+        let running =
+            (self.open.iter()).filter(|terminal| !matches!(terminal.life, Life::Ended(_)));
+        running.count().saturating_add(self.opening)
+    }
+
     /// Makes room for one more terminal, letting go of the oldest ended ones while every place is
     /// taken; [`TERMINALS_FULL`] when as many run as may run.
     pub(super) fn room(&mut self, world: &mut World) -> Result<(), Error> {
         let most = self.limits.open;
-        let running =
-            (self.open.iter()).filter(|terminal| !matches!(terminal.life, Life::Ended(_)));
-        if running.count().saturating_add(self.opening) >= most {
+        if self.running() >= most {
             return Err(full(most));
         }
         while self.open.len().saturating_add(self.opening) >= most {

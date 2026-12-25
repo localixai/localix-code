@@ -26,7 +26,7 @@ const LAST_MANAGER: &str =
 
 /// A folder as a client gives it: absolute, or under the person's home with `~`.
 fn folders(given: &[String]) -> Result<Vec<Folder>, DevicesError> {
-    let paths = crate::access::paths();
+    let paths = crate::platform::paths();
     given
         .iter()
         .map(|folder| {

@@ -45,7 +45,14 @@ use crate::ext::prefs::{PrefsResult, PrefsSetParams};
 use crate::ext::projects::{
     ProjectsListResult, ProjectsOpenResult, ProjectsPathParams, ProjectsPinParams,
 };
+use crate::ext::queue::{
+    QueueGetResult, QueueKeyParams, QueueNowParams, QueueNowResult, QueuePutParams, QueuePutResult,
+    QueueRemoveResult, QueueResumeParams,
+};
 use crate::ext::remote::RemoteSetParams;
+use crate::ext::screens::{
+    ScreenParams, Screens, ScreensCreateParams, ScreensCreateResult, ScreensOpenResult,
+};
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionStepParams,
     SessionStepResult, SessionsSinceParams, SessionsSinceResult,
@@ -288,6 +295,16 @@ methods! {
     SessionHistory = "_ai.localix/session/history": SessionHistoryParams => SessionHistoryResult;
     /// One step of a session whole, its heavy parts with it.
     SessionStep = "_ai.localix/session/step": SessionStepParams => SessionStepResult;
+    /// Puts a prompt in a session's queue: sent at once when nothing is before it.
+    QueuePut = "_ai.localix/queue/put": QueuePutParams => QueuePutResult;
+    /// One prompt of a queue whole.
+    QueueGet = "_ai.localix/queue/get": QueueKeyParams => QueueGetResult;
+    /// Takes a prompt out of a queue, when it was not sent.
+    QueueRemove = "_ai.localix/queue/remove": QueueKeyParams => QueueRemoveResult;
+    /// Sends a prompt of a queue next and now: the running turn is stopped for it.
+    QueueNow = "_ai.localix/queue/now": QueueNowParams => QueueNowResult;
+    /// Lets a queue that stands go on.
+    QueueResume = "_ai.localix/queue/resume": QueueResumeParams => Bare;
     /// The changes to the session list after a cursor.
     SessionsSince = "_ai.localix/sessions/since": SessionsSinceParams => SessionsSinceResult;
     /// Holds a one-time invite for one more browser.
@@ -425,6 +442,20 @@ methods! {
     TrustEnrollKeyAdd = "_ai.localix/trust/enrollKey": TrustEnrollKeyParams => TrustEnrollKeyResult;
     /// Forgets the log kept here after a conflict or a split, to read it anew.
     TrustReset = "_ai.localix/trust/reset": Bare => TrustState;
+    /// The devices with a screen on this machine, as the program that runs them has them now.
+    ScreensList = "_ai.localix/screens/list": Bare => Screens;
+    /// Starts one; answers once its screen can be opened.
+    ScreensStart = "_ai.localix/screens/start": ScreenParams => Bare;
+    /// Stops one; answers once it is down.
+    ScreensStop = "_ai.localix/screens/stop": ScreenParams => Bare;
+    /// Deletes one with all that is in it, stopped first where it runs; answers once it is gone.
+    ScreensRemove = "_ai.localix/screens/remove": ScreenParams => Bare;
+    /// Downloads the program that runs them into the daemon's folder; answers once it is there.
+    ScreensInstall = "_ai.localix/screens/install": Bare => Bare;
+    /// Makes a device of a system, named here, and starts it.
+    ScreensCreate = "_ai.localix/screens/create": ScreensCreateParams => ScreensCreateResult;
+    /// The live screen of one for a client on this machine: an address for one connection.
+    ScreensOpen = "_ai.localix/screens/open": ScreenParams => ScreensOpenResult;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

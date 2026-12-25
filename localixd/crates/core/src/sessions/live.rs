@@ -12,6 +12,7 @@ use localixd_contracts::time::Now;
 use serde_json::Value;
 
 use super::book::Bounds;
+use super::prompt::Prompt;
 use super::turn_state::{Said, Shown};
 use crate::ConnId;
 use crate::machine::Caller;
@@ -63,17 +64,8 @@ pub(crate) struct Opened {
 pub(crate) enum Work {
     /// A client opens it, answered with the session's state.
     Open(Opened),
-    /// A prompt from a client not watching it yet: opened from now on, then put.
-    Prompt {
-        /// Who asked.
-        from: Caller,
-        /// The prompt's params as sent.
-        raw: Value,
-        /// Its resend key, if it had one.
-        key: Option<String>,
-        /// What its device may do now.
-        grant: Option<DeviceGrant>,
-    },
+    /// A prompt from a client not watching it yet, or of its queue: opened from now on, then put.
+    Prompt(Prompt),
     /// An option set in a session its harness has not open now: opened, then set.
     Configure {
         /// Who asked.
@@ -98,9 +90,8 @@ impl Work {
     /// Who waits for it.
     pub(crate) const fn from(&self) -> Option<Caller> {
         match self {
-            Self::Open(Opened { from, .. })
-            | Self::Prompt { from, .. }
-            | Self::Configure { from, .. } => Some(*from),
+            Self::Open(Opened { from, .. }) | Self::Configure { from, .. } => Some(*from),
+            Self::Prompt(prompt) => prompt.by.client(),
             Self::Behind { .. } => None,
         }
     }
@@ -109,7 +100,7 @@ impl Work {
     /// among them.
     pub(crate) fn regrant(&mut self, grants: &[DeviceGrant]) {
         if let Self::Open(Opened { grant, .. })
-        | Self::Prompt { grant, .. }
+        | Self::Prompt(Prompt { grant, .. })
         | Self::Configure { grant, .. } = self
         {
             *grant = grant.take().and_then(|had| {
@@ -142,11 +133,15 @@ pub(crate) struct Live {
     pub(crate) peers: BTreeSet<ConnId>,
     /// A turn is under way (D6: only `session/cancel` ends one early).
     pub(crate) running: bool,
+    /// Prompts its harness was given and has not answered: each begins a turn, or joins one.
+    pub(crate) prompting: usize,
     /// Work beside the turn the harness last listed (`state_update.background`).
     pub(crate) background: usize,
     /// Not kept by its harness yet (made by `session/new`, never prompted): its picker offers
     /// every harness.
     pub(crate) switchable: bool,
+    /// Stopped while no turn ran: a prompt of its queue on its way is not given to its harness.
+    pub(crate) halted: bool,
     /// Moving to another harness (`moves.rs`): what else asks waits in `queue` until it is there.
     pub(crate) moving: bool,
     /// The harness has it open; false after its process ended.
@@ -199,8 +194,10 @@ impl Live {
             cwd,
             peers: BTreeSet::new(),
             running: false,
+            prompting: 0,
             background: 0,
             switchable: false,
+            halted: false,
             moving: false,
             open: false,
             kept: false,
@@ -225,6 +222,11 @@ impl Live {
             title: None,
             person_title: None,
         }
+    }
+
+    /// Whether a turn runs, or is about to: its harness has a prompt it did not answer.
+    pub(crate) const fn turning(&self) -> bool {
+        self.running || self.prompting > 0
     }
 
     /// Something runs in it: its turn, or work the harness reported beside it.

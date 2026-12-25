@@ -220,6 +220,34 @@ pub(crate) const STEPS: &[Step] = &[
   alter table sessions add column message_at integer;
 ",
     },
+    Step {
+        version: 14,
+        kind: Kind::Plain,
+        sql: "
+  -- The prompts that wait in a session's queue (LXD-060), the lowest place first: its key, the
+  -- device that put it, when (Unix milliseconds), its content blocks as JSON, and 1 in going once
+  -- it is on its way to the agent, so a daemon that stops then knows it may have gone.
+  create table queue (
+    session text not null references sessions (id) on delete cascade,
+    key text not null,
+    place integer not null,
+    device text not null,
+    at integer not null,
+    prompt text not null,
+    going integer not null check (going in (0, 1)),
+    primary key (session, key)
+  );
+  -- The keys of prompts that left their queue, for a day: 1 in sent when the agent took it, 0
+  -- when it was taken out. A prompt put again under one adds nothing.
+  create table queue_spent (
+    session text not null references sessions (id) on delete cascade,
+    key text not null,
+    sent integer not null check (sent in (0, 1)),
+    kept_until integer not null,
+    primary key (session, key)
+  );
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

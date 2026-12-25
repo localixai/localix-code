@@ -41,12 +41,18 @@ pub enum Input {
     Shutdown,
     /// The daemon's program was replaced on disk (`serve` follows it): it ends as on
     /// [`Input::Shutdown`], but only once no session has a turn running, work beside one or a
-    /// question waiting, so no turn is cut (D6). Until then it serves as before.
+    /// question waiting, no queue goes on and no terminal runs a program, so nothing is cut (D6).
+    /// Until then it serves as before.
     Retire,
     /// The devices' keeper's answer to an [`Effect::Devices`](crate::Effect::Devices).
     Devices(AskId, crate::io::DevicesAnswer),
     /// The account keeper's answer to an [`Effect::Account`](crate::Effect::Account).
     Account(AskId, crate::io::AccountAnswer),
+    /// The devices' keeper's answer to an [`Effect::Screens`](crate::Effect::Screens).
+    Screens(AskId, crate::io::ScreensAnswer),
+    /// How far the devices' program is downloaded (an [`Effect::Screens`](crate::Effect::Screens)
+    /// asked for it): its bytes so far, and their size once it is known.
+    ScreensComing(u64, Option<u64>),
     /// Where the Localix Account sign-in stands now, whole: the keeper's report of a change,
     /// and its first at start. Told to every client as `_ai.localix/auth/changed`.
     AccountChanged(Box<localixd_contracts::ext::account::AuthSnapshot>),

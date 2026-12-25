@@ -7,7 +7,7 @@
 //! it is not here, or upgraded when its npm package is behind the registry's version, as its own
 //! instructions install it (`npm install -g`, `warm/npm.rs`), with the person's npm, else a
 //! Node.js of the daemon's own (`crate::node`). Detection then finds it on PATH. Every step is
-//! reported as it moves (`warm/report.rs`). `daemon.toml`'s `[harnesses] adapters = false` turns
+//! reported as it moves, with the bytes it downloads (`warm/report.rs`). `daemon.toml`'s `[harnesses] adapters = false` turns
 //! the installs off. A failure is reported and logged and leaves the rest as it was.
 
 use std::collections::BTreeMap;
@@ -26,6 +26,7 @@ use crate::adapters::Mailbox;
 use crate::boot::Harnesses;
 use crate::log::Logger;
 use crate::probes::Probes;
+use crate::progress::Progress;
 use crate::registry::{self, Source};
 
 mod installed;
@@ -109,8 +110,8 @@ async fn entries(given: Warm<'_>, network: bool, report: &mut Report<'_>) -> (Ve
     }
 }
 
-/// The icons of the agents found here, and of those added with none, that the kept registry
-/// holds none for, fetched and kept with it, so detection gives each found agent its icon and an
+/// The icons of the agents found here, of those added with none, and of those offered first (a
+/// person choosing one sees its mark before it is added), that the kept registry holds none for, fetched and kept with it, so detection gives each found agent its icon and an
 /// added one takes it where it has none (`RegistryCache::fill_icons`). Only after the registry was fetched:
 /// a machine without the network never waits on an icon. One that fails costs that icon, said
 /// in the log, never the harness; it is asked again at the next fetch.
@@ -124,6 +125,12 @@ async fn icons(given: Warm<'_>) {
         |_unreadable| Vec::new(),
         |installed| installed.definitions().to_vec(),
     );
+    let source = Source::from_env(env);
+    let first = if source.published() {
+        localixd_registry::rank::built_in()
+    } else {
+        Vec::new()
+    };
     let ids: Vec<&str> = found
         .iter()
         .map(|harness| harness.definition.id.as_str())
@@ -133,12 +140,12 @@ async fn icons(given: Warm<'_>) {
                 .filter(|definition| definition.icon.is_none())
                 .map(|definition| definition.id.as_str()),
         )
+        .chain(first.iter().map(String::as_str))
         .collect();
     let missing: Vec<Entry> = cache.icons_missing(&ids).into_iter().cloned().collect();
     if missing.is_empty() {
         return;
     }
-    let source = Source::from_env(env);
     let fetched = futures::future::join_all(missing.iter().map(|entry| icon_of(&source, entry)));
     for (entry, kept) in missing.iter().zip(fetched.await) {
         match kept {
@@ -235,7 +242,9 @@ async fn install(
         (None, step) => {
             let step = step.unwrap_or_default();
             report.run(step).await;
-            match crate::node::npm(home, env).await {
+            let progress = Progress::none();
+            let getting = crate::node::npm(home, env, &progress);
+            match report.counted(step, &progress, Box::pin(getting)).await {
                 Ok(npm) => {
                     report.end(step, Ok(())).await;
                     npm
@@ -254,7 +263,9 @@ async fn install(
     for (job, step) in steps {
         report.run(step).await;
         let spec = adapters::spec(job.adapter(), job.entry());
-        let ended = npm::global(&npm, &spec, home, env).await;
+        let progress = Progress::none();
+        let installing = npm::global(&npm, &spec, home, env, &progress);
+        let ended = report.counted(step, &progress, Box::pin(installing)).await;
         if ended.is_ok() {
             ran = true;
         }

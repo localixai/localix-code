@@ -95,6 +95,11 @@ impl<K: Ord + Clone, V> Bounded<K, V> {
             .collect()
     }
 
+    /// Whether `which` picks any value.
+    pub(crate) fn any(&self, which: impl Fn(&V) -> bool) -> bool {
+        self.entries.values().any(|(_, value)| which(value))
+    }
+
     /// How many entries there are.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {

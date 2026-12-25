@@ -3,8 +3,7 @@
 `@localix-ai/localixd-sdk` is the client of localixd for TypeScript: ACP v2 and the daemon's
 extension, every type and decoder generated from the daemon's own schemas, with Node's two ways in.
 It is for an editor extension, a web app behind a relay or a script that would otherwise keep its
-own copy of the contract. It comes with each release of the daemon at the same version. It is not
-on npm yet.
+own copy of the contract. It comes with each release of the daemon at the same version.
 
 ## What it gives
 

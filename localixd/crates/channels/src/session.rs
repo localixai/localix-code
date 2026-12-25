@@ -117,6 +117,8 @@ pub(crate) struct Receiving {
     pub(crate) window: u64,
     /// Bytes taken by the service and not granted back yet.
     pub(crate) taken: u64,
+    /// How many of those taken next are not granted back: the window was narrowed.
+    pub(crate) owed: u64,
     /// `END` came.
     pub(crate) ended: bool,
 }
@@ -151,6 +153,7 @@ impl Channel {
             recv: Receiving {
                 window: u64::from(INITIAL_WINDOW),
                 taken: 0,
+                owed: 0,
                 ended: false,
             },
         }
@@ -254,6 +257,16 @@ impl Session {
         Ok(())
     }
 
+    /// Holds channel `id`, which the other side opened and nothing was sent on yet, to the first
+    /// window its opener asked for: `window` bytes before its first `CREDIT`, never more than every
+    /// channel starts with. What it granted meanwhile stands beside it.
+    pub fn start_within(&mut self, id: ChannelId, window: u32) {
+        if let Some(channel) = self.channels.get_mut(&id) {
+            let kept = INITIAL_WINDOW.saturating_sub(window);
+            channel.send.credit = channel.send.credit.saturating_sub(u64::from(kept));
+        }
+    }
+
     /// Gives `bytes` to send on channel `id`, after what it was given before.
     ///
     /// # Errors
@@ -302,16 +315,45 @@ impl Session {
         if channel.recv.ended {
             return;
         }
-        channel.recv.taken = channel
-            .recv
-            .taken
-            .saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
+        let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
+        let kept = bytes.min(channel.recv.owed);
+        channel.recv.owed -= kept;
+        channel.recv.taken = channel.recv.taken.saturating_add(bytes - kept);
         let grant = u32::try_from(channel.recv.taken).unwrap_or(u32::MAX);
         if grant >= INITIAL_WINDOW / 4 {
             channel.recv.taken -= u64::from(grant);
-            channel.recv.window += u64::from(grant);
-            let _queued = self.queue(&Frame::Credit { id, bytes: grant });
+            self.grant(id, grant);
         }
+    }
+
+    /// Lets the other side send `bytes` more on channel `id` than are taken here: its window is
+    /// wider by as much from now on, and this side may hold as much.
+    pub fn widen(&mut self, id: ChannelId, bytes: u32) {
+        let Some(channel) = self.channels.get_mut(&id) else {
+            return;
+        };
+        let owed = u32::try_from(channel.recv.owed).unwrap_or(u32::MAX);
+        let kept = bytes.min(owed);
+        channel.recv.owed -= u64::from(kept);
+        if !channel.recv.ended && bytes > kept {
+            self.grant(id, bytes - kept);
+        }
+    }
+
+    /// Narrows channel `id`'s window by `bytes` again: as many of those taken next are not
+    /// granted back, since what was granted cannot be asked for.
+    pub fn narrow(&mut self, id: ChannelId, bytes: u32) {
+        if let Some(channel) = self.channels.get_mut(&id) {
+            channel.recv.owed += u64::from(bytes);
+        }
+    }
+
+    /// Grants `bytes` of credit on channel `id`.
+    fn grant(&mut self, id: ChannelId, bytes: u32) {
+        if let Some(channel) = self.channels.get_mut(&id) {
+            channel.recv.window += u64::from(bytes);
+        }
+        let _queued = self.queue(&Frame::Credit { id, bytes });
     }
 
     /// Says this side opens nothing more; the channels open go on.

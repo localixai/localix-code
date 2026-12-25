@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use localixd_acp1::Loss;
+use localixd_acp1::{Ids, Loss};
 use localixd_contracts::frame::{ToClient, ToHarness};
 use localixd_core::{ConnId, HarnessConn, Input, Level, Log};
 
@@ -23,6 +23,8 @@ use crate::versions::{ClientWire, HarnessWire};
 pub(super) struct Wires {
     clients: BTreeMap<ConnId, ClientWire>,
     harnesses: BTreeMap<HarnessConn, HarnessWire>,
+    /// The last id a translator of a harness that is gone made.
+    ids: Ids,
     made: VecDeque<Input>,
 }
 
@@ -52,9 +54,19 @@ impl Wires {
         self.clients.remove(&conn);
     }
 
-    /// A harness process ended: its wire is forgotten.
+    /// A harness process ended: its wire is forgotten, but for the last id its translator made.
     pub(super) fn harness_gone(&mut self, conn: HarnessConn) {
-        self.harnesses.remove(&conn);
+        let gone = self.harnesses.remove(&conn);
+        self.ids = self.ids.max(gone.map_or_default(|wire| wire.ids()));
+    }
+
+    /// The harness said which version it speaks. Its sessions may have begun in a process before
+    /// this one, so its translator, if it has one, makes no id a translator made before it.
+    fn version_known(&mut self, conn: HarnessConn) {
+        let last = (self.harnesses.values().map(HarnessWire::ids)).fold(self.ids, Ids::max);
+        if let Some(HarnessWire::V1(codec)) = self.harnesses.get_mut(&conn) {
+            codec.go_on_from(last);
+        }
     }
 }
 
@@ -90,7 +102,11 @@ impl Adapters {
                     self.wires.made.push_back(Input::from_harness(conn, frame));
                     return;
                 }
+                let known = matches!(wire, HarnessWire::V1(_));
                 let step = wire.arrived(frame);
+                if !known {
+                    self.wires.version_known(conn);
+                }
                 self.lost(&step.lost);
                 let inputs = step.on.into_iter().map(|on| Input::from_harness(conn, on));
                 self.wires.made.extend(inputs);

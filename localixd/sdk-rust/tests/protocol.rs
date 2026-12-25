@@ -71,12 +71,12 @@ fn judged(version: u32, number: Value, daemon: Value) -> Result<Speaker, Unfit> 
 
 #[test]
 fn an_answer_is_judged_before_anything_else_is_asked() {
-    let daemon = json!({"version": "0.16.0", "protocol": 6, "harnesses": []});
-    let fits = judged(2, json!(6), daemon.clone());
+    let daemon = json!({"version": "0.16.0", "protocol": 7, "harnesses": []});
+    let fits = judged(2, json!(7), daemon.clone());
     assert!(matches!(fits, Ok(Speaker::Localixd(said)) if said.version == "0.16.0"));
     assert_eq!(judged(2, Value::Null, Value::Null), Ok(Speaker::Acp));
     assert_eq!(
-        judged(1, json!(6), daemon.clone()),
+        judged(1, json!(7), daemon.clone()),
         Err(Unfit::Version(1.into()))
     );
     let said = |number: u32, daemon: &Value| {
@@ -84,12 +84,12 @@ fn an_answer_is_judged_before_anything_else_is_asked() {
             .unwrap_err()
             .to_string()
     };
-    let old = said(5, &daemon);
+    let old = said(6, &daemon);
     assert_eq!(
         old,
-        "localixd 0.16.0 speaks protocol 5, and this program 6: update localixd"
+        "localixd 0.16.0 speaks protocol 6, and this program 7: update localixd"
     );
-    assert!(said(7, &Value::Null).ends_with("update this program"));
-    assert!(said(6, &Value::Null).contains("ai.localix/daemon"));
-    assert!(said(6, &json!({"version": 1})).contains("ai.localix/daemon"));
+    assert!(said(8, &Value::Null).ends_with("update this program"));
+    assert!(said(7, &Value::Null).contains("ai.localix/daemon"));
+    assert!(said(7, &json!({"version": 1})).contains("ai.localix/daemon"));
 }

@@ -16,6 +16,7 @@ mod git;
 mod harness_change;
 mod machine_facts;
 mod mcp;
+mod screens;
 mod terminal;
 mod watch;
 
@@ -32,6 +33,7 @@ pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPath
 pub use harness_change::{ChangeFailure, HarnessChange};
 pub use machine_facts::MachineFacts;
 pub use mcp::{McpCall, McpCallId, McpReply};
+pub use screens::{ScreensAnswer, ScreensAsk};
 pub use terminal::Typing;
 pub use terminal::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
 pub use watch::{ListingCall, WatchCall, WatchEvent};

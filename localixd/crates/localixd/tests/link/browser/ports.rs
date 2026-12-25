@@ -1,5 +1,5 @@
-//! A test browser's byte streams to the machine's ports (`docs/channels.md`, "Ports"): open one,
-//! send on it, and wait for what the machine says of it.
+//! A test browser's byte streams (`docs/channels.md`, "Ports", "Files"): open one, send on it,
+//! grant on it, let it go, and wait for what the machine says of it.
 
 use localixd_channels::{ChannelId, Heard};
 
@@ -41,14 +41,35 @@ impl Session {
         self.flush()
     }
 
+    /// Lets the machine send `bytes` more on byte stream `id` than were taken.
+    pub(crate) fn grant(&mut self, id: ChannelId, bytes: u32) -> Outcome {
+        self.dialled.grant(id, bytes);
+        self.flush()
+    }
+
+    /// Lets byte stream `id` go at once, what came of it with it.
+    pub(crate) fn drop_stream(&mut self, id: ChannelId) -> Outcome {
+        self.dialled
+            .drop_stream(id)
+            .map_err(|refused| Failure(format!("drop {id:?}: {refused}")))?;
+        self.streams.clear();
+        self.flush()
+    }
+
     /// The next thing the machine said of a byte stream; bytes are granted back as taken.
     pub(crate) fn stream_said(&mut self) -> Result<Heard, Failure> {
+        let heard = self.stream_heard()?;
+        if let Heard::Bytes(id, bytes) = &heard {
+            self.dialled.taken(*id, bytes.len());
+            self.flush()?;
+        }
+        Ok(heard)
+    }
+
+    /// The next thing the machine said of a byte stream, its bytes not granted back.
+    pub(crate) fn stream_heard(&mut self) -> Result<Heard, Failure> {
         loop {
             if let Some(heard) = self.streams.pop_front() {
-                if let Heard::Bytes(id, bytes) = &heard {
-                    self.dialled.taken(*id, bytes.len());
-                    self.flush()?;
-                }
                 return Ok(heard);
             }
             if let Err(closed) = self.take_record()? {

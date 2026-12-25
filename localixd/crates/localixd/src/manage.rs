@@ -1,7 +1,7 @@
 //! A client's change of the harnesses (`_ai.localix/harnesses/add`, `harnesses/remove`) and the
 //! registry's agents (`harnesses/available`), made as `localixd harness` makes them (`added`), or
 //! in `harnesses.toml` for a harness added by its command (`defined`). A registry add's step is
-//! told to every client as the warm-up's are (`harnesses/preparing`); the core then checks the
+//! told to every client as the warm-up's are (`harnesses/preparing`), with its bytes; the core then checks the
 //! machine again, which finds what was added or taken away.
 
 use std::sync::Arc;
@@ -39,8 +39,9 @@ pub async fn change(
             let at = report.add(PreparingKind::Install, Some(id.clone()), None, None);
             report.run(at).await;
             let (home, env) = (catalog.home(), catalog.env());
-            let none = Progress::none();
-            let added = added::add(home, id.as_str(), force, &env, Limits::default(), &none).await;
+            let progress = Progress::none();
+            let adding = added::add(home, id.as_str(), force, &env, Limits::default(), &progress);
+            let added = report.counted(at, &progress, Box::pin(adding)).await;
             let ended = added.as_ref().map(|_| ()).map_err(ToString::to_string);
             report.end(at, ended).await;
             report.finish().await;

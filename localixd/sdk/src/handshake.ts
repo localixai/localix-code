@@ -20,16 +20,16 @@ import { readMeta } from './meta.js'
  * serves this client (its `OLDEST_CLIENT_PROTOCOL` and up), so a newer daemon is spoken to as one
  * of this number.
  */
-export const LOCALIX_PROTOCOL = 6
+export const LOCALIX_PROTOCOL = 7
 
 /**
  * The oldest number of a daemon this SDK works with: a daemon answering from here to
  * `LOCALIX_PROTOCOL` is spoken to, what it lacks of newer numbers learned from what it says of
  * itself. Below it the daemon is behind, and a client installs the daemon of its own version.
- * Never below 5, the first number whose clients read every enum open; 6 since its clients rely on
- * roles (`devices/list` rows with no role, `devices/set`, `trust/approve`'s `grant`).
+ * Never below 5, the first number whose clients read every enum open; 7 since its clients keep no
+ * queue of their own and send every prompt through the daemon's (`_ai.localix/queue/*`).
  */
-export const OLDEST_DAEMON_PROTOCOL = 6
+export const OLDEST_DAEMON_PROTOCOL = 7
 
 /** The ACP version this SDK speaks (D3: the daemon's core speaks v2). */
 export const ACP_VERSION = 2

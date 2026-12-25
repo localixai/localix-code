@@ -18,6 +18,7 @@ use localixd_registry::definition::{InstallPlan, definition_for};
 use localixd_registry::entry::EntryVersion;
 use localixd_registry::names::{is_npm_name, npm_name, pypi_name};
 use localixd_registry::npm::NpmPackage;
+use localixd_registry::npm_lock::builds_for;
 use localixd_registry::{Platform, parse_entry, parse_registry, shim_paths};
 
 fn text(data: &[u8]) -> Option<&str> {
@@ -125,13 +126,29 @@ pub(crate) fn registry_shim(data: &[u8]) {
     }
 }
 
+/// The `package-lock.json` npm writes: every build named for a platform is fetched from a
+/// registry, once.
+pub(crate) fn registry_npm_lock(data: &[u8]) {
+    let Ok(lock) = serde_json::from_slice::<serde_json::Value>(data) else {
+        return;
+    };
+    for platform in Platform::ALL {
+        let builds = builds_for(&lock, platform);
+        let mut tarballs: Vec<&str> = builds.iter().map(|build| build.tarball.as_str()).collect();
+        assert!(tarballs.iter().all(|tarball| tarball.starts_with("http")));
+        tarballs.dedup();
+        assert_eq!(tarballs.len(), builds.len(), "each tarball once");
+    }
+}
+
 /// A target's property.
 pub(crate) type Property = fn(&[u8]);
 
 /// Every target, by its corpus folder's name.
-pub(crate) const TARGETS: [(&str, Property); 4] = [
+pub(crate) const TARGETS: [(&str, Property); 5] = [
     ("registry_entries", registry_entries),
     ("registry_cache", registry_cache),
     ("registry_names", registry_names),
+    ("registry_npm_lock", registry_npm_lock),
     ("registry_shim", registry_shim),
 ];

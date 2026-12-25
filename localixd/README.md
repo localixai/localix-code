@@ -86,7 +86,9 @@ Each adapter drives the CLI you already installed and signed in to (`claude`, `c
 command `localixd` and the arguments `["acp"]`. The first one starts the daemon (`localixd serve`)
 in the background, and every editor window and script after it shares that one: the same
 sessions, the same agent processes, and a turn that goes on when the window that started it
-closes. A daemon left running from an older install is replaced by the first newer `acp` that
+closes. A message sent while an agent works waits in the chat's queue on the machine, in view of
+every client, and goes when the turn ends, with no window open too
+([protocol](docs/protocol.md#_ailocalixqueueput-queueget-queueremove-queuenow-queueresume)). A daemon left running from an older install is replaced by the first newer `acp` that
 reaches it while it runs nothing; while it holds a turn or a terminal it is kept, and the client
 is told (`ai.localix/outdated`) so the person can restart it. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
@@ -98,7 +100,8 @@ since its cursor). A client opens a chat with its newest turns in the answer its
 update follows that answer, so nothing between the two is lost or sent twice.
 An agent's process starts as a client opens a new chat in it and stops after ten minutes nobody uses it
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
-update ends it once no turn is running, and the next client starts the new version, which
+update ends it once no turn and no terminal's program is running, and the next client starts the new
+version (one with remote access on, or started by `serve --detach`, runs it itself), which
 carries the daemon's file forward to its format and keeps a copy of the old one beside it
 ([running](docs/running.md#the-stores-format)). To reach the machine from a phone, a browser or another machine of yours, sign it in to
 your Localix Account, turn remote access on and keep `serve` running: it links to the relay while
@@ -121,7 +124,8 @@ localixd acp --machine <device>
 - **One endpoint for every agent.** A client connects to one ACP agent and works with all of
   yours. Adding an agent never changes the client, which learns only a name and an icon to show.
 - **Your machine, your sign-ins.** The agents run as you, with the logins and plans you already
-  pay for. Sessions stay where each agent keeps them, and the daemon stores no conversation.
+  pay for. Sessions stay where each agent keeps them, and the daemon stores no conversation, only
+  a message that waits its turn.
 - **Any device, encrypted end to end.** A phone or a browser reaches the machine through a relay
   that carries bytes it cannot read. The daemon dials out to the relay while the machine is signed
   in, so the machine needs no open port for it.
@@ -134,6 +138,10 @@ localixd acp --machine <device>
   at approval or later. One revoked there stays out until you allow it again. A client that
   stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
   grows the daemon's memory.
+- **The machine's devices on any of yours.** A virtual machine, an emulator or a simulator that
+  [twin](https://localix.ai/twin) runs on the machine (downloaded when you first ask) is listed, made, started and stopped, and its live
+  screen is seen and touched from where you are, for a device that may run a shell here
+  ([docs/protocol.md](docs/protocol.md)).
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
   your shell (on this machine, or where a grant allows it) runs in a terminal the daemon keeps:
   open it on the laptop, attach from the phone, and the screen is the same: the daemon keeps it

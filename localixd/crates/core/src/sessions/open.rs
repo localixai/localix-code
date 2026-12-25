@@ -7,7 +7,8 @@
 //! 2. Else, with history asked for (or a cursor that could not be resumed, after a `gap` that
 //!    says why): from the book when the harness holds the session open, the stream holds all of
 //!    it and either a turn runs or its files are followed and say nothing changed; else the
-//!    harness replays it to this client alone, the replay recorded as the next book.
+//!    harness replays it to this client alone, the replay recorded as the next book. While a turn
+//!    runs it is asked only for the whole of it: the newest part is then what the stream has.
 //! 3. Else from now on, with the running turn from its start.
 //!
 //! A session its harness has not open is opened there first, unless the daemon remembers it whole
@@ -269,13 +270,18 @@ impl Sessions {
         tail: Option<Bounds>,
     ) {
         let (from, page) = (opened.from, opened.page);
-        let held = self.live.get(id).is_some_and(|live| {
-            live.open && (live.running || self.follows.contains(&live.harness))
-        }) && self.held_here(id);
+        let open = self.live.get(id).filter(|live| live.open);
+        let running = open.is_some_and(|live| live.running);
+        let followed = open.is_some_and(|live| self.follows.contains(&live.harness));
+        let held = (running || followed) && self.held_here(id);
         // One that takes a page or a tail is given what is held; one that takes the whole of it
         // needs the whole.
         let enough = tail.is_some() || self.streams.get(id).is_some_and(Stream::whole);
-        if !enough || (!held && !self.remembered(world, id)) {
+        // While a turn runs what was seen of it will do: a harness of ACP v1 would have to end the
+        // turn to give its history (D6), and what any says of the turn meanwhile would be taken
+        // for history.
+        let seen = running && tail.is_some();
+        if !seen && (!enough || (!held && !self.remembered(world, id))) {
             return self.history_there(world, id, opened);
         }
         if let (true, Some(bounds)) = (page, tail) {
@@ -288,7 +294,8 @@ impl Sessions {
 
     /// Answers the client that opened the session with its state.
     pub(super) fn answer_state(&self, world: &mut World, id: &SessionId, from: Caller) {
-        let state = self.state_for(world, id, from.conn);
+        let mut state = self.state_for(world, id, from.conn);
+        self.queued.say(id, &mut state);
         world.answer(from.conn, from.req, Ok(state));
     }
 }

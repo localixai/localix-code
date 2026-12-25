@@ -7,6 +7,7 @@ mod admit;
 mod client;
 mod connect;
 mod pipe;
+mod width;
 
 pub(crate) use admit::{Admission, dial_to};
 pub use client::{Machines, MachinesSetup};

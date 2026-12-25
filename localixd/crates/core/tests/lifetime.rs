@@ -2,7 +2,8 @@
 //! once, without waiting for it, so the `session/new` that follows finds it running; a harness
 //! that cannot start leaves the options answered; a device that may not start a session there
 //! starts nothing. A process nothing holds is stopped at its idle moment, never while a turn
-//! runs, and a session of it opens again in a new process (D6). The core in process, the harness
+//! runs, and a session of it opens again in a new process (D6). A daemon whose program was replaced
+//! waits for the turns and the terminals' programs, and runs again unless it is stopped. The core in process, the harness
 //! answered by the test.
 
 #![allow(
@@ -26,10 +27,14 @@ mod seen;
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::access::{Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
+use localixd_contracts::ids::TerminalId;
 use localixd_core::harnesses::{ASK_MS, IDLE_MS};
-use localixd_core::{ConnId, Ended, HarnessEntry, HarnessEvent, Input};
+use localixd_core::terminals::{Marks, Shell};
+use localixd_core::{
+    ConnId, Ended, HarnessEntry, HarnessEvent, Input, Launch, Restart, TerminalEvent,
+};
 use rig::{CWD, Rig};
 use serde_json::{Value, json};
 
@@ -197,4 +202,77 @@ fn harness_crash_clears_background_work_and_unblocks_retire() {
         "background count is cleared when the harness process ends"
     );
     assert!(rig.exited, "retire completes once the crashed harness ends");
+}
+
+/// A daemon with a terminal open, its program running: the rig, the person and the terminal's id.
+fn with_a_terminal() -> (Rig, ConnId, String) {
+    let sh = Launch {
+        argv: vec!["/bin/sh".to_owned()],
+        env: BTreeMap::new(),
+    };
+    let shell = Shell {
+        login: sh.clone(),
+        marks: Marks::default(),
+        command: sh,
+        locale: None,
+    };
+    let mut rig = Rig::new();
+    rig.core = (rig.core.with_shell(Some(shell))).with_restart(Restart::Replaces);
+    let mut grant = DeviceGrant::owner();
+    grant.decisions = (grant.decisions).with(Capability::TerminalsShell, Decision::Allow);
+    let me = rig.client_with(grant);
+    let open = json!({ "source": { "kind": "shell" }, "cwd": CWD, "cols": 80, "rows": 24 });
+    let req = rig.request(me, "_ai.localix/terminals/open", open);
+    let opened = Rig::answer_to(&rig.drain(me), req).unwrap();
+    let id = opened["terminalId"].as_str().unwrap().to_owned();
+    (rig, me, id)
+}
+
+/// The program of the terminal `id` ends by itself.
+fn program_ends(rig: &mut Rig, id: &str) {
+    let ended = Ended {
+        code: Some(0),
+        signal: None,
+        stopped: false,
+    };
+    let id = TerminalId::new(id.to_owned());
+    rig.feed(Input::Terminal(id, TerminalEvent::Exited(ended)));
+}
+
+/// Nobody asked for the update that replaced the program: a dev server or a build in a terminal
+/// is not ended for it.
+#[test]
+fn a_retiring_daemon_waits_for_the_programs_in_terminals() {
+    let (mut rig, _, terminal) = with_a_terminal();
+    rig.feed(Input::Retire);
+    assert!(!rig.exited, "the terminal's program runs");
+    program_ends(&mut rig, &terminal);
+    assert!(rig.exited, "nothing runs any more");
+}
+
+/// A restart is a person's word: it waits for turns alone, also of a daemon that retires.
+#[test]
+fn a_restart_asked_for_does_not_wait_for_terminals() {
+    let (mut rig, me, _) = with_a_terminal();
+    rig.feed(Input::Retire);
+    assert!(!rig.exited);
+    rig.request(me, "_ai.localix/daemon/restart", json!({}));
+    assert!(rig.exited && rig.core.restarting());
+}
+
+#[test]
+fn a_stop_ends_a_retiring_daemon_for_good() {
+    let (mut rig, _, _) = with_a_terminal();
+    rig.feed(Input::Retire);
+    assert!(rig.core.retired());
+    rig.feed(Input::Shutdown);
+    assert!(rig.exited && !rig.core.retired(), "a stop wins");
+
+    let mut rig = Rig::new();
+    let me = rig.client();
+    rig.new_session(me, "h-1");
+    rig.feed(Input::Shutdown);
+    assert!(!rig.exited, "its harness is ending");
+    rig.feed(Input::Retire);
+    assert!(!rig.core.retired(), "a stop asked first wins too");
 }

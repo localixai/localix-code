@@ -108,7 +108,7 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
             let length = rng.between(1, 64);
             text(rng, SAFE, length)
         }
-        "^[a-z][a-z0-9-]*$" => id(rng, b"abc0-"),
+        "^[a-z][a-z0-9-]*$" | "^[a-z0-9][a-z0-9-]{0,62}$" => id(rng, b"abc0-"),
         // A pref's key: one to three such segments, joined by dots (at most 41 bytes of 64).
         "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" => {
             let segments = rng.between(1, 3);

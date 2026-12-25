@@ -166,6 +166,7 @@ impl Rig {
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
+                | Effect::Screens(..)
                 | Effect::Account(..)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)

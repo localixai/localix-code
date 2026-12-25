@@ -27,7 +27,7 @@ impl Sessions {
             Work::Open(Opened { cwd, mcp, .. }) | Work::Behind { cwd, mcp, .. } => {
                 (cwd.clone(), mcp.clone())
             }
-            Work::Prompt { .. } | Work::Configure { .. } => (live.cwd.clone(), json!([])),
+            Work::Prompt(_) | Work::Configure { .. } => (live.cwd.clone(), json!([])),
         };
         let kept = if live.open {
             live.mcp_servers.clone().or_else(|| live.made_mcp.clone())

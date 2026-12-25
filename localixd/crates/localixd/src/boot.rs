@@ -133,7 +133,7 @@ pub async fn boot(
         wall_ms: crate::clock::unix_millis(),
         // The shell's own reads, filled in by `serve` once the store and `access.toml` are open.
         access: localixd_core::access::Settings {
-            paths: crate::access::paths(),
+            paths: crate::platform::paths(),
             ..localixd_core::access::Settings::default()
         },
         facts: BTreeMap::new(),
@@ -215,7 +215,7 @@ pub async fn harnesses_with(
     // entries come after and may change them.
     let adapters = localixd_registry::adapters::built_in();
     // An adapter runs the copy of its agent it carries where this system has builds of it.
-    let carried = crate::registry::this_platform().is_some();
+    let carried = crate::platform::this_platform().is_some();
     let ignored = localixd_registry::extra::ignored();
     let kept: Vec<_> = installed
         .definitions()
@@ -276,7 +276,7 @@ async fn machine(
     Machine {
         env: env.clone(),
         home: Native::home(env).map(str::to_owned),
-        paths: crate::access::paths(),
+        paths: crate::platform::paths(),
         base: Native::base_environment(),
         found,
         versions,

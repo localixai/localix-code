@@ -7,7 +7,8 @@ use localixd_e2e::Body;
 use tokio::sync::mpsc;
 
 use super::conn::{recv, reserve};
-use super::{Carrier, ports, send};
+use super::streams::StreamEvent;
+use super::{Carrier, send};
 use crate::link::stream::Order;
 
 /// What woke the carrier.
@@ -19,21 +20,23 @@ pub(super) enum Woke {
     Silent,
     /// The device took nothing of what waits for it in time.
     Late,
-    /// Grants changed while ports are open.
+    /// Grants changed while ports or files are open.
     Regranted,
     Room(Option<mpsc::OwnedPermit<io::Result<String>>>),
     Body(Option<Body>),
     Line(Option<String>),
-    Port(Option<ports::PortEvent>),
+    Stream(Option<StreamEvent>),
 }
 
 impl Carrier {
     /// What comes first: the reader's failure, a revocation, the keeper's word, the end of the
     /// time a stream may go with no `acp` channel or its device may take nothing of what waits,
-    /// changed grants while ports are open, room in the core's input for a waiting message, an
-    /// opened record (none while a message waits), or the core's answer.
+    /// changed grants while ports or files are open, room in the core's input for a waiting
+    /// message, an opened record (none while a message waits), the core's answer, or a port's or a
+    /// file's bytes: what a person waits for goes before a film.
     pub(super) async fn woke(&mut self) -> Woke {
         let (waiting, silent) = (!self.inbound.is_empty(), self.conn.is_none());
+        let streams = self.any_stream();
         let (to_core, from_core) = match self.conn.as_mut() {
             Some(conn) => (conn.to_core.clone(), Some(&mut conn.from_core)),
             None => (None, None),
@@ -45,11 +48,11 @@ impl Carrier {
             order = self.ways.orders.recv() => Woke::Order(order),
             () = tokio::time::sleep_until(self.acp_by), if silent => Woke::Silent,
             () = self.behind.late() => Woke::Late,
-            () = self.regranted.notified(), if self.ports.any() => Woke::Regranted,
+            () = self.regranted.notified(), if streams => Woke::Regranted,
             permit = reserve(to_core.as_ref()), if waiting => Woke::Room(permit),
             body = self.bodies.recv(), if !waiting => Woke::Body(body),
             line = recv(from_core) => Woke::Line(line),
-            event = self.ports.events.recv() => Woke::Port(event),
+            event = self.streams.1.recv() => Woke::Stream(event),
         }
     }
 }

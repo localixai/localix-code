@@ -20,7 +20,7 @@ pub(super) fn by_file(
 ) -> Option<DeviceGrant> {
     let day = crate::access::today()?;
     let reals = Reals {
-        paths: crate::access::paths(),
+        paths: crate::platform::paths(),
         real: &|folder: &str| folder.to_owned(),
     };
     if *device == DeviceId::local() {

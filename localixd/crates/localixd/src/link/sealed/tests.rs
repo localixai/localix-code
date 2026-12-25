@@ -1,20 +1,25 @@
 //! A served stream's bounds in time, on tokio's paused clock: the stream itself over an in-memory
 //! socket, its peer a client that only reads, the shell the test's own mailbox.
 
+use std::path::Path;
 use std::time::Duration;
 
 use futures::SinkExt as _;
 use localixd_channels::{Dialled, Role};
 use localixd_contracts::relay::{PROTOCOL, RECORD_BYTES};
-use localixd_e2e::ik::IkInitiator;
+use localixd_e2e::ik::{IkAwaitingAnswer, IkInitiator};
 use localixd_e2e::respond::{self, First};
 use localixd_e2e::wire::Header;
-use localixd_e2e::{FrameOptions, KeyPair, Start};
+use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, Start};
 use localixd_transport::{StreamSocket, read_request};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream};
 use tokio::time::Instant;
 
 use super::*;
+use crate::link::Ask;
+use crate::link::answer::Acp;
+
+mod files;
 
 const UPGRADE: &str = "GET /v1/local HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\n\
                        Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n\
@@ -24,8 +29,25 @@ const UPGRADE: &str = "GET /v1/local HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r
 struct Peer {
     socket: DuplexStream,
     mail: mpsc::Receiver<Mail<Accepted>>,
-    _keeper: mpsc::Receiver<KeeperMail>,
     _orders: mpsc::Sender<Order>,
+}
+
+/// Finds files as the daemon does, one with no folder of its own.
+fn finder() -> Finder {
+    crate::files::reading::finder(Path::new("/no/such/daemon"))
+}
+
+/// A keeper that lets the device do all `local` may, at each ask.
+fn keeper() -> mpsc::Sender<KeeperMail> {
+    let (keeper, mut asks) = mpsc::channel(8);
+    tokio::spawn(async move {
+        while let Some(mail) = asks.recv().await {
+            if let KeeperMail::Ask(Ask::Grant { reply, .. }) = mail {
+                drop(reply.send(Some(DeviceGrant::local())));
+            }
+        }
+    });
+    keeper
 }
 
 /// A stream's socket as the port upgrades it, and its peer's end.
@@ -43,21 +65,8 @@ async fn upgraded() -> (DuplexStream, StreamSocket) {
 
 /// Serves a stream whose handshake opened its `acp` channel (`IK`), or did not (a pairing).
 async fn served(opened: bool) -> Peer {
-    let (machine, device) = (
-        KeyPair::from_secret(&[1; 32]),
-        KeyPair::from_secret(&[2; 32]),
-    );
-    let (_dialled, record) = Dialled::open(b"", b"{}").unwrap();
-    let prologue = Header::Open.prologue();
-    let (_awaiting, message) = IkInitiator::new(Start::new(&device, &prologue), &machine.public())
-        .and_then(|start| start.write_first(&record))
-        .unwrap();
-    let first = respond::first(&machine, &Header::Open.frame(&message));
-    let Ok(First::Open(verdict)) = first else {
-        panic!("message 1 did not open");
-    };
-    let channel = verdict.admit(FrameOptions::records()).unwrap().channel;
     let mut endpoint = Endpoint::new(Role::Machine);
+    let (record, _awaiting, verdict) = handshake();
     let acp = opened.then(|| {
         endpoint.receive(&record).unwrap();
         endpoint
@@ -65,10 +74,56 @@ async fn served(opened: bool) -> Peer {
             .unwrap();
         (1, Vec::new())
     });
+    let channel = verdict.admit(FrameOptions::records()).unwrap().channel;
+    carried(channel, endpoint, acp).await
+}
+
+/// Serves a stream whose device speaks: its channel's keys and its channels.
+async fn served_to_device() -> (Peer, FrameChannel, Dialled) {
+    let mut endpoint = Endpoint::new(Role::Machine);
+    let (mut dialled, record) = Dialled::open(b"", b"{}").unwrap();
+    let (awaiting, verdict) = opening(&record);
+    endpoint.receive(&record).unwrap();
+    endpoint
+        .accept(1, (b"", localixd_channels::Class::Interactive), ACP)
+        .unwrap();
+    let answer = endpoint.session().next_record().unwrap();
+    let opened = (verdict.admit_saying(FrameOptions::records(), &answer)).unwrap();
+    let (session, said) = awaiting.read_answer(&opened.reply).unwrap();
+    dialled.answered(&said).unwrap();
+    let peer = carried(opened.channel, endpoint, Some((1, Vec::new()))).await;
+    (peer, session.into_channel(FrameOptions::records()), dialled)
+}
+
+/// A device's message 1 with its `acp` channel, both ends of it.
+fn handshake() -> (Vec<u8>, IkAwaitingAnswer, respond::IkVerdict) {
+    let (_dialled, record) = Dialled::open(b"", b"{}").unwrap();
+    let (awaiting, verdict) = opening(&record);
+    (record, awaiting, verdict)
+}
+
+/// Message 1 carrying `record`: the device's wait for its answer, and the machine's verdict.
+fn opening(record: &[u8]) -> (IkAwaitingAnswer, respond::IkVerdict) {
+    let (machine, device) = (
+        KeyPair::from_secret(&[1; 32]),
+        KeyPair::from_secret(&[2; 32]),
+    );
+    let prologue = Header::Open.prologue();
+    let (awaiting, message) = IkInitiator::new(Start::new(&device, &prologue), &machine.public())
+        .and_then(|start| start.write_first(record))
+        .unwrap();
+    let first = respond::first(&machine, &Header::Open.frame(&message));
+    let Ok(First::Open(verdict)) = first else {
+        panic!("message 1 did not open");
+    };
+    (awaiting, verdict)
+}
+
+/// The carrier of a stream whose handshake left it `channel`, `endpoint` and `acp`.
+async fn carried(channel: FrameChannel, endpoint: Endpoint, acp: Option<Acp>) -> Peer {
     let (socket, upgraded) = upgraded().await;
     let (sender, frames) = upgraded.split();
     let (mailbox, mail) = mpsc::channel(8);
-    let (keeper, asks) = mpsc::channel(8);
     let (order, orders) = mpsc::channel(1);
     let served = Served {
         grant: DeviceGrant::local(),
@@ -79,14 +134,15 @@ async fn served(opened: bool) -> Peer {
     let log = Logger::from_env(None);
     let to = To {
         mailbox,
-        keeper,
+        keeper: keeper(),
+        find: finder(),
+        twin: Twin::new(std::collections::BTreeMap::new(), std::path::PathBuf::new()),
         log,
     };
     tokio::spawn(serve(sender, frames, Held::default(), served, orders, to));
     Peer {
         socket,
         mail,
-        _keeper: asks,
         _orders: order,
     }
 }
@@ -134,12 +190,13 @@ async fn a_stream_with_no_handshake_is_closed_in_time() {
     let started = Instant::now();
     let (socket, upgraded) = upgraded().await;
     let (mailbox, mail) = mpsc::channel(1);
-    let (keeper, asks) = mpsc::channel(1);
     let (order, orders) = mpsc::channel(1);
     let responder = crate::link::answer::Responder {
         identity: Arc::new(KeyPair::from_secret(&[1; 32])),
-        keeper,
+        keeper: keeper(),
         mailbox,
+        find: finder(),
+        twin: Twin::new(std::collections::BTreeMap::new(), std::path::PathBuf::new()),
         log: Logger::from_env(None),
         trust: None,
         via: crate::access_log::Via::Link,
@@ -149,7 +206,6 @@ async fn a_stream_with_no_handshake_is_closed_in_time() {
     let mut peer = Peer {
         socket,
         mail,
-        _keeper: asks,
         _orders: order,
     };
     let closed = tokio::time::timeout(Duration::from_secs(3600), peer.closed()).await;

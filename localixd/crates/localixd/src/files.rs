@@ -9,6 +9,7 @@
 //! - [`follow`]: the roots followed for `_ai.localix/files/watch`, and the git folder above a
 //!   root that does not hold its own, watched with it (the watches' task, `crate::watch`).
 //! - [`project`]: a folder opened as a project, and its project's root.
+//! - [`reading`]: a file found for a device that reads it on the go, over a stream of its own.
 //! - [`failure`]: what a client is told when a call is refused, and the words when it fails.
 
 pub mod failure;
@@ -16,6 +17,7 @@ pub mod follow;
 pub mod ops;
 pub mod place;
 pub mod project;
+pub mod reading;
 pub mod search;
 
 #[cfg(test)]

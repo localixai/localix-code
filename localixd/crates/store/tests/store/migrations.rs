@@ -18,7 +18,8 @@ use tempfile::TempDir;
 use super::golden::{dump, golden};
 use super::recorded_format::{
     facts_read_as_recorded, favorites_read_as_recorded, fixtures, prefs_read_as_recorded,
-    projects_read_as_recorded, recorded, sessions_read_as_recorded, work_read_as_recorded,
+    projects_read_as_recorded, queues_read_as_recorded, recorded, sessions_read_as_recorded,
+    work_read_as_recorded,
 };
 
 /// The versions recorded in `past/`, in order.
@@ -95,6 +96,7 @@ fn every_past_version_migrates_to_the_current_schema_with_its_rows() {
         prefs_read_as_recorded(&store, &expected);
         projects_read_as_recorded(&store, &expected);
         work_read_as_recorded(&store, &expected);
+        queues_read_as_recorded(&store, &expected);
         store.close().unwrap();
         assert_eq!(dump(&path), golden(), "v{from}");
 

@@ -20,7 +20,8 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
         | StoreCall::SetFavorites(_)
         | StoreCall::SetPref { .. }
         | StoreCall::SetProjects(_)
-        | StoreCall::SaveWork(_) => StoreAnswer::Done,
+        | StoreCall::SaveWork(_)
+        | StoreCall::SaveQueue(_) => StoreAnswer::Done,
     }
 }
 

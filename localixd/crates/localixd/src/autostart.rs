@@ -27,9 +27,17 @@ pub const SERVING: &str = "localixd: serving on ";
 /// The start of the line a `serve` says when another one holds its folder.
 pub const RUNNING: &str = "localixd: already running on ";
 
-/// Set in the environment of a `serve` that `acp` started: it widens its `PATH` from the login
-/// shell (`crate::login_path`) and takes the variable out of what it passes on.
+/// Set in the environment of a `serve` started here: it widens its `PATH` from the login shell
+/// (`crate::login_path`) and takes the variable out of what it passes on. Its value is who asked:
+/// [`FOR_A_CLIENT`] or [`TO_STAY`].
 pub const DETACHED: &str = "LOCALIXD_DETACHED";
+
+/// An `acp` started it for its client.
+const FOR_A_CLIENT: &str = "1";
+
+/// `serve --detach` started it, for a daemon that stays (`crate::restart`); in Termux the command
+/// `install.sh` writes there, which says this same word.
+const TO_STAY: &str = "stay";
 
 /// The log a detached `serve` writes when `LOCALIXD_LOG_FILE` names none, in its folder.
 pub const DAEMON_LOG: &str = "daemon.log";
@@ -76,6 +84,11 @@ pub enum NotStarted {
     Said(String),
 }
 
+/// Whether `serve --detach` started this `serve`.
+pub(crate) fn kept() -> bool {
+    std::env::var_os(DETACHED).is_some_and(|who| who == TO_STAY)
+}
+
 /// The socket the `serve` of `home` holds.
 pub(crate) fn socket(home: &Path) -> PathBuf {
     home.join("daemon.sock")
@@ -96,7 +109,7 @@ pub async fn reach(
     if let Ok(daemon) = Socket::connect_to(socket, url, CLIENT_MESSAGE_BYTES).await {
         return Some(daemon);
     }
-    let said = match start(home, socket, env, &["serve".to_owned()]).await {
+    let said = match start(home, socket, env, (&["serve".to_owned()], FOR_A_CLIENT)).await {
         Ok(said) => said,
         Err(why) => {
             log.write(&Log::new(Level::Warn, "serve.not_started").with("reason", why));
@@ -148,7 +161,8 @@ async fn detached(env: &BTreeMap<String, String>, args: &[String]) -> Result<Str
     if let Ok(Some(Holder { pid })) = Socket::holder(&socket).await {
         return Ok(format!("{RUNNING}{} ({})", socket.display(), Pid(pid)));
     }
-    start(&home, &socket, env, args).await.map_err(|why| {
+    let started = start(&home, &socket, env, (args, TO_STAY)).await;
+    started.map_err(|why| {
         let tail = last_lines(&log_file(&home, env));
         if tail.is_empty() {
             failed(&why)
@@ -188,19 +202,20 @@ fn last_lines(path: &Path) -> String {
     lines.get(from..).unwrap_or_default().join("\n")
 }
 
-/// Starts `serve` (`args`, its name first) detached and waits for its line.
+/// Starts `serve` (`args`, its name first) detached for `whom` ([`DETACHED`]) and waits for its
+/// line.
 async fn start(
     home: &Path,
     socket: &Path,
     env: &BTreeMap<String, String>,
-    args: &[String],
+    (args, whom): (&[String], &str),
 ) -> Result<String, NotStarted> {
     if !Socket::fits(socket) {
         return Err(NotStarted::SocketPath(socket.to_owned()));
     }
     let file = crate::watch::program_file(env).map_err(NotStarted::Program)?;
     let mut passed = env.clone();
-    passed.insert(DETACHED.to_owned(), "1".to_owned());
+    passed.insert(DETACHED.to_owned(), whom.to_owned());
     let log = log_file(home, env);
     passed.insert(
         "LOCALIXD_LOG_FILE".to_owned(),
@@ -245,6 +260,12 @@ fn say(what: &str, socket: &Path, pid: Option<u32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_command_in_termux_starts_a_serve_that_stays() {
+        let script = include_str!("../../../install.sh");
+        assert!(script.contains(&format!("inside {DETACHED}={TO_STAY} ")));
+    }
 
     #[test]
     fn a_failed_start_says_the_logs_last_lines_only() {

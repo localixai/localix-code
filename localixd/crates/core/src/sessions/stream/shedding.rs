@@ -51,7 +51,7 @@ impl Stream {
 
     /// Drops the oldest it holds: an update that is no history before the book's note of its age,
     /// and one of the book's with its note. With no book, or one the updates do not go on from,
-    /// the oldest update goes; then the replay under way.
+    /// the oldest update goes.
     fn drop_oldest(&mut self) -> Option<usize> {
         self.cover();
         let before = self.bytes;
@@ -76,8 +76,7 @@ impl Stream {
             // An empty book is none the updates could go on from.
             self.kept = None;
         }
-        let replay = self.replay.take()?.bytes();
-        (replay > 0).then_some(replay)
+        None
     }
 
     /// Lets go of the updates up to the last whose note stands before `place` in the book: the

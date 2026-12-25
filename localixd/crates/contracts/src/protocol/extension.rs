@@ -1,15 +1,19 @@
 //! The daemon's own methods, `_ai.localix/*`: how it stands to each, one row per method of the
-//! extension, beside the ACP tables of `methods.rs`; the terminals' rows in `terminals.rs`.
+//! extension, beside the ACP tables of `methods.rs`; the queues' rows in `queue.rs`, the devices'
+//! with a screen in `screens.rs` and the terminals' in `terminals.rs`.
 
+mod queue;
+mod screens;
 mod terminals;
 
 use super::{DONE, Support, done};
 
 /// The daemon's own methods, one row per method of [`crate::ext::methods::Method`], in groups:
-/// the terminals' and the rest.
-pub const EXTENSION_METHODS_V2: &[&[(&str, Support)]] = &[OWN, terminals::TERMINALS];
+/// the queues', the screens', the terminals' and the rest.
+pub const EXTENSION_METHODS_V2: &[&[(&str, Support)]] =
+    &[OWN, queue::QUEUE, screens::SCREENS, terminals::TERMINALS];
 
-/// Every method of the extension but the terminals'.
+/// Every method of the extension but the queues', the screens' and the terminals'.
 const OWN: &[(&str, Support)] = &[
     (
         "_ai.localix/harnesses/list",

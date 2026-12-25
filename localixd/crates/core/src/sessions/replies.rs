@@ -17,7 +17,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
     match wait {
         Wait::Made(made) => Some(made.from),
         Wait::Stored(stored) => Some(stored.from),
-        Wait::Prompted(prompted) => Some(prompted.from),
+        Wait::Prompted(prompted) => prompted.by.client(),
         Wait::Moved(moved) => Some(moved.from),
         Wait::MoveSet(move_set) => Some(move_set.from),
         Wait::Deleted(deleted) => Some(deleted.from),

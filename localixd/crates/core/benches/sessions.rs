@@ -92,14 +92,20 @@ impl Rig {
             rules: BTreeMap::new(),
             listed: Vec::new(),
         });
-        Self {
+        let mut rig = Self {
             core,
             now: 0,
             harness: None,
             asked: Vec::new(),
             told: Vec::new(),
             next: 0,
-        }
+        };
+        // A person's `PATH`, whose folders the daemon follows: a step costs nothing for them.
+        let path = (0..30).map(|at| format!("/Users/person/.tools/{at}/bin"));
+        rig.feed(Input::Started {
+            path: path.collect(),
+        });
+        rig
     }
 
     fn feed(&mut self, input: Input) {
@@ -157,6 +163,7 @@ impl Rig {
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
+                | Effect::Screens(..)
                 | Effect::Account(..)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_) => None,
@@ -229,7 +236,8 @@ fn stored(call: &StoreCall) -> StoreAnswer {
         | StoreCall::SetFavorites(_)
         | StoreCall::SetPref { .. }
         | StoreCall::SetProjects(_)
-        | StoreCall::SaveWork(_) => StoreAnswer::Done,
+        | StoreCall::SaveWork(_)
+        | StoreCall::SaveQueue(_) => StoreAnswer::Done,
     }
 }
 

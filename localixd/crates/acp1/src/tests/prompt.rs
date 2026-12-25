@@ -154,6 +154,38 @@ fn a_v1_harness_prompt_is_inserted_at_once_and_its_answer_is_the_idle() {
     );
 }
 
+/// A session goes on in its harness's next process, where a message must not take the id, and so
+/// the place, of one before.
+#[test]
+fn the_translator_of_a_harness_started_again_gives_no_id_given_before() {
+    let message = |harness: &mut crate::HarnessV1| {
+        let step = harness.to_harness(ToHarness::Request {
+            ask: ask(1),
+            method: "session/prompt",
+            params: prompt_params(),
+        });
+        let [
+            _,
+            Inbound::Answer {
+                result: Ok(taken), ..
+            },
+            _,
+        ] = &step.back[..]
+        else {
+            panic!("{step:?}")
+        };
+        taken["messageId"].clone()
+    };
+    let mut first = rig::harness(json!({}));
+    let one = message(&mut first);
+    let mut next = rig::harness(json!({}));
+    next.go_on_from(first.ids());
+    assert_ne!(message(&mut next), one);
+    let further = next.ids();
+    next.go_on_from(first.ids());
+    assert_eq!(next.ids(), further, "never back");
+}
+
 #[test]
 fn a_v1_harness_error_is_an_idle_error() {
     let mut harness = rig::harness(json!({}));

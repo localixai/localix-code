@@ -8629,6 +8629,10 @@ export type HarnessesPreparingNotification = {
     /** A state a client does not know is shown as it came. */
     state: "waiting" | "running" | "done" | "failed" | string;
     error?: string;
+    /** While the step runs, the bytes it has downloaded so far; absent when it downloads nothing the daemon counts. */
+    received?: number;
+    /** The bytes the step downloads in all; absent until known. */
+    size?: number;
     [key: string]: unknown;
   }[];
   done: boolean;
@@ -8936,6 +8940,169 @@ export type SessionStepResult = {
   _meta?: {
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+};
+
+/**
+ * Where a prompt put in a queue stands. waiting: it waits for its turn; sending: it is on its way to the agent, which has not taken it yet, and can be taken back no more; unsure: the daemon stopped or the agent's process ended while it was on its way, so the agent may have it, and it goes again only when a person says so (queue/resume, or queue/now of it); sent: the agent took it, so it is in the queue no more; removed: it was taken out before it went. A value a client does not know is shown as waiting.
+ */
+export type QueuedState = "waiting" | "sending" | "unsure" | "sent" | "removed" | string;
+
+/**
+ * Why the agent did not take a prompt, as it or the daemon said: a JSON-RPC error.
+ */
+export type QueueError = {
+  code: number;
+  message: string;
+  data?: unknown;
+  [key: string]: unknown;
+};
+
+/**
+ * A queue that stands until a person says it goes on (queue/resume).
+ */
+export type QueueHeld = {
+  /** cancelled: a person stopped the turn before it; error: that turn failed, or the agent did not take the first prompt; restarted: the daemon was started again. A value a client does not know is shown as a queue that stands. */
+  reason: "cancelled" | "error" | "restarted" | string;
+  error?: QueueError;
+  [key: string]: unknown;
+};
+
+export type QueuedPrompt = {
+  /** The prompt's key: what a client names it by, and the idempotencyKey the agent gets it with. */
+  key: string;
+  /** Its ACP content blocks, light: a text over 4 KiB is cut to its beginning and a picture's data is empty. queue/get gives them whole. */
+  prompt: {
+    [key: string]: unknown;
+  }[];
+  /** When it was put, in milliseconds since the Unix epoch. */
+  at: number;
+  state: QueuedState;
+  /** How many bytes of it were left out; absent when it is whole. */
+  left?: number;
+  [key: string]: unknown;
+};
+
+/**
+ * A session's queue, always whole. held is absent when its next prompt goes by itself.
+ */
+export type Queue = {
+  /** The next to go first; at most 32. */
+  prompts: QueuedPrompt[];
+  /** A number that grows each time a person stops the session or something else makes the queue stand, and never comes back, over a restart too: what queue/now and queue/resume made again name. */
+  stands: number;
+  held?: QueueHeld;
+  [key: string]: unknown;
+};
+
+export type QueuePutParams = {
+  sessionId: string;
+  /** The prompt's key, a new one for each prompt. */
+  key: string;
+  /** Its ACP content blocks, as session/prompt takes them; at least one. */
+  prompt: {
+    [key: string]: unknown;
+  }[];
+  /** The keys of the waiting prompts it takes the place of, all of them or none. */
+  instead?: string[];
+  /** The person goes on with a session that was stopped: a queue that stands, or will once the turn stopped has ended, goes on, this prompt first. No turn is stopped for it; over a queue that does not stand it changes nothing. */
+  resume?: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueuePutResult = {
+  state: QueuedState;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueGetParams = {
+  sessionId: string;
+  /** The prompt's key. */
+  key: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueGetResult = {
+  /** Its content blocks, whole; absent when it is not in the queue. */
+  prompt?: {
+    [key: string]: unknown;
+  }[];
+  state?: QueuedState;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueRemoveParams = {
+  sessionId: string;
+  /** The prompt's key. */
+  key: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueRemoveResult = {
+  /** Whether this call took it out: it was in the queue, and will not be sent. */
+  removed: boolean;
+  state?: QueuedState;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueNowParams = {
+  sessionId: string;
+  /** The prompt's key. */
+  key: string;
+  /** The queue's stands as the client was told it last before the person said it, named by a call made again since its answer was lost: once something made the queue stand since, the call lets nothing go. */
+  stands?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueNowResult = {
+  state?: QueuedState;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueResumeParams = {
+  sessionId: string;
+  /** The queue's stands as the client was told it last before the person said it, named by a call made again since its answer was lost: once something made the queue stand since, the call lets nothing go. */
+  stands?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueResumeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type QueueChangedNotification = {
+  sessionId: string;
+  queue: Queue;
   [key: string]: unknown;
 };
 
@@ -11405,5 +11572,154 @@ export type WorkProjectChangedNotification = {
   project: WorkProject;
   /** The work's changes once this one is counted. */
   cursor: Cursor;
+  [key: string]: unknown;
+};
+
+export type ScreenDevice = {
+  /** The device by its name, which is what a client asks for it by. */
+  id: string;
+  /** What a person calls it. */
+  name: string;
+  /** Its system as the program names it: `ios`, `android`, `macos`, `linux`. */
+  os: string;
+  /** Whether it runs, is stopped, or was asked to start and is not up yet. */
+  state: "running" | "stopped" | "starting" | string;
+  /** What it was made from, where that is known. */
+  image?: string;
+  [key: string]: unknown;
+};
+
+export type ScreensListParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensListResult = {
+  /** The devices, by name; none unless `twin` is `here`. */
+  devices: ScreenDevice[];
+  /** Whether the program that runs them is on this machine: `here`; `missing`, and `screens/install` brings it; `old`, the person's own is too old, and `screens/install` brings one that is not; `coming`, on its way; `unavailable`, it runs on no machine of this kind. */
+  twin: "here" | "missing" | "old" | "coming" | "unavailable" | string;
+  /** How many bytes of the program came, while it is on its way. */
+  received?: number;
+  /** How many bytes the program is, where there is one to download and its size is known. */
+  size?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensStartParams = {
+  /** The device by its name, which is what a client asks for it by. */
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensStartResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensStopParams = {
+  /** The device by its name, which is what a client asks for it by. */
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensStopResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensRemoveParams = {
+  /** The device by its name, which is what a client asks for it by. */
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensRemoveResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensInstallParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensInstallResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensCreateParams = {
+  /** The system of the new device. An iPhone needs Xcode on this machine and an Android phone needs Android Studio with a device made in it; the first Linux machine downloads its system. */
+  os: "ios" | "android" | "linux";
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensCreateResult = {
+  /** The new device by its name: the kind it is, with a number where that is taken (`iphone`, `iphone-2`). */
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensOpenParams = {
+  /** The device by its name, which is what a client asks for it by. */
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensOpenResult = {
+  /** A WebSocket on this machine's loopback, taken once within 10 seconds: its binary frames are the bytes of a `screen` channel, both ways. */
+  url: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ScreensChangedNotification = {
+  /** The devices, by name; none unless `twin` is `here`. */
+  devices: ScreenDevice[];
+  /** Whether the program that runs them is on this machine: `here`; `missing`, and `screens/install` brings it; `old`, the person's own is too old, and `screens/install` brings one that is not; `coming`, on its way; `unavailable`, it runs on no machine of this kind. */
+  twin: "here" | "missing" | "old" | "coming" | "unavailable" | string;
+  /** How many bytes of the program came, while it is on its way. */
+  received?: number;
+  /** How many bytes the program is, where there is one to download and its size is known. */
+  size?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };

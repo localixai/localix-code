@@ -17,6 +17,7 @@ impl Core {
             world,
             protocol,
             sessions,
+            queues,
             index,
             access,
             files,
@@ -32,12 +33,14 @@ impl Core {
             projects,
             daemon,
             account,
+            screens,
             held: _,
             retiring: _,
             exited: _,
         } = self;
         protocol.event(world, event);
         sessions.event(world, event);
+        queues.event(world, event);
         index.event(world, event);
         access.event(world, event);
         files.event(world, event);
@@ -53,6 +56,7 @@ impl Core {
         projects.event(world, event);
         daemon.event(world, event);
         account.event(world, event);
+        screens.event(world, event);
     }
 
     /// A client's connection closed: every machine lets go of what it kept for it.
@@ -61,6 +65,7 @@ impl Core {
             world,
             protocol,
             sessions,
+            queues,
             index,
             access,
             files,
@@ -76,12 +81,14 @@ impl Core {
             projects,
             daemon,
             account,
+            screens,
             held: _,
             retiring: _,
             exited: _,
         } = self;
         protocol.closed(world, conn);
         sessions.closed(world, conn);
+        queues.closed(world, conn);
         index.closed(world, conn);
         access.closed(world, conn);
         files.closed(world, conn);
@@ -97,5 +104,6 @@ impl Core {
         projects.closed(world, conn);
         daemon.closed(world, conn);
         account.closed(world, conn);
+        screens.closed(world, conn);
     }
 }

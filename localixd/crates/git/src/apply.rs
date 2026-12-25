@@ -10,14 +10,17 @@ use crate::hide::{Hide, InRepository, locate, located, pathspecs};
 use crate::hunk::patch_for;
 use crate::plan::{Answer, Op, Plan, Step};
 
-/// The diff a block is read from: the whole file as context, paths from the folder.
-const READ: [&str; 6] = [
+/// The diff a block is read from: the whole file as context, paths from the folder, under the
+/// prefixes `git apply` takes off, whatever the person's config says of them (`diff.noprefix`).
+const READ: [&str; 8] = [
     "diff",
     "--no-ext-diff",
     "--no-textconv",
     "--no-color",
     "--unified=2147483647",
     "--relative",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
 ];
 
 /// A block applied.

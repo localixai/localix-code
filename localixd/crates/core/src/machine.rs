@@ -16,7 +16,8 @@ use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
     ConnId, HarnessConn, World, access, account, auth, bridge, computer, daemon, files, git,
-    harnesses, host, index, models, prefs, projects, sessions, terminals, usage, work,
+    harnesses, host, index, models, prefs, projects, queue, screens, sessions, terminals, usage,
+    work,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -44,6 +45,8 @@ pub struct Place {
     pub cwd: String,
     /// Its harness.
     pub harness: localixd_contracts::ids::HarnessId,
+    /// Whether a turn of it runs, or its harness has a prompt it did not answer yet.
+    pub running: bool,
 }
 
 /// The answer to something a machine asked, by where it was asked.
@@ -143,6 +146,10 @@ pub enum Waiting {
     Daemon(daemon::Waiting),
     /// The account's (the keeper's answer to a client's call).
     Account(account::Waiting),
+    /// The devices' (their keeper's answer to a client's call).
+    Screens(screens::Waiting),
+    /// The sessions' queues' (the store keeping a change).
+    Queue(queue::Waiting),
 }
 
 impl Waiting {
@@ -173,7 +180,9 @@ impl Waiting {
             | Self::Work(_)
             | Self::Projects(_)
             | Self::Daemon(_)
-            | Self::Account(_) => None,
+            | Self::Account(_)
+            | Self::Screens(_)
+            | Self::Queue(_) => None,
         }
     }
 
@@ -203,7 +212,9 @@ impl Waiting {
             | Self::Work(_)
             | Self::Projects(_)
             | Self::Daemon(_)
-            | Self::Account(_) => None,
+            | Self::Account(_)
+            | Self::Screens(_)
+            | Self::Queue(_) => None,
         }
     }
 }
@@ -250,4 +261,6 @@ pub enum Event {
     Auth(auth::Event),
     /// The projects' (a root warm, or warm no more).
     Projects(projects::Event),
+    /// The sessions' queues' (a prompt that goes, a turn to stop, a queue changed).
+    Queue(queue::Event),
 }

@@ -23,6 +23,8 @@ impl Core {
         // What waits for a session to open keeps its device's grant too, as its connection may
         // have left: decided on it when it is taken up.
         self.sessions.regranted_waiting(&mut self.world, grants);
+        // And each prompt that waits its turn: one of a device let in no more never goes.
+        self.queues.regranted(&mut self.world, grants);
         let open: Vec<(ConnId, DeviceId)> = self
             .world
             .peers

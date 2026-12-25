@@ -7,7 +7,7 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::account::{AuthAttempt, AuthHow, AuthSnapshot, AuthState};
 use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::Open;
-use localixd_core::Input;
+use localixd_core::{AccountAsk, Input};
 use serde_json::json;
 
 /// A sign-in by code that waits for the person at the issuer.
@@ -23,6 +23,18 @@ pub(super) fn waiting() -> AuthSnapshot {
         }),
         ..AuthSnapshot::signed_out()
     }
+}
+
+/// "any device may read where the sign-in stands"
+#[test]
+fn any_device_reads_the_status() {
+    let mut rig = Rig::new(Keeper::Runs);
+    let conn = rig.client(chat());
+    let status = rig
+        .call(conn, "_ai.localix/auth/status", json!({}))
+        .unwrap();
+    assert_eq!(status, json!({ "state": "signedOut" }));
+    assert!(matches!(rig.asked.as_slice(), [AccountAsk::Status]));
 }
 
 /// "a device without account.manage reads that a sign-in is under way, never its address or

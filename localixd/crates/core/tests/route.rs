@@ -58,7 +58,8 @@ fn no_two_families_claim_one_method_and_each_claimed_one_has_its_access_row() {
             continue;
         }
         claimed += 1;
-        let gated = row(AGENT_ACCESS_V2, method).or_else(|| row(EXTENSION_ACCESS, method));
+        let ours = || row(&EXTENSION_ACCESS.concat(), method);
+        let gated = row(AGENT_ACCESS_V2, method).or_else(ours);
         assert!(gated.is_some(), "{method} is served but has no access row");
     }
     assert!(claimed >= 2, "initialize and session/new are served");

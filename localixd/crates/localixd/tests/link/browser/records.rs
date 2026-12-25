@@ -23,8 +23,8 @@ impl Session {
         for one in heard {
             match one {
                 Heard::Line(body) => self.unread.push_back(body),
-                Heard::Ended => {}
-                other @ (Heard::Accepted(_)
+                Heard::Ended | Heard::Pong => {}
+                other @ (Heard::Accepted(..)
                 | Heard::Bytes(..)
                 | Heard::Done(_)
                 | Heard::Closed(..)) => {

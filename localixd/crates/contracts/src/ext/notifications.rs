@@ -10,6 +10,8 @@ use crate::ext::methods::Shape;
 use crate::ext::models::ModelsFavoritesChanged;
 use crate::ext::prefs::PrefsChanged;
 use crate::ext::projects::ProjectsChanged;
+use crate::ext::queue::QueueChanged;
+use crate::ext::screens::Screens;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
 use crate::ext::terminal_events::{
     TerminalBell, TerminalClipboard, TerminalFolder, TerminalForegroundChanged, TerminalNotice,
@@ -69,6 +71,8 @@ notifications! {
     PrefsChangedNote = "_ai.localix/prefs/changed": PrefsChanged;
     /// The projects changed: every project the connection's device may read now.
     ProjectsChangedNote = "_ai.localix/projects/changed": ProjectsChanged;
+    /// A session's queue changed: the whole of it now, to every client watching the session.
+    QueueChangedNote = "_ai.localix/queue/changed": QueueChanged;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
     /// What runs in a session, for a v1 client that advertised `ai.localix/state`.
@@ -113,6 +117,8 @@ notifications! {
     ComputerChangedNote = "_ai.localix/computer/changed": ComputerStatus;
     /// The sign-in to the person's Localix Account changed: where it stands now, whole.
     AuthChangedNote = "_ai.localix/auth/changed": AuthSnapshot;
+    /// A client started or stopped one of the machine's devices: all of them now.
+    ScreensChangedNote = "_ai.localix/screens/changed": Screens;
     /// A step of an enrolment into the account's trust log, on either side.
     TrustRequestNoteOf = "_ai.localix/trust/request": TrustRequestNote;
     /// The account's trust log changed here: all of it now.

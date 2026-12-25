@@ -44,6 +44,7 @@ mod port;
 mod prefs;
 mod projects;
 mod recorded_format;
+mod recorded_queue;
 mod recorded_work;
 mod work;
 mod work_board;

@@ -24,6 +24,7 @@ use localixd_registry::entry::Target;
 use localixd_registry::npm::NpmDependencies;
 use localixd_registry::path::resolve_as;
 
+pub(crate) mod ahead;
 pub(crate) mod npm;
 
 /// What an install may take: the download, the bytes and the entries unpacked.
@@ -97,7 +98,7 @@ async fn unpack(
 
 /// Where a raw binary is downloaded to: its command's own path in `out`, the folder it is in made.
 fn raw_command(out: &Path, cmd: &str) -> Result<PathBuf, Unpacked> {
-    let command = resolve_as(crate::access::paths(), &out.to_string_lossy(), cmd)
+    let command = resolve_as(crate::platform::paths(), &out.to_string_lossy(), cmd)
         .map(PathBuf::from)
         .ok_or_else(|| Unpacked::CommandOutside(cmd.to_owned()))?;
     if let Some(parent) = command.parent() {
@@ -184,12 +185,10 @@ async fn staged(
             path: out.clone(),
             source,
         })?;
+        progress.more_follows(needs.is_some());
         let command = place(build, client, (&work, &out), limits, progress).await?;
         if let Some((dependencies, env)) = needs {
-            let installed = npm::install_dependencies(dependencies, &out, limits, env);
-            progress
-                .step("Installing its npm dependencies", installed)
-                .await?;
+            npm::install_dependencies(dependencies, (&work, &out), limits, env, progress).await?;
         }
         // The command's place inside the build, from the folder's real path, as the command is.
         let real = std::fs::canonicalize(&out).unwrap_or_else(|_gone| out.clone());
@@ -204,8 +203,8 @@ async fn staged(
 
 /// Downloads `build`, checks it against its digest, unpacks it into a fresh folder beside `dir`
 /// and moves that into `dir` once its command is found inside it; the command's path there. A
-/// failure leaves nothing behind. `install_binary` for a registry build, and Node.js
-/// (`crate::node`).
+/// failure leaves nothing behind. For Node.js (`crate::node`), as [`install_binary`] for a
+/// registry build.
 ///
 /// # Errors
 /// [`InstallError`] saying which step refused.
@@ -214,8 +213,9 @@ pub async fn install_build(
     dir: &Path,
     client: &Client,
     limits: Limits,
+    progress: &Progress,
 ) -> Result<PathBuf, InstallError> {
-    staged(build, dir, client, limits, &Progress::none(), None).await
+    staged(build, dir, client, limits, progress, None).await
 }
 
 /// Downloads `plan`'s build, checks it against its SHA-256, unpacks it into a fresh folder and

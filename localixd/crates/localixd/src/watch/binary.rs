@@ -1,8 +1,8 @@
 //! The daemon's own program followed: when the file `serve` was started from is replaced (an
 //! install relinks `~/.local/bin/localixd` to a new version; npm writes a new file in place of
 //! the old), the shell is told [`Input::Retire`](localixd_core::Input::Retire) once, and the
-//! daemon ends when no turn is in flight; its clients' `acp` then start the new one. The file is
-//! the one its starter named (`argv[0]`, found on `PATH` when it is a bare name, so a link is kept
+//! daemon ends when nothing runs in it; its clients' `acp` then start the new one, or it runs the
+//! new one itself (`crate::restart`). The file is the one its starter named (`argv[0]`, found on `PATH` when it is a bare name, so a link is kept
 //! as a link), and it is followed by the folders of the link and of what it points to: a settled
 //! change there reads the file's identity again (E5: an event, then a read at use). A file gone
 //! is waited for; only a file there with another identity retires the daemon.

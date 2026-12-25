@@ -38,6 +38,9 @@ pub struct Connection<R, W> {
     peer: Peer<Client, Agent, ()>,
     lines: Lines<R>,
     writer: W,
+    /// The bytes of messages not written yet: whoever waited for that may have gone, and the next
+    /// message starts only where the last one ends.
+    unsent: VecDeque<u8>,
     kept: VecDeque<Heard>,
     speaker: Speaker,
 }
@@ -58,6 +61,7 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
             peer: Peer::new(),
             lines: Lines::of(reader),
             writer,
+            unsent: VecDeque::new(),
             kept: VecDeque::new(),
             speaker: Speaker::Acp,
         };
@@ -151,17 +155,17 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
         self.kept.pop_front()
     }
 
-    /// Reads one message, and keeps what it asks or tells.
+    /// Reads one message, once what was left unsent is sent, and keeps what it asks or tells.
     async fn read(&mut self) -> Result<(), Failed> {
+        self.send().await?;
         let line = self.lines.next().await.map_err(|_broken| Failed::Closed)?;
         let line = line.ok_or(Failed::Closed)?;
-        let mut answers = Vec::new();
         for event in self.peer.receive(&line) {
             match event {
                 Event::Request(asked) => self.kept.push_back(Heard::Request(asked)),
                 Event::Notification(told) => self.kept.push_back(Heard::Notification(told)),
                 Event::Cancelled(id) => self.kept.push_back(Heard::Cancelled(id)),
-                Event::Send(text) => answers.push(text),
+                Event::Send(text) => queue(&mut self.unsent, &text),
                 // The last is one this build of the SDK does not have: another feature's, or a newer
                 // daemon's.
                 Event::Answer(())
@@ -172,16 +176,28 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Connection<R, W> {
                 Event::Issue(issue) => self.kept.push_back(Heard::Issue(issue)),
             }
         }
-        for text in answers {
-            self.write(&text).await?;
-        }
-        Ok(())
+        self.send().await
     }
 
     async fn write(&mut self, text: &str) -> Result<(), Failed> {
-        let line = format!("{text}\n");
-        let written = self.writer.write_all(line.as_bytes()).await;
+        queue(&mut self.unsent, text);
+        self.send().await
+    }
+
+    /// Sends what is unsent. Dropped, it leaves what it did not send yet for the next call.
+    async fn send(&mut self) -> Result<(), Failed> {
+        let written = self.writer.write_all_buf(&mut self.unsent).await;
         let written = written.and(self.writer.flush().await);
         written.map_err(|_broken| Failed::Closed)
     }
 }
+
+/// A message is a line.
+fn queue(unsent: &mut VecDeque<u8>, text: &str) {
+    unsent.extend(text.as_bytes());
+    unsent.push_back(b'\n');
+}
+
+#[cfg(test)]
+#[path = "connection_tests.rs"]
+mod tests;

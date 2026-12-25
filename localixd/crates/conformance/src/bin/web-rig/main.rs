@@ -35,19 +35,24 @@
 //! - a second machine of the account (`second.rs`): `{"addMachine":{}}`, then
 //!   `{"second":[<args>]}`, a command of the daemon's run in it, and `{"secondFolder":"<name>"}`,
 //!   a folder made in its work folder (its real path);
+//! - `{"restart":{}}`: the machine's `serve` is told to end, as a restart of the computer does,
+//!   and started again on the same folder (its agent keeps its sessions in a file, as the agents
+//!   people run do); answered once its link is open again;
 //! - `{"stop":{}}`. Stdin's end stops it too; every process it started ends with it.
 //!
 //! Nothing it prints is a secret of anything real: every key and token is a test's.
 
 mod hold;
+mod lie;
 mod local;
 mod second;
 
 use hold::Hold;
+use lie::lie_of;
 use local::Local;
 use localixd_conformance::issuer::{self, Served, web_token};
 use localixd_conformance::serve::{self, Admission, Linked, Serve};
-use localixd_conformance::{Failure, Home, Lie, Options, Relay};
+use localixd_conformance::{Failure, Home, Options, Relay};
 use second::{First, Second};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -109,6 +114,8 @@ impl Rig {
             ..Linked::by(Admission::Log)
         };
         serve::write_relay(&home, issuer.url(), &relay.url(), &linked)?;
+        (home.agent_keeps_sessions(""))
+            .map_err(|error| Failure(format!("harnesses.toml: {error}")))?;
         let started = Serve::start(daemon, &home)?;
         serve::sign_in(daemon, &home, &issuer)?;
         relay.wait_link(1, WITHIN)?;
@@ -248,6 +255,23 @@ impl Rig {
         }
     }
 
+    /// The machine's `serve` told to end and started again, its link open.
+    fn restart(&mut self) -> Result<Value, Failure> {
+        self.dialled = self.relay.links_dialled();
+        // The local client's connection ends with the daemon it was to.
+        self.local = Local::new(&self.daemon);
+        self.serve = None;
+        self.serve = Some(Serve::start(&self.daemon, &self.home)?);
+        self.wait_linked()
+    }
+
+    /// Waits until the machine's link is open again after the last time its sockets closed.
+    fn wait_linked(&self) -> Result<Value, Failure> {
+        self.relay.wait_link(self.dialled + 1, WITHIN)?;
+        self.relay.wait_open(1, WITHIN)?;
+        Ok(json!({}))
+    }
+
     /// A failure with the daemon's own last log lines, when it runs.
     fn failed(&self, why: &str) -> Failure {
         self.serve
@@ -293,11 +317,8 @@ impl Rig {
                 self.relay.close_all(code);
                 json!({ "dropAll": code })
             }
-            "waitLinked" => {
-                self.relay.wait_link(self.dialled + 1, WITHIN)?;
-                self.relay.wait_open(1, WITHIN)?;
-                json!({ "waitLinked": {} })
-            }
+            "waitLinked" => json!({ "waitLinked": self.wait_linked()? }),
+            "restart" => json!({ "restart": self.restart()? }),
             "holdAnswer" => {
                 self.hold.set(&self.relay);
                 json!({ "holdAnswer": {} })
@@ -318,23 +339,6 @@ impl Rig {
             other => return Err(Failure(format!("no command {other}"))),
         };
         Ok(Some(said))
-    }
-}
-
-/// A lie by its name in a command.
-fn lie_of(text: &str) -> Result<Option<Lie>, Failure> {
-    match text.split_once(':') {
-        Some(("rollback", keep)) => keep
-            .parse()
-            .map(|keep| Some(Lie::Rollback(keep)))
-            .map_err(|error| Failure(format!("rollback:{keep}: {error}"))),
-        _ => match text {
-            "fork" => Ok(Some(Lie::Fork)),
-            "swallow_done" => Ok(Some(Lie::SwallowDone)),
-            "keep_removed" => Ok(Some(Lie::KeepRemoved)),
-            "none" => Ok(None),
-            other => Err(Failure(format!("no lie {other}"))),
-        },
     }
 }
 

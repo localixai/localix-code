@@ -72,6 +72,9 @@ impl Sessions {
             );
             let error = Error::internal_error().data("opening the session timed out");
             self.not_opened(world, &id, opening.replay, error);
+            if opening.replay {
+                self.streams.counted(&id, |stream| stream.owes_end = true);
+            }
         }
         self.rearm_open(world);
     }

@@ -268,3 +268,49 @@ fn a_second_client_meanwhile_waits_for_its_turn_and_gets_the_same() {
     let updates = &answer["_meta"]["ai.localix/page"]["updates"];
     assert_eq!(texts(updates), ["hello", "hi there"]);
 }
+
+/// A read withdrawn for its silence may still say its end once the next one is asked: that end is
+/// not the next one's, which would then be taken for a chat with nothing in it.
+#[test]
+fn the_late_end_of_a_withdrawn_read_does_not_end_the_next_with_nothing() {
+    let (mut rig, id) = restarted(true);
+    let two = rig.client();
+    let late = open(&mut rig, two, &id, &page());
+    rig.take("_session/read");
+    rig.tick(localixd_core::sessions::OPEN_MS + 1_000);
+    assert!(Rig::answer_to(&rig.drain(two), late).is_err());
+    let req = open(&mut rig, two, &id, &page());
+    let read = rig.take("_session/read");
+    rig.update("h-1", &json!({ "sessionUpdate": "replay_complete" }));
+    rig.refuse(&read, -32603, "the file is torn");
+    assert!(!answered(&rig.drain(two), req));
+    let resumed = rig.take("session/resume");
+    history(&mut rig);
+    rig.answer(&resumed, json!({ "configOptions": [] }));
+    let answer = Rig::answer_to(&rig.drain(two), req).unwrap();
+    let updates = &answer["_meta"]["ai.localix/page"]["updates"];
+    assert_eq!(texts(updates), ["hello", "hi there"]);
+}
+
+/// A client waiting behind an opening that failed is given what was seen of the running turn, and
+/// told that it runs: that is how it knows to ask for the rest once the turn ended.
+#[test]
+fn a_page_of_nothing_seen_says_that_a_turn_runs_and_that_it_is_not_all() {
+    let (mut rig, id) = restarted(false);
+    let one = rig.client();
+    open(&mut rig, one, &id, &Value::Null);
+    let opened = rig.take("session/resume");
+    rig.answer(&opened, json!({ "configOptions": [] }));
+    let (two, three) = (rig.client(), rig.client());
+    open(&mut rig, two, &id, &page());
+    let waiting = open(&mut rig, three, &id, &page());
+    let replay = rig.take("session/resume");
+    // The turn began while the history was given, and the harness gave up on that.
+    rig.update("h-1", &state("running"));
+    rig.refuse(&replay, -32603, "the file is torn");
+    let answer = Rig::answer_to(&rig.drain(three), waiting).unwrap();
+    let page = &answer["_meta"]["ai.localix/page"];
+    assert_eq!(page["complete"], false);
+    assert_eq!(page["updates"].as_array().unwrap().len(), 1);
+    assert_eq!(page["updates"][0]["update"]["state"], "running");
+}

@@ -4,6 +4,7 @@
 use crate::connection::Heard;
 use crate::failed::reason;
 use crate::protocol::client::{Notification, Request};
+use crate::protocol::rpc::Id;
 use crate::protocol::types::{
     ContentBlock, CreateElicitationRequest, IdleStateUpdate, MessageId, SessionUpdate, StateUpdate,
 };
@@ -28,8 +29,9 @@ pub enum Outcome {
 pub(crate) struct Turn {
     pub(crate) chat: String,
     pub(crate) running: bool,
-    /// What it waits for a person to answer.
-    pub(crate) question: Option<String>,
+    /// What it waits for a person to answer, each under its request's id, the last asked last: an
+    /// agent and one it works through may ask at once.
+    questions: Vec<(Id, String)>,
     /// What is listened to.
     listened: Option<Listened>,
 }
@@ -52,7 +54,7 @@ impl Turn {
         Self {
             chat,
             running: false,
-            question: None,
+            questions: Vec::new(),
             listened: None,
         }
     }
@@ -82,6 +84,11 @@ impl Turn {
         came.or_else(|| self.asks())
     }
 
+    /// What it waits for a person to answer: the last thing asked and not answered yet.
+    pub(crate) fn question(&self) -> Option<&str> {
+        self.questions.last().map(|(_, asked)| asked.as_str())
+    }
+
     /// Takes in what was heard, and gives what came of the turn that is listened to, once it did.
     pub(crate) fn hear(&mut self, heard: Heard) -> Option<Outcome> {
         // An agent that this one works through asks in its place, and the turn waits for either.
@@ -90,28 +97,31 @@ impl Turn {
             reason = "with the feature `all` a client is sent more"
         )]
         match heard {
-            Heard::Request(Request::SessionRequestPermission(ask, _)) => {
-                self.question = Some(ask.title);
+            Heard::Request(Request::SessionRequestPermission(ask, reply)) => {
+                self.questions.push((reply.id().clone(), ask.title));
                 self.asks()
             }
-            Heard::Request(Request::ElicitationCreate(ask, _)) => {
-                self.question = Some(message(ask));
+            Heard::Request(Request::ElicitationCreate(ask, reply)) => {
+                self.questions.push((reply.id().clone(), message(ask)));
                 self.asks()
+            }
+            // Another client of the conversation answered it, or it is asked no more.
+            Heard::Cancelled(id) => {
+                self.questions.retain(|(asked, _)| *asked != id);
+                None
             }
             Heard::Notification(Notification::SessionUpdate(news))
                 if news.session_id == self.chat =>
             {
                 self.news(news.update)
             }
-            Heard::Request(_) | Heard::Notification(_) | Heard::Cancelled(_) | Heard::Issue(_) => {
-                None
-            }
+            Heard::Request(_) | Heard::Notification(_) | Heard::Issue(_) => None,
         }
     }
 
     fn asks(&self) -> Option<Outcome> {
         self.listened.as_ref().filter(|listened| listened.begun)?;
-        self.question.clone().map(Outcome::Asks)
+        self.question().map(|asked| Outcome::Asks(asked.to_owned()))
     }
 
     fn news(&mut self, update: SessionUpdate) -> Option<Outcome> {
@@ -123,7 +133,7 @@ impl Turn {
         };
         if let StateUpdate::Idle(end) = state {
             self.running = false;
-            self.question = None;
+            self.questions.clear();
             let ours = self.listened.take_if(|listened| listened.begun)?;
             return Some(ended(end, ours.words.all()));
         }

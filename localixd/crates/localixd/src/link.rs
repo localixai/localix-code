@@ -67,6 +67,10 @@ pub struct RelaySetup {
     pub renew: crate::account::Renewer,
     /// Where what the link is doing is published.
     pub state: tokio::sync::watch::Sender<localixd_contracts::ext::remote::LinkState>,
+    /// What finds the files a device reads on the go (`crate::files::reading`).
+    pub find: crate::reading::Finder,
+    /// What shows the screens of this machine's devices (`crate::twin`).
+    pub twin: crate::twin::Twin,
 }
 
 /// The link as `serve` keeps it: access checked to read, the keeper started, and the

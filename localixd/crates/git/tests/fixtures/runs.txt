@@ -186,17 +186,17 @@ whole: discard, trash true
   = Ok(["a.txt", "new", ".localixd/daemon.db"])
 apply: Stage
   rev-parse --show-toplevel
-  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- a.txt [2097152 bytes]
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --src-prefix=a/ --dst-prefix=b/ -- a.txt [2097152 bytes]
   apply --cached --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
   = Ok(())
 apply: Unstage
   rev-parse --show-toplevel
-  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --cached -M -- a.txt old.txt [2097152 bytes]
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --src-prefix=a/ --dst-prefix=b/ --cached -M -- a.txt old.txt [2097152 bytes]
   apply --cached -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
   = Ok(())
 apply: Revert
   rev-parse --show-toplevel
-  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- a.txt [2097152 bytes]
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --src-prefix=a/ --dst-prefix=b/ -- a.txt [2097152 bytes]
   apply -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
   = Ok(())
 Fetch
@@ -405,17 +405,17 @@ whole: discard, trash true
   = Ok(["a.txt", "new"])
 apply: Stage
   rev-parse --show-toplevel
-  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --src-prefix=a/ --dst-prefix=b/ -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
   apply --cached --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
   = Ok(())
 apply: Unstage
   rev-parse --show-toplevel
-  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --cached -M -- :(literal)a.txt :(literal)old.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --src-prefix=a/ --dst-prefix=b/ --cached -M -- :(literal)a.txt :(literal)old.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
   apply --cached -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
   = Ok(())
 apply: Revert
   rev-parse --show-toplevel
-  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
+  diff --no-ext-diff --no-textconv --no-color --unified=2147483647 --relative --src-prefix=a/ --dst-prefix=b/ -- :(literal)a.txt :(exclude,icase,literal)/work/repo/.localixd [magic] [2097152 bytes]
   apply -R --unidiff-zero - < "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,1 +1,1 @@\n-a\n+b\n"
   = Ok(())
 Fetch

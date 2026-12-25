@@ -3,49 +3,49 @@
 
 use serde_json::Value;
 
-use super::{Note, Sent, Stream};
-use crate::sessions::book::History;
+use super::{Kept, Note, Recorded, Sent, Stream};
 
 impl Stream {
     /// A replay begins: its updates are placed from the stream's own sequence and recorded.
     pub(crate) fn begin_replay(&mut self) {
-        self.replay = Some(History::default());
+        self.replay = Some(Recorded::default());
     }
 
     /// Records an update of the replay under way, placed; answers it as its peer is sent it.
     pub(crate) fn record(&mut self, mut note: Value) -> Sent {
         let subagents = self.is_subagents(&note);
-        let Some(replay) = self.replay.as_mut() else {
+        let Some(Recorded { history, .. }) = self.replay.as_mut() else {
             return Sent::told(&Note::of(&note));
         };
-        replay.places.place(&mut self.ids, &mut note);
+        history.places.place(&mut self.ids, &mut note);
         let note = Self::whose(Note::of(&note), subagents);
         let sent = Sent::told(&note);
-        replay.append(note);
-        replay.bound(self.limits.updates, self.limits.bytes);
+        history.append(note);
+        history.bound(self.limits.updates, self.limits.bytes);
         sent
     }
 
     /// The replay under way ends: kept as the book, in place of any before; one too large to keep
     /// leaves no book.
     pub(crate) fn keep_replay(&mut self) {
-        let Some(replay) = self.replay.take() else {
+        let Some(Recorded { history, trimmed }) = self.replay.take() else {
             return;
         };
         self.forget_history();
-        self.live = replay.places.clone();
-        if replay.len() > self.limits.updates || replay.bytes() > self.limits.bytes {
+        self.live = history.places.clone();
+        if history.len() > self.limits.updates || history.bytes() > self.limits.bytes {
             return;
         }
-        self.bytes += replay.bytes();
-        let kept = self.booked(replay, self.last());
-        self.kept = Some(kept);
+        self.bytes += history.bytes();
+        let kept = self.booked(history, self.last());
+        self.kept = Some(Kept { trimmed, ..kept });
         self.bound();
     }
 
     /// A replay given up on: nothing of it is kept.
     pub(crate) fn drop_replay(&mut self) {
         self.replay = None;
+        self.owes_end = false;
     }
 
     /// History the harness sent after its replay's end: placed as the live updates are, and

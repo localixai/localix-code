@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs localixd for this user on this computer (macOS or Linux, arm64 or x86_64, glibc or
-# musl), with no sudo (docs/running.md, "Install"):
+# Installs localixd for this user on this computer (macOS on Apple silicon, or Linux on
+# arm64 or x86_64, glibc or musl), with no sudo (docs/running.md, "Install"):
 #
 #   curl -fsSL https://dl.localix.ai/install.sh | sh
 #   curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --version=0.1.0
@@ -201,24 +201,30 @@ install_here() {
 
 # The command `localixd` of Termux: the one of the phone's Ubuntu. `serve --detach` cannot be the
 # daemon's own there: proot ends what it started as it ends, so the daemon runs in a proot that
-# stays, in the background of Termux, and this waits for the line it says once it listens.
+# stays, in the background of Termux, and this waits for the line it says once it listens, in a file
+# of this start's own: the log is the running daemon's, added to; past 5 MB it is copied aside and
+# emptied, since that daemon goes on writing to the file it opened. The daemon is told it was started
+# to stay, as `serve --detach` tells its own (src/autostart.rs), so that it runs a newer version
+# itself when this script brings one.
 termux_command() {
   cat <<COMMAND
 #!$PREFIX/bin/sh
 # localixd in the phone's Ubuntu (proot-distro's "localix"), made by https://dl.localix.ai/install.sh
 inside() {
-  proot-distro login localix -- env \${LOCALIXD_ENROLL_KEY:+LOCALIXD_ENROLL_KEY="\$LOCALIXD_ENROLL_KEY"} \\
-    /root/.local/bin/localixd "\$@"
+  proot-distro login localix -- env \${LOCALIXD_ENROLL_KEY:+LOCALIXD_ENROLL_KEY="\$LOCALIXD_ENROLL_KEY"} "\$@"
 }
-[ "\${1:-} \${2:-}" = "serve --detach" ] || { inside "\$@"; exit; }
+localixd=/root/.local/bin/localixd
+[ "\${1:-} \${2:-}" = "serve --detach" ] || { inside "\$localixd" "\$@"; exit; }
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
 log="\$HOME/.localixd.log"
-: >"\$log"
-(trap '' HUP; inside serve </dev/null >"\$log" 2>&1 &)
+[ -z "\$(find "\$log" -size +5000k 2>/dev/null)" ] || { cp "\$log" "\$log.1" && : >"\$log"; }
+said=\$(mktemp)
+trap 'rm -f "\$said"' EXIT
+(trap '' HUP; inside LOCALIXD_DETACHED=stay "\$localixd" serve </dev/null >"\$said" 2>>"\$log" &)
 tries=0
-until grep -Eq 'serving on|already running' "\$log"; do
+until grep -Eq 'serving on|already running' "\$said"; do
   tries=\$((tries + 1))
-  [ "\$tries" -le 60 ] || { echo "localixd: serve did not start:" >&2; tail -n 5 "\$log" >&2; exit 1; }
+  [ "\$tries" -le 60 ] || { echo "localixd: serve did not start:" >&2; cat "\$said" >&2; tail -n 5 "\$log" >&2; exit 1; }
   sleep 0.5
 done
 COMMAND
@@ -251,10 +257,12 @@ install_in_termux() {
       "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-$arch.tar.gz" "$digest" >"$work/node" 2>&1 ||
       { tail -n 5 "$work/node" >&2; fail "could not install Node.js"; }
   fi
-  # The same script, inside: this one was read from a pipe and has no file to hand over.
+  # The same script, inside: this one was read from a pipe and has no file to hand over. It is
+  # fetched whole before it runs, since a pipe to sh ends well when the download did not.
   # shellcheck disable=SC2016 # expanded by the shell inside.
   inside env LOCALIXD_VERSION="$version" LOCALIXD_RELEASE_URL="$releases" LOCALIXD_NO_LOGIN=1 \
-    sh -c 'curl -fsSL "$1" | sh' install "${releases%/localixd}/install.sh" >"$work/inside" 2>&1 ||
+    sh -c 'script=$(mktemp) && curl -fsSLo "$script" "$1" && sh "$script"; went=$?; rm -f "$script"; exit "$went"' \
+    install "${releases%/localixd}/install.sh" >"$work/inside" 2>&1 ||
     { cat "$work/inside" >&2; exit 1; }
   say "Installed $(sed -n 's/^Installed \(localixd [0-9.]*\):.*/\1/p' "$work/inside" | head -n 1) in it."
   link="$PREFIX/bin/localixd"

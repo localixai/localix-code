@@ -3,71 +3,63 @@
 //! to every watcher; one sent again with its key is answered as the first (`prompt_keys.rs`). A
 //! turn goes on when the client that started it leaves; only `session/cancel` stops it (D6).
 
-use localixd_contracts::acp::{Error, PromptRequest};
+use std::collections::BTreeSet;
+
+use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::meta::{TurnSource, TurnStop};
 use serde_json::{Value, json};
 
 use super::feed::JoinFrom;
 use super::live::Work;
+use super::prompt::{By, Prompt, Untaken, is_queued};
 use super::prompt_keys::{Once, stamp};
 use super::wait::PromptedWait;
 use super::{Event, Sessions, Wait, Waiting};
-use crate::World;
 use crate::effect::StoreCall;
-use crate::machine::{self, Caller};
+use crate::machine;
+use crate::{ConnId, World};
 
 impl Sessions {
-    pub(super) fn prompt(
-        &mut self,
-        world: &mut World,
-        from: Caller,
-        request: &PromptRequest,
-        raw: Value,
-    ) {
-        let id = super::ours(&request.session_id);
-        if self
-            .closed
-            .get(&from.conn)
-            .is_some_and(|closed| closed.contains(&id))
+    pub(super) fn prompt(&mut self, world: &mut World, id: &SessionId, prompt: Prompt) {
+        let by = prompt.by;
+        let watching =
+            |peers: &BTreeSet<ConnId>| (by.client()).is_none_or(|from| peers.contains(&from.conn));
+        if let Some(from) = by.client()
+            && (self.closed.get(&from.conn)).is_some_and(|closed| closed.contains(id))
         {
             let error = Error::session_not_found(id.as_str().to_owned());
             return world.answer(from.conn, from.req, Err(error));
         }
-        let key = request
-            .idempotency_key
-            .as_ref()
-            .map(|key| key.as_str().to_owned());
-        if let Some(key) = &key {
-            let (once, evicted) = self.prompts.once(&id, key, from);
+        if let Some(key) = &prompt.key {
+            let (once, evicted) = self.prompts.once(id, key, by);
             for waiter in evicted {
                 let error = Error::internal_error().data("prompt resend queue evicted");
-                world.answer(waiter.conn, waiter.req, Err(error));
+                waiter.tell(
+                    world,
+                    (id, key),
+                    Err(Untaken::Refused { error, sure: false }),
+                );
             }
             match once {
                 Once::Put => {}
                 Once::Wait => return,
-                Once::Answered(answer) => return world.answer(from.conn, from.req, Ok(answer)),
+                Once::Answered(answer) => return by.tell(world, (id, key), Ok(answer)),
             }
         }
-        let grant = super::narrowed::grant_of(world, from.conn);
-        let work = Work::Prompt {
-            from,
-            raw,
-            key,
-            grant,
-        };
-        let ready = self.live.get(&id).is_some_and(|live| {
+        let ready = self.live.get(id).is_some_and(|live| {
             live.open
                 && !live.opening
                 && !live.moving
                 && live.queue.is_empty()
-                && live.peers.contains(&from.conn)
-        }) && self.to_check(world, &id).is_none();
-        if ready {
-            self.put(world, &id, work);
-        } else {
-            self.attach(world, id, work);
+                && watching(&live.peers)
+        }) && self.to_check(world, id).is_none();
+        let work = Work::Prompt(prompt);
+        if !ready {
+            self.attach(world, id.clone(), work);
+        } else if by.client().is_some() || !self.overruled(world, id, &work) {
+            // A client's was let through the gate in this step; one of the queue waited.
+            self.put(world, id, work);
         }
     }
 
@@ -77,10 +69,9 @@ impl Sessions {
         if let Work::Configure { from, raw, .. } = work {
             return self.configure(world, from, id.clone(), raw);
         }
-        let Some(from) = work.from() else {
-            return;
-        };
-        if !self.watches(id, from.conn) {
+        if let Some(from) = work.from()
+            && !self.watches(id, from.conn)
+        {
             let now = JoinFrom::after(self.now_of(id), false);
             self.join(world, id, from.conn, &now);
         }
@@ -94,30 +85,38 @@ impl Sessions {
         world: &mut World,
         id: &SessionId,
         work: &Work,
-        error: Error,
+        why: impl Into<Untaken>,
     ) {
+        let why = why.into();
+        let error = why.error().clone();
+        if let Work::Prompt(Prompt { by, key, .. }) = work {
+            let key = key.as_deref().unwrap_or_default();
+            for waiter in self.prompts.answered(id, key, &Err(error)) {
+                waiter.tell(world, (id, key), Err(why.clone()));
+            }
+            return by.tell(world, (id, key), Err(why));
+        }
         let Some(from) = work.from() else {
             return self.not_opened_behind(world, id, &error);
         };
-        if let Work::Prompt { key: Some(key), .. } = work {
-            let result = Err(error.clone());
-            for waiter in self.prompts.answered(id, key, &result) {
-                world.answer(waiter.conn, waiter.req, result.clone());
-            }
-        }
         world.answer(from.conn, from.req, Err(error));
     }
 
     /// Puts a prompt to the session's harness: the turn begins at once, so an opening that
     /// starts now joins it instead of replaying under it.
     fn put(&mut self, world: &mut World, id: &SessionId, work: Work) {
-        if self.live.get(id).is_none() {
-            let error = Error::session_not_found(id.as_str().to_owned());
-            return self.fail_work(world, id, &work, error);
+        let refused = match self.live.get(id) {
+            None => Some(Error::session_not_found(id.as_str().to_owned()).into()),
+            Some(live) => {
+                (live.halted && is_queued(&work)).then(|| Untaken::Halted(super::queued::halted()))
+            }
+        };
+        if let Some(why) = refused {
+            return self.fail_work(world, id, &work, why);
         }
-        let Work::Prompt {
-            from, mut raw, key, ..
-        } = work
+        let Work::Prompt(Prompt {
+            by, mut raw, key, ..
+        }) = work
         else {
             return;
         };
@@ -126,6 +125,7 @@ impl Sessions {
         };
         let fresh = !live.running;
         live.trailing = None;
+        live.prompting += 1;
         let (harness, harness_session) = (live.harness.clone(), live.harness_session.clone());
         // Not yet kept is not yet written in: the prompt names it until its harness does (D5).
         if fresh
@@ -142,12 +142,13 @@ impl Sessions {
         let keyed = key.is_some();
         let key = key.unwrap_or_else(|| uuid(world));
         self.prompts.taking(id, &key);
-        let prompt = raw["prompt"].clone();
+        // Told to every watcher when the agent does not say it: cut as it is for the agent (D4).
+        let prompt = crate::boundary::crossed(raw["prompt"].clone());
         raw["sessionId"] = harness_session.into();
         let err_id = id.clone();
         let err_key = key.clone();
         let waiting = Wait::Prompted(Box::new(PromptedWait {
-            from,
+            by,
             id: id.clone(),
             key,
             keyed,
@@ -163,7 +164,7 @@ impl Sessions {
             self.prompted(
                 world,
                 Wait::Prompted(Box::new(PromptedWait {
-                    from,
+                    by,
                     id: err_id,
                     key: err_key,
                     keyed,
@@ -186,13 +187,17 @@ impl Sessions {
             return;
         };
         let PromptedWait {
-            from,
+            by,
             id,
             key,
             keyed,
             fresh,
             prompt,
         } = *prompted;
+        let (mut sure, mut ends) = (true, false);
+        if let Some(live) = self.live.get_mut(&id) {
+            live.prompting = live.prompting.saturating_sub(1);
+        }
         if let Ok(answer) = &result {
             self.keep(world, &id);
             let message = answer["messageId"].as_str().unwrap_or_default().to_owned();
@@ -202,17 +207,38 @@ impl Sessions {
                 self.broadcast(world, &id, update, None);
             }
         } else {
+            let runs = (self.live.get(&id))
+                .is_some_and(|live| world.pool().running(&live.harness).is_some());
+            let reported = self.prompts.reported(&id, &key);
+            // The harness said the message, then ended: it has it, and its turn fails with it.
+            if by == By::Queue && reported && !runs {
+                for waiter in self.prompts.answered(&id, &key, &result) {
+                    let result = result.clone();
+                    let unsure = |error| Untaken::Refused { error, sure: false };
+                    waiter.tell(world, (&id, &key), result.map_err(unsure));
+                }
+                return by.tell(world, (&id, &key), Ok(Value::Null));
+            }
+            sure = runs && !reported;
             self.prompts.dropped(&id, &key);
-            if fresh {
+            // The turn it began ends with it. Its queue hears first what became of the prompt: a
+            // stop asked of the two is decided on it, as the turn never was one.
+            ends = fresh;
+            if ends && by.client().is_some() {
                 self.end_turn(world, &id);
             }
         }
+        let told =
+            |result: Result<Value, Error>| result.map_err(|error| Untaken::Refused { error, sure });
         if keyed {
             for waiter in self.prompts.answered(&id, &key, &result) {
-                world.answer(waiter.conn, waiter.req, result.clone());
+                waiter.tell(world, (&id, &key), told(result.clone()));
             }
         }
-        world.answer(from.conn, from.req, result);
+        by.tell(world, (&id, &key), told(result));
+        if ends && by == By::Queue {
+            self.end_turn(world, &id);
+        }
     }
 
     /// The harness took the session's first prompt, or runs a turn of it: it keeps the session
@@ -249,6 +275,9 @@ impl Sessions {
         };
         live.running = false;
         live.turn_from = None;
+        let stop = live.stop;
+        let session = id.clone();
+        world.emit(machine::Event::Sessions(Event::Ended { session, stop }));
         self.flush(world, id);
         self.streams.counted(id, super::stream::Stream::fold);
         self.turned(world, id);

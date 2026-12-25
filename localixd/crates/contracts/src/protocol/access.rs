@@ -3,18 +3,19 @@
 //! watcher is cancelled only for a device that may cancel. A terminal is opened by what its
 //! source needs (`Target::Terminal`); each call on an open one needs what opening it needed, of
 //! the device that calls, which only the terminal knows: the terminals family decides it with
-//! the gate's own `decision_for`, so those rows say why they pass here. A row `Only` is decided
-//! by the connection's device alone (the machine's browser), refused for every other device as
-//! for want of a grant.
+//! the gate's own `decision_for`, so those rows (`access/terminals.rs`) say why they pass here. A
+//! row `Only` is decided by the connection's device alone (the machine's browser), refused for
+//! every other device as for want of a grant.
 
 use super::{MethodAccess, Target};
 use crate::access::Capability::{
     AccountManage, DaemonUpdate, DevicesManage, FilesRead, FilesWrite, GitWrite, SessionsPrompt,
-    SessionsRead, SessionsStart, UsageRead,
+    SessionsRead, SessionsStart, TerminalsShell, UsageRead,
 };
 use crate::ids::{BROWSER_DEVICE, LOCAL_DEVICE};
 
 mod agent;
+mod terminals;
 
 pub use agent::AGENT_ACCESS_V2;
 
@@ -25,14 +26,19 @@ const fn needs(capability: crate::access::Capability, target: Target) -> MethodA
 /// What the owner of the account's sign-in may do: `account.manage`, of no target.
 const ACCOUNT: MethodAccess = needs(AccountManage, Target::Nothing);
 
+/// The machine's devices with a screen: from a shell a device could run their program itself.
+const SCREENS: MethodAccess = needs(TerminalsShell, Target::Nothing);
+
 const ONLY_STOPS: MethodAccess = MethodAccess::Free("only stops what this connection receives");
 
-const OPEN_TERMINAL: MethodAccess = MethodAccess::Free(
-    "an open terminal's own need, decided per terminal by the terminals family (S1)",
-);
+/// A session's queue is its prompts: read, changed and let go on by who may prompt there.
+const QUEUE: MethodAccess = needs(SessionsPrompt, Target::Session);
 
-/// What each method of ours needs.
-pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
+/// What each method of ours needs, in groups: the terminals' and the rest.
+pub const EXTENSION_ACCESS: &[&[(&str, MethodAccess)]] = &[OWN, terminals::TERMINALS];
+
+/// Every method of ours but the terminals'.
+const OWN: &[(&str, MethodAccess)] = &[
     (
         "_ai.localix/harnesses/list",
         MethodAccess::Free("names, states and install hints: what initialize says"),
@@ -108,6 +114,12 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/session/step",
         needs(SessionsRead, Target::Session),
     ),
+    // `now` stops a turn that runs, which needs `sessions.cancel` too: the queue's to check.
+    ("_ai.localix/queue/put", QUEUE),
+    ("_ai.localix/queue/get", QUEUE),
+    ("_ai.localix/queue/remove", QUEUE),
+    ("_ai.localix/queue/now", QUEUE),
+    ("_ai.localix/queue/resume", QUEUE),
     (
         "_ai.localix/sessions/since",
         needs(SessionsRead, Target::Nothing),
@@ -129,41 +141,6 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/devices/set",
         needs(DevicesManage, Target::Nothing),
     ),
-    // A harness source's need; a sign-in's is `agents.login`, a shell's `terminals.shell`.
-    (
-        "_ai.localix/terminals/open",
-        needs(SessionsStart, Target::Terminal),
-    ),
-    (
-        "_ai.localix/terminals/list",
-        MethodAccess::Free("only the terminals the device may reach, by each one's own need"),
-    ),
-    (
-        "_ai.localix/terminals/follow",
-        MethodAccess::Free("told only of the terminals the device may reach, each time"),
-    ),
-    ("_ai.localix/terminals/unfollow", ONLY_STOPS),
-    ("_ai.localix/terminals/attach", OPEN_TERMINAL),
-    ("_ai.localix/terminals/detach", ONLY_STOPS),
-    ("_ai.localix/terminals/input", OPEN_TERMINAL),
-    ("_ai.localix/terminals/resize", OPEN_TERMINAL),
-    ("_ai.localix/terminals/scroll", OPEN_TERMINAL),
-    // A viewer's own view: what it shows, selects, copies or finds is what attaching and
-    // scrolling already show that device, so each is the terminal's own need, as `attach` is.
-    ("_ai.localix/terminals/scrollTo", OPEN_TERMINAL),
-    ("_ai.localix/terminals/select", OPEN_TERMINAL),
-    ("_ai.localix/terminals/copy", OPEN_TERMINAL),
-    ("_ai.localix/terminals/find", OPEN_TERMINAL),
-    ("_ai.localix/terminals/linkAt", OPEN_TERMINAL),
-    ("_ai.localix/terminals/text", OPEN_TERMINAL),
-    ("_ai.localix/terminals/snapshot", OPEN_TERMINAL),
-    ("_ai.localix/terminals/wait", OPEN_TERMINAL),
-    ("_ai.localix/terminals/clear", OPEN_TERMINAL),
-    (
-        "_ai.localix/terminals/ofProcess",
-        MethodAccess::Free("only a terminal the device may reach, by each one's own need"),
-    ),
-    ("_ai.localix/terminals/close", OPEN_TERMINAL),
     (
         "_ai.localix/models/favorites",
         MethodAccess::Free("the person's own list of starred models, one for every device"),
@@ -323,6 +300,14 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
             "only the person at this machine forgets the trust log it kept",
         ),
     ),
+    ("_ai.localix/screens/list", SCREENS),
+    ("_ai.localix/screens/start", SCREENS),
+    ("_ai.localix/screens/stop", SCREENS),
+    ("_ai.localix/screens/remove", SCREENS),
+    ("_ai.localix/screens/install", SCREENS),
+    ("_ai.localix/screens/create", SCREENS),
+    // An address of this machine's loopback: the core refuses a device that came another way.
+    ("_ai.localix/screens/open", SCREENS),
     // Who serves the person's own browser, and who drives it, is a device's identity, not a
     // grant: a profile given to a phone must never reach the browser on the desk.
     (

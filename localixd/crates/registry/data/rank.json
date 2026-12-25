@@ -1,17 +1,18 @@
 {
   "first": [
-    "localix-cli",
-    "claude-acp",
-    "codex-acp",
-    "antigravity-acp",
-    "github-copilot-cli",
-    "cursor",
-    "opencode",
-    "qwen-code",
-    "cline",
-    "goose",
-    "kimi-code",
-    "kilo",
-    "grok-build"
+    { "id": "localix-cli" },
+    { "id": "claude-acp", "name": "Claude Code", "description": "Anthropic’s coding agent" },
+    { "id": "codex-acp", "description": "OpenAI’s coding agent" },
+    { "id": "opencode" },
+    { "id": "pi-acp", "name": "Pi", "description": "A minimal agent you extend yourself" },
+    { "id": "antigravity-acp" },
+    { "id": "github-copilot-cli" },
+    { "id": "cursor" },
+    { "id": "qwen-code" },
+    { "id": "cline" },
+    { "id": "goose" },
+    { "id": "kimi-code" },
+    { "id": "kilo" },
+    { "id": "grok-build" }
   ]
 }

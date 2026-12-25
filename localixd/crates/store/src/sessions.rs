@@ -120,7 +120,13 @@ impl SqliteStore {
     /// # Errors
     /// [`Error::Sqlite`] when SQLite refuses the write.
     pub fn remove(&mut self, id: &SessionId) -> Result<(), Error> {
-        exec(&self.conn, REMOVE, [id.as_str()], "remove a session")
+        let waits = self.waits(id.as_str())?;
+        exec(&self.conn, REMOVE, [id.as_str()], "remove a session")?;
+        // Its queue went with it, and so do the words in it.
+        if waits {
+            self.empty_log();
+        }
+        Ok(())
     }
 
     /// Keeps the title the person gave a session, over any the harness gives.

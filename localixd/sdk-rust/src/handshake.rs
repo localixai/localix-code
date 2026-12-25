@@ -14,10 +14,10 @@ pub const ACP_VERSION: u32 = 2;
 
 /// The number of the daemon's extension this SDK speaks: the daemon's own `LOCALIX_PROTOCOL`
 /// (`crates/contracts/src/meta.rs`), to which a test holds it. A newer daemon answers in it.
-pub const LOCALIX_PROTOCOL: u32 = 6;
+pub const LOCALIX_PROTOCOL: u32 = 7;
 
 /// The oldest number of a daemon this SDK works with. An older daemon is to be updated.
-pub const OLDEST_DAEMON_PROTOCOL: u32 = 6;
+pub const OLDEST_DAEMON_PROTOCOL: u32 = 7;
 
 /// The params of `initialize`: this client, what it can do, and the extension advertised.
 #[must_use]

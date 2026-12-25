@@ -48,7 +48,9 @@ mod passed;
 mod picker;
 mod places;
 mod pool;
+mod prompt;
 mod prompt_keys;
+mod queued;
 mod read_back;
 mod recorded;
 mod remade;
@@ -69,6 +71,8 @@ mod turn_state;
 mod turns;
 mod wait;
 
+#[cfg(test)]
+mod budget_tests;
 #[cfg(test)]
 mod events_fakes;
 #[cfg(test)]
@@ -162,6 +166,8 @@ pub struct Sessions {
     rules: BTreeMap<HarnessId, Rules>,
     /// The MCP bridge: the client's own (`acp`) servers each harness reaches (`bridge.rs`).
     pub(crate) bridge: crate::bridge::Bridge,
+    /// Each session's queue as it was last told (`queued.rs`).
+    queued: queued::Queued,
     /// Deadlines for session openings waiting on a harness answer (`opening.rs`, S6).
     opening: BTreeMap<SessionId, opening::Opening>,
 }
@@ -234,6 +240,7 @@ impl Sessions {
             }
             machine::Event::Pool(event) => self.on_pool(world, event),
             machine::Event::Auth(auth::Event::Signed(harness)) => self.signed(world, harness),
+            machine::Event::Queue(event) => queued::heard(self, world, event),
             machine::Event::Sessions(_)
             | machine::Event::Access(_)
             | machine::Event::Peer(_)
@@ -254,7 +261,11 @@ impl Machine for Sessions {
         match call {
             Call::New(request) => Self::work_folder(world, from, Then::New(request)),
             Call::Resume(request) => Self::work_folder(world, from, Then::Resume(request)),
-            Call::Prompt(request, raw) => self.prompt(world, from, &request, raw),
+            Call::Prompt(request, raw) => {
+                let id = ours(&request.session_id);
+                let prompt = prompt::Prompt::of(world, from, &request, raw);
+                self.prompt(world, &id, prompt);
+            }
             Call::Close(request) => self.close(world, from, &ours(&request.session_id)),
             Call::Configure(request, raw) => {
                 self.configure(world, from, ours(&request.session_id), raw);

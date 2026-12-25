@@ -18,7 +18,7 @@ use localixd::adapters::{Accepted, Adapters};
 use localixd::git::GitShell;
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
-use localixd::store::StoreLink;
+use localixd::store::{Queues, StoreLink};
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{Core, Input};
 use localixd_store::SqliteStore;
@@ -45,7 +45,7 @@ async fn two_calls_sent_at_once_make_no_git_folder_between_them() {
     let store = SqliteStore::open(&home.path().join("daemon.db")).unwrap();
     let mut adapters = Adapters::new(
         post.clone(),
-        StoreLink::start(store),
+        StoreLink::start(store, Queues::Kept),
         Logger::from_env(Some("off")),
     );
     adapters.serve_git(GitShell::new(home.path(), &BTreeMap::new()), None);

@@ -116,7 +116,29 @@ begin;
   alter table sessions add column created_at integer;
   alter table sessions add column prompted_at integer;
   alter table sessions add column message_at integer;
-  pragma user_version = 13;
+  -- The prompts that wait in a session's queue (LXD-060), the lowest place first: its key, the
+  -- device that put it, when (Unix milliseconds), its content blocks as JSON, and 1 in going once
+  -- it is on its way to the agent, so a daemon that stops then knows it may have gone.
+  create table queue (
+    session text not null references sessions (id) on delete cascade,
+    key text not null,
+    place integer not null,
+    device text not null,
+    at integer not null,
+    prompt text not null,
+    going integer not null check (going in (0, 1)),
+    primary key (session, key)
+  );
+  -- The keys of prompts that left their queue, for a day: 1 in sent when the agent took it, 0
+  -- when it was taken out. A prompt put again under one adds nothing.
+  create table queue_spent (
+    session text not null references sessions (id) on delete cascade,
+    key text not null,
+    sent integer not null check (sent in (0, 1)),
+    kept_until integer not null,
+    primary key (session, key)
+  );
+  pragma user_version = 14;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept, origin) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1, 'found');
@@ -201,4 +223,17 @@ insert into work_steps (work, place, at, by_kind, by_name, device, to_column, te
 insert into work_steps (work, place, at, by_kind, by_name, device, to_column, text) values ('w-91c4', 8, 1765500044000, 'worker', 'agent', 'local', null, 'a worker named like the agent');
 insert into work_steps (work, place, at, by_kind, by_name, device, to_column, text) values ('w-5b03', 0, 1765500011000, 'person', '', 'local', 'backlog', null);
 insert into work_steps (work, place, at, by_kind, by_name, device, to_column, text) values ('w-none', 0, 1765500011000, 'person', '', 'local', 'backlog', null);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-one', 0, 'local', 1765600000000, '[{"type":"text","text":"Then run the tests."}]', 0);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-two', 1, 'phone', 1765600001000, '[{"type":"text","text":"And look at this."},{"type":"image","mimeType":"image/png","data":"aGVsbG8="}]', 0);
+update queue set place = -1, going = 1 where key = 'q-two';
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-gone', 2, 'local', 1765600002000, '[{"type":"text","text":"Never mind."}]', 0);
+delete from queue where key = 'q-gone';
+insert into queue_spent (session, key, sent, kept_until) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-gone', 0, 1765686402000);
+insert into queue_spent (session, key, sent, kept_until) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-sent', 1, 1765686401000);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', '', 3, 'local', 1765600003000, '[]', 0);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-device', 4, 'Not A Device', 1765600003000, '[]', 0);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-moment', 5, 'local', -1, '[]', 0);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-json', 6, 'local', 1765600003000, '{not json', 0);
+insert into queue (session, key, place, device, at, prompt, going) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-shape', 7, 'local', 1765600003000, '{"type":"text"}', 0);
+insert into queue_spent (session, key, sent, kept_until) values ('5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10', 'q-spent-neg', 1, -1);
 pragma wal_checkpoint(truncate);

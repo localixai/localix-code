@@ -167,7 +167,7 @@ impl Chat {
     /// What its turn waits for a person to answer.
     #[must_use]
     pub fn question(&self) -> Option<&str> {
-        self.turn.question.as_deref()
+        self.turn.question()
     }
 
     /// Waits until no turn runs in it: what is said then is answered by a turn of its own.

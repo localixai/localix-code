@@ -6,6 +6,7 @@ use localixd_contracts::access::{AccessChanged, DeviceGrant};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::notifications::{AccessChangedNote, Notify};
 use localixd_contracts::frame::{AskId, ReqId, ToClient};
+use localixd_contracts::ids::DeviceId;
 use localixd_contracts::json::Json;
 use localixd_contracts::meta::METHOD_PREFIX;
 use serde::Serialize;
@@ -62,6 +63,12 @@ impl World {
     /// What the device of an open connection may do now, its own to hold while the world changes.
     pub(crate) fn grant_of(&self, conn: ConnId) -> Option<DeviceGrant> {
         self.peers.get(conn).map(|peer| peer.grant().clone())
+    }
+
+    /// Whether `conn` is a client on this machine: the socket's or the embedded bridge's `local`.
+    /// What only it may ask is this machine's own: its remote access, an address of its loopback.
+    pub(crate) fn at_this_machine(&self, conn: ConnId) -> bool {
+        (self.peers.get(conn)).is_some_and(|peer| peer.grant().device == DeviceId::local())
     }
 
     /// Sends a client a notification, if its connection is open and may hear it: one of the

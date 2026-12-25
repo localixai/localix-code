@@ -82,9 +82,14 @@ impl Sessions {
         if !self.covered(world, id, conn) {
             return;
         }
-        if bounds.light {
+        if bounds.light
+            || self
+                .streams
+                .get(id)
+                .is_some_and(|kept| kept.book().is_none())
+        {
             // What a running turn did so far is history to this client, and light as the rest.
-            self.streams.counted(id, Stream::cover);
+            self.streams.counted(id, Stream::ready_to_cut);
         }
         let Some(stream) = self.streams.get(id) else {
             return;

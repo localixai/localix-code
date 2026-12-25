@@ -83,7 +83,7 @@ fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
 /// A folder as `access.toml` keeps it: `~` and `~/…` as written, anything else absolute (a
 /// relative one from where the command runs).
 fn folder_of(folder: &str) -> Result<Folder, DevicesError> {
-    let paths = crate::access::paths();
+    let paths = crate::platform::paths();
     let home = folder == "~" || folder.starts_with("~/") || folder.starts_with("~\\");
     let kept = if home || paths.is_absolute(folder) {
         folder.to_owned()

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use localixd_contracts::ext::files::FilesErrorKind;
-use localixd_core::FilesFailure;
+use localixd_core::{FilesFailure, FolderRead};
 use localixd_files::paths::{
     Resolved, folder_of, in_git_folder, inside, is_entry_name, resolve_inside,
 };
@@ -87,7 +87,7 @@ impl Place {
     /// `outside` about `path` when it is in a git folder, is a `.git`, or would make its folder a
     /// git one.
     pub fn made(&self, path: &str, target: Resolved) -> Result<Resolved, FilesFailure> {
-        let flavor = crate::access::paths();
+        let flavor = crate::platform::paths();
         let git = |path: &Path| in_git_folder(path, flavor, is_there);
         if git(&target.named) || git(&target.real) {
             return Err(refused(FilesErrorKind::Outside, path));
@@ -160,6 +160,19 @@ impl Place {
     }
 }
 
+/// What is at `path`: a folder by its real path, links followed, or why not. Access decides on
+/// the real path, so a folder the system gives none for is missing, never taken as written.
+pub(crate) fn folder(path: &Path) -> FolderRead {
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => localixd_fs::view::real(path)
+            .map_or(FolderRead::Missing, |real| {
+                FolderRead::Real(real.to_string_lossy().into_owned())
+            }),
+        Ok(_) => FolderRead::NotAFolder,
+        Err(_) => FolderRead::Missing,
+    }
+}
+
 /// Whether anything is at `path` itself, a link that leads nowhere too.
 fn is_there(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
@@ -175,6 +188,19 @@ mod tests {
     #![allow(clippy::unwrap_used, reason = "test code: a failure is the test's")]
 
     use super::*;
+
+    /// A folder is decided on by its real path, so one the system will not give it for is not
+    /// there: on macOS a folder named by its number on its volume (`/.vol`).
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_folder_with_no_real_path_is_missing() {
+        use localixd_os::PrivateFiles as _;
+        let dir = tempfile::TempDir::new().unwrap();
+        let id = Native::file_id(dir.path()).unwrap();
+        let named = format!("/.vol/{}/{}", id.device, id.index);
+        assert!(std::fs::metadata(&named).unwrap().is_dir());
+        assert_eq!(folder(Path::new(&named)), FolderRead::Missing);
+    }
 
     #[test]
     fn an_entry_is_refused_for_a_drive_prefix_and_a_step_up() {

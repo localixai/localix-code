@@ -52,7 +52,7 @@ fn every_method_of_each_side_has_one_row() {
     );
     let ours: BTreeSet<String> = Method::ALL.iter().map(|m| m.name().to_owned()).collect();
     assert_eq!(keys(&EXTENSION_METHODS_V2.concat()), ours);
-    assert_eq!(keys(EXTENSION_ACCESS), ours);
+    assert_eq!(keys(&EXTENSION_ACCESS.concat()), ours);
 }
 
 /// Every enum and tagged union of the schema, as `name → values` (`tag=value` for a tag).

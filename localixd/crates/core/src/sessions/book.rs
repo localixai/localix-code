@@ -76,6 +76,14 @@ impl Default for History {
 }
 
 impl History {
+    /// One whose beginning is not here, to be written on from now.
+    pub(crate) fn newest_part() -> Self {
+        Self {
+            complete: false,
+            ..Self::default()
+        }
+    }
+
     /// How many notes it holds.
     pub(crate) fn len(&self) -> usize {
         self.notes.len()

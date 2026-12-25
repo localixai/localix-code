@@ -13,8 +13,9 @@ use localixd_registry::definition::{InstallPlan, definition_for};
 
 use super::{AddError, npm};
 use crate::install::{Limits, install_binary};
+use crate::platform::this_platform;
 use crate::progress::Progress;
-use crate::registry::{Source, fetch_icon, this_platform};
+use crate::registry::{Source, fetch_icon};
 
 /// Where the agents added from the registry are written.
 pub(crate) fn installed_path(home: &Path) -> PathBuf {
@@ -127,7 +128,7 @@ pub(crate) async fn install_entry(
     let source = Source::from_env(env);
     let root = agents(home);
     let folder = root.to_string_lossy();
-    let plan = definition_for(entry, this_platform(), crate::access::paths(), &folder)
+    let plan = definition_for(entry, this_platform(), crate::platform::paths(), &folder)
         .map_err(|error| AddError::Refused(error.to_string()))?;
     let kind = plan.kind();
     let mut notes = plan.notes().to_vec();

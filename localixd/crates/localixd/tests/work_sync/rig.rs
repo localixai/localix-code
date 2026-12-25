@@ -72,6 +72,23 @@ impl Rig {
         rig
     }
 
+    /// The agent keeps its sessions in a file from now on, as the agents people run do: the daemon
+    /// started again finds them. For a rig whose agent was not started yet.
+    pub(crate) async fn keeping_sessions(self) -> Self {
+        self.with_agent("").await
+    }
+
+    /// The same of an agent that speaks ACP v1 (`localixd_testkit::agent`).
+    pub(crate) async fn speaking_v1(self) -> Self {
+        self.with_agent(", FAKE_AGENT_ACP = \"1\"").await
+    }
+
+    async fn with_agent(mut self, more: &str) -> Self {
+        self.home.agent_keeps_sessions(more).unwrap();
+        self.restart().await;
+        self
+    }
+
     /// The command line run to its end, with what it printed; a failure fails the test.
     pub(crate) async fn cli(&self, args: &[&str]) -> String {
         let ran = tokio::time::timeout(WITHIN, daemon(&self.home, args).output())
@@ -101,10 +118,34 @@ impl Rig {
         .unwrap();
     }
 
+    /// A daemon that serves on its own on this home (`acp --embedded`), and its one client.
+    pub(crate) async fn embedded(&self) -> (Child, Client) {
+        let mut child = daemon(&self.home, &["acp", "--embedded"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (from, to) = (child.stdout.take().unwrap(), child.stdin.take().unwrap());
+        let limit = localixd_transport::CLIENT_MESSAGE_BYTES;
+        let lines = localixd_transport::over(from, to, limit);
+        (child, Client::stdio(lines).await)
+    }
+
     /// Ends `serve` as a person's signal does and starts it again on the same home.
     pub(crate) async fn restart(&mut self) {
         let mut serve = self.serve.take().unwrap();
         localixd_conformance::ending::ask_to_end(serve.id().unwrap()).unwrap();
+        tokio::time::timeout(WITHIN, serve.wait())
+            .await
+            .unwrap()
+            .unwrap();
+        self.serve().await;
+    }
+
+    /// Ends `serve` with no word to it, as a power cut does, and starts it again.
+    pub(crate) async fn crash(&mut self) {
+        let mut serve = self.serve.take().unwrap();
+        localixd_conformance::ending::kill_now(serve.id().unwrap()).unwrap();
         tokio::time::timeout(WITHIN, serve.wait())
             .await
             .unwrap()

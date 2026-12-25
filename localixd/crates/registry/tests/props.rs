@@ -87,6 +87,21 @@ const JSON: &[&str] = &[
     "\"svg\"",
 ];
 
+const LOCKS: &[&str] = &[
+    "{\"packages\":{\"a\":{\"resolved\":\"https://r.example/a.tgz\"",
+    ",\"integrity\":\"sha512-3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw==\"",
+    ",\"os\":",
+    ",\"cpu\":",
+    ",\"libc\":",
+    "[\"darwin\"]",
+    "[\"!linux\"]",
+    "[\"arm64\"]",
+    "[\"musl\"]",
+    "null",
+    ",\"dev\":true",
+    "}}}",
+];
+
 const SPECS: &[&str] = &[
     "@", "a", "-", "/", "==", "1", ".", "[", "]", "x", "^", "~", "latest", "0", "@s/",
 ];
@@ -112,12 +127,13 @@ proptest! {
 
     #[test]
     fn random_text_near_each_grammar_holds_its_targets_property(
-        json in near(JSON), spec in near(SPECS), shim in near(SHIMS),
+        json in near(JSON), spec in near(SPECS), shim in near(SHIMS), lock in near(LOCKS),
     ) {
         fuzzing::registry_entries(&json);
         fuzzing::registry_cache(&json);
         fuzzing::registry_names(&spec);
         fuzzing::registry_shim(&shim);
+        fuzzing::registry_npm_lock(&lock);
     }
 
     /// The version grammar against a model of it: `n.n.n` with an optional `-` and a tail of

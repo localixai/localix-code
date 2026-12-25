@@ -12,8 +12,8 @@ use localixd_contracts::meta::MetaKey;
 use serde_json::{Value, json};
 
 use super::kinds::Kind;
+use super::prompt::By;
 use crate::lru::Lru;
-use crate::machine::Caller;
 
 /// The most resend keys kept, per session and sessions with keys: a client that did not hear
 /// its answer sends again within seconds, so the most recent are the ones that matter.
@@ -51,6 +51,8 @@ enum Keyed {
 struct Echoes {
     /// Keys of prompts the harness holds whose message it has not reported yet, oldest first.
     taking: Vec<String>,
+    /// Keys of prompts the harness holds and did not answer.
+    unanswered: BTreeSet<String>,
     /// The key of each message a keyed prompt made, the most recent kept.
     by_message: Lru<String, String>,
     /// Messages the daemon said for the harness, which had not reported them.
@@ -71,7 +73,7 @@ impl Echoes {
 pub(crate) struct PromptKeys {
     limits: KeyLimits,
     by_session: Lru<SessionId, Lru<String, Keyed>>,
-    waiting: BTreeMap<(SessionId, String), Vec<Caller>>,
+    waiting: BTreeMap<(SessionId, String), Vec<By>>,
     echoes: Lru<SessionId, Echoes>,
 }
 
@@ -93,12 +95,7 @@ impl PromptKeys {
 
     /// A prompt with `key` from `from`: put, waiting for the first, or answered as it was, along
     /// with any duplicate waiters whose in-flight key was evicted past the bound (D3, S6).
-    pub(crate) fn once(
-        &mut self,
-        session: &SessionId,
-        key: &str,
-        from: Caller,
-    ) -> (Once, Vec<Caller>) {
+    pub(crate) fn once(&mut self, session: &SessionId, key: &str, from: By) -> (Once, Vec<By>) {
         let mut evicted = Vec::new();
         if !self.by_session.touch(session) {
             self.by_session.put(session.clone(), Lru::default());
@@ -140,7 +137,7 @@ impl PromptKeys {
         session: &SessionId,
         key: &str,
         result: &Result<Value, Error>,
-    ) -> Vec<Caller> {
+    ) -> Vec<By> {
         if let Some(keys) = self.by_session.get_mut(session)
             && keys.get(key) == Some(&Keyed::InFlight)
         {
@@ -158,13 +155,13 @@ impl PromptKeys {
 
     /// Forgets a session deleted and returns any duplicate waiters that were waiting on its
     /// in-flight prompt keys so none are dropped unanswered (D3).
-    pub(crate) fn forget(&mut self, session: &SessionId) -> Vec<Caller> {
+    pub(crate) fn forget(&mut self, session: &SessionId) -> Vec<By> {
         self.by_session.remove(session);
         self.echoes.remove(session);
         self.drain_waiting(session)
     }
 
-    fn drain_waiting(&mut self, session: &SessionId) -> Vec<Caller> {
+    fn drain_waiting(&mut self, session: &SessionId) -> Vec<By> {
         let keys: Vec<(SessionId, String)> = self
             .waiting
             .keys()
@@ -192,7 +189,15 @@ impl PromptKeys {
     pub(crate) fn taking(&mut self, session: &SessionId, key: &str) {
         if let Some(echoes) = self.echoes_of(session) {
             echoes.taking.push(key.to_owned());
+            echoes.unanswered.insert(key.to_owned());
         }
+    }
+
+    /// Whether the harness reported the message of the prompt `key`: it has it, whatever it
+    /// answers.
+    pub(crate) fn reported(&self, session: &SessionId, key: &str) -> bool {
+        let echoes = self.echoes.get(session);
+        echoes.is_some_and(|echoes| !echoes.taking.iter().any(|one| one == key))
     }
 
     /// The harness took the prompt as `message`: that message is the key's. Whether the
@@ -204,8 +209,9 @@ impl PromptKeys {
             return false;
         };
         let before = echoes.by_message.get(message).cloned();
+        echoes.unanswered.remove(key);
         // An echo bound to another prompt in flight was that one's: it waits for its own again.
-        if let Some(other) = before.as_ref().filter(|other| *other != key) {
+        if let Some(other) = (before.as_ref()).filter(|other| echoes.unanswered.contains(*other)) {
             echoes.taking.insert(0, other.clone());
         }
         echoes.taking.retain(|one| one != key);
@@ -234,6 +240,7 @@ impl PromptKeys {
     pub(crate) fn dropped(&mut self, session: &SessionId, key: &str) {
         if let Some(echoes) = self.echoes.get_mut(session) {
             echoes.taking.retain(|one| one != key);
+            echoes.unanswered.remove(key);
         }
     }
 

@@ -88,10 +88,11 @@ Each direction of each channel starts with **262 144 bytes** (256 KiB) of credit
 send that many bytes of `DATA` payload, and no more until the receiver grants more with `CREDIT`.
 `DATA` beyond the credit is a protocol error. The receiver grants credit as the service takes the
 bytes, so a channel holds at most its window in memory at the receiver; a service that stops
-reading stops its peer, and no other channel. Credit is counted in `DATA` payload bytes only:
-every other frame is sent whatever the credit. The machine keeps at most 64 MiB for a device on `acp`
-and `terminals` together, and for a minute with none of it taken; past either it closes the stream
-`1001`.
+reading stops its peer, and no other channel. A receiver may grant more than was taken, to widen its
+window where a link is long, and then holds as much; to narrow it again it grants back less than was
+taken. Credit is counted in `DATA` payload bytes only: every other frame is sent whatever the credit.
+The machine keeps at most 64 MiB for a device on `acp` and `terminals` together, and for a minute
+with none of it taken; past either it closes the stream `1001`.
 
 ### Liveness
 
@@ -99,6 +100,9 @@ Either side may send `PING` on channel 0; the other answers `PONG` with the same
 device sends one when nothing came for 30 seconds and ends the stream when nothing comes within
 10 more; a machine does the same, so a stream whose other end went away (a phone asleep, a relay
 that lost it without a close) is let go and its channels with it.
+
+A device measures the link by a `PING` too. It ends its record with it, and the credit that lets
+data go is in the next one: the `PONG` then comes alone, before that data, never in a record with it.
 
 ## Order
 
@@ -136,6 +140,8 @@ A service is a name a channel's `OPEN` gives. The machine serves those below; an
 | `acp` | `messages` | interactive | `{}`; between machines `{"trust": <head>}` | one ACP connection: each message a JSON-RPC message ([protocol.md](protocol.md)); `ACCEPT` between machines `{"trust": <head>}` ([trust.md](trust.md)) |
 | `terminals` | `messages` | interactive | `{}`, opened by the machine | the device's terminals' frames, each message one `_ai.localix/terminals/frame` notification of its ACP connection ([terminals.md](terminals.md)); the machine opens it at the first frame, so a key's echo never waits behind a long answer on `acp`. A frame is the rows changed since the one before, so it is not yet `latest`: that needs the daemon to draw a viewer that fell behind anew |
 | `tcp` | `stream` | bulk | `{"port": N}`, N from 1 to 65 535 | one TCP connection to `127.0.0.1:N` on the machine, or `[::1]:N` where nothing answers there ("Ports") |
+| `screen` | `stream` | bulk | `{"device": id}` | the live screen of one of the machine's devices ("Screens") |
+| `files` | `stream` | bulk | `{"root": R, "path": P}`, with `offset`, `length` and `window` as wanted | one file's bytes, from any place of it ("Files") |
 
 Who may open what is the machine's to decide, by the same grant as every request (localixd S1).
 
@@ -157,6 +163,52 @@ changes, each is `RESET 403` and its socket closes.
 - `END` either way shuts that way of the socket, and is sent as soon as the socket sends no more; the socket's close ends the channel; `RESET` or
   the stream's end closes the socket.
 
+### Screens
+
+`screen` is how a device sees and touches the screen of one of the machine's own devices: a virtual
+machine, an emulator or a simulator ([protocol.md](protocol.md), "`_ai.localix/screens/*`"). localixd
+runs `twin view <id>`, one process a viewer, and passes its output to the device and the device's
+bytes to its input, both unread: a picture is encoded once, beside the screen, and opened once, where
+it is drawn. Each way is messages of the program's own, `length (u32, big-endian: type and body) ||
+type (u8) || body`, which a frame of the channel may cut anywhere. It needs what a port does,
+`terminals.shell`, read from access's files at each open.
+
+- `ACCEPT` once the program was started; `REJECT 403` for a device that may not run a shell, `400` for
+  params that name no device, `502` where the program is not on the machine.
+- The device's credit is the back pressure: the output is read only while less than a channel's first
+  window waits unsent, so a slow link holds back its own screen, which sends the present and never a
+  queue of what was.
+- `END` from the program is the end of the screen (the device was stopped); `RESET 502` when it ended
+  before it showed anything, whose reason is the program's own words. `END` or `RESET` from the device
+  ends the program, and `RESET 403` comes as the device's grant no longer lets it run a shell.
+
+### Files
+
+`files` is how a device reads a file as it goes: a film played from any place of it, a long file
+kept as it comes. `root` and `path` are `files/read`'s. Left out, `offset` is 0, `length` runs to the
+file's end, and `window` is the 262 144 bytes every channel starts with. The service needs `files.read`
+on the root, read from access's files at each open, and reaches what `files/read` does: nothing
+outside the root, never the daemon's own folder, never through a link. Where the owner is to be asked
+for that right, the channel is refused and the device asks by `files/read`, which puts the question.
+
+- `ACCEPT` `{"size": N, "modified": ms}` of the file as it was opened, the very numbers `files/read`
+  gives, so a device knows by them whether it is still the file it read before. Then the bytes: at
+  most `length`, and none from past the file's end. Then `END`. An `END` before all of them is the
+  machine going away, never the file's.
+- At most `window` bytes, 1 to 262 144, come before the device's first `CREDIT`: over a slow link a
+  channel's whole first credit is a second in everyone's way.
+- `REJECT 400` for bad params, `403` for a device that may not read there, `410` where there is no
+  such file (`404` is a machine that has no such service), `429` past 16 files open on the stream,
+  `500` when the file could not be opened within 2 seconds. A read the disk never answers counts
+  among the 16 until it does.
+- The file is read only while less than a channel's first window waits unsent, so a slow device holds
+  back its own file and nothing else. The device sends nothing after its `OPEN`, and may `END` its way
+  at once; its `RESET` ends the reading.
+- `RESET 403` once the device may no longer read there, as its grant changes; `409` when the file
+  ended before the bytes it had when it was opened; `500` when a part of it could not be read within
+  2 seconds; `408` when nothing of what waits left for 30 seconds. A file nobody goes on reading is
+  not kept open, so its disk can be ejected, and a device that wants more opens it where it stopped.
+
 ## The handshake
 
 The handshakes are [link.md](link.md)'s, byte for byte ("The first frame", `IK` and `XXpsk3`);
@@ -175,10 +227,10 @@ what their payloads carry is this protocol's:
 ## Codes
 
 `REJECT` and `RESET` carry HTTP's codes for what they mean, so a client tells them apart without
-a table of its own: `400` bad params, `403` not allowed, `404` no such service or thing, `409`
-the thing changed, `413` too large, `429` too many channels, `502` the machine's side failed (a
-port that refused), `503` going away, `500` anything else. The reason is for a log, never shown
-as is to a person.
+a table of its own: `400` bad params, `403` not allowed, `404` no such service, `408` nobody took it
+in time, `409` the thing changed, `410` no such thing, `413` too large, `429` too many channels,
+`502` the machine's side failed (a port that refused), `503` going away, `500` anything else. The
+reason is for a log, never shown as is to a person.
 
 A stream ends with the WebSocket close codes of [link.md](link.md), "Close codes", and two of
 this protocol: `4400 protocol`, a frame this document refuses; `4400 e2e_failed`, a record that

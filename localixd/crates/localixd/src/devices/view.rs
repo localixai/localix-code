@@ -156,3 +156,23 @@ pub(crate) fn read_view_at(
         ends: access.next_expiry().cloned(),
     })
 }
+
+/// Every device let in as the daemon starts, with its grant: what a prompt kept from the last run
+/// is decided on when it goes, its device not connected yet. A file that does not read is said in
+/// the log, and lets nobody's go until it does (S1).
+pub(crate) fn let_in(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    log: crate::log::Logger,
+) -> Vec<DeviceGrant> {
+    read_view(home, env).map_or_else(
+        |error| {
+            log.write(
+                &localixd_core::Log::new(localixd_core::Level::Warn, "access.unreadable")
+                    .with("error", error),
+            );
+            Vec::new()
+        },
+        |view| view.told(true),
+    )
+}

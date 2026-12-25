@@ -146,7 +146,7 @@ mod tests {
     fn the_daemons_own_folder_is_not_looked_into() {
         let dir = tree(&["home/.git", "work/.git"]);
         let home = dir.path().join("home").to_string_lossy().into_owned();
-        let hide = Hide::new([home], crate::access::paths());
+        let hide = Hide::new([home], crate::platform::paths());
         assert_eq!(walk(dir.path(), &hide, None).repositories, ["work"]);
     }
 

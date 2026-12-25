@@ -86,6 +86,7 @@ daemon does not have does not compile, an extension method is not on `acp` and A
 | `capabilities`  | the ACP capabilities the client has; the extension's advertisement is added to their `_meta`                                                                       |
 | `handlers`      | answers to the daemon's requests; `session/request_permission` is required, the others are answered "method not found" when left out                               |
 | `notifications` | a handler per notification, ACP's and the extension's; one without a handler is let go                                                                             |
+| `ahead`         | asks plain ACP right behind `initialize`, before its answer, a round trip sooner; only what does no harm when heard twice                                          |
 | `signal`        | aborting it gives up on `initialize`                                                                                                                               |
 | `timeoutMs`     | how long to wait for the `initialize` answer                                                                                                                       |
 | `timers`        | the timers requests wait with; the platform's when not given                                                                                                       |
@@ -129,7 +130,7 @@ handshake itself. `initializeParams(client, capabilities)` is what `connect` sen
 - `{ ok: true, extension: false, daemon }`: plain ACP (`daemon` may be `null`);
 - `{ ok: false, failure }`: the `version`, `protocol` or `meta` failure above.
 
-`ACP_VERSION` (2), `LOCALIX_PROTOCOL` (the extension's number, 6 today) and `PROTOCOL_KEY` are
+`ACP_VERSION` (2), `LOCALIX_PROTOCOL` (the extension's number, 7 today) and `PROTOCOL_KEY` are
 exported for the same use.
 
 ### Values a newer daemon adds

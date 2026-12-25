@@ -1,8 +1,8 @@
-//! A served stream's `tcp` channels (`docs/channels.md`, "Services", "Ports"): each a connection to
-//! a port on this machine's loopback, either of its addresses, a preview of a site the person is
-//! building seen on another device. A device may open one when it may run a shell here, as access's
-//! files say at the open (S1): from that shell it could reach the port anyway, so the channel gives
-//! it nothing more. Once it may not, by the files as they are when grants change, its open ports
+//! A served stream's `tcp` and `screen` channels (`docs/channels.md`, "Ports", "Screens"): each a
+//! connection to a port on this machine's loopback, a preview of a site the person is building
+//! seen on another device, or the live screen of a device this machine runs ([`super::dial`]). A
+//! device may open one when it may run a shell here, as access's files say at the open (S1): from
+//! that shell it could reach either anyway, so the channel gives it nothing more. Once it may not, by the files as they are when grants change, its open ports
 //! close, `RESET 403`. The channel is answered once that is known and the port answers: `ACCEPT`,
 //! `REJECT 403` for a device that may not, `REJECT 502` when nothing listens. Bytes pass both ways
 //! with the channel's credit: what the device sent is granted back once written to the socket, and
@@ -10,39 +10,25 @@
 //! holds back only its own port.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
-use std::time::Duration;
 
 use localixd_channels::ChannelId;
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-use tokio::net::TcpStream;
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinHandle;
 
 use localixd_contracts::access::{Capability, DeviceGrant};
 
-use crate::link::Ask;
-use crate::link::answer::ask;
+use super::dial::{Reached, Way};
+use super::grant::GrantNow;
+use super::streams::{Refusal, Room, Tell};
 
-/// How much of a socket's output may wait unsent on its channel: the channel's window.
-const WINDOW: usize = localixd_channels::INITIAL_WINDOW as usize;
 /// The most read from a socket at once: one channel frame's data.
 const CHUNK: usize = 16_384;
-/// How long a port has to answer before the channel is refused.
-const CONNECT_WITHIN: Duration = Duration::from_secs(5);
 /// A device that may not run a shell here.
 const NOT_ALLOWED: Refusal = (403, "not allowed");
-/// A port nothing answers on.
-const NOTHING: Refusal = (502, "nothing answers on the port");
-/// How many events and writes wait for their taker.
+/// How many writes wait for their socket.
 const QUEUE: usize = 64;
-
-/// Why a channel is refused: its code and reason.
-pub(super) type Refusal = (u16, &'static str);
-
-/// Whether the device may open a port now, as access's files say.
-pub(super) type May = std::pin::Pin<Box<dyn Future<Output = bool> + Send>>;
 
 /// What a port's task tells the carrier.
 pub(super) enum PortEvent {
@@ -56,57 +42,47 @@ pub(super) enum PortEvent {
     Ended(ChannelId),
     /// The socket ended both ways.
     Closed(ChannelId),
-    /// Whether the device may still have ports open, its grant read again.
-    Granted(bool),
+    /// The program ended before it gave anything, and its words for why.
+    Broken(ChannelId, String),
 }
 
 struct Port {
     to_socket: Option<mpsc::Sender<Vec<u8>>>,
-    room: Arc<Semaphore>,
-    /// Bytes handed to the channel and not sent yet, as of the last flush.
-    held: usize,
+    room: Room,
     task: JoinHandle<()>,
 }
 
 /// The stream's open ports.
 pub(super) struct Ports {
     open: BTreeMap<ChannelId, Port>,
-    events_tx: mpsc::Sender<PortEvent>,
-    /// What the ports' tasks say, for the carrier to take.
-    pub(super) events: mpsc::Receiver<PortEvent>,
+    tell: Tell,
 }
 
 impl Ports {
-    /// No port open.
-    pub(super) fn new() -> Self {
-        let (events_tx, events) = mpsc::channel(QUEUE);
+    /// No port open; what their tasks say goes to `tell`.
+    pub(super) const fn new(tell: Tell) -> Self {
         Self {
             open: BTreeMap::new(),
-            events_tx,
-            events,
+            tell,
         }
     }
 
-    /// The device opened `tcp` channel `id` with `params`: its port dialled, or why not, as the
-    /// channel's refusal.
-    pub(super) fn open(&mut self, id: ChannelId, params: &[u8], may: May) -> Result<(), Refusal> {
-        let port = port_of(params).ok_or((400, "bad params"))?;
+    /// The device opened channel `id` to what is at `way`: dialled once its grant lets it.
+    pub(super) fn open(&mut self, id: ChannelId, way: Way, grant: GrantNow) {
         let (to_socket, from_carrier) = mpsc::channel(QUEUE);
-        let room = Arc::new(Semaphore::new(WINDOW));
+        let room = Room::new();
         let task = tokio::spawn(carry(
-            (id, port, may),
+            (id, way, grant),
             from_carrier,
-            Arc::clone(&room),
-            self.events_tx.clone(),
+            room.free(),
+            self.tell.clone(),
         ));
         let held = Port {
             to_socket: Some(to_socket),
             room,
-            held: 0,
             task,
         };
         self.open.insert(id, held);
-        Ok(())
     }
 
     /// Bytes the device sent on `id`, for its socket; false when they cannot be taken.
@@ -144,16 +120,14 @@ impl Ports {
     /// The socket's bytes handed to the channel: they count against its window until sent.
     pub(super) fn handed(&mut self, id: ChannelId, bytes: usize) {
         if let Some(port) = self.open.get_mut(&id) {
-            port.held += bytes;
+            port.room.handed(bytes);
         }
     }
 
     /// After a flush: what left each channel frees room to read its socket again.
     pub(super) fn sent(&mut self, pending: impl Fn(ChannelId) -> usize) {
         for (id, port) in &mut self.open {
-            let now = pending(*id);
-            port.room.add_permits(port.held.saturating_sub(now));
-            port.held = now;
+            port.room.sent(pending(*id));
         }
     }
 }
@@ -163,98 +137,105 @@ pub(super) fn may_open_ports(grant: &DeviceGrant) -> bool {
     localixd_core::access::allows(grant, Capability::TerminalsShell, None, None)
 }
 
-/// The port of `{"port": N}`, N from 1 to 65 535.
-fn port_of(params: &[u8]) -> Option<u16> {
-    let value: serde_json::Value = serde_json::from_slice(params).ok()?;
-    u16::try_from(value.get("port")?.as_u64()?)
-        .ok()
-        .filter(|port| *port > 0)
-}
-
-/// One port's connection: dialled, then read and written until both ways end.
+/// One channel's way: reached, then read and written until both ways end. A device's screen ends
+/// with its program, which says why when it showed nothing.
 async fn carry(
-    (id, port, may): (ChannelId, u16, May),
+    (id, way, grant): (ChannelId, Way, GrantNow),
     from_carrier: mpsc::Receiver<Vec<u8>>,
     room: Arc<Semaphore>,
-    events: mpsc::Sender<PortEvent>,
+    tell: Tell,
 ) {
-    if !may.await {
-        drop(
-            events
-                .send(PortEvent::Connected(id, Err(NOT_ALLOWED)))
-                .await,
-        );
-        return;
-    }
-    // A server told to listen on `localhost` may stand on either of its addresses.
-    let addresses = [
-        SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
-        SocketAddr::from((Ipv6Addr::LOCALHOST, port)),
-    ];
-    let dialled = tokio::time::timeout(CONNECT_WITHIN, TcpStream::connect(&addresses[..])).await;
-    let Ok(Ok(socket)) = dialled else {
-        drop(events.send(PortEvent::Connected(id, Err(NOTHING))).await);
-        return;
+    let dialled = if (grant.await).is_some_and(|grant| may_open_ports(&grant)) {
+        way.dial().await
+    } else {
+        Err(NOT_ALLOWED)
     };
-    drop(socket.set_nodelay(true));
-    if events.send(PortEvent::Connected(id, Ok(()))).await.is_err() {
+    let Reached {
+        reading,
+        writing,
+        life,
+    } = match dialled {
+        Ok(reached) => reached,
+        Err(refusal) => {
+            tell.say(PortEvent::Connected(id, Err(refusal))).await;
+            return;
+        }
+    };
+    if !tell.say(PortEvent::Connected(id, Ok(()))).await {
         return;
     }
-    let (reading, writing) = socket.into_split();
-    tokio::join!(
-        read(id, reading, &room, &events),
-        write(id, writing, from_carrier, &events)
-    );
-    drop(events.send(PortEvent::Closed(id)).await);
+    let reads = read(id, reading, &room, &tell);
+    let writes = write(id, writing, from_carrier, &tell);
+    let ended = if let Some(life) = life {
+        let writes = async {
+            writes.await;
+            std::future::pending::<()>().await;
+        };
+        let screen = async { (reads.await, life.run(std::future::pending()).await.ok()) };
+        tokio::select! {
+            (bytes, finished) = screen => if bytes == 0 {
+                PortEvent::Broken(id, crate::twin::why_ended(finished.as_ref()))
+            } else {
+                PortEvent::Closed(id)
+            },
+            () = writes => PortEvent::Closed(id),
+        }
+    } else {
+        let reads = async {
+            reads.await;
+            // Told at once: a browser that keeps the connection for its next request would send
+            // that request to nobody.
+            tell.say(PortEvent::Ended(id)).await;
+        };
+        tokio::join!(reads, writes);
+        PortEvent::Closed(id)
+    };
+    tell.say(ended).await;
 }
 
-/// The socket's bytes to the carrier, each chunk read only once the channel has room for it.
+/// The bytes of what was reached to the carrier, each chunk read only once the channel has room
+/// for it; how many there were.
 async fn read(
     id: ChannelId,
-    mut reading: tokio::net::tcp::OwnedReadHalf,
+    mut reading: impl AsyncRead + Unpin,
     room: &Semaphore,
-    events: &mpsc::Sender<PortEvent>,
-) {
+    tell: &Tell,
+) -> u64 {
     let mut buffer = vec![0; CHUNK];
+    let mut all = 0_u64;
     loop {
         let Ok(permit) = room
             .acquire_many(u32::try_from(CHUNK).unwrap_or(u32::MAX))
             .await
         else {
-            return;
+            return all;
         };
         let read = reading.read(&mut buffer).await.unwrap_or(0);
         permit.forget();
         room.add_permits(CHUNK - read);
         if read == 0 {
-            // Told at once: a browser that keeps the connection for its next request would send
-            // that request to nobody.
-            drop(events.send(PortEvent::Ended(id)).await);
-            return;
+            return all;
         }
+        all = all.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
         let chunk = buffer.get(..read).unwrap_or_default().to_vec();
-        if events.send(PortEvent::Read(id, chunk)).await.is_err() {
-            return;
+        if !tell.say(PortEvent::Read(id, chunk)).await {
+            return all;
         }
     }
 }
 
-/// The device's bytes to the socket; its writing ends when the device's sending does.
+/// The device's bytes to what was reached; its writing ends when the device's sending does.
 async fn write(
     id: ChannelId,
-    mut writing: tokio::net::tcp::OwnedWriteHalf,
+    mut writing: impl AsyncWrite + Unpin,
     mut from_carrier: mpsc::Receiver<Vec<u8>>,
-    events: &mpsc::Sender<PortEvent>,
+    tell: &Tell,
 ) {
     while let Some(bytes) = from_carrier.recv().await {
         if writing.write_all(&bytes).await.is_err() {
             return;
         }
-        if events
-            .send(PortEvent::Wrote(id, bytes.len()))
-            .await
-            .is_err()
-        {
+        if !tell.say(PortEvent::Wrote(id, bytes.len())).await {
             return;
         }
     }
@@ -262,35 +243,6 @@ async fn write(
 }
 
 impl super::Carrier {
-    /// A device's channel to `service` other than `acp`: a port dialled, anything else refused.
-    pub(super) fn open_service(&mut self, id: ChannelId, service: &str, params: &[u8]) {
-        let refused = if service == "tcp" {
-            let may = self.may();
-            self.ports.open(id, params, may).err()
-        } else {
-            Some((404, "no such service"))
-        };
-        if let Some((code, reason)) = refused {
-            let _refused = self.endpoint.reject(id, code, reason);
-        }
-    }
-
-    /// Whether the device may open a port, asked of the keeper when a port's task starts: its
-    /// grant as access's files say then, which may run a shell here.
-    fn may(&self) -> May {
-        let (keeper, device) = (self.keeper.clone(), self.device.clone());
-        Box::pin(async move {
-            let grant = ask(&keeper, |reply| Ask::Grant { device, reply }).await;
-            grant.flatten().is_some_and(|grant| may_open_ports(&grant))
-        })
-    }
-
-    /// Grants changed: whether the open ports may stay is asked as an open is, off the carrier.
-    pub(super) fn check_ports(&self) {
-        let (may, events) = (self.may(), self.ports.events_tx.clone());
-        tokio::spawn(async move { drop(events.send(PortEvent::Granted(may.await)).await) });
-    }
-
     /// The device may open ports no more: every one is closed, both its ends.
     pub(super) fn close_ports(&mut self) {
         let (code, reason) = NOT_ALLOWED;
@@ -325,14 +277,16 @@ impl super::Carrier {
                     self.ports.closed(id);
                 }
             }
-            PortEvent::Granted(true) => {}
-            PortEvent::Granted(false) => self.close_ports(),
             PortEvent::Wrote(id, bytes) => self.endpoint.consumed(id, bytes),
             PortEvent::Ended(id) => {
                 let _ended = self.endpoint.session().end(id);
             }
             PortEvent::Closed(id) => {
                 let _ended = self.endpoint.session().end(id);
+                self.ports.closed(id);
+            }
+            PortEvent::Broken(id, why) => {
+                let _reset = self.endpoint.session().reset(id, 502, &why);
                 self.ports.closed(id);
             }
         }
@@ -347,11 +301,5 @@ impl super::Carrier {
                 .reset(id, 500, "the port did not take it");
             self.ports.closed(id);
         }
-    }
-
-    /// After a flush: what left each port's channel lets its socket be read again.
-    pub(super) fn ports_sent(&mut self) {
-        let session = self.endpoint.session();
-        self.ports.sent(|id| session.pending(id));
     }
 }

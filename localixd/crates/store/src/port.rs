@@ -5,7 +5,8 @@ use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{
-    HarnessFacts, Mark, ProjectRecord, SessionRecord, Store, StoreError, WorkKept, WorkWrite,
+    HarnessFacts, Mark, ProjectRecord, QueueKept, QueueWrite, SessionRecord, Store, StoreError,
+    WorkKept, WorkWrite,
 };
 
 use crate::{Error, SqliteStore};
@@ -114,6 +115,14 @@ impl Store for SqliteStore {
 
     fn save_work(&mut self, write: &WorkWrite) -> Result<(), StoreError> {
         Self::save_work(self, write).map_err(StoreError::from)
+    }
+
+    fn queues(&self) -> Result<QueueKept, StoreError> {
+        Self::queues(self).map_err(StoreError::from)
+    }
+
+    fn save_queue(&mut self, write: &QueueWrite) -> Result<(), StoreError> {
+        Self::save_queue(self, write).map_err(StoreError::from)
     }
 }
 

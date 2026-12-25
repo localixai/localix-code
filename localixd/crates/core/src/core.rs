@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::acp::Error;
+use localixd_contracts::ids::SessionId;
 use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
@@ -23,7 +24,9 @@ use crate::models::Models;
 use crate::prefs::Prefs;
 use crate::projects::Projects;
 use crate::protocol::Protocol;
+use crate::queue::Queues;
 use crate::route::{Call, Note};
+use crate::screens::Screens;
 use crate::sessions::Sessions;
 use crate::terminals::Terminals;
 use crate::usage::Usage;
@@ -43,6 +46,7 @@ pub struct Core {
     world: World,
     protocol: Protocol,
     sessions: Sessions,
+    queues: Queues,
     index: Index,
     access: Access,
     files: Files,
@@ -58,8 +62,10 @@ pub struct Core {
     projects: Projects,
     daemon: Daemon,
     account: Account,
+    screens: Screens,
     held: BTreeMap<HoldId, (Caller, Call)>,
-    /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
+    /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6), no
+    /// queue goes on and no terminal runs a program.
     retiring: bool,
     exited: bool,
 }
@@ -81,6 +87,7 @@ impl Core {
             world,
             protocol: Protocol::default(),
             sessions,
+            queues: Queues::default(),
             index,
             access: Access::new(boot.access.clone()),
             files: Files::default(),
@@ -96,6 +103,7 @@ impl Core {
             projects: Projects::default(),
             daemon: Daemon::default(),
             account: Account,
+            screens: Screens::default(),
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
@@ -108,9 +116,14 @@ impl Core {
         self.world.now = self.world.now.max(now);
         self.step(input);
         self.settle_events();
-        // A retiring or restarting daemon ends once the step left no turn in flight; never twice.
-        let leaving = self.retiring || self.daemon.restarting();
-        if leaving && !self.world.shutting_down() && !self.sessions.turning() {
+        // A restart is asked by a person who waits for it: no queue goes on under it. A daemon whose
+        // program was replaced has until its work is done, and what waits in a queue is part of it.
+        self.settle_queues(self.daemon.restarting());
+        // Either ends once the step left no turn in flight and none of a queue to come; never twice.
+        // Nobody asked a retiring one to end, so it waits for the terminals' programs too.
+        let leaving = self.daemon.restarting() || self.retiring && self.terminals.running() == 0;
+        let waited = self.sessions.turning() || self.queues.sending();
+        if leaving && !self.world.shutting_down() && !waited {
             self.world.shut_down();
             self.settle_events();
         }
@@ -156,6 +169,19 @@ impl Core {
         }
     }
 
+    /// The queues go on with how the step left each session: a prompt goes once no turn runs, and
+    /// none while the daemon is `leaving`.
+    fn settle_queues(&mut self, leaving: bool) {
+        loop {
+            let sessions = &self.sessions;
+            let running = |id: &SessionId| sessions.place(id).is_some_and(|place| place.running);
+            if !self.queues.settle(&mut self.world, leaving, running) {
+                break;
+            }
+            self.settle_events();
+        }
+    }
+
     /// The next moment something is due, for the shell's one timer; none, no timer.
     #[must_use]
     pub fn next_due(&self) -> Option<Now> {
@@ -173,6 +199,13 @@ impl Core {
     #[must_use]
     pub const fn restarting(&self) -> bool {
         self.daemon.restarting()
+    }
+
+    /// Whether the daemon ends because its program was replaced ([`Input::Retire`]), and no stop
+    /// was asked: read as [`Core::restarting`] is.
+    #[must_use]
+    pub const fn retired(&self) -> bool {
+        self.retiring
     }
 
     /// The sessions, to read.
@@ -204,6 +237,7 @@ impl Core {
             }
             Input::Shutdown => {
                 self.daemon.forget_restart(&mut self.world);
+                self.retiring = false;
                 self.world.shut_down();
             }
             Input::Logged { lines, missed } => self.daemon.logged(&mut self.world, &lines, missed),
@@ -212,7 +246,8 @@ impl Core {
                     Log::new(Level::Info, "daemon.retiring")
                         .with("turning", self.sessions.turning()),
                 );
-                self.retiring = true;
+                // A stop asked first has the last word.
+                self.retiring |= !self.world.shutting_down();
             }
             // Only an `Effect::Devices` is answered so, and its ask waits on access alone.
             Input::Devices(ask, answer) => {
@@ -229,6 +264,10 @@ impl Core {
                     Account::back(&mut self.world, waiting, answer);
                 }
             }
+            Input::ScreensComing(received, size) => {
+                self.screens.coming(&mut self.world, received, size);
+            }
+            Input::Screens(ask, answer) => self.screens_back(ask, answer),
             Input::AccountChanged(snapshot) => Account::changed(&mut self.world, &snapshot),
             Input::TrustChanged(state) => Account::trust_changed(&mut self.world, &state),
             Input::TrustRequest(note) => Account::trust_request(&mut self.world, &note),

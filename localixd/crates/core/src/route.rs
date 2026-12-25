@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::{
     access, account, auth, cancel, computer, daemon, files, git, host, index, models, prefs,
-    projects, protocol, sessions, terminals, usage, work,
+    projects, protocol, queue, screens, sessions, terminals, usage, work,
 };
 
 /// A family's reading of a frame: its own (parsed, or the error it is answered with), or not
@@ -114,6 +114,8 @@ families!(
         Protocol(protocol::Call),
         /// Sessions: new, prompt, cancel, resume, close, options, the history.
         Sessions(sessions::Call),
+        /// A session's queue: `_ai.localix/queue/*`.
+        Queue(queue::Call),
         /// The session index: the list and its changes, `_ai.localix/sessions/*`.
         Index(index::Call),
         /// Access and devices: `_ai.localix/access/*`, `_ai.localix/devices/*`.
@@ -144,6 +146,8 @@ families!(
         Daemon(daemon::Call),
         /// The person's Localix Account: `_ai.localix/auth/*`.
         Account(account::Call),
+        /// The machine's devices with a screen: `_ai.localix/screens/*`.
+        Screens(screens::Call),
     }
 );
 

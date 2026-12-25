@@ -13,12 +13,13 @@
 
 use std::path::Path;
 
-use localixd_contracts::access::{AskTarget, DeviceGrant};
+use localixd_contracts::access::{ACCESS_REFUSED, AskTarget, DeviceGrant};
 use localixd_contracts::acp::{Error, McpServer, SetSessionConfigOptionRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
 use super::live::{Live, Table, Work};
+use super::prompt::Untaken;
 use super::{Sessions, Wait, Waiting};
 use crate::access::touches::Touched;
 use crate::access::{Access, may_list};
@@ -71,7 +72,12 @@ impl Sessions {
         let Some(error) = (self.live.get(id)).and_then(|live| refused(world, live, work)) else {
             return false;
         };
-        self.fail_work(world, id, work, error);
+        let why = if i32::from(error.code) == ACCESS_REFUSED {
+            Untaken::NotAllowed(error)
+        } else {
+            error.into()
+        };
+        self.fail_work(world, id, work, why);
         true
     }
 }
@@ -97,7 +103,7 @@ fn refused(world: &mut World, live: &Live, work: &Work) -> Option<Error> {
             let asked = ("session/resume", &touched);
             Access::refused_now(world, opened.grant.as_ref(), asked, &place)
         }
-        Work::Prompt { grant, .. } => {
+        Work::Prompt(super::prompt::Prompt { grant, .. }) => {
             let asked = ("session/prompt", &Touched::session(""));
             Access::refused_now(world, grant.as_ref(), asked, &place)
         }

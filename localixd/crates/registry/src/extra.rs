@@ -84,7 +84,8 @@ impl Vouched {
     }
 }
 
-/// `parsed` without any `ignored` ids, and with each of `extra` the registry does not list.
+/// `parsed` without any `ignored` ids, with each of `extra` the registry does not list, and each
+/// agent offered first by the name people know it by ([`rank`](crate::rank)).
 #[must_use]
 pub fn enriched(mut parsed: Parsed, extra: Vec<Entry>) -> Parsed {
     let omit = ignored();
@@ -100,6 +101,7 @@ pub fn enriched(mut parsed: Parsed, extra: Vec<Entry>) -> Parsed {
             parsed.entries.push(entry);
         }
     }
+    crate::rank::told(&mut parsed.entries);
     parsed
 }
 
@@ -115,6 +117,20 @@ mod tests {
     use super::{BUILT_IN, built_in, enriched, ignored};
     use crate::cache::RegistryCache;
     use crate::parse::parse_registry;
+
+    #[test]
+    fn an_agent_offered_first_is_told_by_the_name_people_know() {
+        let entry = |id: &str, name: &str| {
+            json!({ "id": id, "name": name, "version": "1.0.0", "description": "ACP wrapper",
+                "distribution": { "npx": { "package": format!("{id}@1.0.0") } } })
+        };
+        let listed =
+            json!({ "agents": [entry("claude-acp", "Claude Agent"), entry("other", "Other")] });
+        let told = enriched(parse_registry(&listed).unwrap(), Vec::new()).entries;
+        let names: Vec<&str> = told.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, ["Claude Code", "Other"]);
+        assert_eq!(told[1].description, "ACP wrapper");
+    }
 
     #[test]
     fn ignored_ids_are_dropped_from_fetched_and_cached_entries() {

@@ -62,7 +62,7 @@ impl GitShell {
         let own = Own::new(home);
         let hidden = (own.places()).map(|place| place.to_string_lossy().into_owned());
         Self {
-            hide: Hide::new(hidden, crate::access::paths()),
+            hide: Hide::new(hidden, crate::platform::paths()),
             own: own.into(),
             base: env
                 .iter()

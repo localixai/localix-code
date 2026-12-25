@@ -24,6 +24,8 @@ import type {
   InitializeResponse,
 } from './generated/types.js'
 import { ACP_VERSION, checkInitialize, initializeParams, LOCALIX_PROTOCOL } from './handshake.js'
+import type { TooLong } from './sent.js'
+import { tooLong } from './sent.js'
 import type { Transport } from './transport.js'
 
 /** What `connect` needs. */
@@ -37,6 +39,15 @@ export interface ConnectOptions {
   readonly handlers: ClientHandlers
   /** What to do with each notification; ones without a handler are let go. */
   readonly notifications?: ClientNotificationHandlers
+  /**
+   * Called once `initialize` is on its way, before its answer: what is asked here goes right after
+   * it and saves a round trip, on a transport that connects slowly most of all. Plain ACP alone,
+   * since the daemon has not said yet that it speaks the extension. The answers come after
+   * `initialize`'s; when `connect` rejects, these requests fail as closed. A transport may put the
+   * first messages where they can be replayed (`docs/link.md`, "Opening: IK"), so ask for nothing
+   * here that acts twice when it is heard twice.
+   */
+  readonly ahead?: (acp: AcpApi) => void
   /** Aborting it gives up on `initialize`. */
   readonly signal?: SignalLike
   /** How long to wait for the `initialize` answer. */
@@ -104,6 +115,8 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
     },
   })
   unsubscribe = peer.subscribe((text) => {
+    const error = tooLong(text)
+    if (error) return unsent(peer, options, text, error)
     try {
       options.transport.send(text)
     } catch (reason) {
@@ -112,7 +125,9 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
     }
   })
   try {
-    const answer = await initialize(peer, options)
+    const answered = initialize(peer, options)
+    options.ahead?.(acpOf(peer))
+    const answer = await answered
     const verdict = checkInitialize(answer)
     if (!verdict.ok) throw new ConnectError(verdict.failure)
     const localix = verdict.extension ? localixOf(peer, LOCALIX_PROTOCOL, verdict.daemon) : null
@@ -134,6 +149,20 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
     stopSending()
     throw error
   }
+}
+
+/**
+ * A message too long to send: a request of the client's fails with why, as if the daemon had refused
+ * it; a request of the daemon's is answered with it; a notification is reported (`onIssue`).
+ */
+function unsent(peer: ClientPeer, options: ConnectOptions, text: string, error: TooLong): void {
+  const { id, method } = JSON.parse(text) as { readonly id?: unknown; readonly method?: string }
+  if (method !== undefined && id === undefined)
+    return options.onIssue?.({ kind: 'notification', method, error })
+  const answer = { jsonrpc: '2.0', id: id ?? null, error }
+  if (method === undefined) return options.transport.send(JSON.stringify(answer))
+  // After the call that made it, which its answer is for.
+  void Promise.resolve().then(() => peer.receiveValue(answer))
 }
 
 function startPeer(options: ConnectOptions): ClientPeer {

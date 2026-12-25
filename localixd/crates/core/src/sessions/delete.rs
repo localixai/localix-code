@@ -79,7 +79,9 @@ impl Sessions {
         self.streams.drop(&id);
         for waiter in self.prompts.forget(&id) {
             let error = Error::session_not_found(id.as_str().to_owned());
-            world.answer(waiter.conn, waiter.req, Err(error));
+            if let Some(from) = waiter.client() {
+                world.answer(from.conn, from.req, Err(error));
+            }
         }
         for sessions in self.watching.values_mut() {
             sessions.remove(&id);

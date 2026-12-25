@@ -9,6 +9,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::Prefs;
 use localixd_contracts::frame::AskId;
@@ -51,15 +52,43 @@ pub struct StoreLink {
     task: Option<tokio::task::JoinHandle<()>>,
 }
 
+/// Whose the queues of the folder's `daemon.db` are: one daemon's, or a prompt would go twice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Queues {
+    /// This one's: the `serve` that holds the folder (S4).
+    Kept,
+    /// Another's, now or later. This daemon serves on its own, for one client, and ends with it:
+    /// its queues are in its memory alone, as its turns are.
+    InMemory,
+}
+
+impl Queues {
+    /// Whose they are to a daemon that serves on the folder's socket, or on its own.
+    pub(crate) const fn of(on_socket: bool) -> Self {
+        if on_socket {
+            Self::Kept
+        } else {
+            Self::InMemory
+        }
+    }
+}
+
 impl StoreLink {
     /// Starts the store's thread over `store`.
     #[must_use]
-    pub fn start(mut store: SqliteStore) -> Self {
+    pub fn start(mut store: SqliteStore, queues: Queues) -> Self {
         let (send, mut calls) = mpsc::channel::<(AskId, StoreCall)>(QUEUE);
         let (back, answers) = mpsc::channel::<Input>(ANSWERS);
         let task = tokio::task::spawn_blocking(move || {
             while let Some((ask, call)) = calls.blocking_recv() {
-                let answered = Input::Store(ask, answer(&mut store, call));
+                let anothers =
+                    queues == Queues::InMemory && matches!(call, StoreCall::SaveQueue(_));
+                let answer = if anothers {
+                    StoreAnswer::Done
+                } else {
+                    answer(&mut store, call)
+                };
+                let answered = Input::Store(ask, answer);
                 if back.blocking_send(answered).is_err() {
                     break;
                 }
@@ -161,6 +190,10 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
             |error| StoreAnswer::Failed(error.to_string()),
             |()| StoreAnswer::Done,
         )),
+        StoreCall::SaveQueue(write) => Ok(Store::save_queue(store, &write).map_or_else(
+            |error| StoreAnswer::Failed(error.to_string()),
+            |()| StoreAnswer::Done,
+        )),
         // Through the port, so its error is said as any other's.
         StoreCall::SetProjects(projects) => Ok(Store::set_projects(store, &projects).map_or_else(
             |error| StoreAnswer::Failed(error.to_string()),
@@ -181,13 +214,21 @@ pub(crate) struct Chosen {
     pub(crate) projects: Vec<ProjectRecord>,
     /// The person's work: project identities, tasks, receipts.
     pub(crate) work: localixd_contracts::store::WorkKept,
+    /// The prompts that wait in their sessions' queues.
+    pub(crate) queues: localixd_contracts::store::QueueKept,
+    /// Every device let in now, which the prompts that wait are decided on.
+    pub(crate) let_in: Vec<DeviceGrant>,
 }
 
-/// The models the person starred, the settings and the projects, as the store kept them; each is
-/// none when
-/// it cannot be read, said in the log (the list is then written whole at the next change, and a
-/// setting kept again when a client sets it).
-pub(crate) fn chosen(store: &SqliteStore, log: Logger) -> Chosen {
+/// The models the person starred, the settings, the projects, the work and the queues, as the store
+/// kept them, beside the devices `let_in`; each is none when it cannot be read, said in the log (the list is then written whole at the next change, and a
+/// setting kept again when a client sets it). `queues` that are another daemon's are not read.
+pub(crate) fn chosen(
+    store: &SqliteStore,
+    queues: Queues,
+    let_in: Vec<DeviceGrant>,
+    log: Logger,
+) -> Chosen {
     let favorites = Store::favorites(store).unwrap_or_else(|error| {
         log.write(&Log::new(Level::Warn, "store.favorites_unread").with("error", error));
         Vec::new()
@@ -204,10 +245,20 @@ pub(crate) fn chosen(store: &SqliteStore, log: Logger) -> Chosen {
         log.write(&Log::new(Level::Warn, "store.work_unread").with("error", error));
         localixd_contracts::store::WorkKept::default()
     });
+    let kept = match queues {
+        Queues::Kept => Store::queues(store),
+        Queues::InMemory => Ok(localixd_contracts::store::QueueKept::default()),
+    };
+    let queues = kept.unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.queues_unread").with("error", error));
+        localixd_contracts::store::QueueKept::default()
+    });
     Chosen {
         favorites,
         prefs,
         projects,
         work,
+        queues,
+        let_in,
     }
 }

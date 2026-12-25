@@ -1,6 +1,6 @@
 //! Which channel each message goes on: what a record brought the carrier (the `acp` channel
-//! opened in a pairing's first record, its messages and end, a port's bytes, a channel to another
-//! service), and the core's answers, a terminal's frames on the `terminals` channel and the rest on
+//! opened in a pairing's first record, its messages and end, a port's bytes, a file let go, a
+//! channel to another service), and the core's answers, a terminal's frames on the `terminals` channel and the rest on
 //! `acp`.
 
 use localixd_channels::{ChannelId, Class, Delivered};
@@ -78,6 +78,7 @@ impl Carrier {
             Delivered::Bytes { id, bytes } if self.ports.holds(id) => self.port_bytes(id, bytes),
             Delivered::Ended { id } if self.ports.holds(id) => self.ports.ended(id),
             Delivered::Closed { id, .. } if self.ports.holds(id) => self.ports.closed(id),
+            Delivered::Closed { id, .. } if self.files.holds(id) => self.files.closed(id),
             Delivered::Message { id, body } if Some(id) == acp => self.inbound.push_back(body),
             Delivered::Ended { id } | Delivered::Closed { id, .. } if Some(id) == acp => {
                 if let Some(conn) = self.conn.as_mut() {

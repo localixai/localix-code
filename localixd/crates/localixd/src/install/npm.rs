@@ -2,7 +2,8 @@
 //! an npm package installed beside it by the person's own `npm`, in the work folder before the
 //! build is put in place, so a refusal leaves nothing. npm reads each dependency's tarball from the
 //! registry the package came from and checks it against the integrity that registry's metadata
-//! gives; no install script runs (`--ignore-scripts`), no development dependency is taken, and the
+//! gives, the builds for this machine from npm's cache, where the daemon put them (`ahead.rs`); no
+//! install script runs (`--ignore-scripts`), no development dependency is taken, and the
 //! `package-lock.json` npm writes stays beside the package as the record of what was installed. The
 //! tree it leaves is held to the same checks as an unpacked archive: nothing outside it, no hard
 //! link, no more than the limit.
@@ -16,10 +17,12 @@ use localixd_os::{Native, Places as _};
 use localixd_process::{Ended, Exit, Program, Run};
 use localixd_registry::npm::NpmDependencies;
 
+use super::ahead::Ahead;
 use super::{InstallError, Limits};
+use crate::progress::Progress;
 
 /// How long one `npm install` may take: a large tree over a slow line.
-const NPM_DEADLINE: Duration = Duration::from_secs(600);
+pub(super) const NPM_DEADLINE: Duration = Duration::from_secs(600);
 /// The most of npm's output kept: it says what it did, and its last lines on a failure.
 const NPM_OUTPUT_BYTES: usize = 1024 * 1024;
 /// What npm is given of the daemon's environment: where commands are and the proxies; with the
@@ -78,7 +81,8 @@ pub(crate) async fn run(
     })
 }
 
-/// Runs `npm install` for `dependencies` in their folder under `out`, then checks the tree.
+/// Runs `npm install` for `dependencies` in their folder under `out`, the builds for this machine
+/// downloaded ahead of it into `work` and counted by `progress`, then checks the tree.
 ///
 /// # Errors
 /// [`InstallError::Npm`] when npm cannot start, fails (an integrity that differs, a dependency
@@ -86,13 +90,13 @@ pub(crate) async fn run(
 /// or grows past the limit.
 pub(super) async fn install_dependencies(
     dependencies: &NpmDependencies,
-    out: &Path,
+    (work, out): (&Path, &Path),
     limits: Limits,
     env: &BTreeMap<String, String>,
+    progress: &Progress,
 ) -> Result<(), InstallError> {
     let registry = format!("--registry={}/", dependencies.registry);
     let args = [
-        "install",
         "--ignore-scripts",
         "--omit=dev",
         "--no-audit",
@@ -101,10 +105,25 @@ pub(super) async fn install_dependencies(
         "--package-lock=true",
         registry.as_str(),
     ];
+    let folder = out.join(dependencies.folder);
+    let ahead = Ahead {
+        npm: Path::new("npm"),
+        env,
+        folder: &folder,
+        work,
+        limit: limits.download,
+        silent: "exit",
+    };
+    let ahead = ahead.fetch(&args, progress).await;
+    ahead.map_err(InstallError::Npm)?;
     let program = Program::new("npm")
-        .args(args)
-        .cwd(out.join(dependencies.folder));
-    run(program, env, "exit").await.map_err(InstallError::Npm)?;
+        .args(["install"].iter().chain(&args))
+        .cwd(&folder);
+    let installed = run(program, env, "exit");
+    progress
+        .step("Installing its npm dependencies", installed)
+        .await
+        .map_err(InstallError::Npm)?;
     let root = out.to_owned();
     tokio::task::spawn_blocking(move || builds::contained_in(&root, limits.bytes))
         .await

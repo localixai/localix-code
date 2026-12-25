@@ -4,7 +4,7 @@
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::SessionRecord;
+use localixd_contracts::store::{QueueWrite, SessionRecord, SpentKey};
 use localixd_core::{ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
 
@@ -81,6 +81,8 @@ impl Rig {
             StoreCall::Get(id) => StoreAnswer::Record(self.records.get(id.as_str()).cloned()),
             StoreCall::Remove(id) => {
                 self.records.remove(id.as_str());
+                self.queues.rows.retain(|row| row.session != id);
+                self.queues.spent.retain(|key| key.session != id);
                 StoreAnswer::Done
             }
             StoreCall::Rebind {
@@ -117,6 +119,7 @@ impl Rig {
                 }
                 StoreAnswer::Done
             }
+            StoreCall::SaveQueue(write) => self.save_queue(*write),
             StoreCall::SetFavorites(_)
             | StoreCall::SetPref { .. }
             | StoreCall::SetProjects(_)
@@ -137,10 +140,49 @@ impl Rig {
         }
     }
 
-    /// The daemon started again on the same folder: a new core over the same store (its records
-    /// and the facts saved), no client connected and no harness running.
+    /// Keeps one change of a queue as `localixd-store` does.
+    fn save_queue(&mut self, write: QueueWrite) -> StoreAnswer {
+        let QueueWrite {
+            session,
+            gone,
+            put,
+            moved,
+            kept_until,
+            ..
+        } = write;
+        if put.is_some() && !self.records.contains_key(session.as_str()) {
+            return StoreAnswer::Failed("no such session".to_owned());
+        }
+        let rows = &mut self.queues.rows;
+        for (key, sent) in gone {
+            rows.retain(|row| row.session != session || row.key != key);
+            self.queues.spent.push(SpentKey {
+                session: session.clone(),
+                key,
+                sent,
+                kept_until,
+            });
+        }
+        rows.extend(put);
+        for (key, place, going) in moved {
+            for row in rows.iter_mut() {
+                if row.session == session && row.key == key {
+                    (row.place, row.going) = (place, going);
+                }
+            }
+        }
+        StoreAnswer::Done
+    }
+
+    /// The daemon started again on the same folder: a new core over the same store (its records,
+    /// the queues and the facts saved), no client connected and no harness running. The devices let
+    /// in are the owner's.
     pub(crate) fn restarted(self) -> Self {
-        let mut again = Self::booted(self.harnesses, self.facts);
+        let later = self.wall_ms + self.now + 1_000;
+        let mut again = Self::booted_at(self.harnesses, self.facts, later);
+        let owner = [DeviceGrant::owner()];
+        again.core = again.core.with_queues(self.queues.clone(), &owner);
+        again.queues = self.queues;
         again.records = self.records;
         again.store_ids = self.store_ids;
         again.harness_caps = self.harness_caps;

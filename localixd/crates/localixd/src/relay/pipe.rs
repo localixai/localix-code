@@ -9,7 +9,7 @@
 //! says why rather than a closed connection.
 
 use futures::{SinkExt as _, StreamExt as _};
-use localixd_channels::{Dialled, Heard};
+use localixd_channels::{Dialled, Heard, Refused};
 use localixd_contracts::ext::machines::MachineId;
 use localixd_e2e::ik::IkInitiator;
 use localixd_e2e::wire::Header;
@@ -17,8 +17,10 @@ use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, PublicKey, Start};
 use localixd_transport::{LineSink, LineStream, Lines, StreamEnd, StreamFrames, StreamSender};
 use localixd_trust::{Standing, payload};
 use serde_json::{Value, json};
+use tokio::time::Instant;
 
 use super::connect::Unreached;
+use super::width::{Change, Width};
 use crate::trust::TrustHandle;
 
 /// A machine reached: the sealed records both ways and the `acp` channel.
@@ -109,7 +111,7 @@ fn closed(frames: &StreamFrames, device: &MachineId) -> String {
 }
 
 /// Carries `client` to the machine and back as messages of the `acp` channel until either side
-/// ends.
+/// ends, the machine let ahead by what the link holds (`width`).
 pub(crate) async fn carry(
     (mut to_client, mut from_client): Lines,
     (mut sender, mut frames): (StreamSender, StreamFrames),
@@ -120,11 +122,14 @@ pub(crate) async fn carry(
         mut dialled,
     } = reached;
     let (mut sealer, mut opener) = channel.split();
+    let (began, mut width) = (Instant::now(), Width::new());
     'carry: loop {
         tokio::select! {
             line = from_client.next() => {
                 let Some(Ok(line)) = line else { break };
-                if dialled.send(line.as_bytes()).is_err() {
+                let (ask, change) = width.said(began.elapsed());
+                fit(&mut dialled, change);
+                if says(&mut dialled, &line, ask).is_err() {
                     break;
                 }
             }
@@ -132,13 +137,13 @@ pub(crate) async fn carry(
                 let Some(frame) = frame else { break };
                 let Ok(body) = opener.open(frame) else { break };
                 let Ok(heard) = dialled.receive(&body) else { break };
+                fit(&mut dialled, width.came(body.len(), began.elapsed()));
+                if heard.contains(&Heard::Pong) {
+                    width.ponged(began.elapsed());
+                }
                 for one in heard {
-                    let body = match one {
-                        Heard::Line(body) => body,
-                        Heard::Ended => break 'carry,
-                        Heard::Accepted(_) | Heard::Bytes(..) | Heard::Done(_) | Heard::Closed(..) => continue,
-                    };
-                    let Ok(line) = String::from_utf8(body) else { break 'carry };
+                    let Some(line) = line_of(one) else { continue };
+                    let Ok(line) = line else { break 'carry };
                     if to_client.send(line).await.is_err() {
                         break 'carry;
                     }
@@ -156,6 +161,40 @@ pub(crate) async fn carry(
     }
     sender.close(1000, "").await;
     drop(to_client.close().await);
+}
+
+/// Sends the client's `line`, asking the machine's round trip with it.
+fn says(dialled: &mut Dialled, line: &str, ask: bool) -> Result<(), Refused> {
+    if ask {
+        dialled.ping();
+    }
+    dialled.send(line.as_bytes())
+}
+
+/// The client's line in what was heard, if it is one; an error once the channel ended or sent no
+/// text, which ends the client's connection.
+fn line_of(heard: Heard) -> Option<Result<String, Over>> {
+    match heard {
+        Heard::Line(body) => Some(String::from_utf8(body).map_err(|_not_text| Over)),
+        Heard::Ended => Some(Err(Over)),
+        Heard::Accepted(..)
+        | Heard::Bytes(..)
+        | Heard::Done(_)
+        | Heard::Closed(..)
+        | Heard::Pong => None,
+    }
+}
+
+/// Nothing more comes for the client.
+struct Over;
+
+/// Lets the machine's answers as far ahead as `change` says.
+fn fit(dialled: &mut Dialled, change: Option<Change>) {
+    match change {
+        Some(Change::Wider(bytes)) => dialled.widen(bytes),
+        Some(Change::Narrower(bytes)) => dialled.narrow(bytes),
+        None => {}
+    }
 }
 
 /// Answers the client's first line with `words` and closes it.

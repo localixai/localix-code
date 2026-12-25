@@ -138,6 +138,21 @@ impl Home {
             format!("{tables}\n{SETTLED}"),
         )
     }
+
+    /// The agent keeps its sessions in a file of this folder from now on, as the agents people run
+    /// do, so a daemon started again finds them. `more` is the rest of its environment, each
+    /// `, NAME = "value"`. Said once, before the agent is started.
+    ///
+    /// # Errors
+    /// `harnesses.toml` could not be read or written.
+    pub fn agent_keeps_sessions(&self, more: &str) -> std::io::Result<()> {
+        let state = self.path.join("agent-sessions.json");
+        let state = serde_json::Value::from(state.display().to_string());
+        let config = self.path.join("harnesses.toml");
+        let harnesses = std::fs::read_to_string(&config)?;
+        let env = format!("env = {{ FAKE_AGENT_STATE = {state}{more} }}\n");
+        std::fs::write(&config, harnesses + &env)
+    }
 }
 
 impl Default for Home {

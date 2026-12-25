@@ -35,6 +35,7 @@ pub(super) async fn keep(
     mailbox: &Mailbox,
     (seed, settings): (u64, &DaemonSettings),
 ) -> Result<Kept, RunError> {
+    adapters.serve_screens(crate::twin::Twin::new(env.clone(), home.to_path_buf()));
     let keys = |error: crate::identity::IdentityError| RunError::Link(error.to_string());
     let identity = Arc::new(crate::identity::ensure(home).map_err(keys)?);
     let device = Arc::new(crate::identity::ensure_device(home).map_err(keys)?);
@@ -146,6 +147,8 @@ async fn linked(
         admits: admission,
         renew: account.renewer(),
         state: remote.link,
+        find: Adapters::finder(home),
+        twin: crate::twin::Twin::new(env.clone(), home.to_path_buf()),
     };
     let (link, keeper) = crate::link::serve(home, env, (log, mailbox.clone(), seed), setup)
         .await

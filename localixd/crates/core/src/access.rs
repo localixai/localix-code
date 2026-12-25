@@ -183,8 +183,8 @@ impl Access {
     /// connection's grant now.
     pub fn gate(&mut self, world: &mut World, from: Caller, call: &route::Call) -> Gate {
         let method = call.method();
-        let Some(needed) = row(AGENT_ACCESS_V2, method).or_else(|| row(EXTENSION_ACCESS, method))
-        else {
+        let ours = || EXTENSION_ACCESS.iter().find_map(|group| row(group, method));
+        let Some(needed) = row(AGENT_ACCESS_V2, method).or_else(ours) else {
             // Every method a family claims has a row (`tests/route.rs`); one without is a bug of
             // ours, refused rather than let through.
             return Gate::Refuse(

@@ -54,7 +54,10 @@ export interface SignalLike {
 export interface RequestOptions {
   /** Aborting it gives up on the request and tells the other side, where the protocol can. */
   readonly signal?: SignalLike
-  /** Gives up after this long without an answer; progress starts the wait again. */
+  /**
+   * Gives up after this long without an answer; progress starts the wait again. `Infinity` waits
+   * without end, over the peer's default too; any other value is from 0 to 2^31-1, or a `RangeError`.
+   */
   readonly timeoutMs?: number
   /** Each progress the other side reports for this request (`PeerOptions.progress`). */
   readonly onProgress?: (progress: unknown) => void
@@ -109,11 +112,20 @@ export interface ProgressConvention {
   readonly attach?: (params: unknown, id: RpcId) => unknown
 }
 
-/** What a peer cannot answer or hand to code: a frame it cannot read, a stray response. */
+/**
+ * What a peer cannot answer or hand to code: a frame of its own, or a notification that waited for
+ * a subscriber, that the subscriber threw at (`message` says what), a stray response, a notification
+ * that was refused or whose handler threw. A request whose handler, or the host's decoder, threw
+ * other than an `RpcError`, or gave a result JSON cannot write: the other side has its answer, an
+ * internal error, and `error` is what was thrown. A notification the protocol does not name
+ * (`unknown`): the other side may be newer than this module.
+ */
 export type PeerIssue =
   | { readonly kind: 'frame'; readonly frame: unknown; readonly message: string }
   | { readonly kind: 'response'; readonly id: RpcId | null; readonly message: string }
   | { readonly kind: 'notification'; readonly method: string; readonly error: unknown }
+  | { readonly kind: 'request'; readonly id: RpcId | null; readonly method: string; readonly error: unknown }
+  | { readonly kind: 'unknown'; readonly method: string }
 
 /** What `protocol.ts` tells the runtime of its protocol. */
 export interface ProtocolDescriptor {
@@ -122,6 +134,8 @@ export interface ProtocolDescriptor {
    * code a cancelled request is answered with where the protocol names one.
    */
   readonly cancel?: { readonly method: string; readonly id: string; readonly code?: number }
+  /** By side, every notification it takes: any other is an issue. None is where this is left out. */
+  readonly notifications?: { readonly [side: string]: readonly string[] }
 }
 
 /** Every peer's options but its handlers. */
@@ -152,6 +166,7 @@ export interface CommonOptions<As extends string, To extends string> {
    * only where the protocol names no code of its own (its `protocol.ts` then refuses it).
    */
   readonly cancelled?: { readonly code: number; readonly message: string }
+  /** Told of each issue. What it throws is dropped: no one is left to tell. */
   readonly onIssue?: (issue: PeerIssue) => void
 }
 
@@ -191,7 +206,12 @@ export interface Peer<P extends Tables, As extends SideOf<P>, To extends SideOf<
   receiveValue(message: unknown): void
   /** The frames to send, oldest first, taken out of the peer. */
   drain(): string[]
-  /** Hands every frame to `send` as it is made, those waiting first; returns the undo. */
+  /**
+   * Hands every frame to `send` as it is made, those waiting first; returns the undo. What `send`
+   * throws rejects the request, or is thrown by the `notify`, whose frame it was; on a frame of
+   * the peer's own (a reply, a cancel) and on a notification that waited it is an issue. A request
+   * that another subscriber took is given up on as at a timeout: the other side is told.
+   */
   subscribe(send: (frame: string) => void): () => void
   /**
    * The other side is gone: call it when the transport ends. Nothing more is received or sent;

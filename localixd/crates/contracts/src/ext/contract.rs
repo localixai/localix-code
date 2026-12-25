@@ -15,6 +15,8 @@ use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::projects::Project;
+use crate::ext::queue::{Queue, QueueError, QueueHeld, QueuedPrompt, QueuedState};
+use crate::ext::screens::ScreenDevice;
 use crate::ext::sessions::SessionEntry;
 use crate::ext::sign_in::HarnessAuthMethod;
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
@@ -88,6 +90,10 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<Project>("Project");
     work_shapes(visit);
     visit.shape::<SessionEntry>("SessionEntry");
+    visit.shape::<QueuedPrompt>("QueuedPrompt");
+    visit.shape::<Open<QueuedState>>("QueuedState");
+    visit.shape::<QueueHeld>("QueueHeld");
+    visit.shape::<QueueError>("QueueError");
     visit.shape::<TerminalSource>("TerminalSource");
     visit.shape::<TerminalEnvVar>("TerminalEnvVar");
     visit.shape::<OpenKind<TerminalSource>>("TerminalEntrySource");
@@ -116,6 +122,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<AuthAttempt>("AuthAttempt");
     visit.shape::<AuthEnded>("AuthEnded");
     visit.shape::<AccountMachine>("AccountMachine");
+    visit.shape::<ScreenDevice>("ScreenDevice");
     visit.shape::<TrustDevice>("TrustDevice");
     visit.shape::<TrustEnrollKey>("TrustEnrollKey");
     visit.shape::<TrustJoining>("TrustJoining");
@@ -164,4 +171,5 @@ fn each_meta(visit: &mut impl Visit) {
     visit.meta::<EveryChatMeta>(MetaKey::EveryChat, "EveryChatMeta");
     visit.meta::<ChatMeta>(MetaKey::Chat, "ChatMeta");
     visit.meta::<SessionMeta>(MetaKey::Session, "SessionMeta");
+    visit.meta::<Queue>(MetaKey::Queue, "Queue");
 }

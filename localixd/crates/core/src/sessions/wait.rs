@@ -63,7 +63,7 @@ pub(super) struct StoredWait {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct PromptedWait {
-    pub(super) from: Caller,
+    pub(super) by: super::prompt::By,
     pub(super) id: SessionId,
     pub(super) key: String,
     pub(super) keyed: bool,

@@ -10,8 +10,7 @@
 use localixd_contracts::meta::MetaKey;
 use serde_json::{Map, Value};
 
-/// The most bytes of one text a light update keeps: a glance at it, whole for most.
-const GLANCE: usize = 4 * 1024;
+use crate::light::{GLANCE, each_text, shorten};
 
 /// Leaves the heavy parts of a step's `update` out; whether anything was.
 pub(super) fn lighten(update: &mut Value) -> bool {
@@ -64,51 +63,6 @@ fn part(part: &mut Value) -> usize {
         return 0;
     }
     each_text(part)
-}
-
-/// Shortens every long text in `value`; the bytes left out.
-fn each_text(value: &mut Value) -> usize {
-    match value {
-        Value::String(_) => shorten(value),
-        Value::Array(items) => items.iter_mut().map(each_text).sum(),
-        Value::Object(fields) => {
-            // A picture cut short is no picture: none of it is sent.
-            let picture = matches!(
-                fields.get("type").and_then(Value::as_str),
-                Some("image" | "audio" | "base64")
-            );
-            fields
-                .iter_mut()
-                .map(|(key, value)| match value {
-                    Value::String(data) if picture && key == "data" && data.len() > GLANCE => {
-                        std::mem::take(data).len()
-                    }
-                    Value::Null
-                    | Value::Bool(_)
-                    | Value::Number(_)
-                    | Value::String(_)
-                    | Value::Array(_)
-                    | Value::Object(_) => each_text(value),
-                })
-                .sum()
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) => 0,
-    }
-}
-
-/// Keeps the head of a long text, cut between two characters; the bytes left out.
-fn shorten(value: &mut Value) -> usize {
-    let Value::String(text) = value else {
-        return 0;
-    };
-    if text.len() <= GLANCE {
-        return 0;
-    }
-    let cut = text.floor_char_boundary(GLANCE);
-    let left = text.len() - cut;
-    text.truncate(cut);
-    text.shrink_to_fit();
-    left
 }
 
 /// Keeps the end of a terminal's long output, base64: cut at a multiple of four, so it still

@@ -10,8 +10,8 @@
 // the `turn` it waits for after a response (the platform's when not given). It stops by `end` (the
 // other side is gone: what was received is still delivered) or `close` (now), `queue.ts` says how.
 
-import { PeerError, type PeerFailure } from './errors.js'
-import { type AnyHandler, type AnyNotificationHandler, key, type State } from './inbound.js'
+import { PeerError } from './errors.js'
+import { type AnyHandler, type AnyNotificationHandler, key, type Refused, sendOwn, type State, unsent } from './inbound.js'
 import { end, platformTurn, receiveText, receiveValue, shut } from './queue.js'
 import type {
   CommonOptions,
@@ -28,6 +28,9 @@ import type {
 
 /** How many abandoned requests are remembered, so a late answer to one is not an issue. */
 const REMEMBERED = 1024
+
+/** The longest a platform's timer holds: a longer one fires at once. */
+const MAX_TIMER = 2 ** 31 - 1
 
 /** A peer with a handler for every request its side handles. */
 export function createPeer<P extends Tables, As extends SideOf<P>, To extends SideOf<P>>(
@@ -48,7 +51,9 @@ export function createPartialPeer<P extends Tables, As extends SideOf<P>, To ext
 type Built = CommonOptions<string, string> & { readonly handlers?: object; readonly notifications?: object }
 
 function build<P extends Tables, As extends SideOf<P>, To extends SideOf<P>>(descriptor: ProtocolDescriptor, options: Built): Peer<P, As, To> {
-  const outbox: string[] = []
+  // A default no timer holds is told here, not at the first request.
+  waitOf(options.timeoutMs)
+  const outbox: { readonly frame: string; readonly refused: Refused }[] = []
   const listeners = new Set<(frame: string) => void>()
   let next = 0
   const state: State = {
@@ -59,11 +64,20 @@ function build<P extends Tables, As extends SideOf<P>, To extends SideOf<P>>(des
     incoming: new Map(),
     handlers: new Map(),
     notifications: new Map(),
-    send: (message) => {
+    send: (frame, refused) => {
       if (!open(state)) return
-      const frame = JSON.stringify(message)
-      if (listeners.size === 0) outbox.push(frame)
-      else for (const send of listeners) send(frame)
+      if (listeners.size === 0) outbox.push({ frame, refused })
+      const threw: unknown[] = []
+      let taken = false
+      for (const send of listeners) {
+        try {
+          send(frame)
+          taken = true
+        } catch (e) {
+          threw.push(e)
+        }
+      }
+      if (threw.length > 0) refused(threw[0], taken)
     },
     turn: options.turn ?? platformTurn(),
     queue: [],
@@ -87,7 +101,9 @@ function build<P extends Tables, As extends SideOf<P>, To extends SideOf<P>>(des
     notify: (method: string, params?: unknown): void => {
       if (!open(state)) throw new PeerError(method, { kind: 'closed', reason: state.ending?.reason })
       options.hooks?.notification?.(method, params)
-      state.send(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params })
+      const frame = JSON.stringify({ jsonrpc: '2.0', method, params })
+      // A throw at a frame that waits for its subscriber comes when the caller is gone.
+      state.send(frame, listeners.size === 0 ? unsent(state, frame) : rethrow)
     },
     handle: (method: string, handler: AnyHandler): void => register(state.handlers, method, handler),
     onNotification: (method: string, handler: AnyNotificationHandler): void => register(state.notifications, method, handler),
@@ -97,10 +113,16 @@ function build<P extends Tables, As extends SideOf<P>, To extends SideOf<P>>(des
     receiveValue: (message: unknown): void => {
       if (open(state)) receiveValue(state, message)
     },
-    drain: (): string[] => outbox.splice(0),
+    drain: (): string[] => outbox.splice(0).map((waiting) => waiting.frame),
     subscribe: (send: (frame: string) => void): (() => void) => {
       listeners.add(send)
-      for (const frame of outbox.splice(0)) send(frame)
+      for (const { frame, refused } of outbox.splice(0)) {
+        try {
+          send(frame)
+        } catch (e) {
+          refused(e, false)
+        }
+      }
       return () => void listeners.delete(send)
     },
     end: (reason?: unknown): Promise<void> => end(state, reason),
@@ -112,13 +134,19 @@ function build<P extends Tables, As extends SideOf<P>, To extends SideOf<P>>(des
   return peer as unknown as Peer<P, As, To>
 }
 
+/** Gives a subscriber's throw to the caller whose frame it was. */
+const rethrow: Refused = (error) => {
+  throw error
+}
+
 /** Sends a request and waits for its answer, its signal, or its time. */
 function call(state: State, method: string, params: unknown, opts: RequestOptions, id: RpcId): Promise<unknown> {
   if (!open(state)) return Promise.reject(new PeerError(method, { kind: 'closed', reason: state.ending?.reason }))
   const signal = opts.signal
-  const ms = opts.timeoutMs ?? state.options.timeoutMs
+  let ms: number | undefined
   let timers: Timers | undefined
   try {
+    ms = waitOf(opts.timeoutMs ?? state.options.timeoutMs)
     state.options.hooks?.request?.(method, params)
     if (ms !== undefined) timers = state.options.timers ?? platformTimers()
   } catch (e) {
@@ -131,27 +159,39 @@ function call(state: State, method: string, params: unknown, opts: RequestOption
     const arm = (): void => {
       if (timers === undefined || ms === undefined) return
       if (timer !== undefined) timers.clear(timer)
-      timer = timers.set(() => giveUp({ kind: 'timeout', afterMs: ms }), ms)
+      timer = timers.set(() => stop(new PeerError(method, { kind: 'timeout', afterMs: ms }), true), ms)
     }
-    const onAbort = (): void => giveUp({ kind: 'cancelled', reason: signal?.reason })
+    const onAbort = (): void => stop(new PeerError(method, { kind: 'cancelled', reason: signal?.reason }), true)
     const settle = (): void => {
       if (timer !== undefined) timers?.clear(timer)
       timer = undefined
       signal?.removeEventListener('abort', onAbort)
     }
-    const giveUp = (failure: PeerFailure): void => {
+    // Waits no longer. Where the request went out the other side is told, and its answer may still come.
+    const stop: Refused = (error, sent) => {
       if (!state.pending.delete(k)) return
+      reject(error)
       settle()
-      reject(new PeerError(method, failure))
-      abandon(state, k, id)
+      if (sent) abandon(state, k, id)
     }
     state.pending.set(k, { method, resolve, reject, onProgress: opts.onProgress, rearm: arm, settle })
-    signal?.addEventListener('abort', onAbort, { once: true })
-    arm()
-    const progress = state.options.progress
-    const body = opts.onProgress !== undefined && progress?.attach !== undefined ? progress.attach(params, id) : params
-    state.send(body === undefined ? { jsonrpc: '2.0', id, method } : { jsonrpc: '2.0', id, method, params: body })
+    try {
+      signal?.addEventListener('abort', onAbort, { once: true })
+      arm()
+      const progress = state.options.progress
+      const body = opts.onProgress !== undefined && progress?.attach !== undefined ? progress.attach(params, id) : params
+      state.send(JSON.stringify({ jsonrpc: '2.0', id, method, params: body }), stop)
+    } catch (e) {
+      stop(e, false)
+    }
   })
+}
+
+/** A `timeoutMs` as the wait it asks for, `undefined` for one without end; throws when no timer holds it. */
+function waitOf(ms: number | undefined): number | undefined {
+  if (ms === undefined || ms === Infinity) return undefined
+  if (ms >= 0 && ms <= MAX_TIMER) return ms
+  throw new RangeError(`\`timeoutMs\` is ${ms}: a number from 0 to ${MAX_TIMER} is needed, or Infinity to wait without end`)
 }
 
 /** Remembers a request given up on and tells the other side, where the protocol can. */
@@ -162,7 +202,7 @@ function abandon(state: State, k: string, id: RpcId): void {
     if (oldest.done !== true) state.abandoned.delete(oldest.value)
   }
   const cancel = state.descriptor.cancel
-  if (cancel !== undefined) state.send({ jsonrpc: '2.0', method: cancel.method, params: { [cancel.id]: id } })
+  if (cancel !== undefined) sendOwn(state, JSON.stringify({ jsonrpc: '2.0', method: cancel.method, params: { [cancel.id]: id } }))
 }
 
 /** Whether frames still come in and go out: neither ended nor closed. */

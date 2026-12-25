@@ -32,6 +32,12 @@ accepts is decided by the daemon, not by an agent and not by a client (`AGENTS.m
   device's grant in `access.toml`, read anew each time. A device without `mcp.local` may not name
   a program to run here, a stdio MCP server or an agent added by its command, nor an MCP server at
   a loopback or private address; one without `agents.login` may not sign an agent in (S1).
+- **Devices of your account.** With remote access on, a machine lets in every device signed in to
+  its own Localix Account, by default as `owner` with a terminal, and asks nobody. The relay vouches
+  for the account of each end, so a relay that lied could attach a device of its own.
+  `[defaults] account_profile` in `access.toml` gives such devices less, and
+  `[relay] admission = "log"` in `daemon.toml` lets in only devices approved into the account's
+  trust log ([docs/trust.md](docs/trust.md#by-account)).
 - **Its own files.** The daemon's folder (`~/.localixd`, or `LOCALIXD_HOME`) is 0700. The store,
   the socket, the keys, the tokens and the logs are 0600 (S4).
 - **Conversations.** Sessions stay with the agents. The daemon stores only its id map, the titles
@@ -39,9 +45,12 @@ accepts is decided by the daemon, not by an agent and not by a client (`AGENTS.m
 - **The log.** It stays on the machine and holds ids, names and numbers, never a prompt or a
   reply; a field named like a secret is written `[redacted]` (S7).
 - **Network.** The link to a service you name is an outbound connection, end-to-end encrypted
-  with Noise; the service relays bytes it cannot read, and the machine opens no port for it. The
-  loopback port exists only when `daemon.toml` opens one. Registry, pairing and npm packages come
-  over HTTPS.
+  with Noise; the service relays bytes it cannot read, and the machine opens no port for it. While
+  the relay is on and no TCP port is set, `serve` listens on `127.0.0.1:7787` for `/v1/local`
+  alone, where a page is admitted by the same end-to-end handshake as through the relay;
+  `[listen] local = false` in `daemon.toml` closes it. An MCP bridge listens on one more
+  loopback port, at an address holding a random secret, for the tools a client gives its chats.
+  Registry, pairing and npm packages come over HTTPS.
 - **Credentials and usage.** The daemon reads no credential, keychain or provider endpoint of an
   agent. Usage is what the agent sends in its own messages (S8).
 - **Releases.** A release's `SHA256SUMS` is signed with a key whose public half is in

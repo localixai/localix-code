@@ -25,7 +25,7 @@
 // what waits is dropped, every request rejected and every handler aborted at once.
 
 import { codes, PeerError } from './errors.js'
-import { deliver, failure, type Message, type State } from './inbound.js'
+import { deliver, failure, sendOwn, type State, written } from './inbound.js'
 
 /** One frame of JSON text: a message or a batch. Text that is not JSON is answered at once. */
 export function receiveText(state: State, frame: string): void {
@@ -33,7 +33,7 @@ export function receiveText(state: State, frame: string): void {
   try {
     parsed = JSON.parse(frame)
   } catch {
-    state.send(failure(null, codes.parseError, 'Parse error'))
+    sendOwn(state, written(failure(null, codes.parseError, 'Parse error')))
     return
   }
   receiveValue(state, parsed)
@@ -42,19 +42,19 @@ export function receiveText(state: State, frame: string): void {
 /** One message or batch as parsed JSON; a batch is answered by one batch, once every reply is in. */
 export function receiveValue(state: State, value: unknown): void {
   if (!Array.isArray(value)) {
-    state.queue.push({ message: value, answer: (reply) => void (reply !== undefined && state.send(reply)) })
+    state.queue.push({ message: value, answer: (reply) => void (reply !== undefined && sendOwn(state, reply)) })
   } else if (value.length === 0) {
-    state.send(failure(null, codes.invalidRequest, 'Invalid Request: an empty batch'))
+    sendOwn(state, written(failure(null, codes.invalidRequest, 'Invalid Request: an empty batch')))
     return
   } else {
-    const replies: (Message | undefined)[] = []
+    const replies: (string | undefined)[] = []
     let left = value.length
     value.forEach((message: unknown, i) => {
-      const answer = (reply: Message | undefined): void => {
+      const answer = (reply: string | undefined): void => {
         replies[i] = reply
         if (--left > 0) return
         const out = replies.filter((r) => r !== undefined)
-        if (out.length > 0) state.send(out)
+        if (out.length > 0) sendOwn(state, `[${out.join(',')}]`)
       }
       state.queue.push({ message, answer })
     })

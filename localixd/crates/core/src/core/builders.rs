@@ -1,15 +1,17 @@
 //! What a core is given beyond its [`Boot`](crate::Boot), each by a builder on the core the shell
 //! has made: what it read of the machine or of the store, or decided, once at start.
 
+use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::Prefs as Kept;
-use localixd_contracts::store::ProjectRecord;
+use localixd_contracts::store::{ProjectRecord, QueueKept};
 
 use super::Core;
 use crate::daemon::Restart;
 use crate::models::Models;
 use crate::prefs::Prefs;
 use crate::projects::Projects;
+use crate::queue::Queues;
 use crate::terminals::TerminalLimits;
 
 impl Core {
@@ -85,6 +87,15 @@ impl Core {
     #[must_use]
     pub fn with_projects(mut self, projects: Vec<ProjectRecord>) -> Self {
         self.projects = Projects::new(projects);
+        self
+    }
+
+    /// The same, with the prompts that waited in their sessions' queues as the store kept them,
+    /// each decided on its device's grant among `grants` when it goes: every queue stands until a
+    /// person says it goes on.
+    #[must_use]
+    pub fn with_queues(mut self, kept: QueueKept, grants: &[DeviceGrant]) -> Self {
+        self.queues = Queues::new(kept, grants, self.world.wall_millis());
         self
     }
 

@@ -8,7 +8,7 @@ daemon names a harness, so adding one never changes the daemon or a client (D1 i
 
 A person adding agents and an author whose agent should run behind localixd both start here. Clients
 see a harness only as an id, a name and an icon
-([protocol.md](protocol.md#ai-localix-harnesses-list)).
+([protocol.md](protocol.md#_ailocalixharnesseslist)).
 
 ## Where harnesses come from
 
@@ -59,7 +59,7 @@ client that asks for it is refused (`-32602`, `no such harness`).
 Some registry agents are an ACP adapter for an agent the person installs on their own: the
 adapter is a separate download, so having the agent does not make the adapter found. The daemon
 knows which from one list of data (`crates/registry/data/adapters.json`: today `claude-acp` for
-`claude`, `codex-acp` for `codex`, `amp-acp` for `amp`). Each check of the harnesses (below) first:
+`claude`, `codex-acp` for `codex`, `amp-acp` for `amp`, `pi-acp` for `pi`). Each check of the harnesses (below) first:
 
 1. fetches the registry when none is kept (a fresh `~/.localixd`), when a client asked for the
    refresh, or when the kept one is over an hour old as the check reads it; it is never fetched on
@@ -99,10 +99,10 @@ Node.js from `https://nodejs.org/dist` (or `LOCALIXD_NODE_DIST`), checks it agai
 
 Every step is told to clients as it moves (`_ai.localix/harnesses/preparing`, in the
 [protocol](protocol.md)): the registry's first fetch, the Node.js download, each adapter, each
-`waiting`, `running`, `done` or `failed` with why. A client that connects midway reads it in
-`harnesses/list`. A check with nothing to install says nothing. A failure is also said in the log
-(`adapter.not_installed`, `adapters.no_npm`) and changes nothing else. `daemon.toml` turns the
-installs off:
+`waiting`, `running`, `done` or `failed` with why, and what it has downloaded while it runs. A
+client that connects midway reads it in `harnesses/list`. A check with nothing to install says
+nothing. A failure is also said in the log (`adapter.not_installed`, `adapters.no_npm`) and changes
+nothing else. `daemon.toml` turns the installs off:
 
 ```toml daemon
 [harnesses]
@@ -149,6 +149,16 @@ against its integrity, no install script runs, and the `package-lock.json` it wr
 package's folder as the record of what was installed. Without `npm` such a package is refused,
 and a dependency npm refuses leaves nothing installed. The person's `npm_config_*` settings reach
 that npm.
+
+A package that ships a program names one package per platform among those dependencies, and the
+one for this machine is nearly all of the download. npm says nothing of its bytes, so the daemon
+downloads that one itself: npm first writes its lock (`npm install --package-lock-only`), the
+daemon takes from it the packages made for this system and processor alone, downloads each against
+the SHA-512 the lock gives, and hands them to npm's own cache (`npm cache add`). npm then installs
+by the lock as ever, and checks what it takes from the cache against the same digest. An adapter
+installed globally goes the same way. When that download fails (a registry that needs the person's
+own npm sign-in), npm downloads the package itself and its bytes are not counted.
+
 `LOCALIXD_NPM_REGISTRY` reads npm packages from another registry, whose tarballs must be under
 it. A build for glibc is never taken on a musl machine.
 
@@ -411,7 +421,7 @@ background = { field = ["rawOutput", "status"], is = ["running_in_background"] }
 ```
 
 Each update these rules match carries `ai.localix/subagent` in its own `_meta`
-([protocol.md](protocol.md#meta-keys)); `unguardedModes` puts `ai.localix/approvals: false` on
+([protocol.md](protocol.md#_meta-keys)); `unguardedModes` puts `ai.localix/approvals: false` on
 those values of the harness's `mode` option wherever the daemon presents a session's options.
 
 ### `sessionsAt`

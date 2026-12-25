@@ -219,6 +219,7 @@ impl Rig {
                 | Effect::Watch(_)
                 | Effect::Listing(_)
                 | Effect::Devices(..)
+                | Effect::Screens(..)
                 | Effect::Account(..)
                 | Effect::Terminal(_)
                 | Effect::Computer(_)
@@ -251,7 +252,8 @@ impl Rig {
             | StoreCall::SetFavorites(_)
             | StoreCall::SetPref { .. }
             | StoreCall::SetProjects(_)
-            | StoreCall::SaveWork(_) => StoreAnswer::Done,
+            | StoreCall::SaveWork(_)
+            | StoreCall::SaveQueue(_) => StoreAnswer::Done,
         }
     }
 

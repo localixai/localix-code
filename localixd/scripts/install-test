@@ -60,8 +60,9 @@ release() {
     # The stand-in's own $1, not this script's: kept literal on purpose.
     # shellcheck disable=SC2016
     # `serve --detach` fails where the case put `serve-fails` in its HOME; `login` ends with the
-    # line about remote access, as the daemon's does; `remote on` is written down.
-    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s\nelif [ "$1 $2" = "serve --detach" ] && [ -e "$HOME/serve-fails" ]; then echo "localixd: serve did not start: no socket" >&2; exit 1\nelif [ "$1" = remote ]; then echo "$1 $2" >>"$HOME/said"\nelif [ "$1 $2" = "serve " ]; then echo "localixd: serving on here"\nelif [ "$1" = login ]; then echo "  https://id.localix.ai/oauth/authorize?x=1"; echo "Remote access is off: localixd remote on lets your other devices reach this computer."\nelse echo %s; fi\n' \
+    # line about remote access, as the daemon's does; `remote on` is written down, and whom a
+    # `serve` was started for.
+    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s\nelif [ "$1 $2" = "serve --detach" ] && [ -e "$HOME/serve-fails" ]; then echo "localixd: serve did not start: no socket" >&2; exit 1\nelif [ "$1" = remote ]; then echo "$1 $2" >>"$HOME/said"\nelif [ "$1 $2" = "serve " ]; then echo "serve for ${LOCALIXD_DETACHED:-nobody}" >>"$HOME/said"; echo "localixd: serving on here"\nelif [ "$1" = login ]; then echo "  https://id.localix.ai/oauth/authorize?x=1"; echo "Remote access is off: localixd remote on lets your other devices reach this computer."\nelse echo %s; fi\n' \
       "$version" "$name" | gzip -n -c >"$folder/$name"
   done
   # `<sha256>  <name>` for every build, in byte order of the names, as localixd-release.yml
@@ -74,6 +75,8 @@ release() {
   (cd "$folder" && ssh-keygen -q -Y sign -f "$signer" -n "$namespace" SHA256SUMS)
   [ -z "$tamper" ] || printf 'x' | gzip -n -c >"$folder/$tamper"
   printf '%s\n' "$version" >"$mirror/localixd/latest"
+  # Beside the releases, as dl.localix.ai has it: the script a phone's Ubuntu fetches.
+  cp "$script" "$mirror/install.sh"
 }
 
 # install <mirror> <home> [VAR=value...] [-- args...]: install.sh with an empty environment but
@@ -220,9 +223,8 @@ case "$1" in
       set -- "$@" "$word"
       shift
     done
-    # The script inside is read over https from beside the releases: here, the copy under test.
-    case "$*" in *"curl -fsSL"*) HOME="$HOME/ubuntu" PATH=/usr/bin:/bin exec env "$2" "$3" "$4" sh "$SCRIPT" ;; esac
-    HOME="$HOME/ubuntu" exec "$@"
+    # The PATH inside is Ubuntu's own: none of Termux's.
+    HOME="$HOME/ubuntu" PATH=/usr/bin:/bin exec "$@"
     ;;
 esac
 STUB
@@ -232,7 +234,7 @@ echo "open $1" >>"$HOME/calls"
 STUB
   chmod 755 "$prefix/bin/"* "$home/proot-distro"
   status=0
-  (cd "$home" && env -i HOME="$home" PREFIX="$prefix" SCRIPT="$script" PATH="$prefix/bin:/usr/bin:/bin" \
+  (cd "$home" && env -i HOME="$home" PREFIX="$prefix" PATH="$prefix/bin:/usr/bin:/bin" \
     LOCALIXD_RELEASE_URL="file://$mirror/localixd" sh -s -- "$@" <"$script") \
     >"$home.out" 2>"$home.err" || status=$?
 }
@@ -248,6 +250,7 @@ check [ "$status" = 0 ] &&
   check [ "$("$home/ubuntu/.local/bin/localixd" --version)" = 1.2.3 ] &&
   check [ -x "$home/usr/bin/localixd" ] &&
   check grep -qF "localixd serve --detach" "$home/usr/etc/profile.d/localixd.sh" &&
+  check grep -qx "serve for stay" "$home/ubuntu/said" &&
   check grep -qx "remote on" "$home/ubuntu/said" &&
   check grep -q "^open https://id.localix.ai/oauth/authorize" "$home/calls" && done_case
 
@@ -257,6 +260,36 @@ before=$(grep -cE "^pkg|proot-distro install" "$home/calls")
 termux "$mirror" "$home" --remote
 check [ "$status" = 0 ] &&
   check [ "$(grep -cE "^pkg|proot-distro install" "$home/calls")" = "$before" ] && done_case
+
+# 3e
+start "in Termux, a new session's serve --detach leaves what the running daemon logged"
+printf 'what went wrong\n' >"$home/.localixd.log"
+status=0
+env -i HOME="$home" PATH="$home/usr/bin:/usr/bin:/bin" "$home/usr/bin/localixd" serve --detach \
+  >"$home.out" 2>"$home.err" || status=$?
+check [ "$status" = 0 ] && check grep -qx "what went wrong" "$home/.localixd.log" && done_case
+
+# 3e2
+start "in Termux, a log past 5 MB is moved aside and the running daemon goes on writing to it"
+yes 'an old line' | head -c 6000000 >"$home/.localixd.log"
+exec 9>>"$home/.localixd.log"
+status=0
+env -i HOME="$home" PATH="$home/usr/bin:/usr/bin:/bin" "$home/usr/bin/localixd" serve --detach \
+  >"$home.out" 2>"$home.err" || status=$?
+echo "what went wrong since" >&9
+exec 9>&-
+check [ "$status" = 0 ] && check grep -qx "what went wrong since" "$home/.localixd.log" &&
+  check not_said "an old line" "$home/.localixd.log" &&
+  check grep -qx "an old line" "$home/.localixd.log.1" && done_case
+
+# 3f
+start "in Termux, a script that could not be fetched is said, and nothing is called installed"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3 && rm "$mirror/install.sh"
+home=$(new_dir home) && termux "$mirror" "$home"
+check [ "$status" = 1 ] &&
+  check grep -q "^curl: " "$home.err" &&
+  check not_said "Installed" "$home.err" &&
+  check [ ! -e "$home/usr/bin/localixd" ] && done_case
 
 # refuse <what> <said> <release options...> [-- install args...]: the script exits 1, says
 # <said>, and leaves nothing installed.

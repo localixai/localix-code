@@ -27,9 +27,9 @@ proptest! {
         grant in grant(),
         place in target(),
         allowed in any::<bool>(),
-        at in 0..(AGENT_ACCESS_V2.len() + EXTENSION_ACCESS.len()),
+        at in 0..(AGENT_ACCESS_V2.len() + EXTENSION_ACCESS.concat().len()),
     ) {
-        let (method, access) = AGENT_ACCESS_V2.iter().chain(EXTENSION_ACCESS).nth(at).copied().unwrap();
+        let (method, access) = [AGENT_ACCESS_V2, &EXTENSION_ACCESS.concat()].concat()[at];
         let MethodAccess::Needs(capability, target) = access else {
             return Ok(());
         };

@@ -65,6 +65,8 @@ pub(super) fn setup(
             admits,
             renew: Renewer::new(mpsc::channel(1).0),
             state: watch::channel(LinkState::Offline).0,
+            find: Arc::new(|_, _| Err(crate::reading::NotFound::Missing)),
+            twin: crate::twin::Twin::new(BTreeMap::new(), home.to_path_buf()),
         },
     }
 }

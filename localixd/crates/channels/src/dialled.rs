@@ -40,14 +40,16 @@ pub enum Heard {
     Line(Vec<u8>),
     /// The machine ended the `acp` channel: the client's connection ends.
     Ended,
-    /// A byte stream the device opened is served.
-    Accepted(ChannelId),
+    /// A byte stream the device opened is served, with the service's answer.
+    Accepted(ChannelId, Vec<u8>),
     /// Bytes of a byte stream; say when they are taken with [`Dialled::taken`].
     Bytes(ChannelId, Vec<u8>),
     /// The machine sends no more on a byte stream.
     Done(ChannelId),
     /// A byte stream is gone, refused or reset, with its code and reason.
     Closed(ChannelId, u16, String),
+    /// The machine answered a [`Dialled::ping`].
+    Pong,
 }
 
 /// A device's `acp` channel to a machine.
@@ -148,6 +150,34 @@ impl Dialled {
         self.endpoint.consumed(id, bytes);
     }
 
+    /// Lets the machine send `bytes` more of byte stream `id` than are taken.
+    pub fn grant(&mut self, id: ChannelId, bytes: u32) {
+        self.endpoint.session().widen(id, bytes);
+    }
+
+    /// Lets the machine send `bytes` more of its answers at once.
+    pub fn widen(&mut self, bytes: u32) {
+        self.endpoint.session().widen(self.acp, bytes);
+    }
+
+    /// And so many fewer again: as many of those taken next are not granted back.
+    pub fn narrow(&mut self, bytes: u32) {
+        self.endpoint.session().narrow(self.acp, bytes);
+    }
+
+    /// Asks the machine for a [`Heard::Pong`], which waits behind nothing.
+    pub fn ping(&mut self) {
+        self.endpoint.session().ping([0; 8]);
+    }
+
+    /// Lets byte stream `id` go at once, both ways.
+    ///
+    /// # Errors
+    /// [`Refused::NoChannel`] when it is gone.
+    pub fn drop_stream(&mut self, id: ChannelId) -> Result<(), Refused> {
+        self.endpoint.session().reset(id, 0, "")
+    }
+
     /// The next record's body to seal and send; none when nothing waits.
     pub fn next_record(&mut self) -> Option<Vec<u8>> {
         self.endpoint.session().next_record()
@@ -169,16 +199,16 @@ impl Dialled {
                 Delivered::Ended { id } | Delivered::Closed { id, .. } if id == self.acp => {
                     heard.push(Heard::Ended);
                 }
-                Delivered::Accepted { id, .. } if id != self.acp => heard.push(Heard::Accepted(id)),
+                Delivered::Accepted { id, params } if id != self.acp => {
+                    heard.push(Heard::Accepted(id, params));
+                }
                 Delivered::Bytes { id, bytes } => heard.push(Heard::Bytes(id, bytes)),
                 Delivered::Ended { id } => heard.push(Heard::Done(id)),
                 Delivered::Closed { id, code, reason } => {
                     heard.push(Heard::Closed(id, code, reason));
                 }
-                Delivered::Accepted { .. }
-                | Delivered::Message { .. }
-                | Delivered::GoAway
-                | Delivered::Pong(_) => {}
+                Delivered::Pong(_) => heard.push(Heard::Pong),
+                Delivered::Accepted { .. } | Delivered::Message { .. } | Delivered::GoAway => {}
             }
         }
         Ok(heard)

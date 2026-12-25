@@ -36,8 +36,10 @@ use crate::adapters::Mailbox;
 use crate::clock::{self, Started};
 use crate::invites::{InviteAsk, InviteDesk, Invites};
 use crate::log::Logger;
+use crate::reading::Finder;
 use crate::relay::Admission;
 use crate::trust::TrustHandle;
+use crate::twin::Twin;
 
 /// What the keeper starts from, as `serve` read it.
 pub struct Setup {
@@ -86,6 +88,10 @@ pub(super) struct Keeper {
     pub(super) status_path: PathBuf,
     pub(super) relay: RelayUrl,
     pub(super) identity: Arc<KeyPair>,
+    /// What finds the files a device reads.
+    find: Finder,
+    /// What shows the screens of this machine's devices.
+    twin: Twin,
     pub(super) admission: Admission,
     pub(super) current: Option<Current>,
     pub(super) generation: u64,
@@ -144,6 +150,8 @@ pub(super) async fn start_on(
         admission: Admission::new(&relay.relay, relay.device),
         relay: relay.relay,
         identity: relay.identity,
+        find: relay.find,
+        twin: relay.twin,
         current: None,
         generation: 0,
         seed: setup.seed,
@@ -284,6 +292,8 @@ impl Keeper {
             identity: Arc::clone(&self.identity),
             keeper: self.own.clone(),
             mailbox: self.mailbox.clone(),
+            find: Arc::clone(&self.find),
+            twin: self.twin.clone(),
             log: self.log,
             trust: self.trust.clone(),
             via,

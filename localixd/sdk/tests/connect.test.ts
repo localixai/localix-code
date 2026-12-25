@@ -41,6 +41,13 @@ async function failure(transport: Transport): Promise<ConnectFailure> {
   throw new Error('connect did not fail')
 }
 
+/** How a request came out, in a word. */
+const outcome = (asked: Promise<unknown>): Promise<string> =>
+  asked.then(
+    () => 'answered',
+    () => 'failed',
+  )
+
 describe('connect', () => {
   test('advertises the extension and keeps the client capabilities', async () => {
     const daemon = daemonAnswering({ result: recordedInitializeAnswer() })
@@ -61,6 +68,39 @@ describe('connect', () => {
         },
       },
     })
+  })
+
+  test('sends what is asked ahead right behind initialize, and answers it', async () => {
+    const daemon = daemonAnswering({ result: recordedInitializeAnswer() })
+    const sessions: Promise<unknown>[] = []
+    await connect({
+      transport: daemon.transport,
+      client,
+      handlers,
+      ahead: (acp) => {
+        expect(daemon.sent.map((each) => each['method'])).toEqual(['initialize'])
+        sessions.push(acp.request('session/list'))
+      },
+    })
+    expect(daemon.sent.map((each) => each['method'])).toEqual(['initialize', 'session/list'])
+    expect(await Promise.all(sessions)).toEqual([{ sessions: [] }])
+  })
+
+  test('fails what was asked ahead when it gives up', async () => {
+    const daemon = fakeDaemon((method) =>
+      method === 'initialize' ? { error: { code: -32000, message: 'no' } } : null,
+    )
+    const failed: Promise<string>[] = []
+    const connecting = connect({
+      transport: daemon.transport,
+      client,
+      handlers,
+      ahead: (acp) => {
+        failed.push(outcome(acp.request('session/list')))
+      },
+    })
+    expect(await connecting.catch((error: unknown) => error)).toBeInstanceOf(ConnectError)
+    expect(await Promise.all(failed)).toEqual(['failed'])
   })
 
   test('gives the extension when the daemon advertised it', async () => {

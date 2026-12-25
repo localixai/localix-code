@@ -7,14 +7,13 @@
 
 use std::fmt::Write as _;
 use std::io::{IsTerminal as _, Write as _};
-use std::sync::Arc;
 use std::time::Instant;
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use super::view::{FRAME, Look, View};
-use super::{Bytes, Event, Progress};
+use super::{Downloaded, Event, Progress};
 
 /// How many steps may wait for the drawer.
 const WAITING: usize = 16;
@@ -43,9 +42,10 @@ impl Watching {
     }
 }
 
-/// A progress drawn on stderr when it is a terminal, else one told to nothing.
+/// A progress drawn on stderr, `width` columns wide, when it is a terminal, else one told to
+/// nothing.
 #[must_use]
-pub fn watch(env: &std::collections::BTreeMap<String, String>) -> Watching {
+pub fn watch(env: &std::collections::BTreeMap<String, String>, width: usize) -> Watching {
     let dumb = env.get("TERM").is_none_or(|term| term == "dumb");
     if dumb || !std::io::stderr().is_terminal() {
         return Watching {
@@ -55,19 +55,23 @@ pub fn watch(env: &std::collections::BTreeMap<String, String>) -> Watching {
     }
     let look = Look {
         color: env.get("NO_COLOR").is_none_or(String::is_empty),
-        width: crate::cli::help::width(true),
+        width,
     };
     let (sender, events) = mpsc::channel(WAITING);
-    let bytes = Arc::new(Bytes::default());
-    let drawer = tokio::spawn(draw(events, Arc::clone(&bytes), look));
+    let progress = Progress::to(sender);
+    let drawer = tokio::spawn(draw(events, progress.downloaded(), look));
     Watching {
-        progress: Progress::to(sender, bytes),
+        progress,
         drawer: Some(drawer),
     }
 }
 
 /// Draws each event and each frame until the command's progress is dropped.
-async fn draw(mut events: mpsc::Receiver<Event>, bytes: Arc<Bytes>, look: Look) {
+async fn draw(
+    mut events: mpsc::Receiver<Event>,
+    downloaded: watch::Receiver<Downloaded>,
+    look: Look,
+) {
     let began = Instant::now();
     let mut view = View::default();
     let mut drawn = 0;
@@ -79,17 +83,24 @@ async fn draw(mut events: mpsc::Receiver<Event>, bytes: Arc<Bytes>, look: Look) 
             },
             () = tokio::time::sleep(FRAME) => {}
         }
-        drawn = frame(&view, &bytes, look, began, drawn);
+        drawn = frame(&view, &downloaded, look, began, drawn);
     }
-    if frame(&view, &bytes, look, began, drawn) > 0 {
+    if frame(&view, &downloaded, look, began, drawn) > 0 {
         // A blank line between the steps and what the command says after them.
         put("\n");
     }
 }
 
 /// The frame drawn over the `drawn` lines before it; how many it drew.
-fn frame(view: &View, bytes: &Bytes, look: Look, began: Instant, drawn: usize) -> usize {
-    let lines = view.lines(began.elapsed(), bytes.read(), look);
+fn frame(
+    view: &View,
+    downloaded: &watch::Receiver<Downloaded>,
+    look: Look,
+    began: Instant,
+    drawn: usize,
+) -> usize {
+    let bytes = downloaded.borrow().now();
+    let lines = view.lines(began.elapsed(), bytes, look);
     let mut text = String::new();
     if drawn > 0 {
         // To the first line drawn, and everything below it cleared.

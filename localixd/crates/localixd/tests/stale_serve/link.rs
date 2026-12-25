@@ -9,8 +9,8 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use localixd_conformance::Home;
-use tokio::io::{AsyncBufReadExt as _, BufReader};
-use tokio::process::Child;
+use tokio::io::{AsyncBufReadExt as _, BufReader, Lines};
+use tokio::process::{Child, ChildStdout};
 
 use crate::fixture::{Stopper, WITHIN, localixd_at};
 
@@ -38,6 +38,11 @@ fn point(path: &Path, target: &Path) {
 
 /// `serve` run from `program`, once it says it listens.
 async fn serving(program: &Path, home: &Home) -> Child {
+    serving_said(program, home).await.0
+}
+
+/// The same, with what it says from then on.
+async fn serving_said(program: &Path, home: &Home) -> (Child, Lines<BufReader<ChildStdout>>) {
     let mut child = localixd_at(program, home, &["serve"])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -47,7 +52,7 @@ async fn serving(program: &Path, home: &Home) -> Child {
     let said = tokio::time::timeout(WITHIN, lines.next_line()).await;
     let said = said.unwrap().unwrap().unwrap_or_default();
     assert!(said.starts_with("localixd: serving on "), "{said}");
-    child
+    (child, lines)
 }
 
 /// Points `path` at a new file of the program until `serve` ends; whether it did.
@@ -74,6 +79,32 @@ async fn a_serve_started_through_a_link_retires_when_the_link_points_elsewhere()
     let mut serve = serving(&link, &home).await;
     assert!(retires_when_pointed_again(&mut serve, &link).await);
     assert!(!home.path().join("daemon.sock").exists());
+}
+
+/// With remote access on the devices that reach it start nothing here: it runs the new file itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_serve_with_remote_access_on_goes_on_as_the_file_the_link_points_to() {
+    let home = Home::new();
+    let _serve = Stopper(&home);
+    std::fs::write(home.path().join("remote.json"), "{\"on\":true}\n").unwrap();
+    let first = home.bin().join("localixd-first");
+    place(&first);
+    let link = home.bin().join("localixd");
+    std::os::unix::fs::symlink(&first, &link).unwrap();
+    let (mut serve, mut lines) = serving_said(&link, &home).await;
+    let mut again = None;
+    for tried in 0..TRIES {
+        let target = link.with_file_name(format!("localixd-next-{tried}"));
+        place(&target);
+        point(&link, &target);
+        if let Ok(line) = tokio::time::timeout(RETIRED_WITHIN, lines.next_line()).await {
+            again = line.unwrap();
+            break;
+        }
+    }
+    let again = again.expect("it said it serves again");
+    assert!(again.starts_with("localixd: serving on "), "{again}");
+    assert!(serve.try_wait().unwrap().is_none(), "the same process");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -49,6 +49,11 @@ impl Client {
         Self::hello(Way::Web(Box::new(socket))).await
     }
 
+    /// `local`, on the input and output of a daemon that serves on its own.
+    pub(crate) async fn stdio((to, from): localixd_transport::Lines) -> Self {
+        Self::hello(Way::Lines(to, from)).await
+    }
+
     async fn hello(way: Way) -> Self {
         let mut client = Self {
             way,
@@ -101,6 +106,12 @@ impl Client {
             json!({ "jsonrpc": "2.0", "id": self.id, "method": method, "params": params });
         self.send(&request).await;
         self.id
+    }
+
+    /// Sends a notification, which has no answer.
+    pub(crate) async fn note(&mut self, method: &str, params: &Value) {
+        let note = json!({ "jsonrpc": "2.0", "method": method, "params": params });
+        self.send(&note).await;
     }
 
     /// The whole answer to request `id` (`result` or `error`); notifications on the way are kept.

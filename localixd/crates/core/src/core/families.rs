@@ -24,6 +24,11 @@ impl Core {
                 self.world.answer(from.conn, from.req, Err(error));
             }
             Call::Sessions(call) => self.sessions.call(&mut self.world, from, call),
+            // Kept though the daemon restarts: it stands there when it is back.
+            Call::Queue(call) => {
+                let place = self.sessions.place(call.session());
+                (self.queues).asked(&mut self.world, from, call, place.as_ref());
+            }
             Call::Index(call) => self.index.call(&mut self.world, from, call),
             Call::Access(call) => self.access.call(&mut self.world, from, call),
             Call::Files(call) => self.files.call(&mut self.world, from, call),
@@ -53,6 +58,7 @@ impl Core {
             }
             Call::Daemon(call) => self.daemon.call(&mut self.world, from, call),
             Call::Account(call) => self.account.call(&mut self.world, from, call),
+            Call::Screens(call) => self.screens.call(&mut self.world, from, call),
         }
     }
 
@@ -76,6 +82,15 @@ impl Core {
         }
     }
 
+    /// The devices' keeper's answer, which only a call of theirs waits for.
+    pub(super) fn screens_back(&mut self, ask: AskId, answer: crate::io::ScreensAnswer) {
+        if let Some(asked) = self.world.asks.remove(&ask)
+            && let Waiting::Screens(waiting) = asked.waiting
+        {
+            self.screens.back(&mut self.world, waiting, answer);
+        }
+    }
+
     /// An answer to the family whose request it answers.
     pub(super) fn route_reply(&mut self, waiting: Waiting, reply: Reply) {
         match waiting {
@@ -87,6 +102,7 @@ impl Core {
             Waiting::Bridge(relay) => {
                 self.sessions.bridge.answered(&mut self.world, relay, reply);
             }
+            Waiting::Queue(waiting) => self.queues.answered(&mut self.world, waiting, reply),
             Waiting::Index(waiting) => self.index.answered(&mut self.world, waiting, reply),
             Waiting::Access(waiting) => self.access.answered(&mut self.world, waiting, reply),
             Waiting::Files(waiting) => self.files.answered(&mut self.world, waiting, reply),
@@ -105,6 +121,7 @@ impl Core {
             }
             Waiting::Daemon(waiting) => self.daemon.answered(&mut self.world, waiting, reply),
             Waiting::Account(waiting) => self.account.answered(&mut self.world, waiting, reply),
+            Waiting::Screens(waiting) => self.screens.answered(&mut self.world, waiting, reply),
         }
     }
 

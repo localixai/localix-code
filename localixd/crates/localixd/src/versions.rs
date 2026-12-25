@@ -14,7 +14,7 @@
 //! answering 1 is driven through [`HarnessV1`], and any other answer is refused with
 //! [`LOWER_VERSION`] so the pool marks the harness `unsupported`.
 
-use localixd_acp1::{ClientV1, HarnessV1, Step, Version, harness_version};
+use localixd_acp1::{ClientV1, HarnessV1, Ids, Step, Version, harness_version};
 use localixd_contracts::acp::{Error, InitializeResponse};
 use localixd_contracts::frame::{AskId, Inbound, LOWER_VERSION, ToClient, ToHarness};
 use serde_json::{Value, json};
@@ -127,6 +127,15 @@ impl HarnessWire {
                 }
             }
             (_, frame) => passed(frame),
+        }
+    }
+
+    /// The last id its translator made; none of a harness that has no translator.
+    #[must_use]
+    pub fn ids(&self) -> Ids {
+        match self {
+            Self::V1(codec) => codec.ids(),
+            Self::Opening | Self::Asked(_) | Self::V2 => Ids::default(),
         }
     }
 

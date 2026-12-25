@@ -19,9 +19,10 @@ only by the device its credential names and what `access.toml` grants that devic
   `allowed_origins`), takes `Authorization: Bearer <token>` (a token of `devices add --token`, or
   the owner's `token`) or a browser's `?ticket=`, traded for its token by `POST /ticket`
   ([protocol.md](protocol.md#the-tcp-port));
-- a stream through the relay is the device of the other end's own key: a browser's or a phone's,
-  paired by a code, `web-<8 hex of its key's SHA-256>` ([link.md](link.md)); another machine of
-  the account's, its device id in the account's trust log ([below](#another-machine-of-yours)).
+- a stream through the relay is the device of the other end's own key: a device let in by account,
+  `acct-<8 hex of its key's SHA-256>` ([trust.md](trust.md#by-account)); a browser or a phone
+  paired by a code, `web-<8 hex of its key's SHA-256>` ([link.md](link.md)); a machine of the
+  account's trust log, its device id there ([below](#by-the-log)).
 
 `localixd acp` on stdio is `local` too.
 
@@ -105,17 +106,29 @@ other, so none is lost under another. An edit of `access.toml` in an editor does
 
 ## Another machine of yours
 
-A machine signed in to your Localix Account links to the relay while `serve` runs
-([link.md](link.md#the-machines-side)), and the account's machines know each other by its trust
-log, which they sign and the relay only stores ([trust.md](trust.md)). The first machine to sign
-in starts the log; every other joins it once:
+A machine signed in to your Localix Account with remote access on links to the relay while `serve`
+runs ([link.md](link.md#the-machines-side)). By default it lets in every device of the account
+([trust.md](trust.md#by-account)), so nothing is approved:
 
 ```sh
+localixd login                             # on each machine: the same account
+localixd remote on                         # on the machine to reach
+localixd machines                          # either machine: the account's machines online
+localixd acp --machine <device>            # ACP to one, end to end encrypted
+```
+
+### By the log
+
+A machine with `[relay] admission = "log"` in `daemon.toml` goes by the account's trust log instead,
+which the account's devices sign and the relay only stores ([trust.md](trust.md)). The first such
+machine to sign in starts the log; every other joins it once. The request and its answer travel on
+the link to the relay, so remote access is on, and `serve` running, on both machines:
+
+```sh
+localixd remote on                         # on both, before the new one signs in
 localixd login                             # on the new machine: it asks to join and shows a code
 localixd devices requests                  # on a machine of the log: the request and its state
 localixd devices approve 482913            # the code it shows: it may do everything here
-localixd machines                          # either machine: the account's machines online
-localixd acp --machine <device>            # ACP to one, end to end encrypted
 ```
 
 A machine with no screen joins with a key made on a machine of the log instead, used once:

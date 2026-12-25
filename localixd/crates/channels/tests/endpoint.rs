@@ -33,6 +33,33 @@ fn pump(device: &mut Endpoint, machine: &mut Endpoint) -> (Vec<Delivered>, Vec<D
 }
 
 #[test]
+fn what_follows_the_first_message_in_its_record_is_heard_after_it() {
+    let (mut device, mut machine) = (Endpoint::new(Role::Device), Endpoint::new(Role::Machine));
+    let id = device
+        .open(("acp", b"{}"), Class::Interactive, ACP)
+        .unwrap();
+    let said = [
+        br#"{"method":"initialize"}"#.to_vec(),
+        br#"{"id":1}"#.to_vec(),
+    ];
+    for body in &said {
+        device.send_message(id, body).unwrap();
+    }
+    let first = device.session().next_record().unwrap();
+    assert!(
+        device.session().next_record().is_none(),
+        "one record holds them all"
+    );
+    machine.receive(&first).unwrap();
+    let early = machine.accept(id, (b"", Class::Interactive), ACP).unwrap();
+    assert_eq!(
+        early,
+        said.map(|body| Delivered::Message { id, body }).to_vec(),
+        "both, in their order"
+    );
+}
+
+#[test]
 fn the_first_record_opens_acp_with_its_first_message() {
     let (mut device, mut machine) = (Endpoint::new(Role::Device), Endpoint::new(Role::Machine));
     let id = device

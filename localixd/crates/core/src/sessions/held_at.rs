@@ -21,6 +21,7 @@ impl Sessions {
         Some(Place {
             cwd: live.cwd.clone(),
             harness: live.harness.clone(),
+            running: live.turning(),
         })
     }
 }

@@ -79,19 +79,27 @@ impl Client {
         agents.into_iter().find(|agent| agent["id"] == id).unwrap()
     }
 
-    /// The states the add's step went through, in order, and whether the last report ended.
-    fn install_states(&self, id: &str) -> (Vec<String>, bool) {
-        let reports: Vec<&Value> = (self.notes.iter())
+    fn reports(&self) -> impl DoubleEndedIterator<Item = &Value> {
+        (self.notes.iter())
             .filter(|note| note["method"] == "_ai.localix/harnesses/preparing")
             .map(|note| &note["params"])
-            .collect();
-        let mut states: Vec<String> = (reports.iter())
+    }
+
+    /// The add's step, each time it was told, in order.
+    pub(super) fn install_steps(&self, id: &str) -> Vec<Value> {
+        self.reports()
             .flat_map(|report| report["steps"].as_array().unwrap().clone())
             .filter(|step| step["kind"] == "install" && step["harness"] == id)
+            .collect()
+    }
+
+    /// The states the add's step went through, in order, and whether the last report ended.
+    fn install_states(&self, id: &str) -> (Vec<String>, bool) {
+        let mut states: Vec<String> = (self.install_steps(id).iter())
             .map(|step| step["state"].as_str().unwrap().to_owned())
             .collect();
         states.dedup();
-        let ended = reports.last().is_some_and(|report| report["done"] == true);
+        let ended = (self.reports().next_back()).is_some_and(|report| report["done"] == true);
         (states, ended)
     }
 }

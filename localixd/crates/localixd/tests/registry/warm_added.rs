@@ -93,6 +93,8 @@ async fn run_warm(home: &Path, env: &BTreeMap<String, String>, network: bool) ->
     while let Some(Mail::Input(Input::Preparing(report))) = mail.recv().await {
         reports.push(said(&report));
     }
+    // A step is told again as its bytes move; here only where it stands counts.
+    reports.dedup();
     reports
 }
 

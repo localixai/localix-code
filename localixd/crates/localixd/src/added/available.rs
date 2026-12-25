@@ -13,10 +13,11 @@ use localixd_contracts::ids::HarnessId;
 
 use super::{AddError, agents as agents_folder, entries, read_installed};
 use crate::listing::pad_end;
-use crate::registry::{Source, this_platform};
+use crate::platform::this_platform;
+use crate::registry::Source;
 
 fn how_here(entry: &Entry, platform: Option<Platform>, agents: &str) -> String {
-    match definition_for(entry, platform, crate::access::paths(), agents) {
+    match definition_for(entry, platform, crate::platform::paths(), agents) {
         Ok(plan) => plan.kind().to_owned(),
         Err(error) => format!("not here: {error}"),
     }
@@ -78,7 +79,7 @@ pub async fn registry_agents(
             continue;
         };
         let (install, unavailable) =
-            match definition_for(&entry, platform, crate::access::paths(), &root) {
+            match definition_for(&entry, platform, crate::platform::paths(), &root) {
                 Ok(plan) => (Some(plan.kind().to_owned()), None),
                 Err(error) => (None, Some(error.to_string())),
             };

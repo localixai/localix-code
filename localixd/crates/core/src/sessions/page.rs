@@ -16,6 +16,8 @@ use serde_json::{Map, Value, json};
 use super::Sessions;
 use super::book::Bounds;
 use super::feed::JoinFrom;
+use super::kinds::Kind;
+use super::note::Note;
 use super::picker::shown;
 use super::stream::Sent;
 use crate::machine::Caller;
@@ -68,7 +70,9 @@ impl Sessions {
     /// The newest part of the session's history within `bounds`, a running turn's included, as
     /// `conn` may read them, then the turn's state. It begins with the subagents it is about that
     /// were announced before it, those still at work among them (`announced.rs`), and says what an
-    /// idle chat keeps running. Nothing kept: an empty page.
+    /// idle chat keeps running. Of a history its harness did not give, what was seen of it; with
+    /// nothing seen either, an empty page that says it is not the whole. A turn that runs is always
+    /// said, so its client knows to ask for the rest once it ended.
     pub(super) fn cut_page(
         &mut self,
         world: &World,
@@ -78,36 +82,35 @@ impl Sessions {
     ) -> Page {
         // What the turn did so far goes into the book: a page is cut from one history, however
         // long the turn, and the rest is read back page by page.
-        self.streams.counted(id, super::stream::Stream::cover);
-        let folder = self.live.get(id).map_or_default(|live| live.cwd.clone());
-        let Some(stream) = self.streams.get(id) else {
-            return empty(conn, 0);
+        self.streams
+            .counted(id, super::stream::Stream::ready_to_cut);
+        let live = self.live.get(id);
+        let folder = live.map_or_default(|live| live.cwd.clone());
+        let background = live.is_some_and(|live| live.background > 0);
+        let stream = self.streams.get(id);
+        let kept = stream.and_then(|stream| Some((stream, stream.book()?)));
+        let (mut told, after, history) = match kept {
+            Some((stream, kept)) => {
+                let end = kept.history.len();
+                let (start, newest) = kept.history.newest_before(end, bounds);
+                let announced = kept.history.announced(start, end, true);
+                let newest = announced.iter().chain(&newest).map(Sent::told);
+                let keeps = stream.settled_state().filter(|_| background);
+                let told: Vec<Sent> = newest.chain(keeps).chain(stream.rest()).collect();
+                let history = super::tail::older_of(stream.epoch(), kept, start);
+                (told, stream.last(), history)
+            }
+            None => (Vec::new(), 0, json!({ "complete": false })),
         };
-        let Some(kept) = stream.book() else {
-            // Its book is not known: this is the newest of it, and not said to be all.
-            return Page {
-                updates: updates(world, conn, &folder, stream.after(0)),
-                history: json!({ "complete": stream.last() == 0 }),
-                ..empty(conn, stream.last())
-            };
-        };
-        let end = kept.history.len();
-        let (start, newest) = kept.history.newest_before(end, bounds);
-        let announced = kept.history.announced(start, end, true);
-        let newest = announced.iter().chain(&newest).map(Sent::told);
-        let background = self.live.get(id).is_some_and(|live| live.background > 0);
-        let keeps = stream.settled_state().filter(|_| background);
+        if live.is_some_and(|live| live.running) && !says_running(&told) {
+            told.push(running(id));
+        }
         Page {
             conn,
             from: PageFrom::Newest,
-            updates: updates(
-                world,
-                conn,
-                &folder,
-                newest.chain(keeps).chain(stream.rest()),
-            ),
-            after: stream.last(),
-            history: super::tail::older_of(stream.epoch(), kept, start),
+            updates: updates(world, conn, &folder, told.into_iter()),
+            after,
+            history,
         }
     }
 
@@ -134,7 +137,9 @@ impl Sessions {
         from: Caller,
         page: &Page,
     ) {
-        let mut state = object(self.state_for(world, id, from.conn));
+        let mut state = self.state_for(world, id, from.conn);
+        self.queued.say(id, &mut state);
+        let mut state = object(state);
         let meta = state.shift_remove("_meta").map_or_default(object);
         let opened = Opened {
             state: &state,
@@ -181,6 +186,21 @@ fn empty(conn: ConnId, after: u64) -> Page {
         after,
         history: json!({ "complete": true }),
     }
+}
+
+/// Whether the turn's state as last told is one of a turn under way.
+fn says_running(told: &[Sent]) -> bool {
+    (told.iter().rev())
+        .find(|sent| sent.kind == Kind::State)
+        .is_some_and(|sent| sent.json.value()["update"]["state"] != "idle")
+}
+
+/// The word that a turn runs in the session `id`, for a page with none of the harness's.
+fn running(id: &SessionId) -> Sent {
+    let update = json!({ "sessionUpdate": "state_update", "state": "running" });
+    Sent::told(&Note::of(
+        &json!({ "sessionId": id.as_str(), "update": update }),
+    ))
 }
 
 /// Kept updates as `conn` is sent them (its picker narrowed to what its device may use); the

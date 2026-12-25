@@ -32,7 +32,8 @@ devices reach it now, or that `localixd remote on` lets them: signed in is conne
 and no approval. By the log (`[relay] admission = "log"`), the machine joins the account's devices
 ([trust.md](trust.md)): the first to sign in starts the account's trust log; any other asks to
 join, prints the six digits to type on a device of the log, and waits until one approves it
-(`login` ends then, or when the request ends; Ctrl-C leaves the request until it runs out). With
+(`login` ends then, or when the request ends; Ctrl-C leaves the request until it runs out). It asks
+over its link, so `localixd remote on` comes before `login` there. With
 `--enroll-key` (or `LOCALIXD_ENROLL_KEY`) it joins at once; the key goes to `serve` before the
 sign-in begins, so by the log `login` with a key is refused, signed in to nothing, when no `serve`
 runs (`localixd serve --detach` starts one) or the text is no key

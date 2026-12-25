@@ -28,7 +28,7 @@ use crate::listen::{ListenSetup, Listening};
 use crate::log::Logger;
 use crate::restart::Ending;
 use crate::shell::{self, MAILBOX, Mail};
-use crate::store::{StoreLink, chosen};
+use crate::store::{Queues, StoreLink, chosen};
 
 /// Why a run of the daemon ended in failure.
 #[derive(Debug, thiserror::Error)]
@@ -190,7 +190,10 @@ async fn serve(
     crate::devices::migrate_at_start(&home, log);
     let access = AccessFile::read(&home, env)?;
     let store = crate::store::open(&home.join("daemon.db"), log).map_err(BootError::from)?;
-    let kept = (chosen(&store, log), assembly::terminal_limits(&settings));
+    let let_in = crate::devices::let_in(&home, env, log);
+    let queues = Queues::of(plan.is_some());
+    let kept = chosen(&store, queues, let_in, log);
+    let kept = (kept, assembly::terminal_limits(&settings));
     let started = Boot {
         harness_idle_ms: assembly::harness_idle_ms(&settings),
         access: access.settings(&home),
@@ -209,7 +212,7 @@ async fn serve(
         None
     };
     let (send, mailbox) = mpsc::channel(MAILBOX);
-    let mut adapters = Adapters::new(send.clone(), StoreLink::start(store), log);
+    let mut adapters = Adapters::new(send.clone(), StoreLink::start(store, queues), log);
     let held = if claimed.is_some() {
         let given = (started.seed, &settings);
         Some(keep::keep(&mut adapters, (&home, env, log), &send, given).await?)
@@ -258,7 +261,8 @@ async fn serve(
         link.stop().await;
     }
     log.flush();
-    Ok(crate::restart::ending(core.restarting(), program))
+    let stays = crate::autostart::kept() || crate::remote::is_on(&home).await;
+    Ok(crate::restart::ending(&core, stays, program))
 }
 
 /// The one client of a daemon on stdio: its own process's input and output, the local device.
