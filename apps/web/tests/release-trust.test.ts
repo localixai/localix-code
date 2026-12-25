@@ -1,9 +1,11 @@
 /**
  * What the release workflows trust (LS-SEC-6): a job that holds the lab's release key or the
  * download bucket's token, a job that builds, signs, checks or publishes a file of a localixd
- * release, and a job that attests or releases a file a person installs, runs on a machine GitHub
- * makes for that job alone. The lab's own runners share one host and its Docker among the jobs of
- * every repository, so neither the key nor such a file ever passes through them. No package of a registry runs beside the release key: what
+ * release, and a job that attests or releases a file a person installs, runs on a machine made for
+ * that job alone: GitHub's, or, for the Mac jobs named here, the lab's virtual Mac, made new for one
+ * job and deleted after it. The lab's Linux runners share one host and its Docker among the jobs of
+ * every repository, so neither the key nor such a file ever passes through them. No package of a
+ * registry runs beside the release key: what
  * signs installs nothing, and what uploads installs the one wrangler its lockfile pins, without
  * scripts.
  */
@@ -86,6 +88,16 @@ const wrangler = (file: string): unknown =>
 /** A machine of GitHub's, by its image's exact name; a lab's runner is a list of labels. */
 const hosted = /^(ubuntu|macos)-\d+(\.\d+)?(-arm)?$/
 
+/** A Mac for one job: the lab's virtual one while the variable names it, else GitHub's. */
+const MAC = "${{ vars.MAC_RUNNER || 'macos-15' }}"
+
+/** Runs on machines of GitHub's, or on that Mac. */
+function expectOwn(at: string, each: Job): void {
+  const others = machines(each).filter((machine) => machine !== MAC)
+  for (const machine of others) expect(String(machine), at).toMatch(hosted)
+  expect(machines(each), at).not.toBeEmpty()
+}
+
 function expectHosted(at: string, each: Job): void {
   const on = machines(each)
   expect(on, at).not.toBeEmpty()
@@ -93,13 +105,14 @@ function expectHosted(at: string, each: Job): void {
 }
 
 describe('the machines a release passes through', () => {
-  test("a job with the release key or the bucket's token runs on GitHub's", () => {
+  test("a job with the release key has a machine of its own, one with the bucket's token GitHub's", () => {
     // Whatever the token is used for: the site's deploy is given the one the uploads write with.
     const keys = jobsWith('secrets.LOCALIXD_RELEASE_KEY')
     const tokens = jobsWith('secrets.CLOUDFLARE_API_TOKEN')
     expect(keys.length).toBeGreaterThanOrEqual(2)
     expect(tokens).toEqual(expect.arrayContaining(uploaders))
-    for (const { at, job: each } of [...keys, ...tokens]) expectHosted(at, each)
+    for (const { at, job: each } of keys) expectOwn(at, each)
+    for (const { at, job: each } of tokens) expectHosted(at, each)
   })
 
   test("a job that attests a file or writes the GitHub release runs on GitHub's", () => {
@@ -135,11 +148,20 @@ describe('the machines a release passes through', () => {
   })
 
   test.each([
-    ['localixd-release.yml', ['check', 'sign', 'install', 'publish', 'attest', 'github']],
+    ['localixd-release.yml', ['check', 'sign', 'publish', 'attest', 'github']],
     ['localixd-npm.yml', ['pack', 'smoke', 'publish']],
     ['localixd-ghostty.yml', ['publish', 'attest']],
   ])("every job of %s that handles the release's files runs on GitHub's", (file, names) => {
     for (const name of names) expectHosted(`${file} ${name}`, job(file, name))
+  })
+
+  test('the Mac that signs the update, and the one that tries an install, is made for the job', () => {
+    expect(machines(job('release.yml', 'update'))).toEqual([MAC])
+    expect(machines(job('localixd-release.yml', 'install'))).toEqual([
+      MAC,
+      'ubuntu-24.04',
+      'ubuntu-24.04-arm',
+    ])
   })
 
   test.each([

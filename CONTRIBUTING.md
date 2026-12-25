@@ -223,13 +223,14 @@ latest release, so a release without it takes that download away.
 
 ### The Macs the releases run on
 
-The two Mac builds (`macos` of the app's release, `darwin` of localixd's) run on GitHub's
-`macos-15`, or, while the repository's variable `MAC_RUNNER` is set, on the runner it names: a
+Every Mac job of a release (`macos` and `update` of the app's, `darwin` and the Mac's `install` of
+localixd's) runs on GitHub's `macos-15`, or, while the repository's variable `MAC_RUNNER` is set, on the runner it names: a
 virtual Mac on the lab's own machine, made new for that one job and deleted after it (the
 workspace's `lab-mac-ci`), for the days GitHub has none to give. Such a Mac is given the Apple
-secrets, and its runner is registered only while a job of our own push waits, since the repository
-is public. Every other job of a release, the ones with the release key above all, runs on GitHub's
-alone (`apps/web/tests/release-trust.test.ts`).
+secrets in a build and the release key in `update`, which installs no package; its runner is
+registered only while a job of our own push waits, since the repository is public. Every other job of
+a release, the ones with the Cloudflare token above all, runs on GitHub's alone, and none on the lab's
+shared Linux runners (`apps/web/tests/release-trust.test.ts`).
 
 ### The server's images
 
