@@ -117,6 +117,8 @@ Every surface speaks to `localixd` on the machine that runs your agents. Devices
 
 Localix Code is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
 
+Questions, ideas and what you built are welcome on Reddit, in [r/LocalixLab](https://www.reddit.com/r/LocalixLab/).
+
 ## Contributing
 
 Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md); client architecture is in [docs/client-architecture.md](docs/client-architecture.md). The daemon lives in [`localixd/`](localixd/README.md) and the relay and session service in `server/`.
