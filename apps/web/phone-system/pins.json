@@ -16,8 +16,8 @@
   "localixd": {
     "version": "0.20.0",
     "url": "https://dl.localix.ai/localixd/0.20.0/localixd-0.20.0-linux-arm64.gz",
-    "sha256": "set at the release of localixd 0.20.0",
-    "size": 0
+    "sha256": "4292a70453d3045be0c200860fa4c242f40946fb24ca17b0a4de308bbdeace03",
+    "size": 9943082
   },
   "system": {
     "url": "https://dl.localix.ai/localix-code/system/1/system.tar.zst",
