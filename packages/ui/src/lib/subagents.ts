@@ -132,6 +132,8 @@ export function neighbour(all: readonly SubagentView[], id: string, step: -1 | 1
 
 interface BackgroundFace {
   readonly icon: IconName
+  /** What it is called where nothing names it. */
+  readonly words: string
   /** It is a subagent: listed with the subagents, not as background work. */
   readonly agent: boolean
   /** The intent that stops this work alone. */
@@ -145,13 +147,14 @@ function cancelTool(work: BackgroundWork, session: SessionId): Intent | null {
 }
 
 export const BACKGROUND: { readonly [K in BackgroundKind]: BackgroundFace } = {
-  tool: { icon: 'tool', agent: false, stop: cancelTool },
+  tool: { icon: 'tool', words: 'Tool', agent: false, stop: cancelTool },
   terminal: {
     icon: 'terminal',
+    words: 'Command',
     agent: false,
     stop: (work, session) => ({ type: 'terminal.cancel', session, terminal: work.id }),
   },
-  subagent: { icon: 'sparkle', agent: true, stop: cancelTool },
+  subagent: { icon: 'sparkle', words: 'Subagent', agent: true, stop: cancelTool },
 }
 
 /** The intent that stops one piece of work; null when the harness does not let it. */

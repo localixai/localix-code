@@ -4,6 +4,7 @@
  * (LS-TYPE-3). Two implementations: the browser's (`browser.ts`) and the app shell's (`tauri.ts`),
  * whose fields follow the capabilities the shell says it has (`shell.ts`).
  */
+import type { StreamSource } from '@localix-code/runtime'
 import type { relayTransport } from '@localix-code/transport-relay'
 import type {
   ComputerFiles,
@@ -47,15 +48,23 @@ export interface Platform {
   readonly resume: () => void
   /** Hears shell-level system wake/reopen events (macOS sleep/Dock click); absent in a browser. */
   readonly wake?: (heard: () => void) => () => void
+  /** Whether the page, out of sight, still tells the person what an agent asks, so its connections
+   *  are kept for it: the app on a computer, and a computer's browser whose notices they allowed. A
+   *  phone's app says itself when it keeps one (`NoticeTeller.working`). */
+  readonly tellsHidden: () => boolean
   /** Tells the window's material whether the page is light (macOS: the dark or the light glass
-   *  under it); null where the window has no material. */
-  readonly look: ((light: boolean) => void) | null
+   *  under it), and whether it `follows` the system's appearance; null where the window has no
+   *  material. */
+  readonly look: ((light: boolean, follows: boolean) => void) | null
   /** This computer's own localixd as one of the page's machines, reached by the shell (macOS);
    *  null where the page reaches machines only through the relay. */
   readonly thisMachine: ThisMachine | null
   /** What the shell's phone plugin answers (Android): the app's own update; null off a phone, whose
    *  window is its own (`app/phone.tsx`). */
   readonly phone: ShellCalls | null
+  /** The servers the phone runs for itself, by the shell's servers plugin (Android,
+   *  `src-tauri/plugins/servers`); null where a device runs none of its own. */
+  readonly servers: ShellCalls | null
   /** The localixd this computer's app finds, installs and keeps up to date (macOS); null where the
    *  app keeps none, so its status item and Settings rows do not show. */
   readonly keeper: Keeper | null
@@ -142,6 +151,13 @@ export interface PageProbes {
 
 /** The SDK's transport, as the relay's is. */
 export type Transport = ReturnType<typeof relayTransport>
+
+/** The way to a machine: a new connection at each call, and the byte streams of those it made, where
+ *  they carry any (a socket of the app's own does not). */
+export interface Reaching {
+  (): Promise<Transport>
+  readonly streams?: StreamSource
+}
 
 /** This computer's localixd: a new connection each attempt, and the home its projects start in. */
 export interface ThisMachine {

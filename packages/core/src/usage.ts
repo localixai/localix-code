@@ -2,7 +2,7 @@
  * Usage, read from the wire: each harness's plan windows (`_ai.localix/usage/list`, `refresh`,
  * `usage/changed`), one entry per harness, its state `unavailable` when the daemon says so,
  * `stale` when a window reset since it was seen, else `ok`; and a session's tokens, the last turn's
- * as the prompt's answer counts them (ACP `Usage`) and their sum over the turns seen here.
+ * as its end counts them (ACP `Usage`) and their sum over the turns seen here.
  * Harnesses are opaque data: nothing branches on one (S21).
  */
 import { askAccounts } from './agent-word.ts'

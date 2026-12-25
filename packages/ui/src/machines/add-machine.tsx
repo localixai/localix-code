@@ -8,6 +8,7 @@
  */
 import type { LocalixAccountView } from '@localix-code/contracts'
 
+import { Button } from '../controls/button.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import { FlowDialog } from '../controls/flow-dialog.tsx'
 import { JoinLine } from '../first-run/computer-setup.tsx'
@@ -29,8 +30,22 @@ export function AddMachine(props: {
   readonly heard?: { readonly account: LocalixAccountView; readonly post: UiHost['post'] }
   /** The window's machines: where the new one shows online, and is opened from. */
   readonly machines?: MachinesSlot
+  /** This device may run the agents itself instead (a phone's own server); none elsewhere. */
+  readonly here?: () => void
 }) {
-  const { heard, machines, enrollKey } = props
+  const { heard, machines, enrollKey, here } = props
+  const instead = here ? (
+    <Button
+      look="quiet"
+      block
+      onClick={() => {
+        props.close()
+        here()
+      }}
+    >
+      Set Up on This Phone Instead
+    </Button>
+  ) : null
   if (heard !== undefined)
     return (
       <FlowDialog open={props.open} close={props.close} label="Add Another Computer">
@@ -41,6 +56,7 @@ export function AddMachine(props: {
           {...(machines ? { machines } : {})}
           {...(enrollKey ? { enrollKey } : {})}
         />
+        {instead}
       </FlowDialog>
     )
   return (
@@ -57,7 +73,10 @@ export function AddMachine(props: {
       onClose={props.close}
       body={
         props.open ? (
-          <JoinLine bare {...(props.enrollKey ? { enrollKey: props.enrollKey } : {})} />
+          <>
+            <JoinLine bare {...(props.enrollKey ? { enrollKey: props.enrollKey } : {})} />
+            {instead}
+          </>
         ) : null
       }
     />

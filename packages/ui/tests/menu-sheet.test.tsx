@@ -68,6 +68,51 @@ test('menu renders entries with leading icons under its accessible label and pic
   host.remove()
 })
 
+/** A menu of `count` rows, the first the one it stands on now, opened. */
+async function opened(count: number) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  const more = Array.from({ length: count - 1 }, (_, at) => ({
+    id: `p${at}`,
+    label: `Project ${at}`,
+  }))
+  await act(async () =>
+    root.render(
+      <Menu
+        label="Projects"
+        filter="Find a project"
+        entries={[{ id: 'here', label: 'Here', checked: true }, ...more]}
+        pick={() => undefined}
+        trigger={(props) => <button {...props} type="button" />}
+      />,
+    ),
+  )
+  await act(async () => host.querySelector('button')?.click())
+  const at = document.activeElement
+  const row = document.getElementById(at?.getAttribute('aria-activedescendant') ?? '')
+  const said = [at?.getAttribute('role'), at?.getAttribute('aria-label')]
+  return { at, said, row, box: row?.closest('.lx-list')?.getAttribute('role') }
+}
+
+test('what has the focus in a menu says it is one, and which row the keys are on', async () => {
+  const { at, said, row, box } = await opened(3)
+  expect(said).toEqual(['menu', 'Projects'])
+  expect(at?.contains(row)).toBe(true)
+  expect([row?.getAttribute('role'), row?.getAttribute('aria-checked')]).toEqual([
+    'menuitemradio',
+    'true',
+  ])
+  expect(box).toBe('none')
+})
+
+test('a menu long enough for a filter is a field over a list of options', async () => {
+  const { said, row, box } = await opened(12)
+  expect(said).toEqual(['combobox', 'Filter projects'])
+  expect([row?.getAttribute('role'), box]).toEqual(['option', 'listbox'])
+})
+
 test('a menu sheet drawer shows its compact title header and closes via its Close button', async () => {
   let closed = 0
   const host = document.createElement('div')

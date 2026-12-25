@@ -11,13 +11,16 @@ export interface Moment {
   readonly press?: readonly string[]
   /** The task's changes are open. */
   readonly changes?: true
+  /** The shop's file and its checkout on an iPhone stand beside the chat, before the code or with
+   *  it (`shop-desk.ts`), the side folded for their room. */
+  readonly beside?: 'before' | 'after'
   /** Where a press leads: a pattern of the control's name, and the moment. `back` is the chat the
    *  person came from. */
   readonly ways?: readonly (readonly [name: string, to: string])[]
   /** The control that goes on with the story, by a pattern of its name. */
   readonly next?: string
   /** The moment that follows by itself. */
-  readonly then?: string
+  readonly follows?: string
 }
 
 export interface Frame {
@@ -55,7 +58,9 @@ const SIDE = [
   ...OTHERS.map((name, index) => [`^${name}`, `other-${index}`] as const),
   ['^New Session', 'new'],
 ] as const
-const WINDOW = [...SIDE, ...FIELD, ...CHANGES] as const
+/** What the folded side leads to while the file and the iPhone stand beside the chat. */
+const RAIL = [['^(Show the sidebar|Show Sessions|Sessions)', 'list']] as const
+const WINDOW = [...RAIL, ...FIELD, ...CHANGES] as const
 
 const CHATS: readonly Moment[] = OTHERS.map((_, index) => ({
   name: `other-${index}`,
@@ -83,7 +88,7 @@ export const FRAMES: readonly Frame[] = [
         name: 'run',
         story: 'shop-run',
         ways: [...LINE, ...CHANGES, ['^Stop', 'refused']],
-        then: 'done',
+        follows: 'done',
       },
       {
         name: 'done',
@@ -144,37 +149,56 @@ export const FRAMES: readonly Frame[] = [
       {
         name: 'ask',
         story: 'shop-ask',
-        ways: [...ANSWERS, ['^Event Center', 'events'], ...SIDE, ...CHANGES],
+        beside: 'before',
+        ways: [...ANSWERS, ['^Event Center', 'events'], ...RAIL, ...CHANGES],
         next: '^\\W*1?\\W*Allow',
       },
-      { name: 'work', story: 'shop-work', ways: SIDE },
+      { name: 'work', story: 'shop-work', beside: 'before', ways: RAIL },
       {
         name: 'run',
         story: 'shop-run',
-        ways: [...SIDE, ...CHANGES, ['^Stop', 'refused']],
-        then: 'done',
+        beside: 'before',
+        ways: [...RAIL, ...CHANGES, ['^Stop', 'refused']],
+        follows: 'done',
       },
-      { name: 'done', story: 'shop-done', ways: WINDOW, next: '^Review all' },
+      { name: 'done', story: 'shop-done', beside: 'after', ways: WINDOW, next: '^Review all' },
       {
         name: 'changes',
         story: 'shop-done',
+        beside: 'after',
         changes: true,
-        ways: [['^Close', 'back'], ...SIDE],
+        ways: [['^Close', 'back'], ...RAIL],
         next: '^Close 2 files',
       },
-      { name: 'refused', story: 'shop-refused', ways: WINDOW, next: '^Review all' },
+      {
+        name: 'refused',
+        story: 'shop-refused',
+        beside: 'before',
+        ways: WINDOW,
+        next: '^Review all',
+      },
       {
         name: 'events',
         story: 'shop-ask',
+        beside: 'before',
         press: ['Event Center'],
         ways: BACK,
         next: '^SAVE10',
       },
+      { name: 'list', story: 'shop-done', ways: [...SIDE, ...FIELD, ...CHANGES], next: '^SAVE10' },
       { name: 'new', story: 'shop-done', press: ['New Session'], ways: SIDE, next: '^SAVE10' },
-      { name: 'models', story: 'shop-done', press: ['Model'], ways: BACK, next: '^Claude Opus' },
+      {
+        name: 'models',
+        story: 'shop-done',
+        beside: 'after',
+        press: ['Model'],
+        ways: BACK,
+        next: '^Claude Opus',
+      },
       {
         name: 'add',
         story: 'shop-done',
+        beside: 'after',
         press: ['Add to the message'],
         ways: BACK,
         next: '^Add Context',

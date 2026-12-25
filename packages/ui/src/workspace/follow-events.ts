@@ -10,11 +10,12 @@
  */
 import { atPage, followAtPage } from '../lib/at-page.ts'
 import type { PageStore } from '../page/store.ts'
-import { showToast } from '../toast/store.ts'
+import { dismissToast, showToast } from '../toast/store.ts'
 import { eventFired } from './event-center.tsx'
 import { readChatKey } from './event-kinds.ts'
 import type { NoticePress } from './notice-answers.ts'
 import { answerNotice } from './notice-answers.ts'
+import { glanceOf } from './notice-glance.ts'
 import type { WaitingNotice } from './notification-policy.ts'
 import { NotificationTracker } from './notification-policy.ts'
 import { chatOf } from './route.ts'
@@ -37,6 +38,9 @@ export interface FollowEventsOptions {
   readonly now?: () => number
   readonly isFocused?: () => boolean
   readonly watchFocus?: (changed: () => void) => () => void
+  /** Told what needs the page's connection while it is out of sight, and when it no longer does: a
+   *  notice of the agents at work the host keeps up, and the person's answer on its way. */
+  readonly holds?: (why: 'work' | 'answer', on: boolean) => void
 }
 
 /** Opens each chat that asks and is not held by the page, once for as long as it asks. */
@@ -53,6 +57,26 @@ function askedChats(store: PageStore) {
       store.host.post({ type: 'session.open', id })
     }
     opened = waiting
+  }
+}
+
+/** The question said over the window, one at a time: its toast goes once it is answered, here or on
+ *  another device. */
+function askedOver() {
+  let shown: { readonly key: string; readonly toast: number } | null = null
+  return {
+    say: (notice: WaitingNotice, home: string | null) => {
+      const toast = showToast(notice.title, 'waits', {
+        ...glanceOf(notice.body, home),
+        action: { label: 'View', run: () => eventFired(notice.key) },
+      })
+      shown = { key: notice.key, toast }
+    },
+    still: (asked: ReadonlySet<string>) => {
+      if (shown === null || asked.has(shown.key)) return
+      dismissToast(shown.toast)
+      shown = null
+    },
   }
 }
 
@@ -73,12 +97,14 @@ export function followEvents(
   let worked = 'null'
   let initialized = false
   let seenAsks = new Set<string>()
+  const over = askedOver()
   const openAsked = askedChats(store)
   // After what waits: the end of the work lets the phone sleep, with the reply already told.
   const tellWork = (work: WorkNow | null) => {
     const next = JSON.stringify(work)
     if (teller.working === null || next === worked) return
     worked = next
+    options?.holds?.('work', work !== null)
     teller.working(work)
   }
   const tell = () => {
@@ -96,12 +122,10 @@ export function followEvents(
       for (const notice of now) {
         if (notice.category !== 'ask' || seenAsks.has(notice.key)) continue
         if (readChatKey(notice.key)?.id === activeSession) continue
-        showToast(notice.title, 'calm', {
-          detail: notice.body,
-          action: { label: 'View', run: () => eventFired(notice.key) },
-        })
+        over.say(notice, view.system?.home ?? null)
       }
     }
+    over.still(askKeys)
     initialized = true
     seenAsks = askKeys
     const said = now.map(saidBy).join('\n')
@@ -119,7 +143,10 @@ export function followEvents(
   }
   // Heard before the first is told: an answer that opened the app waits in the shell until then.
   const stopAnswers = teller.answered?.((press) =>
-    answerNotice(store, press, { unanswered: again }),
+    answerNotice(store, press, {
+      unanswered: again,
+      sending: (on) => options?.holds?.('answer', on),
+    }),
   )
   tell()
   const stopStore = store.subscribe(tell)

@@ -1,6 +1,6 @@
 # A `vscode-v*` tag releases Localix Code for VS Code. The `build` job is the gate: the tag on main
-# and the workspace's CI passing on the last commit up to it that changed the workspace (`bun run
-# check` ran there; it is not run twice), then the `.vsix` built once, with a build provenance
+# and naming the extension's version (the checks ran before the tag: CONTRIBUTING.md,
+# "Releasing"), then the `.vsix` built once, with a build provenance
 # attestation (`gh attestation verify FILE -R localixai/localix-code`), uploaded with the CHANGELOG
 # section as the release's notes. Beside it, `daemon` waits for the localixd the extension is built
 # for (scripts/daemon-released.sh --wait: the daemon comes first), so a `localixd-v*` tag pushed at
@@ -39,7 +39,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: localix
+    # GitHub's machine, made for this job alone: the lab's runners share one host and its Docker
+    # among the jobs of every repository, and no client checks a signature on what is made here.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -190,7 +192,8 @@ jobs:
   # fixed, and holds back neither the file here nor the other marketplace.
   release:
     needs: [build, daemon]
-    runs-on: localix
+    # GitHub's machine, as the build's: what is published passes through no other.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # creates or edits the GitHub release and uploads the VSIX

@@ -7,10 +7,14 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import type { SessionId, SessionRow, SessionView } from '@localix-code/contracts'
+import { sessionId } from '@localix-code/contracts'
 import type { FilesPort } from '@localix-code/ui'
 import { createPageStore } from '@localix-code/ui'
+import { EMPTY_STATE } from '@localix-code/view'
 
 import { agentWindow } from '../src/host/agent-window.ts'
+import { openedBy } from '../src/host/platform/opened-by.ts'
 import { drawn, rig, text } from './support/window-hands.ts'
 
 const files = () => ({}) as FilesPort
@@ -154,6 +158,33 @@ describe('what comes after an act in a page', () => {
   })
 })
 
+describe('a tab a page opens', () => {
+  test("under an agent's press is its chat's, told with its page in the answer", async () => {
+    const asks = { next: 'https://docs.test/' as string | null }
+    const { window, pageIds, opened } = rig((page, name) => {
+      if (name === 'act' && asks.next !== null) openedBy(page, asks.next)
+      return null
+    })
+    const hands = window.hands('c')
+    await hands.acts['open']?.({ action: 'open', url: 'localhost:3000' })
+    const press = async () =>
+      text(await hands.acts['interact']?.({ action: 'interact', click: 'e1' }))
+    const said = await press()
+    const [first = '', made = ''] = pageIds('c')
+    expect(opened).toEqual([`${first} http://localhost:3000`, `${made} https://docs.test/`])
+    expect(said).toStartWith(`p:${first}: Clicked e1.`)
+    expect(said).toContain(`It opened p:${made}, a tab of yours now`)
+    expect(said.split(`## p:${made}`)[1]).toContain('https://docs.test/')
+    // An address a tab of the chat shows already comes forward there, as a person's press has it.
+    await press()
+    expect(pageIds('c')).toEqual([first, made])
+    asks.next = null
+    expect(await press()).not.toContain('It opened')
+    // With no call in the page the window's own way takes it.
+    expect(openedBy(first, 'https://docs.test/')).toBe(false)
+  })
+})
+
 describe("acting in the window's pages and Chrome access", () => {
   test('an act goes through the probe on the snapshot the agent read', async () => {
     const { window, asked } = rig()
@@ -232,4 +263,51 @@ describe("acting in the window's pages and Chrome access", () => {
       win.release()
     }
   })
+})
+
+test("agentWindow gives each chat's own folder, of its row or of the chat just made", () => {
+  const { docs } = rig()
+  const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+  const win = agentWindow({ store, docs, files, act: () => undefined }, null)
+  const made: SessionView = {
+    id: sessionId('made') as SessionId,
+    title: '',
+    cwd: '/w/new',
+    harness: null,
+    open: 'live',
+    turn: { state: 'idle', since: null, stopReason: null },
+    items: [],
+    asks: [],
+    options: [],
+    commands: [],
+    plan: [],
+    usage: null,
+    history: 'complete',
+    queue: [],
+    queueHeld: null,
+    suggestions: [],
+    subagents: [],
+    background: [],
+  }
+  const row: SessionRow = {
+    id: sessionId('phone') as SessionId,
+    title: '',
+    cwd: '/w/a',
+    harness: null,
+    turn: 'idle',
+    updatedAt: 0,
+    orderAt: 0,
+    createdAt: null,
+  }
+  const state = { ...EMPTY_STATE, sessions: [row], open: { [made.id]: made } }
+  store.receive({ type: 'ops', ops: [{ op: 'snapshot', state }] })
+  try {
+    expect(['phone', 'made', 'other'].map((chat) => win.folder(chat))).toEqual([
+      '/w/a',
+      '/w/new',
+      null,
+    ])
+  } finally {
+    win.release()
+  }
 })

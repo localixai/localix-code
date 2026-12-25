@@ -26,7 +26,8 @@ import { apply } from '@localix-code/view'
 
 import type { Effect, LogLevel } from './api.ts'
 import type { CallMethod, DaemonCall, DaemonTell } from './link.ts'
-import type { Conn, CoreState, Live, Tag } from './state.ts'
+import type { Conn } from './conn.ts'
+import type { CoreState, Live, Tag } from './state.ts'
 
 export interface Tx {
   state: CoreState
@@ -87,7 +88,7 @@ export function readServers(tx: Tx): McpServer[] {
 }
 
 /** Whether the host serves tools of its own to its chats (`acp` servers). */
-export const servesTools = (tx: Tx): boolean =>
+export const servesTools = (tx: Pick<Tx, 'state'>): boolean =>
   tx.state.mcp.some((server) => 'serverId' in server && typeof server.serverId === 'string')
 
 export function effect(tx: Tx, next: Effect): void {
@@ -110,6 +111,20 @@ export function call<M extends CallMethod>(
   // A method and its own params: the union's member for `M`, which TS cannot pick for a generic.
   const request = { method, params } as DaemonCall
   tx.effects.push({ kind: 'call', call: next, ...request })
+  if (PERSONS.has(method)) said(tx)
+}
+
+/** What the person says or does that the machine answers at once: with nothing heard after it, the
+ *  connection is asked whether it lives (`due.ts`). */
+const PERSONS: ReadonlySet<string> = new Set([
+  'session/prompt',
+  '_ai.localix/queue/put',
+  'session/cancel',
+])
+
+/** The person said something: with nothing heard after it, the connection is asked. */
+export function said(tx: Tx): void {
+  if (tx.state.conn.greeted && tx.state.conn.saidAt === null) setConn(tx, { saidAt: tx.now })
 }
 
 /** The tag of the request numbered `id`, taken out of those waiting; null when none waits. */
@@ -140,6 +155,7 @@ export function tell<M extends keyof AgentNotifications>(
 ): void {
   const note = { method, params } as DaemonTell
   tx.effects.push({ kind: 'tell', ...note })
+  if (PERSONS.has(method)) said(tx)
 }
 
 export function reply(tx: Tx, ask: RpcId, result: unknown): void {

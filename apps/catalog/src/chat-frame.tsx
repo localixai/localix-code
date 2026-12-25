@@ -4,18 +4,29 @@
  * itself (the model picker, a menu, the usage card) is seen and measured in the window a person
  * has, its side and title bar around it. The tests open it by its address; it is not in the
  * catalogue's list, since on a phone a chat scrolls under the title line, where the list's geometry
- * rule would read its words as crowding the line's glyphs.
+ * rule would read its words as crowding the line's glyphs. With `&devices=<state>` the computer has
+ * the devices of that frame (`device-frame.tsx`), their view chosen in the side; with
+ * `&beside=<before|after>` the shop's file and its checkout on an iPhone stand beside the chat
+ * (`shop-desk.ts`).
  */
 import { CWD, SHOP_CHANGES, story } from '@localix-code/fixtures'
-import { createWorkspaceAsks } from '@localix-code/ui'
+import { createWorkspaceAsks, DevicesContext } from '@localix-code/ui'
 import { useState } from 'react'
 
+import { devicesOf } from './device-frame.tsx'
+import type { Beside } from './shop-desk.ts'
+import { DESK_CHAT, DESK_DOCS, DESK_READERS, deskDevices } from './shop-desk.ts'
 import { ProjectWindow } from './away-frame.tsx'
 import { computersSlot, partsOf } from './window-parts.tsx'
 
 /** `changes` opens what the shop's task changed, as Open diff and Review all do. */
-export function ChatWindow(props: { readonly story: string; readonly changes: boolean }) {
-  const [{ parts, folder, asks }] = useState(() => {
+export function ChatWindow(props: {
+  readonly story: string
+  readonly changes: boolean
+  readonly devices: string | null
+  readonly beside: Beside | null
+}) {
+  const [{ parts, folder, asks, devices }] = useState(() => {
     const { state, route } = story(props.story, Date.now())
     // The story's own project, so its side lists that project's chats.
     const at = Object.values(state.open)[0]?.cwd ?? CWD
@@ -32,15 +43,30 @@ export function ChatWindow(props: { readonly story: string; readonly changes: bo
         files: SHOP_CHANGES,
         title: `${SHOP_CHANGES.length} files changed`,
       })
-    return { parts: made, folder: at, asks: asked }
+    const chat = 'session' in route ? route.session : null
+    if (props.beside !== null && chat !== null) {
+      made.docs.change(chat, () => DESK_DOCS)
+      made.layout.change({ chat: DESK_CHAT })
+    }
+    if (props.devices !== null) made.layout.change({ view: 'devices' })
+    const devicesHere =
+      props.beside !== null
+        ? deskDevices(props.beside)
+        : props.devices === null
+          ? null
+          : devicesOf(props.devices)
+    return { parts: made, folder: at, asks: asked, devices: devicesHere }
   })
   return (
-    <ProjectWindow
-      parts={parts}
-      machines={computersSlot({ kind: 'ready' })}
-      folder={folder}
-      asks={asks}
-      computer={folder === CWD ? 'Studio' : 'MacBook Pro'}
-    />
+    <DevicesContext.Provider value={devices}>
+      <ProjectWindow
+        parts={parts}
+        machines={computersSlot({ kind: 'ready' })}
+        folder={folder}
+        asks={asks}
+        {...(props.beside === null ? {} : { readers: DESK_READERS })}
+        computer={folder === CWD ? 'Studio' : 'MacBook Pro'}
+      />
+    </DevicesContext.Provider>
   )
 }

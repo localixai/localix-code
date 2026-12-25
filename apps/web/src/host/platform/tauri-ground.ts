@@ -6,21 +6,31 @@
  * had while hidden.
  */
 
+/** Whether the person fixed the Appearance, rather than leave it to the system. */
+const isFixed = (appearance: string | undefined): boolean =>
+  appearance === 'light' || appearance === 'dark'
+
 /**
  * Whether the page shows light, from the Appearance it is told (`applyPreferences`,
  * `data-appearance`: light, dark, or system and none) and the system's.
  */
 export function isLight(appearance: string | undefined, systemLight: boolean): boolean {
-  if (appearance === 'light') return true
-  if (appearance === 'dark') return false
-  return systemLight
+  return isFixed(appearance) ? appearance === 'light' : systemLight
 }
 
-/** Tells `tell` the page's ground now and at each change of either scheme, glass state, or size. */
-export function followGround(tell: (light: boolean) => void, sized = false): void {
+/** Tells `tell` the page's ground now and at each change of either scheme, glass state, or size:
+ *  whether it is light, and whether that follows the system. A window fixed to one appearance
+ *  answers this page's media query with it, so one that follows must be let go of. */
+export function followGround(
+  tell: (light: boolean, follows: boolean) => void,
+  sized = false,
+): void {
   const media = matchMedia('(prefers-color-scheme: light)')
   const root = document.documentElement
-  const say = () => tell(isLight(root.dataset['appearance'], media.matches))
+  const say = () => {
+    const { appearance } = root.dataset
+    tell(isLight(appearance, media.matches), !isFixed(appearance))
+  }
   media.addEventListener('change', say)
   if (sized) addEventListener('resize', say)
   new MutationObserver(say).observe(root, {

@@ -58,7 +58,7 @@ test('another machine on the port closes the handshake, and the relay is tried',
   const { connection, effects } = run([
     ...reaching,
     { kind: 'local_opened', attempt: 1 },
-    { kind: 'closed', attempt: 1, code: 4400, route: 'local' },
+    { kind: 'closed', attempt: 1, code: 4400, reason: '', route: 'local' },
   ])
   expect(connection).toMatchObject({ stage: 'admitting', route: 'relay', failure: null })
   expect(connection.endSaid).toBe(false)
@@ -92,7 +92,7 @@ test('a silent machine on the port is left for the relay once its answer is late
 test('the local socket closing after the attempt left it changes nothing', () => {
   const relayed = run([...reaching, { kind: 'local_failed', attempt: 1 }]).connection
   for (const late of [
-    { kind: 'closed', attempt: 1, code: 1006, route: 'local' },
+    { kind: 'closed', attempt: 1, code: 1006, reason: '', route: 'local' },
     { kind: 'answered', attempt: 1, route: 'local' },
     { kind: 'handshake_failed', attempt: 1, detail: 'gone', route: 'local' },
     { kind: 'local_opened', attempt: 1 },
@@ -115,7 +115,7 @@ test('a machine that refuses the page on its own port is a refusal, not a reason
     ...reaching,
     { kind: 'local_opened', attempt: 1 },
     { kind: 'answered', attempt: 1, route: 'local' },
-    { kind: 'closed', attempt: 1, code: 4403, route: 'local' },
+    { kind: 'closed', attempt: 1, code: 4403, reason: '', route: 'local' },
   ])
   expect(connection.stage).toBe('blocked')
   expect(connection.endSaid).toBe(true)

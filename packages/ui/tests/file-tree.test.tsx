@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 
 import type { FilesPort } from '../src/files/files-port.ts'
 import { FileTree } from '../src/files/file-tree.tsx'
+import { STILL } from '../src/files/project-moves.ts'
 import type { FolderState } from '../src/files/tree-rows.ts'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
@@ -215,7 +216,7 @@ function SideView(props: {
     openFile: nothing,
     openDiff: nothing,
     chosen: null,
-    changed: 0,
+    changed: STILL,
     account: false,
     renamed: nothing,
     newSession: nothing,

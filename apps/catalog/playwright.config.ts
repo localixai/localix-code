@@ -7,6 +7,10 @@
  */
 import { defineConfig } from '@playwright/test'
 
+import { treePort } from '../../scripts/tree-port.ts'
+
+const PORT = treePort('catalog')
+
 export default defineConfig({
   testDir: 'tests',
   testMatch: '*.e2e.test.ts',
@@ -17,7 +21,7 @@ export default defineConfig({
   updateSnapshots: process.env['CI'] ? 'none' : 'missing',
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:5198',
+    baseURL: `http://127.0.0.1:${PORT}`,
     ...(process.env['LAYOUT_CHROME'] === '1' ? { channel: 'chrome' } : {}),
     colorScheme: 'dark',
     reducedMotion: 'reduce',
@@ -30,8 +34,8 @@ export default defineConfig({
     // 5330): a dev server shares the project's dependency cache with every other one, and when one
     // optimizes it again the others restart, so a frame opened then was never drawn (TERM-139).
     // Built, there is no optimizer and no socket to lose; the build takes about a second.
-    command: 'bunx vite build && bunx vite preview --port 5198 --strictPort --host 127.0.0.1',
-    url: 'http://127.0.0.1:5198',
+    command: `bunx vite build && bunx vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
+    url: `http://127.0.0.1:${PORT}`,
     timeout: 120_000,
     reuseExistingServer: !process.env['CI'],
   },

@@ -100,6 +100,9 @@ interface Untyped {
  */
 const keyOf = (connection: number, id: RpcId): string => `${connection}:${typeof id}:${id}`
 
+/** What the core may ask as a connection opens, with `initialize`: it only reads. */
+const AHEAD: ReadonlySet<string> = new Set(['session/resume'])
+
 /** How long a host's request waits for a connection being made again before it fails. */
 const ARRIVAL_MS = 15_000
 
@@ -112,6 +115,8 @@ export class DaemonLink {
   private readonly waiting = new Map<string, Waiting>()
   /** Each of the core's requests not answered yet, by its number: how to give it up. */
   private readonly calls = new Map<number, AbortController>()
+  /** What the core asked for the connection about to open (`AHEAD`). */
+  private readonly early: Extract<Effect, { kind: 'call' }>[] = []
   /** The host's requests made with no connection, waiting for the next one (`link-arrival.ts`). */
   private readonly arrival = new Arrival<Connection>()
 
@@ -129,12 +134,16 @@ export class DaemonLink {
     this.waiting.clear()
     for (const giveUp of this.calls.values()) giveUp.abort()
     this.calls.clear()
+    const early = this.early.splice(0)
     return connect({
       transport,
       client: this.deps.client,
       capabilities: this.deps.capabilities ?? CAPABILITIES,
       handlers: this.handlers(mine),
       notifications: this.notifications(mine),
+      ahead: (acp) => {
+        for (const effect of early) this.ask(acp as unknown as Untyped, effect)
+      },
       onIssue: (issue) => this.issue(issue),
     }).then(
       (conn) => this.connected(mine, conn),
@@ -143,12 +152,19 @@ export class DaemonLink {
   }
 
   call(effect: Extract<Effect, { kind: 'call' }>): void {
-    const mine = this.current
     const conn = this.conn
-    if (conn === null)
+    if (conn === null) {
+      if (AHEAD.has(effect.method)) return void this.early.push(effect)
       return this.deps.log.warn(`localixd is not connected; ${effect.method} was dropped`)
+    }
     const api = this.apiOf(conn, effect.method)
-    if (api === null) return this.answer(mine, { kind: 'error', call: effect.call, error: NONE })
+    if (api === null)
+      return this.answer(this.current, { kind: 'error', call: effect.call, error: NONE })
+    this.ask(api, effect)
+  }
+
+  private ask(api: Untyped, effect: Extract<Effect, { kind: 'call' }>): void {
+    const mine = this.current
     const giveUp = new AbortController()
     this.calls.set(effect.call, giveUp)
     const done = (): boolean => this.calls.delete(effect.call)

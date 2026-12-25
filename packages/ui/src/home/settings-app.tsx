@@ -6,6 +6,9 @@
  * app and the lab live, Buy Us a Coffee, and the open-source programs the app carries, each opened outside the app.
  * A host with none of these gives none, and nothing of them shows.
  */
+import type { ViewState } from '@localix-code/contracts'
+import { CopyButton } from '../controls/copy-command.tsx'
+import { appDetails } from './app-details.ts'
 import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 import { useSyncExternalStore } from 'react'
 
@@ -20,6 +23,8 @@ import { Choice } from './settings-controls.tsx'
 /** What an app gives Settings of its own. */
 export interface AppSettings {
   readonly version: string
+  /** What the browser or the shell says of itself and the system, for a report (`Copy Details`). */
+  readonly device: string
   /** The app's own updates; null where its build takes none. */
   readonly updates: AppUpdates | null
   /** Whether the app plays the hand's touches, so they may be turned off. */
@@ -121,7 +126,8 @@ function LinkRow(props: {
 const NO_UPDATES = () => () => undefined
 const NO_STATE = () => null
 
-export function AppSections({ app }: { readonly app: AppSettings }) {
+export function AppSections(props: { readonly app: AppSettings; readonly state: ViewState }) {
+  const { app, state } = props
   // The version is said once: by the update's row where the app takes updates and knows where
   // they stand, else by About's own row.
   const { updates } = app
@@ -135,6 +141,18 @@ export function AppSections({ app }: { readonly app: AppSettings }) {
             {null}
           </SettingsRow>
         ) : null}
+        <SettingsRow
+          label="Details for a report"
+          hint="Versions and the connection, no names"
+          inline
+        >
+          <CopyButton
+            text={() => appDetails(app.version, app.device, state)}
+            label="Copy Details"
+            small={false}
+            copy={undefined}
+          />
+        </SettingsRow>
         {LINKS.map((link) => (
           <LinkRow
             key={link.url}

@@ -19,14 +19,23 @@ import {
   saving,
 } from '@localix-code/view/draft'
 
+import type { Stamp } from '@localix-code/contracts'
+
+import { stillAs } from '../files/file-stamp.ts'
 import type { FilesPort } from '../files/files-port.ts'
+
+/** The disk's file as it was last read whole: the hash of its text, and the stamp it had then. */
+interface Read {
+  readonly hash: string
+  readonly stamp?: Stamp | undefined
+}
 
 /** A file opened to edit: being read, with no text to edit (and why), or its draft; each told
  * apart by the field it alone has. */
 export type DraftEntry =
   | { readonly loading: true }
   | { readonly note: string }
-  | { readonly draft: Draft }
+  | { readonly draft: Draft; readonly read?: Read }
 
 const LOADING: DraftEntry = { loading: true }
 
@@ -61,6 +70,18 @@ function trimCleanDrafts(next: Map<string, DraftEntry>, keepPath: string): void 
   }
 }
 
+/** Whether the disk still holds the version the draft stands on, told without reading the file. */
+async function unmoved(
+  port: FilesPort,
+  path: string,
+  entry: DraftEntry | undefined,
+): Promise<boolean> {
+  if (entry === undefined || !('draft' in entry)) return false
+  const { draft, read } = entry
+  if (draft.gone || read === undefined || read.hash !== draft.hash) return false
+  return stillAs(port, path, read.stamp)
+}
+
 function create(port: FilesPort) {
   let all: ReadonlyMap<string, DraftEntry> = new Map()
   const listeners = new Set<() => void>()
@@ -72,22 +93,22 @@ function create(port: FilesPort) {
     all = next
     for (const listener of listeners) listener()
   }
-  const draftAt = (path: string): Draft | null => {
-    return draftOf(all.get(path))
-  }
+  const draftAt = (path: string): Draft | null => draftOf(all.get(path))
   const step = (path: string, how: (draft: Draft) => Draft) => {
-    const draft = draftAt(path)
-    if (draft !== null) set(path, { draft: how(draft) })
+    const entry = all.get(path)
+    if (entry !== undefined && 'draft' in entry) set(path, { ...entry, draft: how(entry.draft) })
   }
   /** The disk's answer for a file opened already, as the draft takes it. */
   const reread = async (path: string) => {
+    if (await unmoved(port, path, all.get(path))) return
     const read = await port.open(path)
     const draft = draftAt(path)
     if (draft === null) return
     if ('gone' in read) {
       if (!draft.gone) step(path, diskGone)
-    } else if ('text' in read && read.hash !== draft.hash) {
-      step(path, (now) => diskChanged(now, read.text, read.hash))
+    } else if ('text' in read) {
+      const same = read.hash === draft.hash
+      set(path, { draft: same ? draft : diskChanged(draft, read.text, read.hash), read })
     }
   }
   const answers: Readonly<Record<NoticeAction, (path: string) => Promise<void> | void>> = {
@@ -114,7 +135,7 @@ function create(port: FilesPort) {
       set(path, LOADING)
       const read = await port.open(path)
       if (all.get(path) !== LOADING) return
-      if ('text' in read) set(path, { draft: opened(read.text, read.hash) })
+      if ('text' in read) set(path, { draft: opened(read.text, read.hash), read })
       else set(path, { note: 'gone' in read ? GONE_NOTE : read.note })
     },
     type: (path: string, text: string) => step(path, (draft) => edited(draft, text)),

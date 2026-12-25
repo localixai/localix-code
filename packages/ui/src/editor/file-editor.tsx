@@ -17,6 +17,7 @@ import { FileFallback } from '../files/file-fallback.tsx'
 import { FileText } from '../files/file-text.tsx'
 import { hasTextWay } from '../files/media.ts'
 import { MediaView } from '../files/media-view.tsx'
+import { useKeptScroll } from '../lib/kept-scroll.ts'
 import { keyIn } from '../lib/project-key.ts'
 import { onMac, pressedIs } from '../workspace/keys.ts'
 import { CodeEditor } from './code-editor.tsx'
@@ -57,6 +58,16 @@ function NoticeRow(props: {
   )
 }
 
+/** A file drawn, standing where it was read. */
+function DrawnFile(props: { readonly id: string; readonly path: string; readonly text: string }) {
+  const place = useKeptScroll(`drawn:${props.id}`)
+  return (
+    <div {...place} className="absolute inset-0 overflow-auto">
+      <FileText path={props.path} shown={{ text: props.text }} view="preview" />
+    </div>
+  )
+}
+
 /** The file itself: being read, why there is no text, the Markdown drawn, or the editor. */
 function FileBody(props: {
   readonly id: string
@@ -83,13 +94,7 @@ function FileBody(props: {
   if ('note' in entry) {
     return <FileFallback files={props.files} path={path} note={entry.note} />
   }
-  if (props.preview) {
-    return (
-      <div className="absolute inset-0 overflow-auto">
-        <FileText path={path} shown={{ text: entry.draft.text }} view="preview" />
-      </div>
-    )
-  }
+  if (props.preview) return <DrawnFile id={id} path={path} text={entry.draft.text} />
   return (
     <CodeEditor
       key={id}

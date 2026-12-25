@@ -74,13 +74,26 @@ const ROWS: {
 const drawRow = (row: LogRow, query: string): ReactNode =>
   (ROWS[row.kind] as (row: LogRow, query: string) => ReactNode)(row, query)
 
-/** The list kept at its newest line while it is followed; a scroll up lets go, Follow takes it back. */
-function useFollow(list: { readonly current: HTMLElement | null }, changed: unknown) {
+/** The list kept at its newest line while it is followed, as lines come or wrap and as its room
+ *  changes (a phone unfolded, its keyboard); a scroll up lets go, Follow takes it back. */
+function useFollow(
+  list: { readonly current: HTMLElement | null },
+  shown: unknown,
+  wrapped: boolean,
+) {
   const [following, setFollowing] = useState(true)
   useLayoutEffect(() => {
     const at = list.current
-    if (at !== null && following) at.scrollTop = at.scrollHeight
-  }, [list, following, changed])
+    if (at === null || !following) return undefined
+    const toEnd = () => {
+      at.scrollTop = at.scrollHeight
+    }
+    toEnd()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const sizes = new ResizeObserver(toEnd)
+    sizes.observe(at)
+    return () => sizes.disconnect()
+  }, [list, following, shown, wrapped])
   const scrolled = () => {
     const at = list.current
     if (at !== null) setFollowing(at.scrollHeight - at.scrollTop - at.clientHeight < 8)
@@ -96,7 +109,7 @@ export function DaemonLog(props: { readonly state: ViewState; readonly back: () 
   const list = useRef<HTMLOListElement>(null)
   const zone = localZone()
   const shown = filtered(log.lines, query, zone)
-  const follow = useFollow(list, shown)
+  const follow = useFollow(list, shown, wrap)
   useEffect(() => {
     host.post({ type: 'daemon.log', on: true })
     return () => host.post({ type: 'daemon.log', on: false })

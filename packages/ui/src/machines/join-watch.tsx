@@ -4,8 +4,11 @@
  * thing heard of the new computer (`join-flow.ts`): its request let in by its code right here (the
  * screen's own ask held meanwhile, `join-hold.ts`), its place in the account, and, where the
  * window lists the account's machines, the list read again as it joins and it online in it. The
- * end names it and opens it. Mounted while the dialog is open: each opening starts afresh, with
- * the devices the account had then.
+ * end names it and opens it. Signed out nothing can join, so the line is shown out of reach with
+ * the account's own Sign In… under it (`NeedsAccount`), and the flow goes on once signed in. Before
+ * localixd has said anything of the account the plain line stands, with no word of a sign-in.
+ * Mounted while the dialog is open: each opening starts afresh, with the devices the account had
+ * then.
  */
 import type { LocalixAccountView } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -14,6 +17,10 @@ import { Button } from '../controls/button.tsx'
 import { CodeCells } from '../controls/code-cells.tsx'
 import { flowFace, StepFlow, type FlowEnd } from '../controls/step-flow.tsx'
 import { JoinLine } from '../first-run/computer-setup.tsx'
+import { accountRead } from '../home/account-foot.tsx'
+import type { AccountNeed } from '../home/needs-account.tsx'
+import { ACCOUNT_NEED, NeedsAccount } from '../home/needs-account.tsx'
+import { beginSignIn, useSignInPage } from '../home/sign-in-page.ts'
 import { useHoldJoins } from '../home/join-hold.ts'
 import type { UiHost } from '../host.tsx'
 import { joinSeen, joinSteps, type JoinSeen } from './join-flow.ts'
@@ -28,6 +35,10 @@ export interface JoinWatchProps {
   readonly enrollKey?: () => Promise<string>
   readonly close: () => void
 }
+
+/** Where the account stands for the flow; null while localixd has said nothing of it. */
+const needOf = (account: LocalixAccountView): AccountNeed | null =>
+  accountRead(account) ? ACCOUNT_NEED[account.state] : null
 
 /** The code a request is let in with, as typed: afresh for each request. */
 function useCode(rid: string | null) {
@@ -87,10 +98,12 @@ function useOnlineRead(seen: JoinSeen, refresh: (() => Promise<void>) | undefine
   return { reading, read, again }
 }
 
-/** The devices the account had as the flow opened: the first list read, should none be yet. */
+/** The devices the account had as the flow opened: the first list read signed in, should none be
+ *  yet. */
 function useBefore(account: LocalixAccountView): ReadonlySet<string> {
   const before = useRef<ReadonlySet<string> | null>(null)
-  if (before.current === null && account.devices.length > 0)
+  const signed = needOf(account) === 'in'
+  if (before.current === null && signed && account.devices.length > 0)
     before.current = new Set(account.devices.map((device) => device.id))
   return before.current ?? new Set(account.devices.map((device) => device.id))
 }
@@ -172,12 +185,33 @@ function endOf(seen: JoinSeen, machines: MachinesSlot | undefined, close: () => 
   }
 }
 
-const saidOf = (seen: JoinSeen) => ({
-  waiting: 'Waiting for the other computer',
+const saidOf = (seen: JoinSeen, need: AccountNeed | null) => ({
+  waiting: need === 'in' ? 'Waiting for the other computer' : 'It joins your Localix Account',
   running: seen.device === null ? 'It asks to join your account' : 'Joined, coming online',
   done: 'It is in your account',
   stopped: 'Stopped',
 })
+
+/** The line to run, with the key the machine makes once it is in the account. */
+function Line({
+  account,
+  post,
+  enrollKey,
+}: Pick<JoinWatchProps, 'account' | 'post' | 'enrollKey'>) {
+  const need = needOf(account)
+  // A sign-in begun here opens its page here.
+  useSignInPage(account.attempt?.url ?? null)
+  if (need === null) return <JoinLine />
+  return (
+    <NeedsAccount
+      account={need}
+      why="Sign in to your Localix Account to add another computer."
+      signIn={() => beginSignIn({ post }, 'browser')}
+    >
+      <JoinLine {...(need === 'in' && enrollKey ? { enrollKey } : {})} />
+    </NeedsAccount>
+  )
+}
 
 export function JoinWatch(props: JoinWatchProps) {
   const { account, machines, close } = props
@@ -194,11 +228,11 @@ export function JoinWatch(props: JoinWatchProps) {
     <StepFlow
       title="Add Another Computer"
       glyph="computer"
-      said={saidOf(seen)}
+      said={saidOf(seen, needOf(account))}
       steps={steps}
       began={began}
       {...(ended === undefined ? {} : { ended })}
-      first={<JoinLine {...(props.enrollKey ? { enrollKey: props.enrollKey } : {})} />}
+      first={<Line {...props} />}
       {...(now === undefined ? {} : { now })}
       {...(acts === undefined ? {} : { acts })}
       leave={{ words: 'Close', press: close }}

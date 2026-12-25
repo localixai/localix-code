@@ -181,6 +181,12 @@ export function inputFields(input: string | null): {
 /** Whether a field's name is one a call's subject is taken from (`inputSubjectMatch`). */
 export const namesSubject = (name: string): boolean => SUBJECT_KEYS.includes(norm(name))
 
+/** Whether a field's name is one a file's path, or a list of them, is given by. */
+export const namesFile = (name: string): boolean => {
+  const key = norm(name)
+  return FILE_KEYS.has(key) || FILE_LIST_KEYS.has(key) || key === 'movepath'
+}
+
 /** Whether the `fields` of a call's input give the command it runs, as a text or word by word. */
 export const givesCommand = (fields: readonly (readonly [string, unknown])[]): boolean =>
   fields.some(
@@ -202,6 +208,12 @@ export function inputSubjectMatch(input: string | null): {
   return null
 }
 
+/** The first of the fields `names` that `input` gives as words, whatever case it writes them in. */
+export function inputWord(input: string | null, names: readonly string[]): string | null {
+  const { strings } = parseToolInput(input)
+  return names.map((name) => strings.get(name)).find((value) => value !== undefined) ?? null
+}
+
 /** The command `input` gives, when that is its subject; else null. */
 export function inputCommand(input: string | null): string | null {
   const match = inputSubjectMatch(input)
@@ -219,11 +231,16 @@ function titlePath(tool: ToolItem): string | null {
   return span ? splitLines(span.text).path : null
 }
 
+/** How many files the call's diffs changed. */
+export const changedFiles = (tool: ToolItem): number =>
+  tool.body.reduce((sum, body) => sum + ('files' in body ? body.files.length : 0), 0)
+
 /**
  * The file path a tool call's summary row is about (for drawing its file-type icon), or null
  * when the row is about a command, search pattern, URL, or another non-file subject.
  */
 export function toolFilePath(tool: ToolItem): string | null {
+  if (tool.tool === 'search' || changedFiles(tool) > 1) return null
   for (const body of tool.body) if ('command' in body && body.command) return null
   const place = tool.locations[0]
   if (place && isPathLike(place.path)) return splitLines(place.path).path

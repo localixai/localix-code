@@ -17,6 +17,7 @@ import { SUGGESTION_GROUPS, SUGGESTION_ICONS } from './context.ts'
 import { promptKey, sessionId } from './brand.ts'
 import type { Decoder } from './decode.ts'
 import {
+  anyOf,
   array,
   boolean,
   branded,
@@ -113,7 +114,16 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
     crumbs: array(crumb),
     partial: boolean,
   }),
-  insert: fields({ type: literal('insert'), parts: array(part) }),
+  insert: anyOf<Extract<HostMessage, { type: 'insert' }>>([
+    fields({
+      type: literal('insert'),
+      parts: array(part),
+      into: string,
+      back: fields({ said: orNull(string) }),
+    }),
+    fields({ type: literal('insert'), parts: array(part), into: string }),
+    fields({ type: literal('insert'), parts: array(part) }),
+  ]),
   focus: fields({ type: literal('focus') }),
   editor: fields({ type: literal('editor'), editor: orNull(editor) }),
   sight: fields({ type: literal('sight'), sight: orNull(ref) }),

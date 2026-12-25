@@ -21,7 +21,7 @@ export interface WindowOffer {
 
 /** A shared field as its schema says it, and beside it the kind of tab it is for: none, for any. */
 interface Field {
-  readonly of?: 'file' | 'terminal'
+  readonly of?: 'file' | 'terminal' | 'device'
   readonly type: 'string' | 'integer'
   readonly minimum?: number
   readonly maximum?: number
@@ -65,6 +65,12 @@ const FIELDS: Readonly<Record<string, Field>> = {
     of: 'terminal',
     type: 'string',
     description: "terminal: where to start it, relative to the caller's directory.",
+  },
+  device: {
+    of: 'device',
+    type: 'string',
+    description:
+      'device: the name of a simulator, emulator or virtual machine of this computer; with none, the answer says which there are.',
   },
   input: {
     of: 'terminal',

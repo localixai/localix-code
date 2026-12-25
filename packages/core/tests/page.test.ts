@@ -201,3 +201,104 @@ describe('a chat opened again', () => {
     expect(ids(driver)).toEqual(['lxd1-m3'])
   })
 })
+
+/** An agent is not asked for a chat's history while a turn runs: the page is what localixd saw. */
+const seen = (lines: Parameters<typeof pageResult>[0], cursor = 'Kq3vX9mT2bLw:7') =>
+  pageResult(lines, { cursor, older: null, complete: false })
+const asked = (driver: Driver) => driver.last('session/resume')?.params?.['replayFrom']
+
+function openedMidTurn(lines: Parameters<typeof pageResult>[0]): Driver {
+  const driver = new Driver().ready()
+  driver.intent({ type: 'session.open', id: SID })
+  driver.answer('session/resume', seen(lines))
+  return driver
+}
+
+/** The chat's queue as localixd tells it: one prompt waiting, `held` or going. */
+const waiting = (held: object = {}) => ({
+  jsonrpc: '2.0',
+  method: '_ai.localix/queue/changed',
+  params: {
+    sessionId: SID,
+    queue: {
+      prompts: [
+        { key: 'k-9', state: 'waiting', prompt: [{ type: 'text', text: 'and then' }], at: 1 },
+      ],
+      stands: 1,
+      ...held,
+    },
+  },
+})
+const EMPTY = {
+  jsonrpc: '2.0',
+  method: '_ai.localix/queue/changed',
+  params: { sessionId: SID, queue: { prompts: [], stands: 1 } },
+}
+
+describe('a chat opened mid-turn with what localixd saw of it', () => {
+  test('says there is more, and is read whole once, as the turn ends', () => {
+    const driver = openedMidTurn([REPLAYED_USER, RUNNING])
+    expect(driver.view.open[SID]?.history).toBe('more')
+    driver.intent({ type: 'history.older', session: SID })
+    driver.line(ANSWER_CHUNK)
+    expect(driver.count('session/resume')).toBe(1)
+    driver.line(IDLE())
+    expect(driver.count('session/resume')).toBe(2)
+    expect(asked(driver)).not.toHaveProperty('after')
+    const whole = pageResult([REPLAYED_USER, ANSWER_CHUNK, IDLE()], { older: null })
+    driver.answer('session/resume', whole)
+    expect(driver.view.open[SID]?.history).toBe('complete')
+    driver.line(RUNNING)
+    driver.line(IDLE())
+    expect(driver.count('session/resume')).toBe(2)
+  })
+
+  test('its queue going on, it is read after the last of the turns, and keeps what it shows', () => {
+    const driver = openedMidTurn([REPLAYED_USER, RUNNING])
+    driver.line(waiting())
+    driver.line(IDLE())
+    expect(driver.count('session/resume')).toBe(1)
+    driver.line(EMPTY)
+    driver.line(RUNNING)
+    expect(driver.count('session/resume')).toBe(1)
+    driver.line(IDLE())
+    expect(driver.count('session/resume')).toBe(2)
+    expect(ids(driver)).toEqual(['lxd1-m3'])
+  })
+
+  test('its queue held as the turn ends, it is read then', () => {
+    const driver = openedMidTurn([REPLAYED_USER, RUNNING])
+    driver.line(waiting())
+    driver.line(IDLE('cancelled'))
+    expect(driver.count('session/resume')).toBe(1)
+    driver.line(waiting({ held: { reason: 'cancelled' } }))
+    expect(driver.count('session/resume')).toBe(2)
+  })
+
+  test('opened as the turn begins, before the agent said it runs, it is read after it', () => {
+    const driver = openedMidTurn([IDLE()])
+    expect(driver.view.open[SID]?.history).toBe('more')
+    driver.line(RUNNING)
+    expect(driver.count('session/resume')).toBe(1)
+    driver.line(IDLE())
+    expect(driver.count('session/resume')).toBe(2)
+  })
+
+  test('the turn over while the connection was down, it is read after what came since', () => {
+    const driver = openedMidTurn([REPLAYED_USER, RUNNING])
+    restarted(driver)
+    expect(asked(driver)).toHaveProperty('after')
+    const since = pageResult([ANSWER_CHUNK, IDLE()], { from: 'after', older: null })
+    driver.answer('session/resume', since)
+    expect(driver.count('session/resume')).toBe(3)
+    expect(asked(driver)).not.toHaveProperty('after')
+  })
+
+  test('a chat longer than localixd holds is not read again for it', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'session.open', id: SID })
+    driver.answer('session/resume', pageResult([REPLAYED_USER, RUNNING], { complete: false }))
+    driver.line(IDLE())
+    expect(driver.count('session/resume')).toBe(1)
+  })
+})

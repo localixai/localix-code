@@ -1,7 +1,7 @@
 /**
  * One agent's sign-in, the only one there is, drawn the same wherever it is offered (the model
  * picker, under its row in the agents panel), from its stage (`sign-in-stage.ts`): its ways, each
- * a row to tap and filtered when there are many, with why the last one failed; then the sign-in
+ * a row to tap, those by a key behind one row when there are many, with why the last one failed; then the sign-in
  * under way, which can always be stopped (Cancel), its question (a page, a key), and the wait for
  * the browser with the page to open again. Every way posts `agent.signin`: one the agent does
  * itself is asked of it, and its own program (a terminal way) the daemon runs where the agent
@@ -14,12 +14,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useAgents } from '../agents-context.tsx'
 import { Button } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
-import { Icon } from '../icons/icon.tsx'
+import { feelTouch } from '../lib/feel.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { SignInAsk, SignInLink } from './sign-in-ask.tsx'
 import { RunDetails, SignInRunning, screenText, useFarMachine } from './sign-in-run.tsx'
+import { SignInRow } from './sign-in-row.tsx'
 import type { SignInStage } from './sign-in-stage.ts'
 import { signInStage } from './sign-in-stage.ts'
+import { CancelSignIn } from './sign-in-step.tsx'
+import { plainRefusal } from './sign-in-words.ts'
 import { SearchField } from '../controls/fields.tsx'
 
 /** Past this many ways a filter stands above them. */
@@ -83,17 +86,89 @@ export const waysOf = (harness: HarnessView): readonly SignInMethod[] => {
   return [...ways.filter((way) => !byKey(way)), ...ways.filter(byKey)]
 }
 
-/** What a way is, in the agent's words; its own program says so where the agent does not. */
-const aboutOf = (way: SignInMethod): string | null =>
-  way.description ?? (PROGRAM[way.kind] ? 'Runs its own sign-in program here' : null)
+/** What `said` says past its first act: "Use Claude subscription" is "claude subscription". */
+const saysOf = (said: string): string =>
+  said
+    .toLowerCase()
+    .replace(/^(use|sign in with|log in with|with)\s+(your\s+)?/u, '')
+    .replace(/[.\s]+$/u, '')
+
+/** What a way is, in the agent's words, where they say more than its name; its own program says so
+ *  where the agent does not. */
+export const aboutOf = (way: SignInMethod): string | null => {
+  if (way.description === null)
+    return PROGRAM[way.kind] ? 'Runs its own sign-in program here' : null
+  return saysOf(way.description) === saysOf(nameOf(way)) ? null : way.description
+}
 
 /** How each way here starts, and which do. */
 export function useWays(harness: HarnessView) {
   const host = useHost()
   const ways = waysOf(harness)
-  const start = (way: SignInMethod) =>
+  const start = (way: SignInMethod) => {
+    feelTouch('choice')
     host.post({ type: 'agent.signin', id: harness.id, method: way.id })
+  }
   return { ways, start }
+}
+
+/** A way by what it is: a row under a sign-in's title says "ChatGPT", not "Sign in with ChatGPT". */
+const nameOf = (way: SignInMethod): string => way.name.replace(/^(sign|log) in (with|to) /iu, '')
+
+/** One way, a row to tap. */
+function WayRow(props: {
+  readonly way: SignInMethod
+  readonly start: (way: SignInMethod) => void
+}) {
+  const { way, start } = props
+  const name = nameOf(way)
+  return (
+    <SignInRow
+      name={name}
+      about={aboutOf(way)}
+      label={`Sign in with ${name}`}
+      glyph="chevron-right"
+      run={() => start(way)}
+    />
+  )
+}
+
+/** The ways as a list: all of a few; of many, those by a key stand behind one row, as only a few
+ *  people have one, and are then found by a search over them. */
+function WayList({ harness }: { readonly harness: HarnessView }) {
+  const { ways, start } = useWays(harness)
+  const [keys, showKeys] = useState(false)
+  const [filter, setFilter] = useState('')
+  const words = filter.trim().toLowerCase()
+  const others = ways.filter((way) => !byKey(way))
+  // Folded only where that leaves something to choose from.
+  const folds = ways.length > MANY && others.length > 0
+  const shown = (folds && !keys ? others : ways).filter((way) =>
+    `${way.name} ${way.description ?? ''}`.toLowerCase().includes(words),
+  )
+  return (
+    <>
+      {ways.length > MANY && (keys || !folds) ? (
+        <SearchField
+          query={filter}
+          set={setFilter}
+          label="Find a way to sign in"
+          className="lx-signin-filter"
+        />
+      ) : null}
+      <ul className="lx-signin-ways">
+        {shown.map((way) => (
+          <WayRow key={way.id} way={way} start={start} />
+        ))}
+        {folds && !keys ? (
+          <SignInRow name="Use an API Key" glyph="chevron-down" run={() => showKeys(true)} />
+        ) : null}
+        {words !== '' && shown.length === 0 ? (
+          <li className="lx-signin-lead">Nothing matches</li>
+        ) : null}
+      </ul>
+    </>
+  )
 }
 
 function Ways({
@@ -107,12 +182,7 @@ function Ways({
   lead: string | null
   lines?: readonly string[]
 }>) {
-  const { ways, start } = useWays(harness)
-  const [filter, setFilter] = useState('')
-  const words = filter.trim().toLowerCase()
-  const shown = ways.filter((way) =>
-    `${way.name} ${way.description ?? ''}`.toLowerCase().includes(words),
-  )
+  const none = waysOf(harness).length === 0
   return (
     <div className="lx-signin">
       {lead ? <p className="lx-signin-lead">{lead}</p> : null}
@@ -122,38 +192,10 @@ function Ways({
         </p>
       ) : null}
       <RunDetails lines={lines} />
-      {ways.length > MANY ? (
-        <SearchField
-          query={filter}
-          set={setFilter}
-          label="Find a way to sign in"
-          className="lx-signin-filter"
-        />
-      ) : null}
-      {ways.length === 0 ? (
+      {none ? (
         <p className="lx-signin-lead">{`${harness.name} names no way to sign in here.`}</p>
       ) : (
-        <ul className="lx-signin-ways">
-          {shown.map((way) => (
-            <li key={way.id}>
-              <button
-                type="button"
-                className="lx-signin-way"
-                aria-label={`Sign in with ${way.name}`}
-                onClick={() => start(way)}
-              >
-                <span className="lx-signin-way-text">
-                  <span className="lx-signin-way-name">{way.name}</span>
-                  {aboutOf(way) ? (
-                    <span className="lx-signin-way-about">{aboutOf(way)}</span>
-                  ) : null}
-                </span>
-                <Icon name="chevron-right" />
-              </button>
-            </li>
-          ))}
-          {shown.length === 0 ? <li className="lx-signin-lead">Nothing matches</li> : null}
-        </ul>
+        <WayList harness={harness} />
       )}
     </div>
   )
@@ -176,12 +218,10 @@ function Under({ id, say }: Readonly<{ id: HarnessView['id']; say: ReactNode }>)
   const host = useHost()
   return (
     <div className="lx-agents-ask lx-signin-step">
-      <div className="lx-signin-wait">
-        <p className="lx-agents-ask-say">{say}</p>
-        <Button look="quiet" onClick={() => host.post({ type: 'agent.signin.cancel', id })}>
-          Cancel
-        </Button>
-      </div>
+      <p className="lx-signin-lead" role="status">
+        {say}
+      </p>
+      <CancelSignIn cancel={() => host.post({ type: 'agent.signin.cancel', id })} />
     </div>
   )
 }
@@ -226,7 +266,7 @@ export function SignInUnderWay({ harness }: { readonly harness: HarnessView }) {
   const run = useOwnRun(harness)
   if (run && stage.at !== 'signed') {
     if (stoppedShort(run)) return <Stopped run={run} />
-    return <SignInRunning run={run} />
+    return <SignInRunning run={run} name={harness.name} />
   }
   const draw = UNDER_WAY[stage.at] as (harness: HarnessView, stage: SignInStage) => ReactNode
   return draw(harness, stage)
@@ -250,6 +290,29 @@ function Stopped({ run }: Readonly<{ run: SignInTerminal }>) {
   )
 }
 
+/**
+ * One more provider for an agent that is signed in already (Localix CLI keeps a sign-in for each):
+ * its ways again, the one under way as everywhere, and `done` once it is made.
+ */
+export function AgentMoreProviders(props: {
+  readonly harness: HarnessView
+  readonly done: () => void
+}) {
+  const { harness, done } = props
+  const { agents } = useAgents()
+  const { at } = signInStage(agents, harness.id)
+  const before = useRef(at)
+  const failed = agents.failed?.id === harness.id ? plainRefusal(agents.failed.message) : null
+  useEffect(() => {
+    const was = before.current
+    before.current = at
+    if (at === 'signed' && was !== 'signed' && failed === null) done()
+  }, [at, failed, done])
+  const lead = `${harness.name} keeps each provider’s sign-in. Their models stand side by side.`
+  if (at === 'signed') return <Ways harness={harness} why={failed} lead={lead} />
+  return <AgentSignIn harness={harness} lead={lead} />
+}
+
 /** All of an agent's sign-in, its ways first: the model picker's pane for an agent signed out. */
 export function AgentSignIn({
   harness,
@@ -263,7 +326,7 @@ export function AgentSignIn({
   if (run && stage.at !== 'signed') {
     if (stoppedShort(run))
       return <Ways harness={harness} why={whyStopped(run)} lead={lead} lines={screenText(run)} />
-    return <SignInRunning run={run} />
+    return <SignInRunning run={run} name={harness.name} />
   }
   const ways: Draw['ways'] = (_, at) => <Ways harness={harness} why={at.why} lead={lead} />
   const draw = ({ ...UNDER_WAY, ways } as Draw)[stage.at] as (

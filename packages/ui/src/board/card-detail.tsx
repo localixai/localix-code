@@ -5,12 +5,13 @@
  * title, why it is blocked with Unblock, what was handed in with Accept and Send Back… (and the
  * words of what is still wrong), its note, a comment to the agent, and its history, a quiet list
  * the newest first. Every field keeps what the person wrote through a change that met another
- * (`card-fields.tsx`).
+ * (`card-fields.tsx`). It takes the keys as it opens, on its Back, and gives them to its card on
+ * the board as it shuts.
  */
 import type { TaskView, TasksStatus } from '@localix-code/contracts'
 import { columnTitle, TASK_COLUMN_TITLE, TASK_COLUMNS } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import { CrumbPath } from '../controls/crumb-path.tsx'
@@ -47,15 +48,51 @@ function History(props: { readonly task: TaskView }) {
   )
 }
 
+/** How long an armed Delete waits to be confirmed. */
+const ARMED_MS = 4000
+
+/**
+ * Delete, armed: it takes the keys from the button it stands in for, and lets go by itself if the
+ * person does not confirm it, though never while the keyboard is on it. Return still held from that
+ * button confirms nothing: it takes a press of its own.
+ */
+function ArmedDelete(props: { readonly remove: () => void; readonly letGo: () => void }) {
+  const { remove, letGo } = props
+  const self = useRef<HTMLButtonElement>(null)
+  const [keyed, setKeyed] = useState(false)
+  useLayoutEffect(() => self.current?.focus(), [])
+  useEffect(() => {
+    if (keyed) return undefined
+    const later = setTimeout(letGo, ARMED_MS)
+    return () => clearTimeout(later)
+  }, [keyed, letGo])
+  return (
+    <Button
+      ref={self}
+      look="danger"
+      small
+      onFocus={(event) => setKeyed(event.currentTarget.matches(':focus-visible'))}
+      onBlur={() => setKeyed(false)}
+      onKeyDown={(event) => {
+        if (event.repeat) event.preventDefault()
+      }}
+      onClick={remove}
+    >
+      Delete
+    </Button>
+  )
+}
+
 /** The head's second line: the column as a menu, who holds it, Run in Chat, Delete. */
 function DetailBar(props: {
   readonly task: TaskView
   readonly acts: BoardActs
   readonly mode: DetailMode
-  readonly arm: () => void
+  readonly setMode: (mode: DetailMode) => void
   readonly close: () => void
 }) {
-  const { task, acts } = props
+  const { task, acts, setMode } = props
+  const letGo = useCallback(() => setMode('view'), [setMode])
   const owner = ownerOf(task)
   const moves = TASK_COLUMNS.map((column) => ({
     id: column,
@@ -85,18 +122,15 @@ function DetailBar(props: {
         <IconButton icon="chat" label={runWords(task)} onClick={() => acts.run(task)} />
       ) : null}
       {props.mode === 'delete' ? (
-        <Button
-          look="danger"
-          small
-          onClick={() => {
+        <ArmedDelete
+          remove={() => {
             acts.remove(task)
             props.close()
           }}
-        >
-          Delete
-        </Button>
+          letGo={letGo}
+        />
       ) : (
-        <IconButton icon="trash" label="Delete Card" onClick={props.arm} />
+        <IconButton icon="trash" label="Delete Card" onClick={() => setMode('delete')} />
       )}
     </div>
   )
@@ -157,6 +191,37 @@ function CardWork(props: {
   )
 }
 
+/** Puts the keys on the card's Back. */
+const toBack = (detail: Element): void =>
+  detail.querySelector<HTMLElement>('.lx-crumbs button')?.focus()
+
+/** Leaves a field of the opened card `target` is in, which keeps its words; false when in none. */
+export function leaveField(target: EventTarget): boolean {
+  const field = target instanceof Element ? target.closest('.lx-card-detail textarea') : null
+  const detail = field?.closest('.lx-card-detail')
+  if (!detail) return false
+  toBack(detail)
+  return true
+}
+
+/** The keys go to the card as it opens, unless a part of it took them, and to its place on the
+ *  board as it shuts with them inside. */
+function useCardKeys(id: string): RefObject<HTMLElement | null> {
+  const self = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const detail = self.current
+    if (detail === null) return undefined
+    const board = detail.closest('.lx-board')
+    if (!detail.contains(document.activeElement)) toBack(detail)
+    return () => {
+      if (!detail.contains(document.activeElement)) return
+      const cards = board?.querySelectorAll<HTMLElement>('.lx-board-card') ?? []
+      ;[...cards].find((card) => card.dataset['task'] === id)?.focus()
+    }
+  }, [id])
+  return self
+}
+
 export function CardDetail(props: {
   readonly task: TaskView
   readonly status: TasksStatus
@@ -166,14 +231,9 @@ export function CardDetail(props: {
   readonly close: () => void
 }) {
   const { task, status, acts, mode, setMode } = props
-  // Delete asks once in place, and lets go by itself if the person does not confirm it.
-  useEffect(() => {
-    if (mode !== 'delete') return undefined
-    const later = setTimeout(() => setMode('view'), 4000)
-    return () => clearTimeout(later)
-  }, [mode, setMode])
+  const self = useCardKeys(task.id)
   return (
-    <aside className="lx-card-detail" aria-label={task.title} data-card={task.id}>
+    <aside ref={self} className="lx-card-detail" aria-label={task.title} data-card={task.id}>
       <CrumbPath
         label="Card"
         back={props.close}
@@ -183,13 +243,7 @@ export function CardDetail(props: {
           { key: 'card', label: task.title, go: null },
         ]}
       />
-      <DetailBar
-        task={task}
-        acts={acts}
-        mode={mode}
-        arm={() => setMode('delete')}
-        close={props.close}
-      />
+      <DetailBar task={task} acts={acts} mode={mode} setMode={setMode} close={props.close} />
       <div className="lx-card-body">
         <CardText
           title

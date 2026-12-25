@@ -6,11 +6,14 @@
  */
 import type { MachineView, ViewState } from '@localix-code/contracts'
 
+import { useState } from 'react'
+
 import { useDaemonActions } from '../abilities.tsx'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
 import { useListedWait } from './machine-wait.tsx'
 import { machineSaid } from './machine-words.ts'
+import { endedByRestart, RestartAsk } from './restart-ask.tsx'
 
 /** A span of seconds as it reads: `40 s`, `12 min`, `3 h`, `2 d`. */
 export function spanOf(seconds: number): string {
@@ -77,8 +80,15 @@ export function Status(props: {
       : { name: away.title, said: away.hint, waits: true }
   // One glyph, named for what it does: localixd restarted where it can be, else the link tried
   // again. Nothing while the machine waits on another device: no press here moves that.
+  const [ends, setEnds] = useState<string | null>(null)
+  const restart = () => host.post({ type: 'daemon.restart' })
+  const askRestart = () => {
+    const running = endedByRestart(state)
+    if (running === null) restart()
+    else setEnds(running)
+  }
   const again = machine?.restartable
-    ? { label: 'Restart', run: () => host.post({ type: 'daemon.restart' }) }
+    ? { label: 'Restart', run: askRestart }
     : offered.includes('retry') && !words.waits
       ? { label: 'Try Again', run: () => host.post({ type: 'daemon', action: 'retry' }) }
       : null
@@ -95,6 +105,7 @@ export function Status(props: {
         <span className="lx-dstatus-said">{words.said ?? (problem ? problem.title : said)}</span>
       </span>
       {again ? <IconButton icon="retry" size="sm" label={again.label} onClick={again.run} /> : null}
+      <RestartAsk ends={ends} restart={restart} close={() => setEnds(null)} />
     </div>
   )
 }

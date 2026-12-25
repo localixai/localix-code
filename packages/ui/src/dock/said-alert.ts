@@ -1,25 +1,38 @@
 /**
- * What the host says over the composer for something the person just did (`said`: files that
- * could not be attached, and why): one warning line, the newest in place of the one before, which
- * the person hides with ×. It is heard while the composer is on screen, where the person is.
+ * What came of something the person just did, over the composer of the chat it was done in: one
+ * warning line, which the person hides with ×. The host says it (`said`: files that could not be
+ * attached, and why), the newest in place of the one before, heard while the composer is on screen,
+ * where the person is. Or a message did not go, and its words are back in the draft with why: that is
+ * the draft's own (`Draft.said`), so it waits there for the person and goes when they send it again.
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { listenTo } from '../composer/signals.ts'
 import { useHost } from '../host.tsx'
 import type { Alert } from './alert.ts'
 
-export function useSaidAlert(): Alert | null {
+const line = (text: string, hide: () => void): Alert => ({
+  tone: 'warning',
+  icon: 'warn',
+  text,
+  aside: null,
+  action: null,
+  hide,
+})
+
+const UNHEARD = () => () => undefined
+
+/** The line over the chat whose draft is `key`. */
+export function useSaidAlert(key: string): Alert | null {
   const host = useHost()
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => listenTo(host, { said: (signal) => setText(signal.text) }), [host])
-  if (text === null) return null
-  return {
-    tone: 'warning',
-    icon: 'warn',
-    text,
-    aside: null,
-    action: null,
-    hide: () => setText(null),
-  }
+  const [heard, setHeard] = useState<{ readonly key: string; readonly text: string } | null>(null)
+  useEffect(() => listenTo(host, { said: ({ text }) => setHeard({ key, text }) }), [host, key])
+  const read = useCallback(() => host.readDraft(key).said, [host, key])
+  const why = useSyncExternalStore(host.followDrafts ?? UNHEARD, read)
+  if (heard?.key === key) return line(heard.text, () => setHeard(null))
+  if (why === undefined) return null
+  return line(why, () => {
+    const { said: _hidden, ...draft } = host.readDraft(key)
+    host.writeDraft(key, draft)
+  })
 }

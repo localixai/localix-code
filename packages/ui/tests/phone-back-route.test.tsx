@@ -25,13 +25,34 @@ import { openPage } from './support/page.ts'
 
 const page = openPage()
 const real = globalThis.history
+
+/** Who listens for the history, in the order they came. A browser calls them so for a step it made
+ *  itself, whatever `capture` says; an event dispatched by hand would put capture first, and a test
+ *  by it passed while the app's chats sprang back (0.20.0). */
+const hearing: ((event: Event) => void)[] = []
+const listen = globalThis.addEventListener
+const unlisten = globalThis.removeEventListener
+Object.assign(globalThis, {
+  addEventListener: (type: string, heard: (event: Event) => void, how?: unknown) =>
+    type === 'popstate'
+      ? void hearing.push(heard)
+      : listen(type, heard as () => void, how as undefined),
+  removeEventListener: (type: string, heard: (event: Event) => void, how?: unknown) =>
+    type === 'popstate'
+      ? void hearing.splice(hearing.indexOf(heard) >>> 0, 1)
+      : unlisten(type, heard as () => void, how as undefined),
+})
 let root: Root | null = null
 afterEach(async () => {
   stopRoute()
   await act(async () => root?.unmount())
 })
 afterAll(async () => {
-  Object.assign(globalThis, { history: real })
+  Object.assign(globalThis, {
+    history: real,
+    addEventListener: listen,
+    removeEventListener: unlisten,
+  })
   await page.happyDOM.close()
 })
 
@@ -67,7 +88,8 @@ function standInHistory() {
   const back = () => {
     at -= 1
     act(() => {
-      dispatchEvent(new Event('popstate'))
+      const event = new Event('popstate')
+      hearing.slice().forEach((heard) => heard(event))
     })
   }
   return { port, back, address: () => now().address }
@@ -109,3 +131,61 @@ for (const first of ['the drawer', 'the window'] as const)
     tab.back()
     expect(routeNow()).toEqual(CHAT)
   })
+
+test('a chat stays open though its window was drawn anew as the drawer shut', async () => {
+  const tab = standInHistory()
+  const steps: number[] = []
+  Object.assign(globalThis.history, { go: (by: number) => steps.push(by) })
+  startRoute(tab.port, HOME)
+  await drawn()
+  await act(async () => set(true))
+  await act(async () => {
+    goTo(CHAT, 'place')
+    set(false)
+  })
+  // The first chat of a project draws the workspace anew before the step back has arrived.
+  await act(async () => root?.unmount())
+  await drawn()
+  expect(steps).toEqual([-1])
+  tab.back()
+  expect(routeNow()).toEqual(CHAT)
+  expect(tab.address()).toBe(writeRoute(CHAT))
+  // The new window's drawer has its own steps after that.
+  await act(async () => set(true))
+  tab.back()
+  expect(routeNow()).toEqual(CHAT)
+})
+
+test('a step that arrives with no workspace drawn is not taken for the next Back', async () => {
+  const tab = standInHistory()
+  startRoute(tab.port, HOME)
+  await drawn()
+  await act(async () => set(true))
+  await act(async () => {
+    goTo(CHAT, 'place')
+    set(false)
+  })
+  await act(async () => root?.unmount())
+  tab.back()
+  await drawn()
+  const next: WindowRoute = { ...HOME, chat: 's10' as WindowRoute['chat'] }
+  await act(async () => goTo(next, 'step'))
+  tab.back()
+  expect(routeNow()).toEqual(CHAT)
+})
+
+test('a project opened in the same page leaves its chats to open as before', async () => {
+  const tab = standInHistory()
+  startRoute(tab.port, HOME)
+  await drawn()
+  // The window turned to another project with no reload: its route starts anew, after the drawer.
+  const other: WindowRoute = { ...HOME, project: 'p2' }
+  startRoute(tab.port, other)
+  await act(async () => set(true))
+  await act(async () => {
+    set(false)
+    goTo({ ...other, chat: CHAT.chat }, 'place')
+  })
+  tab.back()
+  expect(routeNow()).toEqual({ ...other, chat: CHAT.chat })
+})

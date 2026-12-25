@@ -4,6 +4,7 @@ import type { EmptyActs } from './empty-window.tsx'
 import { EmptyWindow } from './empty-window.tsx'
 import { useMemo, useRef, useState } from 'react'
 import { ChatFindRow } from '../session/chat-find-row.tsx'
+import { RowsSearched } from '../session/row-window.ts'
 import { cn } from '../kit/cn.ts'
 import { usePhone } from '../lib/screen.ts'
 import { Page, placeOf } from '../page/page.tsx'
@@ -161,6 +162,7 @@ function ChatStack(props: {
   readonly inChat: (() => void) | undefined
 }) {
   const chatStack = useRef<HTMLDivElement>(null)
+  const [searched, search] = useState(false)
   const { merged, beside } = props.stack
   return (
     <div
@@ -179,8 +181,15 @@ function ChatStack(props: {
             <ChatTabButton tab={props.tab} />
           </div>
         )}
-        <ChatFindRow chat={chatStack} session={chatOf(props.store.snapshot().route) ?? undefined} />
-        <Page store={props.store} place={placeOf(document.documentElement)} slots={props.slots} />
+        <ChatFindRow
+          chat={chatStack}
+          session={chatOf(props.store.snapshot().route) ?? undefined}
+          search={search}
+          store={props.store}
+        />
+        <RowsSearched value={searched}>
+          <Page store={props.store} place={placeOf(document.documentElement)} slots={props.slots} />
+        </RowsSearched>
       </div>
       {beside ? (
         <Splitter

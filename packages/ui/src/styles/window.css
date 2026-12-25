@@ -10,10 +10,9 @@
   --lx-tab-band: var(--lx-frame-tabs, var(--lx-space-8));
   --lx-window-band: var(--lx-frame-bar, calc(var(--lx-space-8) + var(--lx-space-2)));
   --lx-work-button: calc(var(--lx-space-7) + var(--lx-space-1));
-  /* The window's text on whole-pixel lines, the system's Body (13/16); the chat inside it keeps
-     the chat's own measure, as it reads in every host. */
-  --lx-line-body: var(--lx-leading-body);
-  line-height: var(--lx-line-body);
+  /* The window's text on whole-pixel lines, the system's Body (13/16, and 16/22 at a phone's
+     type); the chat inside it keeps the chat's own measure, as it reads in every host. */
+  line-height: var(--lx-leading-body);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -21,11 +20,6 @@
   flex: 1;
   height: var(--viewport-height, 100dvh);
   container: window / inline-size;
-}
-/* A phone's window reads at the phone's Row role (16px, docs/ui.md "A phone's type"): its lines
-   take a row's leading, so a word set in the window's own line is never cut at its foot. */
-.lx-window[data-phone] {
-  --lx-line-body: var(--lx-leading-row);
 }
 .lx-window #bar {
   display: grid;
@@ -74,28 +68,25 @@
   height: var(--lx-side-ico, var(--lx-control-md));
   border-radius: var(--lx-radius-2);
 }
-.lx-window-action[data-alert]::after {
+/* On the glyph's shoulder, placed from the button's middle: a finger's button is larger round the
+   same glyph. */
+.lx-window-action:is([data-alert], [data-working])::after {
   content: '';
   position: absolute;
-  top: var(--lx-space-1);
-  right: var(--lx-space-1);
+  top: calc(50% - var(--lx-space-3) - var(--lx-space-0));
+  right: calc(50% - var(--lx-space-3) - var(--lx-space-0));
   width: var(--lx-space-2);
   height: var(--lx-space-2);
   border-radius: var(--lx-radius-round);
+}
+.lx-window-action[data-alert]::after {
   background: var(--lx-warning);
 }
 /* The bell while work goes on and nothing wants the person: a still ring on its shoulder, where
    the dot would be (docs/ui.md "Menus, suggestions and notices"). It never turns. */
 .lx-window-action[data-working]::after {
-  content: '';
-  position: absolute;
-  top: var(--lx-space-1);
-  right: var(--lx-space-1);
-  width: var(--lx-space-2);
-  height: var(--lx-space-2);
   box-sizing: border-box;
   border: 1px solid var(--lx-fg-soft);
-  border-radius: var(--lx-radius-round);
 }
 /* An Event Center row's glyph, tinted in its kind's tone. */
 .lx-event-mark {
@@ -293,15 +284,20 @@ html[data-contrast] .lx-window-search {
     --lx-work-button: var(--lx-touch);
     --lx-window-band: var(--lx-touch);
   }
-  /* Unfolded foldables and tablets show the split window under a finger: keep the bar clear of
-     the status bar and the sidebar foot clear of the gesture home bar. */
+  /* Unfolded foldables, tablets and a phone held on its side show the split window under a finger:
+     the bar keeps clear of the status bar, and all that stands under it of the screen's other
+     edges, a notch and the home bar, here once for the side, its rail and the panes. */
   .lx-window:not([data-phone]) #bar {
     height: calc(var(--lx-window-band) + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) calc(var(--lx-space-3) + env(safe-area-inset-right, 0px))
       0 calc(var(--lx-space-3) + env(safe-area-inset-left, 0px));
   }
-  .lx-window:not([data-phone]) .lx-side-foot {
-    padding-bottom: calc(var(--lx-space-1) + env(safe-area-inset-bottom, 0px));
+  .lx-window:not([data-phone]) .lx-window-body {
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+  }
+  :root[data-keyboard] .lx-window:not([data-phone]) .lx-window-body {
+    padding-bottom: 0;
   }
   .lx-side-foot-acts .lx-icon-button {
     width: var(--lx-touch);
@@ -374,6 +370,21 @@ html[data-contrast] .lx-window-search {
    buttons: a window may have one without the other. */
 html[data-buttons]:not([data-full]) .lx-window :is(#bar, .lx-title-line) {
   padding-left: var(--lx-frame-buttons);
+}
+/* A window narrowed to a phone's width under the same buttons: its top line is the bar, at the
+   bar's height, so its glyphs stand on the buttons' middle. What covers the whole window with no
+   line of its own (the drawer, a terminal, a toast) starts under them (`--lx-safe-top`), and the
+   drawer's first line follows with no step of its own. */
+html[data-buttons]:not([data-full]) .lx-window[data-phone] {
+  --lx-line-band: var(--lx-frame-bar);
+  --lx-line-target: var(--lx-frame-bar);
+}
+/* It moves the window by its empty part, where a phone's lets a press through to the chat. */
+html[data-buttons]:not([data-full]) .lx-window[data-phone] > .lx-title-line {
+  pointer-events: auto;
+}
+html[data-buttons]:not([data-full]) .lx-nav-drawer > .lx-nav-body {
+  padding-top: 0;
 }
 /* The inactive window recedes (docs/ui.md "Focus and selection"): the chrome's glyphs dim; its
    accent, selection, ring and lines are the tokens' (`data-inactive`). */

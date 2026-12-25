@@ -91,6 +91,8 @@ describe('a page ref', () => {
         fileOf: () => null,
         openFile: () => '',
         openTerminal: () => '',
+        deviceOf: () => null,
+        openDevice: () => '',
         close: () => undefined,
       },
       folder: () => null,

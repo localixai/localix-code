@@ -4,6 +4,7 @@
  * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
  */
 import type {
+  Answer,
   AgentAction,
   AskId,
   AskKind,
@@ -15,7 +16,6 @@ import type {
   Route,
   SessionId,
   TurnView,
-  SessionRow,
   ShellRule,
   SubagentPhase,
   ToolBody,
@@ -25,7 +25,10 @@ import type {
 import type { McpServer, RpcId } from '@localix-ai/localixd-sdk'
 import type { PatchFile } from '@localix-code/patch'
 
+import type { Conn } from './conn.ts'
 import type { DaemonAsk } from './link.ts'
+import type { QueueLive, QueueTag } from './queue-types.ts'
+import { NO_QUEUE } from './queue-types.ts'
 import type { ChangeTag, ListTag, TasksCore } from './tasks/types.ts'
 
 /** What a call on one of the person's terminals was for, by which its answer is read. */
@@ -111,12 +114,13 @@ export type Tag =
       readonly signInBy?: string
       readonly method?: string
     }
-  | { readonly kind: 'signedIn'; readonly id: HarnessId }
+  /** `tries`: how often it was asked before and failed to answer in time. */
+  | { readonly kind: 'signedIn'; readonly id: HarnessId; readonly tries: number }
   /** A call on the terminal an agent's sign-in program runs on. */
   | {
       readonly kind: 'terminal'
       readonly id: HarnessId
-      readonly action: 'open' | 'input' | 'close'
+      readonly action: 'open' | 'input' | 'resize' | 'close'
     }
   /** A call on one of the person's terminals (`person-terminals.ts`). */
   | ({ readonly kind: 'term' } & TermCall)
@@ -134,13 +138,14 @@ export type Tag =
   | { readonly kind: 'history'; readonly session: SessionId }
   /** A call read whole (`whole-tool.ts`). */
   | { readonly kind: 'step'; readonly session: SessionId; readonly tool: ItemId }
-  | { readonly kind: 'prompt'; readonly session: SessionId; readonly key: PromptKey }
+  /** What was asked of the chat's queue. */
+  | QueueTag
   | { readonly kind: 'option'; readonly session: SessionId }
   | { readonly kind: 'delete'; readonly session: SessionId }
   | { readonly kind: 'rename'; readonly session: SessionId }
   | { readonly kind: 'cancelTool'; readonly session: SessionId }
   | { readonly kind: 'cancelTerminal'; readonly session: SessionId }
-  /** A chat not open here, resumed only to read its newest turns for a held prompt. */
+  /** A chat not open here, resumed only to read its newest turns for a prompt on its way. */
   | { readonly kind: 'peek'; readonly chat: SessionId }
   /** That chat closed again once read. */
   | { readonly kind: 'unpeek'; readonly chat: SessionId }
@@ -156,7 +161,7 @@ interface ChosenMode {
 }
 
 /** What the core keeps of an open session beside its view. */
-export interface Live {
+export interface Live extends QueueLive {
   readonly cwd: string
   /** The last `ai.localix/cursor` folded: a respawned daemon resumes after it. */
   readonly cursor: string | null
@@ -166,22 +171,20 @@ export interface Live {
   readonly older: string | null
   /** A `session/resume` was sent on this connection. */
   readonly resumed: boolean
+  /** Its opening was refused on this connection: nothing of it is told here (`opening.ts`). */
+  readonly refused: boolean
   /** A message's id → the optimistic item its echo confirmed: its content is already shown. */
   readonly echoes: Readonly<Record<string, ItemId>>
-  /** Prompts sent and not yet echoed. */
-  readonly sent: readonly PromptKey[]
-  /** A prompt was sent and its turn has not ended. */
-  readonly inFlight: boolean
-  /** The person cancelled the running turn: the queue waits. */
+  /** The person stopped the turn that runs, and wrote nothing since. */
   readonly cancelled: boolean
-  /** The turn was stopped to send a queued prompt now: the queue goes on when it ends. */
-  readonly rushing: boolean
   /** The chat's turn as it ended, while a question left open keeps the chat waiting (`turn.ts`). */
   readonly rested: TurnView | null
   /** A terminal's id → the tool item showing it. */
   readonly terminals: Readonly<Record<string, ItemId>>
   /** Its older history was found gone and the chat opened anew for it (`older.ts`). */
   readonly reread: boolean
+  /** It was opened mid-turn with what localixd saw of it: the rest is read after the turn. */
+  readonly partial: boolean
   /** Terminals heard of before a tool showed them. */
   readonly orphans: Readonly<Record<string, TerminalBody>>
   /** Orphans whose output is partly with the daemon (`ToolItem.rest`). */
@@ -200,15 +203,18 @@ export interface Live {
   readonly background: readonly WorkRef[]
   /** Terminals the harness lets be stopped alone (`capabilities.cancel`), by id. */
   readonly stoppable: Readonly<Record<string, boolean>>
-  /** A prompt shown and waiting for the chats it hands over to be read, before it is sent. */
-  readonly held: Held | null
   /** The person's message coming in now, as the agent said it: its chips are read from it. */
   readonly said: { readonly id: ItemId; readonly parts: readonly PromptPart[] } | null
+  /** The page said neither how its turn began nor how it ended (a turn longer than the page): taken
+   *  for ended until the session's row says that it goes on. */
+  readonly turnUnsaid: boolean
+  /** The messages the agent said whole (`agent_message`), not in chunks: each holds all of its own. */
+  readonly wholes: Readonly<Record<string, true>>
   /** Mode explicitly picked on this session, re-applied if a resume resets it. */
   readonly chosenMode: ChosenMode | null
 }
 
-/** Part `index` of the prompt `key` held in `session`, waiting for a chat's text. */
+/** Part `index` of the prompt `key` on its way in `session`, waiting for a chat's text. */
 export interface Hole {
   readonly session: SessionId
   readonly key: PromptKey
@@ -246,13 +252,6 @@ export interface WorkRef {
   readonly id: string
 }
 
-/** A held prompt: its parts as they fill, and how many reads it still waits for. */
-interface Held {
-  readonly key: PromptKey
-  readonly parts: readonly PromptPart[]
-  readonly waiting: number
-}
-
 /** A question of a chat no view here has open, as it came: shown once one has. */
 export interface UnshownAsk {
   /** The daemon's request's id. */
@@ -277,35 +276,23 @@ export interface AskRef {
   readonly elicitation: string | null
 }
 
-export interface Conn {
-  /** Restarts tried since the daemon last answered `initialize`. */
-  readonly attempts: number
-  /** A `timer` is armed to start it again. */
-  readonly restarting: boolean
-  /** `initialize` was answered on this process. */
-  readonly greeted: boolean
-  /** A process runs (spawned and not ended). */
-  readonly alive: boolean
-  /** The core killed it to start a new one: its end is expected, the new one starts at once. */
-  readonly replacing: boolean
-  /** The session list read so far on this connection, shown whole at its last page (`list.ts`);
-   *  null when no read is under way. */
-  readonly listStage: readonly SessionRow[] | null
-  /** When `initialize` was last answered (ms), while it holds: a remote connection that held
-   *  long enough starts its retries over (`recovery.ts`). */
-  readonly greetedAt: number | null
-  /** The retries a remote connection had climbed to when it was last greeted. */
-  readonly climbed: number
-  /** What a remote connection waits for before it is made again, besides a timer. */
-  readonly awaiting: 'network' | 'token' | null
-  /** Whether the host says the network is there. */
-  readonly online: boolean
-  /** When the current connection process started (ms), for handshake liveness bounds. */
-  readonly spawnedAt: number | null
-  /** Local restart backoff ran out: a later wake or network return may try again. */
-  readonly exhausted: boolean
-  /** When a doubted connection must have answered (`alive.ts`), or null while none is. */
-  readonly doubted: number | null
+/** A question of the connection that ended, by the id it had (`kept-asks.ts`). */
+export interface KeptAsk {
+  readonly session: SessionId
+  /** What makes it the same question when it is asked again. */
+  readonly same: string
+  /** What the person answered meanwhile; null, its card still stands. */
+  readonly answer: Answer | null
+  /** Until when it is waited for, once its chat is back; null before. */
+  readonly until: number | null
+}
+
+/** An answer just given, until it is sure to have come (`kept-asks.ts`). */
+interface ToldAnswer {
+  readonly id: AskId
+  /** When it was given, ms. */
+  readonly at: number
+  readonly kept: KeptAsk
 }
 
 /** Some tools' changes to one file: the tools as asked, put in order when used. */
@@ -358,6 +345,10 @@ export interface CoreState {
   readonly asks: Readonly<Record<AskId, AskRef>>
   /** Questions of chats not open here, unanswered (`asks.ts`), by the id each is shown under. */
   readonly unshown: Readonly<Record<AskId, UnshownAsk>>
+  /** Questions kept through a drop until they are asked again (`kept-asks.ts`). */
+  readonly kept: Readonly<Record<AskId, KeptAsk>>
+  /** The answers given lately, which a line gone dead with no close may have lost. */
+  readonly told: readonly ToldAnswer[]
   /** A device's asks of the machine's owner, by the id the view shows: localixd's request's id. */
   readonly accessAsks: Readonly<Record<string, RpcId>>
   readonly routes: Readonly<Record<ViewId, Route>>
@@ -382,7 +373,7 @@ export interface CoreState {
   readonly prefs: Readonly<Record<string, unknown>>
   /** Whether localixd has said its map yet: the page flags are sent only after (`prefs.ts`). */
   readonly prefsHeard: boolean
-  /** Chats resumed only to be read for a held prompt, by id. */
+  /** Chats resumed only to be read for a prompt on its way, by id. */
   readonly peeks: Readonly<Record<SessionId, Peek>>
   /** Undos written, waiting for their `written`. */
   readonly writes: Readonly<Record<number, FileChange>>
@@ -411,14 +402,14 @@ export function newLive(cwd: string): Live {
     turnCursor: null,
     older: null,
     resumed: false,
+    refused: false,
     echoes: {},
-    sent: [],
-    inFlight: false,
+    ...NO_QUEUE,
     cancelled: false,
-    rushing: false,
     rested: null,
     terminals: {},
     reread: false,
+    partial: false,
     orphans: {},
     partOrphans: {},
     tails: {},
@@ -427,8 +418,9 @@ export function newLive(cwd: string): Live {
     marks: {},
     background: [],
     stoppable: {},
-    held: null,
     said: null,
+    turnUnsaid: false,
+    wholes: {},
     chosenMode: null,
   }
 }

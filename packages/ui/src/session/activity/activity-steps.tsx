@@ -1,7 +1,7 @@
 /**
- * A chain's steps as its line unfolds them, in the order they came on one rail: each call
- * a line that opens its body (code highlighted with its line numbers, a diff with Open diff and
- * Undo, a terminal's output), each thought a line that opens its words. A call that failed opens
+ * A chain's steps as its line unfolds them, in the order they came, one hairline running through
+ * their glyphs: each call a line that opens its body under its own words, with what can be done with
+ * it as glyphs at the line's end (`tool-acts.tsx`), each thought a line that opens its words. A call that failed opens
  * by itself, and so does the only call of a chain. A call that launched a subagent is its card.
  * A chain of one call draws that call's step alone (`ToolStep`), with no chain line around it.
  */
@@ -16,16 +16,19 @@ import {
   KIND_FACES,
   NEEDS_EYES,
   stepState,
-  toolElapsed,
   toolSubject,
   toolTitle,
 } from '../../lib/tool-face.ts'
+import { stepFact } from '../../lib/step-facts.ts'
 import { toolFilePath } from '../../lib/tool-input.ts'
+import { subjectIsCode } from '../../lib/tool-words.ts'
+import { ShimmerText } from '../../motion/shimmer-text.tsx'
 import { Markdown } from '../items/markdown.tsx'
 import { useSessionScope } from '../session-context.tsx'
 import { ToolBody } from '../tools/tool-body.tsx'
 import { SubagentCard } from '../subagents/subagent-card.tsx'
 import { useSubagents } from '../subagents/subagents-context.tsx'
+import { ToolActs } from '../tools/tool-acts.tsx'
 import { ToolFace } from '../tools/tool-face.tsx'
 
 function nestedSteps(tools: readonly ToolItem[]) {
@@ -51,14 +54,17 @@ export const ToolStep = memo(function ToolStep(props: {
   const subagent = useSubagents().byId.get(tool.id)
   const state = stepState(tool, scope.asked.has(tool.id))
   const subject = toolSubject(tool, scope.cwd)
+  const title = toolTitle(tool, subject)
   const face = (
     <ToolFace
       state={state}
       icon={KIND_FACES[tool.tool].icon}
-      title={toolTitle(tool, subject)}
+      title={state === 'working' ? <ShimmerText>{title}</ShimmerText> : title}
       subject={subject}
       file={toolFilePath(tool)}
-      elapsed={toolElapsed(tool)}
+      code={subjectIsCode(tool)}
+      fact={stepFact(tool)}
+      repeated={tool.body.some((body) => 'command' in body && body.command === subject)}
     />
   )
   if (subagent) return <SubagentCard subagent={subagent} />
@@ -69,6 +75,7 @@ export const ToolStep = memo(function ToolStep(props: {
       still={!hasDetail(tool) && nested.length === 0}
       initialOpen={open}
       attention={NEEDS_EYES[state]}
+      acts={<ToolActs tool={tool} />}
     >
       <ToolBody tool={tool} nested={nested} renderNested={nestedSteps} />
     </Fold>

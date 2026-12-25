@@ -18,9 +18,9 @@ const AUTH_REQUIRED = -32000
 /** `_meta` naming the harness a sign-in call is for. */
 export const about = (id: HarnessId) => ({ _meta: { 'ai.localix/harness': { id } } })
 
-/** Asks `id` how it stands (`auth/status`). */
-export function requestStatus(tx: Tx, id: HarnessId): void {
-  call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
+/** Asks `id` how it stands (`auth/status`); `tries`, how often it already failed to answer. */
+export function requestStatus(tx: Tx, id: HarnessId, tries = 0): void {
+  call(tx, 'auth/status', about(id), { kind: 'signedIn', id, tries })
 }
 
 /** Whether `id` may be asked: this device may sign it in, and it runs. */

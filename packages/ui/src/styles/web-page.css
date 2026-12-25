@@ -22,6 +22,28 @@
   border-bottom: 1px solid var(--lx-line-soft);
 }
 
+/* Under a finger each control takes a finger's width while the address keeps room to be read; in a
+   pane narrower than that they give theirs up first, down to a button's own. */
+@media (pointer: coarse) {
+  .lx-web-bar {
+    gap: 0;
+  }
+
+  .lx-web-bar > :not(.lx-web-address) {
+    flex: 0 1 var(--lx-touch);
+    min-width: var(--lx-control-md);
+  }
+
+  .lx-web-bar .lx-icon-button {
+    width: 100%;
+    height: var(--lx-touch);
+  }
+
+  .lx-web-bar > .lx-web-address {
+    flex: 1 0 8rem;
+  }
+}
+
 /* Open in Browser is a link drawn as the bar's glyph buttons are: no underline. */
 .lx-web-bar a.lx-icon-button {
   color: var(--lx-fg-soft);

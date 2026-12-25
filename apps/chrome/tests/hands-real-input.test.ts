@@ -43,6 +43,16 @@ describe('a chord', () => {
     expect(chordOf('Ctrl+B', true).modifiers).toBe(2)
   })
 
+  test('one that pastes is refused, and no key reaches the page', async () => {
+    const { hold, of } = await held()
+    for (const chord of ['Ctrl+V', 'Cmd+V', 'Ctrl+Shift+v', 'Shift+Insert'])
+      for (const mac of [true, false])
+        expect(await pressChord(hold.send, chord, mac).catch(String)).toContain('own clipboard')
+    expect(of('Input.dispatchKeyEvent')).toEqual([])
+    await pressChord(hold.send, 'v', false)
+    expect(of('Input.dispatchKeyEvent')).toHaveLength(2)
+  })
+
   test('a letter with Shift types its capital, a key with no text types none', async () => {
     const { hold, of } = await held()
     await pressChord(hold.send, 'Shift+a', false)

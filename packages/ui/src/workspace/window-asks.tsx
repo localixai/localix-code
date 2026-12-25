@@ -2,7 +2,7 @@
  * What a desktop's window asks over itself, one at a time as each comes: a terminal asked for on a
  * computer that gives this device no shell (`shell-off.tsx`), a device asking the person for what
  * its grant leaves to them (`home/access-ask.tsx`), and the computer's remote access asked once,
- * its first run (`first-run/remote-step.tsx`, TERM-150). The window's foot draws them, which a
+ * its first run (`first-run/remote-step.tsx`, TERM-150), once the start has its agent. The window's foot draws them, which a
  * phone's window has none of.
  */
 import type { ViewState } from '@localix-code/contracts'
@@ -16,6 +16,8 @@ export function WindowAsks(props: {
     readonly connection: Pick<ViewState['connection'], 'device'>
     readonly devices: ViewState['devices']
     readonly system: ViewState['system']
+    /** The computer has its agent, or was not to be asked for one: a first start is over. */
+    readonly settled: boolean
   }
   /** Puts the shell's dialog away while a terminal asked for is off; null otherwise. */
   readonly shellOff: (() => void) | null
@@ -25,7 +27,7 @@ export function WindowAsks(props: {
     <>
       <ShellOffFor close={props.shellOff} view={view} />
       <AccessAsks devices={view.devices} machine={view.system?.name ?? 'this computer'} />
-      <RemoteStep />
+      {view.settled ? <RemoteStep /> : null}
     </>
   )
 }

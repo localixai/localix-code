@@ -109,8 +109,8 @@ export function machineRows(
       id: entry.id,
       name: entry.name,
       status,
-      tone: 'ok',
-      word: STATUS_WORDS[status],
+      tone: entry.rest === undefined ? 'ok' : 'offline',
+      word: entry.rest ?? STATUS_WORDS[status],
       said: entrySaid(entry, now),
       entry,
     }

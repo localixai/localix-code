@@ -27,7 +27,7 @@ import {
 import { ACCOUNT_INTENTS } from './decode-account.ts'
 import { evidence, pageSeen, within } from './decode-page.ts'
 import { TASK_INTENTS } from './decode-tasks.ts'
-import { TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
+import { cells, TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
 import { ACCESS_ANSWERS, DEVICE_ROLES, SHELL_RULES } from './machine.ts'
 import { asCommand } from './own-agent.ts'
@@ -124,9 +124,10 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   cancel: fields({ type: literal('cancel'), session }),
   'queue.remove': fields({ type: literal('queue.remove'), session, key: branded(promptKey) }),
+  'queue.edit': fields({ type: literal('queue.edit'), session, key: branded(promptKey) }),
   'queue.now': fields({ type: literal('queue.now'), session, key: branded(promptKey) }),
   'queue.resume': fields({ type: literal('queue.resume'), session }),
-  'queue.merge': fields({ type: literal('queue.merge'), session }),
+  'queue.merge': fields({ type: literal('queue.merge'), session, key: branded(promptKey) }),
   'prompt.retry': fields({ type: literal('prompt.retry'), session, key: branded(promptKey) }),
   answer: fields({
     type: literal('answer'),
@@ -191,6 +192,12 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     type: literal('agent.signin.keys'),
     id: harness,
     keys: array(terminalKey),
+  }),
+  'agent.signin.size': fields({
+    type: literal('agent.signin.size'),
+    id: harness,
+    cols: cells,
+    rows: cells,
   }),
   'agent.signin.cancel': fields({ type: literal('agent.signin.cancel'), id: harness }),
   ...TERMINAL_INTENTS,
@@ -257,6 +264,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     value: anyOf<string | boolean>([string, boolean]),
   }),
   'draft.folder': fields({ type: literal('draft.folder'), cwd: string }),
+  'draft.agent': fields({ type: literal('draft.agent'), id: harness }),
   daemon: fields({ type: literal('daemon'), action: oneOf(ACTIONS) }),
   copy: fields({ type: literal('copy'), text: string }),
 })

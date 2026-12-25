@@ -1,7 +1,7 @@
 /**
  * Toast UI (`toaster.tsx`, `swipe.ts`, `store.ts`): top-center docking on phones and compact
- * touch viewports, bottom-center docking on desktop, directional swipe dismissal (up/sideways on
- * top, down/sideways on bottom), optional secondary detail line, and action button semantics.
+ * touch viewports, the window's top corner elsewhere, swipe dismissal up or sideways, an optional
+ * second line and a glance of what it is about, and action button semantics.
  */
 import { afterAll, beforeEach, expect, test } from 'bun:test'
 import { MotionGlobalConfig } from 'motion/react'
@@ -111,7 +111,7 @@ test('renders title, optional detail line, and action button cleanly inside .lx-
     })
   })
   const toaster = document.body.querySelector('[data-toaster]')
-  expect(toaster?.getAttribute('data-place')).toBe('bottom')
+  expect(toaster?.getAttribute('data-place')).toBe('corner')
   const body = document.body.querySelector('.lx-toast-body')
   expect(body?.hasAttribute('data-has-detail')).toBe(true)
   expect(body?.querySelector('.lx-toast-text')?.textContent).toBe('Saved app.apk')
@@ -162,7 +162,7 @@ test('docks at top on phones and dismisses on swipe up or sideways, ignoring swi
   await unmount()
 })
 
-test('docks at top on compact touch devices and at bottom on desktop with downward swipe', async () => {
+test('docks at top on compact touch devices and in the corner on desktop, thrown up from both', async () => {
   setMatchedQueries(new Set(['(pointer: coarse) and (max-width: 63.99rem)']))
   const unmountTouch = await mountToasts()
   expect(document.body.querySelector('[data-toaster]')?.getAttribute('data-place')).toBe('top')
@@ -173,14 +173,14 @@ test('docks at top on compact touch devices and at bottom on desktop with downwa
   await act(async () => {
     showToast('Done')
   })
-  expect(document.body.querySelector('[data-toaster]')?.getAttribute('data-place')).toBe('bottom')
+  expect(document.body.querySelector('[data-toaster]')?.getAttribute('data-place')).toBe('corner')
   const swipe = document.body.querySelector('[data-slot="toast-swipe"]')
   await act(async () => {
-    if (swipe) drag(swipe, { x: 100, y: 100 }, { x: 100, y: 10 })
+    if (swipe) drag(swipe, { x: 100, y: 40 }, { x: 100, y: 140 })
   })
   expect(toastNow()?.text).toBe('Done')
   await act(async () => {
-    if (swipe) drag(swipe, { x: 100, y: 40 }, { x: 100, y: 140 })
+    if (swipe) drag(swipe, { x: 100, y: 100 }, { x: 100, y: 10 })
   })
   expect(toastNow()).toBeNull()
   await unmountDesktop()

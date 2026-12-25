@@ -1,7 +1,7 @@
 /**
  * The composer: one row of chips over the field (the focused editor offered as implicit context,
  * then what the person attached), the field that grows with the text, the `@` and `/` popup, and
- * the toolbar under it (`toolbar.tsx`). Sending while a turn runs queues the prompt (the core
+ * the toolbar under it (`toolbar.tsx`). Sending while a turn runs queues the prompt (localixd
  * holds it). Enter sends and Shift+Enter breaks a line, or Cmd/Ctrl+Enter sends, by the person's
  * setting. Pasted images attach; a drop anywhere on the screen attaches through the composer's
  * handle (`composer-handle.tsx`, `drop-zone.tsx`), as the new chat's start rows write through it.
@@ -15,6 +15,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { entryId } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { AskLaterProvider } from './ask-later.ts'
 import type { FolderSlot } from './folder-button.tsx'
 import type { DraftSlot } from './toolbar.tsx'
 import { ComposerField } from './composer-field.tsx'
@@ -62,16 +63,6 @@ function AskWaitingStrip(props: { readonly count: number; readonly review: () =>
   )
 }
 
-function AskDeferBar(props: { readonly onType: () => void }) {
-  return (
-    <div className="lx-ask-defer">
-      <button type="button" className="lx-link-button" onClick={props.onType}>
-        Write first
-      </button>
-    </div>
-  )
-}
-
 function useAskDefer(
   askCount: number,
   sent: number,
@@ -104,12 +95,25 @@ function isComposingDraft(
   return typeof document !== 'undefined' && document.activeElement === input
 }
 
-function useRestoreOnClear(active: boolean, input: RefObject<HTMLTextAreaElement | null>): void {
+/** Gives the field its caret back once what stood in its place is gone, at once where the person
+ *  asked to write there; the returned call is that asking. */
+function useRestoreOnClear(
+  active: boolean,
+  input: RefObject<HTMLTextAreaElement | null>,
+): () => void {
   const stood = useRef(active)
+  const asked = useRef(false)
   useEffect(() => {
-    if (stood.current && !active) offerCaret(input.current)
+    if (stood.current && !active) {
+      if (asked.current) input.current?.focus({ preventScroll: true })
+      else offerCaret(input.current)
+      asked.current = false
+    }
     stood.current = active
   }, [active, input])
+  return useCallback(() => {
+    asked.current = true
+  }, [])
 }
 
 /** The `@` and `/` list over the field, while it is open. */
@@ -150,23 +154,24 @@ export function Composer(props: ComposerProps) {
   const showingAsk = Boolean(ask) && !deferred
   const activeInstead = showingAsk ? ask : instead
   const showAskStrip = Boolean(ask) && deferred && !instead
+  const later = useCallback(() => setDeferred(true), [setDeferred])
   const restore = useCallback(() => offerCaret(c.input.current), [c.input])
+  const write = useRestoreOnClear(activeInstead !== null && activeInstead !== undefined, c.input)
   useComposerHandle({
+    write,
     mention: c.mention,
     command: c.command,
     attach: (parts) => (c.attach(parts), restore()),
     restore: c.restore,
     model: () => setModelOpen(true),
   })
-  useRestoreOnClear(activeInstead !== null && activeInstead !== undefined, c.input)
   const open = c.suggest.open
   const activeId = open && open.items.length > 0 ? entryId(prefix, c.suggest.active) : undefined
   if (activeInstead) {
     return (
       <div className="lx-composer" data-instead="">
         {head}
-        {showingAsk ? <AskDeferBar onType={() => setDeferred(true)} /> : null}
-        {activeInstead}
+        <AskLaterProvider value={showingAsk ? later : null}>{activeInstead}</AskLaterProvider>
       </div>
     )
   }

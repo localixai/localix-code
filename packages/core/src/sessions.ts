@@ -133,7 +133,7 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
   }
   evictOverflow(tx)
   if (!launch) return
-  onPrompt(tx, { type: 'prompt', session: id, key: launch.key, parts: launch.parts })
+  onPrompt(tx, view, { session: id, key: launch.key, parts: launch.parts })
   launched(tx, view, launch, id)
 }
 

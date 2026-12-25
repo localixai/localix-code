@@ -2,8 +2,8 @@
  * What a press in the chat shows in Obsidian: a file of the vault in a tab among the notes, at its
  * line (the tab it is open in, else the one in front, or a new one when asked beside); a folder of
  * the vault in the file list. What lies outside the vault, or in a folder Obsidian keeps no track
- * of, is shown in the system's file manager and never opened: its path is the agent's word, and
- * opening a program would run it.
+ * of, or is of a kind Obsidian has no view for, is shown in the system's file manager and never
+ * opened: its path is the agent's word, and opening a program would run it.
  */
 import type { Lines } from '@localix-code/contracts'
 import { shell } from 'electron'
@@ -20,6 +20,11 @@ interface WithPlugins {
   readonly internalPlugins?: { readonly getEnabledPluginById?: (id: string) => unknown }
 }
 
+/** Which view an extension has, by the part of Obsidian's own table used; it is not in its API. */
+interface WithViews {
+  readonly viewRegistry?: { getTypeByExtension?(extension: string): string | undefined }
+}
+
 export class Reveal {
   constructor(
     private readonly app: App,
@@ -33,7 +38,7 @@ export class Reveal {
     { beside, focus }: { readonly beside: boolean; readonly focus: boolean },
   ): Promise<WorkspaceLeaf | null> {
     const file = this.find(path)
-    if (!(file instanceof TFile)) {
+    if (!(file instanceof TFile) || !this.hasView(file)) {
       this.outside(file === null ? path : wholePath(this.vault, file.path))
       return null
     }
@@ -58,6 +63,13 @@ export class Reveal {
     return inside === null
       ? null
       : this.app.vault.getAbstractFileByPath(inside === '' ? '/' : inside)
+  }
+
+  /** Whether Obsidian shows the file itself: one it has no view for it hands to the system's app
+   *  for it. An Obsidian that does not say is taken to. */
+  private hasView({ extension }: TFile): boolean {
+    const views = (this.app as WithViews).viewRegistry
+    return views?.getTypeByExtension === undefined || !!views.getTypeByExtension(extension)
   }
 
   private outside(path: string): void {

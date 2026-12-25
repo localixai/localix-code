@@ -12,7 +12,11 @@ import { useEffect, useState } from 'react'
 
 import { LinkButton } from '../controls/button.tsx'
 import { CopyCommand } from '../controls/copy-command.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import { FirstMore } from './first-parts.tsx'
+
+/** Where the app is had from, as a person types it on the computer. */
+const CODE_PAGE = 'localix.ai/code'
 
 /** The line a computer runs to install localixd and join the account with `key`. */
 export const joinLine = (key: string): string => `${JOIN_COMMAND} --enroll-key=${key}`
@@ -69,9 +73,13 @@ export function JoinLine(props: {
 /** The ways a computer is added: the app (or Open Localix Code where it is here), and, closed at
  *  first, Without the App. */
 export function ComputerWays({ installed = false }: { readonly installed?: boolean }) {
+  // A phone is no computer: a download there lands on the wrong device, so it gives the address.
+  const phone = useCoarse()
   return (
     <>
-      {installed ? (
+      {phone ? (
+        <CopyCommand command={CODE_PAGE} label="Copy the address" whole />
+      ) : installed ? (
         <LinkButton href={APP_REMOTE_LINK} look="ink" block>
           Open Localix Code
         </LinkButton>

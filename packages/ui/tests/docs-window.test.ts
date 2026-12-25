@@ -56,6 +56,20 @@ test('each chat has its own tabs; what the agent opens comes in front of them', 
   expect(window.tabs('c1').map((tab) => tab.key)).toEqual(['f:/w/shop/README.md'])
 })
 
+test('a device an agent opens is a tab of that chat; a choice never made is not listed', () => {
+  const docs = createDocsStore(keeping, 'devices', () => undefined)
+  const window = docsWindow({ docs, files, terminals: () => [], relist: () => undefined })
+  expect(window.openDevice('c1', 'phone')).toBe('v:phone')
+  window.openDevice('c1', null)
+  expect(window.tabs('c1')).toEqual([
+    { key: 'v:phone', kind: 'device', shown: false, detail: 'phone' },
+  ])
+  expect(window.deviceOf('c1', 'v:phone')).toBe('phone')
+  expect(window.deviceOf('c2', 'v:phone')).toBeNull()
+  window.close('c1', 'v:phone')
+  expect(window.tabs('c1')).toEqual([])
+})
+
 test('a terminal an agent just opened keeps its tab through a listing that came before it', () => {
   const docs = createDocsStore(keeping, 'race', () => undefined)
   const window = docsWindow({ docs, files, terminals: () => [], relist: () => undefined })

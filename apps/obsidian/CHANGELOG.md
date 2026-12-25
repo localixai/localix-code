@@ -4,6 +4,14 @@ What a person who uses Localix Code for Obsidian would notice.
 
 ## [Unreleased]
 
+## [0.1.2]
+
+- A notice says when an agent waits for you or finished while its chat is out of sight.
+- A note the agent renames to a name with a dot, such as "Release 1.2", stays a note. It lost its
+  `.md` and was gone from the file list.
+- A file of the vault that Obsidian cannot show is shown in the system's file manager when an agent or
+  an answer's link opens it. Obsidian handed it to the system, which could run it.
+
 ## [0.1.1]
 
 - Meets what Obsidian's community catalogue asks of a plugin's code. Nothing you see or do changes.

@@ -81,7 +81,8 @@ export interface Manifest {
   readonly content_security_policy: { readonly extension_pages: string }
 }
 
-/** The pages run only the extension's own scripts and reach no address but their own files. */
+/** The pages run only the extension's own scripts, which reach no address but their own files; a
+ *  picture an answer shows from the web is loaded from its address (TERM-169). */
 const CSP = "script-src 'self'; object-src 'self'; connect-src 'self'"
 
 /** The extension's public key (`key`), base64 DER; the id it gives is `EXTENSION_ID`. */

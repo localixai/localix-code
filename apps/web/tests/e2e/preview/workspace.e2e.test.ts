@@ -41,7 +41,7 @@ test('the crumbs, the Git view and the machine menu share one window', async ({ 
   // The machine crumb is always first (TERM-122): its menu switches to the second machine when
   // the stand already started it, or adds it there.
   await button('Test machine').click()
-  const second = page.getByRole('menuitem', { name: /^Second test machine/ })
+  const second = page.getByRole('menuitemradio', { name: /^Second test machine/ })
   if (await second.count()) await second.click()
   else await menu('Add Computer…').click()
   await expect(button('Second test machine')).toBeVisible({ timeout: 15000 })

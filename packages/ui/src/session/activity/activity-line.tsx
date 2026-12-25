@@ -79,7 +79,7 @@ export function ActivityLine({ steps }: { readonly steps: readonly Step[] }) {
   const still = only !== undefined && !hasDetail(only)
   const content = (
     <>
-      <ToolFace {...face} title={title} elapsed={0} />
+      <ToolFace {...face} title={title} />
       <FactsView facts={facts} live={face.live} elapsed={face.elapsed} />
       {still ? null : <Icon name="chevron-right" size={12} className="lx-activity-chevron" />}
     </>

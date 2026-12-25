@@ -1,10 +1,11 @@
 /**
  * A trigger that opens a list to pick from: the session's overflow menu, the model and mode
  * pickers. The panel takes focus when it opens and the keys move through it; picking, Escape or
- * the window giving way to another closes it and gives focus back to the trigger, and Tab closes it
- * and goes on from there. A long list (a daemon's seventy models) gets a
+ * the window giving way to another closes it and gives focus back to the trigger, ringed only after
+ * a key, and Tab closes it and goes on from there. A long list (a daemon's seventy models) gets a
  * filter field on top that keeps the focus: typing narrows, the arrows move, Enter picks, and
- * each value stays under its group's name. A place outside the trigger may open it (`openAsk`):
+ * each value stays under its group's name. What has the focus says what it is and which row the
+ * keys are on: the panel is the menu, and a filter's list is a list of options. A place outside the trigger may open it (`openAsk`):
  * the composer's branch chip opens the Git view's branch menu so. Under a finger the panel is the
  * ui's one bottom sheet (`Drawer`: dragged down, the veil tapped or Back shuts it); a mouse keeps
  * the dropdown.
@@ -71,9 +72,14 @@ function entryLabelText(entry: ListEntry): string {
 
 interface PanelProps {
   readonly props: MenuProps
-  readonly choose: (entry: ListEntry) => void
+  /** `keyed`, by a key and not the pointer. */
+  readonly choose: (entry: ListEntry, keyed: boolean) => void
   readonly shut: () => void
 }
+
+/** Gives the focus back to the button; its ring shows only where the keyboard is what is used. */
+const giveBack = (button: HTMLButtonElement | null, keyed: boolean): void =>
+  button?.focus({ focusVisible: keyed })
 
 function useTypeahead(
   filtering: boolean,
@@ -105,6 +111,17 @@ function useTypeahead(
   }
 }
 
+/** The panel takes the focus as it opens, or its filter field where a keyboard is at hand. */
+function useOpenFocus(filtering: boolean) {
+  const panel = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (filtering && !touchFirst()) field.current?.focus({ preventScroll: true })
+    else panel.current?.focus({ preventScroll: true })
+  }, [filtering])
+  return { panel, field }
+}
+
 /** The open panel: the optional filter field, then the list. */
 function MenuPanel({ props, choose, shut }: PanelProps) {
   const { label, entries, filter } = props
@@ -113,24 +130,19 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
   const [active, setActive] = useState(() => firstActive(entries))
   // The row the keys are on shows once a key moves; under a finger nothing is lit before then.
   const [keyed, setKeyed] = useState(false)
-  const panel = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLInputElement>(null)
   const prefix = useId()
   const filtering = filter !== undefined && entries.length >= FILTER_FROM
+  const { panel, field } = useOpenFocus(filtering)
   const typeahead = useTypeahead(filtering, shown, setActive)
-  useEffect(() => {
-    if (filtering && !touchFirst()) field.current?.focus({ preventScroll: true })
-    else panel.current?.focus({ preventScroll: true })
-  }, [filtering])
-  const pickAt = (index: number) => {
+  const pickAt = (index: number, byKey: boolean) => {
     const entry = shown[index]
-    if (entry && !entry.disabled) choose(entry)
+    if (entry && !entry.disabled) choose(entry, byKey)
   }
   const keys = {
     count: shown.length,
     active,
     setActive,
-    pick: pickAt,
+    pick: (index: number) => pickAt(index, true),
     close: shut,
     disabled: (index: number) => Boolean(shown[index]?.disabled),
   }
@@ -146,6 +158,8 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
     <div
       ref={panel}
       tabIndex={-1}
+      role={filtering ? 'group' : 'menu'}
+      aria-label={label}
       className="lx-menu-panel"
       data-keyed={keyed || undefined}
       aria-activedescendant={filtering ? undefined : activeId}
@@ -178,8 +192,8 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
           entries={shown}
           active={active}
           setActive={setActive}
-          pick={pickAt}
-          role="menu"
+          pick={(index) => pickAt(index, false)}
+          role={filtering ? 'listbox' : 'none'}
           label={label}
           idPrefix={prefix}
           empty="Nothing matches"
@@ -197,17 +211,19 @@ export function Menu(props: MenuProps) {
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement | null>(null)
   const close = useCallback(() => setOpen(false), [])
-  const shut = useCallback(() => {
+  const shutBy = useCallback((keyed: boolean) => {
     setOpen(false)
-    button.current?.focus()
+    giveBack(button.current, keyed)
   }, [])
+  const shut = useCallback(() => shutBy(true), [shutBy])
   useEffect(() => {
     if (!open || sheet) return undefined
-    globalThis.addEventListener('blur', shut)
-    return () => globalThis.removeEventListener('blur', shut)
-  }, [open, sheet, shut])
-  const choose = (entry: ListEntry) => {
-    shut()
+    const away = () => shutBy(false)
+    globalThis.addEventListener('blur', away)
+    return () => globalThis.removeEventListener('blur', away)
+  }, [open, sheet, shutBy])
+  const choose = (entry: ListEntry, keyed: boolean) => {
+    shutBy(keyed)
     pick(entry)
   }
   const { openAsk } = props

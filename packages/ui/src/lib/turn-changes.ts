@@ -13,6 +13,8 @@ export interface FileChange {
   readonly removed: number
   /** Every call of the turn that changed it, in order. */
   readonly tools: readonly ItemId[]
+  /** Every one of those calls' changes to it was put back. */
+  readonly undone: boolean
 }
 
 export interface TurnChanges {
@@ -31,6 +33,7 @@ interface Building {
   added: number
   removed: number
   tools: ItemId[]
+  undone: boolean
 }
 
 /** The statuses in which a call's change has landed on disk. */
@@ -52,15 +55,17 @@ function filesOf(tool: ToolItem): readonly DiffFile[] {
   return tool.body.flatMap((body) => ('files' in body ? body.files : []))
 }
 
-function add(files: Map<string, Building>, tool: ItemId, file: DiffFile): void {
+function add(files: Map<string, Building>, { id: tool, undone: back }: ToolItem, file: DiffFile) {
+  const undone = back?.includes(file.path) ?? false
   const was = files.get(file.path)
   if (!was) {
     const { path, op, added, removed } = file
-    files.set(path, { path, op, added, removed, tools: [tool] })
+    files.set(path, { path, op, added, removed, tools: [tool], undone })
     return
   }
   was.added += file.added
   was.removed += file.removed
+  was.undone &&= undone
   // A file made in the turn stays new, unless the turn then deleted it.
   if (file.op === 'delete') was.op = 'delete'
   else if (was.op !== 'add') was.op = file.op
@@ -73,7 +78,7 @@ function summarise(tools: readonly ToolItem[], before: ItemId | null): TurnChang
   for (const tool of tools) {
     const diffs = filesOf(tool)
     if (diffs.length > 0) changed.push(tool.id)
-    for (const file of diffs) add(files, tool.id, file)
+    for (const file of diffs) add(files, tool, file)
   }
   if (files.size === 0) return null
   const list = [...files.values()]

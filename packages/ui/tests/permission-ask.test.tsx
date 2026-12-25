@@ -48,7 +48,7 @@ function sessionWith(tool: Item): SessionView {
     items: [tool],
     plan: [],
     queue: [],
-    queueHeld: false,
+    queueHeld: null,
     asks: [],
     subagents: [],
     background: [],

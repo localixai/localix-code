@@ -109,6 +109,12 @@ describe('rank', () => {
     expect(rank(all, 'cart').map((one) => one.title)).toEqual(['cart.ts', 'Fix the cart'])
   })
 
+  test('a file answers to its path as it is typed, whole or from the middle', () => {
+    const files = [entry('Files', 'app.ts', 'packages/web/src'), entry('Files', 'app.ts', 'docs')]
+    for (const typed of ['packages/web/src/app.ts', 'src/app.ts', 'src/app'])
+      expect(rank(files, typed).map((hit) => hit.detail)).toEqual(['packages/web/src'])
+  })
+
   test('the detail answers only with whole words, marking nothing', () => {
     const shop = rank(all, 'shop')
     expect(shop.map((one) => [one.title, one.ranges])).toEqual([['README.md', []]])

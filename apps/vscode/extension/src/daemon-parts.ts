@@ -98,6 +98,15 @@ export const clientInfo = (
 export const clientVersion = (context: vscode.ExtensionContext): string =>
   pkg(context.extension.packageJSON)?.version ?? '0.0.0'
 
+/** The person is back at the editor: a daemon not heard for a while is asked whether it is alive. */
+export const BACK: HostEvent = {
+  kind: 'presence',
+  shown: true,
+  online: true,
+  away: 0,
+  moved: false,
+}
+
 export interface DaemonParts {
   readonly daemon: DaemonProcess
   readonly link: DaemonLink
@@ -167,7 +176,7 @@ export function daemonParts(deps: {
     { dispose: () => updates.dispose() },
     vscode.window.onDidChangeWindowState((state) => {
       if (state.focused) {
-        feed({ kind: 'wake' })
+        feed(BACK)
         updates.focused()
       }
     }),

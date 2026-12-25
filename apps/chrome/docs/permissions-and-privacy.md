@@ -21,8 +21,9 @@ the page beside the chat
 ```
 
 - Localix runs no server for this extension and receives nothing from it: no account, no
-  analytics, no telemetry, no remote code. The extension's pages reach no network address at all
-  (`content_security_policy`: `connect-src` is not opened to any host).
+  analytics, no telemetry, no remote code. The extension's own code reaches no network address
+  (`content_security_policy`: `connect-src` is not opened to any host); a picture that an answer shows
+  from the web is loaded from its address.
 - localixd is a program on the person's computer that Chrome starts by native messaging; its host
   file lets only this extension's id start it. It does not listen on a network port for the
   extension.

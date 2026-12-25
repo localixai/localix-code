@@ -2,7 +2,7 @@
  * The live frame's own script, put into its page as it stands (`site-frames.ts`): a press turns to
  * the moment it leads to; `MOMENTS` is the story (`site-moments.ts`), in the order it is drawn.
  */
-const PRESSED = 'button,a,[role=tab],[role=button],[role=option],[role=menuitem],[role=treeitem]'
+const PRESSED = 'button,a,[role=tab],[role=button],[role=option],[role^=menuitem],[role=treeitem]'
 const drawn = [...document.querySelectorAll('.moment')]
 const at = (name) => MOMENTS.findIndex((one) => one.name === name)
 /** The moment of the task's own chat the person last saw, and the chat they last saw. */
@@ -32,10 +32,10 @@ function show(name) {
     one.inert = index !== to
   })
   for (const one of drawn[to].querySelectorAll('[data-rest]')) one.scrollTop = one.scrollHeight
-  const { name: shown, then, ways = [] } = MOMENTS[to]
+  const { name: shown, follows, ways = [] } = MOMENTS[to]
   if (TASK.includes(shown)) story = shown
   if (/^(work|ask|run|done|refused|new|other)/.test(shown)) chat = shown
-  if (then) timer = setTimeout(show, 2200, then)
+  if (follows) timer = setTimeout(show, 2200, follows)
   tell({ shown })
   return true
 }

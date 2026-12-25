@@ -28,7 +28,14 @@
   position: relative;
   display: grid;
   flex: 0 1 auto;
-  min-height: 0;
+  /* Never under the field's one line: in a low window the messages waiting over it scroll first. */
+  min-height: calc(var(--lx-space-8) + var(--lx-space-3));
+}
+
+@media (pointer: coarse) {
+  .lx-composer > .lx-composer-field {
+    min-height: var(--lx-touch);
+  }
 }
 
 /* One pure-CSS grid sizer shares the exact cell and typography of the textarea so multi-line
@@ -208,7 +215,6 @@
   width: var(--lx-send-size, var(--lx-control-md));
   height: var(--lx-send-size, var(--lx-control-md));
   padding: 0;
-  overflow: hidden;
   border: 0;
   border-radius: var(--lx-send-radius, 50%);
   background: var(--lx-veil-2);
@@ -218,6 +224,17 @@
     background-color var(--lx-duration-item) var(--lx-ease-soft),
     color var(--lx-duration-item) var(--lx-ease-soft),
     transform var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* What the arrow leaves through as it launches: the clip is here, not on the button, whose reach
+   under a finger goes past its edge (phone.css). */
+.lx-send-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
 }
 
 .lx-send[data-live] {

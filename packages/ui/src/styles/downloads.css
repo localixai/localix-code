@@ -46,6 +46,11 @@
   padding: var(--lx-space-2);
 }
 
+/* It holds the keys as it opens, but it is no control of its own: it draws no ring round itself. */
+.lx-dl-float:focus-visible {
+  outline: none;
+}
+
 .lx-dl-panel {
   display: flex;
   flex-direction: column;

@@ -1,9 +1,10 @@
 /**
  * What warrants a native system notification outside the window (macOS, Android, browser):
  * combines urgent Event Center events (`ask`, `waiting`, `said`, `failed`, `command`) with
- * completed agent replies detected from session turn transitions, filtered by the person's
- * notification setting (`all`, `waiting`, `off`) and guarded against noise (baseline anti-storm,
- * active-chat suppression, minimum turn duration, per-session cooldown, and auto-retraction).
+ * turns' ends detected from session turn transitions (finished, or why one was cut short; one the
+ * person stopped tells nothing), filtered by the person's notification setting (`all`, `waiting`,
+ * `off`) and guarded against noise (baseline anti-storm, active-chat suppression, minimum turn
+ * duration, per-session cooldown, and auto-retraction).
  * Pure stateful tracker with an injected clock so tests are deterministic.
  */
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '@localix-code/contracts'
 
 import { folderName } from '../lib/paths.ts'
+import { sessionTitle, stopWords } from '../lib/session-facts.ts'
 import type { EventKind, EventLead, WindowEvent } from './event-kinds.ts'
 import { chatKey, readChatKey } from './event-kinds.ts'
 import { eventsOf, LOOKS } from './events.ts'
@@ -126,13 +128,23 @@ function urgentNotice(event: WindowEvent): WaitingNotice {
   }
 }
 
+/** Stop reasons of a turn the person stopped, on this device or another: no news to them. */
+const STOPPED_BY_PERSON: ReadonlySet<string> = new Set(['cancelled'])
+/** Stop reasons of a turn that failed; the chat's own notice says the agent's reason. */
+const FAILED: ReadonlySet<string> = new Set(['error'])
+
+/** A turn's end as a notice: finished, or why it was cut short, in the chat's own words. */
 function replyNotice(row: SessionRow): WaitingNotice {
   const folder = folderName(row.cwd)
+  const reason = row.stopReason ?? null
+  const failed = reason !== null && FAILED.has(reason)
+  const cut = failed ? 'Stopped with an error' : stopWords(reason)
+  const said = cut ?? 'Finished replying'
   return {
     key: chatKey(row.id, 'reply'),
-    title: row.title.trim() || 'Session finished',
-    body: folder === '' ? 'Finished replying' : `Finished replying · ${folder}`,
-    category: 'reply',
+    title: cut === null ? row.title.trim() || 'Session finished' : sessionTitle(row),
+    body: folder === '' ? said : `${said} · ${folder}`,
+    category: failed ? 'error' : 'reply',
     group: `chat:${row.id}`,
   }
 }
@@ -243,7 +255,7 @@ export class NotificationTracker {
   private maybeQueueReply(row: SessionRow, prev: TurnRecord, at: number): void {
     const longEnough =
       prev.fromBaseline || (prev.activeSince !== null && at - prev.activeSince >= MIN_REPLY_MS)
-    if (!longEnough) return
+    if (!longEnough || STOPPED_BY_PERSON.has(row.stopReason ?? '')) return
     const prevNotified = this.lastNotified.get(row.id)
     if (prevNotified !== undefined && at - prevNotified < COOLDOWN_MS) return
     this.lastNotified.set(row.id, at)

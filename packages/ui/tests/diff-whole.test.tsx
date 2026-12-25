@@ -15,9 +15,9 @@ const file = {
   hunks: [{ header: '@@ -1 +1 @@', lines: [{ kind: 'added', old: null, new: 1, text: 'a' }] }],
 } as unknown as DiffFile
 
-test('a document’s diff is whole; the chat’s keeps its box', () => {
+test('a document’s diff is whole; the chat’s is not', () => {
   expect(renderToStaticMarkup(<DiffHunks file={file} whole />)).toContain('data-whole=""')
   expect(renderToStaticMarkup(<DiffHunks file={file} />)).not.toContain('data-whole')
   const sheet = readFileSync(new URL('../src/styles/tools.css', import.meta.url), 'utf8')
-  expect(sheet).toMatch(/\.lx-diff-hunks\[data-whole\]\s*\{\s*max-height: none;/)
+  expect(sheet).toMatch(/\.lx-diff-hunks\[data-whole\]\s*\{\s*overflow: visible;/)
 })

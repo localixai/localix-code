@@ -135,6 +135,7 @@ test('a stop the host goes on from by itself says when, beside Try Again', async
 
 test('while the browser has the sign-in, where to finish it and nothing to press', async () => {
   const host = await draw({ kind: 'waiting' })
-  expect(lead(host)).toBe('Finish signing in in your browser')
+  expect(host.querySelector('h1')?.textContent).toBe('Finish in Your Browser')
+  expect(lead(host)).toBe('This screen goes on by itself when you are signed in.')
   expect(host.querySelectorAll('button')).toHaveLength(0)
 })

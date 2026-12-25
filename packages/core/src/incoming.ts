@@ -8,6 +8,8 @@ import { onAccessAsk, onAccessWithdrawn } from './access-asks.ts'
 import { refused } from './errors.ts'
 import type { RpcId } from '@localix-ai/localixd-sdk'
 
+import { sessionId } from '@localix-code/contracts'
+
 import type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'
 import {
   onAgentFailed,
@@ -38,11 +40,12 @@ import {
 } from './terminal-entries.ts'
 import { onTerminalBell, onTerminalNotice, onTerminalStep } from './terminal-told.ts'
 import { endRecovery, onAccess, onChanged, onHarnesses, onList } from './list.ts'
-import { onTurnUsage, onUsage } from './usage.ts'
+import { onUsage } from './usage.ts'
 import { onHistory, onHistoryFailed } from './older.ts'
-import { onGap, onResumed, onResumeFailed } from './open.ts'
+import { onGap, onResumed, onResumeFailed, readRest } from './open.ts'
 import { onOptionFailed, onOptionResult } from './options.ts'
-import { onPromptFailed, onPromptResult } from './prompts.ts'
+import { QUEUE_ANSWERS } from './queue-answers.ts'
+import { onQueue } from './queue.ts'
 import { onDraftFailed, onDraftOptions, syncDraftFromRecent } from './draft.ts'
 import { onPeekFailed, onPeekResult } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
@@ -68,6 +71,7 @@ import {
 } from './machine.ts'
 import { onPrefFailed, onPrefs, onPrefsFailed } from './prefs.ts'
 import type { Tag } from './state.ts'
+import { runs } from './turn.ts'
 import type { Tx } from './tx.ts'
 import { log, settle } from './tx.ts'
 import { onWhole, onWholeFailed } from './whole-tool.ts'
@@ -182,13 +186,7 @@ const ANSWERS: Answers = {
     ok: (tx, tag, result) => onWhole(tx, tag.session, tag.tool, result),
     fail: (tx, tag, error) => onWholeFailed(tx, tag.session, tag.tool, error),
   },
-  prompt: {
-    ok: (tx, tag, result) => {
-      onPromptResult(tx, tag.session, tag.key, result)
-      onTurnUsage(tx, tag.session, result)
-    },
-    fail: (tx, tag, error) => onPromptFailed(tx, tag.session, tag.key, error),
-  },
+  ...QUEUE_ANSWERS,
   option: {
     ok: (tx, tag, result) => onOptionResult(tx, tag.session, result),
     fail: (tx, tag, error) => onOptionFailed(tx, tag.session, error),
@@ -250,7 +248,12 @@ type Notes = {
 }
 
 const NOTIFICATIONS: Notes = {
-  'session/update': onSessionUpdate,
+  'session/update': (tx, params) => {
+    const session = sessionId(params.sessionId)
+    const ran = session !== null && runs(tx, session)
+    onSessionUpdate(tx, params)
+    if (ran && !runs(tx, session)) readRest(tx, session)
+  },
   'elicitation/complete': onElicitationComplete,
   '_ai.localix/sessions/changed': onChanged,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
@@ -271,6 +274,12 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/access/changed': onAccess,
   '_ai.localix/devices/changed': (tx) => onDevicesChanged(tx),
   '_ai.localix/session/gap': onGap,
+  '_ai.localix/queue/changed': (tx, params) => {
+    const session = sessionId(params.sessionId)
+    if (!session) return
+    onQueue(tx, session, params.queue)
+    if (params.queue.held) readRest(tx, session)
+  },
   '_ai.localix/terminals/frame': onAnyTerminalFrame,
   '_ai.localix/terminals/exited': onAnyTerminalExited,
   '_ai.localix/terminals/title': onTerminalTitle,

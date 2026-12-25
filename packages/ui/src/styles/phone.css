@@ -67,6 +67,13 @@
   padding-inline-end: var(--lx-space-2);
 }
 
+/* A page's name that opens the ones beside it takes the line's room as a name alone does. */
+.lx-line-switch {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 button.lx-line-title {
   align-items: stretch;
   overflow: hidden;
@@ -76,6 +83,10 @@ button.lx-line-title {
   background: transparent;
   color: inherit;
   text-align: left;
+}
+
+button.lx-line-title:active {
+  color: var(--lx-fg-soft);
 }
 
 .lx-line-name,
@@ -219,6 +230,11 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   padding-top: calc(var(--lx-line-band) + env(safe-area-inset-top));
 }
 
+/* A question may take all of a low chat, but the top line's band: the line floats over it. */
+.lx-window[data-phone] .lx-dock:has(> .lx-composer[data-instead]) {
+  max-height: calc(100% - var(--lx-line-band) - env(safe-area-inset-top));
+}
+
 /* No tab band above the chat on a phone, so a merged chat still fills from the top line down. */
 .lx-window[data-phone] .lx-merged-chat {
   top: 0;
@@ -347,9 +363,9 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   margin-bottom: 0;
 }
 
-/* The sheet's body clears the home bar already, so the terminal's key bar inside it adds no second
-   safe-area pad. */
-.lx-phone-sheet-body .lx-tty-keys {
+/* The sheet's body and the window's panes clear the home bar already, so the terminal's key bar
+   inside them adds no second safe-area pad. */
+:is(.lx-phone-sheet-body, .lx-window-page) .lx-tty-keys {
   padding-bottom: var(--lx-space-1);
 }
 
@@ -772,15 +788,24 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 
   /* Rows and fields a finger presses are 44px tall, wherever the pointer is coarse (the window,
      a sheet over it, a chat drawn alone); a question's answers too (dock.css). */
-  :is(.lx-start-row, .lx-acct, .lx-composer .lx-composer-sizer, .lx-composer .lx-composer-input) {
+  :is(
+    .lx-start-row,
+    .lx-acct,
+    .lx-settings-place,
+    .lx-settings-leave,
+    :where(.lx-settings-page .lx-fold > .lx-fold-line),
+    .lx-composer .lx-composer-sizer,
+    .lx-composer .lx-composer-input
+  ) {
     min-height: var(--lx-touch);
   }
 
   /* Keep the composer compact and scrollable while the touch keyboard shrinks the viewport so
-     the transcript above stays readable and never collides with the dock. */
+     the transcript above stays readable and never collides with the dock. On a phone on its side it
+     still holds the field and a whole message of those waiting over it. */
   .lx-dock {
     min-height: 0;
-    max-height: 62%;
+    max-height: max(62%, calc(4 * var(--lx-touch) + 2 * var(--lx-space-7)));
   }
 
   .lx-window:has(.lx-composer-input:focus) .lx-dock {
@@ -788,7 +813,8 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   }
 
   /* A chip or a small button keeps its look; its press reaches 44px round it, as an icon
-     button's and a push button's do (controls.css). */
+     button's and a push button's do (controls.css). A path of classes stands in `:where`, so it
+     adds no weight to the list. */
   :is(
     .lx-git-chip,
     .lx-foot-icon,
@@ -796,7 +822,14 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
     .lx-usage-button,
     .lx-send,
     .lx-model-side-row,
-    .lx-model-provider
+    .lx-model-provider,
+    .lx-bar-step,
+    .lx-doc-tab-name,
+    .lx-tab-part-name,
+    .lx-side-back,
+    .lx-segment,
+    .lx-board-limit,
+    :where(.lx-chat-tab > [role='tab'], .lx-doc-tab > button:last-child)
   ) {
     position: relative;
   }
@@ -808,7 +841,14 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
     .lx-usage-button,
     .lx-send,
     .lx-model-side-row,
-    .lx-model-provider
+    .lx-model-provider,
+    .lx-bar-step,
+    .lx-doc-tab-name,
+    .lx-tab-part-name,
+    .lx-side-back,
+    .lx-segment,
+    .lx-board-limit,
+    :where(.lx-chat-tab > [role='tab'], .lx-doc-tab > button:last-child)
   )::before {
     content: '';
     position: absolute;
@@ -818,7 +858,13 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
     transform: translate(-50%, -50%);
   }
 
-  /* The chips over the composer reach up, never into the field under them. */
+  /* A tab's cross reaches up and down, never over the tab's name beside it. */
+  .lx-doc-tab > button:last-child::before {
+    width: calc(100% + 2 * var(--lx-space-1));
+  }
+
+  /* The chips over the composer reach up, never into the field under them; their row lets them
+     (dock.css). */
   .lx-git-chip::before {
     inset: auto auto 0 50%;
     transform: translateX(-50%);

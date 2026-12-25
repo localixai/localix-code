@@ -8,7 +8,6 @@ import { expect, test } from 'bun:test'
 
 import { ANSWER_MS, DISCONNECTED, connectionDue, stepConnection } from '../src/core/connection.ts'
 import type { Connection, ConnectionEvent } from '../src/core/connection.ts'
-import { closeKind, statusKind } from '../src/core/failure.ts'
 
 const CHALLENGE = JSON.stringify({ challenge: 'AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI' })
 
@@ -59,12 +58,15 @@ test('one attempt goes from the log to connected', () => {
 })
 
 test('each failure has its kind: trust and protocol block, the rest disconnect; the end is said once', () => {
-  const removed = run([...admitted(1), { kind: 'closed', attempt: 1, code: 4410, route: 'relay' }])
+  const removed = run([
+    ...admitted(1),
+    { kind: 'closed', attempt: 1, code: 4410, reason: '', route: 'relay' },
+  ])
   expect(removed.connection).toMatchObject({ stage: 'blocked', failure: { kind: 'trust' } })
   expect(removed.effects.filter((one) => one.startsWith('end'))).toEqual(['end:trust'])
   const again = run(
     [
-      { kind: 'closed', attempt: 1, code: 1006, route: 'relay' },
+      { kind: 'closed', attempt: 1, code: 1006, reason: '', route: 'relay' },
       { kind: 'close', attempt: 1 },
     ],
     removed.connection,
@@ -74,7 +76,7 @@ test('each failure has its kind: trust and protocol block, the rest disconnect; 
     ...admitted(1),
     { kind: 'answered', attempt: 1, route: 'relay' },
     { kind: 'peer_checked', attempt: 1, failure: null },
-    { kind: 'closed', attempt: 1, code: 1006, route: 'relay' },
+    { kind: 'closed', attempt: 1, code: 1006, reason: '', route: 'relay' },
   ])
   expect(dropped.connection).toMatchObject({
     stage: 'disconnected',
@@ -103,30 +105,33 @@ test('each failure has its kind: trust and protocol block, the rest disconnect; 
     {
       kind: 'admission',
       attempt: 1,
-      event: { kind: 'refused', attempt: 1, status: 401, retryAfter: null },
+      event: { kind: 'refused', attempt: 1, status: 401, retryAfter: null, named: true },
     },
   ])
   expect(refused.connection).toMatchObject({
     stage: 'blocked',
     failure: { kind: 'authentication' },
   })
-  expect([
-    closeKind(4403),
-    closeKind(4400),
-    closeKind(1000),
-    closeKind(4404),
-    closeKind(4409),
-  ]).toEqual(['trust', 'protocol', 'offline', 'offline', 'replaced'])
-  expect([401, 403, 429, 503, 0, 200, 400].map((status) => statusKind(status))).toEqual([
-    'authentication',
-    'trust',
-    'transient',
-    'transient',
-    'transient',
-    'protocol',
-    'protocol',
+})
+
+test('a stream that served says what broke with its close, and is tried again', () => {
+  const { connection } = run([
+    ...admitted(1),
+    { kind: 'answered', attempt: 1, route: 'relay' },
+    { kind: 'peer_checked', attempt: 1, failure: null },
+    {
+      kind: 'closed',
+      attempt: 1,
+      code: 4400,
+      reason: 'e2e_failed',
+      route: 'relay',
+      broke: 'record 64 heard, decrypt',
+    },
   ])
-  expect([statusKind(404, 'ticket'), statusKind(404, 'log')]).toEqual(['offline', 'protocol'])
+  expect(connection).toMatchObject({
+    stage: 'disconnected',
+    failure: { kind: 'broken', detail: 'closed 4400 e2e_failed: record 64 heard, decrypt' },
+  })
 })
 
 test("a new attempt closes the old one; the old one's late results change nothing", () => {
@@ -136,7 +141,7 @@ test("a new attempt closes the old one; the old one's late results change nothin
   const late = run(
     [
       { kind: 'answered', attempt: 1, route: 'relay' },
-      { kind: 'closed', attempt: 1, code: 4410, route: 'relay' },
+      { kind: 'closed', attempt: 1, code: 4410, reason: '', route: 'relay' },
     ],
     second.connection,
   )
@@ -166,13 +171,13 @@ test('a ticket refused with a wait asked carries it to the end', () => {
     { kind: 'trust_checked', attempt: 1, failure: null, local: false },
     0,
   ).connection
-  const refused = { kind: 'refused', attempt: 1, status: 429, retryAfter: 7 } as const
+  const refused = { kind: 'refused', attempt: 1, status: 429, retryAfter: 7, named: true } as const
   const step = stepConnection(connection, { kind: 'admission', attempt: 1, event: refused }, 0)
   expect(step.connection).toMatchObject({
     stage: 'disconnected',
-    failure: { kind: 'transient', retryAfter: 7 },
+    failure: { kind: 'busy', retryAfter: 7 },
   })
-  expect(step.effects).toContainEqual({ kind: 'end', attempt: 1, why: 'transient' })
+  expect(step.effects).toContainEqual({ kind: 'end', attempt: 1, why: 'busy' })
 })
 
 /** Every step of one attempt in order, so a close can be put after any of them. */

@@ -220,6 +220,8 @@ export interface ToolItem {
   readonly parent: ItemId | null
   readonly startedAt: number | null
   readonly endedAt: number | null
+  /** The files whose change by this call the person put back (`change.undo`); absent: none. */
+  readonly undone?: readonly string[]
 }
 
 export const NOTICE_LEVELS = ['info', 'warning', 'error'] as const

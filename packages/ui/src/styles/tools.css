@@ -1,4 +1,8 @@
-/* Tool calls: a chain's line, its steps on a rail, bodies, diffs and terminals. */
+/*
+ * Tool calls: a call's line, its steps with one hairline through their glyphs, what a step holds
+ * under its own words, diffs and terminals. No box, fill or second rail: a body stands on the page's
+ * ground in the small type, and what is long keeps to a few lines (`session/tools/clip.tsx`).
+ */
 .lx-tool-mark {
   display: inline-grid;
   place-items: center;
@@ -8,32 +12,36 @@
   color: var(--lx-fg-faint);
 }
 
-.lx-tool-mark[data-state='failed'] {
-  color: var(--lx-error);
-}
-
 .lx-tool-mark[data-state='waiting'] {
   color: var(--lx-fg);
 }
 
 .lx-tool-title {
-  flex: none;
-  max-width: 62%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
 }
 
+/* What it is about gives way to the words before it, down to a few letters of its own. */
 .lx-tool-subject {
   display: inline-flex;
-  flex: 1;
+  flex: 1 1000 0;
   align-items: center;
   gap: var(--lx-space-1);
   min-width: 0;
   color: var(--lx-fg-faint);
+}
+
+.lx-tool-subject[data-code] {
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
+}
+
+/* The opened body says the command whole: its cut copy leaves the line. */
+.lx-fold[data-open] .lx-tool-subject[data-repeated] {
+  visibility: hidden;
 }
 
 .lx-tool-subject-text {
@@ -45,53 +53,113 @@
 
 .lx-tool-time {
   flex: none;
+  margin-left: auto;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.lx-tool-subject + .lx-tool-time,
-.lx-tool-title + .lx-tool-time {
-  margin-left: auto;
+.lx-tool-time[data-fact='failed'] {
+  color: var(--lx-error);
 }
 
+/* The steps: their glyphs in one column under the chain's, joined by a hairline that stops short of
+   each, and every step's words on one edge. */
 .lx-steps {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-hair);
-  margin: var(--lx-space-1) 0 var(--lx-space-1) var(--lx-space-2);
-  padding: 0 0 0 var(--lx-space-3);
-  border-left: 1px solid var(--lx-line);
+  margin: 0;
+  padding: 0;
   list-style: none;
+  --lx-step-line: var(--lx-row-sm);
+  --lx-step-gap: calc((var(--lx-step-line) + var(--lx-glyph-md)) / 2 + var(--lx-space-0));
 }
 
-.lx-steps-nested {
-  margin-left: 0;
+.lx-steps > li {
+  position: relative;
+  min-width: 0;
 }
 
-.lx-step-thought .lx-tool-title {
+.lx-steps > li:not(:last-child)::before {
+  position: absolute;
+  top: var(--lx-step-gap);
+  bottom: calc(var(--lx-step-gap) - var(--lx-step-line));
+  left: calc(var(--lx-glyph-md) / 2);
+  width: 1px;
+  background: var(--lx-line);
+  content: '';
+}
+
+.lx-step .lx-fold-line {
+  min-height: var(--lx-row-sm);
+}
+
+/* Under a finger a step is a row it can hit, and says no more by a chevron than by its press. */
+@media (pointer: coarse) {
+  .lx-steps {
+    --lx-step-line: var(--lx-row-lg);
+  }
+
+  .lx-step .lx-fold-line {
+    min-height: var(--lx-row-lg);
+  }
+
+  .lx-step .lx-fold-line > .lx-fold-chevron {
+    display: none;
+  }
+
+  /* Two glyphs side by side stand a finger apart. */
+  .lx-fold-acts,
+  .lx-fold-acts > .lx-change-actions {
+    gap: var(--lx-space-6);
+  }
+}
+
+/* An open step is told by what stands under it: no fill, its words in the text's ink. */
+.lx-step[data-open] .lx-fold-line {
+  color: var(--lx-fg);
+}
+
+.lx-fold-head {
+  display: flex;
+  align-items: center;
+}
+
+.lx-fold-head > .lx-fold-line {
+  flex: 1;
+  width: auto;
+}
+
+.lx-step[data-open] > .lx-fold-head > .lx-fold-line {
+  margin-right: 0;
+}
+
+.lx-step[data-open] > .lx-fold-head > .lx-fold-line > .lx-fold-chevron {
+  display: none;
+}
+
+.lx-fold-acts {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   color: var(--lx-fg-faint);
-  font-style: italic;
-  font-weight: 400;
 }
 
 .lx-tool-body {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--lx-space-2);
-  margin: var(--lx-space-1) 0 var(--lx-space-2) var(--lx-space-2);
-  padding: var(--lx-space-1) 0 var(--lx-space-1) var(--lx-space-3);
-  border-left: 1px solid var(--lx-line);
+  gap: var(--lx-space-3);
   min-width: 0;
 }
 
 .lx-tool-body > * {
+  min-width: 0;
   max-width: 100%;
 }
 
-.lx-steps .lx-tool-body {
-  margin-left: var(--lx-space-2);
+/* What a step holds starts under its words. */
+.lx-step .lx-tool-body {
+  padding: var(--lx-space-0) 0 var(--lx-space-4) calc(var(--lx-glyph-md) + var(--lx-space-2));
 }
 
 .lx-tool-text {
@@ -107,36 +175,6 @@
   list-style: none;
 }
 
-.lx-tool-raw {
-  width: 100%;
-}
-
-.lx-tool-raw-label {
-  display: block;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-}
-
-.lx-tool-raw pre {
-  max-height: var(--lx-well-md);
-  margin: var(--lx-space-1) 0 0;
-  overflow: auto;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.lx-tool-details {
-  width: 100%;
-}
-
-.lx-tool-details > .lx-fold-line {
-  min-height: var(--lx-space-6);
-  font-size: var(--lx-text-xs);
-}
-
 .lx-tool-rest {
   display: flex;
   align-items: center;
@@ -146,8 +184,108 @@
   font-size: var(--lx-text-xs);
 }
 
-.lx-tool-details .lx-tool-raw-label {
-  display: none;
+/* A long text of a call: each part cut to its lines, the cut edge fading, and one quiet button for
+   the whole, which then scrolls in itself and is never taller than most of the screen. */
+.lx-clip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+  font-size: var(--lx-text-xs);
+  line-height: 1.5;
+}
+
+.lx-clip-part {
+  width: 100%;
+  min-width: 0;
+}
+
+.lx-clip-inner {
+  flex: none;
+  min-width: 0;
+}
+
+.lx-clip-part[data-cut] {
+  max-height: calc(var(--lx-clip-lines) * 1lh);
+  overflow: hidden;
+  mask-image: linear-gradient(to top, transparent, black 1lh);
+}
+
+.lx-clip-part[data-cut][data-keep='end'] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  mask-image: linear-gradient(to bottom, transparent, black 1lh);
+}
+
+.lx-clip-part[data-whole] {
+  max-height: 60dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--lx-control-sm);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  text-decoration: none;
+}
+
+/* What a call was asked, by name, and what it gave back as it came. */
+.lx-call-fields {
+  display: grid;
+  grid-template-columns: fit-content(35%) 1fr;
+  gap: var(--lx-space-1) var(--lx-space-4);
+  margin: 0;
+}
+
+.lx-call-fields > div {
+  display: contents;
+}
+
+.lx-call-fields dt {
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-call-fields dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--lx-fg-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-call-command {
+  display: flex;
+  gap: 1ch;
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+}
+
+.lx-call-command > code {
+  min-width: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-call-prompt,
+.lx-call-hidden {
+  color: var(--lx-fg-faint);
+}
+
+.lx-call-output {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-family: var(--lx-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* A compact unified diff. */
@@ -159,9 +297,7 @@
 }
 
 .lx-diff-file {
-  overflow: hidden;
-  border: 1px solid var(--lx-line);
-  border-radius: var(--lx-radius-2);
+  min-width: 0;
 }
 
 .lx-diff-file-head {
@@ -169,8 +305,6 @@
   align-items: center;
   gap: var(--lx-space-2);
   min-height: var(--lx-row-md);
-  padding: var(--lx-space-0) var(--lx-space-1) var(--lx-space-0) var(--lx-space-3);
-  background: var(--lx-veil-1);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-xs);
 }
@@ -208,12 +342,19 @@
   color: var(--lx-removed);
 }
 
-.lx-diff-hunks {
-  max-height: var(--lx-well-lg);
-  overflow: auto;
+.lx-diff-hunks,
+.lx-markdown.flowdown.lx-diff-hunks {
+  overflow-x: auto;
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
-  line-height: 1.55;
+  line-height: 1.5;
+}
+
+/* In the chat a hunk is told by the function it is in, a word on the ground. */
+.lx-diff-hunks:not([data-whole]) .lx-diff-header {
+  padding: var(--lx-space-1) 0;
+  border: 0;
+  background: none;
 }
 
 /* A diff or compare document fills its pane edge-to-edge so added/removed washes reach the sides. */
@@ -255,7 +396,6 @@
 /* A diff that is a document of its own (a tab, the phone's sheet): its whole length, scrolled by
    the document, never a short box inside it. */
 .lx-diff-hunks[data-whole] {
-  max-height: none;
   overflow: visible;
 }
 
@@ -281,6 +421,10 @@
 
 .lx-diff-line[data-only] {
   grid-template-columns: 3.5ch 2ch 1fr;
+}
+
+.lx-diff-line[data-only='own'] {
+  padding-left: 0;
 }
 
 .lx-diff-line[data-kind='added'] {
@@ -328,57 +472,6 @@
   font-size: var(--lx-text-xs);
 }
 
-/* A terminal. */
-.lx-term {
-  width: 100%;
-  overflow: hidden;
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-code-bg);
-  font-family: var(--lx-mono);
-  font-size: var(--lx-text-xs);
-}
-
-.lx-term-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-1);
-}
-
-.lx-term-prompt {
-  color: var(--lx-fg-faint);
-}
-
-.lx-term-command {
-  flex: 1;
-  min-width: 0;
-  color: var(--lx-fg);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.lx-term-exit {
-  flex: none;
-  color: var(--lx-error);
-  font-variant-numeric: tabular-nums;
-}
-
-.lx-term-output {
-  max-height: var(--lx-well-md);
-  margin: 0;
-  padding: var(--lx-space-1) var(--lx-space-3) var(--lx-space-3);
-  overflow: auto;
-  color: var(--lx-fg-soft);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.lx-term-hidden {
-  color: var(--lx-fg-faint);
-  font-style: italic;
-}
-
 .lx-term-inline-link {
   display: inline;
   padding: 0;
@@ -387,7 +480,7 @@
   color: inherit;
   font: inherit;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-decoration-color: color-mix(in srgb, currentColor 25%, transparent);
   text-underline-offset: 2px;
   cursor: pointer;
 }

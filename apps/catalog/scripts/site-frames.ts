@@ -66,13 +66,16 @@ async function moment(page: Page, base: string, one: Moment, frame: Frame) {
   await page.setViewportSize({ width: frame.width, height: frame.height })
   const asked = new URLSearchParams({ window: 'chat', story: one.story, appearance: 'dark' })
   if (one.changes) asked.set('changes', '')
+  if (one.beside) asked.set('beside', one.beside)
   await page.goto(`${base}?${asked}`)
   await page.locator('[data-pressed]').waitFor({ state: 'attached' })
   await page.evaluate(async () => document.fonts.ready)
   // The one-time tip over the field is a person's to dismiss: it is, before the picture.
   const tip = page.getByRole('button', { name: TIP_AWAY, exact: true })
   if ((await tip.count()) > 0) await tip.first().click()
-  for (const name of one.press ?? []) await page.getByRole('button', { name }).first().click()
+  const folded = one.beside ? ['Hide the sidebar'] : []
+  for (const name of [...folded, ...(one.press ?? [])])
+    await page.getByRole('button', { name }).first().click()
   // Drawn at rest: no pointer over a row, no control in focus, every arrival over.
   await page.mouse.move(0, 0)
   await page.waitForTimeout(900)
@@ -112,6 +115,10 @@ const TURN = readFileSync(join(import.meta.dirname, 'site-turn.js'), 'utf8')
 const MARK = join(APP, '..', '..', 'packages', 'ui', 'src', 'styles', 'localix-mark.svg')
 const beside = (rule: string) =>
   rule.replaceAll(/url\((['"]?)[^)'"]*\/localix-mark\.svg\1\)/g, 'url(mark.svg)')
+/** The iPhone's screens, files beside the frames too (`shop-desk.ts`). */
+const SCREENS = ['iphone-before.webp', 'iphone-after.webp']
+const screens = (html: string) =>
+  html.replaceAll(/url\([^)]*\/shop-(iphone-\w+\.webp)[^)]*\)/g, 'url($1)')
 
 function pageOf(frame: Frame, moments: readonly Awaited<ReturnType<typeof moment>>[]): string {
   const [first] = moments
@@ -119,7 +126,7 @@ function pageOf(frame: Frame, moments: readonly Awaited<ReturnType<typeof moment
   const rules = new Set(moments.flatMap((each) => each.css.map(beside)))
   // The page is drawn whole at once: a row out of sight is not left for later.
   const own = `*{content-visibility:visible!important}*{overscroll-behavior:auto!important;touch-action:auto!important;user-select:none!important;-webkit-tap-highlight-color:transparent}html,body{margin:0;overflow:hidden;background:#000}.moment{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}.moment[data-on]{opacity:1;visibility:visible}.moment :is(button,a,[role=tab],[role=option],[role=menuitem]){cursor:pointer}.hint{border-radius:8px;animation:hint 1.1s ease-out}@keyframes hint{25%{box-shadow:0 0 0 2px #fff}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`
-  const bodies = moments.map((each) => `<div class="moment">${each.html}</div>`)
+  const bodies = moments.map((each) => `<div class="moment">${screens(each.html)}</div>`)
   return `<!doctype html><html lang="en" ${first.marks}><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width"><title>${frame.title}</title><style>${[...rules].join('\n')}${icons(moments.map((each) => each.glyphs).join(''))}${own}</style></head><body><div id="root">${bodies.join('')}</div><script>const MOMENTS=${JSON.stringify(frame.moments)}\n${TURN}</script></body></html>`
 }
 
@@ -133,6 +140,7 @@ const browser = await chromium.launch()
 try {
   mkdirSync(OUT, { recursive: true })
   copyFileSync(MARK, join(OUT, 'mark.svg'))
+  for (const name of SCREENS) copyFileSync(join(APP, 'src', `shop-${name}`), join(OUT, name))
   const page = await browser.newPage({ deviceScaleFactor: 2 })
   // The clock stands still, so a run changes nothing that did not change in the product.
   await page.clock.setFixedTime(new Date('2026-12-21T10:04:00'))

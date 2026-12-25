@@ -31,8 +31,8 @@ import kotlin.math.roundToInt
  * page's place (`show`), above the app's web view, and what it says told to the shell as it goes
  * (`say`, each word naming the page): a load started and committed, its facts (address, title,
  * loading, Back, Forward), why its main frame failed, a file it came to, an address it asked a
- * new window for, and the pick's post. What it asks the person (files, a name and password, a video
- * over the whole screen) is `PageAsks`'.
+ * new window for, and the pick's post. What it asks the person (files, a name and password) is
+ * `PageAsks`', and its video over the whole screen `FullScreen`'s.
  *
  * A page reaches nothing of the app: no interface of the app's is added to it, it has no file or
  * content access, no mixed content, its cookies and storage are a profile of their own where the
@@ -75,6 +75,7 @@ class PageView(
   /** Whether a pick of the app's is under way: a post is heard only then, once. */
   private var picking = false
   private val asks = PageAsks(activity)
+  private val full = FullScreen(activity)
   private val network = LocalNetwork(activity)
 
   init {
@@ -245,6 +246,7 @@ class PageView(
   fun end() {
     if (ended) return
     ended = true
+    full.end()
     asks.end()
     network.end()
     slot.removeAllViews()
@@ -380,9 +382,9 @@ class PageView(
       wanted: FileChooserParams,
     ): Boolean = asks.files(wanted, done)
 
-    override fun onShowCustomView(view: View, done: CustomViewCallback) = asks.full(view, done)
+    override fun onShowCustomView(view: View, done: CustomViewCallback) = full.show(view, done)
 
-    override fun onHideCustomView() = asks.windowed()
+    override fun onHideCustomView() = full.end()
 
     override fun onReceivedTitle(view: WebView, title: String?) {
       if (view === top) facts()

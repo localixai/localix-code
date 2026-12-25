@@ -54,7 +54,7 @@ const pageStamp = (): Plugin => ({
 /**
  * The built page served by `vite preview` (the lab's local stand) says what the release's server
  * says of what the page may load and run: the Content-Security-Policy of `nginx.conf`, read from
- * that file so it has one owner, `$host` being the host asked. A page the policy would break is
+ * that file so it has one owner, `$http_host` being the host asked; and that no film is the server's. A page the policy would break is
  * seen broken on the stand, before a release.
  */
 const releasePolicy = (): Plugin => ({
@@ -66,8 +66,10 @@ const releasePolicy = (): Plugin => ({
     server.middlewares.use((request, response, next) => {
       const rawHost = request.headers.host ?? 'localhost'
       const host = /^[a-zA-Z0-9.-]+(?::\d+)?$/.test(rawHost) ? rawHost : 'localhost'
-      response.setHeader('Content-Security-Policy', policy.replaceAll('$host', host))
-      next()
+      response.setHeader('Content-Security-Policy', policy.replaceAll('$http_host', host))
+      if (request.url?.startsWith('/film/') !== true) return next()
+      response.statusCode = 404
+      return response.end()
     })
   },
 })

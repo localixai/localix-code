@@ -9,6 +9,7 @@
  * (`epoch`, new at each navigation the page commits), so a follower hears the last one at once;
  * until the first, the address it was opened at, loading, with no load yet.
  */
+import { onThisDevice } from '@localix-code/ui'
 import type {
   FindAsk,
   Found,
@@ -53,13 +54,25 @@ export interface PagesShell {
   readonly invoke: (command: string, args: Record<string, unknown>) => Promise<unknown>
   /** Hears this window's `page` events. */
   readonly listen: (heard: (told: Told) => void) => void
-  /** Opens an address as a page tab of its own, where the window can (`openInside`). */
-  readonly openTab: (url: string) => void
+  /** Opens an address page `by` asked a window for as a page tab of its own, where the window
+   *  can (`openInside`). */
+  readonly openTab: (url: string, by: string) => void
+  /** Asks the person about an address, by the link's menu: a page of the internet wants a window on
+   *  this device's own (`localhost`), which is a server of the computer's, and its word alone opens
+   *  none. */
+  readonly askTab: (url: string) => void
   readonly warn: (text: string) => void
   /** Brings the keys from a page to the window (`WebPages.keys`). */
   readonly keys: () => void
   /** Whether the shell cuts an opening in a page for what the ui draws over it (`cuts` of its place). */
   readonly cuts: boolean
+}
+
+/** Page `by`, at `from`, asks a window for `url`: opened, or asked about where the address is of this
+ *  device and the page is none of its own. */
+function wanted(shell: PagesShell, url: string, by: string, from = ''): void {
+  if (onThisDevice(url) && !onThisDevice(from)) shell.askTab(url)
+  else shell.openTab(url, by)
 }
 
 const NONE: Found = { at: 0, total: 0 }
@@ -77,8 +90,7 @@ const opening = (url: string): PageState => ({
 
 export function tauriPages(shell: PagesShell): WebPages {
   const states = new Map<string, PageState>()
-  // The pages opened and not yet closed, apart from `states`: a state told late for a page closed
-  // does not bring it back.
+  // The pages opened and not yet closed: a state told late for one closed does not bring it back.
   const opened = new Set<string>()
   const followers = new Map<string, Set<(state: PageState) => void>>()
   // One whose page closed, that was let go or that the shell refused comes to nothing.
@@ -107,7 +119,7 @@ export function tauriPages(shell: PagesShell): WebPages {
       const kept = before?.offer !== undefined && before.epoch === state.epoch && !state.loading
       tell(id, kept ? { ...state, offer: before.offer } : state)
     },
-    new: ({ url }) => shell.openTab(url),
+    new: ({ id, url }) => wanted(shell, url, id, states.get(id)?.url),
     file: ({ id, url, name }) => {
       const now = states.get(id)
       if (now !== undefined) tell(id, { ...now, offer: { url, name } })

@@ -60,10 +60,6 @@
   outline: none;
 }
 
-.lx-layer-main > .lx-settings-page {
-  flex: 1;
-}
-
 /* Back to App at the head of the list, quiet as the list's rows. */
 .lx-settings-leave {
   display: flex;
@@ -102,6 +98,16 @@
   min-height: 0;
 }
 
+/* With the list in the window's side the place is the section's alone, laid out as a wide one
+   however narrow it is: nothing in it is asked to make room for the list. */
+.lx-settings-frame[data-aside] {
+  container-type: normal;
+}
+
+.lx-settings-frame[data-aside] > .lx-settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .lx-settings-nav {
   display: flex;
   flex-direction: column;
@@ -109,6 +115,13 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--lx-space-4) var(--lx-space-3);
+}
+
+/* In a low window the list scrolls, in the side by the side's own scroller: neither it nor its
+   search gives up its height first. */
+.lx-settings-nav,
+.lx-settings-nav > * {
+  flex: none;
 }
 
 /* Beside its section (a page of its own), the list keeps an edge; in the side, the side's is it. */

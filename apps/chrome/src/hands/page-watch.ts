@@ -75,7 +75,8 @@ export class PageWatch {
   /** Addresses the page opened windows at, not yet claimed. */
   private windows: { readonly url: string; readonly at: number }[] = []
   dialog: Dialog | null = null
-  /** The page's address, which says whose requests are its own. */
+  /** The page's address, which says whose requests are its own, and whether its console is told:
+   *  Chrome goes on telling it after the tab went from this computer's page to another site. */
   url = ''
 
   constructor(private readonly now: () => number = () => performance.now()) {}
@@ -163,6 +164,7 @@ export class PageWatch {
   }
 
   private threw(params: Loose): void {
+    if (!isLocal(this.url)) return
     const details = params['exceptionDetails']
     if (!isRecord(details)) return
     const { exception } = details
@@ -173,6 +175,7 @@ export class PageWatch {
   }
 
   private logged(params: Loose): void {
+    if (!isLocal(this.url)) return
     const { type, args } = params
     if ((type !== 'error' && type !== 'warning') || !Array.isArray(args)) return
     const said = args.map((one) => (isRecord(one) ? spoken(one) : '')).join(' ')

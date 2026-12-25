@@ -94,8 +94,8 @@ export interface ProviderCount {
 }
 
 /**
- * A harness tab's providers in the order each first appears, with how many models each serves;
- * none when its models come from one provider or say none, as there is nothing to choose then.
+ * A harness tab's providers in the order each first appears, with how many models each serves; none
+ * where its models name none. One alone is listed too: it says whose models these are.
  */
 export function providersOf(catalog: Catalog, tab: string): readonly ProviderCount[] {
   const counts = new Map<string, number>()
@@ -103,7 +103,6 @@ export function providersOf(catalog: Catalog, tab: string): readonly ProviderCou
     if (entry.tab.id !== tab || entry.provider === null) continue
     counts.set(entry.provider, (counts.get(entry.provider) ?? 0) + 1)
   }
-  if (counts.size < 2) return []
   return [...counts].map(([name, count]) => ({ name, count }))
 }
 

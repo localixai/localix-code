@@ -1,5 +1,5 @@
 /**
- * Opening sessions: `session/resume` answered with the chat's history as one page (`page.ts`):
+ * Opening sessions: `session/resume` (`opening.ts`) answered with the chat's history as one page (`page.ts`):
  * its newest turns, or what came after the last cursor folded when it was open here before (older
  * history is `older.ts`'s); a gap in the stream; and a session gone.
  * Closing a page never closes a session (S22): nothing here cancels.
@@ -11,12 +11,18 @@ import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
 import { refusedOpen } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
-import { foldPage, pageFrom } from './page.ts'
+import { awaitAsked, dropKept, keepAsks } from './kept-asks.ts'
+import { resume } from './opening.ts'
+import { giveBack } from './outgoing.ts'
+import { FOLLOWS, foldPage } from './page.ts'
+import { sayAgain } from './prompts.ts'
+import { retake } from './queue-edit.ts'
+import { onQueue } from './queue.ts'
 import { harnessOf } from './session-meta.ts'
 import { newLive, without } from './state.ts'
-import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
+import { runs, setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { asksBut, call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
+import { asksBut, call, emit, liveOf, log, meta, setLive } from './tx.ts'
 import { list, metaOf, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
 import { dropSignInTerminal } from './sign-in-terminal.ts'
@@ -35,11 +41,13 @@ function isPinned(tx: Tx, id: SessionId): boolean {
     if ('session' in route && route.session === id) return true
   }
   const live = tx.state.live[id]
-  if (live?.inFlight || (live && live.background.length > 0)) return true
+  // What localixd has not said it has is here alone.
+  const here =
+    live && live.sent.length + live.outgoing.length + live.taking.length + live.asks.length > 0
+  if (here || live?.merging || (live && live.background.length > 0)) return true
   const view = tx.state.view.open[id]
   if (!view) return false
-  // The queue lives in the view alone: a chat let go with prompts waiting would lose them.
-  return UNDER_WAY[view.turn.state] || view.asks.length > 0 || view.queue.length > 0
+  return UNDER_WAY[view.turn.state] || view.asks.length > 0
 }
 
 export function evictOverflow(tx: Tx): void {
@@ -68,29 +76,24 @@ export function freshView(id: SessionId, place: Place, open: SessionView['open']
     usage: null,
     history: 'loading',
     queue: [],
-    queueHeld: false,
+    queueHeld: null,
     suggestions: [],
     subagents: [],
     background: [],
   }
 }
 
-/** Asks for the chat with its history in the answer; what the chat shows stays until then. */
-export function resume(tx: Tx, id: SessionId): void {
-  const live = liveOf(tx, id)
-  if (!live) return
-  const replayFrom = pageFrom(tx, id)
-  setLive(tx, id, () => ({ resumed: true }))
-  meta(tx, id, { open: 'opening' })
-  call(
-    tx,
-    'session/resume',
-    { sessionId: id, cwd: live.cwd, mcpServers: mcpServers(tx, id), replayFrom },
-    {
-      kind: 'resume',
-      session: id,
-    },
-  )
+/**
+ * Reads the rest of a chat opened mid-turn (`page.ts`), as it came to rest: its turn ended, and
+ * nothing in its queue begins the next one at once.
+ */
+export function readRest(tx: Tx, id: SessionId): void {
+  const view = tx.state.view.open[id]
+  if (!view || !liveOf(tx, id)?.partial || !tx.state.conn.greeted) return
+  const goesOn = view.queue.length > 0 && view.queueHeld === null
+  if (view.open !== 'live' || goesOn || runs(tx, id)) return
+  setLive(tx, id, () => ({ cursor: null }))
+  resume(tx, id)
 }
 
 /** Opens a session in the view and resumes it now, or once the daemon has answered. */
@@ -117,12 +120,26 @@ export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
   if (tx.state.conn.greeted) resume(tx, id)
 }
 
+/** The chats on the screen. */
+const onScreen = (tx: Tx): ReadonlySet<SessionId> =>
+  new Set(Object.values(tx.state.routes).flatMap((r) => ('session' in r ? [r.session] : [])))
+
+/**
+ * A connection to a machine over a network is made again: the chats on the screen are asked for as
+ * it opens, before the machine greeted, which is a round trip less to look at (TERM-160). Only
+ * those read here before, so what comes is what they missed.
+ */
+export function resumeAhead(tx: Tx): void {
+  if (!tx.state.conn.far) return
+  for (const id of onScreen(tx)) {
+    const live = liveOf(tx, id)
+    if (id in tx.state.view.open && live?.resumed === false && live.cursor !== null) resume(tx, id)
+  }
+}
+
 /** Every open session not yet resumed on this connection, active routes first. */
 export function resumeAll(tx: Tx): void {
-  const active = new Set<SessionId>()
-  for (const route of Object.values(tx.state.routes)) {
-    if ('session' in route) active.add(route.session)
-  }
+  const active = onScreen(tx)
   for (const id of active) {
     if (id in tx.state.view.open && liveOf(tx, id)?.resumed === false) resume(tx, id)
   }
@@ -163,6 +180,13 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
     ...(harness ? { harness } : {}),
   })
   restoreChosenMode(tx, id, options)
+  onQueue(tx, id, metaOf('ResumeSessionResponse', answer, 'ai.localix/queue'))
+  // What the last connection may have lost, in the order it was said.
+  retake(tx, id)
+  const follows = page !== null && FOLLOWS[page.from] === true
+  sayAgain(tx, id, follows)
+  awaitAsked(tx, id)
+  if (follows) readRest(tx, id)
 }
 
 /** JSON-RPC errors where retrying `session/resume` cannot succeed (not offered or gone). */
@@ -170,13 +194,19 @@ const PERMANENT_RESUME: ReadonlySet<number> = new Set([-32601, -32002])
 
 export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
   if (!PERMANENT_RESUME.has(error.code)) setLive(tx, id, () => ({ resumed: false }))
-  const history = liveOf(tx, id)?.older ? 'more' : 'complete'
+  const live = liveOf(tx, id)
+  const history = live?.older || live?.partial ? 'more' : 'complete'
   meta(tx, id, { open: 'live', history })
   refusedOpen(tx, id, error)
+  dropKept(tx, id)
+  // Nothing said here would be answered: the person says it again once the chat opens.
+  setLive(tx, id, () => ({ refused: true, asks: [], taking: [], merging: null }))
+  giveBack(tx, id, error)
 }
 
 /** Forgets a session here: deleted, or gone from the daemon. */
 export function closeLocal(tx: Tx, id: SessionId): void {
+  dropKept(tx, id)
   if (tx.state.view.open[id]) emit(tx, { op: 'session.close', id })
   tx.state = {
     ...tx.state,
@@ -186,12 +216,16 @@ export function closeLocal(tx: Tx, id: SessionId): void {
   }
 }
 
-/** The daemon's process ended: questions are gone, every session opens again on the next one. */
-export function detachAll(tx: Tx): void {
+/** The daemon's process ended: every session opens again on the next one. Questions are gone, but
+ *  for those of a machine whose connection drops and mends by itself (`kept-asks.ts`). */
+export function detachAll(tx: Tx, mends: boolean): void {
+  if (mends) keepAsks(tx)
+  else dropKept(tx)
   for (const { id } of Object.values(tx.state.view.open)) {
-    setLive(tx, id, () => ({ resumed: false, inFlight: false }))
+    setLive(tx, id, () => ({ resumed: false, refused: false }))
     const turn = turnOf(tx, id)
-    meta(tx, id, { open: 'opening', asks: [] })
+    const asks = mends ? (tx.state.view.open[id]?.asks ?? []) : []
+    meta(tx, id, { open: 'opening', asks })
     // One only a question kept waiting is idle again: no update will come to say so.
     if (turn) setTurn(tx, id, turn)
   }

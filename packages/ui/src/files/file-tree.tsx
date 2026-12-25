@@ -4,19 +4,16 @@
  * localixd. A folder is read when it first opens; the changes mark their files with a letter and
  * their closed folders with a dot, and are read again when `changed` does. A press on a folder
  * opens or closes it; on a file it picks the file by its path in the project. An entry asked
- * to be shown (`reveal`) has its folders opened and its row scrolled into sight. Each folder read is
- * read again, quietly, when `changed` does. The keyboard walks its rows (`tree-keys.ts`). With
+ * to be shown (`reveal`) has its folders opened and its row scrolled into sight. The folders a change
+ * moved are read again, quietly (`tree-folders.ts`). The keyboard walks its rows (`tree-keys.ts`). With
  * `manage`, the person also makes, names and throws away entries (`tree-manage.tsx`), drags
  * entries, and drops into a folder what is dragged there (`tree-drop.tsx`): the project's own
  * entries moved, files from the computer written.
  */
 import type { KeyboardEvent, RefObject } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { LruMap } from '../lib/lru.ts'
-import { changeMarks, NO_MARKS } from './git-states.ts'
-import type { ChangeMarks } from './git-states.ts'
-import type { GitFile } from './shapes.ts'
+import type { ProjectMoves } from './project-moves.ts'
 import type { TreeManage } from './tree-manage.tsx'
 import { TreeEditRow, TreeTools, useTreeHands } from './tree-manage.tsx'
 import { TREE_CLASS, TreeNoteRow } from './tree-row.tsx'
@@ -27,18 +24,13 @@ import { useTreeDrop } from './tree-drop.tsx'
 import { within } from '../drag/rules.ts'
 import { useTreeKeys } from './tree-keys.ts'
 import { edgeScroll, useDropTarget } from '../drag/use-drag.ts'
-import type { EntryRow, FolderState, TreeRow as RowModel } from './tree-rows.ts'
+import type { EntryRow, TreeRow as RowModel } from './tree-rows.ts'
 import { flattenTree, isEntryRow } from './tree-rows.ts'
+import type { FileTreeReaders } from './tree-folders.ts'
+import { useTreeFolders } from './tree-folders.ts'
 import type { PressKeys } from './tree-pick.ts'
 import { choosingOnly, draggedPaths, NO_PICK, pressed } from './tree-pick.ts'
 import type { Started } from '../drag/use-drag.ts'
-
-export interface FileTreeReaders {
-  /** A folder of the project, by its path in it ('' for the project). */
-  readonly list: (dir: string) => Promise<FolderState>
-  /** The project's changed files; none outside a repository. */
-  readonly changes: () => Promise<readonly GitFile[]>
-}
 
 export interface FileTreeProps extends FileTreeReaders {
   /** The project's name, over the tree. */
@@ -50,8 +42,8 @@ export interface FileTreeProps extends FileTreeReaders {
   readonly pick: (path: string) => void
   /** The file open beside the tree, by its path in the project. */
   readonly chosen?: string | null
-  /** Anything whose change means the files may have changed (a turn ended, a file saved). */
-  readonly changed?: unknown
+  /** What moved in the project since: the folders it names are read again, and the changes. */
+  readonly changed?: ProjectMoves
   /** Lets the person make, rename and trash entries; without it the tree only shows. */
   readonly manage?: TreeManage
   /** An entry to show: its folders opened and its row scrolled to; a new object shows it again. */
@@ -63,72 +55,6 @@ export interface FileTreeProps extends FileTreeReaders {
   readonly pickFolder?: (path: string) => void
   /** What the tree is, for assistive tools; Files by default. */
   readonly label?: string
-}
-
-type Folders = Readonly<Record<string, FolderState | undefined>>
-
-const FAILED: FolderState = { entries: undefined, truncated: false, failed: true }
-/** Remembers expanded folders per tree (`memory`) across switches in a bounded LRU. */
-const expandedByProject = new LruMap<string, ReadonlySet<string>>(6)
-
-function useTree(memory: string | undefined, readers: FileTreeReaders, changed: unknown) {
-  const key = memory ?? ''
-  const { list, changes } = readers
-  const [folders, setFolders] = useState<Folders>({})
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
-    () => (key ? expandedByProject.get(key) : undefined) ?? new Set(),
-  )
-  const [marks, setMarks] = useState<ChangeMarks>(NO_MARKS)
-  /** Reads `dir`; `quiet` keeps what it shows until the answer comes, with no Loading. */
-  const read = useCallback(
-    (dir: string, quiet = false) => {
-      if (!quiet) setFolders((now) => ({ ...now, [dir]: undefined }))
-      void list(dir)
-        .catch(() => FAILED)
-        .then((state) => setFolders((now) => ({ ...now, [dir]: state })))
-    },
-    [list],
-  )
-  useEffect(() => {
-    read('')
-    const remembered = key ? expandedByProject.get(key) : undefined
-    if (remembered) {
-      for (const dir of remembered) read(dir, true)
-    }
-  }, [read, key])
-  useEffect(() => {
-    void changes()
-      .then((files) => setMarks(changeMarks(files)))
-      .catch(() => setMarks(NO_MARKS))
-  }, [changes, changed])
-  // Every folder read so far, read again when the project tells a change: entries made, renamed
-  // or thrown away by an agent, a terminal or this tree show where they are.
-  const seen = useRef(folders)
-  seen.current = folders
-  useEffect(() => {
-    for (const dir of Object.keys(seen.current)) read(dir, true)
-  }, [changed, read])
-  const toggle = (dir: string): void => {
-    const now = folders[dir]
-    if (!expanded.has(dir) && (now === undefined || now.failed)) read(dir)
-    setExpanded((was) => {
-      const next = new Set(was)
-      if (next.has(dir)) {
-        next.delete(dir)
-      } else {
-        next.add(dir)
-      }
-      if (key) expandedByProject.set(key, next)
-      return next
-    })
-  }
-  const open = (dir: string): void => {
-    if (dir === '' || expanded.has(dir)) return
-    toggle(dir)
-  }
-  const names = (dir: string): ReadonlySet<string> =>
-    new Set((folders[dir]?.entries ?? []).map((entry) => entry.name))
-  return { folders, expanded, marks, toggle, open, names, reread: (dir: string) => read(dir, true) }
 }
 
 /** The folders above `path` opened, and its row scrolled into sight once it is drawn. */
@@ -246,13 +172,13 @@ const opener =
   }
 
 export function FileTree(props: FileTreeProps) {
-  const { pick: open, chosen = null, changed, className } = props
-  const tree = useTree(props.memory, props, changed)
+  const { pick: open, chosen = null, className } = props
+  const query = props.filter ?? ''
+  const tree = useTreeFolders(props, { memory: props.memory, moves: props.changed, query })
   const { folders, expanded, marks, toggle } = tree
   const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick: open })
   const drop = useTreeDrop(props.manage, { names: tree.names, reread: tree.reread })
   const [hovered, hover] = useDropHover()
-  const query = props.filter ?? ''
   const edit = hands?.edit ?? null
   const filter = useMemo(() => treeFilter(folders, query), [folders, query])
   const rows = useMemo(

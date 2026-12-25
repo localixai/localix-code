@@ -10,6 +10,15 @@ import { useEffect, useRef, useState } from 'react'
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/**
+ * What Tab steps through inside `within`, in order: what is drawn and in the Tab order, so never a
+ * control kept out of it (a row's star, a tab the arrows choose).
+ */
+export const tabStops = (within: Element): HTMLElement[] =>
+  [...within.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (node) => node.tabIndex >= 0 && (node.offsetParent !== null || node === document.activeElement),
+  )
+
 /** A host with no layer stack: nothing to tell. */
 export function noLayer(): void {}
 
@@ -45,10 +54,13 @@ export function useFirstFocus(
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Tab' || !card.current) return
-      const nodes = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (node) => node.offsetParent !== null || node === document.activeElement,
-      )
-      if (nodes.length === 0) return
+      const nodes = tabStops(card.current)
+      if (nodes.length === 0) {
+        // The browser's step would go out of the page, and the keys from what has them (a page of
+        // choices the arrows move through) to the card.
+        if (document.activeElement !== card.current) event.preventDefault()
+        return
+      }
       const head = nodes[0]
       const tail = nodes[nodes.length - 1]
       if (
@@ -99,6 +111,19 @@ export function useOnTop(open: boolean, close: () => void): void {
   }, [open])
 }
 
+/** The Escapes a surface under the topmost one kept itself from, for the topmost to answer. */
+const passedUp = new WeakSet<Event>()
+
+/**
+ * Keeps a surface from shutting on `event`, which is the surface's over it: a touch sheet's library
+ * hears the key before the page does and shuts it unless the key is prevented, and a prevented key
+ * is one that was answered to every surface else.
+ */
+export function passUp(event: Event): void {
+  passedUp.add(event)
+  event.preventDefault()
+}
+
 /**
  * Escape closes the topmost modal surface once inner controls let the key bubble up. The surface
  * keeps the place it took as it opened, whatever `close` a later drawing gives it.
@@ -110,7 +135,7 @@ export function useEscape(close: () => void): void {
     const entry = { close: () => latest.current() }
     escapeStack.push(entry)
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape' || (event.defaultPrevented && !passedUp.has(event))) return
       if (escapeStack.at(-1) !== entry) return
       event.preventDefault()
       event.stopPropagation()

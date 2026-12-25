@@ -2,8 +2,11 @@
  * Answers as a list the keyboard runs, for every kind of question: a row per answer with its
  * number key, its label and, under it and faint, what it means; the marked row is lit, a picked
  * one shows a filled key. `role` says whether it is one answer (radio), several (checkbox) or an
- * action each (button: a permission's options). Pointing at a row marks it.
+ * action each (button: a permission's options). Pointing at a row marks it. While a row has the
+ * focus it moves with the mark, so the row lit is always the one Return gives.
  */
+import { useEffect, useRef } from 'react'
+
 import { Key } from '../controls/button.tsx'
 
 interface AnswerRow {
@@ -30,8 +33,13 @@ const GROUP = { radio: 'radiogroup', checkbox: 'group', button: 'group' } as con
 
 export function AnswerRows(props: AnswerRowsProps) {
   const { label, rows, role, picked, marked, setMarked, pick } = props
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = list.current?.children[marked]
+    if (list.current?.contains(document.activeElement) && row instanceof HTMLElement) row.focus()
+  }, [marked])
   return (
-    <div className="lx-choices" role={GROUP[role]} aria-label={label}>
+    <div ref={list} className="lx-choices" role={GROUP[role]} aria-label={label}>
       {rows.map((row, index) => (
         <button
           key={row.id}

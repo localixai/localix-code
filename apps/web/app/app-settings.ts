@@ -35,6 +35,7 @@ export async function appSettings(deps: {
       version: updates.snapshot()?.version ?? '',
       updates: loaded ? updates : null,
       haptics: deps.haptics,
+      device: navigator.userAgent,
       open: (url) =>
         void deps
           .browse(url)

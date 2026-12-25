@@ -5,8 +5,10 @@
  * for while some page is on it, and no longer. The computer decides whether this device may: its
  * refusal is kept, for the page to say why nothing came.
  */
-import type { PortHeard, PortStream } from '@localix-code/transport-relay'
-import { PORT_LOST, Ports } from '@localix-code/transport-relay'
+import type { ByteStream, StreamHeard } from '@localix-code/transport-relay'
+import { STREAM_LOST } from '@localix-code/transport-relay'
+
+import type { Carriers } from './carriers.ts'
 
 /** What a connection made to this device tells. */
 export interface ConnHeard {
@@ -35,20 +37,17 @@ export interface Loopback {
   ) => Promise<{ readonly at: number; readonly stop: () => void }>
 }
 
-/** How long a page's connection waits for the window's own to the computer to come back. */
-const BACK_WITHIN_MS = 10_000
-
 /** Why the computer gave nothing, by the protocol's codes. */
 const REFUSED: Readonly<Record<number, string>> = {
   403: 'does not let this device open its servers. Allow the terminal for this device there.',
   502: 'has no server on this port. Start it there, then try again.',
-  [PORT_LOST]: 'could not be reached.',
+  [STREAM_LOST]: 'could not be reached.',
 }
 
 /** Joins a connection made here to a stream there, each side's pace kept to the other's. */
 function join(
   conn: LoopbackConn,
-  open: (heard: PortHeard) => PortStream,
+  open: (heard: StreamHeard) => ByteStream,
   /** Why the computer gave nothing, or null once it gave something. */
   told: (code: number | null) => void,
 ): ConnHeard {
@@ -85,8 +84,6 @@ function join(
 }
 
 export interface FarPorts {
-  /** The ports of the window's next connection to the computer, given to it as it is made. */
-  readonly connecting: () => Ports
   /** Listens for `port`; the number to open here. Held until `release` as many times. */
   readonly hold: (port: number) => Promise<number>
   readonly release: (port: number) => void
@@ -99,56 +96,27 @@ interface Held {
   readonly at: Promise<{ readonly at: number; readonly stop: () => void }>
 }
 
-/** Whichever of the page's connections to the computer stands (a window kept warm behind the one in
- *  front has its own), or the next one within [`BACK_WITHIN_MS`]. */
-class Carriers {
-  private made: Ports[] = []
-  private readonly waiting = new Set<(ports: Ports | null) => void>()
-
-  /** The ports of a connection being made. */
-  next(): Ports {
-    const ports = new Ports()
-    this.made.push(ports)
-    for (const got of this.waiting) got(ports)
-    return ports
-  }
-
-  /** Runs `then` with a connection's ports, now where there is one; null when none came. */
-  carry(then: (ports: Ports | null) => void): void {
-    this.made = this.made.filter((each) => !each.ended)
-    const ready = this.made.find((each) => each.standing) ?? this.made.at(-1)
-    if (ready !== undefined) return then(ready)
-    const got = (ports: Ports | null): void => {
-      clearTimeout(limit)
-      this.waiting.delete(got)
-      then(ports)
-    }
-    const limit = setTimeout(() => got(null), BACK_WITHIN_MS)
-    this.waiting.add(got)
-    return undefined
-  }
-}
-
 /** A stream to `port` on `carriers`; what is done to it before a connection carries it is done then,
  *  in order. */
-function openOn(carriers: Carriers, port: number, heard: PortHeard): PortStream {
-  let stream: PortStream | null = null
-  let early: ((stream: PortStream) => void)[] = []
+function openOn(carriers: Carriers, port: number, heard: StreamHeard): ByteStream {
+  let stream: ByteStream | null = null
+  let early: ((stream: ByteStream) => void)[] = []
   let over = false
-  const act = (run: (stream: PortStream) => void): void => {
+  const act = (run: (stream: ByteStream) => void): void => {
     if (stream) run(stream)
     else early.push(run)
   }
-  carriers.carry((ports) => {
+  carriers.carry((streams) => {
     if (over) return
-    if (ports === null) return heard.closed(PORT_LOST, 'no connection')
-    stream = ports.open(port, heard)
+    if (streams === null) return heard.closed(STREAM_LOST, 'no connection')
+    stream = streams.open('tcp', { port }, heard)
     for (const run of early) run(stream)
     early = []
   })
   return {
     send: (bytes) => act((on) => on.send(bytes)),
     end: () => act((on) => on.end()),
+    grant: (bytes) => act((on) => on.grant(bytes)),
     close: () => {
       over = true
       act((on) => on.close())
@@ -157,12 +125,10 @@ function openOn(carriers: Carriers, port: number, heard: PortHeard): PortStream 
 }
 
 /** The ports of the account's computer `device` as this device listens for them. */
-export function farPorts(loopback: Loopback, device: string): FarPorts {
+export function farPorts(loopback: Loopback, device: string, carriers: Carriers): FarPorts {
   const held = new Map<number, Held>()
   const refusals = new Map<number, number>()
-  const carriers = new Carriers()
   return {
-    connecting: () => carriers.next(),
     hold: async (port) => {
       const one = held.get(port) ?? {
         count: 0,

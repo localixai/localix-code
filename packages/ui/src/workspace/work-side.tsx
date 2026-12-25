@@ -4,15 +4,18 @@
  * places on its top and the terminals among its pages. Both draw the same views of the project.
  */
 import { draftsOf } from '../editor/drafts.ts'
+import type { ProjectMoves } from '../files/project-moves.ts'
 import type { AppPage } from '../slots.tsx'
 import { PlacesProvider } from '../slots.tsx'
 import type { AskedShows } from './asks.ts'
-import { docKey, frontOf, pathOf, renamed } from './docs.ts'
+import { deviceOf, docKey, frontOf, opened, pathOf, renamed } from './docs.ts'
+import { splitBeside } from './splits.ts'
 import type { DrawerTabs } from './phone-work.ts'
 import type { Front, Terminals, Work } from './front.ts'
 import { startSession } from './front.ts'
 import { PhoneDrawer } from './phone-drawer.tsx'
-import type { SideProps, SideView } from './side.tsx'
+import type { SideProps } from './side.tsx'
+import type { SideView } from './side-views.ts'
 import { Side } from './side.tsx'
 import type { SidePlace } from './side-frame.tsx'
 import { SideFrame } from './side-frame.tsx'
@@ -65,7 +68,7 @@ export interface WorkSideProps {
   readonly addIn: (cwd: string) => void
   /** The chat covers the documents (one pane, the chat in front): no terminal is in sight. */
   readonly covered: boolean
-  readonly changed: string
+  readonly changed: ProjectMoves
   /** What the chat's asks leave to show: the entry in Files, the branch menu in Git. */
   readonly asked: AskedShows
   /** Opens Settings as the side's layer (sidebar footer). */
@@ -79,6 +82,15 @@ export interface WorkSideProps {
     readonly phoneWork: { readonly tabs: DrawerTabs }
     readonly places: { readonly page: (page: AppPage) => void }
   } | null
+}
+
+/** Device `id` beside the pane in front, in its tab; with nothing in front, a tab of its own. */
+function openBeside(work: Work, front: Front, id: string): void {
+  const doc = { kind: 'device', id } as const
+  work.change((now) =>
+    now.front === null ? opened(now, doc) : splitBeside(now, now.front, doc, { across: true }),
+  )
+  front.toDoc()
 }
 
 export function WorkSide(props: WorkSideProps) {
@@ -112,6 +124,11 @@ export function WorkSide(props: WorkSideProps) {
     reveal: props.asked.revealed,
     branchMenu: props.asked.branchMenu,
     newSession: () => startSession(store, front),
+    devices: {
+      front: inFront === null ? null : deviceOf(inFront),
+      open: (id) => front.open({ kind: 'device', id }),
+      beside: props.phone === null ? (id) => openBeside(props.work, front, id) : null,
+    },
   }
   const { phone } = props
   if (phone !== null)

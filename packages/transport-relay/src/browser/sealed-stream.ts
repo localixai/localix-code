@@ -18,8 +18,8 @@ export const E2E_FAILED = 4400
 
 interface Heard {
   readonly message: (text: string) => void
-  /** The stream ended: the close code, once. */
-  readonly ended: (code: number) => void
+  /** The stream ended: the close code and its reason, once. */
+  readonly ended: (code: number, reason: string) => void
 }
 
 export interface SealedStream {
@@ -55,7 +55,7 @@ export function sealedStream(crypto: Crypto, served: Served, heard: Heard): Seal
       })
       .catch(broken)
   }
-  const pump = async (): Promise<number> => {
+  const pump = async (): Promise<readonly [number, string]> => {
     for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
       let messages: string[]
       try {
@@ -63,14 +63,14 @@ export function sealedStream(crypto: Crypto, served: Served, heard: Heard): Seal
         messages = linesOf(await dialled.receive(await opener.open(frame)))
       } catch {
         broken()
-        return E2E_FAILED
+        return [E2E_FAILED, 'e2e_failed']
       }
       flush()
       for (const message of messages) heard.message(message)
     }
-    return frames.closed() ?? 0
+    return [frames.closed() ?? 0, frames.reason()]
   }
-  void pump().then(heard.ended)
+  void pump().then((end) => heard.ended(...end))
   return {
     send: (text) => {
       // A message that cannot be sent (past a message's bound) ends the stream, as a frame that

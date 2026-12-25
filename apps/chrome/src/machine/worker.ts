@@ -3,8 +3,9 @@
  * messaging as the worker starts, serves, and starts again when localixd ends (an update, a
  * restart), waiting longer after each try that failed, up to five minutes. An open native port is
  * also what keeps the worker alive while Chrome runs. A localixd that is missing, not allowed or
- * too old is tried again the same way (an update replaces the program for a moment); Chrome ends
- * an idle worker after half a minute, and starts it again, and this with it, on the next click.
+ * too old is tried again the same way (an update replaces the program for a moment), and at once
+ * when a panel says it reached one (`reached.ts`); Chrome ends an idle worker after half a minute,
+ * and starts it again, and this with it, on the next click or a panel's word.
  * The panel's setup screen is where the person is told. Each connection keeps its callers'
  * tools apart (`callers.ts`): every program the daemon names has tabs of its own, and a chat that
  * names its scope has its tabs keyed under the window's prefix (`c:w1`), as the app's window
@@ -19,6 +20,7 @@ import pkg from '../../package.json' with { type: 'json' }
 import { browserHands } from '../hands/index.ts'
 import { HOST, openNative } from '../native/port.ts'
 import { agentTools } from '../panel/agent-tools.ts'
+import { REACHED } from '../reached.ts'
 import type { CallerTools } from './callers.ts'
 import { Callers } from './callers.ts'
 import { serveMachine } from './serve.ts'
@@ -59,11 +61,13 @@ function callerTools(scope: string | null): CallerTools<CallTools> {
 export function serveWhileRunning(): void {
   const serverId = `chrome-machine-${crypto.randomUUID()}`
   let wait = FIRST_WAIT
+  let waiting: ReturnType<typeof setTimeout> | null = null
   const again = (): void => {
-    setTimeout(start, wait)
+    waiting = setTimeout(start, wait)
     wait = Math.min(wait * 2, LONGEST_WAIT)
   }
   const start = (): void => {
+    waiting = null
     openNative({
       connect: () => chrome.runtime.connectNative(HOST),
       lastError: () => chrome.runtime.lastError?.message,
@@ -82,11 +86,17 @@ export function serveWhileRunning(): void {
         version: pkg.version,
         log: (text) => consoleLog.info(text),
       }).then((served) => {
-        if (!served.served) return callers.dispose()
+        if (!served.served) return ended()
         wait = FIRST_WAIT
         served.ended.then(ended, ended)
       }, ended)
     }, again)
   }
+  chrome.runtime.onMessage.addListener((message: unknown) => {
+    if (message !== REACHED || waiting === null) return
+    clearTimeout(waiting)
+    wait = FIRST_WAIT
+    start()
+  })
   start()
 }

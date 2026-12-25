@@ -17,7 +17,7 @@ import type { Purpose } from '../protocol/admission.ts'
 import { SUBPROTOCOL, proofFrame, relayAddress, socketAddress } from '../protocol/admission.ts'
 import { proofMessage } from '../protocol/identity.ts'
 import { Inbox } from './inbox.ts'
-import type { Frames, Reach } from './relay.ts'
+import type { Frames, Given, Reach } from './relay.ts'
 import { RelayError, framesOf, ticket } from './relay.ts'
 
 /** Where an admission goes and with which key. */
@@ -25,6 +25,8 @@ export interface AdmissionAsk {
   readonly path: string
   readonly purpose: Purpose
   readonly key: SigningKey
+  /** A ticket asked before (`ticket-ahead.ts`); none, or one that fails, and one is asked now. */
+  readonly ahead?: Promise<Given> | null
 }
 
 /** The effects of one admission, carried out; its socket once opened. */
@@ -55,7 +57,8 @@ export class AdmissionCarrier {
 
   private async askTicket(attempt: number, purpose: Purpose): Promise<void> {
     try {
-      const given = await ticket(this.crypto, this.reach, purpose)
+      const ahead = await this.ask.ahead?.catch(() => null)
+      const given = ahead ?? (await ticket(this.crypto, this.reach, purpose))
       this.digests.set(attempt, given.tokenHash)
       this.tell({ kind: 'ticket', attempt, ticket: given.ticket.ticket })
     } catch (error) {
@@ -65,6 +68,7 @@ export class AdmissionCarrier {
         attempt,
         status: refused?.status ?? 0,
         retryAfter: refused?.retryAfter ?? null,
+        named: refused?.named ?? false,
       })
     }
   }
@@ -74,14 +78,14 @@ export class AdmissionCarrier {
     try {
       socket = new WebSocket(socketAddress(this.reach.relay, this.ask.path, given), SUBPROTOCOL)
     } catch {
-      return this.tell({ kind: 'closed', attempt, code: 0 })
+      return this.tell({ kind: 'closed', attempt, code: 0, reason: '' })
     }
     const frames = framesOf(socket)
     this.frames = frames
     void frames.next().then((frame) =>
       this.tell(
         frame === null
-          ? { kind: 'closed', attempt, code: frames.closed() ?? 0 }
+          ? { kind: 'closed', attempt, code: frames.closed() ?? 0, reason: frames.reason() }
           : // Bytes before the proof are no challenge.
             { kind: 'frame', attempt, text: typeof frame === 'string' ? frame : '' },
       ),
@@ -98,7 +102,7 @@ export class AdmissionCarrier {
       const signature = await this.crypto.sign(this.ask.key, message)
       this.tell({ kind: 'signed', attempt, proof: proofFrame(this.ask.key.public, signature) })
     } catch {
-      this.tell({ kind: 'closed', attempt, code: 0 })
+      this.tell({ kind: 'closed', attempt, code: 0, reason: '' })
     }
   }
 }
@@ -120,7 +124,7 @@ export async function admitted(
   let state: Admission = IDLE
   const onAbort = (): void => {
     carrier.frames?.socket.close(1000)
-    inbox.tell({ kind: 'closed', attempt: 1, code: 0 })
+    inbox.tell({ kind: 'closed', attempt: 1, code: 0, reason: '' })
   }
   signal?.addEventListener('abort', onAbort, { once: true })
   inbox.tell({ kind: 'start', attempt: 1, purpose: ask.purpose })

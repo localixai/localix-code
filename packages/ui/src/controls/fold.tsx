@@ -2,7 +2,8 @@
  * A line that opens a body under it: a thought, a tool chain, a step, a compaction summary. The
  * line is one button with `aria-expanded`; its chevron turns as the body opens by its height.
  * `attention` opens it when it becomes true (a call failed) unless the person already chose, and
- * `lazy` mounts the body only once opened.
+ * `lazy` mounts the body only once opened. `acts` are what can be done with the body, glyphs at the
+ * line's end while it is open.
  */
 import type { ReactNode } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -17,6 +18,8 @@ export interface FoldProps {
   readonly initialOpen?: boolean
   readonly attention?: boolean
   readonly lazy?: boolean
+  /** Buttons at the line's end while the body is open, beside the line and no part of its press. */
+  readonly acts?: ReactNode
   /** No body to open: the line is drawn the same, without the button. */
   readonly still?: boolean
 }
@@ -39,7 +42,7 @@ function useFoldOpen(initial: boolean, attention: boolean) {
 
 export function Fold(props: FoldProps) {
   const { summary, children, className, initialOpen = false, attention = false } = props
-  const { lazy = true, still = false } = props
+  const { lazy = true, still = false, acts } = props
   const { open, toggle } = useFoldOpen(initialOpen, attention)
   const id = useId()
   const classes = className ? `lx-fold ${className}` : 'lx-fold'
@@ -50,18 +53,28 @@ export function Fold(props: FoldProps) {
       </div>
     )
   }
+  const line = (
+    <button
+      type="button"
+      className="lx-fold-line"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={toggle}
+    >
+      {summary}
+      <Icon name="chevron-right" size={12} className="lx-fold-chevron" />
+    </button>
+  )
   return (
     <div className={classes} data-open={open ? '' : undefined}>
-      <button
-        type="button"
-        className="lx-fold-line"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={toggle}
-      >
-        {summary}
-        <Icon name="chevron-right" size={12} className="lx-fold-chevron" />
-      </button>
+      {acts === undefined ? (
+        line
+      ) : (
+        <div className="lx-fold-head">
+          {line}
+          {open ? <span className="lx-fold-acts">{acts}</span> : null}
+        </div>
+      )}
       <Collapse id={id} open={open} lazy={lazy}>
         {children}
       </Collapse>

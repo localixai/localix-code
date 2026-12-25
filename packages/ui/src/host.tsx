@@ -22,6 +22,9 @@ import { createContext, useContext } from 'react'
 export interface Draft {
   readonly text: string
   readonly parts: readonly DraftPart[]
+  /** Why these words are here again: their message did not go. Said over the field (`said-alert.ts`)
+   *  until the draft is sent, or the person hides it. */
+  readonly said?: string
 }
 
 export const EMPTY_DRAFT: Draft = { text: '', parts: [] }

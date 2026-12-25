@@ -4,7 +4,7 @@
  * `Popover` (mouse) or bottom `Drawer` (touch) listing progress, saved location, and actions.
  */
 import type { ReactNode } from 'react'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import { Drawer } from '../controls/drawer.tsx'
@@ -12,6 +12,7 @@ import { Popover } from '../controls/popover.tsx'
 import { ProgressBar } from '../controls/progress-bar.tsx'
 import { sizeOf } from '../home/machine-section.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { focusLost } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
 import {
   clearFinishedDownloads,
@@ -166,6 +167,30 @@ function DownloadsPanel({
   )
 }
 
+/**
+ * The list floating by its button, under a mouse. It is drawn in the page's floating layer, far from
+ * the button for the keyboard, so it takes the focus as it opens (Tab then goes through its rows),
+ * and again when the row that had it goes.
+ */
+function FloatingPanel(props: Parameters<typeof DownloadsPanel>[0]) {
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => panel.current?.focus({ preventScroll: true }), [])
+  useEffect(() => {
+    if (focusLost()) panel.current?.focus({ preventScroll: true })
+  }, [props.items])
+  return (
+    <div ref={panel} tabIndex={-1} role="group" aria-label="Downloads" className="lx-dl-float">
+      <DownloadsPanel {...props} />
+    </div>
+  )
+}
+
+/** The button's name: how far the downloads under way are, when that is known. */
+function triggerWords({ active, fraction }: ReturnType<typeof downloadsSummary>): string {
+  if (active === 0) return 'Downloads'
+  return fraction === null ? 'Downloading…' : `Downloads (${Math.round(fraction * 100)}%)`
+}
+
 /** Bar trigger for session downloads; renders nothing until the first download begins. */
 export function DownloadsButton({
   className = 'lx-window-action',
@@ -185,12 +210,7 @@ export function DownloadsButton({
       Clear
     </Button>
   ) : undefined
-  const label =
-    summary.active > 0
-      ? summary.fraction !== null
-        ? `Downloads (${Math.round(summary.fraction * 100)}%)`
-        : 'Downloading…'
-      : 'Downloads'
+  const label = triggerWords(summary)
   const close = () => setOpen(false)
   return (
     <>
@@ -225,13 +245,17 @@ export function DownloadsButton({
           <Popover
             open={open}
             close={close}
+            onEscape={() => {
+              close()
+              anchor.current?.focus()
+            }}
             anchor={anchor}
             side="bottom"
             align="end"
             fixed
             className="lx-dl-popover"
           >
-            <DownloadsPanel
+            <FloatingPanel
               items={items}
               close={close}
               head={

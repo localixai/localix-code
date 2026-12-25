@@ -21,6 +21,7 @@ import { DropZone } from '../composer/drop-zone.tsx'
 import { HostProvider, useHost } from '../host.tsx'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
+import { useDropAlert } from '../dock/drop-alert.ts'
 import { OpeningLog } from './opening-log.tsx'
 import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
@@ -72,7 +73,7 @@ function provisionalSession(
     usage: null,
     history: 'loading',
     queue: [],
-    queueHeld: false,
+    queueHeld: null,
     suggestions: [],
     subagents: [],
     background: [],
@@ -127,6 +128,7 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
   )
   const harness = session.harness
   const harnessId = harness?.id ?? null
+  const dropped = useDropAlert(state)
   const icon = state.connection.harnesses.find((h) => h.id === harnessId)?.icon ?? null
   const limits = useLimits(state.limits, harnessId)
   return (
@@ -158,6 +160,7 @@ function SessionBody({ state, id }: { readonly state: ViewState; readonly id: Se
               signedIn={state.agents.signedIn}
               busy={state.agents.busy}
               limits={limits}
+              alert={dropped}
             />
           </HostProvider>
         </SubagentsProvider>

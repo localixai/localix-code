@@ -75,7 +75,7 @@
     },
     "apps/figma": {
       "name": "@localix-code/figma",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
@@ -96,7 +96,7 @@
     },
     "apps/obsidian": {
       "name": "@localix-code/obsidian",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
@@ -119,7 +119,7 @@
     },
     "apps/vscode/extension": {
       "name": "localix-code",
-      "version": "0.19.0",
+      "version": "0.20.0",
       "devDependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
@@ -152,7 +152,7 @@
     },
     "apps/web": {
       "name": "@localix-code/web",
-      "version": "0.19.0",
+      "version": "0.21.0",
       "dependencies": {
         "@localix-code/contracts": "workspace:*",
         "@localix-code/hands": "workspace:*",
@@ -180,9 +180,9 @@
     },
     "localixd/sdk": {
       "name": "@localix-ai/localixd-sdk",
-      "version": "0.19.0",
+      "version": "0.20.0",
       "devDependencies": {
-        "@localix-ai/flowapi": "0.6.0",
+        "@localix-ai/flowapi": "0.7.0",
         "@types/bun": "1.4.5",
         "@types/node": "26.6.12",
         "oxfmt": "0.83.0",
@@ -285,7 +285,7 @@
         "@iconify-icons/vscode-icons": "2.0.36",
         "@iconify/types": "2.0.0",
         "@lezer/highlight": "1.2.5",
-        "@localix-ai/flowdown": "0.12.1",
+        "@localix-ai/flowdown": "0.13.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/ui-kit": "workspace:*",
         "@localix-code/view": "workspace:*",
@@ -544,9 +544,9 @@
 
     "@lezer/yaml": ["@lezer/yaml@1.1.0", "", { "dependencies": { "@lezer/common": "^1.2.0", "@lezer/highlight": "^1.0.0", "@lezer/lr": "^1.4.0" } }, "sha512-BQYEPmT/2aOJM5mJ0dwDmGp33CyQb9XBAEh389zSnsvO/4WgPx1HGNqz5ZwP8hYkZaDNf757XyHIjAf2gUu49w=="],
 
-    "@localix-ai/flowapi": ["@localix-ai/flowapi@0.6.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-IO3bU0VD5xq5yyWHJ6Hsnf2aJYYba4qIxb0kNhCbNZfhcFsLWIc8MiAwKwJKRrY3uUKE5yVbBluZb6wBnQ+tDA=="],
+    "@localix-ai/flowapi": ["@localix-ai/flowapi@0.7.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-bqeWmleBAksz5Ov30yL6ndcq7BPaMScu5LXoMXuVJR9W8IPr1jeKiI0Ne3xho8nLqbJqbTh+AwHs3kCk5oeEJw=="],
 
-    "@localix-ai/flowdown": ["@localix-ai/flowdown@0.12.1", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-FJfvUbyDMF83O/lPSmO1XQqBp15SROJadSCPEXLnrH/VPKaGoPiXtJ7jXZuXRUzr9dEojURDap3z704R1UST/A=="],
+    "@localix-ai/flowdown": ["@localix-ai/flowdown@0.13.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-/QaLvHATwNgen4hPdCHO/TLK0xAZvd+yjL9Z0Tm+9oE/yfVeIeuw4WjjrXK/Eo4xIkJktxqEXSi+H7wsmQJOdA=="],
 
     "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@workspace:localixd/sdk"],
 
@@ -1599,6 +1599,8 @@
     "@inquirer/core/mute-stream": ["mute-stream@2.0.0", "", {}, "sha512-WWdIxpyjEn+FhQJQQv9aQAYlHoNVdzIzUySNV1gHUPDSdZJ3yZn7pAAbQcV7B56Mvu881q9FZV+0Vx2xC44VWA=="],
 
     "@inquirer/core/signal-exit": ["signal-exit@4.1.0", "", {}, "sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw=="],
+
+    "@localix-code/chrome/@localix-ai/flowapi": ["@localix-ai/flowapi@0.6.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-IO3bU0VD5xq5yyWHJ6Hsnf2aJYYba4qIxb0kNhCbNZfhcFsLWIc8MiAwKwJKRrY3uUKE5yVbBluZb6wBnQ+tDA=="],
 
     "@rolldown/binding-wasm32-wasi/@oxc-project/types": ["@oxc-project/types@0.163.0", "", {}, "sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w=="],
 

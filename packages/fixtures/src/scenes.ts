@@ -6,7 +6,7 @@ import type { DiffFile, Item, ToolBody } from '@localix-code/contracts'
 
 import { CWD, terminal, text, tool, user } from './fixtures.ts'
 
-const RETRY_DIFF: DiffFile = {
+export const RETRY_DIFF: DiffFile = {
   path: `${CWD}/src/sync/retry.ts`,
   from: null,
   op: 'modify',
@@ -147,5 +147,19 @@ export function turn(n: number, now: number): Item[] {
       `a${n}`,
       `Done with step ${n}. The handler now rethrows with the original cause, and **the tests pass**.`,
     ),
+  ]
+}
+
+/** The start of a turn: what was asked, and a file read. */
+export function chainItems(now: number) {
+  return [
+    user('u1', 'Make the sync retry back off exponentially, with a cap and jitter.', now - 60_000),
+    tool('read1', {
+      title: 'Read retry.ts',
+      tool: 'read',
+      locations: [{ path: `${CWD}/src/sync/retry.ts`, line: null }],
+      startedAt: now,
+      endedAt: now + 400,
+    }),
   ]
 }

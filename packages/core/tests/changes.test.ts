@@ -69,6 +69,12 @@ function edited(): Driver {
   return driver
 }
 
+/** The files of a call the view says were put back. */
+const undoneOf = (driver: Driver, call: Item['id']) => {
+  const item = driver.view.open[SID]?.items.find((each) => each.id === call)
+  return item && 'undone' in item ? item.undone : undefined
+}
+
 const notices = (driver: Driver) =>
   (driver.view.open[SID]?.items ?? []).filter(
     (item): item is Extract<Item, { kind: 'notice' }> => 'level' in item,
@@ -180,6 +186,7 @@ describe('change.undo', () => {
     disk.serve()
     expect(disk.text('/w/a.ts')).toBe('one\nTWO\nthree\n')
     expect(notices(driver).map((item) => item.level)).toEqual(['warning'])
+    expect(undoneOf(driver, FIRST)).toBeUndefined()
   })
 
   test('a patch that no longer applies writes nothing', () => {
@@ -190,6 +197,7 @@ describe('change.undo', () => {
     expect(notices(driver)).toMatchObject([
       { level: 'warning', text: 'a.ts has changed since “Edit call-1”; nothing was undone.' },
     ])
+    expect(undoneOf(driver, FIRST)).toBeUndefined()
   })
 
   test('a created file or a change not landed is not undone', () => {
@@ -205,5 +213,28 @@ describe('change.undo', () => {
     driver.intent({ type: 'change.undo', session: SID, tools: [SECOND], path: '/w/b.ts' })
     expect(driver.effects.some((effect) => effect.kind === 'read')).toBe(false)
     expect(notices(driver).map((item) => item.level)).toEqual(['info', 'info'])
+  })
+})
+
+describe('what comes of an undo', () => {
+  test('each call says its file was put back, and still does once more is told of it', () => {
+    const driver = edited()
+    tool(driver, 'call-2', 'completed', [])
+    const disk = new Disk(driver, { '/w/a.ts': 'ONE\nTWO\n' })
+    driver.intent({ type: 'change.undo', session: SID, tools: [SECOND, FIRST], path: '/w/a.ts' })
+    expect(undoneOf(driver, FIRST)).toBeUndefined()
+    disk.serve()
+    expect(undoneOf(driver, FIRST)).toEqual(['/w/a.ts'])
+    tool(driver, 'call-2', 'completed', [])
+    expect(undoneOf(driver, SECOND)).toEqual(['/w/a.ts'])
+  })
+
+  test('an undo asked again while the first is on its way is one undo', () => {
+    const driver = edited()
+    const disk = new Disk(driver, { '/w/a.ts': 'one\nTWO\n' })
+    driver.intent({ type: 'change.undo', session: SID, tools: [FIRST], path: '/w/a.ts' })
+    driver.intent({ type: 'change.undo', session: SID, tools: [FIRST], path: '/w/a.ts' })
+    disk.serve()
+    expect(notices(driver).map((item) => item.text)).toEqual(['Restored a.ts.'])
   })
 })

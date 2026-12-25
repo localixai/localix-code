@@ -206,7 +206,7 @@ export function session(
     subagents: [],
     background: [],
     asks: [],
-    queueHeld: false,
+    queueHeld: null,
     options: OPTIONS,
     commands: [
       { name: 'review', description: 'Review the current changes', hint: null, skill: false },

@@ -16,17 +16,14 @@ import type { HostEvent } from '@localix-code/core'
 import { watched } from '../link.ts'
 import { describeError } from '../log.ts'
 import type { Transport } from '@localix-ai/localixd-sdk'
-
-/** How a transport with no relay behind it ended: whether on purpose, and the words for the person. */
-interface PlainEnd {
-  readonly clean: boolean
-  readonly words: string
-}
+import type { SocketEnd } from './socket.ts'
 
 export interface DaemonDeps {
   readonly feed: (event: HostEvent) => void
   /** Makes a new connection to the daemon, or rejects with words for the person. */
   readonly connect: () => Promise<Transport>
+  /** Makes ready what the next connection starts from, without making it; none, nothing is. */
+  readonly prepare?: () => Promise<void>
   /** The SDK's connection over it (`DaemonLink.open`); settles once it hands nothing more on. */
   readonly open: (transport: Transport) => Promise<void>
   /** A random draw in [0, 1) for a remote end's wait (`Math.random` when left out). */
@@ -39,10 +36,12 @@ export interface DaemonDeps {
 export interface DaemonPort {
   start(): Promise<void>
   stop(): Promise<void>
+  /** Makes ready for a new connection beside the one that stands, and says `prepared`. */
+  prepare?(): void
   dispose(): Promise<void>
 }
 
-const isEnd = (value: unknown): value is PlainEnd =>
+const isEnd = (value: unknown): value is SocketEnd =>
   typeof value === 'object' && value !== null && 'clean' in value && 'words' in value
 
 const KINDS: ReadonlySet<unknown> = new Set(END_KINDS)
@@ -82,21 +81,26 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
   // The newest connection's number: what an older one says as it ends is not the core's concern.
   let newest = 0
   let current: Transport | null = null
+  /** The number of the connection being made, while it is. */
+  let making: number | null = null
   return {
     async start() {
       const mine = ++newest
       current?.close()
       current = null
       let transport: Transport
+      making = mine
       try {
         transport = await deps.connect()
       } catch (error) {
+        if (making === mine) making = null
         if (mine === newest) {
           deps.feed({ kind: 'exited', code: 1, signal: null, stderr: describeError(error) })
           deps.onExited?.(error)
         }
         return
       }
+      if (making === mine) making = null
       if (mine !== newest) return transport.close()
       deps.feed({ kind: 'spawned' })
       const opened: { done: Promise<void> } = { done: Promise.resolve() }
@@ -118,7 +122,18 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
     },
     async stop() {
       if (current !== null) current.close()
-      else newest += 1
+      // One that ended already is only delivering what came before: its end is still to be told.
+      else if (making !== null) newest += 1
+    },
+    prepare() {
+      const at = newest
+      // Not made ready, the connection is made as it always is: the doubt's own moment decides.
+      deps.prepare?.().then(
+        () => {
+          if (at === newest) deps.feed({ kind: 'prepared' })
+        },
+        () => undefined,
+      )
     },
     async dispose() {
       newest += 1

@@ -119,6 +119,11 @@ const HANDLERS: Handlers = {
       ...session,
       items: putItem(session.items, op.item),
     })),
+  'item.remove': (state, op) =>
+    withSession(state, op.session, (session) => {
+      const items = session.items.filter((item) => item.id !== op.id)
+      return items.length === session.items.length ? session : { ...session, items }
+    }),
   'item.append': (state, op) =>
     withSession(state, op.session, (session) => {
       const items = appendTo(session.items, op.id, op.text, op.terminal)

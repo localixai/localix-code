@@ -12,7 +12,8 @@
  * the ui's tokens with a CSS animation, so a long transcript runs no script per shimmer.
  */
 export interface ShimmerTextProps {
-  /** The words: a string, so the band can draw them again. */
+  /** The words: a string, so the band can draw them again; ones that stand for a while, as each
+   *  change begins the sweep again (a count that runs is plain text). */
   readonly children: string
   readonly className?: string
 }
@@ -21,7 +22,9 @@ export function ShimmerText({ children, className }: ShimmerTextProps) {
   return (
     <span className={className ? `lx-shimmer ${className}` : 'lx-shimmer'}>
       {children}
-      <span className="lx-shimmer-band" aria-hidden="true" data-text={children} />
+      {/* Made anew with other words: WebKit keeps a running animation's distances from the width it
+          began with, and the bright letters would slide off the faint ones. */}
+      <span key={children} className="lx-shimmer-band" aria-hidden="true" data-text={children} />
     </span>
   )
 }

@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { AlertLine } from '../src/dock/alert-line.tsx'
 import { useSaidAlert } from '../src/dock/said-alert.ts'
 import type { Signal, UiHost } from '../src/host.tsx'
-import { HostProvider } from '../src/host.tsx'
+import { EMPTY_DRAFT, HostProvider } from '../src/host.tsx'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -36,7 +36,11 @@ function signalling() {
             listeners.add(listener)
             return () => listeners.delete(listener)
           }
-        : idle(),
+        : key === 'readDraft'
+          ? () => EMPTY_DRAFT
+          : key === 'followDrafts'
+            ? undefined
+            : idle(),
   }) as UiHost
   const say = (text: string) =>
     act(async () => {
@@ -46,7 +50,7 @@ function signalling() {
 }
 
 function Said() {
-  const alert = useSaidAlert()
+  const alert = useSaidAlert('chat')
   return alert ? <AlertLine alert={alert} /> : null
 }
 

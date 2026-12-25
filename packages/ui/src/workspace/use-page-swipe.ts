@@ -11,6 +11,7 @@ import type { PageParts, Under } from '../lib/page-back.ts'
 import { pageGoesBack, pageParts, pageShift, pageUnderNow } from '../lib/page-back.ts'
 import { reducedMotion } from '../lib/screen.ts'
 import { watchSideSwipe } from '../lib/side-swipe.ts'
+import type { SwipeFrom } from '../lib/swipe.ts'
 import { swipeable } from '../lib/swipe.ts'
 
 /** Puts the page `by` pixels to the right, gliding `ms`; its list beneath shown while it moves. */
@@ -27,8 +28,10 @@ function restore(parts: PageParts): void {
   parts.peek?.removeAttribute('data-peek')
 }
 
-const onPage = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest('.lx-layer-main') !== null && swipeable(target)
+const onPage = (from: SwipeFrom): boolean =>
+  from.target instanceof Element &&
+  from.target.closest('.lx-layer-main') !== null &&
+  swipeable(from)
 
 /** While `back` is set (a page stands over the chat), a swipe to the right across it runs it. */
 export function usePageSwipe(back: (() => void) | null): void {

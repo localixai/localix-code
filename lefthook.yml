@@ -1,33 +1,40 @@
-# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`, `apps/chrome/`, `apps/web/`;
-# LS-GATE-3), of the daemon (`localixd/`) and of the relay (`server/`), installed by
-# `bun install` at the root through the `prepare` script. Pre-commit runs the fast gates on what is
-# staged in the workspace; pre-push the whole static gate when the push touches the workspace, and
-# the secrets scan CI runs, on the commits not pushed yet. The
-# tests run before a change is called done (`bun run check`) and in CI; never in a hook. The Rust
-# app's own checks are CONTRIBUTING.md's, run by hand and in CI.
+# Git hooks of the TypeScript workspace (`packages/` and every application of `apps/`; LS-GATE-3), of
+# the daemon (`localixd/`) and of the relay (`server/`), installed by `bun install` at the root through
+# the `prepare` script. No workflow checks a push, so what these pass over nothing checks. Pre-commit
+# runs the fast gates on what is staged in the workspace; pre-push the whole static gate when the push
+# touches the workspace, and the scan for secrets on every commit not pushed yet. The tests run before
+# a change is called done (`bun run check`), never in a hook. The shell's Rust (`apps/web/src-tauri`)
+# is left out of the TypeScript gates: its own checks are CONTRIBUTING.md's, run by hand. The scripts
+# it runs in pages are not: `files` and the whole static gate hold those too.
 pre-commit:
   parallel: true
   jobs:
     - name: format
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx,js,mjs,cjs,json}'
+      glob: '{packages,apps}/**/*.{ts,tsx,js,mjs,cjs,json}'
+      exclude: ['apps/web/src-tauri/**']
       run: bunx oxfmt --check {staged_files}
     - name: lint
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx}'
+      glob: '{packages,apps}/**/*.{ts,tsx}'
+      exclude: ['apps/web/src-tauri/**']
       run: bunx oxlint --type-aware {staged_files}
     - name: files
-      glob: '{packages/**,apps/vscode/**,scripts/*.ts,config/**}'
+      glob: '{packages/**,apps/**,scripts/*.ts,config/**}'
+      exclude: ['apps/web/src-tauri/gen/**', 'apps/web/src-tauri/*.{rs,toml,lock,json}', 'apps/web/src-tauri/**/*.{rs,toml,lock,json,kt,kts}']
       run: bun scripts/check-files.ts
     - name: layers
-      glob: '{packages/*/package.json,apps/vscode/*/package.json,config/layers.cjs}'
+      glob: '{packages/*/package.json,apps/**/package.json,config/layers.cjs}'
       run: bun scripts/check-layers.ts
     - name: quality
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx}'
+      glob: '{packages,apps}/**/*.{ts,tsx}'
+      exclude: ['apps/web/src-tauri/**']
       run: bun scripts/check-quality.ts
     - name: timers
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx}'
+      glob: '{packages,apps}/**/*.{ts,tsx}'
+      exclude: ['apps/web/src-tauri/**']
       run: bun scripts/check-timers.ts
     - name: test-layout
-      glob: '{packages/**,apps/vscode/**}'
+      glob: '{packages/**,apps/**}'
+      exclude: ['apps/web/src-tauri/**']
       run: bun scripts/check-test-layout.ts
     # The apps' READMEs are made from the site's docs (`bun run readmes`).
     - name: readmes
@@ -47,18 +54,21 @@ pre-push:
   jobs:
     # The secrets scan, on the commits no remote has yet: a finding is met before the push, not on
     # main. No workflow scans after it, so a machine without gitleaks says so and the push is the
-    # person's to hold until it has one.
+    # person's to hold until it has one. The daemon's part is read by its own rules, the rest of the
+    # repository by gitleaks' own; the paths stand bare, since gitleaks splits them at the spaces and
+    # keeps a quote as a letter.
     - name: secrets
       run: |
         command -v gitleaks >/dev/null || { echo "gitleaks is not installed: nothing scans this push for secrets"; exit 0; }
-        gitleaks git --redact --no-banner --log-opts="--branches --not --remotes -- packages apps/vscode" . &&
+        gitleaks git --redact --no-banner --log-opts="--branches --not --remotes -- . :(exclude)localixd" . &&
           gitleaks git --redact --no-banner --config localixd/.gitleaks.toml --log-opts="--branches --not --remotes -- localixd" .
     # Which machines a release passes through (LS-SEC-6): a workflow is changed far from any test.
     - name: workflows
       glob: '.github/workflows/**'
       run: bun test apps/web/tests/release-trust.test.ts
     - name: check-static
-      glob: '{packages/**,apps/vscode/**,scripts/*.ts,config/**,package.json,bun.lock,tsconfig.json,knip.json,.oxfmtrc.json,.oxlintrc.json,.dependency-cruiser.cjs}'
+      glob: '{packages/**,apps/**,scripts/*.ts,config/**,manifest.json,package.json,bun.lock,tsconfig.json,knip.json,.oxfmtrc.json,.oxlintrc.json,.dependency-cruiser.cjs}'
+      exclude: ['apps/web/src-tauri/gen/**', 'apps/web/src-tauri/*.{rs,toml,lock,json}', 'apps/web/src-tauri/**/*.{rs,toml,lock,json,kt,kts}']
       run: bun run check:static
     - name: localixd
       glob: 'localixd/**'

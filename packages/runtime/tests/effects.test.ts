@@ -18,6 +18,7 @@ if (CHAT === null) throw new Error('session id')
 
 const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K }> } = {
   spawn: { kind: 'spawn' },
+  prepare: { kind: 'prepare' },
   kill: { kind: 'kill' },
   call: { kind: 'call', call: 3, method: 'session/list', params: {} },
   abandon: { kind: 'abandon', call: 3 },
@@ -66,6 +67,7 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
     daemon: {
       start: async () => mark('spawn')(),
       stop: async () => mark('kill')(),
+      prepare: mark('prepare'),
     },
     link: {
       call: mark('call'),

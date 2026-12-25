@@ -12,10 +12,12 @@
  * (`first-run/remote-step.tsx`) all read it here, worked out once in the ui's scope, and every
  * word they say of it is `REMOTE_WORDS`.
  */
-import type { AccountState, ConnectionView, RemoteLink, ViewState } from '@localix-code/contracts'
+import type { ConnectionView, RemoteLink, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
+import type { AccountNeed } from '../home/needs-account.tsx'
+import { ACCOUNT_NEED } from '../home/needs-account.tsx'
 import { beginSignIn } from '../home/sign-in-page.ts'
 import { useHost } from '../host.tsx'
 import type { MachinesSlot, MachineWay } from './machine-list.ts'
@@ -29,13 +31,12 @@ export interface RemoteModel {
    *  (`MachinesSlot.opensAt`); null where the host names none. */
   readonly address: string | null
   /** Where the account stands: signed in (`in`, the switch can be turned), signing in, or out. */
-  readonly account: RemoteAccount
+  readonly account: AccountNeed
+  /** Why the last change was refused, or the account's own trouble; null for none. */
+  readonly problem: string | null
   /** The page of a sign-in under way, opened by the place it was asked from; null for none. */
   readonly signInPage: string | null
 }
-
-/** Where the Localix Account stands, as remote access needs it. */
-type RemoteAccount = 'in' | 'signing' | 'out'
 
 /** Remote access with the way to change it, and the account's sign-in it needs. */
 export interface RemoteAccess extends RemoteModel {
@@ -47,14 +48,6 @@ export interface RemoteAccess extends RemoteModel {
 function wayOf(machines: MachinesSlot | undefined): MachineWay {
   if (machines === undefined) return 'this'
   return machines.list.find((entry) => entry.id === machines.current)?.way ?? 'this'
-}
-
-/** Each sign-in state as remote access needs it: only a signed-in account links. */
-const ACCOUNT: { readonly [S in AccountState]: RemoteAccount } = {
-  signedOut: 'out',
-  signingIn: 'signing',
-  signedIn: 'in',
-  needsLogin: 'out',
 }
 
 /** Remote access where the host runs the computer and localixd says it, with where the account
@@ -70,7 +63,8 @@ export function remoteIn(
     on: remote.on,
     link: remote.link,
     address: machines?.opensAt ?? null,
-    account: ACCOUNT[account.state],
+    account: ACCOUNT_NEED[account.state],
+    problem: account.problem,
     signInPage: account.attempt?.url ?? null,
   }
 }
@@ -98,7 +92,7 @@ export function useRemoteAccess(): RemoteAccess | null {
 
 /** What the link is doing while remote access is on, in a person's words. */
 const LINK_SAID: { readonly [L in RemoteLink]: string } = {
-  connected: 'Your other devices can reach this computer.',
+  connected: 'Your other devices can use it now.',
   unsupported:
     'Connected, but only devices allowed before reach this computer until its server is updated.',
   connecting: 'Connecting…',
@@ -108,15 +102,14 @@ const LINK_SAID: { readonly [L in RemoteLink]: string } = {
 /** Every word said of remote access, in one place. */
 export const REMOTE_WORDS = {
   name: 'Remote Access',
-  what: 'Use this computer’s agents from your phone or another browser, signed in to the same account.',
+  what: 'Use these agents from your other devices, signed in to the same account.',
   off: 'Remote Access Is Off',
   turnOn: 'Turn On',
   turnOff: 'Turn Off',
   phone: 'Open on Your Phone…',
   settings: 'Settings…',
   hint: 'Turn on Remote Access to follow this from your phone.',
-  needsAccount:
-    'Sign in to your Localix Account to use this computer’s agents from your phone or another browser.',
+  needsAccount: 'Sign in to your Localix Account to use these agents from your other devices.',
   signingIn: 'Signing in…',
   signInToTurnOn: 'Sign In to Turn On…',
   link: (link: RemoteLink): string => LINK_SAID[link],

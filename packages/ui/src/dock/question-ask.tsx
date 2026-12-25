@@ -99,6 +99,7 @@ export function QuestionAsk(
       onSubmit={advance}
       onRefuse={skip}
       refuseLabel="Skip"
+      step={s.at}
       onKey={(key) => {
         const act = choiceKey(key, s.marked, field.choices.length)
         if (!act) return false

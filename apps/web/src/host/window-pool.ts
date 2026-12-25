@@ -217,6 +217,7 @@ export class WarmWindowPool {
       existing.projects.set(projectKey, warm)
       return warm
     }
+    const { host } = existing.base
     const docsKey = at.closed ? `${at.kept}.docs` : `${at.kept}.docs.${at.folder}`
     const made: ProjectContext = {
       docs: createDocsStore(localStorage, keyed(docsKey, windowName), warn),
@@ -224,7 +225,7 @@ export class WarmWindowPool {
       readers: this.files.of(
         at.id,
         projectKey,
-        workspaceOf(existing.base.host.request, at.folder, existing.base.host.project),
+        workspaceOf(host.request, at.folder, host.project, host.reads),
       ),
     }
     existing.projects.set(projectKey, made)

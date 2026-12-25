@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   height: var(--viewport-height, 100dvh);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: var(--lx-safe-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--lx-ground);
   color: var(--lx-fg);
 }

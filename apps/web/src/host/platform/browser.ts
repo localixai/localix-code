@@ -45,14 +45,11 @@ let visibilityWired = false
 const openNotices = new Map<string, Notification>()
 let knownNoticeKeys = new Set<string>()
 
-function canWebNotify(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    document.hidden &&
-    typeof Notification !== 'undefined' &&
-    Notification.permission === 'granted'
-  )
-}
+const mayNotify = (): boolean =>
+  typeof Notification !== 'undefined' && Notification.permission === 'granted'
+
+const canWebNotify = (): boolean =>
+  typeof document !== 'undefined' && document.hidden && mayNotify()
 
 function showWebNotice(notice: WaitingNotice): void {
   try {
@@ -118,10 +115,12 @@ export const browserPlatform: Platform = {
   },
   backKey: null,
   ground: syncThemeColor,
+  tellsHidden: () => mayNotify() && !matchMedia('(pointer: coarse)').matches,
   resume: watchResume,
   look: null,
   thisMachine: null,
   phone: null,
+  servers: null,
   keeper: null,
   menuBar: null,
   anywhereKey: null,

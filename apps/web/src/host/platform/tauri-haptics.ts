@@ -17,6 +17,7 @@ const PLAY: { readonly [T in HandTouch]: () => Promise<unknown> } = {
   choice: () => selectionFeedback(),
   toggle: () => impactFeedback('light'),
   press: () => impactFeedback('medium'),
+  landed: () => impactFeedback('light'),
   threshold: () => impactFeedback('light'),
   send: () => impactFeedback('light'),
   reply: () => impactFeedback('soft'),

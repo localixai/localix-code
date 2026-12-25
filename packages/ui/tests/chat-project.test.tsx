@@ -6,7 +6,7 @@
  * each of them only goes to the chat's route. In a project, opening a chat changes no project.
  */
 import { afterAll, expect, test } from 'bun:test'
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import type { ProjectRow, SessionId, SessionRow, ViewState } from '@localix-code/contracts'
@@ -15,6 +15,7 @@ import { EMPTY_STATE } from '@localix-code/view'
 
 import { createPageStore } from '../src/page/store.ts'
 import { projectOfChat, useChatBringsProject } from '../src/workspace/chat-project.ts'
+import { usePhoneBack } from '../src/workspace/phone-back.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -90,4 +91,38 @@ test('in a project, a chat opened changes no project', async () => {
   await act(async () => store.host.navigate({ kind: 'session', session: sid('b') }))
   await act(async () => store.host.navigate({ kind: 'home' }))
   expect(opened).toEqual([])
+})
+
+test('pressed in a phone’s drawer, the project waits for the drawer’s step back', async () => {
+  const { store, opened } = await windowOn('')
+  const drawer = { set: (_open: boolean): void => undefined }
+  function Drawer() {
+    const [open, set] = useState(true)
+    drawer.set = set
+    usePhoneBack(true, [{ open, close: () => set(false) }])
+    return null
+  }
+  const real = globalThis.history
+  const base: unknown = null
+  const entries: unknown[] = [base]
+  const stand = {
+    get state() {
+      return entries.at(-1)
+    },
+    pushState: (state: unknown) => void entries.push(state),
+    go: () => undefined,
+  }
+  Object.assign(globalThis, { history: stand })
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(<Drawer />))
+  await act(async () => {
+    store.host.navigate({ kind: 'session', session: sid('a') })
+    drawer.set(false)
+  })
+  expect(opened).toEqual([])
+  entries.pop()
+  await act(async () => void dispatchEvent(new Event('popstate')))
+  expect(opened).toEqual([['/w/shop/web', 'a']])
+  await act(async () => root.unmount())
+  Object.assign(globalThis, { history: real })
 })

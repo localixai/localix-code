@@ -32,6 +32,8 @@ import { folderName } from '../lib/paths.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { useDraftFolder } from './use-draft-folder.ts'
 import { EmptyDraft } from './empty-draft.tsx'
+import type { AgentStand } from '../first-run/agent-step.tsx'
+import { useAgentStep } from '../first-run/agent-step.tsx'
 import { LaunchState } from './launch-state.tsx'
 import { NoFolder } from './no-folder.tsx'
 import { useShowAgents } from './history.tsx'
@@ -70,7 +72,7 @@ function draftView(
     usage: null,
     history: 'complete',
     queue: [],
-    queueHeld: false,
+    queueHeld: null,
     suggestions: [],
     subagents: [],
     background: [],
@@ -126,6 +128,8 @@ interface BodyProps {
   readonly slot: Slot
   readonly quiet: boolean
   readonly first: FirstPrompt
+  /** The step that chooses the computer's first agent, where it has none. */
+  readonly agent: AgentStand
 }
 
 /** A chat that did not start, said over the composer with its Retry; null when none failed. Where
@@ -157,7 +161,9 @@ function launchAlert(
 }
 
 function Body(props: BodyProps) {
-  if (props.state.connection.phase === 'starting') return <Starting />
+  if (props.state.connection.phase === 'starting' || props.agent.at === 'wait') return <Starting />
+  if (props.agent.at === 'step')
+    return <div className="lx-draft-body lx-draft-waiting">{props.agent.step}</div>
   if (props.allowed && props.state.workspace.folders.length === 0) {
     return (
       <div className="lx-draft-body lx-draft-waiting">
@@ -227,17 +233,26 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   const slot = useComposerSlot()
   const showAgents = useShowAgents()
   const view = useDraftView(state, harness, cwd ?? '', first.waiting !== null)
-  const starting = state.connection.phase === 'starting'
+  const agent = useAgentStep(state)
+  const starting = state.connection.phase === 'starting' || agent.at === 'wait'
+  const chatting = !starting && agent.at === 'none'
   useEffect(() => {
-    if (!starting) host.signal({ type: 'focus' })
-  }, [host, starting])
+    if (chatting) host.signal({ type: 'focus' })
+  }, [host, chatting])
   const folders = state.workspace.folders
   const folderSlot =
     folders.length > 1 && cwd ? { name: folderName(cwd), choose: setFolder } : undefined
   return (
     <DropZone slot={slot} className="lx-session lx-draft">
-      <Body state={state} allowed={allowed} slot={slot} quiet={!empty} first={first} />
-      {cwd !== null && !starting && allowed ? (
+      <Body
+        state={state}
+        allowed={allowed}
+        slot={slot}
+        quiet={!empty}
+        first={first}
+        agent={agent}
+      />
+      {cwd !== null && chatting && allowed ? (
         <HostProvider value={draftHost}>
           <Dock
             workspace={state.workspace}

@@ -5,6 +5,7 @@
  * A host lists them in its own order, this computer first.
  */
 import type { Admission, ComputerState } from '@localix-code/contracts'
+import type { ReactNode } from 'react'
 
 import { ago } from '../home/app-updates.ts'
 
@@ -47,6 +48,9 @@ export interface MachineEntry {
   /** Its state as the account's list of computers says it (TERM-150), where the host has that
    *  list: what every place that waits on it says while it cannot answer (`home/machine-wait`). */
   readonly state?: ComputerState
+  /** A machine this host runs itself that does not run now, in a word (`Stopped`): choosing it
+   *  starts it. None while it runs. */
+  readonly rest?: string
   /** How it lets the account's devices in, where the list says. */
   readonly admission?: Admission
 }
@@ -60,6 +64,10 @@ export interface MachinesSlot {
   readonly pick: (id: string) => void
   /** Adds a machine; none where the host cannot. */
   readonly add?: () => void
+  /** What the host itself does to machine `id`, as rows of its page: the app that runs its machines
+   *  on this device stops, repairs and removes one there, whether the window is on it or not. The
+   *  account's own acts (Remove from Account) are left out then. None elsewhere. */
+  readonly own?: (id: string) => ReactNode
   /** Reads the account's machines again (a computer just joined the account); resolves once the
    *  list is read. None where the host's list follows itself or cannot be read again. */
   readonly refresh?: () => Promise<void>

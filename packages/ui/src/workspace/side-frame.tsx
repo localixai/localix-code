@@ -5,13 +5,14 @@
  * rail's workspace button opens and shuts it. One frame for all, so the side is never drawn anew
  * between them. Put away from beside the panes (its button, or its edge pulled past its least), it
  * slides out to the left at the width it had while the panes glide into its place, and goes as that
- * ends; under Reduce Motion, at once.
+ * ends; under Reduce Motion, at once. Over the panes Escape and the system's Back shut it.
  */
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AnimationEvent, ReactNode } from 'react'
 
 import { Splitter } from '../controls/splitter.tsx'
+import { topLayer, useBackLayer } from '../lib/back-steps.ts'
 import { SIDE, SIDE_MIN } from './panes.ts'
 
 export type SidePlace = 'beside' | 'over' | 'hidden'
@@ -60,13 +61,19 @@ export function SideFrame(props: {
   const { place, close } = props
   const over = place === 'over'
   const { leaving, gone } = useLeaving(place, props.width)
+  const frame = useRef<HTMLDivElement>(null)
+  useBackLayer(over)
   useEffect(() => {
     if (!over) return undefined
+    // Heard before the window's own, which leave Settings under the side: one press, one step. A
+    // dialog opened over the side hears it after, so the side leaves the press to it.
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
+      if (event.key !== 'Escape' || topLayer() !== frame.current) return
+      event.preventDefault()
+      close()
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
   }, [over, close])
   const size = over
     ? { width: `min(${SIDE}px, calc(100% - 48px))` }
@@ -83,6 +90,7 @@ export function SideFrame(props: {
         />
       ) : null}
       <div
+        ref={frame}
         className={leaving === null ? FRAMES[place] : LEAVING}
         style={size}
         data-glide={place === 'beside' ? '' : undefined}

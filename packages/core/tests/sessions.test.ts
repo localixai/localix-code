@@ -36,6 +36,20 @@ describe('the list', () => {
   })
 })
 
+test('a row says why its last turn ended, and nothing of it while one runs', () => {
+  const driver = new Driver().ready()
+  const reasonOf = (turn: object) => {
+    const { _meta: said, ...entry } = ENTRY
+    const session = { ...entry, _meta: { ...said, 'ai.localix/turn': turn } }
+    const params = { op: 'updated', sessionId: ENTRY.sessionId, session }
+    driver.line({ jsonrpc: '2.0', method: '_ai.localix/sessions/changed', params })
+    return driver.view.sessions[0]?.stopReason
+  }
+  expect(reasonOf({ state: 'idle', stopReason: 'error' })).toBe('error')
+  expect(reasonOf({ state: 'running', stopReason: 'error' })).toBeUndefined()
+  expect(reasonOf({ state: 'idle' })).toBeUndefined()
+})
+
 describe('session actions', () => {
   test('a new session in the picked harness opens and routes the page that asked', () => {
     const driver = new Driver().ready()

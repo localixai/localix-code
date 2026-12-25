@@ -29,6 +29,11 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // The system a server on this phone starts from, in a build that carries it (Google Play's), is
+    // packed already, and is read from the APK where it lies (`plugins/servers`).
+    androidResources {
+        noCompress += "zst"
+    }
     // A release comes out unsigned, and `apps/web/scripts/android-sign.sh` signs it: no build step
     // of a dependency ever runs beside the key.
     if (byStore) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
@@ -64,9 +69,9 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    // The APK a person downloads from the lab is packed small; Google Play packs what it sends itself,
-    // and wants the library as it lies.
-    packaging.jniLibs.useLegacyPackaging = !byStore
+    // proot and its loader are programs: Android starts one only from the folder it unpacks an app's
+    // libraries into, in the store's build too.
+    packaging.jniLibs.useLegacyPackaging = true
 }
 
 kotlin {

@@ -96,7 +96,7 @@ describe('the page client', () => {
     await turns(40)
     expect(connects).toBe(1)
     expect(text()).toContain('Refreshing connection…')
-    page.hostEvent({ kind: 'network', online: true })
+    page.hostEvent({ kind: 'presence', shown: true, online: true, away: 0, moved: true })
     await turns(40)
     expect(connects).toBe(1)
     page.hostEvent({ kind: 'token' })

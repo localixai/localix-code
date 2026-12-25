@@ -583,7 +583,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      # .github/wrangler alone, wrangler and its lockfile; the release itself is this run's artifact.
+      # .github/wrangler alone: wrangler, its lockfile and the upload. The release itself is this
+      # run's artifact.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -606,32 +607,8 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "the secret CLOUDFLARE_API_TOKEN is not set" >&2; exit 1; }
-          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "the secret CLOUDFLARE_ACCOUNT_ID is not set" >&2; exit 1; }
-          # A version is released once its SHA256SUMS is there (it goes last in its folder), and
-          # is never replaced. The query keeps a cached answer out of it.
-          seen="$(curl -s -o /dev/null -w '%{http_code}' \
-            "$DOWNLOADS/localixd/$VERSION/SHA256SUMS?run=$GITHUB_RUN_ID")"
-          case "$seen" in
-            404) ;;
-            200) echo "localixd $VERSION is released already: a version is never replaced" >&2; exit 1 ;;
-            *) echo "could not tell whether localixd $VERSION is released (HTTP $seen)" >&2; exit 1 ;;
-          esac
-          put() {
-            .github/wrangler/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/$1" --file="$2" \
-              --content-type="$3" --cache-control="$4" --remote
-          }
-          kept='public, max-age=31536000, immutable'
-          text='text/plain; charset=utf-8'
-          for file in dist/localixd-"$VERSION"-*.gz; do
-            put "localixd/$VERSION/${file#dist/}" "$file" application/gzip "$kept"
-          done
-          put "localixd/$VERSION/THIRD_PARTY_NOTICES.txt" dist/THIRD_PARTY_NOTICES.txt "$text" "$kept"
-          put "localixd/$VERSION/SHA256SUMS.sig" dist/SHA256SUMS.sig "$text" "$kept"
-          put "localixd/$VERSION/SHA256SUMS" dist/SHA256SUMS "$text" "$kept"
-          put install.sh dist/install.sh "$text" no-cache
-          put localixd/latest dist/latest "$text" no-cache
+        # A version is never replaced; a re-run finishes an upload that broke halfway.
+        run: .github/wrangler/release-upload.sh localixd "$VERSION" dist
 
   # Every file a person downloads gets a signed statement of the workflow and commit that built it:
   # `gh attestation verify <file> --repo localixai/localix-code` (a release up to 0.6.1 was

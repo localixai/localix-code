@@ -27,7 +27,13 @@ import './theme.css'
 
 import type { Intent, ViewId } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
-import { consoleLog, createPageClient, pageActions } from '@localix-code/runtime'
+import {
+  consoleLog,
+  createPageClient,
+  followPresence,
+  pageActions,
+  presenceOf,
+} from '@localix-code/runtime'
 import { ChatCorner, createPageStore, mount } from '@localix-code/ui'
 import type { Transport } from '@localix-ai/localixd-sdk'
 import { createRoot } from 'react-dom/client'
@@ -35,6 +41,7 @@ import { createRoot } from 'react-dom/client'
 import pkg from '../../package.json'
 import type { Opened } from '../native/port.ts'
 import { HOST, openNative } from '../native/port.ts'
+import { REACHED } from '../reached.ts'
 import { SetupScreen } from '../setup/setup-screen.tsx'
 import { holding, sharedHands } from '../hands/index.ts'
 import { panelServer } from './agent-tools.ts'
@@ -48,12 +55,16 @@ import { turnsHeard, withTurns } from './turn-hands.ts'
 /** The panel's one view: the chat. */
 const VIEW = viewId('panel') as ViewId
 
-/** localixd, started by Chrome for this panel. */
-const open = (): Promise<Opened> =>
-  openNative({
+/** localixd, started by Chrome for this panel; the worker, which may be waiting for one, is told. */
+const open = async (): Promise<Opened> => {
+  const opened = await openNative({
     connect: () => chrome.runtime.connectNative(HOST),
     lastError: () => chrome.runtime.lastError?.message,
   })
+  // With nobody to hear it Chrome refuses it: the worker tries by itself as it starts.
+  chrome.runtime.sendMessage(REACHED).catch(() => undefined)
+  return opened
+}
 
 /** The system Chrome runs on, for how the setup screen says to open a terminal. */
 const platform = (): string =>
@@ -124,6 +135,7 @@ async function chat(first: Opened): Promise<void> {
     name: () => chatFolderName(new Date(), randomTail),
     log: (text) => consoleLog.warn(text),
   })
+  followPresence(window, (moment) => client.hostEvent(presenceOf(moment)))
   // Cancel on Chrome's bar ends the agent's work in every tab, until the person writes again.
   holding.cancelEndsAll()
   intents.act = withTurns(holding, act)

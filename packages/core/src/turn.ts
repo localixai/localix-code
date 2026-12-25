@@ -10,6 +10,13 @@ import type { SessionId, TurnState, TurnView } from '@localix-code/contracts'
 import type { Tx } from './tx.ts'
 import { liveOf, meta, setLive } from './tx.ts'
 
+/** The turn's state once its last question is gone: it goes on running. */
+export const ANSWERED: { readonly [K in TurnState]: TurnState } = {
+  idle: 'idle',
+  running: 'running',
+  waiting: 'running',
+}
+
 /**
  * States of a turn under way: going from one to the other is the same turn, its start kept, and a
  * new prompt waits.
@@ -23,6 +30,12 @@ export const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
 /** A chat's own turn: ended, whatever a question left open makes the chat read. */
 export const turnOf = (tx: Tx, session: SessionId): TurnView | undefined =>
   liveOf(tx, session)?.rested ?? tx.state.view.open[session]?.turn
+
+/** Whether the chat's own turn is under way. */
+export function runs(tx: Tx, session: SessionId): boolean {
+  const turn = turnOf(tx, session)
+  return turn !== undefined && UNDER_WAY[turn.state]
+}
 
 /** The chat's own turn is `turn`, shown as the questions open in it make it read. */
 export function setTurn(tx: Tx, session: SessionId, turn: TurnView): void {

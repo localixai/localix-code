@@ -13,7 +13,7 @@
 import type { WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE, readRoute, writeRoute } from '@localix-code/contracts'
 
-import { afterBack, depthOf, phoneSteppingBack } from './phone-back.ts'
+import { afterBack, depthOf, phoneSteppedBack } from './phone-back.ts'
 
 /** The tab's address and history, as the router reads and writes them. */
 export interface RoutePort {
@@ -29,7 +29,7 @@ export interface RoutePort {
   /** Loads the page anew at its address: another window. */
   readonly reload: () => void
   /** Calls `heard` as Back or Forward arrives at another entry; the returned call stops it. */
-  readonly listen: (heard: () => void) => () => void
+  readonly listen: (heard: (event: Event) => void) => () => void
 }
 
 /** How the page's own entries are marked: by which load made them, and how many steps up. */
@@ -70,11 +70,11 @@ export function followRoute(listener: () => void): () => void {
 }
 
 /** Back or Forward arrived: the window goes where the entry names. */
-function arrived(): void {
+function arrived(event: Event): void {
   if (port === null) return
   // A step back of the page's own, a phone's layer shutting: a place written while the history
   // stood on the layer's entry (a chat opened from the drawer) is not on the one under it yet.
-  if (phoneSteppingBack()) return port.replace(writeRoute(route), marksOf(port.state()))
+  if (phoneSteppedBack(event)) return port.replace(writeRoute(route), marksOf(port.state()))
   const named = readRoute(port.read())
   const next = named ?? { ...NO_PLACE, machine: route.machine, project: route.project }
   if (next.machine !== route.machine || next.project !== route.project) return port.reload()
@@ -152,10 +152,8 @@ export const PAGE_ROUTE_PORT: RoutePort = {
   back: () => history.back(),
   reload: () => location.reload(),
   listen: (heard) => {
-    // Heard ahead of the phone's layers, which count their step back as done when it arrives
-    // (`phone-back.ts`): the window may be started before them or after.
-    addEventListener('popstate', heard, { capture: true })
-    return () => removeEventListener('popstate', heard, { capture: true })
+    addEventListener('popstate', heard)
+    return () => removeEventListener('popstate', heard)
   },
 }
 

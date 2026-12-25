@@ -1,8 +1,8 @@
 # The one update channel of Localix Code's app (TERM-120), shared by every system's strategy: the
 # signed manifest with an entry per platform's app, its OpenSSH Ed25519 signature, versions, the
 # state the page reads, and the key and address each build trusts by its channel (`build.rs`).
-# Pure: no network, no Tauri. The phone plugin (`plugins/phone`) and the shell (`src/platform`)
-# both take it; neither keeps a copy.
+# No Tauri, and no network but for the feature `fetch`, a phone's checked download. The phone's plugins
+# (`plugins/phone`, `plugins/servers`) and the shell (`src/platform`) take it; none keeps a copy.
 [package]
 name = "localix-code-update"
 version = "0.1.0"
@@ -15,6 +15,8 @@ publish = false
 [features]
 # What other crates' tests sign manifests with: never in a build of the app.
 signing = []
+# A download over HTTP, taken up again where it stopped and held to its size and digest.
+fetch = ["dep:ureq"]
 
 [dependencies]
 serde = { version = "=1.0.230", features = ["derive"] }
@@ -22,6 +24,8 @@ serde_json = "=1.0.154"
 sha2 = "=0.11.3"
 ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
 base64 = "=0.22.1"
+# rustls with its bundled roots, so no system store is needed.
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"], optional = true }
 
 [lints]
 workspace = true

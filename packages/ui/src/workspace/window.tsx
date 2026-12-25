@@ -4,6 +4,7 @@ const allViews = [
   { id: 'ss', panel: 'session-view', name: 'Sessions', view: 'sessions' },
   { id: 'sf', panel: 'files-view', name: 'Files', view: 'files' },
   { id: 'sv-git', panel: 'git-view', name: 'Git', view: 'git' },
+  { id: 'sv-devices', panel: 'devices-view', name: 'Devices', view: 'devices' },
 ] as const
 export type View = (typeof allViews)[number]['view']
 

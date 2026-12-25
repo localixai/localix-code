@@ -11,12 +11,12 @@ import type { PageMeta, ReplayFrom, UpdateSessionNotification } from '@localix-a
 import type { SessionId, SessionView } from '@localix-code/contracts'
 
 import { onSessionUpdate } from './fold.ts'
-import { finalize } from './fold-turn.ts'
+import { finalize, rowTurn } from './fold-turn.ts'
 import type { Live } from './state.ts'
 import { newLive } from './state.ts'
 import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { begin, emit, liveOf } from './tx.ts'
+import { begin, emit, liveOf, setLive } from './tx.ts'
 import { refreshWork } from './work.ts'
 
 /** How many turns and bytes a chat opens with, so a long one opens fast. */
@@ -35,7 +35,7 @@ export function pageFrom(tx: Tx, id: SessionId): ReplayFrom {
 }
 
 /** Whether a page follows what the chat holds; any other word takes its place. */
-const FOLLOWS: Readonly<Record<string, boolean>> = { after: true }
+export const FOLLOWS: Readonly<Record<string, boolean>> = { after: true }
 
 /** A turn the page has not said yet: it takes its state and its end from the page. */
 const UNKNOWN_TURN: SessionView['turn'] = { state: 'idle', since: null, stopReason: null }
@@ -47,6 +47,8 @@ function blank(view: SessionView, live: Live): { view: SessionView; live: Live }
     view: {
       ...view,
       turn: UNKNOWN_TURN,
+      // The turns the page holds are counted from it.
+      usage: view.usage && { ...view.usage, lastTurn: null, seen: null },
       items: [],
       plan: [],
       subagents: [],
@@ -57,24 +59,36 @@ function blank(view: SessionView, live: Live): { view: SessionView; live: Live }
       ...newLive(live.cwd),
       resumed: true,
       sent: live.sent,
-      inFlight: live.inFlight,
+      light: live.light,
+      outgoing: live.outgoing,
+      queue: live.queue,
+      refusal: live.refusal,
+      asks: live.asks,
+      taking: live.taking,
+      merging: live.merging,
       cancelled: live.cancelled,
-      rushing: live.rushing,
-      held: live.held,
       chosenMode: live.chosenMode,
       reread: live.reread,
     },
   }
 }
 
+type Before = Pick<Live, 'older' | 'partial'>
+
+/**
+ * What is before the page: the mark older history is read from, and whether the rest comes later.
+ * An agent is not asked for a chat's history while a turn runs (many would have to end the turn to
+ * give it): the page is then what localixd saw of the chat, and the rest is read once the turn
+ * ended (`open.ts`). `held`, as the chat it follows had it.
+ */
+function beforeOf(page: PageMeta, held: Live | null): Before {
+  const older = page.older ?? held?.older ?? null
+  return { older, partial: held?.partial ?? (!page.complete && older === null) }
+}
+
 /** What is left of the history before the page; `held`, as the chat it follows had it. */
-function historyAfter(
-  page: PageMeta,
-  older: string | null,
-  held: SessionView['history'] | null,
-): SessionView['history'] {
-  if (older) return 'more'
-  if (held === null) return page.complete ? 'complete' : 'cut'
+function historyAfter(before: Before, held: SessionView['history'] | null): SessionView['history'] {
+  if (before.older || before.partial) return 'more'
   return held === 'cut' ? held : 'complete'
 }
 
@@ -95,10 +109,10 @@ export function foldPage(tx: Tx, id: SessionId, page: PageMeta): void {
     tx.now,
   )
   for (const update of page.updates) onSessionUpdate(scratch, update as UpdateSessionNotification)
-  const older = page.older ?? (follows ? live.older : null)
+  const before = beforeOf(page, follows ? live : null)
   const ended = liveOf(scratch, id)
   if (ended) {
-    const at = { cursor: page.cursor, turnCursor: page.cursor, older }
+    const at = { cursor: page.cursor, turnCursor: page.cursor, ...before }
     scratch.state = { ...scratch.state, live: { ...scratch.state.live, [id]: { ...ended, ...at } } }
   }
   const turn = turnOf(scratch, id)
@@ -106,10 +120,15 @@ export function foldPage(tx: Tx, id: SessionId, page: PageMeta): void {
     finalize(scratch, id, null)
     // A page that never said its turn's state holds an ended turn whose end is unknown: an agent
     // saying it is idle after the answer is no new end (`fold-turn.ts`).
-    if (turn.stopReason === null) setTurn(scratch, id, { ...turn, stopReason: 'end_turn' })
+    if (turn.stopReason === null) {
+      setTurn(scratch, id, { ...turn, stopReason: 'end_turn' })
+      setLive(scratch, id, () => ({ turnUnsaid: true }))
+      const row = scratch.state.view.sessions.find((each) => each.id === id)
+      if (row) rowTurn(scratch, id, row.turn)
+    }
   }
   refreshWork(scratch)
-  commit(tx, scratch, id, historyAfter(page, older, follows ? view.history : null))
+  commit(tx, scratch, id, historyAfter(before, follows ? view.history : null))
 }
 
 /** The copy's state taken over, and the chat shown from it whole. */

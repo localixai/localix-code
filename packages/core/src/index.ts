@@ -12,6 +12,7 @@ export type {
   Stepped,
 } from './api.ts'
 export { EFFECT_KINDS } from './api.ts'
+export type { Hold } from './conn.ts'
 export type { CoreState } from './client.ts'
 export { init, step, viewOf } from './client.ts'
 export type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'

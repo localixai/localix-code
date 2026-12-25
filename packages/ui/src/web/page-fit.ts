@@ -17,16 +17,12 @@ export function fittedSize(room: PageSize, size: PageSize): PageSize {
   return { width: size.width * scale, height: size.height * scale }
 }
 
-/** The frame's size in `slot` (its content box, as it resizes) for `size`; null with no size. */
-export function useFittedFrame(
-  slot: RefObject<HTMLElement | null>,
-  size: PageSize | null,
-): PageSize | null {
+/** The content box of `slot` in points, as it resizes; null until it is measured or while not `on`. */
+export function useSlotRoom(slot: RefObject<HTMLElement | null>, on: boolean): PageSize | null {
   const [room, setRoom] = useState<PageSize | null>(null)
-  const sized = size !== null
   useEffect(() => {
     const node = slot.current
-    if (!sized || node === null) return undefined
+    if (!on || node === null) return undefined
     const watch = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       const { width, height } = entry.contentRect
@@ -34,6 +30,15 @@ export function useFittedFrame(
     })
     watch.observe(node)
     return () => watch.disconnect()
-  }, [slot, sized])
+  }, [slot, on])
+  return room
+}
+
+/** The frame's size in `slot` for `size`; null with no size. */
+export function useFittedFrame(
+  slot: RefObject<HTMLElement | null>,
+  size: PageSize | null,
+): PageSize | null {
+  const room = useSlotRoom(slot, size !== null)
   return size === null || room === null ? null : fittedSize(room, size)
 }

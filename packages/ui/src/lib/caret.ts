@@ -16,3 +16,35 @@ export function touchFirst(): boolean {
 export function offerCaret(field: HTMLElement | null | undefined): void {
   if (field && !touchFirst()) field.focus({ preventScroll: true })
 }
+
+/** What a person types in. */
+const TYPING = 'textarea, input, select, [contenteditable="true"]'
+
+/** Whether `target` is a field, or in one, that takes the keys. */
+export function typingIn(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest(TYPING) !== null
+}
+
+/**
+ * The same for words that come by themselves, some time after they were asked for: what the person
+ * types into by then keeps the keyboard.
+ */
+export function offerCaretIfFree(field: HTMLElement | null | undefined): void {
+  if (!typingIn(document.activeElement)) offerCaret(field)
+}
+
+const TYPED_IN = 'input, textarea, [contenteditable]'
+
+/**
+ * Gives the focus back to `node`, which had it before a surface over the page took it: a text field
+ * as `offerCaret` does, anything else outright. Nothing when it has left the page meanwhile.
+ */
+export function giveBack(node: Element | null): void {
+  if (!(node instanceof HTMLElement) || !node.isConnected) return
+  if (node.matches(TYPED_IN)) offerCaret(node)
+  else node.focus({ preventScroll: true })
+}
+
+/** Whether nothing on the page has the focus: what had it went, and nobody took it since. */
+export const focusLost = (): boolean =>
+  document.activeElement === null || document.activeElement === document.body

@@ -36,7 +36,7 @@ export function Picker({ entries, css, children, off, label, title, openAsk }: P
         label: entry.label,
         divided,
         disabled: entry.off ?? false,
-        checked: entry.marked ?? false,
+        ...(entry.marked === undefined ? {} : { checked: entry.marked }),
         ...(entry.detail ? { detail: entry.detail } : {}),
       },
     ]

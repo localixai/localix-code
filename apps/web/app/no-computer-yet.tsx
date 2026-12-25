@@ -3,12 +3,12 @@
  * in its new chat (`AddComputer`). Shown again, the list is read, and a computer that came opens the
  * page anew onto it.
  */
+import { followReturns } from '@localix-code/runtime'
 import type { AppSettings } from '@localix-code/ui'
 import { AddComputer } from '@localix-code/ui'
 import { useEffect } from 'react'
 
 import type { Opened } from '../src/host/account-gate.ts'
-import { followWake } from '../src/host/lifecycle.ts'
 import { NoMachine } from './no-machine.tsx'
 import type { noneParts } from './no-machine.tsx'
 
@@ -22,7 +22,7 @@ export function NoComputerYet(props: {
 }) {
   useEffect(
     () =>
-      followWake(window, () => {
+      followReturns(window, () => {
         void props.opened.session.computers().then(
           (found) => found !== 'ended' && found.length > 0 && location.reload(),
           () => undefined,

@@ -12,7 +12,7 @@
 import type { AccountView, AgentsView, HarnessId, SignInState } from '@localix-code/contracts'
 
 import { harnessViews } from './daemon.ts'
-import { harnessesChanged } from './draft.ts'
+import { fetchDraft, harnessesChanged } from './draft.ts'
 import { askSignIn, mayAsk, requestStatus } from './sign-in.ts'
 import { onSignInChecked } from './sign-in-terminal.ts'
 import type { Answers } from './answers.ts'
@@ -107,6 +107,13 @@ function accountOf(entry: unknown): AccountView[] {
 
 const without = (ids: readonly HarnessId[], id: HarnessId) => ids.filter((each) => each !== id)
 
+/** Those that cannot say how they stand, `id` among them: one that answers that it does not know is
+ *  asked no more than one that does not answer, and nothing waits on its word. */
+const silent = (tx: Tx, id: HarnessId): readonly HarnessId[] => [
+  ...without(agents(tx).cannotSay, id),
+  id,
+]
+
 /** What came of `id`'s own sign-in once it said how it stands, or that it cannot. */
 function ended(tx: Tx, id: HarnessId, agent: 'said' | 'silent'): AgentsView['signInEnded'] {
   const now = agents(tx).signInEnded
@@ -117,23 +124,54 @@ function ended(tx: Tx, id: HarnessId, agent: 'said' | 'silent'): AgentsView['sig
 function signed(tx: Tx, id: HarnessId, status: Obj | null): void {
   const said = SIGNED[str(status, 'state') ?? ''] ?? 'unknown'
   const accounts = said === 'authenticated' ? list(status, 'accounts').flatMap(accountOf) : []
+  const before = standing(tx, id)
   put(tx, {
     signedIn: { ...agents(tx).signedIn, [id]: said },
     accounts: { ...agents(tx).accounts, [id]: accounts },
-    cannotSay: without(agents(tx).cannotSay, id),
+    cannotSay: said === 'unknown' ? silent(tx, id) : without(agents(tx).cannotSay, id),
     signInEnded: ended(tx, id, 'said'),
   })
+  // Another account is offered other models: the new chat's are asked again at once, so a picker
+  // open over the sign-in never goes on showing what the agent offered with none.
+  if (before !== null && before !== standing(tx, id)) fetchDraft(tx)
+}
+
+/** How `id` stands, in one word to compare: its state with its accounts; null while not known. */
+function standing(tx: Tx, id: HarnessId): string | null {
+  const { signedIn, accounts } = agents(tx)
+  const state = signedIn[id] ?? 'unknown'
+  return state === 'unknown'
+    ? null
+    : [state, ...(accounts[id] ?? []).map((each) => each.label)].join('\n')
 }
 
 function onSignedIn(tx: Tx, id: HarnessId, result: unknown): void {
   signed(tx, id, obj(result))
 }
 
+/** The daemon's internal error: the agent did not start or answer in its time, nothing it said. */
+const NOT_IN_TIME = -32603
+
+/** How often an agent that gave no word yet is asked again. Its first start after its install is a
+ *  long one (the system checks a program it never ran), and it may outlast the daemon's limit or
+ *  the agent's own, which then answers that it does not know, and knows a moment later. */
+const ASKED_AGAIN = 3
+
+/**
+ * Asks `id` once more where it gave no word yet; whether it did. An agent slow to start is not one
+ * that cannot say: taken for that, it would pass for ready and be signed out a moment later.
+ */
+function askedAgain(tx: Tx, id: HarnessId, tries: number, why: string): boolean {
+  if (tries >= ASKED_AGAIN || !mayAsk(tx, id)) return false
+  log(tx, 'debug', `${id} is asked again how it stands: ${why}`)
+  requestStatus(tx, id, tries + 1)
+  return true
+}
+
 /** `id` answered no status (an agent without the call): it cannot say how it stands. */
 function onSignInUnsaid(tx: Tx, id: HarnessId, message: string): void {
   log(tx, 'debug', `${id}'s sign-in is not known: ${message}`)
-  const cannotSay = [...without(agents(tx).cannotSay, id), id]
-  put(tx, { cannotSay, signInEnded: ended(tx, id, 'silent') })
+  put(tx, { cannotSay: silent(tx, id), signInEnded: ended(tx, id, 'silent') })
 }
 
 /** What a harness said of its sign-in unasked, named by the daemon. */
@@ -163,10 +201,13 @@ export const AGENT_WORD_ANSWERS: Pick<Answers, 'harnesses' | 'signedIn'> = {
   },
   signedIn: {
     ok: (tx, tag, result) => {
+      const said = SIGNED[str(obj(result), 'state') ?? '']
+      if (said === undefined && askedAgain(tx, tag.id, tag.tries, 'it does not know yet')) return
       onSignedIn(tx, tag.id, result)
       onSignInChecked(tx, tag.id, 'said')
     },
     fail: (tx, tag, error) => {
+      if (error.code === NOT_IN_TIME && askedAgain(tx, tag.id, tag.tries, error.message)) return
       onSignInUnsaid(tx, tag.id, error.message)
       onSignInChecked(tx, tag.id, 'silent')
     },

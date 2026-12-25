@@ -57,6 +57,24 @@ fn a_failure_is_said_until_the_next_load_starts() {
 }
 
 #[test]
+fn a_load_tried_again_after_a_failure_has_nothing_to_show_until_it_commits() {
+    let mut seen = Seen::default();
+    seen.started();
+    seen.failed(Unloaded::Download("a.zip".to_owned()));
+    // Android's error page commits as a page does.
+    seen.committed();
+    seen.started();
+    assert_eq!(seen.state().epoch, None, "the error page is never shown");
+    seen.committed();
+    assert!(seen.state().epoch.is_some());
+    seen.started();
+    assert!(
+        seen.state().epoch.is_some(),
+        "a page that came stays while the next is on its way"
+    );
+}
+
+#[test]
 fn an_address_not_loaded_is_shown_with_why() {
     let mut seen = Seen::default();
     seen.changed(facts("https://a.test/", true));

@@ -11,7 +11,8 @@ Localix Code is one product: one page and one shell, with each platform a strate
   in the shell. A thing a person sees is written once, in `packages/ui`, and every place has it.
 - **The shell**: `apps/web/src-tauri`, one Tauri shell for the desktop (macOS now, Windows and
   Linux later) and the phone (Android now, iOS later). What a platform does natively (the Mac's
-  glass, window frame, menus, its own localixd; the phone's haptics, Back, notices) is a
+  glass, window frame, menus, its own localixd; the phone's haptics, Back, notices, servers of its
+  own) is a
   strategy of the shell (`src/platform/<system>.rs`, one trait) and of the page's host
   (`apps/web/src/host/platform/`: a capability the platform has, absent where it has none).
   Nothing in the ui asks which system it is on.

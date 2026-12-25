@@ -9,7 +9,6 @@ import type { PullAt } from '../src/lib/drawer-pull.ts'
 import {
   dragFrom,
   follow,
-  liftedAt,
   liftOff,
   placesAt,
   restsAfterCancel,
@@ -18,6 +17,8 @@ import {
 } from '../src/lib/drawer-pull.ts'
 
 const WIDTH = 340
+/** A finger down a second into the page, no strip at the edges the system's. */
+const DOWN = { at: 1000, edges: { left: 0, right: 0 } }
 
 /** A drawer with nothing in the page: the path alone is read. */
 function drawer(): PullAt & { shown: number } {
@@ -72,31 +73,33 @@ describe('a pull from the page', () => {
     // Slowed short of half, with no move after: shut.
     follow(drag, { x: 236, y: 400 }, 470, at)
     expect(restsOpen(drag)).toBe(false)
-    const lift = liftedAt([{ clientX: 341, clientY: 400 }])
-    if (lift === null) throw new Error('no lift')
-    follow(drag, lift, 508, at)
+    expect(liftOff(drag, { x: 341, y: 400, at: 508 }, at)).toBe(true)
     expect(restsOpen(drag)).toBe(true)
   })
 
   test('a flick whose moves never came is decided by its lift, at the speed of its whole way', () => {
     const at = drawer()
-    const drag = dragFrom({ x: 114, y: 400 }, 0, WIDTH, 1000)
-    expect(liftOff(drag, { x: 214, y: 404 }, 1120, at)).toBe(true)
+    const drag = dragFrom({ x: 114, y: 400 }, 0, WIDTH, DOWN)
+    expect(liftOff(drag, { x: 214, y: 404, at: 1120 }, at)).toBe(true)
     expect(at.shown).toBe(1)
     expect(restsOpen(drag)).toBe(true)
   })
 
   test('a tap, or a finger that went down the page, lifts as nothing of the drawer’s', () => {
     const at = drawer()
-    const tap = dragFrom({ x: 114, y: 400 }, 0, WIDTH, 1000)
-    expect(liftOff(tap, { x: 117, y: 402 }, 1080, at)).toBe(false)
-    const scroll = dragFrom({ x: 114, y: 400 }, 0, WIDTH, 1000)
-    expect(liftOff(scroll, { x: 130, y: 120 }, 1200, at)).toBe(false)
+    const tap = dragFrom({ x: 114, y: 400 }, 0, WIDTH, DOWN)
+    expect(liftOff(tap, { x: 117, y: 402, at: 1080 }, at)).toBe(false)
+    const scroll = dragFrom({ x: 114, y: 400 }, 0, WIDTH, DOWN)
+    expect(liftOff(scroll, { x: 130, y: 120, at: 1200 }, at)).toBe(false)
     expect(at.shown).toBe(0)
   })
 
-  test('a lift with no point reads as none', () => {
-    expect(liftedAt([])).toBeNull()
+  test('a lift that tells no place leaves the drag as its moves left it', () => {
+    const at = drawer()
+    const drag = dragFrom({ x: 76, y: 400 }, 0, WIDTH)
+    expect(liftOff(drag, null, at)).toBe(false)
+    for (const [stamp, x] of MOVES) follow(drag, { x, y: 400 }, stamp, at)
+    expect(liftOff(drag, null, at)).toBe(true)
   })
 })
 

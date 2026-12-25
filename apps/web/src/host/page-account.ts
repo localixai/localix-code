@@ -9,6 +9,7 @@
  * asked (`asked`): Sign In, or an answer coming back.
  */
 import type { LocalixAccountView } from '@localix-code/contracts'
+import { followReturns } from '@localix-code/runtime'
 import type { DevicePlatform } from '@localix-code/transport-relay'
 import { Conflict, enroll, forgetLog, webCrypto } from '@localix-code/transport-relay'
 
@@ -17,7 +18,6 @@ import type { GateDeps, Opened } from './account-gate.ts'
 import { AccountGate } from './account-gate.ts'
 import type { AccountWay, WayHooks } from './account-port.ts'
 import { accountViewOf } from './account-view.ts'
-import { followWake } from './lifecycle.ts'
 import { followStuck } from './page-errors.ts'
 
 export interface PageAccountDeps {
@@ -100,7 +100,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     ...(deps.probe ? { probe: deps.probe } : {}),
     ...(deps.silent ? { silent: deps.silent } : {}),
     // Out of reach, the gate goes again as the page may reach the account again.
-    wake: (again) => followWake(globalThis.window, again),
+    wake: (again) => followReturns(globalThis.window, again),
   })
   const pass = () => void gate.open().finally(() => (answer = globalThis.location.href))
   gate.subscribe(tell)

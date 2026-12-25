@@ -11,13 +11,14 @@ import { harnessId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
+import { tabStops } from '../../controls/dialog-hooks.ts'
 import { useHost } from '../../host.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import type { Fresh } from './elsewhere.ts'
 import type { ModelEntry } from './model-catalog.ts'
 import type { ModelRows } from './model-rows.ts'
 import { FAVOURITES, onlyProvider, providersOf, rowsFor } from './model-rows.ts'
-import type { Act, PickerFocus } from './picker-keys.ts'
+import type { Act, KeyRoom, PickerFocus } from './picker-keys.ts'
 import { keyName, pickerKey } from './picker-keys.ts'
 import { ADD } from './pane.ts'
 
@@ -70,6 +71,15 @@ function useChoose({ session, face, close, fresh }: ModelPickerInput) {
   return { pick, star }
 }
 
+/** What the keys ask of the search field: where its caret is, and whether Tab has more to step to. */
+function roomAt(box: HTMLInputElement): Pick<KeyRoom, 'caretAtStart' | 'beyond'> {
+  const panel = box.closest('[role="dialog"]')
+  return {
+    caretAtStart: box.selectionStart === 0 && box.selectionEnd === 0,
+    beyond: panel !== null && tabStops(panel).some((stop) => stop !== box),
+  }
+}
+
 export function useModelPicker(input: ModelPickerInput) {
   const { face, favourites, close } = input
   const { pick, star } = useChoose(input)
@@ -120,9 +130,7 @@ export function useModelPicker(input: ModelPickerInput) {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const key = keyName({ ...event, isComposing: event.nativeEvent.isComposing })
     if (!key) return
-    const box = event.currentTarget
-    const caretAtStart = box.selectionStart === 0 && box.selectionEnd === 0
-    const room = { tabs: tabs.length, rows: rows.models.length, caretAtStart }
+    const room = { tabs: tabs.length, rows: rows.models.length, ...roomAt(event.currentTarget) }
     const outcome = pickerKey(focus, key, room)
     if (!outcome) return
     event.preventDefault()

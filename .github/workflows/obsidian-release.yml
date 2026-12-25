@@ -23,7 +23,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: localix
+    # GitHub's machine, made for this job alone: the lab's runners share one host and its Docker
+    # among the jobs of every repository, and no client checks a signature on what is made here.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -81,7 +83,8 @@ jobs:
 
   release:
     needs: [build, daemon]
-    runs-on: localix
+    # GitHub's machine, as the build's: what is published passes through no other.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # creates or edits the GitHub release and uploads the files

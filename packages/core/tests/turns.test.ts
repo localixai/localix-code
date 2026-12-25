@@ -72,18 +72,30 @@ describe('opening', () => {
   })
 })
 
+/** localixd says its agent did not take the queue's first prompt, and why. */
+function refused(driver: Driver, code: number, message: string): void {
+  const prompt = [{ type: 'text', text: 'list the files' }]
+  const queue = {
+    prompts: [{ key: KEY, prompt, at: 1, state: 'waiting' }],
+    stands: 1,
+    held: { reason: 'error', error: { code, message } },
+  }
+  const params = { sessionId: SID, queue }
+  driver.line({ jsonrpc: '2.0', method: '_ai.localix/queue/changed', params })
+}
+
 describe('a turn', () => {
   test('a prompt shows at once, is sent with its key, and its echo confirms it', () => {
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
     expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ id: KEY, echo: 'sent' })
-    expect(driver.last('session/prompt')?.params).toEqual({
+    expect(driver.last('_ai.localix/queue/put')?.params).toEqual({
       sessionId: SID,
+      key: KEY,
       prompt: [{ type: 'text', text: 'list the files' }],
-      idempotencyKey: KEY,
     })
+    driver.answer('_ai.localix/queue/put', { state: 'sending' })
     driver.line(ECHO(KEY))
-    driver.answer('session/prompt', { messageId: 'lxd1-u1' })
     driver.line(RUNNING)
     driver.line(ANSWER_CHUNK)
     driver.line(IDLE())
@@ -107,40 +119,18 @@ describe('a turn', () => {
     ])
     expect(session?.turn).toEqual({ state: 'idle', since: 1795953602400, stopReason: 'end_turn' })
   })
-
-  test('prompts sent while a turn runs wait and go in order, one per turn', () => {
-    const driver = opened()
-    const keys = ['k1', 'k2', 'k3'].map((raw) => must(promptKey(raw)))
-    for (const key of keys) driver.intent({ type: 'prompt', session: SID, key, parts: text(key) })
-    expect(driver.count('session/prompt')).toBe(1)
-    expect(plain(driver.view.open[SID]?.queue.map((queued) => queued.key))).toEqual(['k2', 'k3'])
-    driver.line(RUNNING)
-    driver.line(IDLE())
-    expect(driver.count('session/prompt')).toBe(2)
-    expect(driver.last('session/prompt')?.params?.['idempotencyKey']).toBe('k2')
-    driver.intent({ type: 'queue.remove', session: SID, key: must(keys[2]) })
-    driver.line(RUNNING)
-    driver.line(IDLE())
-    expect(driver.count('session/prompt')).toBe(2)
-    expect(driver.view.open[SID]?.queue).toEqual([])
-  })
 })
 
 describe('cancel and close', () => {
-  test('a cancel is session/cancel, and the queue waits after the cancelled turn', () => {
+  test('a cancel is session/cancel and nothing else', () => {
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: must(promptKey('a')), parts: text('a') })
-    driver.intent({ type: 'prompt', session: SID, key: must(promptKey('b')), parts: text('b') })
     driver.line(RUNNING)
+    const before = driver.sent().length
     driver.intent({ type: 'cancel', session: SID })
-    expect(driver.last('session/cancel')).toEqual({
-      jsonrpc: '2.0',
-      method: 'session/cancel',
-      params: { sessionId: SID },
-    })
-    driver.line(IDLE('cancelled'))
-    expect(driver.count('session/prompt')).toBe(1)
-    expect(plain(driver.view.open[SID]?.queue.map((queued) => queued.key))).toEqual(['b'])
+    expect(driver.sent().slice(before)).toEqual([
+      { jsonrpc: '2.0', method: 'session/cancel', params: { sessionId: SID } },
+    ])
   })
 
   test('S22: closing every page sends nothing: no cancel, no close', () => {
@@ -190,14 +180,20 @@ describe('a turn under way', () => {
 })
 
 describe('a failed reply', () => {
-  test("the agent's refusal of a prompt is a notice that holds the prompt's parts for Retry", () => {
+  /** A message with gathered context: it cannot go back into the field, so the chat keeps it. */
+  const gathered = [
+    ...text('list the files'),
+    { kind: 'context', source: 'problems', label: 'Problems', text: 'a.ts: error', ref: null },
+  ] as const
+
+  test('a prompt not taken whose context cannot come back is a notice that holds it for Retry', () => {
     const driver = opened()
-    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32603, 'The agent stopped')
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: gathered })
+    driver.fail('_ai.localix/queue/put', -32603, 'The store failed')
     const last = driver.view.open[SID]?.items.at(-1)
-    expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: text('list the files') })
+    expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: gathered })
     expect(driver.of('refused')).toEqual([
-      { kind: 'refused', method: 'session/prompt', code: -32603 },
+      { kind: 'refused', method: '_ai.localix/queue/put', code: -32603 },
     ])
   })
 
@@ -206,7 +202,8 @@ describe('a failed reply', () => {
     // daemon's call to reopen it is answered "not offered", and sending again would only fail.
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32601, 'session/resume is not offered')
+    driver.answer('_ai.localix/queue/put', { state: 'sending' })
+    refused(driver, -32601, 'session/resume is not offered')
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: null })
     expect(last && 'text' in last ? last.text : '').toBe(
@@ -216,14 +213,14 @@ describe('a failed reply', () => {
 
   test('Retry sends that message again under a new key, once', () => {
     const driver = opened()
-    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32603, 'The agent stopped')
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: gathered })
+    driver.fail('_ai.localix/queue/put', -32603, 'The store failed')
     const again = must(promptKey('7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'))
     driver.intent({ type: 'prompt.retry', session: SID, key: again })
-    expect(driver.count('session/prompt')).toBe(2)
-    expect(driver.last('session/prompt')?.params).toMatchObject({ idempotencyKey: again })
+    expect(driver.count('_ai.localix/queue/put')).toBe(2)
+    expect(driver.last('_ai.localix/queue/put')?.params).toMatchObject({ key: again })
     driver.intent({ type: 'prompt.retry', session: SID, key: KEY })
-    expect(driver.count('session/prompt')).toBe(2)
+    expect(driver.count('_ai.localix/queue/put')).toBe(2)
   })
 
   test("a turn the agent could not finish says why, in the agent's own words", () => {
@@ -288,7 +285,8 @@ describe('signing in', () => {
   test('a prompt refused for want of sign-in is the same news', () => {
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32000, 'Authentication required')
+    driver.answer('_ai.localix/queue/put', { state: 'sending' })
+    refused(driver, -32000, 'Authentication required')
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last && 'level' in last).toBe(false)
     const harness = driver.view.open[SID]?.harness?.id ?? ('' as never)
@@ -298,7 +296,8 @@ describe('signing in', () => {
   test('any other failure is a notice, and says nothing of the sign-in', () => {
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32603, 'The agent stopped')
+    driver.answer('_ai.localix/queue/put', { state: 'sending' })
+    refused(driver, -32603, 'The agent stopped')
     expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', level: 'error' })
     expect(Object.values(driver.view.agents.signedIn)).not.toContain('unauthenticated')
   })

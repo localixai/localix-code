@@ -1,6 +1,271 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
+
+- What an agent does in a chat reads in plain words now: a command by what it is for ("Run the
+  tests"), a search by what it looked for, a file by its folder and name. Opened, a command and its
+  output show once and in a few lines, with Show all for the rest. It was written three times, in
+  boxes inside boxes, and a long command filled a phone's screen before the first line of its output.
+- Copy, Open file, Open diff, Undo and Stop are glyphs in the opened step's line, and a finger can
+  select what a command printed.
+- A step opened in a chat stays under the finger that pressed it. At the end of a chat its line went
+  off the top, and what showed was the last of its output.
+- The line of work beside the chat names a command by what it is for, and leaves out a last line made
+  of dashes.
+- An iPhone simulator, an Android emulator or a virtual machine of your computer opens as a tab, as a
+  terminal does: Open Device… in the + menu, or in Tabs on a phone. You see its screen live and use it
+  with the pointer and the keyboard, from another device too. The same page makes one: New iPhone,
+  New Android Phone or New Linux Machine. twin runs them on a Mac with Apple silicon, and is
+  downloaded when you first ask.
+- An Android phone's screen in a tab is cut to its rounded glass, as an iPhone's is.
+- Devices is a view of the sidebar, after Sessions, Files and Git, and a page of a phone's drawer: every
+  simulator, emulator and virtual machine of your computer, those that run first. Press one and its
+  screen opens in a tab of its own, as a file does, started if it was stopped. Start, Stop, Open in
+  Split View and Delete are on its row, and + makes a new one. You and your agents work with the same
+  devices.
+- Ask an agent to open an iPhone, an Android phone or a virtual machine and it opens in a tab beside
+  your chat, started where it was stopped. The agent had no way to that tab and used a window of
+  another app.
+- Where an older localixd still runs work after an update, a tab that needs the new one says so and
+  has Restart, which asks first when that would stop a chat or a terminal.
+- A chat that asks while you are in another says so under the bell: its name, the question and one
+  line of the command, and it goes once you answered. It stood over the list of chats with the
+  whole command in it. Every such notice stands there now, clear of the message's field.
+- A chat's summary counts a file once, however many times the agent edited it: "Edited 2 files" over a
+  card of two files, where it said three.
+- Code scrolled sideways no longer shows through its line numbers in the Mac's glass window, in a file
+  and in a chat.
+- A button that opened a menu has the keyboard's ring only after a key. It stayed ringed after a press
+  with the pointer.
+- A side's edge is quiet again once you let it go, and the field you were typing in still has the
+  keyboard. The line stayed lit after a drag.
+- A menu's row has a tooltip only when its name is cut. The same words stayed over the page after the
+  menu shut.
+- A chat opened while its agent works on a long turn shows that it works, with Stop and the queue. It
+  looked finished when the turn was longer than what is read at first.
+- On Android and in Chrome on a phone, a chat pressed in the list opens at the first press. The list
+  shut and the screen stayed as it was, often for the first chat after a project was opened.
+- After ten seconds with no connection the chat says so, with the computer's name and Try Again. It
+  went on saying Working. Shorter drops are still silent.
+- Restart on a computer's page asks first when chats or terminals run there, and says how many.
+- Find in a chat reads the older messages too, page by page, before it says that there is nothing.
+- Search says Looking until the computer has answered, and says when the files could not be searched.
+- On a phone with no computer yet, Add Your Computer gives the address to open on the computer. It
+  offered a download for Mac on the phone.
+- Send Now, Edit and Remove of a waiting message are a finger's size on a phone.
+- Settings, About has Copy Details for a report: versions and the connection, with no names or paths.
+- Android: a page of the internet no longer opens a server of your computer (`localhost`) in a new
+  tab by itself; the link's menu asks you.
+- Chrome: an agent can no longer press the keys that paste, which gave the page what you last copied.
+- Messages you send while an agent works now wait on the computer, not in the page. Close every
+  window and they still go, one after another; open the chat on your phone and the same queue is
+  there, and changes on one device show on the other.
+- After the computer's service restarts, waiting messages are kept and stay paused until you press
+  Resume. If one may have been sent just before, the queue says so. A failed turn pauses the queue
+  too, instead of sending the rest into the same failure.
+- A message is neither lost nor sent twice when the connection drops as you send it. One that cannot
+  be taken comes back to the field with the reason, and one you take back to edit can no longer go
+  out as well.
+- An update of the computer's service waits until the messages you queued have gone, and holds up no
+  other chat meanwhile.
+- A message too big to send, such as one with many large pictures, comes back to the field and says so.
+  It used to cut the connection of every chat, and was lost.
+- Stop, and Send Now, Resume, Edit, Merge and Remove of a waiting message, are done once the connection
+  is back when it was down as you pressed them. They were lost, and some left the chat holding every
+  message after them.
+- Search finds a file by its path, `src/app.ts`. It said that nothing matches once a slash was typed.
+- What an agent goes on to say in the same message after a tool call or a thought is shown, where it
+  was said. It was left out of the chat, live and when the chat was opened again.
+- A message you sent as the connection dropped stays in the chat after you were away for long. It
+  could be gone from the screen, though the agent had it.
+- Opening a chat on another device while an agent works no longer stops the agent. Many agents give
+  a chat's history only between turns: you may see only what the agent does now, and the rest of the
+  chat comes once it is done.
+- After an agent was updated while its chat was open, your next message could show twice, and
+  another device could show neither it nor its answer until the chat was opened again.
+- This needs the localixd that comes with this version: a computer with an older one asks for its
+  update first.
+- An agent's question can be read and answered on a phone held on its side, on an unfolded one with
+  the keyboard up, and in a low panel of an editor: it scrolls from its command to its answers. The
+  answers were cut there, and the command showed as a thin strip.
+- What a new chat starts with and the messages waiting over the composer are scrolled to in a low
+  window. The first rows and the last messages were out of reach.
+- Why a computer does not answer stands in the middle of a new chat, not at its foot.
+- Folding or unfolding the phone keeps your place: the chat on the message you read, Settings on the
+  page opened in it, the search over the title bar. The chat went a message or two away, and
+  Settings back to the top of its section.
+- A file, a Markdown page and a turn's changes open where you read them when you come back to their
+  tab, or fold or unfold the phone. They opened at the top.
+- On an unfolded phone Back shuts the list of chats opened over the panes. It left the app, or went
+  a page back under it. With Settings under the list Escape shuts the list alone, not both.
+- A computer's log that is followed stays at its newest line as the phone is folded or unfolded, its
+  keyboard comes and the lines are wrapped. It stood a screen above it, still named Following.
+- Signed out, Remote Access on a computer's page is a row as the others: its words are whole and in
+  line with them. They were cut to one line.
+- In a browser on a phone held on its side the notch covers nothing: the list of chats and Send
+  were under it. On a tablet the message's field stands over the home bar.
+- On an iPad a dialog with a field (Rename, a device's code) stands over the keyboard. Its buttons
+  were under it.
+- In a low window the search over Settings' list keeps its height, and the list scrolls. Half of the
+  field was gone.
+- On an unfolded phone and a tablet the title bar's steps, the tabs and their crosses, Settings' Back
+  and list, the buttons over a page and the model picker's agents answer a finger's width round them.
+  They were as small as for a mouse. So do the folder, branch and changes over the message's field,
+  on a phone too. The bell's dot stands on the bell again.
+- Under a finger a code block shows its Copy, and a tap under an earlier answer no longer copies it:
+  both buttons were there unseen.
+- On an unfolded phone and a small tablet the names in the lists show whole letters, and so do the
+  files' names on a phone. The feet of g, p and y were cut.
+- A narrow window on the Mac works as the phone does. Two fingers on the trackpad open the list of
+  chats, turn its pages, close it and go back from Settings, under the pointer all the way; one
+  swipe is one step. In a browser window as narrow the same swipes work.
+- In a narrow window on the Mac nothing lies under the window's own buttons: the project's name did,
+  over every page of the list of chats. The window moves by its top there too, and the top line's
+  buttons stand level with the window's.
+- Escape closes the menu of projects and computers and leaves the list of chats under it open.
+- In a terminal scrolled back, the button down to the latest output leaves the keyboard with the
+  terminal, and so does Fit. What was typed after a press went nowhere.
+- Undo on a change reads Undone once the file was put back. It said so at the press, also where the
+  chat then said that nothing was undone.
+- A permission to change files shows every argument of the call that the files and their diffs do not
+  say, and a notice offers Allow for such a call only when nothing of it is left out.
+- Add Another Computer, signed out, says that it needs the Localix Account and offers Sign In. It
+  waited for a computer that could not join.
+- With no computer in the account the bell no longer asks to check the connection to one.
+- On the Mac, Appearance set back to System follows the system again. After Light or Dark the window
+  stayed as it was, also when the system changed.
+- A tab a page opens under an agent's press in the app's browser opens beside that agent's chat, and
+  the agent is told of it with its page. It opened beside the chat in front, and the agent read
+  that nothing had changed.
+- A film or a sound from your computer starts at once in a browser and in the Mac app too, and jumps
+  to any place, however long it is. They read the whole file first, 128 MB at most.
+- A film from your computer comes twice as fast over a long connection, and your chat answers
+  while it plays. Going back to what you just watched is instant, and closing the film stops its
+  reading at once.
+- A film goes on by itself after the connection was lost.
+- On Android a film goes to full screen, and Back brings it back.
+- On Android, Back to a page of your computer opens it again after another address was typed in the
+  tab. It said that no server answered.
+- On Android a page of your computer that the phone opens on another port number (two computers with
+  a page on 3000 each) gives your comments and its new tabs the computer's address. The agent was
+  sent the phone's number, and the comment's own number was not drawn on the page.
+- On Android a server your computer writes as `[::1]` or `127.0.0.2` opens too.
+- On Android the phone stops listening on a page's port as the page's tab closes, also after you
+  turned to several other computers meanwhile.
+- A terminal an agent opens starts in its own chat's folder. For a chat started on the phone, or left
+  at work as the Mac's window turned to another project, it started in the project on the screen.
+- On Android an update's download that stops coming ends after half a minute with Retry, which goes on
+  from where it stopped. It said Downloading until the app was ended.
+- In a browser the first page of a release takes about 300 KB less to load.
+- Space on Deny denies. On any button of a question's card (Deny, a file's row, Skip, Back) Space
+  gave the marked answer instead, which begins on allowing.
+- The answer lit is the answer Return gives, also after Tab came to one of them and the arrows went
+  on, and the next question of a set takes the keys as the first is answered.
+- A number in an agent's form can be emptied and typed anew. Emptied, it was sent as it was or as 0.
+- Escape in a field of a board's card leaves the field and keeps the words; a second one shuts the
+  card. A note, a title or a comment not yet left was lost. The keys go to a card as it opens and
+  back to its place as it shuts, and Delete waits for them while they are on it.
+- In the model picker Tab goes on from the agents to Mode, Effort and the other options, and on a
+  page of theirs the arrows go on working after Tab.
+- Tab to a link further up a chat that is still growing stays at the link. The chat could go back to
+  its end, with the link that had the focus out of sight.
+- Tab stays inside a window or a sheet that ends on controls Tab passes over, such as the stars of the
+  model picker. It went out to the page or the browser behind it.
+- Tab goes from a session to its "…" in Chrome and VS Code; the focus was lost there.
+- On a phone Send and Stop answer a finger's width round their circle.
+- A message sent as the connection dies arrives: once connected again it is sent again, and the agent
+  hears it once. Where the computer's localixd was started anew meanwhile, the message stays in the
+  chat with a notice and Retry. It stood there as sent, or was gone, and the agent never had it.
+- Stop pressed while the connection is away, or as it dies just after a message was sent, stops the
+  turn once it is back. It did nothing. So does Stop pressed while a chat handed to the message is
+  still being read.
+- A notice of a turn that failed or met a limit says so: Stopped with an error, Stopped at the output
+  limit. It said Finished replying. A turn you stopped yourself, here or on another device, sends no
+  notice.
+- An open picture or file is fetched again only once it is another. It was sent whole on every change
+  of the project, megabytes a second over a phone's link while an agent worked.
+- A change in the project reads again only the folders of Files it touched, and a closed one once it
+  is opened. Every folder ever opened was read again, also for each step of a chat in another project.
+- Find in a long chat finds words in every message the window holds. It said No results for a word
+  further up than the newest messages, until the person had scrolled there.
+- The keys reach the list of downloads: Open, Retry, Remove and Clear. It shut as Tab went for it.
+- Escape from the search gives the caret back to the message, and a sheet or the list of chats on a
+  phone, once shut, gives the focus back to the button that opened it. It went nowhere.
+- A menu tells a screen reader that it is one, and which row the arrows are on.
+- Chrome's bar "Localix Code started debugging this browser" goes half a minute after an agent of the
+  app last read a page. It stayed until the tab was closed when the agent's last step was a read.
+  While the page waits on a question of its own the bar stays, so the agent can still answer it once
+  you said how.
+- In Chrome the agent is told the console's errors of this computer's own pages alone, also when its tab
+  goes on from one to another site.
+- With Chrome open, the app's agents can work in it once localixd is installed or updated and the
+  extension's panel has reached it. They got no Chrome until the extension's button was pressed again.
+- On an unfolded phone and a tablet the mark under the chosen agent stands under its row in the model
+  picker. It was a grey shape over the whole sheet, the search and the options included.
+- Coming back to the app, a stumble of the network or of the relay is mended without a word: a stream
+  that broke off, a phone that slept through a sign of its key, a Wi-Fi that asks to sign in, a
+  browser that lost its storage behind other apps. Each put an error page with Retry over the chat,
+  and one said that the device was removed. A removed device and another key still stop at once.
+- The app is live again sooner after it was away: a new connection is made ready while the old one is
+  asked whether it still answers, and a line that died without a word is noticed by itself. A
+  connection could also stay on Starting for good, and Retry did nothing. The chat on the screen is
+  asked for as the connection opens, and a dead line is noticed in ten seconds while an agent works.
+- A long message on a slow connection, a picture for one, is sent once: the connection is not taken
+  for dead while it goes. An answer you gave while the connection was down is not used after Stop.
+- An answer pressed on a notice reaches the agent though the connection had died without a word: the
+  phone connects again for it. The Mac app keeps its connections to other computers while hidden.
+- A page nobody looks at does not connect again and again. On Android the notice of an agent at work
+  lets go after ten minutes without a connection.
+- An agent's question stays on the screen while the connection comes back, and your answer to it goes
+  through. The card went and came, and an answer pressed in between was lost.
+- A first start is one line that ends in a chat that answers, on every device: sign in or not now, a
+  computer, an agent, a project. Each step is asked only while the thing itself is missing, so a start
+  left in the middle goes on where it was, and one who has it all sees none of it. It needs the
+  localixd released with this version.
+- Choose Your Agent stands where a new chat would while no agent on the computer can take a message:
+  Localix CLI, Claude Code, Codex, OpenCode, Pi and the rest of the registry a step away. Pick one
+  and press Continue: it is installed with its progress in a ring, its own sign-in opens, and the
+  chat is there with that agent. Not Now leaves for a plain chat. It is the same in the Mac app, the
+  browser, the phone, VS Code, Chrome, Obsidian and Figma.
+- The Android app runs your agents on the phone itself again. The start asks which agent you want, and
+  one wait brings it together with a small Linux to work in (Git, Node.js, Localix CLI); then you sign
+  in to the agent, and the chat opens. "Ready" is said once, at the end. It works without an account,
+  goes on with the screen off or the app closed, and stands in one list with your computers.
+- The Android app stays small: the Linux, 75 MB, is downloaded when you set a phone up, goes on from
+  where it stopped after a break, and waits by itself while there is no network. The app from Google
+  Play carries it inside.
+- On a phone a page gone into from the chat has one Back, in the top line where the drawer's button
+  was. There was a second one under it.
+- Inside a subagent it is clear where you are: its name and how it stands (Running, its time, its steps)
+  are at the top beside Back, on a phone in the top line, where a press on the name turns to another
+  subagent. The large Write in chat button is gone: the composer's place says Write in the chat… and
+  leads there, with this subagent's Stop at its end.
+- What works beside the chat is one line over the field instead of two: the subagents and the commands
+  that still run, counted together, each on a row of its own when opened. A command its agent gave no
+  name to is called by what it does; its line was empty.
+- A subagent's card in the chat is pressed as a whole.
+- Write First, which puts a question off while you type, stands in the question's head; it took a line
+  of its own.
+- The first start on a computer and in a browser is drawn on the same screens as on a phone: the engine
+  coming in a ring, Add Your Computer, Choose Your Agent, and Open Your First Project as its last
+  step.
+- An agent being added says how much of it is here ("Downloading 122 of 245 MB"), and its bar fills by
+  that, on every device. It moved by steps alone, so a large agent looked stuck.
+- An agent with many ways to sign in keeps its API keys behind one row, Use an API Key.
+- The model picker takes an agent's new models as soon as you sign in to it. It went on showing those
+  offered before, until the app was opened again.
+- An agent's providers stand over its models even when there is one, and Add Provider beside them signs
+  the agent in to another (Localix CLI keeps a sign-in for each).
+- Remote Access that could not be changed says why under its switch.
+- Try Again on a page that did not come no longer flashes white: the reason stays in its place until
+  the page comes.
+- On a phone, Back closes a question asked over a sheet (Remove, Rename). It did nothing there before.
+
+## 0.20.1
+
+- On a phone sessions open again after a project was opened in the same window, a fresh install's
+  first one among them. Each session tapped after that sprang back to the one before, or to an empty
+  chat, until the app was started again.
 
 ## 0.20.0
 

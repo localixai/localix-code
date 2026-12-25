@@ -67,6 +67,7 @@ test('remote access is the host’s own computer’s alone, where localixd says 
     link: 'offline',
     address: null,
     account: 'in',
+    problem: null,
     signInPage: null,
   })
   expect(remoteOf(ON, slotOf('this'))?.on).toBe(true)
@@ -117,7 +118,7 @@ test('This Computer: off, the switch says what it does and turns it on', () => {
   const toggle = element.querySelector('[role="switch"]') as unknown as HTMLButtonElement
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   expect(element.textContent).toContain('Remote Access')
-  expect(element.textContent).toContain('from your phone or another browser')
+  expect(element.textContent).toContain('from your other devices')
   expect(element.textContent).not.toContain('Open on Your Phone…')
   act(() => toggle.click())
   expect(posted).toEqual([{ type: 'remote.set', on: true }])
@@ -126,7 +127,7 @@ test('This Computer: off, the switch says what it does and turns it on', () => {
 
 test('This Computer: on, it says what the link is doing and opens on a phone', () => {
   const { element, posted, done } = draw(ON, <ThisComputerSection />)
-  expect(element.textContent).toContain('Your other devices can reach this computer.')
+  expect(element.textContent).toContain('Your other devices can use it now.')
   act(() => named('Open on Your Phone…')?.click())
   const code = page.document.body.querySelector('.lx-address-code')
   expect(code?.querySelector('svg path')?.getAttribute('d')).toMatch(/^M\d/)

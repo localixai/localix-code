@@ -1,10 +1,11 @@
 /**
  * The phone drawer's lists: the project's sessions by day, narrowed by the foot's search; and the
- * active session's open tabs, web pages and terminals, one opening as the sheet over the chat.
+ * active session's open tabs, web pages, devices and terminals, one opening as the sheet over the chat.
  */
 import type { TerminalEntry } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
+import { useDevicesPort } from '../device/devices-port.ts'
 import type { PageStore } from '../page/store.ts'
 import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
@@ -12,7 +13,7 @@ import { usePageTitles } from '../web/page-keeper.tsx'
 import type { DraftChat } from '../home/session-draft.tsx'
 import type { DocsStore } from './docs-store.ts'
 import type { WorkDocs } from './docs.ts'
-import { closed, docKey, pageOf, terminalOf } from './docs.ts'
+import { closed, deviceOf, docKey, pageOf, terminalOf } from './docs.ts'
 import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
 import { afterBack } from './phone-back.ts'
@@ -110,12 +111,13 @@ export function DrawerChats(props: {
 const phoneDraft = (draft: DraftChat | null): DraftChat | null =>
   draft === null || draft.shown ? null : draft
 
-/** The active chat's open tabs: its web pages, then its terminals. */
+/** The active chat's open tabs: its web pages, its devices, then its terminals. */
 export function DrawerTabList(props: {
   readonly store: PageStore
   readonly docs: DocsStore
   readonly terminals: { readonly open: (id: string) => void; readonly add: () => void }
   readonly openPage: (id: string) => void
+  readonly openDevice: (id: string | null) => void
 }) {
   const { session, list } = usePageSelector(props.store, (snap) => ({
     session: sessionOf(snap.route),
@@ -123,6 +125,7 @@ export function DrawerTabList(props: {
   }))
   const activeDocs = useSyncExternalStore(props.docs.subscribe, () => props.docs.get(session))
   const titles = usePageTitles()
+  const port = useDevicesPort()
   const pages = activeDocs.docs.map(pageOf).filter((page) => page !== null)
   const closePages = (ids: readonly string[]) =>
     props.docs.change(session, (now) =>
@@ -132,6 +135,11 @@ export function DrawerTabList(props: {
     <TabList
       pages={pages.map(({ id, url }) => ({ id, url, title: titles.get(id) ?? null }))}
       openPage={props.openPage}
+      devices={activeDocs.docs.map(deviceOf).filter((id) => id !== null)}
+      openDevice={port === null ? null : props.openDevice}
+      closeDevice={(id) =>
+        props.docs.change(session, (now) => closed(now, docKey({ kind: 'device', id })))
+      }
       closePages={closePages}
       list={scopeDrawerTerminals(list, activeDocs)}
       open={props.terminals.open}

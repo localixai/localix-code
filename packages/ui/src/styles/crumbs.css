@@ -62,6 +62,14 @@
   gap: var(--lx-space-0);
 }
 
+/* Under a finger the row is as tall as the bar, so nothing cuts a step's reach (`phone.css`). */
+@media (pointer: coarse) {
+  .lx-window #lead,
+  .lx-bar-steps {
+    align-self: stretch;
+  }
+}
+
 .lx-bar-place {
   overflow: hidden;
   padding-inline: var(--lx-space-2);

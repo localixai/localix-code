@@ -5,6 +5,8 @@
  */
 import { pageWorkBegins } from '@localix-code/ui'
 
+import { takeOpened } from '../platform/opened-by.ts'
+
 /** What the person's stop tells the agent. */
 export const STOPPED =
   'the person stopped your work in this page; ask them before acting in it again'
@@ -19,9 +21,16 @@ export class PageCall {
     return this.stopping.signal
   }
 
-  /** The call acts in page `id` from here on; a stopped one acts in no other. */
-  reach(id: string): void {
-    if (!this.signal.aborted && !this.pages.has(id)) this.pages.set(id, pageWorkBegins(id))
+  /** The call acts in page `id` from here on, `opens` given each address that page asks a window
+   *  for; a stopped one acts in no other. */
+  reach(id: string, opens: (url: string) => void): void {
+    if (this.signal.aborted || this.pages.has(id)) return
+    const unmark = pageWorkBegins(id)
+    const untake = takeOpened(id, opens)
+    this.pages.set(id, () => {
+      unmark()
+      untake()
+    })
   }
 
   has(id: string): boolean {
@@ -32,9 +41,9 @@ export class PageCall {
     this.stopping.abort(new Error(STOPPED))
   }
 
-  /** The call ended: none of its pages is marked by it any more. */
+  /** The call ended: none of its pages is marked by it any more, nor gives it what it opens. */
   end(): void {
-    for (const unmark of this.pages.values()) unmark()
+    for (const leave of this.pages.values()) leave()
   }
 }
 

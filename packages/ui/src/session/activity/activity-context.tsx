@@ -8,7 +8,7 @@ import { LruMap } from '../../lib/lru.ts'
 
 export interface ActivityControl {
   readonly expanded: (key: string) => boolean
-  readonly expand: (key: string) => void
+  readonly keep: (key: string, whole: boolean) => void
 }
 
 const ActivityContext = createContext<ActivityControl | null>(null)
@@ -36,20 +36,25 @@ export function useActivityHost(session: string): ActivityControl {
     }
     return {
       expanded: (key) => bag().has(key),
-      expand: (key) => {
-        bag().add(key)
+      keep: (key, whole) => {
+        if (whole) bag().add(key)
+        else bag().delete(key)
       },
     }
   }, [session])
 }
 
-/** Whether a long body shows whole, remembered for the session when inside one. */
-export function useShowAll(key: string): readonly [boolean, () => void] {
+/** Whether a long body shows whole, and to show it whole or cut again; remembered for the session
+ *  when inside one. */
+export function useShowAll(key: string): readonly [boolean, (whole: boolean) => void] {
   const activity = useActivity()
   const [all, setAll] = useState(() => activity?.expanded(key) ?? false)
-  const show = useCallback(() => {
-    activity?.expand(key)
-    setAll(true)
-  }, [activity, key])
+  const show = useCallback(
+    (whole: boolean) => {
+      activity?.keep(key, whole)
+      setAll(whole)
+    },
+    [activity, key],
+  )
   return [all, show] as const
 }

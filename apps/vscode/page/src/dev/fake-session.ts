@@ -53,13 +53,24 @@ function newChat(
   })
 }
 
-/** The queue's intents: a prompt taken out, sent now (first), a held queue resumed. */
+/** The queue's intents: a prompt taken out, taken back to edit, sent now (first), a held queue
+ *  resumed. */
 function queueHandlers(context: FakeContext): Handlers {
   const open = (id: SessionId) => context.read().open[id]
   return {
     'queue.remove': (intent) => {
       const queue = open(intent.session)?.queue.filter((entry) => entry.key !== intent.key) ?? []
       context.ops([{ op: 'session.meta', id: intent.session, meta: { queue } }])
+    },
+    'queue.edit': (intent) => {
+      const queue = open(intent.session)?.queue ?? []
+      const chosen = queue.find((entry) => entry.key === intent.key)
+      const rest = queue.filter((entry) => entry !== chosen)
+      context.ops([{ op: 'session.meta', id: intent.session, meta: { queue: rest } }])
+      const parts = (chosen?.parts ?? []).flatMap((part) =>
+        'text' in part ? [{ kind: 'text' as const, text: part.text }] : [],
+      )
+      context.send({ type: 'insert', parts, into: intent.session })
     },
     'queue.now': (intent) => {
       const queue = open(intent.session)?.queue ?? []
@@ -70,7 +81,7 @@ function queueHandlers(context: FakeContext): Handlers {
       ])
     },
     'queue.resume': (intent) =>
-      context.ops([{ op: 'session.meta', id: intent.session, meta: { queueHeld: false } }]),
+      context.ops([{ op: 'session.meta', id: intent.session, meta: { queueHeld: null } }]),
   }
 }
 

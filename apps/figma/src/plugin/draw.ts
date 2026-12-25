@@ -40,9 +40,10 @@ class Drawing {
   /** The layer with all that is in it, in `parent`. */
   async layer(drawn: Drawn, parent: Parent): Promise<SceneNode> {
     const node = await this.make(drawn)
-    parent.appendChild(node)
     const look = sized(drawn)
     try {
+      // It is on the page as it is made: a parent that takes it not leaves it there.
+      parent.appendChild(node)
       await this.look(node, look)
       // Its own size first: a child that fills it needs one to fill. What it hugs is known after.
       setStand(node, look)
@@ -128,8 +129,20 @@ export async function draw(
   return { layers: made, removed: [], notes: [...drawing.notes] }
 }
 
-/** The layer as one others may be put in. */
+/** Whether what the layer holds is an instance's: it is one, which alone has a main component, or is
+ *  inside one with no slot, which alone can be reset, nearer above it. */
+const inInstance = (node: BaseNode | null): boolean =>
+  node !== null &&
+  !('resetSlot' in node) &&
+  ('getMainComponentAsync' in node || inInstance(node.parent))
+
+/** The layer as one others may be put in. What an instance holds is its component's to say: Figma
+ *  puts layers in its slots alone. */
 export function holding(node: SceneNode): SceneNode & ChildrenMixin {
+  if (inInstance(node))
+    throw new Error(
+      `${JSON.stringify(node.name)} is of a component's instance, and an instance takes no layers but in its slots: draw into a slot of it, into its main component, or beside the instance`,
+    )
   if ('insertChild' in node) return node
   throw new Error(`${JSON.stringify(node.name)} holds no layers`)
 }

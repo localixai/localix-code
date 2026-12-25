@@ -4,7 +4,7 @@
  * over it (`Popover over`), its first row a field lying exactly where the title bar's was, its list
  * dropped under it in the same frame (a menu's parts: `lx-menu-panel`, `OptionList`). The scopes
  * narrow it, counting what each holds while something is typed (⌥← ⌥→ move along them); ↑ ↓ move, ↵
- * opens, Escape clears and then closes, a press outside closes. Files are asked of localixd as the
+ * opens, Escape clears and then closes, the focus going back to what had it, a press outside closes. Files are asked of localixd as the
  * person types; the last answer asked wins.
  */
 import type { KeyboardEvent, RefObject } from 'react'
@@ -19,6 +19,7 @@ import { Popover } from '../controls/popover.tsx'
 import { Segmented } from '../controls/segmented.tsx'
 import { SessionMark } from '../controls/session-mark.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { giveBack } from '../lib/caret.ts'
 import { useCoarse } from '../lib/screen.ts'
 import type { PaletteEntry, PaletteScope, PaletteSources } from './palette-entries.ts'
 import { fileEntries, PALETTE_SCOPES, paletteList, syncEntries } from './palette-entries.ts'
@@ -45,9 +46,18 @@ export interface PaletteProps {
   readonly search: (query: string) => Promise<{ readonly matches: Matches }>
 }
 
+/** What the empty list says of an ask for files: nothing is said to match before its answer. */
+type Asked = 'answered' | 'waiting' | 'failed'
+const NONE_SAID: { readonly [A in Asked]: string } = {
+  answered: 'Nothing matches',
+  waiting: 'Looking',
+  failed: 'Files could not be searched',
+}
+
 /** localixd's files for `query`, asked again as it changes; an older answer never lands. */
-function useMatches(search: PaletteProps['search'], query: string): Matches {
+function useMatches(search: PaletteProps['search'], query: string) {
   const [matches, setMatches] = useState<Matches>([])
+  const [at, setAt] = useState<Asked>('answered')
   const asked = useRef(0)
   useEffect(() => {
     const ask = asked.current + 1
@@ -55,13 +65,21 @@ function useMatches(search: PaletteProps['search'], query: string): Matches {
     const typed = query.trim()
     if (typed === '') {
       setMatches([])
+      setAt('answered')
       return
     }
-    void search(typed)
-      .then((found) => (asked.current === ask ? setMatches(found.matches) : undefined))
-      .catch(() => (asked.current === ask ? setMatches([]) : undefined))
+    setAt('waiting')
+    const land = (found: Matches, how: Asked) => {
+      if (asked.current !== ask) return
+      setMatches(found)
+      setAt(how)
+    }
+    void search(typed).then(
+      (found) => land(found.matches, 'answered'),
+      () => land([], 'failed'),
+    )
   }, [search, query])
-  return matches
+  return { matches, at }
 }
 
 function leadOf({ look }: PaletteEntry) {
@@ -155,7 +173,7 @@ function Field(props: {
 
 function usePaletteList(props: PaletteProps, query: string, scope: Scope) {
   const all = useMemo(() => syncEntries(props.sources), [props.sources])
-  const matches = useMatches(props.search, query)
+  const { matches, at } = useMatches(props.search, query)
   // Found once for what is typed: moving along the list finds nothing again.
   return useMemo(() => {
     const files = fileEntries(props.sources, matches)
@@ -164,8 +182,18 @@ function usePaletteList(props: PaletteProps, query: string, scope: Scope) {
     const shown = sections.flatMap((section) =>
       section.entries.map((e) => listed(e, section.title)),
     )
-    return { counts, picks, shown }
-  }, [all, props.sources, matches, query, scope])
+    return { counts, picks, shown, at }
+  }, [all, props.sources, matches, at, query, scope])
+}
+
+/** Shuts the palette by its key, the focus back to what had it; a pick moves it on its own. */
+function useLeave(close: () => void): () => void {
+  // Read as it is first drawn: by its effect the field has the focus.
+  const [before] = useState(() => document.activeElement)
+  return () => {
+    close()
+    giveBack(before)
+  }
 }
 
 function Body(props: PaletteProps) {
@@ -175,8 +203,9 @@ function Body(props: PaletteProps) {
   const [shaking, setShaking] = useState(false)
   const prefix = useId()
   const field = useRef<HTMLInputElement>(null)
+  const leave = useLeave(props.close)
   useEffect(() => field.current?.focus({ preventScroll: true }), [])
-  const { counts, picks, shown } = usePaletteList(props, query, scope)
+  const { counts, picks, shown, at } = usePaletteList(props, query, scope)
   const pick = (index: number) => {
     const entry = picks[index]
     if (entry === undefined) {
@@ -194,7 +223,7 @@ function Body(props: PaletteProps) {
   const hands: KeyHands = {
     scopeBy: (by) => choose(stepScope(SCOPES, scope, by)),
     clear: () => (setQuery(''), setActive(0)),
-    close: props.close,
+    close: leave,
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const own = paletteKeyOf(pressOf(event), query !== '')
@@ -206,7 +235,7 @@ function Body(props: PaletteProps) {
     }
     if (
       own !== null ||
-      listKey(event, { count: shown.length, active, setActive, pick, close: props.close })
+      listKey(event, { count: shown.length, active, setActive, pick, close: leave })
     )
       event.preventDefault()
   }
@@ -241,7 +270,7 @@ function Body(props: PaletteProps) {
           role="listbox"
           label="Found"
           idPrefix={prefix}
-          empty={query.trim() === '' ? 'Nothing here yet' : 'Nothing matches'}
+          empty={query.trim() === '' ? 'Nothing here yet' : NONE_SAID[at]}
         />
       </div>
     </div>

@@ -1,8 +1,9 @@
 /**
  * The core's properties (S11): for any run of wire lines, answers, process ends and intents, the
  * ops it posted to every page, applied in order to the empty state, are its own view state; and
- * a page that opened midway, from its snapshot and the ops after it, has the same state. The
- * queue keeps the order prompts were sent in, and a closed page never ends a turn (S22). A step
+ * a page that opened midway, from its snapshot and the ops after it, has the same state. Against
+ * localixd's queue, whatever drops in between, a prompt is sent once, waits, or is back with the
+ * person; and a closed page never ends a turn (S22). A step
  * that leaves the sessions' work alone (`refreshWork`) is one that had nothing of it to change.
  */
 import { describe, expect, test } from 'bun:test'
@@ -17,8 +18,9 @@ import { begin } from '../src/tx.ts'
 import { refreshWork } from '../src/work.ts'
 import type { Command } from './support/commands.ts'
 import { command, run } from './support/commands.ts'
-import { Driver, must, plain, SID, VIEW } from './support/driver.ts'
-import { IDLE, pageResult } from './support/fixtures.ts'
+import { DaemonQueue } from './support/daemon-queue.ts'
+import { Driver, must, SID, VIEW } from './support/driver.ts'
+import { pageResult } from './support/fixtures.ts'
 
 const START: readonly Command[] = [{ host: 'spawned' }, { answer: 0, fail: false }]
 
@@ -99,47 +101,95 @@ describe('the work left alone', () => {
   })
 })
 
+const waiting = (driver: Driver) =>
+  (driver.view.open[SID]?.queue ?? []).map(({ key }) => String(key))
+
+/** What a person asks of one prompt of the queue. */
+type Ask = 'remove' | 'edit' | 'now'
+type Move = string | { readonly on: number; readonly ask: Ask }
+
+/** What happens to the chat and to its connection, by its name; any other is how a turn ends. */
+const MOVES: Readonly<Record<string, (driver: Driver, daemon: DaemonQueue) => unknown>> = {
+  answers: (_driver, daemon) => daemon.run(),
+  stop: (driver) => driver.intent({ type: 'cancel', session: SID }),
+  resume: (driver) => driver.intent({ type: 'queue.resume', session: SID }),
+  drop: (_driver, daemon) => daemon.drop(),
+  lost: (_driver, daemon) => daemon.run(true).drop(),
+  behind: (_driver, daemon) => daemon.run(true).drop('behind'),
+  restart: (_driver, daemon) => daemon.run(true).drop('restarted'),
+  down: (_driver, daemon) => daemon.down(),
+  up: (_driver, daemon) => daemon.up(),
+}
+
+/** Does one move; the key of a prompt the person took out for good, else null. */
+function act(driver: Driver, daemon: DaemonQueue, each: Move, fresh: string): string | null {
+  if (each === 'write') prompt(driver, fresh)
+  else if (typeof each === 'string') {
+    const move = MOVES[each]
+    if (move) move(driver, daemon)
+    else daemon.run().idle(each)
+  } else {
+    const rows = waiting(driver)
+    const key = rows[each.on % Math.max(1, rows.length)]
+    if (key === undefined) return null
+    driver.intent({ type: `queue.${each.ask}`, session: SID, key: must(promptKey(key)) })
+    return each.ask === 'remove' ? key : null
+  }
+  return null
+}
+
 describe('the queue and S22', () => {
-  test('queued prompts are sent in the order they were queued, one per ended turn', () => {
-    const action = fc.oneof(
-      fc.constant('prompt' as const),
-      fc.constant('idle' as const),
-      fc.nat({ max: 5 }),
-    )
+  /** What a person and the world do to a chat with a queue. */
+  const move: fc.Arbitrary<Move> = fc.oneof(
+    { weight: 5, arbitrary: fc.constant('write' as const) },
+    { weight: 6, arbitrary: fc.constant('answers' as const) },
+    { weight: 4, arbitrary: fc.constantFrom('end_turn', 'end_turn', 'cancelled', 'error') },
+    { weight: 2, arbitrary: fc.constantFrom('stop' as const, 'resume' as const) },
+    { weight: 1, arbitrary: fc.constantFrom('drop', 'lost', 'behind', 'restart') },
+    { weight: 2, arbitrary: fc.constantFrom('down', 'up') },
+    {
+      weight: 4,
+      arbitrary: fc.record({ on: fc.nat(), ask: fc.constantFrom<Ask>('remove', 'edit', 'now') }),
+    },
+  )
+
+  test('every prompt written is sent once, or waits, or is back with the person: never two, never none', () => {
     fc.assert(
-      fc.property(fc.array(action, { maxLength: 40 }), (actions) => {
+      fc.property(fc.array(move, { maxLength: 60 }), (moves) => {
         const driver = opened()
-        const model = { queue: [] as string[], sent: [] as string[], busy: false }
-        const send = (key: string) => {
-          model.sent.push(key)
-          model.busy = true
+        const daemon = new DaemonQueue(driver)
+        const written: string[] = []
+        const taken = new Set<string>()
+        for (const [index, each] of moves.entries()) {
+          if (each === 'write') written.push(`p${index}`)
+          const key = act(driver, daemon, each, `p${index}`)
+          if (key !== null) taken.add(key)
         }
-        actions.forEach((each, index) => {
-          if (each === 'prompt') {
-            const key = `p${index}`
-            prompt(driver, key)
-            if (model.busy) model.queue.push(key)
-            else send(key)
-          } else if (each === 'idle') {
-            driver.line(IDLE())
-            model.busy = false
-            const next = model.queue.shift()
-            if (next !== undefined) send(next)
-          } else {
-            const key = model.queue[each % Math.max(1, model.queue.length)]
-            if (key === undefined) return
-            driver.intent({ type: 'queue.remove', session: SID, key: must(promptKey(key)) })
-            model.queue = model.queue.filter((queued) => queued !== key)
-          }
-        })
-        const sent = driver
-          .sent()
-          .flatMap((message) =>
-            message.method === 'session/prompt' ? [String(message.params?.['idempotencyKey'])] : [],
-          )
-        expect(sent).toEqual(model.sent)
-        expect(plain(driver.view.open[SID]?.queue.map((queued) => queued.key))).toEqual(model.queue)
+        daemon.up().run()
+        const back = driver.effects.flatMap((effect) =>
+          'message' in effect && effect.message.type === 'insert'
+            ? effect.message.parts.map((part) => ('text' in part ? part.text : ''))
+            : [],
+        )
+        expect(waiting(driver)).toEqual(daemon.keys)
+        expect(new Set(daemon.sent).size).toBe(daemon.sent.length)
+        for (const key of written) {
+          const places = [
+            ...daemon.sent.filter((sent) => sent === key),
+            ...waiting(driver).filter((row) => row === key),
+            ...back.filter((text) => text === key),
+          ]
+          if (taken.has(key)) expect(places.length).toBeLessThan(2)
+          else expect(places).toHaveLength(1)
+        }
+        // What the agent was given is in the transcript, once and in its order, and nothing else.
+        const shown = (driver.view.open[SID]?.items ?? []).flatMap((item) =>
+          'echo' in item ? item.parts.map((part) => ('text' in part ? part.text : '')) : [],
+        )
+        expect(shown.filter((text) => written.includes(text))).toEqual(daemon.sent)
+        expect(driver.replayed()).toEqual(driver.view)
       }),
+      { numRuns: 500 },
     )
   })
 

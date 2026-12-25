@@ -40,13 +40,13 @@ async function keptLog(crypto: Crypto, kept: Snapshot): Promise<Log> {
   const entries: Entry[] = []
   for (const bytes of kept.entries) {
     const entry = await parseEntry(crypto, bytes)
-    if (!entry) throw new StorageError('a kept entry does not read')
+    if (!entry) throw new StorageError('a kept entry does not read', true)
     entries.push(entry)
   }
   const log = await Log.of(crypto, entries)
   const { head } = log
   if (head.seq !== kept.head.seq || head.head !== kept.head.head || head.log !== kept.head.log) {
-    throw new StorageError('the kept entries do not end at the kept head')
+    throw new StorageError('the kept entries do not end at the kept head', true)
   }
   return log
 }
@@ -83,7 +83,7 @@ async function caughtUp(crypto: Crypto, reach: Reach, from: Log): Promise<Log> {
 export async function syncLog(crypto: Crypto, reach: Reach, scope: Scope): Promise<Log> {
   for (let race = 0; race < MAX_RACES; race += 1) {
     const kept = await snapshot(scope)
-    if (!kept) throw new StorageError('the scope has no keys yet')
+    if (!kept) throw new StorageError('the scope has no keys yet', true)
     if (kept.head.conflict !== null) throw new Conflict(keptKind(kept.head.conflict))
     const accepted = await keptLog(crypto, kept)
     let candidate: Log

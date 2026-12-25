@@ -4,7 +4,8 @@
  * agent's providers are over its models (`model-providers.tsx`). In a narrow picker (the phone's
  * sheet, a narrow editor) the agents are a strip of chips over the list, scrolled sideways
  * (`model-picker.css`); where the agents are pages a finger turns (`model-pages.tsx`) the mark under
- * the chosen one and the strip itself move with the pages (`agent-strip.ts`). The keys move along the agents as the rail's tabs (`picker-keys.ts`).
+ * the chosen one and the strip itself move with the pages (`agent-strip.ts`). The keys move along the agents as the rail's tabs (`picker-keys.ts`),
+ * from the search field: the side and its strip, which scroll, are no stops of Tab.
  */
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
 import { Codicon } from '../../icons/icon.tsx'
@@ -92,7 +93,7 @@ export function ModelSidebar(props: SidebarProps) {
   const edges = useEdges(list)
   const line = useStrip(list, props.pages, tabs.length)
   return (
-    <nav className="lx-model-side" aria-label="Agents">
+    <nav className="lx-model-side" aria-label="Agents" tabIndex={-1}>
       <div
         ref={list}
         className="lx-model-side-list"
@@ -101,6 +102,7 @@ export function ModelSidebar(props: SidebarProps) {
         role="tablist"
         aria-label="Agents"
         aria-orientation="vertical"
+        tabIndex={-1}
       >
         {props.pages ? (
           <span ref={line} aria-hidden="true" className="lx-model-side-glide" />

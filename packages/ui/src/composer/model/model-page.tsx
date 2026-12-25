@@ -8,6 +8,8 @@ import type { FC, ReactNode } from 'react'
 import { useMemo } from 'react'
 
 import { useAgents } from '../../agents-context.tsx'
+import { useSheetStack } from '../../controls/sheet-stack.tsx'
+import { AgentMoreProviders, waysOf } from '../../home/agent-sign-in.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import type { Fresh } from './elsewhere.ts'
 import { ModelList } from './model-list.tsx'
@@ -84,10 +86,29 @@ function useAsOpened(tab: string, face: ModelFace, favourites: readonly string[]
   )
 }
 
+/** The way to one more provider, as the sheet's next page; none outside a sheet, or for an agent with
+ *  one way to sign in. */
+function useAddProvider(tab: string): (() => void) | undefined {
+  const { harnesses } = useAgents()
+  const stack = useSheetStack()
+  const harness = harnesses.find((each) => each.id === tab)
+  if (stack === null || harness === undefined || waysOf(harness).length < 2) return undefined
+  return () =>
+    stack.push({
+      title: 'Add Provider',
+      body: (
+        <div className="lx-model-pane">
+          <AgentMoreProviders harness={harness} done={stack.back} />
+        </div>
+      ),
+    })
+}
+
 export function ModelPage(props: PageProps & { readonly tab: string }) {
   const { picker, face, favourites, close, fresh, idPrefix, tab } = props
   const inUse = tab === picker.tab
   const opened = useAsOpened(tab, face, favourites)
+  const addProvider = useAddProvider(tab)
   const { focus } = picker
   const shown = inUse ? { ...picker, row: focus.zone === 'list' ? focus.row : -1 } : opened
   const searching = shown.query.trim() !== '' && tab !== ADD
@@ -99,6 +120,7 @@ export function ModelPage(props: PageProps & { readonly tab: string }) {
         providers={searching ? [] : shown.providers}
         provider={shown.provider}
         select={picker.showProvider}
+        add={addProvider}
       />
       <ModelList
         rows={shown.rows}

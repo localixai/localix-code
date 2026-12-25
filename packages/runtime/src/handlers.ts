@@ -18,7 +18,7 @@ type ChangedFile = Extract<Effect, { readonly kind: 'changes' }>['files'][number
 
 export interface EffectPorts {
   readonly feed: (event: HostEvent) => void
-  readonly daemon: { start(): Promise<void>; stop(): Promise<void> }
+  readonly daemon: { start(): Promise<void>; stop(): Promise<void>; prepare?(): void }
   /** The connection to the daemon: what is sent to it and how its questions are answered. */
   readonly link: {
     call(effect: Extract<Effect, { kind: 'call' }>): void
@@ -63,6 +63,7 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
   const failed = (what: string) => logFailure(ports.log, what)
   return {
     spawn: () => void ports.daemon.start().catch(failed('starting localixd')),
+    prepare: () => ports.daemon.prepare?.(),
     kill: () => void ports.daemon.stop().catch(failed('stopping localixd')),
     call: (effect) => ports.link.call(effect),
     abandon: (effect) => ports.link.abandon(effect),

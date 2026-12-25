@@ -4,7 +4,7 @@
 # window's bridge, the phone's own servers) is the phone plugin (`plugins/phone`).
 [package]
 name = "localix-code"
-version = "0.20.0"
+version = "0.21.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Localix Code: your coding agents through localixd, on the Mac and the phone"
@@ -26,7 +26,7 @@ tauri = { version = "=2.13.0", features = ["macos-private-api"] }
 tauri-plugin-opener = "=2.7.3"
 
 # What only a phone attaches (`src/platform/android.rs`, `ios.rs`): the hand's touches and, on
-# Android, the phone plugin (the window's bridge, the phone's own servers).
+# Android, the phone plugin (the window's bridge) and the servers plugin (a server on the phone).
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-haptics = "=2.4.2"
 # The system clipboard read natively: a phone's WebView refuses the page's own read.
@@ -98,7 +98,9 @@ localix-code-update = { path = "update", features = ["signing"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-localix-phone = { path = "plugins/phone" }
-# The bytes of a computer's port, which cross to the page as text (`src/platform/android/ports.rs`).
+# The servers this phone runs for itself: a Linux system, downloaded or carried, with localixd in it.
+tauri-plugin-localix-servers = { path = "plugins/servers" }
+# The bytes of a loopback port, which cross to the page as text (`src/loopback.rs`).
 base64 = "0.23.1"
 
 # The account's sign-in coming back from the person's browser to the app by its own scheme, on
@@ -113,7 +115,7 @@ serde = { version = "=1.0.230", features = ["derive"] }
 url = "=2.5.9"
 
 [workspace]
-members = ["plugins/phone", "plugins/macos", "update"]
+members = ["plugins/phone", "plugins/servers", "plugins/macos", "update"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

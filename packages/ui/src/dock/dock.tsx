@@ -4,8 +4,9 @@
  * what needs them (a sign-in the agent wants, the chat's live failure, a plan limit near:
  * `alerts.ts`), or else a tip (`tip-alert.ts`), and the workspace's Git chips, and the composer itself. In the composer's top
  * stand the strips about what is going on (the plan, prompts queued behind the running turn, the
- * subagents, the work in the background); a question waiting on the person takes the field's
- * place, and so does the opened subagent's panel, as a subagent takes no messages. The composer is keyed by session, so its draft is the session's own.
+ * subagents and commands at work); a question waiting on the person takes the field's place. While a
+ * subagent's own work is on the screen its foot stands alone here: the strips, the chips and the
+ * suggestions are the chat's. The composer is keyed by session, so its draft is the session's own.
  */
 import type {
   AgentsView,
@@ -24,9 +25,7 @@ import type { DraftSlot } from '../composer/toolbar.tsx'
 import { Composer } from '../composer/composer.tsx'
 import { BUSY, RUNNING } from '../lib/session-facts.ts'
 import { mainItems } from '../lib/subagents.ts'
-import { AgentsStrip } from './agents-strip.tsx'
 import { Asks, asking } from './asks.tsx'
-import { BackgroundStrip } from './background-strip.tsx'
 import type { Alert } from './alert.ts'
 import { AlertLine } from './alert-line.tsx'
 import { useAlert } from './alerts.ts'
@@ -35,7 +34,8 @@ import { useTipAlert } from './tip-alert.ts'
 import { Plan } from './plan.tsx'
 import { PromptSuggestions } from './prompt-suggestions.tsx'
 import { Queue } from './queue.tsx'
-import { SubagentPanel } from './subagent-panel.tsx'
+import { SubagentFoot } from './subagent-foot.tsx'
+import { WorkStrip } from './work-strip.tsx'
 import { useSubagents } from '../session/subagents/subagents-context.tsx'
 import { GitChips } from './git-chips.tsx'
 
@@ -64,17 +64,35 @@ function Strips({ session }: { readonly session: SessionView }) {
     <div className="lx-composer-head">
       <Plan entries={session.plan} busy={busy} />
       <Queue session={session} />
-      <AgentsStrip />
-      <BackgroundStrip session={session} />
+      <WorkStrip session={session} />
     </div>
   )
 }
 
-/** What takes the field's place outside of asks: the opened subagent panel, else null. */
+/** What takes the field's place outside of asks: an opened subagent's foot, else null. */
 function useSubagentInstead() {
   const subagents = useSubagents()
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
-  return opened ? <SubagentPanel key={opened.id} subagent={opened} /> : null
+  return opened ? <SubagentFoot key={opened.id} subagent={opened} /> : null
+}
+
+/** What stands over the composer: suggested prompts, the one line of news, the workspace's chips. */
+function Over(props: {
+  readonly session: SessionView
+  readonly suggest: boolean
+  readonly said: Alert | null
+  readonly workspace: WorkspaceView
+}) {
+  const { session, suggest, said, workspace } = props
+  return (
+    <>
+      {suggest ? (
+        <PromptSuggestions session={session.id} suggestions={session.suggestions} />
+      ) : null}
+      {said ? <AlertLine alert={said} /> : null}
+      <GitChips workspace={workspace} />
+    </>
+  )
 }
 
 const DOCK_SESSION_KEYS = [
@@ -128,7 +146,7 @@ export const Dock = memo(function Dock(props: DockProps) {
   const idle = !RUNNING[session.turn.state] && session.asks.length === 0
   // What the host said of the person's own act (a file not attached) comes first: it is what
   // they just did; hidden, what else there is shows again.
-  const hostSaid = useSaidAlert()
+  const hostSaid = useSaidAlert(session.id)
   const listed = useAlert({
     harness: session.harness,
     harnesses,
@@ -144,13 +162,13 @@ export const Dock = memo(function Dock(props: DockProps) {
   // A tip is said only when nothing else is over the composer, the suggested prompts included.
   const tip = useTipAlert(session, settings.enterSends)
   const said = alert ?? (suggest ? null : tip)
+  // A question of the chat's comes over a subagent's work too, with all that stands around it.
+  const inside = instead !== null && ask === null
   return (
     <div className="lx-dock">
-      {suggest ? (
-        <PromptSuggestions session={session.id} suggestions={session.suggestions} />
-      ) : null}
-      {said ? <AlertLine alert={said} /> : null}
-      <GitChips workspace={workspace} />
+      {inside ? null : (
+        <Over session={session} suggest={suggest} said={said} workspace={workspace} />
+      )}
       <Composer
         key={session.id}
         session={session}
@@ -158,7 +176,7 @@ export const Dock = memo(function Dock(props: DockProps) {
         harnesses={harnesses}
         draft={draft}
         folder={folder}
-        head={<Strips session={session} />}
+        head={inside ? null : <Strips session={session} />}
         ask={ask}
         askCount={session.asks.length}
         instead={instead}

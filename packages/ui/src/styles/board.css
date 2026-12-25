@@ -178,6 +178,14 @@
   height: var(--lx-control-md);
 }
 
+/* A finger's field is a finger's height, and wide enough for its words at the touch size. */
+@media (pointer: coarse) {
+  .lx-board-new {
+    max-width: var(--lx-column-md);
+    height: var(--lx-touch);
+  }
+}
+
 .lx-board-list {
   flex: 1;
   min-height: 0;

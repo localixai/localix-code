@@ -110,7 +110,7 @@ function sessionOf(options: readonly OptionView[]): SessionView {
     usage: null,
     history: 'complete',
     queue: [],
-    queueHeld: false,
+    queueHeld: null,
     suggestions: [],
     subagents: [],
     background: [],

@@ -7,7 +7,8 @@
  * than it looks. Between two panes one above the other it lies across (`along="y"`) and moves up
  * and down. A part that may be put away (the side) goes when the edge is pulled well past its least
  * width (`away`) and, in the same hold, comes back as the pointer does (`edge-hold.ts`): the hold
- * is the page's, so it outlives the edge.
+ * is the page's, so it outlives the edge. A drag gives the keyboard back to what had it, so the edge
+ * is not left lit and what was being typed goes on; a press alone leaves it here for the arrows.
  */
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
@@ -54,6 +55,13 @@ function arrowStep(event: KeyboardEvent, grows: SplitterProps['grows']): number 
   return arrows[event.key]
 }
 
+/** Gives the keyboard, taken for a hold by `edge`, back to what had it. */
+function giveBack(edge: HTMLElement, before: Element | null): void {
+  if (document.activeElement !== edge) return
+  edge.blur()
+  if (before instanceof HTMLElement && before !== edge) before.focus({ preventScroll: true })
+}
+
 export function Splitter(props: SplitterProps) {
   const { value, min, max, grows, set } = props
   const { y } = GROWS[grows]
@@ -71,10 +79,16 @@ export function Splitter(props: SplitterProps) {
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
-    event.currentTarget.focus({ preventScroll: true })
+    const edge = event.currentTarget
+    const before = document.activeElement
+    edge.focus({ preventScroll: true })
+    const done = (width: number) => {
+      if (width !== value) giveBack(edge, before)
+      props.done?.(width)
+    }
     const at = y ? event.clientY : event.clientX
     const away = props.away === undefined ? undefined : { put: props.away, now: false }
-    ends.current = holdEdge({ at, width: value, min, max, grows, set, done: props.done }, away)
+    ends.current = holdEdge({ at, width: value, min, max, grows, set, done }, away)
   }
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
     const by = arrowStep(event, grows)

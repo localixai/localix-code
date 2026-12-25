@@ -161,6 +161,16 @@ describe("the Web's image", () => {
     expect(nginx).toContain('Referrer-Policy')
   })
 
+  test("packs the page's script and the icons' font, whose type nginx does not know", () => {
+    expect(nginx).toContain('gzip_comp_level 6;')
+    expect(/gzip_types ([^;]+);/.exec(nginx)?.[1]?.split(' ')).toContain('font/ttf')
+    const font = String.raw`location ~ \.ttf$ {`
+    expect(nginx).toContain(font)
+    expect(nginx.slice(nginx.indexOf(font))).toMatch(/^[^}]*default_type font\/ttf;/)
+    // The first expression that matches is taken, so it stands before the one for every file.
+    expect(nginx.indexOf(font)).toBeLessThan(nginx.indexOf('location ~ \\.[A-Za-z0-9]+$'))
+  })
+
   test('says what the page may load and run: its own scripts alone, nothing inline or evaluated', () => {
     const policy = /Content-Security-Policy "([^"]+)"/.exec(nginx)?.[1] ?? ''
     const directives = Object.fromEntries(

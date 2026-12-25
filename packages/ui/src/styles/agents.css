@@ -106,6 +106,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The field that finds one, over the list on a page of its own. */
@@ -503,6 +504,7 @@
   background: none;
   color: var(--lx-fg-soft);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -658,30 +660,14 @@
   color: var(--lx-on-ink);
 }
 
-/* The keys a phone's keyboard lacks: one row that scrolls sideways, each key a touch target as wide
-   as its name. */
-.lx-signin-keys {
-  display: flex;
-  gap: var(--lx-space-1);
-}
-
-.lx-signin-keys .lx-button {
-  flex: none;
-  justify-content: center;
-  min-width: var(--lx-touch);
-  min-height: var(--lx-touch);
-  padding-inline: var(--lx-space-3);
-  font-family: var(--lx-mono);
-}
-
-/* A sign-in's one step (`home/sign-in-step.tsx`): each part a line of its own, from the page to
-   open to the wait, a finger's room between them. */
+/* A sign-in's one step (`home/sign-in-step.tsx`): its sentence, what it needs, then its rows. */
 .lx-signin-step {
   gap: var(--lx-space-4);
 }
 
-.lx-signin-step > .lx-button {
-  align-self: flex-start;
+/* What may still be wanted of it: rows of one thing, with no lines between them. */
+.lx-signin-step > .lx-signin-ways > li + li {
+  border-top: 0;
 }
 
 /* The code is read across a room, not in a line of text. */
@@ -690,31 +676,33 @@
   letter-spacing: 0.08em;
 }
 
-/* What is waited for, and the way out at the line's end, its words on the column's edge. */
-.lx-signin-wait {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--lx-space-3);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
+/* The field in its row's place: as tall, on the rows' own edges, its button as tall as it is. */
+.lx-signin-given {
+  padding: var(--lx-space-2);
 }
 
-.lx-signin-wait > .lx-button {
-  flex: none;
-  margin-right: calc(-1 * var(--lx-space-4));
+.lx-signin-code :is(.lx-input, .lx-button) {
+  height: var(--lx-control-lg);
 }
 
 @media (pointer: coarse) {
-  .lx-signin-step > .lx-button {
-    align-self: stretch;
-    justify-content: center;
-    min-height: var(--lx-touch);
-  }
-
-  .lx-signin-code .lx-button {
+  .lx-signin-code :is(.lx-input, .lx-button) {
     height: var(--lx-touch);
     border-radius: var(--lx-radius-4);
+  }
+}
+
+/* The program's terminal in the ui's sheet: its words on the edge the sheet's name stands on. */
+.lx-signin-sheet-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: var(--lx-space-3) var(--lx-space-6);
+}
+
+@media (pointer: coarse) {
+  .lx-signin-sheet-body {
+    margin: var(--lx-space-2) 0 0;
   }
 }
 
@@ -726,7 +714,7 @@
   color: var(--lx-fg-soft);
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
-  line-height: var(--lx-leading-body);
+  line-height: var(--lx-space-4);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -738,12 +726,12 @@
    A search over the rows stands beside the section's title. Elsewhere (the model picker's Add
    tab) they stay the compact list above. */
 .lx-settings-rows > .lx-agents-list,
-.lx-settings-rows > .lx-agents-registry > .lx-agents-list {
+.lx-settings-rows > .lx-agents-registry > .lx-agents-shelf > .lx-agents-list {
   gap: 0;
 }
 
 .lx-settings-rows > .lx-agents-list > li,
-.lx-settings-rows > .lx-agents-registry > .lx-agents-list > li {
+.lx-settings-rows > .lx-agents-registry > .lx-agents-shelf > .lx-agents-list > li {
   box-sizing: border-box;
   min-height: calc(var(--lx-leading-row) + var(--lx-leading-hint) + 2 * var(--lx-space-3));
   padding: var(--lx-space-3) 0;
@@ -751,7 +739,7 @@
 }
 
 .lx-settings-rows > .lx-agents-list > li + li,
-.lx-settings-rows > .lx-agents-registry > .lx-agents-list > li + li {
+.lx-settings-rows > .lx-agents-registry > .lx-agents-shelf > .lx-agents-list > li + li {
   border-top: 1px solid var(--lx-line);
 }
 

@@ -1,8 +1,10 @@
-# gitleaks findings that are not secrets, reviewed one by one (2026-12-15). CI scans the whole
-# history and pushed history is not rewritten, so they are kept here by fingerprint:
+# gitleaks findings that are not secrets, reviewed one by one (2026-12-15, 2026-12-24). A scan
+# may read the whole history and pushed history is not rewritten, so they are kept here by fingerprint:
 # - key-table.ts: key chords (cmd+shift+enter, ctrl+shift+cmd+up/down);
 # - git-repos.test.ts, repositories.rs: folder names in a test's list (api/vendor/lib);
-# - localixd/docs/link.md: public keys in the docs' examples (an Ed25519 proof, a pairing link).
+# - localixd/docs/link.md: public keys in the docs' examples (an Ed25519 proof, a pairing link);
+# - apps/chrome/src/manifest.ts: the extension's public key, which gives it its id;
+# - control-pages-more.tsx: a made-up enroll key in the catalogue.
 9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/runtime/tests/git-repos.test.ts:generic-api-key:54
 9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/ui/src/workspace/key-table.ts:generic-api-key:54
 9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/ui/src/workspace/key-table.ts:generic-api-key:71
@@ -17,3 +19,6 @@ b8dd20b7d4d4dee416a6d6174b67202d11682bed:packages/runtime/tests/git-repos.test.t
 6766335bf7765ec46a264ea882a44ee578fd3086:localixd/docs/link.md:generic-api-key:418
 582265a41685de36c2a580d4bd069f4b186f3828:localixd/docs/link.md:generic-api-key:96
 da89e7ce55359c4324fa93a11e8403c9da7d1e36:localixd/crates/localixd/src/git/repositories.rs:generic-api-key:124
+2845486fac8cb50d66a24714f7119e9b6cb0a10c:apps/chrome/src/manifest.ts:generic-api-key:87
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:apps/catalog/src/control-pages-more.tsx:generic-api-key:88
+4af247e97822e6447d920f77fea0bdab2cf7b7cd:apps/catalog/src/control-pages-more.tsx:generic-api-key:88

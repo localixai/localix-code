@@ -10,9 +10,10 @@
  */
 import { useEffect, useRef } from 'react'
 
-/** What is open over the page and shuts on Back, newest last. */
+/** What is open over the page and shuts on Back, newest last: the side over the panes among them,
+ *  which stands under every menu and dialog. */
 const BACK_LAYERS =
-  '.lx-popover, .lx-dialog, [role="dialog"][aria-modal="true"]:not(.lx-nav-drawer)'
+  '.lx-side-over, .lx-popover, .lx-dialog, [role="dialog"][aria-modal="true"]:not(.lx-nav-drawer)'
 
 export type BackAct =
   /** A step of the top layer's own, which stays open. */

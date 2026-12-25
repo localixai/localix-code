@@ -9,7 +9,13 @@
 import type { EndKind, Intent, ViewId } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
-import { consoleLog, createPageClient, pageActions } from '@localix-code/runtime'
+import {
+  consoleLog,
+  createPageClient,
+  followPresence,
+  pageActions,
+  presenceOf,
+} from '@localix-code/runtime'
 import { answersHere, pairedTransport, scriptCrypto } from '@localix-code/transport-relay'
 import type { PageStore } from '@localix-code/ui'
 import { createPageStore, savedState } from '@localix-code/ui'
@@ -94,6 +100,7 @@ export function openChat({ plugin, address, pairing, kept, draws, refused }: Cha
     },
   })
   intents.act = client.act
+  const stopPresence = followPresence(window, (moment) => client.hostEvent(presenceOf(moment)))
   client.act({ type: 'ready' })
   return {
     store,
@@ -110,6 +117,9 @@ export function openChat({ plugin, address, pairing, kept, draws, refused }: Cha
     },
     select: (selection) =>
       post({ type: 'sight', sight: selection === null ? null : refOf(selection) }),
-    close: () => void client.close(),
+    close: () => {
+      stopPresence()
+      void client.close()
+    },
   }
 }

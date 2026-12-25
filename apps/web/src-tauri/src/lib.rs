@@ -5,6 +5,8 @@
 //! WebView on it (`stays`).
 
 #[cfg(any(target_os = "macos", target_os = "android"))]
+mod loopback;
+#[cfg(any(target_os = "macos", target_os = "android"))]
 mod pages;
 mod platform;
 mod stays;

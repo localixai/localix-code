@@ -5,6 +5,8 @@
  */
 import type { FieldType, FieldValue, FormField } from '@localix-code/contracts'
 import type { FC } from 'react'
+import { useState } from 'react'
+
 import { Segmented } from '../controls/segmented.tsx'
 import { SwitchMark } from '../controls/switch.tsx'
 
@@ -12,7 +14,8 @@ export interface FieldProps {
   readonly field: FormField
   readonly value: FieldValue | undefined
   readonly id: string
-  readonly set: (value: FieldValue) => void
+  /** The field's new value; undefined takes it out. */
+  readonly set: (value: FieldValue | undefined) => void
 }
 
 function TextField({ field, value, id, set }: FieldProps) {
@@ -29,7 +32,19 @@ function TextField({ field, value, id, set }: FieldProps) {
   )
 }
 
+/**
+ * The number a field's text is; undefined for an empty field, NaN for a text that is no number of
+ * the field's kind, which holds the form back (`complete`) instead of being left out unsaid.
+ */
+function numberOf(box: HTMLInputElement, whole: boolean): number | undefined {
+  if (box.value === '') return box.validity.badInput ? Number.NaN : undefined
+  const number = Number(box.value)
+  return whole && !Number.isInteger(number) ? Number.NaN : number
+}
+
+/** A number as it is typed: the field keeps the text, so it can be emptied and typed anew. */
 function NumberField({ field, value, id, set, whole }: FieldProps & { readonly whole: boolean }) {
+  const [typed, setTyped] = useState(() => (typeof value === 'number' ? String(value) : ''))
   return (
     <input
       id={id}
@@ -37,10 +52,12 @@ function NumberField({ field, value, id, set, whole }: FieldProps & { readonly w
       type="number"
       step={whole ? 1 : 'any'}
       required={field.required}
-      value={typeof value === 'number' ? value : ''}
-      onChange={(event) => {
-        const parsed = whole ? Number.parseInt(event.target.value, 10) : Number(event.target.value)
-        if (!Number.isNaN(parsed)) set(parsed)
+      value={typed}
+      // Each input, not each change of the value: a part of a number (`-`, `5e`) has the value of
+      // an empty field, so typing it, or wiping it away, is no change and `onChange` is not told.
+      onInput={(event) => {
+        setTyped(event.currentTarget.value)
+        set(numberOf(event.currentTarget, whole))
       }}
     />
   )
@@ -137,13 +154,24 @@ export function initialValues(fields: readonly FormField[]): Record<string, Fiel
   return values
 }
 
-/** Whether every required field has a value. */
+/** The values with one field's changed, or taken out when it has none. */
+export function withField(
+  values: Readonly<Record<string, FieldValue>>,
+  name: string,
+  value: FieldValue | undefined,
+): Record<string, FieldValue> {
+  const { [name]: _was, ...rest } = values
+  return value === undefined ? rest : { ...rest, [name]: value }
+}
+
+/** Whether every required field has a value, and no number is half typed. */
 export function complete(
   fields: readonly FormField[],
   values: Readonly<Record<string, FieldValue>>,
 ): boolean {
   return fields.every((field) => {
     const value = values[field.name]
+    if (Number.isNaN(value)) return false
     if (!field.required) return true
     return value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
   })

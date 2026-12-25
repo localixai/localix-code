@@ -7,6 +7,7 @@
  */
 import type { Ask, DiffFile, ItemId, SessionView, ToolItem } from '@localix-code/contracts'
 
+import { besideFiles } from './ask-files.ts'
 import { basename, relativeTo } from './paths.ts'
 import { KIND_FACES, toolDetail } from './tool-face.ts'
 import { givesCommand, inputCommand, inputFields, namesSubject } from './tool-input.ts'
@@ -256,11 +257,21 @@ function restOf(tool: ToolItem, cwd: string, copy: AskCopy) {
   return { rest: [...beside, ...rest.map(lineOf)], all }
 }
 
+/** The rest of a call that changes files, which say its paths and its text themselves. */
+function restOfFiles(tool: ToolItem, files: readonly DiffFile[], cwd: string, copy: AskCopy) {
+  const { fields, raw, whole, paths } = besideFiles(tool, files, cwd)
+  // Nothing but the files stands under the title: no field gives way to the call's subject.
+  const rest = otherFields(fields, cwd, { ...copy, detail: '' })
+  const places = otherPlaces(tool, cwd, '').filter((path) => !paths.has(path))
+  const lines = [...places.map((path): Field => ['path', path]), ...rest].map(lineOf)
+  return { rest: raw === '' ? lines : [...lines, raw], all: whole }
+}
+
 export interface AskWords {
   readonly title: string
-  /** What stands under the title; of a call that changes files, only what they do not say. */
+  /** What stands under the title; of a call that changes files, what they do not say. */
   readonly body: string
-  /** The call the ask is about, and the files it would change, which stand for its input. */
+  /** The call the ask is about, and the files it would change, which say what is written. */
   readonly tool: ToolItem | null
   readonly files: readonly DiffFile[]
   /** The words are the whole of what is allowed: what the call does is known beside its title, and
@@ -271,7 +282,7 @@ export interface AskWords {
 const linesOf = (...lines: readonly string[]) => lines.filter((line) => line !== '').join('\n')
 
 /** What `ask` would allow, in full: the question, what the call is about, and under it every
- *  other argument it was given, by name. Changed files stand for the call's arguments. */
+ *  other argument it was given, by name, but for what its changed files say (`ask-files.ts`). */
 export function askWords(session: SessionView, ask: PermissionAsk): AskWords {
   const tool = askTool(session, ask.tool)
   const files = changedFiles(tool)
@@ -280,7 +291,10 @@ export function askWords(session: SessionView, ask: PermissionAsk): AskWords {
   // Of a call the page does not hold only the title is known, never what it was given.
   if (tool === null) return { title, body: head, tool, files, complete: false }
   const own = ownTitle(tool, session.cwd, files, copy)
-  if (files.length > 0) return { title, body: linesOf(head, own), tool, files, complete: named }
+  if (files.length > 0) {
+    const { rest, all } = restOfFiles(tool, files, session.cwd, copy)
+    return { title, body: linesOf(head, own, ...rest), tool, files, complete: all && named }
+  }
   const { rest, all } = restOf(tool, session.cwd, copy)
   // A `window` call's fields say more than its one-line summary, which only an open goes without.
   const summary = rest.length > 0 && windowSummary(tool.title, tool.input) === detail

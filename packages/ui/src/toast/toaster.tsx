@@ -1,12 +1,13 @@
 /**
- * The one toast on the screen (`store.ts`): a quiet notice docked at the bottom centre on desktop
- * and at the top centre on phones in a polite live region, over the page, taking the pointer only
- * where it is drawn. The sentence wraps and is never cut, and it lies over what is there, moving
- * nothing. It arrives on the settle spring (dropping gently from above on phones, rising from
- * below on desktop) from 94%, and only fades under reduced motion. Something done shows a check
+ * The one toast on the screen (`store.ts`): a quiet notice in the window's top corner, under the
+ * bell whose list keeps what it says, and at the top centre on phones, in a polite live region,
+ * over the page, taking the pointer only where it is drawn: clear of the lists, the message's
+ * field and the chat's end. The sentence wraps and is never cut; what it is about (`glance`) is one
+ * line. It arrives on the settle spring, dropping gently from above, from 94%, and only fades under
+ * reduced motion. Something done shows a check
  * and leaves after a glance; a calm failure an info glyph and leaves once read; a serious failure
- * the warning glyph in red, and stays until its close button. A timed toast draws its time as a
- * line that pauses while it is held. A finger throws it away (`swipe.ts`). Mounted once for every
+ * the warning glyph in red, and stays until its close button. The time of a timed one pauses while
+ * it is held. A finger throws it away (`swipe.ts`). Mounted once for every
  * host, whatever number of scopes a page draws (`Toasts`).
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
@@ -20,7 +21,6 @@ import { MOTION } from '../motion/transitions.ts'
 import { LEAVE_MS, useLeaveAfter } from './leave.ts'
 import type { Toast, ToastLook } from './store.ts'
 import { dismissToast, onToast, toastNow } from './store.ts'
-import type { ToastPlace } from './swipe.ts'
 import { useToastPlace, useToastSwipe } from './swipe.ts'
 
 /** What each look draws: its glyph and colour, and how long it stays (none: until closed). */
@@ -29,6 +29,7 @@ const LOOKS: {
 } = {
   done: { icon: 'check', ms: LEAVE_MS.done },
   calm: { icon: 'info', ms: LEAVE_MS.read },
+  waits: { icon: 'warn', ms: LEAVE_MS.read },
   error: { icon: 'warn' },
 }
 
@@ -45,18 +46,6 @@ function CloseToast({ id }: { readonly id: number }) {
   )
 }
 
-/** The time a leaving toast has left, as a line that shrinks and pauses while it is held. */
-function ToastLine({ ms, held }: { readonly ms: number; readonly held: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="toast-line"
-      className="lx-toast-line animate-toast-line"
-      style={{ animationDuration: `${ms}ms`, animationPlayState: held ? 'paused' : 'running' }}
-    />
-  )
-}
-
 function toastMs(toast: Toast | null, look: Look | undefined): number | undefined {
   if (look?.ms === undefined) return undefined
   return toast?.action || toast?.detail ? Math.max(look.ms, LEAVE_MS.read) : look.ms
@@ -66,21 +55,17 @@ function toastMs(toast: Toast | null, look: Look | undefined): number | undefine
 function ToastCard(props: {
   readonly toast: Toast
   readonly look: Look
-  readonly place: ToastPlace
-  readonly held: boolean
   readonly hold: (on: boolean) => void
 }) {
-  const { toast, look, place, hold } = props
-  const ms = toastMs(toast, look)
+  const { toast, look, hold } = props
   const still = useReducedMotion() ?? false
-  const swipe = useToastSwipe(() => dismissToast(toast.id), still, place)
-  const enterY = place === 'top' ? -14 : 16
+  const swipe = useToastSwipe(() => dismissToast(toast.id), still)
   return (
     <div data-slot="toast-swipe" className="lx-toast-swipe" {...swipe}>
       <motion.div
         data-slot="toast"
         data-look={toast.look}
-        initial={still ? { opacity: 0 } : { opacity: 0, y: enterY, scale: 0.94 }}
+        initial={still ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         // It leaves quicker than it came, fade-only so dismissal feels crisp.
         exit={
@@ -103,6 +88,7 @@ function ToastCard(props: {
         <span className="lx-toast-body" data-has-detail={toast.detail ? '' : undefined}>
           <span className="lx-toast-text">{toast.text}</span>
           {toast.detail ? <span className="lx-toast-detail">{toast.detail}</span> : null}
+          {toast.glance ? <code className="lx-toast-glance">{toast.glance}</code> : null}
         </span>
         {toast.action ? (
           <button
@@ -118,7 +104,6 @@ function ToastCard(props: {
           </button>
         ) : null}
         <CloseToast id={toast.id} />
-        {ms === undefined ? null : <ToastLine ms={ms} held={props.held} />}
       </motion.div>
     </div>
   )
@@ -149,8 +134,6 @@ function Toaster() {
             key={toast.id}
             toast={toast}
             look={look}
-            place={place}
-            held={held}
             hold={(on) => setHeldId(on ? toast.id : undefined)}
           />
         ) : null}

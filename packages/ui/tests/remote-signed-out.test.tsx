@@ -90,7 +90,7 @@ for (const state of ['signedOut', 'needsLogin'] as const)
     expect(section?.hasAttribute('hidden')).toBe(false)
     expect(element.textContent).toContain('Remote Access')
     expect(element.textContent).toContain(
-      'Sign in to your Localix Account to use this computer’s agents from your phone or another browser.',
+      'Sign in to your Localix Account to use these agents from your other devices.',
     )
     // The switch is still there, off and out of reach: what needs the account is shown, not hidden.
     const toggle = element.querySelector('[role="switch"]')

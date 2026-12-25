@@ -1,8 +1,11 @@
 /**
- * The face for a family and a weight. Figma knows a font by its style's name, and families name the
- * same weight in their own ways ("Semi Bold", "SemiBold"), so the style is found among those the
- * person has; a family they have not got is drawn in Inter, which Figma always has, and said so.
+ * The face for a family, a weight and a slant. Figma knows a font by its style's name, and families
+ * name the same weight in their own ways ("Semi Bold", "SemiBold"), so the style is found among
+ * those the person has; a family they have not got is drawn in Inter, which Figma always has, and
+ * said so.
  */
+import type { Look } from '../design/spec.ts'
+
 const WEIGHTS: readonly (readonly [number, readonly string[]])[] = [
   [100, ['thin', 'hairline']],
   [200, ['extralight', 'ultralight']],
@@ -19,8 +22,15 @@ const ALWAYS = 'Inter'
 
 const plain = (name: string): string => name.toLowerCase().replaceAll(/[\s_-]/g, '')
 
-const weightOf = (style: string): number | null =>
-  WEIGHTS.find(([, names]) => names.includes(plain(style)))?.[0] ?? null
+const SLANT = /italic|oblique/
+
+const isSlanted = ({ style }: FontName): boolean => SLANT.test(plain(style))
+
+/** The weight a style's name says, slanted or not: "Italic" alone is the regular one. */
+const weightOf = (style: string): number | null => {
+  const upright = plain(style).replace(SLANT, '') || 'regular'
+  return WEIGHTS.find(([, names]) => names.includes(upright))?.[0] ?? null
+}
 
 export interface Face {
   readonly name: FontName
@@ -31,19 +41,26 @@ export interface Face {
 export class Fonts {
   private all: Promise<readonly Font[]> | null = null
 
-  /** The face nearest to `weight` in `family`, loaded, so text may be set in it. */
-  async face(family: string, weight: number): Promise<Face> {
+  /** The face nearest to `from` with the family or the weight asked for, loaded, so text may be set
+   *  in it. */
+  async face(from: FontName, asked: Pick<Look, 'font' | 'weight'>): Promise<Face> {
+    const family = asked.font ?? from.family
+    const weight = asked.weight ?? weightOf(from.style) ?? 400
     this.all ??= figma.listAvailableFontsAsync()
     const fonts = (await this.all).map(({ fontName }) => fontName)
     const own = fonts.filter((font) => plain(font.family) === plain(family))
-    const from = own.length > 0 ? own : fonts.filter((font) => font.family === ALWAYS)
-    const name = nearest(from, weight) ?? { family: ALWAYS, style: 'Regular' }
+    const faces = own.length > 0 ? own : fonts.filter((font) => font.family === ALWAYS)
+    const slanted = faces.filter((face) => isSlanted(face) === isSlanted(from))
+    const name = nearest(slanted.length > 0 ? slanted : faces, weight) ?? {
+      family: ALWAYS,
+      style: 'Regular',
+    }
     await figma.loadFontAsync(name)
     return { name, instead: own.length > 0 ? null : `${family} is not here, ${ALWAYS} was used` }
   }
 }
 
-/** The upright style whose weight is the nearest; a family's first where none is known by name. */
+/** The style whose weight is the nearest; a family's first where none is known by name. */
 function nearest(faces: readonly FontName[], weight: number): FontName | null {
   let found: { readonly face: FontName; readonly off: number } | null = null
   for (const face of faces) {

@@ -4,7 +4,7 @@
  * active entry follows the pointer and the keys (`list-keys.ts`); the focus stays where the caller
  * keeps it, and `aria-activedescendant` names the active entry from there.
  */
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { matchesQuery } from '../lib/paths.ts'
@@ -33,7 +33,8 @@ export interface OptionListProps {
   readonly active: number
   readonly setActive: (index: number) => void
   readonly pick: (index: number) => void
-  readonly role: 'listbox' | 'menu'
+  /** `none`: the caller's own box, which has the focus, is the menu; the list is its rows alone. */
+  readonly role: 'listbox' | 'menu' | 'none'
   readonly label: string
   /** Prefixes each entry's element id, for `aria-activedescendant`. */
   readonly idPrefix: string
@@ -52,6 +53,14 @@ export function filterEntries(entries: readonly ListEntry[], query: string): rea
   if (query.trim() === '') return entries
   return entries.filter((entry) => matchesQuery(query, searchText(entry)))
 }
+
+/** What a row is by its list: in a menu that is the caller's box, one that may be checked says so. */
+const rowRole = (role: OptionListProps['role'], entry: ListEntry) =>
+  role === 'listbox'
+    ? 'option'
+    : role === 'none' && entry.checked !== undefined
+      ? 'menuitemradio'
+      : 'menuitem'
 
 export const entryId = (prefix: string, index: number): string => `${prefix}-${index}`
 
@@ -73,6 +82,12 @@ function Above(props: { readonly entry: ListEntry; readonly before: ListEntry | 
   return null
 }
 
+/** A name that is cut says itself whole in a tooltip; one read whole has none. */
+function sayWhole({ currentTarget: name }: MouseEvent<HTMLElement>): void {
+  if (name.scrollWidth > name.clientWidth) name.title = name.textContent
+  else name.removeAttribute('title')
+}
+
 export function OptionList(props: OptionListProps) {
   const { entries, active, setActive, pick, role, label, idPrefix, empty } = props
   const box = useRef<HTMLDivElement>(null)
@@ -80,18 +95,17 @@ export function OptionList(props: OptionListProps) {
     box.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' })
   }, [active])
   if (entries.length === 0) return empty ? <div className="lx-list-empty">{empty}</div> : null
-  const itemRole = role === 'menu' ? 'menuitem' : 'option'
   return (
-    <div ref={box} className="lx-list" role={role} aria-label={label}>
+    <div ref={box} className="lx-list" role={role} aria-label={role === 'none' ? undefined : label}>
       {entries.map((entry, index) => (
         <div key={entry.id} role="presentation">
           <Above entry={entry} before={entries[index - 1]} />
           <div
             id={entryId(idPrefix, index)}
-            role={itemRole}
+            role={rowRole(role, entry)}
             aria-selected={role === 'listbox' ? index === active : undefined}
             aria-checked={
-              role === 'menu' && entry.checked !== undefined ? entry.checked : undefined
+              role !== 'listbox' && entry.checked !== undefined ? entry.checked : undefined
             }
             aria-disabled={entry.disabled || undefined}
             data-active={index === active ? '' : undefined}
@@ -104,10 +118,7 @@ export function OptionList(props: OptionListProps) {
             onClick={() => (entry.disabled ? undefined : pick(index))}
           >
             {entry.lead ? <span className="lx-list-lead">{entry.lead}</span> : null}
-            <span
-              className="lx-list-label"
-              title={typeof entry.label === 'string' ? entry.label : undefined}
-            >
+            <span className="lx-list-label" onMouseEnter={sayWhole}>
               {entry.label}
             </span>
             {entry.detail ? <span className="lx-list-detail">{entry.detail}</span> : null}

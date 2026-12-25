@@ -24,20 +24,25 @@ import {
   chromeBrowser,
   daemonTerminal,
   daemonWindow,
+  momentNow,
   pageActions,
   pageIntents,
   pageReaders,
+  presenceOf,
   workspaceAnswers,
   workspacePorts,
 } from '@localix-code/runtime'
-import type { Crypto, Ports, Reach, Scope } from '@localix-code/transport-relay'
+import type { Crypto, Reach, Scope, TicketAhead } from '@localix-code/transport-relay'
 import { relayTransport, webCrypto } from '@localix-code/transport-relay'
 import type { DocsStore, WebPages } from '@localix-code/ui'
 
+import { Carriers } from './carriers.ts'
+import type { Reaching } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
 import { tellRefused } from './page-errors.ts'
-import { hearLeaving, outgoing } from './outgoing.ts'
+import { hearLeaving, hearMoved, outgoing } from './outgoing.ts'
+import { endTold, told } from './relay-told.ts'
 import { pickFiles } from '@localix-code/ui/pick-files'
 
 /** The SDK's transport, as the relay's and the loopback port's both are. */
@@ -58,11 +63,18 @@ export interface MachineTarget {
   /** The machine admits every device of its account (TERM-150): the Noise key the relay's list
    *  of computers gives it; none, it admits by the log. */
   readonly byAccount?: { readonly noise: string }
-  /** The machine's ports the next connection carries (`far-ports.ts`); none, it carries none. */
-  readonly ports?: () => Ports
+  /** The machine's connections the next one joins, for what opens byte streams on them. */
+  readonly streams?: Carriers
+  /** The ticket asked for the next connection before it was needed (`computer-reach.ts`); none, it
+   *  is asked as the connection is made. */
+  readonly ahead?: () => ReturnType<TicketAhead['take']>
   /** Told as each connection ends (the account's computers are read again then); none, not told. */
   readonly ended?: () => void
 }
+
+/** How long the system's file picker is taken to have been over the page, at the least: long
+ *  enough that the connection under it is not trusted unasked. */
+const PICKER_AWAY_MS = 10_000
 
 /** Maximum wait for a connection to recover after a mobile OS file picker backgrounds the tab. */
 const ATTACH_RECONNECT_DEADLINE_MS = 8_000
@@ -101,84 +113,37 @@ function retryAttachRequest(
 /** Told of nothing: a socket opened where the account keeps none alive. */
 const quiet = () => () => undefined
 
-const AUTH_END: Readonly<Record<string, boolean>> = { authentication: true }
-
-/** Post-exit callbacks run deterministically right after `daemonPort` feeds `exited` to core. */
-const afterExit = new WeakMap<Transport, (reason: unknown, disposed?: boolean) => void>()
-
-/** Tells a transport made by `told` that it ended, for `reason`, or was let go (`disposed`). */
-export const endTold = (transport: Transport, reason: unknown, disposed = false): void =>
-  afterExit.get(transport)?.(reason, disposed)
-
-const isAuthEnd = (reason: unknown): boolean => {
-  if (typeof reason !== 'object' || reason === null || !('kind' in reason)) return false
-  const value = (reason as { readonly kind: unknown }).kind
-  return typeof value === 'string' && AUTH_END[value] === true
-}
-
-/** `transport`, the account told while it is open: from its first message to its end, and the
- *  host told of the end once `daemonPort` has delivered `exited` to the core. */
-export function told(
-  transport: Transport,
-  opened: () => (how?: 'auth' | 'quiet') => void,
-  ended: () => void,
-): Transport {
-  let release: ((how?: 'auth' | 'quiet') => void) | null = null
-  let used = false
-  let settled = false
-  const finish = (reason: unknown, disposed = false): void => {
-    if (settled) return
-    settled = true
-    const how = disposed ? 'quiet' : isAuthEnd(reason) ? 'auth' : undefined
-    // Refused for its token before a word was sent (the ticket asked with a token the relay no
-    // longer takes): the account is still told, so it asks for a fresh token, and the connection
-    // that waits for one is made again; else it would wait for a token nobody asks for.
-    if (release === null && how === 'auth') release = opened()
-    release?.(how)
-    release = null
-    if (!disposed) ended()
-  }
-  const wrapped: Transport = {
-    start: (listener) => transport.start(listener),
-    send: (text) => {
-      if (!used) {
-        used = true
-        release = opened()
-      }
-      transport.send(text)
-    },
-    close: () => transport.close(),
-  }
-  afterExit.set(wrapped, finish)
-  return wrapped
-}
-
 /**
  * The way to a machine through the relay: each attempt a new transport, so a new ticket and a
  * new handshake, with the account's reach as it is at that moment.
  */
-export function relayConnect(
-  target: MachineTarget,
-  crypto: Crypto = webCrypto,
-): () => Promise<Transport> {
-  return () => {
-    const { leaving, on } = outgoing()
-    const transport = relayTransport(crypto, {
-      leaving,
-      reach: target.reach(),
-      scope: target.scope,
-      machine: target.machine,
-      local: target.local,
-      ...(target.byAccount ? { byAccount: target.byAccount } : {}),
-      ...(target.ports ? { ports: target.ports() } : {}),
-    })
-    const { opened, ended } = target
-    return Promise.resolve(
-      on(
-        opened || ended ? told(transport, opened ?? quiet, ended ?? (() => undefined)) : transport,
-      ),
-    )
-  }
+export function relayConnect(target: MachineTarget, crypto: Crypto = webCrypto): Reaching {
+  const streams = target.streams ?? new Carriers()
+  return Object.assign(
+    () => {
+      const { leaving, moved, on } = outgoing()
+      const transport = relayTransport(crypto, {
+        leaving,
+        moved,
+        reach: target.reach(),
+        scope: target.scope,
+        machine: target.machine,
+        local: target.local,
+        ...(target.byAccount ? { byAccount: target.byAccount } : {}),
+        streams: streams.next(),
+        ...(target.ahead ? { ahead: target.ahead() } : {}),
+      })
+      const { opened, ended } = target
+      return Promise.resolve(
+        on(
+          opened || ended
+            ? told(transport, opened ?? quiet, ended ?? (() => undefined))
+            : transport,
+        ),
+      )
+    },
+    { streams },
+  )
 }
 
 export interface MachineHostDeps {
@@ -186,7 +151,11 @@ export interface MachineHostDeps {
    * A new connection to the machine for each attempt: through the relay (`relayConnect`), or the
    * app's own localixd by its shell.
    */
-  readonly connect: () => Promise<Transport>
+  readonly connect: Reaching
+  /** Makes ready what the next connection starts from (`computer-reach.ts`); none, nothing is. */
+  readonly prepare?: () => Promise<void>
+  /** The machine is reached over a network (the relay), not on this computer. */
+  readonly far?: boolean
   /** What the core says to the screen. */
   readonly post: (message: HostMessage) => void
   readonly copy: (text: string) => Promise<void>
@@ -221,6 +190,8 @@ export interface MachineHostDeps {
 
 export interface MachineWindow {
   readonly docs: WindowDocs
+  /** The folder a chat works in (`DaemonWindowParts.folder`), whichever project the window shows. */
+  readonly folder: DaemonWindowParts['folder']
   /** Settings › Agents › Agent access, read at each call. */
   readonly allowed: () => boolean
   /** A terminal's picture as the page draws it, for a screenshot (`DaemonWindowParts.picture`). */
@@ -249,17 +220,13 @@ interface MachineWorkspace {
 }
 
 /** The window served to each chat's agent as a server of this client's own over ACP. */
-function windowServer(
-  served: MachineWindow,
-  request: PageClient['request'],
-  folder: () => string | null,
-) {
+function windowServer(served: MachineWindow, request: PageClient['request']) {
   return {
     server: WINDOW_SERVER,
     tools: daemonWindow({
       request,
       docs: served.docs,
-      folder,
+      folder: served.folder,
       allowed: served.allowed,
       ...(served.picture ? { picture: served.picture } : {}),
       ...(served.hands ? { hands: served.hands } : {}),
@@ -304,7 +271,7 @@ function machineAnswers(
         ...(deps.openFolder ? { 'folder.open': deps.openFolder } : {}),
         ...attachAnswers({
           request: retryAttachRequest(parts.request, parts.onConnected, () =>
-            parts.feed({ kind: 'wake' }),
+            parts.feed(presenceOf(momentNow(globalThis.window, PICKER_AWAY_MS))),
           ),
           post: forwardPost,
           log,
@@ -347,6 +314,9 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
   const connect = async (): Promise<Transport> => {
     const transport = await deps.connect()
     activeTransport = transport
+    hearMoved(transport, (moved) => {
+      if (transport === activeTransport) client.hostEvent({ kind: 'moved', ...moved })
+    })
     return transport
   }
   const onExited = (reason: unknown): void => {
@@ -360,6 +330,9 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
   const client: PageClient = createPageClient({
     post: forwardPost,
     connect,
+    streams: deps.connect.streams,
+    ...(deps.prepare ? { prepare: deps.prepare } : {}),
+    ...(deps.far ? { far: true } : {}),
     onExited,
     client: { name: 'localix-web', title: 'Localix Code', version: deps.version },
     view: VIEW,
@@ -379,7 +352,7 @@ export function machineHost(deps: MachineHostDeps): MachineClient {
     readers: (parts) => machineReaders(deps, parts.request),
     daemonActions: pageActions(deps.actions),
     log,
-    ...(served === undefined ? {} : { mcp: windowServer(served, forwarded, () => liveFolder) }),
+    ...(served === undefined ? {} : { mcp: windowServer(served, forwarded) }),
   })
   return {
     ...client,

@@ -62,7 +62,7 @@ test('the last page the program named is the one to open', () => {
 test('a word that only looks like a code is not one, and a menu asks for nothing', () => {
   expect(readSignIn(['Reading config from ABCD-1234 folder']).code).toBeNull()
   const menu = readSignIn(['Provider', '> OpenAI', '  Anthropic'])
-  expect(menu).toEqual({ page: null, code: null })
+  expect(menu).toEqual({ page: null, code: null, browser: false })
 })
 
 test('detects callback URL, authorization code, and API key paste prompts', () => {

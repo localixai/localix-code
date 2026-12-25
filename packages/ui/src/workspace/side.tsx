@@ -1,24 +1,28 @@
 /**
  * The workspace's side: three views of the project the head's crumbs name (`crumbs.tsx`, where
  * the server, the project and the chat are switched), with New Chat beside them: Sessions (its
- * chats, held to it), Files (its tree) and Git (its changes, each opening its diff). The chosen
+ * chats, held to it), Files (its tree) and Git (its changes, each opening its diff), and after them
+ * Devices, the computer's own (`device/devices-panel.tsx`). The chosen
  * view is the page's to keep. A layer another part pushes on the side (Settings) stands in their
  * place, its Back where the views were (`side-stack.tsx`).
  */
 import type { LocalixAccountView } from '@localix-code/contracts'
 import { motion } from 'motion/react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { keyIn } from '../lib/project-key.ts'
 import { MOTION } from '../motion/transitions.ts'
+import { DevicesPanel } from '../device/devices-panel.tsx'
+import { useDevicesPort } from '../device/devices-port.ts'
 import { withKeys } from './keys.ts'
 import { SidebarViews, SideHead } from './window.tsx'
 import { AccountFoot, accountRead } from '../home/account-foot.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { GitPanel } from '../git/git-panel.tsx'
 import { FileTree } from '../files/file-tree.tsx'
+import type { ProjectMoves } from '../files/project-moves.ts'
 import type { TreeWays } from '../files/tree-manage.tsx'
 import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
@@ -32,29 +36,8 @@ import { useReached } from '../home/use-reached.ts'
 import { RecentProjects } from './recent-projects.tsx'
 import { LayerSide, SIDE_IN, useSideMovedOff, useSideTop } from './side-stack.tsx'
 import type { WorkspaceReaders } from './readers.ts'
-
-export const SIDE_VIEWS = ['sessions', 'files', 'git'] as const
-export type SideView = (typeof SIDE_VIEWS)[number]
-
-/**
- * The views the side offers for `folder`: Sessions always; Files only with a project open; Git
- * only for a project that is a repository (its row in the machine's projects says so; one not
- * listed yet is taken as one, and its view says plainly when it is not). A view with nothing to
- * show is not offered at all, so nothing fails where there was nothing to read.
- */
-export function sideViews(
-  folder: string,
-  projects: readonly { readonly path: string; readonly repo: boolean }[],
-): readonly SideView[] {
-  if (folder === '') return ['sessions']
-  const row = projects.find((project) => project.path === folder)
-  return row === undefined || row.repo ? SIDE_VIEWS : ['sessions', 'files']
-}
-
-/** The view to show: the chosen one while it is offered, else Sessions. */
-export function shownView(view: SideView, offered: readonly SideView[]): SideView {
-  return offered.includes(view) ? view : 'sessions'
-}
+import type { SideView } from './side-views.ts'
+import { shownView, sideViews } from './side-views.ts'
 
 export interface SideProps {
   readonly store: PageStore
@@ -66,8 +49,8 @@ export interface SideProps {
   readonly openDiff: (path: string) => void
   /** The file or diff in front, by its path in the project. */
   readonly chosen: string | null
-  /** Anything whose change means the files may have changed. */
-  readonly changed: unknown
+  /** What moved in the project: its files, its Git. */
+  readonly changed: ProjectMoves
   /** Hides the side. */
   readonly fold: () => void
   readonly account: boolean
@@ -79,6 +62,13 @@ export interface SideProps {
   readonly reveal?: { readonly path: string } | null
   /** An ask to open the Git view's branch menu (the composer's branch chip). */
   readonly branchMenu?: MenuAsk | null
+  /** The computer's devices: the one in front, a tab of one (or of their offer, null), and one beside
+   *  the pane in front, where panes stand beside each other. */
+  readonly devices: {
+    readonly front: string | null
+    readonly open: (id: string | null) => void
+    readonly beside: ((id: string) => void) | null
+  }
   /** Starts a new work session: the chat in front, its field ready to type in. */
   readonly newSession: () => void
   /** The host's own ways with an entry (its menu's Show in Finder, New Terminal Here…). */
@@ -178,7 +168,9 @@ function Sessions(props: {
 
 /** The side's Files and Git views, drawn by the side and by the phone's drawer alike. Each is its
  *  project's own: with another one the view starts anew, nothing of the first left in it. */
-export function SidePages(props: Omit<SideProps, 'fold' | 'sessionSearch' | 'setView' | 'view'>) {
+export function SidePages(
+  props: Omit<SideProps, 'devices' | 'fold' | 'sessionSearch' | 'setView' | 'view'>,
+) {
   const { store, readers, folder, chosen } = props
   const name = folder.split('/').filter(Boolean).at(-1) ?? folder
   return {
@@ -233,6 +225,26 @@ function useVisitedViews(folder: string, view: SideView): ReadonlySet<SideView> 
   return seen.folder === folder ? seen.views : new Set<SideView>(['sessions', view])
 }
 
+/** One view's place in the side, named by its tab. */
+function Pane(props: {
+  readonly id: string
+  readonly by: string
+  readonly shown: boolean
+  readonly children: ReactNode
+}) {
+  return (
+    <div
+      className="lx-side-content"
+      id={props.id}
+      aria-labelledby={props.by}
+      role="tabpanel"
+      hidden={!props.shown}
+    >
+      {props.children}
+    </div>
+  )
+}
+
 export function Side(props: SideProps) {
   const { store, folder, setView } = props
   const { projects, phase, account } = usePageSelector(store, (snap) => ({
@@ -240,7 +252,8 @@ export function Side(props: SideProps) {
     phase: snap.view.connection.phase,
     account: snap.view.account,
   }))
-  const offered = sideViews(folder, projects)
+  const port = useDevicesPort()
+  const offered = sideViews(folder, projects, port !== null)
   const view = shownView(props.view, offered)
   const reached = useReached(phase)
   const visited = useVisitedViews(folder, view)
@@ -248,8 +261,8 @@ export function Side(props: SideProps) {
   const top = useSideTop()
   const back = useSideMovedOff()
   const pages = SidePages(props)
-  const showFiles = offered.includes('files') && (view === 'files' || visited.has('files'))
-  const showGit = offered.includes('git') && (view === 'git' || visited.has('git'))
+  // Files and Git once seen stay as they were left; the devices are followed only while shown.
+  const kept = (each: SideView) => offered.includes(each) && (view === each || visited.has(each))
   const footAccount =
     props.account && (reached || accountRead(account) || phase === 'starting') ? account : null
   return (
@@ -267,13 +280,7 @@ export function Side(props: SideProps) {
           views={<SidebarViews offered={offered} active={view} choose={setView} />}
           fold={<IconButton icon="sidebar" label="Hide the sidebar" onClick={props.fold} />}
         />
-        <div
-          className="lx-side-content"
-          id="session-view"
-          aria-labelledby="ss"
-          role="tabpanel"
-          hidden={view !== 'sessions'}
-        >
+        <Pane id="session-view" by="ss" shown={view === 'sessions'}>
           <Sessions
             store={store}
             folder={folder}
@@ -281,28 +288,21 @@ export function Side(props: SideProps) {
             add={props.newSession}
             openProject={props.openProject}
           />
-        </div>
-        {showFiles ? (
-          <div
-            className="lx-side-content"
-            id="files-view"
-            aria-labelledby="sf"
-            role="tabpanel"
-            hidden={view !== 'files'}
-          >
+        </Pane>
+        {kept('files') ? (
+          <Pane id="files-view" by="sf" shown={view === 'files'}>
             {pages.files}
-          </div>
+          </Pane>
         ) : null}
-        {showGit ? (
-          <div
-            className="lx-side-content"
-            id="git-view"
-            aria-labelledby="sv-git"
-            role="tabpanel"
-            hidden={view !== 'git'}
-          >
+        {kept('git') ? (
+          <Pane id="git-view" by="sv-git" shown={view === 'git'}>
             {pages.git}
-          </div>
+          </Pane>
+        ) : null}
+        {port !== null && view === 'devices' ? (
+          <Pane id="devices-view" by="sv-devices" shown>
+            <DevicesPanel port={port} front={props.devices.front} ways={props.devices} />
+          </Pane>
         ) : null}
         <SideFoot
           account={footAccount}

@@ -3,9 +3,8 @@
  * many kept. Parts put into a chat (`insert`) go to its composer; while none is on the screen (the
  * computer still linking, a chat opening) they wait in its draft, which the composer opens with.
  */
-import type { DraftPart } from '@localix-code/contracts'
-
-import { insertParts } from '../composer/draft-parts.ts'
+import type { Insert } from '../composer/draft-parts.ts'
+import { inserted } from '../composer/draft-parts.ts'
 import type { Draft } from '../host.tsx'
 import { EMPTY_DRAFT } from '../host.tsx'
 
@@ -29,9 +28,9 @@ export interface Drafts {
   readonly all: () => Readonly<Record<string, Draft>>
   readonly read: (key: string) => Draft
   readonly write: (key: string, draft: Draft) => void
-  /** Puts `parts` into the chat `key`: `offer` offers them to its composer, which writes them to
-   *  the draft at once; where none did, they are kept in it here. */
-  readonly insert: (key: string, parts: readonly DraftPart[], offer: () => void) => void
+  /** Puts an insert into the chat `key`: `offer` offers it to its composer, which writes it to the
+   *  draft at once; where none did, it is kept in it here. */
+  readonly insert: (key: string, insert: Insert, offer: () => void) => void
   /** Calls `heard` at each change of a draft; the returned call stops it. */
   readonly follow: (heard: () => void) => () => void
   /** Saves now what waits to be saved. */
@@ -61,11 +60,11 @@ export function createDrafts(first: Readonly<Record<string, Draft>>, persist: ()
       listeners.add(heard)
       return () => listeners.delete(heard)
     },
-    insert: (key, parts, offer) => {
+    insert: (key, insert, offer) => {
       const before = read(key)
       offer()
       if (read(key) !== before) return
-      drafts = updateDrafts(drafts, key, insertParts(before, parts))
+      drafts = updateDrafts(drafts, key, inserted(before, insert))
       persist()
       tell()
     },

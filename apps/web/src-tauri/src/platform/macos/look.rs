@@ -35,12 +35,19 @@ pub(super) fn apply_initial(window: &WebviewWindow) {
     }
 }
 
-/// The page says whether it is light and whether it is solid (Glass Off, Reduce Transparency): the
-/// window takes that appearance, and its vibrancy material or none under an opaque page.
-#[tauri::command]
-pub(crate) fn look(window: WebviewWindow, light: bool, solid: bool) {
+/// The appearance the window is fixed to; none where the page `follows` the system. A fixed window
+/// answers the page's own question of the system's scheme, which would then never change.
+fn fixed(light: bool, follows: bool) -> Option<Theme> {
     let theme = if light { Theme::Light } else { Theme::Dark };
-    if let Err(error) = window.set_theme(Some(theme)) {
+    (!follows).then_some(theme)
+}
+
+/// The page says whether it is light, whether that `follows` the system, and whether it is solid
+/// (Glass Off, Reduce Transparency): the window takes that appearance, and its vibrancy material or
+/// none under an opaque page.
+#[tauri::command]
+pub(crate) fn look(window: WebviewWindow, light: bool, follows: bool, solid: bool) {
+    if let Err(error) = window.set_theme(fixed(light, follows)) {
         eprintln!("the window's appearance was not set: {error}");
     }
     if let Err(error) = window.set_effects((!solid).then(|| effects(light))) {
@@ -50,12 +57,21 @@ pub(crate) fn look(window: WebviewWindow, light: bool, solid: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::material;
+    use super::{fixed, material};
+    use tauri::Theme;
     use tauri::window::Effect;
 
     #[test]
     fn a_light_page_lies_on_the_light_material_and_a_dark_one_on_the_dark() {
         assert!(matches!(material(true), Effect::Sidebar));
         assert!(matches!(material(false), Effect::HudWindow));
+    }
+
+    #[test]
+    fn only_an_appearance_the_person_fixed_is_fixed_on_the_window() {
+        assert_eq!(fixed(true, false), Some(Theme::Light));
+        assert_eq!(fixed(false, false), Some(Theme::Dark));
+        assert_eq!(fixed(true, true), None);
+        assert_eq!(fixed(false, true), None);
     }
 }

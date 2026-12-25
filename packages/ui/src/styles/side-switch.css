@@ -9,7 +9,9 @@
 }
 .lx-side-switch {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  /* As wide as their words where all fit, and no two of one width for its own sake. */
+  grid-auto-columns: minmax(0, auto);
   gap: var(--tab-gap);
 }
 .lx-side-switch .btn {

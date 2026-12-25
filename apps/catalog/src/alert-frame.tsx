@@ -36,6 +36,18 @@ export function Alerts() {
           }}
         />
       </Specimen>
+      <Specimen name="A drop that lasts">
+        <AlertLine
+          alert={{
+            tone: 'warning',
+            icon: 'warn',
+            text: 'No connection to Studio',
+            aside: 'connecting again',
+            action: { label: 'Try Again', run: none },
+            hide: null,
+          }}
+        />
+      </Specimen>
       <Specimen name="A limit near, as a phone holds it">
         <AlertLine
           alert={{

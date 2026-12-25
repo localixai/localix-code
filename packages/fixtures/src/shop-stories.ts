@@ -16,6 +16,7 @@ const SHOP = '/Users/ana/acme-shop'
 const ID = 's1'
 const TITLE = 'SAVE10 promo code for the cart'
 const TEST = 'bun test src/cart.test.ts'
+const LOOK = 'twin screenshot iphone'
 const MINUTE = 60_000
 
 interface Other {
@@ -116,6 +117,40 @@ const TESTS: DiffFile = {
   ],
 }
 
+/** `cart.ts` as the task leaves it, for a window that has it open beside the chat. */
+export const SHOP_CART = {
+  path: CART.path,
+  text: `/** What is in the cart, and what it costs. */
+export interface Item {
+  name: string;
+  /** In dollars. */
+  price: number;
+  count: number;
+}
+
+/** What the goods cost, before delivery. */
+export function sum(items: Item[]): number {
+  return items.reduce((all, item) => all + item.price * item.count, 0);
+}
+
+/** How many things are in the cart. */
+export function count(items: Item[]): number {
+  return items.reduce((all, item) => all + item.count, 0);
+}
+
+/** Promo codes, and the share of the goods each takes off. */
+const CODES: Record<string, number> = { SAVE10: 0.1 };
+
+export function total(items: Item[], code = ""): number {
+  const goods = sum(items);
+  const off = goods * (CODES[code] ?? 0);
+  // Free delivery from $30, before the code.
+  const delivery = goods >= 30 ? 0 : 5;
+  return goods - off + delivery;
+}
+`,
+}
+
 /** What the task changed, as the chat's own view of changes is given it. */
 export const SHOP_CHANGES: readonly DiffFile[] = [CART, TESTS]
 
@@ -133,7 +168,7 @@ const DONE = `Done. \`total()\` takes an optional promo code:
 - **SAVE10** takes 10% off the goods; delivery stays free from $30.
 - An unknown code takes nothing off.
 
-All 8 tests in \`src/cart.test.ts\` pass.`
+All 8 tests pass, and the checkout on the iPhone went from $34.00 to **$30.60**.`
 
 function read(id: string, file: string, at: number): Item {
   const locations = [{ path: `${SHOP}/src/${file}`, line: null }]
@@ -222,6 +257,17 @@ const call = (now: number, status: 'paused' | 'running' | 'completed'): Item =>
     endedAt: status === 'completed' ? now : null,
   })
 
+/** The checkout looked at on the iPhone, once the tests passed. */
+const looked = (now: number): Item =>
+  tool('x2', {
+    title: LOOK,
+    tool: 'execute',
+    input: JSON.stringify({ command: LOOK, description: 'Look at the checkout on the iPhone' }),
+    body: [terminal(LOOK, 'iphone.png', 0)],
+    startedAt: now - 600,
+    endedAt: now,
+  })
+
 const IDLE = { state: 'idle', stopReason: 'end_turn' } as const
 
 /** One of the shop's other chats, as it was left. */
@@ -256,7 +302,7 @@ export const SHOP_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   'shop-run': (now) =>
     shop(now, [...begun(now, true), call(now, 'running')], { turn: running(now, 'running') }),
   'shop-done': (now) =>
-    shop(now, [...begun(now, true), call(now, 'completed'), text('m2', DONE)], {
+    shop(now, [...begun(now, true), call(now, 'completed'), looked(now), text('m2', DONE)], {
       turn: { state: 'idle', since: now, stopReason: 'end_turn' },
     }),
   'shop-refused': (now) =>

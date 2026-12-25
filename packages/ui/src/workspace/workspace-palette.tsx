@@ -17,7 +17,7 @@ import type { Scope } from '../palette/palette.tsx'
 import { Palette } from '../palette/palette.tsx'
 import type { Terminals } from './front.ts'
 import type { WorkspaceReaders } from './readers.ts'
-import type { SideView } from './side.tsx'
+import type { SideView } from './side-views.ts'
 
 export interface WorkspacePaletteProps {
   /** Whether it is open, on which scope, and the side's search button that opens it. */

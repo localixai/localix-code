@@ -92,9 +92,8 @@ html[data-contrast] .lx-shut-tile[data-on] {
 
 @media (pointer: coarse) {
   .lx-shut-side {
-    width: calc(var(--lx-touch) + var(--lx-space-5) + env(safe-area-inset-left, 0px));
-    padding: var(--lx-space-1) 0 calc(var(--lx-space-3) + env(safe-area-inset-bottom, 0px))
-      env(safe-area-inset-left, 0px);
+    width: calc(var(--lx-touch) + var(--lx-space-5));
+    padding: var(--lx-space-1) 0 var(--lx-space-3);
   }
 
   .lx-shut-tile {

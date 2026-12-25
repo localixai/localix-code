@@ -29,8 +29,13 @@ pub(crate) struct Seen {
 }
 
 impl Seen {
-    /// A load starts: what kept the last one from coming is said no more.
+    /// A load starts: what kept the last one from coming is said no more. After one that did not
+    /// come the view holds the system's own error page or nothing, both white: the page has no load
+    /// to show until the next commits, unless the view still holds the one before.
     pub(crate) fn started(&mut self) {
+        if self.unloaded.is_some() && !self.beside {
+            self.epoch = None;
+        }
         self.unloaded = None;
         self.at = None;
         self.beside = false;

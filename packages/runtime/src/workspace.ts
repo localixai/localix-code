@@ -20,6 +20,7 @@ import type { Request } from './daemon-files.ts'
 import { isFolder } from './entry-kind.ts'
 import { joinRoot, projectGit, where } from './git/repos.ts'
 import { keptReads } from './kept-reads.ts'
+import type { FileReads } from './files/reads.ts'
 import { filesOf } from './project-files.ts'
 import type { ProjectWatch } from './project-watch.ts'
 
@@ -78,9 +79,15 @@ export type ProjectChange = Pick<FilesChangedNotification, 'dirs' | 'git'>
 
 /**
  * The readers of one project on one daemon; with `project`, what changes in it is heard
- * (`watch`), and without, nothing is.
+ * (`watch`), and without, nothing is; with `reads`, a file read as it goes shares the pace of
+ * the connection's other reads, by its byte streams where it has them.
  */
-export function workspaceOf(daemon: Request, root: string, project?: ProjectWatch) {
+export function workspaceOf(
+  daemon: Request,
+  root: string,
+  project?: ProjectWatch,
+  reads?: FileReads,
+) {
   // The Git reads of every reader go through one keeper (`kept-reads.ts`): a change asks again
   // only the repositories it touched, once for all the readers.
   const kept = keptReads(daemon, root)
@@ -102,7 +109,7 @@ export function workspaceOf(daemon: Request, root: string, project?: ProjectWatc
     )
   return {
     git,
-    files: { root, ...filesOf(request, root) },
+    files: { root, ...filesOf(request, root, reads) },
     // A connection made is a change of anything: a read made before it found nothing to read.
     watch: (listener: (change: ProjectChange) => void): (() => void) => {
       if (project === undefined) return () => undefined

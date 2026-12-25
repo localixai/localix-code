@@ -42,7 +42,7 @@ test('the oldest goes past twenty-five, and a chat emptied makes no room it does
 test('what is put into a chat with no composer waits in its draft, and is saved at once', () => {
   let saves = 0
   const drafts = createDrafts({}, () => void (saves += 1))
-  drafts.insert('a', [{ kind: 'text', text: 'look at this' }], () => undefined)
+  drafts.insert('a', { parts: [{ kind: 'text', text: 'look at this' }] }, () => undefined)
   expect(drafts.read('a')).not.toEqual(EMPTY_DRAFT)
   expect(saves).toBe(1)
 })

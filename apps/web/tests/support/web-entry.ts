@@ -2,27 +2,31 @@
  * The web's host on a test page (bundled by `bun build` for the rig's browser tests, beside
  * transport-relay's own entry): the real `Machines` and `machineHost`, the page's network handed
  * to them, and the page's view of each machine kept by the view's own reducer, as a screen keeps
- * it; the page's moments to doubt its connections handed to them too (`followDoubt`). A test
+ * it; the page's comings and goings handed to them too (`followPresence`). A test
  * reads of a machine each connection phase the core said in order, the problem's
  * title, whether it was recovering, how often the list was answered, and from the view its tasks,
- * its open sessions with their questions and text, and the terminal shown with its screen's text;
+ * its open sessions with their questions, text and queue, the words given back to the field of a
+ * chat (a prompt taken out of its queue to edit, or one that did not go), and the terminal shown with its screen's text;
  * `webAct` is a page's intent to a machine's core, `webRead` a read of the task open through the
  * runtime's reader.
  */
 import type {
+  DraftPart,
   HostMessage,
   Intent,
+  PromptPart,
+  SessionView,
   ShownTerminal,
   TaskLink,
+  ViewOp,
   ViewState,
 } from '@localix-code/contracts'
 import { MAIN_PANE, shownIn } from '@localix-code/contracts'
-import { consoleLog, taskReader } from '@localix-code/runtime'
+import { consoleLog, followPresence, taskReader } from '@localix-code/runtime'
 import type { PageClient } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 import { apply, EMPTY_STATE } from '@localix-code/view'
 
-import { followDoubt, followNetwork } from '../../src/host/lifecycle.ts'
 import { Machines } from '../../src/host/machines.ts'
 import { machineHost, relayConnect } from '../../src/host/relay-host.ts'
 import type { Condition } from './waiters.ts'
@@ -43,14 +47,15 @@ interface Kept {
   recovering: boolean[]
   /** How many times the session list was answered (read whole or caught up). */
   listed: number
+  /** The words given back to the field of a chat, in order. */
+  back: string[]
   view: ViewState
   /** The rig's timings' waits on this view (`waiters.ts`). */
   waiters: Waiters
 }
 
 const machines = new Machines()
-followNetwork(window, machines)
-followDoubt(window, machines)
+followPresence(window, (moment) => machines.presence(moment))
 const kept = new Map<string, Kept>()
 const hosts = new Map<string, PageClient>()
 const readers = new Map<string, ReturnType<typeof taskReader>>()
@@ -63,28 +68,52 @@ const scopeOf = (given: Rig): Scope => [
   'localix-web',
 ]
 
+/** What the person wrote in a prompt. */
+const wordsOf = (parts: readonly (PromptPart | DraftPart)[]): string =>
+  parts.flatMap((part) => ('text' in part ? [part.text] : [])).join('')
+
+/** An open chat as a test reads it. */
+const sessionSeen = (session: SessionView) => ({
+  items: session.items.length,
+  open: session.open,
+  turn: session.turn,
+  asks: session.asks.map((ask) => ask.id),
+  texts: session.items.flatMap((item) => (item.kind === 'text' ? [item.markdown] : [])),
+  said: session.items.flatMap((item) => (item.kind === 'user' ? [wordsOf(item.parts)] : [])),
+  queue: session.queue.map((prompt) => ({
+    key: prompt.key,
+    words: wordsOf(prompt.parts),
+    state: prompt.state,
+  })),
+  held: session.queueHeld,
+})
+
+/** One change of the page's view of a machine, and what a test follows of it. */
+function heard(mine: Kept, op: ViewOp): void {
+  mine.view = apply(mine.view, op)
+  if (op.op === 'sessions' && op.listing !== 'loading') mine.listed += 1
+  if (op.op !== 'connection') return
+  const { phase, problem, recovering = false } = op.connection
+  if (mine.phases.at(-1) !== phase) mine.phases.push(phase)
+  if (mine.problems.at(-1) !== (problem?.title ?? null)) mine.problems.push(problem?.title ?? null)
+  if (mine.recovering.at(-1) !== recovering) mine.recovering.push(recovering)
+}
+
 function watch(machine: string): (message: HostMessage) => void {
   const mine: Kept = {
     phases: [],
     problems: [],
     recovering: [],
     listed: 0,
+    back: [],
     view: EMPTY_STATE,
     waiters: new Waiters(),
   }
   kept.set(machine, mine)
   return (message) => {
+    if (message.type === 'insert' && message.back) mine.back.push(wordsOf(message.parts))
     if (message.type !== 'ops') return
-    for (const op of message.ops) {
-      mine.view = apply(mine.view, op)
-      if (op.op === 'sessions' && op.listing !== 'loading') mine.listed += 1
-      if (op.op !== 'connection') continue
-      const { phase, problem, recovering = false } = op.connection
-      if (mine.phases.at(-1) !== phase) mine.phases.push(phase)
-      if (mine.problems.at(-1) !== (problem?.title ?? null))
-        mine.problems.push(problem?.title ?? null)
-      if (mine.recovering.at(-1) !== recovering) mine.recovering.push(recovering)
-    }
+    for (const op of message.ops) heard(mine, op)
     mine.waiters.tried(mine.view)
   }
 }
@@ -107,6 +136,7 @@ function webOpen(given: Rig & { readonly to?: string }): boolean {
       copy: () => Promise.resolve(),
       version: '0.0.0',
       log: consoleLog,
+      far: true,
     }),
   )
   host.act({ type: 'ready' })
@@ -148,16 +178,7 @@ function webSeen(machine?: string) {
   if (mine === undefined) return null
   const { view } = mine
   const sessions = Object.fromEntries(
-    Object.values(view.open).map((session) => [
-      session.id,
-      {
-        items: session.items.length,
-        open: session.open,
-        turn: session.turn,
-        asks: session.asks.map((ask) => ask.id),
-        texts: session.items.flatMap((item) => (item.kind === 'text' ? [item.markdown] : [])),
-      },
-    ]),
+    Object.values(view.open).map((session) => [session.id, sessionSeen(session)]),
   )
   const shown = shownIn(view.terminals, MAIN_PANE)
   return {
@@ -165,6 +186,8 @@ function webSeen(machine?: string) {
     problems: mine.problems,
     recovering: mine.recovering,
     listed: mine.listed,
+    back: mine.back,
+    chats: view.sessions.map((row) => row.id),
     tasks: Object.fromEntries(
       Object.values(view.tasks.byId).map((task) => [
         task.id,

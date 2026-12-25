@@ -16,7 +16,7 @@ const QUALITY = 0.92
 
 /** Each picture: its name in `shots/`, the frame and the moment it shows. */
 const STILLS = [
-  { name: 'web', frame: 'window', moment: 'done' },
+  { name: 'web', frame: 'window', moment: 'list' },
   { name: 'web-changes', frame: 'window', moment: 'changes' },
   { name: 'web-ask', frame: 'window', moment: 'ask' },
 ] as const

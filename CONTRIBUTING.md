@@ -127,12 +127,11 @@ devDependencies of the extension, run from the lockfile.
 
 ## Branches
 
-Work is committed to `main` and pushed there (owner, 2026-12-15); CI, the extension's checks and
-the site run on every push, and a push that touches the site deploys it. A commit is checked by
-hand before its push all the same (`bun run check`, `localixd/scripts/check`), so CI confirms
-rather than finds. The branch `next`, which held the work from 2026-12-07 until `main` took it by
-a squashed merge, is no longer used. The code this repository held before Localix Code moved in
-is the tag `talk-codebase`.
+Work goes to the branch `next`, and reaches `main` at a release, squashed (`git merge --squash`)
+when the owner says to release (2026-12-17). `main` holds what is released: a push there that touches
+`site/` or `CHANGELOG.md` deploys the site. No workflow checks either branch, so a commit is checked
+by hand before its push (`bun run check`, `localixd/scripts/check`). The code this repository held
+before Localix Code moved in is the tag `talk-codebase`.
 
 ## Releasing
 
@@ -186,12 +185,24 @@ v<version>` says beforehand what the gate will say of the version.
    as it always did.
 5. `upload`, on a machine of its own: the zip, then the signed manifest last, to dl.localix.ai.
 
-What uploads there (this job, the daemon's release and `localixd-ghostty.yml`) runs the wrangler of
+An upload that broke halfway, this one or the daemon's, is finished by `gh run rerun <id> --failed`
+(`.github/wrangler/release-upload.sh`): a file already there is left when its bytes are the same and
+stops the run when they are not, and a run of an older version never goes over a newer one.
+
+What uploads there (these two and `localixd-ghostty.yml`) runs the wrangler of
 `.github/wrangler`, installed from its lockfile with no install script (`npm ci --ignore-scripts`).
 To raise it: the version in its `package.json`, then `npm install --package-lock-only
 --ignore-scripts` in that folder, and commit both files.
 
 ### The phone's app
+
+A phone's own server is a Linux with localixd in it, made by `apps/web/scripts/android-system.sh` from
+`apps/web/phone-system/pins.json`. The APK downloads both as a server is set up, from dl.localix.ai;
+the bundle for Google Play carries them, since the store lets no app download programs. So a daemon the
+app needs is released first, its version, size and SHA-256 are written into the pins, and the image is
+published at its pinned address before the app's tag; the job `system` refuses any other file. As
+the daemon's version moves, `bun apps/web/scripts/first-agents.ts <localixd>` writes anew the agents a
+start offers before there is a server to ask.
 
 The same tag builds the Android app beside the Mac's while the repository's variable
 `ANDROID_RELEASE` is `true`, as it is since 0.20.0 (`gh variable set ANDROID_RELEASE --body true -R localixai/localix-code`);
@@ -255,6 +266,8 @@ a daemon not out within the 90 minutes fails that release's publishing job with 
 
 The workflows run on pushes, tags and by hand only, never on a pull request: some Linux jobs run on
 the project's self-hosted runners, which a fork's code must never reach. Those runners share one
-host and its Docker among the jobs of every repository, so nothing of a localixd release and no
-server image is made or published there, and no job here takes the release key or the Cloudflare
+host and its Docker among the jobs of every repository, so no file a person installs and no server
+image is made, attested or published there, and no job here takes the release key or the Cloudflare
 token there: the site's deploy, which uses the token the releases upload with, runs on GitHub's.
+What is left there makes no file: the gates of the app's and the server's tags, the wait for a
+daemon's release, the re-run of a job no machine took.

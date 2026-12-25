@@ -8,9 +8,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use localix_code_update::fetch::{self, per_mille};
 use tauri::Manager as _;
 
-use super::fetch::{self, per_mille};
 use super::manifest::{Manifest, Phone as _};
 use super::status::AppState;
 use super::store;
@@ -73,7 +73,7 @@ pub fn start(updater: &Arc<Updater>) {
         let fetched = if download {
             drop(clear_others(&dir, apk.file()));
             let mut told = u32::MAX;
-            fetch::fetch(&apk, &dir, &mut |have, of| {
+            fetch::fetch(&apk, &dir, fetch::SILENCE, &mut |have, of| {
                 let mille = per_mille(have, of);
                 if mille != told {
                     told = mille;
@@ -85,6 +85,7 @@ pub fn start(updater: &Arc<Updater>) {
                 }
                 Ok(())
             })
+            .map_err(std::io::Error::from)
         } else {
             // Kept, but only while its digest is the manifest's: else it is gone, and said so.
             fetch::kept(&apk, &dir).and_then(|kept| {

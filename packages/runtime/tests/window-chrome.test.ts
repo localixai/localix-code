@@ -25,6 +25,8 @@ const DOCS: WindowDocs = {
   fileOf: () => null,
   openFile: (_chat, path) => `f:${path}`,
   openTerminal: (_chat, id) => `t:${id}`,
+  deviceOf: () => null,
+  openDevice: (_chat, id) => `v:${id ?? ''}`,
   close: () => undefined,
 }
 

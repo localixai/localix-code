@@ -22,6 +22,8 @@ export class RelayError extends Error {
     detail: string,
     /** For a 429: how long the relay asked to wait, in seconds. */
     readonly retryAfter: number | null = null,
+    /** The body held an error's code, as the relay's own refusals do. */
+    readonly named = false,
   ) {
     super(`relay ${status}: ${detail}`)
   }
@@ -66,11 +68,9 @@ const ERROR_CODE = /^[a-z][a-z0-9_.-]{0,63}$/
  * `{"error":"<code>"}` and nothing else. A body is the server's words, which may echo the bearer
  * token or a ticket; those never reach a message.
  */
-function codeOf(body: string): string {
+function codeOf(body: string): string | null {
   const code = objectOf(parsed(body))?.['error']
-  return typeof code === 'string' && ERROR_CODE.test(code)
-    ? code
-    : 'an answer the page does not read'
+  return typeof code === 'string' && ERROR_CODE.test(code) ? code : null
 }
 
 /** An answer's text, or its refusal: the status, the error's code and the wait it asks. */
@@ -78,10 +78,12 @@ export async function answered(answer: Response): Promise<string> {
   const text = await bounded(answer)
   if (!answer.ok) {
     const wait = Number(answer.headers.get('retry-after'))
+    const code = codeOf(text)
     throw new RelayError(
       answer.status,
-      codeOf(text),
+      code ?? 'an answer the page does not read',
       Number.isFinite(wait) && wait > 0 ? wait : null,
+      code !== null,
     )
   }
   return text
@@ -129,6 +131,12 @@ export async function ticket(
 /** A socket's frame: text (admission, enrolment) or bytes (a stream's sealed frames). */
 export type Heard = string | Uint8Array
 
+/** A stream's frame is bytes: a text one breaks it. */
+export function bytesOf(frame: Heard): Uint8Array {
+  if (typeof frame === 'string') throw new Error('a text frame on a stream')
+  return frame
+}
+
 /** A socket's frames as they come, and how it ended. */
 export interface Frames {
   readonly socket: WebSocket
@@ -136,7 +144,16 @@ export interface Frames {
   readonly next: () => Promise<Heard | null>
   /** The close code, once closed. */
   readonly closed: () => number | null
+  /** The close's reason: a few plain words of the relay's or the machine's, or empty. */
+  readonly reason: () => string
 }
+
+/** The most of a close's reason that is kept: longer than any either side gives. */
+const REASON_CHARS = 64
+
+/** A close's reason as the page's log may hold it: short, letters and spaces, nothing else. */
+const plainReason = (reason: string): string =>
+  /^[a-z][a-z0-9 _-]*$/i.test(reason) ? reason.slice(0, REASON_CHARS) : ''
 
 /**
  * The most a socket's frames not taken yet may hold, in bytes: two of the largest frame a stream
@@ -152,6 +169,7 @@ export function framesOf(socket: WebSocket, most = MAX_HELD_BYTES): Frames {
   const heard: Heard[] = []
   const waiting: ((frame: Heard | null) => void)[] = []
   let code: number | null = null
+  let reason = ''
   let held = 0
   socket.addEventListener('message', (event: MessageEvent) => {
     if (code !== null) return
@@ -172,7 +190,8 @@ export function framesOf(socket: WebSocket, most = MAX_HELD_BYTES): Frames {
     heard.push(frame)
   })
   socket.addEventListener('close', (event: CloseEvent) => {
-    code = event.code
+    code ??= event.code
+    reason = plainReason(event.reason ?? '')
     for (const taker of waiting.splice(0)) taker(null)
   })
   return {
@@ -187,5 +206,6 @@ export function framesOf(socket: WebSocket, most = MAX_HELD_BYTES): Frames {
       return new Promise((done) => waiting.push(done))
     },
     closed: () => code,
+    reason: () => reason,
   }
 }

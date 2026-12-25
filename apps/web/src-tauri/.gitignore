@@ -6,3 +6,9 @@
 /plugins/phone/android/build
 /plugins/phone/android/.tauri
 /plugins/phone/permissions/schemas
+/plugins/servers/android/build
+/plugins/servers/android/.tauri
+/plugins/servers/permissions/schemas
+# The system a server on the phone starts from, put there by `scripts/android-system.sh --carry` for a
+# build that carries it: seventy megabytes that are made again.
+/plugins/servers/android/src/main/assets

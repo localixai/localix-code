@@ -9,7 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import { promptKey } from '@localix-code/contracts'
 
 import { Driver, must, plain, SID } from './support/driver.ts'
-import { IDLE, pageResult, update, USAGE_RESULT } from './support/fixtures.ts'
+import { pageResult, update, USAGE_RESULT } from './support/fixtures.ts'
 
 const STALE = {
   harness: 'gemini',
@@ -160,7 +160,7 @@ describe('the status bar', () => {
   })
 })
 
-/** One turn: a prompt, its answer with the agent's count of tokens, the turn's end. */
+/** One turn: a prompt, and the turn's end with the agent's count of tokens. */
 function turn(driver: Driver, key: string, total: number): void {
   driver.intent({
     type: 'prompt',
@@ -168,16 +168,18 @@ function turn(driver: Driver, key: string, total: number): void {
     key: must(promptKey(key)),
     parts: [{ kind: 'text', text: key }],
   })
-  driver.answer('session/prompt', {
-    messageId: `lxd1-${key}`,
-    stopReason: 'end_turn',
-    usage: { totalTokens: total, inputTokens: total - 10, outputTokens: 10, cachedReadTokens: 5 },
-  })
-  driver.line(IDLE())
+  const usage = {
+    totalTokens: total,
+    inputTokens: total - 10,
+    outputTokens: 10,
+    cachedReadTokens: 5,
+  }
+  const end = { sessionUpdate: 'state_update', state: 'idle', stopReason: 'end_turn', usage }
+  driver.line(update(end))
 }
 
 describe('session usage', () => {
-  test('a prompt’s answer fills the last turn and adds to the turns seen; usage_update keeps them', () => {
+  test('a turn’s end fills the last turn and adds to the turns seen; usage_update keeps them', () => {
     const driver = opened()
     turn(driver, 'k1', 100)
     turn(driver, 'k2', 50)

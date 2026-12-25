@@ -115,6 +115,22 @@ test('a page that did not come says why, and is tried again or opened outside', 
   expect(node.textContent).not.toContain('this device’s own')
 })
 
+test('a page tried again keeps why it did not come, and shows nothing of its own until it comes', async () => {
+  const { pages, places, tell } = platform({ ...loading, loading: false, failed: 'No server.' })
+  const node = await draw(pages, doc)
+  const said = () => node.querySelector('[role="alert"]')?.textContent
+  await tell(loading)
+  expect(said()).toBe('No server.')
+  expect(node.querySelector('[role="progressbar"]')).not.toBeNull()
+  expect(places.every((place) => place === null)).toBe(true)
+  // Another address is another page: the last one's failure is not said of it.
+  await tell({ ...loading, url: 'http://localhost:4000/' })
+  expect(said()).toBeUndefined()
+  await tell({ ...loading, loading: false, failed: 'No server.' })
+  await tell({ ...loading, loading: false, epoch: 'e1' })
+  expect(said()).toBeUndefined()
+})
+
 test('an address of this device, opened beside another computer, says whose it is', async () => {
   const { pages } = platform({ ...loading, loading: false, failed: 'No server answered.' })
   const node = await draw(pages, doc, FAR)

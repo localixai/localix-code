@@ -100,7 +100,7 @@ export async function snapshot(scope: Scope): Promise<Snapshot | null> {
       step.objectStore('entries').getAll(entryRange(scope)),
     )) as Uint8Array[]
     if (!keys && !head && entries.length === 0) return null
-    if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing')
+    if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing', true)
     return { keys, head, entries }
   })
   return read === null ? null : { ...read, keys: await taken(read.keys) }
@@ -128,7 +128,7 @@ export async function commit(scope: Scope, change: Commit): Promise<'committed' 
       return 'stale'
     const first = Number(kept.seq) + 1
     if (Number(change.head.seq) !== first - 1 + change.entries.length) {
-      throw new StorageError('the new entries do not end at the new head')
+      throw new StorageError('the new entries do not end at the new head', true)
     }
     const entries = step.objectStore('entries')
     change.entries.forEach((bytes, at) => entries.put(bytes, [...scope, first + at]))

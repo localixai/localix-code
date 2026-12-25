@@ -61,7 +61,7 @@ async function removedWhileOpen(page: Page, lie: string | null): Promise<void> {
   const after = await it.held()
   // The relay cuts a removed device's sockets (4410); when it does not, the machine ends the
   // stream itself (4403 revoked).
-  const by = lie === 'keep_removed' ? 'closed 4403' : 'closed 4410'
+  const by = lie === 'keep_removed' ? 'closed 4403 revoked' : 'closed 4410 removed'
   expect(JSON.parse(after.ended ?? '{}')).toMatchObject({ kind: 'trust', detail: by })
   expect(after.answers).toBe(false)
 

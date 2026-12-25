@@ -42,6 +42,7 @@ test('a turn sums each file over its calls and keeps every call', () => {
       added: 7,
       removed: 3,
       tools: [id('e1'), id('e2')],
+      undone: false,
     },
     {
       path: '/w/b.ts',
@@ -49,6 +50,7 @@ test('a turn sums each file over its calls and keeps every call', () => {
       added: 3,
       removed: 1,
       tools: [id('e1'), id('e2')],
+      undone: false,
     },
   ])
 })
@@ -80,4 +82,19 @@ test('a call that failed or still works changed nothing', () => {
 test('a file deleted after it was changed reads as deleted', () => {
   const items = [edit('e1', [diff('/w/a.ts', 1, 0)]), edit('e2', [diff('/w/a.ts', 0, 9, 'delete')])]
   expect(turnChanges(items, false)[0]?.files[0]?.op).toBe('delete')
+})
+
+test('a file is put back once every call that changed it was', () => {
+  const back = { undone: ['/w/a.ts'] }
+  const of = (second: Partial<ToolItem>) =>
+    turnChanges(
+      [
+        user('u1'),
+        edit('e1', [diff('/w/a.ts', 1, 0), diff('/w/b.ts', 1, 0)], back),
+        edit('e2', [diff('/w/a.ts', 1, 0)], second),
+      ],
+      false,
+    )[0]?.files.map((file) => file.undone)
+  expect(of({})).toEqual([false, false])
+  expect(of(back)).toEqual([true, false])
 })

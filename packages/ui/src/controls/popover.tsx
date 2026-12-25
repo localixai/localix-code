@@ -16,6 +16,8 @@ import { createPortal } from 'react-dom'
 import { useBackLayer } from '../lib/back-steps.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { onFloating } from './dialog-hooks.ts'
+import type { OverPlace } from './over-place.ts'
+import { EDGE, useOverPlace } from './over-place.ts'
 
 const SIDES = ['top', 'bottom'] as const
 export type Side = (typeof SIDES)[number]
@@ -121,9 +123,6 @@ function floatLayer(): HTMLElement {
   return layer
 }
 
-/** The page's margin a panel keeps from either edge. */
-const EDGE = 8
-
 /** Where a fixed panel stands, in the viewport's pixels. */
 interface FixedPlace {
   readonly position: 'fixed'
@@ -131,53 +130,6 @@ interface FixedPlace {
   readonly bottom: number | 'auto'
   readonly left: number | 'auto'
   readonly right: number | 'auto'
-}
-
-/** Where an over panel stands, in the viewport's pixels: on its anchor, centred on it. */
-interface OverPlace {
-  readonly position: 'fixed'
-  readonly top: number
-  readonly left: number
-  readonly width: number
-  readonly '--lx-over-height': string
-}
-
-/** The place of a panel at least `least` wide over the anchor's `box`, inside the page. */
-export function overPlace(
-  box: Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>,
-  least: number,
-  page: number,
-): OverPlace {
-  const width = Math.min(Math.max(box.width, least), page - 2 * EDGE)
-  const centred = box.left + box.width / 2 - width / 2
-  const left = Math.min(Math.max(centred, EDGE), page - EDGE - width)
-  return { position: 'fixed', top: box.top, left, width, '--lx-over-height': `${box.height}px` }
-}
-
-/** Where an over panel stands: on its anchor as it opens, again as the page is resized. */
-function useOverPlace(
-  open: boolean,
-  least: number | null,
-  anchor: RefObject<HTMLElement | null>,
-): OverPlace | null {
-  const [place, setPlace] = useState<OverPlace | null>(null)
-  useLayoutEffect(() => {
-    if (!open || least === null) {
-      setPlace(null)
-      return undefined
-    }
-    const measure = () => {
-      const node = anchor.current
-      if (node)
-        setPlace(
-          overPlace(node.getBoundingClientRect(), least, document.documentElement.clientWidth),
-        )
-    }
-    measure()
-    globalThis.addEventListener('resize', measure)
-    return () => globalThis.removeEventListener('resize', measure)
-  }, [open, least, anchor])
-  return place
 }
 
 /** Minimum vertical clearance before flipping a fixed popover to the opposite side. */

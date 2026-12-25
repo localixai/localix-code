@@ -47,6 +47,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Wry};
 
 use super::Platform;
+use crate::loopback;
 
 /// The app on macOS.
 pub(crate) struct Macos;
@@ -99,6 +100,10 @@ impl Platform for Macos {
                 }));
                 let seen = app.handle().clone();
                 localix_macos::follow_display(Box::new(move || told::tell_all(&seen)));
+                let pushed = app.handle().clone();
+                localix_macos::follow_fingers(Box::new(move |window, down| {
+                    told::tell_fingers(&pushed, window, down);
+                }));
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![
@@ -122,6 +127,12 @@ impl Platform for Macos {
                 update::commands::update_state,
                 update::commands::update_check,
                 update::commands::update_app,
+                loopback::port_listen,
+                loopback::port_stop,
+                loopback::port_write,
+                loopback::port_end,
+                loopback::port_drop,
+                loopback::port_took,
                 windows::window_new,
                 pick::pick_folder,
                 open::open_safe_path,
@@ -146,11 +157,12 @@ impl Platform for Macos {
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {
-                // A window closed: its notices, pages, daemon sockets and downloads go with it.
+                // A window closed: its notices, pages, daemon sockets, ports and downloads go with it.
                 if matches!(event, tauri::WindowEvent::Destroyed) {
                     notices::forget(window.app_handle(), window.label());
                     pages::forget(window.app_handle(), window.label());
                     machine::forget(window.app_handle(), window.label());
+                    loopback::forget(window.label());
                     downloads::forget(window.app_handle(), window.label());
                 }
                 // Behind another or closed: where it is kept for the next launch.
@@ -207,5 +219,6 @@ impl Platform for Macos {
         "page-hands",
         "page-cut",
         "downloads",
+        "loopback",
     ];
 }

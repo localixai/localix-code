@@ -75,6 +75,13 @@ function holdsProperty(note: IndexedNote, name: string, value: string | null): b
   )
 }
 
+/** A file's extension with its dot; '' for one with none. */
+const extensionOf = (path: string): string => /[^/](\.[^./]+)$/.exec(path)?.[1] ?? ''
+
+/** `path` with the extension its file has: a dot in a new name ("Release 1.2") begins none. */
+const withExtension = (path: string, extension: string): string =>
+  path.toLowerCase().endsWith(extension.toLowerCase()) ? path : `${path}${extension}`
+
 const TOOLS: Readonly<Record<string, Tool>> = {
   note_links: {
     info: {
@@ -136,7 +143,10 @@ const TOOLS: Readonly<Record<string, Tool>> = {
         type: 'object',
         properties: {
           note: NOTE,
-          to: { type: 'string', description: 'Its new path in the vault, `Projects/Plan.md`.' },
+          to: {
+            type: 'string',
+            description: 'Its new path in the vault, `Projects/Plan.md`; its extension stays.',
+          },
         },
         required: ['note', 'to'],
       },
@@ -145,7 +155,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
       const from = noteOf(index, input, 'note')
       const asked = textOf(input, 'to')
       if (asked === null) throw new Error('`to` is needed')
-      const to = /\.[^./]+$/.test(asked) ? asked : `${asked}.md`
+      const to = withExtension(asked, extensionOf(from))
       if (to.startsWith('/') || to.split('/').includes('..'))
         throw new Error('`to` is a path in the vault')
       await index.rename(from, to)

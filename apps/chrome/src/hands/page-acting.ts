@@ -34,14 +34,14 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 /** Whether the probe says the page is in sight; one that does not answer is taken to be. */
 const inSight = (value: unknown): boolean => field(value, 'seen') !== false
 
-/** A page out of sight held, so that it draws while it is read; none is once the person ended the
- *  agent's work in it. */
+/** A page out of sight held, so that it draws while it is read, each read putting off its letting
+ *  go; none is once the person ended the agent's work in it. */
 export async function awake(
   tab: number,
   { link, held }: Pick<PageParts, 'link' | 'held'>,
 ): Promise<void> {
   held.allowed(tab)
-  if (held.has(tab) || inSight(await link.call(tab, 'ready', null).catch(() => null))) return
+  if (!held.has(tab) && inSight(await link.call(tab, 'ready', null).catch(() => null))) return
   await held.hold(tab)
 }
 

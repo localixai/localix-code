@@ -3,6 +3,6 @@
   "private": true,
   "description": "wrangler with every package under it pinned, for the release jobs that upload to dl.localix.ai (npm ci --ignore-scripts).",
   "dependencies": {
-    "wrangler": "4.161.0"
+    "wrangler": "4.177.0"
   }
 }

@@ -3,7 +3,8 @@
  * the side, Back with its title where the side's views were and its sections under it, the chosen
  * section in the main place; a section picked in the side shows in the main place; Back, Escape,
  * or a chat the window is told to show take the layer off and nothing of it is left. On a phone a
- * layer pushed shuts the drawer, since the layer's page is under it.
+ * layer pushed shuts the drawer, since the layer's page is under it. A phone folded or unfolded
+ * moves the sections' list and leaves the section's page as it stands.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -46,14 +47,15 @@ Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => setTimeo
 
 const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
 
-/** The window's two places a layer draws in: the side and the main place. */
-function Window() {
+/** The window's two places a layer draws in: the side and the main place; `narrow`, where the side
+ *  does not fit beside it, the main place alone. */
+function Window({ narrow }: { readonly narrow: boolean }) {
   const top = useSideTop()
   return (
     <>
       {top === null ? <aside className="own-views">Sessions</aside> : null}
-      {top === null ? null : <LayerSide layer={top} fold={() => undefined} />}
-      <LayerMain layer={top} store={store} nav={false} />
+      {top === null || narrow ? null : <LayerSide layer={top} fold={() => undefined} />}
+      <LayerMain layer={top} store={store} nav={narrow} />
     </>
   )
 }
@@ -62,16 +64,18 @@ async function drawn() {
   const element = page.document.createElement('div')
   page.document.body.append(element)
   const root = createRoot(element as unknown as HTMLElement)
-  await act(async () =>
-    root.render(
-      <HostProvider value={store.host}>
-        <SlotsProvider value={{}}>
-          <Window />
-        </SlotsProvider>
-      </HostProvider>,
-    ),
-  )
-  return { element, done: () => act(async () => root.unmount()) }
+  const draw = (narrow: boolean) =>
+    act(async () =>
+      root.render(
+        <HostProvider value={store.host}>
+          <SlotsProvider value={{}}>
+            <Window narrow={narrow} />
+          </SlotsProvider>
+        </HostProvider>,
+      ),
+    )
+  await draw(false)
+  return { element, draw, done: () => act(async () => root.unmount()) }
 }
 
 const title = (element: { querySelector: (q: string) => { textContent: string | null } | null }) =>
@@ -92,6 +96,22 @@ test('Settings opens as the side’s layer on its section; a section picked show
   await act(async () => (element.querySelector('.lx-side-back') as unknown as HTMLElement).click())
   expect(element.querySelector('.lx-layer-main')).toBeNull()
   expect(element.querySelector('.own-views')).not.toBeNull()
+  await done()
+})
+
+test('a phone folded and unfolded moves the list and keeps the section’s page', async () => {
+  const { element, draw, done } = await drawn()
+  await act(async () => openSettings('usage'))
+  const section = element.querySelector('.lx-layer-main .lx-settings-page')
+  expect(section).not.toBeNull()
+  expect(element.querySelector('.lx-layer-main .lx-settings-nav')).toBeNull()
+  for (const narrow of [true, false]) {
+    await draw(narrow)
+    // The same page, so what is typed in it, open in it and read in it stays.
+    expect(element.querySelector('.lx-layer-main .lx-settings-page')).toBe(section)
+    expect(element.querySelector('.lx-layer-main .lx-settings-nav') !== null).toBe(narrow)
+    expect(element.querySelectorAll('.lx-settings-nav').length).toBe(1)
+  }
   await done()
 })
 

@@ -12,7 +12,9 @@ the page never asks which system it is on.
   port, and what the phone's window keeps (`src/host/phone/`).
 - `src/styles/`: the Web's own sheets, for the app and the preview alike.
 - `src-tauri/`: the shell, one crate with a strategy per system (`src/platform/*.rs`), and the
-  phone plugin (`plugins/phone`): Android's native side, Rust and Kotlin.
+  phone plugin (`plugins/phone`): Android's native side, Rust and Kotlin; and the servers plugin
+  (`plugins/servers`): a Linux with localixd in it on the phone ("A server on the phone").
+- `phone-system/`: the pins of the system a server on the phone starts from, and what makes it.
 
 ## Build
 
@@ -27,14 +29,83 @@ the page never asks which system it is on.
   to `nginx.conf`'s `connect-src` (`src/host/page-errors.ts`; `tests/page-errors.test.ts` holds
   the two together). No variable, no client: nothing is started or sent.
 - Android: `bun run tauri android build --debug --apk --target aarch64` (`JAVA_HOME` a JDK 21,
-  `ANDROID_HOME` and `NDK_HOME` set). The shell's checks: `cargo fmt --check`,
+  `ANDROID_HOME` and `NDK_HOME` set). A server on it downloads its Linux ("What a server is made
+  of", for a build that carries it or takes it from this machine). The shell's checks: `cargo fmt --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` in
   `src-tauri`.
 - Android, a release: the same with no `--debug` leaves an unsigned APK, and
   `scripts/android-sign.sh` signs it with the lab's key and checks it (its header). For Google Play,
-  `LOCALIX_CODE_CHANNEL=play` with `--aab`: a build the store updates, with no update of its own
-  and no right to install apps. A phone with a debug build takes a release only after the debug
+  `scripts/android-system.sh --carry`, then `LOCALIX_CODE_CHANNEL=play` with `--aab`: a build the
+  store updates, with no update of its own and no right to install apps, and its Linux in it. A phone with a debug build takes a release only after the debug
   build is uninstalled, since the two keys differ.
+
+## A first start
+
+One line from nothing to a chat that answers, on every host. A step is the first fact that is missing,
+read anew each time, so nothing of the line is kept and a start left in the middle is found where it was.
+
+| Fact | Whose | Step |
+| --- | --- | --- |
+| Signed in, or put off | the host | the gate (`app/account-steps.tsx`, `app/sign-in-later.tsx`) |
+| There is a computer | the host | Add Your Computer; on a phone, Set Up (`src/host/phone/screen.ts`) |
+| It runs | the host | the setup's steps (`packages/ui/src/servers`), the Mac's keeper |
+| An agent there takes a message | localixd | Choose an Agent (`packages/ui/src/first-run/agent-need.ts`, `agent-step.tsx`) |
+| A project is open | localixd | the choice of one (`packages/ui/src/home/no-folder.tsx`) |
+
+The last two are the computer's, so they are the ui's and stand where a new chat would on every host.
+Which agents come first, by which name, is localixd's (`crates/registry/data/rank.json`).
+
+## A server on the phone
+
+Each server is a folder of the app's storage, `files/s/<id>`: its record, its system `r/`, a mark per
+step taken in `done/`, and the app's token, outside the system. A setup resumes where it stopped.
+
+- The system is the person's once unpacked: a newer app does not unpack over it, Repair does. localixd
+  is replaced by a newer app's at the next start, never by an older one.
+- Localix CLI is in the system (`/usr/local/share/localix`) as localixd installs it, and is put into the
+  server's own localixd at its setup; localixd brings it up to date from then on.
+- Remote access is turned on by the server's own `localixd remote`, run in its system: localixd takes
+  that from a program of the machine alone, and the page comes by the port with a token.
+- proot runs from the native library folder, the one place Android lets an app start a program from, so
+  the libraries are unpacked at install (`useLegacyPackaging`).
+
+### What a server is made of
+
+Two files, both pinned in `phone-system/pins.json` by address, size and SHA-256: the system (Ubuntu, its
+tools, Node.js, Localix CLI), made by `scripts/android-system.sh` and published at
+`dl.localix.ai/localix-code/system/<revision>/system.tar.zst`, and localixd as its release publishes it.
+Where a server gets them is settled when the app is built (`plugins/servers/build.rs`):
+
+| Build | The two files | Its assets |
+| --- | --- | --- |
+| the site's APK, any build by default | downloaded as a server is set up | `scripts/android-system.sh --lean` |
+| Google Play's (`LOCALIX_CODE_CHANNEL=play`) | in the app: the store forbids an app to download programs | `scripts/android-system.sh --carry` |
+
+- A download (`src-tauri/update`, `fetch` and `patient`, the one the app's own update takes) goes into the
+  app's cache, is taken up where it stopped after a break or a killed app, waits by itself while there
+  is no network, is held to its size and SHA-256 before it is unpacked and removed after. A refusal
+  (4xx), a file that is wrong twice and a phone without the room end the step with one sentence.
+- Carried, they are zstd files left uncompressed in the app (`noCompress`), read where they lie.
+- After an update of the app its newer localixd is downloaded at the server's next start, or its Repair:
+  tried once and given up soon. When it cannot be had the server starts with the one it has, and the
+  next start tries again. Only a server with no localixd that runs waits for it.
+- A release build that downloads stops at a pin that is not whole, the store's without the files.
+
+`scripts/android-system.sh` (Docker, zstd, jq) makes both into `~/.cache/localix-phone-system/out` and says
+the size and SHA-256 to pin; `LOCALIXD=<a musl arm64 build>` takes a daemon not released yet. To try
+a build with them, serve that folder (`python3 -m http.server 8790` in it) and build with what
+`scripts/android-system.sh --trial http://127.0.0.1:8790` says (after `adb reverse tcp:8790 tcp:8790`:
+Android 17 lets no app reach the local network, `10.0.2.2` in it, unasked):
+`LOCALIX_SYSTEM_URL`, `_SHA256`, `_SIZE` and the same of `LOCALIX_LOCALIXD_`. Only such a build takes
+plain http.
+
+A new system takes a new `revision`, in its address too, and its size and SHA-256 in the pins. The
+release takes the one published there; while none is, it makes the system itself and publishes it only
+when that is the one pinned. Ubuntu's packages move, so one made on another day is another file: the
+one that was pinned is then published by hand, before the tag.
+
+What runs on Android alone is compiled for it: `cargo clippy -p tauri-plugin-localix-servers --target
+aarch64-linux-android -- -D warnings`, with the NDK's clang as `CC_aarch64_linux_android`.
 
 ## A Localix Account in a browser
 
@@ -112,13 +183,20 @@ computer of the account like any other.
   the account's relay and its page client take.
 
 - **A page of the computer.** `localhost:3000` in a page tab is the chosen computer's
-  (`src/host/far-pages.ts`): the shell listens on that port of the phone
-  (`plugins/phone/src/ports.rs`), and each connection is a `tcp` stream of the relay connection the
-  window has (localixd `docs/channels.md`), held only while a tab shows the page.
+  (`src/host/far-pages.ts`, `far-ways.ts`): the shell listens on that port of the phone
+  (`src-tauri/src/loopback/ports.rs`), and each connection is a `tcp` stream of the relay connection the
+  window has (localixd `docs/channels.md`). The port is held until the tab is closed or another
+  address is asked for in it, so also while the page itself has gone on to another site (a link, a
+  sign-in that comes back): that site's pages and the phone's other apps can reach the server
+  meanwhile. Back to an address whose port was let go takes it again where nothing answers there. To
+  the phone the same port of two computers is one site, as every page has one profile
+  (`PageView.kt`): the cookies, the storage and a service worker the first computer's server left
+  are there for the second's.
 
-- **A film of the computer.** Played as it comes: the page listens on a port of the phone and
-  answers its player's ranges with parts of the file (`src/host/media-server.ts`), over the
-  connection the window has. The Mac app and a browser read the file whole first.
+- **A film of the computer.** Its player asks a port of the phone, and the page answers ("Pictures,
+  films and sounds" below). Full screen is the app's own window client's over the shell's
+  (`FullChrome.kt`, `FullScreen.kt`): the web view offers it only to a client that has both of its
+  methods, and a release's build takes the shell's empty one out.
 
 Which account a build signs in to is chosen when the page is built (`LOCALIX_ACCOUNT`,
 `src/host/account-place.ts`): `local` is the platform run on this computer
@@ -141,7 +219,7 @@ it starts and as it comes back to the front, at most every six hours, and when t
 
 ### Android
 
-The phone's part is `src-tauri/plugins/phone/src/update`. Settings › Updates shows the app's
+The phone's part is `src-tauri/plugins/phone/src/update`. Settings › About shows the app's
 version with the one action that fits (Check, Update, Install, Retry) and the download's bar; the
 APK is checked against the manifest's SHA-256 (a kept download only while it still matches) and
 handed to Android's installer, and what the installer, the person or Play Protect answers after
@@ -164,7 +242,7 @@ The Mac's part is `src/platform/macos/update`. A newer app for this Mac is fetch
 `/usr/bin/curl` (as the keeper fetches), never past its published size, held to the manifest's
 SHA-256, its names read before `ditto` unpacks it, and the bundle held to the app's identifier,
 the version offered and its signature (a release's: the lab's team and Apple's notarization; a
-dev build's: whole, ad hoc). Settings › Updates then says "0.2.0 is ready · restart to install
+dev build's: whole, ad hoc). Settings › About then says "0.2.0 is ready · restart to install
 it" with Restart, and the Event Center lists it under Updates ("Localix Code 0.2.0 is ready"), its
 row restarting the app. Restart moves the old bundle aside, puts the new one in its place whole
 and opens it once this app has ended; a new app that does not open gives the place back to the
@@ -212,7 +290,7 @@ or newest copy in `~/.localixd/bin`; a copy older than the SDK's version counts 
 none, the first connection installs the latest signed release there (the checksums' signature held
 to the release key by `ssh-keygen`, the archive to its checksum, the program run to say its
 version). Only a copy in `~/.localixd/bin` is updated: at the app's start and at most hourly as a
-connection opens. The status bar and Settings › localixd show it through the port's `keeper`.
+connection opens. The status bar and Settings › Computers › this computer show it through the port's `keeper`.
 
 The menu bar (`menu.rs`) is made from the page's shortcut table (`packages/ui` `menu-groups.ts`)
 and sent again when a chord changes; a picked item is told back and done as its key is. Drops are
@@ -231,13 +309,14 @@ Mac's alone), given to the Mac's own window. On the
 Mac each page is a WebKit view of its own (`src-tauri/plugins/macos` `pages`, where the native calls
 are; the shell's `src/platform/macos/pages/` keeps them by id with their windows). The view is laid
 over the page's slot as a sibling of the app's web view in the window's content view, never a
-child webview of Tauri's, and hidden while anything of the ui is drawn over it. A page reaches
+child webview of Tauri's, and cut where anything of the ui stands over it, so the page stays in sight. A page reaches
 nothing of the app: no Tauri bridge, its cookies and storage in a data store of its own (by a fixed
 identifier, kept across launches, on macOS 14 and later; a store that keeps nothing before), and
 the app's own scripts (find, pick) only in a content world of their own, the one world whose
 message handler is registered. It loads only http, https, about and blob addresses; a link or a
-script that asks for a new window opens the address as a page tab instead, a small window of a
-script's own (a sign-in) as a view over the page (`pages/small.rs`), and a file is
+script that asks for a new window opens the address as a page tab instead (under an agent's call in
+the page, a tab of that agent's chat, told in its answer: `src/host/platform/opened-by.ts`), a
+small window of a script's own (a sign-in) as a view over the page (`pages/small.rs`), and a file is
 told by its address and name, for the person's own browser to take. What a page asks the person
 (`alert`, `confirm`, `prompt`, files, a name and password) is a sheet of the window naming the site
 (`pages/asks.rs`), and plain HTTP is allowed to web content alone (`Info.plist`). Find draws its matches with the CSS Custom Highlight API and
@@ -283,7 +362,7 @@ Computer.
 The computer found here is listed as This Computer with the way `local` (`src/host/machine-list.ts`):
 the page reaches it by its port but does not run it, so it has no Remote Access switch; when that
 computer's remote access is off or its app is closed, its waiting places add Open Localix Code
-(`ai.localix.code://settings/remote`, which the Mac shell opens on Settings › This Computer,
+(`ai.localix.code://settings/remote`, which the Mac shell opens on Settings › Computers › this computer,
 `src/host/app-links.ts`).
 
 `?localixd=<port>` names a daemon of this computer on another loopback port (one with
@@ -294,7 +373,7 @@ computer's remote access is off or its app is closed, its waiting places add Ope
 
 One screen for every host (`packages/ui/src/machines/`): a tab where the window is wide, the
 phone's sheet where it is narrow, the window's body while no project is open. It is reached from
-the crumbs' machine menu (Machines…), Settings › Machines, the ⋯ menu and ⌃⌘M (the Mac's Window
+the crumbs' machine menu (Computers…), Settings › Computers, the ⋯ menu and ⌃⌘M (the Mac's Window
 menu, made from the shortcut table). A host gives it the machines it can reach (`MachinesSlot`);
 the machine in use says the rest itself (`machine/info`, `daemon/info`, `devices/list`).
 
@@ -319,7 +398,7 @@ Split View (⇧⌘\) does the same with the next tab, or takes the pane in use o
 split is one tab of the row naming each of its panes; a file, a diff, a page or a terminal can be
 a pane. The line between two panes is dragged, moved with the arrows, or evened with a double
 click or Home. The Pane menu (a group of the one shortcut table, so the macOS menu bar has it and
-Settings › Shortcuts lists it) moves the keys to the pane left, right, above or below (⌥⌘ and an
+Settings › Keyboard lists it) moves the keys to the pane left, right, above or below (⌥⌘ and an
 arrow) or the next (⌥⌘], ⌥⌘[), zooms the pane in use alone over its tab and back (⇧⌘↩; the tab
 then shows how many panes are put by), moves a divider a step (⌃⌘ and an arrow, ⇧ farther),
 evens the tab (⌃⌘=) and moves a pane to a tab of its own. ⌘W closes the pane in use, the one before
@@ -419,7 +498,7 @@ opening it. The status bar counts the project's chats and terminals at work or w
 terminal is heard, shown or not: each connection follows them all (`_ai.localix/terminals/follow`,
 again after a reconnect), so a terminal another tab or device holds waits, ends and says things
 here too. A command typed in a terminal the person was not looking at (not shown, or the window
-not in use) that ran at least as long as Settings › Terminal › Finished commands asks (30 seconds
+not in use) that ran at least as long as Settings › General › Finished commands asks (30 seconds
 by default; localixd keeps it as `desktop.command-notice`, shared with the desktop app) is listed
 under Commands Finished with how it ended and how long it ran; so is a bell rung meanwhile and a
 program's note (OSC 9, OSC 777), under Programs Say. They stay until the person types in that
@@ -443,7 +522,7 @@ its cells, colours and cursor in the page's font and theme, its long side at mos
 0.7, as the desktop's) with its screen as text below; a terminal drawn nowhere at the moment is
 read as text alone, and a file is read as text. The page serves it itself over the connection (an `acp` MCP server of the client's own),
 declared once per chat with that chat's id (`<server>/<chat>`), so a call reaches only that chat's
-tabs, whether the person looks at that chat or not. Settings › Agents › Agent access turns it off
+tabs, whether the person looks at that chat or not. Settings › General › Agent access turns it off
 on this device: a chat that asks what it has is then given nothing, and a call is refused, saying
 why; on again, the chats that had it have it again.
 
@@ -457,12 +536,50 @@ window's folder browser, which walks that machine through its localixd.
 
 A picture, a film or a sound of the project opens in a tab of its own, drawn by the browser's own
 element with its own controls (`packages/ui` `files/media-view.tsx`; the kinds by extension are
-the desktop's served kinds, `files/media.ts`). Its bytes come through localixd's `files/read`
+the desktop's served kinds, `files/media.ts`). A picture's bytes come through localixd's `files/read`
 (`bytes`), up to the read's limit (4 MiB): a larger file says so with its size. An svg opens
 drawn, as an image (nothing in it runs or reaches the page), with its text a press away (the
 eye and code buttons, ⇧⌘V) and in the tree's menu as Open as Text. The shell's content policy
 lets the page draw them from its own local addresses (`img-src`, `media-src` `blob:`). On a phone
 they open in the sheet, a film's controls keeping their drags.
+
+A film or a sound plays as it comes (`src/host/film/`). It lives in the page (`film.ts`), which
+remembers what was played, 64 MiB of all films together and nothing on disk, and reads the computer by
+at most two reads at a time, only as a player waits and only up to what is held already. A player that
+takes all it is given is held back at half a minute ahead (`enough.ts`). The player reaches the film
+by one of two doors:
+
+- **A port of the device's loopback** in the app, on Android and on the Mac (`port-door.ts`, the
+  shell's `src-tauri/src/loopback.rs`), open while a film is, under a name nobody can guess: other
+  programs of the device can reach the port.
+- **The page's service worker** in a browser (`worker-door.ts`, `preview/public/film-worker.js`): it
+  hands a request for `film/<name>` to the page whose player asked, and leaves every other request
+  alone. It is registered with the first film and let go of with the last. The site's policy lets this
+  one worker run, and its server answers `/film/` with 404 (`nginx.conf`).
+
+Where a browser has neither (one inside another app, a page that is not secure, Lockdown Mode), the
+file is read whole first, up to 128 MB (`packages/ui` `files/whole-read.ts`). A film whose way failed
+is opened again once in the same element, at the same place (`files/media-player.tsx`).
+
+The bytes come by a byte stream of the connection, localixd's `files` service, or by slices of
+`files/read` where there is none: the Mac's own socket, and a localixd before protocol 7
+(`packages/runtime` `files/`). How much is on its way at once follows what the link holds in a round
+trip, 32 KiB to 1 MiB (`files/pace.ts`): less leaves a long link idle, and more is a queue the chat's
+answers stand behind.
+
+## A device's live screen
+
+A device's tab (`docs/windows.md`) draws pictures the computer encodes beside the device's own screen
+(`twin view`, H.264). They come unread through localixd: on this computer from an address of its
+loopback made for the one view (`_ai.localix/screens/open`), from elsewhere by the connection's
+`screen` stream. `packages/runtime` `devices/` holds the messages (`wire.ts`) and the viewer
+(`viewer.ts`: every picture answered, a whole one asked for when the place is lost, nothing held while
+hidden), with no platform in either; `src/host/screen/` opens the address (`address.ts`), decodes by
+the browser's own decoder (`decoder.ts`, WebCodecs) and paints by WebGL (`painter.ts`). All on the page:
+in WebKit a worker that drew the same pictures held 140 MB more while they moved and kept about 12 MB
+of every screen closed, and the page's thread only hands bytes on. A closed screen's canvas is kept for
+the next, since WebKit frees a drawing context late. A way that goes is made anew
+(`live-screen.ts`).
 
 ## The window's motion
 

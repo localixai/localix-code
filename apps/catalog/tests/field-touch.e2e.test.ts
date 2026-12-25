@@ -91,3 +91,18 @@ for (const [part, { url, look }] of Object.entries(TOUCHED))
       }, Object.keys(look))
     expect(drawn).toEqual(look)
   })
+
+test('Send reaches a finger’s 44 round its circle', async ({ page }) => {
+  await page.goto('/?window=chat&story=long&appearance=dark')
+  await page.locator('html[data-pressed]').waitFor({ state: 'attached', timeout: 15_000 })
+  await settled(page)
+  const missed = await page.locator('.lx-send').evaluate((send) => {
+    const box = send.getBoundingClientRect()
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
+    const points = { left: [x - 20, y], right: [x + 20, y], over: [x, y - 20], under: [x, y + 20] }
+    return Object.entries(points).flatMap(([side, [at = 0, down = 0]]) =>
+      send.contains(document.elementFromPoint(at, down)) ? [] : [side],
+    )
+  })
+  expect(missed).toEqual([])
+})

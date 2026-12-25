@@ -95,6 +95,54 @@ fn a_share_reads_whose_file_it_is_past_the_user() {
     }
 }
 
+/// The web view offers a film's full screen only to a window client with both methods, and a
+/// release's build takes out one that does nothing of its own, so the app's own page has a client of
+/// ours over the shell's. What it does not hand on is lost: the shell's picker of files, its dialogs
+/// and its permissions.
+#[test]
+fn a_film_fills_the_screen_and_the_shells_client_does_the_rest() {
+    let chrome = kotlin("FullChrome.kt");
+    let ours = ["onShowCustomView", "onHideCustomView"];
+    let handed: Vec<&str> = chrome
+        .split("override fun ")
+        .skip(1)
+        .filter_map(|rest| rest.split('(').next())
+        .filter(|name| !ours.contains(name))
+        .collect();
+    for name in &handed {
+        assert!(chrome.contains(&format!("inner.{name}(")), "{name} is lost");
+    }
+    // What the shell's client does of its own (wry's `RustWebChromeClient`).
+    for name in [
+        "onPermissionRequest",
+        "getDefaultVideoPoster",
+        "onJsAlert",
+        "onJsConfirm",
+        "onJsPrompt",
+        "onGeolocationPermissionsShowPrompt",
+        "onShowFileChooser",
+        "onConsoleMessage",
+        "onReceivedTitle",
+    ] {
+        assert!(handed.contains(&name), "{name} is not handed on");
+    }
+    let over = body(&chrome, "fun over(");
+    let (Some(asked), Some(got)) = (
+        over.find("isFeatureSupported("),
+        over.find("getWebChromeClient("),
+    ) else {
+        panic!("{over}");
+    };
+    assert!(asked < got, "{over}");
+    let load = kotlin("PhonePlugin.kt");
+    assert!(body(&load, "override fun load(").contains("FullChrome.over(webView, full)"));
+    let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("android/consumer-rules.pro");
+    let kept = fs::read_to_string(rules).unwrap_or_default();
+    for name in ours {
+        assert!(kept.contains(name), "a release may take {name} out");
+    }
+}
+
 /// Any app may answer the picker a page's file field opens, so what it answers with goes to the
 /// page only when it is another app's file.
 #[test]

@@ -54,6 +54,22 @@ describe('a tab held', () => {
     expect(held.has(3)).toBe(false)
   })
 
+  test('taken only to be read, it is let go as after a call, each read putting that off', async () => {
+    const { held, detached, pass } = made()
+    await held.hold(3)
+    held.begin(3, null)
+    await held.hold(3)
+    pass()
+    expect(detached).toEqual([])
+    held.end(3)
+    await held.hold(3)
+    pass()
+    expect(detached).toEqual([3])
+    // Once: nothing waits for a tab that is not held.
+    pass()
+    expect(detached).toEqual([3])
+  })
+
   test('let go of behind its back, it is taken again and the command sent once more', async () => {
     const { held, lost, attached, of } = made()
     const hold = await held.hold(3)
@@ -285,5 +301,34 @@ describe("a page's own dialog", () => {
     expect(() => held.begin(3, null)).toThrow('the page shows a confirm, "Remove Dana?", and waits')
     held.begin(3, { accept: true, text: null })
     expect(answers(of)).toEqual([{ accept: true, promptText: '' }])
+  })
+
+  test('up, keeps its tab held, so that an answer asked for late reaches it', async () => {
+    const { held, detached, tell, pass, of } = made()
+    await held.hold(3)
+    tell(3, 'Page.javascriptDialogOpening', confirm)
+    expect(() => held.begin(3, null)).toThrow('and waits')
+    // The agent asks the person: its turn is over, and a while goes by.
+    held.rest()
+    pass()
+    expect(detached).toEqual([])
+    await held.hold(3)
+    held.begin(3, { accept: true, text: null })
+    expect(of('Page.handleJavaScriptDialog')).toEqual([{ accept: true, promptText: '' }])
+    held.end(3)
+    pass()
+    expect(detached).toEqual([3])
+  })
+
+  test('answered by the person, lets the tab go a while after', async () => {
+    const { held, detached, tell, pass } = made()
+    await held.hold(3)
+    tell(3, 'Page.javascriptDialogOpening', confirm)
+    expect(() => held.begin(3, null)).toThrow('and waits')
+    pass()
+    tell(3, 'Page.javascriptDialogClosed')
+    expect(detached).toEqual([])
+    pass()
+    expect(detached).toEqual([3])
   })
 })

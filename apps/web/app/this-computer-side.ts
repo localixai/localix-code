@@ -9,10 +9,11 @@ import type { Scope } from '@localix-code/transport-relay'
 
 import { machineBrowse } from '../src/host/machine-browse.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
+import type { MachineWay } from '../src/host/machine-window.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import type { Hub, Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
-import type { Platform, ThisMachine, Transport } from '../src/host/platform/port.ts'
+import type { Platform, ThisMachine } from '../src/host/platform/port.ts'
 import type { WarmWindowPool } from '../src/host/window-pool.ts'
 import { THIS } from './this-computer-list.tsx'
 
@@ -32,8 +33,8 @@ export interface Named {
 export interface WebSide {
   readonly account: PageAccount
   readonly others: MachineSource
-  /** A new connection to the account's machine `id` at each call. */
-  readonly reach: (id: string) => () => Promise<Transport>
+  /** The way to the account's machine `id`. */
+  readonly reach: (id: string) => MachineWay
   /** The page's machines, which hear the network and, under `scope`, the account's tokens. */
   readonly machines: Machines
   readonly scope: Scope
@@ -56,16 +57,12 @@ export interface ThisSide {
 }
 
 /** How the window reaches the machine it shows. */
-export function connectOf(
-  machine: ThisMachine | null,
-  id: string,
-  web: WebSide | null,
-): () => Promise<Transport> {
-  if (machine !== null && id === THIS) return machine.connect
+export function wayOf(machine: ThisMachine | null, id: string, web: WebSide | null): MachineWay {
+  if (machine !== null && id === THIS) return { connect: machine.connect }
   if (web !== null) return web.reach(id)
   const other = machine?.other ?? null
   if (machine === null || other === null) throw new Error('no way to this machine')
-  return () => other(id)
+  return { connect: () => other(id) }
 }
 
 /** What the page gives each window it builds: its account's acts, and the machines it joins. */
@@ -107,7 +104,7 @@ export const browseFor = (
     window: (other, where) =>
       machineWindow({
         at: where,
-        connect: connectOf(side.machine, other.id, side.web ?? null),
+        ...wayOf(side.machine, other.id, side.web ?? null),
         ...pageDeps(side),
         quiet: true,
       }),

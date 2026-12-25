@@ -1,6 +1,6 @@
 /**
  * What a pane draws of its document: a file's editor, a picture, film or sound, a diff, a web page, a turn's
- * changes, the project's board, or a terminal once localixd shows it there. The tab in front of a session of one
+ * changes, the project's board, a device's screen, or a terminal once localixd shows it there. The tab in front of a session of one
  * document draws it in the main pane (`MAIN_PANE`, shown by the centre); a pane of a split names
  * its own by its document's key, asks localixd to show its terminal there sized to it as it comes
  * and lets it go as it leaves, and sends its own pane with every terminal intent, so each pane has
@@ -21,10 +21,12 @@ import { initialTerminalSize, keptFont as terminalFont } from '../terminals/term
 import { TerminalView } from '../terminals/terminal-view.tsx'
 import { TerminalDrop } from './doc-drag.tsx'
 import { CompareDoc, DiffDoc, ImageDoc } from './doc-view.tsx'
-import type { Doc } from './docs.ts'
-import { byKind } from './docs.ts'
+import type { Doc, WorkDocs } from './docs.ts'
+import { byKind, deviceChosen } from './docs.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { usePageSelector } from './snapshot.ts'
+import { DeviceDoc } from '../device/device-doc.tsx'
+import { OlderService } from '../device/older-service.tsx'
 import { WebDoc } from '../web/web-doc.tsx'
 
 /** The terminal intents a pane names itself in; the rest are the terminal's own. */
@@ -49,6 +51,8 @@ export interface PaneBodyProps {
   readonly store: PageStore
   readonly readers: WorkspaceReaders
   readonly changed: unknown
+  /** The session's documents changed from within one (a device chosen in its tab). */
+  readonly change: (how: (now: WorkDocs) => WorkDocs) => void
 }
 
 /** Terminal `id` in the split's pane `pane`: shown there as it comes, let go of as it leaves. */
@@ -127,6 +131,13 @@ export function PaneBody(props: PaneBodyProps) {
         image: (d) => <ImageDoc id={d.id} />,
         board: () => <BoardDoc store={store} />,
         page: (d) => <WebDoc id={d.id} url={d.url} />,
+        device: (d) => (
+          <DeviceDoc
+            id={d.id}
+            choose={(id) => props.change((now) => deviceChosen(now, id))}
+            older={<OlderService store={store} />}
+          />
+        ),
       })}
     </PartBoundary>
   )

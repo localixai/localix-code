@@ -51,8 +51,11 @@
 @import './usage.css';
 @import './agents.css';
 @import './phone-first.css';
+@import './start.css';
+@import './phone-servers.css';
 @import './terminals.css';
 @import './web-page.css';
+@import './device.css';
 @import './file-text.css';
 @import './tree.css';
 @import './daemon.css';

@@ -12,6 +12,7 @@ export type { Log } from './log.ts'
 export { consoleLog } from './console-log.ts'
 export type { PageClient } from './loopback/client.ts'
 export { createPageClient } from './loopback/client.ts'
+export { connectDaemon, pageNet } from './loopback/socket.ts'
 export { describeError, logFailure } from './log.ts'
 export type { HostIntents, HostOwn, IntentHandlers } from './intent-router.ts'
 export { hostAbilities, intentHandlers, routeIntent } from './intent-router.ts'
@@ -57,6 +58,12 @@ export { base64Of, bytesOf } from './base64.ts'
 export type { ToolInfo, ToolOutput } from './mcp/tool-info.ts'
 export { UPFRONT } from './mcp/tool-info.ts'
 export { workspaceOf } from './workspace.ts'
+export type { DeviceCalls, ScreenHeard, ScreenWay } from './devices/devices.ts'
+export type { MakeDecoder } from './devices/viewer.ts'
+export { Viewer } from './devices/viewer.ts'
+export type { WayEnd } from './devices/way-end.ts'
+export { sentence } from './devices/way-end.ts'
+export type { StreamSource } from './files/link.ts'
 export { commonFolder, folderBrowser, parentFolder } from './folders.ts'
 export { taskReader } from './task-reader.ts'
 export { workspaceAnswers, workspacePorts } from './loopback/workspace-shows.ts'
@@ -71,3 +78,13 @@ export type { Scheduler } from './mentions/budget.ts'
 export { SLOW_BUDGET_MS, withinBudget } from './mentions/budget.ts'
 export { linkHits } from './loopback/links.ts'
 export type { DaemonPort } from './loopback/port.ts'
+export type { Hold } from '@localix-code/core'
+export type { PageMoment } from './presence.ts'
+export {
+  followHidden,
+  followPresence,
+  followReturns,
+  momentNow,
+  pageShown,
+  presenceOf,
+} from './presence.ts'

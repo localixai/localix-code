@@ -1,0 +1,124 @@
+/*
+ * A device as a document (`device/device-doc.tsx`): its live picture in the middle of the place, as
+ * large as it holds, and one quiet row of its buttons under it. The canvas is the host's; it fills
+ * the picture's box, whatever size its pictures are while they change.
+ */
+.lx-device {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lx-device-place {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--lx-space-3) var(--lx-space-3) 0;
+  /* Room for the picture's edge, which is outside it. */
+  padding: var(--lx-space-hair);
+  overflow: hidden;
+}
+
+.lx-device-place[hidden] {
+  display: none;
+}
+
+/* Clipped once, to the device's own corners where they are known (`screen-corner.ts`). Its edge is
+   its own shadow and never a layer over the video: a dark screen on a dark ground is still a
+   screen. */
+.lx-device-picture {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--lx-radius-2);
+  box-shadow: 0 0 0 1px var(--lx-line-soft);
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.lx-device-picture > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* While the way to the device is made anew its last picture steps back. */
+.lx-device[data-standing='lost'] .lx-device-picture > canvas {
+  opacity: 0.5;
+}
+
+.lx-device-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2);
+}
+
+@media (pointer: coarse) {
+  .lx-device-row {
+    gap: 0;
+    justify-content: space-around;
+  }
+
+  .lx-device-row .lx-icon-button {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+  }
+}
+
+.lx-device-progress {
+  width: min(12rem, 100%);
+}
+
+/* How much of their program came: a bar the column's width, and the bytes under it. */
+.lx-device-came {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.lx-device-came > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The devices in the window's side (`device/devices-panel.tsx`): rows as the sessions' are, one that
+   does not run stepped back by its glyph, Start or Stop standing before the row's "…". */
+.lx-session-row[data-state='stopped'] .lx-row-lead {
+  color: var(--lx-fg-faint);
+}
+
+.lx-session-row > .lx-row-quick {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--lx-space-1) + var(--lx-control-sm));
+  translate: 0 -50%;
+}
+
+.lx-sessions[data-look='work'] .lx-session-row:has(> .lx-row-quick) .lx-row-body {
+  padding-right: calc(var(--lx-space-6) + var(--lx-control-sm));
+}
+
+/* Under a finger the row's menu has them: a long press opens it. */
+@media (pointer: coarse) {
+  .lx-session-row > .lx-row-quick {
+    display: none;
+  }
+
+  /* + ends where the drawer's own lines do. */
+  .lx-nav-glass .lx-work-band {
+    padding-right: var(--lx-space-4);
+  }
+
+  .lx-sessions[data-look='work'] .lx-session-row:has(> .lx-row-quick) .lx-row-body {
+    padding-right: 0;
+  }
+}

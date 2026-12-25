@@ -1,13 +1,13 @@
 /**
- * The one toast of every host (the browser, the Mac, the phone): a short notice docked at the
- * bottom centre on desktop and at the top centre on phones, replaced by the next. Its look says
- * how serious it is: something done, a calm failure (it did not happen, nothing is wrong), or a
- * serious one (red, and it stays until closed). A part of the ui says a failure here, never with
+ * The one toast of every host (the browser, the Mac, the phone): a short notice under the bell, at
+ * the window's top corner, and at the top centre on phones, replaced by the next. Its look says
+ * how serious it is: something done, a calm failure (it did not happen, nothing is wrong),
+ * a chat that waits for the person, or a serious one (red, and it stays until closed). A part of the ui says a failure here, never with
  * a block of its own in place; routine states (nothing to read, no repository) are no toast at
  * all. Pure: no React, no timer.
  */
 
-const TOAST_LOOKS = ['done', 'calm', 'error'] as const
+const TOAST_LOOKS = ['done', 'calm', 'waits', 'error'] as const
 export type ToastLook = (typeof TOAST_LOOKS)[number]
 
 /** One quiet action button on a toast (e.g. Open or Show after a file finishes saving). */
@@ -19,6 +19,9 @@ interface ToastAction {
 /** Optional secondary line and action button passed to `showToast`. */
 export interface ToastOptions {
   readonly detail?: string | undefined
+  /** What it is about in its own letters (a command), on one line cut at its end: a glance, the
+   *  whole of it being where the action leads. */
+  readonly glance?: string | undefined
   readonly action?: ToastAction | undefined
 }
 
@@ -28,6 +31,7 @@ export interface Toast {
   readonly text: string
   readonly look: ToastLook
   readonly detail?: string | undefined
+  readonly glance?: string | undefined
   readonly action?: ToastAction | undefined
 }
 
@@ -38,21 +42,23 @@ const tell = () => {
   for (const listener of heard) listener()
 }
 
-/** Shows `text`, replacing whatever toast is showing. */
+/** Shows `text`, replacing whatever toast is showing; its id, to close it by. */
 export function showToast(
   text: string,
   look: ToastLook = 'done',
-  { detail, action }: ToastOptions = {},
-): void {
+  { detail, glance, action }: ToastOptions = {},
+): number {
   seq += 1
   shown = {
     id: seq,
     text,
     look,
     ...(detail ? { detail } : {}),
+    ...(glance ? { glance } : {}),
     ...(action === undefined ? {} : { action }),
   }
   tell()
+  return seq
 }
 
 /** Closes toast `id`, unless a newer one took its place. */

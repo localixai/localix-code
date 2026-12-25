@@ -108,6 +108,21 @@ export function onDraftFolder(tx: Tx, intent: Extract<CoreIntent, { type: 'draft
   fetchDraft(tx)
 }
 
+/**
+ * The person chose the agent of the new chat itself, not a model of it (the first start's choice):
+ * the model and the mode picked for another go, and it is asked what it starts with.
+ */
+export function onDraftAgent(tx: Tx, id: HarnessId): void {
+  const { options } = tx.state.view.draft
+  const chosen = [modelOf(options), modeOf(options)].reduce(
+    (kept, option) => (option ? without(kept, option.id) : kept),
+    tx.state.draft.chosen,
+  )
+  tx.state = { ...tx.state, draft: { ...tx.state.draft, chosen } }
+  setDraft(tx, { harness: id })
+  fetchDraft(tx)
+}
+
 /** The harness a model select's value belongs to: the id of the group that offers it. */
 function groupOf(option: OptionView | undefined, value: string | boolean): HarnessId | null {
   if (!option || !('choices' in option)) return null

@@ -22,6 +22,13 @@ const LINK =
   'https://github.com/acme/console/pull/482/files#diff-6b1f0c2a9e1d4f8b0a7e3c5d9f2b4a6c8e0d1f3aR118'
 
 const KINDS: Readonly<Record<string, Omit<DialogProps, 'open' | 'onYes' | 'onClose'>>> = {
+  restart: {
+    tone: 'danger',
+    icon: 'retry',
+    title: 'Restart the Service?',
+    detail: 'This stops 2 chats and 1 terminal on this computer, for every device.',
+    yes: 'Restart',
+  },
   remove: {
     tone: 'danger',
     icon: 'trash',

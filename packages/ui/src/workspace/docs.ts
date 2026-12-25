@@ -33,6 +33,8 @@ export type Doc =
   /** A web page in the in-app browser (`web/web-pages.ts`): its id, and the address it was last at,
    *  kept so the page comes back there. */
   | { readonly kind: 'page'; readonly id: string; readonly url: string }
+  /** One of the computer's devices with a screen (`device/`), by its name; null while one is chosen. */
+  | { readonly kind: 'device'; readonly id: string | null }
 
 export interface WorkDocs {
   readonly docs: readonly Doc[]
@@ -66,6 +68,7 @@ export const pathOf = (doc: Doc): string | null =>
     image: () => null,
     board: () => null,
     page: () => null,
+    device: () => null,
   })
 
 /** The file an editor document shows; null for a diff or a terminal. */
@@ -78,6 +81,7 @@ export const fileOf = (doc: Doc): string | null =>
     image: () => null,
     board: () => null,
     page: () => null,
+    device: () => null,
   })
 
 /** The terminal a document shows; null for a file, a diff or a page. */
@@ -90,6 +94,7 @@ export const terminalOf = (doc: Doc): string | null =>
     image: () => null,
     board: () => null,
     page: () => null,
+    device: () => null,
   })
 
 /** The page a document shows; null for any other document. */
@@ -102,6 +107,20 @@ export const pageOf = (doc: Doc): { readonly id: string; readonly url: string } 
     image: () => null,
     board: () => null,
     page: (d) => d,
+    device: () => null,
+  })
+
+/** The device a document shows; null for any other document, and while one is chosen. */
+export const deviceOf = (doc: Doc): string | null =>
+  byKind(doc, {
+    file: () => null,
+    diff: () => null,
+    terminal: () => null,
+    compare: () => null,
+    image: () => null,
+    board: () => null,
+    page: () => null,
+    device: (d) => d.id,
   })
 
 /** Normalizes slashes, collapses redundant segments, and strips a matching project `root` prefix
@@ -141,6 +160,7 @@ const normalizedDoc = (doc: Doc): Doc =>
     image: (d) => d,
     board: (d) => d,
     page: (d) => d,
+    device: (d) => d,
   })
 
 /** A document's key, one per document: a file and its diff are two, a page is open once. */
@@ -153,6 +173,7 @@ export const docKey = (doc: Doc): string =>
     image: (d) => `i:${d.id}`,
     board: () => 'b:board',
     page: (d) => `p:${d.id}`,
+    device: (d) => `v:${d.id ?? ''}`,
   })
 
 /** The document in front, or null. */
@@ -175,8 +196,10 @@ export function pageAt(now: WorkDocs, url: string): Doc | null {
   return now.docs.find((doc) => same(pageOf(doc)?.url)) ?? null
 }
 
-/** Whether a closed document can open again: a terminal's shell ends with its tab. */
-const reopens = (doc: Doc): boolean => terminalOf(doc) === null
+/** Whether a closed document can open again: a terminal's shell ends with its tab, and a
+ *  choice of devices never made is nothing to come back to. */
+const reopens = (doc: Doc): boolean =>
+  terminalOf(doc) === null && docKey(doc) !== docKey({ kind: 'device', id: null })
 
 /** The key in front for `key`: the pane in focus of its split when it is in one, else itself. */
 const focusOf = (splits: readonly Split[] | undefined, key: string): string =>
@@ -257,6 +280,20 @@ export function pageMoved(now: WorkDocs, id: string, url: string): WorkDocs {
   return { ...now, docs }
 }
 
+/** The tab that offers the devices is device `id`'s from now on, in its place and its split; where
+ *  that device has a tab already, that one comes to the front and the offer goes. */
+export function deviceChosen(now: WorkDocs, id: string): WorkDocs {
+  const [offer, chosen] = [docKey({ kind: 'device', id: null }), docKey({ kind: 'device', id })]
+  if (now.docs.some((doc) => docKey(doc) === chosen)) return fronted(closed(now, offer), chosen)
+  const rename = (key: string) => (key === offer ? chosen : key)
+  return {
+    ...now,
+    docs: now.docs.map((doc) => (docKey(doc) === offer ? { kind: 'device', id } : doc)),
+    front: now.front === null ? null : rename(now.front),
+    ...withSplits(splitsRenamed(now.splits ?? [], rename)),
+  }
+}
+
 /** The path `path` names after the entry `from` was renamed to `to`: itself or one under it. */
 const movedPath = (path: string, from: string, to: string): string =>
   path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path
@@ -273,6 +310,7 @@ export function renamed(now: WorkDocs, from: string, to: string): WorkDocs {
       image: (d) => d,
       board: (d) => d,
       page: (d) => d,
+      device: (d) => d,
     })
   const docs = now.docs.map(move)
   const at = now.docs.findIndex((doc) => docKey(doc) === now.front)
@@ -298,6 +336,7 @@ export function readDoc(value: unknown): Doc | null {
   if ((kind === 'file' || kind === 'diff') && text(path)) return { kind, path }
   if (kind === 'terminal' && text(id)) return { kind, id }
   if (kind === 'board') return { kind }
+  if (kind === 'device') return { kind, id: text(id) ? id : null }
   const { url } = value as Record<string, unknown>
   if (kind === 'page' && text(id) && text(url) && webAddress(url)) return { kind, id, url }
   return null

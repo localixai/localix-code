@@ -16,7 +16,7 @@ import {
 } from '../src/composer/model/model-catalog.ts'
 import { FAVOURITES, rowsFor } from '../src/composer/model/model-rows.ts'
 import type { PickerFocus } from '../src/composer/model/picker-keys.ts'
-import { pickerKey } from '../src/composer/model/picker-keys.ts'
+import { keyName, pickerKey } from '../src/composer/model/picker-keys.ts'
 
 test('a short name drops the provider and a first word that repeats the harness', () => {
   expect(shortModelName('Claude Sonnet 5.5', 'Claude Code')).toBe('Sonnet 5.5')
@@ -190,7 +190,7 @@ const at = (zone: PickerFocus['zone'], tab: number, row: number): PickerFocus =>
   tab,
   row,
 })
-const room = { tabs: 4, rows: 3, caretAtStart: true }
+const room = { tabs: 4, rows: 3, caretAtStart: true, beyond: true }
 
 test('in the list the arrows move and clamp, Enter picks, ← at the start goes to the rail', () => {
   expect(pickerKey(at('list', 1, 0), 'down', room)).toEqual({ focus: at('list', 1, 1), act: null })
@@ -203,17 +203,33 @@ test('in the list the arrows move and clamp, Enter picks, ← at the start goes 
   expect(pickerKey(at('list', 1, 0), 'left', { ...room, caretAtStart: false })).toBeNull()
   expect(pickerKey(at('list', 1, 0), 'right', room)).toBeNull()
   expect(pickerKey(at('list', 1, 0), 'tab', room)?.focus.zone).toBe('rail')
+  expect(pickerKey(at('list', 1, 0), 'back', room)).toBeNull()
   expect(pickerKey(at('list', 1, 0), 'escape', room)?.act).toBe('close')
 })
 
-test('on the rail the arrows change the tab, → Tab or Enter go back to the list', () => {
+test('on the rail the arrows change the tab, → Enter or Shift-Tab go back, Tab goes on', () => {
   expect(pickerKey(at('rail', 1, 2), 'down', room)).toEqual({ focus: at('rail', 2, 0), act: 'tab' })
   expect(pickerKey(at('rail', 0, 2), 'up', room)).toEqual({ focus: at('rail', 0, 2), act: null })
   expect(pickerKey(at('rail', 3, 0), 'down', room)?.act).toBeNull()
   expect(pickerKey(at('rail', 2, 0), 'right', room)?.focus.zone).toBe('list')
-  expect(pickerKey(at('rail', 2, 0), 'tab', room)?.focus.zone).toBe('list')
+  expect(pickerKey(at('rail', 2, 0), 'tab', room)).toBeNull()
+  expect(pickerKey(at('rail', 2, 0), 'back', room)?.focus.zone).toBe('list')
   expect(pickerKey(at('rail', 2, 0), 'enter', room)).toEqual({ focus: at('list', 2, 0), act: null })
   expect(pickerKey(at('rail', 2, 0), 'escape', room)?.act).toBe('close')
+})
+
+test('with nothing past the field to step to, Tab and Shift-Tab go round the list and the agents', () => {
+  const alone = { ...room, beyond: false }
+  expect(pickerKey(at('list', 1, 2), 'tab', alone)?.focus).toEqual(at('rail', 1, 2))
+  expect(pickerKey(at('rail', 1, 2), 'tab', alone)?.focus).toEqual(at('list', 1, 2))
+  expect(pickerKey(at('list', 1, 2), 'back', alone)?.focus).toEqual(at('rail', 1, 2))
+  expect(pickerKey(at('rail', 1, 2), 'back', alone)?.focus).toEqual(at('list', 1, 2))
+})
+
+test('Tab and Shift-Tab are two keys of the picker', () => {
+  const tab = { key: 'Tab', altKey: false, metaKey: false, ctrlKey: false, isComposing: false }
+  expect(keyName({ ...tab, shiftKey: false })).toBe('tab')
+  expect(keyName({ ...tab, shiftKey: true })).toBe('back')
 })
 
 test('a provider the harness says is the entry’s, and its model’s own name the row’s', () => {

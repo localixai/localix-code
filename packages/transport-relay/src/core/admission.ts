@@ -14,9 +14,15 @@ export const CHALLENGE_MS = 10_000
 
 export type AdmissionFailure =
   /** The relay refused the ticket; `retryAfter` is what it asked to wait (s), when it did. */
-  | { readonly why: 'ticket'; readonly status: number; readonly retryAfter: number | null }
+  | {
+      readonly why: 'ticket'
+      readonly status: number
+      readonly retryAfter: number | null
+      /** The refusal was in the relay's own words (`core/failure.ts`). */
+      readonly named: boolean
+    }
   | { readonly why: 'no_challenge' }
-  | { readonly why: 'closed'; readonly code: number }
+  | { readonly why: 'closed'; readonly code: number; readonly reason: string }
   | { readonly why: 'timeout' }
 
 export type Admission =
@@ -35,10 +41,16 @@ export type AdmissionEvent =
       readonly attempt: number
       readonly status: number
       readonly retryAfter: number | null
+      readonly named: boolean
     }
   | { readonly kind: 'frame'; readonly attempt: number; readonly text: string }
   | { readonly kind: 'signed'; readonly attempt: number; readonly proof: string }
-  | { readonly kind: 'closed'; readonly attempt: number; readonly code: number }
+  | {
+      readonly kind: 'closed'
+      readonly attempt: number
+      readonly code: number
+      readonly reason: string
+    }
   | { readonly kind: 'due' }
 
 export type AdmissionEffect =
@@ -102,9 +114,9 @@ const ON: On = {
           effects: [{ kind: 'open', attempt, ticket }],
         }
       : stay(state),
-  refused: (state, { attempt, status, retryAfter }) =>
+  refused: (state, { attempt, status, retryAfter, named }) =>
     at(state, attempt, TICKET)
-      ? failed(attempt, { why: 'ticket', status, retryAfter }, false)
+      ? failed(attempt, { why: 'ticket', status, retryAfter, named }, false)
       : stay(state),
   frame: (state, { attempt, text }, now) => {
     if (!at(state, attempt, CHALLENGE)) return stay(state)
@@ -119,8 +131,10 @@ const ON: On = {
     at(state, attempt, PROVING)
       ? { state: { stage: 'admitted', attempt }, effects: [{ kind: 'send', attempt, text: proof }] }
       : stay(state),
-  closed: (state, { attempt, code }) =>
-    at(state, attempt, OPEN) ? failed(attempt, { why: 'closed', code }, false) : stay(state),
+  closed: (state, { attempt, code, reason }) =>
+    at(state, attempt, OPEN)
+      ? failed(attempt, { why: 'closed', code, reason }, false)
+      : stay(state),
   due: (state, _event, now) =>
     'due' in state && now >= state.due
       ? failed(state.attempt, { why: 'timeout' }, true)

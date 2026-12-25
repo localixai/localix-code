@@ -22,6 +22,8 @@ export interface SignInRead {
   readonly page: SignInPage | null
   /** The code to type on the page, where the program names one. */
   readonly code: string | null
+  /** It says it opened the page in a browser itself, on the computer it runs on. */
+  readonly browser: boolean
   /** What the program asks the person to paste or type back into its terminal, when it does. */
   readonly paste?: SignInPaste
 }
@@ -37,6 +39,7 @@ const PASTE_SECRET =
   /\b(?:paste|enter|input|type)\b[^\n]*\b(?:api[- ]?key|secret|access[- ]?token|token|password)\b|\bapi[- ]?key\s*:/iu
 const PASTE_CODE =
   /\b(?:paste|enter)\b[^\n]*\b(?:auth(?:orization|entication)?[- ]?code|verification[- ]?code|code\s+from|code\s+here)\b|\bpaste\b[^\n]*\bcode\b/iu
+const BROWSER = /\bopen(?:ing|ed)\b[^\n]*\bbrowser\b/iu
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]']
 
 /** Whether the page is told to come back to a loopback address (its `redirect_uri`). */
@@ -92,5 +95,6 @@ export function readSignIn(lines: readonly string[]): SignInRead {
   const page = pages.at(-1) ?? null
   const code = page === null ? null : (codes.at(-1) ?? null)
   const paste = pasteOf(lines, code !== null)
-  return { page, code, ...(paste ? { paste } : {}) }
+  const browser = lines.some((line) => BROWSER.test(line))
+  return { page, code, browser, ...(paste ? { paste } : {}) }
 }

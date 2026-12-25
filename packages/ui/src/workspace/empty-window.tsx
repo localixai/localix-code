@@ -12,7 +12,7 @@ import { startSession } from './front.ts'
 import type { WorkspaceKeyId } from './keys.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import { useShortcuts } from './shortcuts.ts'
-import type { SideView } from './side.tsx'
+import type { SideView } from './side-views.ts'
 
 export interface EmptyActs {
   readonly newSession: () => void

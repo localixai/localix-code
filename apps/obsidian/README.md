@@ -31,7 +31,7 @@ A new session offers to ask about the open note, `@` finds a note by its alias, 
 3. Turn on Localix Code in Settings › Community plugins.
 4. Open the chat from the ribbon and add an agent in its Settings.
 
-You need Obsidian 1.13 or later on macOS or Linux. Phones and tablets are not supported, because the agents run on your computer. The plugin never installs or updates localixd or an agent by itself: when localixd is missing, the chat shows the command above and looks again when you come back.
+You need Obsidian 1.13 or later on a Mac with Apple silicon or on Linux. Phones and tablets are not supported, because the agents run on your computer. The plugin never installs or updates localixd or an agent by itself: when localixd is missing, the chat shows the command above and looks again when you come back.
 
 ## What it does
 
@@ -65,7 +65,7 @@ No command takes a key: set your own in Settings › Hotkeys. Obsidian's keys al
 - localixd fetches the public list of agents and, for an agent you add, its adapter from npm. It reaches Localix's servers only when you sign in to use your computer from another device. See [its documentation](https://localixd.localix.ai/).
 - An agent works in the vault's folder and may read, change or run things outside it, as it does in a terminal. In a mode that asks, you see each step before it is taken. The plugin itself looks outside the vault only for the localixd program.
 
-A link to a file outside the vault is shown in the system's file manager and never opened, so an agent's words cannot start a program.
+A link to a file outside the vault, or of a kind Obsidian cannot show, is shown in the system's file manager and never opened, so an agent's words cannot start a program.
 
 ---
 

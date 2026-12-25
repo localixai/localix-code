@@ -11,7 +11,7 @@
  * `remote-page.tsx`): in place on a desk, the sheet's next page under a finger (`SheetStack`),
  * so the system's Back takes one step up. The search field takes
  * the focus on open and keeps it: typing searches every agent's models, the keys move through the
- * rail and the list (`use-model-picker.ts`). Escape or a click outside closes it (on a phone, a
+ * rail and the list (`use-model-picker.ts`), and Tab goes on from the rail to the options, where there are any. Escape or a click outside closes it (on a phone, a
  * swipe down); there is no Close button, the drawer's edge is enough.
  */
 import type { OptionView, SessionId } from '@localix-code/contracts'
@@ -64,6 +64,8 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
   const prefix = useId()
   const idOf = (tab: string) => `${prefix}-${tab}`
   const { field, focus, rows } = picker
+  // The side shows the keys only while they are in the field, not once Tab took them under it.
+  const [held, setHeld] = useState(true)
   useEffect(() => {
     // The panel arrives on the next frame; focusing earlier would be dropped.
     const frame = requestAnimationFrame(() => offerCaret(field.current))
@@ -97,6 +99,8 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
             value={picker.query}
             onChange={(event) => picker.setQuery(event.target.value)}
             onKeyDown={picker.onKeyDown}
+            onFocus={() => setHeld(true)}
+            onBlur={() => setHeld(false)}
           />
         </label>
       </div>
@@ -106,7 +110,7 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
           harnesses={face.catalog.tabs}
           counts={counts}
           selected={searching ? -1 : focus.tab}
-          focused={focus.zone === 'rail'}
+          focused={focus.zone === 'rail' && held}
           select={picker.showTab}
           pages={turns ? strip : undefined}
         />
@@ -186,6 +190,7 @@ function Panel(props: ModelPanelProps & { readonly openPhone: () => void }) {
   const remote = useRemoteAccess()
   const stack = useSheetStack()
   const [page, setPage] = useState<string | null>(null)
+  const toList = () => picker.setRow(picker.focus.row)
   /** What page `id` is called and holds; null where the agent has no such choice any more. */
   const pageOf = (id: string, back: () => void) => {
     if (id === REMOTE)
@@ -202,10 +207,13 @@ function Panel(props: ModelPanelProps & { readonly openPhone: () => void }) {
   }
   const openPage = (id: string) => {
     const next = stack ? pageOf(id, stack.back) : null
+    toList()
     if (stack && next) stack.push(next)
     else setPage(id)
   }
   const onKeyDown = (event: KeyboardEvent) => {
+    // Past the last option Tab may go round to the search: it comes to the list, as on open.
+    if (event.key === 'Tab' && !event.shiftKey && event.target !== picker.field.current) toList()
     if (event.key !== 'Escape') return
     event.preventDefault()
     if (page !== null) setPage(null)

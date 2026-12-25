@@ -6,9 +6,11 @@
  */
 import type {
   AgentsView,
+  HarnessId,
   SignInRunState,
   SignInTerminal,
   TerminalRow,
+  ViewState,
 } from '@localix-code/contracts'
 import { harnessId, SIGN_IN_COLS } from '@localix-code/contracts'
 
@@ -32,13 +34,17 @@ const row = (text: string): TerminalRow =>
   text === '' ? [] : [{ x: 0, text, look: null, wide: false }]
 
 /** The program's terminal showing `lines`, each wrapped over the terminal's width. */
-function program(lines: readonly string[], state: SignInRunState): SignInTerminal {
+function program(
+  lines: readonly string[],
+  state: SignInRunState,
+  id: HarnessId = COPILOT,
+): SignInTerminal {
   const rows = lines.flatMap((line) => {
     const parts = line.match(new RegExp(`.{1,${SIGN_IN_COLS}}`, 'gu')) ?? ['']
     return parts.map((text, at) => ({ text, wrapped: at < parts.length - 1 }))
   })
   return {
-    id: COPILOT,
+    id,
     method: 'login',
     state,
     screen: {
@@ -155,3 +161,12 @@ export const SIGN_IN_STORIES: Readonly<Record<string, (now: number) => Story>> =
       false,
     ),
 }
+
+/** The first agent of the computer signing in by its program, `lines` on the program's screen. */
+export const signing =
+  (lines: readonly string[]) =>
+  (state: ViewState): ViewState => {
+    const id = state.connection.harnesses[0]?.id
+    if (id === undefined) return state
+    return { ...state, agents: { ...state.agents, terminal: program(lines, RUNNING, id) } }
+  }

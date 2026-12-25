@@ -1,6 +1,6 @@
 /**
  * The side shut: a calm, narrow icon rail where the sidebar was. Its top tile opens the sidebar
- * again; its middle tiles jump straight to the project's sections (`Sessions`, `Files`, `Git`)
+ * again; its middle tiles jump straight to the project's sections (`Sessions`, `Files`, `Git`, `Devices`)
  * and to `Terminal` when a project is open; its foot holds `Settings` right above the account's
  * picture. Its right edge is the side's own: pulled, the sidebar comes out and follows the
  * pointer.
@@ -12,7 +12,7 @@ import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { withKeys } from './keys.ts'
 import type { SideLayer } from './side-stack.tsx'
-import { shownView, type SideView } from './side.tsx'
+import { shownView, type SideView } from './side-views.ts'
 
 const VIEW_JUMP: {
   readonly [V in SideView]: { readonly icon: IconName; readonly label: string }
@@ -20,6 +20,7 @@ const VIEW_JUMP: {
   sessions: { icon: 'chat', label: 'Sessions' },
   files: { icon: 'folder', label: 'Files' },
   git: { icon: 'branch', label: 'Git' },
+  devices: { icon: 'phone', label: 'Devices' },
 }
 
 interface ShutSideProps {

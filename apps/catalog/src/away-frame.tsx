@@ -6,7 +6,7 @@
  * why from the one owner (`home/machine-wait.tsx`), never a composer's skeleton.
  */
 import { CWD, listState } from '@localix-code/fixtures'
-import type { WorkspaceAsks } from '@localix-code/ui'
+import type { WorkspaceAsks, WorkspaceReaders } from '@localix-code/ui'
 import { Crumbs, Workspace } from '@localix-code/ui'
 import { useState } from 'react'
 
@@ -58,6 +58,8 @@ export function ProjectWindow(props: {
   readonly computer?: string
   /** What the chat asks of the window, where the frame answers it. */
   readonly asks?: WorkspaceAsks
+  /** The project's reads, where the frame answers some. */
+  readonly readers?: WorkspaceReaders
 }) {
   const { store, docs, layout } = props.parts
   const { folder = CWD, computer = 'Studio' } = props
@@ -65,7 +67,7 @@ export function ProjectWindow(props: {
   return (
     <Workspace
       store={store}
-      readers={READERS}
+      readers={props.readers ?? READERS}
       folder={folder}
       docs={docs}
       layout={layout}

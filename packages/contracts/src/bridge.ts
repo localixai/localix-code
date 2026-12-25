@@ -89,12 +89,15 @@ export type HostMessage =
       readonly crumbs: readonly Crumb[]
       readonly partial: boolean
     }
-  /** Put these into the composer: text where the caret is, refs and images as chips. The page's
-   *  store names the chat they are `into` by its draft's key; a host never does. */
+  /** Put these into the composer: text where the caret is, refs and images as chips. `into` is the
+   *  chat they are for, by its draft's key: the core names it for a prompt that comes back, and the
+   *  page's store the chat in front for any other. A prompt comes `back` when it is taken out of the
+   *  queue to edit, or did not go: `said` is then why, kept with its words. */
   | {
       readonly type: 'insert'
       readonly parts: readonly DraftPart[]
       readonly into?: string
+      readonly back?: { readonly said: string | null }
       /** The file on its way (`attaching`) these parts are: they go where it was picked. */
       readonly attached?: string
     }
@@ -154,6 +157,7 @@ export const INTENTS = [
   'prompt',
   'cancel',
   'queue.remove',
+  'queue.edit',
   'queue.now',
   'queue.resume',
   'queue.merge',
@@ -174,6 +178,7 @@ export const INTENTS = [
   'history.older',
   'usage.refresh',
   'agent.signin.keys',
+  'agent.signin.size',
   'agent.signin.cancel',
   'mentions',
   'links',
@@ -200,6 +205,7 @@ export const INTENTS = [
   'folder.open',
   'draft.option',
   'draft.folder',
+  'draft.agent',
   'daemon',
   'copy',
 ] as const
@@ -249,12 +255,15 @@ export type Intent =
     }
   | { readonly type: 'cancel'; readonly session: SessionId }
   | { readonly type: 'queue.remove'; readonly session: SessionId; readonly key: PromptKey }
+  /** Take this queued prompt back to edit: it comes as `insert` once localixd took it out. */
+  | { readonly type: 'queue.edit'; readonly session: SessionId; readonly key: PromptKey }
   /** Send this queued prompt next and now: the running turn is stopped for it. */
   | { readonly type: 'queue.now'; readonly session: SessionId; readonly key: PromptKey }
-  /** Send the queue again after a stop held it. */
+  /** The queue goes on: a stop, a failed turn or a restart of localixd held it. */
   | { readonly type: 'queue.resume'; readonly session: SessionId }
-  /** Every queued prompt as one, in the first's place: the words in order, each part once. */
-  | { readonly type: 'queue.merge'; readonly session: SessionId }
+  /** Every queued prompt as one under `key`, in the first's place: the words in order, each part
+   *  once. */
+  | { readonly type: 'queue.merge'; readonly session: SessionId; readonly key: PromptKey }
   /** The message the last notice holds, sent again under `key`, while no turn runs. */
   | { readonly type: 'prompt.retry'; readonly session: SessionId; readonly key: PromptKey }
   | {
@@ -381,6 +390,8 @@ export type Intent =
   | { readonly type: 'draft.option'; readonly option: string; readonly value: string | boolean }
   /** The page drafts a new chat in this folder of the workspace: its options are that folder's. */
   | { readonly type: 'draft.folder'; readonly cwd: string }
+  /** The new chat is with this agent, as it offers itself: the one just added and signed in to. */
+  | { readonly type: 'draft.agent'; readonly id: HarnessId }
   | { readonly type: 'daemon'; readonly action: Action }
   | { readonly type: 'copy'; readonly text: string }
 

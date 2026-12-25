@@ -97,7 +97,7 @@
   flex-direction: column;
   height: 100dvh;
   max-height: 100dvh;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--lx-safe-top);
   border-radius: 0;
   background: var(--lx-ground);
   box-shadow: none;

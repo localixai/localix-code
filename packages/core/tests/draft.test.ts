@@ -161,6 +161,22 @@ describe('the new chat’s options', () => {
   })
 })
 
+describe('the agent chosen for a new chat', () => {
+  test('the agent just signed in to is the new chat’s, asked for what it starts with itself', () => {
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE]))
+    driver.intent({ type: 'draft.option', option: 'model', value: 'claude-acp/smart' })
+    driver.intent({ type: 'draft.agent', id: must(harnessId('codex-acp')) })
+    expect(driver.last('session/options')?.params).toEqual({
+      cwd: '/w',
+      _meta: { 'ai.localix/harness': { id: 'codex-acp' } },
+    })
+    driver.answer('session/options', optionsFor('codex-acp', 'codex-acp/default', []))
+    expect(plain(driver.view.draft.harness)).toBe('codex-acp')
+    expect(values(driver)).toEqual({ model: 'codex-acp/default' })
+  })
+})
+
 describe('the folder a new chat drafts in', () => {
   test("a page drafting in another of the workspace's folders gets that folder's options", () => {
     // A host with several projects shows each page its own folder: the options a new chat there

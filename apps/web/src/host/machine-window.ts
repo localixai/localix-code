@@ -13,6 +13,7 @@ import type { PageActions } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type {
   Carry,
+  DevicesPort,
   DocsStore,
   LayoutStore,
   RoutePort,
@@ -37,12 +38,13 @@ import { agentWindow } from './agent-window.ts'
 import type { Hub } from './machines.ts'
 import type { PageActs } from './page-acts.ts'
 import { actOf } from './page-acts.ts'
+import { remoteBy } from './remote-by.ts'
 import { devicePages, farPagesOf } from './platform/device-pages.ts'
-import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
-import type { PageProbes } from './platform/port.ts'
+import type { PageProbes, Reaching } from './platform/port.ts'
 import type { MachineClient } from './relay-host.ts'
 import { machineHost } from './relay-host.ts'
+import { devicesPort } from './screen/live-screen.ts'
 import { keepChat, keepDrafts, keepPlace, keptChat, keptDrafts } from './kept-place.ts'
 import { keyed, openCarried, routeOf } from './window-place.ts'
 import { memoryPort, openWindowRoute } from './window-route.ts'
@@ -61,12 +63,23 @@ export interface WindowAt {
   readonly closed: boolean
 }
 
-export interface MachineWindowDeps {
-  readonly at: WindowAt
+/** The way to a machine. */
+export interface MachineWay {
   /** A new connection to the machine at each attempt. */
-  readonly connect: () => Promise<Transport>
+  readonly connect: Reaching
+  /** Makes ready what the next connection starts from; none, nothing is. */
+  readonly prepare?: () => Promise<void>
+  /** The machine is reached through the relay, not on this computer. */
+  readonly relayed?: true
+}
+
+export interface MachineWindowDeps extends MachineWay {
+  readonly at: WindowAt
   /** The page's own account, whose acts stay the page's; none, every act goes to the machine. */
   readonly acts: PageActs | null
+  /** Turns the machine's remote access on or off, where the host does it itself: the app that runs
+   *  the machine on this phone, whose page localixd takes for a device and would refuse. */
+  readonly remote?: (on: boolean) => Promise<void>
   /** The page's own account, shown in the window in place of the machine's (a browser's). */
   readonly shown?: AccountSource
   /** This window among the page's windows: its name and a tab carried into it; none, the first. */
@@ -125,6 +138,8 @@ export interface MachineWindow {
   readonly setProject: (next: Pick<MachineWindow, 'docs' | 'readers'>) => void
   /** The device's pages, which the window reads a page chip from; null where it has none. */
   readonly pages: WebPages | null
+  /** The machine's devices with a screen, by the way its connection has. */
+  readonly devices: DevicesPort
 }
 
 const warn = (text: string) => consoleLog.warn(text)
@@ -177,6 +192,8 @@ function openMachineClient(
   const open = () =>
     machineHost({
       connect: deps.connect,
+      ...(deps.prepare ? { prepare: deps.prepare } : {}),
+      ...(deps.relayed ? { far: true } : {}),
       post: at.post,
       copy: (text) => navigator.clipboard.writeText(text),
       version: APP_VERSION,
@@ -287,11 +304,12 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   })
   host.rebindPost(postTarget)
   host.setFolder(folder)
-  intents.act = actOf(deps.acts, host.act)
+  const act = actOf(deps.acts, host.act)
+  intents.act = deps.remote ? remoteBy(deps.remote, store, act) : act
   host.act({ type: 'ready' })
   lens?.tell()
   // The project in use: `setProject` turns it, and the agent's window reads it at each ask.
-  let readers = workspaceOf(host.request, at.folder, host.project)
+  let readers = workspaceOf(host.request, at.folder, host.project, host.reads)
   const layout = createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name))
   if (!deps.quiet) keepWhere(storage, at, layout)
   const stopRoute = deps.quiet
@@ -319,5 +337,6 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
       stopRoute()
     },
     pages,
+    devices: devicesPort(host.devices),
   }
 }

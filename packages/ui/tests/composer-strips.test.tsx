@@ -1,6 +1,6 @@
 /**
- * The composer's strips of subagents and background work: folded, one line that names what goes
- * on; unfolded, a row each with how long it has worked at that moment.
+ * What is at work beside the chat, in the composer's top: folded, one line that names what goes on
+ * and never stands empty; unfolded, a row each with how long it has worked at that moment.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -10,8 +10,7 @@ import { createRoot } from 'react-dom/client'
 
 import type { SessionView, SubagentView } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
-import { AgentsStrip } from '../src/dock/agents-strip.tsx'
-import { BackgroundStrip } from '../src/dock/background-strip.tsx'
+import { WorkStrip } from '../src/dock/work-strip.tsx'
 import { SessionScopeProvider } from '../src/session/session-context.tsx'
 import type { SessionScope } from '../src/session/session-context.tsx'
 import { SubagentsProvider } from '../src/session/subagents/subagents-context.tsx'
@@ -92,24 +91,30 @@ async function unfolded(strip: ReactNode) {
   return { line, rows }
 }
 
-test('the subagents unfold as a tree, each with its time', async () => {
+const chat = (background: readonly unknown[] = [], items: readonly unknown[] = []) =>
+  ({ items, background }) as unknown as SessionView
+
+test('the subagents and the commands are one line, and unfold as one list with their times', async () => {
+  const session = chat([work('dev', 'terminal'), work('explore', 'subagent')])
   const { line, rows } = await unfolded(
     <SubagentsProvider session="s1" all={[agent('a', null), agent('b', 'a')]} items={[]}>
-      <AgentsStrip />
+      <WorkStrip session={session} />
     </SubagentsProvider>,
   )
-  expect(line).toContain('task of')
-  expect(rows.map((row) => row.name)).toEqual(['a', 'b'])
+  // It speaks of the first at work, and counts them all; a subagent is never listed twice.
+  expect(line).toContain('task of a')
+  expect(line).toEndWith('3')
+  expect(rows.map((row) => row.name)).toEqual(['a', 'b', 'run dev'])
   for (const row of rows) expect(row.time).toStartWith('2h')
 })
 
-test('the background work unfolds with each time, its subagents left out', async () => {
-  const session = {
-    items: [],
-    background: [work('dev', 'terminal'), work('explore', 'subagent'), work('watch', 'terminal')],
-  } as unknown as SessionView
-  const { line, rows } = await unfolded(<BackgroundStrip session={session} />)
-  expect(line).toContain('2 in background')
-  expect(rows.map((row) => row.name)).toEqual(['run dev', 'run watch'])
-  for (const row of rows) expect(row.time).toStartWith('2h')
+test('a command alone is named by what it runs, and one with no name by its call', async () => {
+  const { line } = await unfolded(<WorkStrip session={chat([work('dev', 'terminal')])} />)
+  expect(line).toContain('run dev')
+  const nameless = { ...work('dev', 'terminal'), title: '', lastLine: null, tool: 'call-1' }
+  const call = { id: 'call-1', title: 'Start the dev server', status: 'running', subagent: null }
+  expect((await unfolded(<WorkStrip session={chat([nameless], [call])} />)).line).toBe(
+    'Start the dev server',
+  )
+  expect((await unfolded(<WorkStrip session={chat([nameless])} />)).line).toBe('Command')
 })

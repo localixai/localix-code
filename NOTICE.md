@@ -26,6 +26,14 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Linux on a phone
+
+The Android app ships [proot](https://github.com/termux/proot) (GPL-2.0), libtalloc (LGPL-3.0) and
+libandroid-shmem (BSD-3-Clause) as Termux builds them, each at the version and checksum
+`apps/web/scripts/android-proot.sh` names, and runs proot as a program of its own. The system
+it sets up on a phone (downloaded from dl.localix.ai, or inside the app from Google Play) holds Ubuntu's
+packages and Node.js, whose licences are in its `/usr/share/doc` and beside Node.js.
+
 ## The editor
 
 The ui's editor (`packages/ui/src/editor/`) is built from the MIT-licensed

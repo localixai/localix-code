@@ -8,8 +8,8 @@
  */
 import type { Transport, TransportListener } from '@localix-ai/localixd-sdk'
 
-import type { Target } from '../browser/connection.ts'
 import { BrowserConnection } from '../browser/connection.ts'
+import type { Target } from '../browser/target.ts'
 import type { Crypto } from '../crypto/port.ts'
 
 export function relayTransport(crypto: Crypto, target: Target): Transport {
@@ -33,8 +33,10 @@ export function relayTransport(crypto: Crypto, target: Target): Transport {
     close: () => {
       if (closed) return
       closed = true
-      if (connection) connection.close()
-      else listener?.end({ kind: 'closed', detail: 'closed before send', retryAfter: null })
+      if (connection) return connection.close()
+      // No connection was made to end its streams with it: what waits on them would wait for ever.
+      target.streams?.drop()
+      listener?.end({ kind: 'closed', detail: 'closed before send', retryAfter: null })
     },
   }
 }

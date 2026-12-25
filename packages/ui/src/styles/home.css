@@ -139,9 +139,21 @@
   visibility: inherit;
 }
 
+/* Under a mouse it is out of sight but never out of reach: hidden by `visibility` it would be gone
+   in the moment Tab leaves the row for it, and the focus with it. */
 @media (hover: hover) and (pointer: fine) {
-  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible, .lx-row-menu:focus)) .lx-row-menu {
+  .lx-session-row .lx-row-menu {
     visibility: inherit;
+  }
+
+  .lx-session-row .lx-row-menu:not([aria-expanded='true']) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible, .lx-row-menu:focus)) .lx-row-menu {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .lx-session-row[data-managed]:is(:hover, :has(:focus-visible, .lx-row-menu:focus))

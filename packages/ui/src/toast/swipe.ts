@@ -1,8 +1,8 @@
 /**
  * A toast a finger throws away, and where it docks by viewport. On phones and compact touch
  * screens it docks at the top centre so it clears bottom sheets, the composer and the keyboard,
- * tracking drags sideways or up; on desktop it docks at the bottom centre and tracks drags
- * sideways or down. Past 64px or on a quick flick the toast is dismissed; otherwise it settles
+ * tracking drags sideways or up; elsewhere it docks in the top corner, under the bell, and tracks
+ * the same. Past 64px or on a quick flick the toast is dismissed; otherwise it settles
  * back (at once under reduced motion). A mouse keeps the close button and the timer; only a touch
  * or a pen drags.
  */
@@ -12,7 +12,7 @@ import { useRef } from 'react'
 import { useCompactTouch, usePhone } from '../lib/screen.ts'
 
 /** Where the toaster docks on the viewport. */
-export type ToastPlace = 'top' | 'bottom'
+export type ToastPlace = 'top' | 'corner'
 
 /** How far, or how fast, a finger throws a toast away. */
 const DISMISS_PX = 64
@@ -25,16 +25,12 @@ interface Start {
   readonly at: number
 }
 
-/** The offset a drag gives the toast: sideways either way, or toward the edge it is docked to. */
-function offsetOf(
-  start: Start,
-  event: PointerEvent<HTMLElement>,
-  place: ToastPlace,
-): { x: number; y: number } {
+/** The offset a drag gives the toast: sideways either way, or up, toward the edge it is docked to. */
+function offsetOf(start: Start, event: PointerEvent<HTMLElement>): { x: number; y: number } {
   const dx = event.clientX - start.x
   const dy = event.clientY - start.y
   if (Math.abs(dx) >= Math.abs(dy)) return { x: dx, y: 0 }
-  return { x: 0, y: place === 'top' ? Math.min(0, dy) : Math.max(0, dy) }
+  return { x: 0, y: Math.min(0, dy) }
 }
 
 function paint(element: HTMLElement, offset: { x: number; y: number }, transition: string): void {
@@ -44,13 +40,13 @@ function paint(element: HTMLElement, offset: { x: number; y: number }, transitio
   element.style.opacity = `${Math.max(0.2, 1 - travelled / (DISMISS_PX * 3))}`
 }
 
-export function useToastSwipe(onDismiss: () => void, still: boolean, place: ToastPlace = 'bottom') {
+export function useToastSwipe(onDismiss: () => void, still: boolean) {
   const start = useRef<Start | null>(null)
   const end = (event: PointerEvent<HTMLElement>): void => {
     const from = start.current
     start.current = null
     if (!from) return
-    const offset = offsetOf(from, event, place)
+    const offset = offsetOf(from, event)
     const travelled = Math.hypot(offset.x, offset.y)
     const speed = travelled / Math.max(1, performance.now() - from.at)
     if (travelled > DISMISS_PX || (travelled > 16 && speed > FLICK_PX_PER_MS)) return onDismiss()
@@ -64,16 +60,16 @@ export function useToastSwipe(onDismiss: () => void, still: boolean, place: Toas
       start.current = { x: event.clientX, y: event.clientY, at: performance.now() }
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      if (start.current) paint(event.currentTarget, offsetOf(start.current, event, place), 'none')
+      if (start.current) paint(event.currentTarget, offsetOf(start.current, event), 'none')
     },
     onPointerUp: end,
     onPointerCancel: end,
   }
 }
 
-/** Where the toast docks: top centre on phones and compact touch screens, bottom centre else. */
+/** Where the toast docks: top centre on phones and compact touch screens, the top corner else. */
 export function useToastPlace(): ToastPlace {
   const phone = usePhone()
   const compactTouch = useCompactTouch()
-  return phone || compactTouch ? 'top' : 'bottom'
+  return phone || compactTouch ? 'top' : 'corner'
 }

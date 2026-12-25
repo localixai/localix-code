@@ -6,10 +6,18 @@
 import type { ItemId, ToolItem, ToolKind, ToolStatus } from '@localix-code/contracts'
 
 import type { IconName } from './icon-names.ts'
-import { relativeTo } from './paths.ts'
+import { basename, relativeTo } from './paths.ts'
 import type { Step } from './rows.ts'
 import { chainTools } from './rows.ts'
-import { inputSubjectMatch, toolFilePath, toolPlaces } from './tool-input.ts'
+import { changedFiles, inputSubjectMatch, toolFilePath, toolPlaces } from './tool-input.ts'
+import {
+  plainTitle,
+  saysSomething,
+  searchedFor,
+  serverTool,
+  subjectIsCode,
+  toolPurpose,
+} from './tool-words.ts'
 import { windowSubject, windowTitle } from './window-face.ts'
 
 interface KindFace {
@@ -32,8 +40,23 @@ export const KIND_FACES: { readonly [K in ToolKind]: KindFace } = {
   think: { verb: 'Think', past: 'thought', unit: 'time', icon: 'think' },
   fetch: { verb: 'Fetch', past: 'fetched', unit: 'page', icon: 'globe' },
   switch_mode: { verb: 'Switch mode', past: 'switched mode', unit: 'time', icon: 'split' },
-  other: { verb: 'Run', past: 'ran', unit: 'tool', icon: 'tool' },
+  other: { verb: 'Run', past: 'used', unit: 'tool', icon: 'tool' },
 }
+
+/** What a summary names first, so that a narrow line cuts the least of it: what changed, what ran,
+ *  then what was only looked at. */
+const WEIGHT: readonly ToolKind[] = [
+  'edit',
+  'delete',
+  'move',
+  'execute',
+  'other',
+  'fetch',
+  'search',
+  'read',
+  'think',
+  'switch_mode',
+]
 
 const STEP_STATES = ['working', 'waiting', 'done', 'failed', 'stopped'] as const
 export type StepState = (typeof STEP_STATES)[number]
@@ -56,6 +79,10 @@ const BY_STATUS: { readonly [S in ToolStatus]: StepState } = {
   cancelled: 'stopped',
 }
 
+/** Whether a call is still at work, and so can be stopped. */
+export const atWork = (tool: ToolItem): boolean =>
+  !['done', 'failed', 'stopped'].includes(BY_STATUS[tool.status])
+
 /** A call's state; `asked` when a permission for it waits on the person. */
 export function stepState(tool: ToolItem, asked: boolean): StepState {
   return asked ? 'waiting' : BY_STATUS[tool.status]
@@ -73,37 +100,67 @@ export function toolDetail(tool: ToolItem, cwd: string | null): string {
   return place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool), cwd)
 }
 
-/** What a call is about, on one line: its terminal's command, its first place, or its input. */
+/**
+ * What a call is about, on one line: nothing where its words say it (`toolPurpose`), what a search
+ * looked for, how many files it changed when several, its terminal's command, its first place, its
+ * input, or the server whose tool it is.
+ */
 export function toolSubject(tool: ToolItem, cwd: string | null): string {
+  if (toolPurpose(tool) !== null) return ''
+  const sought = searchedFor(tool)
+  if (sought !== null) return sought.split('\n')[0] ?? ''
+  const files = changedFiles(tool)
+  if (files > 1) return `${files} files`
   for (const body of tool.body) if ('command' in body && body.command) return body.command
   const place = tool.locations[0]
   const subject = place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool), cwd)
-  return subject.split('\n')[0] ?? ''
+  return (subject.split('\n')[0] ?? '') || (serverTool(tool.title)?.server ?? '')
 }
 
-/** The call's own words when short and not ending in its subject, else its kind's verb. */
+/** Whether a title only says again what stands after it: the subject, or the file it is. */
+function repeats(tool: ToolItem, title: string, subject: string): boolean {
+  if (subject === '') return false
+  if (title.endsWith(subject) || searchedFor(tool) !== null || changedFiles(tool) > 1) return true
+  const file = tool.tool === 'move' ? null : toolFilePath(tool)
+  return file !== null && title.includes(basename(file))
+}
+
+/** What the agent says it is for, the call's own words when short and saying more than its
+ *  subject, a server's tool by its name, else its kind's verb. */
 export function toolTitle(tool: ToolItem, subject: string): string {
   const title = tool.title.trim()
   const fromWindow = windowTitle(title, tool.input)
   if (fromWindow !== null) return fromWindow
+  const named = toolPurpose(tool) ?? serverTool(title)?.name
+  if (named !== undefined) return named
   // "Read src/a.ts" beside the subject src/a.ts says it twice: the verb is enough.
-  const repeats = subject !== '' && title.endsWith(subject)
-  if (title && !repeats && title.length <= 48) return title
+  if (title && !repeats(tool, title, subject) && title.length <= 48) return plainTitle(title)
   return KIND_FACES[tool.tool].verb
 }
 
-/** "read 3 files, ran 2 commands", in the order kinds first appear, the first word capitalised. */
+/** What a call adds to a summary's count: the files it changed when several, the file it is about,
+ *  else itself. */
+function counted(tool: ToolItem, face: KindFace): readonly string[] {
+  if (face.unit !== 'file') return [tool.id]
+  const files = tool.body.flatMap((body) => ('files' in body ? body.files : []))
+  return files.length > 1 ? files.map((file) => file.path) : [toolFilePath(tool) ?? tool.id]
+}
+
+/** "Edited 2 files, ran 3 commands", what matters most first (`WEIGHT`), a file counted once
+ *  however many calls touched it. */
 export function summarize(tools: readonly ToolItem[]): string {
-  const counts = new Map<string, { face: KindFace; count: number }>()
-  for (const tool of tools) {
+  const counts = new Map<string, { face: KindFace; what: Set<string> }>()
+  const weighed = tools.toSorted((a, b) => WEIGHT.indexOf(a.tool) - WEIGHT.indexOf(b.tool))
+  for (const tool of weighed) {
     const face = KIND_FACES[tool.tool]
     const key = `${face.past}|${face.unit}`
-    const entry = counts.get(key)
-    if (entry) entry.count++
-    else counts.set(key, { face, count: 1 })
+    const what = counts.get(key)?.what ?? new Set()
+    for (const one of counted(tool, face)) what.add(one)
+    counts.set(key, { face, what })
   }
   const words = [...counts.values()]
-    .map(({ face, count }) => {
+    .map(({ face, what }) => {
+      const count = what.size
       if (face.unit === 'time') return count === 1 ? face.past : `${face.past} ${count} times`
       return `${face.past} ${count} ${face.unit}${count === 1 ? '' : 's'}`
     })
@@ -116,6 +173,8 @@ export interface ChainFace {
   readonly subject: string
   /** The file path the subject names, when it is a file; draws its file-type icon. */
   readonly file: string | null
+  /** The subject is code or output, set in the monospaced face. */
+  readonly code: boolean
   readonly icon: IconName
   readonly state: StepState
   /** A call is at work: the title shimmers and names it. */
@@ -135,6 +194,7 @@ const EMPTY_FACE: ChainFace = {
   title: '',
   subject: '',
   file: null,
+  code: false,
   icon: 'tool',
   state: 'done',
   live: false,
@@ -148,6 +208,7 @@ function focusText(focus: ToolItem, live: boolean, cwd: string | null) {
     title: toolTitle(focus, subject),
     subject: liveText ?? subject,
     file: liveText === null ? toolFilePath(focus) : null,
+    code: liveText !== null || subjectIsCode(focus),
   }
 }
 
@@ -168,7 +229,7 @@ export function chainFace(
   const elapsed = live ? 0 : tools.reduce((sum, tool) => sum + toolElapsed(tool), 0)
   const words = named
     ? focusText(focus, live, cwd)
-    : { title: summarize(tools), subject: '', file: null }
+    : { title: summarize(tools), subject: '', file: null, code: false }
   return {
     ...words,
     icon: tools.length === 1 ? KIND_FACES[focus.tool].icon : 'list',
@@ -190,7 +251,7 @@ function lastLine(output: string): string | null {
       .slice(at + 1, end)
       .replace(ESCAPES, '')
       .trim()
-    if (line !== '') return line
+    if (saysSomething(line)) return line
     end = at
   }
   return null

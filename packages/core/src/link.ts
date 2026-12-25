@@ -72,6 +72,7 @@ export const NOTE_METHODS = [
   '_ai.localix/access/changed',
   '_ai.localix/devices/changed',
   '_ai.localix/session/gap',
+  '_ai.localix/queue/changed',
   '_ai.localix/terminals/frame',
   '_ai.localix/terminals/exited',
   '_ai.localix/terminals/title',

@@ -130,7 +130,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const stops = busy && parts.length === 0 && !going
   const edit = (next: Draft & { caret: number }) => {
     caret.current = next.caret
-    update(() => ({ text: next.text, parts: next.parts }))
+    update((now) => ({ ...now, text: next.text, parts: next.parts }))
     suggest.refresh(next.text, next.caret)
   }
   const send = (): Sent | null => {

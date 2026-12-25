@@ -19,12 +19,12 @@ test.use({
 /** The controls in sight a finger presses smaller than 44px, counting a press area that reaches
  *  past the control's box (`::before`, as an icon button's). */
 const SMALL = () =>
-  [...document.querySelectorAll<HTMLElement>('button, [role=tab], [role=menuitem], textarea')]
+  [...document.querySelectorAll<HTMLElement>('button, [role=tab], [role^=menuitem], textarea')]
     .filter((node) => {
       const box = node.getBoundingClientRect()
       if (box.width === 0 || box.bottom < 0 || box.top > innerHeight) return false
       const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-      if (at?.closest('button, [role=tab], [role=menuitem], textarea') !== node) return false
+      if (at?.closest('button, [role=tab], [role^=menuitem], textarea') !== node) return false
       const reach = getComputedStyle(node, '::before')
       const reaches = reach.content !== 'none' && reach.position === 'absolute'
       const width = Math.max(box.width, reaches ? parseFloat(reach.width) || 0 : 0)

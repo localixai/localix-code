@@ -34,13 +34,13 @@ function FileRow({ file }: { readonly file: FileChange }) {
       {folder ? <span className="lx-turn-dir">{folder}</span> : null}
       <ChangeCount added={file.added} removed={file.removed} />
       <ChangeActions
-        compact
         open={
           diffs
             ? () => scope.post({ type: 'diff.open', session: scope.id, tools: file.tools, path })
             : null
         }
         undo={() => scope.post({ type: 'change.undo', session: scope.id, tools: file.tools, path })}
+        undone={file.undone}
       />
     </li>
   )
@@ -56,6 +56,7 @@ function sameFile(a: FileChange, b: FileChange): boolean {
     a.op === b.op &&
     a.added === b.added &&
     a.removed === b.removed &&
+    a.undone === b.undone &&
     sameIds(a.tools, b.tools)
   )
 }

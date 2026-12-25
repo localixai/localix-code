@@ -1,9 +1,8 @@
 /**
- * A tool call's change, file by file: a header with the file as a link (its folder dimmed), the
+ * A tool call's change, file by file: a line with the file as a link (its folder dimmed), the
  * lines added and removed, "Open diff" to see it in the editor's own diff view and, once the call
- * finished, Undo to put the file back as it was; then the hunks as a compact
- * unified diff, old and new line numbers in the gutter on a green or red wash. A long file shows
- * its first lines and a button for the rest.
+ * finished, Undo to put the file back as it was; then the hunks as a compact unified diff. A call
+ * that changed one file has named it in its own line, with these actions, so the hunks stand alone.
  */
 import type { DiffFile, DiffOp, ItemId, Lines } from '@localix-code/contracts'
 import { memo } from 'react'
@@ -37,8 +36,9 @@ function FileHeader(props: {
   readonly file: DiffFile
   readonly tool: ItemId
   readonly done: boolean
+  readonly undone: boolean
 }) {
-  const { file, tool, done } = props
+  const { file, tool, done, undone } = props
   const scope = useSessionScope()
   const folder = dirname(relativeTo(file.path, scope.cwd))
   const diffs = useCan('diff.open')
@@ -71,6 +71,7 @@ function FileHeader(props: {
                 })
             : null
         }
+        undone={undone}
       />
     </div>
   )
@@ -81,12 +82,22 @@ export const DiffView = memo(function DiffView(props: {
   readonly tool: ItemId
   /** The call has finished: its change can be undone. */
   readonly done: boolean
+  /** The files whose change was put back. */
+  readonly undone: readonly string[] | undefined
 }) {
+  const several = props.files.length > 1
   return (
     <div className="lx-diff">
       {props.files.map((file) => (
         <div key={`${file.from ?? ''}>${file.path}`} className="lx-diff-file">
-          <FileHeader file={file} tool={props.tool} done={props.done} />
+          {several ? (
+            <FileHeader
+              file={file}
+              tool={props.tool}
+              done={props.done}
+              undone={props.undone?.includes(file.path) ?? false}
+            />
+          ) : null}
           {file.hunks.length > 0 ? <DiffHunks file={file} /> : null}
         </div>
       ))}

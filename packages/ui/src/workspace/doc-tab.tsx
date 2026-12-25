@@ -8,6 +8,9 @@
 import type { ReactNode } from 'react'
 
 import { FileIcon } from '../controls/file-icon.tsx'
+import { deviceIn, useKnownDevices } from '../device/device-list.ts'
+import { glyphOf } from '../device/device-words.tsx'
+import { useDevicesPort } from '../device/devices-port.ts'
 import { Icon } from '../icons/icon.tsx'
 import { FOCUS, ICON_BUTTON } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
@@ -38,6 +41,13 @@ function PageGlyph({ id }: { readonly id: string }) {
   )
 }
 
+/** A device's mark, as the list of devices has it; a phone's until the list is known. */
+function DeviceGlyph({ id }: { readonly id: string | null }) {
+  const devices = useKnownDevices(useDevicesPort())
+  const device = id === null ? null : deviceIn(devices, id)
+  return glyphOf(device?.os ?? 'ios', 14)
+}
+
 /** A tab's mark (and a tile's on the shut side): a file's own by its type, as the Files tree draws it; the kind's for the rest. */
 export function TabGlyph({ doc }: { readonly doc: Doc }) {
   return byKind<ReactNode>(doc, {
@@ -48,6 +58,7 @@ export function TabGlyph({ doc }: { readonly doc: Doc }) {
     image: () => <Icon name="image" size={14} />,
     board: () => <Icon name="board" size={14} />,
     page: (d) => <PageGlyph id={d.id} />,
+    device: (d) => <DeviceGlyph id={d.id} />,
   })
 }
 
@@ -60,6 +71,7 @@ export const labelOf = (doc: Doc, programs: ReadonlyMap<string, string>): string
     image: (d) => d.title,
     board: () => 'Board',
     page: (d) => programs.get(d.id) ?? hostOf(d.url),
+    device: (d) => d.id ?? 'Devices',
   })
 
 /** A tab's close button: its cross, or a dot while its file holds typed text not saved. */

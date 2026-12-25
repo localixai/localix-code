@@ -5,7 +5,14 @@
  * waiting for the browser once its page was opened; signed in. A sign-in the person cancelled
  * comes back to its ways with nothing said: stopping is no failure. Pure.
  */
-import type { AgentAction, AgentsView, Ask, HarnessId, SignInState } from '@localix-code/contracts'
+import type {
+  AgentAction,
+  AgentsView,
+  Ask,
+  HarnessId,
+  SignInRunState,
+  SignInState,
+} from '@localix-code/contracts'
 import { busyWith } from '@localix-code/contracts'
 
 import { plainRefusal } from './sign-in-words.ts'
@@ -29,6 +36,21 @@ const SIGNED: { readonly [S in SignInState]: boolean } = {
   not_required: true,
   unauthenticated: false,
   unknown: false,
+}
+
+/** Whether a sign-in's program goes on, by where its run is (S5). */
+const GOES_ON: { readonly [A in SignInRunState['at']]: boolean } = {
+  opening: true,
+  running: true,
+  ended: false,
+  failed: false,
+}
+
+/** Whether `id` is being signed in now, by itself or by its program. */
+export function signingIn(agents: AgentsView, id: HarnessId): boolean {
+  const action = busyWith(agents, id)
+  const run = agents.terminal
+  return (action !== null && SIGNING[action]) || (run?.id === id && GOES_ON[run.state.at])
 }
 
 export function signInStage(agents: AgentsView, id: HarnessId): SignInStage {

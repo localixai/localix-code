@@ -130,7 +130,7 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
   const chatNow = () => chatOf(snap.route) ?? NEW_CHAT_DRAFT
   const insert = (asked: Extract<Signal, { type: 'insert' }>) => {
     const into = asked.into ?? picked.chatOf(asked.attached) ?? chatNow()
-    drafts.insert(into, asked.parts, () => signals.send({ ...asked, into }))
+    drafts.insert(into, asked, () => signals.send({ ...asked, into }))
   }
   const signal = (sent: Signal) => {
     if ('parts' in sent) insert(sent)

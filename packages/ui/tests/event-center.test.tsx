@@ -11,7 +11,9 @@ import { createRoot } from 'react-dom/client'
 
 import { NO_ACCOUNT, sessionId, UNTOLD } from '@localix-code/contracts'
 
-import { EventCenter, eventFired } from '../src/workspace/event-center.tsx'
+import { createPageStore } from '../src/page/store.ts'
+import { SlotsProvider } from '../src/slots.tsx'
+import { EventCenter, eventFired, useWindowEvents } from '../src/workspace/event-center.tsx'
 import type { EventLead } from '../src/workspace/events.ts'
 import { eventsOf } from '../src/workspace/events.ts'
 import { openPage } from './support/page.ts'
@@ -124,4 +126,22 @@ test('a press on a notice outside the page leads to its event, while it still wa
   root = null
   eventFired('terminal:t1:finished')
   expect(led).toHaveLength(2)
+})
+
+test('a window with no computer at all has no connection to check', async () => {
+  const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+  const connection = { ...store.snapshot().view.connection, phase: 'missing' as const }
+  store.receive({ type: 'ops', ops: [{ op: 'connection', connection }] })
+  const Titles = () => useWindowEvents(store).map((event) => event.title)
+  // A computer there and not answering is to be looked at; none there is nothing to look at.
+  await draw(<Titles />)
+  expect(document.body.textContent).toBe('Check the connection to the computer')
+  await act(async () =>
+    root?.render(
+      <SlotsProvider value={{ noDaemon: 'Add Your Computer' }}>
+        <Titles />
+      </SlotsProvider>,
+    ),
+  )
+  expect(document.body.textContent).toBe('')
 })

@@ -148,7 +148,7 @@ function CenterBody(
     const { changed } = props
     return (
       <PaneDrop pane={key} land={(tab, side) => change((now) => landed(now, tab, key, side))}>
-        <PaneBody {...{ doc, store, readers, changed, pane }} />
+        <PaneBody {...{ doc, store, readers, changed, pane, change }} />
       </PaneDrop>
     )
   }

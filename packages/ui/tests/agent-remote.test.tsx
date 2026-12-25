@@ -36,7 +36,7 @@ test('Remote Access, off: what it does and Turn On', async () => {
   const { element, posted, done } = draw(row(optionsOf('auto')))
   await act(async () => control(element).click())
   await pressRow('Remote Access')
-  expect(page.document.body.textContent).toContain('from your phone or another browser')
+  expect(page.document.body.textContent).toContain('from your other devices')
   await act(async () => choice('Turn On').click())
   expect(posted).toEqual([{ type: 'remote.set', on: true }])
   done()
@@ -47,7 +47,7 @@ test('Remote Access, on: the link, Open on Your Phoneâ€¦, Turn Off and Settingsâ
   await act(async () => control(element).click())
   expect(rows()).toContain('Remote Access On')
   await pressRow('Remote Access')
-  expect(page.document.body.textContent).toContain('Your other devices can reach this computer.')
+  expect(page.document.body.textContent).toContain('Your other devices can use it now.')
   const names = Array.from(page.document.querySelectorAll('[role="option"]'), (one) =>
     one.textContent?.trim(),
   )

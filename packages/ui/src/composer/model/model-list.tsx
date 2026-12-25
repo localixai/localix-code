@@ -119,8 +119,9 @@ export function ModelList(list: ListProps) {
     return <div className="lx-model-empty">{list.empty}</div>
   }
   let index = 0
+  // No stop of Tab, which a browser makes of what scrolls and holds none: its keys are the search's.
   return (
-    <div ref={box} className="lx-model-list" role="listbox" aria-label="Models">
+    <div ref={box} className="lx-model-list" role="listbox" aria-label="Models" tabIndex={-1}>
       {list.rows.groups.map((group) => (
         <div key={group.name ?? ''} role="group" aria-label={group.name ?? undefined}>
           {group.name ? (

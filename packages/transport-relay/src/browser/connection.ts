@@ -26,37 +26,20 @@ import type { Head, Log } from '../trust/log.ts'
 import { byAccount, byLog } from '../trust/payload.ts'
 import type { Dialled, Heard } from '../channels/dialled.ts'
 import { linesOf } from '../channels/dialled.ts'
-import type { Ports } from '../channels/ports.ts'
-import { holdsKeys } from '../trust/state.ts'
 import { AdmissionCarrier } from './admit.ts'
-import { failureOf } from './failures.ts'
+import { aheadOf } from './ahead.ts'
+import { peerFailure } from './check-peer.ts'
+import { failureOf, recordWords } from './failures.ts'
 import { Inbox } from './inbox.ts'
 import { KEY_MISMATCH, notHere, openLocal, worthTrying } from './local.ts'
 import { keptAgainst, syncLog } from './log-sync.ts'
+import { leftOf, Moving } from './moving.ts'
 import { openIk } from './open-ik.ts'
-import type { Frames, Reach } from './relay.ts'
-import type { DeviceKeys, Scope } from './store.ts'
-import { deviceKeys, markConflict } from './store.ts'
-
-/** Which machine a page reaches, through which relay, as which account's device. */
-export interface Target {
-  readonly reach: Reach
-  readonly scope: Scope
-  /** The machine's device id in the account's log. */
-  readonly machine: string
-  /** This computer's own port to try before the relay (`LOCAL_ADDRESS`), or none. */
-  readonly local: string | null
-  /** The machine admits every device of its account (TERM-150): its Noise key (base64url) as
-   *  the relay's list of computers gives it; none: it admits by the log. A key that is not the
-   *  one the page's kept log holds for the machine is refused. */
-  readonly byAccount?: { readonly noise: string }
-  /** Told how many bytes of what was sent still wait to go, as each message joins them and each
-   *  record leaves: a long message's progress, since the machine grants room as it takes it. */
-  readonly leaving?: (left: number) => void
-  /** The machine's ports this connection carries (`channels/ports.ts`): given the connection once
-   *  it stands, and ended with it. */
-  readonly ports?: Ports
-}
+import { bytesOf, type Frames } from './relay.ts'
+import { E2E_FAILED } from './sealed-stream.ts'
+import type { DeviceKeys } from './store.ts'
+import { deviceKeys } from './store.ts'
+import type { Target } from './target.ts'
 
 /** How a connection through the relay ended, as its transport says it: the reason the SDK's
  *  `end` carries, which a host reads into the core's `exited` (`EndKind`, `contracts`). */
@@ -92,6 +75,9 @@ export class BrowserConnection {
   private initText = ''
   private readonly waiting: string[] = []
   private sending: Promise<unknown> = Promise.resolve()
+  private readonly moving = new Moving((moved) => this.target.moved?.(moved))
+  /** How many records went each way, by which one that broke is named. */
+  private readonly records = { sent: 0, heard: 0 }
 
   constructor(
     private readonly crypto: Crypto,
@@ -149,7 +135,7 @@ export class BrowserConnection {
         this.held.local?.socket.close(1000)
       },
       end: (e) => {
-        this.target.ports?.drop()
+        this.target.streams?.drop()
         this.delivery.end({
           kind: e.why,
           detail: this.state.failure?.detail ?? '',
@@ -178,6 +164,7 @@ export class BrowserConnection {
         path: `/v1/connect/${this.target.machine}`,
         purpose: { purpose: 'connect', device: this.target.machine } as const,
         key: keys.signing,
+        ahead: this.target.ahead ?? null,
       }
       const carrier = new AdmissionCarrier(this.crypto, this.target.reach, ask, (event) =>
         this.tell({ kind: 'admission', attempt, event }),
@@ -238,6 +225,7 @@ export class BrowserConnection {
     const open = keys && frames ? this.opening() : null
     if (!keys || !frames || !open)
       return this.tell({ kind: 'handshake_failed', attempt, detail: 'no attempt held', route })
+    const ahead = aheadOf(this.initText, this.waiting)
     try {
       const { dialled, awaiting } = await openIk(this.crypto, {
         frames,
@@ -245,12 +233,13 @@ export class BrowserConnection {
         remote: open.noise,
         params: open.params,
         first: this.initText,
+        ahead,
       })
       const reply = await frames.next()
       if (reply === null) {
         const code = frames.closed() ?? 0
         if (route === 'local' && code === KEY_MISMATCH) notHere(this.target.machine)
-        return this.tell({ kind: 'closed', attempt, code, route })
+        return this.tell({ kind: 'closed', attempt, code, reason: frames.reason(), route })
       }
       if (typeof reply === 'string')
         return this.tell({ kind: 'handshake_failed', attempt, detail: 'a text answer', route })
@@ -265,6 +254,7 @@ export class BrowserConnection {
         })
       // Drop a late answer whose route or attempt was already superseded (e.g. local → relay).
       if (this.superseded(attempt, route)) return
+      this.waiting.splice(0, ahead.length)
       this.held = {
         ...this.held,
         machineHead,
@@ -280,39 +270,13 @@ export class BrowserConnection {
     }
   }
 
-  /** The machine's answer held to the log read again now, after the handshake: the page and
-   *  the machine both still in it with the keys the handshake used, and the machine's head not
-   *  another history at a place both hold (a conflict, kept). A removal that came while the
-   *  answer was on its way stops the attempt here, before anything is delivered. */
   private async checkPeer(attempt: number): Promise<void> {
-    const { keys, machineHead } = this.held
-    const refuse = (kind: FailureKind, detail: string) =>
-      this.tell({ kind: 'peer_checked', attempt, failure: { kind, detail } })
-    if (!keys || !machineHead) return refuse('protocol', 'no answer held')
-    // By the account no log vouches for either end: the relay admitted both tokens of the
-    // account, and the handshake sealed the stream to the key it listed.
-    if (this.target.byAccount) return this.tell({ kind: 'peer_checked', attempt, failure: null })
-    try {
-      const ours = await syncLog(this.crypto, this.target.reach, this.target.scope)
-      if (ours.standing(machineHead) === 'split') {
-        await markConflict(this.target.scope, 'split')
-        return refuse('trust', 'split')
-      }
-      const state = ours.state
-      if (!state || !holdsKeys(state, keys.signing.public, keys.agreement.public))
-        return refuse('trust', 'this page is no longer in the log')
-      const machine = state.devices.get(this.target.machine)
-      const used = this.held.log?.state?.devices.get(this.target.machine)
-      if (!machine || !used || !holdsKeys(state, machine.record.sign, used.record.noise))
-        return refuse('trust', 'the machine is no longer in the log')
-      this.tell({ kind: 'peer_checked', attempt, failure: null })
-    } catch (error) {
-      this.tell({ kind: 'peer_checked', attempt, failure: failureOf(error) })
-    }
+    const failure = await peerFailure(this.crypto, this.target, this.held)
+    this.tell({ kind: 'peer_checked', attempt, failure })
   }
 
   private deliver(attempt: number): void {
-    if (this.held.dialled) this.target.ports?.attach(this.held.dialled, () => this.flush())
+    if (this.held.dialled) this.target.streams?.attach(this.held.dialled, () => this.flush())
     this.flush()
     void this.pump(attempt)
   }
@@ -331,15 +295,28 @@ export class BrowserConnection {
     this.sending = this.sending
       .then(async () => {
         for (let record = dialled.nextRecord(); record !== null; record = dialled.nextRecord()) {
+          this.records.sent += 1
           frames.socket.send(plain(await ciphers.sealer.seal(record)))
           this.target.leaving?.(dialled.left())
-          this.target.ports?.sent()
+          this.target.streams?.sent()
         }
+        this.moving.goes(leftOf(dialled, frames.socket))
       })
-      .catch(() => {
-        frames.socket.close(4400, 'e2e_failed')
-        this.tell({ kind: 'closed', attempt, code: 4400, route })
+      .catch((error: unknown) => {
+        this.broken({ attempt, route, frames }, recordWords('sent', this.records.sent, error))
       })
+  }
+
+  /** A record did not hold, so the stream ends here: there is no resynchronisation (localixd
+   *  `docs/channels.md`). What broke is told with the end, never what the record held. */
+  private broken(
+    at: { readonly attempt: number; readonly route: Route; readonly frames: Frames },
+    broke: string,
+  ): void {
+    const { attempt, route, frames } = at
+    const end = { code: E2E_FAILED, reason: 'e2e_failed' }
+    frames.socket.close(end.code, end.reason)
+    this.tell({ kind: 'closed', attempt, route, broke, ...end })
   }
 
   private async pump(attempt: number): Promise<void> {
@@ -348,22 +325,28 @@ export class BrowserConnection {
     const frames = this.frames(route)
     if (!ciphers || !dialled || !frames) return
     for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
-      let messages: string[]
-      let heard: Heard[]
+      let [heard, messages]: [Heard[], string[]] = [[], []]
+      this.records.heard += 1
       try {
-        if (typeof frame === 'string') throw new Error('a text frame on a stream')
-        heard = await dialled.receive(await ciphers.opener.open(frame))
+        heard = await dialled.receive(await ciphers.opener.open(bytesOf(frame)))
         messages = linesOf(heard)
-      } catch {
+      } catch (error) {
         // A frame that does not open, or a record the channels refuse, ends the stream.
-        frames.socket.close(4400, 'e2e_failed')
-        return this.tell({ kind: 'closed', attempt, code: 4400, route })
+        const broke = recordWords('heard', this.records.heard, error)
+        return this.broken({ attempt, route, frames }, broke)
       }
-      for (const one of heard) this.target.ports?.hear(one)
+      for (const one of heard) this.target.streams?.hear(one)
       // Credit the channel gave back goes out with whatever waits.
       this.flush()
+      this.moving.came(messages.length > 0, leftOf(dialled, frames.socket))
       for (const message of messages) this.delivery.message(message)
     }
-    this.tell({ kind: 'closed', attempt, code: frames.closed() ?? 0, route })
+    this.tell({
+      kind: 'closed',
+      attempt,
+      code: frames.closed() ?? 0,
+      reason: frames.reason(),
+      route,
+    })
   }
 }

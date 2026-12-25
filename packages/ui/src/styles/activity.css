@@ -25,12 +25,6 @@
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-activity-line .lx-tool-title {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: none;
-}
-
 @media (hover: hover) {
   button.lx-activity-line:hover {
     background: var(--lx-veil-1);
@@ -79,14 +73,17 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   }
 }
 
+/* Under a finger, which points at nothing before it presses, the line says that it opens. */
+@media (hover: none) {
+  .lx-activity-chevron {
+    opacity: 1;
+  }
+}
+
 /* ─── The steps it unfolds ─── */
 .lx-activity-line[aria-expanded='true'] > .lx-activity-chevron {
   opacity: 1;
   transform: rotate(90deg);
-}
-
-.lx-activity-fold .lx-activity-steps {
-  margin: var(--lx-space-1) 0 0;
 }
 
 /* ─── A tool's code ─── */
@@ -100,14 +97,30 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   margin: 0;
   max-height: none;
   overflow-x: auto;
-  padding: var(--lx-space-2) 0;
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-code-bg);
+  padding: 0;
+  border-radius: 0;
+  background: none;
   color: var(--lx-fg);
   font-family: var(--lx-mono);
-  font-size: var(--lx-text-sm);
+  font-size: var(--lx-text-xs);
   line-height: 1.5;
   tab-size: 4;
+}
+
+/* In the chat a file's code is set as what a command prints: its size, on the page's own ground,
+   its numbers on the words' edge. */
+.lx-tool-body .lx-codeview .lx-codeview-pre {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--lx-text-xs);
+  line-height: 1.5;
+}
+
+.lx-tool-body .lx-codeview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
 }
 
 .lx-codeview-pre code {
@@ -124,18 +137,13 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   white-space: pre;
 }
 
-.lx-codeview:not([data-numbered]) .lx-codeview-line {
-  padding-left: var(--lx-space-3);
-}
-
+/* A line's number goes with its line as the code is scrolled sideways: on the window's glass a
+   number that stayed would have no ground to cover the code passing under it. */
 .lx-codeview-num {
-  position: sticky;
-  left: 0;
   display: inline-block;
-  width: calc(var(--lx-gutter-ch) + 2 * var(--lx-space-2));
+  width: calc(var(--lx-gutter-ch) + var(--lx-space-2));
   margin-right: var(--lx-space-2);
-  padding: 0 var(--lx-space-2);
-  background: var(--lx-code-bg);
+  padding: 0 var(--lx-space-2) 0 0;
   color: var(--lx-fg-faint);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -146,7 +154,12 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   content: attr(data-n);
 }
 
-.lx-codeview-more {
-  margin-top: var(--lx-space-1);
-  font-size: var(--lx-text-xs);
+.lx-codeview[data-cut] > .lx-codeview-pre {
+  mask-image: linear-gradient(to top, transparent, black 1lh);
+}
+
+.lx-codeview[data-whole] > .lx-codeview-pre {
+  max-height: 60dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
 }

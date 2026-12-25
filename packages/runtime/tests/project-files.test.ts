@@ -11,6 +11,7 @@ import { standIn } from '../src/daemon-files.ts'
 import { filesOf } from '../src/project-files.ts'
 
 const ROOT = '/work/shop'
+const at = (size: number) => ({ size, modified: 0 })
 
 const refusal =
   (code: number, kind: string, message = kind) =>
@@ -41,7 +42,7 @@ describe('a project’s files through localixd', () => {
         tooLarge: false,
       }),
     })
-    expect(await files.open('src/a.ts')).toEqual({ text: 'one\n', hash: 'h1' })
+    expect(await files.open('src/a.ts')).toEqual({ text: 'one\n', hash: 'h1', stamp: at(4) })
     expect(asked).toEqual([['_ai.localix/files/read', { root: ROOT, path: 'src/a.ts' }]])
   })
 
@@ -128,7 +129,7 @@ const read = (over: Record<string, unknown>) => () => ({
 describe('a file’s bytes, for a picture, a film or a sound drawn in a tab', () => {
   test('asks for the bytes and gives them decoded', async () => {
     const { files, asked } = daemon({ read: read({ data: btoa('\u0001\u0002\u0003') }) })
-    expect(await files.bytes('a.png')).toEqual({ data: new Uint8Array([1, 2, 3]) })
+    expect(await files.bytes('a.png')).toEqual({ data: new Uint8Array([1, 2, 3]), stamp: at(3) })
     expect(asked).toEqual([['_ai.localix/files/read', { root: ROOT, path: 'a.png', bytes: true }]])
   })
 
@@ -168,8 +169,8 @@ describe('a file’s bytes, for a picture, a film or a sound drawn in a tab', ()
             },
       write: () => ({ hash: 'he2', size: 10 }),
     })
-    expect(await files.open('/etc/hosts')).toEqual({ text: 'external\n', hash: 'he1' })
-    expect(await files.bytes('/tmp/shot.png')).toEqual({ data: new Uint8Array([1, 2]) })
+    expect(await files.open('/etc/hosts')).toMatchObject({ text: 'external\n', hash: 'he1' })
+    expect(await files.bytes('/tmp/shot.png')).toMatchObject({ data: new Uint8Array([1, 2]) })
     expect(await files.save('/Users/ana/notes.md', 'updated\n', 'he1')).toEqual({ hash: 'he2' })
     expect(asked).toEqual([
       ['_ai.localix/files/read', { root: '/etc', path: 'hosts' }],

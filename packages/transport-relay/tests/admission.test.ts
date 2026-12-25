@@ -37,18 +37,20 @@ test('a refused ticket, a close, no challenge and a late challenge each end the 
   expect(
     run([
       { kind: 'start', attempt: 1, purpose: enroll },
-      { kind: 'refused', attempt: 1, status: 403, retryAfter: null },
+      { kind: 'refused', attempt: 1, status: 403, retryAfter: null, named: true },
     ]).state,
   ).toEqual({
     stage: 'failed',
     attempt: 1,
-    failure: { why: 'ticket', status: 403, retryAfter: null },
+    failure: { why: 'ticket', status: 403, retryAfter: null, named: true },
   })
   const opened: AdmissionEvent[] = [
     { kind: 'start', attempt: 1, purpose: enroll },
     { kind: 'ticket', attempt: 1, ticket: 't' },
   ]
-  expect(run([...opened, { kind: 'closed', attempt: 1, code: 4403 }]).state).toMatchObject({
+  expect(
+    run([...opened, { kind: 'closed', attempt: 1, code: 4403, reason: '' }]).state,
+  ).toMatchObject({
     failure: { why: 'closed', code: 4403 },
   })
   const junk = run([...opened, { kind: 'frame', attempt: 1, text: '{"x":1}' }])
@@ -69,7 +71,7 @@ test('a replaced attempt: its socket is closed and its late results change nothi
     { kind: 'start', attempt: 2, purpose: enroll },
     { kind: 'frame', attempt: 1, text: CHALLENGE },
     { kind: 'signed', attempt: 1, proof: 'p' },
-    { kind: 'closed', attempt: 1, code: 1000 },
+    { kind: 'closed', attempt: 1, code: 1000, reason: '' },
   ])
   expect(kinds).toEqual(['ask_ticket:1', 'open:1', 'close:1', 'ask_ticket:2'])
   expect(state).toEqual({ stage: 'ticket', attempt: 2 })

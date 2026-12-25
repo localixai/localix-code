@@ -202,6 +202,9 @@
   --lx-space-6: 20px;
   --lx-space-7: 24px;
   --lx-space-8: 32px;
+  /* What a layer over the whole screen keeps clear at its top: a phone's status bar; a narrow
+     window's own buttons, where the window says they lie there (`data-buttons`, below). */
+  --lx-safe-top: env(safe-area-inset-top, 0px);
   --lx-gutter: 14px;
   --lx-measure: 760px;
 
@@ -645,8 +648,10 @@
     --lx-type-meta-ink: var(--lx-fg-soft);
     --lx-settings-head-rule: none;
     /* A row's 16 on a 22 line and every second line's 14 on a 20: the desktop's 20 and 18 were
-       set for its 13 and 12, and left a phone's lines cramped. */
+       set for its 13 and 12, and left a phone's lines cramped. The window's own line is a row's,
+       so a word set in it is never cut at its foot. */
     --lx-leading-row: 22px;
+    --lx-leading-body: var(--lx-leading-row);
     --lx-leading-hint: 20px;
     --lx-menu-line: calc(var(--lx-text-md) + var(--lx-space-1));
     --lx-send-size: var(--lx-space-8);
@@ -661,6 +666,11 @@
     --lx-sheet-radius: calc(var(--lx-radius-4) + var(--lx-space-1));
     --lx-scrim: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4));
     --lx-ground: light-dark(#f7f7f7, #000000);
+  }
+
+  /* So narrow, a window's own buttons lie over its page as a phone's status bar does. */
+  :root[data-look='window'][data-buttons]:not([data-full]) {
+    --lx-safe-top: var(--lx-frame-bar);
   }
 }
 

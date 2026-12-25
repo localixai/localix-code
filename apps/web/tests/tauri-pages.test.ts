@@ -24,7 +24,8 @@ function fakeShell(refuse: readonly string[] = [], cuts = true) {
       return null
     },
     listen: (told) => (heard.tell = told),
-    openTab: (url) => tabs.push(url),
+    openTab: (url, by) => tabs.push(`${by} ${url}`),
+    askTab: (url) => tabs.push(`asked ${url}`),
     warn: (text) => warned.push(text),
     keys: () => undefined,
     cuts,
@@ -104,7 +105,7 @@ describe('tauriPages', () => {
   test('an address a page asks a window for opens as a page tab', () => {
     const { tell, tabs } = fakeShell()
     tell({ kind: 'new', id: 'p', url: 'https://help.test/' })
-    expect(tabs).toEqual(['https://help.test/'])
+    expect(tabs).toEqual(['p https://help.test/'])
   })
 
   test('a find and a pick are answered by the event naming their ask', async () => {
@@ -219,4 +220,14 @@ test('a page is placed with what the ui has over it, and says where its element 
   expect(stood).toEqual([at])
   // A shell that cuts nothing says so: the page is hidden under a menu, the note at its foot.
   expect(fakeShell([], false).pages.over).toBeUndefined()
+})
+
+test('a page of the internet opens no server of the computer on its own word', () => {
+  const { pages, tell, tabs } = fakeShell()
+  pages.open('p', STATE.url)
+  const local = 'http://localhost:2375/containers'
+  tell({ kind: 'new', id: 'p', url: local })
+  tell({ kind: 'state', id: 'p', state: { ...STATE, url: 'http://localhost:3000/' } })
+  tell({ kind: 'new', id: 'p', url: local })
+  expect(tabs).toEqual([`asked ${local}`, `p ${local}`])
 })

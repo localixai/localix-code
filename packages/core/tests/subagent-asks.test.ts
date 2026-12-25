@@ -112,20 +112,15 @@ describe.each(QUESTIONS)(
       expect(chat(driver)).toMatchObject({ asks: [], turn: ENDED })
     })
 
-    test('it holds neither the queue nor a new prompt, whose turn then waits on it', () => {
+    test('it holds no new prompt, whose turn then waits on it', () => {
       const driver = working()
       asks(driver, question)
-      prompt(driver, 'k1')
-      expect(chat(driver).queue).toHaveLength(1)
       turnEnds(driver)
+      prompt(driver, 'k1')
       expect(chat(driver).queue).toEqual([])
-      expect(driver.count('session/prompt')).toBe(1)
+      expect(chat(driver).items.at(-1)).toMatchObject({ id: 'k1', echo: 'sent' })
       driver.line(on(SID, state('running')))
       expect(chat(driver).turn).toMatchObject({ state: 'waiting', since: 7 })
-      turnEnds(driver)
-      prompt(driver, 'k2')
-      expect(driver.count('session/prompt')).toBe(2)
-      driver.line(on(SID, state('running')))
       answered(driver)
       expect(chat(driver).turn.state).toBe('running')
     })
@@ -140,18 +135,15 @@ describe.each(QUESTIONS)(
       expect(chat(driver).turn).toMatchObject({ state: 'idle', stopReason: 'cancelled' })
     })
 
-    test('a Stop pressed while it waits in an idle chat holds no later queue', () => {
+    test('after a Stop pressed while it waits in an idle chat, a prompt is one as any other', () => {
       const driver = working()
       turnEnds(driver)
       asks(driver, question)
       driver.intent({ type: 'cancel', session: SID })
       withdraws(driver)
       prompt(driver, 'k1')
-      driver.line(on(SID, state('running')))
-      prompt(driver, 'k2')
-      turnEnds(driver)
-      expect(chat(driver).queueHeld).toBe(false)
-      expect(driver.count('session/prompt')).toBe(2)
+      expect(driver.count('_ai.localix/queue/put')).toBe(1)
+      expect(driver.count('_ai.localix/queue/now')).toBe(0)
     })
 
     test('the daemon gone, the chat it waited in is idle', () => {

@@ -13,6 +13,8 @@ import type {
   ViewState,
 } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
+import type { Held, StatusView } from '@localix-code/core'
+import { attentionOf, hold, NOTHING_HELD } from '@localix-code/core'
 import type { PageClient, Toolbox } from '@localix-code/runtime'
 import { createPageClient, pageActions, pageReaders } from '@localix-code/runtime'
 import { applyAll, EMPTY_STATE, routeTitle } from '@localix-code/view'
@@ -61,6 +63,11 @@ export class ChatPane {
   /** What waits for the page to come up: a command's words, a chat to show. */
   private waiting: HostMessage[] = []
   private up = false
+  /** What waits for the person while the chat is out of sight, and how the chats stood last. */
+  private waits: Held = NOTHING_HELD
+  private stood: StatusView | null = null
+  /** The chat that asked last, for the press on the notice. */
+  private asker: SessionId | null = null
 
   constructor(
     parent: HTMLElement,
@@ -148,9 +155,25 @@ export class ChatPane {
       log: parts.log,
       mcp: { server: obsidianServer(), tools: () => parts.tools },
       ports: {
-        notify: (_level, text, session) => parts.notify(this, text, session),
+        // A question of a chat the page is not on (`info`) is among what waits (`stands`).
+        notify: (level, text, session) => {
+          if (level === 'info') this.asker = session
+          else parts.notify(this, text, session)
+        },
+        status: (status) => this.stands(status),
       },
     })
+  }
+
+  /** How the chats stand: what waits for the person is said once while no chat is in sight, the
+   *  chat this pane is on too, which the core takes for one they see. */
+  private stands(status: StatusView): void {
+    const before = attentionOf(this.waits)
+    this.waits = hold(this.waits, this.stood, status, this.shown())
+    this.stood = status
+    const now = attentionOf(this.waits)
+    if (now !== null && now.title !== before?.title) this.parts.notify(this, now.title, this.asker)
+    if (now === null) this.asker = null
   }
 
   private post(message: HostMessage): void {
@@ -167,7 +190,8 @@ export class ChatPane {
   /** The person came back to the window: localixd may be installed by now, or the connection gone. */
   private back(): void {
     const missing = this.state.connection.phase === 'missing'
-    this.client.hostEvent({ kind: missing ? 'retry' : 'wake' })
+    if (missing) return this.client.hostEvent({ kind: 'retry' })
+    this.client.hostEvent({ kind: 'presence', shown: true, online: true, away: 0, moved: false })
   }
 
   /** The tab says the chat's name. */

@@ -27,7 +27,6 @@ import type {
   HarnessId,
   OpenState,
   SessionId,
-  TurnState,
 } from '@localix-code/contracts'
 import { askId, CHOICES, sessionId } from '@localix-code/contracts'
 
@@ -35,12 +34,13 @@ import { CANCELLED, RESPONSES } from './ask-answers.ts'
 import { fieldsOf } from './ask-form.ts'
 import { signingIn } from './agent-busy.ts'
 import { chatOf } from './child-sessions.ts'
+import { answeredBefore, holdAnswer, rememberAnswer } from './kept-asks.ts'
 import type { AskRef, UnshownAsk } from './state.ts'
 import { without } from './state.ts'
 import { mergeTool } from './tools.ts'
-import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
+import { ANSWERED, setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
-import { effect, emit, findTool, log, meta, own, reply } from './tx.ts'
+import { effect, emit, findTool, log, meta, own, reply, said } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { child, knownTag, list, metaOf, obj, sessionOf, str, within } from './wire.ts'
 
@@ -49,13 +49,6 @@ function shown(tx: Tx, session: SessionId): boolean {
     const route = tx.state.routes[view]
     return route !== undefined && 'session' in route && route.session === session
   })
-}
-
-/** The turn's state once its last question is gone: it goes on running. */
-const ANSWERED: { readonly [K in TurnState]: TurnState } = {
-  idle: 'idle',
-  running: 'running',
-  waiting: 'running',
 }
 
 /** The questions open in the chat now; `begins` when one that came says its turn runs. */
@@ -95,6 +88,7 @@ function add(tx: Tx, ref: AskRef, ask: Ask, text: string): void {
     tx.state = { ...tx.state, asks: { ...tx.state.asks, [ask.id]: ref } }
     return setAsking(tx, { id: ref.signIn, ask })
   }
+  if (!tx.state.view.open[ref.session] || answeredBefore(tx, ref, ask)) return
   const view = tx.state.view.open[ref.session]
   if (!view) return
   tx.state = { ...tx.state, asks: { ...tx.state.asks, [ask.id]: ref } }
@@ -334,10 +328,13 @@ export function onWithdrawnAsk(tx: Tx, rpc: RpcId): void {
 
 export function onAnswer(tx: Tx, intent: Extract<CoreIntent, { type: 'answer' }>): void {
   const signing = tx.state.view.agents.asking
+  rememberAnswer(tx, intent.ask, intent.answer)
   const ref = remove(tx, intent.ask)
+  if (!ref && holdAnswer(tx, intent.ask, intent.answer)) return
   if (!ref) return log(tx, 'info', `the question ${intent.ask} is no longer open`)
   const respond = RESPONSES[ref.kind][intent.answer.kind] as (answer: Answer) => unknown
   reply(tx, ref.ask, respond(intent.answer))
+  said(tx)
   // A sign-in's page the person went to: its agent now waits for the browser to come back.
   if (signing?.ask.id !== intent.ask || !('url' in signing.ask) || !OPENS[intent.answer.kind])
     return

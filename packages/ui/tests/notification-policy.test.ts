@@ -20,7 +20,7 @@ import {
 function row(
   raw: string,
   turn: SessionRow['turn'],
-  extra?: Partial<Pick<SessionRow, 'title' | 'cwd'>>,
+  extra?: Partial<Pick<SessionRow, 'title' | 'cwd' | 'stopReason'>>,
 ): SessionRow {
   const id = sessionId(raw)
   if (id === null) throw new Error(raw)
@@ -33,6 +33,7 @@ function row(
     updatedAt: 1,
     orderAt: 0,
     createdAt: null,
+    ...(extra?.stopReason === undefined ? {} : { stopReason: extra.stopReason }),
   }
 }
 
@@ -115,6 +116,33 @@ test('a session already running at baseline counts as long enough when it finish
       group: 'chat:s1',
     },
   ])
+})
+
+/** What is told of a long turn that ended for `stopReason`, in a chat titled `title`. */
+function toldOfEnd(stopReason: string, title = 'Fix the cart') {
+  let time = 10_000
+  const tracker = new NotificationTracker(() => time)
+  tracker.update(snap([row('s1', 'running')]))
+  time += MIN_REPLY_MS
+  const ended = { ...snap([row('s1', 'idle', { stopReason, title })]), answers: true }
+  return tracker.update(ended).map((each) => [each.title, each.body, each.category, each.answers])
+}
+
+const told = (body: string, category: string) => [
+  ['Fix the cart', body, category, ['reply' as const]],
+]
+
+test('a turn that did not finish says why it ended, and still takes a reply', () => {
+  expect(toldOfEnd('end_turn')).toEqual(told('Finished replying · shop', 'reply'))
+  expect(toldOfEnd('error')).toEqual(told('Stopped with an error · shop', 'error'))
+  expect(toldOfEnd('max_tokens')).toEqual(told('Stopped at the output limit · shop', 'reply'))
+  expect(toldOfEnd('max_turn_requests')).toEqual(told('Stopped at the turn limit · shop', 'reply'))
+  expect(toldOfEnd('refusal')).toEqual(told('The agent declined to go on · shop', 'reply'))
+  expect(toldOfEnd('error', ' ')[0]?.[0]).toBe('Untitled session')
+})
+
+test('a turn the person stopped, on any device, is not told', () => {
+  expect(toldOfEnd('cancelled')).toEqual([])
 })
 
 test('suppresses turns shorter than MIN_REPLY_MS and notifies once long enough', () => {

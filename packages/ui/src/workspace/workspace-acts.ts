@@ -23,7 +23,7 @@ import { useMenuOff } from './menu-off.ts'
 import { paneActs, rowKeys } from './pane-acts.ts'
 import type { useWorkDocs } from './docs-store.ts'
 import type { Front, Terminals } from './front.ts'
-import type { SideView } from './side.tsx'
+import type { SideView } from './side-views.ts'
 import type { KeyActs } from './use-workspace-keys.ts'
 import { stepped, useWorkspaceKeys } from './use-workspace-keys.ts'
 

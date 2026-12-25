@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import type { PrepStep } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 
 import { Driver, must, plain } from './support/driver.ts'
@@ -63,6 +64,9 @@ const step = (state: string, error?: string) => ({
     done: state === 'done' || state === 'failed',
   },
 })
+
+/** What a step says of its download. */
+const bytesOf = (each: PrepStep) => [each.received, each.size]
 
 function catalogued(): Driver {
   const driver = new Driver().ready()
@@ -200,6 +204,18 @@ describe('signing in and the daemon steps', () => {
     expect(driver.view.agents.signedIn[CLAUDE]).toBe('unauthenticated')
   })
 
+  test('a step that downloads says its bytes, and their size once the daemon knows it', () => {
+    const driver = new Driver().ready()
+    const told = (bytes: { received: number; size?: number }) => {
+      const note = step('running')
+      const steps = note.params.steps.map((each) => ({ ...each, ...bytes }))
+      driver.line({ ...note, params: { ...note.params, steps } })
+      return driver.view.agents.preparing.map(bytesOf)
+    }
+    expect(told({ received: 482_974 })).toEqual([[482_974, null]])
+    expect(told({ received: 122_000_000, size: 245_000_000 })).toEqual([[122_000_000, 245_000_000]])
+  })
+
   test('the daemon steps are shown while they run, a failed one kept once all ended', () => {
     const driver = new Driver().ready()
     driver.line(step('running'))
@@ -207,6 +223,7 @@ describe('signing in and the daemon steps', () => {
     driver.line(step('done'))
     expect(driver.view.agents.preparing).toEqual([])
     driver.line(step('failed', 'its digest did not match'))
+    expect(driver.view.agents.preparing.map(bytesOf)).toEqual([[null, null]])
     expect(driver.view.agents.preparing.map((each) => each.error)).toEqual([
       'its digest did not match',
     ])

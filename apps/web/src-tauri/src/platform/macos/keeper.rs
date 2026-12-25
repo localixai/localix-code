@@ -9,9 +9,9 @@
 //! while one runs waits for it and uses what it installed.
 //!
 //! localixd's daemon is shared: each `acp` reaches one `serve`, which follows the file it was
-//! started from and retires, once no turn is in flight, when that is pointed at a new version. So
-//! a copy the app keeps is started through a link (its own, `~/.localixd/bin/localixd`, or the
-//! installer's in `~/.local/bin`), and an update points both anew.
+//! started from and retires, once no turn is in flight and no terminal's program runs, when that is
+//! pointed at a new version. So a copy the app keeps is started through a link (its own,
+//! `~/.localixd/bin/localixd`, or the installer's in `~/.local/bin`), and an update points both anew.
 
 pub(crate) mod commands;
 pub(crate) mod fetch;

@@ -16,6 +16,7 @@ import { act, createRef } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
+import { STILL } from '../src/files/project-moves.ts'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { SlotsProvider } from '../src/slots.tsx'
@@ -23,7 +24,7 @@ import { NO_DOCS } from '../src/workspace/docs.ts'
 import type { Work } from '../src/workspace/front.ts'
 import { ShutSide } from '../src/workspace/shut-side.tsx'
 import { Side } from '../src/workspace/side.tsx'
-import type { SideView } from '../src/workspace/side.tsx'
+import type { SideView } from '../src/workspace/side-views.ts'
 import { TitleBar } from '../src/workspace/title-bar.tsx'
 import type { WorkspaceReaders } from '../src/workspace/readers.ts'
 import { openPage } from './support/page.ts'
@@ -246,12 +247,13 @@ test('Side footer keeps Terminal and Settings one click away even without an acc
       openFile={nothing}
       openDiff={nothing}
       chosen={null}
-      changed=""
+      changed={STILL}
       fold={nothing}
       account={false}
       sessionSearch={createRef<HTMLInputElement>()}
       renamed={nothing}
       newSession={nothing}
+      devices={{ front: null, open: nothing, beside: null }}
       terminal={() => void calls.push('terminal')}
       settings={() => void calls.push('settings')}
     />,

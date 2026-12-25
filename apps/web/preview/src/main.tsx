@@ -14,16 +14,16 @@ import '../../src/styles/face.css'
 
 import type { Scope } from '@localix-code/transport-relay'
 import { deviceId, enroll, snapshot, webCrypto } from '@localix-code/transport-relay'
-import { consoleLog } from '@localix-code/runtime'
-import { applyPreferences, followOtherWindows } from '@localix-code/ui'
+import { consoleLog, followPresence } from '@localix-code/runtime'
+import { applyPreferences, followOtherWindows, setMediaStream } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { followNetwork } from '../../src/host/lifecycle.ts'
 import { machineLocation } from '../../src/host/machine-location.ts'
 import { machineWindow } from '../../src/host/machine-window.ts'
 import { Machines } from '../../src/host/machines.ts'
+import { mediaWay } from '../../src/host/film/way.ts'
 import { relayConnect } from '../../src/host/relay-host.ts'
 import { carriedOf, openBrowserWindow, windowOf } from '../../src/host/window-place.ts'
 import { MachineApp } from '../../src/window/machine-app.tsx'
@@ -130,6 +130,7 @@ async function start(): Promise<void> {
   // The window as the person set it in Settings, before anything is drawn.
   applyPreferences()
   followOtherWindows()
+  setMediaStream(mediaWay(null))
   const ready = (await rig('ready')) as unknown as Ready
   const scope: Scope = ['http://issuer.test', ready.account, ready.relay, 'localix-web']
   const list = standMachines(ready)
@@ -140,10 +141,11 @@ async function start(): Promise<void> {
   root.className = ''
   root.replaceChildren()
   const machines = new Machines()
-  followNetwork(window, machines)
+  followPresence(window, (moment) => machines.presence(moment))
   const built = machineWindow({
     at,
     route,
+    relayed: true,
     connect: relayConnect({
       reach: ((token) => () => ({ relay: ready.relay, token: token() }))(freshToken(ready.token)),
       scope,
@@ -177,6 +179,7 @@ async function start(): Promise<void> {
     walk: built.walk,
     closeProject: () => openProject(''),
     request: host.request,
+    devices: built.devices,
     openProject,
     newWindow: (carried: Carry | null) => openBrowserWindow(carried),
     // The stand's machines, reached through its relay, as the Web's machines screen lists them.

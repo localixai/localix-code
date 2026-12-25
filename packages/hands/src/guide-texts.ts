@@ -135,7 +135,9 @@ field, the button that asks for one, or a place to drop them, by their whole pat
 are told Chrome lets nobody press in, what a press asks the site's server for is not waited for:
 give \`wait_for\` the words it brings.`
 
-const WINDOWS = `A dialog the page opens itself (an alert, a confirm) is the person's to answer: a call that
+const WINDOWS = `A tab the page opens is yours: its key and its page are in the answer.
+
+A dialog the page opens itself (an alert, a confirm) is the person's to answer: a call that
 waits on one ends with no answer; ask them. An older macOS may not say what a page asks its server
 for, and then it is not waited for: when what a press should bring is not in the answer, give
 \`wait_for\` its words before you press again.`

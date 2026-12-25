@@ -6,8 +6,10 @@
  */
 import type { ContextRef, DraftPart, Lines, PageTarget } from '@localix-code/contracts'
 
-import type { Draft } from '../host.tsx'
+import type { Draft, Signal } from '../host.tsx'
 
+/** What of an insert is kept in a draft. */
+export type Insert = Pick<Extract<Signal, { type: 'insert' }>, 'parts' | 'back'>
 type RefPart = Extract<DraftPart, { kind: 'ref' }>
 type ImagePart = Extract<DraftPart, { kind: 'image' }>
 
@@ -84,7 +86,13 @@ export function insertParts(draft: Draft, parts: readonly DraftPart[]): Draft {
   const words = parts.flatMap((part) => ('text' in part ? [part.text] : []))
   const text =
     words.length === 0 ? draft.text : [draft.text.trimEnd(), ...words].filter(Boolean).join('\n')
-  return { text, parts: addParts(draft.parts, parts) }
+  return { ...draft, text, parts: addParts(draft.parts, parts) }
+}
+
+/** The insert `signal` in the draft, with why its words came back when they say it. */
+export function inserted(draft: Draft, { parts, back }: Insert): Draft {
+  const next = insertParts(draft, parts)
+  return back && back.said !== null ? { ...next, said: back.said } : next
 }
 
 /** Whether the editor's chip names what an attached chip already does: then only that one shows. */

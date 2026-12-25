@@ -36,7 +36,7 @@
     "@iconify-icons/vscode-icons": "2.0.36",
     "@iconify/types": "2.0.0",
     "@lezer/highlight": "1.2.5",
-    "@localix-ai/flowdown": "0.12.1",
+    "@localix-ai/flowdown": "0.13.0",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/ui-kit": "workspace:*",
     "@localix-code/view": "workspace:*",

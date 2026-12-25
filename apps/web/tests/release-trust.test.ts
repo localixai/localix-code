@@ -1,9 +1,9 @@
 /**
  * What the release workflows trust (LS-SEC-6): a job that holds the lab's release key or the
- * download bucket's token, and a job that builds, signs, checks or publishes a file of a localixd
- * release, runs on a machine GitHub makes for that job alone. The lab's own runners share one
- * host and its Docker among the jobs of every repository, so neither the key nor a file of the
- * daemon's ever passes through them. No package of a registry runs beside the release key: what
+ * download bucket's token, a job that builds, signs, checks or publishes a file of a localixd
+ * release, and a job that attests or releases a file a person installs, runs on a machine GitHub
+ * makes for that job alone. The lab's own runners share one host and its Docker among the jobs of
+ * every repository, so neither the key nor such a file ever passes through them. No package of a registry runs beside the release key: what
  * signs installs nothing, and what uploads installs the one wrangler its lockfile pins, without
  * scripts.
  */
@@ -13,6 +13,7 @@ import { join } from 'node:path'
 
 interface Step {
   readonly name?: string
+  readonly uses?: string
   readonly run?: string
   readonly env?: Record<string, string>
   readonly with?: Record<string, string | number | boolean>
@@ -25,6 +26,7 @@ interface Matrix {
 interface Job {
   /** Absent for a job that calls another workflow. */
   readonly 'runs-on'?: Machine
+  readonly permissions?: Record<string, string>
   readonly strategy?: { readonly matrix: Matrix }
   readonly steps?: readonly Step[]
 }
@@ -69,6 +71,9 @@ const jobsWith = (needle: string): typeof everyJob =>
     ),
   )
 
+/** The jobs that write the download bucket: by the release's upload, or by wrangler itself. */
+const uploaders = [...jobsWith('release-upload.sh'), ...jobsWith('r2 object put')]
+
 /** The machines a job runs on: its own, or each its matrix names. */
 function machines({ 'runs-on': on, strategy }: Job): readonly Machine[] {
   if (on !== '${{ matrix.runner }}') return on === undefined ? [] : [on]
@@ -93,8 +98,27 @@ describe('the machines a release passes through', () => {
     const keys = jobsWith('secrets.LOCALIXD_RELEASE_KEY')
     const tokens = jobsWith('secrets.CLOUDFLARE_API_TOKEN')
     expect(keys.length).toBeGreaterThanOrEqual(2)
-    expect(tokens).toEqual(expect.arrayContaining(jobsWith('r2 object put')))
+    expect(tokens).toEqual(expect.arrayContaining(uploaders))
     for (const { at, job: each } of [...keys, ...tokens]) expectHosted(at, each)
+  })
+
+  test("a job that attests a file or writes the GitHub release runs on GitHub's", () => {
+    // The .vsix, the notes app's plugin and the design app's carry no signature a client checks:
+    // what the attestation names must be what that job alone made, or was given.
+    const makes = everyJob.filter(
+      ({ job: { permissions = {}, steps = [] } }) =>
+        permissions['contents'] === 'write' ||
+        steps.some((step) => step.uses?.startsWith('actions/attest-build-provenance@')),
+    )
+    expect(makes.map(({ at }) => at)).toEqual(
+      expect.arrayContaining(
+        ['vscode', 'obsidian', 'figma'].flatMap((name) => [
+          `${name}-release.yml build`,
+          `${name}-release.yml release`,
+        ]),
+      ),
+    )
+    for (const { at, job: each } of makes) expectHosted(at, each)
   })
 
   test("a tag's release whose job no machine of GitHub's took is run again", () => {
@@ -188,7 +212,6 @@ describe('the packages a release runs', () => {
   })
 
   test("a job that writes the bucket takes wrangler from its lockfile, before the bucket's token", () => {
-    const uploaders = jobsWith('r2 object put')
     expect(uploaders.length).toBeGreaterThanOrEqual(3)
     for (const { at, job: each } of uploaders) {
       const steps = each.steps ?? []

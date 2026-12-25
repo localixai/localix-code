@@ -12,7 +12,8 @@ const CODE = '7K3M-9QPX-T2HV'
 const running: { stop: (now: boolean) => unknown }[] = []
 afterEach(() => running.splice(0).map((server) => server.stop(true)))
 
-/** A daemon's port that answers each first frame with `answer`; the frames it was sent. */
+/** A daemon's port that answers each first frame with `answer`; the frames it was sent, and its first
+ *  socket's close. */
 function port(
   answer: (socket: {
     close: (code: number, why: string) => void
@@ -20,6 +21,7 @@ function port(
   }) => void,
 ) {
   const heard: Uint8Array[] = []
+  const closed = Promise.withResolvers<void>()
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
@@ -30,10 +32,11 @@ function port(
         heard.push(new Uint8Array(frame as unknown as ArrayBuffer))
         answer(socket)
       },
+      close: () => closed.resolve(),
     },
   })
   running.push(server)
-  return { address: `ws://127.0.0.1:${server.port}/v1/local`, heard }
+  return { address: `ws://127.0.0.1:${server.port}/v1/local`, heard, closed: closed.promise }
 }
 
 const failure = (address: string, code = CODE): Promise<string> =>
@@ -89,4 +92,24 @@ test('a refused stream ends once, with the kind a host acts on', async () => {
   const gone = port(() => undefined).address
   running.splice(0).map((server) => server.stop(true))
   expect(await ends(gone)).toEqual(['offline'])
+})
+
+test('an attempt let go while its port opens leaves no socket open and sends nothing', async () => {
+  const { address, heard, closed } = port(() => undefined)
+  const paired = {
+    machine: (await webCrypto.bareAgreement()).public,
+    own: await webCrypto.bareAgreement(),
+  }
+  const transport = pairedTransport(webCrypto, address, paired)
+  const ends: unknown[] = []
+  transport.start({
+    message: () => undefined,
+    value: () => undefined,
+    end: (reason) => void ends.push((reason as { readonly kind: string }).kind),
+  })
+  transport.send('{}')
+  transport.close()
+  await closed
+  expect(heard).toEqual([])
+  expect(ends).toEqual(['closed'])
 })

@@ -14,7 +14,7 @@ import type { PageStore } from '../page/store.ts'
 import { usePageSelector } from '../workspace/snapshot.ts'
 import { boardActs } from './board-acts.ts'
 import { BoardLane } from './board-lane.tsx'
-import { CardDetail, useOpened } from './card-detail.tsx'
+import { CardDetail, leaveField, useOpened } from './card-detail.tsx'
 import { cardsOf, columnsOf, foldedAtFirst, limitOf, readOf, titleOf } from './lanes.ts'
 
 /** Follows the folder's active tasks while the board shows them. */
@@ -122,10 +122,11 @@ export function BoardDoc(props: { readonly store: PageStore }) {
       className="lx-board absolute inset-0"
       aria-busy={read === 'loading'}
       onKeyDown={(event) => {
-        // Escape shuts the card opened, from wherever the keys are on the board.
+        // Escape shuts the card opened, from wherever the keys are on the board; in a field of the
+        // card it leaves the field first, so what was written there is kept.
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || opened.task === null) return
         event.stopPropagation()
-        opened.close()
+        if (!leaveField(event.target)) opened.close()
       }}
     >
       <BoardBar cards={cards} add={(title) => void acts.add(title)} />

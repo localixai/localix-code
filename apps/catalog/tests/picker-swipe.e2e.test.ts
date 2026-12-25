@@ -82,8 +82,9 @@ for (const [way, end] of [
       }
       requestAnimationFrame(read)
     }, first + 1)
-    // Up or down as well as across, as a thumb goes.
-    await carry(hands, [[330, 380]], [[150, end]])
+    // Up or down as well as across, as a thumb goes, and past half a page, which turns it however
+    // slowly a busy machine carries the finger.
+    await carry(hands, [[330, 380]], [[110, end]])
     await settled(page)
     await lift(hands)
     await expect(

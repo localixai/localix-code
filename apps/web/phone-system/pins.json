@@ -1,0 +1,27 @@
+{
+  "revision": "1",
+  "ubuntu": {
+    "version": "24.04.5",
+    "url": "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04.5/release/ubuntu-base-24.04.5-base-arm64.tar.gz",
+    "sha256": "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2"
+  },
+  "node": {
+    "version": "26.15.1",
+    "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.xz",
+    "sha256": "47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420"
+  },
+  "llx": {
+    "version": "0.14.1"
+  },
+  "localixd": {
+    "version": "0.20.0",
+    "url": "https://dl.localix.ai/localixd/0.20.0/localixd-0.20.0-linux-arm64.gz",
+    "sha256": "set at the release of localixd 0.20.0",
+    "size": 0
+  },
+  "system": {
+    "url": "https://dl.localix.ai/localix-code/system/1/system.tar.zst",
+    "sha256": "509e3db2969dda88cd4acc51139d96806dd380e01cf487708b4e64b368acf2ea",
+    "size": 75408082
+  }
+}

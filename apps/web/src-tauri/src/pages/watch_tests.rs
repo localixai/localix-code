@@ -89,6 +89,12 @@ fn a_failure_and_a_download_are_told_until_the_next_load() {
     watch.going();
     let told = said(&watch.heard(at("https://shop.test/")));
     assert_eq!(told[0]["state"]["failed"], Value::Null);
+    assert_eq!(
+        told[0]["state"]["epoch"],
+        Value::Null,
+        "the system's error page is not shown while the address is tried again"
+    );
+    watch.heard(Heard::Committed);
     let told = said(&watch.heard(apk()));
     assert_eq!(told[0]["state"]["failed"], Value::Null, "the page stays");
     assert_eq!(

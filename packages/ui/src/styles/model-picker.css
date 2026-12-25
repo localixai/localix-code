@@ -306,7 +306,8 @@
   flex-direction: column;
   gap: var(--lx-space-3);
   min-height: 0;
-  padding: var(--lx-space-3) var(--lx-picker-edge);
+  /* As a page of its own in the sheet (Add Provider) it stands outside the picker's own edge. */
+  padding: var(--lx-space-3) var(--lx-picker-edge, var(--lx-space-5));
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
@@ -421,6 +422,7 @@
 }
 
 .lx-model-side-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--lx-space-hair);
@@ -461,8 +463,8 @@
   background: var(--lx-veil-3);
 }
 
-/* Over the agents' pages the veil is one, as long as the strip and cut to the chip it stands under
-   (`agent-strip.ts`). */
+/* Over the agents' pages the veil is one, as large as the list of agents and cut to the one it
+   stands under, in a strip and in a column (`agent-strip.ts`). */
 .lx-model-side-glide {
   position: absolute;
   inset-block: 0;
@@ -739,6 +741,14 @@
     font-size: var(--lx-text-sm);
   }
 
+  /* In a wide picker's column the agents lie one under another: each is a row of a finger's
+     height, where a chip of the narrow picker's strip only reaches it. */
+  @container model-panel (inline-size > 600px) {
+    .lx-model-drawer .lx-model-side-row {
+      height: var(--lx-touch);
+    }
+  }
+
   .lx-model-drawer .lx-model-side-row:has(> .lx-model-side-here) {
     font-weight: 400;
   }
@@ -965,7 +975,6 @@
 
   .lx-model-side-list {
     --lx-fade: var(--lx-space-6);
-    position: relative;
     flex-direction: row;
     gap: var(--lx-space-1);
     overflow-x: auto;

@@ -158,7 +158,7 @@ test('computer menu drops duplicate or blank details and keeps leading icons', a
   await act(async () => {
     trigger?.click()
   })
-  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const items = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
   const rows = items.map((item) => ({
     label: item.querySelector('.lx-list-label')?.textContent,
     detail: item.querySelector('.lx-list-detail')?.textContent ?? null,

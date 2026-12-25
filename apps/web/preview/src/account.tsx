@@ -23,6 +23,7 @@ import '../../src/styles/face.css'
 
 import { enroll, LOCAL_ADDRESS, webCrypto } from '@localix-code/transport-relay'
 import { applyPreferences, followOtherWindows } from '@localix-code/ui'
+import { followPresence } from '@localix-code/runtime'
 import type { ReactNode } from 'react'
 import { StrictMode, useSyncExternalStore } from 'react'
 import type { Root } from 'react-dom/client'
@@ -32,7 +33,6 @@ import { LOCAL_STACK } from '../../src/host/account-config.ts'
 import type { GateView, Opened } from '../../src/host/account-gate.ts'
 import { AccountGate } from '../../src/host/account-gate.ts'
 import { computerReach } from '../../src/host/computer-reach.ts'
-import { followNetwork } from '../../src/host/lifecycle.ts'
 import { machineLocation } from '../../src/host/machine-location.ts'
 import { machineWindow } from '../../src/host/machine-window.ts'
 import { Machines } from '../../src/host/machines.ts'
@@ -122,7 +122,7 @@ async function start(): Promise<void> {
   const found = opened.computers.filter((computer) => computer.online)
   const list = found.map((m) => ({ id: m.device, name: m.name, root: '', detail: m.hostname }))
   const { machine, at, route, openProject, select } = machineLocation(list)
-  followNetwork(window, machines)
+  followPresence(window, (moment) => machines.presence(moment))
   const signOut = () =>
     machines
       .signedOut(scope)
@@ -132,7 +132,7 @@ async function start(): Promise<void> {
     at,
     route,
     // By the account as it is, or by the log once this page joined it (`computerReach`).
-    connect: computerReach({
+    ...computerReach({
       opened,
       row: (device) => {
         const row = found.find((each) => each.device === device)
@@ -159,6 +159,7 @@ async function start(): Promise<void> {
     closed: at.closed,
     closeProject: () => openProject(''),
     request: built.host.request,
+    devices: built.devices,
     openProject,
   }
   root.render(

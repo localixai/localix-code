@@ -5,7 +5,7 @@
  * whole timeline at once, for a still screenshot.
  */
 import type { Route, SessionView } from '@localix-code/contracts'
-import { askId, promptKey } from '@localix-code/contracts'
+import { askId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { AGENTS_STORIES } from './agents-stories.ts'
@@ -13,19 +13,9 @@ import { LOG_STORIES } from './log-stories.ts'
 import { MARKDOWN_STORIES } from './markdown-story.ts'
 import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
-import {
-  CWD,
-  EDITOR_HOST,
-  iid,
-  listState,
-  must,
-  session,
-  sid,
-  terminal,
-  tool,
-  user,
-} from './fixtures.ts'
-import { editBody, TEST_OUTPUT, turn } from './scenes.ts'
+import { CWD, EDITOR_HOST, iid, listState, must, session, sid, tool, user } from './fixtures.ts'
+import { QUEUE_STORIES } from './queue-stories.ts'
+import { chainItems, editBody, turn } from './scenes.ts'
 import { SHOP_STORIES } from './shop-stories.ts'
 import type { Beat, Story } from './story-types.ts'
 import { streamBeats } from './stream-story.ts'
@@ -41,19 +31,6 @@ function sessionStory(now: number, view: SessionView, beats: readonly Beat[] = [
     route: { kind: 'session', session: view.id },
     beats,
   }
-}
-
-function chainItems(now: number) {
-  return [
-    user('u1', 'Make the sync retry back off exponentially, with a cap and jitter.', now - 60_000),
-    tool('read1', {
-      title: 'Read retry.ts',
-      tool: 'read',
-      locations: [{ path: `${CWD}/src/sync/retry.ts`, line: null }],
-      startedAt: now,
-      endedAt: now + 400,
-    }),
-  ]
 }
 
 /** Nothing known yet, in the editor: the state before the first snapshot, its host said. */
@@ -224,65 +201,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
       now,
       session('s1', Array.from({ length: 60 }, (_, n) => turn(n, now)).flat(), { history: 'more' }),
     ),
-  queue: (now) =>
-    sessionStory(
-      now,
-      session(
-        's1',
-        [
-          ...chainItems(now),
-          tool('run1', {
-            title: 'Run tests',
-            tool: 'execute',
-            status: 'running',
-            body: [terminal('bun test', TEST_OUTPUT.slice(0, 200), null)],
-            startedAt: now - 8000,
-            endedAt: null,
-          }),
-        ],
-        {
-          turn: { state: 'running', since: now - 9000, stopReason: null },
-          queue: [
-            {
-              key: must(promptKey('k1')),
-              parts: [{ kind: 'text', text: 'Then update the README with the new options' }],
-            },
-          ],
-        },
-      ),
-    ),
-  'queue-held': (now) =>
-    sessionStory(
-      now,
-      session(
-        's1',
-        [
-          ...chainItems(now),
-          tool('run1', {
-            title: 'Run tests',
-            tool: 'execute',
-            status: 'running',
-            body: [terminal('bun test', TEST_OUTPUT.slice(0, 200), null)],
-            startedAt: now - 8000,
-            endedAt: null,
-          }),
-        ],
-        {
-          turn: { state: 'idle', since: now - 9000, stopReason: 'cancelled' },
-          queueHeld: true,
-          queue: [
-            {
-              key: must(promptKey('k1')),
-              parts: [{ kind: 'text', text: 'Then update the README with the new options' }],
-            },
-            {
-              key: must(promptKey('k2')),
-              parts: [{ kind: 'text', text: 'And add a test for the cap' }],
-            },
-          ],
-        },
-      ),
-    ),
+  ...QUEUE_STORIES,
   'failed-reply': (now) => {
     const asked = 'Make the sync retry back off exponentially, with a cap and jitter.'
     return sessionStory(

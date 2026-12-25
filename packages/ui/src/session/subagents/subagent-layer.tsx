@@ -3,10 +3,13 @@
  * corner gives way to it, `styles/history.css`), the head every layer over the chat has: Back (to
  * the subagent above, or the chat) and the path "Chat › explore › …" (`controls/crumb-path.tsx`),
  * whose steps go up (the chat's carries a dot while its turn runs, a warning tone while it waits
- * on the person), then the previous and next subagent of the session (also ← and →); then the task it was given, as the message that started it, its steps
+ * on the person), then how it stands (its phase, time and steps) and the previous and next subagent
+ * of the session (also ← and →). On a phone the window's top line is that head
+ * (`home/ground-page.tsx`): Back, its name over how it stands, and a press on the name turns to
+ * another subagent. Then the task it was given, as the message that started it, its steps
  * drawn as the chat draws its own (the subagents it launched as cards), and its report as its
- * answer once it is done. The composer under it shows the subagent's panel in the field's place
- * (`dock/subagent-panel.tsx`). Escape goes up a level, unless the key belongs to the composer (a
+ * answer once it is done. The composer under it gives way to the subagent's foot
+ * (`dock/subagent-foot.tsx`). Escape goes up a level, unless the key belongs to the composer (a
  * question there takes Escape as its refusal).
  */
 import type { SubagentView, TurnState } from '@localix-code/contracts'
@@ -17,12 +20,22 @@ import { useEffect, useMemo, useRef } from 'react'
 import { IconButton } from '../../controls/button.tsx'
 import { CrumbPath } from '../../controls/crumb-path.tsx'
 import type { CrumbStep } from '../../controls/crumb-path.tsx'
+import { useGroundPage } from '../../home/ground-page.tsx'
+import { agentTree, stepCount } from '../../lib/agent-tree.ts'
 import { toRows } from '../../lib/rows.ts'
-import { neighbour, ownItems, reportOf, subagentName, subagentPath } from '../../lib/subagents.ts'
+import {
+  neighbour,
+  ownItems,
+  PHASES,
+  reportOf,
+  subagentName,
+  subagentPath,
+} from '../../lib/subagents.ts'
 import { MOTION } from '../../motion/transitions.ts'
 import { useSlots } from '../../slots.tsx'
 import { Markdown } from '../items/markdown.tsx'
 import { RowView } from '../row-view.tsx'
+import { PhaseMark, SubagentFacts } from './subagent-card.tsx'
 import { useSubagentItems, useSubagents } from './subagents-context.tsx'
 import type { Subagents } from './subagents-context.tsx'
 
@@ -115,6 +128,42 @@ function useWays(
   return { previous, next, goBack }
 }
 
+/** The head as a phone's top line carries it: the name, how it stands, and the session's other
+ *  subagents to turn to. Made anew only as what it says changes, never on each streamed word. */
+function useLineHead(subagent: SubagentView, steps: number, goBack: () => void): boolean {
+  const { all, open } = useSubagents()
+  const back = useRef(goBack)
+  back.current = goBack
+  const page = useMemo(
+    () => ({
+      title: subagentName(subagent),
+      place: <SubagentFacts subagent={subagent} steps={steps} />,
+      back: () => back.current(),
+      others:
+        all.length < 2
+          ? undefined
+          : {
+              label: 'Subagents',
+              entries: agentTree(all).map(({ subagent: one }) => ({
+                id: one.id,
+                label: subagentName(one),
+                detail: PHASES[one.phase].words,
+                // Its phase is said in words beside it.
+                lead: (
+                  <span aria-hidden="true">
+                    <PhaseMark subagent={one} />
+                  </span>
+                ),
+                checked: one.id === subagent.id,
+              })),
+              pick: open,
+            },
+    }),
+    [subagent, steps, all, open],
+  )
+  return useGroundPage(page)
+}
+
 export function SubagentLayer(props: {
   readonly subagent: SubagentView
   readonly turn: TurnState
@@ -136,6 +185,8 @@ export function SubagentLayer(props: {
   }, [items, subagent.id])
   const report = useMemo(() => reportOf(items, subagent), [items, subagent])
   const { previous, next, goBack } = useWays(subagent.id, path, subagents, head)
+  const steps = useMemo(() => stepCount(items, subagent.id), [items, subagent.id])
+  const lined = useLineHead(subagent, steps, goBack)
   return (
     <motion.section
       className="lx-subagent-layer"
@@ -144,30 +195,33 @@ export function SubagentLayer(props: {
       animate={{ opacity: 1, x: 0 }}
       transition={MOTION.settle}
     >
-      <header ref={head} className="lx-header">
-        <CrumbPath
-          steps={trail(path, turn, subagents)}
-          back={goBack}
-          label="Where this subagent stands"
-          end={
-            <>
-              <IconButton
-                icon="chevron-right"
-                label="Previous subagent"
-                className="lx-flip"
-                disabled={!previous}
-                onClick={() => previous && subagents.open(previous)}
-              />
-              <IconButton
-                icon="chevron-right"
-                label="Next subagent"
-                disabled={!next}
-                onClick={() => next && subagents.open(next)}
-              />
-            </>
-          }
-        />
-      </header>
+      {lined ? null : (
+        <header ref={head} className="lx-header">
+          <CrumbPath
+            steps={trail(path, turn, subagents)}
+            back={goBack}
+            label="Where this subagent stands"
+            end={
+              <>
+                <SubagentFacts subagent={subagent} steps={steps} />
+                <IconButton
+                  icon="chevron-right"
+                  label="Previous subagent"
+                  className="lx-flip"
+                  disabled={!previous}
+                  onClick={() => previous && subagents.open(previous)}
+                />
+                <IconButton
+                  icon="chevron-right"
+                  label="Next subagent"
+                  disabled={!next}
+                  onClick={() => next && subagents.open(next)}
+                />
+              </>
+            }
+          />
+        </header>
+      )}
       <div className="lx-layer-body">
         <div className="lx-log">
           {subagent.title.trim() && !tasked ? (

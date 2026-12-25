@@ -2,7 +2,7 @@
  * A prompt that hands another chat to the agent: a `context` part of source `session`, its `ref`
  * the chat's id, comes from the host with no text. The core fills it with that chat's transcript
  * as text: at once from its own state when the chat is open here, else by resuming it apart for
- * its newest turns (`handover-answer.ts` reads the page in the answer), the prompt held meanwhile. A read
+ * its newest turns (`handover-answer.ts` reads the page in the answer), the prompt waiting meanwhile. A read
  * declares no server this client serves (`readServers`): the chat's tools stay with their client.
  */
 import type { ReplayFrom } from '@localix-ai/localixd-sdk'

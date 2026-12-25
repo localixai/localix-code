@@ -43,6 +43,9 @@ function streamingOf(driver: Driver, kind: 'text' | 'thought', id: string): bool
   return item && 'streaming' in item ? item.streaming : null
 }
 
+const shown = (driver: Driver) =>
+  driver.view.open[SID]?.items.map((item) => ('markdown' in item ? item.markdown : item.kind))
+
 describe('the agent moves on', () => {
   test('a tool call it begins ends the text before it', () => {
     const driver = opened()
@@ -83,5 +86,34 @@ describe('the agent moves on', () => {
     driver.line(tool('t2', 'in_progress', SUB))
     expect(streamingOf(driver, 'text', 'm1')).toBe(true)
     expect(streamingOf(driver, 'text', 'm2')).toBe(false)
+  })
+
+  test('what it says more in the same message after a tool call stands after it', () => {
+    const driver = opened()
+    driver.line(said('m1', 'Let me look.'))
+    driver.line(tool('t1', 'completed'))
+    driver.line(said('m1', 'It is '))
+    driver.line(said('m1', 'fine.'))
+    driver.line(tool('t2', 'completed'))
+    driver.line(said('m1', 'Done.'))
+    expect(shown(driver)).toEqual(['Let me look.', 'tool', 'It is fine.', 'tool', 'Done.'])
+  })
+
+  test('a thought it goes on with after its answer is kept too', () => {
+    const driver = opened()
+    driver.line(thought('m1', 'Hm.'))
+    driver.line(said('m1', 'Yes.'))
+    driver.line(thought('m1', 'Though'))
+    expect(shown(driver)).toEqual(['Hm.', 'Yes.', 'Though'])
+  })
+
+  test('a message said whole at its end takes the place of its pieces', () => {
+    const driver = opened()
+    driver.line(said('m1', 'One.'))
+    driver.line(tool('t1', 'completed'))
+    driver.line(said('m1', 'Two.'))
+    const content = [{ type: 'text', text: 'One.Two.' }]
+    driver.line(update({ sessionUpdate: 'agent_message', messageId: 'm1', content }))
+    expect(shown(driver)).toEqual(['One.Two.', 'tool'])
   })
 })

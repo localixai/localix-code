@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { overPlace } from '../src/controls/popover.tsx'
+import { overPlace } from '../src/controls/over-place.ts'
 import type { PalettePress } from '../src/palette/palette-keys.ts'
 import { paletteKeyOf, stepScope } from '../src/palette/palette-keys.ts'
 

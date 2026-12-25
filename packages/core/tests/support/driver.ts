@@ -63,6 +63,12 @@ export class Driver {
     return next.effects
   }
 
+  /** The host's one timer rings, at the moment the core asked for (at once with none asked). */
+  ring(): readonly Effect[] {
+    this.now = Math.max(this.now, this.state.conn.armed ?? this.now)
+    return this.event({ kind: 'due' })
+  }
+
   /** One message from the daemon, as it writes it. */
   line(line: string | object): readonly Out[] {
     const message = typeof line === 'string' ? parsed(line) : (line as Wire)

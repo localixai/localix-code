@@ -37,6 +37,7 @@ const OFF: RemoteModel = {
   link: 'offline',
   address: 'https://code.localix.ai',
   account: 'in',
+  problem: null,
   signInPage: null,
 }
 const ASKED = 'remote-access.asked'

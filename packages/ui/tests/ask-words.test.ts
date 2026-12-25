@@ -46,7 +46,7 @@ const edit = (path: string, title = 'Edit') =>
   offerOf({
     title,
     tool: 'edit',
-    body: [{ kind: 'diff', files: [{ path }] }] as unknown as ToolItem['body'],
+    body: [{ kind: 'diff', files: [{ path, hunks: [] }] }] as unknown as ToolItem['body'],
   })
 
 test('a window call says what it does, and each field and step of it', () => {
@@ -162,7 +162,9 @@ test('a title gives way to a question only where the words under it say it', () 
   const both = offerOf({
     title: `Edit ${files.join(' and ')}`,
     tool: 'edit',
-    body: [{ kind: 'diff', files: files.map((path) => ({ path })) }] as unknown as ToolItem['body'],
+    body: [
+      { kind: 'diff', files: files.map((path) => ({ path, hunks: [] })) },
+    ] as unknown as ToolItem['body'],
   })
   expect(both.body).toBe('Edit 2 files?\nsrc/a.ts, a.ts')
 })
@@ -235,7 +237,7 @@ const moved = (from: string | null) =>
     title: 'Edit',
     tool: 'edit',
     body: [
-      { kind: 'diff', files: [{ path: '/w/shop/a.ts', from }] },
+      { kind: 'diff', files: [{ path: '/w/shop/a.ts', from, hunks: [] }] },
     ] as unknown as ToolItem['body'],
   })
 
@@ -258,8 +260,8 @@ const change = (op: string, title = 'Edit') =>
       {
         kind: 'diff',
         files: [
-          { path: '/w/shop/b.ts', from: null, op: 'modify' },
-          { path: '/w/shop/a.ts', from: null, op },
+          { path: '/w/shop/b.ts', from: null, op: 'modify', hunks: [] },
+          { path: '/w/shop/a.ts', from: null, op, hunks: [] },
         ],
       },
     ] as unknown as ToolItem['body'],
@@ -295,7 +297,7 @@ test('a call asked about in other words is still named by its own title', () => 
   expect(offerOf(gone, 'Go on?').body).toBe('Go on?\nDelete a.ts\na.ts')
   expect(offerOf(gone, 'Allow delete?').body).toBe('Allow delete?\na.ts')
   expect(offerOf(gone, 'Delete it?').body).toBe('Delete it?\na.ts')
-  const files = ['/w/shop/src/a.ts', '/w/shop/b.ts'].map((path) => ({ path }))
+  const files = ['/w/shop/src/a.ts', '/w/shop/b.ts'].map((path) => ({ path, hunks: [] }))
   const body = [{ kind: 'diff', files }] as unknown as ToolItem['body']
   const both = offerOf({ title: 'Edit a.ts', tool: 'edit', body }, 'Edit src/a.ts and b.ts')
   expect(both.body).toBe('Edit 2 files?\nsrc/a.ts, b.ts')

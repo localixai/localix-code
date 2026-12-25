@@ -1,7 +1,7 @@
 /**
  * The agents panel's scenes, and the localixd panel's (the daemon, its agents, the starred models):
  * open over the list with the registry's agents read, an agent being
- * installed with the daemon's step running, an agent added by its command, a change that
+ * installed with the daemon's step running, with its bytes and without, an agent added by its command, a change that
  * failed, and the panel on a device that may use the agents but not add or sign them in.
  */
 import type { AgentsView, LocalixAccountView, MachineView } from '@localix-code/contracts'
@@ -49,6 +49,29 @@ function workStory(now: number): Story {
   const story = agentsStory(now, { signedIn: {} })
   const connection = { ...story.state.connection, denied: WORK_DENIED }
   return { ...story, state: { ...story.state, connection } }
+}
+
+/** An agent being added: its step running, with what it has downloaded where the daemon says it. */
+function installingStory(
+  now: number,
+  download: { readonly received: number; readonly size: number } | null,
+): Story {
+  const kimi = must(harnessId('kimi'))
+  return agentsStory(now, {
+    busy: { [kimi]: 'add' },
+    preparing: [
+      {
+        kind: 'install',
+        harness: kimi,
+        name: 'Kimi CLI',
+        version: '0.9.2',
+        state: 'running',
+        error: null,
+        received: download?.received ?? null,
+        size: download?.size ?? null,
+      },
+    ],
+  })
 }
 
 /** What a running localixd says of itself, started three hours before `now`. */
@@ -143,20 +166,8 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
   agents: (now) => agentsStory(now, {}),
   'agents-accounts': (now) => agentsStory(now, ACCOUNTS),
   'agents-work': workStory,
-  'agents-installing': (now) =>
-    agentsStory(now, {
-      busy: { [must(harnessId('kimi'))]: 'add' },
-      preparing: [
-        {
-          kind: 'install',
-          harness: must(harnessId('kimi')),
-          name: 'Kimi CLI',
-          version: '0.9.2',
-          state: 'running',
-          error: null,
-        },
-      ],
-    }),
+  'agents-installing': (now) => installingStory(now, null),
+  'agents-downloading': (now) => installingStory(now, { received: 122_000_000, size: 245_000_000 }),
   'agents-own-added': (now) => {
     const story = agentsStory(now, {})
     const connection = story.state.connection

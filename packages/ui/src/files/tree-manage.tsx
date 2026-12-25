@@ -108,9 +108,10 @@ export function useTreeHands(
   const whole = (path: string) => joinPath(files.root.replace(/\/$/, ''), path)
   // What did not happen is said as the page's toast, never a line in the tree.
   const after = (dir: string, why: string | null, then?: () => void) => {
-    if (why !== null) return showToast(why, 'error')
-    tree.reread(dir)
-    then?.()
+    if (why === null) {
+      tree.reread(dir)
+      then?.()
+    } else showToast(why, 'error')
   }
   const acts: Readonly<Record<EntryAct, (path: string, folder: boolean) => void>> = {
     'new-file': (path) => (tree.open(path), setEdit({ dir: path, folder: false })),

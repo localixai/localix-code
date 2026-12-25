@@ -154,7 +154,7 @@ describe('a greeting that does not go through', () => {
       link: { label: 'About localixd', url: 'https://localixd.localix.ai/' },
       settled: true,
     })
-    expect(effects).toContainEqual({ kind: 'timer', at: null })
+    expect(effects.map((effect) => effect.kind)).not.toContain('timer')
     expect(effects.map((effect) => effect.kind)).not.toContain('spawn')
     const status = effects.find((effect) => effect.kind === 'status')
     expect(status).toMatchObject({ status: { phase: 'missing', settled: true } })
@@ -194,7 +194,7 @@ describe('restarts', () => {
       waits.push(
         timer && 'at' in timer && timer.at !== null ? (timer.at - driver.now) / 1000 : null,
       )
-      const spawn = driver.event({ kind: 'due' }).some((effect) => effect.kind === 'spawn')
+      const spawn = driver.ring().some((effect) => effect.kind === 'spawn')
       expect(spawn).toBe(round < 5)
       if (round < 5) driver.event({ kind: 'spawned' })
     }

@@ -8,7 +8,7 @@ import type { Answer, Ask, FieldValue, HarnessId } from '@localix-code/contracts
 import { useId, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { complete, FIELDS, initialValues } from '../dock/form-fields.tsx'
+import { complete, FIELDS, initialValues, withField } from '../dock/form-fields.tsx'
 import { useHost } from '../host.tsx'
 import { outsideLink } from '../lib/outside-link.ts'
 import { sendable } from '../lib/question-steps.ts'
@@ -46,6 +46,13 @@ function LinkAsked({ id, ask }: AskedProps<'link'>) {
   )
 }
 
+/** Whether the agent's words say no more than the step does: to sign in, in the browser. */
+const saysOnlyWhere = (message: string): boolean =>
+  message.trim() === '' ||
+  /^(?:please )?(?:sign|log) ?in (?:to|with|on) [^.]{1,40} in (?:your|the) browser\.?$/iu.test(
+    message.trim(),
+  )
+
 /** A page the agent asks to be opened, before the person went to it and while it waits for them:
  *  the same step, its code in the same place. */
 export function SignInLink(props: {
@@ -62,9 +69,8 @@ export function SignInLink(props: {
       url={outsideLink(url)}
       site={siteOf(url)}
       code={code}
-      say={code === null && message !== '' ? message : null}
+      say={code === null && !saysOnlyWhere(message) ? message : null}
       opened={opened}
-      waits={opened}
       {...(open ? { open } : {})}
       cancel={useCancel(id)}
     />
@@ -100,7 +106,7 @@ function FormAsked({ id, ask }: AskedProps<'form'>) {
               field={field}
               id={fieldId}
               value={values[field.name]}
-              set={(value: FieldValue) => setValues((now) => ({ ...now, [field.name]: value }))}
+              set={(value) => setValues((now) => withField(now, field.name, value))}
             />
           </div>
         )

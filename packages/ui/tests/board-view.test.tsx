@@ -247,6 +247,56 @@ test('Send Back opens a folded Todo, where the card goes', () => {
   act(() => root.unmount())
 })
 
+const area = (box: HTMLElement, label: string) =>
+  box.querySelector(`aside textarea[aria-label="${label}"]`) as HTMLTextAreaElement
+
+test('Escape in a field of the card leaves it, its words kept, and again shuts the card', () => {
+  const { box, posted, root } = mounted([task('a')])
+  const card = box.querySelector('[data-task="a"]') as HTMLElement
+  card.focus()
+  press(card, 'Enter')
+  expect(document.activeElement === button(box, 'Close Card')).toBe(true)
+  act(() => typeInto(area(box, 'The agent reads this.'), 'Half a comment'))
+  press(document.activeElement as Element, 'Escape')
+  expect(area(box, 'The agent reads this.').value).toBe('Half a comment')
+  act(() => typeInto(area(box, 'Note'), 'Long note'))
+  press(document.activeElement as Element, 'Escape')
+  expect(posted.at(-1)).toMatchObject({ type: 'task.note', task: 'a', note: 'Long note' })
+  expect(box.querySelector('aside') === null).toBe(false)
+  press(document.activeElement as Element, 'Escape')
+  expect(box.querySelector('aside') === null).toBe(true)
+  expect(document.activeElement === card).toBe(true)
+  act(() => root.unmount())
+})
+
+test('Delete Card armed by the keyboard has the keys and waits for them', () => {
+  jest.useFakeTimers()
+  const { box, posted, root } = mounted([task('a')])
+  act(() => (box.querySelector('[data-task="a"]') as HTMLElement).click())
+  const arm = () => {
+    act(() => button(box, 'Delete Card').focus())
+    act(() => button(box, 'Delete Card').click())
+    return document.activeElement as HTMLElement
+  }
+  const armed = arm()
+  expect(armed.textContent).toBe('Delete')
+  after(10_000)
+  expect(armed.isConnected).toBe(true)
+  // Left, it lets go by itself.
+  act(() => button(box, 'Close Card').focus())
+  after(4000)
+  expect(armed.isConnected).toBe(false)
+  const again = arm()
+  // Return held since Delete Card presses the button that came under it: that is no answer.
+  const held = { key: 'Enter', repeat: true, bubbles: true, cancelable: true }
+  const repeated = new page.KeyboardEvent('keydown', held)
+  act(() => void again.dispatchEvent(repeated as never))
+  expect(repeated.defaultPrevented).toBe(true)
+  act(() => again.click())
+  expect(posted.at(-1)).toMatchObject({ type: 'task.delete', task: 'a' })
+  act(() => root.unmount())
+})
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const NOW = 1_800_000_000_000

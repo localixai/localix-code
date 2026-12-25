@@ -21,8 +21,8 @@ import {
   useFit,
   useWidth,
 } from './panes.ts'
-import type { SideView } from './side.tsx'
-import { SIDE_VIEWS } from './side.tsx'
+import type { SideView } from './side-views.ts'
+import { SIDE_VIEWS } from './side-views.ts'
 
 export interface Layout {
   readonly side?: number

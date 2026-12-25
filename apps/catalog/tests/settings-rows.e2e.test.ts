@@ -186,3 +186,36 @@ for (const held of [false, true])
     expect(box).toBe(CLEAR)
     expect(ground).not.toBe(CLEAR)
   })
+
+for (const state of ['this-signed-out', 'this-signing-in'])
+  for (const width of [390, 750, 1024])
+    test(`a switch that needs the account is a row as any other, ${state} at ${width} px`, async ({
+      page,
+    }) => {
+      const own = `/?window=${state}&appearance=dark&press=Settings&press=Computers`
+      await open(page, width, `${own}&press=StudioIn%20use`)
+      const rows = await page
+        .locator(':is(.lx-setting, .lx-settings-row):visible')
+        .evaluateAll((all) =>
+          all.map((row) => {
+            const name = '.lx-setting-line, .lx-setting-name, .lx-settings-row-label'
+            const words = row.querySelector(name) ?? row
+            // The letters, not their box: a name laid out by its row has none (`display: contents`).
+            const letters = document.createRange()
+            letters.selectNodeContents(words)
+            const hint = row.querySelector('.lx-setting-detail')
+            return {
+              start: Math.round(letters.getBoundingClientRect().left),
+              size: getComputedStyle(words).fontSize,
+              cut: hint !== null && hint.scrollWidth > hint.clientWidth,
+            }
+          }),
+        )
+      expect(rows.length).toBeGreaterThan(1)
+      expect(rows.filter((row) => row.cut)).toEqual([])
+      expect(new Set(rows.map((row) => row.start)).size).toBe(1)
+      expect(new Set(rows.map((row) => row.size)).size).toBe(1)
+      const why = page.locator('.lx-needs-account-why')
+      const start = await why.evaluate((line) => Math.round(line.getBoundingClientRect().left))
+      expect(start).toBe(rows[0]?.start)
+    })

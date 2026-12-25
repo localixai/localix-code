@@ -16,9 +16,13 @@ import type { TerminalFindStep, TerminalFound } from '@localix-code/contracts'
 import { FIND_ROW } from '../kit/classes.ts'
 
 /** What the count says: the match it is at of how many, or that there is none. */
-export function countText(found: Pick<TerminalFound, 'at' | 'total'> | null, text: string): string {
+export function countText(
+  found: Pick<TerminalFound, 'at' | 'total'> | null,
+  text: string,
+  none = 'No results',
+): string {
   if (text === '' || found === null) return ''
-  if (found.total === 0) return 'No results'
+  if (found.total === 0) return none
   return found.at === 0 ? `${found.total}` : `${found.at} of ${found.total}`
 }
 
@@ -84,6 +88,7 @@ export function TerminalFind({
   label = 'Find in the terminal',
   returnGoes = 'above',
   place = 'under',
+  none,
 }: {
   readonly found: Pick<TerminalFound, 'at' | 'total'> | null
   /** Its name for assistive tools. */
@@ -92,6 +97,8 @@ export function TerminalFind({
   readonly returnGoes?: 'above' | 'below'
   /** Under what it finds in (a terminal's screen) or over it (the conversation). */
   readonly place?: 'under' | 'over'
+  /** Said where nothing is found, while that is not all there is to look through. */
+  readonly none?: string | undefined
   /** A step of the find, sent to the daemon. */
   readonly step: (step: TerminalFindStep) => void
   /** The row closes: the find ends and the keys go back to the terminal. */
@@ -106,7 +113,7 @@ export function TerminalFind({
     step(queryStep(next, folded))
   }
   const onKeyDown = rowKeys({ text, returnGoes, step, close })
-  const count = countText(found, text)
+  const count = countText(found, text, none)
   return (
     <div
       role="search"

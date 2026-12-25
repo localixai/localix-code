@@ -5,7 +5,8 @@
  * channel and each message of it one back. A machine sends its terminals' frames on a
  * `terminals` channel of its own, so they never wait behind a long answer: it is accepted at once
  * and its messages are the client's as well. A device opens byte streams after (`tcp`, a port of
- * the machine), each answered `accepted` or `closed`. Pure but for the deflate the crypto port does.
+ * the machine; `files`, a file's bytes), each answered `accepted` or `closed`. Pure but for the
+ * deflate the crypto port does.
  */
 import type { Crypto } from '../crypto/port.ts'
 import { MessageReader, writeMessage } from './message.ts'
@@ -18,14 +19,16 @@ class Unanswered extends Error {}
 export type Heard =
   | { readonly kind: 'message'; readonly body: Uint8Array }
   | { readonly kind: 'ended' }
-  /** A byte stream this side opened is served. */
-  | { readonly kind: 'accepted'; readonly id: number }
+  /** A byte stream this side opened is served, with the service's answer. */
+  | { readonly kind: 'accepted'; readonly id: number; readonly params: Uint8Array }
   /** Bytes of a byte stream: say when they are taken with `taken`. */
   | { readonly kind: 'bytes'; readonly id: number; readonly bytes: Uint8Array }
   /** The machine sends no more on a byte stream. */
   | { readonly kind: 'done'; readonly id: number }
   /** A byte stream is gone, refused or reset. */
   | { readonly kind: 'closed'; readonly id: number; readonly code: number; readonly reason: string }
+  /** The machine answered the `ping` of these eight bytes. */
+  | { readonly kind: 'pong'; readonly bytes: Uint8Array }
 
 export class Dialled {
   private readonly session = new Session('device')
@@ -42,14 +45,16 @@ export class Dialled {
     this.acp = this.session.open('acp', params, 'interactive')
   }
 
-  /** Opens the channel with `params` and `first`: the channel and message 1's payload. */
+  /** Opens the channel with `params`, `first` and what goes `ahead` with it: the channel and
+   *  message 1's payload. */
   static async open(
     crypto: Crypto,
     params: Uint8Array,
     first: Uint8Array,
+    ahead: readonly Uint8Array[] = [],
   ): Promise<{ dialled: Dialled; payload: Uint8Array }> {
     const dialled = new Dialled(crypto, params)
-    await dialled.send(first)
+    for (const body of [first, ...ahead]) await dialled.send(body)
     return { dialled, payload: dialled.nextRecord() ?? new Uint8Array(0) }
   }
 
@@ -103,6 +108,22 @@ export class Dialled {
     this.session.consumed(id, bytes)
   }
 
+  /** Lets the machine send `bytes` more of byte stream `id` than are taken. */
+  grant(id: number, bytes: number): void {
+    this.session.widen(id, bytes)
+  }
+
+  /** Lets the machine send `bytes` more of its answers at once than it may, for a link that is
+   *  long; below zero, so many fewer again. */
+  widen(bytes: number): void {
+    this.session.widen(this.acp, bytes)
+  }
+
+  /** Asks the machine something it answers at once, by the same eight `bytes`. */
+  ping(bytes: Uint8Array): void {
+    this.session.ping(bytes)
+  }
+
   /** The next record's body to seal and send; null when nothing waits. */
   nextRecord(): Uint8Array | null {
     return this.session.nextRecord()
@@ -140,7 +161,8 @@ export class Dialled {
       } else this.session.reject(event.id, 404, 'no such service')
       return []
     },
-    accepted: (event) => (event.id === this.acp ? [] : [{ kind: 'accepted', id: event.id }]),
+    accepted: (event) =>
+      event.id === this.acp ? [] : [{ kind: 'accepted', id: event.id, params: event.params }],
     ended: (event) => [event.id === this.acp ? { kind: 'ended' } : { kind: 'done', id: event.id }],
     closed: (event) => [
       event.id === this.acp
@@ -148,7 +170,7 @@ export class Dialled {
         : { kind: 'closed', id: event.id, code: event.code, reason: event.reason },
     ],
     goaway: () => [],
-    pong: () => [],
+    pong: (event) => [{ kind: 'pong', bytes: event.bytes }],
   }
 
   /** Bytes of a channel: messages of `acp` or `terminals`, or a byte stream's own. */
@@ -172,6 +194,7 @@ const TEXTS: ByKind<Heard, string[]> = {
   bytes: () => [],
   done: () => [],
   closed: () => [],
+  pong: () => [],
 }
 
 /** The client's lines among what was heard. */

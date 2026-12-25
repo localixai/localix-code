@@ -36,6 +36,7 @@ const OFF: RemoteModel = {
   link: 'offline',
   address: null,
   account: 'in',
+  problem: null,
   signInPage: null,
 }
 const HINT = 'Turn on Remote Access to follow this from your phone.'

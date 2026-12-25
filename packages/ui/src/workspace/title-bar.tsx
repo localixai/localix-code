@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
+import { useDevicesPort } from '../device/devices-port.ts'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
@@ -16,9 +17,10 @@ import type { PageStore } from '../page/store.ts'
 import type { Front, Terminals, Work } from './front.ts'
 import { startSession } from './front.ts'
 import { useHistoryList } from './history-list.tsx'
-import { keyWords, NEW_WORK_SESSION, withKeys } from './keys.ts'
+import { keyWords, NEW_DEVICE, NEW_WORK_SESSION, withKeys } from './keys.ts'
 import { WindowBar } from './window.tsx'
 import type { LinePage } from './title-line.tsx'
+import { useGroundLine } from '../home/ground-page.tsx'
 import { TitleLine } from './title-line.tsx'
 import { popSide } from './side-stack.tsx'
 import { usePageSwipe } from './use-page-swipe.ts'
@@ -163,15 +165,19 @@ function PhoneBar(props: {
   useEventLeads(events, lead)
   const settingsLine = useSettingsLine()
   const working = bar.layer === null
+  // A page gone into on the chat's own ground: its Back, and its name where it does not say it itself.
+  const ground = useGroundLine()
+  const groundLine = ground === null ? null : { title: '', place: '', ...ground }
+  const line = working ? groundLine : settingsLine
   // A swipe to the right across the page is its Back, as the ‹ is (`use-page-swipe.ts`).
-  usePageSwipe(working ? null : settingsLine.back)
+  usePageSwipe(line?.back ?? null)
   return (
     <TitleLine
-      page={working ? null : settingsLine}
+      page={line}
       drawer={{ open: bar.visible, toggle: bar.toggle }}
       finder={bar.find.finder}
       alert={bellSign(events) === 'dot'}
-      start={working && bar.project && bar.phone?.fresh !== true ? start : null}
+      start={line === null && bar.project && bar.phone?.fresh !== true ? start : null}
       events={events.map((event) => ({ entry: eventEntry(event), run: () => lead(event.lead) }))}
     />
   )
@@ -182,6 +188,8 @@ export function TitleBar(props: TitleBarProps) {
   const start = () => startSession(store, front)
   const events = useWindowEvents(store)
   const lead = useLeadTo(store, front, places)
+  const devices = useDevicesPort()
+  const device = () => front.open({ kind: 'device', id: null })
   const history = useHistoryList(store, props.work, front)
   if (props.phone !== null)
     return <PhoneBar bar={props} start={start} events={events} lead={lead} />
@@ -197,6 +205,7 @@ export function TitleBar(props: TitleBarProps) {
             entries={[
               { label: NEW_WORK_SESSION, run: start },
               { label: 'New Terminal', run: terminal.add },
+              ...(devices === null ? [] : [{ label: NEW_DEVICE, run: device }]),
             ]}
           />
           <DownloadsButton />

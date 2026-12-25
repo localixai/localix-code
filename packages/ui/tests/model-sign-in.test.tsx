@@ -154,8 +154,10 @@ test('the wait for the browser says so, opens the page again, and is cancelled h
     waiting: { id: CLI, url: 'https://openrouter.ai/auth?x=1', message: '' },
   }
   const { text, root, button, posted } = picker(waiting)
-  expect(text()).toContain('Waiting for you to finish there')
-  const again = [...root.querySelectorAll('a')].find((each) => each.textContent === 'Open Again')
+  expect(text()).toContain('Finish on openrouter.ai. This goes on by itself.')
+  const again = [...root.querySelectorAll('a')].find(
+    (each) => each.textContent === 'Open the Page Again',
+  )
   expect(again?.getAttribute('href')).toBe('https://openrouter.ai/auth?x=1')
   act(() => button('Cancel')?.click())
   expect(posted).toContainEqual({ type: 'agent.signin.cancel', id: CLI })
@@ -212,51 +214,14 @@ test('a program way is asked of the daemon like every way, in the picker', () =>
   expect(posted).toContainEqual({ type: 'agent.signin', id: CLI, method: 'cli' })
 })
 
-test('the program’s screen shows in place, with the cursor where it is', () => {
-  const { root } = shownWith(program(['Provider', '> OpenAI', '  Anthropic'], RUNNING))
-  const shown = root.querySelector('[aria-label="Sign-in program"]')
-  expect(shown?.textContent).toContain('> OpenAI')
-  expect(shown?.textContent).toContain('Anthropic')
-  expect(root.querySelector('.lx-signin-cursor')?.textContent).toBe('O')
-})
-
-test('the keys a phone lacks and typed text go into the program; Cancel closes it', () => {
-  const { root, button, posted } = shownWith(program(['Provider', '> OpenAI'], RUNNING))
-  act(() => root.querySelector<HTMLElement>('[aria-label="Down"]')?.click())
-  const sent = posted.filter((intent) => intent.type === 'agent.signin.keys')
-  expect(sent).toEqual([
-    {
-      type: 'agent.signin.keys',
-      id: CLI,
-      keys: [
-        {
-          type: 'key',
-          code: 'ArrowDown',
-          text: null,
-          mods: { shift: false, ctrl: false, alt: false, meta: false },
-          optionMeta: false,
-        },
-      ],
-    },
-  ])
-  expect(root.querySelector('[aria-label="Type into the sign-in program"]')).not.toBeNull()
+test('a program that asks questions of its own is answered in its terminal; Cancel closes it', () => {
+  const { button, posted, text } = shownWith(
+    program(['Provider', '> OpenAI', '  Anthropic'], RUNNING),
+  )
+  expect(text()).toContain('Localix CLI asks the rest in its terminal.')
+  expect(button('Open the Terminal')).toBeDefined()
   act(() => button('Cancel')?.click())
   expect(posted).toContainEqual({ type: 'agent.signin.cancel', id: CLI })
-})
-
-test('a key pressed on the focused screen goes into the program', () => {
-  const { root, posted } = shownWith(program(['Provider', '> OpenAI'], RUNNING))
-  const shown = must(root.querySelector<HTMLElement>('[aria-label="Sign-in program"]'))
-  const press = new page.KeyboardEvent('keydown', { key: 'x', code: 'KeyX', bubbles: true })
-  act(() => void shown.dispatchEvent(press as unknown as Event))
-  const keys = posted.flatMap((intent) => (intent.type === 'agent.signin.keys' ? intent.keys : []))
-  expect(keys).toContainEqual({
-    type: 'key',
-    code: 'KeyX',
-    text: 'x',
-    mods: { shift: false, ctrl: false, alt: false, meta: false },
-    optionMeta: false,
-  })
 })
 
 test('a program that ended signed in is checked, with no keys left to press', () => {
@@ -266,9 +231,9 @@ test('a program that ended signed in is checked, with no keys left to press', ()
     end: { code: 0, signal: null },
     agent: 'asked',
   }
-  const { text, root } = shownWith(program(['Signed in.'], ended))
+  const { text, button } = shownWith(program(['Signed in.'], ended))
   expect(text()).toContain('Checking the sign-in')
-  expect(root.querySelector('[aria-label="Down"]')).toBeNull()
+  expect(button('Open the Terminal')).toBeUndefined()
 })
 
 test('a program that stopped short says so above the ways, its lines under Details', () => {

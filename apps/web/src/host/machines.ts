@@ -2,10 +2,13 @@
  * The machines a page holds open, one host each by account and machine (TERM-118 E5.4): their
  * state, cursors, timer and connection are each their own, so one machine dropping, retrying or
  * being removed leaves the others as they are. Choosing another machine closes none; an account
- * signed out of closes every host of it. What the page hears of its network goes to every host;
+ * signed out of closes every host of it. What the page hears of itself and its network goes to every
+ * host;
  * a fresh token only to its account's. A machine reached with no account (a server of the phone
- * the app runs with none) is held under no account: it hears the network, never a token.
+ * the app runs with none) is held under no account: it hears the page, never a token.
  */
+import type { Hold, PageMoment } from '@localix-code/runtime'
+import { presenceOf } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 
 import type { MachineClient } from './relay-host.ts'
@@ -30,6 +33,9 @@ const MAX_WARM_MACHINES = 6
 
 export class Machines {
   private readonly held = new Map<string, Held>()
+  /** The page as it last told of itself, and what keeps its connections: said to each new host. */
+  private page: PageMoment | null = null
+  private readonly keeping = new Set<Hold>()
 
   constructor(private readonly maxWarm: number = MAX_WARM_MACHINES) {}
 
@@ -46,6 +52,8 @@ export class Machines {
     }
     const host = open()
     this.held.set(key, { account, host })
+    if (this.page !== null) this.tell(host, { ...this.page, away: 0, moved: false }, true)
+    for (const why of this.keeping) host.hostEvent({ kind: 'holds', why, on: true })
     while (this.held.size > this.maxWarm) {
       const oldestKey = this.held.keys().next().value
       if (oldestKey === undefined || oldestKey === key) break
@@ -74,15 +82,23 @@ export class Machines {
     void evicted.host.close().catch(() => undefined)
   }
 
-  /** The network went away or came back: every host hears it. */
-  network(online: boolean): void {
-    for (const { host } of this.held.values()) host.hostEvent({ kind: 'network', online })
+  /** The page came or went, or its network did: every host hears it, and the one used last that it
+   *  is the one the page shows. */
+  presence(moment: PageMoment): void {
+    this.page = moment
+    const front = [...this.held.keys()].at(-1)
+    for (const [key, { host }] of this.held) this.tell(host, moment, key === front)
   }
 
-  /** A reason to doubt every connection (the page shown again, the network back, the page
-   *  thawed): each live one proves it is alive, or is made again (the core's `alive.ts`). */
-  wake(): void {
-    for (const { host } of this.held.values()) host.hostEvent({ kind: 'wake' })
+  private tell(host: MachineClient, moment: PageMoment, front: boolean): void {
+    host.hostEvent({ ...presenceOf(moment), front })
+  }
+
+  /** Something keeps the connections of a page out of sight, or keeps them no longer. */
+  holds(why: Hold, on: boolean): void {
+    if (on) this.keeping.add(why)
+    else this.keeping.delete(why)
+    for (const { host } of this.held.values()) host.hostEvent({ kind: 'holds', why, on })
   }
 
   /** A fresh token for `scope`'s account: its hosts that waited for one connect again. */

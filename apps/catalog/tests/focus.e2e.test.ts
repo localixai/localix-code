@@ -47,12 +47,34 @@ function leftBehind(): string | null {
   return lost ? `lost with "${name}", which went as it had the focus` : `out before "${name}"`
 }
 
+/**
+ * Whether what has the focus is in a modal surface with nothing else for Tab to step to (the model
+ * picker's Mode, whose rows the arrows move through): there the focus stays, and that is no trap.
+ */
+function nowhereElse(): boolean {
+  const node = document.activeElement
+  const modal = node?.closest('[aria-modal="true"]') ?? null
+  return (
+    modal !== null &&
+    ![...modal.querySelectorAll<HTMLElement>('*')].some(
+      (each) =>
+        each !== node &&
+        each.tabIndex >= 0 &&
+        !each.matches(':disabled') &&
+        each.closest('[inert]') === null &&
+        each.checkVisibility({ visibilityProperty: true }),
+    )
+  )
+}
+
 /** How many Tab presses each story is walked with: enough for a screen's controls. */
 const STOPS = 30
 
-/** The screens (the fixtures' stories), as the catalogue lists them. */
+/** The screens (the fixtures' stories) and the whole windows, as the catalogue lists them. */
 async function screens(page: Page): Promise<Frame[]> {
-  return (await frames(page)).filter((frame) => frame.fit === 'widths')
+  return (await frames(page)).filter(
+    (frame) => frame.fit === 'widths' || /[?&]window=/.test(frame.src),
+  )
 }
 
 /** The walk is done in parts side by side, each every so-manyth story. */
@@ -83,7 +105,7 @@ for (const part of PARTS)
         // to that). The same element
         // three presses running is a trap, unless what it points at moved: a field that keeps the
         // keys and moves a mark among its rows (its active descendant, the part it marks focused),
-        // as the model picker's search does between its list and its agents.
+        // as the model picker's search does from its list to its agents, before Tab goes on.
         const where = await page.evaluate(() => {
           const node = document.activeElement
           if (node === null || node === document.body) return 'out'
@@ -92,16 +114,18 @@ for (const part of PARTS)
             document.querySelector('[data-focused]')?.textContent ?? '',
           ].join('|')
           const kept = window as unknown as { lastFocus?: Element; lastPointed?: string }
-          const again = kept.lastFocus === node && kept.lastPointed === pointed
+          const stayed = kept.lastFocus === node
+          const again = stayed && kept.lastPointed === pointed
           kept.lastFocus = node
           kept.lastPointed = pointed
-          return again ? 'again' : 'moved'
+          return again ? 'again' : stayed ? 'stayed' : 'moved'
         })
         if (where === 'out') {
           const left = await page.evaluate(leftBehind)
           if (left !== null) found.push(`${name} stop ${stop + 1}: the focus is ${left}`)
           break
         }
+        if (where !== 'moved' && (await page.evaluate(nowhereElse))) break
         same = where === 'again' ? same + 1 : 0
         if (same === 2) {
           found.push(`${name} stop ${stop + 1}: the focus is stuck`)
@@ -159,4 +183,24 @@ test('a control that goes as it takes the focus is no end of the walk', async ({
     goes.style.visibility = 'hidden'
   })
   expect(await page.evaluate(leftBehind)).toContain('lost with "Goes"')
+})
+
+test('a focus that stays is no trap only where a modal has nothing else to step to', async ({
+  page,
+}) => {
+  await page.goto('/?story=list&width=380&height=720')
+  await page.locator('#root > *').first().waitFor()
+  const stays = (html: string) =>
+    page.evaluate((markup) => {
+      document.querySelector('.probe')?.remove()
+      document.body.insertAdjacentHTML('beforeend', markup)
+      document.querySelector<HTMLElement>('.probe [role="listbox"]')?.focus()
+    }, html)
+  const list = '<div role="listbox" tabindex="-1">Ask</div>'
+  await stays(`<div class="probe" aria-modal="true">${list}</div>`)
+  expect(await page.evaluate(nowhereElse)).toBe(true)
+  await stays(`<div class="probe" aria-modal="true">${list}<button>Next</button></div>`)
+  expect(await page.evaluate(nowhereElse)).toBe(false)
+  await stays(`<div class="probe">${list}</div>`)
+  expect(await page.evaluate(nowhereElse)).toBe(false)
 })

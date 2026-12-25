@@ -2,9 +2,8 @@
  * The `window` tool of a host whose terminals are localixd's (the Web, in a browser or as the
  * app), served to each chat's agent as its own: what it lists and opens are that chat's tabs, the
  * ones beside it in its work session, whether the person is looking at them or not. A terminal is
- * one of localixd's (`_ai.localix/terminals/*`): opened in the chat's folder, typed into, waited
- * on by the daemon (`terminals/wait`, never polled), read as text. A file is shown in a tab and
- * read through localixd. The host gives the tabs (`WindowDocs`), the window's own pages where it
+ * one of localixd's (`terminal-acts.ts`), opened in the chat's own folder. A file is shown in a tab
+ * and read through localixd. The host gives the tabs (`WindowDocs`), the window's own pages where it
  * has a browser's hands for them (`WindowHands`, `hands.ts`), and whether its agents may reach the
  * window at all (Settings › Agents › Agent access): off, every call is refused, saying why, the
  * pages' actions too.
@@ -19,8 +18,10 @@ import { givenFiles } from '../chrome/given-files.ts'
 import { CHROME_FIELDS, CHROME_WORDS, chromeListing, withChrome } from './chrome.ts'
 import type { WindowHands } from './hands.ts'
 import { openKind, withHands } from './hands.ts'
-import { lineOf, MOST_INPUT, textOf, typed, waitOf } from './input.ts'
-import type { WindowAct, WindowAnswer, WindowTab, WindowTool } from './tool.ts'
+import { lineOf, textOf, workdirOf } from './input.ts'
+import { notHere, openDevice } from './device-acts.ts'
+import { terminalShot, terminalsOf } from './terminal-acts.ts'
+import type { WindowAct, WindowTab, WindowTool } from './tool.ts'
 import { windowTool } from './tool.ts'
 
 /** One chat's tabs, as the host keeps them, and how it shows a thing among them. */
@@ -31,10 +32,15 @@ export interface WindowDocs {
   readonly terminalOf: (chat: string, key: string) => string | null
   /** The file a tab shows; null when it is not a file's. */
   readonly fileOf: (chat: string, key: string) => string | null
+  /** The device a tab shows; null when it is not a device's. */
+  readonly deviceOf: (chat: string, key: string) => string | null
   /** A tab of `path` among the chat's, brought in front of them, at `line` when one is asked; its key. */
   readonly openFile: (chat: string, path: string, line: number | null) => string
   /** A tab of terminal `id` among the chat's, brought in front of them; its key. */
   readonly openTerminal: (chat: string, id: string) => string
+  /** A tab of device `id` among the chat's, or of the choice of one (null), brought in front of
+   *  them; its key. */
+  readonly openDevice: (chat: string, id: string | null) => string
   /** The tab let go of. */
   readonly close: (chat: string, key: string) => void
 }
@@ -42,8 +48,9 @@ export interface WindowDocs {
 export interface DaemonWindowParts {
   readonly request: Request
   readonly docs: WindowDocs
-  /** The folder a chat's terminals open in when the agent names none: the project's. */
-  readonly folder: () => string | null
+  /** The folder chat `chat` works in, whichever project the window shows: its terminals open there
+   *  when the agent names none, and its files are read there; null for a chat not known yet. */
+  readonly folder: (chat: string) => string | null
   /** Whether the agents reach the window: Settings › Agents › Agent access. */
   readonly allowed: () => boolean
   /**
@@ -61,9 +68,11 @@ export interface DaemonWindowParts {
 
 const DESCRIPTION =
   'The Localix Code window the person watches, beside this chat: files shown in its tabs and real ' +
-  'terminals on this machine (a dev server, a test run, a REPL). Start with `{"action": "list"}`: ' +
+  'terminals on this machine (a dev server, a test run, a REPL), and the live screens of its ' +
+  'simulators, emulators and virtual machines. Start with `{"action": "list"}`: ' +
   'what is open beside this chat; later give its version back as `since` to read only what ' +
-  'changed. `open` a file by `path` or a terminal with its `command` (in `workdir`), `interact` to ' +
+  'changed. `open` a file by `path`, a terminal with its `command` (in `workdir`) or a ' +
+  '`device` by its name (an iPhone, an Android phone: here, never in a window of its own), `interact` to ' +
   'type into a terminal (`input`, `wait_for`), `screenshot` to see a terminal (a picture and its text) or read a file, `close`.'
 
 const REFUSED =
@@ -75,60 +84,10 @@ const NO_INTERNAL_BROWSER =
 const USE_CHROME_BROWSER =
   'The internal browser requires the Localix Code desktop app on the computer. Open Localix Code on the computer to use the internal browser, or pass `browser: "chrome"` to open a page in Chrome.'
 
-/** A new terminal's size until the person shows it, when their screen sizes it. */
-const SIZE = { cols: 120, rows: 32 }
-
-/** The longest a new shell is waited on for its prompt before its command is typed anyway. */
-const PROMPT_MS = 5000
-
 /** The most of a file a screenshot gives, as the app reads one. */
 const MOST_FILE = 2 * 1024 * 1024
 
 type Input = Readonly<Record<string, unknown>>
-
-/** Reads a terminal's screen, and types into one and waits as the input asks. */
-function terminalsOf(request: Request) {
-  const screen = async (id: string): Promise<string> =>
-    (await request('_ai.localix/terminals/text', { terminalId: id })).text
-  /** Types `text`, waits as the input asks, and gives back what the screen shows then. */
-  const typeInto = async (id: string, text: string, input: Input): Promise<string> => {
-    if (new TextEncoder().encode(text).length > MOST_INPUT) {
-      throw new Error(`\`input\` is at most ${MOST_INPUT} bytes`)
-    }
-    await request('_ai.localix/terminals/input', {
-      terminalId: id,
-      events: [{ type: 'text', text: typed(text) }],
-    })
-    const wanted = textOf(input, 'wait_for')
-    const waited = await request('_ai.localix/terminals/wait', {
-      terminalId: id,
-      for: wanted === null ? { kind: 'settled', afterInput: true } : { kind: 'text', text: wanted },
-      timeoutMs: waitOf(input),
-    })
-    const missed = wanted !== null && !waited.met ? ' (the text waited for did not show)' : ''
-    const shown = await screen(id)
-    return `typed${missed}\n\nscreen (untrusted program output):\n${shown || 'nothing shown yet'}`
-  }
-  return { screen, typeInto }
-}
-
-/**
- * A terminal's screenshot: a picture of it as the host draws it, with its screen as text below; the
- * text alone while it is not drawn.
- */
-async function terminalShot(
-  parts: DaemonWindowParts,
-  id: string,
-  screen: (id: string) => Promise<string>,
-): Promise<WindowAnswer> {
-  const [text, image] = await Promise.all([screen(id), parts.picture?.(id) ?? null])
-  const below = `screen (untrusted program output):\n${text || 'nothing shown yet'}`
-  if (image === null) return `A terminal is read as text: its screen is below.\n\n${below}`
-  return {
-    text: `A picture of the terminal; its screen as text is below.\n\n${below}`,
-    images: [image],
-  }
-}
 
 /** A file shown among the chat's tabs, at the line the input asks if any; what the agent reads. */
 function fileShown(docs: WindowDocs, chat: string, path: string, input: Input): string {
@@ -142,40 +101,35 @@ function unsupportedOpen(parts: DaemonWindowParts, kind: string): never {
   if (kind === 'browser') {
     throw new Error(parts.chrome?.offered() === true ? USE_CHROME_BROWSER : NO_INTERNAL_BROWSER)
   }
-  throw new Error(`\`kind\` is file or terminal here, not ${kind}`)
+  throw new Error(`\`kind\` is file, terminal or device here, not ${kind}`)
 }
 
 /** The chat's acts over localixd and the host's tabs. */
 function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string, WindowAct>> {
   const { request, docs } = parts
   const files = daemonFiles(request, () => {
-    const folder = parts.folder()
+    const folder = parts.folder(chat)
     return folder === null ? [] : [folder]
   })
-  const { screen, typeInto } = terminalsOf(request)
+  const { start, prompted, screen, typeInto } = terminalsOf(request)
   const terminal = (key: string): string => {
     const id = docs.terminalOf(chat, key)
     if (id === null) throw new Error(`no terminal ${key} beside this chat: \`list\` says what is`)
     return id
   }
   const openTerminal = async (input: Input): Promise<string> => {
-    const cwd = textOf(input, 'workdir') ?? parts.folder()
-    if (cwd === null) throw new Error('`workdir` is needed: no project is open')
-    const opened = await request('_ai.localix/terminals/open', {
-      source: { kind: 'shell' },
-      cwd,
-      ...SIZE,
-    })
-    const key = docs.openTerminal(chat, opened.terminalId)
+    const cwd = workdirOf(input, parts.folder(chat))
+    if (cwd === null) {
+      throw new Error(
+        '`workdir` is needed, an absolute folder: the folder of this chat is not known',
+      )
+    }
+    const id = await start(cwd)
+    const key = docs.openTerminal(chat, id)
     const command = textOf(input, 'command')
     if (command === null) return `${key} (terminal): opened in ${cwd}`
-    // The shell takes the command once it shows its prompt, so it reads as typed at it.
-    await request('_ai.localix/terminals/wait', {
-      terminalId: opened.terminalId,
-      for: { kind: 'prompt' },
-      timeoutMs: PROMPT_MS,
-    })
-    return `${key} (terminal): ${await typeInto(opened.terminalId, `${command}\n`, input)}`
+    await prompted(id)
+    return `${key} (terminal): ${await typeInto(id, `${command}\n`, input)}`
   }
   const openFile = async (input: Input): Promise<string> => {
     const path = textOf(input, 'path')
@@ -186,6 +140,14 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
   const OPENS: Readonly<Record<string, (input: Input) => Promise<string>>> = {
     file: openFile,
     terminal: openTerminal,
+    device: (input) => openDevice(request, (id) => docs.openDevice(chat, id), input),
+  }
+  /** A tab's key as the input names it; refused for a device's, which is touched another way. */
+  const keyOf = (input: Input): string => {
+    const key = textOf(input, 'tab') ?? ''
+    const device = docs.deviceOf(chat, key)
+    if (device !== null) throw notHere(device)
+    return key
   }
 
   return {
@@ -195,7 +157,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
       return open === undefined ? unsupportedOpen(parts, kind) : open(input)
     },
     interact: async (input) => {
-      const key = textOf(input, 'tab') ?? ''
+      const key = keyOf(input)
       const file = docs.fileOf(chat, key)
       if (file !== null) return fileShown(docs, chat, file, input)
       const text = typeof input['input'] === 'string' ? input['input'] : null
@@ -203,9 +165,9 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
       return `${key}: ${await typeInto(terminal(key), text, input)}`
     },
     screenshot: async (input) => {
-      const key = textOf(input, 'tab') ?? ''
+      const key = keyOf(input)
       const file = docs.fileOf(chat, key)
-      if (file === null) return terminalShot(parts, terminal(key), screen)
+      if (file === null) return terminalShot(screen, parts.picture, terminal(key))
       const read = await files.read(file)
       if (read === null) return `${file} is binary, too large or gone: it is not read as text.`
       const text = read.slice(0, MOST_FILE)
@@ -215,7 +177,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
     close: async (input) => {
       const key = textOf(input, 'tab') ?? ''
       const id = docs.terminalOf(chat, key)
-      if (id === null && docs.fileOf(chat, key) === null) {
+      if ([id, docs.fileOf(chat, key), docs.deviceOf(chat, key)].every((shown) => shown === null)) {
         throw new Error(`no tab ${key} beside this chat: \`list\` says what is open`)
       }
       docs.close(chat, key)
@@ -230,7 +192,7 @@ function toolOf(parts: DaemonWindowParts, chat: string, offered: boolean): Windo
   const hands = parts.hands?.(chat) ?? null
   const chrome = parts.chrome ?? null
   const withIt = offered && chrome !== null
-  const kinds = ['terminal', 'file', ...(hands?.kinds ?? [])]
+  const kinds = ['terminal', 'file', 'device', ...(hands?.kinds ?? [])]
   const fields = { ...hands?.fields, ...(withIt ? CHROME_FIELDS : {}) }
   const words = [DESCRIPTION, hands?.description, withIt ? CHROME_WORDS : undefined]
   return windowTool({

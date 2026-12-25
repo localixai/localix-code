@@ -4,9 +4,9 @@
 //!
 //! The format, the signature, versions and the trust are the one update channel's
 //! (`localix-code-update`, shared with the Mac's app): [`manifest`] adds what a phone reads of it.
-//! The pure parts are built and tested on any machine: the manifest, what is kept between runs
-//! ([`store`], [`record`]) and a download kept only whole ([`fetch`]); the state the page reads is
-//! the channel's ([`status`]). What touches the phone is built for Android alone: the look for the
+//! The pure parts are built and tested on any machine: the manifest and what is kept between runs
+//! ([`store`], [`record`]); a download kept only whole and the state the page reads are
+//! the channel's (`fetch`, [`status`]). What touches the phone is built for Android alone: the look for the
 //! manifest and the APK handed to Android's installer ([`updater`], [`apk`]) and the page's commands
 //! ([`commands`]).
 //!
@@ -16,7 +16,6 @@
 // Off Android only the tests use the pure parts; the phone's runtime uses all of them.
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
-pub mod fetch;
 pub mod manifest;
 pub mod record;
 pub mod store;

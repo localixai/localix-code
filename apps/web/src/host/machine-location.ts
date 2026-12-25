@@ -118,6 +118,13 @@ function lastUsed(machines: readonly Machine[], storage: Here['storage']): strin
   return null
 }
 
+/** Has the page's address name the machine `id`, for the window about to be drawn. */
+export function openMachine(id: string): void {
+  const url = new URL(location.href)
+  url.hash = writeRoute({ ...NO_PLACE, machine: id })
+  history.replaceState(null, '', url)
+}
+
 /** The prefix a machine's project, its addresses and its tabs are kept under. */
 export const keptOf = (machine: string): string => `${KEPT}.project.${machine}`
 

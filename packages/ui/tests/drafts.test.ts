@@ -131,3 +131,43 @@ describe('a file’s draft', () => {
     expect(draftsOf(d.port)).toBe(draftsOf(d.port))
   })
 })
+
+describe('a file opened before', () => {
+  test('is read whole again only once its own file changed, however often the project does', async () => {
+    const d = disk({ 'a.ts': 'one' })
+    let [whole, asked, modified] = [0, 0, 1]
+    const port: FilesPort = {
+      ...d.port,
+      open: async (path) => {
+        whole += 1
+        const read = await d.port.open(path)
+        return 'text' in read ? { ...read, stamp: { size: read.text.length, modified } } : read
+      },
+      stamp: async (path) => {
+        asked += 1
+        const read = await d.port.open(path)
+        if (!('text' in read)) throw new Error('gone')
+        return { size: read.text.length, modified }
+      },
+    }
+    const drafts = draftsOf(port)
+    await drafts.open('a.ts')
+    drafts.type('a.ts', 'mine')
+    for (let at = 0; at < 10; at += 1) await drafts.open('a.ts')
+    expect([whole, asked]).toEqual([1, 10])
+    d.change('a.ts', 'two')
+    modified = 2
+    await drafts.open('a.ts')
+    expect(whole).toBe(2)
+    expect(draftOf(drafts.get('a.ts'))?.notice?.words).toBe('This file changed on disk.')
+    // Saved, the disk's file is the draft's own: read whole once more, then only asked about.
+    await drafts.save('a.ts')
+    modified = 3
+    await drafts.open('a.ts')
+    await drafts.open('a.ts')
+    expect(whole).toBe(3)
+    d.drop('a.ts')
+    await drafts.open('a.ts')
+    expect(draftOf(drafts.get('a.ts'))?.gone).toBe(true)
+  })
+})

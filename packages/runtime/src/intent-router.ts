@@ -125,6 +125,7 @@ export function intentHandlers(
     'session.rename': toCore,
     cancel: toCore,
     'queue.remove': toCore,
+    'queue.edit': toCore,
     'queue.now': toCore,
     'queue.resume': toCore,
     'queue.merge': toCore,
@@ -159,6 +160,7 @@ export function intentHandlers(
     ...allToCore(TASK_INTENT_NAMES, toCore),
     'agents.catalog': toCore,
     'agent.signin.keys': toCore,
+    'agent.signin.size': toCore,
     'agent.signin.cancel': toCore,
     'term.list': toCore,
     'term.new': toCore,
@@ -183,6 +185,7 @@ export function intentHandlers(
       toCore(view, intent)
     },
     'draft.folder': toCore,
+    'draft.agent': toCore,
   }
 }
 

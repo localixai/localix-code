@@ -3,7 +3,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { ItemId } from '@localix-code/contracts'
+import type { DiffFile, ItemId } from '@localix-code/contracts'
 
 import { toRows } from '../src/lib/rows.ts'
 import {
@@ -42,7 +42,7 @@ test('the subject is a command, a place relative to the folder, or an input key'
 
 test('a title repeating its subject gives way to the verb', () => {
   expect(toolTitle(tool('x', { title: 'src/a.ts', tool: 'edit' }), 'src/a.ts')).toBe('Edit')
-  expect(toolTitle(tool('x', { title: 'Edit a.ts', tool: 'edit' }), 'src/a.ts')).toBe('Edit a.ts')
+  expect(toolTitle(tool('x', { title: 'Edit a.ts', tool: 'edit' }), 'src/a.ts')).toBe('Edit')
   expect(toolTitle(tool('x', { title: 'Read src/a.ts' }), 'src/a.ts')).toBe('Read')
 })
 
@@ -52,7 +52,7 @@ test('states follow the status, a waiting permission first', () => {
   expect(stepState(tool('a', { status: 'cancelled' }), false)).toBe('stopped')
 })
 
-test('a summary counts by kind in first-seen order', () => {
+test('a summary counts by kind', () => {
   const tools = [
     tool('a'),
     tool('b'),
@@ -60,7 +60,29 @@ test('a summary counts by kind in first-seen order', () => {
     tool('d', { tool: 'search' }),
     tool('e', { tool: 'search' }),
   ]
-  expect(summarize(tools)).toBe('Read 2 files, ran 1 command, searched 2 patterns')
+  expect(summarize(tools)).toBe('Ran 1 command, searched 2 patterns, read 2 files')
+})
+
+const edit = (name: string, path: string) =>
+  tool(name, { tool: 'edit', locations: [{ path, line: 1 }] })
+const file = (path: string): DiffFile => ({
+  path,
+  from: null,
+  op: 'modify',
+  added: 1,
+  removed: 0,
+  hunks: [],
+})
+
+test('a summary counts a file once however many calls touched it, and every file of one call', () => {
+  expect(summarize([edit('a', '/w/a.ts'), edit('b', '/w/b.ts'), edit('c', '/w/b.ts')])).toBe(
+    'Edited 2 files',
+  )
+  const both = tool('d', {
+    tool: 'edit',
+    body: [{ kind: 'diff', files: [file('/w/a.ts'), file('/w/c.ts')] }],
+  })
+  expect(summarize([edit('a', '/w/a.ts'), both])).toBe('Edited 2 files')
 })
 
 test('a chain names the call at work, then settles to its summary', () => {

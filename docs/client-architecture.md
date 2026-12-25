@@ -70,8 +70,22 @@ cursor. A chat opens with its history in the `session/resume` answer (`replayFro
 `_ai.localix/page`, `packages/core/src/page.ts`): its newest turns, or what came after the cursor
 the core folded last, folded in one pass and shown in one `session.open`; every live update
 follows that answer, so nothing falls between the two. Older history is read page by page as the
-person scrolls up. What the core holds is in memory only; it is never inferred, and a client that
-comes back asks the daemon again.
+person scrolls up. An agent is not asked for a chat's history while a turn runs, as many would have
+to end the turn to give it: a chat opened then may show only what localixd saw of it, and the rest
+is read once the chat is at rest. What the core holds is in memory only; it is never inferred, and a
+client that comes back asks the daemon again. A chat's queue is the daemon's too
+(`_ai.localix/queue/*`): every prompt is put there, whether a turn runs or not, and the core shows
+the queue it was last told.
+
+What a person said to a chat is the one thing the core says again by itself: it is kept until the
+daemon answers it, and said once more on the next connection, where the daemon knows it by its key.
+These are the prompts not said to be taken (`packages/core/src/outgoing.ts`), what was asked of the
+queue (`queue-ask.ts`, `queue-edit.ts`), and a stop, which has no answer, while the turn it was for
+goes on (`prompts.ts`). A word to go on said again names the queue's `stands` of the first time, so it
+undoes nothing that came after it. Any other change (a rename, an option) is not repeated. All of it
+goes once the chat is open on the connection (`opening.ts`), since the daemon tells a client only of
+the chats it opened; when a chat cannot be opened, its messages go back into the field with why, and
+the next one asks for the chat again.
 
 ## Identity
 
@@ -97,7 +111,7 @@ host has. Nothing in a shared package asks which host it runs in; there is no `i
 |                     | The page in a browser                                                                 | The page in its shell (`apps/web/src-tauri`)                                                                                                                                     | Chrome                                          | VS Code                                    |
 | ------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
 | Where it runs       | A browser tab, any machine                                                            | A window on the Mac, the app on an Android phone                                                                                                                                 | The extension's side panel                      | A webview beside the editor                |
-| Reaches localixd by | `transport-relay` (any of the person's machines; this computer's loopback port first) | The Mac: its own localixd's socket, carried by the shell, and the account's other machines through it; the phone: the account's machines by `transport-relay`                    | Native messaging (`localixd browsers`)          | stdio (`localixd acp`)                     |
+| Reaches localixd by | `transport-relay` (any of the person's machines; this computer's loopback port first) | The Mac: its own localixd's socket, carried by the shell, and the account's other machines through it; the phone: the account's machines by `transport-relay`, its own servers by their loopback port                    | Native messaging (`localixd browsers`)          | stdio (`localixd acp`)                     |
 | Owns                | URLs and history, browser storage, the account's sign-in                              | Each platform a strategy (`src/platform/`, `src/host/platform/`): the Mac's glass, windows, menu bar, notices and its localixd's keeper; the phone's edges, haptics and Back key | The tab as context, the extension's permissions | The editor, the workspace, its diff view   |
 | Diff view           | the shared one                                                                        | the shared one                                                                                                                                                                   | the shared one                                  | the editor's own (`diff`, `changes` ports) |
 | Terminal            | the shared view                                                                       | the shared view                                                                                                                                                                  | the shared view                                 | VS Code's terminal                         |

@@ -30,7 +30,8 @@ const linksOf = (root: HTMLElement) =>
 test('one sentence and one way, the Mac app, a link to its place', async () => {
   const root = await drawn()
   expect(root.querySelector('h1')?.textContent).toBe('Add Your Computer')
-  expect(root.querySelector('.lx-first-lead')?.textContent).not.toContain('localixd')
+  expect(root.querySelector('.lx-begin-lead')?.textContent).toContain('Localix Code')
+  expect(root.querySelector('.lx-begin-lead')?.textContent).not.toContain('localixd')
   expect(linksOf(root)).toEqual([['Download for Mac', 'https://localix.ai/code/']])
 })
 

@@ -5,8 +5,9 @@
  * the plans' usage. App: General (how chats behave), Appearance, Terminal, Keyboard (not under a
  * finger) and About (where the host is an app). Each thing has one section and no other place.
  * Every way in asks for its section (`settings-at.ts`). In the window it is a layer of the side
- * (`side-stack.tsx`): the list in the side, the section in the main place; in a place of its own
- * (`SettingsPage`), narrow, the list is a page and a section opens over it with Back.
+ * (`side-stack.tsx`): the list in the side, the section in the main place; in a place of its own,
+ * narrow, the list is a page and a section opens over it with Back. One `SettingsPage` is both, so
+ * a phone folded or unfolded moves the list and leaves the section's page as it stands.
  */
 import type { ViewState } from '@localix-code/contracts'
 import { motion } from 'motion/react'
@@ -56,9 +57,9 @@ function AccountPlace({ state }: { readonly state: ViewState }) {
   )
 }
 
-function AboutPlace() {
+function AboutPlace({ state }: { readonly state: ViewState }) {
   const { app } = useSlots()
-  return app ? <AppSections app={app} /> : null
+  return app ? <AppSections app={app} state={state} /> : null
 }
 
 /** Each section's page. */
@@ -77,7 +78,7 @@ const BODIES: {
   appearance: () => <AppearanceSection />,
   terminal: () => <TerminalSection />,
   keyboard: () => <KeysSection />,
-  about: () => <AboutPlace />,
+  about: ({ state }) => <AboutPlace state={state} />,
 }
 
 /** The sections this host has: no keys to record under a finger, no About without an app. */
@@ -165,10 +166,7 @@ const PAGE_IN = { opacity: 0, y: 6 } as const
 const PAGE_SHOWN = { opacity: 1, y: 0 } as const
 
 /** The chosen section's page: its title and line, then what it holds; `back` at its head. */
-export function SettingsSectionPage(props: {
-  readonly state: ViewState
-  readonly back?: ReactNode
-}) {
+function SettingsSectionPage(props: { readonly state: ViewState; readonly back?: ReactNode }) {
   const { place: at, n } = useSettingsAt()
   const words = PLACE_WORDS[at]
   // Where no panel frames it, the section's own head says the way down its pages.
@@ -221,15 +219,19 @@ export function SettingsSectionPage(props: {
 
 /**
  * Settings in one place of its own (a panel over the screen, a phone's page): the list and the
- * section side by side, or, narrow, the list and then the section over it with Back.
+ * section side by side, or, narrow, the list and then the section over it with Back. With the list
+ * `aside`, in the window's side, the place is the section's alone.
  */
 export function SettingsPage(props: {
   readonly state: ViewState
   /** Where Settings stands in place of the window's work: Back to App puts it away. */
   readonly close?: () => void
+  readonly aside?: boolean
 }) {
+  const aside = props.aside === true
   // Narrow, whether a section's page stands over the list: an ask puts it there (`settings-at.ts`).
-  const open = useSectionOver()
+  const chosen = useSectionOver()
+  const open = aside || chosen
   const frame = useRef<HTMLDivElement>(null)
   const phone = usePhone()
   const narrower = useNarrower(frame, NARROW_REM)
@@ -238,16 +240,16 @@ export function SettingsPage(props: {
   // A panel's head says the way back where there is one, and a phone's top line does (its title
   // and Back follow the section, `title-bar.tsx`); else the section draws its own Back.
   const back =
-    head.owned || phone ? null : (
+    head.owned || phone || aside ? null : (
       <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>
         <Icon name="back" />
         Settings
       </button>
     )
   return (
-    <div ref={frame} className="lx-settings-frame">
+    <div ref={frame} className="lx-settings-frame" data-aside={aside || undefined}>
       <div className="lx-settings" data-open={open ? '' : undefined}>
-        <SettingsNav close={props.close} />
+        {aside ? null : <SettingsNav close={props.close} />}
         <PanelHeadContext.Provider value={head.inner}>
           <SettingsSectionPage state={props.state} back={back} />
         </PanelHeadContext.Provider>

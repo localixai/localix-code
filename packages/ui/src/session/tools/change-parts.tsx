@@ -1,11 +1,10 @@
 /**
  * The pieces a changed file's line shares, in a tool's diff and in a turn's summary: the lines
- * added and removed (`+12 −3`), and its actions, "Open diff" and Undo. Undo is asked once: the
- * host puts the file back as one undoable edit, so the button then reads Undone and rests.
+ * added and removed (`+12 −3`), and its actions, "Open diff" and Undo, glyphs alone. The host puts the file back
+ * as one undoable edit; only once it did does the button read Undone and rest. An undo that was
+ * refused (the file has changed since) leaves Undo, the chat saying why.
  */
-import { useState } from 'react'
-
-import { Icon } from '../../icons/icon.tsx'
+import { IconButton } from '../../controls/button.tsx'
 
 export function ChangeCount({
   added,
@@ -27,41 +26,22 @@ export interface ChangeActionsProps {
   readonly open: (() => void) | null
   /** Null while the change cannot be undone yet (its call still works). */
   readonly undo: (() => void) | null
-  /** Icons alone, the words in their tooltips: a summary's narrow rows. */
-  readonly compact?: boolean
+  /** The file was put back. */
+  readonly undone: boolean
 }
 
-export function ChangeActions({ open, undo, compact = false }: ChangeActionsProps) {
-  const [undone, setUndone] = useState(false)
+export function ChangeActions({ open, undo, undone }: ChangeActionsProps) {
   return (
-    <span className="lx-change-actions" data-compact={compact ? '' : undefined}>
-      {open ? (
-        <button
-          type="button"
-          className="lx-ghost-button"
-          title="Open diff"
-          aria-label={compact ? 'Open diff' : undefined}
-          onClick={open}
-        >
-          <Icon name="diff" size={12} />
-          {compact ? null : 'Open diff'}
-        </button>
-      ) : null}
+    <span className="lx-change-actions">
+      {open ? <IconButton icon="diff" label="Open diff" size="sm" onClick={open} /> : null}
       {undo ? (
-        <button
-          type="button"
-          className="lx-ghost-button"
-          title={undone ? 'Undone' : 'Undo this change'}
-          aria-label={compact ? (undone ? 'Undone' : 'Undo') : undefined}
+        <IconButton
+          icon={undone ? 'check' : 'undo'}
+          label={undone ? 'Undone' : 'Undo'}
+          size="sm"
           disabled={undone}
-          onClick={() => {
-            undo()
-            setUndone(true)
-          }}
-        >
-          <Icon name={undone ? 'check' : 'undo'} size={12} />
-          {compact ? null : undone ? 'Undone' : 'Undo'}
-        </button>
+          onClick={undo}
+        />
       ) : null}
     </span>
   )

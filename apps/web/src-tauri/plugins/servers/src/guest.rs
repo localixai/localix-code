@@ -1,0 +1,211 @@
+//! The files the app writes into a server's Ubuntu so it works on a phone, and what it reads back
+//! from the programs it runs there. Pure text in, text out; the runner writes and runs.
+//!
+//! - `/etc/resolv.conf` and `/etc/hosts`: Android has neither; the phone's resolvers go first.
+//! - `/etc/ssl/certs/ca-certificates.crt`: the phone's own trusted roots, so localixd's TLS (the
+//!   system's store) and every other program trusts what the phone trusts, with no download.
+//! - The browser opener (`xdg-open` and the names programs look for): it hands an address to the
+//!   app through a folder the app watches, and the app opens it in the phone's browser.
+//! - Stand-ins for the few `/proc` files Android does not let an app read.
+
+use std::net::IpAddr;
+
+/// Where the opener leaves addresses, inside the system; the app watches it on the phone.
+pub const OPEN_DIR: &str = "var/lib/localix/open";
+
+/// localixd's own folder inside the system.
+pub const DAEMON_HOME: &str = "root/.localixd";
+
+/// The folder new chats start in: a place of the person's own, clear of what the system and the
+/// agents keep in the home beside it. The page names it too (`apps/web/src/host/phone/machines.ts`).
+pub const PROJECTS: &str = "root/projects";
+
+/// The opener's path inside the system.
+pub const OPENER: &str = "usr/local/bin/xdg-open";
+
+/// The other names a program may look for a browser by, each a link to the opener.
+pub const OPENER_NAMES: [&str; 4] = [
+    "usr/local/bin/sensible-browser",
+    "usr/local/bin/x-www-browser",
+    "usr/local/bin/www-browser",
+    "usr/local/bin/open",
+];
+
+/// Where the system's trusted roots are kept, as Ubuntu keeps them.
+pub const CA_BUNDLE: &str = "etc/ssl/certs/ca-certificates.crt";
+
+/// Resolvers used after the phone's own, when it gives fewer than three.
+const FALLBACK_DNS: [&str; 2] = ["1.1.1.1", "8.8.8.8"];
+
+/// `/etc/resolv.conf`: the phone's resolvers that read as addresses, then public ones, at most
+/// three (as many as the resolver reads).
+pub fn resolv_conf(phone: &[String]) -> String {
+    let mut servers: Vec<IpAddr> = Vec::new();
+    let given = phone.iter().map(String::as_str).chain(FALLBACK_DNS);
+    for address in given {
+        let Ok(ip) = address.trim().parse::<IpAddr>() else {
+            continue;
+        };
+        if !servers.contains(&ip) && servers.len() < 3 {
+            servers.push(ip);
+        }
+    }
+    servers
+        .iter()
+        .map(|ip| format!("nameserver {ip}\n"))
+        .collect()
+}
+
+/// `/etc/hosts`.
+pub const HOSTS: &str = "127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n";
+
+/// The opener: writes the address into a file of its own and renames it into the watched folder,
+/// so the app reads a whole address once.
+pub fn opener() -> String {
+    format!(
+        "#!/bin/sh\n\
+         # Hands an address to Localix, which opens it in the phone's browser.\n\
+         [ -n \"$1\" ] || exit 1\n\
+         dir=/{OPEN_DIR}\n\
+         mkdir -p \"$dir\"\n\
+         file=\"$dir/.$$.$(date +%s%N)\"\n\
+         printf '%s\\n' \"$1\" > \"$file\" && mv \"$file\" \"$dir/${{file##*/.}}\"\n"
+    )
+}
+
+/// The address a file of the opener holds, when it is a web address; nothing else is opened.
+pub fn opened(text: &str) -> Option<String> {
+    let line = text.lines().next()?.trim();
+    let web = line.starts_with("https://") || line.starts_with("http://");
+    (web && line.len() <= 8192 && !line.chars().any(char::is_whitespace)).then(|| line.to_owned())
+}
+
+/// The trusted roots from the phone's certificate files: only their PEM blocks, one after another.
+pub fn ca_bundle<'a>(files: impl IntoIterator<Item = &'a str>) -> String {
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+    const END: &str = "-----END CERTIFICATE-----";
+    let mut bundle = String::new();
+    for text in files {
+        let mut rest = text;
+        while let Some(start) = rest.find(BEGIN) {
+            let Some(len) = rest[start..].find(END) else {
+                break;
+            };
+            let end = start + len + END.len();
+            bundle.push_str(&rest[start..end]);
+            bundle.push('\n');
+            rest = &rest[end..];
+        }
+    }
+    bundle
+}
+
+/// A line of a program's output as a person reads it: its terminal codes (colours, the cursor's
+/// moves) taken out, and what a carriage return wrote over dropped.
+pub fn plain(line: &str) -> String {
+    let last = line
+        .rsplit('\r')
+        .find(|part| !part.is_empty())
+        .unwrap_or("");
+    let mut out = String::with_capacity(last.len());
+    let mut chars = last.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\u{1b}' {
+            if !c.is_control() || c == '\t' {
+                out.push(c);
+            }
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                while let Some(&next) = chars.peek() {
+                    chars.next();
+                    if ('@'..='~').contains(&next) {
+                        break;
+                    }
+                }
+            }
+            Some(']') => {
+                while let Some(next) = chars.next() {
+                    if next == '\u{7}' || (next == '\u{1b}' && chars.next_if_eq(&'\\').is_some()) {
+                        break;
+                    }
+                }
+            }
+            Some(_) | None => {}
+        }
+    }
+    out
+}
+
+/// The page's origin, which the server lets connect to its port: the app's page is served over
+/// `https` on Android (`useHttpsScheme`, `tauri.android.conf.json`), a secure origin the account's
+/// relay and its page client accept.
+pub const ORIGIN: &str = "https://tauri.localhost";
+
+/// `localixd serve`; where it listens is its `daemon.toml` ([`daemon_toml`]).
+pub const SERVE: [&str; 2] = ["localixd", "serve"];
+
+/// `~/.localixd/daemon.toml` of a server, written at each start: a loopback port that lets the
+/// page in, beside the daemon's own socket. The server is the app's, so the file is too.
+pub fn daemon_toml(port: u16) -> String {
+    format!(
+        "# Written by Localix at each start: the port the app connects to.\n\
+         [listen]\n\
+         socket = true\n\
+         tcp = \"127.0.0.1:{port}\"\n\
+         allowed_origins = [\"{ORIGIN}\"]\n"
+    )
+}
+
+/// Codex's own settings on a phone: its Linux sandbox cannot start inside the app's system (it
+/// needs kernel features the app's way of running Ubuntu does not give), so every command it ran
+/// failed once ("No such file or directory") before running unsandboxed after a review. On a
+/// phone the system itself is the boundary: Codex runs without a sandbox of its own there.
+const CODEX_SANDBOX: &str = "\
+# Written by Localix: Codex's Linux sandbox cannot start on a phone; this system is the boundary.
+sandbox_mode = \"danger-full-access\"
+";
+
+/// What Codex's `config.toml` becomes on a phone, given what it holds now: the sandbox's line put
+/// first (where a top-level key goes), or None when it already says how Codex is sandboxed.
+pub fn codex_config(existing: Option<&str>) -> Option<String> {
+    match existing {
+        None => Some(CODEX_SANDBOX.to_owned()),
+        Some(text)
+            if text
+                .lines()
+                .any(|line| line.trim_start().starts_with("sandbox_mode")) =>
+        {
+            None
+        }
+        Some(text) => Some(format!("{CODEX_SANDBOX}\n{text}")),
+    }
+}
+
+/// The `/proc` files given a stand-in when the phone does not let the app read the real one, each
+/// by its name under `/proc` with its text.
+pub const FAKE_PROC: [(&str, &str); 7] = [
+    ("loadavg", "0.12 0.07 0.02 2/165 765\n"),
+    (
+        "stat",
+        "cpu  1957 0 2877 93280 262 342 254 87 0 0\n\
+         cpu0 31 0 226 12027 82 10 4 9 0 0\n\
+         intr 0\nctxt 0\nbtime 0\nprocesses 0\nprocs_running 1\nprocs_blocked 0\n",
+    ),
+    ("uptime", "124.08 932.80\n"),
+    (
+        "version",
+        "Linux version 6.12.0 (localix@localix) #1 SMP PREEMPT\n",
+    ),
+    (
+        "vmstat",
+        "nr_free_pages 136178\nnr_inactive_anon 1\nnr_active_anon 1\n",
+    ),
+    ("sys/kernel/cap_last_cap", "40\n"),
+    ("sys/fs/inotify/max_user_watches", "4096\n"),
+];
+
+#[cfg(test)]
+#[path = "guest_tests.rs"]
+mod tests;

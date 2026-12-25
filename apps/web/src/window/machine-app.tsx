@@ -11,6 +11,7 @@ import type {
   Carry,
   AppSettings,
   CrumbWork,
+  DevicesPort,
   DocsStore,
   Keeper,
   MachinesSlot,
@@ -26,6 +27,7 @@ import {
   Crumbs,
   FolderPicker,
   usePageSelector,
+  DevicesContext,
   WebPagesContext,
   Workspace,
 } from '@localix-code/ui'
@@ -51,12 +53,16 @@ export interface MachineAppParts {
   readonly list: readonly MachineAppParts['machine'][]
   readonly select: (id: string) => void
   readonly add?: () => Promise<void>
+  /** Sets a server up on this device instead of adding a computer: a phone that runs none yet. */
+  readonly addHere?: () => void
   readonly closed: boolean
   readonly closeProject: () => void
   readonly request: Request
   readonly openProject: (path: string, chat?: string) => void
   /** The pages as this machine's window has them (`MachineWindow.pages`); none, the device's. */
   readonly pages?: WebPages | null
+  /** The machine's devices with a screen; none with no machine. */
+  readonly devices?: DevicesPort
   /** The machine's own sheets, over the window. */
   readonly over?: ReactNode
   /** The localixd the app keeps for this machine (this Mac's own), for its status item and Settings. */
@@ -132,7 +138,7 @@ function AddHere(props: {
   readonly open: boolean
   readonly close: () => void
 }) {
-  const { store, enrollKey, machines } = props.parts
+  const { store, enrollKey, machines, addHere } = props.parts
   const account = usePageSelector(store, (snap) => snap.view.account)
   return (
     <AddMachine
@@ -140,6 +146,7 @@ function AddHere(props: {
       close={props.close}
       {...(enrollKey ? { enrollKey, heard: { account, post: store.host.post } } : {})}
       {...(machines ? { machines } : {})}
+      {...(addHere ? { here: addHere } : {})}
     />
   )
 }
@@ -215,20 +222,22 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       {/* The device's pages, in every window it draws (`device-pages.ts`); none where a link
           opens outside. */}
       <WebPagesContext.Provider value={parts.pages ?? devicePages()}>
-        <Workspace
-          key={machine.id}
-          lead={lead}
-          store={store}
-          readers={parts.readers}
-          folder={folder}
-          docs={parts.docs}
-          layout={parts.layout}
-          asks={parts.asks}
-          openProject={openProject}
-          openFolder={openFolder}
-          {...(closed ? {} : { closeProject: parts.closeProject })}
-          {...ownParts(parts, addServer)}
-        />
+        <DevicesContext.Provider value={parts.devices ?? null}>
+          <Workspace
+            key={machine.id}
+            lead={lead}
+            store={store}
+            readers={parts.readers}
+            folder={folder}
+            docs={parts.docs}
+            layout={parts.layout}
+            asks={parts.asks}
+            openProject={openProject}
+            openFolder={openFolder}
+            {...(closed ? {} : { closeProject: parts.closeProject })}
+            {...ownParts(parts, addServer)}
+          />
+        </DevicesContext.Provider>
       </WebPagesContext.Provider>
       {parts.over}
       <AddHere parts={parts} open={adding} close={() => setAdding(false)} />

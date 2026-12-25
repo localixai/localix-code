@@ -17,10 +17,18 @@ interface SessionSeen {
   turn: { state: string }
   asks: string[]
   texts: string[]
+  /** The person's messages in the transcript, in order. */
+  said: string[]
+  /** What waits in the chat's queue, in order, and why the queue stands. */
+  queue: { key: string; words: string; state: string }[]
+  held: string | null
 }
 
 export interface Seen {
   phases: string[]
+  back: string[]
+  /** The chats the list has. */
+  chats: string[]
   tasks: Record<string, { title: string; revision: number }>
   taskViews: Record<string, { links: unknown[]; chat: string | null; title: string }>
   taskStatus: {

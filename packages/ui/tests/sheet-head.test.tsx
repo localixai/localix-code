@@ -75,8 +75,8 @@ test('a swipe that starts on a sheet’s veil is not the drawer’s', () => {
   const veil = window.document.createElement('div')
   veil.className = 'lx-drawer-veil'
   window.document.body.append(veil)
-  expect(swipeable(veil as unknown as Element)).toBe(false)
+  expect(swipeable({ target: veil as unknown as Element, trackpad: false })).toBe(false)
   const chat = window.document.createElement('div')
   window.document.body.append(chat)
-  expect(swipeable(chat as unknown as Element)).toBe(true)
+  expect(swipeable({ target: chat as unknown as Element, trackpad: false })).toBe(true)
 })

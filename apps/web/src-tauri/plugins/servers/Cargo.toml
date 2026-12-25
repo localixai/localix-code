@@ -1,0 +1,40 @@
+# The servers a phone runs for itself: a Linux system the app downloads (or, from a store, carries),
+# unpacked into its own storage and run under proot, with localixd and the agents a person chose in
+# it. On Android its Kotlin side (`android/`) keeps them running (a foreground service) and tells where the app's files are; on a
+# computer only the pure parts are built, for their tests.
+[package]
+name = "tauri-plugin-localix-servers"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Localix servers on a phone: a Linux system in the app's storage with localixd in it"
+license = "MIT"
+publish = false
+links = "tauri-plugin-localix-servers"
+workspace = "../.."
+
+[build-dependencies]
+tauri-plugin = { version = "=2.8.0", features = ["build"] }
+serde_json = "=1.0.154"
+# What a pin must be to be downloaded is the update channel's to say (`Download::fault`).
+localix-code-update = { path = "../../update" }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = [] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.154"
+# The two files a server is made of, downloaded and checked as the app's own update is.
+localix-code-update = { path = "../../update", features = ["fetch"] }
+# The system: a tar packed with zstd.
+tar = { version = "=0.4.46", default-features = false }
+zstd = { version = "=0.13.3", default-features = false }
+rustix = { version = "=1.1.6", features = ["fs", "process"] }
+
+# The watch of the folder a server leaves the addresses in that it wants opened.
+[target.'cfg(target_os = "android")'.dependencies]
+inotify = { version = "=0.11.5", default-features = false }
+# localixd as its release publishes it, packed with gzip.
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+
+[lints]
+workspace = true

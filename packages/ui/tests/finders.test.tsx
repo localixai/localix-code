@@ -2,6 +2,7 @@
  * The window's find goes to what finds where the keys are: a place says so while it is drawn,
  * the one holding the keys is found, none where nothing that finds holds them.
  */
+import { createPageStore } from '../src/page/store.ts'
 import { afterAll, expect, test } from 'bun:test'
 import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -47,11 +48,13 @@ test('the place holding the keys finds; none outside it', async () => {
   await act(async () => root.unmount())
 })
 
+const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+
 function Chat() {
   const stack = useRef<HTMLDivElement>(null)
   return (
     <div ref={stack}>
-      <ChatFindRow chat={stack} />
+      <ChatFindRow chat={stack} search={() => undefined} store={store} />
       <div className="lx-scroller">
         <div className="lx-log">
           <p>one cart</p>

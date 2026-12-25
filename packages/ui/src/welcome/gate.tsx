@@ -17,6 +17,7 @@ import { useEffect, useRef } from 'react'
 import { Button } from '../controls/button.tsx'
 import { FirstLook } from '../first-run/first-look.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { PRESS } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
 
@@ -165,9 +166,12 @@ function StoppedStep({ stage }: { readonly stage: Of<'stopped'> }) {
  *  never a step: the host draws its window's skeleton or the ways in instead. */
 function WaitingStep(_props: { readonly stage: Of<'waiting'> }) {
   return (
-    <FirstLook lead="Finish signing in in your browser">
+    <FirstLook
+      title="Finish in Your Browser"
+      lead="This screen goes on by itself when you are signed in."
+    >
       <p className="lx-first-note lx-gate-next" aria-live="polite">
-        This screen goes on by itself when you are signed in.
+        <ShimmerText>Waiting for your sign-in…</ShimmerText>
       </p>
     </FirstLook>
   )

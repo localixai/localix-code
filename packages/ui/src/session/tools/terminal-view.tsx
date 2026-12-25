@@ -1,20 +1,22 @@
 /**
- * A command the agent ran: the command line and its folder, the output with its terminal colours
- * (the theme's sixteen), following the end while it runs, and how it exited when not cleanly. A
- * long output keeps its last lines. Copy output takes it without the colours.
+ * A command the agent ran: its line after a `$`, three lines of it at most, and what it printed
+ * with its terminal colours (the theme's sixteen), the last ten lines, which follow the end while it
+ * runs. One button under them shows both whole. How it ended stands in the call's own line
+ * (`step-facts.ts`), and copying is one of the line's glyphs (`tool-acts.tsx`).
  */
 import type { Intent, ToolBody } from '@localix-code/contracts'
 import type { CSSProperties, ReactNode } from 'react'
-import { memo, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useMemo } from 'react'
 
 import type { AnsiRun } from '../../lib/ansi.ts'
 import { parseAnsi, tailLines } from '../../lib/ansi.ts'
 import { scanLineLinks } from '../../terminals/terminal-links.ts'
-import { CopyText } from '../items/copy-text.tsx'
 import { useSessionScope } from '../session-context.tsx'
+import { Clip, ClipPart } from './clip.tsx'
 
 type TerminalBody = Extract<ToolBody, { kind: 'terminal' }>
 
+/** What is drawn of a long output at most: its last lines. */
 const MAX_LINES = 400
 
 function runStyle(run: AnsiRun): CSSProperties | undefined {
@@ -32,18 +34,6 @@ function runStyle(run: AnsiRun): CSSProperties | undefined {
   if (underline) style.textDecoration = 'underline'
   return Object.keys(style).length > 0 ? style : undefined
 }
-
-function Exit({ exit }: { readonly exit: TerminalBody['exit'] }) {
-  if (!exit || (exit.code === 0 && exit.signal === null)) return null
-  const words = exit.signal ? `killed by ${exit.signal}` : `exit ${exit.code ?? '?'}`
-  return <span className="lx-term-exit">{words}</span>
-}
-
-/** What the command printed, its colours dropped. */
-const plainText = (output: string): string =>
-  parseAnsi(output)
-    .map((run) => run.text)
-    .join('')
 
 /** Renders one ANSI run with clickable URLs and file paths. */
 function linkedRun(text: string, cwd: string | null, post: (intent: Intent) => void): ReactNode {
@@ -94,50 +84,47 @@ function linkedRun(text: string, cwd: string | null, post: (intent: Intent) => v
   return parts
 }
 
-export const TerminalView = memo(function TerminalView({ body }: { readonly body: TerminalBody }) {
+export const TerminalView = memo(function TerminalView(props: {
+  readonly body: TerminalBody
+  /** The body's key, for remembering that it shows whole. */
+  readonly id: string
+}) {
+  const { body, id } = props
   const scope = useSessionScope()
-  const box = useRef<HTMLPreElement>(null)
-  const { text, hidden } = useMemo(() => tailLines(body.output, MAX_LINES), [body.output])
+  const output = useMemo(() => body.output.trimEnd(), [body.output])
+  const { text, hidden } = useMemo(() => tailLines(output, MAX_LINES), [output])
   const runs = useMemo(() => parseAnsi(text), [text])
-  const live = body.exit === null
-  useLayoutEffect(() => {
-    const node = box.current
-    if (node && live) node.scrollTop = node.scrollHeight
-  }, [runs, live])
+  const lines = useMemo(() => text.split('\n').length + hidden, [text, hidden])
   return (
-    <div className="lx-term">
+    <Clip id={id} label={lines > 1 ? `Show all ${lines} lines` : 'Show all'}>
       {body.command ? (
-        <div className="lx-term-head">
-          <span className="lx-term-prompt" aria-hidden="true">
-            $
-          </span>
-          <code className="lx-term-command">{body.command}</code>
-          <Exit exit={body.exit} />
-          {body.output ? (
-            <CopyText
-              label="Copy output"
-              className="lx-term-copy"
-              text={() => plainText(body.output)}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      {runs.length > 0 ? (
-        <pre ref={box} className="lx-term-output" tabIndex={0} aria-label="Output">
-          {hidden > 0 ? (
-            <span className="lx-term-hidden">
-              {hidden} earlier lines not shown{'\n'}
+        <ClipPart name="command" lines={3}>
+          <div className="lx-call-command">
+            <span className="lx-call-prompt" aria-hidden="true">
+              $
             </span>
-          ) : null}
-          {runs.map((run, index) => (
-            // Runs of one output, rebuilt whole: the position is their identity.
-            // oxlint-disable-next-line react/no-array-index-key
-            <span key={index} style={runStyle(run)}>
-              {linkedRun(run.text, scope.cwd, scope.post)}
-            </span>
-          ))}
-        </pre>
+            <code>{body.command}</code>
+          </div>
+        </ClipPart>
       ) : null}
-    </div>
+      {text === '' ? null : (
+        <ClipPart name="output" lines={10} keep="end">
+          <pre className="lx-call-output" aria-label="Output">
+            {hidden > 0 ? (
+              <span className="lx-call-hidden">
+                {hidden} earlier lines not shown{'\n'}
+              </span>
+            ) : null}
+            {runs.map((run, index) => (
+              // Runs of one output, rebuilt whole: the position is their identity.
+              // oxlint-disable-next-line react/no-array-index-key
+              <span key={index} style={runStyle(run)}>
+                {linkedRun(run.text, scope.cwd, scope.post)}
+              </span>
+            ))}
+          </pre>
+        </ClipPart>
+      )}
+    </Clip>
   )
 })

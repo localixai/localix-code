@@ -5,9 +5,10 @@
  * Nothing of the app runs on it, so the keys and the log a test reads are the test's alone. The
  * rig lets this origin in (`startRig(TEST_PAGE)`).
  */
+import { treePort } from '../../../../scripts/tree-port.ts'
 
-/** The port the page is served on, apart from the app's (5314) and the preview's (5310-5312). */
-export const TEST_PAGE_PORT = 5315
+/** The port the page is served on: the tree's own, so that no other tree's page is tested. */
+export const TEST_PAGE_PORT = treePort('test-page')
 
 /** The page's origin, as the rig's daemon is told to let it in. */
 export const TEST_PAGE = `http://127.0.0.1:${TEST_PAGE_PORT}`

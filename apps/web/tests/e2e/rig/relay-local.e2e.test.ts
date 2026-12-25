@@ -28,7 +28,7 @@ type Connect = {
   localConnect: (ready: unknown, address?: string) => Promise<Record<string, unknown>>
 }
 
-const SPOKE = { protocol: 6, sessions: true, projects: true }
+const SPOKE = { protocol: 7, sessions: true, projects: true }
 
 async function joined(page: Page): Promise<void> {
   await withRelay(page)

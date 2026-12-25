@@ -10,7 +10,7 @@
 import type { KeyedTab } from '@localix-code/hands'
 import type { WindowTab } from '@localix-code/runtime'
 import type { DocsStore, WebPages } from '@localix-code/ui'
-import { closed, docKey, newPageId, opened, pageOf } from '@localix-code/ui'
+import { closed, docKey, newPageId, opened, pageAt, pageOf } from '@localix-code/ui'
 
 import { hostOf, stateNow } from '../page-reader.ts'
 
@@ -80,6 +80,16 @@ export class PageTabs {
     )
     this.last = id
     return { tab: tabOf(id), made: null }
+  }
+
+  /** The tab of an address a page of the chat asked a window for: the one that shows it already,
+   *  else a new one, in front of the chat's tabs. A call with no tab still acts in the page last
+   *  used. */
+  asked(url: string): PageTab {
+    const known = pageAt(this.docs.get(this.chat), url)
+    const id = (known === null ? null : pageOf(known)?.id) ?? newPageId()
+    this.docs.change(this.chat, (now) => opened(now, known ?? { kind: 'page', id, url }))
+    return tabOf(id)
   }
 
   /** Closes the chat's pages `keys`: the keys closed. */

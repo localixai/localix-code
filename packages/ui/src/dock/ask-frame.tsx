@@ -2,21 +2,23 @@
  * The frame every question to the person is drawn in. It takes the composer's place (the field
  * and its toolbar step aside until the question is answered), so there is one place to answer:
  * a head saying who asks (the agent, or the subagent whose step it is) with the question's
- * place among those waiting and a close that refuses it, the title, a body that scrolls on its
+ * place among those waiting, Write First, which puts it off while a message is typed
+ * (`composer/ask-later.ts`), and a close that refuses it, the title, a body that scrolls on its
  * own under a height cap, and the answers in a footer pinned under it. Enter gives the primary answer and Escape the refusal while the focus
  * is in the frame; a kind adds its own keys (an option's number). It takes the focus when it
- * appears unless the person is typing somewhere else.
+ * appears unless the person is typing somewhere else, and again when its next step took away the
+ * control that had it.
  */
 import type { Answer, Ask, SessionView } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
+import { useAskLater } from '../composer/ask-later.ts'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
+import { typingIn } from '../lib/caret.ts'
 import { MOTION } from '../motion/transitions.ts'
-
-const TYPING = 'textarea, input, select, [contenteditable="true"]'
 
 /** Where the question stands among those waiting, and who puts it. */
 export interface AskPlace {
@@ -56,15 +58,14 @@ export interface AskFrameProps {
   /** The refusal, on Escape and the close button. */
   readonly onRefuse: () => void
   readonly refuseLabel: string
+  /** Which of its steps it shows, where it has several. */
+  readonly step?: number
   /** A key pressed in the frame, not in a field; returns whether it was used. */
   readonly onKey?: ((key: string) => boolean) | undefined
 }
 
-function typingIn(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && target.closest(TYPING) !== null
-}
-
 function Head({ place, label, refuse }: { place: AskPlace; label: string; refuse: ReactNode }) {
+  const later = useAskLater()
   return (
     <div className="lx-ask-head">
       <span className="lx-ask-who">{place.who}</span>
@@ -75,6 +76,11 @@ function Head({ place, label, refuse }: { place: AskPlace; label: string; refuse
         </span>
       ) : null}
       <span className="lx-ask-spacer" />
+      {later ? (
+        <button type="button" className="lx-ghost-button lx-ask-later" onClick={later}>
+          Write First
+        </button>
+      ) : null}
       {refuse}
     </div>
   )
@@ -83,8 +89,9 @@ function Head({ place, label, refuse }: { place: AskPlace; label: string; refuse
 /**
  * What a key does in the frame: Escape in a field leaves the field (`leave`) and else refuses;
  * Enter gives the primary answer unless a focused button, link or text area takes it (Cmd/Ctrl+
- * Enter gives it from anywhere); a kind's
- * own keys work outside fields. Null: the key is not the frame's.
+ * Enter gives it from anywhere); Space on a focused button or link is that control's own too, so
+ * on the refusal it never picks the marked answer; a kind's own keys work outside fields. Null:
+ * the key is not the frame's.
  */
 function keyAct(
   key: string,
@@ -99,6 +106,7 @@ function keyAct(
     return !shift && props.onSubmit && !own ? props.onSubmit : null
   }
   if (typing || !props.onKey) return null
+  if (key === ' ' && target instanceof HTMLElement && target.closest('button, a')) return null
   const onKey = props.onKey
   return onKey(key) ? () => undefined : null
 }
@@ -107,10 +115,16 @@ export function AskFrame(props: AskFrameProps) {
   const { place, label, title, children, choices, footer, onRefuse, refuseLabel } = props
   const root = useRef<HTMLElement>(null)
   const still = useReducedMotion() ?? false
+  const asked = useRef(false)
   useEffect(() => {
-    if (typingIn(document.activeElement)) return
+    const now = document.activeElement
+    const first = !asked.current
+    asked.current = true
+    // A later step takes the keys only where nothing has them: its control went with the last one.
+    const lost = now === null || now === document.body
+    if (typingIn(now) || (!first && !lost)) return
     root.current?.focus({ preventScroll: true })
-  }, [])
+  }, [props.step])
   return (
     <motion.section
       ref={root}

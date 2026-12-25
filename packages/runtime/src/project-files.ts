@@ -2,13 +2,15 @@
  * A project's files through localixd, as an editor and a tree need them: a file opened with its
  * hash (`files/read`), or gone, or why it has no text; its bytes for what is drawn rather than read; a save against the hash it was based on
  * (`files/write`, `base`; null writes a file that must not exist), refused as a conflict when the
- * disk moved; a new file or folder, a rename, a delete to the person's trash, and a search by
- * name (`files/search`). A refusal comes back as one sentence for the person, never thrown.
+ * disk moved; a new file or folder, a rename, a delete to the person's trash, a search by
+ * name (`files/search`), and any part of a file as it goes (`files/reads.ts`). A refusal comes back as one sentence for the person, never thrown.
  */
+import type { FileHeard, FileReading, FileSpan, Stamp } from '@localix-code/contracts'
 import { RpcError } from '@localix-ai/localixd-sdk'
 
 import { bytesOf } from './base64.ts'
 import type { Request } from './daemon-files.ts'
+import { FileReads } from './files/reads.ts'
 import { describeError } from './log.ts'
 
 /** localixd's code for a write whose base is no longer the file's. */
@@ -36,14 +38,14 @@ export interface DownloadHooks {
 
 /** A file opened: its text and hash, gone from the disk, or why it has no text to show. */
 export type Opened =
-  | { readonly text: string; readonly hash: string }
+  | { readonly text: string; readonly hash: string; readonly stamp: Stamp }
   | { readonly gone: true }
   | { readonly note: string }
 
 /** A file's bytes, for a picture, a film or a sound: the bytes, streamed byte count, its size
  * past the read's limit (localixd sends no bytes then), gone, or why it was not read. */
 export type Bytes =
-  | { readonly data: Uint8Array }
+  | { readonly data: Uint8Array; readonly stamp?: Stamp }
   | { readonly streamed: number }
   | { readonly tooLarge: number }
   | { readonly gone: true }
@@ -225,14 +227,16 @@ async function downloadEntry(
   }
 }
 
-export function filesOf(request: Request, root: string) {
+const stampOf = ({ size, modified }: Stamp): Stamp => ({ size, modified })
+
+export function filesOf(request: Request, root: string, reads = new FileReads(request, null)) {
   return {
     open: async (path: string): Promise<Opened> => {
       try {
         const read = await request('_ai.localix/files/read', fileTarget(root, path))
         // A whole read always carries its hash; only a slice has none, and this never asks one.
         if (read.text !== undefined && read.hash !== undefined) {
-          return { text: read.text, hash: read.hash }
+          return { text: read.text, hash: read.hash, stamp: stampOf(read) }
         }
         return { note: read.tooLarge ? NOTES.tooLarge : NOTES.binary }
       } catch (error) {
@@ -245,22 +249,15 @@ export function filesOf(request: Request, root: string) {
           ...fileTarget(root, path),
           bytes: true,
         })
-        if (read.data !== undefined) return { data: bytesOf(read.data) }
+        if (read.data !== undefined) return { data: bytesOf(read.data), stamp: stampOf(read) }
         return read.tooLarge ? { tooLarge: read.size } : { note: NOTES.binary }
       } catch (error) {
         return unread(error)
       }
     },
-    slice: async (path: string, offset: number, length: number) => {
-      const read = await request('_ai.localix/files/read', {
-        ...fileTarget(root, path),
-        bytes: true,
-        offset,
-        length,
-      })
-      if (read.data === undefined) throw new Error(NOTES.binary)
-      return { data: bytesOf(read.data), size: read.size, modified: read.modified }
-    },
+    stamp: (path: string): Promise<Stamp> => reads.stamp(fileTarget(root, path)),
+    read: (path: string, span: FileSpan, heard: FileHeard): FileReading =>
+      reads.read({ target: fileTarget(root, path), span }, heard, sayWhy),
     download: (path: string, hooks?: DownloadHooks): Promise<Bytes> =>
       downloadEntry(request, root, path, hooks),
     save: async (path: string, text: string, base: string | null): Promise<Saved> => {

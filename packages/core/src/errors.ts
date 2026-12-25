@@ -69,19 +69,25 @@ export function refused(tx: Tx, what: string, session: SessionId | null, error: 
 }
 
 /**
- * A prompt answered "not offered": every agent takes a prompt, so what was not offered is opening
- * the chat again, which the daemon does in a new process of an agent that ended. One that does
- * not reopen chats never will, so the words say what to do and there is no Retry.
+ * A chat or a prompt answered "not offered": every agent takes a prompt, so what was not offered is
+ * opening the chat again, which the daemon does in a new process of an agent that ended. One that
+ * does not reopen chats never will, so the words say what to do and there is no Retry.
  */
 const CANNOT_REOPEN = -32601
 const NOT_FOUND = -32002
 const REOPEN_TEXT = 'Its agent cannot reopen this chat. Start a new chat to go on.'
 const NOT_FOUND_TEXT = 'Its agent no longer has this chat. Start a new chat to go on.'
 
+/** Plain words for a chat its agent cannot reopen or no longer has; null for any other refusal. */
+const goneWords = ({ code }: CallError): string | null =>
+  code === CANNOT_REOPEN ? REOPEN_TEXT : code === NOT_FOUND ? NOT_FOUND_TEXT : null
+
+/** Why a chat was not opened, for the person. */
+export const whyNotOpen = (error: CallError): string => goneWords(error) ?? describe(error)
+
 /** Opening a chat refused: plain words when its agent cannot reopen or no longer has the chat. */
 export function refusedOpen(tx: Tx, session: SessionId, error: CallError): void {
-  const plain =
-    error.code === CANNOT_REOPEN ? REOPEN_TEXT : error.code === NOT_FOUND ? NOT_FOUND_TEXT : null
+  const plain = goneWords(error)
   if (plain === null) return refused(tx, 'The session could not be opened', session, error)
   log(tx, 'warn', `The session could not be opened: ${describe(error)} [${error.code}]`)
   if (!tx.state.view.open[session])
@@ -89,21 +95,31 @@ export function refusedOpen(tx: Tx, session: SessionId, error: CallError): void 
   notice(tx, session, 'error', plain)
 }
 
-/** The agent did not take the person's message: refused as above, the message kept for Retry. */
+/**
+ * The agent did not take the queue's first prompt, and the queue stands with it (`queue.ts`): why,
+ * in the chat; its message waits, so there is nothing to retry.
+ */
+export function refusedPrompt(tx: Tx, session: SessionId, error: CallError): void {
+  const gone = error.code === CANNOT_REOPEN
+  const text = gone ? REOPEN_TEXT : `The agent did not take the message: ${describe(error)}`
+  log(tx, 'warn', `The agent did not take the message: ${describe(error)} [${error.code}]`)
+  if (wantsSignIn(tx, tx.state.view.open[session]?.harness?.id ?? null, error.code)) return
+  // A raw refusal is reported by its method and code; the words for a chat gone are our own.
+  if (!gone) effect(tx, { kind: 'refused', method: 'session/prompt', code: error.code })
+  notice(tx, session, 'error', text)
+}
+
+/** localixd did not take the person's message, whose parts cannot come back into the field: why,
+ *  the message kept for Retry. */
 export function failedPrompt(
   tx: Tx,
   session: SessionId,
-  error: CallError,
+  { why, code }: { readonly why: string; readonly code: number },
   parts: readonly PromptPart[] | null,
 ): void {
-  const gone = error.code === CANNOT_REOPEN
-  const text = gone ? REOPEN_TEXT : `The prompt was not sent: ${describe(error)}`
-  log(tx, 'warn', `The prompt was not sent: ${describe(error)} [${error.code}]`)
-  const harness = tx.state.view.open[session]?.harness?.id ?? null
-  if (wantsSignIn(tx, harness, error.code)) return
-  // A raw refusal is reported by its method and code; the words for a chat gone are our own.
-  if (!gone) effect(tx, { kind: 'refused', method: 'session/prompt', code: error.code })
+  const text = `The message was not sent: ${why}`
+  effect(tx, { kind: 'refused', method: '_ai.localix/queue/put', code })
   if (!tx.state.view.open[session])
     return effect(tx, { kind: 'notify', level: 'error', text, session })
-  put(tx, session, noticeItem(tx, 'error', text, gone ? null : parts))
+  put(tx, session, noticeItem(tx, 'error', text, parts))
 }

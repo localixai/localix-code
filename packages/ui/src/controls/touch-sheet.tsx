@@ -12,6 +12,8 @@ import { useRef, useState } from 'react'
 import { Root as Scope } from '@radix-ui/react-dialog'
 import { Drawer as Sheet } from 'vaul'
 
+import { focusLost, giveBack } from '../lib/caret.ts'
+import { useBackLayer } from '../lib/back-steps.ts'
 import { CLOSE_SHARE } from '../lib/sheet-moves.ts'
 import type { StackTop } from './sheet-stack.tsx'
 import { StackDepth } from './sheet-stack.tsx'
@@ -24,7 +26,7 @@ import {
   useRelease,
 } from './sheet-hooks.ts'
 import { useStops } from './sheet-stops.ts'
-import { useOnTop } from './dialog-hooks.ts'
+import { passUp, useOnTop } from './dialog-hooks.ts'
 
 export interface TouchSheetProps {
   readonly open: boolean
@@ -39,6 +41,16 @@ export interface TouchSheetProps {
   readonly children: ReactNode
 }
 
+/** What had the focus as the sheet opened, read as it is drawn: by its effects what it holds may
+ *  have taken it. */
+function useBefore(open: boolean) {
+  const at = useRef<{ open: boolean; node: Element | null }>({ open: false, node: null })
+  if (open !== at.current.open) {
+    at.current = { open, node: open ? document.activeElement : at.current.node }
+  }
+  return at
+}
+
 export function TouchSheet(props: TouchSheetProps) {
   const { open, close, title, className, stops, fit, children } = props
   const [node, setNode] = useState<HTMLDivElement | null>(null)
@@ -51,7 +63,9 @@ export function TouchSheet(props: TouchSheetProps) {
   const overDialog = useEscapeOverDialog(open)
   // A long press's sheet gives way to the drag that follows it (`use-hold.ts`).
   useOnTop(open, close)
+  useBackLayer(open)
   const depth = useRef<StackTop | null>(null)
+  const before = useBefore(open)
   return (
     <Sheet.Root
       open={open}
@@ -93,7 +107,7 @@ export function TouchSheet(props: TouchSheetProps) {
             // with a page opened inside the sheet it takes that page away (`sheet-stack.tsx`).
             onEscapeKeyDown={(event) => {
               const top = depth.current
-              if (overDialog()) event.preventDefault()
+              if (overDialog()) passUp(event)
               else if (top !== null && top.depth > 0) {
                 event.preventDefault()
                 top.back()
@@ -104,6 +118,12 @@ export function TouchSheet(props: TouchSheetProps) {
             onOpenAutoFocus={(event) => {
               event.preventDefault()
               node?.focus({ preventScroll: true })
+            }}
+            // It has no trigger the library knows, so it gives the focus back itself, unless what
+            // was picked in it has moved the focus already.
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              if (focusLost()) giveBack(before.current.node)
             }}
             {...snaps.content}
           >

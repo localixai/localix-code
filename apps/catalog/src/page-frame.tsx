@@ -69,7 +69,7 @@ const STATES: Readonly<Record<string, PageFrame>> = {
     state: { ...loaded, url: 'http://192.168.1.20:3000/', title: 'Shop' },
   },
   more: { state: loaded, press: ['More'] },
-  'address-edited': { state: loaded, press: ['localhost'] },
+  'address-edited': { state: loaded, press: ['Address'] },
   'size-menu': { state: loaded, press: ['Page Size'] },
   sized: { state: loaded, press: ['Page Size', 'Phone'] },
   find: { state: loaded, press: ['Find'], typed: 'save' },
@@ -192,7 +192,7 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
 
 const named = (name: string): HTMLElement | undefined =>
   Array.from(
-    document.querySelectorAll<HTMLElement>('button, input, [role="menuitem"], [role="option"]'),
+    document.querySelectorAll<HTMLElement>('button, input, [role^="menuitem"], [role="option"]'),
   ).find((node) => (node.getAttribute('aria-label') ?? node.textContent ?? '').startsWith(name))
 
 /** Presses and types as a person would, then says the frame is ready (`data-pressed`). */

@@ -1,12 +1,13 @@
 /**
- * A subagent as its launching call draws it: its phase's mark (a turning ring while it runs),
- * its name, its time (counting while it works), the step it is on, and Open, which shows its own
- * steps in the subagent layer; while it works, Stop cancels its launching call alone.
+ * A subagent as its launching call draws it, one thing to press that opens its own work in the
+ * subagent layer: its phase's mark (a turning ring while it runs), its name, its time (counting
+ * while it works) and the step it is on. And the parts every other place of a subagent takes: its mark, its facts in a line, its Stop.
  */
 import type { Intent, SessionId, SubagentStop, SubagentView } from '@localix-code/contracts'
 import { itemId } from '@localix-code/contracts'
 import { memo } from 'react'
 
+import { IconButton } from '../../controls/button.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import { currentStep, PHASES, subagentName, subagentTime } from '../../lib/subagents.ts'
 import { ShimmerText } from '../../motion/shimmer-text.tsx'
@@ -37,72 +38,74 @@ const STOPS: { readonly [K in SubagentStop]: Stopping } = {
   none: () => null,
 }
 
-export function StopSubagent({ subagent }: { readonly subagent: SubagentView }) {
+/** What stops this subagent alone; null once it is done, or where its harness has no such stop. */
+export function useStopSubagent(subagent: SubagentView): (() => void) | null {
   const scope = useSessionScope()
   const stop = STOPS[subagent.stop](scope.id, subagent)
-  if (!stop || !PHASES[subagent.phase].live) return null
+  return stop === null || !PHASES[subagent.phase].live ? null : () => scope.post(stop)
+}
+
+/** Stop at a line's end, a glyph as every act of a row is. */
+export function StopSubagent({ subagent }: { readonly subagent: SubagentView }) {
+  const stop = useStopSubagent(subagent)
+  if (stop === null) return null
+  const label = `Stop ${subagentName(subagent)}`
   return (
-    <button
-      type="button"
-      className="lx-ghost-button lx-subagent-stop"
-      aria-label={`Stop ${subagentName(subagent)}`}
-      onClick={() => scope.post(stop)}
-    >
-      <Icon name="stop" size={12} />
-      Stop
-    </button>
+    <IconButton icon="stop" size="sm" label={label} className="lx-subagent-stop" onClick={stop} />
   )
 }
 
-/** The live subagent's current step line; subscribes to session items only while running. */
-function LiveStep({
-  id,
-  title,
-  name,
-}: {
-  readonly id: string
-  readonly title: string
-  readonly name: string
-}) {
-  const step = currentStep(useSubagentItems(), id)
-  if (!step && title === name) return null
-  return <p className="lx-subagent-step">{step ?? title}</p>
+/** How it stands in one line: its phase, how long it has worked and how many steps it took. */
+export function SubagentFacts(props: { readonly subagent: SubagentView; readonly steps: number }) {
+  const { subagent, steps } = props
+  const face = PHASES[subagent.phase]
+  const now = useClock(face.live)
+  const count = steps === 0 ? '' : `${String(steps)} ${steps === 1 ? 'step' : 'steps'}`
+  return (
+    <span className="lx-subagent-facts">
+      {[face.words, subagentTime(subagent, now), count].filter(Boolean).join(' · ')}
+    </span>
+  )
 }
 
+/** What it is on now, or what it was asked; subscribes to the session's items only while it runs. */
+function LiveStep({ subagent }: { readonly subagent: SubagentView }) {
+  return <>{currentStep(useSubagentItems(), subagent.id) ?? subagent.title}</>
+}
+
+/** One line of the chat, pressed as a whole to go into the subagent's own work: its mark and name,
+ *  its time and a chevron; under the name what it is on. Its Stop is in the composer's strip and on its own page. */
 export const SubagentCard = memo(function SubagentCard({
   subagent,
 }: {
   readonly subagent: SubagentView
 }) {
   const subagents = useSubagents()
-  const live = PHASES[subagent.phase].live
+  const { live } = PHASES[subagent.phase]
   const now = useClock(live)
   const name = subagentName(subagent)
-  const time = subagentTime(subagent, now)
   return (
     <div className="lx-subagent-card" data-phase={subagent.phase}>
-      <div className="lx-subagent-head">
+      <button
+        type="button"
+        className="lx-subagent-open"
+        aria-label={`Open ${name}`}
+        onClick={() => subagents.open(subagent.id)}
+      >
         <PhaseMark subagent={subagent} />
-        <span className="lx-subagent-name">{live ? <ShimmerText>{name}</ShimmerText> : name}</span>
-        {subagent.background ? <span className="lx-subagent-tag">In background</span> : null}
-        {time ? <span className="lx-tool-time lx-subagent-time">{time}</span> : null}
-      </div>
-      {live ? (
-        <LiveStep id={subagent.id} title={subagent.title} name={name} />
-      ) : subagent.title !== name ? (
-        <p className="lx-subagent-step">{subagent.title}</p>
-      ) : null}
-      <div className="lx-subagent-actions">
-        <button
-          type="button"
-          className="lx-ghost-button"
-          onClick={() => subagents.open(subagent.id)}
-        >
-          Open
-          <Icon name="chevron-right" size={12} />
-        </button>
-        <StopSubagent subagent={subagent} />
-      </div>
+        <span className="lx-subagent-words">
+          <span className="lx-subagent-name">
+            {live ? <ShimmerText>{name}</ShimmerText> : name}
+          </span>
+          {live || subagent.title !== name ? (
+            <span className="lx-subagent-step">
+              {live ? <LiveStep subagent={subagent} /> : subagent.title}
+            </span>
+          ) : null}
+        </span>
+        <span className="lx-tool-time lx-subagent-time">{subagentTime(subagent, now)}</span>
+        <Icon name="chevron-right" size={14} className="lx-subagent-go" />
+      </button>
     </div>
   )
 })

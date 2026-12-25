@@ -51,7 +51,8 @@ export interface AppUpdates {
   readonly updateApp: () => Promise<void>
 }
 
-const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1e6))} MB`
+/** A size as a person reads it: whole megabytes, never none. */
+export const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1e6))} MB`
 
 /** "just now", "12 min ago", "3 h ago", "2 days ago". */
 export function ago(at: number, now: number): string {

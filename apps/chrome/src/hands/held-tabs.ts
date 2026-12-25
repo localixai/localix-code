@@ -4,7 +4,8 @@
  * its timers run and its pictures can be taken, while what the person looks at stays as it is. A
  * tab is taken when an act or a page out of sight needs it, never to read one in view, since
  * Chrome shows a bar in every window meanwhile; it is let go a while after the agent's last call
- * in it. Cancel on that bar is the person's word, and Stop in the chat is too: whether the agent may
+ * in it, though not while its page waits on a dialog, which Chrome tells of once: taken anew, the
+ * tab would say nothing of it, and an agent told to answer it could not. Cancel on that bar is the person's word, and Stop in the chat is too: whether the agent may
  * still do anything in a tab is asked of `allowed` before each address, read, picture and act, held
  * or not. Beside a chat Cancel ends the agent's work in the whole browser until the person says
  * otherwise (`cancelEndsAll`, `resume`); with none it keeps the agent out of that tab.
@@ -113,6 +114,7 @@ export class HeldTabs {
     kept.watch.heard(method, params)
     kept.awaited.get(method)?.(params)
     if (method === 'Page.javascriptDialogOpening' && kept.running > 0) this.answer(kept)
+    if (method.startsWith('Page.javascriptDialog')) this.idle(tab, kept)
   }
 
   /** The dialog up now answered as the running call said, or refused; one a call did not open is
@@ -169,7 +171,8 @@ export class HeldTabs {
 
   /** The tab held, taken now if it was not; null where Chrome gives it to no debugger (its policy,
    *  another extension's). Throws while the person has ended the agent's work, also when they did as
-   *  Chrome was giving the tab: it is let go again. */
+   *  Chrome was giving the tab: it is let go again. A tab no call then acts in, one only read, is let
+   *  go a while after it was last asked for. */
   async hold(tab: number): Promise<Held | null> {
     this.allowed(tab)
     const taking = this.kept.get(tab) ?? this.take(tab)
@@ -182,6 +185,7 @@ export class HeldTabs {
       await this.release(tab)
       throw ended
     }
+    if (kept !== null && this.live.get(tab) === kept) this.idle(tab, kept)
     return kept
   }
 
@@ -248,7 +252,6 @@ export class HeldTabs {
   begin(tab: number, armed: DialogAnswer | null): void {
     const kept = this.live.get(tab)
     if (kept === undefined) return
-    kept.stay()
     kept.armed = armed
     const { dialog } = kept.watch
     if (dialog !== null && kept.running === 0) {
@@ -258,6 +261,7 @@ export class HeldTabs {
         )
       this.answer(kept)
     }
+    kept.stay()
     kept.running += 1
   }
 
@@ -266,8 +270,14 @@ export class HeldTabs {
     const kept = this.live.get(tab)
     if (kept === undefined) return
     kept.running = Math.max(0, kept.running - 1)
+    this.idle(tab, kept)
+  }
+
+  /** The wait before the tab is let go begins anew, unless a call runs in it or a dialog is up. */
+  private idle(tab: number, kept: Kept): void {
     if (kept.running > 0) return
     kept.stay()
+    if (kept.watch.dialog !== null) return
     kept.stay = this.linger(() => void this.release(tab))
   }
 
@@ -286,9 +296,11 @@ export class HeldTabs {
     await this.debug.detach(tab).catch(() => undefined)
   }
 
-  /** Lets go of every tab no call runs in: the agent's turn is over, and Chrome's bar with it. */
+  /** Lets go of every tab no call runs in and no dialog waits in: the agent's turn is over, and
+   *  Chrome's bar with it. */
   rest(): void {
-    for (const [tab, { running }] of this.live) if (running === 0) void this.release(tab)
+    for (const [tab, { running, watch }] of this.live)
+      if (running === 0 && watch.dialog === null) void this.release(tab)
   }
 
   /** Lets go of every tab at once, and takes none until the person goes on (`resume`). */

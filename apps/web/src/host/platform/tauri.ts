@@ -6,7 +6,7 @@
  */
 import { consoleLog } from '@localix-code/runtime'
 import type { NoticeTeller, OnDisk } from '@localix-code/ui'
-import { eventFired, openInside } from '@localix-code/ui'
+import { askAboutLink, eventFired, openInside } from '@localix-code/ui'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
@@ -29,6 +29,7 @@ import { tauriReturns } from './tauri-returns.ts'
 import { tauriHands } from './tauri-hands.ts'
 import type { Told } from './tauri-pages.ts'
 import { tauriPages } from './tauri-pages.ts'
+import { openedBy } from './opened-by.ts'
 import { hearUntil } from './tauri-hear.ts'
 import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
@@ -50,9 +51,10 @@ function isSolidWindow(): boolean {
   )
 }
 
-/** The window's material under a light page or a dark one (`src-tauri`, macOS's `look`). */
-const lookWindow = (light: boolean): void =>
-  void invoke('look', { light, solid: isSolidWindow() }).catch((error: unknown) =>
+/** The window's material under a light page or a dark one, and whether its appearance is the
+ *  system's (`src-tauri`, macOS's `look`). */
+const lookWindow = (light: boolean, follows: boolean): void =>
+  void invoke('look', { light, follows, solid: isSolidWindow() }).catch((error: unknown) =>
     warn(`the window's look: ${String(error)}`),
   )
 
@@ -89,6 +91,9 @@ const onDisk: OnDisk = {
 /** The phone plugin's commands, each allowed by the plugin's permissions. */
 const PHONE = 'plugin:localix-phone|'
 
+/** The servers plugin's commands, as the phone plugin's are. */
+const SERVERS = 'plugin:localix-servers|'
+
 /** The shell's commands whose names start with `prefix` (none: its own), and its events, each
  *  payload handed on as it came, to be read at the edge. */
 const shellCalls = (prefix: string): ShellCalls => ({
@@ -104,11 +109,13 @@ const shellPages = (cuts: boolean) =>
       void getCurrentWebviewWindow()
         .listen<Told>('page', ({ payload }) => heard(payload))
         .catch((error: unknown) => warn(`the window's pages: ${String(error)}`)),
-    openTab: (url) => {
+    openTab: (url, by) => {
+      if (openedBy(by, url)) return
       const inside = openInside()
       if (inside === null) warn('a page asked for a window, and no workspace takes it')
       else inside(url)
     },
+    askTab: (url) => askAboutLink(url, null),
     warn,
     keys: windowKeys,
     cuts,
@@ -176,6 +183,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
       : null,
     backKey: has('back-key') ? watchBackKey : null,
     ground: has('ground') ? windowLight : null,
+    tellsHidden: () => has('this-machine'),
     resume: watchResume,
     wake: watchShellWake,
     look: has('window-look') ? lookWindow : null,
@@ -187,6 +195,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
         }
       : null,
     phone: has('phone') ? shellCalls(PHONE) : null,
+    servers: given('servers', shellCalls(SERVERS)),
     keeper: has('keeper') ? tauriKeeper : null,
     menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
     anywhereKey: given('anywhere-key', anywhereKey),

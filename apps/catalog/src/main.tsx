@@ -3,8 +3,10 @@
  * proven and agreed on: every frame takes `appearance=dark|light` and draws in it. `?foundation=`
  * a foundation (`foundation-frame.tsx`); `?control=` a primitive's states (`control-frame.tsx`);
  * `?dialog=<kind>` the ui's dialog (`dialog-frame.tsx`); `?gate=<step>` a step of signing in or
- * the join's dialog (`gate-frame.tsx`); `?terminal=<state>` the terminal in one state
+ * the join's dialog (`gate-frame.tsx`); `?server=<state>` a screen of the phone's server
+ * (`server-story.tsx`); `?terminal=<state>` the terminal in one state
  * (`terminal-frame.tsx`); `?page=<state>` a web page as a document (`page-frame.tsx`);
+ * `?device=<state>` a device with a screen as one (`device-frame.tsx`);
  * `?window=<state>` the window itself, its first frame and with no project (`window-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
  * `@localix-code/fixtures` alone, as the layout tests open it (`frame.tsx`); without any, the
  * catalogue's screen (`shell.tsx`), its groups down the side, opened on `show=<id>`.
@@ -22,10 +24,12 @@ import './catalog.css'
 import { drawControl } from './control-frame.tsx'
 import { drawFoundation } from './foundation-frame.tsx'
 import { drawStory } from './frame.tsx'
+import { drawDevice } from './device-frame.tsx'
 import { drawDialog } from './dialog-frame.tsx'
 import { drawGate } from './gate-frame.tsx'
 import { drawCatalogue } from './shell.tsx'
 import { drawPage } from './page-frame.tsx'
+import { drawServer } from './server-story.tsx'
 import { drawTerminal } from './terminal-frame.tsx'
 import { drawWindow } from './window-frame.tsx'
 
@@ -38,8 +42,10 @@ const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => v
   ['control', drawControl],
   ['dialog', drawDialog],
   ['gate', drawGate],
+  ['server', drawServer],
   ['terminal', (at, name) => drawTerminal(at, name, query)],
   ['page', drawPage],
+  ['device', drawDevice],
   ['window', (at, name) => drawWindow(at, name, query)],
   ['story', (at, name) => drawStory(at, name, query)],
 ]

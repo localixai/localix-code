@@ -1,7 +1,7 @@
 /**
  * The window a Web host serves to its chats' agents (`MachineWindow`): each chat's tabs from the
- * page's documents (`docsWindow`), terminals named as the page names them, a terminal an agent
- * opened listed again so its tab stays, a terminal's picture as the page draws it for a screenshot
+ * page's documents (`docsWindow`), the folder the chat works in, terminals named as the page names
+ * them, a terminal an agent opened listed again so its tab stays, a terminal's picture as the page draws it for a screenshot
  * (`terminalShot`), and Settings › Agents › Agent access read at each call. Where the window has
  * its own pages (the Mac's), each chat's agent drives its page tabs too (`hands/window-hands.ts`),
  * and the person's own Chrome beside them while the settings allow it (`browser: "chrome"`),
@@ -9,6 +9,7 @@
  * of it (`release`, as the window ends; a later window's stop stays).
  */
 import type { Intent } from '@localix-code/contracts'
+import { sessionId } from '@localix-code/contracts'
 import type { DocsStore, FilesPort, PageStore, WebPages } from '@localix-code/ui'
 import { docsWindow, preferences, setPageWorkStop, terminalShot } from '@localix-code/ui'
 
@@ -31,6 +32,16 @@ export type AgentWindow = MachineWindow & { readonly release: () => void }
 /** What lets go of nothing: a window with no pages set no stop. */
 const NOTHING_SET = (): void => undefined
 
+/** The folder chat `chat` works in: its row's, else the chat's own while no row of it has come;
+ *  null for one the page does not know. */
+function folderOf(store: PageStore, chat: string): string | null {
+  const { sessions, open } = store.snapshot().view
+  const id = sessionId(chat)
+  if (id === null) return null
+  const known = sessions.find((row) => row.id === id) ?? open[id]
+  return known === undefined || known.cwd === '' ? null : known.cwd
+}
+
 export function agentWindow(
   { store, docs, files, act }: Drawn,
   own: { readonly pages: WebPages; readonly probes: PageProbes } | null,
@@ -45,6 +56,7 @@ export function agentWindow(
       terminals: () => store.snapshot().view.terminals.list,
       relist: () => act({ type: 'term.list' }),
     }),
+    folder: (chat) => folderOf(store, chat),
     allowed: () => preferences().agentAccess,
     picture: terminalShot,
     ...(pages === null ? {} : { hands: pages.hands }),

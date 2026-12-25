@@ -83,7 +83,7 @@ export function useStackSwipe(on: boolean, swipe: StackSwipe): void {
       if (away) void Promise.all(moves).then(at.back)
     }
     return watchSideSwipe(page, {
-      on: (target) => swipeable(target, page),
+      on: (finger) => swipeable(finger, page),
       take: () => {
         past = false
         return true

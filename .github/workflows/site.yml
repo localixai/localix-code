@@ -57,5 +57,5 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: site
-          wranglerVersion: '4.161.0'
+          wranglerVersion: '4.177.0'
           command: pages deploy dist --project-name=localix-code --branch=main

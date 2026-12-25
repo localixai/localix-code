@@ -15,6 +15,7 @@ import type { ReactNode } from 'react'
 import { remoteDownloader } from '../files/download-file.ts'
 import type { Keeper } from '../home/keeper.ts'
 import type { AppSettings } from '../home/settings-app.tsx'
+import { useDevicesPort } from '../device/devices-port.ts'
 import { useReached } from '../home/use-reached.ts'
 import { usePhone } from '../lib/screen.ts'
 import type { MachinesSlot } from '../machines/machine-list.ts'
@@ -36,13 +37,14 @@ import { Panes } from './pane-stacks.tsx'
 import { behindSheet, PhoneSheet } from './phone-sheet.tsx'
 import { usePhoneWork } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
-import { useGitStatus, useProjectTick } from './readers.ts'
+import { useGitStatus, useProjectMoves } from './readers.ts'
 import { chatOf, sessionOf } from './route.ts'
+import { agentNeed } from '../first-run/agent-need.ts'
 import { WindowAsks } from './window-asks.tsx'
 import { ShutSide } from './shut-side.tsx'
 import { useSideFold } from './side-fold.ts'
 import { LayerMain, openSettings } from './side-stack.tsx'
-import { sideViews, type SideView } from './side.tsx'
+import { sideViews, type SideView } from './side-views.ts'
 import { type PageSnapshot, usePageSelector } from './snapshot.ts'
 import type { Carry } from './tear-out.ts'
 import { windowWays } from './tear-way.ts'
@@ -109,18 +111,6 @@ export interface WorkspaceProps {
   readonly ownAccount?: boolean
 }
 
-/**
- * What the agents did shows when a turn ends, and what changed on the disk as localixd tells it:
- * Git and the open files are read again then.
- */
-function useChanged(
-  readers: WorkspaceProps['readers'],
-  sessions: readonly { readonly turn: unknown }[],
-): string {
-  const tick = useProjectTick(readers)
-  return `${sessions.map((row) => row.turn).join()}|${tick}`
-}
-
 /** Fields the workspace chrome reads: excludes `view.open` so streaming never re-renders it. */
 const selectWindow = (snap: PageSnapshot) => ({
   route: snap.route,
@@ -131,6 +121,8 @@ const selectWindow = (snap: PageSnapshot) => ({
   account: snap.view.account,
   devices: snap.view.devices,
   system: snap.view.system,
+  // The first start asks one thing at a time: what else a window asks waits for its agent.
+  settled: agentNeed(snap.view) === 'none',
 })
 
 function useWindow(props: WorkspaceProps) {
@@ -152,9 +144,9 @@ function useWindow(props: WorkspaceProps) {
   const front = useFront(work, route, over.close, phone)
   const sideFold = useSideFold({ fits, phone, over, resize: laidOut.sideResize })
   const { toggle } = sideFold
-  const changed = useChanged(readers, picked.sessions)
+  const changed = useProjectMoves(readers, picked.sessions, folder)
   // Only a phone's steps through a diff ask for the changed files here: the Git view reads its own.
-  const git = useGitStatus(phone ? readers : null, `${side}|${changed}`)
+  const git = useGitStatus(phone ? readers : null, `${side}|${changed.at}`)
   const phoneWork = usePhoneWork({
     phone,
     drawer: over,
@@ -249,9 +241,9 @@ const tabWaysOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 })
 
 /** What the collapsed left rail (`ShutSide`) renders beside the panes. */
-const shutOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => ({
+const shutOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps, devices: boolean) => ({
   open: data.toggle,
-  offered: sideViews(props.folder, data.picked.projects),
+  offered: sideViews(props.folder, data.picked.projects, devices),
   view: data.side,
   showSide: data.showSide,
   terminal: props.folder === '' ? null : data.terminal.show,
@@ -276,6 +268,7 @@ const paletteOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 
 export function Workspace(props: WorkspaceProps) {
   const data = useWindow(props)
+  const devices = useDevicesPort() !== null
   const { store, work, front, place, toggle, readers, changed } = data
   // A terminal that would not open is said as the page's toast, once.
   useSaidOnce(data.terminal.failure)
@@ -290,7 +283,7 @@ export function Workspace(props: WorkspaceProps) {
           <div className="lx-window-page">
             <div ref={data.root} className="lx-work-row">
               {place === 'hidden' && props.rail === undefined && !data.phone ? (
-                <ShutSide {...shutOf(data, props)} />
+                <ShutSide {...shutOf(data, props, devices)} />
               ) : null}
               <WorkSide
                 fold={toggle}
@@ -344,6 +337,7 @@ export function Workspace(props: WorkspaceProps) {
             key={sessionOf(data.route)}
             page={data.phoneWork.page}
             tabs={data.phoneWork.tabs}
+            change={data.work.change}
             canDownload={props.onDisk === undefined}
             {...{ store, readers, changed }}
           />

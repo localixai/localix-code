@@ -15,7 +15,6 @@
   --text-sm--line-height: 1.25rem;
 
   /* A toast's time left (toast/toaster.tsx); its duration is the toast's own, set inline. */
-  --animate-toast-line: toast-line linear forwards;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

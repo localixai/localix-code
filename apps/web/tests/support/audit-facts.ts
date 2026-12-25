@@ -116,7 +116,7 @@ export function surfaceFacts(tokens: readonly string[]): Fact[] {
 export function controlFacts(): Fact[] {
   const out: Fact[] = []
   const roles =
-    'button, a[href], [role=button], [role=tab], [role=menuitem], input, select, textarea'
+    'button, a[href], [role=button], [role=tab], [role^=menuitem], input, select, textarea'
   for (const node of Array.from(document.body.querySelectorAll<HTMLElement>(roles))) {
     if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     const style = getComputedStyle(node)
@@ -124,7 +124,7 @@ export function controlFacts(): Fact[] {
     const words = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
     const role = node.matches('[role=tab]')
       ? 'tab'
-      : node.matches('[role=menuitem]')
+      : node.matches('[role^=menuitem]')
         ? 'menu row'
         : node.matches('input, select, textarea')
           ? 'field'

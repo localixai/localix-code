@@ -13,7 +13,8 @@ on:
   # LS-CI: the one way to hear that another workflow's run ended; nothing of that run's ref is
   # checked out or executed here, the job only reads its jobs through the API and asks a re-run.
   workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [localixd-release, Release, server-release, vscode-release]
+    workflows:
+      [localixd-release, Release, server-release, vscode-release, obsidian-release, figma-release]
     types: [completed]
 
 permissions: {}

@@ -108,6 +108,13 @@
   }
 }
 
+/* A finger points at nothing, so they stay in sight. */
+@media (hover: none) {
+  .lx-code-actions {
+    opacity: 1;
+  }
+}
+
 .lx-code .fd-code-language + .lx-code-actions,
 .lx-code .fd-code-title + .lx-code-actions {
   margin-left: 0;
@@ -123,12 +130,6 @@
   display: inline-flex;
   flex: none;
   gap: var(--lx-space-hair);
-}
-
-.lx-change-actions[data-compact] .lx-ghost-button {
-  width: var(--lx-control-sm);
-  padding: 0;
-  justify-content: center;
 }
 
 .lx-diff-path .lx-file-link {

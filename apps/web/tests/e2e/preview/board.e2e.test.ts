@@ -55,7 +55,7 @@ test('a card goes from Backlog to Done as the person moves it, its words kept', 
   const detail = page.locator('aside.lx-card-detail')
   await expect(detail).toBeVisible()
   await detail.getByRole('button', { name: 'Todo' }).click()
-  await page.getByRole('menuitem', { name: 'Review' }).click()
+  await page.getByRole('menuitemradio', { name: 'Review' }).click()
   await expect(column(page, 'review').getByText(first)).toBeVisible({ timeout: 10000 })
   const note = detail.getByRole('textbox', { name: 'Note' })
   await note.fill('Both forms\nand the reset')
@@ -78,7 +78,7 @@ test('a card goes from Backlog to Done as the person moves it, its words kept', 
 
   // The Doing limit.
   await column(page, 'doing').getByRole('button', { name: /each$/ }).click()
-  await page.getByRole('menuitem', { name: '3 per worker' }).click()
+  await page.getByRole('menuitemradio', { name: '3 per worker' }).click()
   await expect(column(page, 'doing').getByRole('button', { name: '3 each' })).toBeVisible({
     timeout: 10000,
   })

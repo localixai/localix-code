@@ -85,7 +85,12 @@ export type ConnectionEvent =
       readonly kind: 'closed'
       readonly attempt: number
       readonly code: number
+      /** The close's reason, or empty. */
+      readonly reason: string
       readonly route: Route
+      /** What broke, where this side closed for a record that did not hold: which one, in which
+       *  direction and at which step, never what it held. */
+      readonly broke?: string
     }
   | { readonly kind: 'close'; readonly attempt: number }
   | { readonly kind: 'due' }
@@ -163,6 +168,11 @@ const REACHING = new Set<ConnectionStage>(['reaching_local'])
 const ADMITTING = new Set<ConnectionStage>(['admitting'])
 const HANDSHAKING = new Set<ConnectionStage>(['handshaking'])
 const VERIFYING = new Set<ConnectionStage>(['verifying_peer'])
+const SERVING = new Set<ConnectionStage>(['connected'])
+
+/** A close as the page's log says it. */
+const closeWords = (code: number, reason: string): string =>
+  reason === '' ? `closed ${String(code)}` : `closed ${String(code)} ${reason}`
 
 /** The admission machine stepped inside the connection: its effects wrapped, its end read. */
 function admit(connection: Connection, event: AdmissionEvent, now: number): ConnectionStep {
@@ -187,12 +197,13 @@ function admit(connection: Connection, event: AdmissionEvent, now: number): Conn
     const { failure } = admission
     const kind =
       'status' in failure
-        ? statusKind(failure.status, 'ticket')
+        ? statusKind(failure, 'ticket')
         : 'code' in failure
-          ? closeKind(failure.code)
+          ? closeKind({ ...failure, served: false })
           : 'transient'
+    const detail = 'code' in failure ? closeWords(failure.code, failure.reason) : failure.why
     const retryAfter = 'retryAfter' in failure ? failure.retryAfter : null
-    const ended = down({ ...connection, admission }, kind, failure.why, retryAfter)
+    const ended = down({ ...connection, admission }, kind, detail, retryAfter)
     return { connection: ended.connection, effects: [...wrapped, ...ended.effects] }
   }
   return { connection: { ...connection, admission }, effects: wrapped }
@@ -296,9 +307,11 @@ const ON: On = {
       effects: [{ kind: 'deliver', attempt }],
     }
   },
-  closed: (connection, { attempt, code, route }, now) => {
+  closed: (connection, { attempt, code, reason, route, broke }, now) => {
     if (!onRoute(connection, attempt, route, LIVE)) return stay(connection)
-    const ended = () => down(connection, closeKind(code), `closed ${code}`)
+    const kind = closeKind({ code, reason, served: SERVING.has(connection.stage) })
+    const words = closeWords(code, reason)
+    const ended = () => down(connection, kind, broke === undefined ? words : `${words}: ${broke}`)
     return HANDSHAKING.has(connection.stage) ? unfinished(connection, now, ended) : ended()
   },
   close: (connection, { attempt }) => {

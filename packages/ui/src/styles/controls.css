@@ -401,6 +401,13 @@
   background: transparent;
 }
 
+/* It scrolls, so it would cut a finger's reach to a scope: under a finger it is as tall as that. */
+@media (pointer: coarse) {
+  .lx-palette-scopes {
+    padding-block: var(--lx-space-3);
+  }
+}
+
 .lx-palette .lx-menu-scroll {
   padding: var(--lx-space-1);
 }
@@ -1062,9 +1069,10 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   z-index: var(--lx-z-dialog);
   display: grid;
   place-items: center;
-  padding: max(var(--lx-space-4), env(safe-area-inset-top))
+  /* Over a keyboard laid over the page (`--keyboard-height`) the card stands in what is left. */
+  padding: max(var(--lx-space-4), var(--lx-safe-top))
     max(var(--lx-space-4), env(safe-area-inset-right))
-    max(var(--lx-space-4), env(safe-area-inset-bottom))
+    calc(max(var(--lx-space-4), env(safe-area-inset-bottom)) + var(--keyboard-height, 0px))
     max(var(--lx-space-4), env(safe-area-inset-left));
   background: var(--lx-scrim);
   pointer-events: auto;
@@ -1571,9 +1579,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   inset: auto 0 var(--keyboard-height, 0);
   z-index: var(--lx-z-dialog);
   /* Raised whole, it stops under the system's status bar, never behind it. */
-  max-height: calc(
-    var(--viewport-height, 100dvh) - max(var(--lx-space-4), env(safe-area-inset-top))
-  );
+  max-height: calc(var(--viewport-height, 100dvh) - max(var(--lx-space-4), var(--lx-safe-top)));
   margin-inline: auto;
   overflow: clip;
   outline: none;
@@ -1775,6 +1781,15 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
 .lx-crumb-row {
   flex: 1;
   gap: var(--lx-space-0);
+}
+
+/* The row scrolls, so it would cut a crumb's reach (above): in a head, under a finger, it is as
+   tall as the reach and gives its place back the height it took. */
+@media (pointer: coarse) {
+  .lx-crumbs[data-size='head'] > .lx-crumb-row {
+    margin-block: calc((var(--lx-row-sm) - var(--lx-touch)) / 2);
+    padding-block: calc((var(--lx-touch) - var(--lx-row-sm)) / 2);
+  }
 }
 
 .lx-crumb,
@@ -2096,9 +2111,9 @@ html.lx-resizing * {
   padding: var(--lx-space-1) 0;
 }
 
-/* Under a settings row the line starts where the row's words do. */
-.lx-needs-account:has(.lx-setting) .lx-needs-account-line {
-  padding-inline: var(--lx-space-2);
+/* Among a page's settings rows the thing and the line start where the rows do, at the page's edge. */
+.lx-settings-rows > .lx-needs-account .lx-setting {
+  padding-inline: 0;
 }
 
 .lx-needs-account-why {

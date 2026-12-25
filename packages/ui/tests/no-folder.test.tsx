@@ -164,3 +164,31 @@ test('a computer that cannot answer leads with why, and offers nothing that woul
   expect(root.textContent).not.toContain('Open a Project')
   root.remove()
 })
+
+test('where no project was ever opened, the choice is one act: the last step of a start', async () => {
+  const posted: Intent[] = []
+  const root = page.document.createElement('div')
+  page.document.body.append(root)
+  const host = {
+    intents: ['folder.open'] as const,
+    context: [],
+    bindings: {},
+    dropHint: null,
+    daemon: [],
+  }
+  await act(async () => {
+    createRoot(root as unknown as Element).render(
+      <HostProvider value={recording(posted)}>
+        <AbilitiesProvider value={host}>
+          <NoFolder projects={[]} reach="ready" machine="Studio" />
+        </AbilitiesProvider>
+      </HostProvider>,
+    )
+  })
+  expect(root.querySelector('h1')?.textContent).toBe('Open Your First Project')
+  expect(root.textContent).toContain('Studio')
+  const acts = [...root.querySelectorAll('button')]
+  expect(acts).toHaveLength(1)
+  await act(async () => (acts[0] as unknown as HTMLElement).click())
+  expect(posted).toContainEqual({ type: 'folder.open' })
+})

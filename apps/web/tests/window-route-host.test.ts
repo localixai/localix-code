@@ -27,7 +27,7 @@ const session = (id: string): Route => ({ kind: 'session', session: chat(id) as 
 function tab() {
   const entries = [{ address: '', state: null as unknown }]
   let at = 0
-  const heard = new Set<() => void>()
+  const heard = new Set<(event: Event) => void>()
   const port: RoutePort = {
     read: () => entries[at]?.address ?? '',
     state: () => entries[at]?.state ?? null,
@@ -42,7 +42,7 @@ function tab() {
   }
   const arrive = (by: number) => {
     at += by
-    for (const call of heard) call()
+    for (const call of heard) call(new Event('popstate'))
   }
   return { port, arrive, address: () => entries[at]?.address }
 }

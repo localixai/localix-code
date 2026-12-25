@@ -4,14 +4,13 @@
  * a field per value with its title and description, Send once every required one has a value
  * (Enter). Escape, the close and Skip decline.
  */
-import type { FieldValue } from '@localix-code/contracts'
 import { useId, useMemo, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { questionSteps, sendable } from '../lib/question-steps.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame, useAnswer } from './ask-frame.tsx'
-import { complete, FIELDS, initialValues } from './form-fields.tsx'
+import { complete, FIELDS, initialValues, withField } from './form-fields.tsx'
 import type { FormAsk, Values } from './question-ask.tsx'
 import { QuestionAsk } from './question-ask.tsx'
 
@@ -57,7 +56,7 @@ function WholeForm(props: AskViewProps<FormAsk>) {
                 field={field}
                 id={id}
                 value={values[field.name]}
-                set={(value: FieldValue) => setValues((now) => ({ ...now, [field.name]: value }))}
+                set={(value) => setValues((now) => withField(now, field.name, value))}
               />
             </div>
           )

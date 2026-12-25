@@ -143,6 +143,8 @@ const NEW_CHAT: ViewState = {
   ...EMPTY_STATE,
   connection: { ...EMPTY_STATE.connection, phase: 'ready', harnesses: [AGENT] },
   workspace: { ...EMPTY_STATE.workspace, folders: [{ name: 'shop', path: '/work/shop' }] },
+  // An agent that takes a message: with none, the new chat asks for one first.
+  agents: { ...EMPTY_STATE.agents, signedIn: { [AGENT.id]: 'authenticated' } },
 }
 
 /** The key a new chat was started with. */

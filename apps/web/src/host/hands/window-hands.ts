@@ -4,7 +4,8 @@
  * documents (`page-tabs.ts`), each driven through the probe the shell puts into it
  * (`mac-page.ts`), an address followed to its load by the page's state, a picture taken by the
  * shell, cropped to an element the probe locates. A page is marked as worked in from where a call
- * reaches it, and the person's stop there ends the call, whatever it is at (`page-calls.ts`); the
+ * reaches it, and the person's stop there ends the call, whatever it is at (`page-calls.ts`); a tab
+ * the page opens meanwhile is the chat's too and is told in the answer (`pages-opened.ts`); the
  * page's own tools, steps and guide join the chat's `window` tool (`WindowHands`).
  */
 import type { HandAction, Shot, Subject } from '@localix-code/hands'
@@ -24,6 +25,7 @@ import { macPage } from './mac-page.ts'
 import type { PageCall } from './page-calls.ts'
 import { PageCalls, STOPPED, untilStopped } from './page-calls.ts'
 import { followLoad } from './page-load.ts'
+import { PagesOpened } from './pages-opened.ts'
 import type { PageTab } from './page-tabs.ts'
 import { stateNow } from '../page-reader.ts'
 import { PageTabs } from './page-tabs.ts'
@@ -89,17 +91,24 @@ function windowHands(parts: WindowPagesParts, calls: PageCalls, chat: string): W
   const reads = new Reads()
   /** The actions of one call: each page they reach is that call's. */
   const actsOf = (call: PageCall) => {
+    const opens = new PagesOpened(tabs, parts.pages, call.signal)
     const reached =
       <A extends readonly unknown[], R>(work: (tab: PageTab, ...rest: A) => R) =>
       (tab: PageTab, ...rest: A): R => {
-        call.reach(tab.id)
+        call.reach(tab.id, (url) => opens.take(tab, url))
         return work(tab, ...rest)
       }
     const { signal } = call
     return new HandActs<PageTab>(
       {
         where: 'window',
-        tabs,
+        tabs: {
+          get: (key) => tabs.get(key),
+          forOpen: (key, beside, url) => tabs.forOpen(key, beside, url),
+          close: (keys) => tabs.close(keys),
+          opened: async (tab) => opens.by(tab),
+        },
+        come: reached((tab) => opens.come(tab)),
         begins: () => () => signal.throwIfAborted(),
         page: reached((tab) => macPage(tab.id, parts.probes, parts.pages, signal)),
         go: reached((tab, url: string) => go(parts, tab, url, signal)),

@@ -18,18 +18,19 @@ tauri-plugin = { version = "=2.8.0", features = ["build"] }
 
 [dependencies]
 tauri = { version = "=2.13.0", features = [] }
-# What the page and Kotlin are told, as JSON, and the app's update checked by its SHA-256.
+# What the page and Kotlin are told, as JSON.
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.154"
-sha2 = "=0.11.3"
 # What the app may be brought up to (`src/update`): the product's one update
-# channel, its signed manifest and its trust (`../../update`).
-localix-code-update = { path = "../../update" }
+# channel, its signed manifest, its trust and its checked download (`../../update`).
+localix-code-update = { path = "../../update", features = ["fetch"] }
 
 [dev-dependencies]
 localix-code-update = { path = "../../update", features = ["signing"] }
+# The phone's client, for the download's own tests against a server of theirs, over plain HTTP.
+ureq = { version = "=3.5.2", default-features = false }
 
-# What only the phone runs: HTTPS downloads (rustls with its bundled roots, so no system store is
+# What only the phone runs: the manifest read over HTTPS (rustls with its bundled roots, so no system store is
 # needed).
 [target.'cfg(target_os = "android")'.dependencies]
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }

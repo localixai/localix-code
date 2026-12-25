@@ -37,7 +37,7 @@ import {
 import type { Own } from './this-computer-list.tsx'
 import { ThisComputerApp, daemonOthers, THIS } from './this-computer-list.tsx'
 import type { Named, ThisSide, WebSide } from './this-computer-side.ts'
-import { browseFor, connectOf, hubOf, pageDeps, probesOf } from './this-computer-side.ts'
+import { browseFor, hubOf, pageDeps, probesOf, wayOf } from './this-computer-side.ts'
 import { useWarmWindows } from './warm-windows.ts'
 
 export type { ThisSide, WebSide }
@@ -107,6 +107,7 @@ function buildComputerAppProps(args: {
     enrollKey: enrollKeyOf(host.request),
     closeProject: () => openProject(''),
     request: host.request,
+    devices: built.devices,
     openProject,
     browse: args.browse,
     ...platformParts(platform, machine.id === THIS, app),
@@ -149,7 +150,7 @@ function acquireComputer(
       machineWindow({
         at: located.at,
         route: { ...located.route, port },
-        connect: connectOf(side.machine, located.machine.id, side.web ?? null),
+        ...wayOf(side.machine, located.machine.id, side.web ?? null),
         ...pageDeps(side),
         place: { name: windowName, carry },
         walk: true,

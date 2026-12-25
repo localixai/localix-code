@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test'
 import type { AccountDeviceView } from '@localix-code/contracts'
 
 import type { MachineEntry } from '../src/machines/machine-list.ts'
-import { isOwn, machineRows, matching } from '../src/machines/machine-rows.ts'
+import { isOwn, machineRows, matching, REACHED } from '../src/machines/machine-rows.ts'
 
 const entry = (id: string, name: string): MachineEntry => ({ id, name, detail: '', way: 'relay' })
 const device = (id: string, name: string, platform: string, here = false): AccountDeviceView => ({
@@ -59,4 +59,17 @@ test('a machine this device runs is told from one it reaches from afar, or canno
   }))
   const rows = machineRows(ways, [device('v', 'VPS', 'linux')], 'this', 0)
   expect(rows.filter(isOwn).map((row) => row.id)).toEqual(['this', 'local'])
+})
+
+test('a machine its host runs itself says that it rests, and can still be chosen', () => {
+  const mine = [
+    { id: 'a', name: 'One', detail: '', way: 'this' as const },
+    { id: 'b', name: 'Two', detail: '', way: 'this' as const, rest: 'Stopped' },
+  ]
+  const rows = machineRows(mine, [], 'a', 0)
+  expect(rows.map((row) => [row.name, row.word, row.tone])).toEqual([
+    ['One', 'In use', 'ok'],
+    ['Two', 'Stopped', 'offline'],
+  ])
+  expect(REACHED[rows[1]?.status ?? 'offline']).toBe(true)
 })

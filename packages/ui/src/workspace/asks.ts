@@ -22,7 +22,7 @@ import { keepCompare } from './compares.ts'
 import { keepImage } from './images.ts'
 import type { Doc } from './docs.ts'
 import { normalizeDocPath } from './docs.ts'
-import type { SideView } from './side.tsx'
+import type { SideView } from './side-views.ts'
 
 export interface WorkspaceAsks {
   readonly ask: (ask: WorkspaceAsk) => void

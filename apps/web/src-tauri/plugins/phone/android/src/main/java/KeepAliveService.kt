@@ -33,6 +33,7 @@ class KeepAliveService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    synchronized(held) { coming = false }
     val kept = kept()
     val notification = workNotice(kept.work ?: Work(kept.words, "", 0, 0))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -40,8 +41,8 @@ class KeepAliveService : Service() {
     } else {
       startForeground(ID, notification)
     }
-    // If every holder let go while startForegroundService was in flight, stop cleanly after
-    // fulfilling startForeground so Android never throws ForegroundServiceDidNotStartInTimeException.
+    // Every holder let go while the start was on its way (`follow`): stopped here, once the
+    // foreground Android was promised is there. Stopped before that, Android ends the app.
     if (kept.none) {
       stopSelf(startId)
     }
@@ -97,6 +98,9 @@ class KeepAliveService : Service() {
     private val held = LinkedHashMap<String, String>()
     private var working: Work? = null
 
+    /** Android was asked to start the service, and has not yet. */
+    private var coming = false
+
     private fun kept(): Kept = synchronized(held) {
       Kept(held.values.joinToString(" · "), working)
     }
@@ -126,13 +130,15 @@ class KeepAliveService : Service() {
     private fun follow(context: Context): Boolean {
       val service = Intent(context, KeepAliveService::class.java)
       if (kept().none) {
-        context.stopService(service)
+        if (!synchronized(held) { coming }) context.stopService(service)
         return true
       }
       return try {
+        synchronized(held) { coming = true }
         ContextCompat.startForegroundService(context, service)
         true
       } catch (error: Exception) {
+        synchronized(held) { coming = false }
         Log.w(TAG, "could not start foreground service", error)
         false
       }

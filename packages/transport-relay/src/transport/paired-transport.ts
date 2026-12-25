@@ -15,7 +15,8 @@ import { openIk } from '../browser/open-ik.ts'
 import type { Paired } from '../browser/pair.ts'
 import type { Frames } from '../browser/relay.ts'
 import type { SealedStream } from '../browser/sealed-stream.ts'
-import { E2E_FAILED, sealedStream } from '../browser/sealed-stream.ts'
+import { sealedStream } from '../browser/sealed-stream.ts'
+import { closeKind } from '../core/failure.ts'
 import type { Crypto } from '../crypto/port.ts'
 
 /** The daemon's close for a key that is no device there, or one revoked. */
@@ -90,6 +91,11 @@ class Attempt {
     if (frames === null)
       throw new Unopened(ended('offline', 'localixd is not running on this computer'))
     this.frames = frames
+    // Let go while the port opened: `close` had no socket to close yet.
+    if (this.closing) {
+      frames.socket.close(1000)
+      return null
+    }
     const timer = setTimeout(() => frames.socket.close(1000), HANDSHAKE_MS)
     try {
       const remote = paired.machine
@@ -115,13 +121,14 @@ class Attempt {
       { frames, ...made },
       {
         message: (text) => this.listener()?.message(text),
-        ended: (code) =>
+        ended: (code, reason) =>
           this.end(
-            code === E2E_FAILED
-              ? ended('protocol', 'a frame did not open')
-              : code === REFUSED_KEY
-                ? handshakeEnd(code)
-                : ended('transient', `the stream closed ${String(code)}`),
+            code === REFUSED_KEY
+              ? handshakeEnd(code)
+              : ended(
+                  closeKind({ code, reason, served: true }),
+                  `the stream closed ${String(code)} ${reason}`.trim(),
+                ),
           ),
       },
     )

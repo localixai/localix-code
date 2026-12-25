@@ -1,0 +1,15 @@
+/* The servers a phone runs for itself (`servers/`), on the first screens' look (`phone-first.css`)
+   and the panel's rows: only what those do not say. */
+
+/* The rows and the acts of a server's screen are as tall as a phone turned on its side: they scroll
+   with the name over them rather than standing on it. Upright, all of it fits and nothing scrolls. */
+.lx-first[data-at^='server-'] .lx-first-actions {
+  position: static;
+}
+
+/* What the sheet holds: inset from its edges, clear of the phone's own bar at the foot. */
+.lx-server-sheet {
+  padding: var(--lx-space-3) var(--lx-space-5) max(var(--lx-space-8), env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

@@ -6,7 +6,11 @@
 import type { Kept, WindowSize } from '../bridge.ts'
 import { NOTHING_KEPT } from '../bridge.ts'
 
-const KEPT = 'kept'
+/** Each part under a key of its own: a draft too large to keep loses nothing else, and a window of
+ *  the plugin in another file writes only what changed in it. */
+const PARTS = ['pairing', 'folder', 'page'] as const
+/** All three as one value, as the plugin kept them until 2026-12-25: read where a part has none. */
+const WHOLE = 'kept'
 const SIZE = 'size'
 
 /** The window as it opens the first time, and the least it is made. */
@@ -18,10 +22,24 @@ let held: Promise<Kept> | null = null
 let writing: Promise<unknown> = Promise.resolve()
 
 async function read(): Promise<Kept> {
-  const there = (await figma.clientStorage.getAsync(KEPT)) as Partial<Kept> | undefined
-  const all = Object.assign({}, NOTHING_KEPT, there)
+  const there = (await figma.clientStorage.getAsync(WHOLE)) as Partial<Kept> | undefined
+  const parts = await Promise.all(
+    PARTS.map(async (part) => [part, await figma.clientStorage.getAsync(part)] as const),
+  )
+  const own = Object.fromEntries(parts.filter(([, value]) => value !== undefined))
+  const all: Kept = Object.assign({}, NOTHING_KEPT, there, own)
   // What is no pairing any more is none: the page asks for a code, never fails on it.
   return typeof all.pairing?.machine === 'string' ? all : Object.assign(all, { pairing: null })
+}
+
+/** The one value of an older version taken apart and gone, so that no pairing taken back stays in
+ *  it. The draft last, once there is room for it. */
+async function split(all: Kept): Promise<void> {
+  if ((await figma.clientStorage.getAsync(WHOLE)) === undefined) return
+  await figma.clientStorage.setAsync('pairing', all.pairing)
+  await figma.clientStorage.setAsync('folder', all.folder)
+  await figma.clientStorage.deleteAsync(WHOLE)
+  await figma.clientStorage.setAsync('page', all.page)
 }
 
 export const kept = (): Promise<Kept> => (held ??= read())
@@ -31,11 +49,13 @@ export function keep(change: Partial<Kept>): Promise<unknown> {
   held = next
   writing = writing
     .then(async () => {
-      const value = await next
-      await figma.clientStorage.setAsync(KEPT, value)
+      await split(await next)
+      for (const part of PARTS)
+        if (part in change) await figma.clientStorage.setAsync(part, change[part] ?? null)
+      if (!('pairing' in change)) return
       // A pairing that would not be there next time is a code to type again: known now, and said.
-      const there = (await figma.clientStorage.getAsync(KEPT)) as Partial<Kept> | undefined
-      if (there?.pairing?.machine !== value.pairing?.machine) throw new Error('it was not stored')
+      const there = (await figma.clientStorage.getAsync('pairing')) as Kept['pairing'] | undefined
+      if (there?.machine !== change.pairing?.machine) throw new Error('it was not stored')
     })
     .catch((error: unknown) =>
       figma.notify(`Localix Code could not keep its settings: ${String(error)}`, { error: true }),

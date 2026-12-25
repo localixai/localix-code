@@ -86,6 +86,13 @@ const CODICONS: { readonly [N in IconName]: string } = {
   wrap: 'word-wrap',
   camera: 'device-camera',
   'file-add': 'file-add',
+  home: 'home',
+  lock: 'lock',
+  rotate: 'redo',
+  recents: 'primitive-square',
+  keyboard: 'keyboard',
+  'stop-round': 'stop-circle',
+  play: 'play',
 }
 
 export interface IconProps {

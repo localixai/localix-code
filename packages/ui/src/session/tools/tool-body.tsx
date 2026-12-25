@@ -1,8 +1,10 @@
 /**
- * What a tool call shows when opened: its results by kind (a file's text or a fenced block as
- * highlighted code with its line numbers, other text as Markdown, a diff, a terminal),
- * the places it touched (each opens in the editor), a subagent's own calls, and, when it sent
- * nothing else, its raw input and output. A running call that can be stopped offers Stop.
+ * What a tool call shows when opened: what it was asked where its line does not say (`CallFields`),
+ * its results by kind (a file's text or a fenced block as highlighted code with its line numbers,
+ * other text as Markdown, a diff, a terminal), the other places it touched (each opens in the
+ * editor), a subagent's own calls, and, when it sent nothing else, its output as it came. Long ones
+ * keep to a few lines until asked for whole (`clip.tsx`); what can be done with it stands in the
+ * call's line (`tool-acts.tsx`).
  */
 import type {
   ToolBody as Body,
@@ -10,35 +12,24 @@ import type {
   ToolKind,
   ToolLocation,
   ToolRest,
-  ToolStatus,
 } from '@localix-code/contracts'
 import type { FC, ReactNode } from 'react'
 import { memo, useEffect, useRef } from 'react'
 
-import { Fold } from '../../controls/fold.tsx'
 import { useEnlarged } from '../../controls/picture-view.tsx'
-import { Icon } from '../../icons/icon.tsx'
 import { ShimmerText } from '../../motion/shimmer-text.tsx'
 import { toolCode } from '../../lib/code-text.ts'
-import { toolSubject } from '../../lib/tool-face.ts'
-import { toolPlaces } from '../../lib/tool-input.ts'
+import { atWork, toolSubject } from '../../lib/tool-face.ts'
+import { toolFilePath, toolPlaces } from '../../lib/tool-input.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { FileAnchor } from '../links/file-anchor.tsx'
 import { LinkedText } from '../links/path-link.tsx'
 import { useSessionScope } from '../session-context.tsx'
+import { CallFields } from './call-fields.tsx'
+import { Clip, ClipPart } from './clip.tsx'
 import { CodeView } from './code-view.tsx'
 import { DiffView } from './diff-view.tsx'
 import { TerminalView } from './terminal-view.tsx'
-
-/** The statuses in which a call is still at work and can be stopped. */
-const AT_WORK: { readonly [S in ToolStatus]: boolean } = {
-  pending: true,
-  running: true,
-  paused: true,
-  completed: false,
-  failed: false,
-  cancelled: false,
-}
 
 /** The kinds whose text is a file's: code even without a fence. */
 const READS: { readonly [K in ToolKind]: boolean } = {
@@ -71,7 +62,13 @@ function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' 
     read,
   })
   if (code) return <CodeView code={code} id={`${tool.id}:${index}`} />
-  return <Markdown className="lx-tool-text" text={body.markdown} />
+  return (
+    <Clip id={`${tool.id}:${index}`}>
+      <ClipPart name="text" lines={12}>
+        <Markdown className="lx-tool-text" text={body.markdown} />
+      </ClipPart>
+    </Clip>
+  )
 }
 
 /** A picture a tool gave: small in the row, large at a press (`controls/picture-view.tsx`). */
@@ -101,9 +98,9 @@ type BodyViews = { readonly [K in Body['kind']]: FC<BodyProps<Extract<Body, { ki
 const BODIES: BodyViews = {
   text: TextBody,
   diff: ({ body, tool }) => (
-    <DiffView files={body.files} tool={tool.id} done={!AT_WORK[tool.status]} />
+    <DiffView files={body.files} tool={tool.id} done={!atWork(tool)} undone={tool.undone} />
   ),
-  terminal: ({ body }) => <TerminalView body={body} />,
+  terminal: ({ body, tool, index }) => <TerminalView body={body} id={`${tool.id}:${index}`} />,
   image: ImageBody,
 }
 
@@ -130,21 +127,29 @@ function Places({ places }: { readonly places: readonly ToolLocation[] }) {
   )
 }
 
-function Raw({ label, text }: { readonly label: string; readonly text: string | null }) {
-  if (!text) return null
+/** What a call gave back in no form of its own, as it came. */
+function Output({ tool }: { readonly tool: ToolItem }) {
+  const text = tool.output?.trimEnd() ?? ''
+  if (text === '') return null
+  const lines = text.split('\n').length
   return (
-    <section className="lx-tool-raw" aria-label={label}>
-      <span className="lx-tool-raw-label">{label}</span>
-      <pre>
-        <LinkedText text={text} />
-      </pre>
-    </section>
+    <Clip id={`${tool.id}:output`} label={lines > 1 ? `Show all ${lines} lines` : 'Show all'}>
+      <ClipPart name="output" lines={10}>
+        <pre className="lx-call-output" aria-label="Output">
+          <LinkedText text={text} />
+        </pre>
+      </ClipPart>
+    </Clip>
   )
 }
 
-/** Places worth listing: a diff or a terminal already names its own. */
+/** Places worth listing: not a diff's or a terminal's, which name their own, nor the one file the
+ *  call's line names, nor the folder a search looked in, which is among its fields. */
 function placesToList(tool: ToolItem): readonly ToolLocation[] {
-  return tool.body.some((body) => 'files' in body) ? [] : toolPlaces(tool)
+  if (tool.body.some((body) => 'files' in body)) return []
+  if (tool.tool === 'search') return tool.locations.length > 1 ? tool.locations : []
+  const named = toolFilePath(tool)
+  return toolPlaces(tool).filter((place) => place.path !== named)
 }
 
 /**
@@ -182,11 +187,11 @@ export const ToolBody = memo(function ToolBody(props: {
   readonly renderNested?: (tools: readonly ToolItem[]) => ReactNode
 }) {
   const { tool, nested = [], renderNested } = props
-  const scope = useSessionScope()
   const places = placesToList(tool)
   const plain = tool.body.length === 0
   return (
     <div className="lx-tool-body">
+      <CallFields tool={tool} />
       {tool.body.map((body, index) => (
         // A call's results keep their order: the position is their identity.
         // oxlint-disable-next-line react/no-array-index-key
@@ -194,23 +199,8 @@ export const ToolBody = memo(function ToolBody(props: {
       ))}
       {places.length > 0 ? <Places places={places} /> : null}
       {nested.length > 0 && renderNested ? renderNested(nested) : null}
-      {plain ? <Raw label="Output" text={tool.output} /> : null}
+      {plain ? <Output tool={tool} /> : null}
       <Rest tool={tool} />
-      {tool.input ? (
-        <Fold className="lx-tool-details" summary={<span>Input</span>}>
-          <Raw label="Input" text={tool.input} />
-        </Fold>
-      ) : null}
-      {tool.cancellable && AT_WORK[tool.status] ? (
-        <button
-          type="button"
-          className="lx-ghost-button"
-          onClick={() => scope.post({ type: 'tool.cancel', session: scope.id, tool: tool.id })}
-        >
-          <Icon name="stop" size={12} />
-          Stop this call
-        </button>
-      ) : null}
     </div>
   )
 })

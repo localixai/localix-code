@@ -11,6 +11,7 @@ import type {
   TerminalsFrameNotification,
 } from '@localix-ai/localixd-sdk'
 import type {
+  CellSize,
   HarnessId,
   SignInKind,
   SignInRunState,
@@ -26,7 +27,7 @@ import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
 import { obj, str } from './wire.ts'
 
-export type TerminalAction = 'open' | 'input' | 'close'
+export type TerminalAction = 'open' | 'input' | 'resize' | 'close'
 
 /** The ways whose program the daemon runs on a terminal: the rest the agent does itself. */
 const RUN_BY_DAEMON: { readonly [K in SignInKind]: boolean } = {
@@ -106,6 +107,19 @@ export function signInKeys(tx: Tx, id: HarnessId, keys: readonly TerminalKey[]):
     '_ai.localix/terminals/input',
     { terminalId: now.state.terminal, events: [first, ...rest] },
     { kind: 'terminal', id, action: 'input' },
+  )
+}
+
+/** The place that shows the program's terminal, in cells: the program is drawn to it. */
+export function signInSize(tx: Tx, id: HarnessId, { cols, rows }: CellSize): void {
+  const now = shown(tx)
+  if (now?.id !== id || now.state.at !== 'running') return
+  if (now.screen.cols === cols && now.screen.rows === rows) return
+  call(
+    tx,
+    '_ai.localix/terminals/resize',
+    { terminalId: now.state.terminal, cols, rows },
+    { kind: 'terminal', id, action: 'resize' },
   )
 }
 

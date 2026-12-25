@@ -48,7 +48,7 @@ test('a reader past the bound ends its socket as a drop, and takes nothing more'
   socket.hear(bytes(60))
   socket.hear(bytes(60))
   expect(socket.closedWith).toBe(BEHIND_CODE)
-  expect(closeKind(BEHIND_CODE)).toBe('transient')
+  expect(closeKind({ code: BEHIND_CODE, reason: '', served: true })).toBe('busy')
   socket.hear(bytes(1))
   expect(await frames.next()).toBeNull()
   socket.end(BEHIND_CODE)

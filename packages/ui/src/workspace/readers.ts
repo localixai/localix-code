@@ -3,12 +3,15 @@
  * localixd answers it, and a test gives a stand-in. The ui draws; it never asks localixd itself.
  */
 import type { FilesPort } from '../files/files-port.ts'
-import type { DiffFile } from '@localix-code/contracts'
-import { useEffect, useState } from 'react'
+import type { DiffFile, SessionRow } from '@localix-code/contracts'
+import { useEffect, useRef, useState } from 'react'
 
-import type { FileTreeReaders } from '../files/file-tree.tsx'
+import type { FileTreeReaders } from '../files/tree-folders.ts'
+import type { ProjectChange, ProjectMoves } from '../files/project-moves.ts'
+import { ANYTHING, moved, STILL } from '../files/project-moves.ts'
 import type { GitFile } from '../files/shapes.ts'
 import type { GitPort } from '../git/git-panel.tsx'
+import { inFolders } from '../lib/paths.ts'
 
 export interface GitStatusView {
   readonly repository: boolean
@@ -17,12 +20,6 @@ export interface GitStatusView {
 }
 
 const NO_REPOSITORY: GitStatusView = { repository: false, branch: null, files: [] }
-
-/** What changed in the project, as the host heard it: its folders (none: anything) and its Git. */
-export interface ProjectChange {
-  readonly dirs: readonly string[] | null
-  readonly git: boolean
-}
 
 export interface WorkspaceReaders extends FileTreeReaders {
   /** The project's Git: its state and its operations, for the Git panel. */
@@ -37,11 +34,26 @@ export interface WorkspaceReaders extends FileTreeReaders {
   readonly diff: (path: string) => Promise<DiffFile | null>
 }
 
-/** A count of the changes the project told, for what reads again on each. */
-export function useProjectTick(readers: WorkspaceReaders): number {
-  const [tick, setTick] = useState(0)
-  useEffect(() => readers.watch(() => setTick((at) => at + 1)), [readers])
-  return tick
+/**
+ * What moved in the project at `folder`, for what is read again on it: each change its host tells,
+ * and, should its watch have been lost, the end of a turn of a chat there. A chat of another
+ * project moves nothing here.
+ */
+export function useProjectMoves(
+  readers: WorkspaceReaders,
+  sessions: readonly Pick<SessionRow, 'id' | 'cwd' | 'turn'>[],
+  folder: string,
+): ProjectMoves {
+  const [moves, setMoves] = useState(STILL)
+  useEffect(() => readers.watch((change) => setMoves((now) => moved(now, change))), [readers])
+  const working = useRef<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    const here = sessions.filter((row) => inFolders(row.cwd, [folder]))
+    const ended = here.some((row) => row.turn === 'idle' && working.current.has(row.id))
+    working.current = new Set(here.filter((row) => row.turn !== 'idle').map((row) => row.id))
+    if (ended) setMoves((now) => moved(now, ANYTHING))
+  }, [sessions, folder])
+  return moves
 }
 
 /** The project's Git, read again each time `when` changes; none until its first answer, whatever

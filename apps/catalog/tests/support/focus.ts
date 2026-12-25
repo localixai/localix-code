@@ -36,9 +36,13 @@ function focusUnshown(): string | null {
   const node = document.activeElement
   if (!(node instanceof HTMLElement) || node === document.body) return null
   const looks = () => {
-    // A row whose ground reaches past its words draws the ring on that ground, its `::before`.
-    const ground = getComputedStyle(node, '::before')
-    const parts = [[ground.outlineStyle, ground.outlineWidth, ground.outlineColor].join(' ')]
+    // A row whose ground reaches past its words draws the ring on that ground, its `::before`; a
+    // side's edge is its line, its `::after`.
+    const parts = ['::before', '::after'].map((part) => {
+      const drawn = getComputedStyle(node, part)
+      const ring = [drawn.outlineStyle, drawn.outlineWidth, drawn.outlineColor]
+      return [...ring, drawn.backgroundColor].join(' ')
+    })
     let at: HTMLElement | null = node
     for (let depth = 0; depth < 4 && at !== null; depth += 1) {
       const style = getComputedStyle(at)

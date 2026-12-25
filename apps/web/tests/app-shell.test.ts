@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import { browserPlatform } from '../src/host/platform/browser.ts'
 import { capabilitiesOf } from '../src/host/platform/shell.ts'
 import { tauriPlatform } from '../src/host/platform/tauri.ts'
-import { isLight, viewportOf } from '../src/host/platform/tauri-ground.ts'
+import { followGround, isLight, viewportOf } from '../src/host/platform/tauri-ground.ts'
 
 describe('what the platform has', () => {
   test('the shell says its capabilities; one the page does not know is no capability', () => {
@@ -32,8 +32,10 @@ describe('what the platform has', () => {
   })
 
   test('a browser has no window around the page, only new windows, link menu, resume relayout, ground and notices', () => {
-    const { newWindow, resume, links, ground, notices, ...rest } = browserPlatform
+    const { newWindow, resume, links, ground, notices, tellsHidden, ...rest } = browserPlatform
     expect(Object.values(rest).every((one) => one === null)).toBe(true)
+    // No notices allowed here: hidden, the page tells nobody anything.
+    expect(tellsHidden()).toBe(false)
     expect(newWindow).not.toBeNull()
     expect(resume).not.toBeNull()
     expect(links?.tabs).toBe(true)
@@ -106,6 +108,82 @@ describe('the ground under the bars', () => {
     expect(isLight('system', true)).toBe(true)
     expect(isLight('system', false)).toBe(false)
     expect(isLight(undefined, false)).toBe(false)
+  })
+})
+
+/** A Mac's window as the page sees it: a scheme fixed on the window answers the page's media query
+ *  in the system's place, until the window is let follow the system again. */
+function macWindow(system: 'light' | 'dark') {
+  const root = { dataset: {} as Record<string, string> }
+  const now = { system, fixed: null as 'light' | 'dark' | null }
+  const shown = () => now.fixed ?? now.system
+  const hears: Record<'media' | 'attributes', (() => void) | null> = {
+    media: null,
+    attributes: null,
+  }
+  const change = (how: () => void) => {
+    const before = shown()
+    how()
+    if (shown() !== before) hears.media?.()
+  }
+  const globals = {
+    document: { documentElement: root },
+    matchMedia: () => ({
+      get matches() {
+        return shown() === 'light'
+      },
+      addEventListener: (_: string, heard: () => void) => (hears.media = heard),
+    }),
+    MutationObserver: class {
+      constructor(heard: () => void) {
+        hears.attributes = heard
+      }
+      observe() {}
+    },
+  }
+  const before = Object.keys(globals).map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  )
+  for (const [name, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  return {
+    shown,
+    look: (light: boolean, follows: boolean) =>
+      change(() => (now.fixed = follows ? null : light ? 'light' : 'dark')),
+    system: (to: 'light' | 'dark') => change(() => (now.system = to)),
+    choose: (appearance: string) => {
+      root.dataset['appearance'] = appearance
+      hears.attributes?.()
+    },
+    restore: () => {
+      for (const [name, was] of before) {
+        if (was === undefined) Reflect.deleteProperty(globalThis, name)
+        else Object.defineProperty(globalThis, name, was)
+      }
+    },
+  }
+}
+
+describe("the window's look", () => {
+  test('System after Light takes the dark system again, and hears it change', () => {
+    const mac = macWindow('dark')
+    try {
+      const told: boolean[] = []
+      followGround((light, follows) => {
+        told.push(light)
+        mac.look(light, follows)
+      })
+      mac.choose('light')
+      expect(mac.shown()).toBe('light')
+      mac.choose('system')
+      expect(mac.shown()).toBe('dark')
+      expect(told.at(-1)).toBe(false)
+      mac.system('light')
+      expect(mac.shown()).toBe('light')
+      expect(told.at(-1)).toBe(true)
+    } finally {
+      mac.restore()
+    }
   })
 })
 

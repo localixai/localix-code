@@ -6,7 +6,15 @@
  */
 import { joined } from '../protocol/bytes.ts'
 import { type ByKind, byKind } from './by-kind.ts'
-import { DATA_MOST, type Frame, HEADER, ProtocolError, readFrame, writeFrame } from './frame.ts'
+import {
+  DATA_MOST,
+  type Frame,
+  HEADER,
+  PING,
+  ProtocolError,
+  readFrame,
+  writeFrame,
+} from './frame.ts'
 
 const RECORD_BODY = 65_519
 export const INITIAL_WINDOW = 262_144
@@ -39,6 +47,7 @@ interface Channel {
   ending: boolean
   ended: boolean
   window: number
+  /** Taken and not granted back yet; below zero, as many of those taken next are not. */
   taken: number
   heardEnd: boolean
 }
@@ -124,12 +133,25 @@ export class Session {
     const channel = this.channels.get(id)
     if (!channel || channel.heardEnd) return
     channel.taken += bytes
-    if (channel.taken >= INITIAL_WINDOW / 4) {
-      const grant = Math.min(channel.taken, 0xffffffff)
-      channel.taken -= grant
-      channel.window += grant
-      this.queue({ kind: 'credit', id, bytes: grant })
-    }
+    if (channel.taken < INITIAL_WINDOW / 4) return
+    const grant = Math.min(channel.taken, 0xffffffff)
+    channel.taken -= grant
+    this.grant(channel, id, grant)
+  }
+
+  /** Lets the other side send `bytes` more on channel `id` than are taken here, its window wider by
+   *  as much from now on; below zero, that many fewer are granted back, so it narrows again. */
+  widen(id: number, bytes: number): void {
+    const channel = this.channels.get(id)
+    if (!channel || channel.heardEnd) return
+    const owed = bytes < 0 ? bytes : Math.min(bytes, Math.max(0, -channel.taken))
+    channel.taken += owed
+    if (bytes > owed) this.grant(channel, id, bytes - owed)
+  }
+
+  private grant(channel: Channel, id: number, bytes: number): void {
+    channel.window += bytes
+    this.queue({ kind: 'credit', id, bytes })
   }
 
   ping(bytes: Uint8Array): void {
@@ -158,6 +180,8 @@ export class Session {
       const frame = this.control.shift() as Uint8Array
       parts.push(frame)
       size += frame.length
+      // A ping ends its record: its answer then comes alone, before what the next one lets go.
+      if (frame[0] === PING) return joined(parts)
     }
     for (const klass of ['interactive', 'bulk'] as const) {
       for (

@@ -13,7 +13,7 @@ export interface Entry {
 export function standInTab(entries: Entry[] = [{ address: '', state: null }], start?: number) {
   let at = start ?? entries.length - 1
   const asked: string[] = []
-  const heard = new Set<() => void>()
+  const heard = new Set<(event: Event) => void>()
   const port: RoutePort = {
     read: () => entries[at]?.address ?? '',
     state: () => entries[at]?.state ?? null,
@@ -32,7 +32,7 @@ export function standInTab(entries: Entry[] = [{ address: '', state: null }], st
   /** Back or Forward arrives `by` entries away. */
   const arrive = (by: number) => {
     at += by
-    for (const call of heard) call()
+    for (const call of heard) call(new Event('popstate'))
   }
   return {
     port,

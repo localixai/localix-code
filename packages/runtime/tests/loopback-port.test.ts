@@ -143,4 +143,15 @@ describe('daemonPort lifecycle', () => {
     await settled()
     expect(order).toEqual(['feed:spawned', 'feed:exited', 'onExited'])
   })
+
+  test('stopped as it delivers what came before its end, it still tells the end', async () => {
+    const transport = fakeTransport()
+    const { events, opens, port } = setup(() => Promise.resolve(transport))
+    await port.start()
+    transport.end({ clean: false, words: 'gone' })
+    await port.stop()
+    opens[0]?.()
+    await settled()
+    expect(events.map((event) => event.kind)).toEqual(['spawned', 'exited'])
+  })
 })

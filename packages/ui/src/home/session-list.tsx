@@ -9,6 +9,7 @@ import type { HarnessView, Listing, SessionRow as Row } from '@localix-code/cont
 import type { RefObject } from 'react'
 import { useMemo, useState } from 'react'
 
+import { IconButton } from '../controls/button.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import { usePageFlag } from '../flags.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -23,6 +24,7 @@ import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { WorkBand } from './session-work.tsx'
 import { SearchField } from '../controls/fields.tsx'
+import { NEW_WORK_SESSION } from '../workspace/keys.ts'
 import { MachineWait } from './machine-wait.tsx'
 
 /** The page preference that shows chats of every folder. */
@@ -193,7 +195,10 @@ function ListHead(props: {
   readonly field: RefObject<HTMLInputElement | null> | undefined
 }) {
   const { work, query, setQuery, field } = props
-  if (work) return <WorkBand query={query} setQuery={setQuery} field={field} add={work.add} />
+  if (work) {
+    const add = <IconButton icon="plus" label={NEW_WORK_SESSION} onClick={work.add} />
+    return <WorkBand {...{ query, setQuery, field, add }} label="Search sessions" />
+  }
   if (!props.search) return null
   return <SearchField query={query} set={setQuery} label="Search sessions" field={field} />
 }

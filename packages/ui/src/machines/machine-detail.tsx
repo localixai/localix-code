@@ -8,6 +8,7 @@
  * device may manage the account's devices (`device.rename`, `device.remove`: its log). The machine
  * in use has the fuller page (`machines-page.tsx`, `InUse`).
  */
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { Dialog } from '../controls/dialog.tsx'
@@ -69,6 +70,12 @@ function RemoveRows(props: {
   )
 }
 
+/** Turning the window to it, in the words of where it stands: one at rest is started first. */
+function openWords(row: MachineRow, phone: boolean): string {
+  if (row.entry?.rest !== undefined) return 'Start and Use'
+  return phone ? 'Use This Computer' : 'Open in This Window'
+}
+
 export function MachineDetail(props: {
   readonly row: MachineRow
   readonly back: () => void
@@ -78,8 +85,11 @@ export function MachineDetail(props: {
   readonly manages: boolean
   /** Takes a computer off the account's list, where the host can (`MachinesSlot.remove`). */
   readonly remove?: MachinesSlot['remove']
+  /** What its host does to it itself (`MachinesSlot.own`), in place of the account's acts. */
+  readonly own?: ReactNode
 }) {
-  const { row, manages, remove } = props
+  const { row, remove, own } = props
+  const manages = props.manages && own === undefined
   const host = useHost()
   const phone = usePhone()
   const [asked, ask] = useState<Asked>(null)
@@ -92,9 +102,10 @@ export function MachineDetail(props: {
       <Group>
         <FactRow name="Status" value={row.word} {...(hint === null ? {} : { detail: hint })} />
         {props.open && REACHED[row.status] ? (
-          <Row name={phone ? 'Use This Computer' : 'Open in This Window'} open={props.open} />
+          <Row name={openWords(row, phone)} open={props.open} />
         ) : null}
       </Group>
+      {own}
       {remove ? <RemoveRows row={row} remove={remove} removed={props.back} /> : null}
       {!remove && manages ? (
         <Group>

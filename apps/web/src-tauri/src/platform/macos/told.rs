@@ -4,7 +4,9 @@
 //! WebKit does not tell a page, full screen (`data-full`), and another window key
 //! (`data-inactive`). Told before the page draws (an init script), as it loads, and again on every
 //! change of focus, size or the system's accessibility settings (`tell_all`), read anew each time,
-//! so one changed in System Settings is seen in the window behind it at once. A press on the bar's
+//! so one changed in System Settings is seen in the window behind it at once. While the fingers push
+//! the trackpad over a window its page is told so (`data-trackpad`), since WebKit gives a page the
+//! same wheel turns for the fingers and for the glide after them. A press on the bar's
 //! empty part moves the window, and two zoom it, as a title bar's do.
 
 use std::collections::HashMap;
@@ -72,13 +74,33 @@ pub(super) fn script(told: Told) -> String {
     )
 }
 
-/// A press on a title bar or drag strip's empty ground (none of its controls) moves the window;
-/// two zoom it.
-const BAR: &str = "(() => { const bare = (e) => e.button === 0 && e.target instanceof Element \
-  && e.target.closest('.lx-window #bar, .lx-window .lx-title-line, [data-window-drag]') && !e.target.closest('button, a, input, select, [role]'); \
+/// A press on a title bar or drag strip's empty ground (none of its controls; what the strip itself
+/// lies in, the drawer, is no control of it) moves the window; two zoom it.
+const BAR: &str = "(() => { const bare = (e) => { if (e.button !== 0 || !(e.target instanceof Element)) return false; \
+  const bar = e.target.closest('.lx-window #bar, .lx-window .lx-title-line, [data-window-drag]'); \
+  const control = e.target.closest('button, a, input, select, [role]'); \
+  return bar !== null && (control === null || !bar.contains(control)); }; \
   const call = (name) => window.__TAURI_INTERNALS__?.invoke('plugin:window|' + name); \
   document.addEventListener('mousedown', (e) => { if (bare(e) && e.detail === 1) call('start_dragging'); }); \
   document.addEventListener('dblclick', (e) => { if (bare(e)) call('internal_toggle_maximize'); }); })();";
+
+/// What the page is told of the fingers on the trackpad.
+fn fingers(down: bool) -> String {
+    let said = if down { "down" } else { "up" };
+    format!("document.documentElement?.setAttribute('data-trackpad', '{said}');")
+}
+
+/// Tells the page of the window whose `NSWindow` stands at `address` that the fingers came down on
+/// the trackpad over it, or lifted.
+pub(super) fn tell_fingers(app: &AppHandle, address: usize, down: bool) {
+    let scrolled = app.webview_windows().into_values().find(|page| {
+        page.ns_window()
+            .is_ok_and(|window| window.addr() == address)
+    });
+    if let Some(Err(error)) = scrolled.map(|page| page.eval(fingers(down))) {
+        eprintln!("the page was not told of the fingers on the trackpad: {error}");
+    }
+}
 
 /// Whether `event` may change what the page is told.
 pub(super) fn changes(event: &WindowEvent) -> bool {
@@ -148,7 +170,7 @@ pub(super) fn plugin() -> TauriPlugin<Wry> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BAR, Last, Told, script};
+    use super::{BAR, Last, Told, fingers, script};
 
     #[test]
     fn a_window_is_told_only_what_changed_and_all_of_it_once_its_page_is_another() {
@@ -197,9 +219,16 @@ mod tests {
     }
 
     #[test]
+    fn the_fingers_on_the_trackpad_are_told_as_a_state() {
+        assert!(fingers(true).contains("'data-trackpad', 'down'"));
+        assert!(fingers(false).contains("'data-trackpad', 'up'"));
+    }
+
+    #[test]
     fn drag_bar_covers_wide_narrow_and_gate_strips() {
         assert!(BAR.contains(".lx-window #bar"));
         assert!(BAR.contains(".lx-window .lx-title-line"));
         assert!(BAR.contains("[data-window-drag]"));
+        assert!(BAR.contains("!bar.contains(control)"));
     }
 }

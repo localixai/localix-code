@@ -1,0 +1,99 @@
+//! Tests of the files written into a server's system and of what is read back from it.
+
+use super::*;
+
+#[test]
+fn the_phones_resolvers_go_first_then_public_ones_three_at_most() {
+    let phone = vec![
+        "192.168.1.1".to_owned(),
+        " fe80::1 ".to_owned(),
+        "dns.example".to_owned(),
+    ];
+    assert_eq!(
+        resolv_conf(&phone),
+        "nameserver 192.168.1.1\nnameserver fe80::1\nnameserver 1.1.1.1\n"
+    );
+    assert_eq!(resolv_conf(&[]), "nameserver 1.1.1.1\nnameserver 8.8.8.8\n");
+    let same = vec!["8.8.8.8".to_owned()];
+    assert_eq!(
+        resolv_conf(&same),
+        "nameserver 8.8.8.8\nnameserver 1.1.1.1\n"
+    );
+}
+
+#[test]
+fn the_opener_writes_aside_and_renames_into_the_watched_folder() {
+    let script = opener();
+    assert!(script.starts_with("#!/bin/sh\n"));
+    assert!(script.contains("dir=/var/lib/localix/open\n"));
+    assert!(script.contains("mv \"$file\" \"$dir/${file##*/.}\""));
+}
+
+#[test]
+fn only_a_web_address_is_opened() {
+    assert_eq!(
+        opened("https://claude.ai/oauth?x=1\n").as_deref(),
+        Some("https://claude.ai/oauth?x=1")
+    );
+    assert_eq!(
+        opened("http://localhost:1455/x").as_deref(),
+        Some("http://localhost:1455/x")
+    );
+    assert_eq!(opened("file:///etc/passwd"), None);
+    assert_eq!(opened("javascript:alert(1)"), None);
+    assert_eq!(opened("https://a b"), None);
+    assert_eq!(opened(""), None);
+}
+
+#[test]
+fn the_bundle_keeps_only_the_pem_blocks() {
+    let android =
+        "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----\nCertificate:\n  Data: ...\n";
+    let two = "junk\n-----BEGIN CERTIFICATE-----\nBBB\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nCCC\n";
+    assert_eq!(
+        ca_bundle([android, two]),
+        "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----\n\
+         -----BEGIN CERTIFICATE-----\nBBB\n-----END CERTIFICATE-----\n"
+    );
+}
+
+#[test]
+fn a_line_reads_without_terminal_codes() {
+    assert_eq!(plain("\u{1b}[1;32mOpen\u{1b}[0m this"), "Open this");
+    assert_eq!(plain("10%\r50%\r"), "50%");
+    assert_eq!(
+        plain("\u{1b}]8;;https://x\u{7}link\u{1b}]8;;\u{1b}\\"),
+        "link"
+    );
+    assert_eq!(plain("a\u{7}b\tc"), "ab\tc");
+}
+
+#[test]
+fn every_stand_in_ends_its_last_line() {
+    for (name, text) in FAKE_PROC {
+        assert!(text.ends_with('\n'), "{name}");
+    }
+}
+
+#[test]
+fn serve_listens_on_loopback_for_the_page() {
+    assert_eq!(
+        daemon_toml(40123),
+        "# Written by Localix at each start: the port the app connects to.\n\
+         [listen]\nsocket = true\ntcp = \"127.0.0.1:40123\"\n\
+         allowed_origins = [\"https://tauri.localhost\"]\n"
+    );
+}
+
+#[test]
+fn codex_runs_outside_its_own_sandbox_on_a_phone() {
+    let fresh = codex_config(None).unwrap_or_default();
+    assert!(fresh.contains("sandbox_mode = \"danger-full-access\""));
+    // A person's own file keeps everything, with the line put first, where top-level keys go.
+    let own = "model = \"gpt-5\"\n\n[profiles.x]\nmodel = \"o3\"\n";
+    let kept = codex_config(Some(own)).unwrap_or_default();
+    assert!(kept.starts_with("# Written by Localix"));
+    assert!(kept.ends_with(own));
+    // A file that already says how Codex is sandboxed is left alone.
+    assert_eq!(codex_config(Some("sandbox_mode = \"read-only\"\n")), None);
+}

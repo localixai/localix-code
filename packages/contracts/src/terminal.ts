@@ -260,6 +260,13 @@ export type SignInRunIntent =
       readonly id: HarnessId
       readonly keys: readonly TerminalKey[]
     }
+  /** The size the place that shows the program's terminal has for it, in cells. */
+  | {
+      readonly type: 'agent.signin.size'
+      readonly id: HarnessId
+      readonly cols: number
+      readonly rows: number
+    }
   /**
    * Stop a harness's sign-in that has not ended (a browser page closed, a key not given): its
    * `auth/login` is cancelled at the daemon and its questions answered as cancelled. The person

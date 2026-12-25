@@ -8,9 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { Draft } from '../host.tsx'
 import { EMPTY_DRAFT, useHost } from '../host.tsx'
-import { insertParts } from './draft-parts.ts'
+import { inserted } from './draft-parts.ts'
 import { listenTo } from './signals.ts'
-import { offerCaret } from '../lib/caret.ts'
+import { offerCaret, offerCaretIfFree } from '../lib/caret.ts'
 
 export interface DraftState {
   readonly draft: Draft
@@ -51,8 +51,9 @@ export function useDraft(key: string, input: RefObject<HTMLTextAreaElement | nul
         insert: (signal) => {
           // On its way off the screen: the words are for the chat that takes its place.
           if (signal.into !== undefined && signal.into !== key) return
-          update((now) => insertParts(now, signal.parts))
-          offerCaret(input.current)
+          update((now) => inserted(now, signal))
+          const offer = signal.back ? offerCaretIfFree : offerCaret
+          offer(input.current)
         },
         focus: () => offerCaret(input.current),
       }),

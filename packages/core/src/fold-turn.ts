@@ -2,9 +2,8 @@
  * A turn's life: `running`, `requires_action` (a question waits: `waiting`, or the session's row
  * says one waits that this device is not sent), `idle` with its stop reason, and the work it keeps
  * running after it (`work.ts`), kept when it goes idle. When a turn ends, streaming items are
- * finished, the cursor kept for the next start, and the next queued prompt sent, unless the person
- * cancelled the turn (other than to send a queued prompt now): then the queue is held until they
- * resume it (S22: only their cancel ends a turn). The turn's end takes no question away: localixd
+ * finished and the cursor kept for the next start; what waits in the chat's queue then is
+ * localixd's to send (`queue.ts`). The turn's end takes no question away: localixd
  * holds each open, a subagent's working on after the turn among them, until it is answered or
  * withdrawn (`turn.ts`). Only a cancelled turn's own are answered here, as cancelled.
  */
@@ -15,11 +14,12 @@ import type { Item, ItemId, SessionId, TurnState } from '@localix-code/contracts
 import { errorNotice } from './errors.ts'
 import type { Ctx, Folds } from './fold-types.ts'
 import { cancelTurnAsks } from './ask-answers.ts'
-import { sendNext } from './prompts.ts'
+import { stopOver } from './queue.ts'
 import { setTurn, turnOf, UNDER_WAY } from './turn.ts'
 import type { Tx } from './tx.ts'
+import { onTurnUsage } from './usage.ts'
 import { workOf } from './work.ts'
-import { liveOf, log, meta, put, setLive } from './tx.ts'
+import { log, meta, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { knownTag, num, obj, str } from './wire.ts'
 
@@ -77,6 +77,7 @@ export function movedOn(
  * ended (no stop reason yet, as a chat's page starts) takes its end from the update.
  */
 function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): void {
+  setLive(tx, ctx.session, () => ({ turnUnsaid: false }))
   const now = turnOf(tx, ctx.session)
   const same = now !== undefined && UNDER_WAY[now.state] && UNDER_WAY[state]
   const ended =
@@ -85,7 +86,7 @@ function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): vo
   setTurn(tx, ctx.session, { state, since, stopReason })
 }
 
-/** Stop reasons of a turn cut short: its own questions are cancelled, its queue waits for the person. */
+/** Stop reasons of a turn cut short: its own questions are cancelled. */
 const CUT_SHORT = ['cancelled']
 
 /** A turn the daemon ended as failed: the agent's reason, as a notice in the chat. */
@@ -107,18 +108,9 @@ function idle(tx: Tx, ctx: Ctx, update: Obj): void {
   if (cut) cancelTurnAsks(tx, ctx.session)
   turn(tx, ctx, 'idle', stopReason ?? 'end_turn')
   if (stopReason === 'error') failed(tx, ctx.session, update)
-  const live = liveOf(tx, ctx.session)
-  const halted = live?.cancelled === true || cut
-  const held = halted && live?.rushing !== true
-  setLive(tx, ctx.session, (now) => ({
-    inFlight: false,
-    cancelled: false,
-    rushing: false,
-    turnCursor: ctx.cursor ?? now.cursor,
-  }))
-  if (!held) return sendNext(tx, ctx.session)
-  const queued = (tx.state.view.open[ctx.session]?.queue.length ?? 0) > 0
-  if (queued) meta(tx, ctx.session, { queueHeld: true })
+  onTurnUsage(tx, ctx.session, update)
+  setLive(tx, ctx.session, (now) => ({ turnCursor: ctx.cursor ?? now.cursor }))
+  stopOver(tx, ctx.session)
 }
 
 /**
@@ -132,11 +124,17 @@ const rowWaits = (tx: Tx, session: SessionId): boolean =>
 /**
  * The daemon's word on the row for an open chat whose turn is under way: running, or waiting on
  * a question. A row never ends a turn or starts one (the chat's own stream does, with all that
- * goes with it), and a question this device holds keeps the turn waiting.
+ * goes with it), but for a turn whose page was too short to hold its beginning; and a question this
+ * device holds keeps the turn waiting.
  */
 export function rowTurn(tx: Tx, session: SessionId, said: TurnState): void {
   const now = tx.state.view.open[session]
-  if (!now || !UNDER_WAY[now.turn.state] || !UNDER_WAY[said]) return
+  const unsaid = tx.state.live[session]?.turnUnsaid === true
+  if (!now || !UNDER_WAY[said] || !(UNDER_WAY[now.turn.state] || unsaid)) return
+  if (unsaid) {
+    setLive(tx, session, () => ({ turnUnsaid: false }))
+    return setTurn(tx, session, { state: said, since: null, stopReason: null })
+  }
   const state: TurnState = now.asks.length > 0 ? 'waiting' : said
   if (state !== now.turn.state) meta(tx, session, { turn: { ...now.turn, state } })
 }

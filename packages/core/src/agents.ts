@@ -29,7 +29,7 @@ import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, effect, emit, log, settle, waitingCall } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, list, obj, str, strings } from './wire.ts'
+import { bool, list, num, obj, str, strings } from './wire.ts'
 
 /** The tag of a change on an agent. */
 type AgentTag = Extract<Tag, { kind: 'agent' }>
@@ -88,6 +88,8 @@ function stepOf(entry: Obj): PrepStep[] {
       version: str(entry, 'version'),
       state: state as PrepState,
       error: str(entry, 'error'),
+      received: num(entry, 'received'),
+      size: num(entry, 'size'),
     },
   ]
 }

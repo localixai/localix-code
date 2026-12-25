@@ -70,6 +70,8 @@ export function RecentMenu({ session, face, recents, close }: RecentMenuProps) {
     <div
       ref={panel}
       tabIndex={-1}
+      role="menu"
+      aria-label="Recent models"
       className="lx-menu-panel"
       aria-activedescendant={entries.length > 0 ? entryId(prefix, active) : undefined}
       onKeyDown={onKeyDown}
@@ -80,7 +82,7 @@ export function RecentMenu({ session, face, recents, close }: RecentMenuProps) {
         active={active}
         setActive={setActive}
         pick={pick}
-        role="menu"
+        role="none"
         label="Recent models"
         idPrefix={prefix}
         empty="No recent models yet"

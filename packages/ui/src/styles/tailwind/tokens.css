@@ -21,6 +21,6 @@
   --viewport-height: 100dvh;
   --keyboard-height: 0px;
   /* The one toast (`toast.css`): its widest and its least height. */
-  --lx-toast-widest: 448px;
+  --lx-toast-widest: 380px;
   --lx-toast-least: 40px;
 }

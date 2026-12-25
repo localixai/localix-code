@@ -5,6 +5,7 @@
  * - `choice`: a selection tick, for picking one of a few (a sheet opened at a tap, a page).
  * - `toggle`: a light tap as a switch flips.
  * - `press`: a firm tap for the one primary action of a screen that starts something long.
+ * - `landed`: a light tick as one part of a long task a person watches is done (a start's Linux).
  * - `threshold`: a drag passing the point where letting go would act, once each time it passes.
  * - `send`: a message going; `reply`: the agent's reply starting (`cues.ts`).
  * - `done`, `success`: a turn or a long task ended well, a key saved.
@@ -21,6 +22,7 @@ export const HAND_TOUCHES = [
   'choice',
   'toggle',
   'press',
+  'landed',
   'threshold',
   'send',
   'reply',
@@ -38,6 +40,7 @@ const BUZZ: Readonly<Record<HandTouch, number>> = {
   choice: 6,
   toggle: 0,
   press: 0,
+  landed: 6,
   threshold: 10,
   send: 0,
   reply: 0,

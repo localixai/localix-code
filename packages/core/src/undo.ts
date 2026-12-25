@@ -3,7 +3,7 @@
  * The file is read as it is now, the tools' patches to it are undone last-first, and the host
  * writes the result as one edit the person can undo, only while the file still reads what was
  * read. A patch that no longer applies, or a file changed again before the write, leaves the file
- * alone and says so in the session. Only changes to a file's text can be put back for now: a
+ * alone and says so in the session; put back, each call it undid says so (`ToolItem.undone`). Only changes to a file's text can be put back for now: a
  * file a tool created, deleted, moved or copied cannot.
  */
 import type { CoreIntent } from '@localix-code/contracts'
@@ -11,11 +11,11 @@ import type { PatchOp } from '@localix-code/patch'
 
 import { notice } from './errors.ts'
 import { readFile } from './reads.ts'
-import type { FileChange } from './state.ts'
+import type { FileChange, FileRead } from './state.ts'
 import { without } from './state.ts'
 import { stepsOf, toolTitle, undone } from './steps.ts'
 import type { Tx } from './tx.ts'
-import { effect, log, nextSeq } from './tx.ts'
+import { effect, findTool, log, nextSeq, put } from './tx.ts'
 import { baseName } from './uris.ts'
 
 /** Why a change of this kind cannot be put back; null for one that can. */
@@ -27,6 +27,21 @@ const REFUSED: { readonly [K in PatchOp]: string | null } = {
   copy: 'Undoing a file the agent copied is not supported yet.',
 }
 
+/** Whether a file is read to be put back. */
+const PUTS_BACK: { readonly [K in FileRead['kind']]: boolean } = {
+  diff: false,
+  undo: true,
+  review: false,
+}
+
+/** Whether an undo of the file is on its way: another then would find the file changed by it. */
+function underWay(tx: Tx, { session, path }: FileChange): boolean {
+  const reads = Object.values(tx.state.reads).filter((read) => PUTS_BACK[read.kind])
+  return [...reads, ...Object.values(tx.state.writes)].some(
+    (undo) => 'path' in undo && undo.session === session && undo.path === path,
+  )
+}
+
 export function onChangeUndo(tx: Tx, intent: Extract<CoreIntent, { type: 'change.undo' }>): void {
   const change: FileChange = { session: intent.session, path: intent.path, tools: intent.tools }
   const steps = stepsOf(tx, change)
@@ -36,6 +51,7 @@ export function onChangeUndo(tx: Tx, intent: Extract<CoreIntent, { type: 'change
   if (!steps.every((step) => step.done)) {
     return notice(tx, intent.session, 'info', `${baseName(intent.path)} is not changed yet.`)
   }
+  if (underWay(tx, change)) return log(tx, 'info', `${intent.path} is being undone already`)
   readFile(tx, intent.path, { kind: 'undo', ...change })
 }
 
@@ -63,5 +79,10 @@ export function onWritten(tx: Tx, request: number, ok: boolean): void {
   if (!change) return log(tx, 'debug', `a write answer to no write (${request})`)
   tx.state = { ...tx.state, writes: without(tx.state.writes, request) }
   if (!ok) return stale(tx, change)
+  for (const { tool } of stepsOf(tx, change)) {
+    const item = findTool(tx, change.session, tool)
+    const back = [...new Set([...(item?.undone ?? []), change.path])]
+    if (item) put(tx, change.session, { ...item, undone: back })
+  }
   notice(tx, change.session, 'info', `Restored ${baseName(change.path)}.`)
 }

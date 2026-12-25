@@ -27,6 +27,8 @@ object Haptics {
       "toggle" -> since(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Feedback.TOGGLE_ON, Feedback.CONTEXT_CLICK)
       // The one primary action of a screen: a key's firm click.
       "press" -> Feedback.VIRTUAL_KEY
+      // One part of a long task is in: lighter than the end of it all.
+      "landed" -> Feedback.CONTEXT_CLICK
       "threshold" ->
         since(
           Build.VERSION_CODES.UPSIDE_DOWN_CAKE,

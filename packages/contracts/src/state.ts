@@ -21,21 +21,26 @@ export type Phase = (typeof PHASES)[number]
 
 export const END_KINDS = [
   'transient',
+  'busy',
+  'broken',
   'offline',
   'authentication',
   'replaced',
   'trust',
   'protocol',
   'storage',
+  'unkept',
   'closed',
 ] as const
 /**
  * Why a connection to a machine that is not the host's child ended (one through the relay):
- * `transient` (the network, a relay busy or failing for a while) and `offline` (the machine is
- * not there) are tried again after a wait; `authentication` once a fresh token comes; `replaced`
- * (another connection took its place), `trust` (removed, untrusted, a conflict of logs),
- * `protocol` (a key or a frame that does not hold), `storage` (the page's own store failed) and
- * `closed` (closed on this side's word) are not tried again by themselves.
+ * `transient` (the network), `busy` (the relay restarting, full or failing for a while, or a page of
+ * the network's own in its place) and `offline` (the machine is not there) are tried again after a
+ * wait; `broken` (a stream that served, then a record of it did not open) and `storage` (the page's
+ * own store failed for now) a few times; `authentication` once a fresh token comes; `replaced`
+ * (another connection took its place), `trust` (removed, untrusted, a conflict of logs), `protocol`
+ * (a key or a handshake that does not hold), `unkept` (the page can keep no keys, or what it kept
+ * does not verify) and `closed` (closed on this side's word) are not tried again by themselves.
  */
 export type EndKind = (typeof END_KINDS)[number]
 
@@ -143,6 +148,10 @@ export interface PrepStep {
   readonly version: string | null
   readonly state: PrepState
   readonly error: string | null
+  /** The bytes it has downloaded so far; null when the daemon counts none. */
+  readonly received: number | null
+  /** The bytes it downloads in all; null until known, and from an older daemon. */
+  readonly size: number | null
 }
 
 export const AGENT_ACTIONS = ['add', 'remove', 'signin', 'signout'] as const
@@ -238,6 +247,9 @@ export interface OutdatedView {
 }
 
 export interface ConnectionView {
+  /** Down since it stood, and made again by itself: true through every try, whatever the phase and
+   *  the problem say of each, until it stands or is given up. */
+  readonly mending?: boolean
   readonly phase: Phase
   readonly daemon: { readonly version: string; readonly protocol: number } | null
   readonly problem: Problem | null
@@ -256,6 +268,11 @@ export interface ConnectionView {
    * what is shown may be behind until it clears. The window is usable meanwhile. Absent: not.
    */
   readonly recovering?: boolean
+  /**
+   * The drop lasted past what keeps a connection for a page out of sight (a phone's notice of the
+   * agents at work): what stands for it outside the page goes. In the page nothing changes.
+   */
+  readonly lost?: boolean
   /** The daemon answering is an older `serve` that was kept; absent when it is current. */
   readonly outdated?: OutdatedView
 }

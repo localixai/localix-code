@@ -24,6 +24,8 @@ export interface SessionRow {
   readonly cwd: string
   readonly harness: HarnessRef | null
   readonly turn: TurnState
+  /** Why its last turn ended (`TurnView.stopReason`); absent while one runs or when not known. */
+  readonly stopReason?: string
   /** When its last message came, ms since the epoch: the time a row shows. */
   readonly updatedAt: number
   /** When the person last wrote in it, else when it was made, ms since the epoch: the list's
@@ -179,11 +181,26 @@ export const HISTORY_STATES = ['complete', 'more', 'loading', 'cut'] as const
 /** Whether older turns can be read (`more`), are being read, or are all here. */
 export type HistoryState = (typeof HISTORY_STATES)[number]
 
-/** A prompt the person sent while a turn ran: sent when the turn ends, or removed. */
+export const QUEUED_STATES = ['waiting', 'unsure', 'putting'] as const
+/**
+ * Where a queued prompt stands: it waits in localixd; it may have been sent already, localixd or
+ * the agent having ended as it went; or it is on its way to localixd, which has not said it has it.
+ */
+export type QueuedState = (typeof QUEUED_STATES)[number]
+
+/** A prompt the person sent while a turn ran, as localixd keeps it: sent when the turn ends. */
 export interface QueuedPrompt {
   readonly key: PromptKey
+  /** Without its heavy parts: a long text's beginning, a picture with no data. */
   readonly parts: readonly PromptPart[]
+  readonly state: QueuedState
+  /** Whether all it carries can come back into the field to be edited. */
+  readonly editable: boolean
 }
+
+export const HELD_REASONS = ['cancelled', 'error', 'restarted'] as const
+/** Why a queue waits for the person: they stopped the turn, it failed, or localixd was started again. */
+export type HeldReason = (typeof HELD_REASONS)[number]
 
 export const OPEN_STATES = ['opening', 'live'] as const
 export type OpenState = (typeof OPEN_STATES)[number]
@@ -203,8 +220,8 @@ export interface SessionView {
   readonly usage: UsageView | null
   readonly history: HistoryState
   readonly queue: readonly QueuedPrompt[]
-  /** The queue waits for the person: the turn before it was stopped or failed. */
-  readonly queueHeld: boolean
+  /** Why the queue waits for the person; null when its next prompt goes by itself. */
+  readonly queueHeld: HeldReason | null
   readonly suggestions: readonly string[]
   readonly subagents: readonly SubagentView[]
   readonly background: readonly BackgroundWork[]

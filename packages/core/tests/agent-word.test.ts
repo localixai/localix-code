@@ -102,6 +102,37 @@ describe('how an agent stands', () => {
     expect(driver.view.agents.cannotSay).toEqual([])
   })
 
+  test('one that did not answer in time is asked again, and is no agent that cannot say', () => {
+    const driver = new Driver().ready()
+    const before = statusOf(driver).length
+    driver.fail('auth/status', -32603, 'Internal error', 'the harness did not answer in time')
+    expect(statusOf(driver).length).toBe(before + 1)
+    expect(driver.view.agents.cannotSay).toEqual([])
+    driver.answer('auth/status', { state: 'unauthenticated' })
+    expect(driver.view.agents.signedIn[CODEX]).toBe('unauthenticated')
+    expect(driver.view.agents.cannotSay).toEqual([])
+  })
+
+  test('one that does not know yet, as it starts, is asked again before it passes for silent', () => {
+    const driver = new Driver().ready()
+    const before = statusOf(driver).length
+    driver.answer('auth/status', { state: 'unknown' })
+    expect(statusOf(driver).length).toBe(before + 1)
+    expect(driver.view.agents.cannotSay).toEqual([])
+    for (let turn = 0; turn < 3; turn += 1) driver.answer('auth/status', { state: 'unknown' })
+    expect(statusOf(driver).length).toBe(before + 3)
+    expect(driver.view.agents.cannotSay).toEqual([CODEX])
+  })
+
+  test('one that never answers in time is asked a few times and no more', () => {
+    const driver = new Driver().ready()
+    const before = statusOf(driver).length
+    for (let turn = 0; turn < 4; turn += 1)
+      driver.fail('auth/status', -32603, 'Internal error', 'the harness did not answer in time')
+    expect(statusOf(driver).length).toBe(before + 3)
+    expect(driver.view.agents.cannotSay).toEqual([CODEX])
+  })
+
   test('its own sign-in answered, what it says after is kept for its row', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'agent.signin', id: CLAUDE, method: 'browser' })

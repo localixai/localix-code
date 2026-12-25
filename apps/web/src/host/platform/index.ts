@@ -14,7 +14,7 @@ import {
   watchLinks,
 } from '@localix-code/ui'
 
-import { mediaServer } from '../media-server.ts'
+import { mediaWay } from '../film/way.ts'
 import { browserPlatform } from './browser.ts'
 import { setDeviceLoopback, setDevicePages } from './device-pages.ts'
 import type { Platform } from './port.ts'
@@ -54,7 +54,7 @@ export function startPlatform(platform: Platform): {
   setFileSaver(platform.saveFile)
   setDevicePages(platform.pages)
   setDeviceLoopback(platform.loopback)
-  setMediaStream(platform.loopback === null ? null : mediaServer(platform.loopback))
+  setMediaStream(mediaWay(platform.loopback))
   return {
     cues: (store) => (haptics === null ? () => undefined : watchCues(store)),
   }

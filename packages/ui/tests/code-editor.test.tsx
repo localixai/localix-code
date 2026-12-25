@@ -124,3 +124,22 @@ test('a file left before its language came has its colours when it is opened aga
   })
   expect(coloured()).toBe(true)
 })
+
+test('code scrolled sideways is cut where its line numbers begin, and whole again at the start', async () => {
+  const node = document.createElement('div')
+  document.body.append(node)
+  root = createRoot(node)
+  await act(async () =>
+    root?.render(
+      <CodeEditor id="wide" path="wide.ts" text="const a = 1" type={nothing} save={nothing} />,
+    ),
+  )
+  const scroller = node.querySelector<HTMLElement>('.cm-scroller')
+  const to = (left: number) => {
+    if (scroller === null) throw new Error('no scroller')
+    scroller.scrollLeft = left
+    scroller.dispatchEvent(new page.Event('scroll') as unknown as Event)
+    return scroller.style.getPropertyValue('--lx-code-scrolled')
+  }
+  expect([to(120), to(0)]).toEqual(['120px', ''])
+})

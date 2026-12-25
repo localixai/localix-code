@@ -21,6 +21,7 @@ import type {
 } from '@localix-code/contracts'
 
 import type { CallError, DaemonAsk, DaemonCall, DaemonNote, DaemonTell } from './link.ts'
+import type { Hold } from './conn.ts'
 import type { Ended } from './recovery.ts'
 
 /** What the host keeps between runs (VS Code's workspace state), written on `persist`. */
@@ -90,13 +91,31 @@ export type HostEvent =
   | { readonly kind: 'due' }
   /** The person asked to try the daemon again. */
   | { readonly kind: 'retry' }
-  /** The host's network went away or came back (the browser's `offline` and `online`). */
-  | { readonly kind: 'network'; readonly online: boolean }
+  /**
+   * The host's page came or went, or its network did (`runtime`'s `presence.ts`): whether it is
+   * `shown` and the network there; for how long it was `away` just now, in ms (hidden, frozen or
+   * asleep; 0, it was not); and whether the network is another than before (`moved`). `front`,
+   * false: the page shows another machine now.
+   */
+  | {
+      readonly kind: 'presence'
+      readonly shown: boolean
+      readonly online: boolean
+      readonly away: number
+      readonly moved: boolean
+      readonly front?: boolean
+    }
+  /** Something needs the connection of a page out of sight, or needs it no longer. */
+  | { readonly kind: 'holds'; readonly why: Hold; readonly on: boolean }
+  /** The machine is reached over a network, not on this computer: said once, as the host starts. */
+  | { readonly kind: 'far' }
+  /** What `prepare` asked for is ready: the next connection starts from it. */
+  | { readonly kind: 'prepared' }
+  /** Bytes moved on the connection with no whole message to show for it: `came`, the machine sent
+   *  some; `busy`, much of what this side said still waits to go. */
+  | { readonly kind: 'moved'; readonly came: boolean; readonly busy: boolean }
   /** A fresh token for the account is there: a connection that waited for one is made again. */
   | { readonly kind: 'token' }
-  /** A reason to doubt the connection (the page shown again, the network back, the page
-   *  thawed): a live one proves it is alive (`alive.ts`). */
-  | { readonly kind: 'wake' }
   /**
    * A page's intent, parsed, with a prompt's refs turned into content. The host handles the
    * editor's own intents (`mentions`, `links`, `attach`, `context.pick`, `file.*`, `code.*`,
@@ -157,6 +176,9 @@ export interface StatusView {
 export type Effect =
   /** Start `localixd acp`. */
   | { readonly kind: 'spawn' }
+  /** Make ready for a new connection without making it (a fresh token, a ticket), and say
+   *  `prepared`; a host with nothing to make ready leaves it. */
+  | { readonly kind: 'prepare' }
   /** Stop it (the extension is deactivating, or it misbehaved). */
   | { readonly kind: 'kill' }
   /** Send a request (`method`, `params`); its answer comes back as `result` or `error`. */
@@ -237,6 +259,7 @@ export type EffectKind = Effect['kind']
 /** Every kind of effect; one the table lacks does not compile. */
 const EFFECTS: { readonly [K in EffectKind]: true } = {
   spawn: true,
+  prepare: true,
   kill: true,
   call: true,
   abandon: true,

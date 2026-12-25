@@ -56,20 +56,32 @@ function having<K extends string>(
   throw new Error(`the ${node.type.toLowerCase()} ${called(node)} has no ${what}`)
 }
 
-/** The layer's words and type; its font is loaded first, as Figma lets no text be set without. */
+/**
+ * The layer's words and type; its fonts are loaded first, as Figma lets no text be set without. A
+ * font or a weight is set run by run, each keeping what was not asked for: its weight, its family,
+ * its slant.
+ */
 async function setText(node: SceneNode, look: Look, fonts: Fonts): Promise<string | null> {
   const { text, font, weight, size, lineHeight, textAlign } = look
   if ([text, font, weight, size, lineHeight, textAlign].every((one) => one === undefined))
     return null
   const layer = having(node, 'characters', 'text') as TextNode
-  const used = layer.characters === '' ? [] : layer.getRangeAllFontNames(0, layer.characters.length)
-  await Promise.all(used.map((name) => figma.loadFontAsync(name)))
+  const empty = layer.characters === ''
+  // An empty text has no run, and one font.
+  const runs = empty
+    ? [{ start: 0, end: 0, fontName: layer.fontName as FontName }]
+    : layer.getStyledTextSegments(['fontName'])
+  await Promise.all(runs.map(({ fontName }) => figma.loadFontAsync(fontName)))
   let instead: string | null = null
-  if (font !== undefined || weight !== undefined || used.length !== 1) {
-    const family = font ?? used[0]?.family ?? 'Inter'
-    const face = await fonts.face(family, weight ?? 400)
-    layer.fontName = face.name
-    ;({ instead } = face)
+  if (font !== undefined || weight !== undefined) {
+    const faces = await Promise.all(runs.map(({ fontName }) => fonts.face(fontName, look)))
+    for (const [at, { start, end }] of runs.entries()) {
+      const face = faces[at]
+      if (face === undefined) continue
+      if (empty) layer.fontName = face.name
+      else layer.setRangeFontName(start, end, face.name)
+      instead ??= face.instead
+    }
   }
   if (size !== undefined) layer.fontSize = Math.max(1, size)
   if (lineHeight !== undefined) layer.lineHeight = { unit: 'PIXELS', value: lineHeight }

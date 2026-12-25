@@ -17,7 +17,7 @@ import {
   typeIntoTerminal,
 } from './person-terminals.ts'
 import { onAccessAnswer } from './access-asks.ts'
-import { signInKeys } from './sign-in-terminal.ts'
+import { signInKeys, signInSize } from './sign-in-terminal.ts'
 import type { CoreIntent, ViewId } from '@localix-code/contracts'
 
 import {
@@ -35,20 +35,14 @@ import { onSubagentStop } from './child-sessions.ts'
 import { onRetry } from './ended.ts'
 import { onChangesOpen } from './changes.ts'
 import { onDiffOpen } from './diff.ts'
-import { onDraftFolder, onDraftOption, syncDraftModel } from './draft.ts'
+import { onDraftAgent, onDraftFolder, onDraftOption, syncDraftModel } from './draft.ts'
 import { requestOlder } from './older.ts'
 import { openSession } from './open.ts'
 import { requestWhole } from './whole-tool.ts'
 import { onOptionIntent } from './options.ts'
-import {
-  onCancel,
-  onPrompt,
-  onPromptRetry,
-  onQueueNow,
-  onQueueRemove,
-  onQueueResume,
-} from './prompts.ts'
-import { onQueueMerge } from './queue-merge.ts'
+import { onCancel, onPrompt, onPromptRetry } from './prompts.ts'
+import { onQueueEdit, onQueueMerge } from './queue-edit.ts'
+import { onQueueNow, onQueueRemove, onQueueResume } from './queue-ask.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
@@ -84,13 +78,14 @@ const INTENTS: Intents = {
   'session.delete': (tx, _view, intent) => onDelete(tx, intent.id),
   'session.rename': (tx, _view, intent) => onRename(tx, intent.id, intent.title),
   'chat.pop': hosts,
-  prompt: (tx, _view, intent) => onPrompt(tx, intent),
+  prompt: (tx, view, intent) => onPrompt(tx, view, intent),
   cancel: (tx, _view, intent) => onCancel(tx, intent.session),
   'queue.remove': (tx, _view, intent) => onQueueRemove(tx, intent.session, intent.key),
+  'queue.edit': (tx, view, intent) => onQueueEdit(tx, view, intent.session, intent.key),
   'queue.now': (tx, _view, intent) => onQueueNow(tx, intent.session, intent.key),
   'queue.resume': (tx, _view, intent) => onQueueResume(tx, intent.session),
-  'queue.merge': (tx, _view, intent) => onQueueMerge(tx, intent.session),
-  'prompt.retry': (tx, _view, intent) => onPromptRetry(tx, intent.session, intent.key),
+  'queue.merge': (tx, _view, intent) => onQueueMerge(tx, intent.session, intent.key),
+  'prompt.retry': (tx, view, intent) => onPromptRetry(tx, view, intent.session, intent.key),
   answer: (tx, _view, intent) => onAnswer(tx, intent),
   option: (tx, _view, intent) => {
     const option = tx.state.view.open[intent.session]?.options.find(
@@ -122,6 +117,7 @@ const INTENTS: Intents = {
   'agents.refresh': (tx) => onAgentsRefresh(tx),
   'agent.signin': (tx, _view, intent) => onSignIn(tx, intent.id, intent.method),
   'agent.signin.keys': (tx, _view, intent) => signInKeys(tx, intent.id, intent.keys),
+  'agent.signin.size': (tx, _view, intent) => signInSize(tx, intent.id, intent),
   'agent.signin.cancel': (tx, _view, intent) => onSignInCancel(tx, intent.id),
   'term.list': (tx) => listTerminals(tx),
   'term.new': (tx, _view, intent) =>
@@ -194,6 +190,7 @@ const INTENTS: Intents = {
   'folder.open': hosts,
   'draft.option': (tx, _view, intent) => onDraftOption(tx, intent),
   'draft.folder': (tx, _view, intent) => onDraftFolder(tx, intent),
+  'draft.agent': (tx, _view, intent) => onDraftAgent(tx, intent.id),
   daemon: (tx, view, intent) => (intent.action === 'retry' ? onRetry(tx) : hosts(tx, view, intent)),
   copy: hosts,
 }

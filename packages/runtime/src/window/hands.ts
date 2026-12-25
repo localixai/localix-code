@@ -33,11 +33,19 @@ const ON_A_TAB = ['interact', 'screenshot', 'close'] as const
 /** The actions only the hands have. */
 const THEIRS = ['steps', 'guide'] as const
 
-/** The kind an `open` asks for: as named, else a browser for an address, a file for a path, else
- *  a terminal. */
+/** The kinds a field of their own names. */
+const NAMED_BY = [
+  ['url', 'browser'],
+  ['path', 'file'],
+  ['device', 'device'],
+] as const
+
+/** The kind an `open` asks for: as named, else a browser for an address, a file for a path, a
+ *  device for its name, else a terminal. */
 export const openKind = (input: Input): string =>
   textOf(input, 'kind') ??
-  (textOf(input, 'url') !== null ? 'browser' : textOf(input, 'path') === null ? 'terminal' : 'file')
+  NAMED_BY.find(([field]) => textOf(input, field) !== null)?.[1] ??
+  'terminal'
 
 /** `acts` with the hands joined: what names a tab of theirs, or a browser, goes to them. */
 export function withHands(

@@ -29,6 +29,7 @@ import type { AwayName } from './away-frame.tsx'
 import { AwayWindow, isAway } from './away-frame.tsx'
 import { ChatWindow } from './chat-frame.tsx'
 import { drawn, play } from './frame.tsx'
+import { besideOf } from './shop-desk.ts'
 import type { ComputerState } from './window-parts.tsx'
 import { computersSlot, HOUR, KEEPER, none, partsOf, READERS } from './window-parts.tsx'
 
@@ -202,7 +203,12 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
     ) : isAway(name) ? (
       <AwayWindow name={name} />
     ) : name === 'chat' ? (
-      <ChatWindow story={query.get('story') ?? 'long'} changes={query.has('changes')} />
+      <ChatWindow
+        story={query.get('story') ?? 'long'}
+        changes={query.has('changes')}
+        devices={query.get('devices')}
+        beside={besideOf(query.get('beside'))}
+      />
     ) : (
       <Framed name={name} query={query} />
     )

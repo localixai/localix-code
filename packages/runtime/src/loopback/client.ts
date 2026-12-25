@@ -26,10 +26,15 @@ import { DaemonLink } from '../link.ts'
 import type { Log } from '../log.ts'
 import { describeError } from '../log.ts'
 import { createLoop } from '../loop.ts'
+import type { StreamSource } from '../files/link.ts'
+import { FileReads } from '../files/reads.ts'
+import type { DeviceCalls } from '../devices/devices.ts'
+import { devicesOf } from '../devices/devices.ts'
 import { folderSetter, NO_FOLDER_GIT, workspaceOf } from './folder-git.ts'
 import { ProjectWatch } from '../project-watch.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { runEffect } from '../registry.ts'
+import { steadyClock } from '../steady-clock.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
 import type { DaemonPort } from './port.ts'
 import { daemonPort } from './port.ts'
@@ -67,9 +72,14 @@ interface PageClientParts {
   readonly answers: (parts: AnswerParts) => HostIntents
   /** Where a prompt's chips are read from, by what the client reaches (localixd's terminals). */
   readonly readers: (parts: PageParts) => ContextReaders
+  /** The byte streams of the connections the host makes, where they have them. */
+  readonly streams?: StreamSource | undefined
   /** The daemon problem's buttons the host does. */
   readonly daemonActions: readonly Action[]
   readonly log: Log
+  /** The machine is reached over a network (the relay), not on this computer: hidden, the page
+   *  makes no connection to it that nothing holds. */
+  readonly far?: boolean
   readonly clock?: () => number
   /** The draw in [0, 1) a reconnection's wait is jittered by; `Math.random` when not given. */
   readonly chance?: () => number
@@ -95,6 +105,8 @@ type Reached =
   | {
       /** A new connection to localixd, or a rejection with words for the person. */
       readonly connect: () => Promise<Transport>
+      /** Makes ready what the next connection starts from (`DaemonDeps.prepare`). */
+      readonly prepare?: () => Promise<void>
     }
   | {
       /** The host's own daemon: it tells `feed` how it goes and gives `open` each connection. */
@@ -113,17 +125,32 @@ export interface PageClient {
   readonly close: () => Promise<void>
   /** A request of the host's own to localixd (a file tree, the `@` list). */
   readonly request: Request
+  /** The computer's files read as they go, by what each connection has for it. */
+  readonly reads: FileReads
+  /** The computer's devices with a screen, by what each connection has for them. */
+  readonly devices: DeviceCalls
   /** The project's folder followed through localixd: what changed in its files and its Git. */
   readonly project: ProjectWatch
   /** Another folder chosen (or none), on the same connection: watched, read and started in. */
   readonly setFolder: (folder: string | null) => void
-  /** What the host hears of its own network and account, of the localixd it looks for and
-   *  installs (none found, none for this system, none newer than one too old, one to try again),
-   *  and a reason to doubt the connection (`wake`): the core decides what follows. */
+  /** What the host hears of its own page and network (`presence.ts`), of what keeps a hidden
+   *  page's connection, of its account, and of the localixd it looks for and installs (none found,
+   *  none for this system, none newer than one too old, one to try again): the core decides what
+   *  follows. */
   readonly hostEvent: (
     event: Extract<
       HostEvent,
-      { kind: 'network' | 'token' | 'newest' | 'wake' | 'missing' | 'unsupported' | 'retry' }
+      {
+        kind:
+          | 'presence'
+          | 'moved'
+          | 'holds'
+          | 'token'
+          | 'newest'
+          | 'missing'
+          | 'unsupported'
+          | 'retry'
+      }
     >,
   ) => void
 }
@@ -190,6 +217,7 @@ function bootLoop(
   },
 ): void {
   loop.start(init(null, at.clock()))
+  if (deps.far === true) loop.feed({ kind: 'far' })
   loop.feed({
     kind: 'host',
     host: hostAbilities({
@@ -228,6 +256,7 @@ function createLinkStack(
           feed,
           connect: deps.connect,
           open,
+          ...(deps.prepare ? { prepare: deps.prepare } : {}),
           ...(deps.chance ? { chance: deps.chance } : {}),
           ...(deps.onExited ? { onExited: deps.onExited } : {}),
         })
@@ -237,7 +266,7 @@ function createLinkStack(
 export function createPageClient(deps: PageClientDeps): PageClient {
   const { log } = deps
   let closed = false
-  const clock = deps.clock ?? Date.now
+  const clock = deps.clock ?? steadyClock()
   const feed = (event: HostEvent): void => {
     if (!closed) loop.feed(event)
   }
@@ -289,6 +318,8 @@ export function createPageClient(deps: PageClientDeps): PageClient {
       if (!closed) routeIntent(intents, deps.view, intent)
     },
     request,
+    devices: devicesOf(request, notes, deps.streams ?? null),
+    reads: new FileReads(request, deps.streams ?? null, (made) => notes.onConnected(made)),
     project,
     setFolder: folder.set,
     hostEvent: (event) => feed(event),

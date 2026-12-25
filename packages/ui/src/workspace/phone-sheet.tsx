@@ -25,7 +25,7 @@ import type { PageStore } from '../page/store.ts'
 import type { Front, Work } from './front.ts'
 import { labelOf, TabGlyph } from './doc-tab.tsx'
 import { byKind, fileOf, pageOf } from './docs.ts'
-import type { Doc } from './docs.ts'
+import type { Doc, WorkDocs } from './docs.ts'
 import { PageHead } from '../web/page-head.tsx'
 import { PaneBody } from './pane-body.tsx'
 import type { DiffSteps, PhonePage } from './phone-work.ts'
@@ -36,8 +36,8 @@ import { useTabNames } from './tab-names.ts'
 /** The pane a document in the sheet is drawn in, apart from the centre's own. */
 const SHEET_PANE = 'phone-sheet'
 
-/** What a document's sheet is: a page of the app, a terminal or a web page (which keep their
- * drags), or text. */
+/** What a document's sheet is: a page of the app, a terminal, a web page or a device (which keep
+ * their drags), or text. */
 const kindOf = (doc: Doc): 'page' | 'terminal' | 'text' =>
   byKind<'page' | 'terminal' | 'text'>(doc, {
     file: () => 'text',
@@ -47,6 +47,7 @@ const kindOf = (doc: Doc): 'page' | 'terminal' | 'text' =>
     image: () => 'text',
     board: () => 'page',
     page: () => 'terminal',
+    device: () => 'terminal',
   })
 
 /** ‹ 2 of 4 ›: the previous and the next changed file's diff (or a split's pane), in its place. */
@@ -82,6 +83,8 @@ export interface PhoneSheetProps {
   readonly changed: unknown
   /** The chat's open tabs, for the page in the sheet to lead to. */
   readonly tabs: PhoneTabs
+  /** The session's documents changed from within one (a device chosen in its tab). */
+  readonly change: (how: (now: WorkDocs) => WorkDocs) => void
   /** Offers Download in the sheet's header when viewing files on a remote computer. */
   readonly canDownload?: boolean | undefined
 }
@@ -131,7 +134,7 @@ export function PhoneSheet(props: PhoneSheetProps) {
         data-vaul-no-drag={kind === 'terminal' ? '' : undefined}
       >
         <PhoneTabsContext.Provider value={props.tabs}>
-          <PaneBody {...{ doc, store, readers, changed }} pane={SHEET_PANE} />
+          <PaneBody {...{ doc, store, readers, changed }} pane={SHEET_PANE} change={props.change} />
         </PhoneTabsContext.Provider>
       </div>
     </Drawer>

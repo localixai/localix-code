@@ -67,6 +67,25 @@ const SUBAGENT_LINES = [
   live({ sessionUpdate: 'terminal_update', terminalId: 't1', exitStatus: { exitCode: 0 } }),
 ]
 
+/** localixd tells the chat's queue: these prompts, and why it stands. */
+const queueLine = (prompts: readonly { key: string; state: string }[], reason?: string) =>
+  JSON.stringify({
+    jsonrpc: '2.0',
+    method: '_ai.localix/queue/changed',
+    params: {
+      sessionId: SID,
+      queue: {
+        prompts: prompts.map((each) => ({
+          ...each,
+          prompt: [{ type: 'text', text: each.key }],
+          at: 1,
+        })),
+        stands: 1,
+        ...(reason === undefined ? {} : { held: { reason } }),
+      },
+    },
+  })
+
 const LINES = [
   ANSWER_CHUNK,
   CREATED,
@@ -117,6 +136,18 @@ const LINES = [
     content: { type: 'text', text: 's' },
   }),
   '{"jsonrpc":"2.0","method":"_ai.localix/session/gap","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","reason":"restart"}}',
+  queueLine([]),
+  queueLine([
+    { key: 'k1', state: 'sending' },
+    { key: 'k2', state: 'waiting' },
+  ]),
+  queueLine(
+    [
+      { key: 'k2', state: 'waiting' },
+      { key: 'k3', state: 'unsure' },
+    ],
+    'restarted',
+  ),
   'not json at all',
 ]
 
@@ -124,7 +155,10 @@ const RESULTS: Readonly<Record<string, unknown>> = {
   'session/list': LIST_RESULT,
   'session/resume': PAGE_RESULT,
   'session/new': NEW_RESULT,
-  'session/prompt': { messageId: 'lxd1-u1' },
+  '_ai.localix/queue/put': { state: 'sending' },
+  '_ai.localix/queue/remove': { removed: true, state: 'removed' },
+  '_ai.localix/queue/now': { state: 'waiting' },
+  '_ai.localix/queue/resume': {},
   '_ai.localix/session/history': HISTORY_RESULT,
   '_ai.localix/usage/list': USAGE_RESULT,
 }
@@ -167,7 +201,7 @@ export const command: fc.Arbitrary<Command> = fc.oneof(
       ),
     }),
   },
-  { weight: 3, arbitrary: fc.record({ intent: fc.nat({ max: 9 }), pick: fc.nat({ max: 2 }) }) },
+  { weight: 3, arbitrary: fc.record({ intent: fc.nat({ max: 13 }), pick: fc.nat({ max: 2 }) }) },
 )
 
 function intentOf(driver: Driver, which: number, pick: number): void {
@@ -212,6 +246,10 @@ function intentOf(driver: Driver, which: number, pick: number): void {
         prompt: null,
         model: null,
       }),
+    () => driver.intent({ type: 'queue.edit', session: SID, key }),
+    () => driver.intent({ type: 'queue.now', session: SID, key }),
+    () => driver.intent({ type: 'queue.resume', session: SID }),
+    () => driver.intent({ type: 'queue.merge', session: SID, key }),
   ]
   intents[which]?.()
   if (which === 0)

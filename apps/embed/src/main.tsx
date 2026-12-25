@@ -21,9 +21,11 @@ import { viewId } from '@localix-code/contracts'
 import {
   consoleLog,
   createPageClient,
+  followPresence,
   pageActions,
   pageIntents,
   pageReaders,
+  presenceOf,
 } from '@localix-code/runtime'
 import {
   beginSignIn,
@@ -182,6 +184,7 @@ function chat(port: MessagePort, start: Start): void {
     servers: start.tools.map(serverOf),
   })
   intents.act = client.act
+  followPresence(window, (moment) => client.hostEvent(presenceOf(moment)))
 
   const linked = linkedTo(tell)
   const heard = hearing(store, way, asked, linked.heard)

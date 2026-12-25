@@ -38,10 +38,10 @@ describe('a chat started by its first prompt', () => {
     const driver = new Driver().ready()
     launching(driver)
     driver.answer('session/new', NEW_RESULT)
-    expect(driver.count('session/prompt')).toBe(1)
-    expect(driver.last('session/prompt')?.params).toMatchObject({
+    expect(driver.count('_ai.localix/queue/put')).toBe(1)
+    expect(driver.last('_ai.localix/queue/put')?.params).toMatchObject({
       sessionId: SID,
-      idempotencyKey: 'first-1',
+      key: 'first-1',
       prompt: [{ type: 'text', text: 'fix the build' }],
     })
     expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'user', echo: 'sent' })
@@ -54,7 +54,7 @@ describe('a chat started by its first prompt', () => {
     const driver = new Driver().ready()
     launching(driver)
     driver.fail('session/new', -32602, 'Invalid params', { reason: 'no such harness' })
-    expect(driver.count('session/prompt')).toBe(0)
+    expect(driver.count('_ai.localix/queue/put')).toBe(0)
     expect(launches(driver)).toEqual([
       {
         type: 'launch',
@@ -85,7 +85,7 @@ describe('a chat started by its first prompt', () => {
     const driver = new Driver().ready()
     launching(driver)
     driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
-    expect(driver.count('session/prompt')).toBe(0)
+    expect(driver.count('_ai.localix/queue/put')).toBe(0)
     expect(launches(driver)).toMatchObject([
       { key: KEY, error: expect.stringContaining('stopped') },
     ])

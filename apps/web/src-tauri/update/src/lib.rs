@@ -3,15 +3,25 @@
 //! with the app for each platform, signed with the release key
 //! ([`sshsig`]); a build reads it from the one address its channel fixes ([`trust`]), compares
 //! versions ([`version`]), takes each download only whole ([`download`]) and tells the page where
-//! its update stands in one shape ([`status`]). How a build is fetched and installed is each
+//! its update stands in one shape ([`status`]). How a build is installed is each
 //! system's own: Android hands an APK to its installer (the phone plugin), macOS replaces its
 //! bundle and starts again (the shell's `platform/macos/update`).
+//!
+//! What a phone downloads, the app itself and the parts of a server on it alike, comes by one
+//! mechanism (the feature `fetch`): `fetch` takes a file up where it stopped and holds it to its size
+//! and digest, `patient` waits for the network and goes on.
 //!
 //! The app looks when it starts, when it comes back to the front at most every [`EVERY`]
 //! ([`due`]), and when the person asks; nothing looks on a timer.
 
 pub mod download;
+#[cfg(feature = "fetch")]
+pub mod fetch;
 pub mod manifest;
+#[cfg(feature = "fetch")]
+pub mod patient;
+#[cfg(all(test, feature = "fetch"))]
+mod served;
 pub mod sshsig;
 pub mod status;
 #[cfg(any(test, feature = "signing"))]

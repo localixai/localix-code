@@ -1,16 +1,14 @@
 /**
- * An agent's sign-in program the daemon runs on a terminal of its own (a terminal way), drawn in
- * the sign-in (`agent-sign-in.tsx`) the same on every host. What the program asks is read from
- * its screen (`sign-in-read.ts`). A page to open is a step, not a terminal: where to continue,
- * the code to type there, the button that opens it, and the program itself one step away (Show
- * the Program) for the rare one that asks more. A program that names no page (a menu, a prompt)
- * is answered on its screen: it takes the keyboard when focused, with the keys a phone's keyboard
- * lacks (arrows, Escape, Tab, Enter) and a field for text. Cancel closes it. Once it ends well
- * the agent is asked how it stands (the core does); an agent that cannot say, or still says it
- * is signed out, is told plainly rather than checked forever.
+ * An agent's sign-in program the daemon runs on a terminal of its own (a terminal way), as the
+ * sign-in (`agent-sign-in.tsx`) draws it, the same on every host. What the program asks is read from
+ * its screen (`sign-in-read.ts`) and asked in the ui's own words: a page to finish on, a code or a
+ * key to type back. The program itself is a press away, in the window's own terminal
+ * (`sign-in-terminal.tsx`), and is where one that asks anything else (a menu) is answered. Cancel
+ * closes it. Once it ends well the agent is asked how it stands (the core does); an agent that
+ * cannot say, or still says it is signed out, is told plainly rather than checked forever.
  */
 import type { FormEvent, ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { HarnessId, SignInAsked, SignInTerminal, TerminalKey } from '@localix-code/contracts'
 import { rowText, screenLines } from '@localix-code/contracts'
 
@@ -18,14 +16,15 @@ import { Button } from '../controls/button.tsx'
 import { CopyCommand } from '../controls/copy-command.tsx'
 import { Fold } from '../controls/fold.tsx'
 import { pressed } from '../controls/terminal-keys.ts'
-import { TerminalScreen } from '../controls/terminal-screen.tsx'
 import { useHost } from '../host.tsx'
 import { FAR_WAYS } from '../machines/machine-list.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useSlots } from '../slots.tsx'
 import type { SignInPage, SignInPaste, SignInRead } from './sign-in-read.ts'
 import { readSignIn } from './sign-in-read.ts'
-import { SignInStep } from './sign-in-step.tsx'
+import { SignInRow } from './sign-in-row.tsx'
+import { CancelSignIn, SignInStep } from './sign-in-step.tsx'
+import { SignInTerminalSheet } from './sign-in-terminal.tsx'
 
 const PASTE_FIELD: {
   readonly [P in SignInPaste]: { readonly placeholder: string; readonly secret: boolean }
@@ -35,38 +34,12 @@ const PASTE_FIELD: {
   secret: { placeholder: 'Paste API key or token', secret: true },
 }
 
-/** The keys a phone's keyboard lacks, those a menu is answered by first. */
-const KEYS = [
-  { label: '↑', name: 'Up', key: pressed('ArrowUp') },
-  { label: '↓', name: 'Down', key: pressed('ArrowDown') },
-  { label: 'Enter', name: 'Enter', key: pressed('Enter', '\r') },
-  { label: 'Esc', name: 'Escape', key: pressed('Escape') },
-  { label: 'Tab', name: 'Tab', key: pressed('Tab', '\t') },
-  { label: '←', name: 'Left', key: pressed('ArrowLeft') },
-  { label: '→', name: 'Right', key: pressed('ArrowRight') },
-  { label: 'Space', name: 'Space', key: pressed('Space', ' ') },
-  { label: '⌫', name: 'Backspace', key: pressed('Backspace') },
-] as const
-
 /** The screen's rows down to the last one with text: what a person reads of it. */
 export function screenText(run: SignInTerminal): readonly string[] {
   const rows = run.screen.lines.map(rowText)
   let end = rows.length
   while (end > 0 && rows[end - 1] === '') end -= 1
   return rows.slice(0, end)
-}
-
-/** The screen down to the last row with text or the cursor: a short program is no tall empty box. */
-function shownOf(screen: SignInTerminal['screen']): SignInTerminal['screen'] {
-  let rows = screen.lines.length
-  const kept = (screen.cursor?.y ?? 0) + 1
-  while (rows > kept && rowText(screen.lines[rows - 1] ?? []) === '') rows -= 1
-  return {
-    ...screen,
-    rows,
-    lines: screen.lines.slice(0, rows),
-    wrapped: screen.wrapped.slice(0, rows),
-  }
 }
 
 /** Sends what the person typed into `id`'s program. */
@@ -78,8 +51,8 @@ function useType(id: HarnessId) {
 /** Text typed into the program and Enter after it: a search, a key, the code a page gave. */
 function TypeField(props: {
   readonly type: (keys: readonly TerminalKey[]) => void
-  readonly placeholder?: string | undefined
-  readonly secret?: boolean | undefined
+  readonly placeholder: string
+  readonly secret: boolean
 }) {
   const { type } = props
   const [text, setText] = useState('')
@@ -94,8 +67,8 @@ function TypeField(props: {
       <input
         type={props.secret ? 'password' : 'text'}
         className="lx-input"
-        aria-label="Type into the sign-in program"
-        placeholder={props.placeholder ?? 'Type here'}
+        aria-label={props.placeholder}
+        placeholder={props.placeholder}
         value={text}
         autoCapitalize="off"
         autoCorrect="off"
@@ -120,56 +93,6 @@ export function RunDetails({ lines }: { readonly lines: readonly string[] }) {
   )
 }
 
-/** The program's own screen with what answering it by hand needs: the keys and the field. */
-function Program(props: {
-  readonly run: SignInTerminal
-  /** It takes the keyboard as it starts, as a terminal opened for it would. */
-  readonly focused: boolean
-  readonly paste?: SignInPaste | undefined
-  readonly hideField?: boolean
-}) {
-  const { run } = props
-  const type = useType(run.id)
-  const running = run.state.at === 'running'
-  const opened = useRef(false)
-  const screen = useRef<HTMLDivElement>(null)
-  const field = props.paste ? PASTE_FIELD[props.paste] : null
-  useEffect(() => {
-    if (!running || !props.focused || opened.current) return
-    opened.current = true
-    screen.current?.querySelector<HTMLElement>('.lx-signin-screen')?.focus()
-  }, [running, props.focused])
-  return (
-    <>
-      <div ref={screen}>
-        <TerminalScreen
-          screen={shownOf(run.screen)}
-          label="Sign-in program"
-          type={running ? type : null}
-          tabMoves
-        />
-      </div>
-      {running ? (
-        <div className="lx-signin-keys lx-across" role="group" aria-label="Keys">
-          {KEYS.map((key) => (
-            <Button
-              key={key.name}
-              look="quiet"
-              aria-label={key.name}
-              onClick={() => type([key.key])}
-            >
-              {key.label}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {running && !props.hideField ? (
-        <TypeField type={type} placeholder={field?.placeholder} secret={field?.secret} />
-      ) : null}
-    </>
-  )
-}
-
 /** The machine in use when it is reached from afar, by its name; null for one of this device. */
 export function useFarMachine(): string | null {
   const machines = useSlots().machines
@@ -191,40 +114,102 @@ function LoopbackNote({ page }: { readonly page: SignInPage }) {
   )
 }
 
-/** The step a program's page is: where to continue, its code, what the page gives back, and the
- *  program one step away. */
-function PageStep(props: {
-  readonly run: SignInTerminal
+/** What the program asks to be typed back, as its row or its sentence names it. */
+const ASKS: { readonly [P in SignInPaste]: string } = {
+  url: 'the Address It Ended On',
+  code: 'a Code',
+  secret: 'a Key',
+}
+
+/** What a step of the program is drawn from: what its screen asks, and the acts on it. */
+interface Asked {
   readonly read: SignInRead
-  readonly page: SignInPage
+  /** The field for what it asks to be typed back; null where it asks nothing. */
+  readonly field: ReactNode
+  readonly terminal: () => void
   readonly cancel: () => void
-}) {
-  const { run, page } = props
-  const { code, paste } = props.read
-  const type = useType(run.id)
+}
+
+/** A page to finish on. The program's own browser is on its computer: from afar the page is still to
+ *  be opened here, and what it gives back is brought by hand. */
+function PageAsked({ page, asked }: { readonly page: SignInPage; readonly asked: Asked }) {
+  const { read, field } = asked
+  const far = useFarMachine() !== null
   const [opened, setOpened] = useState(false)
-  const field = paste ? PASTE_FIELD[paste] : null
+  const needed = far || read.paste === 'secret'
   return (
     <SignInStep
       url={page.url}
       site={page.site}
-      code={code}
-      opened={opened}
+      code={read.code}
+      opened={opened || (read.browser && !far)}
       open={() => setOpened(true)}
-      waits
-      cancel={props.cancel}
+      cancel={asked.cancel}
       note={<LoopbackNote page={page} />}
-      field={
-        field ? (
-          <TypeField type={type} placeholder={field.placeholder} secret={field.secret} />
-        ) : null
-      }
-      more={
-        <Fold summary="Show the Program" className="lx-signin-details">
-          <Program run={run} focused={false} paste={paste} hideField={field !== null} />
-        </Fold>
-      }
+      given={read.paste ? { what: ASKS[read.paste], needed, field } : null}
+      terminal={asked.terminal}
     />
+  )
+}
+
+/** No page: a thing to type back, or questions of the program's own, asked in its terminal. */
+function PlainAsked(props: { readonly name: string; readonly asked: Asked }) {
+  const { name, asked } = props
+  const { paste } = asked.read
+  return (
+    <div className="lx-agents-ask lx-signin-step">
+      <p className="lx-signin-lead" role="status">
+        {paste
+          ? `${name} asks for ${ASKS[paste].toLowerCase()}.`
+          : `${name} asks the rest in its terminal.`}
+      </p>
+      {asked.field}
+      {paste ? (
+        <ul className="lx-signin-ways">
+          <SignInRow name="Show the Terminal" glyph="chevron-right" run={asked.terminal} />
+        </ul>
+      ) : (
+        <Button look="ink" block onClick={asked.terminal}>
+          Open the Terminal
+        </Button>
+      )}
+      <CancelSignIn cancel={asked.cancel} />
+    </div>
+  )
+}
+
+/** The program has said nothing yet, or only that a browser opens: its page is on the way. */
+function Starting({ cancel }: { readonly cancel: () => void }) {
+  return (
+    <div className="lx-agents-ask lx-signin-step">
+      <p className="lx-signin-lead" role="status">
+        <ShimmerText>Starting the sign-in…</ShimmerText>
+      </p>
+      <CancelSignIn cancel={cancel} />
+    </div>
+  )
+}
+
+/** The program under way, as the one step it is, and its terminal over it once asked for. */
+function Asking(props: {
+  readonly run: SignInTerminal
+  readonly name: string
+  readonly cancel: () => void
+}) {
+  const { run, name, cancel } = props
+  const type = useType(run.id)
+  const [sheet, setSheet] = useState(false)
+  const lines = run.state.at === 'running' ? screenLines(run.screen) : []
+  const read = readSignIn(lines)
+  const field = read.paste ? <TypeField type={type} {...PASTE_FIELD[read.paste]} /> : null
+  const asked: Asked = { read, field, terminal: () => setSheet(true), cancel }
+  const silent = lines.every((line) => line.trim() === '') || (read.browser && !read.paste)
+  const step = silent ? <Starting cancel={cancel} /> : <PlainAsked name={name} asked={asked} />
+  return (
+    <>
+      {read.page === null ? step : <PageAsked page={read.page} asked={asked} />}
+      <SignInTerminalSheet run={run} name={name} open={sheet} close={() => setSheet(false)} />
+    </>
   )
 }
 
@@ -289,7 +274,8 @@ export function SignInEnded(props: {
 }
 
 /** The program under way, or ended well while the agent is asked. */
-export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
+export function SignInRunning(props: { readonly run: SignInTerminal; readonly name?: string }) {
+  const { run, name = 'The agent' } = props
   const host = useHost()
   if (run.state.at === 'ended') {
     const asked = run.state.agent
@@ -298,25 +284,6 @@ export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
       <SignInEnded id={run.id} method={run.method} asked={asked} say={ENDED[asked]} under={under} />
     )
   }
-  const running = run.state.at === 'running'
-  const read = running ? readSignIn(screenLines(run.screen)) : { page: null, code: null }
   const cancel = () => host.post({ type: 'agent.signin.cancel', id: run.id })
-  if (read.page !== null) return <PageStep run={run} read={read} page={read.page} cancel={cancel} />
-  return (
-    <div className="lx-agents-ask lx-signin-step">
-      <div className="lx-signin-wait">
-        <p className="lx-agents-ask-say">
-          {running ? (
-            'Answer the program below: the arrows move, Enter picks, typing searches.'
-          ) : (
-            <ShimmerText>Starting the sign-in…</ShimmerText>
-          )}
-        </p>
-        <Button look="quiet" onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
-      <Program run={run} focused paste={read.paste} />
-    </div>
-  )
+  return <Asking run={run} name={name} cancel={cancel} />
 }

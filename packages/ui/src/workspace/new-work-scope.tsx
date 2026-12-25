@@ -9,6 +9,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 import { PageScope } from '../page/page.tsx'
 import type { PageStore } from '../page/store.ts'
+import { DeviceKeeper } from '../device/device-keeper.tsx'
 import { PageKeeper } from '../web/page-keeper.tsx'
 import type { DocsStore } from './docs-store.ts'
 import type { NewWork } from './new-work.ts'
@@ -35,7 +36,7 @@ function NewWorkScope(props: {
 }
 
 /** The window's scope: the page's (`PageScope`), its new work session over its documents, and its
- *  web pages kept in step with them. */
+ *  web pages and devices' screens kept in step with them. */
 export function WindowScope(
   props: ComponentProps<typeof PageScope> & { readonly docs: DocsStore },
 ) {
@@ -44,6 +45,7 @@ export function WindowScope(
     <PageScope {...page}>
       <NewWorkScope docs={docs} store={page.store}>
         <PageKeeper docs={docs} />
+        <DeviceKeeper docs={docs} />
         {children}
       </NewWorkScope>
     </PageScope>

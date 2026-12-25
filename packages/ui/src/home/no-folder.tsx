@@ -6,7 +6,8 @@
  * machine's recent projects, pinned first, each with its folder and when it was last opened,
  * opened with one press. A search field stands over them once there are more than a few. With no
  * machine in use there is nothing to open a folder on: it says so and offers the machines (and
- * adding one, where the host can); while the machine is reached the chooser stands as it will,
+ * adding one, where the host can); where no project was ever opened, the choice is the last step of a
+ * start, one act on its screen; while the machine is reached the chooser stands as it will,
  * its recent rows waiting as skeletons (`docs/ui.md`, Waiting: structure first). A machine that
  * cannot answer (remote access off, offline) leads with that state and its one thing to do.
  */
@@ -14,10 +15,12 @@ import type { ProjectRow } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { useCan } from '../abilities.tsx'
+import { Button } from '../controls/button.tsx'
 import { StartList, StartListWaiting } from '../controls/start-list.tsx'
 import type { Start } from '../controls/start-list.tsx'
 import { useHost } from '../host.tsx'
-import { Codicon } from '../icons/icon.tsx'
+import { StartScreen } from '../first-run/start-screen.tsx'
+import { Codicon, Icon } from '../icons/icon.tsx'
 import { fold } from '../lib/fold.ts'
 import { matchesQuery } from '../lib/paths.ts'
 import { useSlots } from '../slots.tsx'
@@ -83,6 +86,26 @@ function Head({ machine }: { readonly machine?: string | null | undefined }) {
   )
 }
 
+/** The last step of a start: no project was ever opened here, so there is one thing to do, and it is
+ *  the screen's act (`first-run/start-screen.tsx`). */
+function FirstProject(props: { readonly machine: string | null; readonly open: () => void }) {
+  return (
+    <StartScreen
+      at="project"
+      order={3}
+      head={{}}
+      mark={<Icon name="folder" size={40} />}
+      title="Open Your First Project"
+      lead={`A folder${props.machine === null ? '' : ` on ${props.machine}`} for your agent to work in. Each project keeps its own chats.`}
+      foot={
+        <Button look="ink" block hint={keyWords('open-folder')} onClick={props.open}>
+          Open Folder…
+        </Button>
+      }
+    />
+  )
+}
+
 /** The machine's recent projects, each opened with one press, a search over many. */
 function Recent(props: { readonly projects: readonly ProjectRow[]; readonly home: string | null }) {
   const { openProject } = useSlots()
@@ -108,6 +131,30 @@ function Recent(props: { readonly projects: readonly ProjectRow[]; readonly home
         <p className="lx-quiet lx-project-chooser-none">No project matches.</p>
       )}
     </section>
+  )
+}
+
+/** The recent projects, their places while they are read, or that there are none. */
+function Listed(props: {
+  readonly waiting: boolean
+  readonly projects: readonly ProjectRow[]
+  readonly home: string | null
+}) {
+  const { waiting, projects, home } = props
+  if (waiting)
+    // The machine's recent projects on their way: their rows' places, never a sentence.
+    return (
+      <MachineWait>
+        <section className="lx-project-chooser-recent" aria-label="Recent projects">
+          <h2 className="lx-project-chooser-label">Recent</h2>
+          <StartListWaiting count={3} two />
+        </section>
+      </MachineWait>
+    )
+  return projects.length > 0 ? (
+    <Recent projects={projects} home={home} />
+  ) : (
+    <p className="lx-quiet lx-project-chooser-none">The projects you open show here.</p>
   )
 }
 
@@ -152,23 +199,13 @@ export function NoFolder(props: {
         <MachineWait>{null}</MachineWait>
       </div>
     )
+  if (!waiting && opens && props.projects.length === 0)
+    return <FirstProject machine={props.machine ?? null} open={open.run} />
   return (
     <div className="lx-project-chooser" aria-busy={waiting || undefined}>
       <Head machine={props.machine} />
       {opens ? <StartList label="Open a folder" starts={[open]} /> : null}
-      {waiting ? (
-        // The machine's recent projects on their way: their rows' places, never a sentence.
-        <MachineWait>
-          <section className="lx-project-chooser-recent" aria-label="Recent projects">
-            <h2 className="lx-project-chooser-label">Recent</h2>
-            <StartListWaiting count={3} two />
-          </section>
-        </MachineWait>
-      ) : recent ? (
-        <Recent projects={props.projects} home={props.home ?? null} />
-      ) : (
-        <p className="lx-quiet lx-project-chooser-none">The projects you open show here.</p>
-      )}
+      <Listed waiting={waiting} projects={recent ? props.projects : []} home={props.home ?? null} />
     </div>
   )
 }

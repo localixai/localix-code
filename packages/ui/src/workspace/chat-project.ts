@@ -11,6 +11,7 @@ import type { ProjectRow } from '@localix-code/contracts'
 
 import { inFolders } from '../lib/paths.ts'
 import type { PageStore } from '../page/store.ts'
+import { afterBack } from './phone-back.ts'
 import { chatOf } from './route.ts'
 import { usePageSelector } from './snapshot.ts'
 
@@ -43,6 +44,15 @@ export function useChatBringsProject(
     folder === '' && chosen !== null ? sessions.find((each) => each.id === chosen) : undefined
   const path = row && row.cwd !== '' ? projectOfChat(row.cwd, projects) : null
   useEffect(() => {
-    if (path !== null && chosen !== null) open?.(path, chosen)
+    if (path === null || chosen === null) return undefined
+    // A phone's drawer the chat was pressed in gives its own step of the history back first
+    // (`phone-back.ts`): a project's address written under that step is lost with it.
+    let asked = true
+    afterBack(() => {
+      if (asked) open?.(path, chosen)
+    })
+    return () => {
+      asked = false
+    }
   }, [path, chosen, open])
 }

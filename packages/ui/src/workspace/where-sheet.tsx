@@ -59,7 +59,10 @@ function Browsed(props: {
   // A host that holds one computer at a time turns the window to it instead.
   return (
     <div className="lx-where-place">
-      <PlaceRow label={`Use ${row.name}`} run={props.pick} />
+      <PlaceRow
+        label={`${row.entry?.rest === undefined ? 'Use' : 'Start'} ${row.name}`}
+        run={props.pick}
+      />
     </div>
   )
 }

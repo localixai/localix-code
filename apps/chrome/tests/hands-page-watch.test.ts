@@ -113,6 +113,21 @@ describe('what is told', () => {
     expect(watch.drain()).toHaveLength(5)
   })
 
+  test('the console of this computer’s own page alone, wherever its tab goes after it', () => {
+    const { watch } = watched('http://localhost:3000/')
+    const fails = () => {
+      watch.heard('Runtime.consoleAPICalled', { type: 'error', args: [{ value: 'Failed' }] })
+      watch.heard('Runtime.exceptionThrown', { exceptionDetails: { text: 'Uncaught' } })
+      return watch.drain().length
+    }
+    const goes = (url: string) => watch.heard('Page.frameNavigated', { frame: { url } })
+    expect(fails()).toBe(2)
+    goes('https://id.example/login?token=1')
+    expect(fails()).toBe(0)
+    goes('http://localhost:3000/back')
+    expect(fails()).toBe(2)
+  })
+
   test('a download by its name, and the windows opened once', () => {
     const { watch } = watched()
     watch.heard('Page.downloadWillBegin', { suggestedFilename: 'report.csv' })

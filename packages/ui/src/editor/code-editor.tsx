@@ -16,7 +16,7 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import type { Extension } from '@codemirror/state'
+import type { Extension, StateEffect } from '@codemirror/state'
 import type { Lines } from '@localix-code/contracts'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import {
@@ -40,6 +40,7 @@ import { pageDark, preferences, watchPreferences } from '../lib/preferences.ts'
 import type { GoTo } from './go-to.ts'
 import { shown, useGoTo } from './go-to.ts'
 import { linesOf, selected } from './selection.ts'
+import { UNDER_NUMBERS } from './under-numbers.ts'
 import { EDITOR_PHRASES, EDITOR_THEME, HUES } from './editor-theme.ts'
 import { loadLanguage } from './languages.ts'
 import { searchPanel } from './search-panel.ts'
@@ -70,8 +71,9 @@ interface KeptEditor {
   readonly grammar: Compartment
   readonly scheme: Compartment
   readonly callbacks: EditorCallbacks
-  scrollTop: number
-  scrollLeft: number
+  /** Where it was read, by the line at its top: a height in pixels is a guess until its lines are
+   *  measured. */
+  scroll: StateEffect<unknown> | null
   languageLoaded: boolean
 }
 
@@ -89,6 +91,7 @@ function extensionsFor(
 ): Extension[] {
   return [
     lineNumbers(),
+    UNDER_NUMBERS,
     highlightActiveLineGutter(),
     highlightSpecialChars(),
     history(),
@@ -160,8 +163,7 @@ function acquireEditorEntry(args: {
     grammar,
     scheme,
     callbacks,
-    scrollTop: 0,
-    scrollLeft: 0,
+    scroll: null,
     languageLoaded: false,
   }
   editorCache.set(id, made)
@@ -184,7 +186,8 @@ export function CodeEditor(props: CodeEditorProps) {
     const name = path.split('/').at(-1) ?? path
     const system = matchMedia(DARK)
     const kept = acquireEditorEntry({ id, path, name, first, latest, lastTyped })
-    const made = new EditorView({ parent, state: kept.state })
+    const place = kept.scroll === null ? {} : { scrollTo: kept.scroll }
+    const made = new EditorView({ parent, state: kept.state, ...place })
     view.current = made
     const currentText = made.state.doc.toString()
     if (currentText !== first) made.dispatch({ changes: spliceOf(currentText, first) })
@@ -193,8 +196,10 @@ export function CodeEditor(props: CodeEditorProps) {
       made.dispatch({ effects: kept.scheme.reconfigure(EditorView.darkTheme.of(dark)) })
     }
     follow()
-    made.scrollDOM.scrollTop = kept.scrollTop
-    made.scrollDOM.scrollLeft = kept.scrollLeft
+    // Its place is taken as it scrolls: once out of the page an element has no scroll.
+    made.scrollDOM.addEventListener('scroll', () => {
+      kept.scroll = made.scrollSnapshot()
+    })
     let live = true
     if (!kept.languageLoaded) {
       void loadLanguage(languageOf(name, first)).then((extension) => {
@@ -210,8 +215,6 @@ export function CodeEditor(props: CodeEditorProps) {
       live = false
       lastTyped.current = null
       kept.state = made.state
-      kept.scrollTop = made.scrollDOM.scrollTop
-      kept.scrollLeft = made.scrollDOM.scrollLeft
       kept.callbacks.save = NOOP
       kept.callbacks.type = NOOP
       kept.callbacks.select = NOOP

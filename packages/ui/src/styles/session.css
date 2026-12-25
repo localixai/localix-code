@@ -153,16 +153,20 @@
   margin-top: var(--lx-space-1);
   margin-left: calc(-1 * var(--lx-space-2));
   opacity: 0;
+  /* Unseen, they take no press: a finger's tap under an earlier answer copied it. */
+  pointer-events: none;
   transition: opacity var(--lx-duration-micro) var(--lx-ease-soft);
 }
 
 .lx-agent:focus-within .lx-agent-actions,
 .lx-row[data-last] .lx-agent-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 @media (hover: hover) {
   .lx-agent:hover .lx-agent-actions {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 

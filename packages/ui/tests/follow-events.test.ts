@@ -9,6 +9,8 @@ import { expect, test } from 'bun:test'
 import type { Intent, NotificationMode, Phase, Route, SessionRow } from '@localix-code/contracts'
 import { DEFAULT_SETTINGS, sessionId } from '@localix-code/contracts'
 
+import { showToast, toastNow } from '../src/toast/store.ts'
+import { glanceOf } from '../src/workspace/notice-glance.ts'
 import type { PageStore } from '../src/page/store.ts'
 import { createPageStore } from '../src/page/store.ts'
 import type { NoticeTeller, WaitingNotice } from '../src/workspace/follow-events.ts'
@@ -224,4 +226,37 @@ test('a chat that asks while the person is away is opened once, so its notice ca
   set([row('s1', 'waiting'), row('s2', 'running')])
   expect(posted).toEqual([{ type: 'session.open', id: row('s1', 'idle').id }])
   stop()
+})
+
+test('another chat that asks is said over the window, and no longer once it is answered', () => {
+  const { store, set } = pageWith({ phase: 'ready' })
+  const stop = followEvents(
+    store,
+    told(() => undefined),
+    {
+      isFocused: () => true,
+      watchFocus: () => () => undefined,
+    },
+  )
+  set([row('s1', 'waiting')])
+  expect(toastNow()).toMatchObject({ look: 'waits', action: { label: 'View' } })
+  // Answered in its chat, or on the phone.
+  set([row('s1', 'running')])
+  expect(toastNow()).toBeNull()
+  // Another toast that came meanwhile is not the question's to close.
+  set([row('s1', 'waiting')])
+  showToast('Copied')
+  set([row('s1', 'running')])
+  expect(toastNow()?.text).toBe('Copied')
+  stop()
+})
+
+test('a long command is one line of the toast, with the home folder short', () => {
+  const body =
+    'Run command?\nrm -rf /Users/ana/Library/Caches/bun /Users/ana/Library/Caches/pip\ncommand: /bin/zsh -lc …'
+  expect(glanceOf(body, '/Users/ana')).toEqual({
+    detail: 'Run command?',
+    glance: 'rm -rf ~/Library/Caches/bun ~/Library/Caches/pip',
+  })
+  expect(glanceOf('Needs an answer', null)).toEqual({ detail: 'Needs an answer', glance: '' })
 })

@@ -11,6 +11,11 @@
   padding: var(--lx-space-1) calc(var(--lx-gutter) - var(--lx-space-1)) var(--lx-space-3);
 }
 
+/* Where the dock's height is held, the composer gives way: the rows over it keep theirs. */
+.lx-dock > :not(.lx-composer) {
+  flex: none;
+}
+
 .lx-plan {
   padding: var(--lx-space-0) var(--lx-space-3);
   border: 1px solid var(--lx-line-soft);
@@ -27,7 +32,7 @@
 .lx-plan-count {
   flex: none;
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
   font-variant-numeric: tabular-nums;
 }
 
@@ -110,7 +115,7 @@
   min-height: var(--lx-control-md);
   padding: 0 0 0 var(--lx-space-2);
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 .lx-queue-mark {
@@ -131,6 +136,17 @@
   color: var(--lx-fg);
 }
 
+/* Under a finger a waiting message is a finger's height, and so is each thing pressed in it: Send Now
+   stops the turn, so the wrong one is not to be met by an inch. */
+@media (pointer: coarse) {
+  .lx-queue-inner {
+    min-height: var(--lx-touch);
+  }
+  .lx-queue-inner .lx-icon-button {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+  }
+}
 .lx-queue-held {
   display: flex;
   align-items: center;
@@ -138,12 +154,12 @@
   min-height: var(--lx-control-md);
   padding: 0 var(--lx-space-2);
   color: var(--lx-warning);
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 .lx-queue-held .lx-link-button {
   margin-left: auto;
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 /* Pending ask strip shown above the composer while the person finishes typing a message. */
@@ -155,7 +171,7 @@
   padding: var(--lx-space-1) var(--lx-space-3);
   border-bottom: 1px solid var(--lx-line-soft);
   color: var(--lx-warning);
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 .lx-ask-strip-icon {
@@ -173,31 +189,39 @@
 .lx-ask-strip .lx-link-button {
   flex: none;
   margin-left: auto;
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
-.lx-ask-defer {
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--lx-space-1) var(--lx-space-3) 0;
+/* The way to type first, quiet beside the question's close. */
+.lx-ask-later {
+  flex: none;
 }
 
-.lx-ask-defer .lx-link-button {
-  font-size: var(--lx-text-xs);
-  color: var(--lx-fg-soft);
+/* A question to the person, in the composer's place: the frame is the composer's own. It has what
+   it needs of the chat's height, and scrolls whole where the chat is lower than that. The scroll
+   ends at this frame, never at a part inside it, so a finger put down anywhere moves it all. */
+.lx-dock:has(> .lx-composer[data-instead]) {
+  max-height: 100%;
 }
 
-/* A question to the person, in the composer's place: the frame is the composer's own. */
 .lx-composer[data-instead] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-color: var(--lx-line-strong);
 }
 
+.lx-composer[data-instead] > * {
+  flex: none;
+}
+
+/* In a low window too (a phone on its side, an editor's low panel) it keeps the height its answers
+   and a few lines of what they are about take; the frame round it scrolls to the rest. */
 .lx-ask {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: min(45vh, 26rem);
-  max-height: min(45dvh, 26rem);
+  max-height: clamp(18rem, 45vh, 26rem);
+  max-height: clamp(18rem, 45dvh, 26rem);
   padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-3);
   overflow: hidden;
   outline: none;
@@ -207,8 +231,8 @@
    frame takes more of the height before its body scrolls. */
 @media (pointer: coarse) {
   .lx-ask {
-    max-height: min(60vh, 34rem);
-    max-height: min(60dvh, 34rem);
+    max-height: clamp(20rem, 60vh, 34rem);
+    max-height: clamp(20rem, 60dvh, 34rem);
   }
 }
 
@@ -220,7 +244,7 @@
   min-width: 0;
   margin-right: calc(-1 * var(--lx-space-2));
   color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 .lx-ask-who {
@@ -267,7 +291,6 @@
   padding: 0 var(--lx-space-2) var(--lx-space-1);
   overflow-x: clip;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 /* The body scrolls when the window is short; its parts keep their size (a field squeezed below
@@ -364,11 +387,10 @@
    intrinsic height and clips the choices themselves. */
 .lx-ask-choices {
   flex: none;
-  max-height: min(14rem, 32dvh);
+  max-height: clamp(10rem, 32dvh, 14rem);
   margin: var(--lx-space-2) calc(-1 * var(--lx-space-2)) 0;
   padding: var(--lx-space-2) var(--lx-space-2) 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   border-top: 1px solid var(--lx-line-soft);
 }
 
@@ -559,6 +581,28 @@
   gap: var(--lx-space-1);
   min-width: 0;
 }
+/* The row scrolls, so it would cut a chip's reach up (phone.css): under a finger it is as tall as
+   the reach and gives the height back above it. There only a chip takes a press, and the buttons
+   of what stands over the chips take theirs first. */
+@media (pointer: coarse) {
+  .lx-git-chips {
+    min-height: var(--lx-touch);
+    margin-top: calc(var(--lx-chip) - var(--lx-touch));
+    padding-top: calc(var(--lx-touch) - var(--lx-chip));
+    pointer-events: none;
+  }
+
+  .lx-git-chips > * {
+    pointer-events: auto;
+  }
+
+  .lx-dock > .lx-alert > :is(button, a),
+  .lx-suggestion {
+    position: relative;
+    z-index: var(--lx-z-sticky);
+  }
+}
+
 /* The row's place kept before the folder's Git is read: a chip's height, nothing in it. */
 .lx-git-chips-held {
   height: var(--lx-control-sm);

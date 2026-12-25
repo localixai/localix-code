@@ -61,10 +61,18 @@ export function shutOf(
   return !inRightEdge(start.x, edges) && dx < 0 && -dx >= 1.5 * Math.abs(dy) ? 'drawer' : 'page'
 }
 
-/** Whether a swipe to the left that starts on `target` in the open `drawer` is the drawer's. */
-export function shuttable(target: EventTarget | null, drawer: Element): boolean {
+/** Where a swipe starts, and by what: a trackpad's selects no words, so a field keeps none of it. */
+export interface SwipeFrom {
+  readonly target: EventTarget | null
+  readonly trackpad: boolean
+}
+
+const FIELDS = 'input, textarea, [contenteditable]'
+
+/** Whether a swipe to the left that starts `from` a place in the open `drawer` is the drawer's. */
+export function shuttable({ target, trackpad }: SwipeFrom, drawer: Element): boolean {
   if (!(target instanceof Element) || !drawer.contains(target)) return false
-  if (target.closest('input, textarea, [contenteditable]')) return false
+  if (!trackpad && target.closest(FIELDS)) return false
   for (let element: Element | null = target; element; element = element.parentElement) {
     // A row the app turns itself (the drawer's pages) says it has more to its right.
     if (moreToTheRight(element) || element.hasAttribute('data-more-right')) return false
@@ -73,12 +81,13 @@ export function shuttable(target: EventTarget | null, drawer: Element): boolean 
   return true
 }
 
-/** Whether a swipe that starts on `target` is the page's, not the element's own; `within` is a page
- *  inside a sheet, whose swipe is its own. */
-export function swipeable(target: EventTarget | null, within: Element | null = null): boolean {
-  if (!(target instanceof Element)) return false
-  if (target.closest('input, textarea, [contenteditable], [data-vaul-no-drag]')) return false
-  if (within === null && target.closest('[role="dialog"], .lx-drawer-veil')) return false
+/** Whether a swipe that starts `from` a place is the page's, not the element's own; `within` is a
+ *  page inside a sheet, whose swipe is its own. */
+export function swipeable({ target, trackpad }: SwipeFrom, within: Element | null = null): boolean {
+  if (!(target instanceof Element) || target.closest('[data-vaul-no-drag]')) return false
+  if (!trackpad && target.closest(FIELDS)) return false
+  if (within === null && target.closest('[role="dialog"], .lx-drawer-veil, .lx-popover'))
+    return false
   for (let element: Element | null = target; element; element = element.parentElement) {
     if (scrollsSideways(element)) return false
     if (element === within) break

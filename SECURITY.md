@@ -12,23 +12,29 @@ Only the latest release is supported.
 
 ## What Localix Code can reach
 
-Localix Code has no approval prompt of its own: the agent's permission to use the window is the
-approval. Allowing it lets an agent open pages, run scripts in them and start programs as you.
-The README's Security section has the full list; the main facts:
+Localix Code is a window (the Mac and Android apps, a browser, the extensions for VS Code and
+Chrome, the plugins for Obsidian and Figma) over `localixd`, the daemon that runs your agents on your
+machine. The agents run there as you, so scope them as you would a shell.
 
-- It takes commands only on a unix socket (0600) in a 0700 directory, and serves only the user's
-  own processes. Nothing listens on the network; the one TCP port is on the loopback, open while
-  a page served from disk is open.
-- Pages are untrusted: only `http` and `https` load, plus the project's files served on loopback
-  under an unguessable prefix, with no dot-files and nothing outside the project.
-- An agent never types a password: a sign-in is the person's, asked for in the window.
-- A terminal an agent opens runs with the agent's environment.
+- **Your devices.** While Remote Access is on, a device signed in to the machine's Localix Account
+  may do everything there that you may, a terminal included, and nobody is asked. How to give a
+  device less, and how to remove one, is in
+  [Security and privacy](https://localix.ai/code/docs/security).
+- **What listens.** `localixd` listens on a unix socket for your own programs and, while the relay
+  is on, on `127.0.0.1:7787` for pages on this computer, where nothing passes before a device's
+  handshake proves it. An MCP bridge listens on one more loopback port, at an address holding a
+  random secret, for the tools it gives an agent. A port other machines reach opens only when you
+  set one.
+- **The relay.** It joins your devices to your machines and passes frames it cannot read. What it
+  sees and keeps is in [How the relay works](https://localix.ai/code/docs/relay).
+- **The daemon.** What `localixd` accepts and what it keeps is in its own policy,
+  [localixd/SECURITY.md](localixd/SECURITY.md).
 
 ## What Localix Code for VS Code can reach
 
 The extension runs in your editor as you. It speaks to `localixd`, the daemon on your machine, and
 to nothing else: it starts no agent and names none ([docs/typescript.md](docs/typescript.md), rule
-S21). What a person is told of it is in [the docs](https://localix.ai/code/docs/vscode#privacy); in full:
+S21). What a person is told of it is in [the docs](https://localix.ai/code/docs/vscode#trust-and-privacy); in full:
 
 - **The daemon.** It starts `localixd acp` and speaks the Agent Client Protocol to it over
   standard input and output. What reaches an agent's provider is up to the agent and the daemon you

@@ -35,7 +35,7 @@ const ACCOUNT: LocalixAccountView = {
   devices: [HERE],
 }
 
-async function render() {
+async function render(first = ACCOUNT) {
   page.document.body.innerHTML = ''
   const host = page.document.createElement('div')
   page.document.body.append(host)
@@ -67,7 +67,7 @@ async function render() {
         </HostProvider>,
       ),
     )
-  await draw(ACCOUNT, [])
+  await draw(first, [])
   return { root, draw, posted, picked, reads: () => reads }
 }
 
@@ -144,4 +144,38 @@ test('the flow stands with no host around it: its answers go by what it is given
   )
   expect(page.document.body.textContent).toContain('Add Another Computer')
   await act(async () => alone.unmount())
+})
+
+test('signed out, the line is out of reach and Sign In stands under it; signed in, it goes on', async () => {
+  // A copy: `NO_ACCOUNT` itself is an account localixd has said nothing of yet.
+  const flow = await render({ ...NO_ACCOUNT })
+  expect(text()).toContain('Sign in to your Localix Account to add another computer.')
+  // Nothing can join an account nobody is signed in to: the flow waits for nothing yet.
+  expect(text()).not.toContain('Waiting for the other computer')
+  expect(text()).not.toContain('lxe_key')
+  expect(page.document.querySelector('fieldset[disabled] .lx-command')).not.toBeNull()
+  await act(async () => button('Sign In…')?.click())
+  expect(flow.posted).toContainEqual({ type: 'account.signin', how: 'browser' })
+  await flow.draw({ ...NO_ACCOUNT, state: 'signingIn' }, [])
+  expect(text()).toContain('Signing in…')
+  expect(button('Sign In…')).toBeUndefined()
+  // The devices the account had already are none of them the new computer.
+  await flow.draw({ ...ACCOUNT, devices: [HERE, MAC] }, [])
+  expect(text()).toContain('Waiting for the other computer')
+  expect(text()).toContain('lxe_key')
+  await act(async () => flow.root.unmount())
+})
+
+test('an account not read yet is not signed out: the plain line, then the key once it is read', async () => {
+  const flow = await render(NO_ACCOUNT)
+  expect(text()).not.toContain('Sign in to your Localix Account')
+  expect(button('Sign In…')).toBeUndefined()
+  expect(page.document.querySelector('fieldset[disabled]')).toBeNull()
+  expect(page.document.querySelector('.lx-command')).not.toBeNull()
+  // Whether anything can join is not known yet either.
+  expect(text()).not.toContain('Waiting for the other computer')
+  await flow.draw(ACCOUNT, [])
+  expect(text()).toContain('lxe_key')
+  expect(text()).toContain('Waiting for the other computer')
+  await act(async () => flow.root.unmount())
 })

@@ -1,13 +1,13 @@
 /**
  * A connection through the relay tells the account while it is open, and how it ended
- * (`relay-host.ts`, `told`). Refused for its token before a word was sent (the ticket asked with
+ * (`relay-told.ts`). Refused for its token before a word was sent (the ticket asked with
  * a token the relay no longer takes, as after signing out and in again on a phone), the account
  * is still told so, and asks for a fresh token: the connection that waits for one is made again,
  * never left on "Refreshing connection…" until the app is opened again.
  */
 import { expect, test } from 'bun:test'
 
-import { endTold, told } from '../src/host/relay-host.ts'
+import { endTold, told } from '../src/host/relay-told.ts'
 import type { Transport } from '../src/host/platform/port.ts'
 
 const transport = (): Transport => ({

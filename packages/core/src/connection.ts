@@ -26,9 +26,9 @@ import { tasksConnected, tasksLost } from './tasks/index.ts'
 import { terminalsConnected } from './person-terminals.ts'
 import { metaOf } from './wire.ts'
 import { osName, systemsWords, systemWords } from './systems.ts'
-import { resumeAll } from './open.ts'
+import { resumeAhead, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
-import { call, effect, emit, forgetCalls, log, setConn } from './tx.ts'
+import { call, emit, forgetCalls, log, setConn } from './tx.ts'
 
 /** A peer's failures that mean its connection ended: what follows is its `exited`'s. */
 const ENDED_BEFORE_ANSWER: ReadonlySet<string> = new Set(['closed'])
@@ -37,34 +37,39 @@ const ENDED_BEFORE_ANSWER: ReadonlySet<string> = new Set(['closed'])
 export const STOPPED = 'localixd stopped before the session was made.'
 
 export function setConnection(tx: Tx, change: Partial<ConnectionView>): void {
-  emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, ...change } })
+  const { mending: _before, ...connection } = tx.state.view.connection
+  const mending = tx.state.conn.far && tx.state.conn.downAt !== null ? { mending: true } : {}
+  emit(tx, { op: 'connection', connection: { ...connection, ...change, ...mending } })
 }
 
 /** The connection as a greeting leaves it: `change`, and the older `serve` it told of, if any.
  *  What an earlier greeting said only because it was so goes: that `serve`, and that this device
- *  has no role. */
+ *  has no role, and that the drop before it lasted. */
 function setGreeted(tx: Tx, change: Partial<ConnectionView>, outdated: OutdatedView | null): void {
-  const { outdated: _earlier, noRole: _was, ...connection } = tx.state.view.connection
+  const {
+    outdated: _earlier,
+    noRole: _was,
+    lost: _lost,
+    mending: _down,
+    ...connection
+  } = tx.state.view.connection
   const told = outdated === null ? {} : { outdated }
   emit(tx, { op: 'connection', connection: { ...connection, ...change, ...told } })
 }
 
-/** The greeting is judged: a doubt of the connection is over, its timer with it. */
-function settleDoubt(tx: Tx): void {
-  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
-  setConn(tx, { doubted: null, exhausted: false })
-}
+/** The greeting is judged: a doubt of the connection is over. */
+const settleDoubt = (tx: Tx): void =>
+  setConn(tx, { doubted: null, askedAt: null, exhausted: false })
 
 /** No process runs and none is waited for. */
 function setNotRunning(tx: Tx): void {
   setConn(tx, {
-    restarting: false,
+    retryAt: null,
     alive: false,
     replacing: false,
     doubted: null,
     exhausted: false,
   })
-  effect(tx, { kind: 'timer', at: null })
 }
 
 /** The process started: the host connects, and the core waits for `connected` or `refused`. */
@@ -75,14 +80,18 @@ export function onSpawned(tx: Tx): void {
   tasksLost(tx)
   setConn(tx, {
     greeted: false,
-    restarting: false,
+    retryAt: null,
     alive: true,
     replacing: false,
     spawnedAt: tx.now,
     exhausted: false,
+    heardAt: tx.now,
+    saidAt: null,
+    busy: false,
     doubted: null,
   })
   setConnection(tx, { phase: 'starting', problem: null })
+  resumeAhead(tx)
 }
 
 /** What to offer when the daemon speaks another protocol: the side that is behind updates. */
@@ -153,6 +162,8 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
     attempts: 0,
     greetedAt: tx.now,
     climbed: tx.state.conn.attempts,
+    downAt: null,
+    released: false,
   })
   tx.state = { ...tx.state, held: {} }
   const outdated = outdatedView(metaOf('InitializeResponse', event.answer, 'ai.localix/outdated'))

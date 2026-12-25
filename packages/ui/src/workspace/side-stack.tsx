@@ -17,7 +17,7 @@ import { IconButton } from '../controls/button.tsx'
 import { askSettingsFor } from '../home/settings-at.ts'
 import { chatOf } from './route.ts'
 import { followRoute, goUp, routeHeld, routeNow } from './window-router.ts'
-import { SettingsNav, SettingsPage, SettingsSectionPage } from '../home/settings-page.tsx'
+import { SettingsNav, SettingsPage } from '../home/settings-page.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { offerCaret } from '../lib/caret.ts'
 import { MOTION } from '../motion/transitions.ts'
@@ -104,11 +104,7 @@ interface LayerParts {
 
 function SettingsMain(props: { readonly store: PageStore; readonly nav: boolean }) {
   const { view } = usePageSnapshot(props.store)
-  return props.nav ? (
-    <SettingsPage state={view} close={popSide} />
-  ) : (
-    <SettingsSectionPage state={view} />
-  )
+  return <SettingsPage state={view} close={popSide} aside={!props.nav} />
 }
 
 const LAYERS: { readonly [L in SideLayer]: LayerParts } = {

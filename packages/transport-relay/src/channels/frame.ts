@@ -41,6 +41,8 @@ const TYPES = [
   'pong',
 ] as const
 type Kind = (typeof TYPES)[number]
+/** A written `PING`'s first byte. */
+export const PING = TYPES.indexOf('ping') + 1
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 

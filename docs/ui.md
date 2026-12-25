@@ -93,15 +93,16 @@ The shell tells the page the window's state through attributes on `<html>` (the 
 `told.rs`): before the page draws, as it loads, and again on every change of focus, size or the system's
 accessibility settings, whichever app is in front, so a page loaded again has them back. A page never infers these from its own events.
 
-| Attribute       | Meaning                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `data-glass`    | The window is glass: the page is clear, the material shows through.                                                                   |
-| `data-reduced`  | Reduce Transparency: every ground is solid.                                                                                           |
-| `data-contrast` | Increase Contrast, told by the Web's macOS shell: solid, as above.                                                                    |
-| `data-full`     | Full screen: no window buttons, so the crumbs take their room.                                                                        |
-| `data-buttons`  | The system's window buttons lie over the bar (the Web's macOS shell): the bar keeps their room clear. Glass alone never implies them. |
-| `data-inactive` | Another window is key: the chrome recedes (below).                                                                                    |
-| `data-level`    | The Web's own: the person's transparency (Low, Standard, High, Off).                                                                  |
+| Attribute       | Meaning                                                                                                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data-glass`    | The window is glass: the page is clear, the material shows through.                                                                                                                                   |
+| `data-reduced`  | Reduce Transparency: every ground is solid.                                                                                                                                                           |
+| `data-contrast` | Increase Contrast, told by the Web's macOS shell: solid, as above.                                                                                                                                    |
+| `data-full`     | Full screen: no window buttons, so the crumbs take their room.                                                                                                                                        |
+| `data-buttons`  | The system's window buttons lie over the bar (the Web's macOS shell): the bar keeps their room clear. Glass alone never implies them.                                                                 |
+| `data-trackpad` | `down` while the fingers push the trackpad over the window, `up` once they lift: what still turns then is the system's glide, nobody's swipe. Absent (a browser) the page tells the two apart itself. |
+| `data-inactive` | Another window is key: the chrome recedes (below).                                                                                                                                                    |
+| `data-level`    | The Web's own: the person's transparency (Low, Standard, High, Off).                                                                                                                                  |
 
 The page takes the window's look (`data-look='window'` in `apps/web/app/index.html`: the
 window's themes in the kit's one token sheet, `@localix-code/ui-kit` `tokens.css`) and the told
@@ -124,6 +125,11 @@ every change of focus).
   compact toolbar. The bar keeps 78 pt clear for them (`--lx-frame-buttons`, under
   `data-buttons`). Never cover
   them with a page that takes their clicks.
+  - In a window narrowed to a phone's width the top line is that bar, at its height, and what
+    covers the whole window with no line of its own (the drawer, a terminal, a toast, a folder's
+    picker) starts under the buttons, as it starts under a phone's status bar: both are one
+    measure, `--lx-safe-top`. The line stays while a chat is read, since the buttons do, and the
+    strip beside them moves the window on every screen (`data-window-drag` where there is no line).
 - **Full screen** is the system's (the green button, ⌃⌘F, tiling):
   - the pages are told `data-full`;
   - the glass turns solid;
@@ -255,7 +261,8 @@ define colours of its own beyond its `--lx-ground`.
 
 ### A phone's type: one role, one look
 
-In a phone's window (the window's look under 40rem) every text is one of these roles, and a role
+In a phone's window (the window's look under 40rem, and under a finger up to 64rem: a phone
+unfolded, a small tablet) every text is one of these roles, and a role
 is drawn the same on every screen, sheet and menu: the system's own face (SF on Apple, Roboto on
 Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, its weight
 `--lx-type-<role>-weight`) that only the phone's block of the token sheet sets; a sheet takes
@@ -273,7 +280,8 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
 | Field   | 16 / 400      | fg   | what is typed: the composer, a search, a text field               |
 
 - **Lines and inks** (owner 2026-12-17, the type read raw): a Row's 16 sits on a 22 line and every
-  Second's 14 on a 20 (`--lx-leading-row`, `--lx-leading-hint` in the phone's block); running text,
+  Second's 14 on a 20 (`--lx-leading-row`, `--lx-leading-hint` in the phone's block, the window's
+  own line with the Row's); running text,
   a chat's answer and the person's words, is its size and 8 (`--lx-leading-prose`: 24 on a phone,
   21 on the desktop). The three inks step 92, 64 and 50% of the text's colour in the dark, 92, 76
   and 64% in the light, each 4.5 to 1 or more on the page and on a menu's raised ground (dark 14.9,
@@ -357,12 +365,23 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   hold, with the finger still down and a tick of the haptics, never on the lift; a move after the
   hold shuts them and drags the row instead. A sheet of actions has no title: its rows, each with
   its glyph before the words, no lines between them and no edge over the sheet, in the sheet's
-  own colour. A phone's sideways swipe belongs to its pages (Sessions, Files, Git, Tabs, the
+  own colour. A phone's sideways swipe belongs to its pages (Sessions, Files, Git, Devices, Tabs, the
   computers' tabs), so no row takes one (owner, 2026-12-20).
+- **Two fingers on a trackpad are a finger** (owner, 2026-12-24). In a window as narrow as a phone
+  they open the drawer, turn its pages, shut it and go Back, one to one under the pointer, by the
+  same rules as a touch: every sideways swipe is read by `lib/finger.ts`, never by a listener of
+  its own. One push is one step, and the glide the system plays after it is none
+  (`lib/trackpad.ts`). They select nothing, so a field takes no swipe away, and a part that scrolls
+  sideways keeps its own. A sheet under a mouse is a window's: it shuts by Close, Escape or the
+  veil, never by a scroll past its top.
 - **A phone's surfaces stand on one level.** No hairline under a row of tabs (the shown one's
   line alone), no frame round a search (a soft veil, the focus's line when typed in, the frame
   back with more contrast), no outline round the drawer's capsule: space and the type roles part
   things, never a line (owner, 2026-12-20).
+- **One head on a phone.** A page gone into on the window's ground (an agent's sign-in where a new
+  chat would be) puts its Back in the window's top line, in the drawer's button's place
+  (`home/ground-page.tsx`), as a page of Settings and of a sheet does: no page draws a second head
+  under a line that is there. A swipe to the right and the system's Back take the same step.
 - **A phone's chat names nothing in its top line.** The line on a chat is the drawer's button and
   New Chat (the bell while there are events), 48px under the status bar: the person in a chat
   knows which it is, and the drawer says where it runs. Reading on down the chat puts the line
@@ -384,11 +403,14 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   pinned under it. A permission's body says all the call was given (`lib/ask-words.ts`): what it is
   about, then each other place and argument by its name, and an input that came in part as it came;
   a call that changes files names the files, a moved one with where it was (`src/z.ts → a.ts`),
-  a deleted one after that word (`delete a.ts`).
+  a deleted one after that word (`delete a.ts`), and, as any call, every argument the files and
+  their diffs do not say (`lib/ask-files.ts`).
   The agent's title, a tool's name among them, stays the question or stands first in the body:
   "Run this command?" takes its place only where the words under it say the same. A call asked
   about in other words than its own title has that title first in the body too. On a phone it takes
-  up to 60% of the height, on a computer 45%. An answer that quotes the command again ("don't ask
+  up to 60% of the height, on a computer 45%, and in a low window (a phone on its side, an editor's
+  panel) never less than its answers and a few lines of the question need: the frame then scrolls
+  whole, and on a phone it and the chips over it stay under the top line (`apps/catalog/tests/low-chat.e2e.test.ts`). An answer that quotes the command again ("don't ask
   again for commands that start with `…`") quotes only its first words, as the body shows it whole;
   its whole words stay its accessible name.
 - A new kind of text is a row of this table first, never a size in a sheet. `phone-type.e2e.ts`
@@ -420,8 +442,12 @@ weight goes no further than 500 on a control and 600 on a title.
 
 - **Under a finger** (a coarse pointer, wherever the ui is drawn: the window, a sheet over it, a
   chat alone) every target reaches 44 × 44 pt: a row or a field grows to 44 (a question's
-  answers, a new chat's rows), and a small control keeps its look while its press reaches 44 round
-  its middle by an invisible edge (an icon button, a chip, a crumb, a dialog's close). In a
+  answers, a new chat's rows, Settings' list), and a small control keeps its look while its press
+  reaches 44 round its middle by an invisible edge (an icon button, a chip, a crumb, a tab, a dialog's
+  close; the chips over the composer reach it upward, never into the field); a row that scrolls is
+  as tall as that, or it would cut it. What shows when pointed at stays
+  in sight (a code block's actions) or takes no tap. What only the wide window has is held to this on
+  a phone unfolded (`apps/catalog/tests/finger-reach.e2e.test.ts`). In a
   phone's window (the window's look under 40rem) the composer's foot is drawn at a finger's size
   instead: its buttons and chips 44 tall, their glyphs 18, Send a round 40 pt button; a menu's
   rows in its sheet are 52.
@@ -437,8 +463,8 @@ weight goes no further than 500 on a control and 600 on a title.
   - a row of the side's tree of files is one line, 24 pt: a 16 pt chevron where it is a
     folder, a 16 pt picture, the name; 12 pt further in for each folder it is under. The tree
     fills the sidebar body in the Files view, in place of the sessions and their search.
-    Sessions, Files, and Git are equal-width tabs with one keyboard stop. Near the
-    sidebar's minimum width, the longer label gets more room. The Git branch row keeps sync
+    Sessions, Files, Git and Devices are tabs as wide as their words ask, with one keyboard
+    stop. The Git branch row keeps sync
     (showing only non-zero ahead/behind counts, or a quiet sync glyph when even), the tree/list
     view toggle, and `⋯` together at its end. Above the list, the commit composer is one light
     translucent capsule holding the borderless auto-growing message field (whose empty placeholder
@@ -492,8 +518,14 @@ weight goes no further than 500 on a control and 600 on a title.
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
   (and, with two or more waiting, Merge, which makes one message of them all: the words in order
   with a blank line between, each file once);
-  they go in order as each turn ends. Stop, a failed turn or a reached limit pause the queue,
-  and the strip says "Paused" with Resume.
+  they go in order as each turn ends. The queue is the computer's (localixd): every device shows
+  the same one, and it goes on with no window open. A stop, a failed turn and a restart of the
+  computer's service pause it, and the strip says which ("Paused after the stop", "after the turn
+  failed", "after the service restarted") with Resume; when the first message may have
+  gone already, it says that instead, as it is what Resume decides. A message the computer has not
+  said it has yet is a row with no buttons. One that did not go comes back into its own chat's field,
+  with why in the line over it until it is sent again or the line is hidden; words that come back
+  leave the caret where the person types.
 - The composer sits directly on the window's material with no fill of its own. Its chips are
   quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--lx-radius-2`, no fill; `--lx-veil-2`
   pointed at and while their menu is open. Hover and focus change the field's border.
@@ -573,10 +605,10 @@ weight goes no further than 500 on a control and 600 on a title.
   a chip never starts the next line (`answer-wrap`). A picture an answer shows is drawn, or its
   own words are the link to it: to the web when it does not load, to the file when it is on the
   computer's disk; the browser's mark for a broken picture never shows (`session/items/picture.tsx`).
-  A diff names its file by such a chip, its folder after it in `--lx-fg-faint`; a tool's locations
-  are chips with no ground until pointed at. A tool's row that worked on a file names it as a
-  short chip after its name: the file's picture, its folder's name and its own (`src/cart.ts`),
-  the path in its tooltip; a click opens the file and does not fold the row. A picture a tool
+  A diff of several files names each by such a chip, its folder after it in `--lx-fg-faint`; a tool's
+  other locations are chips with no ground until pointed at. A tool's row that worked on a file names
+  it after its verb: the file's picture, its folder's name and its own (`src/cart.ts`), the path in
+  its tooltip; the row's Open file opens it. A picture a tool
   gave (a screenshot, an image it read) shows as a thumbnail on a hairline, at most 320 × 200,
   and a press shows it large.
 - **A picture is looked at one way** (`controls/picture-view.tsx`): a tool's, an answer's, one
@@ -601,37 +633,57 @@ weight goes no further than 500 on a control and 600 on a title.
   draws both still, in the quiet ink.
 - **A chain of calls is one line** in the chat: its mark, what is at work (or the summary), the
   count while it works (2/5), how many failed and its time, and a chevron that shows while it is
-  pointed at. A press unfolds its steps under it, in the chat, and turns the chevron down; a
-  second press folds them away. Nothing opens over the chat. The steps keep to the column (a long
-  command ends in an ellipsis), and every step that holds anything opens, starting under its
-  name: a failed one, and the only call of a chain, open already. A row names its file once (Read
-  and the file's chip, not "Read src/a.ts" beside it).
-- **What a step holds is drawn as what it is**, on one surface (the faintest fill on a hairline,
-  `--lx-radius-3`, at most 320 pt, scrolling inside; a wide line scrolls sideways): a file the agent read
-  is its code, coloured by flowdown's highlighter line by line, its own line numbers in a quiet
-  gutter; an edit is its patch, each line's number on its side, added and removed lines on
-  `--add` and `--del`, a gap where a hunk skips; a command is what it was for, its line after a
-  `$`, how it ended when it ended badly (Exit 1, at the right in red) and what it printed under a
-  hairline, following its end while it runs, as ACP v2 tells a terminal in the session's
-  updates (`terminal_update`, `terminal_output_chunk`); an agent that tells none leaves a
-  command its line alone. Words a call gave back read as an answer does, smaller; plain output,
-  and what a call was asked when it gave nothing else, sit under a quiet label (Output, Input).
-  A long text shows its first 200 lines and one row for the rest.
+  pointed at, and always under a finger. The summary begins with what matters most, so a narrow line cuts the least of it: what
+  changed, what ran, then what was only read. A press unfolds its steps under it, in the chat, and
+  turns the chevron down; a second press folds them away. Nothing opens over the chat. The steps'
+  glyphs stand in one column under the chain's, one hairline running between them, and every step
+  that holds anything opens: a failed one, and the only call of a chain, open already.
+- **A step's line says it in words** (`lib/tool-words.ts`): what the agent says a command is for
+  ("Read the dataset card"), and the command itself, monospaced, only where it says nothing; a file
+  by its folder and name, once (Read and `sync/retry.ts`, never cut on a phone); a search by what it
+  looked for; a server's tool by what it does (Create issue, of `tracker`). Its glyph is its kind's
+  in every state, and a band of light crosses the words while it works. **One fact stands at its
+  end** (`lib/step-facts.ts`): how it failed (Exit 1, in red), what it changed (+9 −3), else how long
+  it took from a second on.
+- **What a step holds stands on the page's ground under its words**, with no box, fill or rail of its
+  own, in the small type (`--lx-text-xs`): a command after a `$` and what it printed, its last lines,
+  which follow the end while it runs, as ACP v2 tells a terminal in the session's updates
+  (`terminal_update`, `terminal_output_chunk`); a file the agent read as its code, coloured by
+  flowdown's highlighter, its own line numbers in a quiet gutter; an edit as its patch, one number a
+  line, added and removed lines on their washes, a hunk told by the function it is in; words a call
+  gave back as an answer reads, smaller; and what a server's tool was asked as its fields by name,
+  never as JSON. Nothing is said twice: not the command in the line and again under it, not the file
+  the line names, not the input of a call whose body shows it.
+- **What is long keeps to a few lines** (`session/tools/clip.tsx`): a command three, an output ten,
+  code twelve, a patch sixteen, the cut edge fading, and one quiet "Show all 214 lines" under them.
+  Nothing in the chat scrolls inside itself until that is pressed; then it is at most three fifths
+  of the window tall, and Show less folds it back.
+- **What was pressed stays where it was pressed** (`session/hold-place.ts`): a chat at its end lets
+  go of it for a step the person opens, and the step's line does not move while it opens, however
+  much comes under it; Show all keeps the text's first line. Scrolling, or Jump to latest, gives the
+  end back. Only a chat shorter than its window, which stands at its foot, first takes the room over
+  it.
+- **What can be done with a step is a glyph in its line**, there while the step is open
+  (`session/tools/tool-acts.tsx`): open the file, open the diff, undo, copy the output, stop. Under a
+  finger they stand 44 apart, a step's line is 36 tall and has no chevron.
 - **Subagents** are what the daemon says of them: ACP's own `subagent_update` and
   `session_message` (ACP v2's own, asked for by no capability), or a harness's work it marks
   `ai.localix/subagent`. Where one began (the moment it was said to start, or its launching call)
-  it is a row of its own, as a tool's: its state, its name, what it was asked in the quiet mono,
-  Background as a word on a hairline when it runs on, its steps, and a chevron; a click opens its
-  own work in place of the chat. What a subagent made never shows among the chat's own steps.
-  The ones still at work are lines at the top of the composer's own frame, over a hairline,
-  for as long as each says it works (a subagent outlives the turn that started it): one is a
-  line that opens its work, more fold into one line that counts and names them and opens to a
-  line each. A subagent that offers to be stopped has a Stop icon at its line's end and at
-  the end of its trail; it stops that subagent's work, never the chat's turn. Inside one, a
-  trail at the top leads back: Chat, each subagent above it,
-  then itself with its state and what it was asked; Escape goes one step up. Its work is what it
-  was sent and what it sent back, and its own steps as they happen. The composer stays the chat's while a
-  subagent's work is shown.
+  it is a card of its own, pressed as a whole: its state, its name over what it is on, its time and a
+  chevron; it opens its own work in place of the chat. What a subagent made never shows among the
+  chat's own steps. What is at work beside the chat is **one line** at the top of the composer's own
+  frame (`dock/work-strip.tsx`), the subagents and the commands that still run together, for as long
+  as each says it works (they outlive the turn that started them): it speaks of the one that wants the
+  person first and counts them all, and opens to a row each, a subagent under the one that launched
+  it, with its time, and a Stop where it offers one. A command is called by what the agent says it is
+  for, and the last line it printed stands after it only when that line says anything: a rule of
+  dashes does not. A line never stands empty: what no agent named is called by its tool call, else by
+  its kind. Inside a subagent **its head says where the person is**: on
+  a phone the window's top line (Back, its name over "Running · 2m 05s · 14 steps", and a press on the
+  name turns to another), elsewhere the path from Chat, the same facts, and its neighbours (← and →).
+  The composer gives way to one line in its frame: "Write in the chat…", which leads back with the
+  caret in the field, and this subagent's own Stop where the chat's is; the strips, the chips and the
+  suggestions are the chat's and step aside. No second panel says again what the head says.
 - A failed reply shows its reason and Retry once, in the conversation. Errors from
   changing a session setting use a bounded notice above the composer without taking focus.
 - **The composer's status line** (an agent that could not start, localixd being installed, a
@@ -728,7 +780,8 @@ What a person sees as "crooked" is a fault the layout tests find (`apps/catalog/
 geometry.e2e.test.ts`, `bun run test:layout`, on a Mac before a change a person sees is called done and before a tag; CI
 runs it only by hand, since it needs the Mac's font). They walk every frame
 the catalogue lists, a screen at 320, 380, 720 and 1024 and a page or a window at a phone's 380
-and a desktop's 1024, and hold each to all of these; a frame added to the catalogue is held to
+and a desktop's 1024, and every one under a finger on a phone unfolded, whole (750 × 832) and over
+its keyboard (750 × 416), and hold each to all of these; a frame added to the catalogue is held to
 them with no change to the tests, and each check is proven on parts made faulty on purpose
 (`geometry-checks.e2e.test.ts`). A frame shows the state it is named for: one whose state is a
 press, a pointer or typing away names them (`press=`, `point=`, the story's `keys`,
@@ -897,7 +950,8 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   opt-in Web Notifications while hidden). Anti-spam rules suppress notices for the active focused
   chat, ignore baseline/reconnect snapshots, require a minimum turn duration for routine replies,
   apply per-session cooldown, and retract notices automatically as soon as the person views the
-  session or answers. None of them animates or takes the focus.
+  session or answers. A turn that failed or met a limit says so in place of Finished replying, and
+  one the person stopped is not told. None of them animates or takes the focus.
 - **A notice is answered where it is read** (`notice-answers.ts`; macOS and Android draw the
   buttons, a browser's notices only lead back). A permission has Allow (once) and Deny (once), a
   finished chat Reply with a field. A question (`notice-question.ts`) is said with all its choices,
@@ -1016,9 +1070,11 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **No "we"**, and no "your" or "my" where nothing is lost without it ("Projects", not "Your
   Projects"). An error says what happened near where it happened, without blame or codes.
 - **A failure in the shared pages** (`packages/ui`: the browser, the Mac's and the phone's app) is
-  their one toast (`toast/store.ts`, `showToast`), docked at the bottom centre on desktop and at
-  the top centre under the status bar on phone/compact touch so it never collides with the composer,
-  keyboard, or full-screen sheets; every element (leading glyph, title and optional muted detail,
+  their one toast (`toast/store.ts`, `showToast`), docked in the window's top corner under the bell, whose
+  list keeps what waits, and at the top centre under the status bar on phone/compact touch, so it
+  never lies over the lists, the composer, the keyboard, or full-screen sheets. What a chat asks is
+  its name, the question and one line of what it is about, cut at its end: the whole is read in
+  the chat, and the toast goes as the question is answered anywhere; every element (leading glyph, title and optional muted detail,
   optional action button, and close glyph) aligns on one horizontal centreline. Red and kept until
   closed only when serious; never a block drawn in the part's place. A field's own validation stays by
   its field, and a routine state (no repository, nothing to read) is no error at all.
@@ -1120,11 +1176,15 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   account's own **Sign In…**; while a sign-in runs, "Signing in…" and nothing to press. Every
   place that needs the account wraps its control in it, never a line of its own: Remote Access's
   switch, the line that adds a computer.
-- **An agent's sign-in** is a step, never a terminal to read: where to continue ("Continue on
-  github.com."), the code to type there on a line with its copy, the page opened by a button
-  (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
-  names no page is answered on its own screen. The step is one for every way
-  (`home/sign-in-step.tsx`), in the order it is done, and the code stands until the sign-in ends.
+- **An agent's sign-in** is a step, never a terminal to read: one sentence of where it goes on
+  ("Continue on github.com."), the code to type there on a line with its copy, the page opened by a
+  button (Open Sign-In Page). Once the page is open the sentence says so ("Finish on github.com.
+  This goes on by itself.") and what may still be wanted is rows of the ways' own kind
+  (`home/sign-in-row.tsx`): Open the Page Again, Enter a Code, Show the Terminal. The program is
+  seen in the window's own terminal in a sheet (`home/sign-in-terminal.tsx`), on every host: a tab
+  would outlive the sign-in. One that names no page asks the rest there. A screen with its own Back
+  (a start) stops the sign-in by it and shows no Cancel. The step is one for every way
+  (`home/sign-in-step.tsx`), and the code stands until the sign-in ends.
   Ways by a key come after the others. Once it ended, the place says what came of it:
   checking, cannot say who is signed in, or still signed out, with Try Again.
 - **A long list of things to add accounts for all of them** (`home/registry-list.tsx`): how many
@@ -1199,7 +1259,7 @@ wait.
   shutting plays it back (`lib/drawer-pull.ts`, `styles/drawer.css`; owner, 2026-12-20). The
   chat is pushed aside, never covered, and no control on it marks the drawer open.
 - **A row of pages is turned by the app, never by the browser's snap** (`drawer/use-pager.ts`,
-  `lib/pager.ts`: the drawer's Sessions, Files, Git, Tabs; the computers in where to work).
+  `lib/pager.ts`: the drawer's Sessions, Files, Git, Devices, Tabs; the computers in where to work).
   A touch's axis is fixed after a few pixels; sideways, the row has it while it has a page that
   way, one to one under the finger, and as the finger lets go a flick turns a page its way, else
   past half a page, else back, gliding by the settling ease. Up and down is the lists' own
@@ -1228,6 +1288,20 @@ wait.
   - a list of steps (a flow's, an install's opened, the agents being made ready) is one list,
     the flow's `Steps`: the one under way on its plate, a done one's dot, why one stopped;
   - a toast arrives on the settling spring and leaves quicker, a little down and smaller (0.22 s).
+- **A start is one line of whole screens** (`first-run/start-screen.tsx`, TERM-182): what a person has to
+  decide comes first (their agent), then one wait for all of it, then the agent's sign-in. Every step
+  is that one screen: a head with Back, a bar a step, and Not Now where the rest may be put off; the
+  step; its one act at the thumb. A step that asks reads from the leading edge; one only watched stands
+  a little over the middle, its ring at one height through the wait and its end, so the ring that
+  filled is the ring that closes. "Ready" is said once, when the agent takes a message, never for a part
+  (a server that runs is a part). A part is what a person knows it by (Linux, Localix, the agent), not
+  the machine's steps. In the hand: a tick for a row chosen, a firm press for the act, a light tick as
+  a part lands, the one `success` at the end, `error` where it stopped. A phone's start stands with no
+  window round it; on a computer the same screens take the place of a new chat. What differs is what
+  each has to bring: the phone its own Linux with the agent, in one wait; the Mac its engine first
+  (`engine-step.tsx`), since the agents already on it are found by that and then nothing is asked; a
+  browser the person's computer (`add-computer.tsx`); and a computer on which no project was ever
+  opened ends on Open Your First Project, one act. How much is not known turns a quarter of the ring.
 - **A flow a person watches** (another computer joining the account) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
   guess. Add Another Computer, where a machine of the account is in use, hears the new computer
   through that machine's account (`join-flow.ts`): its request with a code, let in right in the

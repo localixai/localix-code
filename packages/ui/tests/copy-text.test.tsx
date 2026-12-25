@@ -15,8 +15,8 @@ import { AgentText } from '../src/session/items/agent-text.tsx'
 import { CodeBlock } from '../src/session/items/code-block.tsx'
 import type { SessionScope } from '../src/session/session-context.tsx'
 import { SessionScopeProvider } from '../src/session/session-context.tsx'
-import { TerminalView } from '../src/session/tools/terminal-view.tsx'
-import { text } from './support/items.ts'
+import { ToolActs } from '../src/session/tools/tool-acts.tsx'
+import { text, tool } from './support/items.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -83,7 +83,7 @@ test('a command’s output is copied without its colours', async () => {
     output: '\u001b[32mok\u001b[0m\ndone',
     exit: null,
   } as const
-  expect(await pressed(<TerminalView body={body} />, '.lx-term-copy')).toEqual({
+  expect(await pressed(<ToolActs tool={tool('t', { body: [body] })} />, 'button')).toEqual({
     said: ['Copy output', 'Copied', 'Copy output'],
     copied: ['ok\ndone'],
   })

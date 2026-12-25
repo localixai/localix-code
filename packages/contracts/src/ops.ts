@@ -40,6 +40,7 @@ const OP_KNOWN: { readonly [Name in ViewOp['op']]: true } = {
   'session.meta': true,
   'item.put': true,
   'item.append': true,
+  'item.remove': true,
   'items.prepend': true,
   limits: true,
   workspace: true,
@@ -84,6 +85,8 @@ export type ViewOp =
   | { readonly op: 'session.meta'; readonly id: SessionId; readonly meta: Partial<SessionMeta> }
   /** Replaces the item with its id, or appends it when the session has none. */
   | { readonly op: 'item.put'; readonly session: SessionId; readonly item: Item }
+  /** Takes an item out: a message shown as sent that waits in the queue, or never went. */
+  | { readonly op: 'item.remove'; readonly session: SessionId; readonly id: ItemId }
   /**
    * Appends text to a streaming item (`STREAMING_KINDS`) or to a terminal body of a tool item
    * (`terminal` names it). An op for an item the session does not have is ignored.

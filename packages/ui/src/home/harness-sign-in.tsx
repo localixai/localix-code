@@ -14,7 +14,8 @@ import { Button } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import { useHost } from '../host.tsx'
-import { useWays } from './agent-sign-in.tsx'
+import { aboutOf, useWays } from './agent-sign-in.tsx'
+import { signingIn } from './sign-in-stage.ts'
 
 interface Props {
   readonly harness: HarnessView
@@ -27,7 +28,7 @@ interface Props {
 
 export function HarnessSignIn({ harness, agents, login, openAsk }: Props) {
   // Only its own change holds its sign-in: another agent signing in is replaced, not waited on.
-  const locked = busyWith(agents, harness.id) !== null
+  const locked = busyWith(agents, harness.id) !== null || signingIn(agents, harness.id)
   const { ways, start } = useWays(harness)
   const host = useHost()
   // Signed in, there is nothing to start here: Sign Out is in the row's menu.
@@ -69,7 +70,7 @@ export function HarnessSignIn({ harness, agents, login, openAsk }: Props) {
       entries={ways.map((way) => ({
         id: way.id,
         label: way.name,
-        detail: way.description ?? undefined,
+        detail: aboutOf(way) ?? undefined,
       }))}
       pick={(entry) => {
         const way = ways.find((each) => each.id === entry.id)

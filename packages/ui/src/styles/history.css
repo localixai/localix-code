@@ -9,18 +9,29 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: flex-end;
   min-height: 0;
   padding: var(--lx-space-4) var(--lx-gutter) var(--lx-space-3);
   overflow-y: auto;
   animation: lx-fade var(--lx-duration-section) var(--lx-ease-soft) both;
 }
 
-/* The draft while the daemon or the first prompt starts: its one line in the middle, as every
-   empty place. Written on the body it changes, so it wins by that, not by coming later. */
+/* What it holds stands in its middle, as in every empty place, by margins: where the chat is too
+   low for it, it starts at the top and all of it is scrolled to. The start of a new chat is drawn
+   in an opened session with nothing said too, whose log keeps its rows at the foot. */
+.lx-draft-body > *,
+.lx-empty-draft {
+  margin-block: auto;
+}
+
+/* The draft while the daemon or the first prompt starts: its one line in the middle across too.
+   Written on the body it changes, so it wins by that, not by coming later. */
 .lx-draft-body.lx-draft-waiting {
   align-items: center;
-  justify-content: center;
+}
+
+/* A start's screen has its own edges, the same in a window as on a whole phone's screen. */
+.lx-draft-body.lx-draft-waiting:has(> .lx-begin) {
+  padding: 0;
 }
 
 .lx-empty-draft {
@@ -28,7 +39,6 @@
   flex-direction: column;
   align-items: center;
   gap: var(--lx-space-2);
-  margin: auto 0;
   color: var(--lx-fg-faint);
   text-align: center;
 }
@@ -74,7 +84,8 @@
 .lx-project-chooser-title {
   margin: 0;
   color: var(--lx-fg);
-  font-size: var(--lx-text-xl);
+  font-size: var(--lx-text-display);
+  letter-spacing: var(--lx-track-display);
   font-weight: 600;
 }
 

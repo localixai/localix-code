@@ -1,8 +1,8 @@
 /**
  * Every frame the catalogue shows, read from its own screen (each entry carries its address and
  * how it is laid out), and the rooms each is measured in: a screen at the widths a pane may give
- * it, a page or a window at a phone's width and a desktop's. A frame added to the catalogue is
- * measured with no change here.
+ * it, a page or a window at a phone's width and a desktop's, and every one on a phone unfolded,
+ * under a finger. A frame added to the catalogue is measured with no change here.
  */
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -27,6 +27,12 @@ const SCREEN_WIDTHS = [320, 380, 720, 1024] as const
 /** The catalogue's own frames are this tall (`shell.tsx`). */
 const SCREEN_HEIGHT = 640
 const WINDOW_WIDTHS = [380, 1024] as const
+/** A phone unfolded: a phone's type and a finger's sizes in a window wide enough for a desktop's
+ *  layout; whole, and as low as its keyboard leaves it. */
+const UNFOLDED = [
+  { width: 750, height: 832 },
+  { width: 750, height: 416 },
+] as const
 
 export async function frames(page: Page): Promise<Frame[]> {
   await page.goto('/')
@@ -56,5 +62,18 @@ export function rooms(frame: Frame, look: 'dark' | 'light' = 'dark'): Room[] {
     viewport: { width, height: 800 },
     scope: 'body',
     name: `${frame.label} at ${width}`,
+  }))
+}
+
+/** The rooms of a phone unfolded, for a page under a finger. A chat with no figure yet has its
+ *  usage ring under a mouse alone (`usage-ring.tsx`), so a frame that presses it has none. */
+export function unfoldedRooms(frame: Frame): Room[] {
+  if (frame.src.includes('press=Usage')) return []
+  const screen = frame.fit === 'widths'
+  return UNFOLDED.map((viewport) => ({
+    url: `/${frame.src}${screen ? `&width=${viewport.width}&height=${viewport.height}` : ''}&appearance=dark`,
+    viewport,
+    scope: screen ? '#root' : 'body',
+    name: `${frame.label} at ${viewport.width} × ${viewport.height}, under a finger`,
   }))
 }

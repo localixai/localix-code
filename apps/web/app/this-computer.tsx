@@ -8,6 +8,7 @@
  * none, its new chat Add Your Computer.
  */
 import type { Joining } from '@localix-code/contracts'
+import { followHidden, followPresence, followReturns, pageShown } from '@localix-code/runtime'
 import { answersHere, LOCAL_ADDRESS } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
@@ -17,13 +18,6 @@ import { ACCOUNT } from '../src/host/account-place.ts'
 import type { ComputerList } from '../src/host/computer-list.ts'
 import { computerList } from '../src/host/computer-list.ts'
 import { computerReach } from '../src/host/computer-reach.ts'
-import {
-  followDoubt,
-  followHidden,
-  followNetwork,
-  followWake,
-  pageShown,
-} from '../src/host/lifecycle.ts'
 import { accountList } from '../src/host/machine-list.ts'
 import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
@@ -82,7 +76,7 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
   // `hidden` first, leaving an old long-poll socket hanging or a session keep deadline overdue:
   // abort stale long-polls, extend the session deadline, and read fresh on wake. Focused alone the
   // page was not away: the list is read again and the held request goes on.
-  const unfollowWake = followWake(window, resetRefresh, focused)
+  const unfollowReturns = followReturns(window, resetRefresh, focused)
   if (pageShown(window)) void list.refresh()
   let disposed = false
   const dispose = () => {
@@ -91,7 +85,7 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     list.stop()
     unsubGate()
     unfollowHidden()
-    unfollowWake()
+    unfollowReturns()
   }
   return { list, dispose }
 }
@@ -168,8 +162,11 @@ async function openedWindow(
 export function browserWindow(platform: Platform): Promise<ReactNode> {
   // The page's machines hear the network, and the account's fresh tokens once it opened.
   const machines = new Machines()
-  followNetwork(window, machines)
-  followDoubt(window, machines)
+  followPresence(window, (moment) => {
+    // Read as the page goes: the person allows the notices, or takes them back, while it is shown.
+    machines.holds('host', platform.tellsHidden())
+    machines.presence(moment)
+  })
   const refreshed = () => {
     const opened = account.opened()
     if (opened !== null) machines.tokenRefreshed(opened.session.scope)

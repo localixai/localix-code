@@ -1,6 +1,7 @@
 /**
  * Everything the catalogue shows, in groups (TERM-123, owner 2026-12-14): the foundations, the
- * primitives, the dialogs (stories and questions), the steps of signing in, the terminal's states,
+ * primitives, the dialogs (stories and questions), the steps of signing in, the phone's server
+ * and the first agent, the terminal's states,
  * a web page's, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
  * own, its address the one the page opens alone; how it is laid out (`fit`): a page of
  * specimens, a window, or a screen at several widths. A story no group names lands in Other, so
@@ -10,7 +11,9 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
+import { DEVICE_FRAMES } from './device-frame.tsx'
 import { PAGE_STATES } from './page-frame.tsx'
+import { SERVER_STATES } from './server-story.tsx'
 import type { Shown } from './shown-entries.ts'
 import { SHOWN } from './shown-entries.ts'
 import { WINDOWS } from './window-entries.ts'
@@ -71,6 +74,8 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'stream',
     'long',
     'long-turn',
+    'calls',
+    'calls-live',
     'links',
     'markdown',
     'interactive',
@@ -80,7 +85,11 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'history-more',
     'history-cut',
     'queue',
+    'queue-putting',
     'queue-held',
+    'queue-failed',
+    'queue-restarted',
+    'queue-unsure',
     'failed-reply',
     'usage-warning',
     'plan-silent',
@@ -135,6 +144,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'agents-accounts',
     'agents-work',
     'agents-installing',
+    'agents-downloading',
     'agents-own-added',
     'agents-failed',
     'agents-registry-long',
@@ -274,6 +284,13 @@ export const ENTRIES: readonly Entry[] = [
     src: `?gate=${step}`,
     fit: 'window' as const,
   })),
+  ...Object.entries(SERVER_STATES).map(([state, { label }]) => ({
+    id: `server:${state}`,
+    label,
+    group: 'First start',
+    src: `?server=${state}`,
+    fit: 'window' as const,
+  })),
   ...TERMINAL_STATE_NAMES.map((state) => ({
     id: `terminal:${state}`,
     label: said(state),
@@ -286,6 +303,13 @@ export const ENTRIES: readonly Entry[] = [
     label: said(state),
     group: 'Web page',
     src: `?page=${state}`,
+    fit: 'window' as const,
+  })),
+  ...DEVICE_FRAMES.map((state) => ({
+    id: `device:${state}`,
+    label: said(state),
+    group: 'Device',
+    src: `?device=${state}`,
     fit: 'window' as const,
   })),
   ...WINDOWS.map(([state, press, label]) => ({

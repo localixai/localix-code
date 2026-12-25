@@ -60,6 +60,8 @@ export function Row(props: {
   readonly faint?: boolean
   /** It removes or ends something: its name in the error tone, alone, with no chevron. */
   readonly danger?: boolean
+  /** It does something here and now (Stop), rather than leading on: no chevron. */
+  readonly act?: boolean
   readonly open: () => void
 }) {
   return (
@@ -78,7 +80,9 @@ export function Row(props: {
           {props.value}
         </span>
       ) : null}
-      {props.danger ? null : <Icon name="chevron-right" className="lx-setting-chevron" />}
+      {props.danger || props.act ? null : (
+        <Icon name="chevron-right" className="lx-setting-chevron" />
+      )}
     </button>
   )
 }

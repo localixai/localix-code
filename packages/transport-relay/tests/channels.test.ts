@@ -113,6 +113,40 @@ describe('two sessions', () => {
     expect(Uint8Array.from(got)).toEqual(sent)
   })
 
+  test('a window is widened and narrowed again by what is granted back', () => {
+    const [device, machine] = [new Session('device'), new Session('machine')]
+    const id = device.open('acp', new Uint8Array(0), 'interactive')
+    pump(device, machine)
+    machine.accept(id, new Uint8Array(0), 'interactive')
+    machine.send(id, new Uint8Array(3_000_000))
+    /** Every record passed both ways: how many bytes came to the device. */
+    const came = () => {
+      let got = 0
+      for (let moved = true; moved;) {
+        moved = false
+        for (let r = device.nextRecord(); r; r = device.nextRecord(), moved = true)
+          machine.receive(r)
+        for (let r = machine.nextRecord(); r; r = machine.nextRecord(), moved = true)
+          for (const event of device.receive(r))
+            if (event.kind === 'data') got += event.bytes.length
+      }
+      return got
+    }
+    expect(came()).toBe(INITIAL_WINDOW)
+    device.widen(id, 100_000)
+    expect(came()).toBe(100_000)
+    // All of it taken, all of it comes again; narrowed, so many fewer.
+    device.consumed(id, INITIAL_WINDOW + 100_000)
+    expect(came()).toBe(INITIAL_WINDOW + 100_000)
+    device.widen(id, -100_000)
+    device.consumed(id, INITIAL_WINDOW + 100_000)
+    expect(came()).toBe(INITIAL_WINDOW)
+    // Wider again before that was held back, nothing is owed and nothing more comes.
+    device.widen(id, -50_000)
+    device.widen(id, 50_000)
+    expect(came()).toBe(0)
+  })
+
   test('an interactive channel goes before a bulk one', () => {
     const [device, machine] = [new Session('device'), new Session('machine')]
     const bulk = device.open('files', new Uint8Array(0), 'bulk')

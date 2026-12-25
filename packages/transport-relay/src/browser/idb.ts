@@ -15,8 +15,13 @@ const VERSION = 5
 const STORES = ['devices', 'entries', 'heads', 'paired', 'requests'] as const
 type StoreName = (typeof STORES)[number]
 
+/** The store failed: for now, as an engine that lost its database behind a page out of sight does,
+ *  or for good (`lasting`): there is none, or what it holds does not verify. */
 export class StorageError extends Error {
-  constructor(detail: string) {
+  constructor(
+    detail: string,
+    readonly lasting = false,
+  ) {
     super(`storage_error: ${detail}`)
   }
 }
@@ -44,7 +49,7 @@ function upgrade(database: IDBDatabase, from: number): void {
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((done, failed) => {
     if (typeof indexedDB === 'undefined') {
-      failed(new StorageError('no IndexedDB'))
+      failed(new StorageError('no IndexedDB', true))
       return
     }
     const asked = indexedDB.open(DATABASE, VERSION)
@@ -104,7 +109,12 @@ export async function inStores<T>(
   mode: IDBTransactionMode,
   work: (step: IDBTransaction) => Promise<T>,
 ): Promise<T> {
-  const database = await openDatabase()
+  // Opened once more where the first failed: an engine that dropped its database while the page was
+  // out of sight says so at the first open after, and opens it at the next.
+  const database = await openDatabase().catch((error: unknown) => {
+    if (error instanceof StorageError && error.lasting) throw error
+    return openDatabase()
+  })
   try {
     return await within(database, stores, mode, work)
   } finally {

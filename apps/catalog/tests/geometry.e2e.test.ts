@@ -11,8 +11,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { frames, rooms } from './support/entries.ts'
-import type { Room } from './support/entries.ts'
+import { frames, rooms, unfoldedRooms } from './support/entries.ts'
+import type { Frame, Room } from './support/entries.ts'
 import { clippedText, overlappingControls, sticking } from './support/geometry.ts'
 import { brokenWords, rowsDisagree, squeezed, twoOwners } from './support/geometry-rows.ts'
 import {
@@ -68,25 +68,39 @@ async function open(page: Page, room: Room): Promise<boolean> {
   return true
 }
 
+/** What each check finds in one room of every frame. */
+async function faults(page: Page, roomOf: (frame: Frame) => Room | undefined): Promise<string[]> {
+  const found: string[] = []
+  for (const frame of await frames(page)) {
+    const room = roomOf(frame)
+    if (room === undefined) continue
+    if (!(await open(page, room))) {
+      const unpressed = await page.evaluate(() => document.documentElement.dataset['unpressed'])
+      found.push(`${room.name}: never drawn${unpressed ? `, no control "${unpressed}"` : ''}`)
+      continue
+    }
+    for (const [said, check] of Object.entries(CHECKS))
+      for (const each of await page.evaluate(check, room.scope))
+        found.push(`${room.name}: ${said} ${each}`)
+  }
+  return found
+}
+
 /** The rooms, split so the two workers share them: each test one slot of every frame's rooms. */
 const SLOTS = [0, 1, 2, 3] as const
 
 for (const slot of SLOTS) {
   test(`every frame keeps its geometry, room ${slot + 1}`, async ({ page }) => {
     test.setTimeout(600_000)
-    const found: string[] = []
-    for (const frame of await frames(page)) {
-      const room = rooms(frame)[slot]
-      if (room === undefined) continue
-      if (!(await open(page, room))) {
-        const unpressed = await page.evaluate(() => document.documentElement.dataset['unpressed'])
-        found.push(`${room.name}: never drawn${unpressed ? `, no control "${unpressed}"` : ''}`)
-        continue
-      }
-      for (const [said, check] of Object.entries(CHECKS))
-        for (const each of await page.evaluate(check, room.scope))
-          found.push(`${room.name}: ${said} ${each}`)
-    }
-    expect(found).toEqual([])
+    expect(await faults(page, (frame) => rooms(frame)[slot])).toEqual([])
   })
 }
+
+test.describe('on a phone unfolded, under a finger', () => {
+  test.use({ hasTouch: true, isMobile: true })
+  for (const [slot, room] of ['whole', 'over its keyboard'].entries())
+    test(`every frame keeps its geometry, ${room}`, async ({ page }) => {
+      test.setTimeout(600_000)
+      expect(await faults(page, (frame) => unfoldedRooms(frame)[slot])).toEqual([])
+    })
+})

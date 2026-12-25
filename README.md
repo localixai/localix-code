@@ -44,13 +44,19 @@
 | **The agents you already use** | Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent, on the plan you already pay for. |
 | **A session per task** | Each task gets its own chat beside its terminals, files, diffs and board cards. Run several at once; pending questions and active work surface in one place. |
 | **Every device** | Start on the Mac, continue from a browser or your phone. Turn on Remote Access once and your signed-in devices reach your machines over end-to-end encryption. |
+| **Emulators in a tab** | An iPhone simulator, an Android emulator or a virtual machine that [twin](https://localix.ai/twin) runs on your computer opens beside the chat: its screen is live, you click and type in it, and your agent checks its work there. |
 | **All your computers** | Add each computer that runs your agents and switch between them in one window. Each keeps its own projects, sessions and terminals. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
+
+<p align="center">
+  <img src="assets/devices-dark.jpg" width="860" alt="Localix Code on the Mac: an iPhone and an Android phone side by side, both on a coffee shop's checkout with the promo code taken off, beside the chat where the agent added it"><br>
+  <sub>The agent's change on an iPhone and an Android phone, <a href="https://localix.ai/code/docs/emulators">beside the chat</a></sub>
+</p>
 
 ## Quick start
 
 1. [Download Localix Code for Mac](https://localix.ai/code) and open it. It sets up [localixd](localixd/README.md), the daemon that runs your agents on this machine.
-2. Sign in with GitHub or Google, and pick an agent in the composer's model picker (or add one in Settings › Agents).
+2. Sign in with GitHub or Google, or press Not Now to work on this Mac alone. Pick an agent in the composer's model picker (or add one in Settings › Agents).
 3. Open a folder (<kbd>⌘</kbd><kbd>O</kbd>) and give the agent a task. Start parallel work sessions with <kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd>.
 
 <details>
@@ -70,7 +76,7 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | --- | --- | --- |
 | Mac | Agents, terminals, files, diffs, Git and the project board in one window | [Download](https://localix.ai/code) |
 | Web | The same window in any browser, connected to the computers on your account | [Open](https://code.localix.ai) |
-| Android | A session on any of your computers, or on the phone itself with Termux | [Android](https://localix.ai/code/docs/phone) |
+| Android | A session on any of your computers, or on the phone itself, set up in one press | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
 | Obsidian | An agent beside your notes: the open note, `[[links]]`, tags | [Obsidian](https://localix.ai/code/docs/obsidian) |
 | Figma | A frame turned into code, or a screen drawn as real layers | [Figma](https://localix.ai/code/docs/figma) |
@@ -104,7 +110,7 @@ Every surface speaks to `localixd` on the machine that runs your agents. Devices
 | [Getting started](https://localix.ai/code/docs/getting-started) | First session, Remote Access and headless setup |
 | [Connecting agents](https://localix.ai/code/docs/agents) | Registry agents, sign-in flows and custom ACP commands |
 | [Connect another device](https://localix.ai/code/docs/devices) | Switching machines from Web and Android without pairing codes |
-| [Agents on the phone](https://localix.ai/code/docs/phone#agents-on-the-phone) | Running agents on the phone itself, in Termux |
+| [Agents on the phone](https://localix.ai/code/docs/phone#agents-on-the-phone) | Running agents on the phone itself, with no computer |
 | [Security](https://localix.ai/code/docs/security) | What the app, localixd and the relay can reach |
 
 ## Support

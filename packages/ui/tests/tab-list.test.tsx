@@ -33,6 +33,9 @@ const drawn = (list: readonly TerminalEntry[], pages: readonly PageRow[] = []) =
       pages={pages}
       openPage={nothing}
       closePages={nothing}
+      devices={[]}
+      openDevice={null}
+      closeDevice={nothing}
       list={list}
       open={nothing}
       start={null}

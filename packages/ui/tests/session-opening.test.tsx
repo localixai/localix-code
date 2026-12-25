@@ -69,7 +69,7 @@ function sessionOf(open: SessionView['open'], withItem: boolean): SessionView {
     usage: null,
     history: open === 'live' ? 'complete' : 'loading',
     queue: [],
-    queueHeld: false,
+    queueHeld: null,
     suggestions: [],
     subagents: [],
     background: [],

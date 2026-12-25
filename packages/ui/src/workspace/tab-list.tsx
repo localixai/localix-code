@@ -1,11 +1,11 @@
 /**
- * The chat's open tabs on a phone, a page of its drawer: the web pages, then the terminals,
+ * The chat's open tabs on a phone, a page of its drawer: the web pages, the devices, then the terminals,
  * whichever device opened them, so the work goes on from either. A page's row says its title and
  * its address; a terminal's what runs in it (its title, else its program) and where, and, when an
  * agent in it said so, what it is doing: one that needs the person says so first. Each row has its
  * own Close at its end, as a browser's tabs have: a terminal's shell ends with it, as closing its
  * tab does. Two pages or more close in one press. New Terminal opens the person's shell in the
- * project. A terminal that ended stays until it is closed, with how it ended. Before the daemon
+ * project, and Open Device the choice of one. A terminal that ended stays until it is closed, with how it ended. Before the daemon
  * answers, a quiet line; with none, one line of what would be here.
  */
 import type { TerminalEntry, TerminalState } from '@localix-code/contracts'
@@ -14,6 +14,7 @@ import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { endedText } from '../terminals/terminal-chrome.tsx'
 import { lastName, terminalName } from '../terminals/terminal-name.ts'
+import { NEW_DEVICE } from './keys.ts'
 
 /** What a state says of the terminal, where it says something. */
 const STATE_TEXT: { readonly [S in TerminalState]: string | null } = {
@@ -36,6 +37,11 @@ export interface TabListProps {
   readonly pages: readonly PageRow[]
   readonly openPage: (id: string) => void
   readonly closePages: (ids: readonly string[]) => void
+  /** The devices whose screens are tabs, by name. */
+  readonly devices: readonly string[]
+  /** Opens a device's tab, or with null the choice of one; null where the host has no devices. */
+  readonly openDevice: ((id: string | null) => void) | null
+  readonly closeDevice: (id: string) => void
   /** Null until the daemon has listed them. */
   readonly list: readonly TerminalEntry[] | null
   readonly open: (id: string) => void
@@ -143,12 +149,13 @@ function ordered(list: readonly TerminalEntry[]): readonly TerminalEntry[] {
 }
 
 export function TabList(props: TabListProps) {
-  const { pages, list, start } = props
-  const none = pages.length === 0 && list?.length === 0
+  const { pages, devices, openDevice, list, start } = props
+  const none = pages.length === 0 && devices.length === 0 && list?.length === 0
   return (
     <section className="lx-sessions" aria-label="Tabs">
       <ul className="lx-session-rows">
         {start ? <Row icon="plus" name="New Terminal" press={start} /> : null}
+        {openDevice ? <Row icon="plus" name={NEW_DEVICE} press={() => openDevice(null)} /> : null}
         {pages.map(({ id, url, title }) => (
           <Row
             key={id}
@@ -157,6 +164,15 @@ export function TabList(props: TabListProps) {
             {...(title === null ? {} : { detail: bare(url) })}
             press={() => props.openPage(id)}
             close={() => props.closePages([id])}
+          />
+        ))}
+        {devices.map((id) => (
+          <Row
+            key={id}
+            icon="phone"
+            name={id}
+            press={() => openDevice?.(id)}
+            close={() => props.closeDevice(id)}
           />
         ))}
         {ordered(list ?? []).map((entry) => (

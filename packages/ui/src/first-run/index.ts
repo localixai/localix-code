@@ -5,3 +5,4 @@
 export { FirstHint, FirstHow, FirstMore, FirstPage, FirstStarting } from './first-parts.tsx'
 export { FirstLook } from './first-look.tsx'
 export { AddComputer } from './add-computer.tsx'
+export { ComputerWays } from './computer-setup.tsx'

@@ -62,6 +62,7 @@ const diffPath = (doc: Doc): string | null =>
     image: () => null,
     board: () => null,
     page: () => null,
+    device: () => null,
   })
 
 /** A changed file as a row of the Git view, by its path alone: its place asks nothing else. */
@@ -114,7 +115,7 @@ export const pageDoc = (work: Work['docs'], chatFront: boolean): Doc | null =>
   chatFront ? null : frontOf(work)
 
 /** Whether a document stays alive in the session after its phone sheet closes: live workspace
- *  tools (terminals, web pages) stay open; transient previews (files, diffs, compares, board)
+ *  tools (terminals, web pages, devices) stay open; transient previews (files, diffs, compares, board)
  *  close so they never leave a ghost draft pinned in Sessions. */
 export const staysOpenOnPhone = (doc: Doc): boolean =>
   byKind<boolean>(doc, {
@@ -125,6 +126,7 @@ export const staysOpenOnPhone = (doc: Doc): boolean =>
     board: () => false,
     terminal: () => true,
     page: () => true,
+    device: () => true,
   })
 
 /** Dismisses a document's sheet on a phone, closing transient previews while keeping live tools. */

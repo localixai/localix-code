@@ -5,6 +5,22 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-25
+
+### Changed
+
+- Messages you send while an agent works wait in localixd, not in the panel: they go when the turn
+  ends with VS Code closed too, every device shows the same queue, and it survives a restart of
+  localixd, paused until you press Resume. This needs the localixd of this release, which the
+  extension offers to install.
+
+### Fixed
+
+- A message sent as the connection drops is neither lost nor sent twice, and one taken back to edit
+  cannot go out as well. Stop, Send now and Resume pressed then are done once it is back.
+- Opening a chat that runs on another device no longer stops its agent, with the agents that give a
+  chat's history only between turns: the rest of the chat comes once the agent is done.
+
 ## [0.19.0] - 2026-12-24
 
 ### Changed

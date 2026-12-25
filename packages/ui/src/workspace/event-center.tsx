@@ -49,6 +49,7 @@ export function useWindowEvents(store: PageStore): readonly WindowEvent[] {
     phase: snap.view.connection.phase,
     outdated: snap.view.connection.outdated ?? null,
   }))
+  const { noDaemon } = useSlots()
   const kept = useKeeper()
   const update = useAppUpdate()
   const keeper = kept?.told ?? null
@@ -59,12 +60,12 @@ export function useWindowEvents(store: PageStore): readonly WindowEvent[] {
         terminals: picked.terminals,
         account: picked.account,
         asks: picked.asks,
-        phase: picked.phase,
+        phase: noDaemon === undefined ? picked.phase : null,
         keeper,
         update,
         outdated: picked.outdated,
       }),
-    [picked, keeper, update],
+    [picked, noDaemon, keeper, update],
   )
 }
 

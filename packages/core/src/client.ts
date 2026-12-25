@@ -15,19 +15,22 @@ import {
   onRefused,
   onSpawned,
 } from './connection.ts'
-import { onWake } from './alive.ts'
+import { heard, onPrepared, onMoved } from './alive.ts'
 import { showUnshown } from './asks.ts'
-import { onDue, onExited, onNetwork, onRetry, onToken } from './ended.ts'
+import { FIRST_CONN } from './conn.ts'
+import { arm } from './due.ts'
+import { onDue, onExited, onRetry, onToken } from './ended.ts'
 import { onWorkspace } from './draft.ts'
 import { onFile, onWritten } from './files.ts'
 import { onAsked, onError, onNotified, onResult, onWithdrawn } from './incoming.ts'
 import { onIntent } from './intents.ts'
 import { freshView } from './open.ts'
 import { report } from './persist.ts'
+import { onHolds, onPresence } from './presence.ts'
 import type { CoreState } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
-import { begin, effect, emit, flush } from './tx.ts'
+import { begin, effect, emit, flush, setConn } from './tx.ts'
 import { NO_TASKS } from './tasks/index.ts'
 import { onViewClosed, onViewOpened } from './views.ts'
 import { refreshWork } from './work.ts'
@@ -53,9 +56,12 @@ const EVENTS: Events = {
   newest: (tx, event) => onNewest(tx, event.said),
   due: (tx) => onDue(tx),
   retry: (tx) => onRetry(tx),
-  network: (tx, event) => onNetwork(tx, event),
+  presence: (tx, event) => onPresence(tx, event),
+  holds: (tx, event) => onHolds(tx, event.why, event.on),
+  far: (tx) => setConn(tx, { far: true }),
+  prepared: (tx) => onPrepared(tx),
+  moved: (tx, event) => onMoved(tx, event),
   token: (tx) => onToken(tx),
-  wake: (tx) => onWake(tx),
   intent: (tx, event) => onIntent(tx, event.view, event.intent),
   'view.opened': (tx, event) => onViewOpened(tx, event.view, event.route),
   'view.closed': (tx, event) => onViewClosed(tx, event.view, event.returns),
@@ -68,7 +74,24 @@ const EVENTS: Events = {
   written: (tx, event) => onWritten(tx, event.request, event.ok),
 }
 
+/** What the daemon itself says, over the connection there is. */
+const SAID: { readonly [K in HostEvent['kind']]?: true } = {
+  connected: true,
+  refused: true,
+  result: true,
+  error: true,
+  asked: true,
+  withdrawn: true,
+  notified: true,
+}
+
+/** Whether `event` is said by a connection that is over: one that ended, or was let go for a new
+ *  one, whose chats go on from the cursor they had then. Taken, it would be told twice. */
+const late = ({ conn }: CoreState, event: HostEvent): boolean =>
+  SAID[event.kind] === true && (!conn.alive || conn.replacing)
+
 function finish(tx: Tx): Stepped<CoreState> {
+  arm(tx)
   refreshWork(tx)
   flush(tx)
   report(tx)
@@ -80,25 +103,13 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
   const state: CoreState = {
     view: EMPTY_STATE,
     calls: { next: 0, pending: {} },
-    conn: {
-      attempts: 0,
-      restarting: false,
-      greeted: false,
-      alive: false,
-      replacing: false,
-      listStage: null,
-      greetedAt: null,
-      climbed: 0,
-      awaiting: null,
-      online: true,
-      spawnedAt: null,
-      exhausted: false,
-      doubted: null,
-    },
+    conn: { ...FIRST_CONN, heardAt: now },
     live: {},
     openOrder: [],
     asks: {},
     unshown: {},
+    kept: {},
+    told: [],
     accessAsks: {},
     routes: persisted?.routes ?? {},
     mcp: [],
@@ -137,6 +148,8 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
 
 export function step(state: CoreState, event: HostEvent, now: number): Stepped<CoreState> {
   const tx = begin(state, now)
+  if (late(state, event)) return finish(tx)
+  if (SAID[event.kind] === true) heard(tx)
   const handle = EVENTS[event.kind] as (tx: Tx, event: HostEvent) => void
   handle(tx, event)
   showUnshown(tx)

@@ -157,6 +157,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     // The page may not be there yet: it asks once by itself as it opens.
     web?.evaluateJavascript("window.dispatchEvent(new Event('localix-shared'))", null)
   }
+  private val full = FullScreen(activity)
   private val back = (activity as? ComponentActivity)?.let { BackFollow(it) { web } }
   /** Single background worker so download chunks and APK installs run strictly in order. */
   private val io: ExecutorService = Executors.newSingleThreadExecutor()
@@ -198,6 +199,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     // between the splash and the first screen.
     webView.setBackgroundColor(first)
     webView.addJavascriptInterface(Bridge(), "LocalixWindow")
+    FullChrome.over(webView, full)
     notices.handleIntent(activity.intent)
     shared.handleIntent(activity.intent)
     shortcuts.begin()
@@ -250,6 +252,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   override fun onDestroy(activity: AppCompatActivity) {
     if (activity !== this.activity) return
     web?.removeJavascriptInterface("LocalixWindow")
+    full.end()
     activity.findViewById<View>(android.R.id.content)?.let { content ->
       ViewCompat.setOnApplyWindowInsetsListener(content, null)
     }

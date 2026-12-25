@@ -1,8 +1,8 @@
 /**
  * An agent's sign-in program as a person meets it. A program that asks to open a page is a step:
- * where to continue, the code to type there, a button that opens the page, and the program's own
- * screen one step away; a page that comes back to the machine's loopback says so where the
- * machine is reached from afar. A program that names no page is answered on its screen. Once it
+ * where to continue, the code to type there, a button that opens the page, and the program's
+ * terminal one press away in a sheet; a page that comes back to the machine's loopback says so where
+ * the machine is reached from afar. One that names no page is answered in that terminal. Once it
  * ends, an agent that cannot say how it stands, or still says it is signed out, is told plainly.
  */
 import type { Intent, SignInRunState, SignInTerminal, TerminalRow } from '@localix-code/contracts'
@@ -15,9 +15,7 @@ import { SignInRunning } from '../src/home/sign-in-run.tsx'
 import { HostProvider, type UiHost } from '../src/host.tsx'
 import type { MachineEntry } from '../src/machines/machine-list.ts'
 import { SlotsProvider } from '../src/slots.tsx'
-import { toastNow } from '../src/toast/store.ts'
 import { openPage } from './support/page.ts'
-import { until } from './support/until.ts'
 
 const page = openPage()
 Object.assign(globalThis, {
@@ -94,7 +92,8 @@ async function draw(run: SignInTerminal, machine: MachineEntry = FAR) {
 }
 
 const text = () => page.document.body.textContent ?? ''
-const link = () => page.document.querySelector('a.lx-button')
+const link = () => page.document.querySelector('a.lx-button, a.lx-signin-way')
+const sheet = () => page.document.querySelector('.lx-signin-sheet')
 const button = (words: string) =>
   [...page.document.querySelectorAll('button')].find((each) => each.textContent === words)
 
@@ -111,16 +110,36 @@ test('a program that asks to open a page is a step with a button, not a wall of 
   expect(link()?.getAttribute('href')).toBe(AUTHORIZE)
   expect(link()?.getAttribute('target')).toBe('_blank')
   expect(link()?.hasAttribute('data-lx-asked')).toBe(true)
-  expect(link()?.className).toBe('lx-button lx-button-ink')
+  expect(link()?.className).toContain('lx-button-ink')
   // Pressed once, it opens the page again, the quieter for it.
   page.document.addEventListener('click', (event) => event.preventDefault(), { once: true })
   await act(async () => (link() as unknown as HTMLElement | null)?.click())
-  expect(link()?.textContent).toBe('Open Again')
-  expect(link()?.className).toBe('lx-button lx-button-quiet')
+  expect(text()).toContain('Finish on github.com. This goes on by itself.')
+  expect(link()?.textContent).toBe('Open the Page Again')
+  expect(link()?.className).toBe('lx-signin-way')
   // Nothing invites keys the program does not read: its screen is one step away.
-  expect(page.document.querySelector('[aria-label="Keys"]')).toBeNull()
-  expect(text()).toContain('Show the Program')
+  expect(sheet()).toBeNull()
+  expect(text()).toContain('Show the Terminal')
   await shown.end()
+})
+
+test('a program that opened the browser on this computer leaves nothing to press first', async () => {
+  const lines = ['Opening browser to sign in…', AUTHORIZE, 'Paste code here if prompted >']
+  const here = await draw(program(lines, RUNNING), HERE)
+  expect(text()).toContain('Finish on github.com. This goes on by itself.')
+  expect(page.document.querySelector('.lx-button-ink')).toBeNull()
+  // The code is for the rare page that gives one: its field comes as it is asked for.
+  expect(page.document.querySelector('input')).toBeNull()
+  await act(async () => button('Enter a Code')?.click())
+  expect(page.document.querySelector('input')?.getAttribute('placeholder')).toBe(
+    'Paste authorization code',
+  )
+  await here.end()
+  // From afar its browser is not the person's: the page is opened here, and the code brought back.
+  const far = await draw(program(lines, RUNNING))
+  expect(link()?.textContent).toBe('Open Sign-In Page')
+  expect(page.document.querySelector('input')).not.toBeNull()
+  await far.end()
 })
 
 test('a page that comes back to the machine itself says so where the machine is far', async () => {
@@ -138,8 +157,7 @@ test('a page that comes back to the machine itself says so where the machine is 
 
 test('a page flow that asks to paste a callback URL shows the input field directly', async () => {
   const shown = await draw(program([AUTHORIZE, 'Paste the callback URL here:'], RUNNING))
-  const field = page.document.querySelector('[aria-label="Type into the sign-in program"]')
-  expect(field).not.toBeNull()
+  const field = page.document.querySelector('input')
   expect(field?.getAttribute('placeholder')).toBe('Paste callback URL or code')
   await shown.end()
 })
@@ -162,26 +180,48 @@ test('a device code stands by itself, with its copy, over the page to type it on
   await shown.end()
 })
 
-test('a program that names no page is answered on its screen, with the keys', async () => {
+test('a program that names no page is answered in its terminal, a press away', async () => {
   const shown = await draw(program(['Provider', '> OpenAI', '  Anthropic'], RUNNING))
-  expect(text()).toContain('Answer the program below')
-  expect(page.document.querySelector('[aria-label="Keys"]')).not.toBeNull()
+  expect(text()).toContain('asks the rest in its terminal')
   expect(link()).toBeNull()
+  expect(sheet()).toBeNull()
+  await act(async () => button('Open the Terminal')?.click())
+  expect(sheet()?.textContent).toContain('> OpenAI')
   await shown.end()
 })
 
-test('Tab on the program’s screen moves the focus on: the keyboard is never held there', async () => {
+test('what is typed in that terminal goes to the program, and it is drawn to the sheet', async () => {
   const shown = await draw(program(['Provider', '> OpenAI'], RUNNING))
-  const screen = page.document.querySelector('[aria-label="Sign-in program"]')
-  const tab = new page.KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true })
-  await act(async () => void screen?.dispatchEvent(tab))
-  expect(shown.posted).toEqual([])
-  // The program's own Tab is the key beside its screen.
-  await act(async () =>
-    (page.document.querySelector('[aria-label="Tab"]') as unknown as HTMLElement | null)?.click(),
-  )
-  expect(shown.posted.map((intent) => intent.type)).toEqual(['agent.signin.keys'])
+  await act(async () => button('Open the Terminal')?.click())
+  const field = sheet()?.querySelector('textarea')
+  const down = new page.KeyboardEvent('keydown', {
+    key: 'ArrowDown',
+    code: 'ArrowDown',
+    bubbles: true,
+  })
+  await act(async () => void field?.dispatchEvent(down))
+  const keys = shown.posted.flatMap((each) => (each.type === 'agent.signin.keys' ? each.keys : []))
+  expect(keys).toContainEqual(expect.objectContaining({ type: 'key', code: 'ArrowDown' }))
+  // Nothing of it is asked of the person's own terminals.
+  expect(shown.posted.filter((each) => each.type.startsWith('term.'))).toEqual([])
   await shown.end()
+})
+
+test('a key is asked for in a field of its own, with the terminal beside it', async () => {
+  const shown = await draw(program(['Paste your API key:'], RUNNING))
+  expect(text()).toContain('asks for a key.')
+  expect(page.document.querySelector('input')?.getAttribute('type')).toBe('password')
+  expect(button('Show the Terminal')).toBeDefined()
+  await shown.end()
+})
+
+test('before the program said anything, the sign-in is starting, not asking', async () => {
+  for (const lines of [[], ['Opening browser to sign in…']]) {
+    const shown = await draw(program(lines, RUNNING))
+    expect(text()).toContain('Starting the sign-in…')
+    expect(button('Open the Terminal')).toBeUndefined()
+    await shown.end()
+  }
 })
 
 test('an agent that cannot say how it stands is not checked forever', async () => {
@@ -211,20 +251,5 @@ test('while the agent is asked, the place says it is checking and only Cancel st
   expect(text()).toContain('Checking the sign-in')
   expect(button('Try Again')).toBeUndefined()
   expect(button('Cancel')).not.toBeUndefined()
-  await shown.end()
-})
-
-test('Ctrl+Shift+V that may not read the clipboard says so, as a terminal’s pane does', async () => {
-  Object.defineProperty(page.navigator, 'clipboard', {
-    configurable: true,
-    value: { readText: () => Promise.reject(new Error('NotAllowedError')) },
-  })
-  const shown = await draw(program(['Provider', '> OpenAI'], RUNNING))
-  const screen = page.document.querySelector('[aria-label="Sign-in program"]')
-  const chord = { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true }
-  await act(async () => void screen?.dispatchEvent(new page.KeyboardEvent('keydown', chord)))
-  await until(() => toastNow() !== null, 'the refusal')
-  expect(toastNow()?.text).toContain('Nothing pasted')
-  expect(shown.posted).toEqual([])
   await shown.end()
 })

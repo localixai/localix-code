@@ -6,12 +6,21 @@
  * while a sign-in runs the line says so and offers nothing. Signed in, the thing alone, as it is.
  * Every place that needs the account wraps its control in this, never a copy of the line.
  */
+import type { AccountState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { Button } from '../controls/button.tsx'
 
 /** Where the Localix Account stands, as a thing that needs it reads it. */
 export type AccountNeed = 'in' | 'signing' | 'out'
+
+/** Each sign-in state as what needs the account reads it. */
+export const ACCOUNT_NEED: { readonly [S in AccountState]: AccountNeed } = {
+  signedOut: 'out',
+  signingIn: 'signing',
+  signedIn: 'in',
+  needsLogin: 'out',
+}
 
 /** Where the account stands and its sign-in, as a place that needs it is given them. */
 export interface AccountAsk {

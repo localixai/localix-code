@@ -83,7 +83,6 @@ const SHIFT = 8
 const EDITING: Readonly<Record<string, string>> = {
   a: 'selectAll',
   c: 'copy',
-  v: 'paste',
   x: 'cut',
   z: 'undo',
 }
@@ -137,9 +136,19 @@ export function chordOf(text: string, mac: boolean): Chord {
 /** What a keyboard types a key at a time: one line of plain characters, short enough. */
 export const KEYED = /^[\x20-\x7e]{1,80}$/
 
-/** Presses one chord: down, its default action, up. */
+/** Whether a chord pastes: with Ctrl or Cmd and V, however else it is held, or with Shift and Insert. */
+const pastes = ({ key, modifiers }: Chord): boolean =>
+  key.code === 'KeyV' ? (modifiers & (CTRL | META)) !== 0 : key.key === 'Insert' && modifiers !== 0
+
+/** Presses one chord: down, its default action, up. One that pastes is refused: it would give the
+ *  page what the person last copied, a password it may be, with no question. */
 export async function pressChord(send: Send, text: string, mac: boolean): Promise<void> {
-  const { key, modifiers } = chordOf(text, mac)
+  const chord = chordOf(text, mac)
+  if (pastes(chord))
+    throw new Error(
+      `"${text}" would paste the person's own clipboard into the page: put text in with \`type\` or \`fill\``,
+    )
+  const { key, modifiers } = chord
   const held = (modifiers & (CTRL | META)) !== 0
   // With Shift a letter is a capital, as the keyboard has it.
   const shifted = (modifiers & SHIFT) !== 0 && /^[a-z]$/.test(key.key)

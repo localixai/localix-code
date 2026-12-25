@@ -15,7 +15,7 @@ import type { FilesPort } from '../src/files/files-port.ts'
 import { GitPanel } from '../src/git/git-panel.tsx'
 import type { AskedShows } from '../src/workspace/asks.ts'
 import { createWorkspaceAsks, useWorkspaceAsks } from '../src/workspace/asks.ts'
-import type { SideView } from '../src/workspace/side.tsx'
+import type { SideView } from '../src/workspace/side-views.ts'
 import { until } from './support/until.ts'
 
 const page = new Window()

@@ -101,7 +101,7 @@ function recording(posted: Intent[]): UiHost {
   }) as UiHost
 }
 
-function picker() {
+function picker(options: readonly OptionView[] = []) {
   const posted: Intent[] = []
   const root = document.createElement('div')
   document.body.append(root)
@@ -117,7 +117,13 @@ function picker() {
             draftModel={DRAFT}
             favourites={[]}
           >
-            <ModelPanel session={SESSION} face={face} favourites={[]} close={() => undefined} />
+            <ModelPanel
+              session={SESSION}
+              face={face}
+              options={options}
+              favourites={[]}
+              close={() => undefined}
+            />
           </AgentsProvider>
         </SlotsProvider>
       </HostProvider>,
@@ -153,6 +159,63 @@ test('the chat’s own agent picks as before, and says nothing of a new chat', (
   expect(root.textContent).not.toContain('starts a new chat')
   act(() => (row('opus') as HTMLElement | undefined)?.click())
   expect(posted).toEqual([])
+})
+
+/** Tab as the browser hears it: whether it is left to it, to step on. */
+const tabbed = (node: Element, shiftKey = false) => {
+  const how = { key: 'Tab', shiftKey, bubbles: true, cancelable: true }
+  const event = new page.KeyboardEvent('keydown', how)
+  act(() => void node.dispatchEvent(event as never))
+  return !event.defaultPrevented
+}
+
+test('Tab goes from the agents to the options and back, and a page left is back on the list', () => {
+  const mode: OptionView = {
+    ...select('ask', { modes: ['ask', 'plan'] }),
+    id: 'mode',
+    name: 'Mode',
+    category: 'mode',
+  }
+  const { root } = picker([mode])
+  const search = must(root.querySelector('input'))
+  const chip = () => must(root.querySelector<HTMLElement>('.lx-option-chip'))
+  const onRail = () => root.querySelector('.lx-model-side [data-focused]') !== null
+  act(() => search.focus())
+  expect(tabbed(search)).toBe(false)
+  expect(onRail()).toBe(true)
+  expect(tabbed(search)).toBe(true)
+  act(() => chip().focus())
+  expect(onRail()).toBe(false)
+  // Shift-Tab, back in the field: the agents again.
+  act(() => search.focus())
+  expect(onRail()).toBe(true)
+  expect(tabbed(search, true)).toBe(false)
+  expect(onRail()).toBe(false)
+  tabbed(search)
+  act(() => chip().focus())
+  act(() => chip().click())
+  const list = must(root.querySelector('.lx-option-page'))
+  act(
+    () =>
+      void list.dispatchEvent(
+        new page.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never,
+      ),
+  )
+  act(() => root.querySelector('input')?.focus())
+  expect(onRail()).toBe(false)
+})
+
+test('with no option drawn the keys stay the picker’s: Tab goes round the list and the agents', () => {
+  const { root } = picker()
+  const search = must(root.querySelector('input'))
+  const onRail = () => root.querySelector('.lx-model-side [data-focused]') !== null
+  act(() => search.focus())
+  for (const back of [false, true]) {
+    expect(tabbed(search, back)).toBe(false)
+    expect(onRail()).toBe(true)
+    expect(tabbed(search, back)).toBe(false)
+    expect(onRail()).toBe(false)
+  }
 })
 
 test('each opening of the picker asks the machine once to check its agents again', () => {

@@ -12,7 +12,9 @@ body:
     attributes:
       label: Where
       options:
-        - The app
+        - The Mac app
+        - The Android app
+        - The web page, code.localix.ai
         - The VS Code extension (VS Code, Cursor, Windsurf or another fork)
         - The daemon, localixd
     validations:
@@ -21,7 +23,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: "The app: its version in Localix Code → About Localix Code. The extension: its version in the editor's Extensions view, and the editor's (Help → About). The daemon: the output of `localixd --version`."
+      description: "The app: its version in Settings › About. The extension: its version in the editor's Extensions view, and the editor's (Help → About). The daemon: the output of `localixd --version`."
       placeholder: "localix-code 0.4.0"
     validations:
       required: true
@@ -54,5 +56,5 @@ body:
     id: output
     attributes:
       label: Output or logs
-      description: "The output, with the log lines from when it happened: the app's `app.log` (in its home, `LOCALIX_CODE_HOME`); the extension's Output panel, Localix Code; the daemon's `daemon.log` in `~/.localixd`, or what `LOCALIXD_LOG_FILE` names (`LOCALIXD_LOG=debug` for more)."
+      description: "The output, with the log lines from when it happened: the Mac app's `app.log` (in its home, `LOCALIX_CODE_HOME`); the extension's Output panel, Localix Code; the daemon's `daemon.log` in `~/.localixd`, or what `LOCALIXD_LOG_FILE` names (`LOCALIXD_LOG=debug` for more). From a phone no log is needed: say what the app showed."
       render: text

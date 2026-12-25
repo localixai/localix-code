@@ -19,7 +19,9 @@
 # to the store by hand. A tag builds and publishes the APK only while the repository's variable
 # ANDROID_RELEASE is `true`; until then a tag is the Mac's alone, and a run by hand still makes both
 # files to try. With it on, nothing is published until both apps are made, since one manifest names
-# them both: an app left out of it would be told it is the newest.
+# them both: an app left out of it would be told it is the newest. A server on the phone starts from
+# a Linux the app downloads from dl.localix.ai (`system`, `system-upload`), which is there before the
+# app is; the bundle carries it instead, since the store forbids an app to download programs.
 #
 # The version is apps/web/package.json's, the shell's Cargo.toml's the same
 # (apps/web/scripts/check-version.sh). Nothing is built before the gate: the tag names that version
@@ -269,12 +271,36 @@ jobs:
           rm -f "$RUNNER_TEMP/localix-code-signing.p12" "$RUNNER_TEMP/apple-api-key.p8" \
             "$RUNNER_TEMP/keychains-before.txt"
 
+  # The Linux a server on the phone starts from, on a machine of its own processor: Ubuntu, Node.js and
+  # Localix CLI, with localixd beside it, each held to its pin (apps/web/phone-system/pins.json). The
+  # system published at its pinned address is taken as it is; while none is there it is made here. Either
+  # way it must be the one pinned, by its SHA-256.
+  system:
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.result != 'failure' && (github.ref_type != 'tag' || vars.ANDROID_RELEASE == 'true') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get install --yes --no-install-recommends jq zstd
+      - run: apps/web/scripts/android-system.sh --pinned
+        env:
+          LOCALIX_PHONE_SYSTEM: phone-system
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-system
+          path: phone-system/
+          if-no-files-found: error
+          retention-days: 1
+
   # The phone's app, on a machine of GitHub's own. As on the Mac, every dependency's code runs
   # before the key is on the machine: Gradle leaves both files unsigned, and what signs them is the
   # SDK's own tools (apps/web/scripts/android-sign.sh), which hold them to the lab's one certificate.
   android:
-    needs: gate
-    if: ${{ !cancelled() && needs.gate.result != 'failure' && (github.ref_type != 'tag' || vars.ANDROID_RELEASE == 'true') }}
+    needs: [gate, system]
+    if: ${{ !cancelled() && needs.gate.result != 'failure' && needs.system.result == 'success' && (github.ref_type != 'tag' || vars.ANDROID_RELEASE == 'true') }}
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 90
@@ -306,13 +332,29 @@ jobs:
         env:
           NDK_VERSION: 29.0.14206865
       - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-system
+          path: phone-system
+      # The APK downloads its Linux, the bundle carries it; each is looked into, since what lies in the
+      # assets is packed whatever the program was built to do.
       - name: Build the APK, and the bundle for Google Play
+        env:
+          LOCALIX_PHONE_SYSTEM: ${{ github.workspace }}/phone-system
         run: |
           set -euo pipefail
           (cd apps/web/src-tauri && cargo fetch --locked)
           cd apps/web
+          scripts/android-system.sh --lean
           bun run tauri android build --apk --target aarch64 --ci
+          scripts/android-system.sh --pinned --carry
           LOCALIX_CODE_CHANNEL=play bun run tauri android build --aab --target aarch64 --ci
+          built=src-tauri/gen/android/app/build/outputs
+          packed() { unzip -Z1 "$1" | grep -cE 'assets/(system\.tar|localixd)\.zst$' || true; }
+          [ "$(packed "$built/apk/universal/release/app-universal-release-unsigned.apk")" = 0 ] ||
+            { echo "the APK carries the system it is to download" >&2; exit 1; }
+          [ "$(packed "$built/bundle/universalRelease/app-universal-release.aab")" = 2 ] ||
+            { echo "the bundle does not carry the system and localixd" >&2; exit 1; }
       - id: sign
         name: Sign both and check them
         env:
@@ -348,11 +390,71 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The system the APK downloads, to the address it is pinned at, before the app is out. It goes up once:
+  # a phone holds what it reads there to the digest its app was built with, so one that is there stays,
+  # and a new one takes a new revision. By wrangler, on a machine no dependency of the app ever ran on.
+  system-upload:
+    needs: [gate, system, android]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.system.result == 'success' && needs.android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/wrangler
+            apps/web/phone-system
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-system
+          path: phone-system
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install wrangler without secrets
+        run: npm ci --prefix .github/wrangler --ignore-scripts --no-audit --no-fund
+      - name: Upload the system to dl.localix.ai, unless it is there
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          url="$(jq -r .system.url apps/web/phone-system/pins.json)"
+          want="$(jq -r .system.sha256 apps/web/phone-system/pins.json)"
+          case "$url" in
+            "$DOWNLOADS"/localix-code/system/*/system.tar.zst) at="${url#"$DOWNLOADS"/}" ;;
+            *) echo "the system is pinned at an address that is not ours: $url" >&2; exit 1 ;;
+          esac
+          held() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$want" ] || { echo "$1 is not the system pinned" >&2; exit 1; }; }
+          held phone-system/system.tar.zst
+          # The query keeps a cached answer out of it.
+          seen="$(curl -s -o /dev/null -w '%{http_code}' "$url?run=$GITHUB_RUN_ID")"
+          case "$seen" in
+            200) ;;
+            404)
+              [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "the secret CLOUDFLARE_API_TOKEN is not set" >&2; exit 1; }
+              [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "the secret CLOUDFLARE_ACCOUNT_ID is not set" >&2; exit 1; }
+              .github/wrangler/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/$at" \
+                --file=phone-system/system.tar.zst --content-type=application/zstd \
+                --cache-control='public, max-age=31536000, immutable' --remote ;;
+            *) echo "could not tell whether $at is there (HTTP $seen)" >&2; exit 1 ;;
+          esac
+          # What a phone will read, held as a phone holds it.
+          curl -fsSL --retry 5 --retry-all-errors "$url?read=$GITHUB_RUN_ID" -o published.tar.zst
+          held published.tar.zst
+
   release:
-    needs: [gate, macos, android]
-    # `android` is skipped while Android is not released by tags; failed, it holds the release.
-    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.gate.result == 'success' && needs.macos.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
-    runs-on: localix
+    needs: [gate, macos, android, system-upload]
+    # `android` is skipped while Android is not released by tags; failed, it holds the release, as the
+    # system its app downloads does when it is not there.
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.gate.result == 'success' && needs.macos.result == 'success' && ((needs.android.result == 'success' && needs.system-upload.result == 'success') || (needs.android.result == 'skipped' && vars.ANDROID_RELEASE != 'true')) }}
+    # GitHub's machine: the files a person downloads are summed, attested and published here, and
+    # the lab's runners share one host among the jobs of every repository.
+    runs-on: ubuntu-24.04
     # The daemon's wait below, and the release after it.
     timeout-minutes: 100
     permissions:
@@ -520,7 +622,7 @@ jobs:
 
   # The signed manifest and the apps it names to dl.localix.ai, by wrangler, on a machine the release
   # key was never on. A version's zip and APK go up once and are never replaced; the manifest, read
-  # anew by every app, goes last.
+  # anew by every app, goes last. A re-run finishes an upload that broke halfway.
   upload:
     needs: update
     if: ${{ !cancelled() && github.ref_type == 'tag' && needs.update.result == 'success' }}
@@ -529,7 +631,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      # .github/wrangler alone, wrangler and its lockfile; what goes up is this run's artifact.
+      # .github/wrangler alone: wrangler, its lockfile and the upload. What goes up is this run's
+      # artifact.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -551,30 +654,4 @@ jobs:
           VERSION: ${{ needs.update.outputs.version }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "the secret CLOUDFLARE_API_TOKEN is not set" >&2; exit 1; }
-          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "the secret CLOUDFLARE_ACCOUNT_ID is not set" >&2; exit 1; }
-          apps=(Localix-Code-macos.zip)
-          [ ! -f dist/update/Localix-Code-android.apk ] || apps+=(Localix-Code-android.apk)
-          for app in "${apps[@]}"; do
-            at="localix-code/app/$VERSION/$app"
-            # The query keeps a cached answer out of it.
-            seen="$(curl -s -o /dev/null -w '%{http_code}' "$DOWNLOADS/$at?run=$GITHUB_RUN_ID")"
-            case "$seen" in
-              404) ;;
-              200) echo "$at is on dl.localix.ai already: a version's app is never replaced" >&2; exit 1 ;;
-              *) echo "could not tell whether $at is there (HTTP $seen)" >&2; exit 1 ;;
-            esac
-          done
-          put() {
-            .github/wrangler/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/$1" --file="$2" \
-              --content-type="$3" --cache-control="$4" --remote
-          }
-          for app in "${apps[@]}"; do
-            kind=application/zip
-            [ "$app" != Localix-Code-android.apk ] || kind=application/vnd.android.package-archive
-            put "localix-code/app/$VERSION/$app" "dist/update/$app" "$kind" 'public, max-age=31536000, immutable'
-          done
-          put localix-code/app/manifest.json.sig dist/update/manifest.json.sig 'text/plain; charset=utf-8' no-cache
-          put localix-code/app/manifest.json dist/update/manifest.json application/json no-cache
+        run: .github/wrangler/release-upload.sh app "$VERSION" dist/update

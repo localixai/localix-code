@@ -14,6 +14,7 @@ import type { SessionRow, SessionView, ViewOp, ViewState } from '@localix-code/c
 import { sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { STILL } from '../src/files/project-moves.ts'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import type { PageStore } from '../src/page/store.ts'
@@ -76,7 +77,7 @@ const live: SessionView = {
   usage: null,
   history: 'complete',
   queue: [],
-  queueHeld: false,
+  queueHeld: null,
   suggestions: [],
   subagents: [],
   background: [],
@@ -106,7 +107,7 @@ function Side(props: { readonly store: PageStore; readonly open: boolean }) {
       openFile={() => {}}
       openDiff={() => {}}
       chosen={null}
-      changed=""
+      changed={STILL}
       account={false}
       renamed={() => {}}
       newSession={() => {}}
@@ -116,6 +117,7 @@ function Side(props: { readonly store: PageStore; readonly open: boolean }) {
       places={null}
       terminals={{ open: () => {}, add: () => {} }}
       openPage={() => {}}
+      devices={{ front: null, open: () => undefined, beside: null }}
       tabs={{ count: 0, shown: false, set: () => {}, show: () => {}, chat: () => {} }}
       settings={() => {}}
     />

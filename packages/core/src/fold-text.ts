@@ -5,13 +5,21 @@
  * chips it was sent as (`revive.ts`). A chunk appends (`item.append`); a whole message or a change of state
  * puts the item (`item.put`).
  */
-import type { Item, ItemId, PromptPart, SessionId, StreamingKind } from '@localix-code/contracts'
+import type {
+  Item,
+  ItemId,
+  PromptKey,
+  PromptPart,
+  SessionId,
+  StreamingKind,
+} from '@localix-code/contracts'
 import { itemId, promptKey } from '@localix-code/contracts'
 
 import { markdownOf, markdownOfAll, mergeParts, partOf } from './content.ts'
 import { movedOn } from './fold-turn.ts'
 import { revive } from './revive.ts'
 import type { Ctx, Folds } from './fold-types.ts'
+import type { Live } from './state.ts'
 import type { Tx } from './tx.ts'
 import { emit, findItem, liveOf, own, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
@@ -23,6 +31,7 @@ function idOf(update: Obj, key: string, prefix = ''): ItemId | null {
 }
 
 type StreamingItem = Extract<Item, { kind: StreamingKind }>
+type Said = Extract<Item, { kind: 'user' }>
 
 const NEW_ITEM: {
   readonly [K in StreamingKind]: (
@@ -73,14 +82,49 @@ interface Piece {
   readonly text: string
 }
 
-function stream(tx: Tx, ctx: Ctx, { kind, id, text }: Piece): void {
-  const prior = findItem(tx, ctx.session, id)
-  if (prior && prior.kind === kind) {
-    if (text.length > 0 && 'streaming' in prior && prior.streaming)
-      emit(tx, { op: 'item.append', session: ctx.session, id, text, terminal: null })
-    return
+/**
+ * What a message goes on in once the agent moved on from it, to a tool call or a thought, and then
+ * said more under the same `messageId`: a piece of its own after what came between, so that it is
+ * read where it was said. It is named by what it follows, which every page of the history and the
+ * live stream say alike.
+ */
+const furtherId = (id: ItemId, after: Item): ItemId =>
+  own(itemId, `${furtherPrefix(id)}${after.id}`)
+const AFTER = '#after:'
+const furtherPrefix = (id: ItemId): string => `${id}${AFTER}`
+/** The message an item is a piece of, whichever page of the history named it. */
+export const messageOf = (id: ItemId): string => id.replace(/#(?:after|before):.*$/s, '')
+/** A name for the piece `id` of an older page, whose own is taken by a later piece. */
+export const earlierId = (id: ItemId, taken: (id: ItemId) => boolean): ItemId => {
+  for (let n = 1; ; n += 1) {
+    const earlier = own(itemId, `${messageOf(id)}#before:${String(n)}`)
+    if (!taken(earlier)) return earlier
   }
-  put(tx, ctx.session, begin(kind, id, text, ctx))
+}
+const furtherOf = (id: ItemId, item: Item): boolean => item.id.startsWith(furtherPrefix(id))
+
+/** The piece of the message `id` said last, and the speaker's own last item. */
+function lastPiece(tx: Tx, { session, subagent }: Ctx, id: ItemId) {
+  const items = tx.state.view.open[session]?.items ?? []
+  const piece = items.findLast((item) => item.id === id || furtherOf(id, item))
+  return { piece, last: items.findLast((item) => item.subagent === subagent) }
+}
+
+function stream(tx: Tx, ctx: Ctx, { kind, id, text }: Piece): void {
+  const { piece, last } = lastPiece(tx, ctx, id)
+  if (!piece || piece.kind !== kind) return put(tx, ctx.session, begin(kind, id, text, ctx))
+  if (text.length === 0) return
+  if ('streaming' in piece && piece.streaming)
+    return emit(tx, {
+      op: 'item.append',
+      session: ctx.session,
+      id: piece.id,
+      text,
+      terminal: null,
+    })
+  // Said whole, or its turn over: a chunk of it now is one that was heard already.
+  if (!last || last.id === piece.id || text.trim() === '') return
+  put(tx, ctx.session, begin(kind, furtherId(id, last), text, ctx))
 }
 
 /** A whole message: its item put with all its text, done streaming. One with no content only
@@ -96,27 +140,25 @@ function whole(tx: Tx, ctx: Ctx, { kind, id, text: markdown }: Piece, empty = fa
       ? { ...begun, streaming: false, startedAt, endedAt: ctx.at }
       : { ...begun, streaming: false }
   put(tx, ctx.session, done)
+  setLive(tx, ctx.session, (live) => ({ wholes: { ...live.wholes, [id]: true } }))
+  // It holds what its further pieces said.
+  for (const item of tx.state.view.open[ctx.session]?.items ?? [])
+    if (furtherOf(id, item)) emit(tx, { op: 'item.remove', session: ctx.session, id: item.id })
 }
 
-function confirmEcho(tx: Tx, ctx: Ctx, messageId: string, target: ItemId): void {
-  const { session, at } = ctx
-  const item = findItem(tx, session, target)
-  const raw: string = target
-  setLive(tx, session, (live) => ({
-    echoes: { ...live.echoes, [messageId]: target },
-    sent: live.sent.filter((key) => key !== raw),
-  }))
-  if (item && 'echo' in item) put(tx, session, { ...item, echo: 'confirmed', at: at ?? item.at })
-}
+/** How many echoed prompts a chat remembers: more than its queue ever holds. */
+const HEARD = 64
+
+/** The key of the prompt a `user_message` or `user_message_chunk` reports: the SDK reads it the
+ *  same on either. */
+const keyOf = (update: Obj) =>
+  promptKey(metaOf('UserMessage', update, 'ai.localix/prompt')?.idempotencyKey ?? '')
 
 /** The optimistic item this echo confirms, by its key or its message id; null for none. */
-function echoTarget(tx: Tx, session: SessionId, update: Obj, messageId: string): ItemId | null {
-  const live = liveOf(tx, session)
-  const known = live?.echoes[messageId]
+function echoTarget(live: Live, key: PromptKey | null, messageId: string): ItemId | null {
+  const known = live.echoes[messageId]
   if (known) return known
-  // A `user_message` or `user_message_chunk`: the SDK reads the key the same on either.
-  const key = promptKey(metaOf('UserMessage', update, 'ai.localix/prompt')?.idempotencyKey ?? '')
-  return key && live?.sent.includes(key) ? own(itemId, key) : null
+  return key && live.sent.includes(key) ? own(itemId, key) : null
 }
 
 const contentList = (update: Obj): readonly unknown[] => {
@@ -124,31 +166,79 @@ const contentList = (update: Obj): readonly unknown[] => {
   return Array.isArray(content) ? content : []
 }
 
-function user(tx: Tx, ctx: Ctx, update: Obj, chunk: boolean): void {
-  const blocks = chunk ? [update['content']] : contentList(update)
-  const messageId = str(update, 'messageId')
-  const id = idOf(update, 'messageId')
-  if (messageId === null || !id) return
-  const target = echoTarget(tx, ctx.session, update, messageId)
-  if (target) return confirmEcho(tx, ctx, messageId, target)
-  const parts = blocks.flatMap((block) => partOf(block) ?? [])
-  const prior = findItem(tx, ctx.session, id)
-  // The message as said so far, before its text is read for chips: a chip's link may come in
-  // one chunk and its embedded text in a later one (`revive.ts`).
-  const said = liveOf(tx, ctx.session)?.said
+/** A message of the person's as it came: its parts, whole or one more chunk of them. */
+interface Heard {
+  readonly messageId: string
+  readonly parts: readonly PromptPart[]
+  readonly chunk: boolean
+}
+
+/** The message `id` as said so far, before its text is read for chips: a chip's link may come in
+ *  one chunk and its embedded text in a later one (`revive.ts`). */
+function soFar(tx: Tx, session: SessionId, id: ItemId, { parts, chunk }: Heard) {
+  const prior = findItem(tx, session, id)
+  const said = liveOf(tx, session)?.said
   const shown: readonly PromptPart[] = prior && 'parts' in prior ? prior.parts : []
   const before: readonly PromptPart[] = !chunk ? [] : said?.id === id ? said.parts : shown
   const merged = parts.reduce<PromptPart[]>((all, part) => mergeParts(all, part), [...before])
-  setLive(tx, ctx.session, () => ({ said: { id, parts: merged } }))
-  const at = prior && 'at' in prior ? prior.at : ctx.at
-  put(tx, ctx.session, {
+  setLive(tx, session, () => ({ said: { id, parts: merged } }))
+  return revive(merged)
+}
+
+/**
+ * The echo of a prompt shown as sent: confirmed. One shown from a light copy takes what the echo
+ * says, chunk by chunk as it comes (`said` is such a one's alone, of those with an echo).
+ */
+function confirmEcho(tx: Tx, { session, at }: Ctx, item: Said, heard: Heard): void {
+  const raw: string = item.id
+  const live = liveOf(tx, session)
+  const light = live?.light.some((key) => key === raw) === true && heard.parts.length > 0
+  if (light) setLive(tx, session, () => ({ said: { id: item.id, parts: [] } }))
+  const parts =
+    light || live?.said?.id === item.id ? soFar(tx, session, item.id, heard) : item.parts
+  setLive(tx, session, (now) => ({
+    echoes: { ...now.echoes, [heard.messageId]: item.id },
+    sent: now.sent.filter((key) => key !== raw),
+    light: now.light.filter((key) => key !== raw || !light),
+  }))
+  put(tx, session, { ...item, parts, echo: 'confirmed', at: at ?? item.at })
+}
+
+function user(tx: Tx, ctx: Ctx, update: Obj, chunk: boolean): void {
+  const { session } = ctx
+  const blocks = chunk ? [update['content']] : contentList(update)
+  const messageId = str(update, 'messageId')
+  const id = idOf(update, 'messageId')
+  const live = liveOf(tx, session)
+  if (messageId === null || !id || !live) return
+  const heard: Heard = { messageId, parts: blocks.flatMap((block) => partOf(block) ?? []), chunk }
+  const key = keyOf(update)
+  if (key) setLive(tx, session, () => ({ heard: [...live.heard, key].slice(-HEARD) }))
+  const target = echoTarget(live, key, messageId)
+  const shown = target && findItem(tx, session, target)
+  if (shown && 'echo' in shown) return confirmEcho(tx, ctx, shown, heard)
+  // A page took the place of the chat that showed it: it is shown as the page says it.
+  if (target)
+    setLive(tx, session, (now) => ({
+      sent: now.sent.filter((each) => each !== key),
+      light: now.light.filter((each) => each !== key),
+    }))
+  const prior = findItem(tx, session, id)
+  put(tx, session, {
     kind: 'user',
     id,
-    parts: revive(merged),
-    at,
+    parts: soFar(tx, session, id, heard),
+    at: prior && 'at' in prior ? prior.at : ctx.at,
     echo: 'confirmed',
     subagent: ctx.subagent,
   })
+}
+
+/** A chunk of an answer or a thought: the agent moved on from all but the piece it adds to. */
+function chunkSaid(tx: Tx, ctx: Ctx, update: Obj, kind: 'text' | 'thought'): void {
+  const id = saidId(update, ctx, kind)
+  movedOn(tx, ctx, id && (lastPiece(tx, ctx, id).piece?.id ?? id))
+  if (id) stream(tx, ctx, { kind, id, text: markdownOf(update['content']) })
 }
 
 /** A whole answer or thought, or the announcement of one (`whole`). */
@@ -171,19 +261,11 @@ export const FOLD_TEXT: Folds<
 > = {
   user_message_chunk: (tx, ctx, update) => user(tx, ctx, update, true),
   user_message: (tx, ctx, update) => user(tx, ctx, update, false),
-  agent_message_chunk: (tx, ctx, update) => {
-    const id = saidId(update, ctx, 'text')
-    movedOn(tx, ctx, id)
-    if (id) stream(tx, ctx, { kind: 'text', id, text: markdownOf(update['content']) })
-  },
+  agent_message_chunk: (tx, ctx, update) => chunkSaid(tx, ctx, update, 'text'),
   agent_message: (tx, ctx, update) => {
     wholeSaid(tx, ctx, update, 'text')
   },
-  agent_thought_chunk: (tx, ctx, update) => {
-    const id = saidId(update, ctx, 'thought')
-    movedOn(tx, ctx, id)
-    if (id) stream(tx, ctx, { kind: 'thought', id, text: markdownOf(update['content']) })
-  },
+  agent_thought_chunk: (tx, ctx, update) => chunkSaid(tx, ctx, update, 'thought'),
   agent_thought: (tx, ctx, update) => {
     wholeSaid(tx, ctx, update, 'thought')
   },

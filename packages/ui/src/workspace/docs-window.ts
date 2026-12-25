@@ -1,7 +1,7 @@
 /**
  * A chat's tabs as the `window` tool sees them (the runtime's `WindowDocs`, which this matches in
  * shape): the files and terminals of its work session, under their documents' keys (`f:<path>`,
- * `t:<id>`), the one in front of them shown, a terminal named as its tab is. What an agent opens
+ * `t:<id>`), its devices (`v:<name>`), the one in front of them shown, a terminal named as its tab is. What an agent opens
  * joins that chat's tabs and comes in front of them, whether or not the person looks at that chat
  * now; a page, a diff or a turn's changes is the person's, not listed. Pure over the docs store.
  */
@@ -13,12 +13,12 @@ import type { FilesPort } from '../files/files-port.ts'
 import { keyIn } from '../lib/project-key.ts'
 import type { DocsStore } from './docs-store.ts'
 import type { Doc } from './docs.ts'
-import { byKind, closed, docKey, fileOf, opened, terminalOf } from './docs.ts'
+import { byKind, closed, deviceOf, docKey, fileOf, opened, terminalOf } from './docs.ts'
 
 /** A tab as the tool lists it. */
 interface DocTab {
   readonly key: string
-  readonly kind: 'file' | 'terminal'
+  readonly kind: 'file' | 'terminal' | 'device'
   readonly shown: boolean
   readonly detail: string
 }
@@ -29,6 +29,8 @@ export interface DocsWindow {
   readonly fileOf: (chat: string, key: string) => string | null
   readonly openFile: (chat: string, path: string, line: number | null) => string
   readonly openTerminal: (chat: string, id: string) => string
+  readonly deviceOf: (chat: string, key: string) => string | null
+  readonly openDevice: (chat: string, id: string | null) => string
   readonly close: (chat: string, key: string) => void
 }
 
@@ -51,6 +53,8 @@ const KIND_OF = (doc: Doc): DocTab['kind'] | null =>
     image: () => null,
     board: () => null,
     page: () => null,
+    // A choice of one never made is the person's.
+    device: ({ id }) => (id === null ? null : 'device'),
   })
 
 export function docsWindow(parts: DocsWindowParts): DocsWindow {
@@ -70,7 +74,8 @@ export function docsWindow(parts: DocsWindowParts): DocsWindow {
         if (kind === null) return []
         const key = docKey(doc)
         const id = terminalOf(doc)
-        const detail = id === null ? (fileOf(doc) ?? '') : (names.get(id) ?? 'Terminal')
+        const named = fileOf(doc) ?? deviceOf(doc) ?? ''
+        const detail = id === null ? named : (names.get(id) ?? 'Terminal')
         return [{ key, kind, shown: now.front === key, detail }]
       })
     },
@@ -82,6 +87,11 @@ export function docsWindow(parts: DocsWindowParts): DocsWindow {
       const doc = find(chat, key)
       return doc === null ? null : fileOf(doc)
     },
+    deviceOf: (chat, key) => {
+      const doc = find(chat, key)
+      return doc === null ? null : deviceOf(doc)
+    },
+    openDevice: (chat, id) => show(chat, { kind: 'device', id }),
     openFile: (chat, path, line) => {
       const key = show(chat, { kind: 'file', path })
       // Its editor scrolls the line into view as it shows, now or when that chat is in front.

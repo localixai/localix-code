@@ -1,7 +1,7 @@
 /**
  * A tool's code body: the lines coloured by flowdown's highlighter in the theme's syntax hues,
  * a gutter of their file's line numbers that stays put while the code scrolls sideways, the
- * editor's font, and at most 30 lines until "Show all N lines" (kept per body for the session),
+ * editor's font, and at most 12 lines until "Show all N lines" (kept per body for the session),
  * or every line for a file opened to be read (`whole`).
  * A language the highlighter does not know is drawn plain.
  */
@@ -12,7 +12,7 @@ import type { CodeText } from '../../lib/code-text.ts'
 import { useShowAll } from '../activity/activity-context.tsx'
 
 /** The lines a body shows before it is asked to show all. */
-const SHOWN = 30
+const SHOWN = 12
 
 /** Each line's HTML, carrying the highlighter's state across lines; null when unknown. */
 function colour(language: string | null, lines: CodeText['lines']): string[] | null {
@@ -35,9 +35,11 @@ export const CodeView = memo(function CodeView(props: {
 }) {
   const { code, id, whole = false } = props
   const [shownAll, showAll] = useShowAll(id)
-  const all = whole || shownAll
   const total = code.lines.length
-  const lines = useMemo(() => (all ? code.lines : code.lines.slice(0, SHOWN)), [all, code.lines])
+  // A line or two past the cut are shown: a button for them would take their room.
+  const long = !whole && total > SHOWN + 2
+  const cut = long && !shownAll
+  const lines = useMemo(() => (cut ? code.lines.slice(0, SHOWN) : code.lines), [cut, code.lines])
   const html = useMemo(() => colour(code.language, lines), [code.language, lines])
   const widest = String(code.lines.at(-1)?.number ?? 0).length
   return (
@@ -45,6 +47,8 @@ export const CodeView = memo(function CodeView(props: {
       className="flowdown lx-markdown lx-codeview"
       data-language={code.language ?? undefined}
       data-numbered={code.numbered ? '' : undefined}
+      data-cut={cut ? '' : undefined}
+      data-whole={long && !cut ? '' : undefined}
       style={{ ['--lx-gutter-ch' as string]: `${Math.max(2, widest)}ch` }}
     >
       <pre className="lx-codeview-pre">
@@ -73,9 +77,14 @@ export const CodeView = memo(function CodeView(props: {
           })}
         </code>
       </pre>
-      {total > lines.length ? (
-        <button type="button" className="lx-link-button lx-codeview-more" onClick={showAll}>
-          Show all {total} lines
+      {long ? (
+        <button
+          type="button"
+          className="lx-link-button lx-more"
+          aria-expanded={!cut}
+          onClick={() => showAll(cut)}
+        >
+          {cut ? `Show all ${total} lines` : 'Show less'}
         </button>
       ) : null}
     </figure>

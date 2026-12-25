@@ -272,6 +272,8 @@ function step(state: 'done' | 'running') {
     version: '1.2.0',
     state,
     error: null,
+    received: null,
+    size: null,
   }
 }
 

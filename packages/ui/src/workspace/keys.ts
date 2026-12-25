@@ -112,3 +112,5 @@ const keyTitle = (id: WorkspaceKeyId): string =>
 
 /** What a new chat in the project is called wherever it is offered. */
 export const NEW_WORK_SESSION = keyTitle('new-work-session')
+/** What opens a tab that offers the computer's devices, and new ones: it has no key of its own. */
+export const NEW_DEVICE = 'Open Device…'

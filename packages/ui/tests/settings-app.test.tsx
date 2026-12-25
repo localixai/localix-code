@@ -4,6 +4,7 @@
  * app's version said once; and nothing of these where the build takes no updates or carries
  * nothing.
  */
+import { EMPTY_STATE } from '@localix-code/view'
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
@@ -47,7 +48,7 @@ async function draw(app: AppSettings) {
   const node = document.createElement('div')
   document.body.append(node)
   root = createRoot(node)
-  await act(async () => root?.render(<AppSections app={app} />))
+  await act(async () => root?.render(<AppSections app={app} state={EMPTY_STATE} />))
   return node
 }
 
@@ -63,6 +64,7 @@ test('an update offers Update, and About opens where the app and the lab live', 
   const asked: string[] = []
   const opened: string[] = []
   const node = await draw({
+    device: 'Test',
     version: '0.1.0',
     updates: updates(AVAILABLE, asked),
     haptics: true,
@@ -78,6 +80,7 @@ test('an update offers Update, and About opens where the app and the lab live', 
 
 test('the version is said once: by the update’s row where the app takes updates', async () => {
   const node = await draw({
+    device: 'Test',
     version: '0.1.0',
     updates: updates({ ...AVAILABLE, app: { state: 'current' } }, []),
     haptics: true,
@@ -89,6 +92,7 @@ test('the version is said once: by the update’s row where the app takes update
 
 test('a build that takes no updates shows no Updates', async () => {
   const node = await draw({
+    device: 'Test',
     version: '0.1.0',
     updates: null,
     haptics: false,
@@ -108,6 +112,7 @@ test('Restart finishes a ready update', async () => {
     finish: 'restart',
   }
   const node = await draw({
+    device: 'Test',
     version: '0.1.0',
     updates: updates(ready, asked),
     haptics: false,

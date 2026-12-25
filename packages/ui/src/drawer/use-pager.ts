@@ -1,18 +1,21 @@
 /**
- * The finger and the row of pages (`lib/pager.ts` decides, this reads the touch and moves): the
- * pages move by `transform` alone, each its own, and only while they move, one to one under a finger once a touch is fixed
- * sideways and the row has a page that way, and glides to its page as the finger lets go or a tab
- * is pressed. The browser keeps only the lists' own scroll up and down (`touch-action: pan-y` on
- * the row), so nothing of its own snaps the row: a page asked for (the drawer opened on its last
- * page) is there at once, with no slide through the pages between. A part inside a page that
- * scrolls sideways itself keeps its swipe while it can move that way; a touch from the screen's
- * edges is the system's Back, never the row's. `onMove` hears where the row stands, in pages, and
- * how long it glides there, so the line under the tabs moves with it.
+ * The finger, or two on a trackpad (`lib/finger.ts`), and the row of pages (`lib/pager.ts` decides,
+ * this moves): the pages move by `transform` alone, each its own, and only while they move, one to
+ * one under a finger once a touch is fixed sideways and the row has a page that way, and glides to
+ * its page as the finger lets go or a tab is pressed. The browser keeps only the lists' own scroll
+ * up and down (`touch-action: pan-y` on the row), so nothing of its own snaps the row: a page asked
+ * for (the drawer opened on its last page) is there at once, with no slide through the pages
+ * between. A part inside a page that scrolls sideways itself keeps its swipe while it can move that
+ * way (a trackpad's always); a touch from the screen's edges is the system's Back, never the row's.
+ * `onMove` hears where the row stands, in pages, and how long it glides there, so the line under
+ * the tabs moves with it.
  */
 import type { RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { gestureEdges, inLeftEdge, inRightEdge } from '../lib/edges.ts'
+import { inLeftEdge, inRightEdge } from '../lib/edges.ts'
+import type { FingerAt } from '../lib/finger.ts'
+import { watchFinger } from '../lib/finger.ts'
 import {
   glideMs,
   lifted,
@@ -64,22 +67,21 @@ function lay(
 const STILL = { ms: 0, rest: false } as const
 const REST = { ms: 0, rest: true } as const
 
-/** A part between the finger and the row that scrolls sideways itself and can still move `dx`'s way. */
-function innerClaims(target: EventTarget | null, row: Element, dx: number): boolean {
-  for (
-    let at = target instanceof Element ? target : null;
-    at && at !== row;
-    at = at.parentElement
-  ) {
-    if (!scrollsSideways(at)) continue
-    if (dx < 0 ? moreToTheRight(at) : at.scrollLeft > 0) return true
-  }
-  return false
+/** The parts between the finger and the row that scroll sideways themselves. */
+function innerRows(target: EventTarget | null, row: Element): readonly Element[] {
+  const found: Element[] = []
+  let at = target instanceof Element ? target : null
+  for (; at && at !== row; at = at.parentElement) if (scrollsSideways(at)) found.push(at)
+  return found
 }
+
+/** Whether one of `inner` can still move `dx`'s way. */
+const innerClaims = (inner: readonly Element[], dx: number): boolean =>
+  inner.some((at) => (dx < 0 ? moreToTheRight(at) : at.scrollLeft > 0))
 
 interface Touch {
   readonly from: { x: number; y: number }
-  readonly target: EventTarget | null
+  readonly inner: readonly Element[]
   /** Null while the axis is open; true once the row has it, false once it is someone else's. */
   owned: boolean | null
   moved: number
@@ -97,15 +99,14 @@ interface Hands {
 /** Fixes whose the touch is by the finger's place now; whether it is the row's. */
 function claim(
   touch: Touch,
-  finger: globalThis.Touch,
-  row: Element,
+  finger: FingerAt,
   { index, count }: { readonly index: number; readonly count: number },
 ): boolean {
-  const dx = finger.clientX - touch.from.x
-  const axis = axisOf(dx, finger.clientY - touch.from.y)
+  const dx = finger.x - touch.from.x
+  const axis = axisOf(dx, finger.y - touch.from.y)
   if (axis === null) return false
-  touch.owned = axis === 'x' && pagerTakes(index, count, dx) && !innerClaims(touch.target, row, dx)
-  if (touch.owned) touch.from.x = takenAt(touch.from.x, finger.clientX)
+  touch.owned = axis === 'x' && pagerTakes(index, count, dx) && !innerClaims(touch.inner, dx)
+  if (touch.owned) touch.from.x = takenAt(touch.from.x, finger.x)
   return touch.owned
 }
 
@@ -116,72 +117,65 @@ function listen(
   hands: RefObject<Hands>,
 ): () => void {
   let touch: Touch | null = null
-  const begin = (event: TouchEvent) => {
-    const finger = event.touches[0]
-    const edges = gestureEdges()
-    const fromEdge =
-      finger !== undefined &&
-      (inLeftEdge(finger.clientX, edges) || inRightEdge(finger.clientX, edges))
-    touch =
-      event.touches.length === 1 && finger && !fromEdge
-        ? {
-            from: { x: finger.clientX, y: finger.clientY },
-            target: event.target,
-            owned: null,
-            moved: 0,
-            samples: [{ at: event.timeStamp, x: finger.clientX }],
-            frame: 0,
-          }
-        : null
-  }
-  const move = (event: TouchEvent) => {
-    const finger = event.touches[0]
-    if (!touch || !finger || touch.owned === false) return
-    if (touch.owned === null) {
-      if (!claim(touch, finger, element, live.current)) return
-    }
-    if (event.cancelable) event.preventDefault()
-    touch.moved = finger.clientX - touch.from.x
-    touch.samples = tracked(touch.samples, { at: event.timeStamp, x: finger.clientX })
-    const held = touch
-    cancelAnimationFrame(held.frame)
-    held.frame = requestAnimationFrame(() => {
-      const { index: at, count: pages } = live.current
-      hands.current.place({ offset: offsetAt(at, pages, held.moved, element.clientWidth) }, 0)
-    })
-  }
-  const end = (cancelled: boolean) => (event: TouchEvent) => {
-    const done = touch
-    touch = null
-    const lift = cancelled ? undefined : event.changedTouches[0]
-    if (done && lift && (done.owned ?? claim(done, lift, element, live.current))) {
-      done.moved = lift.clientX - done.from.x
-      done.samples = lifted(done.samples, { at: event.timeStamp, x: lift.clientX })
-    }
+  const end = (done: Touch | null, lost: boolean) => {
     if (!done?.owned) return
     cancelAnimationFrame(done.frame)
     const { index: at, count: pages } = live.current
-    const speed = cancelled ? 0 : velocity(done.samples)
+    const speed = lost ? 0 : velocity(done.samples)
     const width = element.clientWidth
-    const next = cancelled
-      ? at
-      : pageAfter({ index: at, count: pages, moved: done.moved, speed, width })
+    const next = lost ? at : pageAfter({ index: at, count: pages, moved: done.moved, speed, width })
     const left = Math.abs(-next * width - offsetAt(at, pages, done.moved, width))
     hands.current.land(next, glideMs(left, speed, reducedMotion()))
   }
-  const lift = end(false)
-  const cancel = end(true)
-  element.addEventListener('touchstart', begin, { passive: true })
-  element.addEventListener('touchmove', move, { passive: false })
-  element.addEventListener('touchend', lift, { passive: true })
-  element.addEventListener('touchcancel', cancel, { passive: true })
+  const stop = watchFinger(element, {
+    down(finger) {
+      touch = null
+      if (inLeftEdge(finger.x, finger.edges) || inRightEdge(finger.x, finger.edges)) return false
+      const inner = innerRows(finger.target, element)
+      // A trackpad scrolls such a part on its own; the row under it stays.
+      if (finger.trackpad && inner.length > 0) return false
+      const samples = [{ at: finger.at, x: finger.x }]
+      touch = {
+        from: { x: finger.x, y: finger.y },
+        inner,
+        owned: null,
+        moved: 0,
+        samples,
+        frame: 0,
+      }
+      return true
+    },
+    move(finger) {
+      if (!touch || !(touch.owned ?? claim(touch, finger, live.current))) return false
+      touch.moved = finger.x - touch.from.x
+      touch.samples = tracked(touch.samples, { at: finger.at, x: finger.x })
+      const held = touch
+      cancelAnimationFrame(held.frame)
+      held.frame = requestAnimationFrame(() => {
+        const { index: at, count: pages } = live.current
+        hands.current.place({ offset: offsetAt(at, pages, held.moved, element.clientWidth) }, 0)
+      })
+      return true
+    },
+    lift(finger) {
+      const done = touch
+      touch = null
+      if (done && finger && (done.owned ?? claim(done, finger, live.current))) {
+        done.moved = finger.x - done.from.x
+        done.samples = lifted(done.samples, { at: finger.at, x: finger.x })
+      }
+      end(done, false)
+    },
+    lost() {
+      const done = touch
+      touch = null
+      end(done, true)
+    },
+  })
   const free = keepFromSheet(element, () => touch !== null && touch.owned !== false)
   return () => {
     free()
-    element.removeEventListener('touchstart', begin)
-    element.removeEventListener('touchmove', move)
-    element.removeEventListener('touchend', lift)
-    element.removeEventListener('touchcancel', cancel)
+    stop()
   }
 }
 

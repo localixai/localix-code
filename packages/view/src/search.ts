@@ -133,13 +133,14 @@ export interface Findable<S extends string = string> {
 export type Found<E> = E & { readonly score: number; readonly ranges: readonly Range[] }
 
 /** The entries that answer `query`, best first; on a tie, the list's own order. The detail (a
- * folder) answers only with whole words: scattered letters would find nearly anything in it. */
+ * folder) answers only with whole words, scattered letters would find nearly anything in it; and so
+ *  does the title behind it, as a path is typed. */
 export function rank<E extends Findable>(all: readonly E[], query: string): Found<E>[] {
   const hits: { readonly entry: Found<E>; readonly at: number }[] = []
   for (const [at, entry] of all.entries()) {
     const hit = match(query, entry.title)
     if (hit !== null) hits.push({ entry: { ...entry, score: hit.score, ranges: hit.ranges }, at })
-    else if (contains(query, `${entry.title} ${entry.detail}`)) {
+    else if (contains(query, `${entry.title} ${entry.detail}/${entry.title}`)) {
       hits.push({ entry: { ...entry, score: 20, ranges: [] }, at })
     }
   }

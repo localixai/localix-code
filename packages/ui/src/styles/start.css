@@ -1,0 +1,644 @@
+/*
+ * The one screen of a start (`first-run/start-screen.tsx`, TERM-182), a phone's whole screen or the
+ * place of a new chat in a window: a head, the step scrolling under it, and its act at the foot.
+ * The head is the place's own, its Back in the corner where a page's Back is, the same for every step
+ * whatever stands under it; the step is one column in the middle.
+ * One column with one pair of edges (`--lx-begin-edge`): the title, the rows' marks, the act and the
+ * notes all start and end on it. Type is the first screens' scale (`--lx-first-*`). Colours come only
+ * from the tokens.
+ */
+.lx-begin {
+  --lx-begin-edge: var(--lx-space-6);
+  --lx-begin-column: 28rem;
+  --lx-begin-gap: var(--lx-space-7);
+  --lx-begin-act: var(--lx-touch-lg);
+
+  container: lx-begin / size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+  overflow: clip;
+  color: var(--lx-fg);
+  font-size: var(--lx-first-body);
+}
+
+.lx-begin-page,
+.lx-begin-foot {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--lx-begin-column);
+  margin-inline: auto;
+}
+
+/* In a phone's window the step starts under the window's own line. */
+.lx-window[data-phone] .lx-begin {
+  padding-top: calc(var(--lx-line-band) + env(safe-area-inset-top));
+}
+
+/* A tab's page stands under its tab's own line, a phone's under its sheet's head. */
+.lx-begin[data-at='devices'],
+.lx-window[data-phone] .lx-begin[data-at='devices'] {
+  padding-top: 0;
+}
+
+/* The head: Back at the edge, how far along in the middle, Not Now at the other edge. The two ends
+   are equal, so the middle is the screen's. */
+.lx-begin-head {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: calc(var(--lx-touch-lg) + var(--lx-space-3));
+  padding-inline: var(--lx-space-3);
+}
+
+.lx-begin-side {
+  display: flex;
+}
+
+.lx-begin-side:last-child {
+  justify-content: flex-end;
+}
+
+.lx-begin-side > .lx-icon-button,
+.lx-begin-side > .lx-button {
+  min-width: var(--lx-touch);
+  height: var(--lx-touch);
+}
+
+/* The glyph a phone's own bars draw theirs at, in the text's colour. */
+.lx-begin-side > .lx-icon-button {
+  --lx-glyph: calc(var(--lx-space-6) + var(--lx-space-0));
+  color: var(--lx-fg);
+}
+
+.lx-begin-side > .lx-button {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-body);
+}
+
+.lx-begin-steps {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+.lx-begin-steps > span {
+  position: relative;
+  width: var(--lx-space-7);
+  height: calc(var(--lx-space-0) + var(--lx-space-hair));
+  overflow: hidden;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-3);
+}
+
+/* A bar fills from its start as its step is reached. */
+.lx-begin-steps > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lx-fg);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--lx-duration-page) var(--lx-ease-emphasized);
+}
+
+.lx-begin-steps > span[data-lit]::after {
+  transform: scaleX(1);
+}
+
+.lx-begin-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.lx-begin-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-begin-gap);
+  min-height: 100%;
+  padding: var(--lx-space-5) var(--lx-begin-edge) var(--lx-space-6);
+  animation: lx-begin-on var(--lx-duration-page) var(--lx-ease-emphasized) both;
+}
+
+.lx-begin-page[data-way='back'] {
+  animation-name: lx-begin-back;
+}
+
+.lx-begin-page[data-way='none'] {
+  animation-name: none;
+}
+
+@keyframes lx-begin-on {
+  from {
+    opacity: 0;
+    transform: translateX(var(--lx-space-7));
+  }
+}
+
+@keyframes lx-begin-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--lx-space-7)));
+  }
+}
+
+.lx-begin-page > * {
+  flex-shrink: 0;
+}
+
+/* A step a person only watches: its picture and words a little over the middle, where the eye rests,
+   and at one height whatever stands under them, so the ring of the wait is the ring that closes. */
+.lx-begin-moment .lx-begin-page {
+  align-items: center;
+  padding-top: max(var(--lx-space-5), 14cqh);
+}
+
+.lx-begin-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.lx-begin-moment .lx-begin-top {
+  align-items: center;
+  text-align: center;
+}
+
+/* An agent's mark as the step's picture is in the text's colour, as the lab's is. */
+.lx-begin-top .lx-harness-icon {
+  --lx-icon-fg: var(--lx-fg);
+}
+
+.lx-begin-top > :is(.lx-harness-icon, .lx-icon) {
+  margin-bottom: var(--lx-space-4);
+}
+
+.lx-begin-title {
+  margin: 0;
+  font-size: var(--lx-first-title);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: var(--lx-track-display);
+  text-wrap: balance;
+}
+
+.lx-begin-lead {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-body);
+  line-height: 1.45;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.lx-begin-moment .lx-begin-lead {
+  max-width: 20rem;
+  text-wrap: balance;
+}
+
+.lx-begin-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-4) var(--lx-begin-edge)
+    max(var(--lx-space-6), calc(env(safe-area-inset-bottom) + var(--lx-space-3)));
+}
+
+.lx-begin-foot > .lx-button-block {
+  font-size: var(--lx-first-body);
+}
+
+/* The agents: one of them chosen, on the soft ground every chosen row has. Its ground reaches past
+   the column's edge, so the marks stay on it. */
+.lx-begin-agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+  margin-inline: calc(-1 * var(--lx-space-4));
+}
+
+.lx-begin-agent {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-5);
+  width: 100%;
+  min-height: calc(var(--lx-touch-lg) + var(--lx-space-5));
+  padding: var(--lx-space-3) var(--lx-space-4);
+  border: 0;
+  border-radius: var(--lx-radius-4);
+  background: transparent;
+  color: var(--lx-fg);
+  font: inherit;
+  text-align: start;
+  transition:
+    background-color var(--lx-duration-micro) var(--lx-ease-soft),
+    transform var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-begin-agent > :is(.lx-harness-icon, .lx-icon) {
+  flex: none;
+  transition: background-color var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-begin-agent:active {
+  transform: scale(0.985);
+}
+
+.lx-begin-agent[aria-checked='true'] {
+  background: var(--lx-veil-2);
+}
+
+.lx-begin-agent[aria-checked='true'] > .lx-harness-icon {
+  --lx-icon-fg: var(--lx-fg);
+}
+
+.lx-begin-agent:focus-visible {
+  outline: var(--lx-ring);
+  outline-offset: var(--lx-ring-in);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lx-begin-agent:hover:not([aria-checked='true']) {
+    background: var(--lx-veil-1);
+  }
+}
+
+.lx-begin-agent-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+  min-width: 0;
+}
+
+.lx-begin-agent-name {
+  font-size: var(--lx-first-large);
+  line-height: var(--lx-leading-row);
+  overflow-wrap: anywhere;
+}
+
+.lx-begin-agent[aria-checked='true'] .lx-begin-agent-name {
+  font-weight: 500;
+}
+
+.lx-begin-agent-about {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-small);
+  line-height: var(--lx-leading-hint);
+  text-wrap: pretty;
+}
+
+/* The ring of the wait. */
+.lx-begin-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  /* 132 on an ordinary phone, less on a short one, so the parts under it stay in sight. */
+  width: clamp(5.25rem, 19cqh, 8.25rem);
+  aspect-ratio: 1;
+  margin-bottom: var(--lx-space-6);
+  color: var(--lx-fg);
+}
+
+/* What the ring is for lies in its middle, over it. */
+.lx-begin-middle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.lx-begin-ring > svg:first-child {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.lx-begin-track,
+.lx-begin-fill {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.lx-begin-track {
+  stroke: var(--lx-veil-2);
+}
+
+.lx-begin-fill {
+  stroke: var(--lx-fg);
+  stroke-dasharray: 1 1;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition:
+    stroke-dashoffset var(--lx-duration-fill) var(--lx-ease-fill),
+    opacity var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+/* At work with no share to show: what is filled breathes where it is. */
+.lx-begin-ring[data-waits] .lx-begin-fill {
+  animation: lx-begin-breathe var(--lx-loop-breathe) ease-in-out infinite alternate;
+}
+
+@keyframes lx-begin-breathe {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* How much is not known: a quarter of the ring goes round. */
+.lx-begin-ring[data-turns] > svg:first-child {
+  animation: lx-turn var(--lx-loop-turn) linear infinite;
+}
+
+/* Before anything came: the track itself breathes, as a round cap of nothing would be a dot. */
+.lx-begin-ring[aria-valuenow='0'] .lx-begin-fill {
+  opacity: 0;
+  animation: none;
+}
+
+.lx-begin-ring[data-waits][aria-valuenow='0'] .lx-begin-track {
+  animation: lx-begin-breathe var(--lx-loop-breathe) ease-in-out infinite alternate;
+}
+
+.lx-begin-ring[data-stopped] .lx-begin-fill {
+  stroke: var(--lx-error);
+}
+
+/* All is ready: the ring closes, then the check lands on its edge. */
+.lx-begin-check {
+  position: absolute;
+  right: 6%;
+  bottom: 6%;
+  width: var(--lx-space-8);
+  height: var(--lx-space-8);
+  border-radius: var(--lx-radius-round);
+  box-shadow: 0 0 0 var(--lx-space-1) var(--lx-ground);
+  animation: lx-begin-land var(--lx-duration-page) var(--lx-ease-pop) var(--lx-duration-item) both;
+}
+
+.lx-begin-check > circle {
+  fill: var(--lx-ok);
+}
+
+.lx-begin-check > path {
+  fill: none;
+  stroke: var(--lx-ground);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.6;
+}
+
+@keyframes lx-begin-land {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* How long the end is seen before the chat opens. */
+.lx-begin-pause {
+  animation: lx-begin-pause 1.6s linear both;
+}
+
+@keyframes lx-begin-pause {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* The parts of the wait: a name, and at the other edge what it does now. */
+.lx-begin-parts {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-begin-parts > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-4);
+  min-height: calc(var(--lx-touch) - var(--lx-space-1));
+  color: var(--lx-fg-faint);
+  transition: color var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+.lx-begin-parts > li:is([data-at='running'], [data-at='done']) {
+  color: var(--lx-fg);
+}
+
+.lx-begin-part {
+  flex: none;
+}
+
+.lx-begin-said {
+  display: flex;
+  min-width: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-begin-parts > li[data-at='stopped'] .lx-begin-said {
+  color: var(--lx-error);
+}
+
+/* What the one part does now, under the title: the count keeps its width as it runs. */
+.lx-begin-now {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-body);
+  text-align: center;
+}
+
+.lx-counts {
+  font-variant-numeric: tabular-nums;
+}
+
+/* An agent's own ways in, at a start's size: rows a thumb takes, their words on the column's edge,
+   the press reaching past it; and every act and field with one corner. */
+.lx-begin-account .lx-signin-ways {
+  margin-inline: calc(-1 * var(--lx-space-4));
+}
+
+.lx-begin-account .lx-signin-ways > li + li {
+  border-top: 0;
+}
+
+.lx-begin-account .lx-signin-way {
+  min-height: calc(var(--lx-touch-lg) + var(--lx-space-5));
+  padding-inline: var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+}
+
+.lx-begin-account .lx-signin-way-name {
+  font-size: var(--lx-first-large);
+  line-height: var(--lx-leading-row);
+}
+
+.lx-begin-account :is(.lx-signin-way-about, .lx-signin-why, .lx-signin-hint) {
+  font-size: var(--lx-first-small);
+}
+
+.lx-begin-account :is(.lx-signin-lead, .lx-agents-ask-say) {
+  font-size: var(--lx-first-body);
+  line-height: 1.45;
+}
+
+.lx-begin-account .lx-agents-ask {
+  gap: var(--lx-space-4);
+  margin: 0;
+  padding: 0;
+}
+
+/* Under way, the step's own sentence stands where the screen's stood, under the title. */
+.lx-begin-account:has(> .lx-signin-step) {
+  margin-top: calc(var(--lx-space-3) - var(--lx-begin-gap));
+}
+
+.lx-begin-account .lx-signin-step {
+  gap: var(--lx-begin-gap);
+}
+
+.lx-begin-account .lx-button-block,
+.lx-begin-account .lx-signin-code :is(.lx-input, .lx-button) {
+  height: var(--lx-begin-act);
+  font-size: var(--lx-first-body);
+}
+
+.lx-begin-account .lx-signin-given {
+  padding: var(--lx-space-2) var(--lx-space-4);
+}
+
+.lx-begin :is(.lx-button, .lx-input) {
+  border-radius: var(--lx-radius-4);
+}
+
+/* The other way to add one starts where the first does. */
+.lx-begin-ways .lx-first-more > summary {
+  margin-inline: 0;
+}
+
+.lx-begin-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+}
+
+/* Under a mouse: the step in the middle of its place, its act right under it, at the window's own
+   sizes. */
+@media (pointer: fine) {
+  .lx-begin {
+    --lx-first-title: var(--lx-text-display);
+    --lx-first-large: var(--lx-text-lg);
+    --lx-first-body: var(--lx-text-md);
+    --lx-first-small: var(--lx-text-sm);
+  }
+
+  .lx-begin-foot > .lx-button-block {
+    height: var(--lx-begin-act);
+  }
+
+  .lx-begin {
+    --lx-begin-column: 26rem;
+    --lx-begin-gap: var(--lx-space-6);
+    --lx-begin-act: calc(var(--lx-space-8) + var(--lx-space-2));
+    /* Where a step's title stands: a little over the middle and the same for each, so one gives way
+       to the next with nothing jumping, whatever opens under it. */
+    --lx-begin-line: max(var(--lx-space-6), 50cqh - 12rem);
+    --lx-begin-mark: calc(
+      var(--lx-space-8) + var(--lx-space-3) + var(--lx-space-4) + var(--lx-space-3)
+    );
+
+    position: relative;
+  }
+
+  /* The head lies over the place's top corner, and the step stays in the middle with one or none. */
+  .lx-begin-head {
+    position: absolute;
+    inset: 0 0 auto;
+    min-height: 0;
+    padding: var(--lx-space-3);
+  }
+
+  .lx-begin-side > .lx-icon-button {
+    --lx-glyph: var(--lx-space-5);
+    width: var(--lx-control-lg);
+    min-width: 0;
+    height: var(--lx-control-lg);
+    color: var(--lx-fg-soft);
+  }
+
+  .lx-begin-side > .lx-icon-button:hover {
+    color: var(--lx-fg);
+  }
+
+  .lx-begin-scroll {
+    flex: 0 1 auto;
+  }
+
+  .lx-begin-page {
+    min-height: 0;
+    padding-top: var(--lx-begin-line);
+  }
+
+  /* The lists are as tall as a small window: they begin higher, with all of them in sight. */
+  .lx-begin:is([data-at='choose'], [data-at='all'], [data-at='devices']) {
+    --lx-begin-line: max(var(--lx-space-6), 50cqh - 19.5rem);
+  }
+
+  /* A mark stands over that line, never on the head. */
+  .lx-begin-page:has(> .lx-begin-top > :is(.lx-harness-icon, .lx-icon, .lx-begin-ring)) {
+    padding-top: max(
+      calc(var(--lx-control-lg) + 2 * var(--lx-space-3)),
+      calc(var(--lx-begin-line) - var(--lx-begin-mark))
+    );
+  }
+
+  .lx-begin-agent,
+  .lx-begin-account .lx-signin-way {
+    min-height: var(--lx-touch-lg);
+  }
+}
+
+/* A phone on its side: the ring gives way before the words do. */
+@container lx-begin (height < 28rem) {
+  .lx-begin-ring {
+    margin-bottom: var(--lx-space-3);
+  }
+
+  .lx-begin-moment .lx-begin-page {
+    gap: var(--lx-space-4);
+    padding-top: var(--lx-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-begin-page,
+  .lx-begin-check,
+  .lx-begin-ring[data-waits] :is(.lx-begin-fill, .lx-begin-track),
+  .lx-begin-ring[data-turns] > svg:first-child {
+    animation: none;
+  }
+
+  .lx-begin-fill,
+  .lx-begin-agent,
+  .lx-begin-steps > span::after {
+    transition: none;
+  }
+}

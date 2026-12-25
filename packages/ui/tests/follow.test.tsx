@@ -2,7 +2,8 @@
  * A chat opened again starts at its end and stays there while its history comes in, batch after
  * batch. The scroll event of the move to the end can arrive after the next batch has made the
  * content taller; that is not the person scrolling up, so it must not let go of the end (the chat
- * used to open somewhere above its last message). Only a move up lets go.
+ * used to open somewhere above its last message). Only a move up lets go. Given another width (a
+ * phone folded), a chat read in its middle keeps the reader's row at the top.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -10,7 +11,7 @@ import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import type { Follow } from '../src/session/use-follow.ts'
-import { useFollow } from '../src/session/use-follow.ts'
+import { stay, useFollow } from '../src/session/use-follow.ts'
 
 const page = new Window()
 
@@ -25,6 +26,8 @@ beforeAll(() => {
     Element: page.Element,
     Node: page.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: page.requestAnimationFrame.bind(page),
+    cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
     ResizeObserver: class {
       constructor(callback: () => void) {
         observers.push(callback)
@@ -39,8 +42,9 @@ afterAll(async () => {
 })
 
 /** A scroller whose sizes the test sets, as a browser's layout would give them. */
-function sized(node: HTMLElement, sizes: { height: number; view: number }) {
+function sized(node: HTMLElement, sizes: { height: number; view: number; width: number }) {
   let top = 0
+  Object.defineProperty(node, 'clientWidth', { get: () => sizes.width, configurable: true })
   Object.defineProperty(node, 'scrollHeight', { get: () => sizes.height, configurable: true })
   Object.defineProperty(node, 'clientHeight', { get: () => sizes.view, configurable: true })
   Object.defineProperty(node, 'scrollTop', {
@@ -52,14 +56,33 @@ function sized(node: HTMLElement, sizes: { height: number; view: number }) {
   })
 }
 
+const ROWS = 10
+
+/** A row of the chat, one of `ROWS` as tall as each other. */
+function Row({ at, sizes, view }: { at: number; sizes: { height: number }; view: () => Element }) {
+  const box = () => {
+    const height = sizes.height / ROWS
+    const top = at * height - view().scrollTop
+    return { top, height, bottom: top + height }
+  }
+  const placed = (node: HTMLElement | null) => {
+    if (node) Object.assign(node, { getBoundingClientRect: box })
+  }
+  return <div ref={placed} data-row-id={`r${at}`} />
+}
+
+/** Each test's chat is one never opened before: a chat's place is kept by its id. */
+let opened = 0
+
 async function mount() {
-  const sizes = { height: 1000, view: 400 }
+  const sizes = { height: 1000, view: 400, width: 700 }
+  const chat = `chat-${(opened += 1)}`
   let follow: Follow | null = null
   let scroller: HTMLElement | null = null
   function Probe() {
     const outer = useRef<HTMLDivElement>(null)
     const inner = useRef<HTMLDivElement>(null)
-    follow = useFollow(outer, inner, 'chat', 'first')
+    follow = useFollow(outer, inner, chat, 'first')
     return (
       <div
         ref={(node) => {
@@ -70,7 +93,11 @@ async function mount() {
           outer.current = node
         }}
       >
-        <div ref={inner} />
+        <div ref={inner}>
+          {Array.from({ length: ROWS }, (_, at) => (
+            <Row key={at} at={at} sizes={sizes} view={() => scroller as HTMLElement} />
+          ))}
+        </div>
       </div>
     )
   }
@@ -110,4 +137,64 @@ test('a move up lets go of the end, and the chat stays where the person reads', 
   await chat.grow(2000)
   expect(chat.node().scrollTop).toBe(100)
   expect(chat.follow().away).toBe(true)
+})
+
+test('a chat given another width keeps the row read at the top, at the same share of it', async () => {
+  const chat = await mount()
+  // The third row, half read.
+  chat.node().scrollTop = 250
+  await chat.scrolled()
+  Object.assign(chat.sizes, { width: 350, height: 2000 })
+  // The scroll the browser tells between two layouts is no move of the person's.
+  await chat.scrolled()
+  await chat.grow(2000)
+  expect(chat.node().scrollTop).toBe(500)
+  await chat.scrolled()
+  Object.assign(chat.sizes, { width: 700 })
+  await chat.grow(1000)
+  expect(chat.node().scrollTop).toBe(250)
+})
+
+test('a place the chat is brought to is kept, its content grown in the same moment', async () => {
+  const chat = await mount()
+  await chat.scrolled()
+  // Find draws the older rows and scrolls to its match before the page tells of either.
+  chat.sizes.height = 4000
+  chat.node().scrollTop = 100
+  await act(async () => stay(chat.node()))
+  await chat.scrolled()
+  await chat.grow(4100)
+  expect(chat.node().scrollTop).toBe(100)
+  expect(chat.follow().away).toBe(true)
+})
+
+test('brought to a place at its end, the chat follows on', async () => {
+  const chat = await mount()
+  await act(async () => stay(chat.node()))
+  await chat.grow(2000)
+  expect(chat.node().scrollTop).toBe(1600)
+  expect(chat.follow().away).toBe(false)
+})
+
+test('Tab to a link above lets go of the end, the content grown in the same moment', async () => {
+  const chat = await mount()
+  await chat.scrolled()
+  // The browser brings the link into view as it gives it the focus, and a batch lands with it.
+  chat.sizes.height = 1100
+  chat.node().scrollTop = 100
+  chat.node().dispatchEvent(new page.Event('focusin', { bubbles: true }) as never)
+  await chat.scrolled()
+  await act(async () => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())))
+  await chat.grow(1100)
+  expect(chat.node().scrollTop).toBe(100)
+})
+
+test('a press on a control of the growing chat, which moves nothing, keeps its end', async () => {
+  const chat = await mount()
+  await chat.scrolled()
+  chat.sizes.height = 1100
+  chat.node().dispatchEvent(new page.Event('focusin', { bubbles: true }) as never)
+  await act(async () => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())))
+  await chat.grow(1100)
+  expect(chat.node().scrollTop).toBe(700)
 })

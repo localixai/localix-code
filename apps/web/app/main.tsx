@@ -14,14 +14,13 @@ import '../src/styles/tailwind.css'
 import '../src/styles/face.css'
 
 import { applyPreferences, followOtherWindows } from '@localix-code/ui'
-import { consoleLog } from '@localix-code/runtime'
+import { consoleLog, followPresence, followReturns, momentNow } from '@localix-code/runtime'
 import type { ReactNode } from 'react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { ACCOUNT } from '../src/host/account-place.ts'
 import { appAccount, MAC_PAGE } from '../src/host/app-account.ts'
-import { followDoubt, followNetwork, followWake } from '../src/host/lifecycle.ts'
 import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { startErrors } from '../src/host/page-errors.ts'
@@ -32,6 +31,10 @@ import { NoMachine, noneParts } from './no-machine.tsx'
 import { browserWindow } from './this-computer.tsx'
 import { phoneWindow } from './phone.tsx'
 import { thisComputerWindow } from './this-computer-window.tsx'
+
+/** How long the Mac is taken to have slept when its shell tells that it woke, at the least: long
+ *  enough that no connection is trusted unasked. */
+const SLEPT_MS = 10_000
 
 const element = (): HTMLElement => {
   const found = document.getElementById('root')
@@ -85,12 +88,13 @@ if (platform.thisMachine !== null) {
         .opened()
         ?.session.refreshIfStale?.()
         .catch(() => undefined)
-    followWake(window, refreshIfStale)
+    followReturns(window, refreshIfStale)
     platform.wake?.(refreshIfStale)
   }
-  followNetwork(window, machines)
-  followDoubt(window, machines)
-  platform.wake?.(() => machines.wake())
+  // The app lives on behind its window and tells what an agent asks: its connections stand.
+  machines.holds('host', platform.tellsHidden())
+  followPresence(window, (moment) => machines.presence(moment))
+  platform.wake?.(() => machines.presence(momentNow(window, SLEPT_MS)))
   if (account === null)
     thisComputerWindow(platform, { machine, machines }).then(show, fallBack("this Mac's window"))
   else
@@ -108,9 +112,15 @@ if (platform.thisMachine !== null) {
         signedIn={() => thisComputerWindow(platform, { machine, machines, signed: account })}
       />,
     )
-} else if (platform.phone !== null && platform.kept !== null && platform.returns !== null)
+} else if (
+  platform.phone !== null &&
+  platform.servers !== null &&
+  platform.kept !== null &&
+  platform.returns !== null
+)
   phoneWindow({
     shell: platform.phone,
+    servers: platform.servers,
     kept: platform.kept,
     browse,
     returns: platform.returns,

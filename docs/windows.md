@@ -27,8 +27,8 @@ or a window of the shell; each keeps its own tabs and panes apart by its name
 ## Sessions and their documents
 
 A session holds an optional agent chat and what it has open beside it (`docs.ts`): files, diffs, terminals, a
-turn's changes, the project's board and web pages, each a document with a key of its kind
-(`f:<path>`, `d:<path>`, `t:<id>`, `c:<id>`, `b:board`, `p:<id>`), and the one in front of them.
+turn's changes, the project's board, web pages and devices with a screen, each a document with a key of
+its kind (`f:<path>`, `d:<path>`, `t:<id>`, `c:<id>`, `b:board`, `p:<id>`, `v:<id>`), and the one in front of them.
 
 - **Each session keeps its own documents** (`docs-store.ts`, in the store the page gives: the
   browser's `localStorage`), so going back to a session brings back its files and its terminals.
@@ -80,6 +80,30 @@ turn's changes, the project's board and web pages, each a document with a key of
   means, and a page out of sight on the Mac asks nothing. A page may be plain `http`, as in any
   browser, and a phone's head says so (`Not Encrypted`); the app's own page is held to loopback by
   its CSP (`apps/web/DEVELOPMENT.md`, This Mac).
+- **A device** (`device/`, TERM-183) is one of the computer's virtual machines, emulators and
+  simulators, its live screen drawn in the tab. Open Device… opens a tab on the start's own screen
+  (`device-choice.tsx`): the devices, those that run first, a search over them from nine on, and under
+  them the three that can be made here. The one chosen or made takes the tab (`deviceChosen`); a
+  stopped one has Start. One being made is the window's to know and not the tab's
+  (`device-making.ts`), and a tab of a device on its way up waits for that start, so it says why it
+  did not come. The host
+  gives the devices and each screen's canvas (`devices-port.ts`); the ui fits it in the pane, cuts an iPhone's picture
+  to the corners of its glass (`screen-corner.ts`), says how
+  many of the display's pixels it shows, and that nobody sees it when the tab or the window is out of
+  sight, so the device then sends nothing (`screen-place.ts`). A screen is kept with its last picture
+  while some session has its tab, and ends with the last one (`device-keeper.tsx`). The pointer, two
+  fingers (Option holds the second opposite the first), the wheel, keys and pastes go to the device;
+  Command's keys stay the window's (`screen-hands.ts`). Under it one row: the buttons the device's
+  body has, and Stop Device. Closing the tab stops no device.
+  Where the computer's localixd is an older one kept for its work, the tab offers its restart
+  (`older-service.tsx`).
+  **Devices**, the side's last view and a page of a phone's drawer (`devices-panel.tsx`, TERM-185), is the
+  computer's list and not the project's: those that run first, a press opens a device's tab and starts
+  it where it was stopped, Start or Stop and a "…" (Open in Split View, Delete…) stand on the row
+  pointed at, + makes a new one. Each device has a tab of its own, as a file has, and one opened again
+  is gone to. The list is told by localixd as any client changes it, and read again as the
+  person comes back to the window; nothing asks on a period. An agent has the same devices by the
+  `window` tool (Agents, below).
 - **A link asks where it opens**, every time (`page/link-leave.tsx`): the ui's menu at the link,
   the address as a small line with Copy at its end, then Open in Localix Code (a page tab of the
   session in front, where the window shows pages) and Open in Browser; a mail link has Open. An
@@ -110,7 +134,7 @@ the host opens folders.
 
 ## The side
 
-The side (`side.tsx`) shows three views of the project the crumbs name: **Sessions**,
+The side (`side.tsx`) shows the views of the project the crumbs name, and after them the computer's devices: **Sessions**,
 **Files** (its tree) and **Git** (its changes, each opening its diff), with New Session beside them.
 Every window holds it, a project open or not: with none, Sessions alone, the machine's recent
 projects over every project's chats, each under its project's name, and a chat chosen there opens
@@ -118,12 +142,8 @@ its project with the chat in front (`chat-project.ts`); it folds into its rail a
 The chosen view is the page's to keep (`layout-store.ts`). A session is renamed in its row by a
 double click on it (`home/session-row.tsx`); its second line says what waits on the person, else
 its agent and whether it is at work. **Search Sessions** (⇧⌘A) puts the keys in the sessions'
-search. The list is the person's own work: a session localixd found in an agent's own list
-(started in a terminal or another app, `ai.localix/origin` `found`) folds under one line at its
-foot, "3 Other Sessions" (`home/other-sessions.tsx`), until it is shown, its agent works or asks,
-or the person opens it here, after which it stays with the rest (`sessions-here.ts`); one kept
-from before localixd said where sessions came from stays with the rest. A search looks through
-both and opens the fold on what it finds there.
+search. The list holds the chats localixd made for its clients, never a session started
+with an agent's own command in a terminal (localixd's README).
 
 The side is one frame whose content is a stack of layers (`side-stack.tsx`): at its root the
 project's views, and over them a layer a part of the app pushes (Settings first), which draws its
@@ -241,15 +261,26 @@ On a phone the workspace is one thing at a time (`phone-work.ts`): the chat fill
 document rises over it in the ui's one bottom sheet (`phone-sheet.tsx`), and the side is a drawer
 from the left (`phone-drawer.tsx`).
 
-- **The top line** (`title-line.tsx`) is 56 points on the page's own ground with no edge: ☰, the
-  session's name (with its agent's mark once started) over "project · computer", and at its end New Session's pencil (none on a new session) and,
-  while the Event Center holds anything, its bell. It has no menu: the sessions' search, the
-  terminals and Settings are the drawer's; the board is a wide window's; a file is found in its Files or by the
-  composer's @. The palette's search over everything is a keyboard's, not offered on a phone. Settings and its sections take the screen under it, the
-  line naming each with Back.
+A window of the Mac dragged under 640 points is this same phone, with the system's buttons over its
+top and a trackpad for a finger (docs/ui.md, "The frame" and "Two fingers on a trackpad").
+
+A phone unfolded, or held on its side, is the wide window under a finger, with nothing of it under
+a notch or the home bar (`apps/catalog/tests/screen-edges.e2e.test.ts`). Turning from one to the
+other keeps the person's place: the chat on the message read (`session/use-follow.ts`), a document
+where it was read (`lib/kept-scroll.ts`, as a tab turned back to), a followed log at its newest line,
+and Settings' page as it stands, its list alone moved into the side and back
+(`apps/catalog/tests/fold.e2e.test.ts`).
+
+- **The top line** (`title-line.tsx`) is 56 points (the bar's 38 beside a window's buttons) on the
+  page's own ground with no edge: ☰, the session's name (with its agent's mark once started) over
+  "project · computer", and at its end New Session's pencil (none on a new session) and, while the
+  Event Center holds anything, its bell. It has no menu: the sessions' search, the terminals and
+  Settings are the drawer's; the board is a wide window's; a file is found in its Files or by the
+  composer's @. The palette's search over everything is a keyboard's, not offered on a phone.
+  Settings and its sections take the screen under it, the line naming each with Back.
 - **The drawer** opens on where the person is, as a switcher: the machine a small line over the
   project, the project its title, each with a chevron and its menu a sheet; no glyph, no path.
-  Then Sessions, Files, Git and Tabs, a tab pressed chosen at once while the pages slide; at the
+  Then Sessions, Files, Git, Devices and Tabs, a tab pressed chosen at once while the pages slide; at the
   foot New Session and a capsule of Search, Settings and the account.
 - **A new chat** is the lab's mark alone and the composer under it: "Ask anything", the mode its
   glyph alone, the model, Send a round 40-point button; no tip over it.
@@ -325,7 +356,7 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
   | Place                                                                                      | Over                   | Back, and the swipe that is Back                                       |
   | ------------------------------------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------------------- |
   | The chat                                                                                   | nothing (the root)     | the app goes behind the others; a swipe to the right opens the drawer  |
-  | The drawer (Sessions, Files, Git, Tabs)                                                    | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
+  | The drawer (Sessions, Files, Git, Devices, Tabs)                                           | the chat, slid aside   | the chat; a swipe to the left turns a page, past the last one shuts it |
   | A sheet (a file, a change, a terminal, a choice, where to work)                            | the chat or the drawer | what it was opened over; a swipe down                                  |
   | A sheet's own page (Open Folder, a computer's page)                                        | its sheet              | the sheet's page before it (its ‹)                                     |
   | Settings' list                                                                             | the chat               | the chat; a swipe to the right                                         |
@@ -359,9 +390,11 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
 Each chat's agent is served the `window` tool of the window beside it
 (`packages/runtime/src/window/daemon-window.ts`, the contract `packages/contracts/src/window-tool.ts`):
 what it lists and opens are that session's tabs, the ones beside its chat, whether the
-person looks at them or not (`docs-window.ts`). It offers files and terminals. A terminal is one
+person looks at them or not (`docs-window.ts`). It offers files, terminals and devices. A terminal is one
 of localixd's, opened in the chat's folder, typed into, waited on by the daemon (never polled)
-and read as text; a file is shown in a tab and read through localixd. What an agent opens joins
+and read as text; a file is shown in a tab and read through localixd. A device is opened by its name or
+its system (`iphone`), started where it is stopped (`device-acts.ts`); its tab is the person's to touch, and
+the agent works in the same device by the `twin` command, as the answer tells it. What an agent opens joins
 that chat's tabs and comes in front of them; a diff or a turn's changes is the person's and is not
 listed. With Settings › Agents › Agent access off, every call is refused, saying why.
 

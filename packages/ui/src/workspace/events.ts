@@ -37,7 +37,8 @@ export interface EventSources {
   readonly account: LocalixAccountView
   /** The devices asking this machine's owner for what their grant leaves to them. */
   readonly asks: readonly AccessAskView[]
-  readonly phase: Phase
+  /** Null where the window has no computer at all: then there is no connection to check. */
+  readonly phase: Phase | null
   readonly keeper: KeeperTold | null
   readonly update: AppUpdateState | null
   /** The daemon answering is an older `serve` kept for its work; null when it is current. */
@@ -74,7 +75,7 @@ const ASKED_FOR: Readonly<Record<string, string>> = {
   'git.write': 'changing Git',
 }
 
-const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[] => {
+const accountEvents = (account: LocalixAccountView, phase: Phase | null): WindowEvent[] => {
   const daemon = { to: 'daemon' } as const
   const events: WindowEvent[] = account.requests.map((request) => ({
     key: `join:${request.rid}`,
@@ -91,7 +92,7 @@ const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[]
       detail: 'Localix Account',
       lead: daemon,
     })
-  if (DOWN[phase])
+  if (phase !== null && DOWN[phase])
     events.push({
       key: 'connection',
       kind: 'waiting',

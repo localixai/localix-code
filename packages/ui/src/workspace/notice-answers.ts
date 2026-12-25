@@ -111,6 +111,9 @@ export function askOffer(view: ViewState, id: SessionId): AskOffer | null {
 export interface AnswerOptions {
   /** The person's answer reached nobody: what still waits is said again. */
   readonly unanswered?: () => void
+  /** The answer is on its way (true), then given or let go (false): the page's connection is kept,
+   *  and made now, for it. */
+  readonly sending?: (on: boolean) => void
   /** Runs `run` once the wait is over, unless stopped: a test's clock. */
   readonly later?: Later
 }
@@ -135,6 +138,26 @@ function keep(store: PageStore, id: SessionId, words: string): void {
   if (text !== '') store.host.signal({ type: 'insert', parts: [{ kind: 'text', text }], into: id })
 }
 
+/** Does `act` once the page can, the connection kept meanwhile; `late` when it never could. */
+function onItsWay(
+  store: PageStore,
+  act: () => boolean,
+  { late, options }: { readonly late: () => void; readonly options: AnswerOptions },
+): void {
+  const { sending, later = afterWait } = options
+  sending?.(true)
+  const done = () => {
+    if (!act()) return false
+    sending?.(false)
+    return true
+  }
+  const missed = () => {
+    sending?.(false)
+    late()
+  }
+  until(store, done, missed, later)
+}
+
 function reply(store: PageStore, id: SessionId, press: NoticePress, options: AnswerOptions): void {
   const text = press.text?.trim() ?? ''
   if (text === '') return
@@ -149,7 +172,7 @@ function reply(store: PageStore, id: SessionId, press: NoticePress, options: Ans
     keep(store, id, text)
     options.unanswered?.()
   }
-  until(store, send, late, options.later ?? afterWait)
+  onItsWay(store, send, { late, options })
 }
 
 const CHOICE: { readonly [A in Exclude<NoticeAnswer, 'pick' | 'reply'>]: Choice } = {
@@ -184,7 +207,7 @@ function decide(
   store: PageStore,
   id: SessionId,
   given: Given,
-  { late, later }: { readonly late: () => void; readonly later: Later },
+  { late, options }: { readonly late: () => void; readonly options: AnswerOptions },
 ): void {
   const live = chatWhenLive(store, id)
   const answer = () => {
@@ -194,7 +217,7 @@ function decide(
     store.host.post({ type: 'answer', session: id, ask: now.ask.id, answer: now.answer })
     return true
   }
-  until(store, answer, late, later)
+  onItsWay(store, answer, { late, options })
 }
 
 /** Does what the person pressed on a notice. */
@@ -215,5 +238,5 @@ export function answerNotice(
     if (press.answer === 'reply') keep(store, id, press.text ?? '')
     options.unanswered?.()
   }
-  decide(store, id, given, { late, later: options.later ?? afterWait })
+  decide(store, id, given, { late, options })
 }

@@ -26,7 +26,7 @@ import { FileOffered, PageFailed } from './page-failed.tsx'
 import { useFittedFrame } from './page-fit.ts'
 import { CommentBar, PageNote } from './page-note.tsx'
 import { usePagePlace } from './page-place.ts'
-import { usePageState } from './page-state.ts'
+import { useFailed, usePageState } from './page-state.ts'
 import type { PageCommenting } from './use-comments.ts'
 import { usePageComments } from './use-comments.ts'
 import type { WebBarProps } from './web-bar.tsx'
@@ -156,6 +156,7 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
   const { pages, id } = props
   const phone = usePhoneWindow()
   const state = useOpenPage(pages, id, props.url)
+  const failed = useFailed(state)
   const find = usePageFind(pages, id)
   const comments = usePageComments(pages, id, state)
   const [size, setSize] = useState<NamedSize | null>(null)
@@ -205,16 +206,20 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
       </div>
       <Rows state={state} find={find} />
       <div ref={slot} className="lx-web-slot" data-sized={size === null ? undefined : true}>
-        {state.failed === null ? (
+        {failed === null ? (
           <div
             ref={frame}
             className="lx-web-frame"
             style={fit === null ? undefined : { width: fit.width, height: fit.height }}
           />
         ) : (
-          <PageFailed state={state} said={state.failed} again={() => go({ url: state.url })} />
+          <PageFailed
+            state={failed}
+            said={failed.failed ?? ''}
+            again={() => go({ url: state.url })}
+          />
         )}
-        {state.failed === null ? (
+        {failed === null ? (
           <Over over={over} page={id} comments={comments} frame={frame} keys={keys} />
         ) : null}
       </div>

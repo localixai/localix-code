@@ -61,6 +61,29 @@ describe('the notes’ tools', () => {
     expect(renamed).toHaveLength(1)
   })
 
+  test('a dot in a new name is no extension, and a file keeps the one it has', async () => {
+    const { index, renamed } = vault()
+    const files = ['Plan.md', 'a.png', 'LICENSE']
+    const named = { ...index, find: (name: string) => files.find((file) => file === name) ?? null }
+    for (const [note, to] of [
+      ['Plan.md', 'Release 1.2'],
+      ['Plan.md', 'Diary/Meeting 24.12'],
+      ['Plan.md', 'Plan B.MD'],
+      ['a.png', 'b'],
+      ['a.png', 'c.png'],
+      ['LICENSE', 'v1.2/COPYING'],
+    ])
+      await callTool(named, 'rename_note', { note, to })
+    expect(renamed).toEqual([
+      'Plan.md > Release 1.2.md',
+      'Plan.md > Diary/Meeting 24.12.md',
+      'Plan.md > Plan B.MD',
+      'a.png > b.png',
+      'a.png > c.png',
+      'LICENSE > v1.2/COPYING',
+    ])
+  })
+
   test('a wrong ask is said to the agent', async () => {
     const { index } = vault()
     expect(callTool(index, 'note_links', { note: 'Nope' })).rejects.toThrow('no note Nope')

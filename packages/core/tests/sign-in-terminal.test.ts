@@ -111,6 +111,23 @@ describe('an agent’s sign-in program on the daemon’s terminal', () => {
       ],
     })
   })
+
+  test('the program is drawn to the place that shows it, asked once for a size', () => {
+    const driver = running()
+    const size = { type: 'agent.signin.size', id: CLI, cols: 100, rows: 30 } as const
+    driver.intent(size)
+    expect(driver.last('_ai.localix/terminals/resize')?.params).toEqual({
+      terminalId: 't-1',
+      cols: 100,
+      rows: 30,
+    })
+    driver.line({
+      ...frame('t-1', true, []),
+      params: { ...frame('t-1', true, []).params, cols: 100, rows: 30 },
+    })
+    driver.intent(size)
+    expect(driver.count('_ai.localix/terminals/resize')).toBe(1)
+  })
 })
 
 describe('an agent’s sign-in program put away or ended', () => {

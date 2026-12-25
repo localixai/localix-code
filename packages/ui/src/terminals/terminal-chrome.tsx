@@ -3,6 +3,8 @@
  * screen (opening, reconnecting, failed, ended, password prompt), the full-screen phone header
  * with Back and Find, and the floating Latest / Fit quick actions over the screen corner.
  */
+import type { MouseEvent } from 'react'
+
 import type { Intent, ShownTerminal } from '@localix-code/contracts'
 
 import { Button, IconButton } from '../controls/button.tsx'
@@ -55,6 +57,9 @@ export function TerminalSaid({
   return <p className="lx-tty-said">The program reads a password: what you type is not shown.</p>
 }
 
+// A press keeps the keys in the terminal.
+const keepFocus = (event: MouseEvent) => event.preventDefault()
+
 /** Scrolled back into the history or sized by another device: floating quick actions. */
 export function TerminalFloating({
   back,
@@ -73,6 +78,7 @@ export function TerminalFloating({
       {mismatched ? (
         <Button
           className="lx-tty-fit"
+          onMouseDown={keepFocus}
           onClick={(event) => {
             event.stopPropagation()
             refit()
@@ -87,6 +93,7 @@ export function TerminalFloating({
           className="lx-tty-latest"
           aria-label="Latest"
           title="Latest"
+          onMouseDown={keepFocus}
           onClick={(event) => {
             event.stopPropagation()
             post({ type: 'term.scroll', by: null })

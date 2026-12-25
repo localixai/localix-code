@@ -15,7 +15,7 @@ import { awake } from '../src/hands/page-acting.ts'
 import { chromePage } from '../src/hands/page-port.ts'
 import { ProbeLink } from '../src/hands/probe-link.ts'
 import { carryOut } from '../src/hands/real-acts.ts'
-import { failure, fakeDebug, until } from './support/fake-debug.ts'
+import { failure, fakeDebug, fakeLinger, until } from './support/fake-debug.ts'
 
 const TAB = 3
 
@@ -38,13 +38,14 @@ function tabWith(answers: Readonly<Record<string, unknown>>) {
     },
     file: async () => undefined,
   })
-  const held = new HeldTabs(fake.debug, async () => 'https://a.example/')
+  const { linger, pass } = fakeLinger()
+  const held = new HeldTabs(fake.debug, async () => 'https://a.example/', linger)
   const act = async (one: Partial<ProbeAct> & Pick<ProbeAct, 'op'>) => {
     const hold = await held.hold(TAB)
     if (hold === null) throw new Error('not held')
     return carryOut({ tab: TAB, link, hold, files }, { ref: 'e1', epoch: '1', ...one })
   }
-  return { ...fake, link, held, calls, act }
+  return { ...fake, link, held, calls, act, pass }
 }
 
 describe('a page before it is read', () => {
@@ -59,6 +60,18 @@ describe('a page before it is read', () => {
       expect(attached).toEqual([...taken])
     })
   }
+
+  test('is let go a while after the last of its reads, none of them an act', async () => {
+    const snapshot = { url: '', title: '', epoch: '1', outline: '' }
+    const { link, held, attached, detached, pass } = tabWith({ ready: { seen: false }, snapshot })
+    const page = chromePage(TAB, { link, held, mac: async () => true, files })
+    await failure(page.snapshot())
+    await failure(page.snapshot())
+    expect(attached).toEqual([TAB])
+    expect(detached).toEqual([])
+    pass()
+    expect(detached).toEqual([TAB])
+  })
 })
 
 describe('a field filled', () => {

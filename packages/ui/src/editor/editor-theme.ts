@@ -76,7 +76,8 @@ export const EDITOR_THEME = EditorView.theme({
   },
   '.cm-content': { padding: '8px 0 40vh', caretColor: 'var(--lx-fg)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--lx-fg)' },
-  // The pane's own ground, so code scrolled sideways passes under the numbers, not through them.
+  // The pane's own ground; on the window's glass there is none, and the code is cut at the numbers
+  // instead (`under-numbers.ts`).
   '.cm-gutters': {
     backgroundColor: 'var(--background)',
     color: 'var(--lx-fg-faint)',

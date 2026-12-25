@@ -22,6 +22,8 @@ export interface SendButtonProps {
   readonly press: () => void
   /** What the arrow does, where it is not Send. */
   readonly says?: string
+  /** What the square stops, where it is not the chat's turn. */
+  readonly stops?: string
 }
 
 export const SendButton = memo(function SendButton({
@@ -31,10 +33,11 @@ export const SendButton = memo(function SendButton({
   sent,
   press,
   says = 'Send',
+  stops = 'Stop (Escape)',
 }: SendButtonProps) {
   const still = useReducedMotion() ?? false
   const live = stop || ready
-  const label = stop ? 'Stop (Escape)' : queues ? 'Queue: sends when the turn ends' : says
+  const label = stop ? stops : queues ? 'Queue: sends when the turn ends' : says
   return (
     <motion.button
       type="button"
@@ -46,35 +49,37 @@ export const SendButton = memo(function SendButton({
       onClick={() => (live ? press() : undefined)}
       whileTap={{ scale: live && !still ? 0.9 : 1 }}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
-        {stop ? (
-          <motion.span
-            key="stop"
-            className="lx-send-stop"
-            initial={still ? { opacity: 0 } : { scale: 0, rotate: -45 }}
-            animate={{ scale: 1, rotate: 0, opacity: 1 }}
-            exit={still ? { opacity: 0 } : { scale: 0 }}
-            transition={MOTION.pop}
-          >
-            <Icon name="stop" size={14} />
-          </motion.span>
-        ) : (
-          <motion.span
-            key={`arrow-${sent}`}
-            className="lx-send-arrow"
-            initial={still ? { opacity: 0 } : { y: 12, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={
-              still
-                ? { opacity: 0 }
-                : { y: -18, opacity: 0, transition: { duration: 0.2, ease: 'easeIn' } }
-            }
-            transition={MOTION.pop}
-          >
-            <Icon name="arrow-up" size={15} />
-          </motion.span>
-        )}
-      </AnimatePresence>
+      <span className="lx-send-face">
+        <AnimatePresence mode="popLayout" initial={false}>
+          {stop ? (
+            <motion.span
+              key="stop"
+              className="lx-send-stop"
+              initial={still ? { opacity: 0 } : { scale: 0, rotate: -45 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              exit={still ? { opacity: 0 } : { scale: 0 }}
+              transition={MOTION.pop}
+            >
+              <Icon name="stop" size={14} />
+            </motion.span>
+          ) : (
+            <motion.span
+              key={`arrow-${sent}`}
+              className="lx-send-arrow"
+              initial={still ? { opacity: 0 } : { y: 12, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={
+                still
+                  ? { opacity: 0 }
+                  : { y: -18, opacity: 0, transition: { duration: 0.2, ease: 'easeIn' } }
+              }
+              transition={MOTION.pop}
+            >
+              <Icon name="arrow-up" size={15} />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </span>
     </motion.button>
   )
 })

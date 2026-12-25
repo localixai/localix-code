@@ -7,6 +7,7 @@
  * another opens its state and what to do there, Open in This Window and Remove from Account. It
  * is Settings' Computers section, which titles it; which of its pages shows is Settings' place in the window's route. What the machine's grant denies this device is left out. A host that gives no list (`Slots.machines`) shows the one machine it is on.
  */
+import type { ReactNode } from 'react'
 import type { ViewState } from '@localix-code/contracts'
 import { SettingsSection } from '@localix-code/ui-kit'
 
@@ -52,7 +53,7 @@ function InUse(props: {
     <DaemonPanel
       state={props.state}
       head={{ title: row.name, back: props.back }}
-      own={entry ? <OwnRows entry={entry} /> : null}
+      own={slot.own?.(row.id) ?? (entry ? <OwnRows entry={entry} /> : null)}
       advanced={
         kept !== null && entry?.way === 'this' ? (
           <KeptCopyRow keeper={kept.keeper} told={kept.told} />
@@ -90,6 +91,12 @@ export function MachinesPage(props: { readonly state: ViewState }) {
   )
 }
 
+/** What its host does to computer `id` itself, for its page; nothing where the host runs it not. */
+function ownOf(slot: MachinesSlot, id: string): { readonly own?: ReactNode } {
+  const own = slot.own?.(id) ?? null
+  return own === null ? {} : { own }
+}
+
 /** A machine's own page: the one in use's with its host's parts, another's state and what to do
  *  there. `open` turns the window to it. */
 function MachineOwnPage(props: {
@@ -109,6 +116,7 @@ function MachineOwnPage(props: {
       open={row.entry ? props.open : null}
       manages={ready && !state.connection.denied.includes('devices.manage')}
       {...(slot.remove ? { remove: slot.remove } : {})}
+      {...ownOf(slot, row.id)}
     />
   )
 }

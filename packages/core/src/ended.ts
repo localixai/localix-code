@@ -2,25 +2,40 @@
  * What follows the daemon's connection ending (`recovery.ts` has the numbers): the host's own
  * process started again on its schedule, a shared daemon's handover answered by connecting at
  * once, and a connection to a machine through the relay tried again by why it ended: after a
- * wait, once the network or a fresh token is there, or not by itself. One `timer` at a time, for
- * one known moment (S9: nothing periodic); a person's retry starts over.
+ * wait, once a fresh token is there, or not by itself. A person's retry starts over.
  */
-import { aliveDue } from './alive.ts'
+import { doubt, replaceLate } from './alive.ts'
 import type { HostEvent } from './api.ts'
+import { connectAt, connectNow, passing } from './connecting.ts'
 import { STOPPED, setConnection } from './connection.ts'
+import { connectDue, rang, releaseDue, silenceDue } from './due.ts'
 import { dropHandovers } from './handover-answer.ts'
+import { dropKept, dropLate } from './kept-asks.ts'
 import { dropLaunches } from './launch.ts'
 import { detachAll } from './open.ts'
+import { FRESH_MS, release } from './presence.ts'
 import type { Ended, Plan } from './recovery.ts'
-import { LOCAL_BACKOFF, REMOTE, remotePlan } from './recovery.ts'
+import { BREAKS_LATELY, drawn, LOCAL_BACKOFF, REMOTE, remotePlan } from './recovery.ts'
 import type { Tx } from './tx.ts'
 import { effect, forgetCalls, log, setConn } from './tx.ts'
 import { tasksLost } from './tasks/index.ts'
 
 const STDERR_TAIL = 2000
 
+/** How long after a return an end still is of the time away: a dead socket says so late. */
+const RETURNED_MS = 5_000
+
 /** What an ended connection leaves: nothing greeted, alive or doubted. */
-const DOWN = { greeted: false, greetedAt: null, alive: false, doubted: null } as const
+const DOWN = {
+  greeted: false,
+  greetedAt: null,
+  alive: false,
+  replacing: false,
+  doubted: null,
+  askedAt: null,
+  saidAt: null,
+  busy: false,
+} as const
 
 type Exited = Extract<HostEvent, { kind: 'exited' }>
 
@@ -33,13 +48,6 @@ function handedOver(tx: Tx, event: Exited): boolean {
   return event.code === 0 && event.signal === null && tx.state.conn.greeted
 }
 
-function reconnect(tx: Tx): void {
-  log(tx, 'info', 'localixd handed over; connecting again')
-  setConn(tx, { ...DOWN, restarting: false, exhausted: false })
-  setConnection(tx, { phase: 'starting', problem: null })
-  effect(tx, { kind: 'spawn' })
-}
-
 /** The host's own process ended: started again after 1, 2, 4, 8, 16 s, then left stopped. */
 function processEnded(tx: Tx, event: Exited): void {
   const how = event.signal ? `signal ${event.signal}` : `code ${event.code ?? 'unknown'}`
@@ -49,15 +57,14 @@ function processEnded(tx: Tx, event: Exited): void {
   const wait = LOCAL_BACKOFF[attempts]
   const detail = tail.length > 0 ? tail : `It ended with ${how}.`
   if (wait === undefined) {
-    setConn(tx, { ...DOWN, restarting: false, exhausted: true })
-    effect(tx, { kind: 'timer', at: null })
+    setConn(tx, { ...DOWN, retryAt: null, exhausted: true })
     return setConnection(tx, {
       phase: 'failed',
       problem: { title: 'localixd keeps stopping', detail, actions: ['retry', 'logs'] },
     })
   }
-  setConn(tx, { ...DOWN, restarting: true, exhausted: false, attempts: attempts + 1 })
-  effect(tx, { kind: 'timer', at: tx.now + wait * 1000 })
+  const retryAt = tx.now + wait * 1000
+  setConn(tx, { ...DOWN, retryAt, exhausted: false, attempts: attempts + 1 })
   setConnection(tx, {
     phase: 'stopped',
     problem: {
@@ -68,125 +75,142 @@ function processEnded(tx: Tx, event: Exited): void {
   })
 }
 
-/** Tries since the connection last held: a connection that held `REMOTE.steady` starts over. */
-function climbed(tx: Tx): number {
-  const { greetedAt, attempts, climbed: before } = tx.state.conn
-  if (greetedAt === null) return attempts
-  return tx.now - greetedAt >= REMOTE.steady ? 0 : before
+/** What counts against the connection, with this end: a stream that held starts it all over. */
+function counted(tx: Tx, ended: Ended) {
+  const { conn } = tx.state
+  const held = conn.greetedAt !== null && tx.now - conn.greetedAt >= REMOTE.steady
+  const since = held
+    ? { attempts: 0, breaks: 0, refused: 0 }
+    : {
+        attempts: conn.greetedAt === null ? conn.attempts : conn.climbed,
+        breaks: conn.breaks,
+        refused: conn.refused,
+      }
+  const broken = COUNTED[ended.kind] ?? null
+  const lately = conn.broke.filter((moment) => tx.now - moment < BREAKS_LATELY.within)
+  const more = { breaks: broken === 'breaks' ? 1 : 0, refused: broken === 'refused' ? 1 : 0 }
+  return {
+    attempts: since.attempts,
+    breaks: since.breaks + more.breaks,
+    refused: since.refused + more.refused,
+    broke: more.breaks === 1 ? [...lately, tx.now].slice(-2 * BREAKS_LATELY.most) : lately,
+  }
+}
+
+/** The ends that count in a row on their own, beside the tries. */
+const COUNTED: { readonly [K in Ended['kind']]?: 'breaks' | 'refused' } = {
+  broken: 'breaks',
+  storage: 'breaks',
+  authentication: 'refused',
 }
 
 /** A connection to a machine through the relay ended, saying why. */
 function remoteEnded(tx: Tx, event: Exited, ended: Ended, doubted: boolean): void {
   const detail = event.stderr.slice(-STDERR_TAIL)
   log(tx, 'warn', `the machine's connection ended (${ended.kind})${detail ? `: ${detail}` : ''}`)
-  const attempts = climbed(tx)
-  const asked = { attempts, ended, online: tx.state.conn.online, detail, doubted }
-  const plan = remotePlan(asked)
-  const down = { ...DOWN, exhausted: false, attempts }
-  const waitFor = (awaiting: 'network' | 'token', title: string) => {
-    setConn(tx, { ...down, restarting: false, awaiting })
-    effect(tx, { kind: 'timer', at: null })
-    setConnection(tx, {
-      phase: 'stopped',
-      problem: { title, detail, actions: ['retry'], passing: true },
-    })
-  }
-  const waits: { readonly [K in Plan['kind']]: (plan: Extract<Plan, { kind: K }>) => void } = {
+  const { returnedAt, shown } = tx.state.conn
+  const count = counted(tx, ended)
+  if (count.broke.length === BREAKS_LATELY.most && count.breaks > 0)
+    log(tx, 'warn', `the machine's connection broke off ${String(count.broke.length)} times lately`)
+  const plan = remotePlan({
+    ended,
+    detail,
+    attempts: count.attempts,
+    breaks: count.breaks,
+    lately: count.broke.length,
+    returned: doubted || (returnedAt !== null && tx.now - returnedAt < RETURNED_MS),
+    most: shown ? REMOTE.most : REMOTE.hidden,
+  })
+  setConn(tx, {
+    ...DOWN,
+    ...count,
+    far: true,
+    exhausted: false,
+    chance: ended.chance,
+    floor: ended.retryAfter === null ? 0 : tx.now + ended.retryAfter * 1000,
+  })
+  const plans: { readonly [K in Plan['kind']]: (plan: Extract<Plan, { kind: K }>) => void } = {
     after: ({ wait }) => {
-      if (wait <= 0) {
-        // Nothing to wait for: made again in this step, not a timer's turn later.
-        setConn(tx, { ...down, restarting: false, awaiting: null, attempts: attempts + 1 })
-        effect(tx, { kind: 'timer', at: null })
-        setConnection(tx, { phase: 'starting', problem: null })
-        return effect(tx, { kind: 'spawn' })
-      }
-      setConn(tx, { ...down, restarting: true, awaiting: null, attempts: attempts + 1 })
-      effect(tx, { kind: 'timer', at: tx.now + wait })
-      setConnection(tx, {
-        phase: 'stopped',
-        problem: {
-          title: 'The connection to the machine dropped; connecting again',
-          detail,
-          actions: ['retry'],
-          passing: true,
-        },
-      })
+      setConn(tx, { attempts: count.attempts + 1 })
+      if (wait <= 0) connectNow(tx, detail)
+      else connectAt(tx, tx.now + wait, detail)
     },
-    on_network: () => waitFor('network', 'Offline; connecting again once the network is back'),
-    on_token: () => waitFor('token', 'Refreshing connection…'),
+    on_token: () => {
+      setConn(tx, { retryAt: null, awaiting: 'token' })
+      passing(tx, 'token', detail)
+    },
     stop: ({ phase, problem }) => {
-      setConn(tx, { ...down, restarting: false, awaiting: null })
-      effect(tx, { kind: 'timer', at: null })
+      setConn(tx, { retryAt: null, awaiting: null, downAt: null })
+      dropKept(tx)
       setConnection(tx, { phase, problem })
     },
   }
-  ;(waits[plan.kind] as (plan: Plan) => void)(plan)
+  ;(plans[plan.kind] as (plan: Plan) => void)(plan)
 }
 
 export function onExited(tx: Tx, event: Exited): void {
-  const hadDoubt = tx.state.conn.doubted !== null
+  const { doubted, replacing } = tx.state.conn
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
   forgetCalls(tx)
   tasksLost(tx)
-  detachAll(tx)
+  detachAll(tx, tx.state.conn.far)
   setConnection(tx, { recovering: false })
   setConn(tx, { listStage: null })
-  if (tx.state.conn.replacing) {
-    setConn(tx, { ...DOWN, replacing: false, attempts: climbed(tx) })
-    if (hadDoubt) effect(tx, { kind: 'timer', at: null })
-    return effect(tx, { kind: 'spawn' })
+  if (replacing) {
+    setConn(tx, DOWN)
+    return connectNow(tx)
   }
-  if (event.ended) return remoteEnded(tx, event, event.ended, hadDoubt)
+  if (event.ended) return remoteEnded(tx, event, event.ended, doubted !== null)
   if (handedOver(tx, event)) {
-    if (hadDoubt) effect(tx, { kind: 'timer', at: null })
-    return reconnect(tx)
+    log(tx, 'info', 'localixd handed over; connecting again')
+    setConn(tx, DOWN)
+    return connectNow(tx)
   }
   processEnded(tx, event)
 }
 
-/** Connects again now: the wait is over, or what it waited for came. */
-function startAgain(tx: Tx): void {
-  setConn(tx, { restarting: false, awaiting: null, exhausted: false })
-  setConnection(tx, { phase: 'starting' })
-  effect(tx, { kind: 'spawn' })
-}
-
+/** The one timer rang (`due.ts`): whatever is due is done. One that rang long after its moment says
+ *  that the device slept with the page in view, which no event of the page told. */
 export function onDue(tx: Tx): void {
-  if (aliveDue(tx)) return
-  if (tx.state.conn.restarting) startAgain(tx)
+  const slept = rang(tx) >= FRESH_MS
+  if (slept) setConn(tx, { returnedAt: tx.now })
+  const due = (moment: number | null): boolean => moment !== null && tx.now >= moment
+  if ((slept && tx.state.conn.far) || due(silenceDue(tx.state))) doubt(tx, slept)
+  replaceLate(tx)
+  if (due(releaseDue(tx.state))) release(tx)
+  dropLate(tx)
+  if (due(connectDue(tx.state))) connectNow(tx)
 }
 
-/** The network went away or came back: a wait for it ends, and a drop while away waits for it. */
-export function onNetwork(tx: Tx, event: Extract<HostEvent, { kind: 'network' }>): void {
-  setConn(tx, { online: event.online })
-  if (!event.online) return
-  if (tx.state.conn.awaiting === 'network') return startAgain(tx)
-  if (tx.state.conn.exhausted) {
-    setConn(tx, { exhausted: false, attempts: 0, climbed: 0 })
-    setConnection(tx, { phase: 'starting', problem: null })
-    effect(tx, { kind: 'spawn' })
-  }
-}
-
-/** A fresh token is there: a connection that waited for one is made again. */
+/**
+ * A fresh token is there: a connection that waited for one is made again. One refused though it was
+ * fresh (the relay's own keys or clock) is not asked for in a circle: each further one waits longer.
+ */
 export function onToken(tx: Tx): void {
-  if (tx.state.conn.awaiting === 'token') startAgain(tx)
+  const { awaiting, refused, chance } = tx.state.conn
+  if (awaiting !== 'token') return
+  if (refused <= 1) return connectNow(tx)
+  connectAt(tx, tx.now + REMOTE.first + drawn(refused, chance))
 }
 
 /** The person's retry: a running process is replaced, else one is started. */
 export function onRetry(tx: Tx): void {
-  const alive = tx.state.conn.alive
+  const { alive } = tx.state.conn
   setConn(tx, {
-    restarting: false,
+    retryAt: null,
+    awaiting: null,
+    floor: 0,
     attempts: 0,
     climbed: 0,
-    awaiting: null,
+    breaks: 0,
+    broke: [],
+    refused: 0,
     doubted: null,
+    askedAt: null,
     exhausted: false,
     replacing: alive,
   })
-  effect(tx, { kind: 'timer', at: null })
   setConnection(tx, { phase: 'starting', problem: null })
   effect(tx, { kind: alive ? 'kill' : 'spawn' })
 }

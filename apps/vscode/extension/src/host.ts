@@ -21,7 +21,7 @@ import type {
   ProtocolGuard,
 } from '@localix-code/local-daemon'
 import { daemonOnce } from './commit/daemon-once.ts'
-import { clientInfo, clientVersion, daemonParts, locate } from './daemon-parts.ts'
+import { BACK, clientInfo, clientVersion, daemonParts, locate } from './daemon-parts.ts'
 import { announceUpdate } from './whats-new.ts'
 import { DiffView, diffPorts } from './diff/diff-view.ts'
 import { DueTimer } from './due-timer.ts'
@@ -141,7 +141,7 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
     status.item,
     pages.onDidChangeVisibility(() => {
       attention.visibility()
-      if (pages.visible()) feed({ kind: 'wake' })
+      if (pages.visible()) feed(BACK)
     }),
   )
   return effectHandlers({

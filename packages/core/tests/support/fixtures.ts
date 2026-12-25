@@ -141,7 +141,7 @@ export const RESUME_RESULT = {
  *  `session/update`'s params (a line, or the message), oldest first. */
 export function pageResult(
   lines: readonly (string | { readonly params: unknown })[],
-  page: { from?: string; cursor?: string; older?: string | null } = {},
+  page: { from?: string; cursor?: string; older?: string | null; complete?: boolean } = {},
 ) {
   const older = page.older === undefined ? 'Kq3vX9mT2bLw.1.0' : page.older
   return {
@@ -156,7 +156,7 @@ export function pageResult(
         ),
         cursor: page.cursor ?? 'Kq3vX9mT2bLw:9',
         ...(older === null ? {} : { older }),
-        complete: true,
+        complete: page.complete ?? true,
       },
     },
   }

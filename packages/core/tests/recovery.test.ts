@@ -10,7 +10,7 @@ import { PeerError } from '@localix-ai/localixd-sdk'
 import { describe, expect, test } from 'bun:test'
 
 import type { Effect } from '../src/api.ts'
-import { remoteWait } from '../src/recovery.ts'
+import { drawn } from '../src/recovery.ts'
 import { Driver } from './support/driver.ts'
 import { initResult } from './support/fixtures.ts'
 
@@ -27,6 +27,9 @@ const timerOf = (effects: readonly Effect[], now: number): number | null => {
   const timer = effects.find((effect) => effect.kind === 'timer')
   return timer && 'at' in timer && timer.at !== null ? timer.at - now : null
 }
+/** The network gone or back, the page before the person. */
+const network = (online: boolean) =>
+  ({ kind: 'presence', shown: true, online, away: 0, moved: false }) as const
 const spawns = (effects: readonly Effect[]) => effects.some((effect) => effect.kind === 'spawn')
 
 /** The driver connected again after a drop, as the host does on `spawn`. */
@@ -41,7 +44,7 @@ describe('a remote connection that drops', () => {
     const waits: (number | null)[] = []
     for (let round = 0; round < 8; round += 1) {
       waits.push(timerOf(driver.event(ended('transient', 0.5)), driver.now))
-      expect(spawns(driver.event({ kind: 'due' }))).toBe(true)
+      expect(spawns(driver.ring())).toBe(true)
       driver.event({ kind: 'spawned' })
     }
     expect(waits).toEqual([250, 500, 1000, 2000, 4000, 8000, 15000, 15000])
@@ -49,19 +52,23 @@ describe('a remote connection that drops', () => {
   })
 
   test('never sooner than the relay asked, and the draw is full jitter', () => {
-    expect(remoteWait(0, { kind: 'transient', retryAfter: 5, chance: 0 })).toBe(5000)
-    expect(remoteWait(3, { kind: 'transient', retryAfter: null, chance: 0 })).toBe(0)
-    expect(remoteWait(40, { kind: 'offline', retryAfter: null, chance: 0.999 })).toBe(29_970)
+    const driver = new Driver().ready()
+    expect(timerOf(driver.event(ended('busy', 0, 5)), driver.now)).toBe(5000)
+    // Shown again, the pause is over but for what the relay asked.
+    driver.event(network(false))
+    expect(spawns(driver.event(network(true)))).toBe(false)
+    expect(drawn(3, 0)).toBe(0)
+    expect(drawn(40, 0.999)).toBe(29_970)
   })
 
   test('starts over after it held 30 s, and keeps climbing after a short hold', () => {
     const driver = new Driver().ready()
     driver.event(ended('transient', 0.5))
-    driver.event({ kind: 'due' })
+    driver.ring()
     connectedAgain(driver)
     driver.now += 1000
     expect(timerOf(driver.event(ended('transient', 0.5)), driver.now)).toBe(500)
-    driver.event({ kind: 'due' })
+    driver.ring()
     connectedAgain(driver)
     driver.now += 30_000
     expect(timerOf(driver.event(ended('transient', 0.5)), driver.now)).toBe(250)
@@ -69,11 +76,11 @@ describe('a remote connection that drops', () => {
 
   test('waits for the network instead of a timer while it is away', () => {
     const driver = new Driver().ready()
-    driver.event({ kind: 'network', online: false })
+    driver.event(network(false))
     const effects = driver.event(ended('offline'))
     expect(timerOf(effects, driver.now)).toBeNull()
     expect(spawns(driver.event({ kind: 'due' }))).toBe(false)
-    expect(spawns(driver.event({ kind: 'network', online: true }))).toBe(true)
+    expect(spawns(driver.event(network(true)))).toBe(true)
   })
 
   test('waits for a fresh token after a refused one, staying passing until token arrives', () => {
@@ -87,7 +94,7 @@ describe('a remote connection that drops', () => {
         passing: true,
       },
     })
-    expect(spawns(driver.event({ kind: 'network', online: true }))).toBe(false)
+    expect(spawns(driver.event(network(true)))).toBe(false)
     expect(spawns(driver.event({ kind: 'token' }))).toBe(true)
     expect(driver.view.connection.phase).toBe('starting')
     connectedAgain(driver)
@@ -96,7 +103,7 @@ describe('a remote connection that drops', () => {
 })
 
 describe('a remote connection that is not tried again by itself', () => {
-  for (const kind of ['trust', 'protocol', 'replaced', 'storage', 'closed'] as const) {
+  for (const kind of ['trust', 'protocol', 'replaced', 'unkept', 'closed'] as const) {
     test(kind, () => {
       const driver = new Driver().ready()
       const effects = driver.event(ended(kind))
@@ -104,7 +111,7 @@ describe('a remote connection that is not tried again by itself', () => {
       expect(spawns(effects)).toBe(false)
       expect(spawns(driver.event({ kind: 'due' }))).toBe(false)
       expect(spawns(driver.event({ kind: 'token' }))).toBe(false)
-      expect(spawns(driver.event({ kind: 'network', online: true }))).toBe(false)
+      expect(spawns(driver.event(network(true)))).toBe(false)
     })
   }
 
@@ -128,7 +135,7 @@ test('back after a drop, the view is recovering until the list is read again who
   const driver = new Driver().ready()
   expect(driver.view.connection.recovering ?? false).toBe(false)
   driver.event(ended('transient'))
-  driver.event({ kind: 'due' })
+  driver.ring()
   connectedAgain(driver)
   expect(driver.view.connection).toMatchObject({ phase: 'ready', recovering: true })
   expect(driver.last('session/list')?.params).toEqual({})
@@ -139,7 +146,7 @@ test('back after a drop, the view is recovering until the list is read again who
 test('a connection that closed before it answered is not shown as a daemon that cannot be read', () => {
   const driver = new Driver().ready()
   driver.event(ended('offline'))
-  driver.event({ kind: 'due' })
+  driver.ring()
   driver.event({ kind: 'spawned' })
   const closed = new PeerError('initialize', { kind: 'closed', reason: null })
   driver.event({ kind: 'refused', failure: { kind: 'peer', error: closed } })
@@ -152,7 +159,7 @@ test('a connection that closed before it answered is not shown as a daemon that 
 test('a list that cannot be read ends the recovery with what is shown', () => {
   const driver = new Driver().ready()
   driver.event(ended('transient'))
-  driver.event({ kind: 'due' })
+  driver.ring()
   connectedAgain(driver)
   expect(driver.view.connection.recovering).toBe(true)
   driver.fail('session/list', -32603, 'Internal error')
@@ -183,14 +190,14 @@ describe('a list read again while it changes', () => {
   test('a second drop while reading reads it again from the start', () => {
     const driver = new Driver().ready()
     driver.event(ended('transient', 0.5))
-    driver.event({ kind: 'due' })
+    driver.ring()
     connectedAgain(driver)
     const lists = driver.count('session/list')
     // Dropped again before the list was answered: it is not counted as read.
     const second = timerOf(driver.event(ended('transient', 0.5)), driver.now)
     expect(driver.view.connection.recovering).toBe(false)
     expect(second).toBe(500)
-    driver.event({ kind: 'due' })
+    driver.ring()
     connectedAgain(driver)
     expect(driver.view.connection.recovering).toBe(true)
     expect(driver.count('session/list')).toBe(lists + 1)
@@ -202,7 +209,7 @@ describe('a list read again while it changes', () => {
   test('the list is shown once, at its last page, with the changes that came meanwhile on it', () => {
     const driver = new Driver().ready()
     driver.event(ended('transient'))
-    driver.event({ kind: 'due' })
+    driver.ring()
     connectedAgain(driver)
     driver.answer('session/list', {
       sessions: [entry('a', 'one'), entry('b', 'two')],
@@ -224,20 +231,21 @@ describe('a list read again while it changes', () => {
     const driver = new Driver().ready()
     expect(driver.view.sessions).toHaveLength(1)
     driver.event(ended('transient'))
-    driver.event({ kind: 'due' })
+    driver.ring()
     connectedAgain(driver)
     driver.answer('session/list', { sessions: [entry('a', 'one')] })
     expect(driver.view.sessions.map((row) => String(row.id))).toEqual(['a'])
   })
 })
 
+// The one exception is a prompt, which its key keeps from acting twice (`outgoing.ts`).
 test('a change sent before a drop is not sent again by itself once connected again', () => {
   const driver = new Driver().ready()
   driver.intent({ type: 'session.rename', id: 's1' as never, title: 'Fix the login' })
   const renames = () => driver.sent().filter((sent) => sent.method === '_ai.localix/session/rename')
   expect(renames()).toHaveLength(1)
   driver.event(ended('transient'))
-  driver.event({ kind: 'due' })
+  driver.ring()
   connectedAgain(driver)
   driver.answer('session/list', { sessions: [] })
   // Whether it was done is the daemon's to say: the client neither repeats nor assumes it.

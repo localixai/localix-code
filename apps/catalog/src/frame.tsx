@@ -54,7 +54,7 @@ function wordsOf(node: HTMLElement): string {
 /** The control whose words start with `name`. */
 function named(name: string): HTMLElement | undefined {
   const controls = document.querySelectorAll<HTMLElement>(
-    'button, [role="tab"], [role="button"], [role="menuitem"], [role="option"]',
+    'button, [role="tab"], [role="button"], [role^="menuitem"], [role="option"]',
   )
   return Array.from(controls).find((node) => wordsOf(node).trim().startsWith(name))
 }

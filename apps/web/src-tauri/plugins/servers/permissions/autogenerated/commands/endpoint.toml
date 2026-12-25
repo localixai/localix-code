@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-endpoint"
+description = "Enables the endpoint command without any pre-configured scope."
+commands.allow = ["endpoint"]
+
+[[permission]]
+identifier = "deny-endpoint"
+description = "Denies the endpoint command without any pre-configured scope."
+commands.deny = ["endpoint"]

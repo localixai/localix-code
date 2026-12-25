@@ -32,6 +32,7 @@ export const SHELL_CAPABILITIES = [
   'page-cut',
   'loopback',
   'downloads',
+  'servers',
 ] as const
 export type ShellCapability = (typeof SHELL_CAPABILITIES)[number]
 

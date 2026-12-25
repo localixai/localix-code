@@ -4,22 +4,48 @@
  */
 
 /* ─── A subagent's card ─── */
+/* One thing to press, as a step of the chat is, on the quiet surface that says it leads somewhere:
+   the mark on the name's line, what it is on under the name, the time and the chevron at the end. */
 .lx-subagent-card {
   display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
+  align-items: center;
   margin: var(--lx-space-1) 0;
-  padding: var(--lx-space-2) var(--lx-space-3);
   border-radius: var(--lx-radius-3);
   background: var(--lx-veil-1);
-  box-shadow: inset 0 0 0 1px var(--lx-line-soft);
-  font-size: var(--lx-text-sm);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
-.lx-subagent-head {
-  display: flex;
+.lx-subagent-open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-3);
+  min-width: 0;
+  padding: var(--lx-space-3) var(--lx-space-4);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-subagent-open:hover {
+    background: var(--lx-veil-1);
+  }
+}
+
+.lx-subagent-open:active {
+  background: var(--lx-veil-2);
+}
+
+.lx-subagent-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
   min-width: 0;
 }
 
@@ -32,32 +58,25 @@
   font-weight: 500;
 }
 
-.lx-subagent-tag {
-  flex: none;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-}
-
-.lx-subagent-time {
-  margin-left: auto;
-}
-
 .lx-subagent-step {
-  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
+  color: var(--lx-fg-soft);
 }
 
-/* Open and Stop are the same small text button; the row reaches into the card's padding so their
-   words start on the step's left edge above them. */
-.lx-subagent-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-  margin-left: calc(-1 * var(--lx-space-2));
+.lx-subagent-go {
+  color: var(--lx-fg-faint);
+}
+
+/* How a subagent stands, in one quiet line whose figures keep their places. */
+.lx-subagent-facts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .lx-subagent-mark[data-phase='failed'] {
@@ -132,61 +151,47 @@
   margin-top: var(--lx-space-3);
 }
 
-/* The opened subagent's panel, in the composer's field's place. */
-.lx-subagent-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-3) var(--lx-space-3) var(--lx-space-2) var(--lx-space-4);
-  font-size: var(--lx-text-sm);
-}
-
-.lx-subagent-panel-head {
+/* The composer's place under a subagent's own work: one line in its frame, where the words of the
+   field stand, and at its end, where the chat's Stop is, its own. */
+.lx-subagent-foot {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  min-width: 0;
+  min-height: calc(var(--lx-touch) - var(--lx-space-1));
+  padding: var(--lx-space-1) var(--lx-space-2);
 }
 
-.lx-subagent-panel-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-
-.lx-subagent-panel-facts {
+.lx-subagent-write {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  font-variant-numeric: tabular-nums;
+  padding: 0 var(--lx-space-3);
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: none;
+  color: var(--lx-field-placeholder);
+  font: inherit;
+  text-align: start;
+  cursor: text;
 }
 
-.lx-subagent-panel-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--lx-space-1);
-  margin-right: calc(-1 * var(--lx-space-1));
+.lx-subagent-write:active {
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
 }
 
-.lx-subagent-panel-note {
-  flex: 1 0 auto;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
+@media (hover: hover) {
+  .lx-subagent-write:hover {
+    color: var(--lx-fg-soft);
+  }
 }
 
 /* ─── Strips in the composer's top ─── */
 .lx-composer-head {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
   border-radius: var(--lx-radius-4) var(--lx-radius-4) 0 0;
 }
 
@@ -201,7 +206,7 @@
 .lx-strip {
   display: flex;
   flex-direction: column;
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 .lx-strip-line {
@@ -224,7 +229,7 @@
   border-radius: var(--lx-radius-2);
   background: none;
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
+  font-size: inherit;
   text-align: left;
 }
 
@@ -255,6 +260,19 @@
   align-items: baseline;
   gap: var(--lx-space-2);
   min-width: 0;
+}
+
+/* A row's name over what it is on, so neither cuts the other short. */
+.lx-strip-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: var(--lx-space-2);
+}
+
+.lx-strip-words > .lx-strip-name {
+  max-width: 100%;
 }
 
 .lx-strip-name {
@@ -294,13 +312,6 @@
   color: var(--lx-fg-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.lx-strip-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-  color: var(--lx-fg-faint);
 }
 
 .lx-strip-dot {
@@ -347,7 +358,6 @@
   margin: 0;
   padding: 0 var(--lx-space-1) var(--lx-space-1);
   overflow-y: auto;
-  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -358,9 +368,9 @@
   min-width: 0;
 }
 
-.lx-strip-main[aria-current='page'] {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+/* A row with no Stop keeps its place, so every row's time ends on one line. */
+.lx-strip-row:not(:has(> .lx-icon-button)) {
+  padding-inline-end: calc(var(--lx-control-sm) + var(--lx-space-1));
 }
 
 .lx-strip-row .lx-tool-mark {
@@ -371,27 +381,8 @@
   flex: none;
 }
 
-.lx-strip-branch {
-  flex: none;
-  width: var(--lx-space-3);
-  height: var(--lx-space-3);
-  margin-left: -4px;
-  border-bottom: 1px solid var(--lx-line);
-  border-left: 1px solid var(--lx-line);
-  border-bottom-left-radius: 3px;
-  transform: translateY(-4px);
-}
-
 .lx-strip-body {
   max-height: var(--lx-well-md);
   overflow-y: auto;
   padding: 0 var(--lx-space-2) var(--lx-space-2);
-}
-
-/* A narrow side bar: the line keeps its mark, name and count. */
-@container lx (max-width: 340px) {
-  .lx-strip-dots,
-  .lx-strip-row .lx-strip-count {
-    display: none;
-  }
 }
