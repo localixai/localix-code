@@ -39,6 +39,14 @@ impl Bye {
         }
     }
 
+    /// The code the other end closed with, where this end only hears it.
+    const fn said(self) -> Option<u16> {
+        match self {
+            Self::Relay(_) => None,
+            Self::Passed(passed) => Some(passed.code()),
+        }
+    }
+
     const fn why(self) -> Close {
         match self {
             Self::Relay(why) => why,
@@ -98,7 +106,9 @@ pub(crate) async fn pump(
     };
     relay.presence.release(&served, &asked);
     relay.metrics.stream(false);
-    trail::stream_ended(&dev_a, &dev_b, why_a.why());
+    let said = why_b.said().map(|code| ("client", code));
+    let said = said.or_else(|| why_a.said().map(|code| ("machine", code)));
+    trail::stream_ended(&dev_a, &dev_b, why_a.why(), said);
     close_both((ws_a, why_a), (ws_b, why_b)).await;
     drop((guard_a, guard_b));
 }

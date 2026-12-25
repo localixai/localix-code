@@ -57,6 +57,33 @@ async fn an_opened_stream_carries_bytes_both_ways_unchanged_and_in_order() {
     assert_eq!(closed(&mut stream).await, (1000, String::new()));
 }
 
+/// A burst that lies whole in the socket when the relay comes to read it: more frames than it takes
+/// in one go. One frame lost here is a record that never opens at the other end.
+async fn burst(from: &mut Client, to: &mut Client) {
+    let frames: Vec<Vec<u8>> = (0..=199u8).map(|n| vec![n; 100]).collect();
+    for frame in &frames {
+        from.feed(Message::binary(frame.clone())).await.unwrap();
+    }
+    from.flush().await.unwrap();
+    for frame in &frames {
+        assert_eq!(&next_binary(to).await, frame, "frame {}", frame[0]);
+    }
+}
+
+#[tokio::test]
+async fn a_burst_of_many_frames_reaches_the_client_whole_and_in_order() {
+    let lab = Lab::start().await;
+    let (_link, mut client, mut stream) = paired(&lab).await;
+    burst(&mut stream, &mut client).await;
+}
+
+#[tokio::test]
+async fn a_burst_of_many_frames_reaches_the_machine_whole_and_in_order() {
+    let lab = Lab::start().await;
+    let (_link, mut client, mut stream) = paired(&lab).await;
+    burst(&mut client, &mut stream).await;
+}
+
 #[tokio::test]
 async fn a_spare_takes_the_next_client_at_once() {
     let lab = Lab::start().await;

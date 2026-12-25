@@ -146,18 +146,32 @@ pub(crate) fn no_stream(endpoint: &str, device: Option<&DeviceId>, why: Close) {
     );
 }
 
-/// A paired stream ended; `why` is how the client's end closes.
-pub(crate) fn stream_ended(client: &DeviceId, machine: &DeviceId, why: Close) {
+/// A paired stream ended; `why` is how the client's end closes, `said` the end that closed it and
+/// the code it gave, which `why` calls normal whatever it was (a `4400` is a record that broke).
+pub(crate) fn stream_ended(
+    client: &DeviceId,
+    machine: &DeviceId,
+    why: Close,
+    said: Option<(&'static str, u16)>,
+) {
     let (client, machine) = (client.short(), machine.short());
     if failed(why) {
         stream_failed(client, machine, why);
     } else {
-        stream_closed(client, machine, why);
+        stream_closed(client, machine, why, said);
     }
 }
 
-fn stream_closed(client: &str, machine: &str, why: Close) {
-    tracing::info!(client, machine, close = why.code(), "a stream ended");
+fn stream_closed(client: &str, machine: &str, why: Close, said: Option<(&str, u16)>) {
+    let (by, code) = said.unzip();
+    tracing::info!(
+        client,
+        machine,
+        close = why.code(),
+        by,
+        code,
+        "a stream ended"
+    );
 }
 
 fn stream_failed(client: &str, machine: &str, why: Close) {

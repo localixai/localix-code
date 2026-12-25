@@ -129,7 +129,7 @@ impl<'a> Flow<'a> {
         writing: &mut Stopped,
     ) -> Option<Ends> {
         let (mut next, mut fed, mut ended) = (Some(first), false, None);
-        for _ in 0..BATCH {
+        for taken in 1..=BATCH {
             let Some(read) = next.take() else { break };
             match self.judge(read) {
                 Step::Forward(data) => {
@@ -147,7 +147,9 @@ impl<'a> Flow<'a> {
                     break;
                 }
             }
-            if self.paused.is_some() {
+            // A frame read is a frame carried: none is taken past the last this go will judge, or
+            // it would be lost and the next would not open at the far end.
+            if self.paused.is_some() || taken == BATCH {
                 break;
             }
             next = ready(from).await;
