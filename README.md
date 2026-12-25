@@ -1,6 +1,6 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/localixai/localix-code/HEAD/assets/logo.svg">
     <img src="assets/logo-light.svg" width="72" height="72" alt="Localix Code">
   </picture>
 </p>
