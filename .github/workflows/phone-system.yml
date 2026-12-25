@@ -1,0 +1,89 @@
+# Makes the Linux a server on the phone starts from and puts it where its pin names it
+# (apps/web/phone-system/pins.json, `system.url`), for a new revision, before the release of the app
+# that downloads it. Run by hand from main, once `system.url` names a revision that is not there yet:
+#
+#   gh workflow run phone-system.yml --ref main
+#
+# Ubuntu's own updates are in it, so another day makes other bytes: the archive is made once, here, and
+# its size and SHA-256, which the run says, are then pinned. The app's release takes the one published
+# and holds it to that pin (release.yml, `system`). One that is there is never replaced.
+#
+# `make` runs what it downloads and has no secret; `upload` has the bucket's token and runs nothing of
+# it. Each is on a machine GitHub makes for that job. Actions are pinned by commit (LS-SEC-6).
+name: Phone system
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  R2_BUCKET: localixd-releases
+  DOWNLOADS: https://dl.localix.ai
+
+concurrency:
+  group: phone-system
+  cancel-in-progress: false
+
+jobs:
+  make:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get install --yes --no-install-recommends jq zstd
+      - run: apps/web/scripts/android-system.sh
+        env:
+          LOCALIX_PHONE_SYSTEM: phone-system
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-system
+          path: phone-system/system.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  upload:
+    needs: make
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/wrangler
+            apps/web/phone-system
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-system
+          path: phone-system
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install wrangler without secrets
+        run: npm ci --prefix .github/wrangler --ignore-scripts --no-audit --no-fund
+      - name: Upload the system to dl.localix.ai, where nothing is yet
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          url="$(jq -r .system.url apps/web/phone-system/pins.json)"
+          case "$url" in
+            "$DOWNLOADS"/localix-code/system/*/system.tar.zst) at="${url#"$DOWNLOADS"/}" ;;
+            *) echo "the system is pinned at an address that is not ours: $url" >&2; exit 1 ;;
+          esac
+          # The query keeps a cached answer out of it.
+          seen="$(curl -s -o /dev/null -w '%{http_code}' "$url?run=$GITHUB_RUN_ID")"
+          [ "$seen" = 404 ] || { echo "$at is there, or could not be asked for (HTTP $seen): a new one takes a new revision" >&2; exit 1; }
+          .github/wrangler/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/$at" \
+            --file=phone-system/system.tar.zst --content-type=application/zstd \
+            --cache-control='public, max-age=31536000, immutable' --remote
+          curl -fsSL --retry 5 --retry-all-errors "$url?read=$GITHUB_RUN_ID" -o published.tar.zst
+          cmp phone-system/system.tar.zst published.tar.zst
+          echo "pin it: \"sha256\": \"$(sha256sum published.tar.zst | cut -d' ' -f1)\", \"size\": $(stat -c %s published.tar.zst)" | tee -a "$GITHUB_STEP_SUMMARY"

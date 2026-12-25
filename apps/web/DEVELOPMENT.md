@@ -92,7 +92,10 @@ Where a server gets them is settled when the app is built (`plugins/servers/buil
 - A release build that downloads stops at a pin that is not whole, the store's without the files.
 
 `scripts/android-system.sh` (Docker, zstd, jq) makes both into `~/.cache/localix-phone-system/out` and says
-the size and SHA-256 to pin; `LOCALIXD=<a musl arm64 build>` takes a daemon not released yet. To try
+the size and SHA-256 to pin; `LOCALIXD=<a musl arm64 build>` takes a daemon not released yet. A release's
+system is made and published by the workflow `phone-system.yml`: with the new revision in `system.url`
+and `llx` at the version the released localixd installs, `gh workflow run phone-system.yml --ref main`,
+then the size and SHA-256 it says are pinned. To try
 a build with them, serve that folder (`python3 -m http.server 8790` in it) and build with what
 `scripts/android-system.sh --trial http://127.0.0.1:8790` says (after `adb reverse tcp:8790 tcp:8790`:
 Android 17 lets no app reach the local network, `10.0.2.2` in it, unasked):
