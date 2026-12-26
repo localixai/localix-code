@@ -7,8 +7,8 @@ use crate::ask::NoAnswer;
 use crate::connection::Connection;
 use crate::protocol::agent;
 use crate::protocol::types::{
-    SessionConfigOption, SessionConfigOptionSelect, SessionConfigSelectOptions,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId,
+    SessionConfigOption, SessionConfigOptionSelect, SessionConfigSelectOption,
+    SessionConfigSelectOptions, SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId,
 };
 
 /// The modes that do nothing unasked, as agents name them, the one that does least first.
@@ -81,14 +81,19 @@ pub(crate) fn select<'a>(
     })
 }
 
-fn values(option: &SessionConfigOptionSelect) -> Vec<&str> {
+/// What it offers, its groups one after another.
+pub(crate) fn choices(option: &SessionConfigOptionSelect) -> Vec<&SessionConfigSelectOption> {
     match &option.options {
-        SessionConfigSelectOptions::Array(all) => all.iter().map(|one| &*one.value).collect(),
+        SessionConfigSelectOptions::Array(all) => all.iter().collect(),
         SessionConfigSelectOptions::Array2(groups) => {
-            let all = groups.iter().flat_map(|group| &group.options);
-            all.map(|one| &*one.value).collect()
+            groups.iter().flat_map(|group| &group.options).collect()
         }
     }
+}
+
+fn values(option: &SessionConfigOptionSelect) -> Vec<&str> {
+    let all = choices(option).into_iter();
+    all.map(|one| &*one.value).collect()
 }
 
 /// Some agents give a mode as an address that ends in its name.

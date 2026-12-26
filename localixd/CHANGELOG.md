@@ -20,7 +20,8 @@ Every change a person who runs localixd would notice. The format is
   In the Rust SDK `Question::stays` begins one,
   `Talk::again` goes on with it and gives back what was said, and `forget` deletes it. The Rust SDK also
   tells how full a dialog is and how much of each agent's plan is used (`Told::Fills`, `plans`), and puts
-  the agent in its calmest mode before every question of a dialog, whatever it did since the last.
+  the agent in its calmest mode before every question of a dialog, whatever it did since the last. How
+  long the agent thinks can be chosen, of what its model offers (`Talk::levels`, `Question::thinks`).
 
 ### Changed
 

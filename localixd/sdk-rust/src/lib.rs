@@ -31,6 +31,8 @@ mod chat;
 mod connection;
 #[cfg(feature = "client")]
 mod failed;
+#[cfg(feature = "ask")]
+mod level;
 #[cfg(feature = "client")]
 mod lines;
 #[cfg(feature = "ask")]
@@ -52,6 +54,8 @@ pub use chat::{Chat, Place};
 pub use connection::{Connection, Heard};
 #[cfg(feature = "client")]
 pub use failed::{ConnectError, Failed};
+#[cfg(feature = "ask")]
+pub use level::Level;
 #[cfg(feature = "ask")]
 pub use plan::{Window, plans};
 #[cfg(feature = "client")]

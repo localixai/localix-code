@@ -13,6 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use crate::calm::select;
 use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
+use crate::level;
 use crate::protocol::client::{Notification, Request};
 use crate::protocol::types::{
     CancelledPermissionOutcome, CreateElicitationResponse, CreateElicitationResponseCancel,
@@ -24,8 +25,6 @@ use crate::protocol::{agent, meta, meta::Key as _};
 use crate::talk::Talk;
 use crate::turn::Outcome;
 
-/// Where an agent says how long it thinks, each by its own name.
-const THOUGHT: [&str; 3] = ["reasoning_effort", "thought_level", "effort"];
 /// The kinds of an application's own sessions: a question, and a dialog that stays.
 const SYSTEM: &str = "system";
 pub(crate) const ASIDE: &str = "aside";
@@ -57,6 +56,9 @@ pub struct Question {
     pub stays: bool,
     /// The agent is to think little, where it says how long it does.
     pub briefly: bool,
+    /// How long the agent is to think, by the id of one of [`Talk::levels`]; none, as long as it does
+    /// of itself, or little (`briefly`). A level it does not offer is passed over.
+    pub thinks: Option<String>,
     /// What the text is about, put before it.
     pub pictures: Vec<Picture>,
     /// The question.
@@ -325,9 +327,9 @@ pub(crate) async fn begun<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
             why: why.to_string(),
         })?;
     }
-    if question.briefly {
-        for id in THOUGHT {
-            choose(id, "low");
+    if let Some(level) = question.level() {
+        for id in level::NAMES {
+            choose(id, level);
         }
     }
     ask.meta = Some(Some(about));

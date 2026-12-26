@@ -16,6 +16,9 @@ use crate::ask::{NoAnswer, Question, ask};
 use crate::connection::Connection;
 use crate::protocol::types::{ClientCapabilities, Implementation};
 
+#[path = "talk_level_tests.rs"]
+mod level;
+
 type Wire = Connection<ReadHalf<DuplexStream>, WriteHalf<DuplexStream>>;
 
 /// Runs `client` against a daemon that says `answer`'s messages to each it is sent, an answer

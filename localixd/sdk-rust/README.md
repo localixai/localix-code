@@ -72,6 +72,8 @@ let title = localixd_sdk::ask(on, question, |told| println!("{told:?}")).await?;
   alone, and the next ones find what was said before. It can be stopped and asked again.
 - With `stays` that dialog is there for the next time the application runs: keep `Talk::id`, and `Talk::again`
   goes on with it and gives back what was said. `forget` deletes it. `ask` pays no heed to `stays`.
+- `Talk::levels` are how long the agent can be told to think with the model it has, and `thinks` in the
+  `Question` chooses one by its id; one the agent does not offer is passed over.
 - A `Talk` asks for the calm mode before every question, and refuses what its agent asked in between: an
   agent that was started again since is in a mode of its own.
 - `plans` tells how much of each agent's plan is used.

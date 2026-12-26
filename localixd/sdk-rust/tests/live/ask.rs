@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use localixd_sdk::protocol::agent;
 use localixd_sdk::protocol::types::{
-    SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId,
+    ResumeSessionRequest, SessionConfigOption, SetSessionConfigOptionRequest,
+    SetSessionConfigOptionRequestId,
 };
 use localixd_sdk::{
     Failed, Localixd, NoAnswer, Question, Talk, Told, ask, forget, last_model, models, plans,
@@ -128,18 +129,19 @@ async fn a_dialog_that_stays_is_gone_on_with_after_the_daemon_ended() {
     );
 }
 
-/// Every session of the agent's: the model and the mode it is in now, as it keeps them itself.
-#[allow(
-    clippy::indexing_slicing,
-    reason = "test code: a file of another shape is the test's failure"
-)]
-fn kept_by_the_agent(stand: &Stand) -> Vec<(String, String)> {
-    let kept = std::fs::read_to_string(stand.home.path().join("agent.json")).unwrap();
-    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
-    let word = |one: &serde_json::Value, key: &str| one[key].as_str().unwrap().to_owned();
-    let all = kept["sessions"].as_array().unwrap().iter();
-    all.map(|one| (word(one, "model"), word(one, "mode")))
-        .collect()
+/// The model and the mode that the session is in, as its agent last said. Its own session is asked for:
+/// localixd makes one of its own at times, to learn what the agent offers.
+async fn now(daemon: &mut Localixd, stand: &Stand, id: &str) -> Vec<String> {
+    let folder = stand.work.path().to_str().unwrap().to_owned();
+    let ask = ResumeSessionRequest::new(id.to_owned(), folder);
+    let on = &mut daemon.connection;
+    let told = on.request::<agent::SessionResume>(&ask).await.unwrap();
+    let options = told.config_options.unwrap().into_iter();
+    let selects = options.filter_map(|option| match option {
+        SessionConfigOption::Select(one) => Some(one.current_value),
+        _ => None,
+    });
+    selects.collect()
 }
 
 /// The agent takes up a mode that does more, as one whose process was started again may: nothing tells
@@ -166,14 +168,13 @@ async fn a_mode_changed_between_two_questions_is_put_right_before_the_next() {
     let mut talk = Talk::begin(on, &asked(&stand, "")).await.unwrap();
     let one = talk.ask(on, "say one".to_owned(), vec![], never(), |_| {});
     assert_eq!(one.await.unwrap(), "one");
-    let mode = |mode: &str| vec![("fast".to_owned(), mode.to_owned())];
     let id = talk.id().to_owned();
     wakes_in_another_mode(&mut daemon, &id).await;
-    assert_eq!(kept_by_the_agent(&stand), mode("code"));
+    assert_eq!(now(&mut daemon, &stand, &id).await, ["one/fast", "code"]);
     let on = &mut daemon.connection;
     let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
     assert_eq!(two.await.unwrap(), "two");
-    assert_eq!(kept_by_the_agent(&stand), mode("ask"));
+    assert_eq!(now(&mut daemon, &stand, &id).await, ["one/fast", "ask"]);
 }
 
 #[tokio::test]
@@ -200,8 +201,8 @@ async fn a_dialog_is_gone_on_with_by_another_model_in_its_calm_mode() {
     about.model = Some("one/smart".to_owned());
     let (mut talk, said) = Talk::again(on, &id, &about).await.unwrap();
     assert_eq!(said.len(), 2);
-    let now = [("smart".to_owned(), "ask".to_owned())];
-    assert_eq!(kept_by_the_agent(&stand), now);
+    assert_eq!(now(&mut second, &stand, &id).await, ["one/smart", "ask"]);
+    let on = &mut second.connection;
     let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
     assert_eq!(two.await.unwrap(), "two");
 

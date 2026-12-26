@@ -13,6 +13,7 @@ use crate::ask::{ASIDE, NoAnswer, Picture, Question, Told, answered, begun, kind
 use crate::calm::{Calm, select, set};
 use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
+use crate::level::{self, Level};
 use crate::protocol::client::Notification;
 use crate::protocol::types::{
     CancelSessionNotification, ContentBlock, DeleteSessionRequest, ImageContent, PromptRequest,
@@ -33,6 +34,7 @@ const BYTES: u32 = 1 << 20;
 pub struct Talk {
     session: String,
     calm: Calm,
+    levels: Vec<Level>,
     looks: bool,
 }
 
@@ -49,12 +51,9 @@ impl Talk {
     ) -> Result<Self, NoAnswer> {
         let made = begun(on, about).await?;
         let session = made.session_id;
-        match calmed(on, &session, &made.config_options.unwrap_or_default()).await {
-            Ok(calm) => Ok(Self {
-                session,
-                calm,
-                looks: about.looks,
-            }),
+        let options = made.config_options.unwrap_or_default();
+        match Self::ready(on, session.clone(), options, about).await {
+            Ok(talk) => Ok(talk),
             Err(why) => {
                 if about.stays {
                     // Nobody is told its id. What is wrong is why there is no dialog, not this.
@@ -97,12 +96,34 @@ impl Talk {
             // Its modes may be others than those of the model before.
             options = set(on, id, &offered.config_id, model).await?;
         }
-        let talk = Self {
-            session: id.to_owned(),
-            calm: calmed(on, id, &options).await?,
-            looks: about.looks,
-        };
+        let talk = Self::ready(on, id.to_owned(), options, about).await?;
         Ok((talk, said(&about_it)))
+    }
+
+    /// The dialog in `session`, which has `options` with the model it is asked by: the agent thinks as long
+    /// as it is to, and is in its calmest mode.
+    async fn ready<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+        on: &mut Connection<R, W>,
+        session: String,
+        options: Vec<SessionConfigOption>,
+        about: &Question,
+    ) -> Result<Self, NoAnswer> {
+        let options = level::put(on, &session, options, about.level()).await?;
+        let calm = Calm::of(&options)?;
+        calm.put(on, &session).await?;
+        Ok(Self {
+            session,
+            calm,
+            levels: level::levels(&options),
+            looks: about.looks,
+        })
+    }
+
+    /// How long its agent can be told to think with the model it has, in the agent's own order: what
+    /// [`Question::thinks`] takes. Empty where the agent does not say.
+    #[must_use]
+    pub fn levels(&self) -> &[Level] {
+        &self.levels
     }
 
     /// Its id, by which one that stays is gone on with.
@@ -231,17 +252,6 @@ pub async fn forget<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         Err(why) if !why.is_gone() => Err(why),
         _ => Ok(()),
     }
-}
-
-/// The session in its calmest mode, of those `options` have.
-async fn calmed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-    on: &mut Connection<R, W>,
-    session: &str,
-    options: &[SessionConfigOption],
-) -> Result<Calm, NoAnswer> {
-    let calm = Calm::of(options)?;
-    calm.put(on, session).await?;
-    Ok(calm)
 }
 
 /// What was told is no part of the next question, and what is asked is refused: an agent that waits for
