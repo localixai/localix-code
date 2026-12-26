@@ -4,3 +4,11 @@
 html[data-glass][data-frame][data-look] {
   background: transparent;
 }
+
+/* What floats here is solid, as in a browser (`page.css`): the system's web view draws no blur
+   inside a clear frame, and a see-through menu without it is read together with the chat. */
+html[data-glass][data-frame][data-look] {
+  --lx-popover-bg: var(--lx-popover-solid);
+  --lx-suggest-bg: var(--lx-popover-solid);
+  --lx-popover-backdrop: none;
+}
