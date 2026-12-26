@@ -18,7 +18,7 @@ use localixd_sdk::protocol::types::{
 };
 use localixd_sdk::{Chat, ConnectError, Failed, Localixd, Outcome, Place, Who};
 #[cfg(feature = "ask")]
-use localixd_sdk::{NoAnswer, Question, ask, last_model, models};
+use localixd_sdk::{NoAnswer, Question, Told, ask, last_model, models, projects};
 use tokio::process::Command;
 
 struct Stand {
@@ -206,9 +206,9 @@ async fn a_program_that_does_not_start_says_why() {
         )),
     }
     let on = &mut daemon.connection;
-    Chat::begin(on, &stand.place(), &anyone(), "Another")
-        .await
-        .unwrap();
+    // The agent may not be up again yet; the daemon answers.
+    let another = Chat::begin(on, &stand.place(), &anyone(), "Another").await;
+    assert!(!matches!(another, Err(Failed::Closed)), "{another:?}");
 }
 
 #[cfg(feature = "ask")]
@@ -229,8 +229,10 @@ async fn a_question_is_answered_as_it_comes_and_is_no_chat() {
     let mut daemon = stand.start().await;
     let on = &mut daemon.connection;
     let mut heard = Vec::new();
-    let said = ask(on, asked(&stand, "say hello there"), |far| {
-        heard.push(far.to_owned());
+    let said = ask(on, asked(&stand, "say hello there"), |told| {
+        if let Told::Said(far) = told {
+            heard.push(far.to_owned());
+        }
     })
     .await;
     assert_eq!(said.unwrap(), "hello there");
@@ -239,6 +241,7 @@ async fn a_question_is_answered_as_it_comes_and_is_no_chat() {
     let there: Vec<_> = there.unwrap().into_iter().map(|one| one.name).collect();
     assert!(there.contains(&"Smart".to_owned()), "{there:?}");
     assert_eq!(last_model(on).await.unwrap(), None);
+    assert_eq!(projects(on).await.unwrap(), []);
 }
 
 #[cfg(feature = "ask")]
@@ -250,5 +253,25 @@ async fn an_agent_that_does_more_than_answer_is_left() {
         let mut daemon = stand.start().await;
         let came = ask(&mut daemon.connection, asked(&stand, says), |_| {}).await;
         assert_eq!(came, Err(NoAnswer::Reached), "{says}");
+    }
+}
+
+#[cfg(feature = "ask")]
+#[tokio::test]
+#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
+async fn an_agent_that_looks_the_answer_up_says_what_it_does_and_gets_no_leave() {
+    for says in ["tool", "permit"] {
+        let stand = Stand::new();
+        let mut daemon = stand.start().await;
+        let mut question = asked(&stand, says);
+        question.looks = true;
+        let mut does = 0;
+        let came = ask(&mut daemon.connection, question, |told| {
+            does += u32::from(matches!(told, Told::Does(_)));
+        });
+        let came = came.await;
+        assert_ne!(came, Err(NoAnswer::Reached), "{says}");
+        assert!(does > 0, "{says}: {came:?}");
+        eprintln!("{says}: {came:?}");
     }
 }

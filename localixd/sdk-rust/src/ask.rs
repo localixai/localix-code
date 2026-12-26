@@ -2,7 +2,8 @@
 //! session (`ai.localix/kind`), listed and told to nobody, which ends with its connection. The question
 //! may carry text from anywhere, so the agent only answers: it is put in a mode that does nothing
 //! unasked, one that has no such mode is not asked at all, no leave is given, and a tool it reaches for
-//! ends the question. The same as `ask` of the TypeScript SDK.
+//! ends the question, unless it is to look the answer up first (`Question::looks`): then it uses what
+//! that mode lets it, and no leave is given all the same. `ask` of the TypeScript SDK is its like.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -11,11 +12,13 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
-use crate::protocol::client::Notification;
+use crate::protocol::client::{Notification, Request};
 use crate::protocol::types::{
-    ContentBlock, HarnessPick, ImageContent, InitialSessionConfigOption,
-    InitialSessionConfigOptionId, NewSessionRequest, NewSessionResponse, PromptRequest,
-    SessionConfigOption, SessionConfigOptionSelect, SessionConfigSelectOptions, SessionUpdate,
+    CancelledPermissionOutcome, ContentBlock, HarnessPick, ImageContent,
+    InitialSessionConfigOption, InitialSessionConfigOptionId, NewSessionRequest,
+    NewSessionResponse, PermissionOption, PromptRequest, RequestPermissionOutcome,
+    RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOption,
+    SessionConfigOptionSelect, SessionConfigSelectOptions, SessionUpdate,
     SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId, TextContent,
 };
 use crate::protocol::{agent, meta, meta::Key as _};
@@ -44,12 +47,24 @@ pub struct Question {
     pub folder: String,
     /// The model, as [`models`] and [`last_model`] name one; none, the default agent with its own.
     pub model: Option<String>,
+    /// The agent may look the answer up first, by the tools its calmest mode needs no leave for: files
+    /// of the folder, a search. What it asks leave for is refused, and it goes on without.
+    pub looks: bool,
     /// The agent is to think little, where it says how long it does.
     pub briefly: bool,
     /// What the text is about, put before it.
     pub pictures: Vec<Picture>,
     /// The question.
     pub text: String,
+}
+
+/// What is told of a question under way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Told<'a> {
+    /// All of the answer so far. After a tool it begins anew: what was said before one is no answer.
+    Said(&'a str),
+    /// What the agent does before it answers, in its own words.
+    Does(&'a str),
 }
 
 /// A model that can be asked.
@@ -114,6 +129,19 @@ pub async fn last_model<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     Ok(last.map(str::to_owned))
 }
 
+/// The projects the person has open in localixd's clients, by path and name, as localixd orders them.
+///
+/// # Errors
+///
+/// When localixd does not say.
+pub async fn projects<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    on: &mut Connection<R, W>,
+) -> Result<Vec<(String, String)>, Failed> {
+    let all = on.request::<agent::AiLocalixProjectsList>(&None).await?;
+    let all = all.projects.into_iter();
+    Ok(all.map(|one| (one.path, one.name)).collect())
+}
+
 /// The models there are to ask, of every agent that says its own.
 ///
 /// # Errors
@@ -152,7 +180,7 @@ pub async fn models<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     })
 }
 
-/// The agent's answer to `question`; `hear` is told all of it so far each time more of it comes. The
+/// The agent's answer to `question`; `hear` is told of it as it comes. The
 /// session lasts as long as the connection, which is the question's own: drop it to give the question
 /// up, and after the answer.
 ///
@@ -162,8 +190,9 @@ pub async fn models<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     on: &mut Connection<R, W>,
     question: Question,
-    mut hear: impl FnMut(&str),
+    mut hear: impl FnMut(Told<'_>),
 ) -> Result<String, NoAnswer> {
+    let looks = question.looks;
     let made = begun(on, &question).await?;
     calmed(on, &made).await?;
     let shown = question.pictures.into_iter();
@@ -175,9 +204,11 @@ pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         .request::<agent::SessionPrompt>(&PromptRequest::new(session.clone(), what))
         .await?;
     let mut turn = Turn::of(session);
-    let meanwhile: Vec<Heard> = std::iter::from_fn(|| on.heard_already()).collect();
-    if meanwhile.iter().any(reaches) {
-        return Err(NoAnswer::Reached);
+    let mut meanwhile = Vec::new();
+    while let Some(heard) = on.heard_already() {
+        if let Some(heard) = passed(on, heard, looks, &mut hear).await? {
+            meanwhile.push(heard);
+        }
     }
     let mut came = turn.listen(taken.message_id, meanwhile);
     let mut told = String::new();
@@ -188,14 +219,58 @@ pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         let said = turn.said();
         if said != told {
             told = said;
-            hear(&told);
+            hear(Told::Said(&told));
         }
         let heard = on.heard().await?;
-        if reaches(&heard) {
-            return Err(NoAnswer::Reached);
-        }
-        came = turn.hear(heard);
+        let heard = passed(on, heard, looks, &mut hear).await?;
+        came = heard.and_then(|heard| turn.hear(heard));
     }
+}
+
+/// What is heard, once what it asks for is refused and what it does is told; an agent that is only to
+/// answer and reaches for more is left.
+async fn passed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    on: &mut Connection<R, W>,
+    heard: Heard,
+    looks: bool,
+    hear: &mut impl FnMut(Told<'_>),
+) -> Result<Option<Heard>, NoAnswer> {
+    if !looks {
+        return if reaches(&heard) {
+            Err(NoAnswer::Reached)
+        } else {
+            Ok(Some(heard))
+        };
+    }
+    match heard {
+        Heard::Request(Request::SessionRequestPermission(ask, reply)) => {
+            on.respond(reply.result(&refused(&ask.options))).await?;
+            Ok(None)
+        }
+        // A form or a page is for a person, and there is none here.
+        Heard::Request(_) => Err(NoAnswer::Reached),
+        Heard::Notification(Notification::SessionUpdate(news)) => {
+            if let SessionUpdate::ToolCallUpdate(call) = &news.update
+                && let Some(Some(title)) = &call.title
+            {
+                hear(Told::Does(title));
+            }
+            Ok(Some(Heard::Notification(Notification::SessionUpdate(news))))
+        }
+        other => Ok(Some(other)),
+    }
+}
+
+/// No, for this once, where the agent has such an answer: it goes on without. Else nothing is chosen.
+fn refused(options: &[PermissionOption]) -> RequestPermissionResponse {
+    let once = |one: &&PermissionOption| one.kind == "reject_once";
+    let outcome = match options.iter().find(once) {
+        Some(no) => {
+            RequestPermissionOutcome::Selected(SelectedPermissionOutcome::new(no.option_id.clone()))
+        }
+        None => RequestPermissionOutcome::Cancelled(CancelledPermissionOutcome::new()),
+    };
+    RequestPermissionResponse::new(outcome)
 }
 
 fn answered(outcome: Outcome) -> Result<String, NoAnswer> {

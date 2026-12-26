@@ -27,7 +27,11 @@ const CONVERSATION: [&str; 8] = [
 ];
 
 /// What a question takes beside them (the feature `ask`).
-const QUESTION: [&str; 2] = ["session/set_config_option", "_ai.localix/prefs/get"];
+const QUESTION: [&str; 3] = [
+    "session/set_config_option",
+    "_ai.localix/prefs/get",
+    "_ai.localix/projects/list",
+];
 
 pub(crate) struct Failed(String);
 

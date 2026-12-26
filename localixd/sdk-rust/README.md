@@ -60,12 +60,14 @@ answered with no chat made of it: no list shows it and no other client is told o
 ```rust,ignore
 let model = localixd_sdk::last_model(on).await?;
 let question = Question { folder, model, briefly: true, text: "A title for this: …".into(), ..Question::default() };
-let title = localixd_sdk::ask(on, question, |so_far| println!("{so_far}")).await?;
+let title = localixd_sdk::ask(on, question, |told| println!("{told:?}")).await?;
 ```
 
 - The agent only answers: it is put in the calmest mode it has, one with none that does nothing unasked
   is not asked, and a tool or a permission it reaches for ends the question.
-- `pictures` go before the text. `models` lists what there is to ask.
+- With `looks` it may look the answer up first in its folder, by what its calmest mode lets it without
+  leave, and `hear` is told what it does. What it asks leave for is refused.
+- `pictures` go before the text. `projects` lists the folders the person has open. `models` lists what there is to ask.
 - The question lasts as long as its connection, which is its own. Drop it to give the question up, and
   after the answer.
 

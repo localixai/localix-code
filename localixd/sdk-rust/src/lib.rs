@@ -38,7 +38,7 @@ mod turn;
 mod who;
 
 #[cfg(feature = "ask")]
-pub use ask::{Model, NoAnswer, Picture, Question, ask, last_model, models};
+pub use ask::{Model, NoAnswer, Picture, Question, Told, ask, last_model, models, projects};
 #[cfg(feature = "client")]
 pub use chat::{Chat, Place};
 #[cfg(feature = "client")]
