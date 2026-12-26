@@ -27,7 +27,8 @@ const CONVERSATION: [&str; 8] = [
 ];
 
 /// What a question takes beside them (the feature `ask`).
-const QUESTION: [&str; 3] = [
+const QUESTION: [&str; 4] = [
+    "session/cancel",
     "session/set_config_option",
     "_ai.localix/prefs/get",
     "_ai.localix/projects/list",

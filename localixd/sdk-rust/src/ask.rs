@@ -14,7 +14,7 @@ use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
 use crate::protocol::client::{Notification, Request};
 use crate::protocol::types::{
-    CancelledPermissionOutcome, ContentBlock, HarnessPick, ImageContent,
+    CancelSessionNotification, CancelledPermissionOutcome, ContentBlock, HarnessPick, ImageContent,
     InitialSessionConfigOption, InitialSessionConfigOptionId, NewSessionRequest,
     NewSessionResponse, PermissionOption, PromptRequest, RequestPermissionOutcome,
     RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOption,
@@ -180,9 +180,8 @@ pub async fn models<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     })
 }
 
-/// The agent's answer to `question`; `hear` is told of it as it comes. The
-/// session lasts as long as the connection, which is the question's own: drop it to give the question
-/// up, and after the answer.
+/// The agent's answer to `question`; `hear` is told of it as it comes. The session lasts as long as the
+/// connection: drop it to give the question up, and after the answer. [`Talk`] asks more than once.
 ///
 /// # Errors
 ///
@@ -190,40 +189,97 @@ pub async fn models<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     on: &mut Connection<R, W>,
     question: Question,
-    mut hear: impl FnMut(Told<'_>),
+    hear: impl FnMut(Told<'_>),
 ) -> Result<String, NoAnswer> {
-    let looks = question.looks;
-    let made = begun(on, &question).await?;
-    calmed(on, &made).await?;
-    let shown = question.pictures.into_iter();
-    let shown = shown.map(|one| ContentBlock::Image(ImageContent::new(one.data, one.kind)));
-    let text = ContentBlock::Text(TextContent::new(question.text));
-    let what = shown.chain([text]).collect();
-    let session = made.session_id;
-    let taken = on
-        .request::<agent::SessionPrompt>(&PromptRequest::new(session.clone(), what))
-        .await?;
-    let mut turn = Turn::of(session);
-    let mut meanwhile = Vec::new();
-    while let Some(heard) = on.heard_already() {
-        if let Some(heard) = passed(on, heard, looks, &mut hear).await? {
-            meanwhile.push(heard);
-        }
+    let mut talk = Talk::begin(on, &question).await?;
+    let never = std::future::pending();
+    talk.ask(on, question.text, question.pictures, never, hear)
+        .await
+}
+
+/// A system session asked one question after another: it is made and in its calmest mode before the
+/// first, so an answer waits for the agent alone, and each finds what was said before.
+#[derive(Clone, Debug)]
+pub struct Talk {
+    session: String,
+    looks: bool,
+}
+
+impl Talk {
+    /// Begins one, of `about`'s folder, model and tools; its text and pictures are not asked yet. It
+    /// lasts as long as the connection.
+    ///
+    /// # Errors
+    ///
+    /// When localixd begins none, or the agent has no mode in which it only answers.
+    pub async fn begin<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+        on: &mut Connection<R, W>,
+        about: &Question,
+    ) -> Result<Self, NoAnswer> {
+        let made = begun(on, about).await?;
+        calmed(on, &made).await?;
+        Ok(Self {
+            session: made.session_id,
+            looks: about.looks,
+        })
     }
-    let mut came = turn.listen(taken.message_id, meanwhile);
-    let mut told = String::new();
-    loop {
-        if let Some(outcome) = came {
-            return answered(outcome);
+
+    /// The agent's answer, `hear` told of it as it comes. Once `stop` is ready the agent is stopped, and
+    /// the session is good for the next question; a wait that is dropped leaves the agent answering.
+    ///
+    /// # Errors
+    ///
+    /// When there is no answer: why.
+    pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+        &mut self,
+        on: &mut Connection<R, W>,
+        text: String,
+        pictures: Vec<Picture>,
+        stop: impl Future<Output = ()>,
+        mut hear: impl FnMut(Told<'_>),
+    ) -> Result<String, NoAnswer> {
+        let shown = pictures.into_iter();
+        let shown = shown.map(|one| ContentBlock::Image(ImageContent::new(one.data, one.kind)));
+        let text = ContentBlock::Text(TextContent::new(text));
+        let what = shown.chain([text]).collect();
+        // What was told of the turn before is no part of this one.
+        while on.heard_already().is_some() {}
+        let taken = on
+            .request::<agent::SessionPrompt>(&PromptRequest::new(self.session.clone(), what))
+            .await?;
+        let mut turn = Turn::of(self.session.clone());
+        let mut meanwhile = Vec::new();
+        while let Some(heard) = on.heard_already() {
+            if let Some(heard) = passed(on, heard, self.looks, &mut hear).await? {
+                meanwhile.push(heard);
+            }
         }
-        let said = turn.said();
-        if said != told {
-            told = said;
-            hear(Told::Said(&told));
+        let mut came = turn.listen(taken.message_id, meanwhile);
+        let mut told = String::new();
+        let mut stop = std::pin::pin!(stop);
+        let mut stopped = false;
+        loop {
+            if let Some(outcome) = came {
+                return answered(outcome);
+            }
+            let said = turn.said();
+            if said != told {
+                told = said;
+                hear(Told::Said(&told));
+            }
+            let heard = tokio::select! {
+                heard = on.heard() => heard?,
+                () = &mut stop, if !stopped => {
+                    stopped = true;
+                    let cancel = CancelSessionNotification::new(self.session.clone());
+                    on.notify::<agent::SessionCancel>(&cancel).await?;
+                    came = None;
+                    continue;
+                }
+            };
+            let heard = passed(on, heard, self.looks, &mut hear).await?;
+            came = heard.and_then(|heard| turn.hear(heard));
         }
-        let heard = on.heard().await?;
-        let heard = passed(on, heard, looks, &mut hear).await?;
-        came = heard.and_then(|heard| turn.hear(heard));
     }
 }
 

@@ -18,7 +18,7 @@ use localixd_sdk::protocol::types::{
 };
 use localixd_sdk::{Chat, ConnectError, Failed, Localixd, Outcome, Place, Who};
 #[cfg(feature = "ask")]
-use localixd_sdk::{NoAnswer, Question, Told, ask, last_model, models, projects};
+use localixd_sdk::{NoAnswer, Question, Talk, Told, ask, last_model, models, projects};
 use tokio::process::Command;
 
 struct Stand {
@@ -274,4 +274,23 @@ async fn an_agent_that_looks_the_answer_up_says_what_it_does_and_gets_no_leave()
         assert!(does > 0, "{says}: {came:?}");
         eprintln!("{says}: {came:?}");
     }
+}
+
+#[cfg(feature = "ask")]
+#[tokio::test]
+#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
+async fn a_talk_is_asked_again_and_goes_on_after_a_stop() {
+    let stand = Stand::new();
+    let mut daemon = stand.start().await;
+    let on = &mut daemon.connection;
+    let mut talk = Talk::begin(on, &asked(&stand, "")).await.unwrap();
+    let never = std::future::pending::<()>;
+    let one = talk.ask(on, "say one".to_owned(), vec![], never(), |_| {});
+    assert_eq!(one.await.unwrap(), "one");
+    let soon = tokio::time::sleep(Duration::from_millis(150));
+    let stopped = talk.ask(on, "slow 500 20".to_owned(), vec![], soon, |_| {});
+    let stopped = tokio::time::timeout(Duration::from_secs(5), stopped).await;
+    assert!(stopped.unwrap().is_err());
+    let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
+    assert_eq!(two.await.unwrap(), "two");
 }

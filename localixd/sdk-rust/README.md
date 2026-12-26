@@ -68,6 +68,8 @@ let title = localixd_sdk::ask(on, question, |told| println!("{told:?}")).await?;
 - With `looks` it may look the answer up first in its folder, by what its calmest mode lets it without
   leave, and `hear` is told what it does. What it asks leave for is refused.
 - `pictures` go before the text. `projects` lists the folders the person has open. `models` lists what there is to ask.
+- `Talk` is a session asked one question after another: begun ahead, its first answer waits for the agent
+  alone, and the next ones find what was said before. It can be stopped and asked again.
 - The question lasts as long as its connection, which is its own. Drop it to give the question up, and
   after the answer.
 

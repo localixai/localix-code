@@ -27,7 +27,7 @@ client = [
   "dep:tokio",
 ]
 # One question of an application's own, answered by an agent that only answers (`ask`), with the
-# three methods it takes beside a conversation's.
+# four methods it takes beside a conversation's.
 ask = ["client"]
 # Every method of ACP and of the extension. A program carries what reads each method a side is sent.
 all = ["ask"]
@@ -35,7 +35,7 @@ all = ["ask"]
 [dependencies]
 serde = { version = "1.0", features = ["derive"], optional = true }
 serde_json = { version = "1.0", features = ["raw_value"], optional = true }
-tokio = { version = "1.40", default-features = false, features = ["io-util", "process", "rt", "sync", "time"], optional = true }
+tokio = { version = "1.40", default-features = false, features = ["io-util", "process", "macros", "rt", "sync", "time"], optional = true }
 
 [build-dependencies]
 flowapi = { git = "https://github.com/localixai/flowapi", tag = "v0.6.0", optional = true }
