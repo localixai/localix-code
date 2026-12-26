@@ -52,6 +52,23 @@ async fn ask(folder: &str) -> Result<(), Box<dyn std::error::Error>> {
 - Nothing has a time limit. Set your own around a wait; a wait on `heard`, `quiet` or `outcome` may
   be dropped and called again.
 
+## One question
+
+With the feature `ask`, a question of the application's own (a text put right, a commit's message) is
+answered with no chat made of it: no list shows it and no other client is told of it.
+
+```rust,ignore
+let model = localixd_sdk::last_model(on).await?;
+let question = Question { folder, model, briefly: true, text: "A title for this: …".into(), ..Question::default() };
+let title = localixd_sdk::ask(on, question, |so_far| println!("{so_far}")).await?;
+```
+
+- The agent only answers: it is put in the calmest mode it has, one with none that does nothing unasked
+  is not asked, and a tool or a permission it reaches for ends the question.
+- `pictures` go before the text. `models` lists what there is to ask.
+- The question lasts as long as its connection, which is its own. Drop it to give the question up, and
+  after the answer.
+
 ## Anything else
 
 `Connection` has the whole protocol: `request` takes a method the daemon has, and gives that

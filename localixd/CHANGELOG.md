@@ -11,8 +11,8 @@ Every change a person who runs localixd would notice. The format is
 - An application can ask an agent something of its own without making a chat of it: a system session
   (`ai.localix/kind`). No list shows it and no device is told of it, only the application that made it
   knows it, and it is deleted when that application is done or gone. Only programs on this machine can
-  make one. The TypeScript SDK's `ask` puts such a question, with pictures where it has them, and has
-  the agent only answer.
+  make one. `ask` of the TypeScript SDK and of the Rust one (its feature `ask`) puts such a question,
+  with pictures where it has them, and has the agent only answer.
 
 ### Changed
 

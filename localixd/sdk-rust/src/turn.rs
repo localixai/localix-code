@@ -119,6 +119,13 @@ impl Turn {
         }
     }
 
+    /// What the agent said so far in the turn that is listened to.
+    #[cfg(feature = "ask")]
+    pub(crate) fn said(&self) -> String {
+        let listened = self.listened.as_ref();
+        listened.map_or_else(String::new, |listened| listened.words.clone().all())
+    }
+
     fn asks(&self) -> Option<Outcome> {
         self.listened.as_ref().filter(|listened| listened.begun)?;
         self.question().map(|asked| Outcome::Asks(asked.to_owned()))

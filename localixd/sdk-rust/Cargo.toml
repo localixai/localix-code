@@ -26,8 +26,11 @@ client = [
   "dep:serde_json",
   "dep:tokio",
 ]
+# One question of an application's own, answered by an agent that only answers (`ask`), with the
+# two methods it takes beside a conversation's.
+ask = ["client"]
 # Every method of ACP and of the extension. A program carries what reads each method a side is sent.
-all = ["client"]
+all = ["ask"]
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"], optional = true }

@@ -8,6 +8,7 @@
 //!   between;
 //! - [`Chat`]: a conversation with an agent: begun or gone on with, spoken to, and listened to until
 //!   the agent is done or waits for a person;
+//! - `ask`, with the feature of that name: one question of the application's own, in no list;
 //! - [`protocol`]: the protocol itself, and [`handshake`] its greeting, both with no I/O.
 //!
 //! All but [`find`] are the feature `client`, which is on unless it is turned off; `all` adds every
@@ -19,6 +20,8 @@ pub mod handshake;
 #[cfg(feature = "client")]
 pub mod protocol;
 
+#[cfg(feature = "ask")]
+mod ask;
 #[cfg(feature = "client")]
 mod chat;
 #[cfg(feature = "client")]
@@ -34,6 +37,8 @@ mod turn;
 #[cfg(feature = "client")]
 mod who;
 
+#[cfg(feature = "ask")]
+pub use ask::{Model, NoAnswer, Picture, Question, ask, last_model, models};
 #[cfg(feature = "client")]
 pub use chat::{Chat, Place};
 #[cfg(feature = "client")]

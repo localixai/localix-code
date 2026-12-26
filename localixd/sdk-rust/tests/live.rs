@@ -17,6 +17,8 @@ use localixd_sdk::protocol::types::{
     ElicitationUrlCapabilities, Implementation, TextContent,
 };
 use localixd_sdk::{Chat, ConnectError, Failed, Localixd, Outcome, Place, Who};
+#[cfg(feature = "ask")]
+use localixd_sdk::{NoAnswer, Question, ask, last_model, models};
 use tokio::process::Command;
 
 struct Stand {
@@ -195,10 +197,58 @@ async fn a_program_that_does_not_start_says_why() {
         .await
         .unwrap();
     let on = &mut daemon.connection;
-    chat.say(on, text("crash"), "1").await.unwrap();
-    // The agent went, and the daemon did not.
-    assert!(matches!(
-        outcome(&mut chat, &mut daemon).await,
-        Ok(Outcome::BrokeOff(_)) | Err(Failed::Closed)
-    ));
+    // The agent went, before it took the message or after, and the daemon did not.
+    match chat.say(on, text("crash"), "1").await {
+        Err(why) => assert!(matches!(why, Failed::Refused { .. }), "{why}"),
+        Ok(()) => assert!(matches!(
+            outcome(&mut chat, &mut daemon).await,
+            Ok(Outcome::BrokeOff(_)) | Err(Failed::Closed)
+        )),
+    }
+    let on = &mut daemon.connection;
+    Chat::begin(on, &stand.place(), &anyone(), "Another")
+        .await
+        .unwrap();
+}
+
+#[cfg(feature = "ask")]
+fn asked(stand: &Stand, says: &str) -> Question {
+    Question {
+        folder: stand.work.path().to_str().unwrap().to_owned(),
+        briefly: true,
+        text: says.to_owned(),
+        ..Question::default()
+    }
+}
+
+#[cfg(feature = "ask")]
+#[tokio::test]
+#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
+async fn a_question_is_answered_as_it_comes_and_is_no_chat() {
+    let stand = Stand::new();
+    let mut daemon = stand.start().await;
+    let on = &mut daemon.connection;
+    let mut heard = Vec::new();
+    let said = ask(on, asked(&stand, "say hello there"), |far| {
+        heard.push(far.to_owned());
+    })
+    .await;
+    assert_eq!(said.unwrap(), "hello there");
+    assert!(heard.contains(&"hello ".to_owned()), "{heard:?}");
+    let there = models(on, stand.work.path().to_str().unwrap()).await;
+    let there: Vec<_> = there.unwrap().into_iter().map(|one| one.name).collect();
+    assert!(there.contains(&"Smart".to_owned()), "{there:?}");
+    assert_eq!(last_model(on).await.unwrap(), None);
+}
+
+#[cfg(feature = "ask")]
+#[tokio::test]
+#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
+async fn an_agent_that_does_more_than_answer_is_left() {
+    for says in ["tool", "permit", "ask"] {
+        let stand = Stand::new();
+        let mut daemon = stand.start().await;
+        let came = ask(&mut daemon.connection, asked(&stand, says), |_| {}).await;
+        assert_eq!(came, Err(NoAnswer::Reached), "{says}");
+    }
 }

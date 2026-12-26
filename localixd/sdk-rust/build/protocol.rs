@@ -26,6 +26,9 @@ const CONVERSATION: [&str; 8] = [
     "elicitation/create",
 ];
 
+/// What a question takes beside them (the feature `ask`).
+const QUESTION: [&str; 2] = ["session/set_config_option", "_ai.localix/prefs/get"];
+
 pub(crate) struct Failed(String);
 
 impl fmt::Debug for Failed {
@@ -59,7 +62,11 @@ pub(crate) fn write() -> Result<(), Failed> {
     let (files, more) = if env::var_os("CARGO_FEATURE_ALL").is_some() {
         flowapi_rpc_rust::generate(&docs, &protocol)
     } else {
-        flowapi_rpc_rust::generate_only(&docs, &protocol, &CONVERSATION)
+        let mut taken = CONVERSATION.to_vec();
+        if env::var_os("CARGO_FEATURE_ASK").is_some() {
+            taken.extend(QUESTION);
+        }
+        flowapi_rpc_rust::generate_only(&docs, &protocol, &taken)
     };
     found.extend(more);
     let errors = found.all().iter().filter(|d| d.severity == Severity::Error);
