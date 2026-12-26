@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::meta::MetaKey;
+use localixd_contracts::store::SessionRecord;
 use serde_json::Value;
 
 use super::picker;
@@ -49,10 +50,12 @@ pub struct Rules {
 }
 
 impl super::Sessions {
-    /// Sessions that follow each harness's `rules` ([`Boot::rules`](crate::Boot)).
+    /// Sessions that follow each harness's `rules` ([`Boot::rules`](crate::Boot)) and have the
+    /// system sessions `leftover` there by an earlier daemon deleted.
     #[must_use]
-    pub fn ruled(mut self, rules: BTreeMap<HarnessId, Rules>) -> Self {
+    pub fn ruled(mut self, rules: BTreeMap<HarnessId, Rules>, leftover: &[SessionRecord]) -> Self {
         self.rules = rules;
+        self.leftover = super::system::Leftovers::of(leftover);
         self
     }
 

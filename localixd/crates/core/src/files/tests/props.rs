@@ -86,6 +86,7 @@ impl Rig {
             limits: std::collections::BTreeMap::new(),
             rules: std::collections::BTreeMap::new(),
             listed: Vec::new(),
+            leftover: Vec::new(),
         });
         let mut rig = Self {
             core,

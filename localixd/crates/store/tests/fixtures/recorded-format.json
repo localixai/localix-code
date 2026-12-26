@@ -44,6 +44,15 @@
       "cwd": "/home/p/app",
       "kept": true,
       "origin": "made"
+    },
+    {
+      "id": "71c2d9b4-0e5a-4f38-b6a1-9d3c7e84f205",
+      "harness": "codex",
+      "harnessSession": "aside",
+      "cwd": "/home/p/.cache/app",
+      "kept": true,
+      "origin": "made",
+      "promptedAt": 1797000500000
     }
   ],
   "removed": "c6b7d407-4368-4d36-af1c-43a0c239362d",
@@ -89,7 +98,9 @@
           "type": "terminal",
           "methodId": "login",
           "name": "Log in",
-          "args": ["/login"]
+          "args": [
+            "/login"
+          ]
         }
       ]
     },
@@ -97,14 +108,21 @@
     "wrong-shape": {},
     "never": {}
   },
-  "favorites": ["claude-opus-4-7", "openrouter/x-ai/grok:beta", "gpt-5"],
+  "favorites": [
+    "claude-opus-4-7",
+    "openrouter/x-ai/grok:beta",
+    "gpt-5"
+  ],
   "prefs": {
     "chat.enter-sends": true,
     "desktop.theme": "light",
     "vscode.location": {
       "side": "right",
       "width": 320,
-      "pinned": ["chat", "git"]
+      "pinned": [
+        "chat",
+        "git"
+      ]
     }
   },
   "projects": [
@@ -266,7 +284,12 @@
       "keptUntil": 1765586430000
     }
   ],
-  "listed": ["5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10"],
+  "listed": [
+    "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10"
+  ],
+  "leftover": [
+    "71c2d9b4-0e5a-4f38-b6a1-9d3c7e84f205"
+  ],
   "queue": [
     {
       "session": "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10",
@@ -275,8 +298,15 @@
       "device": "phone",
       "at": 1765600001000,
       "prompt": [
-        { "type": "text", "text": "And look at this." },
-        { "type": "image", "mimeType": "image/png", "data": "aGVsbG8=" }
+        {
+          "type": "text",
+          "text": "And look at this."
+        },
+        {
+          "type": "image",
+          "mimeType": "image/png",
+          "data": "aGVsbG8="
+        }
       ],
       "going": true
     },
@@ -286,12 +316,25 @@
       "place": 0,
       "device": "local",
       "at": 1765600000000,
-      "prompt": [{ "type": "text", "text": "Then run the tests." }],
+      "prompt": [
+        {
+          "type": "text",
+          "text": "Then run the tests."
+        }
+      ],
       "going": false
     }
   ],
   "queueSpent": [
-    { "key": "q-sent", "sent": true, "keptUntil": 1765686401000 },
-    { "key": "q-gone", "sent": false, "keptUntil": 1765686402000 }
+    {
+      "key": "q-sent",
+      "sent": true,
+      "keptUntil": 1765686401000
+    },
+    {
+      "key": "q-gone",
+      "sent": false,
+      "keptUntil": 1765686402000
+    }
   ]
 }

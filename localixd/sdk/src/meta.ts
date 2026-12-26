@@ -21,6 +21,7 @@ import {
   decodeListMeta,
   decodeOriginMeta,
   decodePageMeta,
+  decodeKindMeta,
   decodeLeft,
   decodeTimesMeta,
   decodeOutdatedMeta,
@@ -56,6 +57,8 @@ const stepUpdate = { ...update, 'ai.localix/left': decodeLeft }
 /** A user's message or chunk: also the prompt it reports. */
 const userUpdate = { ...update, 'ai.localix/prompt': decodePromptMeta }
 const harness = { 'ai.localix/harness': decodeHarnessMeta }
+/** A session made or opened: also what it is for, when it is no chat. */
+const session = { ...harness, 'ai.localix/kind': decodeKindMeta }
 
 const carriers: CarrierDecoders = {
   InitializeResponse: {
@@ -63,9 +66,9 @@ const carriers: CarrierDecoders = {
     'ai.localix/outdated': decodeOutdatedMeta,
   },
   AgentCapabilities: { 'ai.localix/protocol': decodeProtocolMeta },
-  NewSessionResponse: harness,
+  NewSessionResponse: session,
   ResumeSessionResponse: {
-    ...harness,
+    ...session,
     'ai.localix/page': decodePageMeta,
     'ai.localix/queue': decodeQueue,
   },

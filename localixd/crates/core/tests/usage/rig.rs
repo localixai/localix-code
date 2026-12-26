@@ -143,6 +143,7 @@ impl Rig {
             limits,
             rules,
             listed: Vec::new(),
+            leftover: Vec::new(),
         };
         Self {
             core: Core::new(boot),

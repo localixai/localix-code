@@ -58,6 +58,32 @@ nothing, `connect` rejects with a `ConnectError` whose `failure.kind` says which
 `protocol`, `refused`, `peer`, `meta`) with what is known: for `protocol`, both numbers and the
 daemon's version, so a client can say which side to update.
 
+## One question
+
+`ask` puts one question of the application's own to an agent and gives its answer, with no chat made of
+it ([System sessions](protocol.md#system-sessions)):
+
+```ts
+import { ask, NoAnswer } from '@localix-ai/localixd-sdk'
+import { stdioTransport } from '@localix-ai/localixd-sdk/node'
+
+const title = await ask({
+  transport: stdioTransport(),
+  client: { name: 'my-client', version: '1.0.0' },
+  folder: '/home/ana/.cache/my-client/aside',
+  text: 'A title of at most six words for this conversation: …',
+  signal: AbortSignal.timeout(30_000),
+})
+```
+
+The agent only answers. It is put in the calmest mode it offers, and one with no mode that does
+nothing unasked is not asked at all; every permission is refused, and a tool it reaches for ends the
+question. When there is no answer, `ask` rejects with a `NoAnswer` whose message a person can be shown.
+The connection is the question's own and is closed after it.
+
+`pictures` are put before the text (`{ mimeType, data }`, the bytes in base64), for a question about what
+they show, and `hear` is told the answer as it comes, all of it so far each time.
+
 ## Transports
 
 | Transport                              | Way in ([Connecting](protocol.md#connecting))                                                     |

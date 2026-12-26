@@ -5,6 +5,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
+use super::system::discard;
 use super::wait::DeletedWait;
 use super::{Event, Sessions, Wait, Waiting};
 use crate::World;
@@ -12,7 +13,11 @@ use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 
 impl Sessions {
-    pub(super) fn delete(world: &mut World, from: Caller, id: &SessionId) {
+    pub(super) fn delete(&mut self, world: &mut World, from: Caller, id: &SessionId) {
+        if self.live.owned_by(from.conn).contains(id) {
+            discard(self, world, id);
+            return world.answer(from.conn, from.req, Ok(json!({})));
+        }
         let waiting = Wait::Deleting {
             from,
             id: id.clone(),
@@ -67,25 +72,7 @@ impl Sessions {
             harness_session,
             cwd,
         } = deleted;
-        self.disarm_open(world, &id);
-        self.cancel_asks(world, &id);
-        if let Some(mut live) = self.live.remove(&id) {
-            self.fail_queued(world, &id, &mut live);
-        }
-        self.held.forget(&id);
-        self.mergers.remove(&id);
-        self.seen.remove(&id);
-        self.retitling.remove(&id);
-        self.streams.drop(&id);
-        for waiter in self.prompts.forget(&id) {
-            let error = Error::session_not_found(id.as_str().to_owned());
-            if let Some(from) = waiter.client() {
-                world.answer(from.conn, from.req, Err(error));
-            }
-        }
-        for sessions in self.watching.values_mut() {
-            sessions.remove(&id);
-        }
+        forget(self, world, &id);
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Written));
         world.store(StoreCall::Remove(id.clone()), waiting);
         world.emit(machine::Event::Sessions(Event::Deleted {
@@ -95,5 +82,28 @@ impl Sessions {
             cwd,
         }));
         world.answer(from.conn, from.req, Ok(json!({})));
+    }
+}
+
+/// Nothing of the session is kept here any more; whoever waits for it is told.
+pub(super) fn forget(sessions: &mut Sessions, world: &mut World, id: &SessionId) {
+    sessions.disarm_open(world, id);
+    sessions.cancel_asks(world, id);
+    if let Some(mut live) = sessions.live.remove(id) {
+        sessions.fail_queued(world, id, &mut live);
+    }
+    sessions.held.forget(id);
+    sessions.mergers.remove(id);
+    sessions.seen.remove(id);
+    sessions.retitling.remove(id);
+    sessions.streams.drop(id);
+    for waiter in sessions.prompts.forget(id) {
+        let error = Error::session_not_found(id.as_str().to_owned());
+        if let Some(from) = waiter.client() {
+            world.answer(from.conn, from.req, Err(error));
+        }
+    }
+    for watched in sessions.watching.values_mut() {
+        watched.remove(id);
     }
 }

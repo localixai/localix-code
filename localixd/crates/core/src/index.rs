@@ -24,7 +24,7 @@ mod tell;
 )]
 mod tests;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::acp::ListSessionsRequest;
 use localixd_contracts::ext::sessions::{SessionRenameParams, SessionsSinceParams};
@@ -134,6 +134,8 @@ pub struct Index {
     unturned: BTreeMap<SessionId, rows::Row>,
     /// The turn of each of the daemon's own sessions, as its last edge said it.
     turns: BTreeMap<SessionId, Turn>,
+    /// The system sessions there are (LXD-062): no list's, so nothing of one is kept or told.
+    apart: BTreeSet<SessionId>,
 }
 
 /// A live session's turn as a list shows it, and since when.

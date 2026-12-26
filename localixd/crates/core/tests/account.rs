@@ -80,6 +80,7 @@ impl Rig {
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
             listed: Vec::new(),
+            leftover: Vec::new(),
         };
         Self {
             core: Core::new(boot),

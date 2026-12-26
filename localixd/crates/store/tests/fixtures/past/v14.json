@@ -1,0 +1,297 @@
+{
+  "sessions": [
+    {
+      "id": "2ebebf9b-244e-4ce8-89d2-3a28a69a3541",
+      "harness": "claude-code",
+      "harnessSession": "sess-one",
+      "cwd": "/home/p/app",
+      "kept": true,
+      "origin": "unknown"
+    },
+    {
+      "id": "af4a1967-ae00-4173-b606-a2e68a8ccfac",
+      "harness": "codex",
+      "harnessSession": "thr_1",
+      "cwd": "/home/p/other",
+      "title": "Fix the login",
+      "kept": true,
+      "origin": "found"
+    },
+    {
+      "id": "033f6766-ef2a-4a5c-bc88-023b5d82d32b",
+      "harness": "codex",
+      "harnessSession": "after",
+      "cwd": "/home/p/app",
+      "kept": false,
+      "origin": "made"
+    },
+    {
+      "id": "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10",
+      "harness": "claude-code",
+      "harnessSession": "listed",
+      "cwd": "/home/p/app",
+      "kept": true,
+      "origin": "made",
+      "autoTitle": "Fix the cart totals",
+      "createdAt": 1797000000000,
+      "promptedAt": 1797000300000,
+      "messageAt": 1797000420000
+    },
+    {
+      "id": "8a3f1e6b-2c4d-4b7e-8f90-1a2b3c4d5e6f",
+      "harness": "codex",
+      "harnessSession": "damaged",
+      "cwd": "/home/p/app",
+      "kept": true,
+      "origin": "made"
+    }
+  ],
+  "removed": "c6b7d407-4368-4d36-af1c-43a0c239362d",
+  "facts": {
+    "codex": {
+      "options": [
+        {
+          "configId": "model",
+          "name": "Model",
+          "type": "select",
+          "currentValue": "gpt-5",
+          "options": [
+            {
+              "value": "gpt-5",
+              "name": "GPT-5"
+            },
+            {
+              "value": "gpt-5-mini",
+              "name": "GPT-5 mini",
+              "description": "Faster"
+            }
+          ]
+        },
+        {
+          "configId": "fast",
+          "name": "Fast mode",
+          "type": "boolean",
+          "currentValue": false
+        }
+      ],
+      "optionsAt": "0.40.0",
+      "authMethods": [
+        {
+          "type": "agent",
+          "methodId": "chatgpt",
+          "name": "Sign in with ChatGPT"
+        }
+      ]
+    },
+    "claude-code": {
+      "authMethods": [
+        {
+          "type": "terminal",
+          "methodId": "login",
+          "name": "Log in",
+          "args": ["/login"]
+        }
+      ]
+    },
+    "broken": {},
+    "wrong-shape": {},
+    "never": {}
+  },
+  "favorites": ["claude-opus-4-7", "openrouter/x-ai/grok:beta", "gpt-5"],
+  "prefs": {
+    "chat.enter-sends": true,
+    "desktop.theme": "light",
+    "vscode.location": {
+      "side": "right",
+      "width": 320,
+      "pinned": ["chat", "git"]
+    }
+  },
+  "projects": [
+    {
+      "path": "/home/p/app",
+      "pinned": 2,
+      "opened": 1765400000000,
+      "repo": true
+    },
+    {
+      "path": "/home/p/notes",
+      "opened": 1765300000000,
+      "repo": false
+    },
+    {
+      "path": "/home/p/other",
+      "pinned": 1,
+      "opened": 1765100000000,
+      "repo": true
+    }
+  ],
+  "projectIds": [
+    {
+      "id": "p-02aa",
+      "root": "/home/p/other",
+      "made": 1765500001000
+    },
+    {
+      "id": "p-7d1e",
+      "root": "/home/p/app",
+      "made": 1765500000000,
+      "doingLimit": 3
+    }
+  ],
+  "work": [
+    {
+      "id": "w-5b03",
+      "project": "p-7d1e",
+      "title": "Read the terminal only",
+      "revision": 2,
+      "made": 1765500011000,
+      "updated": 1765500030000,
+      "archived": 1765500030000,
+      "column": "done",
+      "order": 1048576,
+      "result": "Read only, no writes.",
+      "steps": [
+        {
+          "at": 1765500011000,
+          "by": {
+            "kind": "person"
+          },
+          "device": "local",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "w-91c4",
+      "project": "p-7d1e",
+      "title": "Fix the login and sign-up",
+      "revision": 3,
+      "made": 1765500010000,
+      "updated": 1765500040000,
+      "chat": {
+        "session": "af4a1967-ae00-4173-b606-a2e68a8ccfac",
+        "harness": "codex-acp"
+      },
+      "resources": [
+        {
+          "kind": "file",
+          "path": "src/login.rs"
+        },
+        {
+          "kind": "gitBranch",
+          "branch": "fix/login"
+        },
+        {
+          "kind": "terminal",
+          "terminalId": "t-4c1d"
+        },
+        {
+          "kind": "gitBranch",
+          "repoPath": "crates/vendored",
+          "branch": "release/1.0"
+        }
+      ],
+      "column": "doing",
+      "order": 2097152,
+      "note": "Check both forms.\nThen the e-mail.",
+      "worker": "tests",
+      "blocked": "waits for the staging key",
+      "steps": [
+        {
+          "at": 1765500010000,
+          "by": {
+            "kind": "person"
+          },
+          "device": "local",
+          "to": "backlog"
+        },
+        {
+          "at": 1765500030000,
+          "by": {
+            "kind": "worker",
+            "name": "tests"
+          },
+          "device": "phone",
+          "to": "doing"
+        },
+        {
+          "at": 1765500035000,
+          "by": {
+            "kind": "agent"
+          },
+          "device": "local",
+          "text": "Both forms, please."
+        },
+        {
+          "at": 1765500040000,
+          "by": {
+            "kind": "worker",
+            "name": "tests"
+          },
+          "device": "phone",
+          "text": "waits for the staging key"
+        }
+      ]
+    },
+    {
+      "id": "w-e610",
+      "project": "p-02aa",
+      "title": "Same name, other clone",
+      "revision": 1,
+      "made": 1765500012000,
+      "updated": 1765500012000,
+      "resources": [
+        {
+          "kind": "file",
+          "path": "README.md"
+        }
+      ],
+      "order": 1048576
+    }
+  ],
+  "receipts": [
+    {
+      "device": "local",
+      "operation": "op-1",
+      "body": "{\"root\":\"/home/p/app\",\"title\":\"Fix the login flow\"}",
+      "answer": "{\"work\":{\"workId\":\"w-91c4\"}}",
+      "keptUntil": 1765586410000
+    },
+    {
+      "device": "phone",
+      "operation": "op-1",
+      "body": "{\"workId\":\"w-5b03\",\"revision\":1,\"archived\":true}",
+      "answer": "{\"work\":{\"workId\":\"w-5b03\"}}",
+      "keptUntil": 1765586430000
+    }
+  ],
+  "listed": ["5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10"],
+  "queue": [
+    {
+      "session": "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10",
+      "key": "q-two",
+      "place": -1,
+      "device": "phone",
+      "at": 1765600001000,
+      "prompt": [
+        { "type": "text", "text": "And look at this." },
+        { "type": "image", "mimeType": "image/png", "data": "aGVsbG8=" }
+      ],
+      "going": true
+    },
+    {
+      "session": "5d0c7a2e-6f1b-4c4e-9a7d-2b9e8f1c3a10",
+      "key": "q-one",
+      "place": 0,
+      "device": "local",
+      "at": 1765600000000,
+      "prompt": [{ "type": "text", "text": "Then run the tests." }],
+      "going": false
+    }
+  ],
+  "queueSpent": [
+    { "key": "q-sent", "sent": true, "keptUntil": 1765686401000 },
+    { "key": "q-gone", "sent": false, "keptUntil": 1765686402000 }
+  ]
+}

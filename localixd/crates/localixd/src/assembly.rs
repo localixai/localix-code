@@ -106,6 +106,18 @@ pub(crate) fn listed(
     })
 }
 
+/// The system sessions a daemon that ended first left (`Store::leftover`, LXD-062); unread, they
+/// stay in their harnesses until the next start.
+pub(crate) fn leftover(
+    store: &SqliteStore,
+    log: Logger,
+) -> Vec<localixd_contracts::store::SessionRecord> {
+    Store::leftover(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.leftover_unread").with("error", error));
+        Vec::new()
+    })
+}
+
 /// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be
 /// read starts with none, said in the log.
 pub(crate) fn remembered(

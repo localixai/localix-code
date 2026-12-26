@@ -9228,6 +9228,16 @@ export type TimesMeta = {
 };
 
 /**
+ * What a session is for: chat (a person's conversation, what one named nothing is) or system (an application's own question: listed and told to nobody, known to the connection that made it alone, and deleted as that closes it or is gone; made by this machine's own programs only).
+ */
+export type SessionKind = "chat" | "system";
+
+/**
+ * What a session is for, as the daemon says it (SessionKind). A value a client does not know is no chat.
+ */
+export type KindMeta = "chat" | "system" | string;
+
+/**
  * Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.
  */
 export type OriginMeta = "made" | "found" | "unknown" | string;

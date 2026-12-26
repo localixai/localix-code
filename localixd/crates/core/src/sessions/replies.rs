@@ -2,8 +2,9 @@
 //! that failed or a reply of the wrong kind is a bug of ours or the store's: logged by kind
 //! (never what it carried, S7) and answered `-32603`.
 
-use localixd_contracts::acp::Error;
+use localixd_contracts::acp::{Error, ErrorCode};
 
+use super::moves::close_in;
 use super::wait::{InitialWait, MadeWait, SparedWait};
 use super::{Sessions, Wait};
 use crate::World;
@@ -35,6 +36,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Remade { .. }
         | Wait::Reset(_)
         | Wait::Written
+        | Wait::Cleared(_)
         | Wait::Learned { .. }
         | Wait::Spared(_)
         | Wait::Answer { .. }
@@ -114,6 +116,14 @@ impl Sessions {
                 self.deleting(world, from, &id, record);
             }
             (Wait::Deleted(deleted), Reply::Rpc(Ok(_))) => self.deleted(world, *deleted),
+            // A harness that has no such method keeps what it has; the daemon's session goes all
+            // the same, or the person could never be rid of it.
+            (Wait::Deleted(deleted), Reply::Rpc(Err(error)))
+                if error.code == ErrorCode::MethodNotFound =>
+            {
+                close_in(world, &deleted.harness, &deleted.harness_session);
+                self.deleted(world, *deleted);
+            }
             (Wait::Answer { ask, conn }, Reply::Rpc(result)) => {
                 self.asked(world, ask, conn, result);
             }
@@ -175,8 +185,10 @@ impl Sessions {
                     cwd,
                     mcp,
                     initial,
+                    kind,
                 } = *made;
-                Self::apply_initial(world, (from, harness, cwd, mcp), answer, initial);
+                let making = (from, harness, cwd, mcp, kind);
+                Self::apply_initial(world, making, answer, initial);
             }
             (Wait::Initial(initial), Reply::Rpc(result)) => {
                 let InitialWait { making, made, rest } = *initial;
@@ -190,6 +202,9 @@ impl Sessions {
             }
             (Wait::Learned { harness, trial }, Reply::Rpc(result)) => {
                 self.learned(world, (&harness, trial), result);
+            }
+            (Wait::Cleared(left), Reply::Rpc(result)) => {
+                self.leftover.cleared(world, *left, result.is_ok());
             }
             (Wait::Spared(spared), Reply::Rpc(result)) => {
                 let SparedWait { harness, cwd, mcp } = *spared;

@@ -176,4 +176,6 @@ pub struct Boot {
     /// made that its harness keeps. The list is these and the sessions made from now on; no
     /// harness's own list is read.
     pub listed: Vec<localixd_contracts::store::SessionRecord>,
+    /// The system sessions a daemon that ended first left in their harnesses (`Store::leftover`).
+    pub leftover: Vec<localixd_contracts::store::SessionRecord>,
 }

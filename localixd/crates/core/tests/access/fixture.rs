@@ -58,6 +58,7 @@ impl Daemon {
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
             listed: Vec::new(),
+            leftover: Vec::new(),
         })
         .with_shell(Some(crate::grants::shell()));
         Self {

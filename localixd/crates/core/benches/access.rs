@@ -82,6 +82,7 @@ fn core() -> Core {
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
         listed: Vec::new(),
+        leftover: Vec::new(),
     })
 }
 

@@ -9,6 +9,7 @@
 //! `session/set_config_option`, so a harness that has no initial values of its own takes them too.
 
 use localixd_contracts::ids::HarnessId;
+use localixd_contracts::meta::SessionKind;
 use serde_json::{Value, json};
 
 use super::wait::InitialWait;
@@ -17,8 +18,8 @@ use crate::World;
 use crate::effect::{Level, Log};
 use crate::machine::{self, Caller};
 
-/// A new session on its way: who asked, its harness, folder and MCP servers.
-pub(super) type Making = (Caller, HarnessId, String, Value);
+/// A new session on its way: who asked, its harness, folder and MCP servers, and what it is for.
+pub(super) type Making = (Caller, HarnessId, String, Value, SessionKind);
 
 impl Sessions {
     /// Applies the next initial value the session takes, or, with none left, goes on as any made

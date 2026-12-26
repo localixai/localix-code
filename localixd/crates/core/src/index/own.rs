@@ -24,6 +24,9 @@ use crate::{World, machine, sessions};
 impl Index {
     /// What the sessions raised.
     pub(crate) fn own_event(&mut self, world: &mut World, event: &sessions::Event) {
+        if self.of_system(world, event) {
+            return;
+        }
         match event {
             sessions::Event::Created {
                 session,
@@ -83,6 +86,38 @@ impl Index {
         }
     }
 
+    /// Whether the event is of a system session, of which the list keeps and tells nothing: the
+    /// sessions hear only what they wait for.
+    fn of_system(&mut self, world: &mut World, event: &sessions::Event) -> bool {
+        match event {
+            sessions::Event::Created {
+                session, making, ..
+            } => {
+                if matches!(making, sessions::event::Making::System(_)) {
+                    self.apart.insert(session.clone());
+                }
+                let apart = self.apart.contains(session);
+                if apart {
+                    world.emit(machine::Event::Index(Event::Listed(session.clone())));
+                }
+                apart
+            }
+            sessions::Event::Titled { session, .. } => {
+                let apart = self.apart.contains(session);
+                if apart {
+                    world.emit(machine::Event::Index(Event::Retitled(session.clone())));
+                }
+                apart
+            }
+            sessions::Event::Turned { session, .. }
+            | sessions::Event::Ended { session, .. }
+            | sessions::Event::Stopped { session, .. }
+            | sessions::Event::Prompted { session, .. } => self.apart.contains(session),
+            sessions::Event::Deleted { session, .. } => self.apart.remove(session),
+            sessions::Event::Offers(_) => false,
+        }
+    }
+
     /// A session the sessions made: its row as they say it. One listed is told now; one with no
     /// turn yet is held out of the list until its first.
     fn made(
@@ -102,9 +137,12 @@ impl Index {
         // A client's making decides it; raised again, the session stays what it was.
         let origin = match (making, &before) {
             (sessions::event::Making::Again, Some(before)) => before.origin,
-            (sessions::event::Making::New | sessions::event::Making::Again, _) => {
-                SessionOrigin::Made
-            }
+            (
+                sessions::event::Making::New
+                | sessions::event::Making::Again
+                | sessions::event::Making::System(_),
+                _,
+            ) => SessionOrigin::Made,
         };
         let now = stamp(world);
         if before.is_none() && making == sessions::event::Making::New {

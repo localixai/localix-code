@@ -427,6 +427,8 @@ export type {
   SessionsSinceResult,
   StateMeta,
   TimesMeta,
+  SessionKind,
+  KindMeta,
   OriginMeta,
   OutdatedMeta,
   SubagentMeta,

@@ -64,6 +64,7 @@ mod step;
 mod stream;
 mod streams;
 mod subagents;
+mod system;
 mod tail;
 mod tied;
 mod titles;
@@ -170,6 +171,8 @@ pub struct Sessions {
     queued: queued::Queued,
     /// Deadlines for session openings waiting on a harness answer (`opening.rs`, S6).
     opening: BTreeMap<SessionId, opening::Opening>,
+    /// The system sessions to be deleted in each harness as it is next ready (`system.rs`).
+    leftover: system::Leftovers,
 }
 
 impl Sessions {
@@ -270,7 +273,7 @@ impl Machine for Sessions {
             Call::Configure(request, raw) => {
                 self.configure(world, from, ours(&request.session_id), raw);
             }
-            Call::Delete(request) => Self::delete(world, from, &ours(&request.session_id)),
+            Call::Delete(request) => self.delete(world, from, &ours(&request.session_id)),
             Call::History(request) => self.history(world, from, &request),
             Call::Step(request) => self.step(world, from, &request),
             Call::Options(request) => Self::work_folder(world, from, Then::Options(request)),
@@ -336,6 +339,7 @@ impl Machine for Sessions {
         for id in self.watching.remove(&conn).unwrap_or_default() {
             self.leave(world, &id, conn);
         }
+        system::discard_of(self, world, conn);
         self.closed.remove(&conn);
         self.bridge.browser_closed(world, conn);
         self.bridge.closed(conn);

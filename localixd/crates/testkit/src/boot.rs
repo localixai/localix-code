@@ -44,6 +44,7 @@ pub fn boot(seed: u64) -> Boot {
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
         listed: Vec::new(),
+        leftover: Vec::new(),
     }
 }
 

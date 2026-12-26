@@ -70,6 +70,7 @@ fn core() -> Core {
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
         listed: listed(SESSIONS),
+        leftover: Vec::new(),
     })
 }
 

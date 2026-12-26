@@ -6,6 +6,24 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- An application can ask an agent something of its own without making a chat of it: a system session
+  (`ai.localix/kind`). No list shows it and no device is told of it, only the application that made it
+  knows it, and it is deleted when that application is done or gone. Only programs on this machine can
+  make one. The TypeScript SDK's `ask` puts such a question, with pictures where it has them, and has
+  the agent only answer.
+
+### Changed
+
+- `daemon.db` is migrated to format 15 the first time this version opens it, with a copy of the old file
+  beside it, as before each such change. An older localixd does not read the new format.
+
+### Fixed
+
+- A chat of an agent that cannot delete its sessions (Localix CLI among them) could not be deleted: the
+  agent's refusal was all you got. It is deleted from your list now; the agent may keep its own copy.
+
 ## [0.20.0] - 2026-12-25
 
 ### Added

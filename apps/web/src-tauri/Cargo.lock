@@ -2230,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-sdk"
-version = "0.20.0"
+version = "0.21.0"
 
 [[package]]
 name = "lock_api"

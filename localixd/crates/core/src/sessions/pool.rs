@@ -22,6 +22,7 @@ impl Sessions {
             }
             harnesses::Event::Looked => self.looked(world),
             harnesses::Event::Ready(harness) => {
+                self.leftover.ready(world, harness);
                 self.learn_ready(world, harness);
                 self.harness_said(world, harness, true);
             }

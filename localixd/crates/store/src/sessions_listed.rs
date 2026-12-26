@@ -2,7 +2,8 @@
 //! and the person wrote in, and one whose prompt still waits in its queue, read once as the daemon
 //! starts, and each thing learned of one kept as it comes. A session an agent had of its own
 //! (`found`), one kept before the store said (null), or one made and never written in, is never
-//! listed.
+//! listed. Nor is an application's own (`system`, step 15, LXD-062), which a daemon that ended before it was
+//! forgotten leaves to be deleted in its harness.
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionOrigin;
@@ -21,7 +22,7 @@ const LISTED_MOST: i64 = 20_000;
 // whose first prompt waits in its queue (step 14) is kept by no harness yet, and is listed: the
 // prompt goes by the person's word, which they give in the chat.
 const LISTED: &str = "select id, harness, harness_session, cwd, title, auto_title, created_at, \
-     prompted_at, message_at, kept from sessions where origin = 'made' and ((kept = 1 \
+     prompted_at, message_at, kept from sessions where origin = 'made' and system = 0 and ((kept = 1 \
      and (prompted_at is not null or auto_title is not null or title is not null)) \
      or id in (select session from queue)) \
      order by coalesce(prompted_at, created_at) desc limit ?1";
@@ -29,6 +30,9 @@ const MADE: &str = "update sessions set created_at = ?1 where id = ?2 and create
 const TITLED: &str = "update sessions set auto_title = ?1 where id = ?2";
 const PROMPTED: &str = "update sessions set prompted_at = max(coalesce(prompted_at, 0), ?1), \
      message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
+const SYSTEM: &str = "update sessions set system = 1 where id = ?1";
+const LEFTOVER: &str = "select id, harness, harness_session, cwd, kept from sessions \
+     where system = 1 limit ?1";
 const MESSAGED: &str =
     "update sessions set message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
 
@@ -56,6 +60,29 @@ impl SqliteStore {
         })
     }
 
+    /// The system sessions not forgotten yet. A row whose harness is not a harness id is left out.
+    ///
+    /// # Errors
+    /// [`Error::Sqlite`] when SQLite refuses the read.
+    pub fn leftover(&self) -> Result<Vec<SessionRecord>, Error> {
+        let op = "read the system sessions";
+        rows(&self.conn, LEFTOVER, [LISTED_MOST], op, |row| {
+            let Ok(harness) = HarnessId::try_from(row.get::<_, String>(1)?) else {
+                return Ok(None);
+            };
+            Ok(Some(SessionRecord {
+                id: SessionId::new(row.get::<_, String>(0)?),
+                harness,
+                harness_session: row.get(2)?,
+                cwd: row.get(3)?,
+                title: None,
+                kept: row.get(4)?,
+                origin: SessionOrigin::Made,
+                listed: Listed::default(),
+            }))
+        })
+    }
+
     /// Keeps one thing learned of a session the daemon made. An id not known is left alone; a
     /// creation kept already is not moved, and a moment never goes back.
     ///
@@ -68,6 +95,7 @@ impl SqliteStore {
             Mark::Titled(title) => (TITLED, "title a session", one_line(title).into()),
             Mark::Prompted(at) => (PROMPTED, "keep when the person wrote", stored(*at).into()),
             Mark::Messaged(at) => (MESSAGED, "keep when a message came", stored(*at).into()),
+            Mark::System => return exec(&self.conn, SYSTEM, [id], "keep a system session apart"),
         };
         exec(&self.conn, sql, params![value, id], op)
     }
@@ -103,6 +131,24 @@ mod tests {
     use localixd_contracts::store::Mark;
 
     use crate::SqliteStore;
+
+    /// An application's own is never the person's, whatever is learned of it, and is told of
+    /// apart until it is forgotten.
+    #[test]
+    fn a_system_session_is_left_over_and_never_listed() {
+        let mut store = SqliteStore::open_in_memory().unwrap();
+        let harness = HarnessId::try_from("codex".to_owned()).unwrap();
+        let id = store.id_for(&harness, "theirs", "/p").unwrap();
+        store.mark(&id, &Mark::System).unwrap();
+        store.keep(&id).unwrap();
+        store.mark(&id, &Mark::Prompted(2)).unwrap();
+        assert_eq!(store.listed().unwrap(), []);
+        let left = store.leftover().unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].harness_session, "theirs");
+        store.remove(&id).unwrap();
+        assert_eq!(store.leftover().unwrap(), []);
+    }
 
     /// A session made and kept is listed only once the person wrote in it or it has a title: an
     /// agent that refused its first turn, or a chat opened and left, leaves nothing to list.

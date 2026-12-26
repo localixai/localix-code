@@ -199,6 +199,7 @@ async fn serve(
         access: access.settings(&home),
         facts: assembly::remembered(&store, &started.harnesses, log),
         listed: assembly::listed(&store, log),
+        leftover: assembly::leftover(&store, log),
         learn_in: boot::learn_in(&settings, env, &home),
         ..started
     };

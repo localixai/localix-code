@@ -6,7 +6,7 @@
 
 use localixd_contracts::acp::{Error, NewSessionRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::{HARNESS, HarnessPick};
+use localixd_contracts::meta::{HARNESS, HarnessPick, MetaKey, SessionKind};
 use localixd_contracts::store::HarnessFacts;
 use localixd_contracts::wire::Meta;
 use serde_json::{Map, Value, json};
@@ -15,7 +15,7 @@ use super::feed::JoinFrom;
 use super::live::Live;
 use super::narrowed::place;
 use super::wait::{MadeWait, StoredWait};
-use super::{Event, Sessions, Wait, Waiting, narrowed, picker};
+use super::{Event, Sessions, Wait, Waiting, narrowed, picker, system};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 use crate::numbered::epoch_of;
@@ -26,6 +26,8 @@ use crate::{ConnId, Level, Log, World};
 pub enum Making {
     /// A client made it through the daemon (`session/new`): made here, whoever listed it first.
     New,
+    /// A client made it for itself, no chat of the person's (`system.rs`): this connection's.
+    System(ConnId),
     /// The same session raised again (moved to another harness, made anew there): where it came
     /// from stays as it was.
     Again,
@@ -44,10 +46,11 @@ impl Sessions {
         if let Some(commands) = &live.commands {
             state.insert("availableCommands".to_owned(), commands.clone());
         }
-        state.insert(
-            "_meta".to_owned(),
-            picker::harness_meta(world.pool(), &live.harness),
-        );
+        let mut meta = picker::harness_meta(world.pool(), &live.harness);
+        if live.owner.is_some() {
+            meta[MetaKey::Kind.as_str()] = json!(SessionKind::System);
+        }
+        state.insert("_meta".to_owned(), meta);
         Value::Object(state)
     }
 
@@ -107,6 +110,10 @@ impl Sessions {
             Ok(harness) => harness,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };
+        let kind = match system::kind_for(world, from.conn, request.meta.as_ref()) {
+            Ok(kind) => kind,
+            Err(error) => return world.answer(from.conn, from.req, Err(error)),
+        };
         let mcp = world
             .serialized(&request.mcp_servers)
             .unwrap_or_else(|_| json!([]));
@@ -116,15 +123,18 @@ impl Sessions {
             .filter_map(|entry| serde_json::to_value(entry).ok())
             .collect();
         // A spare made ahead in this folder with these servers is the session at once; the next
-        // is asked for, made with the servers this chat gives.
-        let spare = self.take_spare(&harness, cwd, &mcp);
-        self.chat_servers(&harness, &mcp);
+        // is asked for, made with the servers this chat gives. A system session leaves it alone.
+        let chat = kind == SessionKind::Chat;
+        let spare = chat.then(|| self.take_spare(&harness, cwd, &mcp)).flatten();
+        if chat {
+            self.chat_servers(&harness, &mcp);
+        }
         if let Some(spare) = spare {
             let said = Log::new(Level::Info, "session.spare_taken");
             world.log(said.with("harness", harness.as_str()));
             Self::apply_initial(
                 world,
-                (from, harness.clone(), cwd.to_owned(), mcp),
+                (from, harness.clone(), cwd.to_owned(), mcp, kind),
                 spare,
                 initial,
             );
@@ -140,18 +150,21 @@ impl Sessions {
             cwd: cwd.to_owned(),
             mcp,
             initial,
+            kind,
         }));
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) = world.ask_harness(&harness, "session/new", made, waiting) {
             return world.answer(from.conn, from.req, Err(error));
         }
-        self.keep_spare(world, &harness, cwd);
+        if chat {
+            self.keep_spare(world, &harness, cwd);
+        }
     }
 
     /// The harness made the session: the store is asked its id.
     pub(super) fn made(
         world: &mut World,
-        (from, harness, cwd, mcp): (Caller, HarnessId, String, Value),
+        (from, harness, cwd, mcp, kind): super::initial::Making,
         answer: Value,
     ) {
         let (harness_session, answer) = match super::moves::made_in(answer) {
@@ -170,6 +183,7 @@ impl Sessions {
             cwd,
             answer,
             mcp,
+            kind,
         }));
         world.store(call, machine::Waiting::Sessions(Waiting(waiting)));
     }
@@ -185,6 +199,7 @@ impl Sessions {
             cwd,
             answer,
             mcp,
+            kind,
         } = stored;
         self.bridge.made(from, id);
         let mut live = Live::new(harness.clone(), harness_session.clone(), cwd.clone());
@@ -197,10 +212,19 @@ impl Sessions {
             .unwrap_or_default();
         live.commands = answer.get("availableCommands").cloned();
         live.spoke_at = Some(world.now());
+        let making = match kind {
+            SessionKind::Chat => Making::New,
+            SessionKind::System => {
+                system::made(world, from.conn, &mut live, id);
+                Making::System(from.conn)
+            }
+        };
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         self.live.add(id.clone(), live);
-        self.held.used(id, &harness);
+        if kind == SessionKind::Chat {
+            self.held.used(id, &harness);
+        }
         self.streams
             .born(id, epoch_of(world.random(), world.random()));
         let live = &self.live;
@@ -226,7 +250,7 @@ impl Sessions {
             harness,
             harness_session,
             cwd,
-            making: Making::New,
+            making,
         }));
         if for_nobody {
             self.left(world, id, None);

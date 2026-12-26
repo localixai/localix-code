@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::Sessions;
 use super::let_go::LetGo;
+use super::system::discard;
 use crate::World;
 use crate::machine::Caller;
 
@@ -21,6 +22,10 @@ impl Sessions {
             return world.answer(from.conn, from.req, Ok(json!({})));
         }
         self.leave(world, id, from.conn);
+        if self.live.owned_by(from.conn).contains(id) {
+            discard(self, world, id);
+            return world.answer(from.conn, from.req, Ok(json!({})));
+        }
         let Some(live) = self.live.get(id) else {
             return;
         };
@@ -38,9 +43,17 @@ impl Sessions {
     /// The last watcher left an idle session: held when its harness's files are followed, else
     /// closed there.
     pub(super) fn left(&mut self, world: &mut World, id: &SessionId, from: Option<Caller>) {
-        let Some(harness) = self.live.get(id).map(|live| live.harness.clone()) else {
+        let Some(live) = self.live.get(id) else {
             return;
         };
+        let harness = live.harness.clone();
+        if live.owner.is_some() {
+            discard(self, world, id);
+            if let Some(from) = from {
+                world.answer(from.conn, from.req, Ok(json!({})));
+            }
+            return;
+        }
         if self.follows.contains(&harness) {
             self.held.used(id, &harness);
             self.trim(world, &harness);

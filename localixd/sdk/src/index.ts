@@ -7,6 +7,8 @@
 export * from './generated/index.js'
 export * as decode from './generated/decoders.js'
 
+export { ask, NoAnswer, OlderDaemon } from './ask.js'
+export type { Picture, Question } from './ask.js'
 export { acpOf, localixOf, METHOD_PREFIX } from './api.js'
 export type {
   AcpApi,

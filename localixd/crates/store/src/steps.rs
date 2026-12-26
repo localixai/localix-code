@@ -248,6 +248,15 @@ pub(crate) const STEPS: &[Step] = &[
   );
 ",
     },
+    Step {
+        version: 15,
+        kind: Kind::Plain,
+        sql: "
+  -- 1 for a system session, an application's own question to an agent (LXD-062), else 0. One is
+  -- kept only until its harness has deleted it, so that a daemon that ended first still can.
+  alter table sessions add column system integer not null default 0 check (system in (0, 1));
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

@@ -38,9 +38,9 @@ use crate::ext::work::{
 };
 use crate::meta::{
     ApprovalsMeta, AtMeta, CallerMeta, ChatMeta, DaemonMeta, EveryChatMeta, HarnessMeta,
-    HarnessPick, LeftMeta, ListMeta, MetaKey, OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta,
-    ProtocolMeta, ProviderMeta, SessionMeta, StateMeta, SubagentMeta, TerminalsMeta, TimesMeta,
-    TurnEnded, TurnMeta,
+    HarnessPick, KindMeta, LeftMeta, ListMeta, MetaKey, OriginMeta, OutdatedMeta, PlaceMeta,
+    PromptMeta, ProtocolMeta, ProviderMeta, SessionKind, SessionMeta, StateMeta, SubagentMeta,
+    TerminalsMeta, TimesMeta, TurnEnded, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta, PageMeta};
 use crate::wire::{Open, OpenKind};
@@ -172,4 +172,6 @@ fn each_meta(visit: &mut impl Visit) {
     visit.meta::<ChatMeta>(MetaKey::Chat, "ChatMeta");
     visit.meta::<SessionMeta>(MetaKey::Session, "SessionMeta");
     visit.meta::<Queue>(MetaKey::Queue, "Queue");
+    visit.meta::<SessionKind>(MetaKey::Kind, "SessionKind");
+    visit.meta::<KindMeta>(MetaKey::Kind, "KindMeta");
 }

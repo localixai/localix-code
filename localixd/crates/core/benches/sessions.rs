@@ -91,6 +91,7 @@ impl Rig {
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
             listed: Vec::new(),
+            leftover: Vec::new(),
         });
         let mut rig = Self {
             core,

@@ -184,6 +184,8 @@ pub(crate) struct Live {
     /// The title the person gave it (`_ai.localix/session/rename`, kept by the store): what its
     /// watchers are told in place of the harness's.
     pub(crate) person_title: Option<String>,
+    /// Whose it is when it is a system session; none for a chat (`system.rs`).
+    pub(crate) owner: Option<super::system::Owner>,
 }
 
 impl Live {
@@ -221,6 +223,7 @@ impl Live {
             source: TurnSource::Harness,
             title: None,
             person_title: None,
+            owner: None,
         }
     }
 
@@ -275,6 +278,13 @@ impl Table {
 
     pub(crate) fn len(&self) -> usize {
         self.by_id.len()
+    }
+
+    /// The system sessions `conn` made.
+    pub(crate) fn owned_by(&self, conn: ConnId) -> Vec<SessionId> {
+        let of_conn = |live: &Live| live.owner.is_some_and(|owner| owner.conn == conn);
+        let mine = self.by_id.iter().filter(|(_, live)| of_conn(live));
+        mine.map(|(id, _)| id.clone()).collect()
     }
 
     /// Everything that waits for a session's opening.

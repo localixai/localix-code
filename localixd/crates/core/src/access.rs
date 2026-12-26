@@ -147,6 +147,8 @@ pub struct Access {
     ask_timeout: Duration,
     /// The folder and harness of each session the daemon made or looked up.
     places: Lru<SessionId, AskTarget>,
+    /// The connection each system session is of: any other knows no such session (LXD-062).
+    owners: BTreeMap<SessionId, ConnId>,
     /// Capabilities a manager allowed for the rest of a connection, while its grant decides them
     /// as it did then.
     allowed: BTreeMap<ConnId, BTreeSet<Capability>>,
@@ -173,6 +175,7 @@ impl Access {
             home: home.as_deref().and_then(|home| paths.normal(home)),
             ask_timeout,
             places: Lru::default(),
+            owners: BTreeMap::new(),
             allowed: BTreeMap::new(),
             held: BTreeMap::new(),
             next_hold: 0,
@@ -191,6 +194,13 @@ impl Access {
                 Error::internal_error().data(format!("no access row for {method}")),
             );
         };
+        let touched = call.touches();
+        if let Some(session) = touched.session {
+            let owner = self.owners.get(&SessionId::new(session.to_owned()));
+            if owner.is_some_and(|owner| *owner != from.conn) {
+                return Gate::Refuse(Error::session_not_found(session.to_owned()));
+            }
+        }
         let Some(peer) = world.peers().get(from.conn) else {
             return Gate::Refuse(refusal(RefusalReason::Revoked, None));
         };
@@ -209,7 +219,6 @@ impl Access {
                 return Gate::Refuse(refusal(RefusalReason::NotGranted, None));
             }
         };
-        let touched = call.touches();
         let picked = match touched.picked(target, world.pool().default_harness()) {
             Ok(picked) => picked,
             Err(error) => return Gate::Refuse(error),

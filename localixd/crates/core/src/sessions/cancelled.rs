@@ -28,8 +28,10 @@ impl Sessions {
     ) {
         let id = ours(&cancel.session_id);
         let child = cancel.session_id.0.as_ref();
-        if self.live.get(&id).is_some() {
-            if self.may_cancel(world, conn, &id) {
+        if let Some(live) = self.live.get(&id) {
+            if live.owner.is_none_or(|owner| owner.conn == conn)
+                && self.may_cancel(world, conn, &id)
+            {
                 stopped(self, world, &id);
             }
         } else if let Some((harness, parent)) = self.live.subagent_watched_by(child, conn)

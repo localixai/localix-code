@@ -74,11 +74,10 @@ impl Core {
     /// A core with nothing open.
     #[must_use]
     pub fn new(boot: Boot) -> Self {
-        let index = Index::default().seeded(&boot.listed);
         let sessions = Sessions::remembering(&boot.facts)
             .learning_in(boot.learn_in)
             .following(&boot.harnesses)
-            .ruled(boot.rules);
+            .ruled(boot.rules, &boot.leftover);
         let pool =
             harnesses::Pool::new(boot.harnesses, boot.default_harness).idling(boot.harness_idle_ms);
         let mut world = World::new(boot.version, pool, boot.seed, boot.wall_ms);
@@ -88,7 +87,7 @@ impl Core {
             protocol: Protocol::default(),
             sessions,
             queues: Queues::default(),
-            index,
+            index: Index::default().seeded(&boot.listed),
             access: Access::new(boot.access.clone()),
             files: Files::default(),
             git: Git,

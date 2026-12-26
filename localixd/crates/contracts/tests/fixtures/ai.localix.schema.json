@@ -1091,6 +1091,22 @@
         },
         "in": ["ResumeSessionResponse"]
       }
+    ],
+    "ai.localix/kind": [
+      {
+        "on": "session/new params: what the session is for",
+        "schema": {
+          "$ref": "#/$defs/SessionKind"
+        },
+        "in": ["NewSessionRequest"]
+      },
+      {
+        "on": "the session/new and session/resume results of a system session: the kind it is of; absent on a chat, and from a daemon before kinds, which made a chat",
+        "schema": {
+          "$ref": "#/$defs/KindMeta"
+        },
+        "in": ["NewSessionResponse", "ResumeSessionResponse"]
+      }
     ]
   },
   "x-errors": {
@@ -5646,6 +5662,29 @@
         }
       },
       "required": ["promptedAt"]
+    },
+    "SessionKind": {
+      "description": "What a session is for: chat (a person's conversation, what one named nothing is) or system (an application's own question: listed and told to nobody, known to the connection that made it alone, and deleted as that closes it or is gone; made by this machine's own programs only).",
+      "type": "string",
+      "enum": ["chat", "system"]
+    },
+    "KindMeta": {
+      "description": "What a session is for, as the daemon says it (SessionKind). A value a client does not know is no chat.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "chat"
+        },
+        {
+          "type": "string",
+          "const": "system"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
     },
     "OriginMeta": {
       "description": "Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.",

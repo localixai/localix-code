@@ -91,6 +91,8 @@ pub enum Mark {
     Prompted(u64),
     /// A message of the agent's came at this moment.
     Messaged(u64),
+    /// It is a system session (LXD-062): never in the list, and gone by [`Store::leftover`].
+    System,
 }
 
 /// What the store can fail with. A damaged entry is not an error: it reads as nothing known (S4).
@@ -256,6 +258,13 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the read.
     fn listed(&self) -> Result<Vec<SessionRecord>, StoreError>;
+
+    /// The system sessions not forgotten yet, which a daemon that ended first left: read once as
+    /// the daemon starts, to be deleted in their harnesses (LXD-062).
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn leftover(&self) -> Result<Vec<SessionRecord>, StoreError>;
 
     /// Keeps one thing learned of a session the daemon made. An unknown id is left alone; a
     /// creation already kept is not moved.

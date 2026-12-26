@@ -453,6 +453,36 @@ The browser a chat's client serves belongs to that chat. The machine's browser, 
 of the person's may drive with no chat, is served and called through the same relay
 ([`_ai.localix/browser/serve` and `browser/call`](#_ailocalixbrowserserve-and-browsercall)).
 
+### System sessions
+
+An application may have a question of its own for an agent: a text to put right, a commit's message, a
+chat's title. That is no chat of the person's, and it asks for it by `_meta` `ai.localix/kind`:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/home/ana/.cache/app/aside","mcpServers":[],"_meta":{"ai.localix/harness":{"id":"claude-acp"},"ai.localix/kind":"system"}}}
+{"jsonrpc":"2.0","id":1,"result":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configOptions":[],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/kind":"system"}}}
+```
+
+It is used as any session is, and differs in whose it is:
+
+| | `chat` (a session of no kind is one) | `system` |
+| --- | --- | --- |
+| `session/list`, `_ai.localix/sessions/changed`, `sessions/since` | from its first turn | never, to nobody |
+| Another connection that names it | as its grant says | `-32002`, there is no such session |
+| An agent's question | to every watcher that may answer | to the connection that made it |
+| Its client closes it, or is gone | the turn goes on, or is cancelled as [Close and delete](#close-and-delete) says | the turn is cancelled and the session deleted |
+| The daemon ends | it is there again | what is left of it is deleted as its harness is next ready |
+| The spare for the next new chat | taken, and the next one asked for | left alone |
+| Who may start one | a device with `sessions.start` | the same, on this machine's own socket (`local`); any other is refused `-32003`, `not-granted` |
+
+Nobody but its maker sees it, so its maker answers for it: a client that gives the agent text from
+elsewhere puts the session in a mode that does nothing unasked, and refuses what the agent asks. The
+SDK's `ask` does both ([sdk.md](sdk.md#one-question)). The daemon's log names the application, the
+harness and how long it lasted, never what was said (`session.system`, `session.system_ended`).
+
+A daemon from before kinds makes a chat of it and answers no `ai.localix/kind`: a client that finds
+none deletes the session instead of asking in it. A kind the daemon does not know is `-32602`.
+
 ### The model select, and moving a session
 
 The model select (`configId` `model`) groups the models by harness, each value
@@ -753,9 +783,11 @@ a turn and is not found is the harness's `-32002`, naming the daemon's id. Openi
 ### Close and delete
 
 `session/close` stops this client watching and answers `{}`. When the last watcher closes, its
-turn is cancelled if that device may cancel; otherwise the turn goes on. `session/delete` cancels
+turn is cancelled if that device may cancel; otherwise the turn goes on. A [system
+session](#system-sessions) is deleted. `session/delete` cancels
 a running turn, deletes the session in its harness, keeps nothing of it, and tells the other
-clients (`sessions.delete`).
+clients (`sessions.delete`). A harness that has no `session/delete` is asked to close the session and
+keeps its own copy; the daemon forgets it all the same.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":8,"method":"session/close","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03"}}
@@ -2716,6 +2748,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/harness`   | a session (`session/new`, `session/resume` results), each list entry and each model group; on `session/new` and `session/options` params, the harness picked |
 | `ai.localix/turn`      | each list entry, and the session of `_ai.localix/sessions/changed`                                                                                           |
 | `ai.localix/origin`    | each list entry, and the session of `_ai.localix/sessions/changed`: where the session came from                                                              |
+| `ai.localix/kind`      | `session/new` params: what the session is for; the `session/new` and `session/resume` results of a system session                                              |
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
@@ -2781,6 +2814,14 @@ does not know reads as `unknown`. A client may group the `found` sessions apart 
 
 ```json localix ai.localix/origin
 "found"
+```
+
+`ai.localix/kind` is what a session is for: `chat`, a person's, or `system`, an application's own
+([System sessions](#system-sessions)). On `session/new` it is asked for, and on the answer it is
+said of a session that is no chat:
+
+```json localix ai.localix/kind
+"system"
 ```
 
 `ai.localix/list` is where the list stood when it was read, and the harnesses still being read:

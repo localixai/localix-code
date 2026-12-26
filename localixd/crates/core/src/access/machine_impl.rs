@@ -122,8 +122,12 @@ impl Machine for Access {
                 session,
                 harness,
                 cwd,
+                making,
                 ..
             }) => {
+                if let sessions::event::Making::System(owner) = making {
+                    self.owners.insert(session.clone(), *owner);
+                }
                 let place = AskTarget {
                     folder: Some(world.paths.normal(cwd).unwrap_or_else(|| cwd.clone())),
                     harness: Some(harness.clone()),
@@ -133,6 +137,7 @@ impl Machine for Access {
             }
             machine::Event::Sessions(sessions::Event::Deleted { session, .. }) => {
                 self.places.remove(session);
+                self.owners.remove(session);
             }
             machine::Event::Peer(conn) => {
                 self.offer(world, *conn);

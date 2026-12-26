@@ -3,6 +3,7 @@
 //! (D4). The one key both sides write is [`PROTOCOL`], the extension's advertisement in each
 //! side's `initialize` capabilities.
 
+mod kind;
 mod origin;
 mod outdated;
 mod times;
@@ -16,6 +17,7 @@ use crate::ids::{HarnessId, SessionId};
 use crate::stream::Cursor;
 use crate::wire::{Count, False, Meta, True, Whole, present};
 
+pub use kind::{KindMeta, SessionKind};
 pub use origin::{OriginMeta, SessionOrigin};
 pub use outdated::{OutdatedIdle, OutdatedMeta};
 pub use times::TimesMeta;
@@ -104,6 +106,8 @@ pub enum MetaKey {
     Outdated,
     /// [`OriginMeta`] on each `session/list` entry.
     Origin,
+    /// [`SessionKind`] on `session/new`, [`KindMeta`] on the answer of one that is no chat.
+    Kind,
     /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
     Caller,
     /// [`EveryChatMeta`] on an `acp` server a client declares.
@@ -122,7 +126,7 @@ pub enum MetaKey {
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -148,6 +152,7 @@ impl MetaKey {
         Self::Chat,
         Self::Session,
         Self::Queue,
+        Self::Kind,
     ];
 
     /// The key as `_meta` holds it.
@@ -179,6 +184,7 @@ impl MetaKey {
             Self::Chat => "ai.localix/chat",
             Self::Session => "ai.localix/session",
             Self::Queue => "ai.localix/queue",
+            Self::Kind => "ai.localix/kind",
         }
     }
 }

@@ -57,6 +57,8 @@ mod rules;
 mod sign_in;
 #[path = "conformance/sign_in_flows.rs"]
 mod sign_in_flows;
+#[path = "conformance/system.rs"]
+mod system;
 #[path = "conformance/tail.rs"]
 mod tail;
 #[path = "conformance/terminal_agents.rs"]
@@ -104,6 +106,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
     // Every byte is compared but what the case names as noise or ids (`cases::shape`).
     let (noise, ids) = v1::shape(case)
         .or_else(|| tail::shape(case))
+        .or_else(|| system::shape(case))
         .or_else(|| page::shape(case))
         .or_else(|| reopen::shape(case))
         .or_else(|| machine::shape(case))
@@ -191,6 +194,7 @@ cases!(
     elicitation_form_answered,
     elicitation_link_completed,
     session_renamed_told,
+    session_system_asked_and_gone,
     session_open_from_tail,
     session_open_as_page,
     session_page_after_cursor,

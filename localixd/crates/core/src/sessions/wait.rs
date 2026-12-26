@@ -2,6 +2,7 @@
 //! client answers (`replies.rs` says where each answer goes).
 
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::SessionKind;
 use serde_json::Value;
 
 use super::Waiting;
@@ -42,6 +43,7 @@ pub(super) struct MadeWait {
     pub(super) cwd: String,
     pub(super) mcp: Value,
     pub(super) initial: Vec<Value>,
+    pub(super) kind: SessionKind,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +61,7 @@ pub(super) struct StoredWait {
     pub(super) cwd: String,
     pub(super) answer: Value,
     pub(super) mcp: Value,
+    pub(super) kind: SessionKind,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -162,6 +165,8 @@ pub(super) enum Wait {
     Deleting { from: Caller, id: SessionId },
     /// The harness's answer to `session/delete`.
     Deleted(Box<DeletedWait>),
+    /// A system session's harness was asked to delete it (`system.rs`).
+    Cleared(Box<super::system::Leftover>),
     /// The harness's answer to what a client asked of one of its calls or terminals
     /// (`passed.rs`), passed back as it came.
     Passed { from: Caller },

@@ -1188,6 +1188,10 @@ export interface MetaKeys {
    * On the session/resume result: the prompts that wait in the session's queue; absent when none does.
    */
   "ai.localix/queue": T.Queue;
+  /**
+   * On session/new params: what the session is for; the session/new and session/resume results of a system session: the kind it is of; absent on a chat, and from a daemon before kinds, which made a chat.
+   */
+  "ai.localix/kind": T.SessionKind | T.KindMeta;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
@@ -1195,12 +1199,12 @@ export interface MetaCarriers {
   "InitializeResponse": { "ai.localix/daemon"?: T.DaemonMeta; "ai.localix/outdated"?: T.OutdatedMeta };
   "AgentCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta };
   "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta };
-  "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };
-  "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta; "ai.localix/queue"?: T.Queue };
+  "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/kind"?: T.KindMeta };
+  "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/page"?: T.PageMeta; "ai.localix/queue"?: T.Queue; "ai.localix/kind"?: T.KindMeta };
   "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
   "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta; "ai.localix/times"?: T.TimesMeta };
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
-  "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick; "ai.localix/kind"?: T.SessionKind };
   "SessionOptionsRequest": { "ai.localix/harness"?: T.HarnessPick };
   "LoginAuthRequest": { "ai.localix/harness"?: T.HarnessPick };
   "LogoutAuthRequest": { "ai.localix/harness"?: T.HarnessPick };

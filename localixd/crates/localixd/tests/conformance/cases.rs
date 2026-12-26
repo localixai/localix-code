@@ -49,6 +49,7 @@ pub(crate) use crate::sign_in_flows::{
     sign_in_code_pasted_here, sign_in_device_code_asked_for_here,
     sign_in_flows_listed_and_the_browser_chosen_here,
 };
+pub(crate) use crate::system::session_system_asked_and_gone;
 pub(crate) use crate::tail::session_open_from_tail;
 pub(crate) use crate::terminal_agents::terminals_restored_settled_cleared;
 pub(crate) use crate::terminal_room::terminals_full_until_one_ended;
