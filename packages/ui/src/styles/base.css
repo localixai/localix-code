@@ -137,7 +137,8 @@
   padding: var(--lx-space-2) var(--lx-space-3) 0;
 }
 
-/* What the chat is linked to, before the corner's actions: as many chips as fit, the last one cut. */
+/* What the chat is linked to, before the corner's actions: as many chips as
+   have room for their names, and a menu of the rest. */
 .lx-chat-links {
   display: flex;
   flex: 1;
@@ -149,6 +150,13 @@
 }
 .lx-chat-links > .lx-chip {
   min-width: 0;
+}
+.lx-chat-links > .lx-menu {
+  flex: none;
+}
+/* In the menu the figures stand in a column, at the rows' end. */
+.lx-list-detail:has(> .lx-chat-link-note) {
+  text-align: end;
 }
 /* Offered, it has no ring: a ring is what is linked. */
 .lx-chat-links > .lx-chip[data-offered] {

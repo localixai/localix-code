@@ -1,6 +1,6 @@
 {
   "name": "@localix-code/embed",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "The chat of Localix Code as one page for another app of the lab, in a frame.",
   "type": "module",
