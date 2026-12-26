@@ -41,7 +41,7 @@ function removeStale() {
     } catch {
       alive = false
     }
-    if (!alive) spawnSync('docker', ['rm', '-f', id], { timeout: 30_000 })
+    if (!alive) spawnSync('docker', ['rm', '-f', '-v', id], { timeout: 30_000 })
   }
 }
 
@@ -86,7 +86,7 @@ export async function startPostgres() {
 }
 
 export function stopPostgres(info) {
-  if (info?.container) spawnSync('docker', ['rm', '-f', info.container], { timeout: 60_000 })
+  if (info?.container) spawnSync('docker', ['rm', '-f', '-v', info.container], { timeout: 60_000 })
 }
 
 // What the test processes see: the running Postgres, or an error naming why there is none.
