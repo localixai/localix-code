@@ -1,10 +1,10 @@
 # Localix Code for Android: privacy policy
 
-What the Android app Localix Code touches, and where it goes. In short: your chats and files pass between your phone and your own computers, and Localix cannot read them. Last changed 2026-12-24.
+What the Android app Localix Code touches, and where it goes. In short: your agents work on the phone itself or on your own computers, your chats and files stay there, except what an agent sends to its own model provider, and Localix cannot read them. Last changed 2026-12-26.
 
 ## Your account
 
-You sign in with a Localix Account to reach your computers from the phone. Our servers hold:
+Agents on the phone itself need no Localix Account. You sign in with one to reach your computers from the phone, or the phone from your other devices. Our servers then hold:
 
 - **your account**: your email address, and your name and picture where the service you signed in with (Google or GitHub) gave them;
 - **your devices**: their names, public keys and versions, when each connects and from which network address.
@@ -23,12 +23,12 @@ There are no analytics and no advertising in the app. Nothing is sold.
 
 ## The agents you choose
 
-Agents run on your computers, not in the app. The agent you choose, such as Claude Code or Codex, sends your messages and the files it reads to its own model provider, under your account with them. Their policies apply to what they receive.
+Agents run on your computers, or on the phone in a small Linux inside the app's own storage. An agent you add on the phone is downloaded from where its maker publishes it. Its chats, its projects and its sign-in stay in that storage. The agent you choose, such as Claude Code or Codex, sends your messages and the files it reads to its own model provider, under your account with them. Their policies apply to what they receive.
 
 ## What the app may do on the phone
 
 - **Notifications**: to say that an agent finished or asks you something. You can turn them off in Android's settings.
-- **Run in the background**: to keep the link to your computer alive while an agent works. A notification shows it.
+- **Run in the background**: to keep the link to your computer alive while an agent works, and to keep the server on the phone running until you stop it. A notification shows each.
 - **Devices on your network**: to open a page that you ask for and that runs on one of them.
 - **Install apps**: only in the app downloaded from us, to install its own update or an APK you open, each time with your consent. The app from Google Play does not have this right.
 
@@ -36,7 +36,7 @@ A file, a picture or a photo is read only when you attach it or share it to the 
 
 ## Removing your data
 
-- **On the phone**: uninstall the app. Files you saved to Downloads stay there.
+- **On the phone**: uninstall the app. The Linux on the phone goes with it, your projects in it too. Files you saved to Downloads stay there.
 - **Your account**: delete it at [id.localix.ai](https://id.localix.ai), under Security. You can also write to privacy@localix.ai.
 
 ## Contact

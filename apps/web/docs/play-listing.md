@@ -17,9 +17,14 @@ Your coding agents on your phone: Claude Code, Codex or any ACP agent.
 The field is plain text, so it is written here as it is pasted.
 
 ```text
-Localix Code continues the work of your coding agents, such as Claude Code and Codex, from your phone. The agents run on your own computer; the phone shows the same sessions, files and terminals, laid out for one hand.
+Localix Code runs coding agents, such as Claude Code and Codex, on your phone, or continues their work on your own computers. Chats, files, changes and terminals are laid out for one hand.
 
-FROM THE PHONE
+ON THE PHONE ITSELF
+• Choose an agent, sign in to it, and write the first message. No computer and no root.
+• The app has a small Linux of its own: Ubuntu with Git and Node.js, and a real terminal.
+• The agent goes on with the screen off. A notification shows it and has Stop.
+
+WITH YOUR COMPUTERS
 • Start a task, or go on with one you started at your desk.
 • Answer the agent's questions, and allow or refuse what it asks to do, also from the notification.
 • Read the changed files as a diff and commit them.
@@ -32,8 +37,8 @@ YOUR COMPUTERS
 • Remote Access is a switch on the computer, and you can turn it off there at any time.
 
 WHAT YOU NEED
-• A free Localix Account.
-• Localix Code on a Mac, or the one-line install on Linux.
+• For agents on the phone: free space, about 360 MB for Linux and more for each agent (about 500 MB for Claude Code).
+• For your computers: a free Localix Account, and Localix Code on a Mac or the one-line install on Linux.
 • An account with the agent you use, such as Claude Code or Codex. Your messages and the files the agent reads go to its provider, under your account with them.
 
 Free and open source: https://github.com/localixai/localix-code
@@ -82,6 +87,12 @@ ends with its turn. No other type covers it: nothing is played, located, called 
 the work has come.
 
 The video: a message sent, the app left, the notification, the agent's question answered from it.
+
+A second service of the same type runs the server a person set up on the phone, with their agents in
+it. Without it Android stops the agent in the middle of its work once the app is left. The person
+starts it, its notification stands while it runs, and Stop there ends it.
+
+The video: an agent at work on the phone, the app left, the notification, Stop.
 
 ### Not asked for
 
