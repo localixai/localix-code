@@ -93,6 +93,8 @@ pub enum Mark {
     Messaged(u64),
     /// It is a system session (LXD-062): never in the list, and gone by [`Store::leftover`].
     System,
+    /// It is an application's own dialog (LXD-062): never in the list, told by [`Store::asides`].
+    Aside,
 }
 
 /// What the store can fail with. A damaged entry is not an error: it reads as nothing known (S4).
@@ -265,6 +267,13 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the read.
     fn leftover(&self) -> Result<Vec<SessionRecord>, StoreError>;
+
+    /// The applications' own dialogs (LXD-062), by id: read once as the daemon starts, so that they
+    /// stay out of the list and off other devices.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn asides(&self) -> Result<Vec<SessionId>, StoreError>;
 
     /// Keeps one thing learned of a session the daemon made. An unknown id is left alone; a
     /// creation already kept is not moved.

@@ -94,12 +94,19 @@ pub(crate) async fn core(
         .on_machine(machine(home))
 }
 
+/// `boot` with the sessions the store keeps: the list, and the applications' own (LXD-062).
+pub(crate) fn with_sessions(store: &SqliteStore, log: Logger, boot: Boot) -> Boot {
+    Boot {
+        listed: listed(store, log),
+        leftover: leftover(store, log),
+        asides: asides(store, log),
+        ..boot
+    }
+}
+
 /// The list as the store keeps it (`Store::listed`, D5, LXD-051); a store that cannot be read
 /// gives an empty list, said in the log, and the sessions made from now on fill it.
-pub(crate) fn listed(
-    store: &SqliteStore,
-    log: Logger,
-) -> Vec<localixd_contracts::store::SessionRecord> {
+fn listed(store: &SqliteStore, log: Logger) -> Vec<localixd_contracts::store::SessionRecord> {
     Store::listed(store).unwrap_or_else(|error| {
         log.write(&Log::new(Level::Warn, "store.list_unread").with("error", error));
         Vec::new()
@@ -108,12 +115,18 @@ pub(crate) fn listed(
 
 /// The system sessions a daemon that ended first left (`Store::leftover`, LXD-062); unread, they
 /// stay in their harnesses until the next start.
-pub(crate) fn leftover(
-    store: &SqliteStore,
-    log: Logger,
-) -> Vec<localixd_contracts::store::SessionRecord> {
+fn leftover(store: &SqliteStore, log: Logger) -> Vec<localixd_contracts::store::SessionRecord> {
     Store::leftover(store).unwrap_or_else(|error| {
         log.write(&Log::new(Level::Warn, "store.leftover_unread").with("error", error));
+        Vec::new()
+    })
+}
+
+/// The applications' own dialogs (`Store::asides`, LXD-062). Unread, they are of no kind until the
+/// next start: opened by whoever knows the id, and listed once written in.
+fn asides(store: &SqliteStore, log: Logger) -> Vec<localixd_contracts::ids::SessionId> {
+    Store::asides(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.asides_unread").with("error", error));
         Vec::new()
     })
 }

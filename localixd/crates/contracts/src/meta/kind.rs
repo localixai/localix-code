@@ -1,7 +1,8 @@
-//! `ai.localix/kind`: what a session is for (LXD-062). A person's chat, or an application's own
-//! question to an agent (a text put right, a commit's message), which is no chat of anybody's:
-//! listed to nobody, told to nobody, and gone with the connection that made it. Where a session
-//! came from is another thing and has its own key (`ai.localix/origin`).
+//! `ai.localix/kind`: what a session is for (LXD-062). A person's chat, or an application's own,
+//! which is no chat of anybody's and is listed to nobody: a question (a text put right, a commit's
+//! message), gone with the connection that made it, or a dialog that the application goes on with
+//! the next time it runs. Where a session came from is another thing and has its own key
+//! (`ai.localix/origin`).
 
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +17,9 @@ pub enum SessionKind {
     Chat,
     /// An application's own: known to the connection that made it alone, and ended with it.
     System,
+    /// An application's own too, and kept: any program of this machine that knows its id opens it
+    /// again, until it is deleted.
+    Aside,
 }
 
 impl Variant for SessionKind {}

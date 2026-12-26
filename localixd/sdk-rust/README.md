@@ -70,6 +70,9 @@ let title = localixd_sdk::ask(on, question, |told| println!("{told:?}")).await?;
 - `pictures` go before the text. `projects` lists the folders the person has open. `models` lists what there is to ask.
 - `Talk` is a session asked one question after another: begun ahead, its first answer waits for the agent
   alone, and the next ones find what was said before. It can be stopped and asked again.
+- With `stays` that dialog is there for the next time the application runs: keep `Talk::id`, and `Talk::again`
+  goes on with it and gives back what was said. `forget` deletes it.
+- `plans` tells how much of each agent's plan is used.
 - The question lasts as long as its connection, which is its own. Drop it to give the question up, and
   after the answer.
 

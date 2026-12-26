@@ -86,24 +86,30 @@ impl Index {
         }
     }
 
-    /// Whether the event is of a system session, of which the list keeps and tells nothing: the
+    /// Whether the session is an application's own, made in this run or before it.
+    fn is_apart(&self, world: &World, session: &SessionId) -> bool {
+        self.apart.contains(session) || world.asides.contains(session)
+    }
+
+    /// Whether the event is of an application's own session, of which the list keeps and tells nothing: the
     /// sessions hear only what they wait for.
     fn of_system(&mut self, world: &mut World, event: &sessions::Event) -> bool {
         match event {
             sessions::Event::Created {
                 session, making, ..
             } => {
-                if matches!(making, sessions::event::Making::System(_)) {
+                let own = sessions::event::Making::Aside;
+                if matches!(making, sessions::event::Making::System(_)) || *making == own {
                     self.apart.insert(session.clone());
                 }
-                let apart = self.apart.contains(session);
+                let apart = self.is_apart(world, session);
                 if apart {
                     world.emit(machine::Event::Index(Event::Listed(session.clone())));
                 }
                 apart
             }
             sessions::Event::Titled { session, .. } => {
-                let apart = self.apart.contains(session);
+                let apart = self.is_apart(world, session);
                 if apart {
                     world.emit(machine::Event::Index(Event::Retitled(session.clone())));
                 }
@@ -112,8 +118,11 @@ impl Index {
             sessions::Event::Turned { session, .. }
             | sessions::Event::Ended { session, .. }
             | sessions::Event::Stopped { session, .. }
-            | sessions::Event::Prompted { session, .. } => self.apart.contains(session),
-            sessions::Event::Deleted { session, .. } => self.apart.remove(session),
+            | sessions::Event::Prompted { session, .. } => self.is_apart(world, session),
+            // The last that is heard of it: nobody asks again whose it was.
+            sessions::Event::Deleted { session, .. } => {
+                self.apart.remove(session) | world.asides.remove(session)
+            }
             sessions::Event::Offers(_) => false,
         }
     }
@@ -140,7 +149,8 @@ impl Index {
             (
                 sessions::event::Making::New
                 | sessions::event::Making::Again
-                | sessions::event::Making::System(_),
+                | sessions::event::Making::System(_)
+                | sessions::event::Making::Aside,
                 _,
             ) => SessionOrigin::Made,
         };

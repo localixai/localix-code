@@ -43,6 +43,7 @@ pub(crate) fn boot(rig: &Rig, learn_in: Option<&str>) -> Boot {
         rules: BTreeMap::new(),
         listed: Vec::new(),
         leftover: Vec::new(),
+        asides: Vec::new(),
     }
 }
 

@@ -53,6 +53,16 @@
       "kept": true,
       "origin": "made",
       "promptedAt": 1797000500000
+    },
+    {
+      "id": "a3f08e51-7c26-4d19-8be2-60d5c1f7392a",
+      "harness": "codex",
+      "harnessSession": "dialog",
+      "cwd": "/home/p/shop",
+      "kept": true,
+      "origin": "made",
+      "autoTitle": "What does it cost?",
+      "promptedAt": 1797000600000
     }
   ],
   "removed": "c6b7d407-4368-4d36-af1c-43a0c239362d",
@@ -289,6 +299,9 @@
   ],
   "leftover": [
     "71c2d9b4-0e5a-4f38-b6a1-9d3c7e84f205"
+  ],
+  "asides": [
+    "a3f08e51-7c26-4d19-8be2-60d5c1f7392a"
   ],
   "queue": [
     {

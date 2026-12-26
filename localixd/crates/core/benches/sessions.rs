@@ -92,6 +92,7 @@ impl Rig {
             rules: BTreeMap::new(),
             listed: Vec::new(),
             leftover: Vec::new(),
+            asides: Vec::new(),
         });
         let mut rig = Self {
             core,

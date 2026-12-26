@@ -475,7 +475,15 @@ It is used as any session is, and differs in whose it is:
 | The spare for the next new chat | taken, and the next one asked for | left alone |
 | Who may start one | a device with `sessions.start` | the same, on this machine's own socket (`local`); any other is refused `-32003`, `not-granted` |
 
-Nobody but its maker sees it, so its maker answers for it: a client that gives the agent text from
+An application that goes on with its dialog the next time it runs asks for an `aside` instead: in no list
+and told to nobody, as a system session is, and made only on this machine's own socket. It belongs to no
+connection. When its client closes it or is gone it stays, and so it does when the daemon ends; any
+client of this machine that knows its id opens it with `session/resume` (whose answer says
+`"ai.localix/kind":"aside"`), and the agent has it open again with all that was said. Another device that
+names it is told `-32002`. `session/delete` ends it: until then the agent keeps it, so the application
+that made it is the one to delete it.
+
+Nobody but its maker sees such a session, so its maker answers for it: a client that gives the agent text from
 elsewhere puts the session in a mode that does nothing unasked, and refuses what the agent asks. The
 SDK's `ask` does both ([sdk.md](sdk.md#one-question)). The daemon's log names the application, the
 harness and how long it lasted, never what was said (`session.system`, `session.system_ended`).

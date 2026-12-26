@@ -8,7 +8,8 @@
 //!   between;
 //! - [`Chat`]: a conversation with an agent: begun or gone on with, spoken to, and listened to until
 //!   the agent is done or waits for a person;
-//! - `ask`, with the feature of that name: one question of the application's own, in no list;
+//! - `ask`, with the feature of that name: one question of the application's own, in no list, and `Talk`, a
+//!   dialog of its own, which may stay for the next time it runs;
 //! - [`protocol`]: the protocol itself, and [`handshake`] its greeting, both with no I/O.
 //!
 //! All but [`find`] are the feature `client`, which is on unless it is turned off; `all` adds every
@@ -30,25 +31,35 @@ mod connection;
 mod failed;
 #[cfg(feature = "client")]
 mod lines;
+#[cfg(feature = "ask")]
+mod plan;
 #[cfg(feature = "client")]
 mod program;
+#[cfg(feature = "ask")]
+mod talk;
 #[cfg(feature = "client")]
 mod turn;
 #[cfg(feature = "client")]
 mod who;
 
 #[cfg(feature = "ask")]
-pub use ask::{Model, NoAnswer, Picture, Question, Talk, Told, ask, last_model, models, projects};
+pub use ask::{Model, NoAnswer, Picture, Question, Told, ask, last_model, models, projects};
 #[cfg(feature = "client")]
 pub use chat::{Chat, Place};
 #[cfg(feature = "client")]
 pub use connection::{Connection, Heard};
 #[cfg(feature = "client")]
 pub use failed::{ConnectError, Failed};
+#[cfg(feature = "ask")]
+pub use plan::{Window, plans};
 #[cfg(feature = "client")]
 pub use program::{Localixd, command};
+#[cfg(feature = "ask")]
+pub use talk::{Talk, forget};
 #[cfg(feature = "client")]
 pub use turn::Outcome;
+#[cfg(feature = "ask")]
+pub use turn::Said;
 #[cfg(feature = "client")]
 pub use who::Who;
 

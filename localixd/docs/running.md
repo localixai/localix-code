@@ -305,7 +305,7 @@ each harness, nothing of a conversation: sessions stay where the agents keep the
 
 ### The store's format
 
-`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 15. A file of
+`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 16. A file of
 an older format a released localixd wrote (5, written by 0.1.0 to 0.6.1) is migrated in place the
 first time a newer daemon opens it, one step per format, each step all or nothing. Before the
 first step, a file that holds anything is copied whole beside itself, as

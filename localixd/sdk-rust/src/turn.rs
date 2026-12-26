@@ -235,6 +235,61 @@ impl Words {
     }
 }
 
+/// Something that was said in a dialog.
+#[cfg(feature = "ask")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Said {
+    /// By the application, and not by the agent.
+    pub ours: bool,
+    /// Its words.
+    pub text: String,
+}
+
+/// What was said, one after another: of the agent, what it said last in each turn.
+#[cfg(feature = "ask")]
+pub(crate) fn said_in(updates: impl IntoIterator<Item = SessionUpdate>) -> Vec<Said> {
+    let mut all: Vec<Said> = Vec::new();
+    let mut words = Words::default();
+    let mut asked: Option<MessageId> = None;
+    let flush = |all: &mut Vec<Said>, words: &mut Words| {
+        let text = std::mem::take(words).all();
+        if !text.trim().is_empty() {
+            all.push(Said { ours: false, text });
+        }
+    };
+    for update in updates {
+        let (id, more, whole) = match &update {
+            SessionUpdate::UserMessageChunk(piece) => {
+                (&piece.message_id, text(&piece.content).to_owned(), false)
+            }
+            SessionUpdate::UserMessage(told) => {
+                let Some(content) = &told.content else {
+                    continue;
+                };
+                let words = content.iter().flatten().map(text).collect();
+                (&told.message_id, words, true)
+            }
+            _ => {
+                words.hear(&update);
+                continue;
+            }
+        };
+        flush(&mut all, &mut words);
+        let same = asked.as_ref() == Some(id);
+        match all.last_mut().filter(|last| same && last.ours) {
+            Some(last) if whole => last.text = more,
+            Some(last) => last.text.push_str(&more),
+            None => all.push(Said {
+                ours: true,
+                text: more,
+            }),
+        }
+        asked = Some(id.clone());
+    }
+    flush(&mut all, &mut words);
+    all
+}
+
 fn text(block: &ContentBlock) -> &str {
     if let ContentBlock::Text(said) = block {
         &said.text

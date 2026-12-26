@@ -73,6 +73,7 @@ impl Rig {
             rules: BTreeMap::new(),
             listed: Vec::new(),
             leftover: Vec::new(),
+            asides: Vec::new(),
         };
         Self {
             core: Core::new(boot).with_projects(kept.clone()),

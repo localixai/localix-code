@@ -13,10 +13,15 @@ Every change a person who runs localixd would notice. The format is
   knows it, and it is deleted when that application is done or gone. Only programs on this machine can
   make one. `ask` of the TypeScript SDK and of the Rust one (its feature `ask`) puts such a question,
   with pictures where it has them, and has the agent only answer.
+- An application's dialog with an agent can stay for the next time the application runs: a session of the
+  kind `aside`. It is in no list and on no other device, as a system session is, and it is opened again
+  after the application, or localixd, was closed. In the Rust SDK `Question::stays` begins one,
+  `Talk::again` goes on with it and gives back what was said, and `forget` deletes it. The Rust SDK also
+  tells how full a dialog is and how much of each agent's plan is used (`Told::Fills`, `plans`).
 
 ### Changed
 
-- `daemon.db` is migrated to format 15 the first time this version opens it, with a copy of the old file
+- `daemon.db` is migrated to format 16 the first time this version opens it, with a copy of the old file
   beside it, as before each such change. An older localixd does not read the new format.
 
 ### Fixed

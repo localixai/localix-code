@@ -144,6 +144,7 @@ impl Rig {
             rules,
             listed: Vec::new(),
             leftover: Vec::new(),
+            asides: Vec::new(),
         };
         Self {
             core: Core::new(boot),

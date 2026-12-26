@@ -28,6 +28,8 @@ pub enum Making {
     New,
     /// A client made it for itself, no chat of the person's (`system.rs`): this connection's.
     System(ConnId),
+    /// A client made it for itself and goes on with it later (`system.rs`).
+    Aside,
     /// The same session raised again (moved to another harness, made anew there): where it came
     /// from stays as it was.
     Again,
@@ -49,6 +51,8 @@ impl Sessions {
         let mut meta = picker::harness_meta(world.pool(), &live.harness);
         if live.owner.is_some() {
             meta[MetaKey::Kind.as_str()] = json!(SessionKind::System);
+        } else if world.asides.contains(id) {
+            meta[MetaKey::Kind.as_str()] = json!(SessionKind::Aside);
         }
         state.insert("_meta".to_owned(), meta);
         Value::Object(state)
@@ -123,7 +127,7 @@ impl Sessions {
             .filter_map(|entry| serde_json::to_value(entry).ok())
             .collect();
         // A spare made ahead in this folder with these servers is the session at once; the next
-        // is asked for, made with the servers this chat gives. A system session leaves it alone.
+        // is asked for, made with the servers this chat gives. An application's own leaves it alone.
         let chat = kind == SessionKind::Chat;
         let spare = chat.then(|| self.take_spare(&harness, cwd, &mcp)).flatten();
         if chat {
@@ -218,11 +222,15 @@ impl Sessions {
                 system::made(world, from.conn, &mut live, id);
                 Making::System(from.conn)
             }
+            SessionKind::Aside => {
+                system::aside(world, id);
+                Making::Aside
+            }
         };
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         self.live.add(id.clone(), live);
-        if kind == SessionKind::Chat {
+        if kind != SessionKind::System {
             self.held.used(id, &harness);
         }
         self.streams

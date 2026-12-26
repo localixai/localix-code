@@ -83,6 +83,7 @@ fn core() -> Core {
         rules: BTreeMap::new(),
         listed: Vec::new(),
         leftover: Vec::new(),
+        asides: Vec::new(),
     })
 }
 

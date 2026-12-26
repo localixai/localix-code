@@ -1,5 +1,5 @@
 //! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
-//! `STORE_VERSION` 15, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
+//! `STORE_VERSION` 16, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
 //! `project_ids`, `work`, `work_receipts`, `work_resources`, `work_steps`, `queue` and
 //! `queue_spent`, WAL) opens here with
 //! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
@@ -7,7 +7,7 @@
 //! validity rule agrees with the typed reading here, damaged rows included (a row that is not
 //! JSON, a row of the wrong shape).
 //!
-//! The file holds a system session left by an ended daemon (step 15), three sessions (one titled, one rebound to another harness's session and so not
+//! The file holds a system session left by an ended daemon (step 15), an application's own dialog (step 16), three sessions (one titled, one rebound to another harness's session and so not
 //! kept by it, two kept), one
 //! removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
 //! steps), the models starred (one taken away again, one row damaged by hand), the settings kept
@@ -117,13 +117,20 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
     assert_eq!(store.get(&removed).unwrap(), None);
 }
 
-/// The system sessions (step 15) are told of apart; a recording before it has none.
+/// The system sessions (step 15) and the applications' dialogs (step 16) are told of apart; a
+/// recording before them has none.
 fn leftover_read_as_recorded(store: &SqliteStore, expected: &Value) {
     let left = store.leftover().unwrap();
     let left: Vec<Value> = left.iter().map(|r| r.id.as_str().into()).collect();
     let none = json!([]);
     let want = expected.get("leftover").unwrap_or(&none);
     assert_eq!(&Value::Array(left), want);
+    let asides = store.asides().unwrap();
+    let asides: Vec<Value> = asides.iter().map(|id| id.as_str().into()).collect();
+    assert_eq!(
+        &Value::Array(asides),
+        expected.get("asides").unwrap_or(&none)
+    );
 }
 
 /// Every harness's facts read as recorded, damaged rows and a harness never seen as nothing known.

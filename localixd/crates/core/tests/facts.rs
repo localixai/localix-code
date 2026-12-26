@@ -152,6 +152,7 @@ fn the_picker_offers_a_harness_by_what_an_earlier_run_learned() {
         rules: BTreeMap::new(),
         listed: Vec::new(),
         leftover: Vec::new(),
+        asides: Vec::new(),
     });
     let conn = ConnId::new(1);
     let mut answers = Vec::new();

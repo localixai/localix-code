@@ -257,6 +257,14 @@ pub(crate) const STEPS: &[Step] = &[
   alter table sessions add column system integer not null default 0 check (system in (0, 1));
 ",
     },
+    Step {
+        version: 16,
+        kind: Kind::Plain,
+        sql: "
+  -- 1 for an application's own dialog (LXD-062), else 0: kept as a chat is, and in no list.
+  alter table sessions add column aside integer not null default 0 check (aside in (0, 1));
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

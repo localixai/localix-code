@@ -11,6 +11,11 @@
 //! thing to let another device start. What was not deleted, as its harness's process or the daemon
 //! ended first, is deleted as that harness is next ready; the store tells of those a daemon before
 //! this one left (`Boot::leftover`).
+//!
+//! An application that is to go on with its dialog the next time it runs asks for an `aside`: as
+//! unlisted as a system session and as much this machine's own, but nobody's in particular. It lives
+//! as a chat does: held open or closed in its harness once nobody watches it, opened again by its id
+//! (`open.rs`), there after the daemon ends, and gone when it is deleted.
 
 use std::collections::BTreeMap;
 
@@ -63,8 +68,10 @@ pub(super) fn kind_for(
     let here =
         (world.peers().get(conn)).is_some_and(|peer| peer.grant().device == DeviceId::local());
     match kind {
-        SessionKind::System if !here => Err(access::refusal(RefusalReason::NotGranted, None)),
-        SessionKind::Chat | SessionKind::System => Ok(kind),
+        SessionKind::System | SessionKind::Aside if !here => {
+            Err(access::refusal(RefusalReason::NotGranted, None))
+        }
+        SessionKind::Chat | SessionKind::System | SessionKind::Aside => Ok(kind),
     }
 }
 
@@ -84,6 +91,16 @@ pub(super) fn made(world: &mut World, conn: ConnId, live: &mut Live, id: &Sessio
     let call = StoreCall::Mark {
         id: id.clone(),
         mark: Mark::System,
+    };
+    world.store(call, written());
+}
+
+/// A dialog of an application's own was made: the store keeps that it is no chat.
+pub(super) fn aside(world: &mut World, id: &SessionId) {
+    world.asides.insert(id.clone());
+    let call = StoreCall::Mark {
+        id: id.clone(),
+        mark: Mark::Aside,
     };
     world.store(call, written());
 }

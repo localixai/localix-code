@@ -198,10 +198,8 @@ async fn serve(
         harness_idle_ms: assembly::harness_idle_ms(&settings),
         access: access.settings(&home),
         facts: assembly::remembered(&store, &started.harnesses, log),
-        listed: assembly::listed(&store, log),
-        leftover: assembly::leftover(&store, log),
         learn_in: boot::learn_in(&settings, env, &home),
-        ..started
+        ..assembly::with_sessions(&store, log, started)
     };
     // The socket before the link: a second `serve` of this folder stops before it dials one.
     let claimed = if plan.is_some() {

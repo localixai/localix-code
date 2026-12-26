@@ -71,6 +71,7 @@ fn core() -> Core {
         rules: BTreeMap::new(),
         listed: listed(SESSIONS),
         leftover: Vec::new(),
+        asides: Vec::new(),
     })
 }
 

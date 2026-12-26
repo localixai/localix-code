@@ -4,11 +4,12 @@
 //! through these calls; each makes the [`Effect`]s it stands for, so a family never builds a
 //! frame's envelope or numbers a request itself.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use localixd_contracts::access::PathFlavor;
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, ReqId, ToHarness};
+use localixd_contracts::ids::SessionId;
 use localixd_contracts::time::{Now, Timestamp};
 use serde_json::Value;
 
@@ -68,6 +69,9 @@ pub struct World {
     /// Where the shell's MCP bridge listens, `http://127.0.0.1:<port>/mcp/<secret>`; none, no
     /// bridge, and no client is offered `acp` MCP servers (`Core::with_mcp_bridge`).
     pub(crate) mcp_bridge: Option<String>,
+    /// The applications' own dialogs (`ai.localix/kind` `aside`, LXD-062): the sessions add and
+    /// remove them, the list leaves them out, and access keeps them to this machine.
+    pub(crate) asides: BTreeSet<SessionId>,
 }
 
 impl World {
@@ -87,6 +91,7 @@ impl World {
             paths: PathFlavor::Posix,
             wall_ms,
             mcp_bridge: None,
+            asides: BTreeSet::new(),
         }
     }
 

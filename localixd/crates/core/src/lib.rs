@@ -178,4 +178,6 @@ pub struct Boot {
     pub listed: Vec<localixd_contracts::store::SessionRecord>,
     /// The system sessions a daemon that ended first left in their harnesses (`Store::leftover`).
     pub leftover: Vec<localixd_contracts::store::SessionRecord>,
+    /// The applications' own dialogs (`Store::asides`): in no list and on no other device.
+    pub asides: Vec<localixd_contracts::ids::SessionId>,
 }

@@ -18,7 +18,7 @@ use localixd_contracts::access::{
     ASK_TIMEOUT_SECONDS, AskTarget, Capability, PathFlavor, RefusalReason,
 };
 use localixd_contracts::acp::Error;
-use localixd_contracts::ids::SessionId;
+use localixd_contracts::ids::{DeviceId, SessionId};
 use localixd_contracts::protocol::{AGENT_ACCESS_V2, EXTENSION_ACCESS, MethodAccess, Target, row};
 
 use crate::lru::Lru;
@@ -204,6 +204,13 @@ impl Access {
         let Some(peer) = world.peers().get(from.conn) else {
             return Gate::Refuse(refusal(RefusalReason::Revoked, None));
         };
+        // An application's own dialog is this machine's: another device is told there is none.
+        if let Some(session) = touched.session
+            && peer.grant().device != DeviceId::local()
+            && world.asides.contains(&SessionId::new(session.to_owned()))
+        {
+            return Gate::Refuse(Error::session_not_found(session.to_owned()));
+        }
         let (capability, target) = match needed {
             // A device with no role here is told so, not that this one call is not granted (A2).
             MethodAccess::Needs(capability, _) if peer.grant().has_no_role() => {

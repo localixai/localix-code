@@ -2,8 +2,8 @@
 //! and the person wrote in, and one whose prompt still waits in its queue, read once as the daemon
 //! starts, and each thing learned of one kept as it comes. A session an agent had of its own
 //! (`found`), one kept before the store said (null), or one made and never written in, is never
-//! listed. Nor is an application's own (`system`, step 15, LXD-062), which a daemon that ended before it was
-//! forgotten leaves to be deleted in its harness.
+//! listed. Nor is an application's own (LXD-062): a question (`system`, step 15), which a daemon that
+//! ended before it was forgotten leaves to be deleted in its harness, or a dialog (`aside`, step 16).
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::SessionOrigin;
@@ -22,8 +22,8 @@ const LISTED_MOST: i64 = 20_000;
 // whose first prompt waits in its queue (step 14) is kept by no harness yet, and is listed: the
 // prompt goes by the person's word, which they give in the chat.
 const LISTED: &str = "select id, harness, harness_session, cwd, title, auto_title, created_at, \
-     prompted_at, message_at, kept from sessions where origin = 'made' and system = 0 and ((kept = 1 \
-     and (prompted_at is not null or auto_title is not null or title is not null)) \
+     prompted_at, message_at, kept from sessions where origin = 'made' and system = 0 and aside = 0 \
+     and ((kept = 1 and (prompted_at is not null or auto_title is not null or title is not null)) \
      or id in (select session from queue)) \
      order by coalesce(prompted_at, created_at) desc limit ?1";
 const MADE: &str = "update sessions set created_at = ?1 where id = ?2 and created_at is null";
@@ -31,6 +31,8 @@ const TITLED: &str = "update sessions set auto_title = ?1 where id = ?2";
 const PROMPTED: &str = "update sessions set prompted_at = max(coalesce(prompted_at, 0), ?1), \
      message_at = max(coalesce(message_at, 0), ?1) where id = ?2";
 const SYSTEM: &str = "update sessions set system = 1 where id = ?1";
+const ASIDE: &str = "update sessions set aside = 1 where id = ?1";
+const ASIDES: &str = "select id from sessions where aside = 1 limit ?1";
 const LEFTOVER: &str = "select id, harness, harness_session, cwd, kept from sessions \
      where system = 1 limit ?1";
 const MESSAGED: &str =
@@ -83,6 +85,20 @@ impl SqliteStore {
         })
     }
 
+    /// The applications' own dialogs, by id.
+    ///
+    /// # Errors
+    /// [`Error::Sqlite`] when SQLite refuses the read.
+    pub fn asides(&self) -> Result<Vec<SessionId>, Error> {
+        rows(
+            &self.conn,
+            ASIDES,
+            [LISTED_MOST],
+            "read the dialogs",
+            |row| Ok(Some(SessionId::new(row.get::<_, String>(0)?))),
+        )
+    }
+
     /// Keeps one thing learned of a session the daemon made. An id not known is left alone; a
     /// creation kept already is not moved, and a moment never goes back.
     ///
@@ -96,6 +112,7 @@ impl SqliteStore {
             Mark::Prompted(at) => (PROMPTED, "keep when the person wrote", stored(*at).into()),
             Mark::Messaged(at) => (MESSAGED, "keep when a message came", stored(*at).into()),
             Mark::System => return exec(&self.conn, SYSTEM, [id], "keep a system session apart"),
+            Mark::Aside => return exec(&self.conn, ASIDE, [id], "keep a dialog apart"),
         };
         exec(&self.conn, sql, params![value, id], op)
     }

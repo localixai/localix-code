@@ -61,6 +61,10 @@ impl Store for SqliteStore {
         Self::remove(self, id).map_err(StoreError::from)
     }
 
+    fn asides(&self) -> Result<Vec<SessionId>, StoreError> {
+        Self::asides(self).map_err(StoreError::from)
+    }
+
     fn leftover(&self) -> Result<Vec<SessionRecord>, StoreError> {
         Self::leftover(self).map_err(StoreError::from)
     }

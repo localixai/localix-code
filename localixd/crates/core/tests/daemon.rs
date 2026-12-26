@@ -1,9 +1,8 @@
 //! The daemon itself (`_ai.localix/daemon/info`, `logs`, `logs/follow` and `log`): its facts as the
-//! shell read them with the core's own version, start, protocol and whether it can restart; the
-//! last lines of its log as asked (how many, of which level), a read that fails answered `-32603`;
-//! the log followed by event, asked of the shell only while some connection follows and told to
-//! those alone, until each stops or closes; and every call refused `-32003` to a device without
-//! `devices.manage`. The core in process, the shell's reads answered by the test.
+//! shell read them with the core's own; the last lines of its log as asked, a read that fails
+//! answered `-32603`; the log followed by event, asked of the shell only while some connection
+//! follows and told to those alone, until each stops or closes; and every call refused `-32003` to
+//! a device without `devices.manage`. The core in process, the shell's reads answered by the test.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,8 +17,7 @@ use localixd_contracts::ext::daemon::{
     DaemonProgram, DaemonStore, LOG_LINES_DEFAULT, LogEntry, LogLevel, ProgramPlace,
 };
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient};
-use localixd_contracts::time::Now;
-use localixd_contracts::wire::Count;
+use localixd_contracts::{time::Now, wire::Count};
 use localixd_core::{
     Boot, ClientEvent, ConnId, Core, DaemonFacts, Effect, Input, LogAsk, LogTail, ReadAnswer,
     ReadCall, Restart,
@@ -58,6 +56,7 @@ impl Rig {
             rules: BTreeMap::new(),
             listed: Vec::new(),
             leftover: Vec::new(),
+            asides: Vec::new(),
         };
         Self {
             core: Core::new(boot).with_restart(restart),

@@ -3,7 +3,7 @@
 //! may carry text from anywhere, so the agent only answers: it is put in a mode that does nothing
 //! unasked, one that has no such mode is not asked at all, no leave is given, and a tool it reaches for
 //! ends the question, unless it is to look the answer up first (`Question::looks`): then it uses what
-//! that mode lets it, and no leave is given all the same. `ask` of the TypeScript SDK is its like.
+//! that mode lets it, and no leave is given all the same. [`Talk`] asks more than once. `ask` of the TypeScript SDK is its like.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -14,20 +14,23 @@ use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
 use crate::protocol::client::{Notification, Request};
 use crate::protocol::types::{
-    CancelSessionNotification, CancelledPermissionOutcome, ContentBlock, HarnessPick, ImageContent,
-    InitialSessionConfigOption, InitialSessionConfigOptionId, NewSessionRequest,
-    NewSessionResponse, PermissionOption, PromptRequest, RequestPermissionOutcome,
-    RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigOption,
-    SessionConfigOptionSelect, SessionConfigSelectOptions, SessionUpdate,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId, TextContent,
+    CancelledPermissionOutcome, HarnessPick, InitialSessionConfigOption,
+    InitialSessionConfigOptionId, NewSessionRequest, NewSessionResponse, PermissionOption,
+    RequestPermissionOutcome, RequestPermissionResponse, SelectedPermissionOutcome,
+    SessionConfigOption, SessionConfigOptionSelect, SessionConfigSelectOptions, SessionUpdate,
+    SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId,
 };
 use crate::protocol::{agent, meta, meta::Key as _};
-use crate::turn::{Outcome, Turn};
+use crate::talk::Talk;
+use crate::turn::Outcome;
 
 /// The modes that do nothing unasked, as agents name them, the one that does least first.
 const CALM: [&str; 4] = ["read-only", "ask", "default", "plan"];
 /// Where an agent says how long it thinks, each by its own name.
 const THOUGHT: [&str; 3] = ["reasoning_effort", "thought_level", "effort"];
+/// The kinds of an application's own sessions: a question, and a dialog that stays.
+const SYSTEM: &str = "system";
+pub(crate) const ASIDE: &str = "aside";
 /// Under this name the person's clients keep the models chosen last, the last first.
 const RECENT: &str = "models.recent";
 
@@ -50,6 +53,9 @@ pub struct Question {
     /// The agent may look the answer up first, by the tools its calmest mode needs no leave for: files
     /// of the folder, a search. What it asks leave for is refused, and it goes on without.
     pub looks: bool,
+    /// The dialog outlives the connection: [`Talk::again`] goes on with it, and it stays in the agent
+    /// until [`forget`](crate::forget) deletes it. In no list all the same.
+    pub stays: bool,
     /// The agent is to think little, where it says how long it does.
     pub briefly: bool,
     /// What the text is about, put before it.
@@ -65,6 +71,13 @@ pub enum Told<'a> {
     Said(&'a str),
     /// What the agent does before it answers, in its own words.
     Does(&'a str),
+    /// How much of what the model can hold at once the dialog fills, in tokens.
+    Fills {
+        /// It holds this much.
+        used: u64,
+        /// Of this much.
+        size: u64,
+    },
 }
 
 /// A model that can be asked.
@@ -197,100 +210,22 @@ pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         .await
 }
 
-/// A system session asked one question after another: it is made and in its calmest mode before the
-/// first, so an answer waits for the agent alone, and each finds what was said before.
-#[derive(Clone, Debug)]
-pub struct Talk {
-    session: String,
-    looks: bool,
-}
-
-impl Talk {
-    /// Begins one, of `about`'s folder, model and tools; its text and pictures are not asked yet. It
-    /// lasts as long as the connection.
-    ///
-    /// # Errors
-    ///
-    /// When localixd begins none, or the agent has no mode in which it only answers.
-    pub async fn begin<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-        on: &mut Connection<R, W>,
-        about: &Question,
-    ) -> Result<Self, NoAnswer> {
-        let made = begun(on, about).await?;
-        calmed(on, &made).await?;
-        Ok(Self {
-            session: made.session_id,
-            looks: about.looks,
-        })
-    }
-
-    /// The agent's answer, `hear` told of it as it comes. Once `stop` is ready the agent is stopped, and
-    /// the session is good for the next question; a wait that is dropped leaves the agent answering.
-    ///
-    /// # Errors
-    ///
-    /// When there is no answer: why.
-    pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-        &mut self,
-        on: &mut Connection<R, W>,
-        text: String,
-        pictures: Vec<Picture>,
-        stop: impl Future<Output = ()>,
-        mut hear: impl FnMut(Told<'_>),
-    ) -> Result<String, NoAnswer> {
-        let shown = pictures.into_iter();
-        let shown = shown.map(|one| ContentBlock::Image(ImageContent::new(one.data, one.kind)));
-        let text = ContentBlock::Text(TextContent::new(text));
-        let what = shown.chain([text]).collect();
-        // What was told of the turn before is no part of this one.
-        while on.heard_already().is_some() {}
-        let taken = on
-            .request::<agent::SessionPrompt>(&PromptRequest::new(self.session.clone(), what))
-            .await?;
-        let mut turn = Turn::of(self.session.clone());
-        let mut meanwhile = Vec::new();
-        while let Some(heard) = on.heard_already() {
-            if let Some(heard) = passed(on, heard, self.looks, &mut hear).await? {
-                meanwhile.push(heard);
-            }
-        }
-        let mut came = turn.listen(taken.message_id, meanwhile);
-        let mut told = String::new();
-        let mut stop = std::pin::pin!(stop);
-        let mut stopped = false;
-        loop {
-            if let Some(outcome) = came {
-                return answered(outcome);
-            }
-            let said = turn.said();
-            if said != told {
-                told = said;
-                hear(Told::Said(&told));
-            }
-            let heard = tokio::select! {
-                heard = on.heard() => heard?,
-                () = &mut stop, if !stopped => {
-                    stopped = true;
-                    let cancel = CancelSessionNotification::new(self.session.clone());
-                    on.notify::<agent::SessionCancel>(&cancel).await?;
-                    came = None;
-                    continue;
-                }
-            };
-            let heard = passed(on, heard, self.looks, &mut hear).await?;
-            came = heard.and_then(|heard| turn.hear(heard));
-        }
-    }
-}
-
 /// What is heard, once what it asks for is refused and what it does is told; an agent that is only to
 /// answer and reaches for more is left.
-async fn passed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+pub(crate) async fn passed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     on: &mut Connection<R, W>,
     heard: Heard,
     looks: bool,
     hear: &mut impl FnMut(Told<'_>),
 ) -> Result<Option<Heard>, NoAnswer> {
+    if let Heard::Notification(Notification::SessionUpdate(news)) = &heard
+        && let SessionUpdate::UsageUpdate(fills) = &news.update
+    {
+        let (used, size) = (fills.used.as_u64(), fills.size.as_u64());
+        if let (Some(used), Some(size)) = (used, size) {
+            hear(Told::Fills { used, size });
+        }
+    }
     if !looks {
         return if reaches(&heard) {
             Err(NoAnswer::Reached)
@@ -329,7 +264,7 @@ fn refused(options: &[PermissionOption]) -> RequestPermissionResponse {
     RequestPermissionResponse::new(outcome)
 }
 
-fn answered(outcome: Outcome) -> Result<String, NoAnswer> {
+pub(crate) fn answered(outcome: Outcome) -> Result<String, NoAnswer> {
     match outcome {
         Outcome::Said(said) if !said.trim().is_empty() => Ok(said),
         Outcome::Said(_) => Err(NoAnswer::Nothing("The agent gave no answer".to_owned())),
@@ -340,13 +275,14 @@ fn answered(outcome: Outcome) -> Result<String, NoAnswer> {
 }
 
 /// A system session, with nothing said in it.
-async fn begun<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+pub(crate) async fn begun<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     on: &mut Connection<R, W>,
     question: &Question,
 ) -> Result<NewSessionResponse, NoAnswer> {
     let mut ask = NewSessionRequest::new(question.folder.clone());
     let mut about = BTreeMap::new();
-    about.insert(meta::AiLocalixKind::NAME.to_owned(), "system".into());
+    let wanted = if question.stays { ASIDE } else { SYSTEM };
+    about.insert(meta::AiLocalixKind::NAME.to_owned(), wanted.into());
     let mut options = Vec::new();
     let mut choose = |id: &str, value: &str| {
         let chosen = InitialSessionConfigOptionId::new(id.to_owned(), value.to_owned());
@@ -369,41 +305,75 @@ async fn begun<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     }
     ask.meta = Some(Some(about));
     ask.config_options = Some(options);
-    let made = on.request::<agent::SessionNew>(&ask).await?;
-    let told = made.meta.as_ref().and_then(Option::as_ref);
-    let kind = told.and_then(|told| told.get(meta::AiLocalixKind::NAME));
-    if kind.and_then(|kind| kind.as_str()) == Some("system") {
+    let made = match on.request::<agent::SessionNew>(&ask).await {
+        // It knows kinds, and not this one.
+        Err(Failed::Refused { error, .. }) if names_kind(error.data.as_ref()) => {
+            return Err(NoAnswer::OlderDaemon);
+        }
+        made => made?,
+    };
+    if kind(made.meta.as_ref()) == Some(wanted) {
         Ok(made)
     } else {
         Err(NoAnswer::OlderDaemon)
     }
 }
 
-/// Puts the session in its calmest mode.
-async fn calmed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+/// Whether a refusal is of the kind that was asked for.
+fn names_kind(told: Option<&serde_json::Value>) -> bool {
+    told.is_some_and(|told| told.get(meta::AiLocalixKind::NAME).is_some())
+}
+
+/// The kind a session is of, as its `_meta` says.
+pub(crate) fn kind(told: Option<&Option<BTreeMap<String, serde_json::Value>>>) -> Option<&str> {
+    let told = told.and_then(Option::as_ref)?;
+    told.get(meta::AiLocalixKind::NAME)?.as_str()
+}
+
+/// Puts the session in its calmest mode, of those `options` have.
+pub(crate) async fn calmed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     on: &mut Connection<R, W>,
-    made: &NewSessionResponse,
+    session: &str,
+    options: &[SessionConfigOption],
 ) -> Result<(), NoAnswer> {
-    let options = made.config_options.as_deref().unwrap_or_default();
     let offered = select(options, "mode").ok_or(NoAnswer::NoCalmMode)?;
-    let values: Vec<&str> = match &offered.options {
+    let value = calmest(&values(offered)).ok_or(NoAnswer::NoCalmMode)?;
+    set(on, session, offered, value).await
+}
+
+/// Gives one of the session's options `value`, unless it has it.
+pub(crate) async fn set<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    on: &mut Connection<R, W>,
+    session: &str,
+    option: &SessionConfigOptionSelect,
+    value: &str,
+) -> Result<(), NoAnswer> {
+    if value == option.current_value {
+        return Ok(());
+    }
+    let set = SetSessionConfigOptionRequest::Id(SetSessionConfigOptionRequestId::new(
+        session.to_owned(),
+        option.config_id.clone(),
+        value.to_owned(),
+    ));
+    on.request::<agent::SessionSetConfigOption>(&set).await?;
+    Ok(())
+}
+
+/// Whether the mode these options say is the calmest there is; one that says none is.
+pub(crate) fn calm(options: &[SessionConfigOption]) -> bool {
+    select(options, "mode")
+        .is_none_or(|mode| calmest(&values(mode)) == Some(mode.current_value.as_str()))
+}
+
+fn values(option: &SessionConfigOptionSelect) -> Vec<&str> {
+    match &option.options {
         SessionConfigSelectOptions::Array(all) => all.iter().map(|one| &*one.value).collect(),
         SessionConfigSelectOptions::Array2(groups) => {
             let all = groups.iter().flat_map(|group| &group.options);
             all.map(|one| &*one.value).collect()
         }
-    };
-    let value = calmest(&values).ok_or(NoAnswer::NoCalmMode)?;
-    if value == offered.current_value {
-        return Ok(());
     }
-    let set = SetSessionConfigOptionRequest::Id(SetSessionConfigOptionRequestId::new(
-        made.session_id.clone(),
-        offered.config_id.clone(),
-        value.to_owned(),
-    ));
-    on.request::<agent::SessionSetConfigOption>(&set).await?;
-    Ok(())
 }
 
 /// Whether the agent does more than answer.
@@ -425,7 +395,7 @@ fn calmest<'a>(values: &[&'a str]) -> Option<&'a str> {
         .copied()
 }
 
-fn select<'a>(
+pub(crate) fn select<'a>(
     options: &'a [SessionConfigOption],
     category: &str,
 ) -> Option<&'a SessionConfigOptionSelect> {

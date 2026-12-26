@@ -13849,6 +13849,13 @@ function KindMeta$2(v: unknown): unknown {
   return v
 }
 
+/** #/$defs/KindMeta/anyOf/2 */
+function KindMeta$3(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "aside") return new Fail('', "expected \"aside\"")
+  return v
+}
+
 /** #/$defs/OriginMeta/anyOf/0 */
 function OriginMeta$1(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
@@ -15560,7 +15567,7 @@ const P152: RegExp = new RegExp("^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\
 const P153: RegExp = new RegExp("^[a-z][a-z0-9-]*$", 'u')
 const P154: RegExp = new RegExp("^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$", 'u')
 const B155: readonly Check[] = [HarnessesPreparingNotification$12, QueuedState$2, QueuedState$3, QueuedState$4, QueuedState$5, SessionId$]
-const B156: readonly Check[] = [KindMeta$1, KindMeta$2, SessionId$]
+const B156: readonly Check[] = [KindMeta$1, KindMeta$2, KindMeta$3, SessionId$]
 const B157: readonly Check[] = [OriginMeta$1, OriginMeta$2, AuthState$4, SessionId$]
 const B158: readonly Check[] = [TerminalEntrySource$1, TerminalEntrySource$2, TerminalEntrySource$3, TerminalEntrySource$4]
 const B159: readonly Check[] = [TerminalEntrySource$1, TerminalEntrySource$4]

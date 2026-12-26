@@ -5664,9 +5664,9 @@
       "required": ["promptedAt"]
     },
     "SessionKind": {
-      "description": "What a session is for: chat (a person's conversation, what one named nothing is) or system (an application's own question: listed and told to nobody, known to the connection that made it alone, and deleted as that closes it or is gone; made by this machine's own programs only).",
+      "description": "What a session is for: chat (a person's conversation, what one named nothing is) or system (an application's own question: listed and told to nobody, known to the connection that made it alone, and deleted as that closes it or is gone; made by this machine's own programs only) or aside (an application's own dialog, as unlisted and as much this machine's, which stays until it is deleted: any program here that knows its id opens it again).",
       "type": "string",
-      "enum": ["chat", "system"]
+      "enum": ["chat", "system", "aside"]
     },
     "KindMeta": {
       "description": "What a session is for, as the daemon says it (SessionKind). A value a client does not know is no chat.",
@@ -5678,6 +5678,10 @@
         {
           "type": "string",
           "const": "system"
+        },
+        {
+          "type": "string",
+          "const": "aside"
         },
         {
           "title": "other",

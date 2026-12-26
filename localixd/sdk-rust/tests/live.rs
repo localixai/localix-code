@@ -18,7 +18,9 @@ use localixd_sdk::protocol::types::{
 };
 use localixd_sdk::{Chat, ConnectError, Failed, Localixd, Outcome, Place, Who};
 #[cfg(feature = "ask")]
-use localixd_sdk::{NoAnswer, Question, Talk, Told, ask, last_model, models, projects};
+use localixd_sdk::{
+    NoAnswer, Question, Talk, Told, ask, forget, last_model, models, plans, projects,
+};
 use tokio::process::Command;
 
 struct Stand {
@@ -293,4 +295,41 @@ async fn a_talk_is_asked_again_and_goes_on_after_a_stop() {
     assert!(stopped.unwrap().is_err());
     let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
     assert_eq!(two.await.unwrap(), "two");
+}
+
+#[cfg(feature = "ask")]
+#[tokio::test]
+#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
+async fn a_dialog_that_stays_is_gone_on_with_after_the_daemon_ended() {
+    let stand = Stand::new();
+    let never = std::future::pending::<()>;
+    let about = Question {
+        stays: true,
+        ..asked(&stand, "")
+    };
+    let mut first = stand.start().await;
+    let on = &mut first.connection;
+    let mut talk = Talk::begin(on, &about).await.unwrap();
+    let one = talk.ask(on, "say one".to_owned(), vec![], never(), |_| {});
+    assert_eq!(one.await.unwrap(), "one");
+    let id = talk.id().to_owned();
+    // Its own daemon ends with it.
+    drop(first);
+
+    let mut second = stand.start().await;
+    let on = &mut second.connection;
+    let (mut talk, said) = Talk::again(on, &id, &about).await.unwrap();
+    let said: Vec<_> = said.iter().map(|one| (one.ours, &*one.text)).collect();
+    assert_eq!(said, [(true, "say one"), (false, "one")]);
+    let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
+    assert_eq!(two.await.unwrap(), "two");
+    assert_eq!(plans(on).await.unwrap(), []);
+
+    forget(on, &id).await.unwrap();
+    forget(on, &id).await.unwrap();
+    let gone = Talk::again(on, &id, &about).await.unwrap_err();
+    assert!(
+        matches!(&gone, NoAnswer::Failed(why) if why.is_gone()),
+        "{gone:?}"
+    );
 }

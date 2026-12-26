@@ -82,6 +82,7 @@ impl Core {
             harnesses::Pool::new(boot.harnesses, boot.default_harness).idling(boot.harness_idle_ms);
         let mut world = World::new(boot.version, pool, boot.seed, boot.wall_ms);
         world.paths = boot.access.paths;
+        world.asides = boot.asides.into_iter().collect();
         Self {
             world,
             protocol: Protocol::default(),
