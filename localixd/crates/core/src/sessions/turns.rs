@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::feed::JoinFrom;
 use super::live::Work;
-use super::prompt::{By, Prompt, Untaken, is_queued};
+use super::prompt::{By, Prompt, Untaken};
 use super::prompt_keys::{Once, stamp};
 use super::wait::PromptedWait;
 use super::{Event, Sessions, Wait, Waiting};
@@ -107,9 +107,7 @@ impl Sessions {
     fn put(&mut self, world: &mut World, id: &SessionId, work: Work) {
         let refused = match self.live.get(id) {
             None => Some(Error::session_not_found(id.as_str().to_owned()).into()),
-            Some(live) => {
-                (live.halted && is_queued(&work)).then(|| Untaken::Halted(super::queued::halted()))
-            }
+            Some(live) => super::queued::halted(world, live, id, &work),
         };
         if let Some(why) = refused {
             return self.fail_work(world, id, &work, why);

@@ -79,7 +79,10 @@ const title = await ask({
 The agent only answers. It is put in the calmest mode it offers, and one with no mode that does
 nothing unasked is not asked at all; every permission is refused, and a tool it reaches for ends the
 question. When there is no answer, `ask` rejects with a `NoAnswer` whose message a person can be shown.
-The connection is the question's own and is closed after it.
+The connection is the question's own and is closed after it. A dialog that the application goes on with the
+next time it runs is a session of the kind `aside` ([System sessions](protocol.md#system-sessions)), which
+the Rust SDK holds for you (`Talk`, `Question::stays`) and a client in TypeScript asks for in its
+`session/new`.
 
 `pictures` are put before the text (`{ mimeType, data }`, the bytes in base64), for a question about what
 they show, and `hear` is told the answer as it comes, all of it so far each time.

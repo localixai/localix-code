@@ -8,18 +8,30 @@
     reason = "test code: a broken expectation is the test's failure"
 )]
 
+#[path = "aside/away.rs"]
+mod away;
+#[path = "aside/ends.rs"]
+mod ends;
 #[path = "learned/kit.rs"]
 #[allow(
     dead_code,
     reason = "shared by several test targets, each using part of it"
 )]
 mod kit;
+#[path = "aside/moved.rs"]
+mod moved;
 #[path = "sessions/rig.rs"]
 #[allow(
     dead_code,
     reason = "shared by several test targets, each using part of it"
 )]
 mod rig;
+#[path = "computer/kit.rs"]
+#[allow(
+    dead_code,
+    reason = "shared by several test targets, each using part of it"
+)]
+mod screen;
 #[path = "sessions/seen.rs"]
 #[allow(
     dead_code,
@@ -35,16 +47,36 @@ mod updates;
 
 use kit::boot;
 use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::frame::ReqId;
 use localixd_contracts::ids::SessionId;
 use localixd_core::{ConnId, Core};
 use rig::{CWD, Got, Rig};
 use serde_json::{Value, json};
 use updates::{said, state};
 
+/// `session/new` of an aside, asked of the daemon.
+fn asked(rig: &mut Rig, conn: ConnId) -> ReqId {
+    let params = json!({ "cwd": CWD, "mcpServers": [], "_meta": { "ai.localix/kind": "aside" } });
+    rig.request(conn, "session/new", params)
+}
+
+/// Another device's grant: all the owner's.
+fn phone() -> DeviceGrant {
+    screen::granted("web-1")
+}
+
+/// A daemon started again on the same folder, which the store told of these asides.
+fn started_again(rig: &mut Rig, ids: &[&str]) {
+    let mut start = boot(rig, None);
+    start.learn_in = None;
+    let ids = ids.iter().map(|id| SessionId::new((*id).to_owned()));
+    start.asides = ids.collect();
+    rig.core = Core::new(start);
+}
+
 /// An aside of `conn`, which its harness knows as `theirs`, with one turn over: its id.
 fn talked(rig: &mut Rig, conn: ConnId, theirs: &str) -> String {
-    let params = json!({ "cwd": CWD, "mcpServers": [], "_meta": { "ai.localix/kind": "aside" } });
-    let req = rig.request(conn, "session/new", params);
+    let req = asked(rig, conn);
     let new = rig.take("session/new");
     rig.answer(&new, json!({ "sessionId": theirs, "configOptions": [] }));
     let answer: Value = Rig::answer_to(&rig.drain(conn), req).unwrap();
@@ -96,10 +128,7 @@ fn after_a_daemon_ended_it_is_there_and_still_in_no_list() {
     let mut rig = Rig::new();
     let app = rig.client_with(DeviceGrant::local());
     let id = talked(&mut rig, app, "h-1");
-    let mut start = boot(&rig, None);
-    start.learn_in = None;
-    start.asides = vec![SessionId::new(id.clone())];
-    rig.core = Core::new(start);
+    started_again(&mut rig, &[&id]);
     let app = rig.client_with(DeviceGrant::local());
     let again = opened(&mut rig, app, &id).unwrap();
     assert_eq!(again["_meta"]["ai.localix/kind"], "aside");
@@ -114,13 +143,8 @@ fn another_device_makes_none_and_is_told_there_is_none() {
     let mut rig = Rig::new();
     let app = rig.client_with(DeviceGrant::local());
     let id = talked(&mut rig, app, "h-1");
-    let phone = DeviceGrant {
-        device: String::from("web-1").try_into().unwrap(),
-        ..DeviceGrant::owner()
-    };
-    let phone = rig.client_with(phone);
-    let params = json!({ "cwd": CWD, "mcpServers": [], "_meta": { "ai.localix/kind": "aside" } });
-    let req = rig.request(phone, "session/new", params);
+    let phone = rig.client_with(phone());
+    let req = asked(&mut rig, phone);
     assert_eq!(Rig::answer_to(&rig.drain(phone), req), Err(-32003));
     assert_eq!(opened(&mut rig, phone, &id), Err(-32002));
 }
@@ -130,10 +154,7 @@ fn deleted_by_a_later_daemon_nothing_of_it_is_kept_and_nobody_is_told() {
     let mut rig = Rig::new();
     let app = rig.client_with(DeviceGrant::local());
     let id = talked(&mut rig, app, "h-1");
-    let mut start = boot(&rig, None);
-    start.learn_in = None;
-    start.asides = vec![SessionId::new(id.clone())];
-    rig.core = Core::new(start);
+    started_again(&mut rig, &[&id]);
     let app = rig.client_with(DeviceGrant::local());
     opened(&mut rig, app, &id).unwrap();
     let req = rig.request(app, "session/delete", json!({ "sessionId": id }));

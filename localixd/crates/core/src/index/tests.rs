@@ -2,7 +2,8 @@
 //! order whatever the page size, a session that moves to the top between pages is neither repeated
 //! nor skipped, a cursor decodes to a place or is refused as invalid params; and `Listed` follows
 //! every `Created`, in the same input, whoever may hear it (the sessions answer `session/new` on
-//! it). A made session entering the list at its first turn is `first_turn.rs`.
+//! it). A made session entering the list at its first turn is `first_turn.rs`, an application's own that
+//! never does `own.rs`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,6 +17,7 @@ use serde_json::json;
 
 mod first_turn;
 mod order;
+mod own;
 mod replay;
 
 use super::listing::{Key, decode, encode, page_of};
@@ -123,7 +125,7 @@ proptest! {
 
     #[test]
     fn listed_follows_every_created_in_the_same_input_whoever_hears(
-        steps in proptest::collection::vec((0..3_u8, 0..6_u8, 0..3_u8, any::<bool>()), 1..40)
+        steps in proptest::collection::vec((0..3_u8, 0..6_u8, 0..3_u8, any::<bool>(), 0..3_usize), 1..40)
     ) {
         let entry = |id: &str| HarnessEntry {
             summary: HarnessSummary {
@@ -147,16 +149,17 @@ proptest! {
         world.peers.open(ConnId::new(2), elsewhere);
         world.peers.initialized(ConnId::new(2), crate::Speaks::Extension);
         let mut index = Index::default();
-        for (harness, session, cwd, delete) in steps {
+        for (harness, session, cwd, delete, making) in steps {
             let harness = ["alpha", "beta", "gone"][usize::from(harness)];
             let harness = HarnessId::try_from(harness.to_owned()).unwrap_or_else(|_| unreachable!());
             let session = SessionId::new(format!("s-{session}"));
             let cwd = ["/work", "/work/web", "/other"][usize::from(cwd)].to_owned();
             world.now = Now::from_millis(world.now.as_millis() + 1);
+            let making = [sessions::Making::New, sessions::Making::System(ConnId::new(1)), sessions::Making::Aside][making];
             let event = if delete {
                 sessions::Event::Deleted { session: session.clone(), harness, harness_session: "h".to_owned(), cwd }
             } else {
-                sessions::Event::Created { session: session.clone(), harness, harness_session: format!("h-{}", session.as_str()), cwd, making: sessions::Making::New }
+                sessions::Event::Created { session: session.clone(), harness, harness_session: format!("h-{}", session.as_str()), cwd, making }
             };
             world.events.clear();
             index.own_event(&mut world, &event);

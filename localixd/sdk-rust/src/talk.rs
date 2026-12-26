@@ -9,10 +9,8 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::ask::{
-    ASIDE, NoAnswer, Picture, Question, Told, answered, begun, calm, calmed, kind, passed, select,
-    set,
-};
+use crate::ask::{ASIDE, NoAnswer, Picture, Question, Told, answered, begun, kind, passed, refuse};
+use crate::calm::{Calm, select, set};
 use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
 use crate::protocol::client::Notification;
@@ -29,11 +27,12 @@ const WAKES: Duration = Duration::from_secs(30);
 const TURNS: u32 = 40;
 const BYTES: u32 = 1 << 20;
 
-/// A session asked one question after another: it is made and in its calmest mode before the first, so
-/// an answer waits for the agent alone.
+/// A session asked one question after another: it is made and its agent runs before the first, and its
+/// calmest mode is asked for before each, whatever was told of the last one.
 #[derive(Clone, Debug)]
 pub struct Talk {
     session: String,
+    calm: Calm,
     looks: bool,
 }
 
@@ -49,12 +48,21 @@ impl Talk {
         about: &Question,
     ) -> Result<Self, NoAnswer> {
         let made = begun(on, about).await?;
-        let options = made.config_options.unwrap_or_default();
-        calmed(on, &made.session_id, &options).await?;
-        Ok(Self {
-            session: made.session_id,
-            looks: about.looks,
-        })
+        let session = made.session_id;
+        match calmed(on, &session, &made.config_options.unwrap_or_default()).await {
+            Ok(calm) => Ok(Self {
+                session,
+                calm,
+                looks: about.looks,
+            }),
+            Err(why) => {
+                if about.stays {
+                    // Nobody is told its id. What is wrong is why there is no dialog, not this.
+                    let _ = forget(on, &session).await;
+                }
+                Err(why)
+            }
+        }
     }
 
     /// Goes on with the one of this id that stayed, in `about`'s folder and with its model: the dialog, and
@@ -84,13 +92,14 @@ impl Talk {
         }
         let about_it = told.meta.flatten().unwrap_or_default();
         let options = told.config_options.unwrap_or_default();
-        let options = awake(on, id, options).await?;
-        calmed(on, id, &options).await?;
+        let mut options = awake(on, id, options).await?;
         if let (Some(model), Some(offered)) = (&about.model, select(&options, "model")) {
-            set(on, id, offered, model).await?;
+            // Its modes may be others than those of the model before.
+            options = set(on, id, &offered.config_id, model).await?;
         }
         let talk = Self {
             session: id.to_owned(),
+            calm: calmed(on, id, &options).await?,
             looks: about.looks,
         };
         Ok((talk, said(&about_it)))
@@ -174,20 +183,16 @@ impl Talk {
         }
     }
 
-    /// What was told of the turn before is no part of the next, but for a mode the agent took up since, as
-    /// one whose process was started again does.
+    /// Makes the session ready for a question. Nothing was read since the last one: its agent may have
+    /// asked for something since, and its process may have been started again, in a mode of its own.
     async fn settle<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         &self,
         on: &mut Connection<R, W>,
     ) -> Result<(), NoAnswer> {
-        let mut last = None;
-        while let Some(heard) = on.heard_already() {
-            last = modes(&heard, &self.session).map(<[_]>::to_vec).or(last);
-        }
-        match last.filter(|options| !calm(options)) {
-            Some(options) => calmed(on, &self.session, &options).await,
-            None => Ok(()),
-        }
+        quieted(on).await?;
+        self.calm.put(on, &self.session).await?;
+        // All that was told before that answer is of the mode before it.
+        Ok(quieted(on).await?)
     }
 
     /// What is heard of the turn: an agent that leaves its calm mode in the middle of it is left.
@@ -197,7 +202,7 @@ impl Talk {
         heard: Heard,
         hear: &mut impl FnMut(Told<'_>),
     ) -> Result<Option<Heard>, NoAnswer> {
-        if modes(&heard, &self.session).is_some_and(|options| !calm(options)) {
+        if modes(&heard, &self.session).is_some_and(|options| self.calm.is_left(options)) {
             return Err(NoAnswer::Reached);
         }
         passed(on, heard, self.looks, hear).await
@@ -226,6 +231,30 @@ pub async fn forget<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         Err(why) if !why.is_gone() => Err(why),
         _ => Ok(()),
     }
+}
+
+/// The session in its calmest mode, of those `options` have.
+async fn calmed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    on: &mut Connection<R, W>,
+    session: &str,
+    options: &[SessionConfigOption],
+) -> Result<Calm, NoAnswer> {
+    let calm = Calm::of(options)?;
+    calm.put(on, session).await?;
+    Ok(calm)
+}
+
+/// What was told is no part of the next question, and what is asked is refused: an agent that waits for
+/// an answer would wait through it.
+async fn quieted<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    on: &mut Connection<R, W>,
+) -> Result<(), Failed> {
+    while let Some(heard) = on.heard_already() {
+        if let Heard::Request(asked) = heard {
+            refuse(on, asked).await?;
+        }
+    }
+    Ok(())
 }
 
 /// The options a session has now, where they were told.
@@ -275,3 +304,7 @@ fn said(told: &BTreeMap<String, serde_json::Value>) -> Vec<Said> {
     });
     said_in(updates)
 }
+
+#[cfg(test)]
+#[path = "talk_tests.rs"]
+mod tests;

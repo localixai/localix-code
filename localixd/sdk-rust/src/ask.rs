@@ -10,22 +10,20 @@ use std::fmt;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
+use crate::calm::select;
 use crate::connection::{Connection, Heard};
 use crate::failed::Failed;
 use crate::protocol::client::{Notification, Request};
 use crate::protocol::types::{
-    CancelledPermissionOutcome, HarnessPick, InitialSessionConfigOption,
-    InitialSessionConfigOptionId, NewSessionRequest, NewSessionResponse, PermissionOption,
-    RequestPermissionOutcome, RequestPermissionResponse, SelectedPermissionOutcome,
-    SessionConfigOption, SessionConfigOptionSelect, SessionConfigSelectOptions, SessionUpdate,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionRequestId,
+    CancelledPermissionOutcome, CreateElicitationResponse, CreateElicitationResponseCancel,
+    HarnessPick, InitialSessionConfigOption, InitialSessionConfigOptionId, NewSessionRequest,
+    NewSessionResponse, PermissionOption, RequestPermissionOutcome, RequestPermissionResponse,
+    SelectedPermissionOutcome, SessionConfigSelectOptions, SessionUpdate,
 };
 use crate::protocol::{agent, meta, meta::Key as _};
 use crate::talk::Talk;
 use crate::turn::Outcome;
 
-/// The modes that do nothing unasked, as agents name them, the one that does least first.
-const CALM: [&str; 4] = ["read-only", "ask", "default", "plan"];
 /// Where an agent says how long it thinks, each by its own name.
 const THOUGHT: [&str; 3] = ["reasoning_effort", "thought_level", "effort"];
 /// The kinds of an application's own sessions: a question, and a dialog that stays.
@@ -54,7 +52,8 @@ pub struct Question {
     /// of the folder, a search. What it asks leave for is refused, and it goes on without.
     pub looks: bool,
     /// The dialog outlives the connection: [`Talk::again`] goes on with it, and it stays in the agent
-    /// until [`forget`](crate::forget) deletes it. In no list all the same.
+    /// until [`forget`](crate::forget) deletes it. In no list all the same. [`ask`] ends with its answer
+    /// and stays for nobody.
     pub stays: bool,
     /// The agent is to think little, where it says how long it does.
     pub briefly: bool,
@@ -204,6 +203,11 @@ pub async fn ask<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     question: Question,
     hear: impl FnMut(Told<'_>),
 ) -> Result<String, NoAnswer> {
+    // Nobody would delete one that stays: its id is told to nobody.
+    let question = Question {
+        stays: false,
+        ..question
+    };
     let mut talk = Talk::begin(on, &question).await?;
     let never = std::future::pending();
     talk.ask(on, question.text, question.pictures, never, hear)
@@ -234,8 +238,8 @@ pub(crate) async fn passed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         };
     }
     match heard {
-        Heard::Request(Request::SessionRequestPermission(ask, reply)) => {
-            on.respond(reply.result(&refused(&ask.options))).await?;
+        Heard::Request(asked @ Request::SessionRequestPermission(..)) => {
+            refuse(on, asked).await?;
             Ok(None)
         }
         // A form or a page is for a person, and there is none here.
@@ -249,6 +253,29 @@ pub(crate) async fn passed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
             Ok(Some(Heard::Notification(Notification::SessionUpdate(news))))
         }
         other => Ok(Some(other)),
+    }
+}
+
+/// Answers what the agent asks so that it goes on without: no leave is given, no form is filled in.
+pub(crate) async fn refuse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    on: &mut Connection<R, W>,
+    asked: Request,
+) -> Result<(), Failed> {
+    #[allow(
+        unreachable_patterns,
+        reason = "with the feature `all` a client is asked more"
+    )]
+    match asked {
+        Request::SessionRequestPermission(ask, reply) => {
+            on.respond(reply.result(&refused(&ask.options))).await
+        }
+        Request::ElicitationCreate(_, reply) => {
+            let none = CreateElicitationResponseCancel::new();
+            let none = CreateElicitationResponse::Cancel(none);
+            on.respond(reply.result(&none)).await
+        }
+        // Of a tool of the application's own or a way in, which a dialog has none of.
+        _ => Ok(()),
     }
 }
 
@@ -330,52 +357,6 @@ pub(crate) fn kind(told: Option<&Option<BTreeMap<String, serde_json::Value>>>) -
     told.get(meta::AiLocalixKind::NAME)?.as_str()
 }
 
-/// Puts the session in its calmest mode, of those `options` have.
-pub(crate) async fn calmed<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-    on: &mut Connection<R, W>,
-    session: &str,
-    options: &[SessionConfigOption],
-) -> Result<(), NoAnswer> {
-    let offered = select(options, "mode").ok_or(NoAnswer::NoCalmMode)?;
-    let value = calmest(&values(offered)).ok_or(NoAnswer::NoCalmMode)?;
-    set(on, session, offered, value).await
-}
-
-/// Gives one of the session's options `value`, unless it has it.
-pub(crate) async fn set<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-    on: &mut Connection<R, W>,
-    session: &str,
-    option: &SessionConfigOptionSelect,
-    value: &str,
-) -> Result<(), NoAnswer> {
-    if value == option.current_value {
-        return Ok(());
-    }
-    let set = SetSessionConfigOptionRequest::Id(SetSessionConfigOptionRequestId::new(
-        session.to_owned(),
-        option.config_id.clone(),
-        value.to_owned(),
-    ));
-    on.request::<agent::SessionSetConfigOption>(&set).await?;
-    Ok(())
-}
-
-/// Whether the mode these options say is the calmest there is; one that says none is.
-pub(crate) fn calm(options: &[SessionConfigOption]) -> bool {
-    select(options, "mode")
-        .is_none_or(|mode| calmest(&values(mode)) == Some(mode.current_value.as_str()))
-}
-
-fn values(option: &SessionConfigOptionSelect) -> Vec<&str> {
-    match &option.options {
-        SessionConfigSelectOptions::Array(all) => all.iter().map(|one| &*one.value).collect(),
-        SessionConfigSelectOptions::Array2(groups) => {
-            let all = groups.iter().flat_map(|group| &group.options);
-            all.map(|one| &*one.value).collect()
-        }
-    }
-}
-
 /// Whether the agent does more than answer.
 fn reaches(heard: &Heard) -> bool {
     match heard {
@@ -384,46 +365,5 @@ fn reaches(heard: &Heard) -> bool {
             matches!(news.update, SessionUpdate::ToolCallUpdate(_))
         }
         _ => false,
-    }
-}
-
-/// Some agents give a mode as an address that ends in its name.
-fn calmest<'a>(values: &[&'a str]) -> Option<&'a str> {
-    let named = |value: &str, name| value.rsplit('#').next() == Some(name);
-    CALM.iter()
-        .find_map(|calm| values.iter().find(|value| named(value, calm)))
-        .copied()
-}
-
-pub(crate) fn select<'a>(
-    options: &'a [SessionConfigOption],
-    category: &str,
-) -> Option<&'a SessionConfigOptionSelect> {
-    options.iter().find_map(|option| match option {
-        SessionConfigOption::Select(one)
-            if one.category.as_ref().and_then(Option::as_deref) == Some(category) =>
-        {
-            Some(one)
-        }
-        _ => None,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::calmest;
-
-    #[test]
-    fn of_the_modes_an_agent_has_the_calmest_is_taken() {
-        assert_eq!(
-            calmest(&["workspace-write", "read-only"]),
-            Some("read-only")
-        );
-        assert_eq!(calmest(&["auto", "default", "plan"]), Some("default"));
-        assert_eq!(
-            calmest(&["https://a.example/m#agent", "https://a.example/m#plan"]),
-            Some("https://a.example/m#plan")
-        );
-        assert_eq!(calmest(&["bypass"]), None);
     }
 }

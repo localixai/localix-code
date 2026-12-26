@@ -338,6 +338,7 @@ impl Machine for Sessions {
     fn closed(&mut self, world: &mut World, conn: ConnId) {
         for id in self.watching.remove(&conn).unwrap_or_default() {
             self.leave(world, &id, conn);
+            system::unwatched(self, world, &id);
         }
         system::discard_of(self, world, conn);
         self.closed.remove(&conn);

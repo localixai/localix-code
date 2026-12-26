@@ -93,7 +93,10 @@ reaches it while it runs nothing; while it holds a turn or a terminal it is kept
 is told (`ai.localix/outdated`) so the person can restart it. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
 session list at its first message. A chat left empty stays out of history, after a restart too. The list holds only
-the chats the daemon made for its clients, never an agent's sessions begun elsewhere. A
+the chats the daemon made for its clients, never an agent's sessions begun elsewhere, nor what an
+application asks an agent for itself: a question that is gone with it, or a dialog it goes on with the
+next time it runs, which the programs of this machine alone can open
+([protocol](docs/protocol.md#system-sessions)). A
 reconnecting client reads the list again (or asks `_ai.localix/sessions/since` for what changed
 since its cursor). A client opens a chat with its newest turns in the answer itself
 (`replayFrom` `_ai.localix/page`), or only what came after the cursor it holds, and every live

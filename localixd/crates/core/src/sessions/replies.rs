@@ -112,8 +112,8 @@ impl Sessions {
             }
             (Wait::Moved(moved), Reply::Rpc(result)) => self.moved(world, *moved, result),
             (Wait::MoveSet(set), Reply::Rpc(result)) => self.move_set(world, *set, result),
-            (Wait::Deleting { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
-                self.deleting(world, from, &id, record);
+            (Wait::Deleting { from, id, aside }, Reply::Store(StoreAnswer::Record(record))) => {
+                self.deleting(world, (from, aside), &id, record);
             }
             (Wait::Deleted(deleted), Reply::Rpc(Ok(_))) => self.deleted(world, *deleted),
             // A harness that has no such method keeps what it has; the daemon's session goes all

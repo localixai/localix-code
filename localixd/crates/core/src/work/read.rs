@@ -18,9 +18,8 @@ use super::log::Since;
 use super::{ChatFor, Then, Work, reads};
 use crate::World;
 use crate::access::refused;
-use crate::effect::StoreCall;
 use crate::io::ProjectRead;
-use crate::machine::{self, Caller};
+use crate::machine::Caller;
 
 impl Work {
     /// A page of one project's tasks, with the changes' cursor as it was read.
@@ -152,9 +151,7 @@ impl Work {
                     },
                 ),
                 Some(session) => {
-                    let then = Box::new(ChatFor::Create { root, asked });
-                    let waiting = super::Waiting::Chat { from, then };
-                    world.store(StoreCall::Get(session), machine::Waiting::Work(waiting));
+                    super::chat::find(world, from, session, ChatFor::Create { root, asked });
                 }
             },
         }

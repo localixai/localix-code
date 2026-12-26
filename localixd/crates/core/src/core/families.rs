@@ -6,7 +6,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
 use serde_json::json;
 
-use crate::access::HoldId;
+use crate::access::{HoldId, hidden};
 use crate::machine::{Caller, Due, Machine, Reply, Waiting};
 use crate::route::Call;
 use crate::{harnesses, sessions};
@@ -50,8 +50,10 @@ impl Core {
                 self.work.call_named(&mut self.world, from, call, terminals);
             }
             Call::Computer(call) => {
+                // One this device may not know of is as one nobody has: it is in no place.
                 let place = call
                     .session()
+                    .filter(|session| !hidden(&self.world, from.conn, session))
                     .and_then(|session| self.sessions.place(session));
                 self.computer
                     .call(&mut self.world, from, call, place.as_ref());

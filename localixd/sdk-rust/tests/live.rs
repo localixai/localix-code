@@ -8,6 +8,10 @@
     reason = "test code: a broken stand is the test's failure"
 )]
 
+#[cfg(feature = "ask")]
+#[path = "live/ask.rs"]
+mod ask;
+
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -17,10 +21,6 @@ use localixd_sdk::protocol::types::{
     ElicitationUrlCapabilities, Implementation, TextContent,
 };
 use localixd_sdk::{Chat, ConnectError, Failed, Localixd, Outcome, Place, Who};
-#[cfg(feature = "ask")]
-use localixd_sdk::{
-    NoAnswer, Question, Talk, Told, ask, forget, last_model, models, plans, projects,
-};
 use tokio::process::Command;
 
 struct Stand {
@@ -211,125 +211,4 @@ async fn a_program_that_does_not_start_says_why() {
     // The agent may not be up again yet; the daemon answers.
     let another = Chat::begin(on, &stand.place(), &anyone(), "Another").await;
     assert!(!matches!(another, Err(Failed::Closed)), "{another:?}");
-}
-
-#[cfg(feature = "ask")]
-fn asked(stand: &Stand, says: &str) -> Question {
-    Question {
-        folder: stand.work.path().to_str().unwrap().to_owned(),
-        briefly: true,
-        text: says.to_owned(),
-        ..Question::default()
-    }
-}
-
-#[cfg(feature = "ask")]
-#[tokio::test]
-#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
-async fn a_question_is_answered_as_it_comes_and_is_no_chat() {
-    let stand = Stand::new();
-    let mut daemon = stand.start().await;
-    let on = &mut daemon.connection;
-    let mut heard = Vec::new();
-    let said = ask(on, asked(&stand, "say hello there"), |told| {
-        if let Told::Said(far) = told {
-            heard.push(far.to_owned());
-        }
-    })
-    .await;
-    assert_eq!(said.unwrap(), "hello there");
-    assert!(heard.contains(&"hello ".to_owned()), "{heard:?}");
-    let there = models(on, stand.work.path().to_str().unwrap()).await;
-    let there: Vec<_> = there.unwrap().into_iter().map(|one| one.name).collect();
-    assert!(there.contains(&"Smart".to_owned()), "{there:?}");
-    assert_eq!(last_model(on).await.unwrap(), None);
-    assert_eq!(projects(on).await.unwrap(), []);
-}
-
-#[cfg(feature = "ask")]
-#[tokio::test]
-#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
-async fn an_agent_that_does_more_than_answer_is_left() {
-    for says in ["tool", "permit", "ask"] {
-        let stand = Stand::new();
-        let mut daemon = stand.start().await;
-        let came = ask(&mut daemon.connection, asked(&stand, says), |_| {}).await;
-        assert_eq!(came, Err(NoAnswer::Reached), "{says}");
-    }
-}
-
-#[cfg(feature = "ask")]
-#[tokio::test]
-#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
-async fn an_agent_that_looks_the_answer_up_says_what_it_does_and_gets_no_leave() {
-    for says in ["tool", "permit"] {
-        let stand = Stand::new();
-        let mut daemon = stand.start().await;
-        let mut question = asked(&stand, says);
-        question.looks = true;
-        let mut does = 0;
-        let came = ask(&mut daemon.connection, question, |told| {
-            does += u32::from(matches!(told, Told::Does(_)));
-        });
-        let came = came.await;
-        assert_ne!(came, Err(NoAnswer::Reached), "{says}");
-        assert!(does > 0, "{says}: {came:?}");
-        eprintln!("{says}: {came:?}");
-    }
-}
-
-#[cfg(feature = "ask")]
-#[tokio::test]
-#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
-async fn a_talk_is_asked_again_and_goes_on_after_a_stop() {
-    let stand = Stand::new();
-    let mut daemon = stand.start().await;
-    let on = &mut daemon.connection;
-    let mut talk = Talk::begin(on, &asked(&stand, "")).await.unwrap();
-    let never = std::future::pending::<()>;
-    let one = talk.ask(on, "say one".to_owned(), vec![], never(), |_| {});
-    assert_eq!(one.await.unwrap(), "one");
-    let soon = tokio::time::sleep(Duration::from_millis(150));
-    let stopped = talk.ask(on, "slow 500 20".to_owned(), vec![], soon, |_| {});
-    let stopped = tokio::time::timeout(Duration::from_secs(5), stopped).await;
-    assert!(stopped.unwrap().is_err());
-    let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
-    assert_eq!(two.await.unwrap(), "two");
-}
-
-#[cfg(feature = "ask")]
-#[tokio::test]
-#[ignore = "needs the daemon: scripts/check --only sdk-rust"]
-async fn a_dialog_that_stays_is_gone_on_with_after_the_daemon_ended() {
-    let stand = Stand::new();
-    let never = std::future::pending::<()>;
-    let about = Question {
-        stays: true,
-        ..asked(&stand, "")
-    };
-    let mut first = stand.start().await;
-    let on = &mut first.connection;
-    let mut talk = Talk::begin(on, &about).await.unwrap();
-    let one = talk.ask(on, "say one".to_owned(), vec![], never(), |_| {});
-    assert_eq!(one.await.unwrap(), "one");
-    let id = talk.id().to_owned();
-    // Its own daemon ends with it.
-    drop(first);
-
-    let mut second = stand.start().await;
-    let on = &mut second.connection;
-    let (mut talk, said) = Talk::again(on, &id, &about).await.unwrap();
-    let said: Vec<_> = said.iter().map(|one| (one.ours, &*one.text)).collect();
-    assert_eq!(said, [(true, "say one"), (false, "one")]);
-    let two = talk.ask(on, "say two".to_owned(), vec![], never(), |_| {});
-    assert_eq!(two.await.unwrap(), "two");
-    assert_eq!(plans(on).await.unwrap(), []);
-
-    forget(on, &id).await.unwrap();
-    forget(on, &id).await.unwrap();
-    let gone = Talk::again(on, &id, &about).await.unwrap_err();
-    assert!(
-        matches!(&gone, NoAnswer::Failed(why) if why.is_gone()),
-        "{gone:?}"
-    );
 }

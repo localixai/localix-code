@@ -69,8 +69,9 @@ pub struct World {
     /// Where the shell's MCP bridge listens, `http://127.0.0.1:<port>/mcp/<secret>`; none, no
     /// bridge, and no client is offered `acp` MCP servers (`Core::with_mcp_bridge`).
     pub(crate) mcp_bridge: Option<String>,
-    /// The applications' own dialogs (`ai.localix/kind` `aside`, LXD-062): the sessions add and
-    /// remove them, the list leaves them out, and access keeps them to this machine.
+    /// The applications' own dialogs (`ai.localix/kind` `aside`, LXD-062), at most
+    /// `store::ASIDES_MOST`: the sessions add each as it is made, the list leaves them out and
+    /// takes one from here as it hears that it is deleted, and access keeps them to this machine.
     pub(crate) asides: BTreeSet<SessionId>,
 }
 

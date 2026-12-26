@@ -23,6 +23,8 @@ pub mod protocol;
 
 #[cfg(feature = "ask")]
 mod ask;
+#[cfg(feature = "ask")]
+mod calm;
 #[cfg(feature = "client")]
 mod chat;
 #[cfg(feature = "client")]

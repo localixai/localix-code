@@ -1,7 +1,8 @@
 //! `session/cancel` from a client (D6): the one way a turn is stopped, and a subagent's own work
 //! beside its parent's. It is a notification, so the gate every request passes never sees it; what
 //! the method's row asks (`sessions.cancel`, S1) is decided here, in the place of the session it
-//! names, or of the session that started the subagent it names. One not allowed is dropped and
+//! names, or of the session that started the subagent it names. One of a session this connection may
+//! not know of (`system.rs`) is nobody's and dropped. One not allowed is dropped and
 //! logged, as a notification has no answer, and a grant that says ask is a no: there is no call to
 //! hold while a manager is asked.
 
@@ -11,7 +12,7 @@ use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
 use super::{Event, Sessions, ours};
-use crate::access::{Access, allows};
+use crate::access::{Access, allows, hidden};
 use crate::{ConnId, World, machine};
 
 /// The notification's method.
@@ -30,6 +31,7 @@ impl Sessions {
         let child = cancel.session_id.0.as_ref();
         if let Some(live) = self.live.get(&id) {
             if live.owner.is_none_or(|owner| owner.conn == conn)
+                && !hidden(world, conn, &id)
                 && self.may_cancel(world, conn, &id)
             {
                 stopped(self, world, &id);

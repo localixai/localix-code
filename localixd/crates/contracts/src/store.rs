@@ -80,6 +80,10 @@ pub struct Listed {
 /// The most characters a session's own title keeps.
 pub const AUTO_TITLE_CHARS: usize = 200;
 
+/// The most dialogs of the applications' own there are at once (S6): each is its application's to
+/// delete, and nobody sees those it forgot.
+pub const ASIDES_MOST: usize = 1000;
+
 /// One thing learned of a session the daemon made, for [`Store::mark`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mark {

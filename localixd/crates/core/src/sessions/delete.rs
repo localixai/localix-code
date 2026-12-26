@@ -21,6 +21,7 @@ impl Sessions {
         let waiting = Wait::Deleting {
             from,
             id: id.clone(),
+            aside: world.asides.contains(id),
         };
         world.store(
             StoreCall::Get(id.clone()),
@@ -32,7 +33,7 @@ impl Sessions {
     pub(super) fn deleting(
         &mut self,
         world: &mut World,
-        from: Caller,
+        (from, aside): (Caller, bool),
         id: &SessionId,
         record: Option<localixd_contracts::store::SessionRecord>,
     ) {
@@ -52,6 +53,7 @@ impl Sessions {
             harness: record.harness.clone(),
             harness_session: record.harness_session,
             cwd: record.cwd,
+            aside,
         }));
         if let Err(error) = world.ask_harness(
             &record.harness,
@@ -71,16 +73,21 @@ impl Sessions {
             harness,
             harness_session,
             cwd,
+            aside,
         } = deleted;
         forget(self, world, &id);
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Written));
         world.store(StoreCall::Remove(id.clone()), waiting);
-        world.emit(machine::Event::Sessions(Event::Deleted {
-            session: id,
-            harness,
-            harness_session,
-            cwd,
-        }));
+        // An application's own dialog that is one no more was deleted by another request meanwhile:
+        // that was heard already, and the list would take this for a chat's.
+        if !aside || world.asides.contains(&id) {
+            world.emit(machine::Event::Sessions(Event::Deleted {
+                session: id,
+                harness,
+                harness_session,
+                cwd,
+            }));
+        }
         world.answer(from.conn, from.req, Ok(json!({})));
     }
 }

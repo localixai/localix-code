@@ -15,9 +15,12 @@ Every change a person who runs localixd would notice. The format is
   with pictures where it has them, and has the agent only answer.
 - An application's dialog with an agent can stay for the next time the application runs: a session of the
   kind `aside`. It is in no list and on no other device, as a system session is, and it is opened again
-  after the application, or localixd, was closed. In the Rust SDK `Question::stays` begins one,
+  after the application, or localixd, was closed, until it is deleted; there are 1000 at most. Its turn is
+  stopped when the last application that watches it is gone, as nobody else would see what the agent asks.
+  In the Rust SDK `Question::stays` begins one,
   `Talk::again` goes on with it and gives back what was said, and `forget` deletes it. The Rust SDK also
-  tells how full a dialog is and how much of each agent's plan is used (`Told::Fills`, `plans`).
+  tells how full a dialog is and how much of each agent's plan is used (`Told::Fills`, `plans`), and puts
+  the agent in its calmest mode before every question of a dialog, whatever it did since the last.
 
 ### Changed
 
@@ -26,6 +29,8 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- An agent that was started again for your next message, in another mode or with another model than it had,
+  was shown as it was before. Every device that has the chat open is told now, before the message goes.
 - A chat of an agent that cannot delete its sessions (Localix CLI among them) could not be deleted: the
   agent's refusal was all you got. It is deleted from your list now; the agent may keep its own copy.
 

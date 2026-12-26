@@ -65,19 +65,7 @@ impl Sessions {
         id: &SessionId,
         told: &Value,
     ) -> bool {
-        let state = self.state_of(world, id);
-        if state["configOptions"] != told["configOptions"] {
-            self.tell_options(world, id, None::<ConnId>);
-        }
-        if let Some(commands) = (state.get("availableCommands"))
-            .filter(|commands| told.get("availableCommands") != Some(commands))
-        {
-            let update = json!({
-                "sessionUpdate": "available_commands_update",
-                "availableCommands": commands,
-            });
-            self.broadcast(world, id, update, None);
-        }
+        tell_otherwise(self, world, id, told);
         self.live.get(id).is_some_and(|live| live.peers.is_empty())
     }
 
@@ -113,5 +101,27 @@ impl Sessions {
             live.options.clone_from(&seen.said.options);
             live.commands.clone_from(&seen.said.commands);
         }
+    }
+}
+
+/// Every watcher hears the options and the commands that are other than they were `told`.
+pub(super) fn tell_otherwise(
+    sessions: &mut Sessions,
+    world: &mut World,
+    id: &SessionId,
+    told: &Value,
+) {
+    let state = sessions.state_of(world, id);
+    if state["configOptions"] != told["configOptions"] {
+        sessions.tell_options(world, id, None::<ConnId>);
+    }
+    if let Some(commands) = (state.get("availableCommands"))
+        .filter(|commands| told.get("availableCommands") != Some(commands))
+    {
+        let update = json!({
+            "sessionUpdate": "available_commands_update",
+            "availableCommands": commands,
+        });
+        sessions.broadcast(world, id, update, None);
     }
 }

@@ -3,7 +3,7 @@
 
 use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::terminals::TerminalSource;
-use localixd_contracts::ids::HarnessId;
+use localixd_contracts::ids::{DeviceId, HarnessId, SessionId};
 
 use super::{Need, allows};
 use crate::{ConnId, World};
@@ -29,6 +29,15 @@ pub(crate) fn may_list(grant: &DeviceGrant, folder: Option<&str>, harness: &Harn
         harness: Some(harness.clone()),
     };
     grant.decide(Capability::SessionsRead, &target) != Decision::Deny
+}
+
+/// Whether `session` is an application's own dialog (`ai.localix/kind` `aside`), which this machine's
+/// programs alone may know of, and the connection's device is another: whatever it asks of it, there
+/// is no such session.
+pub(crate) fn hidden(world: &World, conn: ConnId, session: &SessionId) -> bool {
+    let peer = world.peers().get(conn);
+    let here = peer.is_some_and(|peer| peer.grant().device == DeviceId::local());
+    !here && world.asides.contains(session)
 }
 
 /// What opening a terminal of `source` in `folder` needs, and what reaching it later needs of any

@@ -194,7 +194,8 @@ impl Sessions {
 
     /// The session has the daemon's id: it is live, its stream born whole, the client watches
     /// it, the list is told, and the answer waits for the list. One whose client left meanwhile,
-    /// or may start none there any more, is let go.
+    /// or may start none there any more, is let go; an application's own dialog is deleted then, as
+    /// its question is.
     pub(super) fn stored(&mut self, world: &mut World, stored: StoredWait, id: &SessionId) {
         let StoredWait {
             from,
@@ -205,11 +206,19 @@ impl Sessions {
             mcp,
             kind,
         } = stored;
+        // The device's grant may have changed since the gate let the call through.
+        let refused = narrowed::start_refused(world, from.conn, (&cwd, &harness), mcp.clone())
+            .or_else(|| system::no_room(world, kind));
+        // A dialog no client knows is nobody's to delete: it ends as a system session does.
+        let kind = match kind {
+            SessionKind::Aside if refused.is_some() => SessionKind::System,
+            SessionKind::Chat | SessionKind::System | SessionKind::Aside => kind,
+        };
         self.bridge.made(from, id);
         let mut live = Live::new(harness.clone(), harness_session.clone(), cwd.clone());
         live.switchable = true;
         live.open = world.pool().ready(&harness);
-        live.made_mcp = Some(mcp.clone());
+        live.made_mcp = Some(mcp);
         live.options = answer["configOptions"]
             .as_array()
             .cloned()
@@ -223,7 +232,7 @@ impl Sessions {
                 Making::System(from.conn)
             }
             SessionKind::Aside => {
-                system::aside(world, id);
+                system::aside(world, (from.conn, &harness), id);
                 Making::Aside
             }
         };
@@ -238,8 +247,6 @@ impl Sessions {
         let live = &self.live;
         self.streams
             .trim_empty(live.len(), |other| live.get(other).is_some());
-        // The device's grant may have changed since the gate let the call through.
-        let refused = narrowed::start_refused(world, from.conn, (&cwd, &harness), mcp);
         let for_nobody = refused.is_some();
         if let Some(error) = refused {
             world.answer(from.conn, from.req, Err(error));

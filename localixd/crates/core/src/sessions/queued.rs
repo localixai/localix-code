@@ -15,7 +15,8 @@ use localixd_contracts::meta::MetaKey;
 use serde_json::{Value, json};
 
 use super::Sessions;
-use super::prompt::{By, Prompt};
+use super::live::{Live, Work};
+use super::prompt::{By, Prompt, Untaken, is_queued};
 use crate::{World, queue};
 
 /// Each session's queue as it was last told.
@@ -77,9 +78,15 @@ pub(super) fn stop(sessions: &mut Sessions, world: &mut World, session: &Session
     sessions.cancel(world, session);
 }
 
-/// The answer of a prompt of the queue stopped before its agent was given it.
-pub(super) fn halted() -> Error {
-    Error::new(-32800, "stopped before the agent was given it".to_owned())
+/// Why the prompt `work` is not given to its agent though the session is open: one of the queue, stopped
+/// before; or any of an application's own dialog that nobody watches now, as nobody would see what its
+/// agent asks (`system::unwatched`).
+pub(super) fn halted(world: &World, live: &Live, id: &SessionId, work: &Work) -> Option<Untaken> {
+    let unseen = live.peers.is_empty() && world.asides.contains(id);
+    (unseen || live.halted && is_queued(work)).then(|| {
+        let why = "stopped before the agent was given it".to_owned();
+        Untaken::Halted(Error::new(-32800, why))
+    })
 }
 
 /// Every watcher that may read the session is told its queue.

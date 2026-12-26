@@ -2,17 +2,31 @@
 //! daemon's sessions, in the task's root or a folder under it, and in a harness the device may
 //! list there (S1): a device never ties a task to, and so learns of, a chat it may not read.
 //! A new task's root is known here; a changed task's only when its change is checked
-//! (`asked.rs`), which also checks that one chat is one task's at most.
+//! (`asked.rs`), which also checks that one chat is one task's at most. An application's own dialog
+//! (`ai.localix/kind` `aside`) is no chat here, whoever names it: each device that may read the task
+//! would be told its id.
 
 use localixd_contracts::access::Capability;
+use localixd_contracts::ids::SessionId;
 use localixd_contracts::store::{Chat, SessionRecord};
 
 use super::asked::{Change, Found};
 use super::change::invalid;
-use super::{ChatFor, Work};
+use super::{ChatFor, Waiting, Work};
 use crate::World;
 use crate::access::refused;
-use crate::machine::Caller;
+use crate::effect::StoreCall;
+use crate::machine::{self, Caller};
+
+/// The store is asked for the record of the chat a change names; the change goes on with it.
+pub(super) fn find(world: &mut World, from: Caller, session: SessionId, then: ChatFor) {
+    if world.asides.contains(&session) {
+        return world.answer(from.conn, from.req, Err(invalid("no such chat")));
+    }
+    let then = Box::new(then);
+    let waiting = machine::Waiting::Work(Waiting::Chat { from, then });
+    world.store(StoreCall::Get(session), waiting);
+}
 
 impl Work {
     /// The store's record of the chat a change named: the change goes on with it, or is refused.

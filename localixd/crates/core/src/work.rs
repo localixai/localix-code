@@ -285,11 +285,7 @@ impl Work {
                     terminals,
                 };
                 match session {
-                    Some(session) => {
-                        let then = Box::new(ChatFor::Update(asked));
-                        let waiting = machine::Waiting::Work(Waiting::Chat { from, then });
-                        world.store(crate::effect::StoreCall::Get(session), waiting);
-                    }
+                    Some(session) => chat::find(world, from, session, ChatFor::Update(asked)),
                     None => self.submit(world, from, Change::Update { asked, chat: None }),
                 }
             }

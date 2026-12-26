@@ -463,30 +463,36 @@ chat's title. That is no chat of the person's, and it asks for it by `_meta` `ai
 {"jsonrpc":"2.0","id":1,"result":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configOptions":[],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/kind":"system"}}}
 ```
 
-It is used as any session is, and differs in whose it is:
+An application that goes on with its dialog the next time it runs asks for an `aside` instead. Either is
+used as any session is, and differs in whose it is:
 
-| | `chat` (a session of no kind is one) | `system` |
-| --- | --- | --- |
-| `session/list`, `_ai.localix/sessions/changed`, `sessions/since` | from its first turn | never, to nobody |
-| Another connection that names it | as its grant says | `-32002`, there is no such session |
-| An agent's question | to every watcher that may answer | to the connection that made it |
-| Its client closes it, or is gone | the turn goes on, or is cancelled as [Close and delete](#close-and-delete) says | the turn is cancelled and the session deleted |
-| The daemon ends | it is there again | what is left of it is deleted as its harness is next ready |
-| The spare for the next new chat | taken, and the next one asked for | left alone |
-| Who may start one | a device with `sessions.start` | the same, on this machine's own socket (`local`); any other is refused `-32003`, `not-granted` |
+| | `chat` (a session of no kind is one) | `system` | `aside` |
+| --- | --- | --- | --- |
+| `session/list`, `_ai.localix/sessions/changed`, `sessions/since` | from its first turn | never, to nobody | never, to nobody, its deletion neither |
+| Another connection that names it | as its grant says | `-32002`, there is no such session | of this machine (`local`), as its grant says; of any other device, `-32002`, and its `session/cancel` does nothing |
+| An agent's question | to every watcher that may answer | to the connection that made it | to every watcher |
+| Its client closes it, or is gone | the turn goes on, or is cancelled as [Close and delete](#close-and-delete) says | the turn is cancelled and the session deleted | with the last client that watches it the turn is cancelled, a prompt that waits is not sent, and the session stays |
+| Its client is gone, or may start none any more, before `session/new` is answered | closed in its harness, in no list | deleted | deleted |
+| The daemon ends | it is there again | what is left of it is deleted as its harness is next ready | it is there again |
+| The spare for the next new chat | taken, and the next one asked for | left alone | left alone |
+| Who may start one | a device with `sessions.start` | the same, on this machine's own socket (`local`); any other is refused `-32003`, `not-granted` | as `system` |
+| How many there may be | any number | any number | 1000: past it `session/new` is `-32602` with the reason |
 
-An application that goes on with its dialog the next time it runs asks for an `aside` instead: in no list
-and told to nobody, as a system session is, and made only on this machine's own socket. It belongs to no
-connection. When its client closes it or is gone it stays, and so it does when the daemon ends; any
-client of this machine that knows its id opens it with `session/resume` (whose answer says
-`"ai.localix/kind":"aside"`), and the agent has it open again with all that was said. Another device that
-names it is told `-32002`. `session/delete` ends it: until then the agent keeps it, so the application
-that made it is the one to delete it.
+An `aside` belongs to no connection. Any client of this machine that knows its id opens it with
+`session/resume` (whose answer says `"ai.localix/kind":"aside"`), after its application or the daemon was
+closed, and the agent has it open again with all that was said. `session/delete` ends it: until then the
+agent keeps it, so the application that made it is the one to delete it. It is no task's chat, whoever
+gives it (`_ai.localix/work/create`, `update`: `-32602`), since every device that reads the task would be
+told its id.
 
-Nobody but its maker sees such a session, so its maker answers for it: a client that gives the agent text from
-elsewhere puts the session in a mode that does nothing unasked, and refuses what the agent asks. The
-SDK's `ask` does both ([sdk.md](sdk.md#one-question)). The daemon's log names the application, the
-harness and how long it lasted, never what was said (`session.system`, `session.system_ended`).
+Nobody sees a system session but the client that made it, nor an `aside` but the programs of this machine
+that know its id, so the application answers for either: one that gives the agent text from elsewhere puts
+the session in a mode that does nothing unasked, and refuses what the agent asks. It asks for that mode
+before each prompt of a dialog: an agent whose process was started again since is in the mode it starts in,
+and the watchers are told so (`config_option_update`) before the prompt goes to it. The SDK's `ask` does all
+of it for one question ([sdk.md](sdk.md#one-question)), and the Rust SDK's `Talk` for a dialog. The daemon's
+log names the application and the harness (`session.system`, `session.aside`) and how long a system session
+lasted (`session.system_ended`), never what was said.
 
 A daemon from before kinds makes a chat of it and answers no `ai.localix/kind`: a client that finds
 none deletes the session instead of asking in it. A kind the daemon does not know is `-32602`.
@@ -620,9 +626,11 @@ forms and links alike, tied to a session or to a request.
 
 `session/cancel` is the one way a turn ends early. The harness ends it with an `idle`
 `state_update` whose stop reason is `cancelled`. A client going away never cancels a turn: the
-turn goes on, and its questions wait for a watcher. It needs `sessions.cancel` in the session's
-folder and harness; as a notification has no answer, one from a device without it does nothing (the
-daemon's log says `access.refused`), and a grant that says `ask` counts as no. The prompts that wait
+turn goes on, and its questions wait for a watcher. An application's own [question or
+dialog](#system-sessions) is the exception, as nobody else would see what it asks. It needs
+`sessions.cancel` in the session's folder and harness; as a notification has no answer, one from a
+device without it does nothing (the daemon's log says `access.refused`), and a grant that says `ask`
+counts as no. The prompts that wait
 in the session's queue stand after it, however the turn ends, until a person lets them go on.
 
 ```json acp-v2
@@ -792,10 +800,11 @@ a turn and is not found is the harness's `-32002`, naming the daemon's id. Openi
 
 `session/close` stops this client watching and answers `{}`. When the last watcher closes, its
 turn is cancelled if that device may cancel; otherwise the turn goes on. A [system
-session](#system-sessions) is deleted. `session/delete` cancels
+session](#system-sessions) is deleted, and an application's dialog that stays (`aside`) is not.
+`session/delete` cancels
 a running turn, deletes the session in its harness, keeps nothing of it, and tells the other
-clients (`sessions.delete`). A harness that has no `session/delete` is asked to close the session and
-keeps its own copy; the daemon forgets it all the same.
+clients (`sessions.delete`), but for an application's own, of which they never heard. A harness that
+has no `session/delete` is asked to close the session and keeps its own copy; the daemon forgets it all the same.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":8,"method":"session/close","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03"}}
@@ -2113,7 +2122,8 @@ device that may use the computer.
 app (`app`, a bundle id), locked or not. It is off by default; every condition must hold at once,
 and each failure is `-32014` with its reason: the device's grant allows `computer.use`, and
 `computer.locked` for the locked mode (no built-in grant allows either, the owner's and `local`'s
-included), and `sessions.prompt` in the session's folder and harness (`not_granted`); the
+included), and `sessions.prompt` in the session's folder and harness (`not_granted`, as for a
+session there is not, or one this device may not know of); the
 component is there (`unavailable`), the owner turned the mode on, the locked mode too when asked
 (`off`); no person touched the machine since (`paused`) and the last end was confirmed
 (`check`); the owner approved the app (`app`); the turn runs (`no_turn`); no other permit is
@@ -2756,7 +2766,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/harness`   | a session (`session/new`, `session/resume` results), each list entry and each model group; on `session/new` and `session/options` params, the harness picked |
 | `ai.localix/turn`      | each list entry, and the session of `_ai.localix/sessions/changed`                                                                                           |
 | `ai.localix/origin`    | each list entry, and the session of `_ai.localix/sessions/changed`: where the session came from                                                              |
-| `ai.localix/kind`      | `session/new` params: what the session is for; the `session/new` and `session/resume` results of a system session                                              |
+| `ai.localix/kind`      | `session/new` params: what the session is for; the `session/new` and `session/resume` results of one that is no chat                                          |
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
@@ -2824,7 +2834,8 @@ does not know reads as `unknown`. A client may group the `found` sessions apart 
 "found"
 ```
 
-`ai.localix/kind` is what a session is for: `chat`, a person's, or `system`, an application's own
+`ai.localix/kind` is what a session is for: `chat`, a person's, or an application's own: `system`, a
+question that ends with its connection, and `aside`, a dialog that stays until it is deleted
 ([System sessions](#system-sessions)). On `session/new` it is asked for, and on the answer it is
 said of a session that is no chat:
 

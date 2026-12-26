@@ -15,7 +15,8 @@
 //! An application that is to go on with its dialog the next time it runs asks for an `aside`: as
 //! unlisted as a system session and as much this machine's own, but nobody's in particular. It lives
 //! as a chat does: held open or closed in its harness once nobody watches it, opened again by its id
-//! (`open.rs`), there after the daemon ends, and gone when it is deleted.
+//! (`open.rs`), there after the daemon ends, and gone when it is deleted. Its turn does not outlive
+//! the connection of the last client that watches it: no list and no other device shows that it asks.
 
 use std::collections::BTreeMap;
 
@@ -23,7 +24,7 @@ use localixd_contracts::access::RefusalReason;
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{DeviceId, HarnessId, SessionId};
 use localixd_contracts::meta::{MetaKey, SessionKind};
-use localixd_contracts::store::{Mark, SessionRecord};
+use localixd_contracts::store::{ASIDES_MOST, Mark, SessionRecord};
 use localixd_contracts::time::Now;
 use localixd_contracts::wire::Meta;
 use serde_json::json;
@@ -71,8 +72,31 @@ pub(super) fn kind_for(
         SessionKind::System | SessionKind::Aside if !here => {
             Err(access::refusal(RefusalReason::NotGranted, None))
         }
-        SessionKind::Chat | SessionKind::System | SessionKind::Aside => Ok(kind),
+        SessionKind::Chat | SessionKind::System | SessionKind::Aside => {
+            no_room(world, kind).map_or(Ok(kind), Err)
+        }
     }
+}
+
+/// Why no session of `kind` may be added to those there are (S6): an application's own dialog lasts
+/// until it is deleted, and one that is forgotten is seen by nobody.
+pub(super) fn no_room(world: &World, kind: SessionKind) -> Option<Error> {
+    (kind == SessionKind::Aside && world.asides.len() >= ASIDES_MOST).then(|| {
+        access::invalid_reason(&format!(
+            "applications keep {ASIDES_MOST} dialogs of their own here already, the most there may \
+             be; one that is not needed is deleted by session/delete"
+        ))
+    })
+}
+
+/// The log says which application made a session of its own.
+fn logged(world: &mut World, event: &'static str, (conn, harness): (ConnId, &HarnessId)) {
+    let who = (world.peers().get(conn)).and_then(|peer| peer.called().map(str::to_owned));
+    world.log(
+        Log::new(Level::Info, event)
+            .with("harness", harness.as_str())
+            .with("client", who.unwrap_or_default()),
+    );
 }
 
 /// `conn` has made one: the log says which application, and the store keeps that it is no chat, so
@@ -82,12 +106,7 @@ pub(super) fn made(world: &mut World, conn: ConnId, live: &mut Live, id: &Sessio
         conn,
         since: world.now(),
     });
-    let who = (world.peers().get(conn)).and_then(|peer| peer.called().map(str::to_owned));
-    world.log(
-        Log::new(Level::Info, "session.system")
-            .with("harness", live.harness.as_str())
-            .with("client", who.unwrap_or_default()),
-    );
+    logged(world, "session.system", (conn, &live.harness));
     let call = StoreCall::Mark {
         id: id.clone(),
         mark: Mark::System,
@@ -95,8 +114,10 @@ pub(super) fn made(world: &mut World, conn: ConnId, live: &mut Live, id: &Sessio
     world.store(call, written());
 }
 
-/// A dialog of an application's own was made: the store keeps that it is no chat.
-pub(super) fn aside(world: &mut World, id: &SessionId) {
+/// `conn` has made a dialog of its own in `harness`: the log says which application, and the store
+/// keeps that it is no chat.
+pub(super) fn aside(world: &mut World, made: (ConnId, &HarnessId), id: &SessionId) {
+    logged(world, "session.aside", made);
     world.asides.insert(id.clone());
     let call = StoreCall::Mark {
         id: id.clone(),
@@ -108,6 +129,16 @@ pub(super) fn aside(world: &mut World, id: &SessionId) {
 /// Nothing waits on what the store is told.
 const fn written() -> machine::Waiting {
     machine::Waiting::Sessions(Waiting(Wait::Written))
+}
+
+/// A connection that watched the session is gone. With the last of them nobody sees an aside's
+/// question or can stop its turn, so that is cancelled, and the dialog stays (the other exception to
+/// D6).
+pub(super) fn unwatched(sessions: &mut Sessions, world: &mut World, id: &SessionId) {
+    let left = |live: &Live| live.peers.is_empty() && (live.turning() || !live.asks.is_empty());
+    if world.asides.contains(id) && sessions.live.get(id).is_some_and(left) {
+        super::cancelled::stopped(sessions, world, id);
+    }
 }
 
 /// Every system session of a connection that is gone is ended.

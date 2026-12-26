@@ -85,7 +85,9 @@ impl SqliteStore {
         })
     }
 
-    /// The applications' own dialogs, by id.
+    /// The applications' own dialogs, by id: all of them, as the core makes no more than
+    /// [`ASIDES_MOST`](localixd_contracts::store::ASIDES_MOST), far under what is read. One left out
+    /// would be taken for a chat.
     ///
     /// # Errors
     /// [`Error::Sqlite`] when SQLite refuses the read.
@@ -145,7 +147,7 @@ pub(crate) fn one_line(title: &str) -> String {
 #[cfg(test)]
 mod tests {
     use localixd_contracts::ids::HarnessId;
-    use localixd_contracts::store::Mark;
+    use localixd_contracts::store::{ASIDES_MOST, Mark};
 
     use crate::SqliteStore;
 
@@ -165,6 +167,22 @@ mod tests {
         assert_eq!(left[0].harness_session, "theirs");
         store.remove(&id).unwrap();
         assert_eq!(store.leftover().unwrap(), []);
+    }
+
+    /// Every dialog there may be is told of at a start: one left out would be listed, and any device
+    /// could open it.
+    #[test]
+    fn every_aside_there_may_be_is_read_and_none_is_listed() {
+        let mut store = SqliteStore::open_in_memory().unwrap();
+        let harness = HarnessId::try_from("codex".to_owned()).unwrap();
+        for number in 0..=ASIDES_MOST {
+            let id = store.id_for(&harness, &number.to_string(), "/p").unwrap();
+            store.mark(&id, &Mark::Aside).unwrap();
+            store.keep(&id).unwrap();
+            store.mark(&id, &Mark::Prompted(2)).unwrap();
+        }
+        assert_eq!(store.asides().unwrap().len(), ASIDES_MOST + 1);
+        assert_eq!(store.listed().unwrap(), []);
     }
 
     /// A session made and kept is listed only once the person wrote in it or it has a title: an

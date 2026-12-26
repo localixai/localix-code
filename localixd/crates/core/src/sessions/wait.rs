@@ -106,6 +106,8 @@ pub(super) struct DeletedWait {
     pub(super) harness: HarnessId,
     pub(super) harness_session: String,
     pub(super) cwd: String,
+    /// It was an application's own dialog as it was asked.
+    pub(super) aside: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -161,8 +163,12 @@ pub(super) enum Wait {
     /// Its answer to `session/set_config_option` of an option set again there; `made` the new
     /// session's answer so far, `resets` the options still to set.
     Reset(Box<ResetWait>),
-    /// The store's record of a session to delete.
-    Deleting { from: Caller, id: SessionId },
+    /// The store's record of a session to delete, and whether it is an application's own dialog.
+    Deleting {
+        from: Caller,
+        id: SessionId,
+        aside: bool,
+    },
     /// The harness's answer to `session/delete`.
     Deleted(Box<DeletedWait>),
     /// A system session's harness was asked to delete it (`system.rs`).

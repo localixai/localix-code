@@ -122,7 +122,7 @@ pub(super) fn event(step: &Step, id: &SessionId, world: &World, at: &str) -> ses
     }
 }
 
-fn step() -> impl Strategy<Value = Step> {
+pub(super) fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         Just(Step::Made("alpha")),
         Just(Step::Made("beta")),

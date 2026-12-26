@@ -1,6 +1,7 @@
 //! A session opened again in its harness: `session/resume`, with its history replayed to the client
 //! that asked alone when it asked for history (`recorded.rs`). What waited for the opening goes on
-//! once the harness answered, or is answered why it could not be opened.
+//! once the harness answered, or is answered why it could not be opened; what the harness then says of
+//! the session's options otherwise than its watchers were told is told to them first.
 
 use localixd_contracts::acp::{Error, ErrorCode};
 use localixd_contracts::ids::SessionId;
@@ -125,6 +126,7 @@ impl Sessions {
         replay: bool,
         answer: &Value,
     ) {
+        let told = self.state_of(world, id);
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
@@ -145,6 +147,13 @@ impl Sessions {
         self.learn_from_session(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         self.settle_later(world, id);
+        // A process started anew may have options of its own (a mode that asks for less): whoever
+        // watches hears of them before what they asked for is done. One that opens it has them in
+        // its answer, and one opened behind its clients tells them itself.
+        let asked = matches!(work, Some(Work::Prompt(_) | Work::Configure { .. }));
+        if asked && (self.live.get(id)).is_some_and(|live| !live.peers.is_empty()) {
+            super::remembered::tell_otherwise(self, world, id, &told);
+        }
         let closed_mid_open =
             work.is_some_and(|work| self.opened(world, id, work, replay && !joined));
         let had_queued = self.live.get(id).is_some_and(|live| !live.queue.is_empty());
