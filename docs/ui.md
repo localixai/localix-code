@@ -265,6 +265,11 @@ over the keys and the head stays at the top. The page itself never moves: where 
 it up under the keyboard (Safari does), the host puts it back (`apps/web`, `tauri-ground.ts`).
 Only a page zoomed by two fingers moves as the person moves it.
 
+Where the keyboard is laid over the page, a tapped field takes the focus with no scroll
+(`keyboard-tap.ts`) and a drag scrolls only what scrolls (`keyboard-drag.ts`), so the page has
+nothing to come back from. Its foot rises and falls with the keyboard (`data-keyboard-over`,
+`page.css`), at once under Reduce Motion.
+
 ### A phone's type: one role, one look
 
 In a phone's window (the window's look under 40rem, and under a finger up to 64rem: a phone
@@ -1337,10 +1342,11 @@ wait.
 
 - **Only `transform` and `opacity` move.** Never animate width, height, position, margins,
   `box-shadow` or a blur radius. To change elevation, cross-fade a shadow layer. A part that
-  opens or folds away does it through `Collapse`, the one owner of a height that changes. The one
-  other height that eases is a touch sheet's between its first height and the whole screen
-  (`controls/sheet-stops.ts`): the list inside it is laid out at the height it comes to, so a
-  transform would only stretch it.
+  opens or folds away does it through `Collapse`, the one owner of a height that changes. Two
+  other heights ease: a touch sheet's between its first height and the whole screen
+  (`controls/sheet-stops.ts`), where the list inside it is laid out at the height it comes to, so a
+  transform would only stretch it; and the page's over a phone's keyboard (`page.css`), whose head
+  stays as its foot moves.
 - **A duration and an ease are tokens** (`tokens.css`), never numbers in a sheet: a change of
   colour `--lx-duration-fast`, a small part `micro`, a row `item`, a section `section`, a page
   `page`, a bar `fill`. What goes on until its work ends has three paces and no fourth: a turn

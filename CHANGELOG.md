@@ -3,7 +3,8 @@
 ## Unreleased
 
 - On an iPhone, in Safari, the page stays in place as the keyboard opens. It slid up under it, so what you
-  typed in went off the top of the screen and left it empty.
+  typed in went off the top of the screen and left it empty. What you type in rises and falls with the
+  keyboard.
 
 ## 0.22.0
 

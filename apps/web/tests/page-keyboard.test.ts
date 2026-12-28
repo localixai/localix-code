@@ -9,7 +9,15 @@ import { Window } from 'happy-dom'
 import { watchResume } from '../src/host/platform/tauri-ground.ts'
 
 const SCREEN = 714
-const NAMES = ['window', 'document', 'matchMedia', 'requestAnimationFrame', 'Event'] as const
+const NAMES = [
+  'CSS',
+  'Element',
+  'window',
+  'document',
+  'matchMedia',
+  'requestAnimationFrame',
+  'Event',
+] as const
 const before = NAMES.map(
   (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
 )
@@ -39,6 +47,9 @@ beforeEach(() => {
     },
   })
   const own = {
+    // As on an iPhone, whose keyboard is laid over the page.
+    CSS: { supports: () => true },
+    Element: page.Element,
     window: page,
     document: page.document,
     matchMedia: () => ({ matches: true }),
@@ -88,5 +99,42 @@ describe('the page as the keyboard comes', () => {
     expect(put).toBe(0)
     expect(root.style.getPropertyValue('--viewport-height')).toBe(`${SCREEN}px`)
     expect(root.hasAttribute('data-keyboard')).toBe(false)
+  })
+})
+
+/** The page's window with a field focused, and what is asked to come into sight. */
+function typed(glides: boolean): { shown: () => number; settled: () => void } {
+  page.document.body.innerHTML = '<div class="lx-window"><input></div>'
+  const around = page.document.querySelector('.lx-window') as unknown as Element
+  const field = page.document.querySelector('input') as unknown as HTMLElement
+  let shown = 0
+  let gliding = glides
+  Object.defineProperty(around, 'getAnimations', { value: () => (gliding ? [{}] : []) })
+  Object.defineProperty(field, 'scrollIntoView', { value: () => (shown += 1) })
+  field.focus()
+  const settled = (): void => {
+    gliding = false
+    const event = new page.Event('transitionend', { bubbles: true })
+    Object.defineProperty(event, 'propertyName', { value: 'height' })
+    around.dispatchEvent(event as unknown as Event)
+  }
+  return { shown: () => shown, settled }
+}
+
+describe('the field typed in, as the page takes its height over the keyboard', () => {
+  test('is brought into sight once the page has settled, never while it moves', () => {
+    const { shown, settled } = typed(true)
+    safari(377, 0)
+    viewport.dispatchEvent(new Event('resize'))
+    expect(shown()).toBe(0)
+    settled()
+    expect(shown()).toBe(1)
+  })
+
+  test('is brought into sight at once where nothing moves (Reduce Motion)', () => {
+    const { shown } = typed(false)
+    safari(377, 0)
+    viewport.dispatchEvent(new Event('resize'))
+    expect(shown()).toBe(1)
   })
 })

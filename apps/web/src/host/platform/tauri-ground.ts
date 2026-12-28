@@ -6,6 +6,9 @@
  * had while hidden.
  */
 
+import { holdPage } from './keyboard-drag.ts'
+import { focusOnTap, keyboardLiesOver } from './keyboard-tap.ts'
+
 /** Whether the person fixed the Appearance, rather than leave it to the system. */
 const isFixed = (appearance: string | undefined): boolean =>
   appearance === 'light' || appearance === 'dark'
@@ -106,6 +109,29 @@ function syncVisualViewport(): void {
   if (touch) putBack(viewport)
 }
 
+/** Brings the field typed in into sight in what scrolls round it, once the page has its height over
+ *  the keyboard: the tap that focused it scrolled nothing. */
+function showTyped(): void {
+  const { activeElement, documentElement } = document
+  if (!documentElement.hasAttribute('data-keyboard')) return
+  // Mid-way the page is still taller than what is left, and a scroll would move all of it.
+  if ((activeElement?.closest('.lx-window')?.getAnimations().length ?? 0) > 0) return
+  activeElement?.scrollIntoView({ block: 'nearest' })
+}
+
+/** Where the keyboard is laid over the page: a tapped field is focused with no scroll, a drag
+ *  never moves the page, and its height eases with the keyboard (`data-keyboard-over`, the ui's `page.css`). */
+function watchKeyboardOver(viewport: VisualViewport): void {
+  document.documentElement.toggleAttribute('data-keyboard-over', true)
+  focusOnTap(document)
+  holdPage(document)
+  viewport.addEventListener('resize', showTyped)
+  document.addEventListener('transitionend', (event) => {
+    if (event.propertyName === 'height' && event.target instanceof Element)
+      if (event.target.matches('.lx-window')) showTyped()
+  })
+}
+
 const resume = () => {
   syncVisualViewport()
   relayout()
@@ -120,6 +146,7 @@ export function watchResume(): void {
     viewport.addEventListener('scroll', syncVisualViewport)
     // The window's own resize too: a web view may not tell the viewport's when the window grows.
     window.addEventListener('resize', syncVisualViewport)
+    if (keyboardLiesOver()) watchKeyboardOver(viewport)
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') resume()

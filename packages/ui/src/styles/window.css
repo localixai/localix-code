@@ -19,6 +19,7 @@
   min-height: 0;
   flex: 1;
   height: var(--viewport-height, 100dvh);
+  transition: var(--lx-page-glide, none);
   container: window / inline-size;
 }
 .lx-window #bar {

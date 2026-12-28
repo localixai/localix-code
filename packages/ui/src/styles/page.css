@@ -38,7 +38,16 @@ body {
    workspace's own. */
 .lx-viewport {
   height: var(--viewport-height, 100dvh);
+  transition: var(--lx-page-glide, none);
   display: flex;
+}
+
+/* Where the keyboard is laid over the page, the page's foot rises and falls with it. A height, not a
+   transform: the chat must be whole between its head, which stays, and its composer all the way. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-keyboard-over] {
+    --lx-page-glide: height var(--lx-duration-section) var(--lx-ease-standard);
+  }
 }
 
 /* The theme says light or dark on the body; flowdown and form controls follow it. */
