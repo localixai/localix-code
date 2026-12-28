@@ -3,7 +3,7 @@
  * active session's open tabs, web pages, devices and terminals, one opening as the sheet over the chat.
  */
 import type { TerminalEntry } from '@localix-code/contracts'
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 
 import { useDevicesPort } from '../device/devices-port.ts'
 import type { PageStore } from '../page/store.ts'
@@ -11,6 +11,7 @@ import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
 import { usePageTitles } from '../web/page-keeper.tsx'
 import type { DraftChat } from '../home/session-draft.tsx'
+import { chatsOfProject } from './chat-project.ts'
 import type { DocsStore } from './docs-store.ts'
 import type { WorkDocs } from './docs.ts'
 import { closed, deviceOf, docKey, pageOf, terminalOf } from './docs.ts'
@@ -48,16 +49,24 @@ export function DrawerChats(props: {
   const { store, folder, close, openProject } = props
   // The lists' own slices, as the side beside the panes reads them (`side.tsx`): a streamed word
   // changes none of them, so the drawer's lists stay as they are while a chat writes.
-  const { route, sessions, listing, harnesses, terminals } = usePageSelector(store, (snap) => ({
-    route: snap.route,
-    sessions: snap.view.sessions,
-    listing: snap.view.listing,
-    harnesses: snap.view.connection.harnesses,
-    terminals: snap.view.terminals.list,
-  }))
+  const { route, sessions, projects, listing, harnesses, terminals } = usePageSelector(
+    store,
+    (snap) => ({
+      route: snap.route,
+      sessions: snap.view.sessions,
+      projects: snap.view.projects,
+      listing: snap.view.listing,
+      harnesses: snap.view.connection.harnesses,
+      terminals: snap.view.terminals.list,
+    }),
+  )
   const newWork = useNewWork()
   const names = useTabNames(terminals)
   const { manage, questions } = useSessionManage(store)
+  const mine = useMemo(
+    () => (folder === '' ? sessions : chatsOfProject(sessions, folder, projects)),
+    [sessions, folder, projects],
+  )
   return (
     <>
       {questions}
@@ -71,7 +80,7 @@ export function DrawerChats(props: {
         />
       ) : null}
       <SessionList
-        rows={sessions}
+        rows={mine}
         listing={listing}
         harnesses={harnesses}
         // No project open: the sessions of every project, each with its folder's name.

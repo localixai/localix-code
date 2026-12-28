@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A project opened inside another, a repository in a folder of repositories for one, keeps its sessions
+  to itself. The outer project listed them too, so they stayed in the sidebar as you switched between
+  the two. The menu of sessions in the head, the search and the app icon's menu follow the same rule.
+
 ## 0.22.0
 
 - Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with

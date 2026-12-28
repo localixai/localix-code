@@ -13,6 +13,8 @@ window shows one project at a time (docs/windows.md); the others go on working o
 - Which project a path is in is localixd's to say, one rule for every client: the nearest folder
   at or above it with `.git`, never above the person's home, links followed, else the path
   itself (`projects/open` answers the root). A folder the person opens opens at that root.
+- A session is of one project: the deepest of the recent list that holds its folder. A project
+  opened inside another keeps its sessions out of the outer one's lists (`chat-project.ts`).
 - **The recent list is localixd's**, one for every client of the machine (the page in a browser
   and in its shell, VS Code, Chrome): the page lists the daemon's projects in its order, pinned
   first, then the last opened first (`_ai.localix/projects/list`, heard again on

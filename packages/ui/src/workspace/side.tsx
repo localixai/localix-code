@@ -27,6 +27,7 @@ import type { TreeWays } from '../files/tree-manage.tsx'
 import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
 import type { PageStore } from '../page/store.ts'
+import { chatsOfProject } from './chat-project.ts'
 import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
 import { chatOf } from './route.ts'
@@ -125,24 +126,32 @@ function Sessions(props: {
   readonly openProject: ((path: string) => void) | undefined
 }) {
   const { store, folder, openProject } = props
-  const { route, sessions, listing, harnesses, terminals } = usePageSelector(store, (snap) => ({
-    route: snap.route,
-    sessions: snap.view.sessions,
-    listing: snap.view.listing,
-    harnesses: snap.view.connection.harnesses,
-    terminals: snap.view.terminals.list,
-  }))
+  const { route, sessions, projects, listing, harnesses, terminals } = usePageSelector(
+    store,
+    (snap) => ({
+      route: snap.route,
+      sessions: snap.view.sessions,
+      projects: snap.view.projects,
+      listing: snap.view.listing,
+      harnesses: snap.view.connection.harnesses,
+      terminals: snap.view.terminals.list,
+    }),
+  )
   const newWork = useNewWork()
   const names = useTabNames(terminals)
   const { manage, questions } = useSessionManage(store)
   // No project open: the sessions of every project, each with its folder's name.
   const folders = useMemo(() => (folder === '' ? [] : [folder]), [folder])
+  const mine = useMemo(
+    () => (folder === '' ? sessions : chatsOfProject(sessions, folder, projects)),
+    [sessions, folder, projects],
+  )
   return (
     <>
       {questions}
       {folder === '' && openProject ? <RecentProjects store={store} open={openProject} /> : null}
       <SessionList
-        rows={sessions}
+        rows={mine}
         listing={listing}
         harnesses={harnesses}
         folders={folders}

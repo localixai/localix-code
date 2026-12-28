@@ -7,8 +7,8 @@
  */
 import type { SessionId, SessionRow, ViewState } from '@localix-code/contracts'
 
-import { inFolders } from '../lib/paths.ts'
 import type { PageStore } from '../page/store.ts'
+import { chatsOfProject } from './chat-project.ts'
 
 export interface RecentChat {
   readonly id: SessionId
@@ -22,9 +22,11 @@ const byOrder = (a: SessionRow, b: SessionRow): number => b.orderAt - a.orderAt
 
 /** The last chats of the project shown, those with a title; the others say nothing in a menu. */
 export function recentChats(view: ViewState): readonly RecentChat[] {
-  const folders = view.workspace.folders.map((folder) => folder.path)
-  return view.sessions
-    .filter((row) => row.title.trim() !== '' && inFolders(row.cwd, folders))
+  const mine = view.workspace.folders.flatMap((folder) =>
+    chatsOfProject(view.sessions, folder.path, view.projects),
+  )
+  return [...new Set(mine)]
+    .filter((row) => row.title.trim() !== '')
     .toSorted(byOrder)
     .slice(0, MOST)
     .map((row) => ({ id: row.id, title: row.title.trim() }))

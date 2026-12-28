@@ -9,12 +9,12 @@ import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 
-import { inFolders } from '../lib/paths.ts'
 import { usePageSelector } from './snapshot.ts'
 import type { PageStore } from '../page/store.ts'
 import type { PaletteCommand, PaletteSources } from '../palette/palette-entries.ts'
 import type { Scope } from '../palette/palette.tsx'
 import { Palette } from '../palette/palette.tsx'
+import { chatsOfProject } from './chat-project.ts'
 import type { Terminals } from './front.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import type { SideView } from './side-views.ts'
@@ -101,17 +101,15 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
   }))
   const sources: PaletteSources = {
     folder,
-    sessions: sessions
-      .filter((row) => inFolders(row.cwd, [folder]))
-      .map((row) => ({
-        id: row.id,
-        title: row.title,
-        updatedAt: row.updatedAt,
-        agent: row.harness && {
-          name: row.harness.name,
-          svg: harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null,
-        },
-      })),
+    sessions: chatsOfProject(sessions, folder, projects).map((row) => ({
+      id: row.id,
+      title: row.title,
+      updatedAt: row.updatedAt,
+      agent: row.harness && {
+        name: row.harness.name,
+        svg: harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null,
+      },
+    })),
     projects,
     commands: commandsOf(props),
     openSession: (id) => store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),

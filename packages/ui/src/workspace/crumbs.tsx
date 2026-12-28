@@ -12,7 +12,7 @@
  */
 import { chatName } from './window-title.ts'
 import { NEW_WORK_SESSION } from './keys.ts'
-import type { HarnessView, SessionRow } from '@localix-code/contracts'
+import type { HarnessView, ProjectRow, SessionRow } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
@@ -23,6 +23,7 @@ import { Icon } from '../icons/icon.tsx'
 import { inFolders } from '../lib/paths.ts'
 import { sessionTitle } from '../lib/session-facts.ts'
 import { useEdges } from '../lib/use-edges.ts'
+import { chatsOfProject } from './chat-project.ts'
 import { useCrumbRows } from './crumbs-face.ts'
 import { chatOf } from './route.ts'
 import type { CrumbsProps, CrumbWork } from './crumbs-props.ts'
@@ -148,14 +149,18 @@ function ChatStep(props: {
   readonly store: PageStore
   readonly folder: string
   readonly sessions: readonly SessionRow[]
+  readonly projects: readonly ProjectRow[]
   readonly harnesses: readonly HarnessView[]
   readonly chosen: string | null
 }) {
   const { store, folder, harnesses, chosen } = props
-  const mine = props.sessions
-    .filter((row) => inFolders(row.cwd, [folder]))
-    .toSorted((a, b) => b.updatedAt - a.updatedAt)
-  const current = chosen === null ? undefined : mine.find((row) => row.id === chosen)
+  const mine = chatsOfProject(props.sessions, folder, props.projects).toSorted(
+    (a, b) => b.updatedAt - a.updatedAt,
+  )
+  const current =
+    chosen === null
+      ? undefined
+      : props.sessions.find((row) => row.id === chosen && inFolders(row.cwd, [folder]))
   const entries: ListEntry[] = [
     // A new session not yet started with an agent stands first and is checked while active.
     { id: NEW_CHAT, label: NEW_WORK_SESSION, lead: <Icon name="plus" />, checked: chosen === null },
@@ -214,6 +219,7 @@ function WorkSteps(props: {
             store={store}
             folder={folder}
             sessions={sessions}
+            projects={projects}
             harnesses={harnesses}
             chosen={chosen}
           />
