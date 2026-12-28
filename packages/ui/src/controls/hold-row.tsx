@@ -36,7 +36,8 @@ export function HoldRow(props: {
 }) {
   const [ask, setAsk] = useState<MenuAsk | null>(null)
   const coarse = useCoarse()
-  const hold = useHold(() => setAsk({ asked: () => setAsk(null) }))
+  const show = () => setAsk({ asked: () => setAsk(null) })
+  const hold = useHold(show)
   const label = `Actions for ${props.label}`
   const entries = props.acts.map((act, at) => ({
     id: String(at),
@@ -48,7 +49,11 @@ export function HoldRow(props: {
     <div
       className="lx-hold-row"
       {...hold.pointer}
-      onContextMenu={hold.onContextMenu}
+      onContextMenu={(event) => {
+        if (hold.onContextMenu(event)) return
+        event.preventDefault()
+        show()
+      }}
       onClickCapture={(event) => {
         if (hold.held(event)) event.stopPropagation()
       }}

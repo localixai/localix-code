@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A right click on a project in the Projects sheet opens its menu, Pin and Remove from Projects. Under a
+  mouse nothing opened it.
+
 ## 0.22.0
 
 - Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with
