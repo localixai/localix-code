@@ -258,6 +258,13 @@ define colours of its own beyond its `--lx-ground`.
   together.
 - A long address or path truncates in the middle, and its whole text is in a tooltip.
 
+### A phone's keyboard: the page stays put
+
+The page is as tall as the screen less the on-screen keyboard, so the field typed in stands right
+over the keys and the head stays at the top. The page itself never moves: where a browser slides
+it up under the keyboard (Safari does), the host puts it back (`apps/web`, `tauri-ground.ts`).
+Only a page zoomed by two fingers moves as the person moves it.
+
 ### A phone's type: one role, one look
 
 In a phone's window (the window's look under 40rem, and under a finger up to 64rem: a phone

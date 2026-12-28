@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- On an iPhone, in Safari, the page stays in place as the keyboard opens. It slid up under it, so what you
+  typed in went off the top of the screen and left it empty.
+
 ## 0.22.0
 
 - Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with

@@ -216,14 +216,14 @@ describe('the shell allows what the page asks of it', () => {
 
 describe('the page’s height', () => {
   test('under a finger follows the visual viewport, the keyboard taken off', () => {
-    expect(viewportOf({ height: 500, offsetTop: 0 }, 800, true)).toEqual({
+    expect(viewportOf({ height: 500, scale: 1 }, 800, true)).toEqual({
       height: 500,
       keyboard: 300,
     })
   })
 
   test('under a pointer is the window’s own, never a height that goes stale', () => {
-    expect(viewportOf({ height: 600, offsetTop: 0 }, 800, false)).toEqual({
+    expect(viewportOf({ height: 600, scale: 1 }, 800, false)).toEqual({
       height: null,
       keyboard: 0,
     })
