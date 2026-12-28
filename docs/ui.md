@@ -449,7 +449,9 @@ weight goes no further than 500 on a control and 600 on a title.
   a phone unfolded (`apps/catalog/tests/finger-reach.e2e.test.ts`). In a
   phone's window (the window's look under 40rem) the composer's foot is drawn at a finger's size
   instead: its buttons and chips 44 tall, their glyphs 18, Send a round 40 pt button; a menu's
-  rows in its sheet are 52.
+  rows in its sheet are 52. The composer stands clear of the home bar's space; on an iPhone, whose
+  bar is a thin line, 12 pt into it (`--lx-home-give`, set by the host), so 30 pt from the foot: any
+  lower and its corners meet the screen's round ones.
 - **Hit targets** are at least 20 × 20 pt, and 28 × 28 by default. Adjacent buttons in a bar touch:
   their hit regions are contiguous, so a hover never flickers in a gap.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The bar's buttons

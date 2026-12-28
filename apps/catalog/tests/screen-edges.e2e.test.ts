@@ -71,6 +71,20 @@ for (const [held, { screen, edges }] of Object.entries({
       }
     })
 
+test('the composer stands into the home bar’s space only as far as the host gives it', async ({
+  page,
+}) => {
+  const bar = 34
+  const hand = await page.context().newCDPSession(page)
+  await hand.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: bar } })
+  await open(page, '/?window=chat&story=long', { width: 402, height: 812 })
+  const kept = await inside(page, '.lx-composer')
+  expect(kept.bottom).toBeGreaterThanOrEqual(bar)
+  await page.evaluate(() => document.documentElement.style.setProperty('--lx-home-give', '20px'))
+  const given = await inside(page, '.lx-composer')
+  expect(given.bottom).toBe(kept.bottom - 20)
+})
+
 for (const url of ['/?dialog=rename', '/?dialog=allow'])
   test(`a dialog stands over a keyboard laid over the page, ${url}`, async ({ page }) => {
     await open(page, url, UNFOLDED.screen)

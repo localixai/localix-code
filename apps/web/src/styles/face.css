@@ -22,3 +22,12 @@ html[data-buttons]:not([data-full]) [data-window-drag] {
   height: var(--lx-frame-bar);
   z-index: var(--lx-z-sticky);
 }
+
+/* An iPhone's home bar is a thin line low in the space kept for it, so the composer stands into the
+   rest, no further than its corners stay clear of the screen's round ones. Only iOS answers
+   this query; Android's bar may be three buttons, which must stay clear. */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --lx-home-give: var(--lx-space-4);
+  }
+}

@@ -205,6 +205,9 @@
   /* What a layer over the whole screen keeps clear at its top: a phone's status bar; a narrow
      window's own buttons, where the window says they lie there (`data-buttons`, below). */
   --lx-safe-top: env(safe-area-inset-top, 0px);
+  /* How far the composer may stand into the space a phone keeps for its home bar: none, unless the
+     host knows that the bar is a thin line and not buttons. */
+  --lx-home-give: 0px;
   --lx-gutter: 14px;
   --lx-measure: 760px;
 

@@ -324,6 +324,10 @@ html:is([data-reduced], [data-contrast], [data-level='off'])
   padding-left: env(safe-area-inset-left);
 }
 
+.lx-window[data-phone] .lx-window-page:has(.lx-dock) {
+  padding-bottom: max(0px, calc(env(safe-area-inset-bottom) - var(--lx-home-give)));
+}
+
 :root[data-keyboard] .lx-window[data-phone] .lx-window-page {
   padding-bottom: 0;
 }

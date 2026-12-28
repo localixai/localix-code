@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- On an iPhone, Localix Code added to the Home Screen reaches the foot of the screen. A strip as high as
+  the status bar stood empty under the composer. If you have it there already, remove it and add it again.
+- On an iPhone the composer stands closer to the foot of the screen, just over the home bar.
+
 ## 0.22.0
 
 - Localix Wing: your agent, in any Mac app. It comes inside Localix Code and is an app of its own, with
