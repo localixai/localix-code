@@ -3,7 +3,7 @@
  * person asks for it by name, with no agent. It is read from the app each time, so there is no list of ours, and it stays
  * on this computer: a menu holds pages that were visited and files that were open.
  */
-import { pathOf } from './native.ts'
+import { nativeLike, pathOf } from './native.ts'
 import type { MenuCommand, SpotPort } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 
@@ -47,6 +47,13 @@ export class SpotNative {
 
   private shows(): void {
     if (this.window.state().native !== this.known) this.window.set({ native: this.known })
+  }
+
+  /** Chooses the one command that is meant by other words than its name; false, there is none for sure. */
+  readonly near = (text: string): boolean => {
+    const command = nativeLike(text, this.known)
+    if (command !== null) void this.choose(command)
+    return command !== null
   }
 
   /** Done as if it was picked in the app's menu. */

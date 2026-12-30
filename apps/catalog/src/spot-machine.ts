@@ -17,6 +17,9 @@ const SHEET = btoa(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#24435c"/>${[0, 1, 2, 3].map((at) => `<rect x="${60 + (at % 2) * 560}" y="${60 + Math.floor(at / 2) * 410}" width="520" height="370" rx="16" fill="#f2efe8"/>`).join('')}</svg>`,
 )
 
+/** The same, as the person attached it. */
+const SENT = { kind: 'image', mime: 'image/svg+xml', data: SHEET, name: 'Screenshot.png' } as const
+
 /** The step a story's agent looked at a picture in, with that picture. */
 function shot() {
   const [done] = Object.values(story('shop-done', Date.now()).state.open)
@@ -92,7 +95,7 @@ export function machineOf(frame: SpotFrame) {
       const asked = intent.parts.flatMap((part) => ('text' in part ? [part] : []))
       const items = [
         ...before,
-        { ...user, parts: asked },
+        { ...user, parts: frame.sent ? [...asked, SENT] : asked },
         ...(frame.steps ? shot() : []),
         ...answered,
       ]

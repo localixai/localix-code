@@ -17,6 +17,8 @@ interface Window {
   readonly state: () => SpotState
   readonly set: (next: Partial<SpotState>) => void
   readonly places: Pick<SpotPlaces, 'moved'>
+  /** A command of the app's menu by other words than its name, where nothing in the window has the name. */
+  readonly near: (text: string) => boolean
 }
 
 export class SpotControls {
@@ -44,7 +46,7 @@ export class SpotControls {
     // Another opening is another turn, though the same chat stands in it.
     const isHere = now.session === session && now.turn === turn
     if (of === null) {
-      if (isHere) return false
+      if (isHere) return this.window.near(text)
       // They have gone elsewhere meanwhile: no word is lost, and none is asked in another chat.
       givesBack(this.store.host, session, text)
       return true

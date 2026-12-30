@@ -238,6 +238,27 @@ for (const [way, back] of [
   })
 }
 
+test('what is only pointed at takes no one’s place: the window stands still under the pointer', async ({
+  page,
+}) => {
+  await opened(page, 'whole-sent')
+  const window = page.locator('.lx-spot')
+  for (const [name, at] of [
+    ['the picture', page.locator('.lx-chip-image')],
+    ['the usage', page.locator('.lx-usage-button')],
+  ] as const) {
+    await expect(at).toBeVisible()
+    await at.hover()
+    const before = await window.boundingBox()
+    const { x = 0, y = 0, width = 0, height = 0 } = (await at.boundingBox()) ?? {}
+    for (const step of [1, 2, 3]) {
+      await page.mouse.move(x + width / 2 + step, y + height / 2)
+      expect([name, await page.locator('.lx-in-page').count()]).toEqual([name, 0])
+    }
+    expect(await window.boundingBox()).toEqual(before)
+  }
+})
+
 test('the app’s own commands are found in the menu by typing, and stand in no one’s way till then', async ({
   page,
 }) => {

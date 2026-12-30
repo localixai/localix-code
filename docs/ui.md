@@ -1193,11 +1193,14 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   While it waits the field tells the names of what is at hand, one after another.
 - **What an app can do by its own menu Wing can do by its name** (`spot/native.ts`, `spot-native.ts`): the menu is read from the app as Wing comes over it, in
   the app's own language, so there is no list of ours. A command said by its whole name ("export as PDF") is done at once with no agent, where one
-  command alone has the name and it is not off; in Wing's … menu they are found by typing, with their keys, and stay out of sight till then. What was done is said
+  command alone has the name and it is not off. Other English words for it ("new private page", "windows" as a voice hears it: `nativeLike`) do it too, where one command
+  alone may be meant and nothing in the window has the very name; in Wing's … menu they are found by typing, with their keys, and stay out of sight till then. What was done is said
   under the field. The list is never sent to an agent: it holds visited pages and recent files.
 - **A control is pressed as its name is said** (`spot-controls.ts`, `apps/web` `app-named.ts`), a page's button on any site too: "Subscribe", or "press Subscribe". It
   is looked for in the window as it is then, and pressed at once with no agent and no question, whatever it does: the person has said it. Two of one
-  name, none, a bare yes or no, or words typed and not said go to the agent. Of what is said the window's own words come first, then its buttons, the app's menu, and what stands in the window.
+  name, none, a bare yes or no, or words typed and not said go to the agent. Of what is said the window's own words come first, then its buttons, the app's menu, what stands in the window, and last a command of the menu by other words.
+- **Pointing opens nothing in Wing** (`usePointing`, `controls/in-page.tsx`): a panel there is a page in place of the talk, so it would take what is pointed at from under the
+  pointer, shut, and open again. A picture, the usage ring and an answer's figures open by a press.
 - **The microphone is shut by who it hears** (`voice/rests.ts`): while it only waits the round button shuts it, and says so in the field ("Listening… press the
   wave to stop"); at work Wing's line has the same button by “Say “stop””; "stop listening" does it anywhere. Shut, it opens after no answer, and the
   microphone is struck through, until it is pressed or ⌥Space is held. How the person talks stays as they chose it.

@@ -73,6 +73,7 @@ export class SpotTalk {
       state: this.state,
       set: (next: Partial<SpotState>) => this.set(next),
       leave: () => this.leave(),
+      near: (text: string) => this.native.near(text),
       isWritten: () => this.now.session !== null && isWritten(store.host, this.now.session),
     }
     this.fresh = new SpotFresh(store.host)

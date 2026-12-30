@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
+  There a press opens it.
+- A command of an app's menu is found by voice also by other words for it, “new private page” or “open an incognito window” for New Private Window, where only one can be meant.
 - Wing says Done as soon as the agent has finished in your app, while it is still writing its closing words.
 - Wing's first line shows the picture of the app you are in now. It kept the one before when the session went on to another app.
 - What needs your word in an app is no longer told by a list of words, which knew some languages and asked about every button in Chinese, Japanese or Arabic. Your agent

@@ -1,6 +1,7 @@
 /**
  * A command of the app's own menu by its name, as the app itself calls it: whatever app it is and whatever language it is in,
- * its menu is the list. Only the whole name counts, and only one command that can be chosen now has it. Pure.
+ * its menu is the list. Only the whole name counts, and only one command that can be chosen now has it. What people call by
+ * another word (a window a page, `nativeLike`) counts too, once nothing there has the very name. Pure.
  */
 import { bare, namesIn } from '../voice/spoken-words.ts'
 import type { MenuCommand } from './spot-port.ts'
@@ -20,4 +21,42 @@ export function nativeIn(text: string, commands: readonly MenuCommand[]): MenuCo
     if (under !== undefined && others.length === 0) return under
   }
   return null
+}
+
+/** Words said for one another, each as one of many; the first stands for all of its line. */
+const SAME: readonly (readonly string[])[] = [
+  ['window', 'page', 'tab'],
+  ['private', 'incognito', 'inprivate'],
+  ['setting', 'preference', 'option'],
+  ['picture', 'image', 'photo'],
+  ['folder', 'directory'],
+  ['file', 'document'],
+]
+
+const MEANS = new Map(SAME.flatMap(([first = '', ...rest]) => rest.map((word) => [word, first])))
+
+/** Words that name nothing. */
+const LITTLE = new Set(['a', 'an', 'the', 'this', 'my'])
+
+/** "Open a private window", "create a new folder": a new one, as menus have it. A file that is opened is an old one. */
+const MAKES =
+  /^(?:(?:open|create|make|start) (?:up )?(?:a )?new |(?:create|make) an? |open (?:up )?an? (?=.*(?:window|page|tab)s?$))/u
+
+/** One of many: a voice hears "windows" for "window". */
+const one = (word: string): string => word.replace(/(?<=\p{L}{3}[^s])s$/u, '')
+
+const meant = (name: string): string =>
+  name
+    .split(' ')
+    .filter((word) => !LITTLE.has(word))
+    .map((word) => MEANS.get(one(word)) ?? one(word))
+    .join(' ')
+
+/** The one command that is meant by other words than its name; null, none is, or more than one may be. */
+export function nativeLike(text: string, commands: readonly MenuCommand[]): MenuCommand | null {
+  const said = new Set(namesIn(text).map((name) => meant(name.replace(MAKES, 'new '))))
+  const [only, ...more] = commands.filter(
+    ({ on, path }) => on && said.has(meant(bare(path.at(-1) ?? ''))),
+  )
+  return only !== undefined && more.length === 0 ? only : null
 }

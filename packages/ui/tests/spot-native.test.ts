@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { nativeIn } from '../src/spot/native.ts'
+import { nativeIn, nativeLike } from '../src/spot/native.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { LOOK, machine, opened, shell, turns } from './support/spot.ts'
 
@@ -31,6 +31,31 @@ test('one that is off, one of two, or more than a name is nobody’s here', () =
   for (const text of ['Save', 'Bold', 'Export as PDF and send it', 'window', ''])
     expect([text, said(text)]).toEqual([text, null])
   expect(said('Font bold')).toBe('Format › Font › Bold')
+})
+
+const SAFARI =
+  'New Window|New Private Window|New Tab|Close Window|Close Tab|Open File…|Settings…|New Folder|New File'
+    .split('|')
+    .map((name) => command(`File › ${name}`))
+const like = (text: string) => nativeLike(text, SAFARI)?.path.at(-1) ?? null
+
+test('a command is meant by the words people have for it', () => {
+  for (const [text, name] of [
+    ['New private page.', 'New Private Window'],
+    ['New private windows.', 'New Private Window'],
+    ['Open a new incognito window, please', 'New Private Window'],
+    ['Open a private tab', 'New Private Window'],
+    ['Preferences', 'Settings…'],
+    ['Create a new directory', 'New Folder'],
+    ['Open the file', 'Open File…'],
+    ['Open a document', 'Open File…'],
+  ] as const)
+    expect([text, like(text)]).toEqual([text, name])
+})
+
+test('where two may be meant, or the words say something else, none is chosen', () => {
+  for (const text of ['New page', 'Close this page', 'Read the private page', 'Page', ''])
+    expect([text, like(text)]).toEqual([text, null])
 })
 
 test('the menu is read once for the app under the window, and a command is given there', async () => {

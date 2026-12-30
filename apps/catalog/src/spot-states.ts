@@ -45,6 +45,8 @@ export interface SpotFrame {
   readonly other?: Other
   /** What was asked and answered in the chat before. */
   readonly talked?: readonly (readonly [string, string])[]
+  /** A picture of the person's own went with what they asked. */
+  readonly sent?: true
   /** That picture is pressed. */
   readonly enlarges?: true
   /** The projects are open to choose from. */
@@ -92,7 +94,7 @@ const LEFT = {
 } as const
 
 export const STATES: Readonly<Record<string, SpotFrame>> = {
-  ...doneStates(opened(form)),
+  ...doneStates(opened(form), TALKED),
   typed: { label: 'A typed text', told: opened(typed) },
   blank: { label: 'An empty message', told: opened(blank) },
   form: { label: 'A form', told: opened(form) },

@@ -15,6 +15,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { memo, useCallback, useRef, useState } from 'react'
 
 import { Drawer } from '../controls/drawer.tsx'
+import { usePointing } from '../controls/in-page.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
 import { useCoarse } from '../lib/screen.ts'
@@ -79,7 +80,8 @@ export interface UsageRingProps {
 
 export const UsageRing = memo(function UsageRing({ usage, compact = null }: UsageRingProps) {
   const finger = useCoarse()
-  const card = useCardOpen(!finger)
+  const pointing = usePointing()
+  const card = useCardOpen(!finger && pointing)
   const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)

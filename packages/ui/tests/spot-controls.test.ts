@@ -7,10 +7,14 @@ import { expect, test } from 'bun:test'
 import type { SpotPort } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { namesIn } from '../src/voice/spoken-words.ts'
-import { machine, opened, shell } from './support/spot.ts'
+import { machine, opened, shell, turns } from './support/spot.ts'
 
 /** The window over an app that has the buttons `there`; `press`: another. */
-function over(there: readonly string[], press?: NonNullable<SpotPort['press']>) {
+function over(
+  there: readonly string[],
+  press?: NonNullable<SpotPort['press']>,
+  commands?: SpotPort['commands'],
+) {
   const at = machine()
   const { port, tell, called } = shell()
   const asked: string[] = []
@@ -18,7 +22,15 @@ function over(there: readonly string[], press?: NonNullable<SpotPort['press']>) 
     asked.push(name)
     return Promise.resolve(there.find((one) => one.toLowerCase() === name) ?? null)
   }
-  const talk = new SpotTalk(at.store, { ...port, press: press ?? only }, () => ['en'])
+  const talk = new SpotTalk(
+    at.store,
+    {
+      ...port,
+      press: press ?? only,
+      commands: commands ?? port.commands,
+    },
+    () => ['en'],
+  )
   tell(opened())
   at.answer()
   return { at, talk, tell, called, asked, says: talk.controls.named }
@@ -54,6 +66,19 @@ test('what is no control’s name is the agent’s; a long wish and a bare yes a
   expect(says('Yes.')).toBeNull()
   expect(asked).toEqual(['thanks a lot'])
   expect(await says('Press yes')).toBe(true)
+})
+
+const hasPrivate = () =>
+  Promise.resolve([{ path: ['File', 'New Private Window'], keys: '', on: true }])
+
+test('a command of the menu by other words is chosen once nothing there has the name', async () => {
+  const by = over(['New private page'], undefined, hasPrivate)
+  await turns()
+  expect(await by.says('New private page')).toBe(true)
+  expect(by.called).not.toContain('choose File › New Private Window')
+  expect(await by.says('New private windows.')).toBe(true)
+  expect(by.called).toContain('choose File › New Private Window')
+  expect(by.at.of('prompt')).toEqual([])
 })
 
 test('left before it is known that there is none, the words stand in the field again', async () => {

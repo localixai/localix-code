@@ -11,6 +11,10 @@ import { Codicon } from '../icons/icon.tsx'
 /** Where the window's panels are drawn; null, they float. */
 export const PanelPage = createContext<HTMLElement | null>(null)
 
+/** Whether a panel may open by pointing alone. Not where panels are pages: one stands in place of what is pointed at, which
+ *  shuts it, brings that back under the pointer and opens it again, over and over. There a press opens it. */
+export const usePointing = (): boolean => use(PanelPage) === null
+
 /**
  * `run`, which gives the focus to something behind the panels: at once where they float, and where
  * they are pages in the next frame, since what they stand in place of takes no focus before.
