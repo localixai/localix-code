@@ -1,0 +1,28 @@
+[package]
+name = "localixd-speech"
+description = "A text spoken on this machine: the nets of a voice, computed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ndarray.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+# The one system with a matrix unit its own library reaches (`src/kernels.rs`).
+[target.'cfg(target_os = "macos")'.dependencies]
+ndarray = { workspace = true, features = ["blas"] }
+blas-src.workspace = true
+
+[[test]]
+name = "spoken"
+path = "tests/spoken.rs"
+
+[lints]
+workspace = true

@@ -70,6 +70,17 @@ tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "39021c5372df3d31
 # Lost: `coreaudio-rs` alone, which cpal is over (`unsafe` for the device it opens and its errors);
 # an AVFoundation recorder (`unsafe` calls, and an Objective-C block for every piece of sound).
 cpal = { version = "=0.18.2", default-features = false }
+# What a voice is computed with (`localixd-speech` only, TERM-201, 2026-12-30): rows by columns in plain Rust, by the
+# processor's own wide registers where it has them, behind a safe API (P5), and the few threads the rest is shared among.
+# Lost: `ort` (ONNX Runtime: C++ and tens of MB for each system, for a model that is a few dozen plain steps); `gemm` alone
+# (every call is `unsafe`); `faer` (a whole algebra for one product).
+ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
+rayon = "=1.12.0"
+# On a Mac the same product by the processor's own matrix unit, through the system's Accelerate and nothing downloaded
+# (`localixd-speech`): one thread of it is several times as fast as all the others together. `ndarray` calls it (P5).
+blas-src = { version = "=0.14.0", default-features = false, features = ["accelerate"] }
+# Letters apart from their marks, as the voice was taught to read them (`localixd-speech`). Lost: tables of our own.
+unicode-normalization = "=0.1.26"
 # The marks of a frame a program holds back, looked for in every read of its output.
 memchr = "=2.8.3"
 thiserror = "=2.0.21"

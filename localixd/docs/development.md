@@ -28,6 +28,7 @@ crates/
   fs           2  bounded reads, private atomic writes, FSEvents, inotify or Windows watches, one hub
   process      2  process trees, terminals and the process table; git and version probes
   http         2  the relay's machines and log, the registry, npm packages and the issuer over HTTPS
+  speech       2  a text spoken: the nets of a voice, computed
   voice        2  a voice heard: the recogniser, its models, a Mac's microphone (feature `voice`)
   os           2  the system under the adapters: private files, the person's places, their shell
   localixd     3  the command line, the shell that drives the core, the assembly
@@ -47,7 +48,7 @@ Which system the daemon runs on is decided at the bottom alone (R6). A port name
 needs of the system and has one implementation per system, chosen once where the port is
 composed: `os` holds those every adapter shares (`PrivateFiles`, `CheckedPaths`, `Places`, `Shell`), and an
 adapter keeps its own in an `os` module beside its code (`process`: `ProcessTree`, `Processes`,
-`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does; `voice`: `Microphone`). There are two: Unix (macOS and
+`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does; `voice`: `Microphone`; `speech`: `Multiplies`). There are two: Unix (macOS and
 Linux) and Windows. On Windows the daemon's files and folders are its owner's alone by an access
 list that names only them; a process tree is a job object (a child starts suspended, is put in its
 job, then runs; it is asked to end by a Ctrl-Break to its process group and ended with the job,

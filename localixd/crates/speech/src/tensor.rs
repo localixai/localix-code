@@ -1,0 +1,160 @@
+//! Numbers with a shape. Shared, not copied: most steps of a net only look at them another way.
+use crate::fault::Unspoken;
+use std::sync::Arc;
+
+/// The numbers. A truth value is a whole number, 0 or 1.
+#[derive(Debug, Clone)]
+pub enum Data {
+    /// Real ones.
+    Real(Arc<Vec<f32>>),
+    /// Whole ones: places, lengths, truths.
+    Whole(Arc<Vec<i64>>),
+}
+
+/// Numbers in rows, the last side running fastest.
+#[derive(Debug, Clone)]
+pub struct Tensor {
+    /// How long each side is; none, it is one number.
+    pub dims: Vec<usize>,
+    /// The numbers.
+    pub data: Data,
+}
+
+impl Tensor {
+    /// Real numbers of that shape.
+    #[must_use]
+    pub fn real(dims: Vec<usize>, data: Vec<f32>) -> Self {
+        Self {
+            dims,
+            data: Data::Real(Arc::new(data)),
+        }
+    }
+
+    /// Whole numbers of that shape.
+    #[must_use]
+    pub fn whole(dims: Vec<usize>, data: Vec<i64>) -> Self {
+        Self {
+            dims,
+            data: Data::Whole(Arc::new(data)),
+        }
+    }
+
+    /// How many numbers there are.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.dims.iter().product()
+    }
+
+    /// The same numbers in another shape.
+    #[must_use]
+    pub fn shaped(&self, dims: Vec<usize>) -> Self {
+        Self {
+            dims,
+            data: self.data.clone(),
+        }
+    }
+
+    /// Its real numbers.
+    ///
+    /// # Errors
+    /// When it holds whole ones.
+    pub fn reals(&self) -> Result<&[f32], Unspoken> {
+        match &self.data {
+            Data::Real(data) => Ok(data),
+            Data::Whole(_) => Err("whole numbers where real ones belong".into()),
+        }
+    }
+
+    /// Its whole numbers.
+    ///
+    /// # Errors
+    /// When it holds real ones.
+    pub fn wholes(&self) -> Result<&[i64], Unspoken> {
+        match &self.data {
+            Data::Whole(data) => Ok(data),
+            Data::Real(_) => Err("real numbers where whole ones belong".into()),
+        }
+    }
+}
+
+/// How far apart neighbours of each side lie.
+pub(crate) fn strides(dims: &[usize]) -> Vec<usize> {
+    let mut far = 1;
+    let mut out: Vec<usize> = dims
+        .iter()
+        .rev()
+        .map(|side| {
+            let now = far;
+            far *= side;
+            now
+        })
+        .collect();
+    out.reverse();
+    out
+}
+
+/// The shape several come to together: a side of one stands for any length.
+///
+/// # Errors
+/// When two sides differ.
+pub(crate) fn together(all: &[&[usize]]) -> Result<Vec<usize>, Unspoken> {
+    let rank = all.iter().map(|dims| dims.len()).max().unwrap_or(0);
+    let mut out = vec![1; rank];
+    for dims in all {
+        for (to, &side) in out[rank - dims.len()..].iter_mut().zip(*dims) {
+            if *to == 1 {
+                *to = side;
+            } else if side != 1 && side != *to {
+                return Err(format!("{all:?} do not go together").into());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The strides of `dims` as it stands for the wider `out`: a side of one does not move.
+pub(crate) fn spread(dims: &[usize], out: &[usize]) -> Vec<usize> {
+    let mut far = vec![0; out.len() - dims.len()];
+    far.extend(
+        strides(dims)
+            .into_iter()
+            .zip(dims)
+            .map(|(stride, &side)| if side == 1 { 0 } else { stride }),
+    );
+    far
+}
+
+/// Calls `row` with where each of `N` begins, for every row (the last side) of `out`, in order.
+pub(crate) fn rows<const N: usize>(
+    out: &[usize],
+    far: &[Vec<usize>; N],
+    mut row: impl FnMut([usize; N]),
+) {
+    let outer = out.len().saturating_sub(1);
+    if out.contains(&0) {
+        return;
+    }
+    let mut at = vec![0; outer];
+    let mut starts = [0; N];
+    loop {
+        row(starts);
+        let mut side = outer;
+        loop {
+            if side == 0 {
+                return;
+            }
+            side -= 1;
+            at[side] += 1;
+            for (start, far) in starts.iter_mut().zip(far) {
+                *start += far[side];
+            }
+            if at[side] < out[side] {
+                break;
+            }
+            for (start, far) in starts.iter_mut().zip(far) {
+                *start -= far[side] * out[side];
+            }
+            at[side] = 0;
+        }
+    }
+}

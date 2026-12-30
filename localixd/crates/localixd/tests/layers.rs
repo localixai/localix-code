@@ -57,6 +57,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // The Windows side of its ports is made of `os`'s safe Windows pieces (R6, P5).
     ("process", Some(&["contracts", "os"])),
     ("http", Some(&["contracts", "os"])),
+    // A text spoken: the nets of a voice, computed.
+    ("speech", Some(&["contracts"])),
     // A voice heard: the recogniser, and in its `os` module a Mac's microphone.
     ("voice", Some(&["contracts"])),
     // 3: the app

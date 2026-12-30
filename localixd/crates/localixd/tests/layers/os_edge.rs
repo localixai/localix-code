@@ -9,11 +9,12 @@ use super::{LAYERS, TEST_ONLY, crates_dir, dependencies, test_file, working_code
 
 /// Where a system may be named: the system crate whole, and these adapters' `os` modules (the
 /// file `os.rs`, the ports and their one composition, and the folder `os/` of each system's).
-const OS_PLACES: [&str; 5] = [
+const OS_PLACES: [&str; 6] = [
     "os/src",
     "process/src/os",
     "transport/src/os",
     "fs/src/os",
+    "speech/src/os",
     "voice/src/os",
 ];
 
