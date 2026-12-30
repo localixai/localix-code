@@ -30,6 +30,16 @@ struct HushTests {
         #expect(!hush.isStill(at(249), done: at(50)) && hush.isStill(at(250), done: at(50)))
     }
 
+    /// Text alone brings no other page: the next step comes sooner, and what is read whole still waits for all of it.
+    @Test func textIsWaitedForUntilItIsTaken() {
+        var hush = Hush()
+        hush.begins(at(0))
+        #expect(!hush.isStill(at(89), done: at(10), writes: true) && hush.isStill(at(90), done: at(10), writes: true))
+        hush.heard(field, at(60))
+        #expect(!hush.isStill(at(109), done: at(10), writes: true) && hush.isStill(at(110), done: at(10), writes: true))
+        #expect(!hush.isStill(at(209), done: at(10)) && hush.isStill(at(210), done: at(10)))
+    }
+
     @Test func aClockThatRanBeforeHoldsNobody() {
         var hush = Hush()
         for tick in 0 ..< 10 { hush.heard(clock, at(tick * 100)) }

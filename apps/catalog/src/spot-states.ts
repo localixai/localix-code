@@ -5,6 +5,7 @@
 import type { VOICES } from '@localix-code/fixtures'
 import type { Look, SpotTold } from '@localix-code/ui'
 
+import { doneStates } from './spot-done.ts'
 import { blank, chosen, FIXED, form, picture, POST, REPLY, SAYS, typed } from './spot-looks.ts'
 import type { Other } from './spot-others.ts'
 import { OTHERS } from './spot-others.ts'
@@ -28,6 +29,8 @@ export interface SpotFrame {
   readonly next?: Look
   /** Words of the person's own, asked at once. */
   readonly own?: string
+  /** Its agent has said that all is done, and still writes. */
+  readonly done?: true
   /** Then a session is begun anew, and these are the words asked in it. */
   readonly anew?: string
   /** The sessions are open to choose from. */
@@ -89,6 +92,7 @@ const LEFT = {
 } as const
 
 export const STATES: Readonly<Record<string, SpotFrame>> = {
+  ...doneStates(opened(form)),
   typed: { label: 'A typed text', told: opened(typed) },
   blank: { label: 'An empty message', told: opened(blank) },
   form: { label: 'A form', told: opened(form) },

@@ -22,7 +22,6 @@ struct Named: Equatable, Sendable {
     var refusal: Words? {
         if id.lowercased().hasPrefix(Self.ours) { return Words("\(name) is this very app: nothing is done in it from here") }
         if Field.secret(id) { return Words("closed: \(name) keeps the person's secrets, and is theirs alone") }
-        if Field.terminal(id) { return Words("\(name) is a terminal: run the command in your own shell") }
         return nil
     }
 

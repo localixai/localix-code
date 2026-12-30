@@ -31,23 +31,25 @@ struct Field: Sendable {
     /// The longest text taken, in UTF-16 units: past it the person selects a part.
     static let most = 4000
 
-    /// Terminals: their text is not being written, and a key may stand in it.
+    /// Terminals. An agent works in one as in any app; the list only tells how its text is read, all of it
+    /// one field, and that what the person puts in by a button is run by themself.
     private static let terminals: Set = [
         "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty",
-        "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper",
+        "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper", "com.raphaelamorim.rio", "org.tabby",
     ]
 
     /// Apps whose windows show secrets, each with its helpers, by how their names begin.
     private static let secrets = [
         "com.1password.", "com.agilebits.onepassword", "com.bitwarden.", "com.apple.passwords", "com.apple.keychainaccess",
-        "com.dashlane.", "com.lastpass.", "org.keepassxc.", "me.proton.pass", "in.sinew.enpass", "com.nordpass.",
-        "com.markmcguill.strongbox",
+        "com.dashlane.", "com.lastpass.", "org.keepassxc.", "org.keepassx.", "me.proton.pass", "in.sinew.enpass",
+        "com.nordsec.nordpass", "com.markmcguill.strongbox", "com.keepersecurity.", "com.sibersystems.roboform", "app.padloc",
+        "app.elpass.", "pw.buttercup.", "net.antelle.keeweb", "com.hicknhacksoftware.macpass", "io.ente.auth",
+        "com.yubico.yubioath", "org.gpgtools.gpgkeychain",
     ]
 
-    /// What the system asks with: for a password, a fingerprint or a permission. The person answers that alone.
+    /// What the system asks a password or a fingerprint with. Its question about a permission is a window as any other.
     private static let askers: Set = [
-        "com.apple.securityagent", "com.apple.usernotificationcenter", "com.apple.localauthentication.uiagent",
-        "com.apple.coreservices.uiagent", "com.apple.accessibility.universalaccessauthwarn", "com.apple.loginwindow",
+        "com.apple.securityagent", "com.apple.localauthentication.uiagent", "com.apple.loginwindow",
         "com.apple.security.keychain-circle-notification",
     ]
 
@@ -60,9 +62,6 @@ struct Field: Sendable {
         let id = id.lowercased()
         return askers.contains(id) || secrets.contains(where: id.hasPrefix)
     }
-
-    /// No text of the app is read or put right, and its window is not seen.
-    static func closed(_ app: NSRunningApplication) -> Bool { terminal(app) || secret(app) }
 
     /// How long any app has to answer one question about its text, in seconds: the system's own patience is several
     /// times that.
@@ -96,7 +95,7 @@ struct Field: Sendable {
 
     /// The field the person types in now.
     init(of app: NSRunningApplication) async throws(Refusal) {
-        if Self.closed(app) { throw .closed }
+        if Self.secret(app) { throw .closed }
         let id = app.processIdentifier
         let found = await off { () -> Result<Facts?, Refusal> in
             do throws(Refusal) { return .success(Facts(try Self.focus(in: id))) } catch { return .failure(error) }

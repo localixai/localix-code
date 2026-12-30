@@ -53,7 +53,7 @@ test('a message half said as a question comes stays a message', async () => {
 
 test('the answers to a question are told to the voice while it stands, and not after', async () => {
   const chat = await small(true)
-  expect(chat.likely()).toEqual(['yes', 'no', 'да', 'нет', 'не надо'])
+  expect(chat.likely()).toEqual(['yes', 'no'])
   await chat.draws('running', true)
   expect(chat.likely()).toContain('Postgres')
   await chat.says('Yes.')

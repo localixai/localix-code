@@ -8,8 +8,7 @@
  * meanwhile, in the stack (`Work`); an answer that comes then unfolds it. Come back to Localix Code, the
  * person has it there. What it draws is `spot-window.tsx`.
  */
-import type { Intent, SessionId } from '@localix-code/contracts'
-import { sessionId } from '@localix-code/contracts'
+import { sessionId, type Intent, type SessionId } from '@localix-code/contracts'
 
 import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
@@ -17,21 +16,19 @@ import { dropHandsAsk } from './hands-ask.ts'
 import { turnTalk } from '../voice/turn-talk.ts'
 import { SpotComing } from './spot-coming.ts'
 import { isWritten, SpotFresh } from './spot-fresh.ts'
+import { SpotControls } from './spot-controls.ts'
 import { SpotHere } from './spot-here.ts'
-import type { Hold } from './spot-holds.ts'
 import { answers, isStill } from './spot-kept.ts'
 import { SpotLeft } from './spot-left.ts'
+import { SpotNative } from './spot-native.ts'
 import { chipOf } from './spot-scope.ts'
 import type { Look, SpotHears, SpotNow, SpotPort, SpotTold } from './spot-port.ts'
-import type { Mine } from './spot-mine.ts'
-import { mineOf } from './spot-mine.ts'
+import { mineOf, type Mine } from './spot-mine.ts'
 import { SpotPlaces } from './spot-places.ts'
 import { SpotPuts } from './spot-puts.ts'
-import { SpotHolds } from './spot-holds.ts'
-import type { Later } from './spot-session.ts'
-import { later, SpotSessions } from './spot-session.ts'
-import type { SpotState, Work } from './spot-state.ts'
-import { NOTHING, overIn, without, workOf } from './spot-state.ts'
+import { SpotHolds, type Hold } from './spot-holds.ts'
+import { later, SpotSessions, type Later } from './spot-session.ts'
+import { NOTHING, overIn, without, workOf, type SpotState, type Work } from './spot-state.ts'
 import { OWN, SpotTurns } from './spot-turns.ts'
 import { SpotTouches } from './spot-touches.ts'
 import { SpotVoice } from './spot-voice.ts'
@@ -52,6 +49,8 @@ export class SpotTalk {
   readonly coming: SpotComing
   readonly voice: SpotVoice
   readonly puts: SpotPuts
+  readonly native: SpotNative
+  readonly controls: SpotControls
   private readonly turns: SpotTurns
   readonly places: SpotPlaces
   private readonly touches: SpotTouches
@@ -80,6 +79,7 @@ export class SpotTalk {
     this.coming = new SpotComing(store, port, wait, window)
     this.puts = new SpotPuts(port, { ...window, asked: () => this.places.asked() })
     this.voice = new SpotVoice(wait, window.set)
+    this.native = new SpotNative(port, window)
     this.holds = new SpotHolds(port.release)
     this.places = new SpotPlaces(port, this.holds, {
       ...window,
@@ -98,6 +98,7 @@ export class SpotTalk {
       follow: () => this.follow(),
       holds: this.holds,
     })
+    this.controls = new SpotControls(store, port, { ...window, places: this.places })
     this.touches = new SpotTouches(port, this.turns, this.coming, {
       ...window,
       speaks: this.voice.speaks,
@@ -233,14 +234,14 @@ export class SpotTalk {
 
   /** An agent of a chat that is in no window here asks something of an app, until the returned call: a chat
    *  `seen` in Localix Code comes along with what it opens. */
-  readonly calls = (chat: string, folder: string, seen: boolean): (() => void) => {
+  readonly calls = (chat: string, folder: string, seen: boolean): ((last: boolean) => void) => {
     const session = sessionId(chat)
     if (session === null) return () => undefined
     this.places.sees(chat, seen)
     if (this.store.snapshot().view.open[session] === undefined) this.sessions.reach(session, folder)
     const ends = this.turns.calls(session)
-    return () => {
-      ends()
+    return (last) => {
+      ends(last)
       this.places.sees(chat, false)
     }
   }
@@ -337,6 +338,7 @@ export class SpotTalk {
     const session = this.sessions.current()
     this.set({
       ...NOTHING,
+      native: this.now.native,
       ...next,
       turn: this.now.turn + 1,
       now,
@@ -379,5 +381,6 @@ export class SpotTalk {
   private sight(look: Look | null): void {
     const sight = look === null ? null : chipOf(look, OWN)
     this.store.host.signal({ type: 'sight', sight })
+    this.native.over(this.now.desk, look?.spot.app.id ?? null)
   }
 }

@@ -139,13 +139,13 @@ extension Front {
         return .init(now.app)
     }
 
-    /// Goes on in the app that what was done has brought in front, where that may be read. A terminal and the system's settings
-    /// are for the person to call for by themself: more can be done there than in the app they are at.
+    /// Goes on in the app that what was done has brought in front, where that may be read. The system's settings are for the person
+    /// or the agent to call for by name: more can be done there than in the app they are at.
     private func goesOver(_ turn: Int) async {
         guard let led, let others = led.others, .now < led.starts, let app = NSWorkspace.shared.frontmostApplication else { return }
         let name = app.bundleIdentifier ?? ""
         // The chat comes in front by itself, and drives no window of its own.
-        guard app.activationPolicy == .regular, !Field.closed(app), name != Self.settings, !name.hasPrefix(Named.ours) else { return }
+        guard app.activationPolicy == .regular, !Field.secret(app), name != Self.settings, !name.hasPrefix(Named.ours) else { return }
         guard led.isBy(Self.brought[app.processIdentifier]) else { return }
         let (id, from, touches) = (app.processIdentifier, from?.id, Paste.touches())
         let root = await off { others.next(front: id, Window.shown(), from: from, touches: touches).flatMap { Node(app: $0).node(kAXFocusedWindowAttribute) } }

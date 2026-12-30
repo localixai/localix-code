@@ -5,7 +5,7 @@
  * is no place with nothing to offer but one that holds a secret. Pure.
  */
 import type { KindId } from './kinds.ts'
-import type { Place } from './places.ts'
+import type { Place } from './place-kinds.ts'
 import type { Can, Control, Part, Spot } from './spot.ts'
 
 /** So many fields together are a form, though nothing calls them one. */

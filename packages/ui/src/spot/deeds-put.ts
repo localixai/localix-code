@@ -30,6 +30,36 @@ export const PUTS = {
     'instead',
     'Make it clearer and easier to read, in the same voice and with the same facts.',
   ),
+  longer: deed(
+    'Make it longer',
+    'window',
+    'instead',
+    'Say the same more fully, with what the window and the project tell. Invent no fact.',
+  ),
+  simpler: deed(
+    'Make it simpler',
+    'spot',
+    'instead',
+    'Say the same in short sentences and everyday words. Lose no fact.',
+  ),
+  formal: deed(
+    'Make it formal',
+    'spot',
+    'instead',
+    'Say the same as in a letter to someone the person does not know well: polite, plain and to the point.',
+  ),
+  friendly: deed(
+    'Make it friendly',
+    'spot',
+    'instead',
+    'Say the same warmly, as to someone the person knows well. Lose no fact.',
+  ),
+  bullets: deed(
+    'Turn into a list',
+    'spot',
+    'instead',
+    'Give the same as a short list, one point a line, in the order of its importance.',
+  ),
   continue: deed(
     'Continue',
     'window',

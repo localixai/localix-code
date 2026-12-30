@@ -1,6 +1,6 @@
 /**
  * Keys pressed together, by one name for each however an agent writes them ("Meta + Return", "cmd+enter"),
- * so that a rule about a key holds for every way there is to name it. The desk reads them as freely
+ * so that the person is told of a key by its one name. The desk reads them as freely
  * (`Chord.swift`). Pure.
  */
 
@@ -35,10 +35,4 @@ export function partsOf(chord: string): readonly string[] {
   // "Meta++": the last key is the plus itself.
   const named = parts.at(-1) === '' ? [...parts.slice(0, -2), '+'] : parts
   return named.map((part) => PARTS[part] ?? part)
-}
-
-/** What is held, and the key. */
-export function chordOf(chord: string): { readonly held: readonly string[]; readonly key: string } {
-  const parts = partsOf(chord)
-  return { held: parts.slice(0, -1), key: parts.at(-1) ?? '' }
 }

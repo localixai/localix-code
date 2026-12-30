@@ -6,8 +6,6 @@ import { boolean, fields, string } from '@localix-code/contracts'
 import type { Control, ProbeAct, Snapshot } from '@localix-code/hands'
 import { isSettings } from '@localix-code/ui'
 
-import type { At } from './press-rule.ts'
-
 /** The app an agent may reach: the shell's hold on its window, its name, and whether what changes
  *  something there is asked as it is in the system's settings. */
 export interface AppUnder {
@@ -87,14 +85,10 @@ export interface Known {
   /** null, the one the window was opened over. */
   over: Over | null
   readonly controls: Controls
-  /** The one the keys go to: it was acted on last, or they went on to it since; null, nobody knows. */
-  at: At
   /** The control that opened the menu which is open now, and how it did; null, none is. */
   menu: { readonly of: Read; readonly by: ProbeAct } | null
   /** The size of the last picture it was shown, whose places it names; null, none yet. */
   picture: { readonly width: number; readonly height: number } | null
-  /** The person lets it press places of the picture that no control tells of. */
-  isLetIn: boolean
   /** The icon of the menu bar it pressed last, which opened what is acted in after; null, none yet. */
   opener: Opener | null
   /** The edge of the screen the pointer was rested at last. */
@@ -109,21 +103,14 @@ interface Opener {
 export const nothingKnown = (): Known => ({
   over: null,
   controls: new Controls(),
-  at: null,
   menu: null,
   picture: null,
-  isLetIn: false,
   opener: null,
   edge: null,
 })
 
 const opens = fields({ menu: boolean })
 const answer = fields({ app: fields({ id: string, name: string }) })
-
-const focus = fields({ at: fields({ role: string, name: string }) })
-
-/** The control the keys go to now, by an answer of the desk's; null, it does not say. */
-export const focusIn = (reply: unknown): At => focus(reply)?.at ?? null
 
 /** Whether an answer of the desk's says that a menu is open in the app; null, it says nothing of it. */
 export const menuIn = (reply: unknown): boolean | null => opens(reply)?.menu ?? null
@@ -136,10 +123,8 @@ export function follow({ desk, stays }: AppUnder, known: Known, reply: unknown):
   const was = known.over
   known.over = { desk, name: app.name, settings: isSettings(app) }
   if (was === null || (was.desk === desk && was.name === app.name)) return
-  // What had the keys, and whose menu was open, was in the other one.
-  known.at = null
+  // The menu that was open was in the other one.
   known.menu = null
-  known.isLetIn = false
 }
 
 /** The app that is worked in now, by its name and its rules. */

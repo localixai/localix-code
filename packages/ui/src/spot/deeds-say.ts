@@ -59,6 +59,18 @@ export const SAYS = {
     'says',
     'List what somebody is asked or promised to do here: what, who, and by when.',
   ),
+  dates: deed(
+    'Find dates',
+    'window',
+    'says',
+    'List every date, time and deadline that stands here and what each is for, the soonest first.',
+  ),
+  questions: deed(
+    'What to ask',
+    'window',
+    'says',
+    'Give the three questions worth asking about this, each in a line, the most important first.',
+  ),
   find: deed(
     'Find',
     'window',
@@ -107,6 +119,12 @@ export const SAYS = {
     'window',
     'says',
     'Find what is wrong in this code and give the smallest change that puts it right.',
+  ),
+  testCode: deed(
+    'Write a test',
+    'window',
+    'says',
+    'Write the one test that would best show that this code works, in the way the project writes its tests.',
   ),
   review: deed(
     'Review',

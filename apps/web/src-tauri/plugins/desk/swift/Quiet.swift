@@ -26,6 +26,8 @@ final class Quiet {
     private var acted: ContinuousClock.Instant?
     /// When the last press that may lead to another page was done; none, that page has been read.
     private var led: ContinuousClock.Instant?
+    /// When text was put in last; none, what came of it has been waited for.
+    private var wrote: ContinuousClock.Instant?
     /// How often it told of a change.
     private(set) var told = 0
 
@@ -67,16 +69,19 @@ final class Quiet {
     /// Something is about to be done in the app.
     func begins() async {
         await ready?.value
+        wrote = nil
         windows = await seen()
         hush.begins(.now)
     }
 
-    /// Until the app has reacted and is still, and no longer than anybody waits.
-    func settled() async {
+    /// Until the app has reacted and is still, and no longer than anybody waits. `writes`: text alone was put in, and the rest of
+    /// the wait is for who reads.
+    func settled(writes: Bool = false) async {
         let done = ContinuousClock.now
         acted = done
+        wrote = writes ? done : nil
         while done.duration(to: .now) < Hush.most, !Task.isCancelled {
-            guard hush.isStill(.now, done: done) else {
+            guard hush.isStill(.now, done: done, writes: writes) else {
                 try? await Task.sleep(for: .milliseconds(10))
                 continue
             }
@@ -90,10 +95,13 @@ final class Quiet {
 
     /// Before all of it is read: a press that has just been done may still bring another page. Any other time, at once.
     func rested() async {
-        guard let led else { return }
-        self.led = nil
+        let (led, wrote) = (led, wrote)
+        guard let from = [led, wrote].compactMap(\.self).max() else { return }
+        (self.led, self.wrote) = (nil, nil)
         hush.goesOn()
-        while led.duration(to: .now) < Hush.most, !Task.isCancelled, !hush.isRested(.now, done: led) {
+        while from.duration(to: .now) < Hush.most, !Task.isCancelled,
+            !((led.map { hush.isRested(.now, done: $0) } ?? true) && (wrote.map { hush.isStill(.now, done: $0) } ?? true))
+        {
             try? await Task.sleep(for: .milliseconds(10))
         }
         hush.ends()
@@ -102,8 +110,8 @@ final class Quiet {
     /// It was pressed, and may go elsewhere by that.
     func leads() { led = acted }
 
-    /// What it tells from now on is of its own making.
-    func ends() { hush.ends() }
+    /// What it tells from now on is of its own making; after a text it is still of that, until who reads has waited for it.
+    func ends() { if wrote == nil { hush.ends() } }
 
     /// Until something has changed since it had told so often, or for so long.
     func changes(since: Int, within: Duration) async {

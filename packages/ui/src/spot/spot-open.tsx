@@ -19,6 +19,9 @@ import { SlotsProvider, useSlots } from '../slots.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyWords } from '../workspace/keys.ts'
 import { dropHandsAsk, handsAskNow, useHandsAsks } from './hands-ask.ts'
+import { deedIn } from './deed-words.ts'
+import { DEEDS } from './deeds.ts'
+import { nativeIn } from './native.ts'
 import type { Offers } from './offers.ts'
 import { First, Tells } from './spot-first.tsx'
 import { SpotFold } from './spot-fold.tsx'
@@ -141,32 +144,56 @@ function asksOf({ asked, look }: SpotState, { result, busy }: AnswerNow, begun: 
   return result === null ? 'Reply…' : 'Say what to change'
 }
 
+/** What may be said, a line at a time: what is at hand by its own name until something is asked. */
+const hintsOf = (
+  { asked, look, native }: SpotState,
+  { atHand }: Offers,
+  asks: string,
+  puts: boolean,
+): readonly string[] => [
+  asks,
+  ...(asked === null ? atHand.map((id) => `Say “${DEEDS[id].label.toLowerCase()}”`) : []),
+  ...(look === null || native.length === 0
+    ? []
+    : [`Say any command of ${look.spot.app.name}’s menu`]),
+  puts ? 'Say “insert” to put it in' : 'Say “thanks” to close',
+]
+
 /** The composer's place in this window: what its field asks for, and the line under it. */
 function Under(props: {
   readonly open: OpenProps
   readonly session: SessionView
   readonly offers: Offers
   readonly answer: AnswerNow
+  /** Shows the sessions to choose from. */
+  readonly list: () => void
   readonly children: ReactNode
 }) {
-  const { open, session, offers, answer, children } = props
+  const { open, session, offers, answer, list, children } = props
   const { state, talk, port, view } = open
   const host = useHost()
   const slots = useSlots()
   const stop = () => host.post({ type: 'cancel', session: session.id })
   const asks = asksOf(state, answer, session.items.length > 0)
   const line = { state, talk, offers, answer: answeredOf(answer) }
-  const { put } = line.answer
+  const { put, copies } = line.answer
+  // An answer stands there: "make it shorter" is said of that, and only a button's own name is the button.
+  const isRead = answer.said !== '' || answer.result !== null
   const told: { readonly [C in SpokenCommand]: (() => void) | null } = {
     anew: talk.anew,
     fold: talk.leave,
     before: talk.before,
+    list,
+    home: talk.goesHome,
     insert: put,
+    copy: copies === null ? null : () => void navigator.clipboard.writeText(copies),
+    // The microphone is the composer's own (`voice/rests.ts`).
+    rest: null,
     stop,
   }
   const small: Small = {
     asks,
-    hints: [asks, put === null ? 'Say “thanks” to close' : 'Say “insert” to put it in'],
+    hints: hintsOf(state, offers, asks, put !== null),
     held: state.held,
     listens: state.by === 'person',
     aside: state.aside,
@@ -175,9 +202,20 @@ function Under(props: {
       act?.()
       return act !== null
     },
+    deed: (text) => {
+      const said = deedIn(text, offers.all, isRead)
+      if (said !== null) talk.press(said)
+      const native = said === null ? nativeIn(text, state.native) : null
+      if (native !== null) void talk.native.choose(native)
+      return said !== null || native !== null
+    },
+    presses: talk.controls.named,
     heard: talk.voice.heard,
     fell: talk.voice.fell,
-    names: state.look === null ? [] : namesIn(state.look),
+    names: [
+      ...offers.atHand.map((id) => DEEDS[id].label),
+      ...(state.look === null ? [] : namesIn(state.look)),
+    ],
     ready: readyWords(keyWords('open-wing')),
     settings: port.voices,
     speak: speakTitle(keyWords('open-wing')),
@@ -271,7 +309,13 @@ export function SpotOpen(props: OpenProps) {
             sessions={sessions}
             ask={ask}
           />
-          <Under open={props} session={session} offers={offers} answer={answer}>
+          <Under
+            open={props}
+            session={session}
+            offers={offers}
+            answer={answer}
+            list={() => setAsk({ asked: () => setAsk(null) })}
+          >
             <SessionScreen
               state={shown.state}
               id={session.id}

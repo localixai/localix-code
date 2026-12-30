@@ -4,7 +4,7 @@
  * page), and each has its own deeds, the likeliest first; which are at hand is `offers.ts`.
  */
 import type { DeedId } from './deeds.ts'
-import type { Place } from './places.ts'
+import type { Place } from './place-kinds.ts'
 
 /** Deeds of a kind; `place`: others where the app or the site is for something of its own. */
 interface Kind {
@@ -15,16 +15,36 @@ interface Kind {
 export const KINDS = {
   // What is chosen goes before what it stands in.
   'chosen-own': {
-    deeds: ['fix', 'translate', 'shorten', 'improve', 'explain'],
+    deeds: [
+      'fix',
+      'translate',
+      'shorten',
+      'improve',
+      'simpler',
+      'formal',
+      'friendly',
+      'bullets',
+      'longer',
+      'explain',
+    ],
     place: {
-      code: ['explainCode', 'fixCode', 'translate'],
+      code: ['explainCode', 'fixCode', 'testCode', 'translate'],
       sheet: ['analyse', 'formula', 'extract'],
     },
   },
   'chosen-read': {
-    deeds: ['explain', 'translateRead', 'summarize', 'verify', 'tasks', 'idea'],
+    deeds: [
+      'explain',
+      'translateRead',
+      'summarize',
+      'verify',
+      'tasks',
+      'dates',
+      'questions',
+      'idea',
+    ],
     place: {
-      code: ['explainCode', 'fixCode'],
+      code: ['explainCode', 'fixCode', 'testCode'],
       review: ['review', 'explainCode', 'fixCode'],
       terminal: ['explainError', 'explain', 'shellCommand'],
       chat: ['reply', 'translateRead', 'explain', 'tasks'],
@@ -44,10 +64,21 @@ export const KINDS = {
 
   // A text of the person's, and an empty place for one.
   'text-typed': {
-    deeds: ['fix', 'translate', 'continue', 'shorten', 'improve'],
+    deeds: [
+      'fix',
+      'translate',
+      'continue',
+      'shorten',
+      'improve',
+      'simpler',
+      'formal',
+      'friendly',
+      'bullets',
+      'longer',
+    ],
     place: {
-      agent: ['fix', 'improve', 'translate', 'shorten'],
-      code: ['explainCode', 'fixCode', 'continue'],
+      agent: ['fix', 'improve', 'translate', 'shorten', 'longer', 'bullets'],
+      code: ['explainCode', 'fixCode', 'testCode', 'continue'],
       terminal: ['shellCommand', 'explainError'],
       sheet: ['formula', 'analyse'],
     },
@@ -67,7 +98,10 @@ export const KINDS = {
   },
   'line-typed': {
     deeds: ['fix', 'translate', 'improve'],
-    place: { chat: ['fix', 'translate', 'continue'], sheet: ['formula', 'fix'] },
+    place: {
+      chat: ['fix', 'translate', 'continue', 'formal', 'friendly', 'shorten'],
+      sheet: ['formula', 'fix'],
+    },
   },
   'line-blank': {
     deeds: ['fillField'],
@@ -113,7 +147,16 @@ export const KINDS = {
   form: { deeds: ['fillForm', 'checkForm', 'explain'] },
   dialog: { deeds: ['dialog', 'explainError'] },
   page: {
-    deeds: ['summarize', 'find', 'translateRead', 'extract', 'idea'],
+    deeds: [
+      'summarize',
+      'find',
+      'translateRead',
+      'extract',
+      'dates',
+      'questions',
+      'verify',
+      'idea',
+    ],
     place: {
       thread: ['summarize', 'comment', 'idea', 'verify', 'find'],
       review: ['review', 'summarize', 'comment'],
@@ -125,11 +168,11 @@ export const KINDS = {
   window: {
     deeds: ['summarize', 'find', 'command'],
     place: {
-      chat: ['reply', 'summarize', 'tasks', 'find', 'idea'],
-      mail: ['summarize', 'reply', 'tasks', 'find', 'idea'],
+      chat: ['reply', 'summarize', 'tasks', 'dates', 'translateRead', 'find', 'idea'],
+      mail: ['summarize', 'reply', 'tasks', 'dates', 'translateRead', 'find', 'idea'],
       calendar: ['plan', 'addEvent', 'find'],
       tasks: ['tasks', 'ideas', 'summarize', 'plan'],
-      code: ['explainCode', 'fixCode', 'command'],
+      code: ['explainCode', 'fixCode', 'testCode', 'command'],
       terminal: ['shellCommand', 'explainError'],
       files: ['sortFiles', 'find', 'ideas'],
       design: ['describe', 'command', 'readPicture'],

@@ -141,8 +141,6 @@ export type Tag =
       readonly served: string
       /** The first prompt to send once it is made, and answer the page with `launch`. */
       readonly launch: Launch | null
-      /** It was started for another window (`ChatStart`), which goes on by itself. */
-      readonly alone: boolean
     }
   | { readonly kind: 'resume'; readonly session: SessionId }
   | { readonly kind: 'history'; readonly session: SessionId }

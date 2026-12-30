@@ -18,6 +18,8 @@ import type { ToolOutput, WindowTool } from '@localix-code/runtime'
 import type { HandsAskTold, PageChannel, ShownElsewhere } from '@localix-code/ui'
 import { pageChannel, wingOn } from '@localix-code/ui'
 
+import { isLast } from './app-last.ts'
+
 type Input = Readonly<Record<string, unknown>>
 
 /** What an agent asks of an app, and whose chat it is. */
@@ -156,7 +158,10 @@ export interface DoingEnd {
 /** The end of the window over other apps: `tool` does what a chat's agent asks. */
 export function appsDone(
   at: {
-    readonly tool: (what: AppCall) => { readonly tool: WindowTool; readonly ends: () => void }
+    readonly tool: (what: AppCall) => {
+      readonly tool: WindowTool
+      readonly ends: (last: boolean) => void
+    }
     readonly asks: () => readonly HandsAskTold[]
     readonly word: (ask: HandsAskTold, is: boolean) => void
     readonly shown: () => readonly string[]
@@ -180,12 +185,15 @@ export function appsDone(
   }
   const does = async (id: string, what: AppCall) => {
     const { tool, ends } = at.tool(what)
+    let isEnd = false
     try {
-      say({ kind: 'done', id, output: await tool.call(what.input) })
+      const given = await tool.call(what.input)
+      isEnd = isLast(what.input) && !given.isError
+      say({ kind: 'done', id, output: given })
     } catch (error) {
       say({ kind: 'done', id, output: failed(String(error)) })
     } finally {
-      ends()
+      ends(isEnd)
     }
   }
   const stop = hears(wire, {

@@ -1,6 +1,6 @@
 /**
  * The composer's one button while a voice is heard: a press ends it and leaves the words in the
- * message; of one that opened by itself and only waits, it shuts the microphone. The voice is drawn in the
+ * message; of one that opened by itself and only waits, it shuts the microphone for good (`rests.ts`). The voice is drawn in the
  * button itself (`voice-bars.tsx`), so a person sees they are heard; nothing else on the line shows.
  * Escape drops the voice.
  */
@@ -10,6 +10,7 @@ import { SendButton } from '../composer/send-button.tsx'
 import type { VoicePhase } from './dictation.ts'
 import type { Dictate } from './dictation.ts'
 import { useSilent, useWaits } from './dictation.ts'
+import { putToRest } from './rests.ts'
 import { ripples } from './voice-bars.tsx'
 
 const SAYS: { readonly [P in VoicePhase]: string } = {
@@ -23,6 +24,10 @@ export function VoiceDone({ voice, sent }: { readonly voice: Dictate; readonly s
   const { dictation, phase, finish, cancel } = voice
   const waits = useWaits(voice)
   const silent = useSilent(voice)
+  const rest = () => {
+    putToRest(true)
+    cancel()
+  }
   const place = useRef<HTMLSpanElement>(null)
   useEffect(() => dictation.onLoud(ripples(() => place.current)), [dictation])
   return (
@@ -39,8 +44,8 @@ export function VoiceDone({ voice, sent }: { readonly voice: Dictate; readonly s
         queues={false}
         ready={phase === 'listening'}
         sent={sent}
-        press={waits ? cancel : finish}
-        says={waits ? 'Stop Listening (Esc)' : 'Done (Enter)'}
+        press={waits ? rest : finish}
+        says={waits ? 'Stop Listening' : 'Done (Enter)'}
         face="voice"
       />
     </span>

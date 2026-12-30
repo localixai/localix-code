@@ -39,6 +39,8 @@ struct Hand: Sendable {
         let app = app
         switch op {
         case "hover": await Pointer.move(to: try await point(of: node))
+        // The field of a terminal is all that ever stood in it: what is typed goes to its caret, and replaces nothing.
+        case "type" where Self.isTerminal(app): return try await insert(value)
         case "type": return try await type(value, into: facts)
         case "select": return try await select(value, in: facts, asked: asked)
         case "click": return try await click(facts)

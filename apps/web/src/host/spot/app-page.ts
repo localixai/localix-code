@@ -1,7 +1,7 @@
 /**
  * The app under the small window as the hands act in it (`PagePort`): each read and act is a
  * question of the shell's desk (`tauri-spot.ts`), whose answers have the probe's shapes, so an
- * agent works an app as it works a page. A press that needs the person's word waits for it
+ * agent works an app as it works a page. What the agent wants asked of the person waits for their word
  * (`app-press.ts`), a command of the app's menu is a control named by its path, and a place of the
  * last picture is the control that stands under it (`app-place.ts`).
  */
@@ -88,11 +88,23 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
   const changed = async (most: number) => {
     await ask('around', { waits: '', within: most })
   }
-  const { allowed, command, pressed } = presses({ ask, outline, asks, changed, known, app: under })
-  const pressKeys = keysIn({ ask, allowed, known, app: under })
+  const {
+    wants: asked,
+    word,
+    command,
+    pressed,
+  } = presses({
+    ask,
+    outline,
+    asks,
+    changed,
+    known,
+    app: under,
+  })
+  const pressKeys = keysIn(ask, word)
   let came: string | null = null
   let elsewhere: Promise<Snapshot> | null = null
-  const anywhere = placed({ known, outline, ask, allowed, act: pressed })
+  const anywhere = placed({ known, outline, ask, word, act: pressed })
   const acted = async (one: ProbeAct): Promise<Acted> => {
     if (!one.ref.startsWith(MENU)) return anywhere(one)
     if (one.op !== 'click') throw new Error('a menu command is only clicked')
@@ -110,11 +122,14 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
       elsewhere ??= shell.commands(desk).then((all) => menuOf(app, all))
       return elsewhere
     },
+    asks: asked,
     act: acted,
     scroll: async (to) => readStand(await ask('scroll', { ...to })),
     seek: seeker(ask, outline, wholeText),
     type: async (text) => {
-      came = readActed(await ask('act', { op: 'insert', value: text })).adds ?? null
+      const told = await word({ does: 'Type', to: `“${text}”` })
+      const { adds } = readActed(await ask('act', { op: 'insert', value: text }))
+      came = [told, adds].filter((said) => typeof said === 'string').join(' ') || null
     },
     keys: async (keys, delay) => {
       const done = await pressKeys(keys, delay)

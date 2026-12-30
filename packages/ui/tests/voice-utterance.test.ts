@@ -45,45 +45,42 @@ test('who says nothing is not waited for long', () => {
   expect(said.due(1500)).toEqual({ does: 'nobody', within: 7000 })
 })
 
-test('yes and no are the whole of what was said, in any of the languages', () => {
-  for (const text of ['Да.', 'Yes!', 'Давай', 'okay'])
+test('yes and no are the whole of what was said, in English, and in any other language are the agent’s', () => {
+  for (const text of ['Yes!', 'Go ahead', 'okay'])
     expect([text, answerIn(text)]).toEqual([text, true])
-  for (const text of ['Нет', 'Не надо.', 'No', 'Don’t'])
+  for (const text of ['No', 'Not now.', 'Don’t'])
     expect([text, answerIn(text)]).toEqual([text, false])
-  for (const text of ['Да, но сначала покажи', 'yes and send it', 'Так'])
+  for (const text of ['yes and send it', 'So', 'Да', '好的'])
     expect([text, answerIn(text)]).toEqual([text, null])
 })
 
 test('a few words are the window’s own', () => {
-  expect(commandIn('Новая сессия.')).toBe('anew')
-  expect(commandIn('Всё, спасибо')).toBe('fold')
-  expect(commandIn('Прошлая сессия')).toBe('before')
-  expect(commandIn('Стоп!')).toBe('stop')
-  expect(commandIn('Стоп-кадр сделай')).toBeNull()
+  expect(commandIn('New session.')).toBe('anew')
+  expect(commandIn('Thanks')).toBe('fold')
+  expect(commandIn('Previous session')).toBe('before')
+  expect(commandIn('Show sessions')).toBe('list')
+  expect(commandIn('Open Localix Code')).toBe('home')
+  expect(commandIn('Copy that')).toBe('copy')
+  expect(commandIn('Stop listening.')).toBe('rest')
+  expect(commandIn('Stop!')).toBe('stop')
+  expect(commandIn('Copy the file to the desktop')).toBeNull()
 })
 
 /** What is left for the next message; null, it stops nothing. */
 const rest = (text: string) => stopIn(text)?.rest ?? null
 
 test('at work a word that stops counts at the beginning alone, and what follows it is the next message', () => {
-  for (const said of ['Stop.', 'Стоп, стоп!', 'Подожди.', 'Hold on...', 'Остановись'])
+  for (const said of ['Stop.', 'Stop, stop!', 'Wait.', 'Hold on...'])
     expect([said, rest(said)]).toEqual([said, ''])
-  expect(rest('Стоп, возьми другой файл.')).toBe('возьми другой файл.')
+  expect(rest('Stop, возьми другой файл.')).toBe('возьми другой файл.')
   expect(rest('Stop. Use C++, not Rust')).toBe('Use C++, not Rust')
   expect(rest('Stop the server first, please')).toBe('Stop the server first, please')
-  for (const said of ['do not stop', 'Стопка бумаг', 'я сказал стоп', 'waiter', ''])
+  for (const said of ['do not stop', 'stopwatch', 'waiter', ''])
     expect([said, rest(said)]).toEqual([said, null])
 })
 
 test('a short word may stand before the one that stops, and nothing else', () => {
-  for (const said of [
-    'No, stop!',
-    'Oh no, stop.',
-    'please stop',
-    'Нет, стоп.',
-    'Ой, подожди!',
-    'Так, стоп, стоп',
-  ])
+  for (const said of ['No, stop!', 'Oh no, stop.', 'please stop', 'Hey, wait!', 'Ok, stop, stop'])
     expect([said, rest(said)]).toEqual([said, ''])
   expect(rest('No, stop. Use the other file')).toBe('Use the other file')
   expect(rest('No, stop doing that')).toBe('stop doing that')
@@ -92,7 +89,6 @@ test('a short word may stand before the one that stops, and nothing else', () =>
   for (const said of [
     'no stop signs there',
     "no, don't stop",
-    'Нет, не останавливайся',
     'I said stop',
     'and then we stop',
     'the bus stop',
@@ -119,8 +115,8 @@ test('"stop" is over half a second after the voice, however late its word came',
 test('at work "stop" is over sooner than any other words, and nobody’s silence ends the listening for minutes', () => {
   const said = new Utterance(0, STOP_PACE)
   expect(said.due(60_000)).toEqual({ does: 'nobody', within: 240_000 })
-  said.heard('Стоп', 61_000)
+  said.heard('Stop', 61_000)
   expect(said.due(61_000)).toEqual({ does: 'done', within: 300 })
-  said.heard('Стоп, возьми', 61_100)
+  said.heard('Stop, take', 61_100)
   expect(said.due(61_100)).toEqual({ does: 'done', within: 1200 })
 })

@@ -87,7 +87,7 @@ struct NamedTests {
 
     @Test func someAreNotOpenedForAnAgent() throws {
         #expect(app("Passwords", id: "com.apple.Passwords").refusal?.said.hasPrefix("closed: Passwords") == true)
-        #expect(app("Terminal", id: "com.apple.Terminal").refusal?.said.contains("your own shell") == true)
+        #expect(app("Terminal", id: "com.apple.Terminal").refusal == nil)
         #expect(app("Localix Code", id: "ai.localix.code").refusal?.said.contains("this very app") == true)
         #expect(app("Mail", id: "com.apple.mail").refusal == nil)
     }

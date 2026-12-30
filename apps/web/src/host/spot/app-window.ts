@@ -14,6 +14,7 @@ import { askHands } from '@localix-code/ui'
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
 import { appNow as appOver } from './app-known.ts'
+import { withoutLast } from './app-last.ts'
 import { appPage } from './app-page.ts'
 import { AppTabs } from './app-tabs.ts'
 import { SYSTEM, systemPage } from './system-page.ts'
@@ -42,6 +43,9 @@ const UNSEEN = {
   sees: 'the system asks the person now whether the app may be seen: try later',
   unseen: 'its window cannot be seen',
 } as const
+
+/** Why such a call is not carried out: the question is about one act, which stands beside it. */
+const ASKS = 'nothing was done: `asks` stands in the very step it is about, beside what that does'
 
 const isSystem = ({ key }: KeyedTab): boolean => key === SYSTEM
 
@@ -140,7 +144,10 @@ export function appWindow(shell: SpotShell, chat: string, places: Places): Windo
   }
   const act =
     (action: HandAction): WindowAct =>
-    async (input) => {
+    async (given) => {
+      // That it is the last is for the window that shows the chat (`app-line.ts`).
+      const input = withoutLast(given)
+      if (input['asks'] !== undefined && action !== 'interact') throw new Error(ASKS)
       // A picture is of an app alone: unnamed, it is what is meant, whichever tab was the last.
       const isOfNow = action === 'screenshot' && input['tab'] === undefined
       try {

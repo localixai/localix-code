@@ -41,7 +41,7 @@ const ANSWERS: { readonly [G in Gives]: string } = {
   instead: 'Answer with that text alone, ready to be put in: no introduction, no quotes round it.',
   after: 'Answer with the words that come next alone, ready to be put behind the text.',
   says: 'Answer in the person’s own language, shortly: it is read at a glance.',
-  does: 'Do it with the `app` tool, then say in one line what was done. What sends, pays, publishes or deletes is put to the person as you press it: do not ask in words.',
+  does: 'Do it with the `app` tool, then say in one line what was done. Give `asks` with the step that sends, pays, publishes or deletes: do not ask in words.',
   keeps: 'Answer in one or two sentences.',
 }
 

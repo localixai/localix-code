@@ -75,6 +75,9 @@ export interface PagePort {
   readonly snapshot: (ask?: SnapshotAsk) => Promise<Snapshot>
   /** The act, the page's settling after it, and the load it started followed. */
   readonly act: (act: ProbeAct) => Promise<Acted>
+  /** What the person is asked before the first act of this call, in the agent's words (null: nothing);
+   *  absent where nobody is asked. */
+  readonly asks?: (words: string | null) => void
   /** Absent where there is none (an app's window): `back` is then a control's name as any other. */
   readonly toolbar?: (control: ToolbarControl) => Promise<void>
   readonly scroll: (ask: { readonly to: string } & Place) => Promise<Stand>

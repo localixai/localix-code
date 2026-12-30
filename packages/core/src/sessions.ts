@@ -21,7 +21,6 @@ import type {
 } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
-import { goesAlone } from './alone.ts'
 import { initialOptions, syncDraftModel } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
@@ -103,11 +102,11 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
     ...(configOptions.length > 0 ? { configOptions } : {}),
     ...newMeta(harness),
   }
-  call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served, alone: start !== null })
+  call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served })
 }
 
 export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: unknown): void {
-  const { view, cwd, launch, alone } = tag
+  const { view, cwd, launch } = tag
   const answer = obj(result)
   const id = sessionOf(answer)
   if (!id) {
@@ -131,7 +130,6 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
       live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true } },
     }
     emit(tx, { op: 'session.open', session })
-    if (alone) goesAlone(tx, id, options)
   }
   touchOpen(tx, id)
   if (view !== null) {

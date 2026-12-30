@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 
 import { useSlots } from '../slots.tsx'
 import type { Dictate } from './dictation.ts'
+import { putToRest } from './rests.ts'
 
 export function useVoiceAround(voice: Dictate, covered: boolean): void {
   const { small } = useSlots()
@@ -25,7 +26,10 @@ export function useVoiceAround(voice: Dictate, covered: boolean): void {
   const held = small?.held === true && !covered
   const was = useRef(false)
   useEffect(() => {
-    if (held) now.current.start()
+    if (held) {
+      putToRest(false)
+      now.current.start()
+    }
     // Also where the microphone has not opened by then: nothing listens on after the key.
     else if (was.current) now.current.finish()
     was.current = held

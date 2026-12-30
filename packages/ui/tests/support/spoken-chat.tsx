@@ -131,6 +131,9 @@ async function small(listens: boolean, isChat = false) {
     fell: (why: string) => void fell.push(why),
     listens,
     told,
+    presses: (text: string) =>
+      text.startsWith('Press ') ? Promise.resolve(text === 'Press Subscribe') : null,
+    deed: (text: string) => text === 'Translate.' && said.push('translate') > 0,
     held: false,
     asks: 'Ask',
     names: [],

@@ -49,7 +49,7 @@ test('a panel that shuts as the person answers is opened again, and the control 
   const system = (input: Asked) => tools.call({ tab: 'system', ...input })
   await system({ action: 'interact' })
   await system({ action: 'interact', click: 'e9' })
-  const sent = system({ action: 'interact', click: 'Send' })
+  const sent = system({ action: 'interact', click: 'Send', asks: 'Send it?' })
   while (handsAskNow('s1') === null) await Promise.resolve()
   at.shuts()
   // A press on the question as it comes up is not meant for it.
@@ -66,13 +66,14 @@ test('a ref of a window that was opened anew since is the control of that name',
   at.now.look = 2
   const done = await tools.call({ action: 'steps', tab: 'system', steps: ['click e9'] })
   expect(done.text).toContain('system: Clicked e9.')
-  // In the app too, but for what sends: another window of it may have a button of that name.
+  // In the app too, but for what they agreed to: another window of it may have a button of that name.
   const app = redrawn('app')
   app.now.elements = app.panel
   const mail = appPage(app.port, SAFARI, () => Promise.resolve(true), nothingKnown())
   await mail.snapshot()
   app.now.look = 2
   await mail.act({ op: 'click', ref: 'e22', epoch: '1.1' })
+  mail.asks?.('Send it?')
   expect(mail.act({ op: 'click', ref: 'e21', epoch: '1.1' })).rejects.toThrow('stale')
 })
 
@@ -113,6 +114,7 @@ test('one agreed to for a row is not pressed in another that has the same button
     nothingKnown(),
   )
   await mail.snapshot()
+  mail.asks?.('Send it?')
   expect(mail.act({ op: 'click', ref: 'e21', epoch: '1.1' })).rejects.toThrow('stale')
   await Bun.sleep(1700)
   expect(at.acts()).toEqual(['e21'])

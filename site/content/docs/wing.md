@@ -25,7 +25,7 @@ While the agent works, Wing is one line that says which app it is using, with St
 
 ## What it asks you first
 
-Wing asks before it presses anything that sends, pays, publishes or deletes. It never reads a password or types one, and a permission that macOS asks for is yours to give. In a password manager it does nothing.
+Before it sends, pays, publishes or deletes, your agent asks you, in your language: “Send the letter to Anna?”. Under its words Wing shows the button that is really pressed. How much it may do without asking is the mode you choose for the session. It never reads a password or types one. In a password manager it does nothing.
 
 A question from any of your sessions shows in Wing while Localix Code is not in front, so you can answer without leaving the app you are in. On your phone the same question waits in the chat.
 

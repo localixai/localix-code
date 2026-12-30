@@ -86,10 +86,10 @@ const RUN = {
 
 test('a permission takes a yes for once, a yes for good, a no, and a number', async () => {
   for (const [said, picked] of [
-    ['Да', 'Yes'],
+    ['Yep', 'Yes'],
     ['always allow', 'Yes, for this project'],
     ['Yes, for this project.', 'Yes, for this project'],
-    ['Нет.', 'No'],
+    ['Nope.', 'No'],
     ['the third one', 'No'],
   ] as const) {
     const card = await asked(RUN)
@@ -173,12 +173,12 @@ test('questions are answered one after another, with a way back, and any other w
   expect(card.hint()).toBe('Say an answer or its number')
   expect(await card.says('the second one')).toBe('more')
   expect(card.hint()).toBe('Say the answers, then “send”')
-  expect(await card.says('назад')).toBe('more')
+  expect(await card.says('back')).toBe('more')
   expect(await card.says('Redis on the old box.')).toBe('more')
   expect(await card.says('send')).toBe('none')
   expect(await card.says('api and docs')).toBe('more')
   expect(await card.says('everything else')).toBe('none')
-  expect(await card.says('готово')).toBe('answer')
+  expect(await card.says('done')).toBe('answer')
   expect(card.answers).toEqual([
     {
       kind: 'form',
@@ -189,7 +189,7 @@ test('questions are answered one after another, with a way back, and any other w
 
 test('the voice is told the answers of the question that stands, each in its turn', async () => {
   const run = await asked(RUN)
-  expect(run.expects()).toEqual(expect.arrayContaining(['yes', 'нет', 'всегда', 'второй']))
+  expect(run.expects()).toEqual(expect.arrayContaining(['yes', 'no', 'always', 'two']))
   await act(async () => root?.unmount())
   const card = await asked(
     form(
@@ -217,7 +217,7 @@ test('what was asked before takes no answer once the next one stands', async () 
 
 test('one question is skipped by a word', async () => {
   const card = await asked(form(field('store', 'choice', { choices: choices('A', 'B') })))
-  expect([await card.says('пропусти'), card.answers]).toEqual(['answer', [{ kind: 'decline' }]])
+  expect([await card.says('skip'), card.answers]).toEqual(['answer', [{ kind: 'decline' }]])
 })
 
 test('a form is filled value by value, what it needs first', async () => {

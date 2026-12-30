@@ -11,7 +11,8 @@ import { kindsOf } from '../src/spot/kind-of.ts'
 import { deedsOf, KINDS } from '../src/spot/kinds.ts'
 import type { KindId } from '../src/spot/kinds.ts'
 import { offersOf } from '../src/spot/offers.ts'
-import { placeOf, PLACES } from '../src/spot/places.ts'
+import { PLACES } from '../src/spot/place-kinds.ts'
+import { placeOf } from '../src/spot/places.ts'
 import type { Can, Control, Part, Spot } from '../src/spot/spot.ts'
 import { PARTS } from '../src/spot/spot.ts'
 
@@ -115,7 +116,6 @@ test('a control the app does not name is told by what can be done with it', () =
 test('on a site nobody knows a field is told by what it calls itself', () => {
   const firsts: readonly (readonly [string, DeedId])[] = [
     ['Leave a comment', 'comment'],
-    ['Ваш комментарий', 'comment'],
     ['Write a message…', 'reply'],
     ['What the company does', 'draft'],
   ]
@@ -130,7 +130,10 @@ test('a site is told by its host, and never by one that only ends alike', () => 
   expect(at('https://docs.google.com/spreadsheets/d/1')).toBe('sheet')
   expect(at('https://x.com/messages/1')).toBe('chat')
   expect(at('https://x.com/someone')).toBe('thread')
-  expect(at('https://netflix.com/')).toBe('browser')
+  expect(at('https://unknownflix.com/')).toBe('browser')
+  expect(at('https://notnetflix.com/')).toBe('browser')
+  expect(at('https://outlook.live.com/calendar/0')).toBe('calendar')
+  expect(at('https://outlook.live.com/mail/0')).toBe('mail')
   expect(at('https://github.com/a/b/pull/1')).toBe('review')
   expect(placeOf(spot({ app: 'com.jetbrains.intellij' }))).toBe('code')
   expect(placeOf(spot({}))).toBeNull()

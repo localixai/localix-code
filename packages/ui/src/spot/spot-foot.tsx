@@ -20,7 +20,8 @@ import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import type { Offers } from './offers.ts'
 import { offersOf } from './offers.ts'
-import type { Look } from './spot-port.ts'
+import { pathOf } from './native.ts'
+import type { Look, MenuCommand } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 import type { SpotTalk } from './spot-talk.ts'
 
@@ -64,6 +65,14 @@ function More(props: FootProps & { readonly restore: () => void }) {
   ])
   // Those at hand are a line over it, until something is asked.
   const deeds = offers.all.filter((id) => state.asked !== null || !offers.atHand.includes(id))
+  const native = new Map<string, MenuCommand>(
+    state.native.flatMap((each) => (each.on ? [[`:menu ${pathOf(each)}`, each] as const] : [])),
+  )
+  const act = (id: string): void => {
+    const command = native.get(id)
+    if (command !== undefined) return void talk.native.choose(command)
+    return (own.get(id) ?? (() => talk.press(id as DeedId)))()
+  }
   return (
     <Menu
       label="More to Do Here"
@@ -74,8 +83,15 @@ function More(props: FootProps & { readonly restore: () => void }) {
         ...deeds.map((id) => ({ id, label: DEEDS[id].label })),
         ...(canSpeak ? [{ ...TALK, checked: byVoice }] : []),
         HIDE,
+        // The app's own commands, once something is looked for.
+        ...[...native].map(([id, each]) => ({
+          id,
+          label: pathOf(each),
+          ...(each.keys === '' ? {} : { keys: each.keys }),
+          sought: true,
+        })),
       ]}
-      pick={({ id }) => (own.get(id) ?? (() => talk.press(id as DeedId)))()}
+      pick={({ id }) => act(id)}
       trigger={(trigger) => <IconButton {...trigger} icon="dots" size="sm" label="More" />}
     />
   )

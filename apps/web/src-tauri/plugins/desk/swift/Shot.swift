@@ -22,7 +22,7 @@ enum Shot {
     /// its first one where neither is told.
     static func taken(of app: pid_t, field: CGRect?, window: CGRect? = nil) async throws -> Picture {
         guard CGPreflightScreenCaptureAccess() else { throw Refusal.leave }
-        guard let running = NSRunningApplication(processIdentifier: app), !Field.closed(running) else { throw Refusal.none }
+        guard let running = NSRunningApplication(processIdentifier: app), !Field.secret(running) else { throw Refusal.none }
         let all = Window.shown()
         let own = all.filter { $0.owner == app }
         guard let one = Self.window(among: own, field: field, window: window) else { throw Refusal.none }

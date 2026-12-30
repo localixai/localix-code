@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { MessageField } from '../composer/field/message-field.ts'
 import { usePause } from './pause.ts'
-import { STOPS, stopIn } from './spoken-words.ts'
+import { putToRest } from './rests.ts'
+import { commandIn, STOPS, stopIn } from './spoken-words.ts'
 import type { Heeds } from './use-dictation.ts'
 import { useDictation } from './use-dictation.ts'
 import { STOP_PACE } from './utterance.ts'
@@ -44,7 +45,10 @@ export function useStopEar(session: SessionId, on: boolean, stop: (rest: string)
   const again = () => setTurn((value) => value + 1)
   const said: Heeds['said'] = useRef(() => 'taken')
   said.current = (text) => {
-    const asked = stopIn(text)
+    // It begins as a stop does, and is of the microphone alone.
+    const isRest = commandIn(text) === 'rest'
+    if (isRest) putToRest(true)
+    const asked = isRest ? null : stopIn(text)
     if (asked !== null) stop(asked.rest)
     again()
     return 'taken'

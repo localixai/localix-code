@@ -124,6 +124,8 @@ export interface SpotPort {
   /** The picture of that window's app, as an address a page can show. */
   readonly icon: (desk: number) => Promise<string>
   readonly commands: (desk: number) => Promise<readonly MenuCommand[]>
+  /** Does that command of the menu, as if it was picked there. It fails with words for the person. */
+  readonly choose: (desk: number, path: readonly string[]) => Promise<void>
   /** The names of what the project has, what is written for people first; no file is opened. */
   readonly files: (project: string) => Promise<readonly string[]>
   readonly shot: (desk: number) => Promise<SpotShot>
@@ -133,6 +135,9 @@ export interface SpotPort {
   /** Opens the window over the app in front, with the talk `from` is of. `asked`: as the shortcut does; else it
    *  takes no keys, and where the app is left alone nothing is told. */
   readonly open: (from: number | null, asked: boolean) => void
+  /** Presses the one control of that name in the window, and answers its name as it is written there; null, there is none, or
+   *  not one alone. Absent, nothing is pressed so. */
+  readonly press?: (desk: number, app: Spot['app'], name: string) => Promise<string | null>
   /** Opens an app by its name, beside this window or, `quiet`, behind all, and holds its window. It
    *  fails with words for the agent. */
   readonly go: (

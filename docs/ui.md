@@ -1153,6 +1153,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   - *asking*, the same line with the question under it, and the talk between them once the line is pressed;
   - *an answer*, in its talk, with the field and the composer's tools below it, among them Copy, and Insert for a
     text. A short answer stays short, and a long one is shown while it comes.
+- **Done is said once it is done**: the line at work says "Done" as the agent's last call in the app (`last`) has succeeded, while it writes its closing words.
 - **The whole talk is there to scroll** (`talkOf` in `spot-face.ts`), its steps too, as in Localix Code, in a new window over a chat that was talked in before as well;
   no button shows or hides it. **An answer is read from its beginning** (`use-follow.ts`), also while the rest comes, with a line of what stands above it in
   sight; the first scroll of the person's lets go of that. A text for the app is drawn as one in its place at the end. The question a talk began with is said by the
@@ -1185,8 +1186,21 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
   under a dialog is listened after as they are back. What the agent does after a question it asked is listened after too, and words that came to nothing are listened for again. While it only waits, the microphone is quiet on a veil and all the buttons are
   there, and the field is written in as ever; any key typed, press, paste, drop or input method shuts it, and the keyboard does all it ever did.
-  Wing comes with an answer and without the keys, so there what the person types or clicks in the app under it shuts it too, and it listens as they come to Wing. "New session"
-  and "thanks" are the window's own; in Wing so are "previous session" and "insert".
+  Wing comes with an answer and without the keys, so there what the person types or clicks in the app under it shuts it too, and it listens as they come to Wing. A few words are the window's own,
+  in English alone (`voice/spoken-words.ts`): "new session", "thanks", "stop listening"; in Wing also "previous session", "show sessions", "open Localix Code",
+  "insert", "copy that", and whatever its menu offers, by the button's name or a plain sentence
+  (`spot/deed-words.ts`): "can you translate this, please". Only all that was said counts: "translate this into French" is the agent's, as is all else in any language.
+  While it waits the field tells the names of what is at hand, one after another.
+- **What an app can do by its own menu Wing can do by its name** (`spot/native.ts`, `spot-native.ts`): the menu is read from the app as Wing comes over it, in
+  the app's own language, so there is no list of ours. A command said by its whole name ("export as PDF") is done at once with no agent, where one
+  command alone has the name and it is not off; in Wing's … menu they are found by typing, with their keys, and stay out of sight till then. What was done is said
+  under the field. The list is never sent to an agent: it holds visited pages and recent files.
+- **A control is pressed as its name is said** (`spot-controls.ts`, `apps/web` `app-named.ts`), a page's button on any site too: "Subscribe", or "press Subscribe". It
+  is looked for in the window as it is then, and pressed at once with no agent and no question, whatever it does: the person has said it. Two of one
+  name, none, a bare yes or no, or words typed and not said go to the agent. Of what is said the window's own words come first, then its buttons, the app's menu, and what stands in the window.
+- **The microphone is shut by who it hears** (`voice/rests.ts`): while it only waits the round button shuts it, and says so in the field ("Listening… press the
+  wave to stop"); at work Wing's line has the same button by “Say “stop””; "stop listening" does it anywhere. Shut, it opens after no answer, and the
+  microphone is struck through, until it is pressed or ⌥Space is held. How the person talks stays as they chose it.
 - **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), by who talks by voice and in the chat in front alone, with a microphone
   apart from the message's. It stops the agent as the button does, in half a second of silence after it, and the message's microphone opens for what
   to do next. A short word may stand before it ("no, stop"); inside a sentence it stops nothing. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
@@ -1224,22 +1238,16 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   where the caret is by the time Insert is pressed. Is it nowhere, the text is copied, the window stays, and a line under the field says so; the person
   clicks the place, in any app, and the window is there again over it, with the same answer
   (`SpotSays`): what takes a sentence never stands in the buttons' row, whose field keeps two fifths of it.
-- **A question is about the very press that follows it** (`app-word.ts`, `app-keys.ts`): a choice in a menu is judged by the whole name of
-  what is chosen, a key by the control that has the focus as it is pressed, and nothing is pressed where the selection or the row it named has changed
-  while the person thought.
-- **Only what cannot be taken back is asked** (`apps/web/src/host/spot/press-rule.ts`): what sends, pays, publishes or deletes,
-  by a control, a command of the menu or a key. A question that need not be asked teaches the person to say yes unread, so a name counts by
-  what its press does, never by a word somewhere in it ("Post body text field", "Order by date"), and a switch, a field or a row is never asked. Return is asked
-  in a field that sends by it (a message, a comment). All else an agent does by itself, and never asks in words whether to go on. Passwords are never typed. In System Settings a switch and a
-  button are asked: "Change “Firewall” in System Settings?". A place pointed at in a picture is
-  the control that stands there and goes by its name; where none stands the person is asked once for that app:
-  "Press places that have no name in Preview?". **A question says what the act is done to** (`app-asked.ts`): the
-  file whose own menu it is in, or what is chosen, by name or by count: "Press “Move to Trash” for “note.txt” in
-  Finder?". What is dropped on the Trash is asked the same way: "Drop “note.txt” on “Trash” in Finder?".
+- **A press is an act as any other** (`app-press.ts`): whether an agent may work in apps at all, and whether it is asked about each call, is the mode
+  the person has the session in, as with a command. No list of words says what is grave: the agent knows the task, the app and the language, and gives a step that
+  sends, pays, publishes or deletes the question the person is to answer first (`asks`), in their language. "Send the letter to Anna?"
+- **A question has two lines, and only the first is the agent's**: under its words stands what is really pressed, by the app's own name for it ("Press “Send” in
+  Mail"), with the file whose menu it is in or what is chosen (`app-word.ts`, `app-asked.ts`). A yes is to that one act: a step that asks does nothing else, and
+  nothing is pressed where the selection or the row has changed while the person thought. Passwords are never typed, whatever the mode.
 - **What the system shows over every app** (`system-page.ts`) is a second place its agent can name: the menu
   bar's icons and what they have open, Notification Centre and Control Centre. An icon of the bar is opened with no
-  question, since that only shows something, but over another app than the one it was asked in only once the person says yes; a press in what it opened is asked as in any app: "Press “Clear All” in macOS?". A
-  question about a permission or a password is the person's alone, and a password manager's icon is not even told of. The Dock comes as a person brings it: the pointer
+  question, since that only shows something, but over another app than the one it was asked in only once the person says yes; a press in what it opened is as in any app. A
+  question about a permission is not among them, so it stays the person's to answer; a terminal is an app as any other; what asks a password is left alone, and a password manager's icon is not even told of. The Dock comes as a person brings it: the pointer
   rests at an edge or a corner of the screen (`hover system bottom`, `plugins/desk/swift/Edge.swift`), and what is in it is told of while it is out. The pointer stays there for the next step, since the Dock goes
   in as it leaves, then goes back to where the person had it, after 20 s at the latest. An item is pressed as an icon of the bar is.
 - **What its agent is told is what happened** (`plugins/desk/swift/Press.swift`, `Reach.swift`, `Stood.swift`). A control is pressed only where the person could press it: what another thing covers
@@ -1562,7 +1570,7 @@ wait.
 - **It is seen when it is the person's turn, and what they may say** (owner, 2026-12-29): as the microphone opens by itself a thin light runs once round the
   edge of the place that listens (`voice-edge.tsx`), and no more; until the first word a low swell goes through the dots from the
   middle out every 2.4 s, and the words that say what may be said (`voice-hints.tsx`) stand where the message will, a light passing over them, the next line rising into
-  their place as it has gone by: "Listening…", "Ask about this", "Say “thanks” to stop". Under a question they are its answers, the one that
+  their place as it has gone by: "Listening… press the wave to stop", "Ask about this", "Say “translate”". Under a question they are its answers, the one that
   is being said is lit in the list before it is given, and words that answer nothing are told: "Didn’t catch that". The first line is enough alone, and under
   Reduce Motion it stands. All of it goes with the first word. In a full field the lines glide up and the first fades as it leaves.
   Escape drops a voice. Only a running turn's Stop has the microphone beside it.

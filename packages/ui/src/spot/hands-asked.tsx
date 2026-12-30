@@ -9,10 +9,15 @@ import type { HandsAsk } from './hands-ask.ts'
 
 export function HandsAsked({ ask }: { readonly ask: HandsAsk }) {
   useVoiceAnswer(yesOrNo(ask.allow, ask.refuse))
+  // The agent's own words, then what is really pressed.
+  const [words = '', of = ''] = ask.words.split('\n')
   const keys = useYesNoKeys<HTMLDivElement>(ask.allow, ask.refuse)
   return (
     <div {...keys} className="lx-hands-asked" role="alertdialog" aria-label={ask.words}>
-      <span className="lx-spot-words">{ask.words}</span>
+      <span className="lx-spot-words">
+        {words}
+        {of === '' ? null : <span className="lx-hands-of">{of}</span>}
+      </span>
       <Button small hint="esc" onClick={ask.refuse}>
         Don’t
       </Button>

@@ -219,11 +219,12 @@
 
 /* What a press does is shown to who is about to press. */
 @media (hover: hover) {
-  .lx-voice-done:not([data-waits]) .lx-send[data-live]:hover .lx-voice-bars > i {
+  .lx-voice-done .lx-send[data-live]:hover .lx-voice-bars > i {
     display: none;
   }
 
-  .lx-voice-done:not([data-waits]) .lx-send[data-live]:hover .lx-voice-bars > .lx-icon {
+  .lx-voice-done:not([data-waits]) .lx-send:hover .lx-voice-bars > .lx-icon:not(.lx-voice-shuts),
+  .lx-voice-done[data-waits] .lx-send:hover .lx-voice-bars > .lx-voice-shuts {
     display: block;
   }
 }

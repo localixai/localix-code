@@ -163,6 +163,10 @@ export function shell(
     },
     icon: () => Promise.resolve('data:image/png;base64,aGk='),
     commands: () => Promise.resolve([]),
+    choose: (_desk, path) => {
+      called.push(`choose ${path.join(' › ')}`)
+      return Promise.resolve()
+    },
     files: () => Promise.resolve(['prices.md']),
     shot: () => Promise.resolve({ kind: 'shot', mime: 'image/jpeg', data: 'aGk=' }),
     put: (_desk, text, how) => {

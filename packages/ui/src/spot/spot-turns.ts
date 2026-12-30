@@ -62,14 +62,22 @@ export class SpotTurns {
     return BUSY[chat?.turn.state ?? 'idle'] || this.isStarting(id)
   }
 
-  /** Its agent asks something of an app, until the returned call. */
-  calls(id: SessionId): () => void {
+  /** Its agent asks something of an app, until the returned call: `last`, that has completed what was asked. */
+  calls(id: SessionId): (last: boolean) => void {
     this.calling.set(id, (this.calling.get(id) ?? 0) + 1)
-    return () => {
+    this.finishes(id, false)
+    return (last) => {
+      this.finishes(id, last)
       const left = (this.calling.get(id) ?? 1) - 1
       if (left > 0) this.calling.set(id, left)
       else this.calling.delete(id)
     }
+  }
+
+  private finishes(id: SessionId, is: boolean): void {
+    const { finished } = this.window.state()
+    if (is) this.window.set({ finished: id })
+    else if (finished === id) this.window.set({ finished: null })
   }
 
   readonly isStarting = (id: SessionId): boolean => this.starting.has(id)
@@ -86,6 +94,8 @@ export class SpotTurns {
   heard(): void {
     const { open } = this.store.snapshot().view
     for (const [id, held] of this.starting) if (hasBegun(open[id], held)) this.begun(id)
+    const { finished } = this.window.state()
+    if (finished !== null && !this.isBusy(finished)) this.finishes(finished, false)
   }
 
   /** A button is pressed: a message with its words, the app its chip. */
@@ -117,7 +127,7 @@ export class SpotTurns {
       this.begun(session)
       follow()
     }, STARTS_MS)
-    set({ asked: at, starting: true, note: null, fell: null, kept: null })
+    set({ asked: at, starting: true, finished: null, note: null, fell: null, kept: null })
     this.sent = state()
     const all = [...parts, ...pictureOf(picture)]
     this.store.host.post({ type: 'prompt', session, key: newPromptKey(), parts: all })

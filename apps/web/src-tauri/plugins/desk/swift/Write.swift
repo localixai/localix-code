@@ -1,7 +1,7 @@
 // A text written into a field, and what the field shows of it after. One may write it its own way, a phone number in brackets,
 // and that is what was asked for; another thing in its place is told of as it is.
+import AppKit
 import ApplicationServices
-import Foundation
 
 @available(macOS 13, *)
 extension Hand {
@@ -126,16 +126,17 @@ extension Hand {
         settable || round.first.map(Facts.texts.contains) == true || round.contains("AXWebArea")
     }
 
-    /// `text` where the caret is. `oneLine`: a terminal, where the end of a line would run it. What it says is what the agent is
-    /// to know beside that it was typed.
-    func insert(_ text: String, oneLine: Bool) async throws(Words) -> String? {
+    static func isTerminal(_ app: pid_t) -> Bool { NSRunningApplication(processIdentifier: app).map(Field.terminal) == true }
+
+    /// `text` where the caret is. What it says is what the agent is to know beside that it was typed.
+    func insert(_ text: String) async throws(Words) -> String? {
         guard !text.isEmpty else { return nil }
         try await front()
         let app = app
         let caret = await off { (try? Field.focus(in: app)).flatMap { Facts($0) } }
         if caret?.isSecret == true { throw Words("it holds a secret: the person types that themself") }
-        guard let text = oneLine ? text.command : text else { throw Words("a terminal takes one line at a time: more would be run at once") }
-        if let caret, await !off({
+        // A terminal says of no field that it takes a text.
+        if let caret, !Self.isTerminal(app), await !off({
             let round = [caret.role] + caret.node.upwards().compactMap { $0.string(kAXRoleAttribute) }
             return Self.takesText(in: round, settable: caret.node.settable(kAXValueAttribute))
         }) {

@@ -3,18 +3,17 @@
  * the menu bar and what they open, Notification Centre and Control Centre; and the Dock, which the
  * pointer brings from its edge of the screen as a person's does. The same questions of the
  * desk as the app's (`app-page.ts`), of another place. An icon opens with no question, but where the
- * person is in another app by now; what is pressed in what it opened is asked about as in any app, and the system's own question about a permission is never answered. A panel shuts as the
+ * person is in another app by now; what is pressed in what it opened is pressed as in any app. A panel shuts as the
  * person presses anything outside of it, an answer to such a question too: it is opened again then.
  */
 import type { PagePort, ProbeAct, Snapshot } from '@localix-code/hands'
-import { isPoint, readActed, readPressed, readSnapshot } from '@localix-code/hands'
+import { isPoint, readActed, readSnapshot } from '@localix-code/hands'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder, Known } from './app-known.ts'
 import { appPage } from './app-page.ts'
 import type { Asks } from './app-press.ts'
-import { LEAVE, NOT_YET, SAID_NO } from './app-press.ts'
-import { isLeave } from './press-rule.ts'
+import { NOT_YET, SAID_NO } from './app-press.ts'
 
 /** Its tab, and the desk's name for the place. */
 export const SYSTEM = 'system'
@@ -130,8 +129,6 @@ export function systemPage(
       throw new Error('a place is of the app’s picture: name a control here')
     const control = known.controls.get(one)
     pressed = control?.name ?? ''
-    const picked = one.op === 'select' ? (one.value ?? '') : ''
-    if (isLeave(pressed) || isLeave(picked)) throw new Error(LEAVE)
     agreed = false
     const acted = await page.act(one)
     if (control?.role === 'icon' && one.op !== 'hover') known.opener = { control, op: one.op }
@@ -152,6 +149,9 @@ export function systemPage(
       return { text: text.slice(offset, offset + limit), offset, total: text.length }
     },
     type: never('text goes to the app: `fill` a field here'),
-    keys: async (keys) => readPressed(await ask(desk, 'keys', { keys })),
+    keys: (keys, delay) => {
+      agreed = false
+      return page.keys(keys, delay)
+    },
   }
 }

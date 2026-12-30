@@ -67,3 +67,15 @@ test('with no language yet the window asks which to bring, whole and with nothin
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
 })
+
+test('a microphone that only waits is shut by the wave, and is struck through until it is pressed again', async ({
+  page,
+}) => {
+  await page.goto('/?spot=waits')
+  await page.waitForSelector('html[data-pressed]')
+  await expect(page.getByText('Listening… press the wave to stop')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop Listening' }).click()
+  await expect(page.getByRole('button', { name: 'Stop Listening' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Listen Again' }).click()
+  await expect(page.getByRole('button', { name: 'Listen Again' })).toHaveCount(0)
+})

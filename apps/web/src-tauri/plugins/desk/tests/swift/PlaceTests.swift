@@ -131,12 +131,15 @@ struct MenuTests {
 }
 
 struct BarTests {
-    /// Their icons, menus and windows are not told of, nor is a question about a password or a permission.
-    @Test func passwordManagersAndTheSystemsQuestionsAreLeftAlone() {
+    /// Their icons, menus and windows are not told of, nor is what the system asks a password with.
+    @Test func passwordManagersAndQuestionsForAPasswordAreLeftAlone() {
         for id in ["com.1password.1password", "com.1password.1password-launcher", "com.bitwarden.desktop", "com.apple.Passwords",
-                   "com.apple.Passwords.MenuBarExtra", "com.apple.SecurityAgent", "com.apple.UserNotificationCenter"] {
+                   "com.apple.Passwords.MenuBarExtra", "com.apple.SecurityAgent", "com.nordsec.nordpass", "com.keepersecurity.passwordmanager",
+                   "com.sibersystems.RoboFormMac", "io.ente.auth.mac", "com.hicknhacksoftware.MacPass"] {
             #expect(Field.secret(id), "\(id)")
         }
+        // A question about a permission and a terminal are windows as any other.
+        for id in ["com.apple.UserNotificationCenter", "com.apple.Terminal"] { #expect(!Field.secret(id), "\(id)") }
         #expect(!Field.secret("com.apple.controlcenter") && !Field.secret("com.apple.mail") && !Field.secret(""))
     }
 

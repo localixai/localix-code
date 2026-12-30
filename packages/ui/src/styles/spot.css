@@ -595,6 +595,12 @@ button.lx-spot-switch:active,
   padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
 }
 
+/* What is really pressed, under what the agent asks. */
+.lx-hands-of {
+  display: block;
+  color: var(--lx-fg-soft);
+}
+
 .lx-spot-ask .lx-hands-asked {
   padding-block: 0 var(--lx-space-1);
   padding-inline: var(--lx-space-2) 0;

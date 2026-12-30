@@ -10,7 +10,8 @@
 //! desk 5 shot '{"to":"/tmp/window.jpg"}'
 //! ```
 //!
-//! `look` is asked first, whatever is asked for. A `ref` with no `epoch` is of the last outline.
+//! `look` is asked first, whatever is asked for. A `ref` with no `epoch` is of the last outline. How long each answer took
+//! is told beside, in milliseconds.
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -20,6 +21,7 @@
 mod run {
     use std::ffi::c_void;
     use std::sync::mpsc::{Receiver, channel};
+    use std::time::Instant;
 
     use localix_desk::{Desk, desk};
     use serde_json::Value;
@@ -42,8 +44,8 @@ mod run {
     fn ask(desk: &dyn Desk, what: &str, args: Value) -> Answer {
         let (said, heard): (_, Receiver<Answer>) = channel();
         desk.ask(what, args, Box::new(move |came| drop(said.send(came))));
-        for _ in 0..1200 {
-            turn(0.05);
+        for _ in 0..30_000 {
+            turn(0.002);
             if let Ok(came) = heard.try_recv() {
                 return came;
             }
@@ -82,11 +84,13 @@ mod run {
             if args.get("ref").is_some() && args.get("epoch").is_none() {
                 args["epoch"] = epoch.clone();
             }
+            let from = Instant::now();
             if what == "shot" {
                 answer = shot(&*desk, &args["to"])?;
             } else if what != "look" {
                 answer = ask(&*desk, &what, args)?;
             }
+            eprintln!("{what} {}", from.elapsed().as_millis());
             if let Some(now) = answer.get("epoch") {
                 epoch = now.clone();
             }

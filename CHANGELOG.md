@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- Wing says Done as soon as the agent has finished in your app, while it is still writing its closing words.
+- Wing's first line shows the picture of the app you are in now. It kept the one before when the session went on to another app.
+- What needs your word in an app is no longer told by a list of words, which knew some languages and asked about every button in Chinese, Japanese or Arabic. Your agent
+  asks before it sends, pays, publishes or deletes, in your language and saying what will happen: “Send the letter to Anna?”. Under its words Wing shows what is
+  really pressed. How much an agent may do without asking is the mode you choose for the session, as with commands.
+- Talking by voice, you can shut the microphone and it stays shut: press the wave while it listens, or say “stop listening”. While your agent works Wing has the button
+  too. Before, it opened again after every answer. Press it once more, or hold ⌥Space, to be heard again.
+- More is done by voice at once: “show sessions”, “open Localix Code”, “copy that”, and anything Wing offers, in plain words:
+  “can you translate this, please”, “make it shorter”, “what is this about”. These words are English only now; whatever else you say, in any language, goes to your agent.
+- Wing knows what each app can do from the app's own menu, in the app's language. By voice say a command as the app calls it, “export as PDF” or “new private window”,
+  and it is done at once, without your agent. In Wing's … menu type a few letters to find any of them, with its keys.
+- By voice, press anything you see by its name: “Subscribe”, “press Compose”, on any site and in any app, in the language it is written in. It is pressed at once,
+  without your agent and without asking, whatever the button does.
+- Wing has eight more things to do with a text or a page: make it longer, simpler, formal or friendly, turn it into a list, find the dates, say what to ask, and write a
+  test for code. They are in its … menu, and by voice.
+- A session you begin in Wing keeps the mode you chose. Wing used to switch it to one that asks less.
+- Your agent can work in a terminal as in any other app.
+- Wing leaves more password managers alone: NordPass, Keeper, RoboForm, MacPass, KeeWeb, Buttercup, Elpass, Padloc, Ente Auth, Yubico Authenticator and GPG Keychain.
+- Wing knows some 110 more apps and 60 more sites, so its buttons fit what you are at.
+- Typing into an app goes on to the next step sooner, and a press on a place of the picture where a button has just appeared no longer fails.
+
 ## 0.23.0
 
 - Localix Wing is Localix Code's own small window now, and no app apart. The chat you have open goes on in it, with the same chats, models and settings in

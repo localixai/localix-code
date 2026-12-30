@@ -19,10 +19,16 @@ test('a question stands in the field’s place at once, under the line that can 
   page,
 }) => {
   await opened(page, 'asks')
-  await expect(page.getByText('Press “Submit registration” in Safari?')).toBeVisible()
+  await expect(page.getByText('Send the registration to the tax office?')).toBeVisible()
   await expect(page.locator('.lx-composer-input')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Don’t' })).toBeVisible()
+})
+
+test('an agent that is done is said to be, while it still writes', async ({ page }) => {
+  await opened(page, 'done')
+  await expect(page.locator('.lx-spot-line').getByText('Done', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
 })
 
 test('over a question the talk is a press on the line away', async ({ page }) => {
@@ -231,3 +237,14 @@ for (const [way, back] of [
     await expect(page.locator('.lx-composer-input')).toBeVisible()
   })
 }
+
+test('the app’s own commands are found in the menu by typing, and stand in no one’s way till then', async ({
+  page,
+}) => {
+  await opened(page, 'typed')
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByText('Export as PDF')).toHaveCount(0)
+  await page.keyboard.type('pdf')
+  await page.getByText('File › Export as PDF…').click()
+  await expect(page.getByText('Chose “File › Export as PDF…”')).toBeVisible()
+})

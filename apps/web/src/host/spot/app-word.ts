@@ -1,12 +1,11 @@
 /**
- * Which acts on a control of the person's app wait for their word (`press-rule.ts`), and what they are asked: the
- * control by what they call it, and what a command is done to.
+ * What a question to the person says of the act it is about, beside the agent's own words: the control by what
+ * they call it, so they see what is pressed whatever the agent says of it, and what is chosen there.
  */
 import type { ProbeAct } from '@localix-code/hands'
 
 import { calledOf, forChosen, forMenuOf, isCommand } from './app-asked.ts'
 import type { Args, Known, Read } from './app-known.ts'
-import { asksChoice, asksDrop, asksFirst, asksInSettings, isOfChosen } from './press-rule.ts'
 
 /** What is set by a press, not pressed. */
 const TURNED = new Set([
@@ -19,48 +18,36 @@ const TURNED = new Set([
   'textbox',
 ])
 
-/** Their rows are only chosen. */
-const LISTS = new Set(['list', 'table', 'tree'])
-
-/** Puts a question, which ends with what `of` says is chosen; it answers with what was asked, for the agent to know. */
-export type Allowed = (words: string, yes: string, of?: () => Promise<string>) => Promise<string>
-
-interface WordPorts {
-  readonly ask: (what: string, args: Args) => Promise<unknown>
-  readonly allowed: Allowed
-  readonly known: Known
-  readonly isSettings: () => boolean
-  /** A control as it was read. */
-  readonly readAs: (ref: string, epoch: string) => Read
+/** An act as the person is told of it. */
+export interface Fact {
+  /** The word of the button that lets it, which the line begins with. */
+  readonly does: string
+  readonly to: string
+  /** What is chosen there, which is to be the same as they answer. */
+  readonly of?: () => Promise<string>
 }
 
-export function wordFor({ ask, allowed, known, isSettings, readAs }: WordPorts) {
-  const ofWhat = async (control: Read): Promise<string> => {
-    const { menu } = known
-    if (menu === null || !isCommand(control)) return ''
-    if (menu.by.op === 'context') return forMenuOf(ask, menu.of)
-    return isOfChosen(control.name) ? forChosen(ask) : ''
-  }
-  const allowedDrop = (control: Read, onto: Read) =>
-    allowed(`Drop ${calledOf(control)} on ${calledOf(onto)}`, 'Drop')
-  const agreedChoice = (control: Read, value: string) => {
-    if (!asksChoice(control.role, value)) return null
-    return allowed(`Choose “${value}” in ${calledOf(control)}`, 'Choose')
-  }
-  /** The person's word for the act, where it needs one; null, it does not. */
-  const agreed = async ({ op, value = '', epoch }: ProbeAct, control: Read) => {
-    if (op === 'drag') {
-      const onto = readAs(value, epoch)
-      return isSettings() || asksDrop(calledOf(onto)) ? allowedDrop(control, onto) : null
-    }
-    const { role, leads = false } = control
-    // Rows of a list are only chosen; what would be pressed among them the desk tells by its name.
-    if (op === 'select' && !LISTS.has(role)) return agreedChoice(control, value)
-    const rule = isSettings() ? asksInSettings : asksFirst
-    // One with no name may say what it is in other words.
-    if (!rule({ op, role, name: control.name || (control.says ?? ''), leads })) return null
-    const does = TURNED.has(role) ? 'Change' : 'Press'
-    return allowed(`${does} ${calledOf(control)}`, does, () => ofWhat(control))
-  }
-  return { agreed, agreedChoice, allowedDrop }
+/** Waits for the person's yes where the agent asks for it, and answers what they were asked; null, it does not. */
+export type Word = (fact: Fact) => Promise<string | null>
+
+/** `readAs`: a control as it was read. */
+export function factOf(
+  { op, value = '', epoch }: ProbeAct,
+  control: Read,
+  readAs: (ref: string, epoch: string) => Read,
+): Omit<Fact, 'of'> {
+  const name = calledOf(control)
+  if (op === 'drag') return { does: 'Drop', to: `${name} on ${calledOf(readAs(value, epoch))}` }
+  if (op === 'select') return { does: 'Choose', to: `“${value}” in ${name}` }
+  return { does: TURNED.has(control.role) ? 'Change' : 'Press', to: name }
+}
+
+/** What a command is of: the control whose own menu it is in, or what is chosen; nothing for another control. */
+export async function ofWhat(
+  ask: (what: string, args: Args) => Promise<unknown>,
+  { menu }: Known,
+  control: Read,
+): Promise<string> {
+  if (menu === null || !isCommand(control)) return ''
+  return menu.by.op === 'context' ? forMenuOf(ask, menu.of) : forChosen(ask)
 }

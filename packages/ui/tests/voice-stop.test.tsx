@@ -25,12 +25,12 @@ test('at work it hears "stop" and nothing else', async () => {
 test('"stop" ends the work, and what is said next goes to the agent', async () => {
   const chat = await small(false, true)
   await chat.draws('running')
-  await chat.says('Стоп.')
+  await chat.says('Stop.')
   expect(chat.types()).toContain('cancel')
   await chat.draws('idle')
   expect(composer().voice.waits()).toBe(true)
   // Once more, to one that has stopped already.
-  await chat.says('Стоп!')
+  await chat.says('Stop!')
   expect([chat.prompts(), composer().voice.waits()]).toEqual([[], true])
   await chat.says('Use the other file')
   expect(chat.prompts()).toEqual([[{ kind: 'text', text: 'Use the other file' }]])
@@ -39,7 +39,7 @@ test('"stop" ends the work, and what is said next goes to the agent', async () =
 test('what is said after "stop" in one breath is sent once the agent has stopped', async () => {
   const chat = await small(false, true)
   await chat.draws('running')
-  await chat.says('Стоп, возьми другой файл')
+  await chat.says('Stop, возьми другой файл')
   expect([chat.types().includes('cancel'), chat.prompts()]).toEqual([true, []])
   await chat.draws('idle')
   expect(chat.prompts()).toEqual([[{ kind: 'text', text: 'возьми другой файл' }]])
@@ -63,7 +63,7 @@ test('typing while the agent works does not shut the ear for "stop", and a press
 test('"stop" said to a question ends the work, and answers nothing', async () => {
   const chat = await small(false, true)
   await chat.draws('running', true)
-  await chat.says('Стоп')
+  await chat.says('Stop')
   expect([said, chat.types().includes('cancel')]).toEqual([[], true])
 })
 

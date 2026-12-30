@@ -83,6 +83,13 @@ const PICTURES = [
   ['#3aa76d', 'M11 12h18v16H11zM11 18h18M11 23h18M18 12v16'],
 ] as const
 
+/** Some of the menu of the app under it. */
+const MENU = [
+  { path: ['File', 'New Private Window'], keys: '⇧⌘N', on: true },
+  { path: ['File', 'Export as PDF…'], keys: '', on: true },
+  { path: ['View', 'Show Reader'], keys: '⇧⌘R', on: true },
+] as const
+
 /** An app's picture, as a Mac's are: a rounded square of a colour of its own, with what the app is for. */
 const appPicture = (desk: number): string => {
   const [colour, glyph] = PICTURES[desk % PICTURES.length] ?? PICTURES[0]
@@ -120,6 +127,7 @@ async function says(talk: SpotTalk, text: string): Promise<void> {
 async function asked(root: HTMLElement, frame: SpotFrame, talk: SpotTalk): Promise<void> {
   if (frame.press !== undefined) await pressed(root, frame.press)
   if (frame.own !== undefined) await says(talk, frame.own)
+  if (frame.done) talk.calls(String(talk.state().session), '', false)(true)
   if (frame.anew !== undefined) {
     await begins(talk)
     await says(talk, frame.anew)
@@ -157,7 +165,11 @@ async function stands(
   store: ReturnType<typeof machineOf>,
 ): Promise<void> {
   if (asks === 'press')
-    void askHands(String(first), 'Press “Submit registration” in Safari?', 'Press')
+    void askHands(
+      String(first),
+      'Send the registration to the tax office?\nPress “Submit registration” in Safari',
+      'Press',
+    )
   const asking = Object.values(store.snapshot().view.open).find(({ id }) => id === first)
   if (asks === 'run' && asking !== undefined) {
     const turn = { ...asking.turn, state: 'waiting' } as const
@@ -194,7 +206,8 @@ export function drawSpot(root: HTMLElement, name: string): void {
       return none
     },
     around: () => Promise.resolve({ before: '', after: '', page: '' }),
-    commands: () => Promise.resolve([]),
+    commands: () => Promise.resolve(MENU),
+    choose: () => Promise.resolve(),
     files: () => Promise.resolve([]),
     shot: () => Promise.resolve({ kind: 'unseen' }),
     put: frame.nowhere ? () => Promise.resolve({ kind: 'nowhere' }) : forever,

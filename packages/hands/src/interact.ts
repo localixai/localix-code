@@ -9,6 +9,7 @@
  * from `e1`), and a ref no snapshot of the tab showed is refused here. The page is a port, so this
  * holds no platform.
  */
+import { asking } from './asking.ts'
 import type { ControlAct } from './controls.ts'
 import { controlRef, isPoint, named, planActs, saidAct } from './controls.ts'
 import { press } from './keyboard.ts'
@@ -63,7 +64,7 @@ const seconds = (ms: number): string => `${Math.floor(ms / 1000)}.${Math.floor((
 
 /** A field this kind of tab does not take is refused with what it takes; nothing is done. */
 export function unread(input: Input): void {
-  const known: readonly string[] = ['action', 'tab', ...INTERACT_FIELDS]
+  const known: readonly string[] = ['action', 'tab', 'asks', ...INTERACT_FIELDS]
   const stray = Object.keys(input).filter((field) => !known.includes(field))
   if (stray.length === 0) return
   const takes = INTERACT_FIELDS.map((field) => `\`${field}\``).join(', ')
@@ -325,6 +326,7 @@ export async function carryOut(
   const call: Call = { page, input, known, report: [] }
   const stopped = () => carried({ ...call, input: {} }, true)
   armed(call)
+  asking(page, input)
   if (url !== null) {
     try {
       await page.goto(url)

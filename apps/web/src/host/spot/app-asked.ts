@@ -37,11 +37,11 @@ export const isCommand = ({ role }: Pick<Read, 'role'>): boolean => COMMANDS.has
 
 type Ask = (what: string, args: Args) => Promise<unknown>
 
-/** What is chosen in the app, as a question ends with it: ` for “note.txt”`; empty, nobody knows. */
+/** What is chosen in the app, as a question ends with it: `, “note.txt” chosen`; empty, nobody knows. */
 export async function forChosen(ask: Ask): Promise<string> {
   const { names, count } = await pickedNow(ask)
-  if (count > 1) return ` for ${count} chosen items`
-  return names[0] === undefined ? '' : ` for ${quoted(names[0])}`
+  if (count > 1) return `, ${count} items chosen`
+  return names[0] === undefined ? '' : `, ${quoted(names[0])} chosen`
 }
 
 /** What a command of a control's own `menu` is of: that control, and all that is chosen with it where

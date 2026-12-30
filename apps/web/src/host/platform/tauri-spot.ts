@@ -184,6 +184,9 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     icon: async (desk) => parsed('icon', string, await ask(desk, 'icon')),
     around: async (desk) => parsed('around', around, await ask(desk, 'around', { most: AROUND })),
     commands: (desk) => menu(desk),
+    choose: async (desk, path) => {
+      await ask(desk, 'press-command', { path })
+    },
     files: async (project) =>
       parsed('anywhere_files', array(string), await shell.invoke('anywhere_files', { project })),
     shot: async (desk): Promise<SpotShot> => {

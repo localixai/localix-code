@@ -17,13 +17,16 @@ const TURN_MS = 35
 const TURNS = 6
 
 const LISTENS = 'Listening…'
-const CHAT_HINTS = ['Say what to do next', 'Say “thanks” to stop'] as const
+/** The microphone opened by itself: how it is shut is said first, where that alone may be read. */
+const BY_ITSELF = 'Listening… press the wave to stop'
+const CHAT_HINTS = ['Say what to do next'] as const
+const REST_HINT = 'Say “stop listening” to turn it off'
 
 /** What may be said: a message, and, for who talks by voice, what the window does itself. */
 function useHints(): readonly string[] {
   const { small } = useSlots()
   const byVoice = usePreferences().talksBy === 'voice'
-  return byVoice ? [LISTENS, ...(small?.hints ?? CHAT_HINTS)] : [LISTENS]
+  return byVoice ? [BY_ITSELF, ...(small?.hints ?? CHAT_HINTS), REST_HINT] : [LISTENS]
 }
 
 export function LiveWords(props: {

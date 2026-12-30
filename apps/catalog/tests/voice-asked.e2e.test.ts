@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 test('a question is listened to by itself, and answered by the keys as ever', async ({ page }) => {
   await page.goto('/?voice=permission')
   await expect(page.getByText('Say “yes”, “no” or “always”')).toBeVisible()
-  const stop = page.getByRole('button', { name: 'Stop Listening (Esc)' })
+  const stop = page.getByRole('button', { name: 'Stop Listening' })
   await expect(stop).toBeVisible()
   // A key in a question's first moment was meant for something else.
   await page.waitForTimeout(700)
@@ -20,7 +20,7 @@ test('a question is listened to by itself, and answered by the keys as ever', as
 test('a question asked over other apps is listened to with no window open', async ({ page }) => {
   await page.goto('/?spot=works-asks-aloud')
   await expect(page.getByText('Say “yes” or “no”')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Stop Listening (Esc)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop Listening' })).toBeVisible()
 })
 
 test('a question that comes up under a pointer at rest is not answered by it', async ({ page }) => {

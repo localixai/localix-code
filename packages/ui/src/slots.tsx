@@ -62,6 +62,10 @@ export interface Small {
   readonly aside: boolean
   /** They said a word that may be for the window itself; false, there is nothing for it to do, and it is a message. */
   readonly told: (command: SpokenCommand) => boolean
+  /** They said the name of a thing that can be done there, and it is done; false, it is none. */
+  readonly deed: (text: string) => boolean
+  /** Presses what is called so in the window under it: whether that is done, or, null, it is no name to look for. */
+  readonly presses: (text: string) => Promise<boolean> | null
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */

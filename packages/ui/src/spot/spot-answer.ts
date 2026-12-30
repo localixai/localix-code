@@ -62,9 +62,13 @@ export function useAnswer(session: SessionView | undefined, state: SpotState, ta
     const text = textOf(result, picked) ?? inside
     if (text !== null && !busy) talk.puts.put(text, howOf(state))
   }
-  const says = session === undefined ? '' : saysNow(shownSession(session).items)
+  const says = session === undefined ? '' : saysIn(session, state)
   return { result, inside, clean, busy, says, said, picked, pick, put }
 }
+
+/** What the window's line says while the agent is at work: it is done as soon as that says so. */
+const saysIn = (session: SessionView, { finished }: SpotState): string =>
+  finished === session.id ? 'Done' : saysNow(shownSession(session).items)
 
 /** What the agent is at; until it says, what it was asked. */
 const saysNow = (items: SessionView['items']): string =>

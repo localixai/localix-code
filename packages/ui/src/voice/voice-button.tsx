@@ -1,9 +1,11 @@
 /**
  * The composer's microphone, the same in every host: a press begins to listen, and goes on after it. Held, it
  * listens for as long as it is held, and not after that though it had not opened yet. While the computer knows no language yet it asks which to bring first; where
- * a message cannot be spoken at all, it is not there.
+ * a message cannot be spoken at all, it is not there. Shut by who talks by voice it is struck through, and a press has it listen again.
  */
 import { IconButton } from '../controls/button.tsx'
+import { usePreferences } from '../lib/preferences.ts'
+import { putToRest, useRests } from './rests.ts'
 import { VoiceDialog } from './voice-step.tsx'
 import type { Dictate } from './dictation.ts'
 import { useVoice } from './voice-context.tsx'
@@ -38,22 +40,28 @@ export function VoiceButton(props: {
 }) {
   const { start, finish, asks, asked } = props.voice
   const here = useVoice()
+  const byVoice = usePreferences().talksBy === 'voice'
+  const isShut = useRests() && byVoice
+  const speak = () => {
+    putToRest(false)
+    start()
+  }
   if (here === null) return null
   const knows = here.view.languages.length > 0
   return (
     <>
       <IconButton
-        icon="mic"
-        label="Speak"
-        {...(props.title === undefined ? {} : { title: props.title })}
+        icon={isShut ? 'mic-off' : 'mic'}
+        label={isShut ? 'Listen Again' : 'Speak'}
+        {...(isShut || props.title === undefined ? {} : { title: props.title })}
         onPointerDown={(event) => {
           if (!knows || event.button !== 0) return
           followHold(event, finish)
-          start()
+          speak()
         }}
         onClick={(event) => {
           // From the keyboard or an assistive tool no pointer began it.
-          if (!knows || event.detail === 0) start()
+          if (!knows || event.detail === 0) speak()
         }}
       />
       <VoiceDialog open={asks} close={asked} />

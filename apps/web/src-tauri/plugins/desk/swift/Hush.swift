@@ -5,6 +5,8 @@
 // heard: an app that tells nothing by then has nothing to tell, or never does. `most`, nobody waits longer for a page
 // that keeps on changing. `rested`, a page of System Settings came 270 to 305 after the last word of the app that
 // showed it (macOS 26), being drawn by another program: what is read whole after a press waits for so much. `fresh`, a clock that shows its seconds tells once in each.
+// `written`, text put in at the caret brings no other page: the next step waits only until the app has taken it, and what is
+// read whole after it for all of `still` or `silent`.
 import Foundation
 
 @available(macOS 13, *)
@@ -19,6 +21,7 @@ struct Hush {
 
     private static let still = Duration.milliseconds(150)
     private static let silent = Duration.milliseconds(200)
+    private static let written = (still: Duration.milliseconds(50), silent: Duration.milliseconds(80))
     static let rested = Duration.milliseconds(350)
     static let most = Duration.seconds(2)
     private static let fresh = Duration.milliseconds(1500)
@@ -58,8 +61,10 @@ struct Hush {
     mutating func changed(_ now: Instant) { last = now }
 
     /// `done`: when what was done had been done. What came of it before that counts too.
-    func isStill(_ now: Instant, done: Instant) -> Bool {
-        if let last { return last.duration(to: now) >= Self.still }
-        return done.duration(to: now) >= Self.silent
+    /// `writes`: it was text alone, and nothing is read yet.
+    func isStill(_ now: Instant, done: Instant, writes: Bool = false) -> Bool {
+        let most = writes ? Self.written : (still: Self.still, silent: Self.silent)
+        if let last { return last.duration(to: now) >= most.still }
+        return done.duration(to: now) >= most.silent
     }
 }

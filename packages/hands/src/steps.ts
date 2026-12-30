@@ -53,6 +53,8 @@ function planned(given: unknown, at: number, last: boolean, tabs: TabWords): Ste
   }
   if (action === 'screenshot' && !last)
     throw said('a screenshot is the last step only; nothing was done')
+  if (step['asks'] !== undefined && action !== 'interact')
+    throw said('`asks` goes with what is done in a window; nothing was done')
   if (action === 'interact') {
     try {
       unread(step)

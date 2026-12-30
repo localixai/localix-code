@@ -23,6 +23,7 @@ import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
 import type { Places } from './app-window.ts'
 import { appsDone, DRAFTS } from './app-line.ts'
+import { pressNamed } from './app-named.ts'
 import { appWindow } from './app-window.ts'
 
 type Held = ReturnType<SpotTalk['places']['under']>[number]
@@ -78,7 +79,7 @@ export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching
     storage: ownStorage(),
     instead: { served: 'elsewhere', view: (at) => talk.view(at) },
   })
-  const talk = new SpotTalk(machine.store, shell)
+  const talk = new SpotTalk(machine.store, { ...shell, press: pressNamed(shell) })
   const toolOf = toolsBy((chat) => appWindow(minding(chat), chat, places(chat)))
   const line = appsDone({
     tool: ({ chat, folder, seen }) => ({

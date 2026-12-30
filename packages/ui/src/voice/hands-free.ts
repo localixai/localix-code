@@ -4,7 +4,7 @@
  * was spoken or typed, the microphone opens again by itself, until nobody says a word for a while. A
  * question that stands is answered the same way (`voice-answer.ts`). It listens once for each answer,
  * and only where the person is: one that came while they were elsewhere is listened after as they come
- * back. It is shut while the agent works, and what is done by hand comes first.
+ * back. It is shut while the agent works, and what is done by hand comes first. Shut by the person it rests (`rests.ts`).
  */
 import type { DraftPart, Item, SessionId } from '@localix-code/contracts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -17,6 +17,7 @@ import type { Dictate } from './dictation.ts'
 import { useByHand } from './by-hand.ts'
 import { useInFront } from './in-front.ts'
 import { usePause } from './pause.ts'
+import { putToRest, useRests } from './rests.ts'
 import type { SpokenCommand } from './spoken-words.ts'
 import { commandIn, EXPECTED, isAmong, isHalt } from './spoken-words.ts'
 import { useStopEar } from './stop-ear.ts'
@@ -84,11 +85,16 @@ function useSends(send: () => void): () => void {
   return () => setCount((value) => value + 1)
 }
 
+const rested = (): true => {
+  putToRest(true)
+  return true
+}
+
 /** What a chat does of what is said to it; the small window over other apps does its own (`Small.told`). */
 function useOwnWords({ session, busy, covered }: Free): (command: SpokenCommand) => boolean {
   const host = useHost()
   const { small } = useSlots()
-  if (small !== undefined) return small.told
+  if (small !== undefined) return (command) => (command === 'rest' ? rested() : small.told(command))
   const own: { readonly [C in SpokenCommand]?: () => void } = {
     anew: () => {
       listensNext()
@@ -96,6 +102,7 @@ function useOwnWords({ session, busy, covered }: Free): (command: SpokenCommand)
     },
     // Heard and not sent: the microphone rests until the next answer.
     fold: () => undefined,
+    rest: rested,
     stop: () => {
       if (busy || covered) host.post({ type: 'cancel', session })
     },
@@ -126,7 +133,10 @@ function useOwes(
   // They have just chosen to talk: they are heard at once.
   const chose = useRef(byVoice)
   useEffect(() => {
-    if (byVoice && !chose.current) owed.add(session)
+    if (byVoice && !chose.current) {
+      putToRest(false)
+      owed.add(session)
+    }
     chose.current = byVoice
   }, [session, byVoice])
 }
@@ -174,6 +184,33 @@ function useOneQuestion(voice: Dictate, asks: VoiceAsks | null, relisten: () => 
   }, [id, step])
 }
 
+type Does = (command: SpokenCommand) => boolean
+
+/** Said to a question it is no answer, but shuts the microphone or ends the work. A word of the question's own is its
+ *  answer, be it "stop". */
+const endsIt = (text: string, asks: VoiceAsks, does: Does): boolean =>
+  !isAmong(text, asks.expects) &&
+  (commandIn(text) === 'rest' ? rested() : isHalt(text) && does('stop'))
+
+/** Whether it was for the window, which has done it, or may be the name of something to press there: that is looked for,
+ *  and else sent as it was said, with all that is attached. */
+const forWindow =
+  (
+    { busy, restore }: Free,
+    small: Small | undefined,
+    acts: { readonly does: Does; readonly sends: () => void; readonly relisten: () => void },
+  ) =>
+  (text: string, command: SpokenCommand | null): boolean => {
+    if ((command !== null && acts.does(command)) || small?.deed(text) === true) return true
+    const pressed = busy ? null : (small?.presses(text) ?? null)
+    void pressed?.then((is) => {
+      if (is) return acts.relisten()
+      restore([{ kind: 'text', text }])
+      acts.sends()
+    })
+    return pressed !== null
+  }
+
 /** The question that stands, how a card puts it there, and whether the person talks by voice. */
 export interface HandsFree {
   readonly asks: VoiceAsks | null
@@ -202,6 +239,7 @@ export function useHandsFree(free: Free): HandsFree {
     owed.add(session)
     setAgain(again + 1)
   }
+  const isForWindow = forWindow(free, small, { does, sends, relisten })
   useOneQuestion(voice, asks, () => byVoice && relisten())
   const answers = (text: string): 'taken' => {
     const heard = asks?.hears(text)
@@ -215,9 +253,7 @@ export function useHandsFree(free: Free): HandsFree {
       if (byVoice && textOf(voice.dictation.now().words) !== '') relisten()
       return 'message'
     }
-    // A word of the question's own is its answer, be it "stop".
-    if (covered && asks !== null)
-      return isHalt(text) && !isAmong(text, asks.expects) && does('stop') ? 'taken' : answers(text)
+    if (covered && asks !== null) return endsIt(text, asks, does) ? 'taken' : answers(text)
     if (!byVoice || covered) return 'message'
     const command = commandIn(text)
     // Said once more to an agent that has stopped: it waits for what to do.
@@ -225,7 +261,7 @@ export function useHandsFree(free: Free): HandsFree {
       relisten()
       return 'taken'
     }
-    if (command !== null && does(command)) return 'taken'
+    if (isForWindow(text, command)) return 'taken'
     sends()
     return 'message'
   }
@@ -245,7 +281,8 @@ export function useHandsFree(free: Free): HandsFree {
     small !== undefined || place === 'over',
     small?.aside === true,
   )
-  const listens = byVoice && inFront
+  const rests = useRests()
+  const listens = byVoice && inFront && !rests
   const stopped = useStops(free, { listens, busy }, () => does('stop'), sends)
   const reason = listens && !stopped ? reasonOf({ ...free, busy }, asks) : null
   const now = useRef(voice)
@@ -260,6 +297,7 @@ export function useHandsFree(free: Free): HandsFree {
     }
   }, [inFront, session])
   useEffect(() => {
+    // What was begun by hand is heard already.
     if (reason !== null && owed.delete(session)) now.current.start(true)
     // One that only waits ends with what it was for: a button was pressed, something is typed.
     return () => {

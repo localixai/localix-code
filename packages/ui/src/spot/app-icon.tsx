@@ -15,15 +15,17 @@ export type Mark = 'spinner' | 'warn' | 'check'
 
 const known = new Map<string, string>()
 
+/** The picture of the app that stands there now: another may take its place in the same line. */
 function usePicture(app: Spot['app'], desk: number | null, port: SpotPort): string | null {
-  const [picture, setPicture] = useState(known.get(app.id) ?? null)
+  const [came, setCame] = useState<{ readonly of: string; readonly picture: string } | null>(null)
+  const picture = came?.of === app.id ? came.picture : (known.get(app.id) ?? null)
   useEffect(() => {
     if (picture !== null || desk === null) return undefined
     let left = false
     port.icon(desk).then(
-      (came) => {
-        known.set(app.id, came)
-        if (!left) setPicture(came)
+      (given) => {
+        known.set(app.id, given)
+        if (!left) setCame({ of: app.id, picture: given })
       },
       (error: unknown) => port.warn(`the app has no picture: ${String(error)}`),
     )
