@@ -1,0 +1,116 @@
+/**
+ * A call goes with the person between Localix Code and Wing: offered as they leave, taken only by the window they are at, and
+ * never lost on the way. The other window is a channel of the same name, as another page of the app has.
+ */
+import { afterEach, expect, test } from 'bun:test'
+import { sessionId } from '@localix-code/contracts'
+
+import { pageChannel } from '../src/lib/page-channel.ts'
+import type { Call } from '../src/voice/call.ts'
+import { beginCall, callNow, endCall } from '../src/voice/call.ts'
+import { followCallWay } from '../src/wing/call-way.ts'
+import { setWing } from '../src/wing/wing-on.ts'
+import { setPreference } from '../src/lib/preferences.ts'
+import { NEW_CHAT_DRAFT } from '../src/workspace/new-work.ts'
+import { LOOK, machine, opened } from './support/spot.ts'
+import { begun, turn } from './support/spot-begun.ts'
+import { fakeWing } from './support/wing.ts'
+
+const one = sessionId('s1')
+if (one === null) throw new Error('no id')
+const CALL: Call = { session: one, begun: 1, since: 1, spent: 5000, held: false, small: false }
+
+const stops: (() => void)[] = []
+/** The app's other window. */
+function other() {
+  const wire = pageChannel('localix-call')
+  const heard: unknown[] = []
+  wire.hear((said) => void heard.push(said))
+  stops.push(() => wire.close())
+  return { heard, says: (said: unknown) => (wire.say(said), told()) }
+}
+/** What one page says the others hear a moment later. */
+const told = () => Bun.sleep(20)
+
+afterEach(() => {
+  endCall()
+  for (const stop of stops.splice(0)) stop()
+  setPreference('wing', false)
+})
+
+async function code(isFront = true) {
+  const at = machine()
+  const front = new EventTarget()
+  setPreference('wing', true)
+  stops.push(setWing(fakeWing().port))
+  await told()
+  let has = isFront
+  stops.push(followCallWay(at.store, { front, isFront: () => has }))
+  const goes = (kind: 'blur' | 'focus') => {
+    has = kind === 'focus'
+    front.dispatchEvent(new Event(kind))
+    return told()
+  }
+  return { ...at, goes }
+}
+
+test('left for another app, Localix Code offers its call, and has it until it is taken', async () => {
+  const wing = other()
+  const { goes } = await code()
+  await goes('blur')
+  expect(wing.heard).toEqual([])
+  beginCall(one)
+  await goes('blur')
+  expect(wing.heard.at(-1)).toMatchObject({ away: { chat: null, call: { session: 's1' } } })
+  expect(callNow()).not.toBeNull()
+  await wing.says({ here: true })
+  expect(callNow()).toBeNull()
+})
+
+test('with Wing off the call stays where it is', async () => {
+  const wing = other()
+  const { goes } = await code()
+  setPreference('wing', false)
+  beginCall(one)
+  await goes('blur')
+  expect(wing.heard).toEqual([{ here: true }])
+})
+
+test('back in Localix Code the window that has the keys takes it, with the chat it goes to', async () => {
+  const wing = other()
+  await code()
+  await wing.says({ home: { call: CALL, chat: 'c9' } })
+  expect(callNow()).toMatchObject({ session: 'c9', spent: 5000 })
+  expect(wing.heard.at(-1)).toEqual({ here: true })
+})
+
+test('told before it has the keys it takes the call as they come, and one never in front does not', async () => {
+  const wing = other()
+  const { goes } = await code(false)
+  await wing.says({ home: { call: CALL, chat: null } })
+  expect(callNow()).toBeNull()
+  await goes('focus')
+  // No chat is open there: it is a new one's.
+  expect(String(callNow()?.session)).toBe(NEW_CHAT_DRAFT)
+})
+
+test('Wing opens over the app the person went to, and takes the call once it is there', async () => {
+  const big = other()
+  const { tell, talk, asks, due, called, tells } = begun()
+  stops.push(talk.stop)
+  await asks(LOOK, 1, 's1', false)
+  tells('s1', turn('idle'))
+  called.length = 0
+  await big.says({ away: { call: CALL, chat: 's1' } })
+  expect([called, callNow()]).toEqual([[], null])
+  for (const each of due.splice(0)) each()
+  expect(called).toContain('open null unasked')
+  tell(opened(LOOK, 2, null, false))
+  await told()
+  expect(callNow()).toMatchObject({ session: 's1', small: true, spent: 5000 })
+  expect(big.heard.at(-1)).toEqual({ here: true })
+  // They come back to Localix Code: it is offered there, with its chat.
+  tell({ kind: 'home' })
+  await told()
+  expect(big.heard.at(-1)).toMatchObject({ home: { chat: 's1' } })
+})

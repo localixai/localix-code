@@ -21,6 +21,18 @@ export interface Call {
   readonly small: boolean
 }
 
+/** A call as one window of the app offers it to the others. */
+export interface Handed {
+  readonly call: Call
+  /** The chat it is to go on in; null, whichever stands there. */
+  readonly chat: string | null
+}
+/** The person went from Localix Code to another app, or came back to it: the call is there for whoever takes it, and goes
+ *  on where it is until somebody does. */
+export type Way = 'away' | 'home'
+/** `here`: it is in that window now; a person speaks to one agent at a time, so any other ends. */
+type Said = Readonly<Partial<Record<Way, Handed>>> & { readonly here?: true }
+
 let call: Call | null = null
 /** A new session is being opened, and the call goes on in it. */
 let goesOn = false
@@ -29,12 +41,25 @@ const follow = (place: () => void) => {
   places.add(place)
   return () => places.delete(place)
 }
-/** The other windows, for as long as there is a call here: one that begins there ends it. */
+
+/** The other windows, for as long as there is a call here or one is listened for. */
 let others: PageChannel | null = null
+const hearers = new Set<(said: Said) => void>()
+
+function wire(): PageChannel {
+  if (others !== null) return others
+  others = pageChannel('localix-call')
+  others.hear((data) => {
+    const said = data as Said
+    if (said.here) endCall()
+    for (const hear of hearers) hear(said)
+  })
+  return others
+}
 
 function put(next: Call | null): void {
   call = next
-  if (next === null) {
+  if (next === null && hearers.size === 0) {
     others?.close()
     others = null
   }
@@ -43,14 +68,34 @@ function put(next: Call | null): void {
 
 export const callNow = (): Call | null => call
 
+/** The call is in this window from now on. */
+export function takeCall(next: Call): void {
+  wire().say({ here: true } satisfies Said)
+  put(next)
+}
+
 export function beginCall(session: SessionId): void {
-  if (others === null) {
-    others = pageChannel('lx-call')
-    others.hear(endCall)
-  }
-  others.say('begun')
   const now = Date.now()
-  put({ session, begun: now, since: now, spent: 0, held: false, small: true })
+  takeCall({ session, begun: now, since: now, spent: 0, held: false, small: true })
+}
+
+/** Offers the call to the window the person is at now. */
+export function giveCall(way: Way, chat: string | null): void {
+  if (call !== null) wire().say({ [way]: { call, chat } } satisfies Said)
+}
+
+/** Hears a call that is given so, until the returned call. */
+export function hearCalls(way: Way, heard: (handed: Handed) => void): () => void {
+  const hear = (said: Said): void => {
+    const handed = said[way]
+    if (handed !== undefined) heard(handed)
+  }
+  hearers.add(hear)
+  wire()
+  return () => {
+    hearers.delete(hear)
+    if (call === null) put(null)
+  }
 }
 
 export const endCall = (): void => put(null)

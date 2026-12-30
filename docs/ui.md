@@ -1186,6 +1186,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.
   What is written in the field, or a dialog's own, has the word before the voice. A question that stands is answered aloud, once. It goes on in a new session that is begun, waits on hold
   where its chat was left for another, and ends by itself after ten minutes in which nothing was said and nothing done. A microphone that cannot be had holds it, and says why.
+  It goes with the person between the two windows (`wing/call-way.ts`, `spot/spot-call-way.ts`): left for another app Localix Code offers it, and Wing takes it once it stands there; back in Localix Code it is
+  in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With Wing off it goes on in Localix Code, out of sight.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
   picture, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it and goes to
   the next one with the person; the session unfolds by a press and Fold brings the card back. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.

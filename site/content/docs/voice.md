@@ -12,7 +12,7 @@ On a Mac, hold ⌥Space to speak to [Localix Wing](wing.md) in any app.
 
 Press the handset beside the microphone to talk with no hands. Say what you want and pause: it goes to your agent, and after the answer the microphone is open again. Everything you say on a call goes to the agent, so press Hold before you speak to somebody else. Say "stop" to end the agent's work and say what to do instead. Say "hang up", or press the red handset, to end the call. It ends by itself after ten quiet minutes.
 
-In Localix Wing the call is a small card over the app you are in: what was heard, what your agent does, and what it answered. It comes along to the next app. Press it to see the whole session, and Fold to have the card back.
+In Localix Wing the call is a small card over the app you are in: what was heard, what your agent does, and what it answered. It comes along to the next app. A call you begin in Localix Code goes to Wing as you leave for another app, and is back in the chat as you return. Press it to see the whole session, and Fold to have the card back.
 
 On a call in Localix Wing you can also ask in plain English for what it offers: "translate this", "make it shorter", "write a reply", "what is this about". A command of the app's own menu, said as the app calls it ("export as PDF"), is done at once without an agent, in any language the app is in. In English other words for it do too, where only one command can be meant: "new private page" opens a private window. So is any button you see, on any site: say "Subscribe" or "press Compose". It is pressed without a question, whatever it does. "New session", "show sessions", "copy that" and "open Localix Code" are done at once. Anything else you say, in any language, goes to your agent.
 

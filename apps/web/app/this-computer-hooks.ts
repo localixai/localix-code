@@ -11,6 +11,7 @@ import {
   followOpenNow,
   followRecents,
   followDraftWay,
+  followCallWay,
   followWingWay,
   pageChannel,
   routeChat,
@@ -123,8 +124,9 @@ export function useWindowSubscriptions(
     const words = pageChannel(DRAFTS)
     const chat = () => routeChat(store.snapshot().route)
     const alone = followDraftWay(store.host, words, { from: 'code', chat })
+    const calls = followCallWay(store)
     return () => {
-      for (const stop of [...stops, alone]) stop()
+      for (const stop of [...stops, alone, calls]) stop()
       words.close()
     }
   }, [platform, store, here])
