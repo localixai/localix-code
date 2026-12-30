@@ -14,6 +14,7 @@ export type SpokenCommand =
   | 'insert'
   | 'copy'
   | 'rest'
+  | 'end'
   | 'stop'
 
 /** How a person goes on in a question: over to what comes next, back a step, or past all of it. */
@@ -76,8 +77,9 @@ const COMMANDS: { readonly [C in SpokenCommand]: ReadonlySet<string> } = {
   insert: wordsOf('insert|insert it|put it in|paste it|replace it'),
   copy: wordsOf('copy|copy it|copy that|copy the answer'),
   rest: wordsOf(
-    "stop listening|don't listen|mute|mute the microphone|microphone off|turn off the microphone",
+    "hold the call|put it on hold|stop listening|don't listen|mute|mute the microphone|microphone off|turn off the microphone",
   ),
+  end: wordsOf('hang up|end the call|end call|goodbye|bye|bye bye'),
   stop: wordsOf('stop|cancel'),
 }
 

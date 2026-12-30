@@ -1,7 +1,7 @@
 /**
  * Under a question that is answered aloud: what is heard, or, until something is, what to say, with
  * the microphone that is open and a press that shuts it. While nobody is listened to it is the
- * microphone alone, for who talks by voice; `foot`: that stands in a line of the window's own.
+ * microphone alone, for who is on a call; `foot`: that stands in a line of the window's own.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 
@@ -17,10 +17,10 @@ export function VoiceAsked(props: {
   readonly asks: VoiceAnswer | null
   /** What was said last was no answer. */
   readonly missed: boolean
-  readonly byVoice: boolean
+  readonly onCall: boolean
   readonly foot: boolean
 }) {
-  const { voice, asks, missed, byVoice, foot } = props
+  const { voice, asks, missed, onCall, foot } = props
   const { dictation, phase } = voice
   const heard = useSyncExternalStore(dictation.subscribe, () => textOf(dictation.now().words))
   const rests = phase === 'idle'
@@ -30,7 +30,7 @@ export function VoiceAsked(props: {
     // Once for each word: which card is told is the same all the while.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [heard])
-  if (asks === null || (rests && (foot || !byVoice))) return null
+  if (asks === null || (rests && (foot || !onCall))) return null
   const [first = ''] = asks.hints
   const hints = missed ? ['Didn’t catch that', ...asks.hints] : asks.hints
   return (
@@ -42,7 +42,8 @@ export function VoiceAsked(props: {
           heard || first
         )}
       </span>
-      {rests ? <VoiceButton voice={voice} /> : <VoiceDone voice={voice} sent={0} />}
+      {rests ? <VoiceButton voice={voice} /> : null}
+      {rests || voice.waits() ? null : <VoiceDone voice={voice} sent={0} />}
     </div>
   )
 }

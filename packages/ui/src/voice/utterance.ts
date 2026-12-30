@@ -13,8 +13,8 @@ const OPEN_MS = 2500
 const ROOM_MS = 2500
 /** Silent for so long, it is not a breath between two sounds. */
 const HUSH_MS = 500
-/** Nobody has said a word for so long: they are not speaking to it. */
-const NOBODY_MS = 8000
+/** Nobody has said a word for so long: another voice takes its place, well within the ten minutes one may last. */
+const NOBODY_MS = 5 * 60_000
 
 /** How long what is waited for: a pause after words, which may end sooner than any other, and nobody's voice. */
 export interface Pace {
@@ -27,12 +27,11 @@ export interface Pace {
 
 const TALK_PACE: Pace = { done: () => DONE_MS, bySound: () => false, nobody: NOBODY_MS }
 
-/** While an agent works: "stop" is done as soon as it is said, and it listens for as long as there is work,
- *  each voice well within the ten minutes one may last. */
+/** While an agent works: "stop" is done as soon as it is said. */
 export const STOP_PACE: Pace = {
   done: (text) => (isStop(text) ? 300 : DONE_MS),
   bySound: isStop,
-  nobody: 5 * 60_000,
+  nobody: NOBODY_MS,
 }
 
 /** Louder than this part of the loudest so far is a voice. */

@@ -20,7 +20,6 @@ import type { Dictate, Dictation } from './dictation.ts'
 import { createDictation, isWaiting } from './dictation.ts'
 import type { PageMicrophone } from './page-microphone.ts'
 import { openMicrophone, refusalOf } from './page-microphone.ts'
-import { isTyped } from './by-hand.ts'
 import { useVoice } from './voice-context.tsx'
 import { sayEnd } from './voice-ends.ts'
 import { Voiced } from './voiced.ts'
@@ -32,7 +31,7 @@ interface Run {
 }
 
 /** What becomes of a whole utterance: it is the message's, or it was taken for something else. */
-export type Said = RefObject<(text: string) => 'message' | 'taken'>
+type Said = RefObject<(text: string) => 'message' | 'taken'>
 
 /** Who a voice is for: what it says goes there first, and, where it is no message, why it ended by itself. */
 export interface Heeds {
@@ -54,9 +53,6 @@ interface Around {
   readonly fall: (why: VoiceEnd) => void
   readonly takes: Said
 }
-
-/** Why the last one ended by itself: one that opens unasked, after each answer, does not say the same again. */
-let told: VoiceEnd | null = null
 
 function useAround(field: FieldRef, update: DraftState['update'], heeds: Heeds): Around {
   const host = useHost()
@@ -84,11 +80,9 @@ function useAround(field: FieldRef, update: DraftState['update'], heeds: Heeds):
       offerCaretIfFree(field.current?.node)
     }
     const fall = (why: VoiceEnd): void => {
-      const unasked = isWaiting(dictation.now())
       settle(textOf(dictation.now().words))
       if (fell?.current(why) === true) return
-      if (!unasked || why !== told) says.current(why)
-      told = why
+      says.current(why)
     }
     return { host, source, dictation, run, field, settle, fall, takes }
   }, [host, source, dictation, field, update, takes, fell])
@@ -108,7 +102,7 @@ function takesOver(around: Around, alone: boolean): boolean {
 }
 
 /** Begins a voice: the page's microphone first, where the page records, and then the computer. */
-function begin(around: Around, phrases: readonly string[], alone: boolean, spares: boolean): void {
+function begin(around: Around, phrases: readonly string[], alone: boolean): void {
   const { host, source, dictation, run, field, fall } = around
   if (source === null || !takesOver(around, alone)) return
   const mine: Run = { id: newPromptKey(), microphone: null }
@@ -125,7 +119,7 @@ function begin(around: Around, phrases: readonly string[], alone: boolean, spare
   const voiced = new Voiced(goes)
   openMicrophone((data, level) => {
     if (run.current !== mine || dictation.now().phase !== 'listening') return
-    if (spares) voiced.piece(data, level)
+    if (alone) voiced.piece(data, level)
     else goes(data)
     dictation.loud(level)
   }).then(
@@ -175,7 +169,6 @@ function hearing(around: Around): () => void {
     readonly [A in VoiceSaid['at']]: (said: Extract<VoiceSaid, { at: A }>) => void
   } = {
     heard: ({ settled, open, level }) => {
-      told = null
       dictation.hear(settled, open)
       if (!isWaiting(dictation.now())) field.current?.speak('speaks')
       if (source === 'machine') dictation.loud(level)
@@ -218,9 +211,9 @@ export function useDictation(
       dictation,
       phase,
       expects,
-      start: (alone = false, spares = false) => {
+      start: (alone = false) => {
         if (run.current !== null || source === null) return
-        if (knows) begin(around, likelyOf([...expects.current, ...likely.current()]), alone, spares)
+        if (knows) begin(around, likelyOf([...expects.current, ...likely.current()]), alone)
         else if (!alone) setAsks(true)
       },
       finish,
@@ -230,12 +223,8 @@ export function useDictation(
       asked,
       waits: () => isWaiting(dictation.now()),
       key: (event) => {
-        // One that only waits gives way to what is done by hand.
-        if (run.current !== null && isWaiting(dictation.now()) && event.key !== 'Escape') {
-          if (isTyped(event)) cancel()
-          return false
-        }
-        if (run.current === null) return false
+        // One that only waits leaves the keys to the field.
+        if (run.current === null || isWaiting(dictation.now())) return false
         const act = { Escape: cancel, Enter: finish }[event.key]
         act?.()
         return act !== undefined

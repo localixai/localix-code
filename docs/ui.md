@@ -1172,22 +1172,25 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   Over them is a line only where there is something to say: what can be done here at once, or what became of an answer. The field says what is asked of whom
   ("Say what to change", "Say more…"), so there is no chip, tip or Git line, and no clock or tokens under an answer.
 - **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the microphone is the last button of
-  the line under the field in every face, where Send and the check stand in their turn, all one size, so the line never changes
+  the line under the field in every face, a call's handset before it, where Send and the check stand in their turn, all one size, so the line never changes
   its height. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
-  the field to read over as it is let go (by voice they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
+  the field to read over as it is let go (on a call they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
   had not opened by then. A short press still opens and folds. At work the line opens for the words.
   While a voice is heard the offers and the project are out of sight, Return ends it and Escape drops it, and a click in
   the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
   voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
-- **Who talks by voice needs no key** (`voice/hands-free.ts`; Settings › Voice, Talk by Voice in the palette, or … in Wing; in every composer alike):
-  a pause sends what was said (longer after a word nobody ends with), and after every answer, to a spoken message or a typed one, the
-  microphone opens again by itself, until nobody has said a word for eight seconds. It opens with Wing's window and with a new chat too. It listens once
-  for an answer, in the chat in front alone (`voice/in-front.ts`): one that came while the person was in another app, behind a tab or
-  under a dialog is listened after as they are back. What the agent does after a question it asked is listened after too, and words that came to nothing are listened for again. While it only waits, the microphone is quiet on a veil and all the buttons are
-  there, and the field is written in as ever; any key typed, press, paste, drop or input method shuts it, and the keyboard does all it ever did.
-  Wing comes with an answer and without the keys, so there what the person types or clicks in the app under it shuts it too, and it listens as they come to Wing. A few words are the window's own,
-  in English alone (`voice/spoken-words.ts`): "new session", "thanks", "stop listening"; in Wing also "previous session", "show sessions", "open Localix Code",
+- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): the handset stands before the microphone in every composer. The
+  microphone writes one message down; a call goes on until it is ended. The person alone begins and ends it, there is one at a time on a computer, and there is no
+  setting for it. While it is on the microphone is open whenever the agent is not at work, wherever the person is: a pause sends what was said (longer after a word nobody
+  ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.
+  What is written in the field, or a dialog's own, has the word before the voice. A question that stands is answered aloud, once. It goes on in a new session that is begun, waits on hold
+  where its chat was left for another, and ends by itself after ten minutes in which nothing was said and nothing done. A microphone that cannot be had holds it, and says why.
+  In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
+  picture, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it and goes to
+  the next one with the person; the session unfolds by a press and Fold brings the card back. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.
+- **A few words are the window's own on a call**, in English alone (`voice/spoken-words.ts`): "new session", "stop listening", which holds the call, "hang up"; in a chat "thanks" ends it, and in
+  Wing it folds. In Wing also "previous session", "show sessions", "open Localix Code",
   "insert", "copy that", and whatever its menu offers, by the button's name or a plain sentence
   (`spot/deed-words.ts`): "can you translate this, please". Only all that was said counts: "translate this into French" is the agent's, as is all else in any language.
   While it waits the field tells the names of what is at hand, one after another.
@@ -1201,14 +1204,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   name, none, a bare yes or no, or words typed and not said go to the agent. Of what is said the window's own words come first, then its buttons, the app's menu, what stands in the window, and last a command of the menu by other words.
 - **Pointing opens nothing in Wing** (`usePointing`, `controls/in-page.tsx`): a panel there is a page in place of the talk, so it would take what is pointed at from under the
   pointer, shut, and open again. A picture, the usage ring and an answer's figures open by a press.
-- **The microphone is shut by who it hears** (`voice/rests.ts`): while it only waits the round button shuts it, and says so in the field ("Listening… press the
-  wave to stop"); at work Wing's line has the same button by “Say “stop””; "stop listening" does it anywhere. Shut, it opens after no answer, and the
-  microphone is struck through, until it is pressed or ⌥Space is held. How the person talks stays as they chose it.
-- **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), by who talks by voice and in the chat in front alone, with a microphone
+- **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), on a call, with a microphone
   apart from the message's. It stops the agent as the button does, in half a second of silence after it, and the message's microphone opens for what
   to do next. A short word may stand before it ("no, stop"); inside a sentence it stops nothing. "Stop, use the other file" sends the rest as the next message once the agent has stopped. All else said in the room is let go:
   it is not drawn, sent or kept. Typing does not shut it. For as long as it is open the field says "Type to queue, or say “stop”", and Wing's
-  line "Say “stop”"; folded, Wing does not listen. A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
+  line "Say “stop”". A page sends the computer only what is louder than the room (`voice/voiced.ts`). Said to a question "stop" ends
   the work too, unless it is one of its answers; said to an agent that has stopped it changes nothing.
 - **Every question of an agent is answered aloud as well as by hand** (`dock/ask-voice.ts`, `voice/voice-asked.tsx`), in a chat, in Wing and in its folded stack. A line under the
   question says what to say and shows what is heard; when nobody spoke, the microphone stays there to press. A permission takes yes (for this once), no, always, a number or
@@ -1573,10 +1573,10 @@ wait.
 - **It is seen when it is the person's turn, and what they may say** (owner, 2026-12-29): as the microphone opens by itself a thin light runs once round the
   edge of the place that listens (`voice-edge.tsx`), and no more; until the first word a low swell goes through the dots from the
   middle out every 2.4 s, and the words that say what may be said (`voice-hints.tsx`) stand where the message will, a light passing over them, the next line rising into
-  their place as it has gone by: "Listening… press the wave to stop", "Ask about this", "Say “translate”". Under a question they are its answers, the one that
+  their place as it has gone by: "Listening…", "Ask about this", "Say “translate”". Under a question they are its answers, the one that
   is being said is lit in the list before it is given, and words that answer nothing are told: "Didn’t catch that". The first line is enough alone, and under
   Reduce Motion it stands. All of it goes with the first word. In a full field the lines glide up and the first fades as it leaves.
-  Escape drops a voice. Only a running turn's Stop has the microphone beside it.
+  Escape drops a voice.
 - **Frequent things don't animate:**
   - typing into suggestions;
   - moving between buttons;

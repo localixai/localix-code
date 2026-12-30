@@ -28,6 +28,7 @@ import { SendButton } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 import type { Dictate } from '../voice/dictation.ts'
 import { useWaits } from '../voice/dictation.ts'
+import { CallButton } from '../voice/call-button.tsx'
 import { VoiceButton } from '../voice/voice-button.tsx'
 import { VoiceDone } from '../voice/voice-done.tsx'
 
@@ -79,16 +80,23 @@ function useCompact(session: SessionView): (() => void) | null {
 }
 
 /**
- * The one button at the line's end, for what can be done now: the microphone while nothing is
+ * The one button at the line's end, for what can be done now: the microphone, a call before it, while nothing is
  * written, Send once something is, Done while a voice is heard. A running turn's Stop keeps the
  * microphone beside it, so a message can still be spoken while the agent works.
  */
-function RoundButton({ voice, stop, queues, ready, sent, press }: ToolbarProps) {
+function RoundButton(props: ToolbarProps) {
+  const { session, voice, stop, queues, ready, sent, press } = props
   const { small } = useSlots()
-  if (voice.phase !== 'idle') return <VoiceDone voice={voice} sent={sent} />
+  // One that waits is the call's, which has its own buttons over the field.
+  if (voice.phase !== 'idle') return voice.waits() ? null : <VoiceDone voice={voice} sent={sent} />
   return (
     <>
-      {ready ? null : <VoiceButton voice={voice} title={small?.speak} />}
+      {ready ? null : (
+        <>
+          <CallButton session={session.id} />
+          <VoiceButton voice={voice} title={small?.speak} />
+        </>
+      )}
       {ready || stop ? (
         <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
       ) : null}

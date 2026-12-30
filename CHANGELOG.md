@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Call your agent: press the handset beside the microphone, in any chat and in Wing, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In Wing the call is a
+  small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Hold shuts the microphone while you speak to somebody else.
+- Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
 - Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
   There a press opens it.
 - A command of an app's menu is found by voice also by other words for it, “new private page” or “open an incognito window” for New Private Window, where only one can be meant.
@@ -10,9 +13,7 @@
 - What needs your word in an app is no longer told by a list of words, which knew some languages and asked about every button in Chinese, Japanese or Arabic. Your agent
   asks before it sends, pays, publishes or deletes, in your language and saying what will happen: “Send the letter to Anna?”. Under its words Wing shows what is
   really pressed. How much an agent may do without asking is the mode you choose for the session, as with commands.
-- Talking by voice, you can shut the microphone and it stays shut: press the wave while it listens, or say “stop listening”. While your agent works Wing has the button
-  too. Before, it opened again after every answer. Press it once more, or hold ⌥Space, to be heard again.
-- More is done by voice at once: “show sessions”, “open Localix Code”, “copy that”, and anything Wing offers, in plain words:
+- More is done at once on a call: “show sessions”, “open Localix Code”, “copy that”, and anything Wing offers, in plain words:
   “can you translate this, please”, “make it shorter”, “what is this about”. These words are English only now; whatever else you say, in any language, goes to your agent.
 - Wing knows what each app can do from the app's own menu, in the app's language. By voice say a command as the app calls it, “export as PDF” or “new private window”,
   and it is done at once, without your agent. In Wing's … menu type a few letters to find any of them, with its keys.

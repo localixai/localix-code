@@ -32,26 +32,6 @@ test('an answer that comes while it is folded unfolds it, with no keys taken', a
   expect(talk.state().news).toBe(false)
 })
 
-test('who types in the app as it came is not listened to there, until they come to the window', async () => {
-  const { tell, tells, talk, asks } = begun()
-  await asks(LOOK, 1, 's1', false)
-  tells('s1', turn('idle'))
-  tell(opened(inApp('Slack'), 2, 1, false))
-  expect(talk.state().aside).toBe(false)
-  const speaks = { finish: () => undefined, cancel: () => undefined, keep: () => undefined }
-  // Who speaks points at what they speak of.
-  talk.voice.heard({ ...speaks, waits: () => false })
-  tell({ kind: 'touched', desk: 2 })
-  await turns()
-  expect(talk.state().aside).toBe(false)
-  talk.voice.heard({ ...speaks, waits: () => true })
-  tell({ kind: 'touched', desk: 2 })
-  await turns()
-  expect([talk.state().stage, talk.state().aside]).toEqual(['open', true])
-  talk.coming.stay()
-  expect([talk.state().by, talk.state().aside]).toEqual(['person', false])
-})
-
 test('put away, it stays away as an answer comes', async () => {
   const { tells, talk, asks, called } = begun()
   await asks(LOOK, 1, 's1', false)

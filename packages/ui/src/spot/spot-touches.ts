@@ -36,25 +36,20 @@ export class SpotTouches {
     )
   }
 
-  /** The window stands, and they are at their own work: a microphone nobody has spoken to yet is not for that. */
-  private goesOn(): void {
-    if (!this.window.speaks()) this.window.set({ aside: true })
-  }
-
   private async taken(desk: number): Promise<void> {
     const { state, set, leave, isWritten, speaks, sight } = this.window
     const { stage, session, asked, look, turn } = state()
     if (stage !== 'open' || desk !== state().desk || look === null) return
     if (state().seeks) return this.coming.follows()
     // It came by itself while they were typing.
-    if (this.coming.isJustSeen()) return this.goesOn()
+    if (this.coming.isJustSeen()) return
     if (session !== null && this.turns.isBusy(session)) return speaks() ? undefined : leave()
     const brings = this.turns.brings()
     const next = await this.port.again(desk, !putsIn(asked))
     if (next === null || turn !== state().turn) return
     const begun = speaks() || isWritten()
     const does = touch(next, { look, asked }, { begun, brings })
-    if (does !== 'takes') return does === 'leaves' ? leave() : this.goesOn()
+    if (does !== 'takes') return does === 'leaves' ? leave() : undefined
     const still = brings ? asked : stillAsked({ session, asked, look }, next)
     set({ look: next, asked: still, note: null })
     sight(next)

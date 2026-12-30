@@ -6,7 +6,6 @@
  */
 import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
-import { usePreferences } from '../lib/preferences.ts'
 import { showRow } from '../lib/scroll-own.ts'
 import { useSlots } from '../slots.tsx'
 import type { Dictation } from './dictation.ts'
@@ -16,17 +15,14 @@ import { VoiceHints } from './voice-hints.tsx'
 const TURN_MS = 35
 const TURNS = 6
 
-const LISTENS = 'Listening…'
-/** The microphone opened by itself: how it is shut is said first, where that alone may be read. */
-const BY_ITSELF = 'Listening… press the wave to stop'
+const LISTENS = ['Listening…'] as const
 const CHAT_HINTS = ['Say what to do next'] as const
-const REST_HINT = 'Say “stop listening” to turn it off'
+const END_HINT = 'Say “hang up” to end the call'
 
-/** What may be said: a message, and, for who talks by voice, what the window does itself. */
-function useHints(): readonly string[] {
+/** What may be said: a message, and, on a call, what the window does itself. */
+function useHints(onCall: boolean): readonly string[] {
   const { small } = useSlots()
-  const byVoice = usePreferences().talksBy === 'voice'
-  return byVoice ? [BY_ITSELF, ...(small?.hints ?? CHAT_HINTS), REST_HINT] : [LISTENS]
+  return onCall ? [...LISTENS, ...(small?.hints ?? CHAT_HINTS), END_HINT] : LISTENS
 }
 
 export function LiveWords(props: {
@@ -37,8 +33,9 @@ export function LiveWords(props: {
   readonly first: boolean
 }) {
   const { dictation } = props
-  const { words } = useSyncExternalStore(dictation.subscribe, dictation.now)
-  const hints = useHints()
+  // One that opened by itself is a call's.
+  const { words, alone } = useSyncExternalStore(dictation.subscribe, dictation.now)
+  const hints = useHints(alone)
   const end = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     // A field that is full keeps the newest words in sight, as it does the caret of who types: the

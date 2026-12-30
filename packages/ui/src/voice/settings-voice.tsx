@@ -1,5 +1,5 @@
 /**
- * Settings, Voice: how the person talks to their agents, by the keyboard or by voice; the languages the computer hears, each with its switch; the downloads they came
+ * Settings, Voice: the languages the computer hears, each with its switch; the downloads they came
  * in, with what is on its way; and every other language, found by its name. A language is brought with
  * those that share its download, and the row says so before it is pressed.
  */
@@ -10,10 +10,8 @@ import { useMemo, useState } from 'react'
 import { Button, IconButton } from '../controls/button.tsx'
 import { SearchField } from '../controls/fields.tsx'
 import { SwitchRow } from '../home/daemon-rows.tsx'
-import { Choice } from '../home/settings-controls.tsx'
 import { useHost } from '../host.tsx'
 import { matchesQuery } from '../lib/paths.ts'
-import { DEFAULTS, setPreference, usePreferences } from '../lib/preferences.ts'
 import {
   brought,
   everyLanguage,
@@ -107,28 +105,6 @@ function Other({ language, view }: { readonly language: VoiceLanguage; readonly 
   )
 }
 
-const TALKS = [
-  ['keyboard', 'Keyboard'],
-  ['voice', 'Voice'],
-] as const
-
-/** In every chat, and in Localix Wing. */
-function TalkRow() {
-  const { talksBy } = usePreferences()
-  return (
-    <SettingsSection>
-      <Choice
-        title="Talk to agents by"
-        note="By voice, a pause sends what you said, and the microphone opens again after the answer."
-        value={talksBy}
-        initial={DEFAULTS.talksBy}
-        choices={TALKS}
-        set={(value) => setPreference('talksBy', value === 'voice' ? 'voice' : 'keyboard')}
-      />
-    </SettingsSection>
-  )
-}
-
 export function VoiceSection() {
   const view = useVoice()?.view ?? null
   const [query, setQuery] = useState('')
@@ -148,7 +124,6 @@ export function VoiceSection() {
   const shown = rest.filter(({ code, name }) => matchesQuery(query, name, code))
   return (
     <>
-      <TalkRow />
       <Spoken view={view} />
       <Downloads view={view} />
       <SettingsSection

@@ -40,9 +40,9 @@ test('while the voice goes on it is not over, but a loud room does not hold it',
   expect(said.due(4700).within).toBe(0)
 })
 
-test('who says nothing is not waited for long', () => {
+test('who says nothing gives way to another voice long before the longest one may last', () => {
   const said = new Utterance(500)
-  expect(said.due(1500)).toEqual({ does: 'nobody', within: 7000 })
+  expect(said.due(1500)).toEqual({ does: 'nobody', within: 299_000 })
 })
 
 test('yes and no are the whole of what was said, in English, and in any other language are the agent’s', () => {

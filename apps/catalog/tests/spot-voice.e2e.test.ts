@@ -68,14 +68,38 @@ test('with no language yet the window asks which to bring, whole and with nothin
   await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
 })
 
-test('a microphone that only waits is shut by the wave, and is struck through until it is pressed again', async ({
+test('a call is a card over the app, unfolds to its session and back, and is held and ended from both', async ({
   page,
 }) => {
-  await page.goto('/?spot=waits')
+  await page.goto('/?spot=call-answers')
   await page.waitForSelector('html[data-pressed]')
-  await expect(page.getByText('Listening… press the wave to stop')).toBeVisible()
-  await page.getByRole('button', { name: 'Stop Listening' }).click()
-  await expect(page.getByRole('button', { name: 'Stop Listening' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Listen Again' }).click()
-  await expect(page.getByRole('button', { name: 'Listen Again' })).toHaveCount(0)
+  const card = page.getByRole('group', { name: 'Call' })
+  await expect(card).toContainText('The form is filled in. Shall I send it?')
+  await expect(page.locator('.lx-composer')).toBeHidden()
+  await card.getByRole('button', { name: 'Hold the Call' }).click()
+  await expect(card).toContainText('On hold')
+  await card.getByRole('button', { name: 'Show the Session' }).click()
+  await expect(page.locator('.lx-composer')).toBeVisible()
+  await expect(card).toContainText('On hold')
+  await page.getByRole('button', { name: 'Fold' }).click()
+  await expect(page.locator('.lx-composer')).toBeHidden()
+  await card.getByRole('button', { name: 'Go On' }).click()
+  await card.getByRole('button', { name: 'Hang Up' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Call' })).toBeVisible()
+  await page.getByRole('button', { name: 'Call' }).click()
+  await expect(card).toContainText('0:0')
+})
+
+test('what is said on a call is read on its card, and its buttons stay where they are', async ({
+  page,
+}) => {
+  await page.goto('/?spot=call-hears')
+  const card = page.getByRole('group', { name: 'Call' })
+  const end = page.getByRole('button', { name: 'Hang Up' })
+  await expect(card).toContainText('Listening…')
+  const [before, wide] = [await end.boundingBox(), await card.boundingBox()]
+  await expect(card).toContainText('queue', { timeout: 15_000 })
+  expect((await end.boundingBox())?.x).toBe(before?.x)
+  expect((await card.boundingBox())?.width).toBe(wide?.width)
 })

@@ -5,7 +5,13 @@
  */
 import type { SpotPort, SpotTold, WingPort } from '@localix-code/ui'
 import { askHands, mountSpot, setWing, SpotTalk, UiScope } from '@localix-code/ui'
-import { setPreference, WingButton, WingSection } from '@localix-code/ui/catalog'
+import {
+  beginCall,
+  setPreference,
+  shrinkCall,
+  WingButton,
+  WingSection,
+} from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, drawn } from './frame.tsx'
@@ -194,7 +200,6 @@ export function drawSpot(root: HTMLElement, name: string): void {
   if (frame === undefined) return
   // As its own page is (`apps/web` `card.tsx`): the room's width says nothing of the window's type.
   document.documentElement.dataset['frame'] = ''
-  setPreference('talksBy', frame.byVoice ? 'voice' : 'keyboard')
   const store = machineOf(frame)
   let tell: (told: SpotTold) => void = none
   const port: SpotPort = {
@@ -235,10 +240,12 @@ export function drawSpot(root: HTMLElement, name: string): void {
   mountSpot(root, { store, port, talk, microphone: 'computer' })
   void (async () => {
     await drawn()
+    if (frame.calls !== undefined) beginCall(await sessionOf(talk))
     await asked(root, frame, talk)
     const first = talk.state().session
     await leaves(root, frame, talk, (told) => tell(told))
     await stands(root, frame, first, store)
+    shrinkCall(frame.calls === 'card')
     if (frame.speaks) tell({ kind: 'held', is: true })
     if (frame.fell !== undefined) talk.voice.fell(frame.fell)
     if (frame.more !== undefined) {

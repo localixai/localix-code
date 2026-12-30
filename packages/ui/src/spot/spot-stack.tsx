@@ -21,7 +21,6 @@ import { focusLost, typingIn } from '../lib/caret.ts'
 import { folderName } from '../lib/paths.ts'
 import { questionSteps } from '../lib/question-steps.ts'
 import { sessionTitle, stopWords } from '../lib/session-facts.ts'
-import { AskAloud } from '../voice/ask-aloud.tsx'
 import { useVoiceAnswer, yesOrNo } from '../voice/voice-answer.ts'
 import { keyWords, withKeys } from '../workspace/keys.ts'
 import type { Mark } from './app-icon.tsx'
@@ -298,7 +297,7 @@ export function StackAsk({
   readonly alone: boolean
   readonly fold: () => void
 }) {
-  const { id, name, session, hands } = stood
+  const { name, session, hands } = stood
   const [ask] = session?.asks ?? []
   const keyed = useHasKeys()
   useKeysBack()
@@ -334,8 +333,7 @@ export function StackAsk({
         </button>
         <IconButton icon="minus" size="sm" label="Fold" onClick={fold} />
       </div>
-      {/* An open window has the microphone for its own talk. */}
-      {alone ? <AskAloud session={id}>{card}</AskAloud> : card}
+      {card}
       {keyed ? null : (
         <p className="lx-spot-keys">{keyWords('open-wing')} to answer with the keyboard</p>
       )}

@@ -7,7 +7,7 @@
  */
 import { story, VOICES } from '@localix-code/fixtures'
 import { createPageStore, mount, UiScope } from '@localix-code/ui'
-import { setPreference, VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
+import { beginCall, VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, sized } from './frame.tsx'
@@ -25,7 +25,7 @@ interface Frame {
 
 export const VOICE_FRAMES: Readonly<Record<string, Frame>> = {
   speak: { label: 'Speaking, as it goes', view: 'ready', draws: 'composer' },
-  waits: { label: 'By voice, waiting for a word', view: 'ready', draws: 'composer', chat: 'long' },
+  waits: { label: 'On a call, waiting for a word', view: 'ready', draws: 'composer', chat: 'long' },
   permission: { label: 'A permission, aloud', view: 'ready', draws: 'composer', chat: 'run-ask' },
   question: { label: 'A question, aloud', view: 'ready', draws: 'composer', chat: 'questions' },
   form: { label: 'A form, aloud', view: 'ready', draws: 'composer', chat: 'form' },
@@ -47,7 +47,9 @@ const PAGES = { step: <VoiceStep />, settings: <VoiceSection /> } as const
 /** The agent has just answered, where nothing is asked: that is listened after. */
 async function answers(store: ReturnType<typeof createPageStore>): Promise<void> {
   const [session] = Object.values(store.snapshot().view.open)
-  if (session === undefined || session.asks.length > 0) return
+  if (session === undefined) return
+  beginCall(session.id)
+  if (session.asks.length > 0) return
   const at = (state: 'running' | 'idle') => {
     const turn = { ...session.turn, state }
     store.receive({ type: 'ops', ops: [{ op: 'session.open', session: { ...session, turn } }] })
@@ -64,7 +66,6 @@ export function drawVoice(root: HTMLElement, name: string, query: URLSearchParam
   sized(query)
   const { chat } = frame
   const chosen = story(chat ?? 'composer', Date.now())
-  setPreference('talksBy', chat === undefined ? 'keyboard' : 'voice')
   // One that opened by itself hears nothing, unless a moment is asked for.
   const until = Number(query.get('at') ?? (chat === undefined ? LAST : -1))
   const post = computer((message) => store.receive(message), until)

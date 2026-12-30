@@ -1,26 +1,23 @@
 /**
- * A question to who talks by voice: the microphone is open under it and says what to say, a key shuts
- * it and is the question's own, and the microphone stays there to be pressed. A pointer at rest answers nothing.
+ * A question on a call: the microphone is open under it and says what to say, and the keys are the question's own. A
+ * pointer at rest answers nothing.
  */
 import { expect, test } from '@playwright/test'
 
-test('a question is listened to by itself, and answered by the keys as ever', async ({ page }) => {
+test('on a call a question is listened to by itself, and answered by the keys as ever', async ({
+  page,
+}) => {
   await page.goto('/?voice=permission')
   await expect(page.getByText('Say “yes”, “no” or “always”')).toBeVisible()
-  const stop = page.getByRole('button', { name: 'Stop Listening' })
-  await expect(stop).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Call' })).toContainText('On a call')
   // A key in a question's first moment was meant for something else.
   await page.waitForTimeout(700)
   await page.keyboard.press('ArrowDown')
-  await expect(stop).toHaveCount(0)
   await expect(page.locator('.lx-choice[data-marked]')).toContainText('allow reading')
-  await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
-})
-
-test('a question asked over other apps is listened to with no window open', async ({ page }) => {
-  await page.goto('/?spot=works-asks-aloud')
-  await expect(page.getByText('Say “yes” or “no”')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Stop Listening' })).toBeVisible()
+  await page.getByRole('button', { name: 'Hold the Call' }).click()
+  await expect(page.getByText('Say “yes”, “no” or “always”')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Go On' }).click()
+  await expect(page.getByText('Say “yes”, “no” or “always”')).toBeVisible()
 })
 
 test('a question that comes up under a pointer at rest is not answered by it', async ({ page }) => {

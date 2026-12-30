@@ -29,6 +29,7 @@ import type { FieldRef } from './use-draft.ts'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
+import { CallStrip } from '../voice/call-strip.tsx'
 import { useHandsFree } from '../voice/hands-free.ts'
 import { VoiceAnswerProvider } from '../voice/voice-answer.ts'
 import { VoiceAsked } from '../voice/voice-asked.tsx'
@@ -181,6 +182,24 @@ function Instead(props: {
   )
 }
 
+type Composing = ReturnType<typeof useComposer>
+
+/** What shows that somebody is heard: the light round the composer, and the call they are on. */
+const Heard = (props: Parameters<typeof VoiceEdge>[0] & Parameters<typeof CallStrip>[0]) => (
+  <>
+    <VoiceEdge voice={props.voice} place={props.place} />
+    <CallStrip session={props.session} voice={props.voice} />
+  </>
+)
+
+/** What is said in it: the voice of its microphone, or of a call with its agent. */
+function useHeard({ session, draft }: ComposerProps, c: Composing, covered: boolean) {
+  useVoiceAround(c.voice, covered)
+  const { id, items } = session
+  const written = isWritten(c.draft)
+  return useHandsFree({ ...c, session: id, fresh: draft !== undefined, items, written, covered })
+}
+
 export function Composer(props: ComposerProps) {
   const { session, settings, harnesses, draft, folder, head, askCount = 0, instead } = props
   const { small } = useSlots()
@@ -202,11 +221,8 @@ export function Composer(props: ComposerProps) {
   const restore = useOncePanelGone(useCallback(() => offerCaret(c.field.current), [c.field]))
   const write = useRestoreOnClear(Boolean(stands), c.field)
   const covered = Boolean(stands)
-  useVoiceAround(c.voice, covered)
-  const { id, items } = session
-  const written = isWritten(c.draft)
   const [place, setPlace] = useState<Element | null>(null)
-  const free = useHandsFree({ ...c, session: id, items, written, covered, place })
+  const free = useHeard(props, c, covered)
   useComposerHandle({
     write,
     mention: c.mention,
@@ -221,7 +237,7 @@ export function Composer(props: ComposerProps) {
     return (
       <Instead head={head} later={later} place={setPlace}>
         <VoiceAnswerProvider value={free.setAsks}>{stands}</VoiceAnswerProvider>
-        <VoiceEdge voice={c.voice} place={place} />
+        <Heard session={session.id} voice={c.voice} place={place} />
         <VoiceAsked {...free} voice={c.voice} foot={small !== undefined} />
       </Instead>
     )
@@ -229,7 +245,7 @@ export function Composer(props: ComposerProps) {
   return (
     <div ref={setPlace} className="lx-composer">
       {head}
-      <VoiceEdge voice={c.voice} place={place} />
+      <Heard session={session.id} voice={c.voice} place={place} />
       {waits ? <AskWaitingStrip count={askCount} review={review} /> : null}
       <Suggestions c={c} idPrefix={prefix} />
       <OfferedRow implicit={c.implicit} parts={c.draft.parts} post={host.post} />

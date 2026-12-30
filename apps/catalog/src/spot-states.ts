@@ -5,6 +5,7 @@
 import type { VOICES } from '@localix-code/fixtures'
 import type { Look, SpotTold } from '@localix-code/ui'
 
+import { callStates } from './spot-calls.ts'
 import { doneStates } from './spot-done.ts'
 import { blank, chosen, FIXED, form, picture, POST, REPLY, SAYS, typed } from './spot-looks.ts'
 import type { Other } from './spot-others.ts'
@@ -37,8 +38,8 @@ export interface SpotFrame {
   readonly sessions?: true
   /** The text's own Insert is pressed, and no field is there to take it. */
   readonly nowhere?: true
-  /** The person talks by voice, and nobody has spoken yet. */
-  readonly byVoice?: true
+  /** The person is on a call with its agent: the window is the call's card, or the session itself. */
+  readonly calls?: 'card' | 'open'
   /** The agent took a picture on its way. */
   readonly steps?: true
   /** A chat of Localix Code that is in no app asks: that story's own question. */
@@ -95,6 +96,7 @@ const LEFT = {
 
 export const STATES: Readonly<Record<string, SpotFrame>> = {
   ...doneStates(opened(form), TALKED),
+  ...callStates(opened(form)),
   typed: { label: 'A typed text', told: opened(typed) },
   blank: { label: 'An empty message', told: opened(blank) },
   form: { label: 'A form', told: opened(form) },
@@ -120,12 +122,12 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     until: 1500,
   },
   'stops-by-voice': {
-    label: 'By voice, while the agent works: “stop” is heard',
+    label: 'On a call, while the agent works: “stop” is heard',
     told: opened(form),
     press: 'Fill the form',
     answer: 'I have the company’s papers, and fill in its name and address.',
     busy: true,
-    byVoice: true,
+    calls: 'open',
     until: 1500,
   },
   'speaks-first': {
@@ -254,25 +256,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
     anew: 'which papers do they need from us?',
     sessions: true,
   },
-  waits: { label: 'By voice, before the first word', told: opened(typed), byVoice: true, until: 0 },
-  'waits-reply': {
-    label: 'By voice, after an answer',
-    told: opened(form),
-    press: 'Summarize',
-    answer: SAYS,
-    byVoice: true,
-    until: 0,
-  },
-  'waits-asks': {
-    label: 'By voice, a press that needs a word',
-    told: opened(form),
-    press: 'Fill the form',
-    answer: 'Everything is filled in but the passport numbers.',
-    busy: true,
-    asks: 'press',
-    byVoice: true,
-    until: 0,
-  },
   enlarged: {
     label: 'A picture of the talk, large',
     told: opened(form),
@@ -290,12 +273,6 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   },
   folded: { label: 'Folded, with nothing at work', told: null },
   works: { label: 'Folded, with other sessions', ...LEFT },
-  'works-asks-aloud': {
-    label: 'By voice, a press asked from another app',
-    ...LEFT,
-    asks: 'press',
-    byVoice: true,
-  },
   'works-asks': {
     label: 'A press asked from another app',
     ...LEFT,

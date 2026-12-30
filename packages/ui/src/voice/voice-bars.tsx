@@ -35,8 +35,7 @@ export const VoiceBars = () => (
       // oxlint-disable-next-line react/no-array-index-key -- the five never change places
       <i key={at} data-age={age} />
     ))}
-    {/* What a press does, under the pointer: it is done, or, before a word, the microphone is shut. */}
+    {/* What a press does, under the pointer: it is done. */}
     <Icon name="check" size={15} />
-    <Icon name="mic-off" size={15} className="lx-voice-shuts" />
   </span>
 )

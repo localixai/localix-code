@@ -24,6 +24,7 @@ import { DEEDS } from './deeds.ts'
 import { nativeIn } from './native.ts'
 import type { Offers } from './offers.ts'
 import { First, Tells } from './spot-first.tsx'
+import { SpotCall, useCallFace } from './spot-call.tsx'
 import { SpotFold } from './spot-fold.tsx'
 import { SpotRow, SpotTools, useOffers } from './spot-foot.tsx'
 import type { AnswerNow } from './spot-answer.ts'
@@ -179,7 +180,8 @@ function Under(props: {
   const { put, copies } = line.answer
   // An answer stands there: "make it shorter" is said of that, and only a button's own name is the button.
   const isRead = answer.said !== '' || answer.result !== null
-  const told: { readonly [C in SpokenCommand]: (() => void) | null } = {
+  // The call's own words are the composer's (`voice/hands-free.ts`).
+  const told: { readonly [C in SpokenCommand]?: (() => void) | null } = {
     anew: talk.anew,
     fold: talk.leave,
     before: talk.before,
@@ -187,20 +189,16 @@ function Under(props: {
     home: talk.goesHome,
     insert: put,
     copy: copies === null ? null : () => void navigator.clipboard.writeText(copies),
-    // The microphone is the composer's own (`voice/rests.ts`).
-    rest: null,
     stop,
   }
   const small: Small = {
     asks,
     hints: hintsOf(state, offers, asks, put !== null),
     held: state.held,
-    listens: state.by === 'person',
-    aside: state.aside,
     told: (command) => {
       const act = told[command]
       act?.()
-      return act !== null
+      return act !== undefined && act !== null
     },
     deed: (text) => {
       const said = deedIn(text, offers.all, isRead)
@@ -272,12 +270,13 @@ export function SpotOpen(props: OpenProps) {
   const read = useRead(session, state, answer)
   const [ask, setAsk] = useState<MenuAsk | null>(null)
   const hands = useHandsAsks().has(id ?? '')
-  const face = faceOf({
+  const itself = faceOf({
     asks: hands || (session?.asks.length ?? 0) > 0,
     busy: answer.busy,
     asked: asked !== null,
     open: read.open,
   })
+  const face = useCallFace(id, itself)
   useKeys(props, offers, answer, {
     write: face === 'works' ? () => flushSync(read.unfold) : null,
     list: () => setAsk({ asked: () => setAsk(null) }),
@@ -296,6 +295,7 @@ export function SpotOpen(props: OpenProps) {
   if (look === null) return null
   return (
     <div className="lx-spot-open lx-arrive" data-face={face}>
+      <SpotCall open={props} session={session} busy={answer.busy} shown={face === 'call'} />
       {session === undefined ? (
         <NotYet ready={view.connection.phase === 'ready'} talk={talk} />
       ) : (

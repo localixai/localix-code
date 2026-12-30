@@ -31,7 +31,7 @@ import { offerCaret } from '../lib/caret.ts'
 import type { Sent } from '../lib/message-ways.ts'
 import { useMessageWays } from '../lib/message-ways.ts'
 import { useSlots } from '../slots.tsx'
-import type { Said } from '../voice/use-dictation.ts'
+import type { Heeds } from '../voice/use-dictation.ts'
 import { useDictation } from '../voice/use-dictation.ts'
 import { likelyOf } from '../voice/words.ts'
 
@@ -100,9 +100,10 @@ function useReached(key: string, field: FieldRef, send: () => Sent | null): numb
 /** The composer's voice; `said` hears each utterance before the message does (`voice/hands-free.ts`). */
 function useSpoken({ commands }: SessionView, field: FieldRef, update: DraftState['update']) {
   const { small } = useSlots()
-  const said: Said = useRef(() => 'message')
+  const said: Heeds['said'] = useRef(() => 'message')
+  const fell: Required<Heeds>['fell'] = useRef(() => false)
   const names = () => likelyOf([...(small?.names ?? []), ...commands.map(({ name }) => name)])
-  return { said, voice: useDictation(field, update, names, { said }) }
+  return { said, fell, voice: useDictation(field, update, names, { said, fell }) }
 }
 
 /** ↑ and ↓ through this chat's messages, as they are when it is pressed, and this device's. */
@@ -151,7 +152,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const suggest = useSuggest(session.commands)
   const command = slashToken(draft.text, session.commands) !== null
   const implicit = useImplicit(options.implicitContext, command)
-  const { voice, said } = useSpoken(session, field, update)
+  const { voice, said, fell } = useSpoken(session, field, update)
   const recall = useRecall(session, field, written, suggest)
   const busy = BUSY[session.turn.state]
   const parts = draftParts(draft, implicit.included ? implicit.ref : null)
@@ -205,6 +206,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     way,
     voice,
     said,
+    fell,
     send,
     stops,
     sent,

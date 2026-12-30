@@ -17,9 +17,7 @@ import type { Scope } from '../palette/palette.tsx'
 import { Palette } from '../palette/palette.tsx'
 import { chatsOfProject } from './chat-project.ts'
 import type { Terminals } from './front.ts'
-import { setPreference, usePreferences } from '../lib/preferences.ts'
-import { listensNext } from '../voice/hands-free.ts'
-import { useVoice } from '../voice/voice-context.tsx'
+import { callGoesOn } from '../voice/call.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import type { SideView } from './side-views.ts'
 
@@ -54,10 +52,7 @@ const command = ({
 }
 
 /** What the palette does of the workspace's own. */
-function commandsOf(
-  props: WorkspacePaletteProps,
-  talk: PaletteCommand | null,
-): readonly PaletteCommand[] {
+function commandsOf(props: WorkspacePaletteProps): readonly PaletteCommand[] {
   const { store, showSide, terminal, reopen } = props
   return [
     command({
@@ -66,7 +61,7 @@ function commandsOf(
       icon: 'plus',
       key: 'new-work-session',
       run: () => {
-        listensNext()
+        callGoesOn()
         store.host.navigate({ kind: 'home' })
       },
     }),
@@ -99,21 +94,7 @@ function commandsOf(
       key: 'reopen-tab',
       run: reopen,
     }),
-    ...(talk === null ? [] : [talk]),
   ]
-}
-
-/** Between the keyboard and the voice, where a voice can be heard at all. */
-function useTalk(): PaletteCommand | null {
-  const canSpeak = useVoice() !== null
-  const byVoice = usePreferences().talksBy === 'voice'
-  if (!canSpeak) return null
-  return {
-    id: 'talk-by',
-    title: byVoice ? 'Talk by Keyboard' : 'Talk by Voice',
-    icon: 'mic',
-    run: () => setPreference('talksBy', byVoice ? 'keyboard' : 'voice'),
-  }
 }
 
 function OpenWorkspacePalette(props: WorkspacePaletteProps) {
@@ -124,7 +105,6 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
     apps: snap.view.apps,
     projects: snap.view.projects,
   }))
-  const talk = useTalk()
   const sources: PaletteSources = {
     folder,
     sessions: chatsOfProject(sessions, folder, projects).map((row) => ({
@@ -134,7 +114,7 @@ function OpenWorkspacePalette(props: WorkspacePaletteProps) {
       mark: { of: row, ...picturesOf(row, { harnesses, apps }) },
     })),
     projects,
-    commands: commandsOf(props, talk),
+    commands: commandsOf(props),
     openSession: (id) => store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),
     openProject,
     openFile,

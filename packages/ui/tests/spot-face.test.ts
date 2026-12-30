@@ -6,7 +6,15 @@ import { describe, expect, test } from 'bun:test'
 
 import type { Item, SessionId, SessionRow } from '@localix-code/contracts'
 
-import { askedIn, faceOf, isLong, projectsOf, saysOf, talkOf } from '../src/spot/spot-face.ts'
+import {
+  askedIn,
+  faceOf,
+  isLong,
+  projectsOf,
+  repliedIn,
+  saysOf,
+  talkOf,
+} from '../src/spot/spot-face.ts'
 
 const user = (words: string) =>
   ({ kind: 'user', echo: 'confirmed', parts: [{ kind: 'text', text: words }] }) as unknown as Item
@@ -117,4 +125,11 @@ describe('the projects', () => {
       '/a/site',
     ])
   })
+})
+
+test('an answer is read on a call from its beginning, as plain words', () => {
+  expect(repliedIn([user('a'), text('**Done**: it is dark.\n\n- Shall I go on?')])).toBe(
+    'Done: it is dark. Shall I go on?',
+  )
+  expect(repliedIn([text('Before.'), user('a')])).toBeNull()
 })

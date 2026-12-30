@@ -5,6 +5,7 @@
  */
 import type { VoiceEnd } from '@localix-code/contracts'
 
+import { callNow, shrinkCall } from '../voice/call.ts'
 import type { Dictate } from '../voice/dictation.ts'
 import type { Later } from './spot-session.ts'
 import type { SpotState } from './spot-state.ts'
@@ -18,7 +19,15 @@ export const readyWords = (keys: string): string =>
     ? 'Press the microphone and speak.'
     : `Hold ${keys} in any app and speak, or press the microphone here.`
 
-export type Spoken = Pick<Dictate, 'finish' | 'cancel' | 'keep' | 'waits'>
+/** Left on a call, the window is the call's card, over the same app, which has the keys again; false, there is no call. */
+export function shrinks({ stage, desk }: SpotState, bring: (desk: number) => void): boolean {
+  if (callNow() === null || stage !== 'open') return false
+  shrinkCall(true)
+  if (desk !== null) bring(desk)
+  return true
+}
+
+export type Spoken = Pick<Dictate, 'dictation' | 'finish' | 'cancel' | 'keep' | 'waits'>
 
 export class SpotVoice {
   private voice: Spoken | null = null
@@ -32,8 +41,9 @@ export class SpotVoice {
   /** The one that is heard now; null, nobody speaks. */
   readonly now = (): Spoken | null => this.voice
 
-  /** Somebody speaks: one that opened by itself and only waits is no voice yet. */
-  readonly speaks = (): boolean => this.voice !== null && !this.voice.waits()
+  /** Somebody speaks, or is on a call: one that opened by itself and only waits is no voice yet. */
+  readonly speaks = (): boolean =>
+    callNow() !== null || (this.voice !== null && !this.voice.waits())
 
   readonly heard = (voice: Spoken | null): void => {
     this.voice = voice

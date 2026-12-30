@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
-import { putToRest } from '../voice/rests.ts'
+import { holdCall } from '../voice/call.ts'
 import { useHearsStop } from '../voice/stop-ear.ts'
 import type { Mark } from './app-icon.tsx'
 import { SpotFold } from './spot-fold.tsx'
@@ -48,7 +48,7 @@ export function SpotLine(props: {
       {hears ? (
         <>
           <span className="lx-spot-line-hears">Say “stop”</span>
-          <IconButton icon="mic" size="sm" label="Stop Listening" onClick={() => putToRest(true)} />
+          <IconButton icon="pause" size="sm" label="Hold the Call" onClick={() => holdCall(true)} />
         </>
       ) : null}
       {others}

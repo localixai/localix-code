@@ -223,16 +223,9 @@
     display: none;
   }
 
-  .lx-voice-done:not([data-waits]) .lx-send:hover .lx-voice-bars > .lx-icon:not(.lx-voice-shuts),
-  .lx-voice-done[data-waits] .lx-send:hover .lx-voice-bars > .lx-voice-shuts {
+  .lx-voice-done .lx-send:hover .lx-voice-bars > .lx-icon {
     display: block;
   }
-}
-
-/* One that opened by itself and only waits is quiet: nothing is to be pressed. */
-.lx-voice-done[data-waits] .lx-send[data-live] {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
 }
 
 /* Under a question that is answered aloud, in line with its words and its buttons. */

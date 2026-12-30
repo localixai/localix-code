@@ -13,7 +13,7 @@ import { sessionId, type Intent, type SessionId } from '@localix-code/contracts'
 import type { PageStore } from '../page/store.ts'
 import type { DeedId } from './deeds.ts'
 import { dropHandsAsk } from './hands-ask.ts'
-import { turnTalk } from '../voice/turn-talk.ts'
+import { callNow } from '../voice/call.ts'
 import { SpotComing } from './spot-coming.ts'
 import { isWritten, SpotFresh } from './spot-fresh.ts'
 import { SpotControls } from './spot-controls.ts'
@@ -31,7 +31,7 @@ import { later, SpotSessions, type Later } from './spot-session.ts'
 import { NOTHING, overIn, without, workOf, type SpotState, type Work } from './spot-state.ts'
 import { OWN, SpotTurns } from './spot-turns.ts'
 import { SpotTouches } from './spot-touches.ts'
-import { SpotVoice } from './spot-voice.ts'
+import { shrinks, SpotVoice } from './spot-voice.ts'
 import { spotViews } from './spot-view.ts'
 
 type Opened = Extract<SpotTold, { kind: 'opened' }>
@@ -72,7 +72,7 @@ export class SpotTalk {
     const window = {
       state: this.state,
       set: (next: Partial<SpotState>) => this.set(next),
-      leave: () => this.leave(),
+      leave: () => this.folds(),
       near: (text: string) => this.native.near(text),
       isWritten: () => this.now.session !== null && isWritten(store.host, this.now.session),
     }
@@ -151,7 +151,9 @@ export class SpotTalk {
 
   /** The window folds into its corner and nothing is lost: what was answered waits for its place, and
    *  an agent at work goes on. */
-  readonly leave = (): void => {
+  readonly leave = (): void => (shrinks(this.now, this.port.bring) ? undefined : this.folds())
+
+  private folds(): void {
     const { desk, turn } = this.now
     const works = this.stow()
     this.coming.leaves()
@@ -230,7 +232,7 @@ export class SpotTalk {
     this.taken = goes?.session ?? null
     if (goes !== null) this.port.home(goes.session, this.sessions.homeOf(goes.session, now), front)
     if (stage === 'gone') this.set({ works: without(this.now.works, this.taken) })
-    else if (goes === null) this.leave()
+    else if (goes === null) this.folds()
   }
 
   /** An agent of a chat that is in no window here asks something of an app, until the returned call: a chat
@@ -258,13 +260,10 @@ export class SpotTalk {
 
   /** The window is out of sight, its folded button too, until it is opened again. */
   readonly hide = (): void => {
-    if (this.now.stage !== 'gone') this.leave()
+    if (this.now.stage !== 'gone') this.folds()
     this.set({ away: true })
     this.port.leave(null, false)
   }
-
-  /** By the keyboard or by voice. */
-  readonly talkBy = (): void => turnTalk()
 
   /** The window a talk of the stack is of comes in front, with it. */
   readonly bring = ({ desk }: Work): void => this.port.bring(desk)
@@ -367,8 +366,8 @@ export class SpotTalk {
     pointed: ({ is }) => this.coming.pointed(is),
     held: ({ is }) => this.set({ held: is }),
     home: () => this.home(false),
-    // The person is in another app now.
-    closed: () => (this.now.seeks ? this.coming.follows() : this.leave()),
+    // The person is in another app now: a call goes there with them.
+    closed: () => (this.now.seeks || callNow() !== null ? this.coming.follows() : this.folds()),
   }
 
   private set(next: Partial<SpotState>): void {

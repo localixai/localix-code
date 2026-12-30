@@ -101,7 +101,7 @@ export function machineOf(frame: SpotFrame) {
       ]
       const goesOn = frame.busy || (frame.leaves && prompts === 1)
       const tells = (state: 'running' | 'idle') => {
-        const now = { ...session, id, items, turn: { ...session.turn, state } }
+        const now = { ...session, id, items, turn: { ...session.turn, state, since: Date.now() } }
         store.receive({ type: 'ops', ops: [{ op: 'session.open', session: now }] })
         lists(id, asked.map(({ text }) => text).join(' '), state)
       }

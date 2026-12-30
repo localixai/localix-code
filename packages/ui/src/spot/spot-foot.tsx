@@ -13,8 +13,6 @@ import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyLabel } from '../workspace/keys.ts'
-import { usePreferences } from '../lib/preferences.ts'
-import { useVoice } from '../voice/voice-context.tsx'
 import { wordsOf } from '../voice/voice-ends.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
@@ -29,9 +27,6 @@ const NO_OFFERS: Offers = { atHand: [], all: [] }
 
 export const useOffers = (look: Look | null): Offers =>
   useMemo(() => (look === null ? NO_OFFERS : offersOf(look.spot)), [look])
-
-/** How the person talks to it, and everywhere in Localix Code; there where a voice can be heard. */
-const TALK = { id: ':talk', label: 'Talk by Voice' }
 
 /** The last of all: the folded button goes too. */
 const HIDE = { id: ':hide', label: 'Hide Wing' }
@@ -57,12 +52,6 @@ interface FootProps {
 /** All that is not at hand, and what is done with the window itself. */
 function More(props: FootProps & { readonly restore: () => void }) {
   const { state, talk, offers, restore } = props
-  const canSpeak = useVoice() !== null
-  const byVoice = usePreferences().talksBy === 'voice'
-  const own = new Map([
-    [TALK.id, talk.talkBy],
-    [HIDE.id, talk.hide],
-  ])
   // Those at hand are a line over it, until something is asked.
   const deeds = offers.all.filter((id) => state.asked !== null || !offers.atHand.includes(id))
   const native = new Map<string, MenuCommand>(
@@ -71,7 +60,8 @@ function More(props: FootProps & { readonly restore: () => void }) {
   const act = (id: string): void => {
     const command = native.get(id)
     if (command !== undefined) return void talk.native.choose(command)
-    return (own.get(id) ?? (() => talk.press(id as DeedId)))()
+    if (id === HIDE.id) return talk.hide()
+    talk.press(id as DeedId)
   }
   return (
     <Menu
@@ -81,7 +71,6 @@ function More(props: FootProps & { readonly restore: () => void }) {
       restore={restore}
       entries={[
         ...deeds.map((id) => ({ id, label: DEEDS[id].label })),
-        ...(canSpeak ? [{ ...TALK, checked: byVoice }] : []),
         HIDE,
         // The app's own commands, once something is looked for.
         ...[...native].map(([id, each]) => ({

@@ -79,8 +79,6 @@ export interface SpotState {
   readonly speaks: boolean
   /** The key that calls the window is held down, to speak for as long. */
   readonly held: boolean
-  /** The person clicked or typed in the app under it, and it stood: they are at that until they come here. */
-  readonly aside: boolean
   /** Why a voice ended by itself; null, none did just now. */
   readonly fell: VoiceEnd | null
   readonly kept: { readonly title: string; readonly file: string } | null
@@ -110,7 +108,6 @@ export const NOTHING: SpotState = {
   seeks: false,
   speaks: false,
   held: false,
-  aside: false,
   fell: null,
   kept: null,
   works: [],

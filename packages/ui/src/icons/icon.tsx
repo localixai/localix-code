@@ -9,10 +9,10 @@ import type { CSSProperties } from 'react'
 import type { IconName } from '../lib/icon-names.ts'
 
 /** A glyph the editor has none for, drawn in the same line on the same grid: Localix Wing's, the
- *  mark of its icon, and a microphone that is shut. One path each. */
+ *  mark of its icon, a telephone's handset, which lies down to end a call, and a pause. One path each. */
 const DRAWN = {
-  'mic-off':
-    'M10.5 6.5V4a2.5 2.5 0 0 0-4.8-1M5.5 6v2a2.5 2.5 0 0 0 3.9 2.1M3.5 8a4.5 4.5 0 0 0 7.3 3.5M12.5 8a4.5 4.5 0 0 1-.4 1.9M8 12.5v2M2 2l12 12',
+  call: 'M5.9 2.5H3.6a1.1 1.1 0 0 0-1.1 1.2 10.9 10.9 0 0 0 9.8 9.8 1.1 1.1 0 0 0 1.2-1.1v-2.3a1 1 0 0 0-.8-1l-1.9-.4a1 1 0 0 0-1 .3l-.8 1a8.6 8.6 0 0 1-3-3l1-.8a1 1 0 0 0 .3-1l-.4-1.9a1 1 0 0 0-1-.8z',
+  pause: 'M5.5 3.5v9M10.5 3.5v9',
   wing: 'M14.5 6.7V4.5a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2H6M7.7 8.6h4.8a2 2 0 0 1 2 2v2.9h-2.3a4.5 4.5 0 0 1-4.5-4.5z',
 } as const
 

@@ -1,49 +1,37 @@
 /**
- * Speaking with no hands, for who talks to their agents by voice (`Preferences.talksBy`), in every
- * composer alike: a pause ends what was said and sends it, and after each answer, whether what it answers
- * was spoken or typed, the microphone opens again by itself, until nobody says a word for a while. A
- * question that stands is answered the same way (`voice-answer.ts`). It listens once for each answer,
- * and only where the person is: one that came while they were elsewhere is listened after as they come
- * back. It is shut while the agent works, and what is done by hand comes first. Shut by the person it rests (`rests.ts`).
+ * Speaking with no hands, for as long as a call with the session's agent lasts (`call.ts`): the microphone is open whenever
+ * the agent is not at work, a pause ends what was said and sends it, and a question that stands is answered the same way
+ * (`voice-answer.ts`). At work one word is heard, "stop" (`stop-ear.ts`). Written in, the field has the word: the microphone
+ * waits until that has gone. With no call nothing of it happens, and a voice is the message's alone.
  */
 import type { DraftPart, Item, SessionId } from '@localix-code/contracts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useHost } from '../host.tsx'
-import { usePreferences } from '../lib/preferences.ts'
 import type { Small } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
+import type { Call } from './call.ts'
+import { callComes, callGoesOn, callLeaves, callNow, endCall, holdCall, useCallOf } from './call.ts'
 import type { Dictate } from './dictation.ts'
 import { useByHand } from './by-hand.ts'
-import { useInFront } from './in-front.ts'
 import { usePause } from './pause.ts'
-import { putToRest, useRests } from './rests.ts'
 import type { SpokenCommand } from './spoken-words.ts'
 import { commandIn, EXPECTED, isAmong, isHalt } from './spoken-words.ts'
 import { useStopEar } from './stop-ear.ts'
-import type { Said } from './use-dictation.ts'
+import type { Heeds } from './use-dictation.ts'
 import type { VoiceAsks } from './voice-answer.ts'
-import { useVoice } from './voice-context.tsx'
-import { textOf } from './words.ts'
 
-/** The sessions with something the person has not been listened to after: an answer, a question. */
-const owed = new Set<SessionId>()
-
-/** The next chat to open was asked for, to speak in. */
-let isNextOwed = false
-
-/** The person begins a new chat: it listens as it opens. */
-export const listensNext = (): void => {
-  isNextOwed = true
-}
+/** Nothing was said, asked or answered for so long: the call was forgotten, and its microphone with it. */
+const QUIET_MS = 10 * 60_000
 
 /** The composer the voice is of. */
-interface Free {
+interface Free extends Required<Heeds> {
   readonly session: SessionId
+  /** A new chat, that is no session until its first message. */
+  readonly fresh: boolean
   /** All that was said in it. */
   readonly items: readonly Item[]
   readonly voice: Dictate
-  readonly said: Said
   /** Its agent is at work. */
   readonly busy: boolean
   /** Something is written that was not sent. */
@@ -55,14 +43,6 @@ interface Free {
   readonly send: () => void
   /** Puts words into the message. */
   readonly restore: (parts: readonly DraftPart[]) => void
-  /** Where it is drawn; over other apps, in front as it is. */
-  readonly place: Element | 'over' | null
-}
-
-/** What makes it listen now, by itself; null, nothing. Another one is another reason. */
-function reasonOf({ busy, written, covered }: Free, asks: VoiceAsks | null): string | null {
-  if (covered) return asks === null ? null : asks.id
-  return busy || written ? null : 'talk'
 }
 
 /** Whether a message that went has no answer yet: the agent may not have begun, nor the page have heard of it. */
@@ -85,60 +65,31 @@ function useSends(send: () => void): () => void {
   return () => setCount((value) => value + 1)
 }
 
-const rested = (): true => {
-  putToRest(true)
-  return true
-}
+type Does = (command: SpokenCommand) => boolean
 
-/** What a chat does of what is said to it; the small window over other apps does its own (`Small.told`). */
-function useOwnWords({ session, busy, covered }: Free): (command: SpokenCommand) => boolean {
+/** What a chat does of what is said to it; the small window over other apps does its own (`Small.told`), but the call's. */
+function useOwnWords({ session, busy, covered }: Free): Does {
   const host = useHost()
   const { small } = useSlots()
-  if (small !== undefined) return (command) => (command === 'rest' ? rested() : small.told(command))
+  const calls: { readonly [C in SpokenCommand]?: () => void } = {
+    rest: () => holdCall(true),
+    end: endCall,
+  }
   const own: { readonly [C in SpokenCommand]?: () => void } = {
     anew: () => {
-      listensNext()
+      callGoesOn()
       host.navigate({ kind: 'home' })
     },
-    // Heard and not sent: the microphone rests until the next answer.
-    fold: () => undefined,
-    rest: rested,
+    fold: endCall,
     stop: () => {
       if (busy || covered) host.post({ type: 'cancel', session })
     },
   }
   return (command) => {
-    const act = own[command]
+    const act = calls[command] ?? (small === undefined ? own[command] : undefined)
     act?.()
-    return act !== undefined
+    return act !== undefined || small?.told(command) === true
   }
-}
-
-/** Notes each thing that is to be listened after, once. */
-function useOwes(
-  { session, sent }: Free,
-  { busy, asks, byVoice }: { busy: boolean; asks: VoiceAsks | null; byVoice: boolean },
-  small?: Small,
-): void {
-  const opens = useRef(small?.listens === true)
-  useEffect(() => {
-    if (opens.current || isNextOwed) owed.add(session)
-    isNextOwed = false
-  }, [session])
-  // A question that is answered leaves the agent at work: what it ends with is listened after too.
-  const id = asks?.id
-  useEffect(() => {
-    if (busy || sent > 0 || id !== undefined) owed.add(session)
-  }, [session, busy, sent, id])
-  // They have just chosen to talk: they are heard at once.
-  const chose = useRef(byVoice)
-  useEffect(() => {
-    if (byVoice && !chose.current) {
-      putToRest(false)
-      owed.add(session)
-    }
-    chose.current = byVoice
-  }, [session, byVoice])
 }
 
 /** "Stop" ends the work; what was said after it goes as the next message once the agent has stopped. True
@@ -169,7 +120,7 @@ function useStops(
 
 /** What is said belongs to what stood as it was begun. As another question comes, words meant for the one before are
  *  dropped, and those of a message stay in it, unsent; a voice nobody has spoken to yet goes over to the next step. */
-function useOneQuestion(voice: Dictate, asks: VoiceAsks | null, relisten: () => void): void {
+function useOneQuestion(voice: Dictate, asks: VoiceAsks | null): void {
   const [id, step] = [asks?.id, asks?.step]
   const stood = useRef({ id, step })
   useEffect(() => {
@@ -177,20 +128,20 @@ function useOneQuestion(voice: Dictate, asks: VoiceAsks | null, relisten: () => 
     stood.current = { id, step }
     if (was.id === id && was.step === step) return
     if (voice.phase === 'idle' || voice.waits()) return
-    if (was.id === undefined) return voice.keep()
-    voice.cancel()
-    if (was.id === id) relisten()
+    if (was.id === undefined) voice.keep()
+    else voice.cancel()
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [id, step])
 }
 
-type Does = (command: SpokenCommand) => boolean
-
-/** Said to a question it is no answer, but shuts the microphone or ends the work. A word of the question's own is its
- *  answer, be it "stop". */
-const endsIt = (text: string, asks: VoiceAsks, does: Does): boolean =>
-  !isAmong(text, asks.expects) &&
-  (commandIn(text) === 'rest' ? rested() : isHalt(text) && does('stop'))
+/** Said to a question it is no answer, but shuts the microphone or ends the call or the work. A word of the question's own is
+ *  its answer, be it "stop". */
+function endsIt(text: string, asks: VoiceAsks, does: Does): boolean {
+  if (isAmong(text, asks.expects)) return false
+  const command = commandIn(text)
+  if (command === 'rest' || command === 'end') return does(command)
+  return isHalt(text) && does('stop')
+}
 
 /** Whether it was for the window, which has done it, or may be the name of something to press there: that is looked for,
  *  and else sent as it was said, with all that is attached. */
@@ -198,111 +149,113 @@ const forWindow =
   (
     { busy, restore }: Free,
     small: Small | undefined,
-    acts: { readonly does: Does; readonly sends: () => void; readonly relisten: () => void },
+    acts: { readonly does: Does; readonly sends: () => void },
   ) =>
   (text: string, command: SpokenCommand | null): boolean => {
     if ((command !== null && acts.does(command)) || small?.deed(text) === true) return true
     const pressed = busy ? null : (small?.presses(text) ?? null)
     void pressed?.then((is) => {
-      if (is) return acts.relisten()
+      if (is) return
       restore([{ kind: 'text', text }])
       acts.sends()
     })
     return pressed !== null
   }
 
-/** The question that stands, how a card puts it there, and whether the person talks by voice. */
+/** The call goes where its session's composer goes, and ends by itself once it was forgotten. */
+function useCallHere({ session, items, fresh }: Free, call: Call | null, busy: boolean): void {
+  const isOver = useSlots().small !== undefined
+  useEffect(() => {
+    callComes(session, isOver)
+    // Over other apps the window comes back with it at once (`spot-talk.ts`).
+    if (isOver) return undefined
+    return () => {
+      // It was no session yet: its first message has opened the one it becomes.
+      if (fresh && callNow()?.session === session) callGoesOn()
+      callLeaves(session)
+    }
+  }, [session, isOver, fresh])
+  const isQuiet = call !== null && !busy
+  useEffect(() => {
+    if (!isQuiet) return undefined
+    const timer = setTimeout(endCall, QUIET_MS)
+    return () => clearTimeout(timer)
+  }, [isQuiet, items])
+}
+
+/** The question that stands, how a card puts it there, and whether a call is on, where it is answered aloud. */
 export interface HandsFree {
   readonly asks: VoiceAsks | null
   readonly setAsks: (asks: VoiceAsks | null) => void
-  readonly byVoice: boolean
+  readonly onCall: boolean
   /** What was said last answered nothing. */
   readonly missed: boolean
 }
 
 export function useHandsFree(free: Free): HandsFree {
-  const { session, voice, said, covered } = free
+  const { session, voice, said, fell, covered, written } = free
   const { small } = useSlots()
-  const { talksBy } = usePreferences()
-  const languages = useVoice()?.view.languages.length ?? 0
-  const byVoice = talksBy === 'voice' && languages > 0
+  const call = useCallOf(session)
+  const onCall = call !== null && !call.held
   const [asks, setAsks] = useState<VoiceAsks | null>(null)
-  // What was said was no answer, or not all of it: it is listened for again.
-  const [again, setAgain] = useState(0)
   const [missed, setMissed] = useState<string | null>(null)
+  // The question that has its answer stands until the agent has it: what is said meanwhile is no other one.
+  const [answered, setAnswered] = useState<string | null>(null)
+  const stands = asks === null ? null : `${asks.id} ${asks.step ?? ''}`
   const sends = useSends(free.send)
   const does = useOwnWords(free)
-  usePause(voice, byVoice && small?.held !== true)
+  usePause(voice, onCall && small?.held !== true)
   useByHand(voice, covered)
-
-  const relisten = (): void => {
-    owed.add(session)
-    setAgain(again + 1)
-  }
-  const isForWindow = forWindow(free, small, { does, sends, relisten })
-  useOneQuestion(voice, asks, () => byVoice && relisten())
-  const answers = (text: string): 'taken' => {
-    const heard = asks?.hears(text)
-    setMissed(heard === 'none' ? (asks?.id ?? null) : null)
-    if (heard !== 'answer' && byVoice) relisten()
-    return 'taken'
-  }
+  useOneQuestion(voice, asks)
+  const isForWindow = forWindow(free, small, { does, sends })
   const takes = (text: string): 'message' | 'taken' => {
-    if (text.trim() === '') {
-      // They spoke, and it came to nothing: they say it again.
-      if (byVoice && textOf(voice.dictation.now().words) !== '') relisten()
-      return 'message'
-    }
-    if (covered && asks !== null) return endsIt(text, asks, does) ? 'taken' : answers(text)
-    if (!byVoice || covered) return 'message'
-    const command = commandIn(text)
-    // Said once more to an agent that has stopped: it waits for what to do.
-    if (command === 'stop' && !free.busy) {
-      relisten()
+    if (text.trim() === '') return 'message'
+    if (covered && asks !== null) {
+      if (endsIt(text, asks, does)) return 'taken'
+      const heard = asks.hears(text)
+      setMissed(heard === 'none' ? asks.id : null)
+      if (heard === 'answer') setAnswered(stands)
       return 'taken'
     }
-    if (isForWindow(text, command)) return 'taken'
+    if (!onCall || covered) return 'message'
+    const command = commandIn(text)
+    // Said once more to an agent that has stopped: it waits for what to do.
+    if ((command === 'stop' && !free.busy) || isForWindow(text, command)) return 'taken'
     sends()
     return 'message'
   }
   useLayoutEffect(() => {
     said.current = takes
+    // Its microphone is gone: what the person can mend is said, and the call waits for them.
+    fell.current = (why) => {
+      if (why !== 'too-long') holdCall(true)
+      return onCall && why === 'too-long'
+    }
     // An agent asks in plain words too, and a yes is the whole of the next message.
-    const talks = byVoice ? EXPECTED.yesOrNo : []
+    const talks = onCall ? EXPECTED.yesOrNo : []
     voice.expects.current = covered ? (asks?.expects ?? []) : talks
   })
 
   const awaits = useAwaits(free)
   const busy = free.busy || awaits
-  useOwes(free, { busy, asks, byVoice }, small)
-  const { place } = free
-  const inFront = useInFront(
-    place === 'over' ? null : place,
-    small !== undefined || place === 'over',
-    small?.aside === true,
-  )
-  const rests = useRests()
-  const listens = byVoice && inFront && !rests
-  const stopped = useStops(free, { listens, busy }, () => does('stop'), sends)
-  const reason = listens && !stopped ? reasonOf({ ...free, busy }, asks) : null
+  useCallHere(free, call, busy)
+  const stopped = useStops(free, { listens: onCall, busy }, () => does('stop'), sends)
+  // What the microphone is open for; another one is another voice.
+  const talks = busy || written ? null : 'talk'
+  const reason =
+    onCall && !stopped ? (covered ? (stands === answered ? null : stands) : talks) : null
   const now = useRef(voice)
   now.current = voice
+  const isShut = voice.phase === 'idle'
   useEffect(() => {
-    if (!inFront) return undefined
-    // They went elsewhere before a word: it listens as they are back.
-    return () => {
-      if (!now.current.waits()) return
-      now.current.cancel()
-      owed.add(session)
-    }
-  }, [inFront, session])
-  useEffect(() => {
-    // What was begun by hand is heard already.
-    if (reason !== null && owed.delete(session)) now.current.start(true)
-    // One that only waits ends with what it was for: a button was pressed, something is typed.
-    return () => {
+    if (reason !== null && isShut) now.current.start(true)
+  }, [reason, isShut])
+  useEffect(
+    // One that only waits ends with what it was for: a button was pressed, something is typed, the call is on hold.
+    () => () => {
       if (now.current.waits()) now.current.cancel()
-    }
-  }, [reason, again, busy, session])
-  return { asks, setAsks, byVoice, missed: asks !== null && missed === asks.id }
+    },
+    [reason, session],
+  )
+  return { asks, setAsks, onCall, missed: asks !== null && missed === asks.id }
 }

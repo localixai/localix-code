@@ -1,5 +1,5 @@
 /**
- * While an agent works, who talks by voice is heard for one thing: "stop". The microphone is one of its own, apart
+ * While an agent works, who is on a call with it is heard for one thing: "stop". The microphone is one of its own, apart
  * from the message's: nothing it hears comes into the field, what is typed does not shut it, and
  * whatever else is said in the room is let go.
  */
@@ -7,8 +7,8 @@ import type { SessionId, VoiceEnd } from '@localix-code/contracts'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { MessageField } from '../composer/field/message-field.ts'
+import { endCall, holdCall } from './call.ts'
 import { usePause } from './pause.ts'
-import { putToRest } from './rests.ts'
 import { commandIn, STOPS, stopIn } from './spoken-words.ts'
 import type { Heeds } from './use-dictation.ts'
 import { useDictation } from './use-dictation.ts'
@@ -45,11 +45,14 @@ export function useStopEar(session: SessionId, on: boolean, stop: (rest: string)
   const again = () => setTurn((value) => value + 1)
   const said: Heeds['said'] = useRef(() => 'taken')
   said.current = (text) => {
-    // It begins as a stop does, and is of the microphone alone.
-    const isRest = commandIn(text) === 'rest'
-    if (isRest) putToRest(true)
-    const asked = isRest ? null : stopIn(text)
-    if (asked !== null) stop(asked.rest)
+    const command = commandIn(text)
+    // It begins as a stop does, and is of the call alone.
+    if (command === 'rest') holdCall(true)
+    else if (command === 'end') endCall()
+    else {
+      const asked = stopIn(text)
+      if (asked !== null) stop(asked.rest)
+    }
     again()
     return 'taken'
   }
@@ -68,7 +71,7 @@ export function useStopEar(session: SessionId, on: boolean, stop: (rest: string)
   usePause({ ...ear, cancel: renew }, on, STOP_PACE)
   useEffect(() => {
     if (!on) return undefined
-    now.current.start(true, true)
+    now.current.start(true)
     return () => now.current.cancel()
   }, [on, turn])
   const open = on && ear.phase !== 'idle'

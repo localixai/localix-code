@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { usePreferences } from '../lib/preferences.ts'
+import { useCallOf } from '../voice/call.ts'
 import { SpotFold } from './spot-fold.tsx'
 import { SpotOpen } from './spot-open.tsx'
 import type { SpotPort, SpotRefusal } from './spot-port.ts'
@@ -29,6 +30,8 @@ const REFUSED: { readonly [W in SpotRefusal]: string } = {
  *  on in the stack nor asks.
  *  Nothing while a text is put in, which it is out of sight for, and its size anew after. */
 function useSize(port: SpotPort, state: SpotState, away: boolean, quiet: boolean) {
+  // A call's card leaves the keys to the app under it.
+  const keys = useCallOf(state.session)?.small !== true
   const corner = state.stage === 'gone'
   const none = corner && quiet && away
   const box = useRef<HTMLDivElement>(null)
@@ -43,7 +46,7 @@ function useSize(port: SpotPort, state: SpotState, away: boolean, quiet: boolean
       const size = {
         width: Math.ceil(width),
         height: Math.ceil(height),
-        keys: stage === 'open',
+        keys: keys && stage === 'open',
         corner,
         quiet,
       }
@@ -56,7 +59,7 @@ function useSize(port: SpotPort, state: SpotState, away: boolean, quiet: boolean
     const watch = new ResizeObserver(tell)
     watch.observe(node)
     return () => watch.disconnect()
-  }, [port, turn, stage, corner, quiet, none, putting])
+  }, [port, turn, stage, keys, corner, quiet, none, putting])
   return box
 }
 

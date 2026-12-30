@@ -57,11 +57,6 @@ type GlassLevel = (typeof GLASS_LEVELS)[number]
 export const TEXT_SIZES = ['small', 'default', 'large'] as const
 type TextSize = (typeof TEXT_SIZES)[number]
 
-/** How the person mostly speaks to their agents: by the keys, or aloud, hands free
- *  (`voice/hands-free.ts`). Everywhere there is a field with a microphone. */
-const TALKS_BY = ['keyboard', 'voice'] as const
-type TalksBy = (typeof TALKS_BY)[number]
-
 export interface Preferences {
   readonly theme: Theme
   readonly uiFont: UiFont
@@ -90,7 +85,6 @@ export interface Preferences {
   readonly translateInto: string
   /** Thoughts for the project met there are kept in its folder of ideas; off until chosen. */
   readonly keepIdeas: boolean
-  readonly talksBy: TalksBy
 }
 
 export const DEFAULTS: Preferences = {
@@ -109,7 +103,6 @@ export const DEFAULTS: Preferences = {
   wingFull: true,
   translateInto: 'en',
   keepIdeas: false,
-  talksBy: 'keyboard',
 }
 
 const KEPT = 'lx-preferences'
@@ -206,7 +199,6 @@ function decodePreferences(raw: string | null): Preferences {
       ? kept['translateInto']
       : DEFAULTS.translateInto,
     keepIdeas: kept['keepIdeas'] === true,
-    talksBy: known(kept['talksBy'], TALKS_BY, DEFAULTS.talksBy),
   }
 }
 

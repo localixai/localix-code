@@ -1,17 +1,16 @@
 /**
- * While the agent works, who talks by voice is heard for "stop" alone: it ends the work, and the agent
+ * On a call, while the agent works, the person is heard for "stop" alone: it ends the work, and the agent
  * is told what to do next.
  */
 import { expect, test } from 'bun:test'
 import { act } from 'react'
 
-import { setPreference } from '../src/lib/preferences.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
 const { said, fell, small, press, composer } = openSpokenChat()
 
 test('at work it hears "stop" and nothing else', async () => {
-  const chat = await small(false, true)
+  const chat = await small(true, true)
   await chat.draws('running')
   expect([chat.asksFor(), composer().voice.phase]).toEqual(['Type to queue, or say “stop”', 'idle'])
   await chat.says('so I told him yes')
@@ -23,7 +22,7 @@ test('at work it hears "stop" and nothing else', async () => {
 })
 
 test('"stop" ends the work, and what is said next goes to the agent', async () => {
-  const chat = await small(false, true)
+  const chat = await small(true, true)
   await chat.draws('running')
   await chat.says('Stop.')
   expect(chat.types()).toContain('cancel')
@@ -37,7 +36,7 @@ test('"stop" ends the work, and what is said next goes to the agent', async () =
 })
 
 test('what is said after "stop" in one breath is sent once the agent has stopped', async () => {
-  const chat = await small(false, true)
+  const chat = await small(true, true)
   await chat.draws('running')
   await chat.says('Stop, возьми другой файл')
   expect([chat.types().includes('cancel'), chat.prompts()]).toEqual([true, []])
@@ -46,7 +45,7 @@ test('what is said after "stop" in one breath is sent once the agent has stopped
 })
 
 test('typing while the agent works does not shut the ear for "stop", and a press speaks a message', async () => {
-  const chat = await small(false, true)
+  const chat = await small(true, true)
   await chat.draws('running')
   await press('a')
   await act(async () => composer().type({ text: 'later', parts: [] }, 5))
@@ -61,7 +60,7 @@ test('typing while the agent works does not shut the ear for "stop", and a press
 })
 
 test('"stop" said to a question ends the work, and answers nothing', async () => {
-  const chat = await small(false, true)
+  const chat = await small(true, true)
   await chat.draws('running', true)
   await chat.says('Stop')
   expect([said, chat.types().includes('cancel')]).toEqual([[], true])
@@ -95,10 +94,9 @@ test('what ends the ear for "stop" is told only where the person can mend it', a
   expect(fell).toEqual(['microphone-refused'])
 })
 
-test('with the keyboard chosen nothing is heard while the agent works', async () => {
-  setPreference('talksBy', 'keyboard')
+test('with no call nothing is heard while the agent works, nor after', async () => {
   const chat = await small(false, true)
   await chat.draws('running')
   await chat.draws('idle')
-  expect(chat.starts()).toBe(0)
+  expect(chat.types().filter((type) => type.startsWith('voice'))).toEqual([])
 })

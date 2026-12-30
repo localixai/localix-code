@@ -56,10 +56,6 @@ export interface Small {
   readonly speak: string
   /** The key that calls the window is held down: the microphone listens as long. */
   readonly held: boolean
-  /** The person has opened it to speak: the microphone opens with it, for who talks by voice. */
-  readonly listens: boolean
-  /** The person is at something in the app under it: only once they are back is anything listened after. */
-  readonly aside: boolean
   /** They said a word that may be for the window itself; false, there is nothing for it to do, and it is a message. */
   readonly told: (command: SpokenCommand) => boolean
   /** They said the name of a thing that can be done there, and it is done; false, it is none. */

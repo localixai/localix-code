@@ -18,6 +18,7 @@ import type { Small } from '../src/slots.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
 import { spotKeys } from '../src/spot/spot-keys.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
+import { createDictation } from '../src/voice/dictation.ts'
 import type { Spoken } from '../src/spot/spot-voice.ts'
 import { useVoiceAround } from '../src/voice/voice-around.ts'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
@@ -44,6 +45,7 @@ afterAll(async () => {
 function voiced() {
   const did: string[] = []
   const voice: Spoken = {
+    dictation: createDictation(),
     finish: () => void did.push('finish'),
     cancel: () => void did.push('cancel'),
     keep: () => void did.push('keep'),

@@ -66,8 +66,7 @@ export class SpotComing {
 
   /** The person does something in it: whatever had opened it, it is theirs. */
   readonly stay = (): void => {
-    const { by, aside } = this.window.state()
-    if (by !== 'person' || aside) this.window.set({ by: 'person', aside: false })
+    if (this.window.state().by !== 'person') this.window.set({ by: 'person' })
   }
 
   /** The person has clicked where a text of its answer goes: it is there again, over that place. */

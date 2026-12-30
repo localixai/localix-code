@@ -1,8 +1,8 @@
 /**
- * A composer, or the small window's, whose person talks by voice: drawn as its agent works, rests and asks, with a
+ * A composer, or the small window's, whose person is on a call with its agent: drawn as its agent works, rests and asks, with a
  * computer that tells what was heard. A test file opens it once.
  */
-import { afterAll, afterEach, beforeEach, expect } from 'bun:test'
+import { afterAll, afterEach, expect } from 'bun:test'
 import { EditorView } from '@codemirror/view'
 import type { Intent, SessionView, VoiceEnd, VoiceSaid } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
@@ -13,11 +13,11 @@ import { createRoot } from 'react-dom/client'
 import { ComposerField } from '../../src/composer/composer-field.tsx'
 import { useComposer } from '../../src/composer/use-composer.ts'
 import { HostProvider } from '../../src/host.tsx'
-import { setPreference } from '../../src/lib/preferences.ts'
 import type { PageStore } from '../../src/page/store.ts'
 import { createPageStore } from '../../src/page/store.ts'
 import type { Small } from '../../src/slots.tsx'
 import { SlotsProvider } from '../../src/slots.tsx'
+import { beginCall, endCall } from '../../src/voice/call.ts'
 import { useHandsFree } from '../../src/voice/hands-free.ts'
 import { useVoiceAnswer, VoiceAnswerProvider, yesOrNo } from '../../src/voice/voice-answer.ts'
 import { VoiceProvider } from '../../src/voice/voice-context.tsx'
@@ -41,7 +41,12 @@ function Question() {
 }
 
 let composer: ReturnType<typeof useComposer>
-function Chat({ session, asks }: { readonly session: SessionView; readonly asks: string }) {
+function Chat(props: {
+  readonly session: SessionView
+  readonly asks: string
+  readonly fresh: boolean
+}) {
+  const { session, asks, fresh } = props
   composer = useComposer(session, {
     enterSends: true,
     implicitContext: false,
@@ -50,11 +55,11 @@ function Chat({ session, asks }: { readonly session: SessionView; readonly asks:
   const written = composer.draft.text !== ''
   const free = useHandsFree({
     session: session.id,
+    fresh,
     items: session.items,
     ...composer,
     written,
     covered: asks !== '',
-    place: document.body,
   })
   return asks !== '' ? (
     <VoiceAnswerProvider value={free.setAsks}>
@@ -104,7 +109,8 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
 
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
-async function small(listens: boolean, isChat = false) {
+/** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat. */
+async function small(calls = true, isChat = false, fresh = false) {
   const id = sessionId(`s${(made += 1)}`)
   if (id === null) throw new Error('no id')
   said.length = 0
@@ -125,11 +131,8 @@ async function small(listens: boolean, isChat = false) {
     return command !== 'insert'
   }
   fell.length = 0
-  let aside = false
-  const windowNow = () => ({ ...window, aside }) as unknown as Small
   const window = {
     fell: (why: string) => void fell.push(why),
-    listens,
     told,
     presses: (text: string) =>
       text.startsWith('Press ') ? Promise.resolve(text === 'Press Subscribe') : null,
@@ -157,23 +160,28 @@ async function small(listens: boolean, isChat = false) {
       root?.render(
         <HostProvider value={store.host}>
           <SlotsProvider
-            value={{ microphone: 'computer', ...(isChat ? {} : { small: windowNow() }) }}
+            value={{
+              microphone: 'computer',
+              ...(isChat ? {} : { small: window as unknown as Small }),
+            }}
           >
             <VoiceProvider view={view}>
-              <Chat session={session} asks={asks === true ? 'Shall I?' : asks || ''} />
+              <Chat
+                session={session}
+                fresh={fresh}
+                asks={asks === true ? 'Shall I?' : asks || ''}
+              />
             </VoiceProvider>
           </SlotsProvider>
         </HostProvider>,
       )
     })
+  if (calls) beginCall(id)
   await draws('idle')
   return {
+    id,
     draws,
     ...computerOf(posted, store),
-    /** The person clicked or typed in the app under the small window, or came back to it; drawn with the next `draws`. */
-    goesAside: (is: boolean) => {
-      aside = is
-    },
     asksFor: () => document.querySelector('.cm-content')?.getAttribute('aria-placeholder') ?? '',
     /** What a paste, a menu or an input method does to the field with no key told. */
     field: () => EditorView.findFromDOM(node),
@@ -185,12 +193,11 @@ export function openSpokenChat() {
   globalThis.cancelAnimationFrame = (at) => page.cancelAnimationFrame(at as never)
   const realMatch = globalThis.matchMedia
   globalThis.matchMedia = page.matchMedia.bind(page) as unknown as typeof matchMedia
-  beforeEach(() => setPreference('talksBy', 'voice'))
   afterEach(async () => {
     await act(async () => root?.unmount())
     root = null
     document.body.innerHTML = ''
-    setPreference('talksBy', 'keyboard')
+    endCall()
   })
   afterAll(async () => {
     globalThis.matchMedia = realMatch

@@ -9,8 +9,8 @@ import { basename, dirname, isTemporary } from '../lib/paths.ts'
 import { serverTool } from '../lib/tool-words.ts'
 import { windowTitle } from '../lib/window-face.ts'
 
-/** `works` is one line; the others are as tall as what they hold. */
-export type Face = 'fresh' | 'works' | 'asks' | 'answer'
+/** `works` is one line and `call` a call's card (`spot-call.tsx`); the others are as tall as what they hold. */
+export type Face = 'fresh' | 'works' | 'asks' | 'answer' | 'call'
 
 export function faceOf(at: {
   /** The agent, or its hands, wait for the person. */
@@ -54,6 +54,13 @@ export function saysOf(items: readonly Item[]): string | null {
       .map(plain)
       .findLast((line) => /[\p{L}\p{N}]/u.test(line)) ?? null
   )
+}
+
+/** What the agent has answered last, from its beginning, as plain words; null, nothing. */
+export function repliedIn(items: readonly Item[]): string | null {
+  const said = items.slice(lastAsked(items) + 1).findLast(isSaid)
+  const words = said?.markdown.split('\n').map(plain).filter(Boolean).join(' ') ?? ''
+  return words === '' ? null : words
 }
 
 /** More words than a line or two hold. */
