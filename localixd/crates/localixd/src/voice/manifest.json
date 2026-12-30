@@ -630,5 +630,49 @@
       "size": 36794068,
       "sha256": "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
     }
+  ],
+  "speech": [
+    {
+      "file": "duration_predictor.onnx",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/duration_predictor.onnx.gz",
+      "size": 501006,
+      "sha256": "f2f427959aa9d747fac6936460e758b04e607745e55bf025e7a92c09880ef8fb"
+    },
+    {
+      "file": "text_encoder.onnx",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/text_encoder.onnx.gz",
+      "size": 4753139,
+      "sha256": "8d06f5eafd52c8aa7e2929bc8eb2b71a8e0fddea6338e5bd1f2fedd8e2da86ec"
+    },
+    {
+      "file": "vector_estimator.onnx",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/vector_estimator.onnx.gz",
+      "size": 31686134,
+      "sha256": "1b372c8245ca432db83b0cffe92b2e5fedf5736844591e2ffc67537e81ab9325"
+    },
+    {
+      "file": "vocoder.onnx",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/vocoder.onnx.gz",
+      "size": 21788540,
+      "sha256": "723bccd8efc031c65b31b9e5903101ab9c8905b1287b53d47b27b336fcbbc2ce"
+    },
+    {
+      "file": "unicode_indexer.json",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/unicode_indexer.json.gz",
+      "size": 25048,
+      "sha256": "1c2784484bac1c8a45ea9a80b0c6d736926c4dee4ea9c25d9938f00b598a2284"
+    },
+    {
+      "file": "F1.json",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/F1.json.gz",
+      "size": 122574,
+      "sha256": "a7e775dff16c2b561a8299ad80b27230ce21940953de80227b15b62100d1a7c7"
+    },
+    {
+      "file": "M1.json",
+      "url": "https://github.com/localixai/localix-code/releases/download/voice-supertonic-3-q4/M1.json.gz",
+      "size": 122310,
+      "sha256": "1d7346a9f9743b57bbdae6b34f64d076c6559b54e173c6f4d3b0ef5214b96d08"
+    }
   ]
 }

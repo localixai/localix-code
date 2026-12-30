@@ -17,8 +17,18 @@ export interface VoiceRun {
   readonly left: boolean
 }
 
+/** The text localixd says for a page: one, as a person hears one. */
+export interface Saying {
+  readonly page: ViewId
+  /** The page's own id of it. */
+  readonly id: string
+  /** localixd's name for it; null until it answers. */
+  readonly voice: string | null
+}
+
 export type VoiceTag =
   | { readonly kind: 'voices' }
   | { readonly kind: 'voiceStart'; readonly id: string }
   | { readonly kind: 'voiceFinish'; readonly id: string }
   | { readonly kind: 'voiceCancel' }
+  | { readonly kind: 'voiceSay'; readonly id: string }

@@ -90,6 +90,8 @@ const CODICONS: { readonly [N in Exclude<IconName, keyof typeof DRAWN>]: string 
   branch: 'git-branch',
   pulse: 'pulse',
   mic: 'mic',
+  sound: 'unmute',
+  silent: 'mute',
   server: 'server',
   phone: 'device-mobile',
   computer: 'device-desktop',

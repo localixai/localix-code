@@ -1,7 +1,8 @@
 //! Speaking in place of typing (`docs/protocol.md`, "`_ai.localix/voice/*`"): the packs of
 //! languages brought to this machine, and a voice heard word by word. The files and what hears are
 //! the shell's ([`Effect::Voice`], [`Input::Voice`]); what stays here is what is brought and which
-//! languages are spoken (`shelf.rs`), and who speaks (`speaking.rs`).
+//! languages are spoken (`shelf.rs`), who speaks (`speaking.rs`), and what the machine says
+//! back (`saying.rs`).
 //!
 //! A voice is its connection's: only it gives the sound, hears the words, ends it, and it ends with
 //! the connection. One a connection, [`VOICES`] a machine, ten minutes each. The models the first
@@ -15,6 +16,7 @@
 
 mod call;
 mod said;
+mod saying;
 mod shelf;
 mod speaking;
 
@@ -27,6 +29,7 @@ use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, Effect, HarnessConn, Level, Log, World};
 
 pub use call::{Call, Note};
+use saying::Text;
 use shelf::Shelf;
 use speaking::Speaking;
 
@@ -58,7 +61,9 @@ pub struct Voice {
     readers: BTreeSet<ConnId>,
     /// The voices heard now, by the number what hears knows them by.
     voices: BTreeMap<u32, Speaking>,
-    /// The last number given to a bring or a voice.
+    /// The texts being said, by the number what speaks knows them by.
+    texts: BTreeMap<u32, Text>,
+    /// The last number given to a bring, a voice or a text.
     last: u32,
 }
 
@@ -73,10 +78,10 @@ impl Voice {
         }
     }
 
-    /// Whether a voice is heard now, which a daemon whose program was replaced waits for.
+    /// Whether a voice is heard or a text said now, which a daemon whose program was replaced waits for.
     #[must_use]
     pub fn speaks(&self) -> bool {
-        !self.voices.is_empty()
+        !self.voices.is_empty() || !self.texts.is_empty()
     }
 
     fn number(&mut self) -> u32 {
@@ -95,6 +100,7 @@ impl Voice {
             VoiceEvent::Brought { job } => self.brought(world, job, Ok(())),
             VoiceEvent::NotBrought { job, why } => self.brought(world, job, Err(why)),
             VoiceEvent::Said(said) => self.said(world, said),
+            VoiceEvent::Spoke(spoke) => self.spoke(world, spoke),
         }
     }
 
@@ -147,7 +153,19 @@ impl Machine for Voice {
             }
             Call::Start(asked) => self.start(world, from, asked),
             Call::Finish(asked) => self.finish(world, from, &asked.voice),
-            Call::Cancel(asked) => self.cancel(world, from, &asked.voice),
+            Call::Cancel(asked) => {
+                self.hush(world, from.conn, &asked.voice);
+                self.cancel(world, from, &asked.voice);
+            }
+            Call::Speech(asked) => {
+                let Self { shelf, last, .. } = self;
+                let calls = shelf.speak(asked.on, || {
+                    *last = last.wrapping_add(1);
+                    *last
+                });
+                self.changed(world, from, Ok(calls));
+            }
+            Call::Say(asked) => self.say(world, from, asked),
         }
     }
 
@@ -171,5 +189,6 @@ impl Machine for Voice {
     fn closed(&mut self, world: &mut World, conn: ConnId) {
         self.readers.remove(&conn);
         self.left(world, conn);
+        self.unheard(world, conn);
     }
 }

@@ -11,7 +11,7 @@ use localixd::adapters::{Accepted, Adapters, Mailbox};
 use localixd::log::Logger;
 use localixd::shell::{self, MAILBOX, Mail};
 use localixd::store::{Queues, StoreLink};
-use localixd::voice::{Ears, Lines, Say, Voice};
+use localixd::voice::{Ears, Lines, Say, Tell, Voice};
 use localixd_contracts::access::DeviceGrant;
 use localixd_core::{Came, Core, Input};
 use localixd_store::SqliteStore;
@@ -22,7 +22,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use super::WITHIN;
-use super::fake::Fake;
+use super::fake::{Fake, Parrot};
 use super::server::{PACK, PACK_PATH, Server};
 use super::wire::Client;
 
@@ -76,6 +76,8 @@ impl Rig {
         let routes = BTreeMap::from([
             (PACK_PATH.to_owned(), pack.clone()),
             ("/shared.bin.gz".to_owned(), shared.clone()),
+            ("/one.onnx.gz".to_owned(), pack.clone()),
+            ("/two.json.gz".to_owned(), shared.clone()),
         ]);
         let server = Server::start(routes).await;
         let base = &server.base;
@@ -84,6 +86,8 @@ impl Rig {
         let list = json!({
             "shared": [with(listed(base, "/shared.bin.gz", &shared), &json!({ "file": "shared.bin" }))],
             "packs": [with(listed(base, PACK_PATH, &pack), &json!({ "id": "en-ru", "languages": languages }))],
+            "speech": [with(listed(base, "/one.onnx.gz", &pack), &json!({ "file": "one.onnx" })),
+                       with(listed(base, "/two.json.gz", &shared), &json!({ "file": "two.json" }))],
         });
         let mut rig = Self {
             home: tempfile::tempdir().unwrap(),
@@ -103,10 +107,11 @@ impl Rig {
         let store = StoreLink::start(store, Queues::Kept);
         let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
         let hears = self.hears;
-        let ears = |_: &Path, say: Say, _: Lines| {
+        let ears = |_: &Path, (say, tell): (Say, Tell), _: Lines| {
             hears.then(|| Ears {
                 hearing: Box::new(Fake::start(say)),
                 microphone: false,
+                saying: Some(Box::new(Parrot(tell))),
             })
         };
         adapters.serve_voice(|events| {

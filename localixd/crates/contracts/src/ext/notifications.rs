@@ -14,6 +14,7 @@ use crate::ext::projects::ProjectsChanged;
 use crate::ext::queue::QueueChanged;
 use crate::ext::screens::Screens;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
+use crate::ext::speech::{VoiceSpoke, VoiceSpoken};
 use crate::ext::terminal_events::{
     TerminalBell, TerminalClipboard, TerminalFolder, TerminalForegroundChanged, TerminalNotice,
     TerminalStatuses, TerminalStep, TerminalTitle,
@@ -131,6 +132,10 @@ notifications! {
     VoiceHeardNote = "_ai.localix/voice/heard": VoiceHeard;
     /// A voice ended by itself, to its own connection alone.
     VoiceEndedNote = "_ai.localix/voice/ended": VoiceEnded;
+    /// The next sound of a text this connection asked to be said.
+    VoiceSpokeNote = "_ai.localix/voice/spoke": VoiceSpoke;
+    /// That text is over.
+    VoiceSpokenNote = "_ai.localix/voice/spoken": VoiceSpoken;
 }
 
 /// The next of a voice's sound, which the client that records it sends the daemon.

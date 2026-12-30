@@ -167,6 +167,7 @@ impl Voice {
         for number in over {
             self.stop(world, number, VoiceEnd::Broken);
         }
+        self.regranted_texts(world);
     }
 
     /// What was said of a voice; of one that was let go, it is nobody's.

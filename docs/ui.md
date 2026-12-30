@@ -1192,6 +1192,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With Wing off it goes on in Localix Code, out of sight.
   A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into Wing's field: the voice begins there first, then the one it was in ends, and what that had heard
   comes with the draft and stands before the words that follow. On to a third app Wing stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way Wing comes out of the chat's field, as when it is opened by hand.
+  Its answers are heard (`voice/aloud.ts`): once the agent has answered, the beginning of it, in whole sentences and with nothing that is for the eye alone
+  (`aloud-words.ts`), by a woman or a man, whichever is chosen in Settings, Voice, and where a language is first asked for; both are one download, which comes with
+  that choice, and until it is here nobody speaks. The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
+  the person's words, and "stop" is listened for as at work. A hold, the mute beside it, something written and the next work silence it at once. In Wing the agent is told
+  that its beginning is heard (`aloud-ask.ts`), so it says there what matters.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
   picture, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it and goes to
   the next one with the person; the session unfolds by a press, and Fold, a click in the app under it or going to another app brings the card back; a message that is half written keeps it open over the same app while no agent is at work. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.

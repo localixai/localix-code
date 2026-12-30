@@ -32,6 +32,7 @@ impl Voice {
             packs: self.shelf.packs(),
             languages: self.shelf.languages().to_vec(),
             microphone: self.microphone && self.shelf.supported(),
+            speech: self.shelf.speech(),
             meta: None,
         }
     }

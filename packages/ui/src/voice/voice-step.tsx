@@ -12,7 +12,10 @@ import { Dialog } from '../controls/dialog.tsx'
 import { usePageFlag } from '../flags.tsx'
 import { askSettings } from '../home/settings-at.ts'
 import { useHost } from '../host.tsx'
+import type { AnswersBy } from '../lib/preferences.ts'
+import { setPreference } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
+import { AnswersPick, SpeechComing, speechComing, speechToBring } from './answers-by.tsx'
 import { LanguageRows, PackComing, packsComing, useLanguageChoice } from './language-choice.tsx'
 import { megabytes } from './languages.ts'
 import type { VoiceHere } from './voice-context.tsx'
@@ -27,18 +30,41 @@ const WHAT =
 const READY =
   'Press the microphone in the message field and speak. Press it and hold to talk only while it is held.'
 
-/** The choice of languages, and the ask that brings them. */
+/** The choice of languages and of who answers, and the ask that brings them. */
 function useBringing(view: VoiceView) {
   const host = useHost()
   const choice = useLanguageChoice(view)
+  const [by, setBy] = useState<AnswersBy>('female')
+  const speech = speechToBring(view, by)
   const bring = (): void => {
+    if (view.speech !== null) setPreference('answersBy', by)
+    if (speech > 0) host.post({ type: 'voice.speech', on: true })
     for (const { id, languages } of choice.packs) {
       const mine = languages.map(({ code }) => code).filter((code) => choice.chosen.includes(code))
       host.post({ type: 'voice.add', pack: id, languages: mine })
     }
   }
-  return { choice, bring }
+  const rows = (
+    <>
+      <LanguageRows view={view} choice={choice} />
+      <AnswersPick view={view} by={by} set={setBy} />
+    </>
+  )
+  return { rows, bring, brings: choice.packs.length > 0, size: megabytes(choice.size + speech) }
 }
+
+const isAnyComing = (view: VoiceView): boolean =>
+  packsComing(view).length > 0 || speechComing(view) !== null
+
+/** Everything that is on its way. */
+const Coming = ({ view }: { readonly view: VoiceView }) => (
+  <>
+    {packsComing(view).map((pack) => (
+      <PackComing key={pack.id} pack={pack} />
+    ))}
+    <SpeechComing view={view} />
+  </>
+)
 
 /** The extensions' welcome has the same as a step of its own (`welcome/welcome.tsx`). */
 export function VoiceWelcome() {
@@ -47,9 +73,8 @@ export function VoiceWelcome() {
 }
 
 function WelcomeBody({ view }: { readonly view: VoiceView }) {
-  const { choice, bring } = useBringing(view)
-  const coming = packsComing(view)
-  const size = megabytes(choice.size)
+  const { rows, bring, brings, size } = useBringing(view)
+  const comes = isAnyComing(view)
   return (
     <>
       <h1 id="lx-welcome-title" className="lx-welcome-title">
@@ -57,14 +82,8 @@ function WelcomeBody({ view }: { readonly view: VoiceView }) {
       </h1>
       <p className="lx-welcome-lead">{WHAT}</p>
       <div className="lx-voice-welcome">
-        {coming.length > 0 ? (
-          coming.map((pack) => <PackComing key={pack.id} pack={pack} />)
-        ) : (
-          <LanguageRows view={view} choice={choice} />
-        )}
-        {coming.length === 0 && choice.packs.length > 0 ? (
-          <Button block onClick={bring}>{`Download ${size}`}</Button>
-        ) : null}
+        {comes ? <Coming view={view} /> : rows}
+        {!comes && brings ? <Button block onClick={bring}>{`Download ${size}`}</Button> : null}
       </div>
     </>
   )
@@ -75,10 +94,10 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
   const { small } = useSlots()
   const settings = small?.settings ?? (() => askSettings('voice'))
   const ready = small?.ready ?? READY
-  const { choice, bring: ask } = useBringing(view)
-  const coming = packsComing(view)
+  const { rows, bring: ask, brings, size } = useBringing(view)
+  const comes = isAnyComing(view)
   const [asked, setAsked] = useState(false)
-  const isReady = asked && coming.length === 0 && view.languages.length > 0
+  const isReady = asked && !comes && view.languages.length > 0
   const bring = (): void => {
     ask()
     setAsked(true)
@@ -97,7 +116,6 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
         onClose={close}
       />
     )
-  const comes = coming.length > 0
   return (
     <Dialog
       open
@@ -105,16 +123,16 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
       icon="mic"
       title="Speak Your Messages"
       detail={WHAT}
-      yes={comes ? 'Continue in Background' : `Download ${megabytes(choice.size)}`}
+      yes={comes ? 'Continue in Background' : `Download ${size}`}
       no={comes ? 'Close' : 'Not Now'}
       solo={comes}
-      off={!comes && choice.packs.length === 0}
+      off={!comes && !brings}
       body={
         comes ? (
-          coming.map((pack) => <PackComing key={pack.id} pack={pack} />)
+          <Coming view={view} />
         ) : (
           <>
-            <LanguageRows view={view} choice={choice} />
+            {rows}
             <button
               type="button"
               className="lx-link-button lx-voice-others"

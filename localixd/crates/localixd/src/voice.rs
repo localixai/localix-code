@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use localixd_contracts::hearing::{Hearing, Said};
+use localixd_contracts::saying::{Saying, Spoke};
 use localixd_core::{Level, Log, VoiceCall, VoiceEvent, VoiceFound, VoiceItem};
 use tokio::sync::{mpsc, watch};
 use tokio::task::{JoinHandle, JoinSet};
@@ -20,7 +21,7 @@ mod folder;
 mod keeper;
 mod manifest;
 
-pub use ears::{Ears, Say, ears};
+pub use ears::{Ears, Say, Tell, ears};
 use folder::Folder;
 use keeper::{Want, Wanted};
 use manifest::Manifest;
@@ -59,6 +60,7 @@ pub struct Voice {
     keeper: JoinHandle<()>,
     events: mpsc::Sender<VoiceEvent>,
     hearing: Box<dyn Hearing>,
+    saying: Option<Box<dyn Saying>>,
 }
 
 impl std::fmt::Debug for Voice {
@@ -74,7 +76,7 @@ impl Voice {
     #[must_use]
     pub fn start(
         (home, list, log): (&Path, &str, Lines),
-        ears: impl FnOnce(&Path, Say, Lines) -> Option<Ears>,
+        ears: impl FnOnce(&Path, (Say, Tell), Lines) -> Option<Ears>,
         events: mpsc::Sender<VoiceEvent>,
     ) -> (Option<Self>, VoiceFound) {
         let manifest = Manifest::parse(list).unwrap_or_else(|error| {
@@ -85,8 +87,10 @@ impl Voice {
         let said = events.clone();
         // Called on a voice's own thread, which may wait; the daemon ends when nobody listens.
         let say: Say = Box::new(move |said_| drop(said.blocking_send(VoiceEvent::Said(said_))));
-        let Some(ears) = ears(folder.root(), say, log.clone()) else {
-            let packs = folder.found(false);
+        let spoke = events.clone();
+        let tell: Tell = Box::new(move |it| drop(spoke.blocking_send(VoiceEvent::Spoke(it))));
+        let Some(ears) = ears(folder.root(), (say, tell), log.clone()) else {
+            let packs = folder.found(false, false);
             return (
                 None,
                 VoiceFound {
@@ -95,13 +99,14 @@ impl Voice {
                 },
             );
         };
-        let found = folder.found(ears.microphone);
+        let found = folder.found(ears.microphone, ears.saying.is_some());
         let (wanted, wants) = watch::channel(Wanted::default());
         let voice = Self {
             wanted,
             keeper: tokio::spawn(keeper::keep(folder, wants, events.clone(), log)),
             events,
             hearing: ears.hearing,
+            saying: ears.saying,
         };
         (Some(voice), found)
     }
@@ -113,6 +118,18 @@ impl Voice {
             VoiceCall::Drop(item) => self.want(item, Want::Gone),
             VoiceCall::Keep(languages) => {
                 (self.wanted).send_modify(|wanted| wanted.languages = Some(languages));
+            }
+            VoiceCall::Say(order) => {
+                let voice = order.voice();
+                let said = self.saying.as_mut().map(|saying| saying.order(order));
+                if let Some(Err(why)) = said {
+                    let events = self.events.clone();
+                    let why = Some(why);
+                    tasks.spawn(async move {
+                        let over = VoiceEvent::Spoke(Spoke::Over { voice, why });
+                        drop(events.send(over).await);
+                    });
+                }
             }
             VoiceCall::Hear(order) => {
                 let voice = order.voice();
@@ -140,9 +157,10 @@ impl Voice {
             wanted,
             keeper,
             hearing,
+            saying,
             events: _,
         } = self;
-        drop(hearing);
+        drop((hearing, saying));
         drop(wanted);
         drop(tokio::time::timeout(CLOSE_WITHIN, keeper).await);
     }

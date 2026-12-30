@@ -14,6 +14,7 @@ import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
 import { IDEA_ASK } from './idea.ts'
 import { isSameApp } from './spot-kept.ts'
+import { ALOUD_ASK, isHeardAloud } from '../voice/aloud-ask.ts'
 import type { SpotPort, SpotShot } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 import type { Spot } from './spot.ts'
@@ -110,6 +111,10 @@ export function spotViews(
         isSameApp(app, look.spot.app) ? [] : [app.name],
       ),
     })
-    return keepsIdeas(state, deed) ? `${brief}\n\n${IDEA_ASK}` : brief
+    const asks = [
+      ...(keepsIdeas(state, deed) ? [IDEA_ASK] : []),
+      ...(isHeardAloud(session) ? [ALOUD_ASK] : []),
+    ]
+    return [brief, ...asks].join('\n\n')
   }
 }

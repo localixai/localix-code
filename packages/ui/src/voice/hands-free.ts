@@ -1,7 +1,7 @@
 /**
  * Speaking with no hands, for as long as a call with the session's agent lasts (`call.ts`): the microphone is open whenever
  * the agent is not at work, a pause ends what was said and sends it, and a question that stands is answered the same way
- * (`voice-answer.ts`). At work one word is heard, "stop" (`stop-ear.ts`). Written in, the field has the word: the microphone
+ * (`voice-answer.ts`). At work one word is heard, "stop" (`stop-ear.ts`), and while its answer is said aloud (`aloud.ts`). Written in, the field has the word: the microphone
  * waits until that has gone. With no call nothing of it happens, and a voice is the message's alone.
  */
 import type { DraftPart, Item, SessionId } from '@localix-code/contracts'
@@ -11,6 +11,7 @@ import { useHost } from '../host.tsx'
 import type { Small } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
 import type { Call } from './call.ts'
+import { useAnswersAloud } from './aloud.ts'
 import { callComes, callGoesOn, callLeaves, callNow, endCall, holdCall, useCallOf } from './call.ts'
 import type { Dictate } from './dictation.ts'
 import { useByHand } from './by-hand.ts'
@@ -96,13 +97,13 @@ function useOwnWords({ session, busy, covered }: Free): Does {
  *  while that one waits. */
 function useStops(
   { session, voice, covered, written, restore }: Free,
-  { listens, busy }: { readonly listens: boolean; readonly busy: boolean },
+  { listens, busy, speaks }: Record<'listens' | 'busy' | 'speaks', boolean>,
   stop: () => void,
   sends: () => void,
 ): boolean {
   const [next, setNext] = useState('')
   const rests = voice.phase === 'idle'
-  useStopEar(session, listens && busy && !covered && rests, (rest) => {
+  useStopEar(session, listens && (busy || speaks) && !covered && rests, (rest) => {
     stop()
     if (rest !== '') setNext(rest)
   })
@@ -116,6 +117,29 @@ function useStops(
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isDue])
   return next !== ''
+}
+
+/** The answers are heard, and the work and they are stopped by a word. While one is heard the message's microphone would take it
+ *  for the person's: that word is listened for, as at work. */
+function useAnswered(
+  free: Free,
+  {
+    call,
+    onCall,
+    busy,
+  }: { readonly call: Call | null; readonly onCall: boolean; readonly busy: boolean },
+  halt: () => void,
+  sends: () => void,
+): { readonly stopped: boolean; readonly speaks: boolean } {
+  const { voice, items, covered, written } = free
+  const talks = voice.phase !== 'idle' && !voice.waits()
+  const taken = covered || written || talks
+  const { speaks, hush } = useAnswersAloud({ call, items, busy, taken })
+  const stop = () => {
+    hush()
+    halt()
+  }
+  return { stopped: useStops(free, { listens: onCall, busy, speaks }, stop, sends), speaks }
 }
 
 /** What is said belongs to what stood as it was begun. As another question comes, words meant for the one before are
@@ -239,9 +263,9 @@ export function useHandsFree(free: Free): HandsFree {
   const awaits = useAwaits(free)
   const busy = free.busy || awaits
   useCallHere(free, call, busy)
-  const stopped = useStops(free, { listens: onCall, busy }, () => does('stop'), sends)
+  const { stopped, speaks } = useAnswered(free, { call, onCall, busy }, () => does('stop'), sends)
   // What the microphone is open for; another one is another voice.
-  const talks = busy || written ? null : 'talk'
+  const talks = busy || written || speaks ? null : 'talk'
   const reason =
     onCall && !stopped ? (covered ? (stands === answered ? null : stands) : talks) : null
   const now = useRef(voice)

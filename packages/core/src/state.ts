@@ -3,7 +3,7 @@
  * sent and not answered, the connection's own facts, and per open session what the view does not
  * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
  */
-import type { VoiceRun, VoiceTag } from './voice-types.ts'
+import type { Saying, VoiceRun, VoiceTag } from './voice-types.ts'
 import type {
   Answer,
   AgentAction,
@@ -385,6 +385,8 @@ export interface CoreState {
   readonly termFlow: Readonly<Record<string, TermFlow>>
   /** The voices pages began, by the pages' own ids (`voice.ts`). */
   readonly voices: Readonly<Record<string, VoiceRun>>
+  /** What localixd says aloud for a page now (`saying.ts`). */
+  readonly saying: Saying | null
   /** Latest open call sequence per pane, so superseded terminal opens are closed on arrival. */
   readonly paneOpens: Readonly<Record<string, number>>
   /** Resize requested while a pane was opening or recovering, applied once it is running. */

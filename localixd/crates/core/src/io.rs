@@ -37,5 +37,7 @@ pub use mcp::{McpCall, McpCallId, McpReply};
 pub use screens::{ScreensAnswer, ScreensAsk};
 pub use terminal::Typing;
 pub use terminal::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
-pub use voice::{VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
+pub use voice::{
+    VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece, VoiceSpeechFound,
+};
 pub use watch::{ListingCall, WatchCall, WatchEvent};

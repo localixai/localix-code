@@ -56,10 +56,13 @@ export function saysOf(items: readonly Item[]): string | null {
   )
 }
 
-/** What the agent has answered last, from its beginning, as plain words; null, nothing. */
+/** What the agent has answered last, as it wrote it; null, nothing. */
+export const answeredIn = (items: readonly Item[]): string | null =>
+  items.slice(lastAsked(items) + 1).findLast(isSaid)?.markdown ?? null
+
+/** The same from its beginning, as plain words. */
 export function repliedIn(items: readonly Item[]): string | null {
-  const said = items.slice(lastAsked(items) + 1).findLast(isSaid)
-  const words = said?.markdown.split('\n').map(plain).filter(Boolean).join(' ') ?? ''
+  const words = answeredIn(items)?.split('\n').map(plain).filter(Boolean).join(' ') ?? ''
   return words === '' ? null : words
 }
 

@@ -220,7 +220,13 @@ async function windowed(languages: readonly string[] = ['en']) {
   root = createRoot(node)
   const heard: Small['heard'] = (now) => void told.push(now === null ? 'over' : 'heard')
   const fell = (why: VoiceEnd) => void told.push(why)
-  const view = { engine: { at: 'ready' }, packs: [], languages, microphone: true } as const
+  const view = {
+    engine: { at: 'ready' },
+    packs: [],
+    languages,
+    microphone: true,
+    speech: null,
+  } as const
   const draws = (held: boolean, covered = false) =>
     act(async () => {
       const small = { held, heard, fell, asks: 'Ask', names: ['Mail', 'x'.repeat(80)] }

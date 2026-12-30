@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, expect } from 'bun:test'
 import { EditorView } from '@codemirror/view'
-import type { Intent, SessionView, VoiceEnd, VoiceSaid } from '@localix-code/contracts'
+import type { Intent, SessionView, VoiceEnd, VoiceSaid, VoiceView } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
@@ -102,6 +102,10 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
       expect(posted.at(-1)?.type).toBe('voice.finish')
       await tells({ at: 'finished', text })
     },
+    /** The texts it was asked to say, and what comes of the last. */
+    said: () => posted.flatMap((it) => (it.type === 'voice.say' ? [it] : [])),
+    utters: (words: VoiceSaid) =>
+      tells(words, posted.flatMap((it) => (it.type === 'voice.say' ? [it.id] : [])).at(-1)),
     comesToNothing: () => tells({ at: 'finished', text: '' }),
     ends: (why: VoiceEnd = 'silent') => tells({ at: 'ended', why }),
   }
@@ -109,8 +113,8 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
 
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
-/** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat. */
-async function small(calls = true, isChat = false, fresh = false) {
+/** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat; `aloud`: the computer can speak. */
+async function small(calls = true, isChat = false, fresh = false, aloud = false) {
   const id = sessionId(`s${(made += 1)}`)
   if (id === null) throw new Error('no id')
   said.length = 0
@@ -141,19 +145,20 @@ async function small(calls = true, isChat = false, fresh = false) {
     asks: 'Ask',
     names: [],
   }
-  const view = {
+  const view: VoiceView = {
     engine: { at: 'ready' },
     packs: [],
     languages: ['en'],
     microphone: true,
-  } as const
+    speech: aloud ? { size: 1, state: { at: 'ready' } } : null,
+  }
   let items: readonly unknown[] = []
   const draws = (state: 'idle' | 'running', asks: boolean | string = '') =>
     act(async () => {
       if (state === 'running')
         items = [
           { echo: 'k', parts: [] },
-          { id: 'a', markdown: 'Done.' },
+          { id: 'a', markdown: 'Done.', subagent: null },
         ]
       const turn = { state, since: 1, stopReason: null }
       const session = { id, open: 'live', turn, items, commands: [] } as unknown as SessionView

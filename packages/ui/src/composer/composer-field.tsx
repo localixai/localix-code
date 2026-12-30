@@ -41,6 +41,7 @@ const PLACEHOLDERS = {
   reply: 'Reply…',
   queue: 'Type to queue…',
   stop: 'Type to queue, or say “stop”',
+  hush: 'Reply, or say “stop”',
 } as const
 
 /** The field's placeholder: a new chat's (`short` on a phone and in a panel too narrow for the
@@ -52,7 +53,8 @@ export function placeholderOf(at: {
   /** The microphone is open for that one word (`voice/stop-ear.ts`). */
   readonly hearsStop?: boolean
 }): string {
-  if (at.hearsStop === true) return PLACEHOLDERS.stop
+  // Its answer is being read aloud where it is not at work.
+  if (at.hearsStop === true) return at.busy ? PLACEHOLDERS.stop : PLACEHOLDERS.hush
   if (at.busy) return PLACEHOLDERS.queue
   if (at.underWay) return PLACEHOLDERS.reply
   return at.short === true ? PLACEHOLDERS.short : PLACEHOLDERS.new

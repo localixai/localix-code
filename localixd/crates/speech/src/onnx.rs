@@ -1,9 +1,14 @@
 //! Reads a net from its file: what is computed from what, and the numbers it was taught. Only the fields it needs of the
 //! format (protocol buffers) are looked at.
+mod bytes;
+
+use bytes::{Field, Fields, SHORT, Stream};
+
 use crate::fault::Unspoken;
 use std::collections::HashMap;
-use std::io::{BufRead, Read as _};
+use std::io::BufRead;
 
+use crate::numbers::half;
 use crate::tensor::Tensor;
 
 /// What a step is told beside its inputs.
@@ -34,6 +39,13 @@ pub(crate) struct Step {
     pub(crate) told: HashMap<String, Told>,
 }
 
+/// Whole numbers of a few bits each, in rows.
+#[derive(Debug)]
+pub(crate) struct Packed {
+    pub(crate) dims: Vec<usize>,
+    pub(crate) all: Vec<i8>,
+}
+
 /// A net as its file says it.
 #[derive(Debug, Default)]
 pub(crate) struct File {
@@ -41,62 +53,10 @@ pub(crate) struct File {
     pub(crate) steps: Vec<Step>,
     /// The numbers it was taught, by name.
     pub(crate) taught: HashMap<String, Tensor>,
+    /// Those kept in a few bits, by name (`net/packed.rs`).
+    pub(crate) packed: HashMap<String, Packed>,
     /// The names of what comes out.
     pub(crate) out: Vec<String>,
-}
-
-enum Field<'a> {
-    Number(u64),
-    Bytes(&'a [u8]),
-    Four([u8; 4]),
-}
-
-struct Fields<'a>(&'a [u8]);
-
-const SHORT: &str = "the net's file ends too early";
-
-impl<'a> Fields<'a> {
-    fn number(&mut self) -> Result<u64, Unspoken> {
-        let mut out = 0;
-        for at in 0..10 {
-            let (&byte, rest) = self.0.split_first().ok_or(SHORT)?;
-            self.0 = rest;
-            out |= u64::from(byte & 127) << (7 * at);
-            if byte < 128 {
-                return Ok(out);
-            }
-        }
-        Err("a number of the net's file never ends".into())
-    }
-
-    fn bytes(&mut self, count: usize) -> Result<&'a [u8], Unspoken> {
-        let (now, rest) = self.0.split_at_checked(count).ok_or(SHORT)?;
-        self.0 = rest;
-        Ok(now)
-    }
-
-    fn next(&mut self) -> Result<Option<(u64, Field<'a>)>, Unspoken> {
-        if self.0.is_empty() {
-            return Ok(None);
-        }
-        let key = self.number()?;
-        let field = match key & 7 {
-            0 => Field::Number(self.number()?),
-            1 => Field::Bytes(self.bytes(8)?),
-            2 => {
-                let count =
-                    usize::try_from(self.number()?).map_err(|why| format!("{SHORT}: {why}"))?;
-                Field::Bytes(self.bytes(count)?)
-            }
-            5 => Field::Four(
-                self.bytes(4)?
-                    .try_into()
-                    .map_err(|why| format!("{SHORT}: {why}"))?,
-            ),
-            _ => return Err("the net's file is damaged".into()),
-        };
-        Ok(Some((key >> 3, field)))
-    }
 }
 
 fn word(bytes: &[u8]) -> String {
@@ -118,7 +78,26 @@ fn gather(into: &mut Vec<i64>, field: &Field) -> Result<(), Unspoken> {
     Ok(())
 }
 
-fn numbers(bytes: &[u8]) -> Result<(String, Tensor), Unspoken> {
+/// Numbers as they are kept.
+enum Kept {
+    Plain(Tensor),
+    Few(Packed),
+}
+
+/// The whole numbers of a kind that is kept in a few bits; none, it is another.
+fn few(kind: u64, raw: &[u8], many: usize) -> Option<Vec<i8>> {
+    match kind {
+        3 => Some(raw.iter().map(|&is| is.cast_signed()).collect()),
+        // Two to a byte, the lower half first; of an odd number the last half is nobody's.
+        22 => {
+            let twos = raw.iter().flat_map(|&two| [two << 4, two]);
+            Some(twos.map(|is| is.cast_signed() >> 4).take(many).collect())
+        }
+        _ => None,
+    }
+}
+
+fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
     let mut fields = Fields(bytes);
     let (mut dims, mut kind, mut name) = (Vec::new(), 0, String::new());
     let (mut raw, mut reals, mut wholes) = (None, Vec::new(), Vec::new());
@@ -142,6 +121,14 @@ fn numbers(bytes: &[u8]) -> Result<(String, Tensor), Unspoken> {
         })
         .collect::<Result<_, _>>()?;
     let raw = raw.unwrap_or_default();
+    let few = few(kind, raw, dims.iter().product());
+    if let Some(all) = few {
+        return if all.len() == dims.iter().product::<usize>() {
+            Ok((name, Kept::Few(Packed { dims, all })))
+        } else {
+            Err(format!("{name} has {} numbers for {dims:?}", all.len()).into())
+        };
+    }
     let tensor = match kind {
         1 => {
             reals.extend(fours(raw));
@@ -169,6 +156,11 @@ fn numbers(bytes: &[u8]) -> Result<(String, Tensor), Unspoken> {
             wholes.extend(raw.iter().map(|&is| i64::from(is)));
             Tensor::whole(dims, wholes)
         }
+        10 => {
+            let twos = raw.as_chunks().0.iter();
+            reals.extend(twos.map(|two| half(u16::from_le_bytes(*two))));
+            Tensor::real(dims, reals)
+        }
         other => return Err(format!("numbers of kind {other} are not known").into()),
     };
     let there = match &tensor.data {
@@ -178,7 +170,7 @@ fn numbers(bytes: &[u8]) -> Result<(String, Tensor), Unspoken> {
     if there != tensor.count() {
         return Err(format!("{name} has {there} numbers for {:?}", tensor.dims).into());
     }
-    Ok((name, tensor))
+    Ok((name, Kept::Plain(tensor)))
 }
 
 fn fours(raw: &[u8]) -> impl Iterator<Item = f32> {
@@ -198,7 +190,12 @@ fn told(bytes: &[u8]) -> Result<(String, Told), Unspoken> {
             (2, Field::Four(is)) => one = Some(Told::Real(f32::from_le_bytes(is))),
             (3, Field::Number(is)) => one = Some(Told::Whole(is.cast_signed())),
             (4, Field::Bytes(is)) => one = Some(Told::Word(word(is))),
-            (5, Field::Bytes(is)) => one = Some(Told::Numbers(numbers(is)?.1)),
+            (5, Field::Bytes(is)) => {
+                let Kept::Plain(is) = numbers(is)?.1 else {
+                    return Err("a step is told packed numbers".into());
+                };
+                one = Some(Told::Numbers(is));
+            }
             (8, field) => gather(&mut wholes, &field)?,
             (20, Field::Number(is)) => kind = is,
             _ => {}
@@ -242,77 +239,12 @@ fn named(bytes: &[u8]) -> Result<String, Unspoken> {
     Err("something of the net has no name".into())
 }
 
-/// A file read a field at a time: no more of it is held than one field, the most of which are a few megabytes.
-struct Stream<R> {
-    from: R,
-    /// The field read last.
-    field: Vec<u8>,
-}
-
-impl<R: BufRead> Stream<R> {
-    /// The next number, and how many bytes it took; none where the file ends.
-    fn number(&mut self) -> Result<Option<(u64, u64)>, Unspoken> {
-        let (mut out, mut took) = (0, 0);
-        loop {
-            let mut byte = [0];
-            if self.from.read(&mut byte).map_err(|why| unread(&why))? == 0 {
-                return if took == 0 {
-                    Ok(None)
-                } else {
-                    Err(SHORT.into())
-                };
-            }
-            if took == 10 {
-                return Err("a number of the net's file never ends".into());
-            }
-            out |= u64::from(byte[0] & 127) << (7 * took);
-            took += 1;
-            if byte[0] < 128 {
-                return Ok(Some((out, took)));
-            }
-        }
-    }
-
-    /// What the next field is, how long, and how many bytes said so. Every field of a model and its net that matters here has a
-    /// length; a plain number is passed over.
-    fn next(&mut self) -> Result<Option<(u64, u64, u64)>, Unspoken> {
-        let Some((key, took)) = self.number()? else {
-            return Ok(None);
-        };
-        let (long, more) = self.number()?.ok_or(SHORT)?;
-        match key & 7 {
-            0 => Ok(Some((0, 0, took + more))),
-            2 => Ok(Some((key >> 3, long, took + more))),
-            _ => Err("the net's file is damaged".into()),
-        }
-    }
-
-    /// The field itself.
-    fn take(&mut self, long: u64) -> Result<&[u8], Unspoken> {
-        self.field.clear();
-        let mut part = self.from.by_ref().take(long);
-        let came = part
-            .read_to_end(&mut self.field)
-            .map_err(|why| unread(&why))?;
-        if came as u64 == long {
-            Ok(&self.field)
-        } else {
-            Err(SHORT.into())
-        }
-    }
-}
-
-fn unread(why: &std::io::Error) -> Unspoken {
-    format!("the net's file: {why}").into()
-}
-
 /// Reads a net.
 ///
 /// # Errors
 /// When the file is damaged, or holds numbers of a kind not known here.
 pub(crate) fn read(from: impl BufRead) -> Result<File, Unspoken> {
-    let field = Vec::new();
-    let mut model = Stream { from, field };
+    let mut model = Stream::new(from);
     let mut file = File::default();
     while let Some((what, long, _)) = model.next()? {
         if what != 7 {
@@ -326,10 +258,10 @@ pub(crate) fn read(from: impl BufRead) -> Result<File, Unspoken> {
             let is = model.take(long)?;
             match what {
                 1 => file.steps.push(step(is)?),
-                5 => {
-                    let (name, is) = numbers(is)?;
-                    file.taught.insert(name, is);
-                }
+                5 => match numbers(is)? {
+                    (name, Kept::Plain(is)) => drop(file.taught.insert(name, is)),
+                    (name, Kept::Few(is)) => drop(file.packed.insert(name, is)),
+                },
                 12 => file.out.push(named(is)?),
                 _ => {}
             }

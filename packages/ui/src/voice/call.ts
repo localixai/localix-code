@@ -19,6 +19,8 @@ export interface Call {
   readonly held: boolean
   /** Over other apps it is its card alone, and not the session (`spot-open.tsx`). */
   readonly small: boolean
+  /** Its answers are only read, not heard. */
+  readonly silent?: boolean
 }
 
 /** What the person speaks to, as one window of the app offers it to the others. */
@@ -123,6 +125,11 @@ export const hearHanded = (way: Way, heard: (handed: Handed) => void): (() => vo
     const handed = said[way]
     if (handed !== undefined) heard(handed)
   })
+
+/** Whether what the agent answers is heard. */
+export const silenceCall = (silent: boolean): void => {
+  if (call !== null) put({ ...call, silent })
+}
 
 export const endCall = (): void => put(null)
 

@@ -79,7 +79,13 @@ const SESSION = {
   turn: { state: 'idle', since: 1, stopReason: null },
   commands: [],
 } as unknown as SessionView
-const HERE = { engine: { at: 'ready' }, packs: [], languages: ['en'], microphone: true } as const
+const HERE = {
+  engine: { at: 'ready' },
+  packs: [],
+  languages: ['en'],
+  microphone: true,
+  speech: null,
+} as const
 
 let composer: ReturnType<typeof useComposer>
 function Chat() {

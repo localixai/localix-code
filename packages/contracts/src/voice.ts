@@ -47,7 +47,18 @@ export interface VoiceView {
   readonly languages: readonly string[]
   /** The computer can record with its own microphone, for a page that is given none. */
   readonly microphone: boolean
+  /** What it answers aloud with; null, it cannot speak. */
+  readonly speech: VoiceSpeech | null
 }
+
+/** What the computer speaks with: one download, a woman's voice and a man's. */
+export interface VoiceSpeech {
+  readonly size: number
+  readonly state: VoiceStand
+}
+
+export const VOICE_SPEAKERS = ['female', 'male'] as const
+export type VoiceSpeaker = (typeof VOICE_SPEAKERS)[number]
 
 /** Who records a voice: the page, or the computer itself. */
 export const VOICE_SOURCES = ['client', 'machine'] as const
@@ -66,6 +77,10 @@ export type VoiceSaid =
     }
   | { readonly at: 'finished'; readonly text: string }
   | { readonly at: 'ended'; readonly why: VoiceEnd }
+  /** The next sound of a text the page had it say: mono, 44.1 kHz, 16-bit little-endian, in base64. */
+  | { readonly at: 'spoke'; readonly data: string }
+  /** That was all of it, or it could not be said. */
+  | { readonly at: 'spoken' }
 
 export const VOICE_INTENT_NAMES = [
   'voice.add',
@@ -75,6 +90,9 @@ export const VOICE_INTENT_NAMES = [
   'voice.audio',
   'voice.finish',
   'voice.cancel',
+  'voice.speech',
+  'voice.say',
+  'voice.hush',
 ] as const
 
 export type VoiceIntent =
@@ -93,3 +111,14 @@ export type VoiceIntent =
   | { readonly type: 'voice.audio'; readonly id: string; readonly data: string }
   | { readonly type: 'voice.finish'; readonly id: string }
   | { readonly type: 'voice.cancel'; readonly id: string }
+  /** Bring what it speaks with, or delete it. */
+  | { readonly type: 'voice.speech'; readonly on: boolean }
+  /** Say a text under an id of the page's own, in place of any it says. */
+  | {
+      readonly type: 'voice.say'
+      readonly id: string
+      readonly text: string
+      readonly speaker: VoiceSpeaker
+      readonly language: string
+    }
+  | { readonly type: 'voice.hush'; readonly id: string }

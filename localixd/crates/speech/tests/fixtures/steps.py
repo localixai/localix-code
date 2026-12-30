@@ -69,9 +69,19 @@ for name, does, takes, told in [
 ]:
     nodes.append(h.make_node(does, takes, [name], **told))
 step('Conv', ['bent', give(some(5, 16, 1)), give(some(5))], kernel_shape=[1])
+# Weights in four bits by 32s and in eight by rows, as the voice's own files keep them: `src/net/packed.rs`.
+for kind, top, by, told in ((T.INT4, 7, (3, 2), {'axis': 1, 'block_size': 32}), (T.INT8, 127, (3,), {'axis': 0})):
+    name = f'few{kind}'
+    few = np.append(rng.integers(-top, top + 1, 135), 0).astype('i1')
+    raw = (few[::2] & 15 | (few[1::2] & 15) << 4).astype('u1') if kind == T.INT4 else few[:135]
+    taught.append(h.make_tensor(name, kind, [3, 45], raw.tobytes(), raw=True))
+    nodes.append(h.make_node('Cast', [give(rng.uniform(.01, .1, by), 'f2')], [name + 'by'], to=T.FLOAT))
+    nodes.append(h.make_node('DequantizeLinear', [name, name + 'by'], [name + 'whole'], **told))
+    nodes.append(h.make_node('Reshape', [name + 'whole', give([5, 9, 3], 'i8')], [name + 'laid']))
+    step('Mul', [name + 'laid', give(2)])
 nodes.append(h.make_node('Concat', parts, ['all'], axis=0))
 graph = h.make_graph(nodes, 'steps', [h.make_tensor_value_info(x, T.FLOAT, [2, 4, 6]), h.make_tensor_value_info(y, T.FLOAT, [2, 4, 6]), h.make_tensor_value_info(ids, T.INT64, [2, 3])], [h.make_tensor_value_info('all', T.FLOAT, [None])], taught)
-model = h.make_model(graph, opset_imports=[h.make_opsetid('', 19)], ir_version=9)
+model = h.make_model(graph, opset_imports=[h.make_opsetid('', 21)], ir_version=10)
 onnx.checker.check_model(model)
 count = lambda first: (np.arange(48, dtype='f4').reshape(2, 4, 6) - first) / 8 + .01
 out = ort.InferenceSession(model.SerializeToString()).run(None, {x: count(20), y: count(3), ids: np.array([[0, 1, 2], [3, 4, 5]])})[0]

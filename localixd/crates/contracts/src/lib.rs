@@ -12,7 +12,7 @@
 //! - [`ids`], [`wire`], [`time`]: newtypes parsed once at the edge (api-parse-dont-validate,
 //!   type-newtype-ids), and the one clock value the core is given (P1).
 //! - [`archive`]: a build's archive as its members are listed before any is written;
-//!   [`hearing`]: the port a voice is heard by, and what crosses it.
+//!   [`hearing`] and [`saying`]: the ports a voice is heard by and a text is spoken by.
 //! - [`store`]: the store port and its records; [`frame`]: one ACP message as it crosses between
 //!   the `acp` adapter and the core, its envelope taken off; [`json`]: a value written once, what
 //!   many clients are told.
@@ -36,6 +36,7 @@ pub mod link_e2e;
 pub mod meta;
 pub mod protocol;
 pub mod relay;
+pub mod saying;
 pub mod store;
 pub mod stream;
 pub mod time;

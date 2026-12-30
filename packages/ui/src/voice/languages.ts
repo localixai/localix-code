@@ -57,7 +57,7 @@ export const named = (languages: readonly VoiceLanguage[]): string =>
 export const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1e6))} MB`
 
 /** How much of a pack is here: all of its size, or what came of it so far. */
-export const brought = ({ size, state }: VoicePack): string =>
+export const brought = ({ size, state }: Pick<VoicePack, 'size' | 'state'>): string =>
   state.at === 'coming'
     ? `${Math.round(state.got / 1e6)} of ${megabytes(state.size)}`
     : megabytes(size)

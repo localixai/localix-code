@@ -1,5 +1,5 @@
 //! The list of what there is to speak with (`manifest.json`): the files every pack needs and the
-//! packs of languages. Each is an address that never changes, its size and its SHA-256; every file
+//! packs of languages; and what the machine speaks with. Each is an address that never changes, its size and its SHA-256; every file
 //! comes gzipped, and the digest is of what comes.
 
 use localixd_contracts::ext::voice::{VoiceLanguage, VoicePackId};
@@ -48,6 +48,9 @@ impl Pack {
 pub(super) struct Manifest {
     pub(super) shared: Vec<Shared>,
     pub(super) packs: Vec<Pack>,
+    /// What the machine speaks with, all of it one download; none, there is no speaking.
+    #[serde(default)]
+    pub(super) speech: Vec<Shared>,
 }
 
 fn digest<'de, D: Deserializer<'de>>(from: D) -> Result<Sha256, D::Error> {
@@ -91,13 +94,14 @@ mod tests {
     #[test]
     fn this_builds_list_reads_and_names_each_file_and_language_once() {
         let list = Manifest::parse(super::super::LIST).unwrap();
-        let releases = (list.shared.iter().map(|shared| &shared.release))
+        let single = || list.shared.iter().chain(&list.speech);
+        let releases = (single().map(|shared| &shared.release))
             .chain(list.packs.iter().map(|pack| &pack.release));
         for release in releases {
             assert!(release.url.starts_with("https://"), "{}", release.url);
             assert!(release.size > 0, "{}", release.url);
         }
-        let shared = list.shared.iter().map(|shared| shared.file.clone());
+        let shared = single().map(|shared| shared.file.clone());
         let files: Vec<String> = shared.chain(list.packs.iter().map(Pack::file)).collect();
         let distinct: BTreeSet<&String> = files.iter().collect();
         assert_eq!(distinct.len(), files.len());

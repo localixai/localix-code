@@ -23,15 +23,9 @@ import {
   offered,
   packsFor,
 } from './languages.ts'
+import { AnswersSection, speechComing } from './answers-by.tsx'
 import { useVoice } from './voice-context.tsx'
-
-const FAULTS = {
-  offline: 'The download stopped: no connection.',
-  damaged: 'The download was damaged.',
-  space: 'There is no room for it on the computer.',
-  unsupported: 'This computer cannot hear speech yet.',
-  broken: 'It could not be set up.',
-} as const
+import { FAULTS } from './voice-faults.ts'
 
 /** The languages that are here, each on or off; at least one stays on, as the microphone hears
  *  nothing without it. */
@@ -68,7 +62,8 @@ function Spoken({ view }: { readonly view: VoiceView }) {
 function Downloads({ view }: { readonly view: VoiceView }) {
   const host = useHost()
   const packs = [...view.packs.filter(isComing), ...view.packs.filter(isReady)]
-  if (packs.length === 0) return null
+  const speech = view.speech?.state.at === 'ready' || speechComing(view) ? view.speech : null
+  if (packs.length === 0 && speech === null) return null
   return (
     <SettingsSection title="Downloads">
       {packs.map((pack) => (
@@ -80,6 +75,15 @@ function Downloads({ view }: { readonly view: VoiceView }) {
           />
         </SettingsRow>
       ))}
+      {speech === null ? null : (
+        <SettingsRow label="Voice for Answers" hint={brought(speech)} inline>
+          <IconButton
+            icon={speechComing(view) ? 'cross' : 'trash'}
+            label={`${speechComing(view) ? 'Stop Downloading' : 'Remove'} the Voice for Answers`}
+            onClick={() => host.post({ type: 'voice.speech', on: false })}
+          />
+        </SettingsRow>
+      )}
     </SettingsSection>
   )
 }
@@ -125,6 +129,7 @@ export function VoiceSection() {
   return (
     <>
       <Spoken view={view} />
+      <AnswersSection view={view} />
       <Downloads view={view} />
       <SettingsSection
         title="Add a Language"

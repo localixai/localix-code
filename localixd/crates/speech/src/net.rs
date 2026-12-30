@@ -7,6 +7,7 @@ use crate::shapes;
 use crate::tensor::Tensor;
 
 mod fuse;
+mod packed;
 mod sound;
 mod steps;
 
@@ -80,6 +81,7 @@ impl Net {
         let onnx::File {
             mut steps,
             mut taught,
+            packed: few,
             out,
         } = onnx::read(from)?;
         // What is only said in the file is known before anything is computed.
@@ -96,6 +98,7 @@ impl Net {
             false
         });
         let out = out.into_iter().next().ok_or("the net gives nothing")?;
+        let steps = packed::unpacked(steps, &mut taught, few)?;
         let steps = fuse::fused(steps, &taught);
         let mut done = vec![Vec::new(); steps.len()];
         let mut seen = std::collections::HashSet::from([out.clone()]);

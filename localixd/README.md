@@ -154,7 +154,8 @@ localixd acp --machine <device>
   holds no place, and one past the limit is refused saying so (`-32015`).
 - **Speak in place of typing.** A client sends what its microphone hears, or asks for the one of the
   machine, and gets the words back as you say them. They are heard on the machine, by localixd itself, with
-  packs of languages you add; no sound and no word leaves it or is kept
+  packs of languages you add; no sound and no word leaves it or is kept. It can answer aloud too, by a
+  woman's or a man's voice, in some thirty languages, worked out on the machine
   ([docs/protocol.md](docs/protocol.md)).
 - **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
   and every agent that takes `http` MCP servers reaches it as a server on this machine (one that

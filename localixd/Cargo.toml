@@ -79,6 +79,11 @@ rayon = "=1.12.0"
 # On a Mac the same product by the processor's own matrix unit, through the system's Accelerate and nothing downloaded
 # (`localixd-speech`): one thread of it is several times as fast as all the others together. `ndarray` calls it (P5).
 blas-src = { version = "=0.14.0", default-features = false, features = ["accelerate"] }
+# The weights of a voice in a piece of the system's own memory (`localixd-speech`), given back whole as they are let go, which
+# an allocator does not promise (a Mac's kept 380 MB of a silent daemon); and its bytes read as numbers. Both by their safe calls
+# alone. Lost: another allocator for the whole daemon, for one crate's sake.
+memmap2 = "=0.9.12"
+bytemuck = "=1.25.2"
 # Letters apart from their marks, as the voice was taught to read them (`localixd-speech`). Lost: tables of our own.
 unicode-normalization = "=0.1.26"
 # The marks of a frame a program holds back, looked for in every read of its output.

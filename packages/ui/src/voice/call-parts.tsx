@@ -6,11 +6,14 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import { usePreferences } from '../lib/preferences.ts'
 import { useClock } from '../motion/use-clock.ts'
 import type { Call } from './call.ts'
-import { endCall, holdCall, talked } from './call.ts'
+import { canSpeak } from './aloud.ts'
+import { endCall, holdCall, silenceCall, talked } from './call.ts'
 import type { Dictation } from './dictation.ts'
 import { ripples, VoiceBars } from './voice-bars.tsx'
+import { useVoice } from './voice-context.tsx'
 
 /** What goes on in it: the microphone is open, the agent works, or the call is on hold. */
 export type CallPhase = 'listens' | 'works' | 'held'
@@ -38,6 +41,20 @@ export const CallHold = ({ held }: { readonly held: boolean }) => (
     onClick={() => holdCall(!held)}
   />
 )
+
+/** Whether the answers are heard; where the computer cannot say them, or nobody is to, it is not there. */
+export function CallSound({ silent }: { readonly silent: boolean }) {
+  const can = canSpeak(useVoice()?.view)
+  const { answersBy } = usePreferences()
+  if (!can || answersBy === 'off') return null
+  return (
+    <IconButton
+      icon={silent ? 'silent' : 'sound'}
+      label={silent ? 'Hear the Answers' : 'Mute the Answers'}
+      onClick={() => silenceCall(!silent)}
+    />
+  )
+}
 
 export const CallEnd = () => (
   <IconButton icon="call" className="lx-call-end" label="Hang Up" onClick={endCall} />

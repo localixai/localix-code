@@ -4,6 +4,15 @@ Every change a person who runs localixd would notice. The format is
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- localixd can speak. A client has it say a text, by a woman's or a man's voice, and gets the sound back a
+  sentence at a time (`_ai.localix/voice/say`). It is worked out on this machine, in some thirty languages:
+  what it needs is one download of 60 MB, brought and removed when you choose (`voice/speech`). On a Mac the
+  first word is ready in some two tenths of a second. No text leaves the machine for it or is kept.
+
 ## [0.22.0] - 2026-12-30
 
 ### Added

@@ -57,6 +57,9 @@ type GlassLevel = (typeof GLASS_LEVELS)[number]
 export const TEXT_SIZES = ['small', 'default', 'large'] as const
 type TextSize = (typeof TEXT_SIZES)[number]
 
+export const ANSWERS_BY = ['female', 'male', 'off'] as const
+export type AnswersBy = (typeof ANSWERS_BY)[number]
+
 export interface Preferences {
   readonly theme: Theme
   readonly uiFont: UiFont
@@ -85,6 +88,8 @@ export interface Preferences {
   readonly translateInto: string
   /** Thoughts for the project met there are kept in its folder of ideas; off until chosen. */
   readonly keepIdeas: boolean
+  /** Who answers aloud on a call, or nobody (`voice/aloud.ts`). */
+  readonly answersBy: AnswersBy
 }
 
 export const DEFAULTS: Preferences = {
@@ -103,6 +108,7 @@ export const DEFAULTS: Preferences = {
   wingFull: true,
   translateInto: 'en',
   keepIdeas: false,
+  answersBy: 'female',
 }
 
 const KEPT = 'lx-preferences'
@@ -199,6 +205,7 @@ function decodePreferences(raw: string | null): Preferences {
       ? kept['translateInto']
       : DEFAULTS.translateInto,
     keepIdeas: kept['keepIdeas'] === true,
+    answersBy: known(kept['answersBy'], ANSWERS_BY, DEFAULTS.answersBy),
   }
 }
 

@@ -62,6 +62,8 @@ export const NOTE_METHODS = [
   '_ai.localix/voice/changed',
   '_ai.localix/voice/heard',
   '_ai.localix/voice/ended',
+  '_ai.localix/voice/spoke',
+  '_ai.localix/voice/spoken',
   '_ai.localix/work/changed',
   '_ai.localix/work/deleted',
   '_ai.localix/work/projectChanged',

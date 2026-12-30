@@ -25,8 +25,8 @@ pub(crate) fn place(at: i64, count: usize) -> Result<usize, Unspoken> {
 macro_rules! of_either {
     ($data:expr, $all:ident => $make:expr) => {
         match $data {
-            Data::Real($all) => Data::Real(std::sync::Arc::new($make)),
-            Data::Whole($all) => Data::Whole(std::sync::Arc::new($make)),
+            Data::Real($all) => Data::Real(Vec::<f32>::into($make)),
+            Data::Whole($all) => Data::Whole(Vec::<i64>::into($make)),
         }
     };
 }

@@ -5,6 +5,8 @@
 - Call your agent: press the wave beside the microphone, in any chat and in Wing, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In Wing the call is a
   small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to Wing as you leave for another app,
   and is back in the chat as you return. Hold shuts the microphone while you speak to somebody else.
+- On a call the agent answers aloud: the beginning of each answer, by a woman or a man, in some thirty languages. Choose who in Settings › Voice, where you can hear
+  both, or as you first add a language; one download of 59 MB, and everything is worked out on your computer. Say "stop" or press the speaker to silence it.
 - A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.
 - “This app does not answer” no longer takes the place of your session in Wing. A session whose window you have closed opens over the app you are in; where an app really does not answer there is Try Again, the
   line goes by itself after a moment, and the session waits in the corner.

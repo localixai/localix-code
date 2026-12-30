@@ -11988,6 +11988,16 @@ export type VoicePack = {
 };
 
 /**
+ * What this machine speaks with: one download, two speakers, some thirty languages.
+ */
+export type VoiceSpeech = {
+  /** How many bytes it is to download. */
+  size: number;
+  state: VoiceStand;
+  [key: string]: unknown;
+};
+
+/**
  * Speaking on this machine, whole: `engine` is the files every pack needs, brought with the first; failed and unsupported where the daemon was built without hearing. Sent whole at every change.
  */
 export type VoiceState = {
@@ -11998,6 +12008,8 @@ export type VoiceState = {
   languages: string[];
   /** Whether this machine can record the voice itself (`machine` of `voice/start`). */
   microphone: boolean;
+  /** What it speaks with; absent where the daemon cannot speak. */
+  speech?: VoiceSpeech;
   _meta?: {
     [key: string]: unknown;
   };
@@ -12104,6 +12116,39 @@ export type VoiceCancelResult = {
   [key: string]: unknown;
 };
 
+export type VoiceSpeechParams = {
+  /** Whether what the machine speaks with is to be here: brought, or deleted. */
+  on: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceSpeechResult = VoiceState;
+
+export type VoiceSayParams = {
+  /** What to say, in plain words: no marks, code or addresses. */
+  text: string;
+  /** Who says it. */
+  speaker: "female" | "male";
+  /** The language it is in (ISO 639). */
+  language: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type VoiceSayResult = {
+  /** The text, this connection's alone. */
+  voice: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type VoiceAudioNotification = {
   /** The voice, as `voice/start` named it. */
   voice: string;
@@ -12133,5 +12178,21 @@ export type VoiceEndedNotification = {
   voice: string;
   /** Why. broken: it could not be heard further; silent: nothing was said; microphone-refused: the system does not let the microphone be used; no-microphone: there is none, or it went away; too-long: past ten minutes; the rest as `VoiceFault`. One a client does not know is read as broken. */
   why: "offline" | "damaged" | "space" | "unsupported" | "broken" | "silent" | "microphone-refused" | "no-microphone" | "too-long" | string;
+  [key: string]: unknown;
+};
+
+export type VoiceSpokeNotification = {
+  /** The text, as `voice/say` named it. */
+  voice: string;
+  /** Whole samples, mono, 16 bits each with the low byte first, 44.1 kHz, as base64: at most 32 KiB of them. */
+  data: string;
+  [key: string]: unknown;
+};
+
+export type VoiceSpokenNotification = {
+  /** The text, as `voice/say` named it. */
+  voice: string;
+  /** Why it ended before its last word, as `voice/ended` says it; null, it was all said. */
+  why: "offline" | "damaged" | "space" | "unsupported" | "broken" | "silent" | "microphone-refused" | "no-microphone" | "too-long" | string | null;
   [key: string]: unknown;
 };

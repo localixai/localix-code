@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import type { CallPhase } from './call-parts.tsx'
-import { CallEnd, CallHold, CallVoice } from './call-parts.tsx'
+import { CallEnd, CallHold, CallSound, CallVoice } from './call-parts.tsx'
 import type { Call } from './call.ts'
 import type { Dictation } from './dictation.ts'
 import { textOf } from './words.ts'
@@ -47,6 +47,7 @@ export function CallCard(props: {
       lead={<span className="lx-call-lead">{lead}</span>}
       open={open}
     >
+      <CallSound silent={call.silent === true} />
       <CallHold held={call.held} />
       <IconButton icon="fill" label="Show the Session" onClick={open} />
       <CallEnd />

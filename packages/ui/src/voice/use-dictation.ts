@@ -166,7 +166,9 @@ function keeping(around: Around): void {
 function hearing(around: Around): () => void {
   const { host, source, dictation, run, field, settle, fall, takes } = around
   const hears: {
-    readonly [A in VoiceSaid['at']]: (said: Extract<VoiceSaid, { at: A }>) => void
+    readonly [A in Exclude<VoiceSaid['at'], 'spoke' | 'spoken'>]: (
+      said: Extract<VoiceSaid, { at: A }>,
+    ) => void
   } = {
     heard: ({ settled, open, level }) => {
       dictation.hear(settled, open)
@@ -179,6 +181,7 @@ function hearing(around: Around): () => void {
   return listenTo(host, {
     voice: ({ id, said }) => {
       if (run.current?.id !== id) return
+      if (said.at === 'spoke' || said.at === 'spoken') return
       const hear = hears[said.at] as (said: VoiceSaid) => void
       hear(said)
     },

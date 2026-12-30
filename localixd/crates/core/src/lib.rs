@@ -81,7 +81,9 @@ pub use io::{
 pub use io::{FindAsk, Found};
 pub use io::{McpCall, McpCallId, McpReply};
 pub use io::{ScreensAnswer, ScreensAsk};
-pub use io::{VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
+pub use io::{
+    VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePackFound, VoicePiece, VoiceSpeechFound,
+};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};
 pub use peers::{Came, Peer, Peers, Speaks, Takes};

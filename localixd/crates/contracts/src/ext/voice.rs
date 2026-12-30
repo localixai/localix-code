@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::ext::speech::VoiceSpeech;
 use crate::ids::VoiceId;
 use crate::wire::base64::{decode, encode};
 use crate::wire::{
@@ -163,6 +164,10 @@ pub struct VoiceState {
     pub languages: Vec<LanguageCode>,
     /// Whether this machine can record the voice itself (`machine`).
     pub microphone: bool,
+    /// What it speaks with, where it can speak: absent from a daemon that cannot.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speech: Option<VoiceSpeech>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

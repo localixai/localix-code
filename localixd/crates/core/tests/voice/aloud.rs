@@ -1,0 +1,153 @@
+//! What the machine says aloud: the files brought and deleted at a client's word, and a text from the
+//! word to say it to its last sound, one a connection.
+
+use localixd_contracts::access::{ACCESS_REFUSED, Capability, Decision, DeviceGrant};
+use localixd_contracts::ext::speech::VoiceSpeaker;
+use localixd_contracts::ext::voice::{VoiceEnd, VoiceSound};
+use localixd_contracts::saying::{SayOrder, Spoke};
+use localixd_core::{
+    Came, ConnId, VoiceCall, VoiceEvent, VoiceFound, VoiceItem, VoicePiece, VoiceSpeechFound,
+};
+use serde_json::{Value, json};
+
+use super::rig::{Rig, found, named};
+
+fn with(here: bool) -> (Rig, ConnId) {
+    let speech = Some(VoiceSpeechFound { size: 590, here });
+    Rig::with(VoiceFound {
+        speech,
+        ..found(Some(VoicePiece::Here), &["en"])
+    })
+}
+
+fn words(text: &str) -> Value {
+    json!({ "text": text, "speaker": "female", "language": "ru" })
+}
+
+/// Says a text; what it is known by to the client and to what speaks.
+fn say(rig: &mut Rig, conn: ConnId, text: &str) -> (String, u32) {
+    rig.asked.clear();
+    let said = rig.done(conn, "say", words(text)).unwrap();
+    let Some(VoiceCall::Say(SayOrder::Say(asked))) = rig.asked.last() else {
+        panic!("{:?}", rig.asked)
+    };
+    assert_eq!(
+        (asked.words.as_str(), asked.speaker),
+        (text, VoiceSpeaker::Female)
+    );
+    (said["voice"].as_str().unwrap().to_owned(), asked.voice)
+}
+
+fn sound(voice: u32) -> VoiceEvent {
+    let samples = VoiceSound::from(vec![1, 0]);
+    VoiceEvent::Spoke(Spoke::Sound { voice, samples })
+}
+
+#[test]
+fn what_it_speaks_with_is_brought_told_as_it_comes_and_deleted() {
+    let (mut rig, here) = with(false);
+    let state = rig.done(here, "read", json!({})).unwrap();
+    assert_eq!(
+        state["speech"],
+        json!({ "size": 590, "state": { "at": "absent" } })
+    );
+    assert_eq!(rig.done(here, "say", words("hello")).unwrap_err().0, -32600);
+    let state = rig.done(here, "speech", json!({ "on": true })).unwrap();
+    assert_eq!(state["speech"]["state"]["at"], "coming");
+    let [
+        VoiceCall::Bring {
+            job,
+            item: VoiceItem::Speech,
+        },
+    ] = rig.asked[..]
+    else {
+        panic!("{:?}", rig.asked)
+    };
+    rig.asked.clear();
+    rig.done(here, "speech", json!({ "on": true })).unwrap();
+    assert_eq!(rig.asked, [], "it is on its way already");
+    rig.shell(VoiceEvent::Brought { job });
+    let (_, _, state) = rig.told.last().unwrap();
+    assert_eq!(state["speech"]["state"], json!({ "at": "ready" }));
+    let state = rig.done(here, "speech", json!({ "on": false })).unwrap();
+    assert_eq!(state["speech"]["state"]["at"], "absent");
+    assert_eq!(rig.asked, [VoiceCall::Drop(VoiceItem::Speech)]);
+}
+
+#[test]
+fn a_daemon_that_cannot_speak_says_so_by_saying_nothing_of_it() {
+    let (mut rig, here) = Rig::ready();
+    let state = rig.done(here, "speech", json!({ "on": true })).unwrap();
+    assert_eq!((state.get("speech"), &rig.asked[..]), (None, &[][..]));
+}
+
+#[test]
+fn a_text_is_told_sound_by_sound_to_who_asked_and_then_that_it_is_over() {
+    let (mut rig, here) = with(true);
+    rig.client(2, DeviceGrant::owner());
+    let (id, number) = say(&mut rig, here, "Готово.");
+    rig.shell(sound(number));
+    rig.shell(VoiceEvent::Spoke(Spoke::Over {
+        voice: number,
+        why: None,
+    }));
+    rig.shell(sound(number));
+    let told = [
+        (
+            here,
+            "spoke".to_owned(),
+            json!({ "voice": id, "data": "AQA=" }),
+        ),
+        (
+            here,
+            "spoken".to_owned(),
+            json!({ "voice": id, "why": null }),
+        ),
+    ];
+    assert_eq!(rig.told, told, "and nothing after its end");
+    let (_, number) = say(&mut rig, here, "again");
+    let why = Some(VoiceEnd::Broken);
+    rig.shell(VoiceEvent::Spoke(Spoke::Over { voice: number, why }));
+    assert_eq!(rig.told.last().unwrap().2["why"], "broken");
+    assert!(!rig.log.contains("Готово"), "S7");
+}
+
+#[test]
+fn a_new_text_a_cancel_and_the_connections_end_each_silence_the_one_before() {
+    let (mut rig, here) = with(true);
+    let other = rig.client(2, DeviceGrant::owner());
+    let (first, one) = say(&mut rig, here, "one");
+    let (second, two) = say(&mut rig, here, "two");
+    assert_eq!(rig.asked[0], VoiceCall::Say(SayOrder::Cancel(one)));
+    rig.asked.clear();
+    for (conn, id) in [(here, &first), (other, &second)] {
+        rig.done(conn, "cancel", json!({ "voice": id })).unwrap();
+    }
+    assert_eq!(
+        rig.asked,
+        [],
+        "that one is over, and another's is not theirs"
+    );
+    rig.done(here, "cancel", json!({ "voice": second }))
+        .unwrap();
+    assert_eq!(rig.asked, [VoiceCall::Say(SayOrder::Cancel(two))]);
+    let (_, three) = say(&mut rig, here, "three");
+    rig.asked.clear();
+    rig.close(here);
+    assert_eq!(rig.asked, [VoiceCall::Say(SayOrder::Cancel(three))]);
+    assert_eq!(rig.told, [], "nobody is told of what they ended");
+}
+
+#[test]
+fn a_text_is_said_to_who_may_write_to_an_agent_alone() {
+    let (mut rig, _) = with(true);
+    let deny = |decisions: localixd_contracts::access::Decisions| {
+        decisions.with(Capability::SessionsPrompt, Decision::Deny)
+    };
+    let grant = Rig::grant(named("tok-guest"), deny);
+    let guest = rig.comes(3, grant, Came::Here);
+    assert_eq!(
+        rig.done(guest, "say", words("x")).unwrap_err().0,
+        ACCESS_REFUSED
+    );
+}

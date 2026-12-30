@@ -7,6 +7,7 @@
 //! has it, so removing a pack takes away the ones no other has. It is told and heard only while the
 //! shared files are here as well ([`Shelf::ready`]), and is kept chosen until they are.
 
+use localixd_contracts::ext::speech::VoiceSpeech;
 use localixd_contracts::ext::voice::{
     LanguageCode, VoiceFault, VoiceLanguage, VoicePack, VoicePackId, VoiceStand,
 };
@@ -92,6 +93,8 @@ pub(super) struct Shelf {
     shared: Option<Shared>,
     packs: Vec<Pack>,
     languages: Vec<LanguageCode>,
+    /// What the machine speaks with, all its bytes; none, this daemon was built without speaking.
+    speech: Option<Shared>,
 }
 
 /// Adds the codes `to` does not have yet; whether it had not all of them.
@@ -123,6 +126,10 @@ impl Shelf {
             shared: shared.map(|(size, at)| Shared { size, at }),
             packs: packs.collect(),
             languages: Vec::new(),
+            speech: found.speech.map(|speech| Shared {
+                size: speech.size,
+                at: At::found(speech.here),
+            }),
         };
         let mut chosen = found.languages;
         chosen.retain(|code| shelf.is_here(code));
@@ -222,6 +229,45 @@ impl Shelf {
         Ok(vec![self.keep()])
     }
 
+    /// Brings what the machine speaks with, or deletes it. A daemon built without speaking brings
+    /// nothing: the state says so.
+    pub(super) fn speak(&mut self, on: bool, number: impl FnOnce() -> u32) -> Vec<VoiceCall> {
+        let Some(speech) = &mut self.speech else {
+            return Vec::new();
+        };
+        if on == speech.at.wanted() {
+            return Vec::new();
+        }
+        if on {
+            let job = number();
+            speech.at = At::Coming {
+                job,
+                got: 0,
+                size: speech.size,
+            };
+            let item = VoiceItem::Speech;
+            return vec![VoiceCall::Bring { job, item }];
+        }
+        let was = std::mem::replace(&mut speech.at, At::Absent);
+        (was != At::Absent)
+            .then_some(VoiceCall::Drop(VoiceItem::Speech))
+            .into_iter()
+            .collect()
+    }
+
+    /// Whether a text can be said here.
+    pub(super) fn speaks(&self) -> bool {
+        (self.speech.as_ref()).is_some_and(|speech| speech.at == At::Ready)
+    }
+
+    /// What the machine speaks with, as a client is told of it.
+    pub(super) fn speech(&self) -> Option<VoiceSpeech> {
+        self.speech.as_ref().map(|speech| VoiceSpeech {
+            size: Count::capped(speech.size),
+            state: speech.at.told().into(),
+        })
+    }
+
     fn keep(&self) -> VoiceCall {
         VoiceCall::Keep(self.languages.clone())
     }
@@ -230,7 +276,8 @@ impl Shelf {
     fn of_job(&mut self, job: u32) -> Option<&mut At> {
         let packs = self.packs.iter_mut().map(|pack| &mut pack.at);
         let shared = self.shared.iter_mut().map(|shared| &mut shared.at);
-        packs.chain(shared).find(|at| at.is_job(job))
+        let speech = self.speech.iter_mut().map(|speech| &mut speech.at);
+        packs.chain(shared).chain(speech).find(|at| at.is_job(job))
     }
 
     /// Bytes of a bring came; whether that is news.

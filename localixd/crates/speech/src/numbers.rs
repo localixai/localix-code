@@ -27,6 +27,20 @@ pub(crate) fn whole(x: f32) -> i64 {
     if x < 0.0 { -size } else { size }
 }
 
+/// A real number of sixteen bits.
+pub(crate) fn half(bits: u16) -> f32 {
+    let bits = u32::from(bits);
+    let (sign, rest) = ((bits & 0x8000) << 16, bits & 0x7fff);
+    // The same number once its power counts from another nought; the smallest ones have no power of their own.
+    let size = f32::from_bits((rest << 13) + 0x3800_0000);
+    let size = match rest >> 10 {
+        0 => f32::from_bits((rest << 13) + 0x3880_0000) - f32::from_bits(0x3880_0000),
+        31 => f32::from_bits(size.to_bits() + 0x3800_0000),
+        _ => size,
+    };
+    f32::from_bits(size.to_bits() | sign)
+}
+
 /// `p` at `x`, its highest power first.
 fn at<const N: usize>(p: [f32; N], x: f32) -> f32 {
     p.into_iter().fold(0.0, |sum: f32, p| sum.mul_add(x, p))
@@ -124,6 +138,21 @@ pub(crate) fn exp(x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_of_sixteen_bits_is_the_same_in_thirty_two() {
+        for (bits, x) in [
+            (0, 0.0),
+            (0x3c00, 1.0),
+            (0xc000, -2.0),
+            (0x3555, 0.333_251_95),
+            (1, 5.960_464_5e-8),
+            (0x7bff, 65_504.0),
+            (0x7c00, f32::INFINITY),
+        ] {
+            assert_eq!(half(bits).to_bits(), f32::to_bits(x), "{bits:x}");
+        }
+    }
 
     #[test]
     fn a_whole_number_is_the_same_as_a_real_one_and_back() {

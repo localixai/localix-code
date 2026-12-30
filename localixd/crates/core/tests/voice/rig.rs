@@ -57,6 +57,7 @@ pub(crate) fn found(shared: Option<VoicePiece>, languages: &[&str]) -> VoiceFoun
             .map(|code| LanguageCode::try_from((*code).to_owned()).unwrap())
             .collect(),
         microphone: true,
+        speech: None,
     }
 }
 
@@ -217,7 +218,10 @@ impl Rig {
         asked
             .filter_map(|call| match call {
                 VoiceCall::Hear(order) => Some(order),
-                VoiceCall::Bring { .. } | VoiceCall::Drop(_) | VoiceCall::Keep(_) => None,
+                VoiceCall::Bring { .. }
+                | VoiceCall::Drop(_)
+                | VoiceCall::Keep(_)
+                | VoiceCall::Say(_) => None,
             })
             .collect()
     }

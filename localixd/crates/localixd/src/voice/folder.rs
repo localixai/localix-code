@@ -9,12 +9,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use localixd_contracts::ext::voice::LanguageCode;
-use localixd_core::{Level, Log, VoiceFound, VoiceItem, VoicePackFound, VoicePiece};
+use localixd_core::{
+    Level, Log, VoiceFound, VoiceItem, VoicePackFound, VoicePiece, VoiceSpeechFound,
+};
 use localixd_fs::builds;
 use serde::{Deserialize, Serialize};
 
 use super::Lines;
-use super::manifest::{Manifest, Release};
+use super::manifest::{Manifest, Pack, Release};
 
 /// What the folder holds and was chosen.
 const KEPT: &str = "kept.json";
@@ -106,12 +108,18 @@ impl Folder {
                 let pack = self.manifest.packs.iter().find(|pack| pack.id == *id)?;
                 Some(Plan(vec![(pack.file(), pack.release.clone())]))
             }
+            VoiceItem::Speech => {
+                let speech = self.manifest.speech.iter();
+                let files = speech.filter(|one| !self.has(&one.file, &one.release));
+                let files = files.map(|one| (one.file.clone(), one.release.clone()));
+                Some(Plan(files.collect()))
+            }
         }
     }
 
     /// What the core starts with, where a voice can be heard; `microphone`, whether this machine
     /// records one itself.
-    pub(super) fn found(&self, microphone: bool) -> VoiceFound {
+    pub(super) fn found(&self, microphone: bool, speaks: bool) -> VoiceFound {
         let shared = self.plan(&VoiceItem::Shared).map(|plan| {
             if plan.0.is_empty() {
                 VoicePiece::Here
@@ -125,11 +133,16 @@ impl Folder {
             size: pack.release.size,
             here: self.has(&pack.file(), &pack.release),
         });
+        let files = &self.manifest.speech;
+        let size = files.iter().map(|one| one.release.size).sum();
+        let speech = (speaks && !files.is_empty()).then_some(size);
+        let here = files.iter().all(|one| self.has(&one.file, &one.release));
         VoiceFound {
             shared,
             packs: packs.collect(),
             languages: self.kept.languages.clone(),
             microphone,
+            speech: speech.map(|size| VoiceSpeechFound { size, here }),
         }
     }
 
@@ -162,18 +175,30 @@ impl Folder {
 
     /// Deletes a pack's file, forgotten first so that one half deleted is not here.
     pub(super) fn delete(&mut self, item: &VoiceItem) {
-        let VoiceItem::Pack(id) = item else {
+        let names: Vec<String> = match item {
+            VoiceItem::Shared => Vec::new(),
+            VoiceItem::Pack(id) => {
+                let packs = self.manifest.packs.iter();
+                packs
+                    .filter(|pack| pack.id == *id)
+                    .map(Pack::file)
+                    .collect()
+            }
+            VoiceItem::Speech => {
+                let speech = self.manifest.speech.iter();
+                speech.map(|one| one.file.clone()).collect()
+            }
+        };
+        let Some(first) = names.first() else {
             return;
         };
-        let Some(pack) = self.manifest.packs.iter().find(|pack| pack.id == *id) else {
-            return;
-        };
-        let name = pack.file();
         let mut next = self.kept.clone();
-        next.files.remove(&name);
+        next.files.retain(|name, _| !names.contains(name));
         let kept = self.keep(next);
-        self.said(&name, kept.map_err(|error| error.to_string()));
-        self.remove(&name);
+        self.said(first, kept.map_err(|error| error.to_string()));
+        for name in names {
+            self.remove(&name);
+        }
     }
 
     /// Keeps the languages the person chose.
@@ -197,7 +222,7 @@ impl Folder {
                 builds::remove_all(&entry.path());
             }
         }
-        let shared = self.manifest.shared.iter();
+        let shared = self.manifest.shared.iter().chain(&self.manifest.speech);
         let listed: BTreeMap<String, String> = shared
             .map(|shared| (shared.file.clone(), &shared.release))
             .chain((self.manifest.packs.iter()).map(|pack| (pack.file(), &pack.release)))

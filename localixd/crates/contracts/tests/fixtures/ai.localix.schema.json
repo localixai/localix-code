@@ -662,7 +662,17 @@
       "_ai.localix/voice/cancel": {
         "request": "#/$defs/VoiceCancelParams",
         "result": "#/$defs/VoiceCancelResult",
-        "description": "Forgets a voice of this connection; one that is gone is no error."
+        "description": "Forgets a voice of this connection, or says a text no further, of which nothing more is told; one that is gone is no error."
+      },
+      "_ai.localix/voice/speech": {
+        "request": "#/$defs/VoiceSpeechParams",
+        "result": "#/$defs/VoiceSpeechResult",
+        "description": "Brings what the machine speaks with, or deletes it. Answers at once; its bytes and its end are told as `voice/changed`. A daemon that cannot speak brings nothing: its state has no `speech`. Needs daemon.update."
+      },
+      "_ai.localix/voice/say": {
+        "request": "#/$defs/VoiceSayParams",
+        "result": "#/$defs/VoiceSayResult",
+        "description": "Says a text to this connection: one at a time, a new one in place of the one before. Its sound is told as `voice/spoke`, a sentence at a time and faster than it lasts, then `voice/spoken`; `voice/cancel` ends it. `-32600` when nothing to speak with is ready. Needs sessions.prompt."
       },
       "_ai.localix/voice/audio": {
         "notification": "#/$defs/VoiceAudioNotification",
@@ -826,6 +836,14 @@
       "_ai.localix/voice/ended": {
         "notification": "#/$defs/VoiceEndedNotification",
         "description": "A voice ended by itself, to the connection it belongs to alone. A `voice/finish` that waits is answered `-32600` after it."
+      },
+      "_ai.localix/voice/spoke": {
+        "notification": "#/$defs/VoiceSpokeNotification",
+        "description": "The next sound of a text, to the connection that asked for it alone."
+      },
+      "_ai.localix/voice/spoken": {
+        "notification": "#/$defs/VoiceSpokenNotification",
+        "description": "All of a text was sent, or it ended before."
       }
     }
   },
@@ -13408,6 +13426,22 @@
       },
       "required": ["id", "languages", "size", "state"]
     },
+    "VoiceSpeech": {
+      "description": "What this machine speaks with: one download, two speakers, some thirty languages.",
+      "type": "object",
+      "properties": {
+        "size": {
+          "description": "How many bytes it is to download.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "$ref": "#/$defs/VoiceStand"
+        }
+      },
+      "required": ["size", "state"]
+    },
     "VoiceState": {
       "description": "Speaking on this machine, whole: `engine` is the files every pack needs, brought with the first; failed and unsupported where the daemon was built without hearing. Sent whole at every change.",
       "type": "object",
@@ -13433,6 +13467,10 @@
         "microphone": {
           "description": "Whether this machine can record the voice itself (`machine` of `voice/start`).",
           "type": "boolean"
+        },
+        "speech": {
+          "description": "What it speaks with; absent where the daemon cannot speak.",
+          "$ref": "#/$defs/VoiceSpeech"
         },
         "_meta": {
           "type": "object",
@@ -13680,6 +13718,80 @@
       "x-side": "agent",
       "x-method": "_ai.localix/voice/cancel"
     },
+    "VoiceSpeechParams": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "description": "Whether what the machine speaks with is to be here: brought, or deleted.",
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["on"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/speech"
+    },
+    "VoiceSpeechResult": {
+      "$ref": "#/$defs/VoiceState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/speech"
+    },
+    "VoiceSayParams": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "What to say, in plain words: no marks, code or addresses.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "speaker": {
+          "description": "Who says it.",
+          "type": "string",
+          "enum": ["female", "male"]
+        },
+        "language": {
+          "description": "The language it is in (ISO 639).",
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["text", "speaker", "language"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/say"
+    },
+    "VoiceSayResult": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The text, this connection's alone.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["voice"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/voice/say"
+    },
     "VoiceAudioNotification": {
       "type": "object",
       "properties": {
@@ -13791,6 +13903,85 @@
       "required": ["voice", "why"],
       "x-side": "client",
       "x-method": "_ai.localix/voice/ended"
+    },
+    "VoiceSpokeNotification": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The text, as `voice/say` named it.",
+          "type": "string"
+        },
+        "data": {
+          "description": "Whole samples, mono, 16 bits each with the low byte first, 44.1 kHz, as base64: at most 32 KiB of them.",
+          "type": "string",
+          "maxLength": 43692,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+        }
+      },
+      "required": ["voice", "data"],
+      "x-side": "client",
+      "x-method": "_ai.localix/voice/spoke"
+    },
+    "VoiceSpokenNotification": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "The text, as `voice/say` named it.",
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it ended before its last word, as `voice/ended` says it; null, it was all said.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "offline"
+            },
+            {
+              "type": "string",
+              "const": "damaged"
+            },
+            {
+              "type": "string",
+              "const": "space"
+            },
+            {
+              "type": "string",
+              "const": "unsupported"
+            },
+            {
+              "type": "string",
+              "const": "broken"
+            },
+            {
+              "type": "string",
+              "const": "silent"
+            },
+            {
+              "type": "string",
+              "const": "microphone-refused"
+            },
+            {
+              "type": "string",
+              "const": "no-microphone"
+            },
+            {
+              "type": "string",
+              "const": "too-long"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["voice", "why"],
+      "x-side": "client",
+      "x-method": "_ai.localix/voice/spoken"
     }
   }
 }

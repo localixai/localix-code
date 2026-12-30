@@ -208,3 +208,31 @@ async fn a_daemon_built_without_hearing_says_so_and_brings_nothing() {
     assert_eq!(pack(&state), &json!({ "at": "absent" }));
     assert_eq!(rig.files(), Vec::<String>::new());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_speaks_is_brought_whole_says_a_text_and_is_deleted() {
+    let mut rig = Rig::start().await;
+    let mut me = rig.client().await;
+    let state = ask(&mut me, "speech", json!({ "on": true })).await;
+    assert_eq!(state["speech"]["state"]["at"], "coming");
+    let ready = json!({ "at": "ready" });
+    until(&mut me, |state| state["speech"]["state"] == ready).await;
+    rig.holds(&["kept.json", "one.onnx", "two.json"]).await;
+
+    let words = |text: &str| json!({ "text": text, "speaker": "male", "language": "en" });
+    let voice = ask(&mut me, "say", words("ab")).await["voice"].clone();
+    let sound = me.told("_ai.localix/voice/spoke").await;
+    assert_eq!(sound, json!({ "voice": voice, "data": "YWI=" }));
+    let over = me.told("_ai.localix/voice/spoken").await;
+    assert_eq!(over, json!({ "voice": voice, "why": null }));
+    ask(&mut me, "say", words("mute")).await;
+    assert_eq!(me.told("_ai.localix/voice/spoken").await["why"], "broken");
+
+    // It is still here after a restart, and gone once it is not wanted.
+    rig.restart().await;
+    let mut me = rig.client().await;
+    let state = ask(&mut me, "read", json!({})).await;
+    assert_eq!(state["speech"]["state"], ready);
+    ask(&mut me, "speech", json!({ "on": false })).await;
+    rig.holds(&["kept.json"]).await;
+}

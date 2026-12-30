@@ -12,6 +12,7 @@ import { VOICE_ENDS, VOICE_FAULTS } from '@localix-code/contracts'
 import type { Answers } from './answers.ts'
 import type { CallError } from './link.ts'
 import { without } from './state.ts'
+import { hush, hushAll, hushPage, say, SAY_ANSWERS } from './saying.ts'
 import type { VoiceRun, VoiceTag } from './voice-types.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log, post, tell } from './tx.ts'
@@ -34,6 +35,9 @@ function standOf(value: unknown): VoiceView['engine'] {
   return read[at ?? ''] ?? { at: 'absent' }
 }
 
+const speechOf = (said: Obj | null): VoiceView['speech'] =>
+  said === null ? null : { size: num(said, 'size') ?? 0, state: standOf(said['state']) }
+
 /** The whole of what localixd says of voice. */
 function voiceOf(body: Obj | null): VoiceView | null {
   if (body === null || !Array.isArray(body['packs'])) return null
@@ -50,6 +54,7 @@ function voiceOf(body: Obj | null): VoiceView | null {
     }),
     languages: strings(body, 'languages'),
     microphone: bool(body, 'microphone') === true,
+    speech: speechOf(obj(body['speech'])),
   }
 }
 
@@ -76,6 +81,7 @@ function forget(tx: Tx, id: string, said: VoiceSaid): void {
 
 /** The connection is gone, and every voice on it. */
 export function voicesLost(tx: Tx): void {
+  hushAll(tx)
   for (const id of Object.keys(tx.state.voices)) forget(tx, id, { at: 'ended', why: 'offline' })
 }
 
@@ -114,6 +120,7 @@ function letGo(tx: Tx, id: string): void {
 
 /** A page that is gone speaks no more. */
 export function voicesLeft(tx: Tx, page: ViewId): void {
+  hushPage(tx, page)
   for (const [id, run] of Object.entries(tx.state.voices)) if (run.page === page) letGo(tx, id)
   goOn(tx)
 }
@@ -175,6 +182,10 @@ const ACTS: Acts = {
     letGo(tx, id)
     goOn(tx)
   },
+  'voice.speech': (tx, _page, { on }) =>
+    call(tx, '_ai.localix/voice/speech', { on }, { kind: 'voices' }),
+  'voice.say': say,
+  'voice.hush': (tx, _page, { id }) => hush(tx, id),
 }
 
 export function onVoiceIntent(tx: Tx, page: ViewId, intent: VoiceIntent): void {
@@ -246,4 +257,5 @@ export const VOICE_ANSWERS: Pick<Answers, VoiceTag['kind']> = {
     fail: (tx, { id }, error) => onFailed(tx, id, error),
   },
   voiceCancel: { ok: () => undefined, fail: () => undefined },
+  ...SAY_ANSWERS,
 }

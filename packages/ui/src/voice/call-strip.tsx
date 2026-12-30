@@ -4,7 +4,7 @@
  */
 import type { SessionId } from '@localix-code/contracts'
 
-import { CallEnd, CallHold, CallVoice } from './call-parts.tsx'
+import { CallEnd, CallHold, CallSound, CallVoice } from './call-parts.tsx'
 import { useCallOf } from './call.ts'
 import type { Dictate } from './dictation.ts'
 
@@ -20,6 +20,7 @@ export function CallStrip(props: { readonly session: SessionId; readonly voice: 
       call={call}
       says={call.held ? 'On hold' : 'On a call'}
     >
+      <CallSound silent={call.silent === true} />
       <CallHold held={call.held} />
       <CallEnd />
     </CallVoice>

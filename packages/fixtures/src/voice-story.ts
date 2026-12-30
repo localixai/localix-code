@@ -29,19 +29,30 @@ const packs = (stands: Readonly<Record<string, VoiceStand>>): readonly VoicePack
 const READY = { at: 'ready' } as const
 const FIRST = 'en-ru-uk'
 
+/** What the computer answers aloud with, to download. */
+const SPEECH = 58_999_327
+
 export const VOICES = {
-  none: { engine: { at: 'absent' }, packs: packs({}), languages: [], microphone: true },
+  none: {
+    engine: { at: 'absent' },
+    packs: packs({}),
+    languages: [],
+    microphone: true,
+    speech: { size: SPEECH, state: { at: 'absent' } },
+  },
   coming: {
     engine: { at: 'coming', got: 2_100_000, size: 4_000_000 },
     packs: packs({ [FIRST]: { at: 'coming', got: 14_200_000, size: 33_400_935 } }),
     languages: [],
     microphone: true,
+    speech: { size: SPEECH, state: { at: 'coming', got: 21_000_000, size: SPEECH } },
   },
   ready: {
     engine: READY,
     packs: packs({ [FIRST]: READY }),
     languages: ['en', 'ru'],
     microphone: true,
+    speech: { size: SPEECH, state: READY },
   },
   many: {
     engine: READY,
@@ -53,5 +64,6 @@ export const VOICES = {
     }),
     languages: ['en', 'ru', 'sr'],
     microphone: true,
+    speech: { size: SPEECH, state: { at: 'coming', got: 9_000_000, size: SPEECH } },
   },
 } satisfies Readonly<Record<string, VoiceView>>

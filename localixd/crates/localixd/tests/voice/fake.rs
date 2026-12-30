@@ -5,9 +5,10 @@
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
-use localixd::voice::Say;
-use localixd_contracts::ext::voice::{VoiceEnd, VoicePhrase};
+use localixd::voice::{Say, Tell};
+use localixd_contracts::ext::voice::{VoiceEnd, VoicePhrase, VoiceSound};
 use localixd_contracts::hearing::{Asked, Hearing, Order, Said};
+use localixd_contracts::saying::{SayOrder, Saying, Spoke};
 use localixd_contracts::wire::Share;
 
 pub(crate) struct Fake {
@@ -98,4 +99,28 @@ fn hear(orders: &Receiver<Order>, say: &Say) {
 fn words(asked: &Asked) -> String {
     let phrases = asked.phrases.iter().map(VoicePhrase::as_str);
     phrases.collect::<Vec<_>>().join(" ")
+}
+
+/// What speaks in these tests: a text's own bytes are its sound.
+pub(crate) struct Parrot(pub(crate) Tell);
+
+impl Saying for Parrot {
+    fn order(&mut self, order: SayOrder) -> Result<(), VoiceEnd> {
+        let SayOrder::Say(text) = order else {
+            return Ok(());
+        };
+        if text.words == "mute" {
+            return Err(VoiceEnd::Broken);
+        }
+        let voice = text.voice;
+        let samples = VoiceSound::from(text.words.into_bytes());
+        // As from a thread that may wait: this one is the runtime's.
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                (self.0)(Spoke::Sound { voice, samples });
+                (self.0)(Spoke::Over { voice, why: None });
+            });
+        });
+        Ok(())
+    }
 }

@@ -86,6 +86,8 @@ export const ICON_NAMES = [
   'keyboard',
   'stop-round',
   'mic',
+  'sound',
+  'silent',
   'call',
   'wave',
   'pause',

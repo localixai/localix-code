@@ -167,7 +167,7 @@ fn sides(all: &[i64]) -> Result<Vec<usize>, Unspoken> {
         .collect()
 }
 
-fn reshaped(a: &Tensor, to: &[i64]) -> Made {
+pub(super) fn reshaped(a: &Tensor, to: &[i64]) -> Made {
     let mut dims: Vec<usize> = (to.iter().enumerate())
         .map(|(at, &side)| match side {
             0 => a.dims.get(at).copied().unwrap_or(0),

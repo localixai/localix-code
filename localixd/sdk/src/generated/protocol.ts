@@ -811,9 +811,17 @@ export interface AgentRequests {
    */
   "_ai.localix/voice/finish": { params: T.VoiceFinishParams; result: T.VoiceFinishResult };
   /**
-   * Forgets a voice of this connection; one that is gone is no error.
+   * Forgets a voice of this connection, or says a text no further, of which nothing more is told; one that is gone is no error.
    */
   "_ai.localix/voice/cancel": { params: T.VoiceCancelParams; result: T.VoiceCancelResult };
+  /**
+   * Brings what the machine speaks with, or deletes it. Answers at once; its bytes and its end are told as `voice/changed`. A daemon that cannot speak brings nothing: its state has no `speech`. Needs daemon.update.
+   */
+  "_ai.localix/voice/speech": { params: T.VoiceSpeechParams; result: T.VoiceSpeechResult };
+  /**
+   * Says a text to this connection: one at a time, a new one in place of the one before. Its sound is told as `voice/spoke`, a sentence at a time and faster than it lasts, then `voice/spoken`; `voice/cancel` ends it. `-32600` when nothing to speak with is ready. Needs sessions.prompt.
+   */
+  "_ai.localix/voice/say": { params: T.VoiceSayParams; result: T.VoiceSayResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -1067,6 +1075,14 @@ export interface ClientNotifications {
    * A voice ended by itself, to the connection it belongs to alone. A `voice/finish` that waits is answered `-32600` after it.
    */
   "_ai.localix/voice/ended": T.VoiceEndedNotification;
+  /**
+   * The next sound of a text, to the connection that asked for it alone.
+   */
+  "_ai.localix/voice/spoke": T.VoiceSpokeNotification;
+  /**
+   * All of a text was sent, or it ended before.
+   */
+  "_ai.localix/voice/spoken": T.VoiceSpokenNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */
@@ -1779,7 +1795,7 @@ export interface ProtocolTables {
 export const protocol: ProtocolDescriptor = {
   cancel: { method: "$/cancel_request", id: "requestId", code: -32800 },
   notifications: {
-    "client": ["auth/status_update", "elicitation/complete", "session/update", "$/cancel_request", "_ai.localix/access/changed", "_ai.localix/devices/changed", "_ai.localix/daemon/log", "_ai.localix/files/changed", "_ai.localix/harnesses/changed", "_ai.localix/harnesses/preparing", "_ai.localix/queue/changed", "_ai.localix/session/gap", "_ai.localix/session/state", "_ai.localix/session/terminal", "_ai.localix/sessions/changed", "_ai.localix/sessions/pending", "_ai.localix/terminals/bell", "_ai.localix/terminals/clipboard", "_ai.localix/terminals/exited", "_ai.localix/terminals/folder", "_ai.localix/terminals/frame", "_ai.localix/terminals/notice", "_ai.localix/terminals/secret", "_ai.localix/terminals/status", "_ai.localix/terminals/step", "_ai.localix/terminals/title", "_ai.localix/terminals/foreground", "_ai.localix/usage/changed", "_ai.localix/work/changed", "_ai.localix/work/deleted", "_ai.localix/computer/changed", "_ai.localix/models/favorites_changed", "_ai.localix/prefs/changed", "_ai.localix/projects/changed", "_ai.localix/auth/changed", "_ai.localix/trust/changed", "_ai.localix/trust/request", "_ai.localix/work/projectChanged", "_ai.localix/screens/changed", "_ai.localix/voice/changed", "_ai.localix/voice/heard", "_ai.localix/voice/ended"],
+    "client": ["auth/status_update", "elicitation/complete", "session/update", "$/cancel_request", "_ai.localix/access/changed", "_ai.localix/devices/changed", "_ai.localix/daemon/log", "_ai.localix/files/changed", "_ai.localix/harnesses/changed", "_ai.localix/harnesses/preparing", "_ai.localix/queue/changed", "_ai.localix/session/gap", "_ai.localix/session/state", "_ai.localix/session/terminal", "_ai.localix/sessions/changed", "_ai.localix/sessions/pending", "_ai.localix/terminals/bell", "_ai.localix/terminals/clipboard", "_ai.localix/terminals/exited", "_ai.localix/terminals/folder", "_ai.localix/terminals/frame", "_ai.localix/terminals/notice", "_ai.localix/terminals/secret", "_ai.localix/terminals/status", "_ai.localix/terminals/step", "_ai.localix/terminals/title", "_ai.localix/terminals/foreground", "_ai.localix/usage/changed", "_ai.localix/work/changed", "_ai.localix/work/deleted", "_ai.localix/computer/changed", "_ai.localix/models/favorites_changed", "_ai.localix/prefs/changed", "_ai.localix/projects/changed", "_ai.localix/auth/changed", "_ai.localix/trust/changed", "_ai.localix/trust/request", "_ai.localix/work/projectChanged", "_ai.localix/screens/changed", "_ai.localix/voice/changed", "_ai.localix/voice/heard", "_ai.localix/voice/ended", "_ai.localix/voice/spoke", "_ai.localix/voice/spoken"],
   },
 };
 

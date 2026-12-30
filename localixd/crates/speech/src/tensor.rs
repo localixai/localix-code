@@ -1,14 +1,46 @@
 //! Numbers with a shape. Shared, not copied: most steps of a net only look at them another way.
 use crate::fault::Unspoken;
+use std::ops::{Deref, Range};
 use std::sync::Arc;
+
+use memmap2::Mmap;
 
 /// The numbers. A truth value is a whole number, 0 or 1.
 #[derive(Debug, Clone)]
 pub enum Data {
     /// Real ones.
-    Real(Arc<Vec<f32>>),
+    Real(Reals),
     /// Whole ones: places, lengths, truths.
     Whole(Arc<Vec<i64>>),
+}
+
+/// Real numbers: their own, or a part of many more that lie together.
+#[derive(Debug, Clone)]
+pub enum Reals {
+    /// Their own.
+    Own(Arc<Vec<f32>>),
+    /// Some of a net's weights, from the first of these bytes to the last.
+    Part(Arc<Mmap>, Range<usize>),
+}
+
+impl From<Vec<f32>> for Reals {
+    fn from(all: Vec<f32>) -> Self {
+        Self::Own(Arc::new(all))
+    }
+}
+
+impl Deref for Reals {
+    type Target = [f32];
+
+    fn deref(&self) -> &[f32] {
+        match self {
+            Self::Own(all) => all,
+            Self::Part(all, part) => {
+                let bytes = all.get(part.clone()).unwrap_or_default();
+                bytemuck::try_cast_slice(bytes).unwrap_or_default()
+            }
+        }
+    }
 }
 
 /// Numbers in rows, the last side running fastest.
@@ -26,7 +58,7 @@ impl Tensor {
     pub fn real(dims: Vec<usize>, data: Vec<f32>) -> Self {
         Self {
             dims,
-            data: Data::Real(Arc::new(data)),
+            data: Data::Real(data.into()),
         }
     }
 
