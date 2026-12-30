@@ -1,5 +1,5 @@
 /**
- * A call goes with the person between Localix Code and Wing: offered as they leave, taken only by the window they are at, and
+ * A call, and a message that is being spoken, goes with the person between Localix Code and Wing: offered as they leave, taken only by the window they are at, and
  * never lost on the way. The other window is a channel of the same name, as another page of the app has.
  */
 import { afterEach, expect, test } from 'bun:test'
@@ -8,6 +8,7 @@ import { sessionId } from '@localix-code/contracts'
 import { pageChannel } from '../src/lib/page-channel.ts'
 import type { Call } from '../src/voice/call.ts'
 import { beginCall, callNow, endCall } from '../src/voice/call.ts'
+import { isSpokenTo, recordsHere, recordsOff } from '../src/voice/recording.ts'
 import { followCallWay } from '../src/wing/call-way.ts'
 import { setWing } from '../src/wing/wing-on.ts'
 import { setPreference } from '../src/lib/preferences.ts'
@@ -34,6 +35,7 @@ const told = () => Bun.sleep(20)
 
 afterEach(() => {
   endCall()
+  recordsOff()
   for (const stop of stops.splice(0)) stop()
   setPreference('wing', false)
 })
@@ -113,4 +115,77 @@ test('Wing opens over the app the person went to, and takes the call once it is 
   tell({ kind: 'home' })
   await told()
   expect(big.heard.at(-1)).toMatchObject({ home: { chat: 's1' } })
+})
+
+/** A message is spoken in this page: how often it was ended. */
+function records() {
+  let ended = 0
+  const stop = recordsHere({ finish: () => void (ended += 1) })
+  stops.push(stop)
+  return { ended: () => ended, stop }
+}
+
+test('left for another app, a message that is being spoken is offered too, and ends as it is heard there', async () => {
+  const wing = other()
+  const { goes } = await code()
+  const voice = records()
+  await goes('blur')
+  expect(wing.heard).toEqual([{ away: { call: null, chat: null } }])
+  expect(voice.ended()).toBe(0)
+  await wing.says({ here: true })
+  expect(voice.ended()).toBe(1)
+  voice.stop()
+  expect(isSpokenTo()).toBe(false)
+  await goes('blur')
+  expect(wing.heard).toHaveLength(1)
+})
+
+test('a message that is being spoken goes with the person over the apps, and home, and is no call', async () => {
+  const big = other()
+  const { tell, talk, asks, due, called } = begun()
+  stops.push(talk.stop)
+  await asks(LOOK, 1, 's1', true)
+  tell(opened(LOOK, 2, null))
+  const voice = records()
+  let kept = 0
+  const heard = { keep: () => void (kept += 1), waits: () => false }
+  talk.voice.heard(heard as unknown as Parameters<typeof talk.voice.heard>[0])
+  const { drawn } = talk.state()
+  called.length = 0
+  due.length = 0
+  tell({ kind: 'closed' })
+  // It stays in sight and open on the way, and the voice in it never stops.
+  expect([talk.state().stage, called]).toEqual(['open', ['folds']])
+  due.shift()?.()
+  expect(called).toContain('open null unasked')
+  tell(opened(LOOK, 3, null, false))
+  await told()
+  expect(talk.state()).toMatchObject({ stage: 'open', desk: 3, drawn, speaks: true })
+  for (const each of due.splice(0)) each()
+  expect([talk.state().stage, kept, callNow()]).toEqual(['open', 0, null])
+  tell({ kind: 'home' })
+  await told()
+  expect(big.heard.at(-1)).toMatchObject({ home: { call: null } })
+  // The window is out of sight a moment later: it does not come back over Localix Code.
+  called.length = 0
+  tell({ kind: 'closed' })
+  for (const each of due.splice(0)) each()
+  expect(called).not.toContain('open null unasked')
+  voice.stop()
+})
+
+test('where the window does not open over the next app it folds, with what was heard kept', async () => {
+  const { tell, talk, asks, due } = begun()
+  stops.push(talk.stop)
+  await asks(LOOK, 1, 's1', true)
+  tell(opened(LOOK, 2, null))
+  due.length = 0
+  const voice = records()
+  let kept = 0
+  const heard = { keep: () => void (kept += 1), waits: () => false }
+  talk.voice.heard(heard as unknown as Parameters<typeof talk.voice.heard>[0])
+  tell({ kind: 'closed' })
+  for (const each of due.splice(0)) each()
+  expect([talk.state().stage, kept]).toEqual(['gone', 1])
+  voice.stop()
 })

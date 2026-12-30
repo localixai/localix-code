@@ -15,7 +15,7 @@ export function CallButton({ session }: { readonly session: SessionId }) {
   if (isOn || here === null || here.view.languages.length === 0) return null
   return (
     <IconButton
-      icon="call"
+      icon="wave"
       label="Call"
       title="Call: talk with no hands until you hang up"
       onClick={() => beginCall(session)}

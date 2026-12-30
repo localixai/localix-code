@@ -87,6 +87,7 @@ export const ICON_NAMES = [
   'stop-round',
   'mic',
   'call',
+  'wave',
   'pause',
   'play',
   'wing',

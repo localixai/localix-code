@@ -16,9 +16,11 @@ import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import type { Small } from '../src/slots.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
+import { recordsOn } from '../src/voice/recording.ts'
 import { useVoiceAround } from '../src/voice/voice-around.ts'
 import { VoiceButton } from '../src/voice/voice-button.tsx'
 import { VoiceProvider } from '../src/voice/voice-context.tsx'
+import { pageChannel } from '../src/lib/page-channel.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -86,7 +88,7 @@ function Chat() {
     implicitContext: false,
     openModel: () => undefined,
   })
-  useVoiceAround(composer.voice, false)
+  useVoiceAround(composer.voice, false, SESSION.id)
   return (
     <>
       <ComposerField c={composer} commands={[]} activeId={undefined} underWay />
@@ -129,6 +131,7 @@ async function chat() {
   await draws(false)
   return {
     draws,
+    writes: (text: string) => store.host.writeDraft('s1', { ...store.host.readDraft('s1'), text }),
     presses: () => points('pointerdown', document.querySelector('[aria-label="Speak"]')),
     lets: (after: number, how = 'pointerup', pointer = 1) => points(how, window, after, pointer),
     opens: () => act(async () => gives()),
@@ -183,4 +186,32 @@ test('the key of the window let go before the microphone has opened leaves none 
   await it.draws(false)
   await it.opens()
   expect(it.now()).toEqual(['idle', 0])
+})
+
+test('a message spoken in another window goes on here: that one ends as this one listens, and what it wrote stands first', async () => {
+  const it = await chat()
+  const other = pageChannel('localix-call')
+  const heard: unknown[] = []
+  other.hear((said) => void heard.push(said))
+  await act(async () => recordsOn('another'))
+  expect(it.now()).toEqual(['idle', 0])
+  await act(async () => recordsOn('s1'))
+  expect(it.now()).toEqual(['opening', 0])
+  await act(async () => Bun.sleep(20))
+  expect(heard).toEqual([])
+  await it.opens()
+  await act(async () => Bun.sleep(20))
+  expect([it.now(), heard]).toEqual([['listening', 1], [{ here: true }]])
+  // The words of the other window come with the draft, before those that are heard.
+  await act(async () => composer.voice.dictation.hear('and then', ''))
+  await act(async () => it.writes('First this'))
+  expect(composer.field.current?.spokenAt()).toBe('First this'.length)
+  expect(document.querySelector('.lx-voice-words')?.textContent).toBe(' and then')
+  // And back: heard in the other window, it ends here, and its last words are waited for.
+  await act(async () => {
+    other.say({ here: true })
+    await Bun.sleep(20)
+  })
+  other.close()
+  expect([it.now(), it.went().at(-1)]).toEqual([['finishing', 0], 'voice.finish'])
 })

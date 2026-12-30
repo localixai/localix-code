@@ -17,6 +17,9 @@ const SEEN_MS = 6000
 /** A click in another app has it in front by then. */
 const CLICKED_MS = 250
 
+/** It is open over the next app by then, or will not be. */
+const CROSSED_MS = 2500
+
 interface Window {
   readonly state: () => SpotState
   readonly set: (next: Partial<SpotState>) => void
@@ -80,6 +83,20 @@ export class SpotComing {
     this.wait(() => {
       if (this.window.state().stage === 'gone') this.opens('answer', null)
     }, CLICKED_MS)
+  }
+
+  /** The same with a window they speak in: it stays in sight and open on the way, so that nothing said is lost. */
+  crosses(): void {
+    const { desk, turn } = this.window.state()
+    const isOnWay = () => this.window.state().turn === turn
+    this.port.leave(desk, true)
+    this.wait(() => {
+      if (isOnWay()) this.opens('answer', null)
+    }, CLICKED_MS)
+    // Over some apps it does not open.
+    this.wait(() => {
+      if (isOnWay()) this.window.leave()
+    }, CROSSED_MS)
   }
 
   /** A talk of the folded window is over. */

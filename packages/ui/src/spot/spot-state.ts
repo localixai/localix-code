@@ -55,6 +55,8 @@ export interface SpotState {
   readonly by: 'person' | 'pointer' | 'answer'
   /** Another opening is another turn. */
   readonly turn: number
+  /** The turn it was drawn anew at last: one the person speaks in goes on over the next app as it is. */
+  readonly drawn: number
   /** The shell's hold on the app under the window; null, it is under none. */
   readonly desk: number | null
   readonly look: Look | null
@@ -94,6 +96,7 @@ export const NOTHING: SpotState = {
   stage: 'gone',
   by: 'person',
   turn: 0,
+  drawn: 0,
   desk: null,
   look: null,
   native: [],

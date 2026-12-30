@@ -28,7 +28,9 @@ const speaking = StateEffect.define<VoiceInField | null>()
 const SPOKEN = StateField.define<Spoken | null>({
   create: () => null,
   update: (spoken, transaction) => {
-    let next = spoken && { ...spoken, at: transaction.changes.mapPos(spoken.at, -1) }
+    // Nobody types among the words of who speaks: what comes meanwhile was written before them, in another window.
+    const side = spoken?.waits === false ? 1 : -1
+    let next = spoken && { ...spoken, at: transaction.changes.mapPos(spoken.at, side) }
     for (const effect of transaction.effects)
       if (effect.is(speaking)) {
         const waits = effect.value === 'waits'

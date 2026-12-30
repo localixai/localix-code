@@ -138,7 +138,7 @@ export function SpotWindow(props: {
               ) : null
             ) : (
               <SpotOpen
-                key={state.turn}
+                key={state.drawn}
                 state={state}
                 talk={talk}
                 port={port}

@@ -6,6 +6,9 @@
 import type { SessionId } from '@localix-code/contracts'
 
 import type { KeptTalk } from './spot-kept.ts'
+import { answers, isStill } from './spot-kept.ts'
+import type { Look } from './spot-port.ts'
+import type { Asked } from './spot-state.ts'
 
 /** Past so many the one left longest ago is only a chat. */
 const LEFT_MOST = 24
@@ -19,6 +22,14 @@ export class SpotLeft {
   leaves(at: Pick<KeptTalk, 'session' | 'asked' | 'look'>, app: KeptTalk['app'] | undefined): void {
     const was = app ?? this.get(at.session)?.app ?? at.look.spot.app
     this.keep({ ...at, app: was, left: Date.now() })
+  }
+
+  /** What was asked last in the chat, as the window opens with it over `look`; null, that is not of what stands there now, and
+   *  the window offers what can be done. `isRead`: it stands whatever is there. */
+  askedIn(session: string | null, look: Look, isRead: boolean): Asked | null {
+    const talk = session === null ? undefined : this.get(session)
+    const stands = talk !== undefined && answers(talk, look, isStill(talk, Date.now()))
+    return isRead || stands ? (talk?.asked ?? 'own') : null
   }
 
   private keep(talk: KeptTalk): void {

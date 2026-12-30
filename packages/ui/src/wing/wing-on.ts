@@ -63,12 +63,17 @@ export function setWing(next: WingPort): () => void {
 /** The person's switch. */
 export const switchWing = (on: boolean): void => setPreference('wing', on)
 
+/** Its window comes out of the chat's field as it is shown next. */
+export function comesFrom(): void {
+  const at = chatPlace()
+  if (at !== null) port?.from(at)
+}
+
 /** Opens it over the app the person was in, with the chat that is open here, out of its place: turned
  *  on by that, where it was off. */
 export function openWing(): void {
   switchWing(true)
-  const at = chatPlace()
-  if (at !== null) port?.from(at)
+  comesFrom()
   port?.open()
 }
 

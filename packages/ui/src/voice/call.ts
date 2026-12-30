@@ -21,16 +21,17 @@ export interface Call {
   readonly small: boolean
 }
 
-/** A call as one window of the app offers it to the others. */
+/** What the person speaks to, as one window of the app offers it to the others. */
 export interface Handed {
-  readonly call: Call
+  /** Null, it is no call: a message is being spoken (`recording.ts`). */
+  readonly call: Call | null
   /** The chat it is to go on in; null, whichever stands there. */
   readonly chat: string | null
 }
-/** The person went from Localix Code to another app, or came back to it: the call is there for whoever takes it, and goes
- *  on where it is until somebody does. */
+/** The person went from Localix Code to another app, or came back to it: what they speak to is there for whoever takes it,
+ *  and goes on where it is until somebody does. */
 export type Way = 'away' | 'home'
-/** `here`: it is in that window now; a person speaks to one agent at a time, so any other ends. */
+/** `here`: they are heard in that window now. A person speaks to one place at a time, so any other ends. */
 type Said = Readonly<Partial<Record<Way, Handed>>> & { readonly here?: true }
 
 let call: Call | null = null
@@ -42,7 +43,7 @@ const follow = (place: () => void) => {
   return () => places.delete(place)
 }
 
-/** The other windows, for as long as there is a call here or one is listened for. */
+/** The other windows, for as long as there is a call here or they are listened to. */
 let others: PageChannel | null = null
 const hearers = new Set<(said: Said) => void>()
 
@@ -51,17 +52,48 @@ function wire(): PageChannel {
   others = pageChannel('localix-call')
   others.hear((data) => {
     const said = data as Said
-    if (said.here) endCall()
     for (const hear of hearers) hear(said)
   })
   return others
 }
 
+/** Nobody is listened to any more. */
+function rests(): void {
+  if (hearers.size > 0) return
+  others?.close()
+  others = null
+}
+
+function hears(hear: (said: Said) => void): () => void {
+  hearers.add(hear)
+  wire()
+  return () => {
+    hearers.delete(hear)
+    rests()
+  }
+}
+
+/** Another window hears them now, until the returned call. */
+export const hearTaken = (taken: () => void): (() => void) =>
+  hears((said) => {
+    if (said.here) taken()
+  })
+
+/** They are heard in this window from now on. */
+export const takesOver = (): void => {
+  wire().say({ here: true } satisfies Said)
+  rests()
+}
+
+/** The call that is here ends as another window hears them. */
+let stops: (() => void) | null = null
+
 function put(next: Call | null): void {
   call = next
-  if (next === null && hearers.size === 0) {
-    others?.close()
-    others = null
+  if (next !== null) stops ??= hearTaken(() => put(null))
+  else {
+    stops?.()
+    stops = null
   }
   for (const place of places) place()
 }
@@ -70,7 +102,7 @@ export const callNow = (): Call | null => call
 
 /** The call is in this window from now on. */
 export function takeCall(next: Call): void {
-  wire().say({ here: true } satisfies Said)
+  takesOver()
   put(next)
 }
 
@@ -79,24 +111,18 @@ export function beginCall(session: SessionId): void {
   takeCall({ session, begun: now, since: now, spent: 0, held: false, small: true })
 }
 
-/** Offers the call to the window the person is at now. */
-export function giveCall(way: Way, chat: string | null): void {
-  if (call !== null) wire().say({ [way]: { call, chat } } satisfies Said)
+/** Offers it to the window the person is at now. */
+export function hands(way: Way, handed: Handed): void {
+  wire().say({ [way]: handed } satisfies Said)
+  rests()
 }
 
-/** Hears a call that is given so, until the returned call. */
-export function hearCalls(way: Way, heard: (handed: Handed) => void): () => void {
-  const hear = (said: Said): void => {
+/** Hears what is handed that way, until the returned call. */
+export const hearHanded = (way: Way, heard: (handed: Handed) => void): (() => void) =>
+  hears((said) => {
     const handed = said[way]
     if (handed !== undefined) heard(handed)
-  }
-  hearers.add(hear)
-  wire()
-  return () => {
-    hearers.delete(hear)
-    if (call === null) put(null)
-  }
-}
+  })
 
 export const endCall = (): void => put(null)
 

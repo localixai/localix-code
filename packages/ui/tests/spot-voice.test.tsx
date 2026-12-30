@@ -199,7 +199,7 @@ function Chat({ covered }: { readonly covered: boolean }) {
     openModel: () => undefined,
   })
   ;({ voice } = c)
-  useVoiceAround(c.voice, covered)
+  useVoiceAround(c.voice, covered, SESSION.id)
   return covered ? null : (
     <ComposerField c={c} commands={SESSION.commands} activeId={undefined} underWay />
   )

@@ -114,8 +114,11 @@ function pick(view: EditorView): void {
 const standsOther = (update: ViewUpdate): boolean => {
   const [was, is] = [chipsOf(update.startState), chipsOf(update.state)]
   const [went, goes] = [awaitedIn(update.startState), awaitedIn(update.state)]
+  const [spoke, speaks] = [spokenIn(update.startState), spokenIn(update.state)]
   return (
-    spokenIn(update.startState)?.key !== spokenIn(update.state)?.key ||
+    spoke?.key !== speaks?.key ||
+    // What came before a voice's words from another window: they start with a space now.
+    spoke?.at !== speaks?.at ||
     was.length !== is.length ||
     went.length !== goes.length ||
     is.some((chip, at) => chip !== was[at]) ||

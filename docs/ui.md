@@ -1172,7 +1172,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   Over them is a line only where there is something to say: what can be done here at once, or what became of an answer. The field says what is asked of whom
   ("Say what to change", "Say more…"), so there is no chip, tip or Git line, and no clock or tokens under an answer.
 - **It is spoken to as it is written to** (`voice/voice-around.ts`, `spot-voice.ts`): the microphone is the last button of
-  the line under the field in every face, a call's handset before it, where Send and the check stand in their turn, all one size, so the line never changes
+  the line under the field in every face, a call's wave before it, where Send and the check stand in their turn, all one size, so the line never changes
   its height. ⌥Space held has it listen for as long, from anywhere: the window opens as the key goes down, and the words are in
   the field to read over as it is let go (on a call they are sent). Let go, by a key or a hand, nothing listens on, also where the microphone
   had not opened by then. A short press still opens and folds. At work the line opens for the words.
@@ -1180,7 +1180,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   the app does not fold the window: the person points at what they speak of. One that is left keeps what was heard. Why a
   voice ended stands in the buttons' place for a moment, with Allow… where the system said no. With no language here yet the
   question which to bring is the window itself, as every dialog is there (`dialog-shell.tsx`).
-- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): the handset stands before the microphone in every composer. The
+- **A call is talking with no hands** (`voice/call.ts`, `hands-free.ts`; owner, 2026-12-30): a voice's wave stands before the microphone in every composer (the handset is only the red one that ends it). The
   microphone writes one message down; a call goes on until it is ended. The person alone begins and ends it, there is one at a time on a computer, and there is no
   setting for it. While it is on the microphone is open whenever the agent is not at work, wherever the person is: a pause sends what was said (longer after a word nobody
   ends with), and all of it is for the agent. Nothing guesses whom they speak to: to speak to somebody else they put it on hold, which shuts the microphone and stops the clock.
@@ -1188,6 +1188,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   where its chat was left for another, and ends by itself after ten minutes in which nothing was said and nothing done. A microphone that cannot be had holds it, and says why.
   It goes with the person between the two windows (`wing/call-way.ts`, `spot/spot-call-way.ts`): left for another app Localix Code offers it, and Wing takes it once it stands there; back in Localix Code it is
   in the chat again. Until the other window has taken it, it goes on where it was, so it is never lost on the way. With Wing off it goes on in Localix Code, out of sight.
+  A message that is being spoken with the microphone goes the same way (`voice/recording.ts`), into Wing's field: the voice begins there first, then the one it was in ends, and what that had heard
+  comes with the draft and stands before the words that follow. On to a third app Wing stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way Wing comes out of the chat's field, as when it is opened by hand.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
   picture, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it and goes to
   the next one with the person; the session unfolds by a press and Fold brings the card back. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.
