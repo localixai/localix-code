@@ -1,7 +1,6 @@
 /**
  * Answers heard on a call: as the agent has answered, the beginning of it is said by the voice the person chose, worked out by the
- * computer they are connected to (`voice.say`). Any text may be said the same way, as a sample in Settings. One is heard at a
- * time in a window; a new one, a stop, a call on hold or its end silences it.
+ * computer they are connected to (`voice.say`). One is heard at a time in a window; a new one, a stop, a call on hold or its end silences it.
  */
 import type { Item, VoiceView } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -21,7 +20,7 @@ import { useVoice } from './voice-context.tsx'
 export const canSpeak = (view: VoiceView | null | undefined): boolean =>
   view?.speech?.state.at === 'ready'
 
-export interface Speaks {
+interface Speaks {
   /** Something is being said. */
   readonly speaks: boolean
   readonly say: (text: string) => void
@@ -34,7 +33,7 @@ interface Now {
 }
 
 /** Says texts in this window, by the voice that is chosen as each begins. */
-export function useSpeaks(): Speaks {
+function useSpeaks(): Speaks {
   const host = useHost()
   const languages = useVoice()?.view.languages
   const now = useRef<Now | null>(null)

@@ -39,7 +39,7 @@ export function LanguageRows(props: { readonly view: VoiceView; readonly choice:
   const { view, choice } = props
   return (
     <div className="lx-voice-choice">
-      {offered(view, navigator.languages).map(({ code, name }) => (
+      {offered(view, [...view.languages, ...navigator.languages]).map(({ code, name }) => (
         <SwitchRow
           key={code}
           name={name}

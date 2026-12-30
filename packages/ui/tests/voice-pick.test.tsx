@@ -133,9 +133,11 @@ test('one that is here is changed with nothing brought, and a page that is left 
 test('gone through once more it begins with what there is, and only Done is left to press', async () => {
   setPreference('answersBy', 'male')
   let closed = 0
-  const view = viewOf({ at: 'ready' })
+  const view = { ...viewOf({ at: 'ready' }), languages: ['ru', 'en'] }
   await draw(view, <VoiceDialog open again close={() => void (closed += 1)} />)
   expect(chosen()).toBe('Man')
+  const spoken = document.querySelectorAll('[role="switch"][aria-checked="true"]')
+  expect([...spoken].map((row) => row.textContent)).toEqual(['Russian', 'English'])
   await press('Woman')
   await press('Done')
   expect([posted, closed, preferences().answersBy]).toEqual([[], 1, 'female'])
