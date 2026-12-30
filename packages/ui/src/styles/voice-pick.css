@@ -1,0 +1,103 @@
+/*
+ * The voices to choose from (`voice/voice-pick.tsx`): each its play button, its name and its own wave, which takes the text's ink
+ * from the left as it is heard; the one chosen has the check.
+ */
+.lx-voice-pick {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-voice-who {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
+/* The button's picture, and not its field, begins where the words above do. */
+.lx-voice-who > :first-child {
+  margin-inline-start: calc(-1 * var(--lx-space-2));
+}
+
+.lx-voice-who + .lx-voice-who {
+  border-block-start: 1px solid var(--lx-line-soft);
+}
+
+.lx-voice-who > .lx-setting {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--lx-control-lg) + var(--lx-space-4));
+  gap: var(--lx-space-4);
+}
+
+.lx-voice-who > .lx-setting > .lx-setting-name {
+  flex: 1 0 4.5rem;
+}
+
+/* A step's part: what it asks, over its rows. */
+.lx-voice-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-voice-group + .lx-voice-group {
+  margin-block-start: var(--lx-space-4);
+}
+
+.lx-voice-group-name {
+  margin: 0 0 var(--lx-space-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-weight: 600;
+}
+
+/* Nobody makes no sound: its mark stands where the others' buttons do. */
+.lx-voice-none {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--lx-control-md);
+  height: var(--lx-control-md);
+  color: var(--lx-fg-faint);
+}
+
+.lx-voice-wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 15rem;
+  height: 1.375rem;
+  margin-inline-start: auto;
+}
+
+.lx-voice-wave > i {
+  width: var(--lx-space-0);
+  height: calc(100% * var(--lx-tall));
+  border-radius: var(--lx-radius-1);
+  background: currentColor;
+  opacity: 0.26;
+}
+
+[aria-checked='true'] > .lx-voice-wave > i {
+  opacity: 0.5;
+}
+
+.lx-voice-who[data-playing] .lx-voice-wave > i {
+  opacity: 0.26;
+  animation: lx-voice-heard var(--lx-duration-item) var(--lx-ease-soft) forwards;
+  animation-delay: calc(var(--lx-part) * var(--lx-clip));
+}
+
+@keyframes lx-voice-heard {
+  to {
+    opacity: 1;
+  }
+}
+
+.lx-voice-chosen {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+}

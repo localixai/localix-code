@@ -19,11 +19,17 @@ import { ProductPicture } from '../welcome/pictures.tsx'
 /** Where the step stands in this window: asking, showing the address once turned on, or put by. */
 type Stage = 'ask' | 'on' | 'done'
 
-export function RemoteStep() {
+/** `again`: it was answered before, and is asked once more; `over` is called once it is put by. */
+export function RemoteStep(props: { readonly again?: boolean; readonly over?: () => void }) {
   const remote = useRemoteAccess()
   const asked = usePageFlag(REMOTE_FLAGS.step)
   const [stage, setStage] = useState<Stage>('ask')
-  const asks = remote?.account === 'in' && !remote.on && asked.known && !asked.on
+  const isDue = props.again === true || (asked.known && !asked.on)
+  const asks = remote?.account === 'in' && !remote.on && isDue
+  const done = () => {
+    setStage('done')
+    props.over?.()
+  }
   if (stage === 'on')
     return (
       <Dialog
@@ -39,15 +45,16 @@ export function RemoteStep() {
         yes="Done"
         solo
         {...(remote?.address ? { body: <AddressCode address={remote.address} /> } : {})}
-        onYes={() => setStage('done')}
-        onClose={() => setStage('done')}
+        onYes={done}
+        onClose={done}
       />
     )
   if (stage !== 'ask' || !asks || remote === null) return null
   const answer = (on: boolean) => {
     if (on) remote.set(true)
     asked.set(true)
-    setStage(on ? 'on' : 'done')
+    if (on) setStage('on')
+    else done()
   }
   return (
     <Dialog

@@ -12,7 +12,7 @@ On a Mac, hold ⌥Space to speak to [Localix Wing](wing.md) in any app.
 
 Press the wave beside the microphone to talk with no hands. Say what you want and pause: it goes to your agent, and after the answer the microphone is open again. Everything you say on a call goes to the agent, so press Hold before you speak to somebody else. Say "stop" to end the agent's work and say what to do instead. Say "hang up", or press the red handset, to end the call. It ends by itself after ten quiet minutes.
 
-The agent answers aloud: the beginning of each answer is read to you, and the whole of it stands in the session. In Settings › Voice choose a woman, a man or nobody, and press Listen to hear them. Both voices are one download of 59 MB, and your computer works them out itself. While the answer is read, say "stop" to silence it, or press the speaker to mute the answers of this call.
+The agent answers aloud: the beginning of each answer is read to you, and the whole of it stands in the session. In Settings › Voice choose a woman, a man or nobody; the button beside each plays how they sound. Both voices are one download of 59 MB, and your computer works them out itself. While the answer is read, say "stop" to silence it, or press the speaker to mute the answers of this call.
 
 In Localix Wing the call is a small card over the app you are in: what was heard, what your agent does, and what it answered. It comes along to the next app. A call you begin in Localix Code goes to Wing as you leave for another app, and is back in the chat as you return. A message you are speaking with the microphone goes along the same way, with what was heard so far. Press the card to see the whole session, and Fold to have the card back.
 

@@ -8,6 +8,7 @@
 import type { Phase } from '@localix-code/contracts'
 import { useState } from 'react'
 
+import { goThroughAgain, useAgain } from '../first-run/again.ts'
 import { usePageFlag } from '../flags.tsx'
 import type { Welcomed } from './products.ts'
 
@@ -33,8 +34,10 @@ export function useWelcome(
   const seen = usePageFlag(welcomeFlag(here))
   // Once finished it stays gone in this page, whatever the flag reads back.
   const [finished, setFinished] = useState(false)
-  const show = !finished && shouldWelcome(here, phase, seen)
+  const again = useAgain()
+  const show = (again && here !== undefined) || (!finished && shouldWelcome(here, phase, seen))
   const done = (): void => {
+    goThroughAgain(false)
     seen.set(true)
     setFinished(true)
   }

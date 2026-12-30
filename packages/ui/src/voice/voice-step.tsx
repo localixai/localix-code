@@ -5,6 +5,7 @@
  * word can be spoken.
  */
 import type { VoiceView } from '@localix-code/contracts'
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
@@ -13,32 +14,37 @@ import { usePageFlag } from '../flags.tsx'
 import { askSettings } from '../home/settings-at.ts'
 import { useHost } from '../host.tsx'
 import type { AnswersBy } from '../lib/preferences.ts'
-import { setPreference } from '../lib/preferences.ts'
+import { preferences, setPreference } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
-import { AnswersPick, SpeechComing, speechComing, speechToBring } from './answers-by.tsx'
+import { SpeechComing, speechComing, speechToBring } from './answers-by.tsx'
 import { LanguageRows, PackComing, packsComing, useLanguageChoice } from './language-choice.tsx'
-import { megabytes } from './languages.ts'
+import { heardHere, megabytes } from './languages.ts'
 import type { VoiceHere } from './voice-context.tsx'
 import { useVoice } from './voice-context.tsx'
+import { VoicePick } from './voice-pick.tsx'
 
 /** The flag that marks the step answered, for every client of the computer. */
 const VOICE_FLAG = 'voice-step'
 
 const WHAT =
-  'Say a message instead of typing it. Your computer turns speech into text itself; the recording never leaves your devices.'
+  'Say a message instead of typing it, and hear the answer on a call. Your computer does both itself: no recording leaves your devices.'
 
 const READY =
   'Press the microphone in the message field and speak. Press it and hold to talk only while it is held.'
 
-/** The choice of languages and of who answers, and the ask that brings them. */
-function useBringing(view: VoiceView) {
+/** The choice of languages and of who answers, and the ask that brings them; one gone through again begins with what there is. */
+function useBringing(view: VoiceView, again = false) {
   const host = useHost()
   const choice = useLanguageChoice(view)
-  const [by, setBy] = useState<AnswersBy>('female')
+  const [by, setBy] = useState<AnswersBy>(() => (again ? preferences().answersBy : 'female'))
   const speech = speechToBring(view, by)
+  const here = heardHere(view)
   const bring = (): void => {
     if (view.speech !== null) setPreference('answersBy', by)
     if (speech > 0) host.post({ type: 'voice.speech', on: true })
+    const kept = choice.chosen.filter((code) => here.has(code))
+    if (kept.length > 0 && kept.join() !== view.languages.join())
+      host.post({ type: 'voice.languages', languages: kept })
     for (const { id, languages } of choice.packs) {
       const mine = languages.map(({ code }) => code).filter((code) => choice.chosen.includes(code))
       host.post({ type: 'voice.add', pack: id, languages: mine })
@@ -46,12 +52,26 @@ function useBringing(view: VoiceView) {
   }
   const rows = (
     <>
-      <LanguageRows view={view} choice={choice} />
-      <AnswersPick view={view} by={by} set={setBy} />
+      <VoiceGroup name="You Speak">
+        <LanguageRows view={view} choice={choice} />
+      </VoiceGroup>
+      {view.speech === null ? null : (
+        <VoiceGroup name="Answers Are Read By">
+          <VoicePick by={by} set={setBy} languages={choice.chosen} />
+        </VoiceGroup>
+      )}
     </>
   )
-  return { rows, bring, brings: choice.packs.length > 0, size: megabytes(choice.size + speech) }
+  const bytes = choice.size + speech
+  return { rows, bring, brings: bytes > 0, size: megabytes(bytes), hears: choice.chosen.length > 0 }
 }
+
+const VoiceGroup = (props: { readonly name: string; readonly children: ReactNode }) => (
+  <section className="lx-voice-group">
+    <h3 className="lx-voice-group-name">{props.name}</h3>
+    {props.children}
+  </section>
+)
 
 const isAnyComing = (view: VoiceView): boolean =>
   packsComing(view).length > 0 || speechComing(view) !== null
@@ -78,7 +98,7 @@ function WelcomeBody({ view }: { readonly view: VoiceView }) {
   return (
     <>
       <h1 id="lx-welcome-title" className="lx-welcome-title">
-        Speak your messages
+        Speak, and hear the answer
       </h1>
       <p className="lx-welcome-lead">{WHAT}</p>
       <div className="lx-voice-welcome">
@@ -89,18 +109,25 @@ function WelcomeBody({ view }: { readonly view: VoiceView }) {
   )
 }
 
-function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () => void }) {
+function Asking(props: {
+  readonly here: VoiceHere
+  readonly close: () => void
+  readonly again: boolean
+}) {
+  const { here, close, again } = props
   const { view } = here
   const { small } = useSlots()
   const settings = small?.settings ?? (() => askSettings('voice'))
   const ready = small?.ready ?? READY
-  const { rows, bring: ask, brings, size } = useBringing(view)
+  const { rows, bring: ask, brings, size, hears } = useBringing(view, again)
   const comes = isAnyComing(view)
   const [asked, setAsked] = useState(false)
   const isReady = asked && !comes && view.languages.length > 0
   const bring = (): void => {
     ask()
-    setAsked(true)
+    // Everything chosen is here already: there is nothing to wait for.
+    if (brings) setAsked(true)
+    else close()
   }
   if (isReady)
     return (
@@ -121,12 +148,12 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
       open
       tone="neutral"
       icon="mic"
-      title="Speak Your Messages"
+      title="Speak, and Hear the Answer"
       detail={WHAT}
-      yes={comes ? 'Continue in Background' : `Download ${size}`}
-      no={comes ? 'Close' : 'Not Now'}
+      yes={comes ? 'Continue in Background' : brings ? `Download ${size}` : 'Done'}
+      no={comes ? 'Close' : again ? 'Cancel' : 'Not Now'}
       solo={comes}
-      off={!comes && !brings}
+      off={!comes && !hears}
       body={
         comes ? (
           <Coming view={view} />
@@ -153,9 +180,16 @@ function Asking({ here, close }: { readonly here: VoiceHere; readonly close: () 
 }
 
 /** The dialog, wherever it is asked for. */
-export function VoiceDialog(props: { readonly open: boolean; readonly close: () => void }) {
+export function VoiceDialog(props: {
+  readonly open: boolean
+  readonly close: () => void
+  /** It was answered before, and is gone through once more. */
+  readonly again?: boolean
+}) {
   const here = useVoice()
-  return here !== null && props.open ? <Asking here={here} close={props.close} /> : null
+  return here !== null && props.open ? (
+    <Asking here={here} close={props.close} again={props.again === true} />
+  ) : null
 }
 
 /** The first run's step: once, on a computer that has no language yet. */

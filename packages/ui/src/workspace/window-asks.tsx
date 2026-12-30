@@ -6,19 +6,31 @@
  * phone's window has none of.
  */
 import type { ViewState } from '@localix-code/contracts'
+import { useState } from 'react'
 
+import { goThroughAgain, useAgain } from '../first-run/again.ts'
 import { RemoteStep } from '../first-run/remote-step.tsx'
 import { usePageFlag } from '../flags.tsx'
 import { REMOTE_FLAGS, useRemoteAccess } from '../machines/remote-access.tsx'
-import { VoiceStep } from '../voice/voice-step.tsx'
+import { VoiceDialog, VoiceStep } from '../voice/voice-step.tsx'
 import { AccessAsks } from '../home/access-ask.tsx'
 import { ShellOffFor } from './shell-off.tsx'
+
+/** All of them once more: what is on already is not asked for. */
+function StepsAgain() {
+  const access = useRemoteAccess()
+  const [remote, setRemote] = useState(access?.account === 'in' && !access.on)
+  if (remote) return <RemoteStep again over={() => setRemote(false)} />
+  return <VoiceDialog open again close={() => goThroughAgain(false)} />
+}
 
 /** The first run's steps over the window, one after the other. */
 function FirstSteps() {
   const remote = usePageFlag(REMOTE_FLAGS.step)
   const access = useRemoteAccess()
   const asked = remote.on || access === null || access.on
+  const again = useAgain()
+  if (again) return <StepsAgain />
   return (
     <>
       <RemoteStep />

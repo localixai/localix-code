@@ -7,7 +7,7 @@
  */
 import { story, VOICES } from '@localix-code/fixtures'
 import { createPageStore, mount, UiScope } from '@localix-code/ui'
-import { beginCall, VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
+import { beginCall, VoiceDialog, VoiceSection, VoiceStep } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
 import { comes, sized } from './frame.tsx'
@@ -32,17 +32,27 @@ export const VOICE_FRAMES: Readonly<Record<string, Frame>> = {
   first: { label: 'The microphone, no language yet', view: 'none', draws: 'composer' },
   step: { label: 'The first run’s step', view: 'none', draws: 'step' },
   'step-coming': { label: 'The step, a language comes', view: 'coming', draws: 'step' },
+  'step-again': { label: 'The step once more', view: 'ready', draws: 'again' },
   settings: { label: 'Settings, no language yet', view: 'none', draws: 'settings' },
   'settings-ready': { label: 'Settings, languages here', view: 'ready', draws: 'settings' },
   'settings-many': { label: 'Settings, every state', view: 'many', draws: 'settings' },
 }
 
-type Draws = 'composer' | 'step' | 'settings'
+type Draws = 'composer' | 'step' | 'again' | 'settings'
 
-export const VOICE_FIT = { composer: 'window', step: 'page', settings: 'page' } as const
+export const VOICE_FIT = {
+  composer: 'window',
+  step: 'page',
+  again: 'page',
+  settings: 'page',
+} as const
 
 /** What a frame of its own shows, beside the composer. */
-const PAGES = { step: <VoiceStep />, settings: <VoiceSection /> } as const
+const PAGES = {
+  step: <VoiceStep />,
+  again: <VoiceDialog open again close={() => undefined} />,
+  settings: <VoiceSection />,
+} as const
 
 /** The agent has just answered, where nothing is asked: that is listened after. */
 async function answers(store: ReturnType<typeof createPageStore>): Promise<void> {

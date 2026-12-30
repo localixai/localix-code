@@ -1194,7 +1194,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   comes with the draft and stands before the words that follow. On to a third app Wing stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way Wing comes out of the chat's field, as when it is opened by hand.
   Its answers are heard (`voice/aloud.ts`): once the agent has answered, the beginning of it, in whole sentences and with nothing that is for the eye alone
   (`aloud-words.ts`), by a woman or a man, whichever is chosen in Settings, Voice, and where a language is first asked for; both are one download, which comes with
-  that choice, and until it is here nobody speaks. The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
+  that choice, and until it is here nobody speaks. They are picked by ear (`voice/voice-pick.tsx`): a row for each, whose button plays a sentence of it that the app carries itself, drawn as
+  loud as it is and taking the text's ink as it is heard. The first steps are gone through once more from Settings, General (`first-run/again.ts`). The computer works the sound out and the page plays it. Meanwhile the message's microphone is shut, or it would hear the answer as
   the person's words, and "stop" is listened for as at work. A hold, the mute beside it, something written and the next work silence it at once. In Wing the agent is told
   that its beginning is heard (`aloud-ask.ts`), so it says there what matters.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
