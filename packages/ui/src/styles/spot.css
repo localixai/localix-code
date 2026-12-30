@@ -34,8 +34,7 @@
   flex: none;
 }
 
-:where(html[data-card]) .lx-spot > .lx-spot-open,
-:where(html[data-card]) .lx-spot-open > .lx-session {
+:where(html[data-card]) .lx-spot > .lx-spot-open {
   flex: 0 1 auto;
 }
 
@@ -75,8 +74,9 @@ html:not([data-card]) .lx-spot::after {
   width: var(--lx-dialog-width);
 }
 
+/* It gives way where the window is as tall as it gets: the talk scrolls sooner, and the field stays whole. */
 .lx-spot-open > .lx-session {
-  flex: none;
+  flex: 0 1 auto;
 }
 
 /* One line: the chat stands behind it with what was written in it. A question of the agent's stands in

@@ -23,6 +23,14 @@ export const callStates = (told: SpotTold) => ({
     calls: 'card' as const,
     until: 0,
   },
+  'call-long': {
+    label: 'A call, its session as tall as it gets',
+    told,
+    press: 'Summarize',
+    answer: [SAYS, SAYS, SAYS, SAYS].join('\n\n'),
+    calls: 'open' as const,
+    until: 0,
+  },
   'call-open': {
     label: 'A call, its session unfolded',
     told,

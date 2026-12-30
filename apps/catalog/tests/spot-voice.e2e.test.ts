@@ -103,3 +103,20 @@ test('what is said on a call is read on its card, and its buttons stay where the
   expect((await end.boundingBox())?.x).toBe(before?.x)
   expect((await card.boundingBox())?.width).toBe(wide?.width)
 })
+
+/** The page of the window, which is as tall as that ever gets (`place.rs` `TALLEST`), and on a low screen less. */
+for (const height of [640, 460])
+  test(`a long talk gives way to what stands under it, on a call too, ${height} tall`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 480, height })
+    for (const state of ['long', 'call-long']) {
+      await page.goto(`/?spot=${state}`)
+      await page.waitForSelector('html[data-pressed]')
+      await page.evaluate(() => document.documentElement.setAttribute('data-card', ''))
+      const foot = await boxOf(page, '.lx-composer-foot')
+      expect([state, foot.y + foot.height <= height]).toEqual([state, true])
+      expect((await boxOf(page, '.lx-spot-head')).y).toBeGreaterThanOrEqual(0)
+      expect((await boxOf(page, '.lx-scroller')).height).toBeGreaterThan(200)
+    }
+  })

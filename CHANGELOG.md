@@ -5,6 +5,7 @@
 - Call your agent: press the handset beside the microphone, in any chat and in Wing, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In Wing the call is a
   small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to Wing as you leave for another app,
   and is back in the chat as you return. Hold shuts the microphone while you speak to somebody else.
+- A long answer in Wing no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
 - Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
 - Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
   There a press opens it.
