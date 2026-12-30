@@ -49,6 +49,8 @@ pub enum Keys {
     Taken,
     /// They stay where they are.
     Left,
+    /// The card gives them back to the app under it, and hears what is done there.
+    Given,
     /// The app under it has them for a moment, and nothing is heard: another app that comes in front meanwhile comes by what
     /// is done there, and the card stands over that one after.
     Lent,
@@ -242,7 +244,7 @@ pub fn has_keys() -> bool {
 pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
     with(|held| {
         let seen = held.panel.isVisible();
-        if (keys.folded() || keys == Keys::Lent) && held.panel.isKeyWindow() {
+        if (keys.folded() || matches!(keys, Keys::Given | Keys::Lent)) && held.panel.isKeyWindow() {
             // Gone and there again within one drawing, it has given the keys to the app in front.
             out(held);
             held.panel.orderFrontRegardless();
@@ -277,7 +279,7 @@ pub fn show(frame: Frame, keys: Keys, from: Option<Frame>) {
             glides::out(&held.panel, to);
         }
         full::minds(&held.panel);
-        listen(matches!(keys, Keys::Taken | Keys::Left));
+        listen(matches!(keys, Keys::Taken | Keys::Left | Keys::Given));
     });
 }
 

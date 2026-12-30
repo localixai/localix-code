@@ -1145,6 +1145,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **It goes out of the way by itself.** The person who types or clicks in the app under it has gone on
   with their work, and it folds. It stays where that was for the window: words or files are chosen there, a question is half
   written, another field is gone to with nothing asked yet, or a text waits to be put in: the click is where it goes. Scrolling the app never folds it.
+- **Where it cannot open it says why in one line, and nothing is lost** (`SpotComing.refused`): the session that stood there goes to the stack. The line folds by itself after six seconds; an app that does
+  not answer has Try Again, and leave the system has not given stays with Allow…. A session whose window is closed is no such case: it opens over the app in front.
 - **It has four faces** (`spot-face.ts`), and each shows only what is wanted then:
   - *fresh*, a head with the app's picture and name and what is open or chosen in it, the field under it ("Ask about this"),
     three buttons in a line, and the composer's tools. While a command or a file is chosen from a list the three buttons are out of sight;
@@ -1192,7 +1194,7 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   comes with the draft and stands before the words that follow. On to a third app Wing stays in sight and open (`SpotComing.crosses`), so neither voice stops on the way. One the key is held for ends with the key. Either way Wing comes out of the chat's field, as when it is opened by hand.
   In its session it is a line over the field (`call-strip.tsx`): the voice, how long was talked, hold and the end. In Wing it begins as a card (`call-card.tsx`, the face `call`): the app's
   picture, one thought in two lines at most (what is heard, what the agent does or has said), the voice and the clock, hold, the session, the end. The card leaves the keys to the app under it and goes to
-  the next one with the person; the session unfolds by a press and Fold brings the card back. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.
+  the next one with the person; the session unfolds by a press, and Fold, a click in the app under it or going to another app brings the card back; a message that is half written keeps it open over the same app while no agent is at work. A question of the agent's is the window itself. The voice is a light from below, as high as it is loud: the system's own drawing, since it may stand for hours.
 - **A few words are the window's own on a call**, in English alone (`voice/spoken-words.ts`): "new session", "stop listening", which holds the call, "hang up"; in a chat "thanks" ends it, and in
   Wing it folds. In Wing also "previous session", "show sessions", "open Localix Code",
   "insert", "copy that", and whatever its menu offers, by the button's name or a plain sentence

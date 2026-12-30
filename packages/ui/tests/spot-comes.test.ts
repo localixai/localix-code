@@ -127,3 +127,28 @@ test('opened by the person while the app still starts, it goes over there with t
   const { session, desk, works } = talk.state()
   expect([String(session), desk, works.length]).toEqual(['s1', 9, 0])
 })
+
+test('where it cannot open, the session that stood there waits in the stack, and the line goes by itself', async () => {
+  const { tell, talk, asks, due } = begun()
+  await asks(LOOK, 1, 's1', false)
+  tell(opened(LOOK, 2, 1))
+  due.length = 0
+  tell({ kind: 'refused', why: 'silent' })
+  expect([talk.state().stage, talk.state().works.map(({ session }) => String(session))]).toEqual([
+    'refused',
+    ['s1'],
+  ])
+  run(due)
+  expect([talk.state().stage, talk.state().works.length]).toEqual(['gone', 1])
+})
+
+test('the line goes with its own time only, and one the person can mend stays', () => {
+  const { tell, talk, due } = begun()
+  tell({ kind: 'refused', why: 'silent' })
+  tell(opened(LOOK, 1))
+  run(due)
+  expect(talk.state().stage).toBe('open')
+  tell({ kind: 'refused', why: 'reads' })
+  run(due)
+  expect(talk.state().stage).toBe('refused')
+})

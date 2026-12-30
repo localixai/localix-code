@@ -6,7 +6,7 @@
 import type { SessionId } from '@localix-code/contracts'
 
 import type { Handed } from '../voice/call.ts'
-import { callNow, hearHanded, takeCall } from '../voice/call.ts'
+import { callNow, hearHanded, shrinkCall, takeCall } from '../voice/call.ts'
 import { handVoice, isSpokenTo, recordsOn } from '../voice/recording.ts'
 import { NEW_CHAT_DRAFT } from '../workspace/new-work.ts'
 import type { SpotComing } from './spot-coming.ts'
@@ -37,10 +37,11 @@ export class SpotCallWay {
     })
   }
 
-  /** The person went to yet another app: the window goes there too with what they speak to, and folds where that is
-   *  nothing, or Localix Code has it now. */
+  /** The person went to yet another app: the window goes there too with what they speak to, a call as its card, and folds
+   *  where that is nothing, or Localix Code has it now. */
   along(): void {
     if (!isSpokenTo() || Date.now() - this.wentHome < GOES_MS) return this.folds()
+    shrinkCall(true)
     this.coming = { handed: { call: callNow(), chat: null }, at: Date.now() }
     this.opens.crosses()
   }

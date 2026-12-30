@@ -81,6 +81,11 @@ function Refused(props: {
           Allow…
         </Button>
       ) : null}
+      {why === 'silent' ? (
+        <Button small onClick={() => port.open(null, true)}>
+          Try Again
+        </Button>
+      ) : null}
       <SpotFold talk={talk} />
     </div>
   )

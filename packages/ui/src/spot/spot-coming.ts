@@ -7,7 +7,7 @@
 import type { PageStore } from '../page/store.ts'
 import { askIn, othersAsking, SpotLater } from './spot-asked.ts'
 import { Folded } from './spot-folded.ts'
-import type { SpotPort } from './spot-port.ts'
+import type { SpotPort, SpotRefusal } from './spot-port.ts'
 import type { Later } from './spot-session.ts'
 import type { SpotState, Work } from './spot-state.ts'
 
@@ -16,6 +16,9 @@ const SEEN_MS = 6000
 
 /** A click in another app has it in front by then. */
 const CLICKED_MS = 250
+
+/** Why it could not open is read by then. */
+const REFUSED_MS = 6000
 
 /** It is open over the next app by then, or will not be. */
 const CROSSED_MS = 2500
@@ -97,6 +100,16 @@ export class SpotComing {
     this.wait(() => {
       if (isOnWay()) this.window.leave()
     }, CROSSED_MS)
+  }
+
+  /** It says why it could not open, and folds by itself; what the person can allow stays until they do. */
+  refused(why: SpotRefusal): void {
+    if (why === 'reads') return
+    const { turn } = this.window.state()
+    this.wait(() => {
+      const now = this.window.state()
+      if (now.stage === 'refused' && now.turn === turn) this.window.leave()
+    }, REFUSED_MS)
   }
 
   /** A talk of the folded window is over. */

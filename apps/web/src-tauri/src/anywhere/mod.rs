@@ -51,6 +51,8 @@ pub(crate) enum Manner {
     Takes,
     /// The keys stay where they are; without them it hears what the person does in the app under it.
     Stays,
+    /// It gives the ones it has back to the app under it, and is as with [`Manner::Stays`] from then on.
+    Gives,
     /// It has none for a moment, while something is done in the app under it, and hears nothing. An app that comes in front by
     /// that is the one it stands over after.
     Aside,

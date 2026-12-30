@@ -7,7 +7,7 @@ import { sessionId } from '@localix-code/contracts'
 
 import { pageChannel } from '../src/lib/page-channel.ts'
 import type { Call } from '../src/voice/call.ts'
-import { beginCall, callNow, endCall } from '../src/voice/call.ts'
+import { beginCall, callNow, endCall, shrinkCall } from '../src/voice/call.ts'
 import { isSpokenTo, recordsHere, recordsOff } from '../src/voice/recording.ts'
 import { followCallWay } from '../src/wing/call-way.ts'
 import { setWing } from '../src/wing/wing-on.ts'
@@ -115,6 +115,55 @@ test('Wing opens over the app the person went to, and takes the call once it is 
   tell({ kind: 'home' })
   await told()
   expect(big.heard.at(-1)).toMatchObject({ home: { chat: 's1' } })
+})
+
+/** Wing with a call whose session the person has unfolded; `running`, its agent is at work. */
+async function unfolded(state: 'idle' | 'running', session = CALL.session) {
+  const at = begun()
+  stops.push(at.talk.stop)
+  await at.asks(LOOK, 1, 's1', state === 'idle')
+  at.tell(opened(LOOK, 2, null))
+  beginCall(session)
+  shrinkCall(false)
+  at.called.length = 0
+  at.due.length = 0
+  return at
+}
+
+test.each(['idle', 'running'] as const)(
+  'a click in the app under an unfolded call brings its card back: %s',
+  async (state) => {
+    const { tell, talk } = await unfolded(state)
+    tell({ kind: 'touched', desk: 2 })
+    await told()
+    expect([talk.state().stage, callNow()?.small]).toEqual(['open', true])
+  },
+)
+
+test('a message that is half written keeps the call unfolded, until its agent is at work', async () => {
+  const { tell, tells, writes } = await unfolded('idle')
+  writes('s1', 'and then')
+  tell({ kind: 'touched', desk: 2 })
+  await told()
+  expect(callNow()?.small).toBe(false)
+  tells('s1', turn('running'))
+  tell({ kind: 'touched', desk: 2 })
+  await told()
+  expect(callNow()?.small).toBe(true)
+})
+
+test('on to another app the call goes as its card', async () => {
+  const { tell, talk, due } = await unfolded('idle')
+  tell({ kind: 'closed' })
+  due.shift()?.()
+  tell(opened(LOOK, 3, null, false))
+  expect([talk.state().desk, callNow()?.small]).toEqual([3, true])
+})
+
+test('Fold brings the card back, and opens no window anew', async () => {
+  const { talk, called } = await unfolded('running')
+  talk.leave()
+  expect([talk.state().stage, callNow()?.small, called]).toEqual(['open', true, []])
 })
 
 /** A message is spoken in this page: how often it was ended. */

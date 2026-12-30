@@ -36,19 +36,18 @@ pub(in crate::anywhere) struct Going {
 }
 
 impl On {
-    /// The window that `desk` is of comes in front, and this one opens over it.
+    /// The window that `desk` is of comes in front, and this one opens over it, or, where that is closed by now, over what is
+    /// in front: a talk outlives the window it was begun in.
     pub(in crate::anywhere) fn bring(&mut self, desk: u64) {
         let Some(held) = self.desk(desk) else { return };
         let app = self.app.clone();
         let told = move |came: Result<Value, String>| {
-            app.state::<Anywhere>().with(|on| match came {
-                Ok(_) => {
+            app.state::<Anywhere>().with(|on| {
+                if came.is_ok() {
                     // The system may tell of it only after this.
                     on.sight.other();
-                    on.open(Some(desk), true);
                 }
-                // It would open over another app, as if it were of that one.
-                Err(_) => on.fails(true, "silent"),
+                on.open(Some(desk), true);
             });
         };
         held.ask("front", json!({}), Box::new(told));

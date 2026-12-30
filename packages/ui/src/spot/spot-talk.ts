@@ -156,16 +156,20 @@ export class SpotTalk {
 
   /** The window folds into its corner and nothing is lost: what was answered waits for its place, and
    *  an agent at work goes on. */
-  readonly leave = (): void => (shrinks(this.now, this.port.bring) ? undefined : this.folds())
+  readonly leave = (): void => (shrinks(this.now) ? undefined : this.folds())
 
   private folds(): void {
-    const { desk, turn } = this.now
     this.voice.keep()
     const works = this.stow()
     this.coming.leaves()
     // Before it is drawn folded, which the shell shows only once the window is left.
-    this.port.leave(desk, true)
-    this.set({ ...NOTHING, turn: turn + 1, works: without(works, this.taken) })
+    this.port.leave(this.now.desk, true)
+    this.clears(works)
+  }
+
+  /** No talk stands in the window any more; `next`: what does. */
+  private clears(works: readonly Work[], next: Partial<SpotState> = {}): void {
+    this.set({ ...NOTHING, turn: this.now.turn + 1, works: without(works, this.taken), ...next })
     this.sight(null)
     this.sessions.leave()
   }
@@ -216,13 +220,12 @@ export class SpotTalk {
 
   /** Another chat stands in the window; none, a new one. */
   private turnsTo(now: SpotNow): void {
-    const { session: last } = this.now
+    const { session: last, look, desk, stage, by } = this.now
     this.voice.keep()
     const works = this.stow(true)
     if (last !== null && !this.turns.isBusy(last)) this.holds.rest(last)
     this.here.goes(now)
     this.sessions.leave()
-    const { look, desk, stage, by } = this.now
     const asked = now.session === null ? null : (this.left.get(now.session)?.asked ?? OWN)
     this.stands(now, works, { look, desk, stage, by, asked })
   }
@@ -355,8 +358,10 @@ export class SpotTalk {
         this.set({ now: { ...there, session: null } })
     },
     refused: ({ why }) => {
-      const { turn, works } = this.now
-      this.set({ ...NOTHING, stage: 'refused', turn: turn + 1, why, works })
+      // What stood in the window is not over: it goes to the stack, where it is found again.
+      this.voice.keep()
+      this.clears(this.stow(), { stage: 'refused', why })
+      this.coming.refused(why)
     },
     pointed: ({ is }) => this.coming.pointed(is),
     held: ({ is }) => this.set({ held: is }),

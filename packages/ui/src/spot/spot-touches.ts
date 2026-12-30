@@ -3,6 +3,7 @@
  * there is what is asked about, the place a text of the answer is to go is where they click for it,
  * and else they have gone on with their own work, and the window goes out of the way.
  */
+import { shrinkCall } from '../voice/call.ts'
 import type { SpotComing } from './spot-coming.ts'
 import { putsIn, stillAsked, touch } from './spot-kept.ts'
 import type { Look, SpotPort } from './spot-port.ts'
@@ -36,6 +37,14 @@ export class SpotTouches {
     )
   }
 
+  /** A call goes on as its card, unless a message is half written and no agent is at work. Whether one is. */
+  private cards(): boolean {
+    const { session } = this.window.state()
+    const is = session !== null && this.turns.isBusy(session)
+    if (is || !this.window.isWritten()) shrinkCall(true)
+    return is
+  }
+
   private async taken(desk: number): Promise<void> {
     const { state, set, leave, isWritten, speaks, sight } = this.window
     const { stage, session, asked, look, turn } = state()
@@ -43,7 +52,7 @@ export class SpotTouches {
     if (state().seeks) return this.coming.follows()
     // It came by itself while they were typing.
     if (this.coming.isJustSeen()) return
-    if (session !== null && this.turns.isBusy(session)) return speaks() ? undefined : leave()
+    if (this.cards()) return speaks() ? undefined : leave()
     const brings = this.turns.brings()
     const next = await this.port.again(desk, !putsIn(asked))
     if (next === null || turn !== state().turn) return

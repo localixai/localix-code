@@ -6,6 +6,9 @@
   small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to Wing as you leave for another app,
   and is back in the chat as you return. Hold shuts the microphone while you speak to somebody else.
 - A message you are speaking goes with you too: start it in Localix Code, go to another app, and Wing is there with what you have said and goes on listening. Go back, and it goes on in the chat.
+- “This app does not answer” no longer takes the place of your session in Wing. A session whose window you have closed opens over the app you are in; where an app really does not answer there is Try Again, the
+  line goes by itself after a moment, and the session waits in the corner.
+- On a call Wing's open session goes back to the small card as you click in your app or go to another one. Fold does the same at once: it used to open the whole window anew.
 - A long answer in Wing no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
 - Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
 - Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.

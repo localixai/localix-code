@@ -38,7 +38,8 @@ impl On {
         monitors.iter().map(room).collect()
     }
 
-    /// Shows the window as large as its page drew it. Nothing, where it was left meanwhile.
+    /// Shows the window as large as its page drew it; not `keys`, those it has go back to the app. Nothing, where it was left
+    /// meanwhile.
     pub(in crate::anywhere) fn show(&mut self, size: Size, keys: bool) {
         (self.size, self.rests) = (size, false);
         if !self.stands || !self.sight.shows(self.seen) {
@@ -51,6 +52,8 @@ impl On {
         } else if keys && !self.sight.is_code() && std::mem::take(&mut self.takes) {
             self.keys.store(true, Ordering::Relaxed);
             Manner::Takes
+        } else if !keys && self.keys.swap(false, Ordering::Relaxed) {
+            Manner::Gives
         } else {
             Manner::Stays
         };
@@ -85,7 +88,7 @@ impl On {
             eprintln!("Localix Wing: its place was not kept: {why}");
         }
         if self.seen {
-            self.show(self.size, false);
+            self.show(self.size, self.keys.load(Ordering::Relaxed));
         } else {
             self.rests();
         }

@@ -302,6 +302,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   },
   'refused-reads': { label: 'No leave to read yet', told: { kind: 'refused', why: 'reads' } },
   'refused-closed': { label: 'Left alone', told: { kind: 'refused', why: 'closed' } },
+  'refused-silent': { label: 'No answer', told: { kind: 'refused', why: 'silent' } },
 }
 
 /** The window's states, then its first steps and its section of Settings, as the catalogue lists them. */

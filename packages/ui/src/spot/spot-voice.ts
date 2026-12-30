@@ -19,11 +19,11 @@ export const readyWords = (keys: string): string =>
     ? 'Press the microphone and speak.'
     : `Hold ${keys} in any app and speak, or press the microphone here.`
 
-/** Left on a call, the window is the call's card, over the same app, which has the keys again; false, there is no call. */
-export function shrinks({ stage, desk }: SpotState, bring: (desk: number) => void): boolean {
+/** Left on a call, the window is the call's card, over the same app, which has the keys again as the card is drawn
+ *  (`spot-window.tsx`); false, there is no call. */
+export function shrinks({ stage }: SpotState): boolean {
   if (callNow() === null || stage !== 'open') return false
   shrinkCall(true)
-  if (desk !== null) bring(desk)
   return true
 }
 

@@ -66,6 +66,7 @@ impl Over for Panel {
         let has = match manner {
             Manner::Takes => Keys::Taken,
             Manner::Stays => Keys::Left,
+            Manner::Gives => Keys::Given,
             Manner::Aside => Keys::Lent,
             Manner::Corner => Keys::Never,
             Manner::Quiet => Keys::Quiet,
