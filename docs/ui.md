@@ -531,7 +531,8 @@ weight goes no further than 500 on a control and 600 on a title.
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
   placeholder says what it takes: "Ask anything — / for commands, @ to attach" in a new chat
   ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
-  to queue…" while the agent works. A phone's window says no tip of its own over the composer.
+  to queue…" while the agent works. A phone's window says no tip of its own over the composer, and
+  none stands over a question of the agent's, which has the field's place.
 - **Send** is the composer's one accent (`.btn.go`, a 24 pt square, the chips' height; in a
   phone's window a 32 pt circle with an 18 pt arrow, centred in a 44 pt slot as the + is, its
   press reaching 44 round it): no heavier than the controls beside it. Empty and idle it is off;
