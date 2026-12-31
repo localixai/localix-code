@@ -1,8 +1,8 @@
 /**
  * A chain's steps, drawn where they are looked at. A chain may hold thousands of calls, and a page with a line for each pays for
  * all of them: as they unfold, and then on every word the agent writes, since the browser lays the chat out anew. So the steps
- * stand in parts, and a part far from the view is an empty box of its height: the chat is as long, and scrolls, as if every step
- * were there. A part the person has used stays drawn, so nothing they opened, marked or stand on is lost, and one drawn above
+ * stand in parts, and a part far from the view is one box of its height with the lines' traces in it: the chat is as long, and
+ * scrolls, as if every step were there. A part the person has used stays drawn, so nothing they opened, marked or stand on is lost, and one drawn above
  * the view leaves what they read where it is. Once words are looked for in the chat every part is drawn: Find reads the page.
  */
 import type { CSSProperties, ReactNode, RefObject } from 'react'
@@ -12,12 +12,12 @@ import type { Step } from '../../lib/rows.ts'
 import { sameStep } from '../../lib/rows.ts'
 import { RowsSearched } from '../row-window.ts'
 
-/** How many steps a part has: closed, they are about as tall as a window. */
-const PART = 30
+/** How many steps a part has: so few that drawing it never holds up a scroll. */
+const PART = 20
 /** The parts drawn from the start and for good: what stands under the line that unfolds them. */
-const FIRST = 2
+const FIRST = 3
 /** How near the view a part is drawn: before a fast scroll comes to it. */
-const NEAR = '600px 0px'
+const NEAR = '1000px 0px'
 
 /** What the part scrolls in: the chat, or a subagent's own over it. */
 const viewOf = (part: Element): Element | null => part.closest('.lx-scroller, .lx-layer-body')
@@ -110,7 +110,12 @@ const StepPart = memo(function StepPart({ steps, isFirst, isNew, draw }: PartPro
     if (top + height <= view.getBoundingClientRect().top) view.scrollTop += now - height
   }, [isNear, height])
   return (
-    <ol ref={box} className="lx-steps" style={isNear ? undefined : boxOf(place, steps.length)}>
+    <ol
+      ref={box}
+      className="lx-steps"
+      data-away={isNear ? undefined : ''}
+      style={isNear ? undefined : boxOf(place, steps.length)}
+    >
       {isNear ? steps.map((step) => <li key={idOf(step)}>{draw(step)}</li>) : null}
     </ol>
   )

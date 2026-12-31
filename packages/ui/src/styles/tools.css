@@ -91,6 +91,18 @@
   content: '';
 }
 
+/* Steps far from the view are not in the page. A scroll thrown so far that it comes to them before they are drawn passes over
+   their traces: a bar where each line's words begin, in the skeletons' own ink. */
+.lx-steps[data-away] {
+  --lx-step-trace: calc((var(--lx-step-line) - var(--lx-space-2)) / 2);
+  background: repeating-linear-gradient(
+      transparent 0 var(--lx-step-trace),
+      var(--lx-veil-2) 0 calc(var(--lx-step-trace) + var(--lx-space-2)),
+      transparent 0 var(--lx-step-line)
+    )
+    calc(var(--lx-glyph-md) + var(--lx-space-2)) 0 / 40% 100% no-repeat;
+}
+
 .lx-step .lx-fold-line {
   min-height: var(--lx-row-sm);
 }

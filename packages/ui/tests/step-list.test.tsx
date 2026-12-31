@@ -57,12 +57,13 @@ test('a short chain is drawn whole; of a long one the first parts, and boxes for
   expect(document.querySelectorAll('.step')).toHaveLength(12)
   await close()
 
-  const parts = await show(chain(100))
-  expect(parts.map((part) => part.children.length)).toEqual([30, 30, 0, 0])
+  const parts = await show(chain(90))
+  expect(parts.map((part) => part.children.length)).toEqual([20, 20, 20, 0, 0])
   expect(parts.map((part) => part.style.blockSize)).toEqual([
     '',
     '',
-    'calc(0px + 30 * var(--lx-step-line))',
+    '',
+    'calc(0px + 20 * var(--lx-step-line))',
     'calc(0px + 10 * var(--lx-step-line))',
   ])
 })
@@ -78,17 +79,17 @@ test('a new call draws anew only the part it comes to', async () => {
     { ...more, tool: tool('new', { title: 'Run' }) } as Step,
   ]
   await show(next)
-  expect(drawn).toHaveLength(16)
+  expect(drawn).toHaveLength(6)
   expect(drawn.at(-1)).toBe('new')
   await show(next.map((step) => ({ ...step })))
   expect(drawn).toEqual([])
 })
 
 test('a call that begins a part of its own is seen at once', async () => {
-  const steps = chain(91)
-  await show(steps.slice(0, 90))
+  const steps = chain(81)
+  await show(steps.slice(0, 80))
   const parts = await show(steps)
-  expect(parts.map((part) => part.children.length)).toEqual([30, 30, 0, 1])
+  expect(parts.map((part) => part.children.length)).toEqual([20, 20, 20, 0, 1])
 })
 
 test('once words are looked for every step is in the page, and stays where it is read', async () => {
