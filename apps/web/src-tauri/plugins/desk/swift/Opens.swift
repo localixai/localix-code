@@ -76,9 +76,11 @@ struct Opens: Equatable, Sendable {
 
     static func page(_ shown: String?, is url: URL, before: String?) -> Shows {
         guard let shown, let now = URL(string: shown) else { return .unknown }
-        let plain = { (url: URL) in "\(url.host ?? "")\(url.path.hasSuffix("/") ? String(url.path.dropLast()) : url.path)?\(url.query ?? "")" }
+        // Many a site of a bare name answers by the one with `www.`.
+        let site = { (url: URL) in url.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? "" }
+        let plain = { (url: URL) in "\(site(url))\(url.path.hasSuffix("/") ? String(url.path.dropLast()) : url.path)?\(url.query ?? "")" }
         if plain(now) == plain(url) { return .it }
         // The site may lead on to another page of its own.
-        return now.host == url.host && shown != before ? .it : .another
+        return site(now) == site(url) && shown != before ? .it : .another
     }
 }

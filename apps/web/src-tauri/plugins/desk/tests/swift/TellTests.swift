@@ -121,6 +121,7 @@ struct TellTests {
         #expect(Opens.page("https://example.com/a?b=1#top", is: page, before: nil) == .it)
         #expect(Opens.page("https://example.com/old", is: page, before: "https://example.com/old") == .another)
         #expect(Opens.page("https://example.com/sign-in", is: page, before: "https://example.com/old") == .it)
+        #expect(Opens.page("https://www.example.com/a?b=1", is: page, before: nil) == .it)
         #expect(Opens.page("https://example.org/a", is: page, before: nil) == .another)
         #expect(Opens.page(nil, is: page, before: nil) == .unknown)
     }
