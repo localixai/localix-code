@@ -39,8 +39,10 @@ extension Front {
                     await shut(shuts, in: seen)
                     return told(.success(try Self.written(None())))
                 }
+                let since = Self.reads.contains(what) ? ear(of: seen.id).told : nil
                 let answer = try await answer(what, args, seen)
                 guard self.seen?.turn == seen.turn else { throw .closed }
+                if since != nil || Self.acts.contains(what) { ear(of: seen.id).answers(since: since) }
                 told(.success(answer))
             } catch {
                 told(.failure(error))
@@ -59,8 +61,12 @@ extension Front {
     }
 
     private struct None: Codable {}
-    /// `quiet`: the person is elsewhere, and is not to notice.
-    private struct Manner: Decodable { var quiet: Bool? }
+    /// `quiet`: the person is elsewhere, and is not to notice. `agent`: it is an agent's question, and not the person's own.
+    private struct Manner: Decodable { var quiet: Bool?; var agent: Bool? }
+    /// What reads a window, what does something in it, and what tells of it beside.
+    private static let reads: Set = ["outline", "around", "picture"]
+    private static let acts: Set = ["act", "keys", "press-command"]
+    private static let looks = reads.union(acts).union(["scroll", "seek", "chosen", "commands"])
     private struct AgainAsk: Decodable { let any: Bool }
     private struct PictureAsk: Decodable { var place: Where? }
     /// `whole`: from the top of the window to its end, wherever the person is in it.
@@ -68,7 +74,12 @@ extension Front {
 
     private func answer(_ what: String, _ args: Data, _ seen: Seen) async throws(Words) -> Data {
         let (id, root, focus, mute) = (seen.id, seen.root, seen.focus, Field.terminal(seen.app))
-        let quiet = try Self.read(Manner.self, args).quiet == true
+        let manner = try Self.read(Manner.self, args)
+        let quiet = manner.quiet == true
+        if manner.agent == true, Self.looks.contains(what) {
+            let app = seen.app.bundleIdentifier
+            if await off({ Own.isShown(in: root, of: app) }) { throw Own.words }
+        }
         switch what {
         case "front":
             await off { _ = root.perform(kAXRaiseAction) }
@@ -241,11 +252,9 @@ extension Front {
         // It may be named of another outline than the one it is dragged from.
         let to = ask.op == "drag" ? try refs.node(ask.value ?? "", nil) : nil
         if await off({ node.gone }) { throw Words("stale: the control is gone") }
-        if await off({ Round.isOurs(node) }) { throw Self.ours }
+        if await off({ Own.isIn(node) }) { throw Own.words }
         return try await hand.act(ask.op, on: node, to: to, ask.value ?? "", asked: ask.asked == true)
     }
-
-    private static let ours = Words("this page is Localix Code itself: nothing is done in it from here")
 
     /// Presses where no control stands. The person has said yes to that alone: one that has come there since is not pressed.
     private func press(_ op: String, _ at: At, _ hand: Hand, _ seen: Seen) async throws(Words) {
@@ -264,13 +273,16 @@ extension Front {
         let (chords, id) = (try ask.chords(), seen.id)
         try await hand.front()
         let focus = await off { try? Field.focus(in: id) }
-        if let focus, await off({ Round.isOurs(focus) }) { throw Self.ours }
+        if let focus, await off({ Own.isIn(focus) }) { throw Own.words }
         let isSecret = await off { focus.flatMap { Facts($0) }?.isSecret == true }
         if isSecret, chords.contains(where: \.types) { throw Words("it holds a secret: the person types that themself") }
         let (wait, end) = (Duration.milliseconds(min(2000, max(0, ask.delay ?? 60))), ContinuousClock.now + KeysAsk.time)
+        let (isSettings, window) = (seen.app.bundleIdentifier == Self.settings, seen.root)
         var pressed = 0
         // The person may leave while they are pressed, and no more of them is then.
         for chord in chords where .now < end && self.seen?.turn == seen.turn {
+            // The keys before may have led to such a page, or to the switch on it.
+            if isSettings, chord.sets, await off({ Theirs.isOpen(in: window) }) { throw Theirs.words }
             chord.press(in: id)
             pressed += 1
             if pressed < chords.count { try? await Task.sleep(for: wait) }

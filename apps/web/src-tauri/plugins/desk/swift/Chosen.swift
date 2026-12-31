@@ -3,13 +3,16 @@
 import ApplicationServices
 import Foundation
 
-/// The answer to `chosen`: the first of the names, and how many are chosen.
+/// The answer to `chosen`: the first of the names, and how many are chosen; and what tells these from as many others, for who has said yes to them.
 @available(macOS 13, *)
 struct Chosen: Encodable, Equatable, Sendable {
     var names: [String] = []
     var count = 0
+    var mark = ""
 
     private static let told = 3
+    /// So many of them are read for that, and the last.
+    private static let known = 20
     /// Nobody waits longer to be asked.
     static let patience = Duration.milliseconds(300)
     private static let lists: Set = [kAXTableRole, kAXOutlineRole, kAXListRole, kAXGridRole, kAXBrowserRole, kAXLayoutAreaRole]
@@ -18,6 +21,7 @@ struct Chosen: Encodable, Equatable, Sendable {
     init(names: [String] = [], count: Int = 0) {
         // What has no name would make the rest look like all there is.
         (self.names, self.count) = (names.map { $0.tidy.first(200) }.filter { !$0.isEmpty }.prefix(Self.told).map { $0 }, count)
+        mark = count == 0 ? "" : ([String(count)] + names).joined(separator: "\n")
     }
 
     /// Of what has the focus, else of what had it as the window was looked at: a menu that is open may have it.
@@ -30,7 +34,8 @@ struct Chosen: Encodable, Equatable, Sendable {
         }
         let now = Self.nodes(in: app)
         let all = now.isEmpty ? focus.map { Self.nodes(round: $0) } ?? [] : now
-        self.init(names: all.prefix(Self.told).map(Self.name), count: all.count)
+        let read = all.count > Self.known ? all.prefix(Self.known) + all.suffix(1) : all[...]
+        self.init(names: read.map(Self.name), count: all.count)
     }
 
     /// The things that are chosen where the keys go.

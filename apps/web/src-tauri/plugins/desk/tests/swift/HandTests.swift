@@ -51,6 +51,9 @@ struct HandTests {
         let some = Chosen(names: ["a\n.txt", "", "b", "c", "d"], count: 9)
         #expect(some.names == ["a .txt", "b", "c"] && some.count == 9)
         #expect(Chosen() == Chosen(names: [], count: 0))
+        // As many others are others, though the first are the same.
+        #expect(Chosen(names: ["a", "b", "c", "d"], count: 4) != Chosen(names: ["a", "b", "c", "e"], count: 4))
+        #expect(Chosen(names: ["a"], count: 1) != Chosen(names: ["a"], count: 2))
     }
 
     /// The person is asked about a choice by its words, so that none is pressed by a part of them unsaid.

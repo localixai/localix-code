@@ -43,6 +43,12 @@ struct Chord: Equatable, Sendable {
         self.init(code ?? kVK_ANSI_A, held, isPlain && !isCommand ? text : nil, types: !isCommand)
     }
 
+    /// It presses or changes what has the focus, a switch or a list to choose from.
+    var sets: Bool { Self.setting.contains(Int(code)) && held.isDisjoint(with: [.maskCommand, .maskControl]) }
+    private static let setting: Set = [
+        kVK_Space, kVK_Return, kVK_ANSI_KeypadEnter, kVK_Delete, kVK_ForwardDelete, kVK_UpArrow, kVK_DownArrow, kVK_LeftArrow, kVK_RightArrow,
+    ]
+
     private init(_ code: Int, _ held: CGEventFlags, _ text: String?, types: Bool) {
         (self.code, self.held, self.text, self.types) = (CGKeyCode(code), held, text, types)
     }

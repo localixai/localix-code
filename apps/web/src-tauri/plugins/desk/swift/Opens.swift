@@ -59,12 +59,26 @@ struct Opens: Equatable, Sendable {
         return app
     }
 
-    /// Whether a window is of it, as far as its app says.
-    func isIn(_ window: Node) -> Bool {
-        if url.isFileURL {
-            let shown = window.string(kAXDocumentAttribute).flatMap { URL(string: $0) }
-            return shown?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path || window.string(kAXTitleAttribute)?.contains(name) == true
-        }
-        return Round.page(in: window).flatMap(Round.address).flatMap { URL(string: $0)?.host } == url.host
+    /// What a window has of it, as far as its app says.
+    enum Shows: Equatable { case it, another, unknown }
+
+    /// `before`: what page the window had as this one was asked for: one of the same site is no word that it has come.
+    func shows(in window: Node, before: String?) -> Shows {
+        guard url.isFileURL else { return Self.page(Round.page(in: window).flatMap(Round.address), is: url, before: before) }
+        return Self.file(window.string(kAXDocumentAttribute).flatMap { URL(string: $0) }, title: window.string(kAXTitleAttribute) ?? "", is: url)
+    }
+
+    /// The file an app says its window is of is that one: another of the same name is another letter. Where it says nothing the title does.
+    static func file(_ shown: URL?, title: String, is url: URL) -> Shows {
+        guard let shown, shown.isFileURL else { return title.contains(url.lastPathComponent) ? .it : .unknown }
+        return shown.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path ? .it : .another
+    }
+
+    static func page(_ shown: String?, is url: URL, before: String?) -> Shows {
+        guard let shown, let now = URL(string: shown) else { return .unknown }
+        let plain = { (url: URL) in "\(url.host ?? "")\(url.path.hasSuffix("/") ? String(url.path.dropLast()) : url.path)?\(url.query ?? "")" }
+        if plain(now) == plain(url) { return .it }
+        // The site may lead on to another page of its own.
+        return now.host == url.host && shown != before ? .it : .another
     }
 }

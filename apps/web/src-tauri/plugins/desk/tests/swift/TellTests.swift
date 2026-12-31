@@ -109,6 +109,35 @@ struct TellTests {
         for name in ["Safari", "/Applications/Safari.app", "mailto:ada@example.com", "file:///etc/hosts", "https://"] { #expect(Opens(name) == nil, "\(name)") }
     }
 
+    /// A letter of the same name in another folder is another letter, and a page of the same site another page.
+    @Test func whatStandsInAWindowIsTheFileOrThePageThatWasAskedForAndNoOther() {
+        let (letter, other) = (URL(fileURLWithPath: "/tmp/Letters/letter.txt"), URL(fileURLWithPath: "/tmp/Other/letter.txt"))
+        #expect(Opens.file(letter, title: "", is: letter) == .it)
+        #expect(Opens.file(other, title: "letter.txt", is: letter) == .another)
+        // An app that does not say has it in its title, or nobody knows.
+        #expect(Opens.file(nil, title: "letter.txt — Letters", is: letter) == .it)
+        #expect(Opens.file(nil, title: "Welcome", is: letter) == .unknown)
+        let page = URL(string: "https://example.com/a?b=1")!
+        #expect(Opens.page("https://example.com/a?b=1#top", is: page, before: nil) == .it)
+        #expect(Opens.page("https://example.com/old", is: page, before: "https://example.com/old") == .another)
+        #expect(Opens.page("https://example.com/sign-in", is: page, before: "https://example.com/old") == .it)
+        #expect(Opens.page("https://example.org/a", is: page, before: nil) == .another)
+        #expect(Opens.page(nil, is: page, before: nil) == .unknown)
+    }
+
+    /// A program may put any number where a side of a frame is meant.
+    @Test func aFrameHasNoSideThatIsTooFar() {
+        #expect(Worth.side(12.4) == 12 && Worth.side(-5) == -5)
+        #expect(Worth.side(1e300) == Int16.max && Worth.side(-Double.infinity) == Int16.min && Worth.side(.nan) == 0)
+        #expect(Worth(Worth.numbers("frame", [1e300, 2, .nan, 4]).descriptor) == .numbers("frame", [Double(Int16.max), 2, 0, 4]))
+    }
+
+    @Test func thePagesOfLocalixCodeAreKnownByTheirAddress() {
+        for address in ["https://code.localix.ai/x", "https://ID.localix.ai"] { #expect(Own.has(address), "\(address)") }
+        for address in ["https://localix.ai/code", "https://code.localix.ai.example.com", "file:///code.localix.ai", ""] { #expect(!Own.has(address), "\(address)") }
+        #expect(!Own.has(nil))
+    }
+
     @Test func aProgramIsNotOpenedHoweverItIsCalledAndNothingIsPutWhereItBeginsByItself() throws {
         for name in ["/tmp/a.command", "/tmp/Helper.APP", "/tmp/a.workflow", "/tmp/a.pkg", "/tmp/a.fileloc", "/tmp/a.shortcut"] {
             #expect(Opens.isProgram(URL(fileURLWithPath: name)), "\(name)")

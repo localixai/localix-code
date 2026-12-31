@@ -42,10 +42,15 @@ extension Worth {
         case let .numbers(what, all):
             guard what == "frame", all.count == 4 else { return Self.list(all.map(Worth.number)) }
             // The system has its sides from the top, each in two bytes.
-            let sides = [all[1], all[0], all[3], all[2]].map { Int16(clamping: Int($0)) }
+            let sides = [all[1], all[0], all[3], all[2]].map(Self.side)
             return sides.withUnsafeBytes { Told(descriptorType: "qdrt".code, data: Data($0)) } ?? .null()
         case .bytes: return .null()
         }
+    }
+
+    /// What is farther than two bytes go is as far as they do, and what is no number is nought: a number of a program's may be any.
+    static func side(_ number: Double) -> Int16 {
+        number.isNaN ? 0 : Int16(max(Double(Int16.min), min(Double(Int16.max), number.rounded())))
     }
 
     private static func list(_ all: [Worth]) -> NSAppleEventDescriptor {

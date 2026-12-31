@@ -42,6 +42,8 @@ final class Quiet {
     private var owed: (since: ContinuousClock.Instant, after: Until)?
     /// How often it told of a change.
     private(set) var told = 0
+    /// How often by the last answer about it: what has changed since nobody has read, however soon after it they ask for a change.
+    private var answered = 0
 
     /// Listens to the app until `stop`.
     init(to app: pid_t) {
@@ -157,6 +159,16 @@ final class Quiet {
     /// Until something has changed since it had told so often, or for so long.
     func changes(since: Int, within: Duration) async {
         _ = await Paste.until(within: within) { told != since }
+    }
+
+    /// It was read as it stood when it had told `since` often; after an act, as it stands now.
+    func answers(since: Int? = nil) { answered = since ?? told }
+
+    /// Until something has changed since the last answer, or for so long: whether it has.
+    func changes(within: Duration) async -> Bool {
+        await changes(since: answered, within: within)
+        defer { answered = told }
+        return told != answered
     }
 
     /// Nothing is told of it after this, so it may go.

@@ -19,6 +19,11 @@ enum Theirs {
     /// Whether a press on `node` sets something there.
     static func isSet(_ node: Node, in window: Node) -> Bool {
         guard let role = node.string(kAXRoleAttribute), pressed.contains(role), !leads(node, role) else { return false }
+        return isOpen(in: window)
+    }
+
+    /// Whether such a page is the one that is open: there the keys that press what has the focus are not pressed either.
+    static func isOpen(in window: Node) -> Bool {
         guard let page = page(in: window) else { return false }
         if pages.contains(where: page.contains) { return true }
         return page.contains(general) && has(begun, in: window)

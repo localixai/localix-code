@@ -94,6 +94,8 @@ enum Tell {
         if let why = Named(id: ask.app, names: [], place: nil).refusal { throw why }
         let app = try await started(ask.app)
         try await allowed(app, asks: ask.asks == true)
+        // The person may have taken long over that, and stopped what the command is of: it is given once more by who still wants it.
+        if ask.asks == true { return .missing }
         let answer = await off { () -> Result<Worth, Words> in
             do throws(Words) { return .success(try send(ask, to: app.processIdentifier)) } catch { return .failure(error) }
         }

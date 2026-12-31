@@ -22,6 +22,7 @@ extension Front {
     func opened(_ ask: GoAsk) async throws(Words) -> (app: NSRunningApplication, window: Node?) {
         let (before, touches, end) = (NSWorkspace.shared.frontmostApplication, Paste.touches(), ContinuousClock.now + Self.starting)
         let thing = Opens(ask.app)
+        let was = thing?.url.isFileURL == false ? await off { before.flatMap { Self.window(of: $0.processIdentifier, inSight: false) }.flatMap(Round.page).flatMap(Round.address) } : nil
         let app = if let thing { try await opened(thing, ask.quiet) } else { try await named(ask.app, ask.quiet) }
         let (id, name) = (app.processIdentifier, Look.App(app).name)
         Self.brought[id] = .now
@@ -34,9 +35,25 @@ extension Front {
         } else {
             try await comes(app, works: false)
         }
-        if let thing { _ = await Paste.until(within: Self.shows) { await off { Self.window(of: id, inSight: false).map(thing.isIn) == true } } }
+        if let thing { try await shown(thing, by: id, before: was, quiet: ask.quiet) }
         guard let window = await off({ Self.window(of: id, inSight: false) }) else { throw Words("\(name) runs, and shows no window that can be read: it may still be starting, or ask the person something first") }
         return (app, window)
+    }
+
+    /// Waits for its window, and has it be the first of its app's. A file that did not come is no reason to go on in another one: what is done next is meant for it.
+    private func shown(_ thing: Opens, by app: pid_t, before: String?, quiet: Bool) async throws(Words) {
+        let first: @Sendable () async -> Bool = {
+            await off {
+                let all = Self.windows(of: app)
+                guard let window = all.first(where: { thing.shows(in: $0, before: before) == .it }) else { return false }
+                // Before the person it comes over the others; behind them it is only the one that is worked in.
+                if window != all.first { _ = quiet ? window.set(kAXMainAttribute, kCFBooleanTrue) : window.perform(kAXRaiseAction) }
+                return true
+            }
+        }
+        if await Paste.until(within: Self.shows, first) { return }
+        guard thing.url.isFileURL, await off({ Self.window(of: app, inSight: false).map { thing.shows(in: $0, before: nil) } }) == .another else { return }
+        throw Words("\"\(thing.name.first(60))\" was opened, and another file still stands in front in that app: open it once more, or look() at what it asks")
     }
 
     private func named(_ words: String, _ quiet: Bool) async throws(Words) -> NSRunningApplication {
@@ -89,11 +106,14 @@ extension Front {
 
     /// A window of the app; `inSight`, one that is not put away in the Dock.
     private nonisolated static func window(of app: pid_t, inSight: Bool) -> Node? {
+        windows(of: app).first { !(inSight && $0.flag(kAXMinimizedAttribute) == true) }
+    }
+
+    /// The one that has the keys first.
+    private nonisolated static func windows(of app: pid_t) -> [Node] {
         let whole = Node(app: app)
         let first = [kAXFocusedWindowAttribute, kAXMainWindowAttribute].compactMap(whole.node)
-        return (first + whole.nodes(kAXWindowsAttribute, most: 100)).first {
-            $0.string(kAXRoleAttribute) == kAXWindowRole && !(inSight && $0.flag(kAXMinimizedAttribute) == true)
-        }
+        return (first + whole.nodes(kAXWindowsAttribute, most: 100)).filter { $0.string(kAXRoleAttribute) == kAXWindowRole }
     }
 
     /// The app comes in front, with the `keys` or without, or it is said why not. `works`: something is done there next.

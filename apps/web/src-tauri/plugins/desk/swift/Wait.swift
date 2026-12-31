@@ -70,9 +70,8 @@ extension Front {
         let most = Duration.milliseconds(min(Self.longest, max(0, Int((ask.within ?? 10_000).rounded(.up)))))
         let ear = ear(of: seen.id)
         if ask.waits.isEmpty {
-            let told = ear.told
-            await ear.changes(since: told, within: most)
-            return Waited(shown: ear.told != told, ms: Int(from.duration(to: .now) / .milliseconds(1)))
+            let isChanged = await ear.changes(within: most)
+            return Waited(shown: isChanged, ms: Int(from.duration(to: .now) / .milliseconds(1)))
         }
         while true {
             let seen = try await followed(seen.turn)
