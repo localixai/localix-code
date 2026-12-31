@@ -90,8 +90,7 @@ interface Piece {
  */
 const furtherId = (id: ItemId, after: Item): ItemId =>
   own(itemId, `${furtherPrefix(id)}${after.id}`)
-const AFTER = '#after:'
-const furtherPrefix = (id: ItemId): string => `${id}${AFTER}`
+const furtherPrefix = (id: ItemId): string => `${id}#after:`
 /** The message an item is a piece of, whichever page of the history named it. */
 export const messageOf = (id: ItemId): string => id.replace(/#(?:after|before):.*$/s, '')
 /** A name for the piece `id` of an older page, whose own is taken by a later piece. */
@@ -101,12 +100,17 @@ export const earlierId = (id: ItemId, taken: (id: ItemId) => boolean): ItemId =>
     if (!taken(earlier)) return earlier
   }
 }
-const furtherOf = (id: ItemId, item: Item): boolean => item.id.startsWith(furtherPrefix(id))
+/** Tells a further piece of the message `id`. Its name is made once, for a new message is looked for in the whole of its chat. */
+const furtherOf = (id: ItemId): ((item: Item) => boolean) => {
+  const prefix = furtherPrefix(id)
+  return (item) => item.id.startsWith(prefix)
+}
 
 /** The piece of the message `id` said last, and the speaker's own last item. */
 function lastPiece(tx: Tx, { session, subagent }: Ctx, id: ItemId) {
   const items = tx.state.view.open[session]?.items ?? []
-  const piece = items.findLast((item) => item.id === id || furtherOf(id, item))
+  const isFurther = furtherOf(id)
+  const piece = items.findLast((item) => item.id === id || isFurther(item))
   return { piece, last: items.findLast((item) => item.subagent === subagent) }
 }
 
@@ -142,8 +146,8 @@ function whole(tx: Tx, ctx: Ctx, { kind, id, text: markdown }: Piece, empty = fa
   put(tx, ctx.session, done)
   setLive(tx, ctx.session, (live) => ({ wholes: { ...live.wholes, [id]: true } }))
   // It holds what its further pieces said.
-  for (const item of tx.state.view.open[ctx.session]?.items ?? [])
-    if (furtherOf(id, item)) emit(tx, { op: 'item.remove', session: ctx.session, id: item.id })
+  for (const item of (tx.state.view.open[ctx.session]?.items ?? []).filter(furtherOf(id)))
+    emit(tx, { op: 'item.remove', session: ctx.session, id: item.id })
 }
 
 /** How many echoed prompts a chat remembers: more than its queue ever holds. */

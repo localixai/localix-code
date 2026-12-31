@@ -7,7 +7,7 @@
  */
 import type { Item, SessionView, ToolRest } from '@localix-code/contracts'
 
-import { callsLive, callsTurn } from './calls-story.ts'
+import { callsLive, callsMany, callsTurn } from './calls-story.ts'
 import { CWD, listState, session, terminal, text, tool, user } from './fixtures.ts'
 import { planLimits, silentLimits } from './fake-usage.ts'
 import { longTurn } from './long-turn.ts'
@@ -184,6 +184,7 @@ export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>
   'long-turn': (now) => story(now, session('s1', longTurn(now))),
   calls: (now) => story(now, session('s1', callsTurn(now))),
   'calls-live': (now) => story(now, callsLive(now)),
+  'calls-many': (now) => story(now, session('s1', callsMany(now))),
   subagents: (now) => {
     const turn = subagentTurn(now)
     return story(now, session('s1', turn.items, turn))

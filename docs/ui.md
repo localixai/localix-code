@@ -667,7 +667,10 @@ weight goes no further than 500 on a control and 600 on a title.
   changed, what ran, then what was only read. A press unfolds its steps under it, in the chat, and
   turns the chevron down; a second press folds them away. Nothing opens over the chat. The steps'
   glyphs stand in one column under the chain's, one hairline running between them, and every step
-  that holds anything opens: a failed one, and the only call of a chain, open already.
+  that holds anything opens: a failed one, and the only call of a chain, open already. A chain may
+  hold thousands, so only the steps near the view are in the page (`activity/step-list.tsx`), and
+  nothing of it is seen: the rest keep their room, and what was opened, folded or marked stays as it
+  was left.
 - **A step's line says it in words** (`lib/tool-words.ts`): what the agent says a command is for
   ("Read the dataset card"), and the command itself, monospaced, only where it says nothing; a file
   by its folder and name, once (Read and `sync/retry.ts`, never cut on a phone); a search by what it

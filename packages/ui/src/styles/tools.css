@@ -63,8 +63,8 @@
   color: var(--lx-error);
 }
 
-/* The steps: their glyphs in one column under the chain's, joined by a hairline that stops short of
-   each, and every step's words on one edge. */
+/* The steps, in parts of a list (`step-list.tsx`): their glyphs in one column under the chain's, joined by a hairline that
+   stops short of each, and every step's words on one edge. */
 .lx-steps {
   display: flex;
   flex-direction: column;
@@ -80,7 +80,8 @@
   min-width: 0;
 }
 
-.lx-steps > li:not(:last-child)::before {
+.lx-steps > li:not(:last-child)::before,
+.lx-steps:not(:last-child) > li::before {
   position: absolute;
   top: var(--lx-step-gap);
   bottom: calc(var(--lx-step-gap) - var(--lx-step-line));

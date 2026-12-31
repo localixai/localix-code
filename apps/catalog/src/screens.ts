@@ -16,6 +16,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'long-turn',
     'calls',
     'calls-live',
+    'calls-many',
     'links',
     'markdown',
     'interactive',

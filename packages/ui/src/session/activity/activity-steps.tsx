@@ -30,18 +30,17 @@ import { SubagentCard } from '../subagents/subagent-card.tsx'
 import { useSubagents } from '../subagents/subagents-context.tsx'
 import { ToolActs } from '../tools/tool-acts.tsx'
 import { ToolFace } from '../tools/tool-face.tsx'
+import { StepList } from './step-list.tsx'
 
-function nestedSteps(tools: readonly ToolItem[]) {
-  return (
-    <ol className="lx-steps lx-steps-nested" aria-label="Subagent steps">
-      {tools.map((tool) => (
-        <li key={tool.id}>
-          <ToolStep tool={tool} nested={[]} open={false} />
-        </li>
-      ))}
-    </ol>
-  )
-}
+const NONE: readonly ToolItem[] = []
+
+const nestedSteps = (tools: readonly ToolItem[]) => (
+  <StepList
+    label="Subagent steps"
+    steps={tools.map((tool) => ({ kind: 'tool', tool, children: NONE }))}
+    draw={drawStep}
+  />
+)
 
 export const ToolStep = memo(function ToolStep(props: {
   readonly tool: ToolItem
@@ -100,19 +99,18 @@ function ThoughtStep({ text }: { readonly text: string }) {
   )
 }
 
+const drawn = (step: Step, open: boolean) =>
+  'tool' in step ? (
+    <ToolStep tool={step.tool} nested={step.children} open={open} />
+  ) : (
+    <ThoughtStep text={step.thought.markdown} />
+  )
+
+const drawStep = (step: Step) => drawn(step, false)
+/** The only call of its chain, among thoughts. */
+const drawOnly = (step: Step) => drawn(step, true)
+
 export function ActivitySteps({ steps }: { readonly steps: readonly Step[] }) {
   const calls = steps.filter((step) => 'tool' in step).length
-  return (
-    <ol className="lx-steps lx-activity-steps" aria-label="Steps">
-      {steps.map((step) => (
-        <li key={'tool' in step ? step.tool.id : step.thought.id}>
-          {'tool' in step ? (
-            <ToolStep tool={step.tool} nested={step.children} open={calls === 1} />
-          ) : (
-            <ThoughtStep text={step.thought.markdown} />
-          )}
-        </li>
-      ))}
-    </ol>
-  )
+  return <StepList label="Steps" steps={steps} draw={calls === 1 ? drawOnly : drawStep} />
 }
