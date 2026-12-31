@@ -1,7 +1,10 @@
 /** What a program's signs do: sums, comparisons, and what a thing is. */
 import { Maker } from './given.ts'
-import { plainOf } from './text.ts'
-import { held, isCallable } from './values.ts'
+import { table } from './table.ts'
+import { plainOf, textOf } from './text.ts'
+import { partsOf } from './things.ts'
+import { isCallable } from './values.ts'
+import { held } from './ways.ts'
 
 type Pair = (a: unknown, b: unknown) => unknown
 
@@ -27,7 +30,7 @@ const joined: Pair = (a, b) => {
   return held(x + y)
 }
 
-export const PAIRS: Readonly<Record<string, Pair>> = {
+export const PAIRS: Readonly<Record<string, Pair>> = table<Record<string, Pair>>({
   '+': joined,
   '-': on((a: number, b: number) => a - b),
   '*': on((a: number, b: number) => a * b),
@@ -48,23 +51,25 @@ export const PAIRS: Readonly<Record<string, Pair>> = {
   '!==': (a, b) => a !== b,
   '==': loosely,
   '!=': (a, b) => loosely(a, b) !== true,
-  in: (key, thing) => isThing(thing) && Object.hasOwn(thing as object, String(key)),
+  in: (key, thing) => partsOf(thing).some(([name]) => name === textOf(key)),
   instanceof: (value, maker) => {
-    if (maker instanceof Maker) return maker.makes.is?.(value) === true
+    if (maker instanceof Maker) return Maker.makesOf(maker).is?.(value) === true
     throw new TypeError('after `instanceof` stands a name such as `Error`, `Map` or `Date`')
   },
-}
+})
 
 const typeOf = (value: unknown): string =>
-  isCallable(value) || (value instanceof Maker && value.makes.make !== undefined)
+  isCallable(value) || (value instanceof Maker && Maker.makesOf(value).make !== undefined)
     ? 'function'
     : typeof value
 
-export const SIGNS: Readonly<Record<string, (value: unknown) => unknown>> = {
+export const SIGNS: Readonly<Record<string, (value: unknown) => unknown>> = table<
+  Record<string, (value: unknown) => unknown>
+>({
   '-': (value) => -(plainOf(value) as number),
   '+': (value) => Number(plainOf(value)),
   '~': (value) => ~(plainOf(value) as number),
   '!': (value) => !value,
   void: () => undefined,
   typeof: typeOf,
-}
+})

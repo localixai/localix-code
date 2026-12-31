@@ -38,6 +38,14 @@ struct OutlineTests {
         #expect(lines([list]) == "- list \"Chats\" [ref=e1]\n  - option \"Anna\" [ref=e2]\n  - … 9 more, out of sight")
     }
 
+    @Test func aRowSaysWhatItsNameIsMadeOf() {
+        let row = Item(role: "row", ref: "e1", kids: [
+            Item(role: "img", name: "avatar"), Item(kids: [text("Anna Smith"), text("See you at 7")]), control("button", "Pin", "e2"),
+        ])
+        #expect(Element.all(of: [row].compactMap { $0.told() }).first?.parts == ["Anna Smith", "See you at 7", "Pin"])
+        #expect(Element.all(of: [Item(role: "row", ref: "e1", kids: [text("Anna")])].compactMap { $0.told() }).first?.parts == nil)
+    }
+
     @Test func aNameTellsAListFromAButtonThatIsCalledTheSame() {
         let tree = Item(role: "tree", name: "list view", ref: "e2", kids: [control("row", "a.txt", "e3")])
         let found = Element.called("list view", in: [control("radio", "list view", "e1"), tree])

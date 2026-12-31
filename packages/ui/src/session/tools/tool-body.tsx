@@ -18,6 +18,7 @@ import { memo, useEffect, useRef } from 'react'
 
 import { useEnlarged } from '../../controls/picture-view.tsx'
 import { ShimmerText } from '../../motion/shimmer-text.tsx'
+import { appSaid, isAppTool } from '../../lib/app-face.ts'
 import { toolCode } from '../../lib/code-text.ts'
 import { atWork, toolSubject } from '../../lib/tool-face.ts'
 import { toolFilePath, toolPlaces } from '../../lib/tool-input.ts'
@@ -52,7 +53,8 @@ interface BodyProps<B extends Body> {
   readonly index: number
 }
 
-/** Text: code when it is a file's or one fenced block, else the agent's Markdown. */
+/** Text: code when it is a file's or one fenced block, what a program in the person's apps came to as it is written, else the agent's
+ *  Markdown. */
 function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' }>>) {
   const place = toolPlaces(tool)[0]
   const read = READS[tool.tool]
@@ -65,7 +67,11 @@ function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' 
   return (
     <Clip id={`${tool.id}:${index}`}>
       <ClipPart name="text" lines={12}>
-        <Markdown className="lx-tool-text" text={body.markdown} />
+        {isAppTool(tool.title.trim()) ? (
+          <pre className="lx-call-output">{appSaid(body.markdown)}</pre>
+        ) : (
+          <Markdown className="lx-tool-text" text={body.markdown} />
+        )}
       </ClipPart>
     </Clip>
   )

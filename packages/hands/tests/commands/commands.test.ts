@@ -141,7 +141,7 @@ describe('what is changed', () => {
     await yes.run(
       "Application('Notes').notes.byName('Trip').delete({ asks: 'Delete the note Trip?' })",
     )
-    expect(yes.questions).toEqual(['Delete the note Trip?\ndelete in Notes'])
+    expect(yes.questions).toEqual(['Delete the note Trip?\ndelete the note “Trip” in Notes'])
     expect(yes.notes()).toHaveLength(2)
     const no = over({}, false)
     const { report, missed } = await no.run(
@@ -149,7 +149,7 @@ describe('what is changed', () => {
     )
     expect(missed).toBe(true)
     expect(report).toContain('the person said no')
-    expect(no.told).toEqual([])
+    expect(no.told.every(({ command }) => command === 'coregetd')).toBe(true)
   })
 
   test('what goes with a command goes by its own words: a file, one of several, a text', async () => {
@@ -161,6 +161,97 @@ describe('what is changed', () => {
 
 /** What a program that comes to nothing is told, but for the line it is of. */
 const why = async (program: string) => (await over().run(program)).report.split('\n')[1]
+
+describe('the person’s yes', () => {
+  test('is of the very thing that is named to them, wherever that stands by then', async () => {
+    const app = notesApp()
+    const questions: string[] = []
+    const { run } = programsOver(
+      {},
+      {
+        commands: app.port,
+        asks: async (question) => {
+          questions.push(question)
+          // The list moves while they think.
+          const plan = { want: 'note', form: 'name', key: 'Plan' }
+          await app.port.tell({ app: 'x', command: 'coredelo', direct: plan })
+          return true
+        },
+      },
+    )
+    await run("Application('Notes').notes[1].delete({ asks: 'Delete it?' })")
+    expect(questions).toEqual(['Delete it?\ndelete the note “Groceries” in Notes'])
+    expect(app.notes().map(({ pnam }) => pnam)).toEqual(['Trip'])
+  })
+
+  test('is asked wherever the program says so, and what is not read is an error', async () => {
+    for (const [line, asked] of [
+      [
+        "notes[0].name.set('x', { asks: 'Rename it?' })",
+        'Rename it?\nset the name of the note “Plan” in Notes',
+      ],
+      ["notes.push(app.Note({ name: 'New' }), { asks: 'Make it?' })", 'Make it?\nmake'],
+      ["app.Note({ name: 'New' }).make({ asks: 'Make it?' })", 'Make it?\nmake'],
+      [
+        "app.send(notes[0], { to: 'Anna', asks: 'Send it?' })",
+        'Send it?\nsend the note “Plan” to “Anna” in Notes',
+      ],
+      [
+        "notes.whose({ isPinned: false }).delete({ asks: 'Delete them?' })",
+        'Delete them?\ndelete 2 of “notes” in Notes',
+      ],
+    ] as const) {
+      const at = over({}, false)
+      const { report } = await at.run(
+        `const app = Application('Notes'); const { notes } = app; ${line}`,
+      )
+      expect([line, at.questions[0]?.startsWith(asked)]).toEqual([line, true])
+      expect(report).toContain('the person said no')
+      expect(at.told.every(({ command }) => command === 'coregetd')).toBe(true)
+    }
+    for (const line of [
+      "notes[0].send(undefined, { asks: 'Send?' })",
+      "notes[0].name.set('x', {}, { asks: 'So?' })",
+      'notes.push(app.Note({}), 1)',
+    ]) {
+      const at = over()
+      const { missed } = await at.run(
+        `const app = Application('Notes'); const { notes } = app; ${line}`,
+      )
+      expect([line, missed, at.told.length]).toEqual([line, true, 0])
+    }
+  })
+
+  test('is needed for what cannot be taken back, though the program asks for none', async () => {
+    const at = over()
+    const { report } = await at.run("Application('Notes').notes[0].delete()")
+    expect(report).toContain("`delete` waits for the person's yes: delete({ asks:")
+    expect(at.notes()).toHaveLength(3)
+  })
+})
+
+test('a callback may answer with a field it has not called', async () => {
+  const { run } = over()
+  const program = `
+    const { notes } = Application('Notes')
+    print(notes().filter((note) => note.isPinned).length, notes().every((note) => note.isPinned))
+    print(notes().map((note) => note.name).join())
+    print(Object.keys(Object.groupBy(notes(), (note) => note.colour)).join())
+    print(notes().toSorted((a, b) => (a.name > b.name ? 1 : -1))[0].name)
+  `
+  expect((await run(program)).report).toBe(
+    '1 false\nPlan,Groceries,Trip\nplain,light yellow\nGroceries',
+  )
+})
+
+test('words that begin as a path does are words, but where only a file is taken', async () => {
+  const { run, told } = over()
+  await run(
+    "const app = Application('Notes'); app.notes[0].body = '/start is the command'; app.notes[0].export({ in: '~/a.pdf' })",
+  )
+  expect(told[0]?.fields).toEqual({ data: '/start is the command' })
+  expect(told[1]?.fields).toEqual({ kfil: { file: '~/a.pdf' } })
+})
 
 describe('what is said where it goes wrong', () => {
   test('a word it does not have, with the one that is meant', async () => {
@@ -176,7 +267,7 @@ describe('what is said where it goes wrong', () => {
     expect(await why("Application('Notes').notes[0].colour = 'red'")).toBe(
       '“red” is none to choose from: plain, light yellow',
     )
-    expect(await why("Application('Notes').notes[0].send({ whom: 'Anna' })")).toBe(
+    expect(await why("Application('Notes').notes[0].send({ whom: 'Anna', asks: 'Send?' })")).toBe(
       '`send` takes to, not `whom`',
     )
   })

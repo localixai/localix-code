@@ -120,20 +120,13 @@ test('one that never ends is ended, and cannot catch it', async () => {
     'while (true) {}',
     'for (;;) { try { while (true) {} } catch {} }',
     'const f = () => { while (true) {} }; try { f() } finally { while (true) {} }',
-    'let s = "a"; while (true) s = s + "b"',
+    'let n = 0; while (true) n = n + 1',
     '[1].forEach(function again() { while (true) {} })',
   ]) {
     const end = performance.now() + 60
-    const session = new Session(
-      {},
-      {
-        ...ports,
-        goesOn: () => {
-          if (performance.now() > end) throw new Stop('its time ran out')
-        },
-      },
-    )
-    const { fault } = await session.run(source)
+    const { fault } = await new Session({}, ports).run(source, () => {
+      if (performance.now() > end) throw new Stop('its time ran out')
+    })
     expect([source, fault?.why]).toEqual([source, 'its time ran out'])
   }
 })

@@ -16,15 +16,14 @@ import { AT_ONCE, giver, hoisted, STATEMENTS } from './statements.ts'
 import { textOf } from './text.ts'
 import type { AnyNode, BlockStatement, Statement } from './tree.ts'
 import { varsIn } from './tree.ts'
-import { askedIn, hasAway, held } from './values.ts'
+import { askedIn, hasAway } from './away.ts'
+import { held } from './ways.ts'
 
 export interface Ports {
   /** The time, in milliseconds. */
   readonly now: () => number
   /** Lets the rest of the page have its turn. */
   readonly rest: () => Promise<unknown>
-  /** Throws a `Stop` once nothing more may be begun. */
-  readonly goesOn?: () => void
 }
 
 /** What a program came to. */
@@ -41,6 +40,10 @@ const TURN = 10
 const LOOKS = 200
 /** So deep a program may call itself. */
 const DEEP = 150
+/** So much one program may make in all, a thing of a list as one and sixteen letters of a text: what it has let go of counts too. */
+const MOST_MADE = 60_000_000
+/** Of a shorter text nobody keeps count. */
+const LONG = 1000
 
 type Handler<R> = (node: never, scope: Scope, run: Run) => Step<R>
 
@@ -54,9 +57,37 @@ class Going implements Run {
   private where: AnyNode | null = null
   /** The last call that has come to nothing, and why. */
   private unmet: { readonly at: AnyNode | null; readonly why: string } | null = null
+  private left = MOST_MADE
+  private isOver = false
 
-  constructor(private readonly ports: Ports) {
+  /** `goesOn` throws a `Stop` once nothing more may be begun. */
+  constructor(
+    private readonly ports: Ports,
+    private readonly goesOn: () => void,
+  ) {
     this.since = ports.now()
+  }
+
+  /** It has come to its end: whatever of it is still held by somebody begins nothing more. */
+  ends(): void {
+    this.isOver = true
+  }
+
+  private mayGoOn(): void {
+    if (this.isOver) throw new Stop('its program has ended')
+    this.goesOn()
+  }
+
+  readonly made = <T>(value: T): T => {
+    const size = Array.isArray(value)
+      ? value.length
+      : typeof value === 'string' && value.length > LONG
+        ? value.length >> 4
+        : 0
+    this.left -= size
+    if (this.left < 0)
+      throw new Stop('it has made more than there is room for: take less at a time')
+    return held(value)
   }
 
   readonly at = (node: AnyNode): void => void (this.where = node)
@@ -73,7 +104,7 @@ class Going implements Run {
   readonly spend = (): Promise<unknown> | null => {
     this.spent += 1
     if (this.spent % LOOKS !== 0) return null
-    this.ports.goesOn?.()
+    this.mayGoOn()
     if (this.ports.now() - this.since < TURN) return null
     return this.ports.rest().then(() => void (this.since = this.ports.now()))
   }
@@ -116,22 +147,22 @@ class Going implements Run {
     if (fn instanceof Fn) return yield* this.own(fn, args)
     // Whatever is no function of the program's own is told what a thing holds, and not where that is.
     const told = args.some((one) => hasAway(one)) ? yield* this.all(args) : args
-    if (fn instanceof Bound) return yield* fn.call(told, this)
-    const given = fn instanceof Maker ? fn.makes.call : fn instanceof Live ? fn.reach.call : fn
+    if (fn instanceof Bound) return this.made(yield* Bound.called(fn, told, this))
+    const given = givenOf(fn)
     if (typeof given !== 'function') throw new TypeError(`\`${called}\` takes a function there`)
     const where = this.where
-    this.ports.goesOn?.()
+    this.mayGoOn()
     const came: unknown = Reflect.apply(
       given,
       undefined,
       told.map((one) => this.lent(one)),
     )
-    if (!(came instanceof Promise)) return this.met(held(came))
+    if (!(came instanceof Promise)) return this.met(this.made(came))
     const value: unknown = yield came
     this.since = this.ports.now()
     // What it was lent may have been called meanwhile, and stood elsewhere.
     this.where = where
-    return this.met(held(value))
+    return this.met(this.made(value))
   }.bind(this);
 
   private *all(args: readonly unknown[]): Step<readonly unknown[]> {
@@ -148,7 +179,8 @@ class Going implements Run {
   }
 
   /** A function of the program's own. */
-  private *own({ node, scope: around }: Fn, args: readonly unknown[]): Step<unknown> {
+  private *own(fn: Fn, args: readonly unknown[]): Step<unknown> {
+    const { node, scope: around } = Fn.partsOf(fn)
     if (this.deep >= DEEP) throw new RangeError(`it calls itself more than ${DEEP} deep`)
     this.deep += 1
     try {
@@ -175,12 +207,18 @@ class Going implements Run {
   /** A function of the program's as one it was given can call it. */
   private lent(one: unknown): unknown {
     if (one instanceof Fn)
-      return (...args: readonly unknown[]) => driven(this.call(one, args, one.name))
+      return (...args: readonly unknown[]) => driven(this.call(one, args, Fn.nameOf(one)))
     const isThing =
       typeof one === 'object' && one !== null && Object.getPrototypeOf(one) === Object.prototype
     if (!isThing || !Object.values(one).some((part) => part instanceof Fn)) return one
     return Object.fromEntries(Object.entries(one).map(([key, value]) => [key, this.lent(value)]))
   }
+}
+
+/** What is called where a program calls something it was given. */
+const givenOf = (fn: unknown): unknown => {
+  if (fn instanceof Maker) return Maker.makesOf(fn).call
+  return fn instanceof Live ? Live.reachOf(fn).call : fn
 }
 
 /** Goes through it to its end, waiting where it waits. */
@@ -221,10 +259,10 @@ export class Session {
     this.kept = new Scope(root)
   }
 
-  /** Runs one. It throws `Refused` for one that is not begun. */
-  async run(source: string): Promise<Outcome> {
+  /** Runs one. It throws `Refused` for one that is not begun. `goesOn` throws a `Stop` once nothing more of it may be begun. */
+  async run(source: string, goesOn: () => void = () => undefined): Promise<Outcome> {
     const { body } = read(source, this.kept.names)
-    const going = new Going(this.ports)
+    const going = new Going(this.ports, goesOn)
     const scope = new Scope(this.kept)
     const statements = body as readonly Statement[]
     const all = function* (): Step<unknown> {
@@ -245,6 +283,7 @@ export class Session {
       const said = (source.split('\n')[line - 1] ?? '').trim()
       return { value: undefined, fault: { line, said, why: whyOf(error) } }
     } finally {
+      going.ends()
       scope.leave(this.kept)
     }
   }

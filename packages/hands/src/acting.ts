@@ -5,7 +5,7 @@
  */
 import { controlRef, isPoint, named, saidAct } from './controls.ts'
 import type { Purpose } from './control.ts'
-import type { ControlAct } from './controls.ts'
+import type { ControlAct, Named } from './controls.ts'
 import type { Known } from './known.ts'
 import { inTheView } from './known.ts'
 import type { Acted, PagePort, ProbeAct } from './page.ts'
@@ -31,16 +31,25 @@ const ANYWAY_MS = 250
 /** And so long where one that comes near is there, and the very one may be about to come. */
 const NEAR_MS = 120
 
+/** One look for a name: in what is in sight, and, where only one that comes near is there, in all that its list has, since another that
+ *  comes as near may stand further down. */
+async function look(page: PagePort, name: string, op: Purpose): Promise<Named & { epoch: string }> {
+  const { elements, epoch, cut } = await page.snapshot({ named: name, op })
+  const found = named(elements, name, op)
+  if (cut !== true || !('ref' in found) || found.near === undefined) return { ...found, epoch }
+  const whole = await page.snapshot({ named: name, op, all: true })
+  return { ...named(whole.elements, name, op), epoch: whole.epoch }
+}
+
 /** The one control of that name, looked for again as the page changes while there is none. One that only comes near is taken once it
  *  has been looked for twice: the one that is called so may be about to come. */
 export async function byName(page: PagePort, name: string, op: Purpose): Promise<Found> {
   const end = Date.now() + LATE_MS
   for (let isLast = page.changed === undefined; ;) {
-    const { elements, epoch } = await page.snapshot({ named: name, op })
-    const found = named(elements, name, op)
+    const found = await look(page, name, op)
     const left = end - Date.now()
     if ('ref' in found) {
-      if (found.near === undefined || isLast) return { ...found, epoch }
+      if (found.near === undefined || isLast) return found
       isLast = true
     } else if (found.none !== true || page.changed === undefined || left <= 0) return found
     await page.changed?.(Math.min(Math.max(left, 0), isLast ? NEAR_MS : ANYWAY_MS))

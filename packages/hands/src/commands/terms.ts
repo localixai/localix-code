@@ -7,8 +7,9 @@ import { near } from '@localix-code/program'
 import { COMMON } from './wire.ts'
 
 export interface Field {
-  /** As a program writes it. */
+  /** As a program writes it, and as the app does. */
   readonly name: string
+  readonly said: string
   readonly code: string
   readonly type: readonly string[]
   readonly list: boolean
@@ -64,6 +65,7 @@ export const camel = (said: string): string =>
 
 const fieldOf = (raw: Raw): Field => ({
   name: camel(words(raw['name'])),
+  said: words(raw['name']),
   code: words(raw['code']),
   type: all(raw['type']),
   list: raw['list'] === true,
@@ -77,6 +79,7 @@ const byKey = (fields: readonly Field[]): ReadonlyMap<string, Field> =>
 /** Those that every app has, though not every one says so. */
 const EVERY: readonly Field[] = Object.entries(COMMON).map(([name, code]) => ({
   name,
+  said: name,
   code,
   type: ['any'],
   list: false,
@@ -211,7 +214,7 @@ export class Terms {
   /** Why a thing of that kind has nothing by a name. */
   lacks(kind: Kind | null, name: string): string {
     const names = [...new Set(this.namesOf(kind))]
-    const what = kind === null ? 'it' : `a ${kind.said}`
+    const what = kind === null ? 'it' : `${/^[aeiou]/i.test(kind.said) ? 'an' : 'a'} ${kind.said}`
     // It may be called by what it is: a note's folder is its container.
     const own = kind === null ? [] : this.line(kind).flatMap(({ fields }) => [...fields.values()])
     const such = own.find(({ type }) => type.some((one) => keyOf(one) === keyOf(name)))

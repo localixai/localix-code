@@ -19,6 +19,8 @@ struct Item: Equatable, Sendable {
     var leads = false
     /// So many more stand in it than are told.
     var more = 0
+    /// What its name is made of, where that is the words that stand in it.
+    var parts: [String] = []
     var kids: [Item] = []
 
     /// What a person sets or presses, or picks of several.
@@ -83,6 +85,7 @@ struct Item: Equatable, Sendable {
         if role == "button", count > Self.small { (item.role, item.ref) = ("group", nil) }
         item.kids = Self.together(kids.compactMap { $0.told(most) })
         if let role = item.role, Self.filled.contains(role), item.name.isEmpty {
+            item.parts = Array(kids.flatMap(\.apart).prefix(12))
             item.name = item.words.first(most)
             if !item.name.isEmpty { item.kids = item.kids.flatMap(\.unsaid) }
         }
@@ -99,6 +102,12 @@ struct Item: Equatable, Sendable {
             return item.name.isEmpty && item.kids.isEmpty && ["row", "cell", "option", "menuitem"].contains(role) ? nil : item
         default: return item.kids.isEmpty && item.name.isEmpty ? nil : item
         }
+    }
+
+    /// The words in it that stand apart from one another.
+    private var apart: [String] {
+        let own = (name.isEmpty ? value ?? "" : name).tidy
+        return own.isEmpty ? kids.flatMap(\.apart) : role == "img" ? [] : [own.first(100)]
     }
 
     /// What its row's words did not tell: the controls in it.
@@ -149,6 +158,8 @@ struct Element: Encodable, Equatable, Sendable {
     var leads: Bool?
     /// It is no control, and other things stand in it.
     var holds: Bool?
+    /// What its name is made of, where it is of several words that stand apart.
+    var parts: [String]?
     /// Where several have the name, or it has none: the words of its row, or those before it.
     var of: String?
     /// What stands in a field that has no name to go by: a file's name is one, on a Mac.
@@ -221,6 +232,7 @@ struct Element: Encodable, Equatable, Sendable {
         (self.ref, self.role, name) = (ref, role, item.name)
         (dialog, loose, away) = (item.dialog ? true : nil, item.dialog && item.isLoose ? true : nil, item.away ? true : nil)
         leads = item.leads ? true : nil
+        parts = item.parts.count > 1 ? item.parts : nil
         guard item.name.isEmpty, Self.fields.contains(role), let value = item.value?.tidy, !value.isEmpty else { return }
         says = value.first(80)
     }

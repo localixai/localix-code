@@ -7,7 +7,9 @@ import { Live } from '@localix-code/program'
 import { asksIn } from '../asks.ts'
 import type { App, Thing } from './app.ts'
 import { FilePath, thingOf } from './app.ts'
-import { LOOKS, refusal, tell } from './refused.ts'
+import { toldApart, wordsOf } from './about.ts'
+import { isGrave, LOOKS, mayBeGiven, mayBeMade } from './gate.ts'
+import { tell } from './refused.ts'
 import type { Field, Kind, Verb } from './terms.ts'
 import { keyOf } from './terms.ts'
 import { recordTo, valueOf, wireOf } from './told.ts'
@@ -25,6 +27,7 @@ const isNamed = (value: unknown): value is Named =>
 
 const any = (name: string, code: string, type = 'any'): Field => ({
   name,
+  said: name,
   code,
   type: [type],
   list: false,
@@ -86,6 +89,7 @@ const placeTo = (app: App, value: unknown): Wire => {
 function kindTo({ name, terms }: App, value: unknown): Kind {
   const kind = typeof value === 'string' ? terms.kind(value) : null
   if (kind === null) throw new Error(`${name} has no kind of thing called ${JSON.stringify(value)}`)
+  mayBeMade(kind)
   return kind
 }
 
@@ -124,14 +128,14 @@ export interface Order {
 
 /** What a command is of, and what goes with it. What it is of stands first; one that is of nothing, or may be, is told only what goes with it. */
 function partsOf({ verb, of, args }: Order): { readonly direct?: unknown; readonly given: Named } {
-  const [first, second] = args
-  const isAlone = verb.direct === null || (args.length === 1 && isNamed(first))
-  const given = of !== null || isAlone ? first : second
-  if (given !== undefined && !isNamed(given)) {
+  const [first] = args
+  const isAlone = of !== null || verb.direct === null || (args.length === 1 && isNamed(first))
+  const [direct, given, ...others] = isAlone ? [undefined, ...args] : args
+  if ((given !== undefined && !isNamed(given)) || others.length > 0) {
     const takes = [...verb.fields.values()].map(({ name }) => name).join(', ')
-    throw new Error(`what goes with \`${verb.name}\` is told by name: { ${takes} }`)
+    throw new Error(`what goes with \`${verb.name}\` is told by name, all in one: { ${takes} }`)
   }
-  return { ...(of !== null || isAlone ? {} : { direct: first }), given: given ?? {} }
+  return { ...(isAlone ? {} : { direct }), given: given ?? {} }
 }
 
 /** What the command is of as the app is told it; undefined, it is of the app. */
@@ -140,23 +144,44 @@ function directTo({ app, verb, of }: Order, direct: unknown): Wire | undefined {
   return direct === undefined ? undefined : wireOf(app, direct, verb.direct ?? { type: ['any'] })
 }
 
+/** The command in the words of a question, and of the very thing it is of. */
+async function askedAbout(
+  order: Order,
+  { direct, rest }: { readonly direct: unknown; readonly rest: Named },
+): Promise<{ readonly said: string; readonly sent: Wire | undefined }> {
+  const { app, verb, of } = order
+  const thing = of ?? (direct instanceof Live ? thingOf(direct) : undefined)
+  const apart = thing === undefined ? null : await toldApart(thing)
+  const about = apart?.said ?? (direct === undefined ? '' : await wordsOf(direct))
+  const beside: string[] = []
+  for (const [name, value] of Object.entries(rest)) beside.push(`${name} ${await wordsOf(value)}`)
+  const said = [verb.said, about, beside.join(', ')].filter((part) => part !== '').join(' ')
+  return { said: `${said} in ${app.name}`, sent: apart?.spec ?? directTo(order, direct) }
+}
+
 /** One command given; what it came to. `live`: how a thing of the app's is held. */
 export async function run(order: Order, live: (app: App, spec: Spec) => Live): Promise<unknown> {
   const { app, verb, of } = order
-  const no = refusal(app, verb)
-  if (no !== null) throw new Error(no)
+  mayBeGiven(app, verb)
   const { direct, given } = partsOf(order)
   const { asks, rest } = asksIn(given, verb.name)
-  const about = of ?? (direct instanceof Live ? thingOf(direct) : undefined)
-  const sent = directTo(order, direct)
-  const command = {
-    command: verb.code,
-    ...(sent === undefined ? {} : { direct: sent }),
-    fields: fieldsTo(app, verb, rest),
-  }
-  const work = () => tell(app, about?.said ?? app.name, command)
-  const answer = LOOKS.has(verb.code)
-    ? await work()
-    : await app.acts.doing(`${verb.said} in ${app.name}`, asks, work)
+  if (asks === null && isGrave(verb))
+    throw new Error(
+      `\`${verb.name}\` waits for the person's yes: ${verb.name}({ asks: 'the question to them' })`,
+    )
+  // What goes with it is worked out before anybody is asked: what is wrong with it is no question.
+  const fields = fieldsTo(app, verb, rest)
+  const { said, sent } =
+    asks === null
+      ? { said: `${verb.said} in ${app.name}`, sent: directTo(order, direct) }
+      : await askedAbout(order, { direct, rest })
+  const about = of?.said ?? app.name
+  const work = () =>
+    tell(app, about, {
+      command: verb.code,
+      ...(sent === undefined ? {} : { direct: sent }),
+      fields,
+    })
+  const answer = LOOKS.has(verb.code) ? await work() : await app.acts.doing(said, asks, work)
   return isSpec(answer) ? live(app, answer) : valueOf(app, answer, (spec) => live(app, spec))
 }

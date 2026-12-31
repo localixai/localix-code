@@ -37,6 +37,10 @@ function control(value: unknown): Control {
     ...(value['loose'] === true ? { loose: true } : {}),
     ...(value['leads'] === true ? { leads: true } : {}),
     ...(value['away'] === true ? { away: true } : {}),
+    ...(value['holds'] === true ? { holds: true } : {}),
+    ...(Array.isArray(value['parts'])
+      ? { parts: value['parts'].filter((part) => typeof part === 'string') }
+      : {}),
     ...(typeof value['of'] === 'string' ? { of: value['of'] } : {}),
     ...(typeof value['to'] === 'string' ? { to: value['to'] } : {}),
   }
@@ -79,6 +83,7 @@ export function readSnapshot(value: unknown): Snapshot {
     outline: str(value, 'outline'),
     elements: value['elements'].map(control),
     ...(isObject(value['stand']) ? { stand: readStand(value['stand']) } : {}),
+    ...(value['cut'] === true ? { cut: true } : {}),
   }
 }
 

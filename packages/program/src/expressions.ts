@@ -8,9 +8,13 @@ import { PAIRS, SIGNS } from './reckon.ts'
 import type { Run, Step } from './run.ts'
 import { Fn } from './run.ts'
 import type { Scope } from './scope.ts'
-import { textOf } from './text.ts'
+import { table } from './table.ts'
+import { numberOf, textOf } from './text.ts'
 import type { AnyNode, FunctionNode, Of } from './tree.ts'
-import { asked, erase, gathered, held, isAway, isCallable, read, without, write } from './values.ts'
+import { asked, isAway } from './away.ts'
+import { filled } from './things.ts'
+import { erase, gathered, isCallable, read, without, write } from './values.ts'
+import { held } from './ways.ts'
 
 type Comes<K extends AnyNode['type']> = (node: Of<K>, scope: Scope, run: Run) => Step<unknown>
 
@@ -46,7 +50,7 @@ function* argsOf(all: readonly AnyNode[], scope: Scope, run: Run): Step<unknown[
       ))
         out.push(each)
   }
-  return held(out)
+  return run.made(out)
 }
 const SPREAD: ReadonlySet<string> = new Set(['SpreadElement'])
 const isSpread = (node: AnyNode): node is Of<'SpreadElement'> => SPREAD.has(node.type)
@@ -101,21 +105,27 @@ function putter(scope: Scope, run: Run) {
 }
 
 /** Whether an assignment that has a condition (`??=`) is made. */
-const WHERE: Readonly<Record<string, (value: unknown) => boolean>> = {
+const WHERE: Readonly<Record<string, (value: unknown) => boolean>> = table<
+  Record<string, (value: unknown) => boolean>
+>({
   '||=': (value) => !value,
   '&&=': Boolean,
   '??=': (value) => value === null || value === undefined,
-}
-const LOGIC: Readonly<Record<string, (left: unknown) => boolean>> = {
+})
+const LOGIC: Readonly<Record<string, (left: unknown) => boolean>> = table<
+  Record<string, (left: unknown) => boolean>
+>({
   '||': (left) => !left,
   '&&': Boolean,
   '??': (left) => left === null || left === undefined,
-}
+})
 
 /** What comes to its value at once. */
 export const PLAIN: {
   readonly [K in AnyNode['type']]?: (node: Of<K>, scope: Scope, run: Run) => unknown
-} = {
+} = table<{
+  readonly [K in AnyNode['type']]?: (node: Of<K>, scope: Scope, run: Run) => unknown
+}>({
   Literal: (node) =>
     node.regex ? new RegExp(node.regex.pattern, node.regex.flags) : (node.bigint ?? node.value),
   Identifier: (node, scope, run) => {
@@ -124,15 +134,17 @@ export const PLAIN: {
   },
   ArrowFunctionExpression: (node, scope) => functionOf(node, scope),
   FunctionExpression: (node, scope) => functionOf(node, scope),
-}
+})
 
-export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
+export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = table<{
+  readonly [K in AnyNode['type']]?: Comes<K>
+}>({
   *TemplateLiteral({ quasis, expressions }, scope, run) {
     let text = quasis[0]?.value.cooked ?? ''
     for (const [at, part] of expressions.entries())
       text +=
         textOf(yield* asked(yield* run.value(part, scope))) + (quasis[at + 1]?.value.cooked ?? '')
-    return held(text)
+    return run.made(text)
   },
   *MemberExpression(node, scope, run) {
     const found = yield* memberOf(node, scope, run)
@@ -165,9 +177,10 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
     const maker = yield* run.value(node.callee, scope)
     const args = yield* argsOf(node.arguments, scope, run)
     run.at(node)
-    if (!(maker instanceof Maker) || maker.makes.make === undefined)
+    const make = maker instanceof Maker ? Maker.makesOf(maker).make : undefined
+    if (make === undefined)
       throw new TypeError(`nothing is made with \`new ${saidOf(node.callee)}\` here`)
-    return held(maker.makes.make(...(args as never[])))
+    return run.made(make(...(args as never[])))
   },
   *ArrayExpression({ elements }, scope, run) {
     return yield* argsOf(
@@ -180,7 +193,7 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
     const thing: Record<string, unknown> = {}
     for (const part of properties) {
       if ('argument' in part) {
-        Object.assign(thing, yield* run.value(part.argument, scope))
+        filled(thing, yield* run.value(part.argument, scope))
         continue
       }
       const key = yield* keyIn(part, { run, scope })
@@ -198,7 +211,7 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
     return SIGNS[operator]?.(yield* asked(yield* run.value(argument, scope)))
   },
   *UpdateExpression({ operator, prefix, argument }, scope, run) {
-    const was = Number(yield* asked(yield* run.value(argument, scope)))
+    const was = numberOf(yield* asked(yield* run.value(argument, scope)))
     const now = operator.startsWith('+') ? was + 1 : was - 1
     yield* putter(scope, run)(argument, now)
     return prefix ? now : was
@@ -209,7 +222,7 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
     run.at(left)
     if (isAway(a)) a = yield* asked(a)
     if (isAway(b)) b = yield* asked(b)
-    return PAIRS[operator]?.(a, b)
+    return run.made(PAIRS[operator]?.(a, b))
   },
   *LogicalExpression({ operator, left, right }, scope, run) {
     const value = yield* asked(yield* run.value(left, scope))
@@ -231,7 +244,7 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
     const where = WHERE[operator]
     if (where !== undefined && !where(was)) return was
     const given = yield* asked(yield* namedValue(right, name, scope, run))
-    const value = where === undefined ? PAIRS[operator.slice(0, -1)]?.(was, given) : given
+    const value = where === undefined ? run.made(PAIRS[operator.slice(0, -1)]?.(was, given)) : given
     yield* put(left, value)
     return value
   },
@@ -243,4 +256,4 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = {
   *AwaitExpression({ argument }, scope, run) {
     return yield* run.value(argument, scope)
   },
-}
+})

@@ -6,6 +6,7 @@ import { Live } from '@localix-code/program'
 
 import type { App } from './app.ts'
 import { FilePath, thingOf } from './app.ts'
+import { isProgram, mayBeSet } from './gate.ts'
 import type { Field, Kind } from './terms.ts'
 import { camel } from './terms.ts'
 import { BY, isSpec } from './wire.ts'
@@ -16,6 +17,8 @@ type Named = Readonly<Record<string, unknown>>
 
 const isNamed = (value: unknown): value is Named =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const FILES: ReadonlySet<string> = new Set(['file', 'alias', 'missing value'])
 
 const isPath = (text: string): boolean => /^(?:\/|~\/|~$)/.test(text)
 
@@ -43,7 +46,11 @@ function textTo(app: App, text: string, { type }: Takes): Wire {
     const kind = app.terms.kind(text)
     if (kind !== null) return { type: kind.code }
   }
-  return isPath(text) && !type.includes('text') ? { file: text } : text
+  if (isProgram(text)) throw new Error('an address that is a program is told to no app from here')
+  // Only where nothing but a file is taken: words may begin with a stroke too, and `Path` says a file anywhere.
+  return isPath(text) && type.length > 0 && type.every((one) => FILES.has(one))
+    ? { file: text }
+    : text
 }
 
 /** The fields of a thing by the app's codes; one it has no code for by its own name. */
@@ -52,6 +59,7 @@ export function recordTo(app: App, value: Named, kind: Kind | null): Wire {
   const named: Record<string, Wire> = {}
   for (const [name, one] of Object.entries(value)) {
     const field = app.terms.field(kind, name)
+    mayBeSet(field ?? { said: name })
     if (field === null) named[name] = wireOf(app, one, { type: ['any'] })
     else record[field.code] = wireOf(app, one, field)
   }

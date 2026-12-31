@@ -135,6 +135,22 @@ extension Hand {
     /// Numbers and the signs between them: a calculator takes them with no field, and to no other app they are a command.
     static func isReckoned(_ text: String) -> Bool { text.count <= 200 && text.allSatisfy { $0.isASCII && ($0.isNumber || "+-*/=.,()% ".contains($0)) } }
 
+    /// Whether the app's window has the keys of a calculator to press: in any other, numbers with no field for them would be lost.
+    private static func hasKeypad(_ app: pid_t) -> Bool {
+        guard let window = Node(app: app).node(kAXFocusedWindowAttribute) else { return false }
+        var (line, found, limit) = ([window], Set<String>(), Limit(.milliseconds(400), 400))
+        while !line.isEmpty, found.count < 3, !limit.over {
+            var next: [Node] = []
+            for node in line where limit.spend() {
+                guard let facts = Facts(node) else { continue }
+                if facts.role == kAXButtonRole, ["7", "8", "9"].contains(facts.name) { found.insert(facts.name) }
+                if !Kids.leaves.contains(facts.role) { next += node.nodes(kAXChildrenAttribute, most: 60) }
+            }
+            line = next
+        }
+        return found.count == 3
+    }
+
     private func reckon(_ text: String) async -> String? {
         for sign in text where sign != " " {
             Chord(String(sign))?.press(in: app)
@@ -157,7 +173,7 @@ extension Hand {
             let round = [caret.role] + caret.node.upwards().compactMap { $0.string(kAXRoleAttribute) }
             return Self.takesText(in: round, settable: caret.node.settable(kAXValueAttribute))
         }) {
-            if Self.isReckoned(text) { return await reckon(text) }
+            if Self.isReckoned(text), await off({ Self.hasKeypad(app) }) { return await reckon(text) }
             throw Words("nothing was typed: no field has the caret here. Click a field first; an app that takes keys with none, as a calculator does, is told them by `press`: press(...'12*3=')")
         }
         let node = caret?.node

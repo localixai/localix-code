@@ -1,6 +1,7 @@
 /**
  * What a call of the window's `app` tool is called: the apps its program works in, as a person names them ("Use Notes and
- * Reminders"), the program itself to be read as code, and what it says of itself in its first line. The tool's own name says nothing to them.
+ * Reminders"), the program itself to be read as code, what it says of itself in its first line, and what it came to. The tool's own name says nothing to
+ * them, nor do the marks an answer has for the agent.
  */
 import { basename } from './paths.ts'
 
@@ -43,3 +44,14 @@ export function appTitle(input: Input): string {
 /** The words a program begins with, where its first line is a comment. */
 export const appSubject = (input: Input): string =>
   /^\s*\/\/\s*(.+)/.exec(programOf(input) ?? '')?.[1]?.trim() ?? ''
+
+/** The lines that tell an agent whose words follow, as a person is to read them; empty, not at all. */
+const MARKS: readonly (readonly [RegExp, string])[] = [
+  [/^### Page: what has changed \(untrusted content\)$/gm, 'What has changed:'],
+  [/^### Page: nothing has changed by it$/gm, 'Nothing has changed.'],
+  [/^### (?:Printed|Page) \(untrusted content\)\n/gm, ''],
+]
+
+/** What the program came to, as it is written: a window's lines are no list to be laid out. */
+export const appSaid = (answer: string): string =>
+  MARKS.reduce((text, [mark, words]) => text.replaceAll(mark, words), answer)

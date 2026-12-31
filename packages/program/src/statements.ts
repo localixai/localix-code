@@ -8,7 +8,9 @@ import { BREAK, CONTINUE, Fn, Returned, Stop, Thrown } from './run.ts'
 import { Scope } from './scope.ts'
 import type { AnyNode, Of, Statement } from './tree.ts'
 import { namesIn } from './tree.ts'
-import { asked, caught, gathered } from './values.ts'
+import { asked } from './away.ts'
+import { partsOf } from './things.ts'
+import { caught, gathered } from './values.ts'
 
 type Does<K extends AnyNode['type']> = (node: Of<K>, scope: Scope, run: Run) => Step<Signal>
 
@@ -156,7 +158,12 @@ export const STATEMENTS: { readonly [K in AnyNode['type']]?: Does<K> } = {
   },
   *ForInStatement(node, scope, run) {
     const thing = yield* run.value(node.right, scope)
-    return yield* over(node, Object.keys(thing ?? {}), scope, run)
+    return yield* over(
+      node,
+      partsOf(thing).map(([name]) => name),
+      scope,
+      run,
+    )
   },
   *WhileStatement({ test, body }, scope, run) {
     const left: { by: Signal } = { by: undefined }

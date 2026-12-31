@@ -17,13 +17,26 @@ export const CONTINUE = Symbol('continue')
 /** How a statement ended, where the next is not to follow it. */
 export type Signal = Returned | typeof BREAK | typeof CONTINUE | undefined
 
-/** A function the program has written. */
+/** A function the program has written. Its text was checked, and no program holds it: that it stands in no field anybody can name. */
 export class Fn {
-  constructor(
-    readonly node: FunctionNode,
-    readonly scope: Scope,
-    readonly name: string,
-  ) {}
+  readonly #node: FunctionNode
+  readonly #scope: Scope
+  readonly #name: string
+
+  constructor(node: FunctionNode, scope: Scope, name: string) {
+    this.#node = node
+    this.#scope = scope
+    this.#name = name
+    Object.freeze(this)
+  }
+
+  static nameOf(fn: Fn): string {
+    return fn.#name
+  }
+
+  static partsOf(fn: Fn): { readonly node: FunctionNode; readonly scope: Scope } {
+    return { node: fn.#node, scope: fn.#scope }
+  }
 }
 
 /** What the program threw itself, where that is no error. */
@@ -52,6 +65,8 @@ export interface Run {
   readonly call: (fn: unknown, args: readonly unknown[], called: string) => Step<unknown>
   /** Counts a turn of a loop or a call; a promise, where the run is to let others have a turn. */
   readonly spend: () => Promise<unknown> | null
+  /** Counts what a program has made, a long text or a list, and answers with it: there is an end to all of them together. */
+  readonly made: <T>(value: T) => T
   /** What a statement has come to, which is the program's answer where it is the last and no loop and no function goes round it. */
   readonly comes: (value: unknown) => void
   /** What it is at, for the words of what goes wrong. */

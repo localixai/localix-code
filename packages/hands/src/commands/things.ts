@@ -5,8 +5,12 @@
 import { Live } from '@localix-code/program'
 
 import type { App, Thing } from './app.ts'
+import { asksOf } from '../asks.ts'
+import { toldApart } from './about.ts'
 import { insideOf, known, rootOf } from './app.ts'
+import { mayBeSet } from './gate.ts'
 import { helpOf } from './help.ts'
+import { direct, looked } from './looked.ts'
 import { Refusal, tell } from './refused.ts'
 import type { Kind } from './terms.ts'
 import { testOf } from './tests.ts'
@@ -55,25 +59,6 @@ const answered = (app: App, spec: Spec): Live =>
     said: saidOf(app, spec),
   })
 
-const direct = ({ spec }: Thing) => (spec === null ? {} : { direct: spec })
-
-const isField = (wire: Wire | undefined): boolean => isSpec(wire) && wire.form === BY.property
-
-/** What the app says of where a thing is. Some know a thing's own thing only once it has been told apart: a note's folder, and not its name in one breath. */
-async function looked(thing: Thing): Promise<Wire> {
-  const { app, said, spec } = thing
-  app.acts.does(`ask ${said}`)
-  try {
-    return await tell(app, said, { command: 'coregetd', ...direct(thing) })
-  } catch (error) {
-    if (!(error instanceof Refusal && error.isNone && isSpec(spec) && isField(spec.from)))
-      throw error
-    const from = await tell(app, said, { command: 'coregetd', direct: spec.from ?? null })
-    if (!isSpec(from) || isField(from)) throw error
-    return tell(app, said, { command: 'coregetd', direct: { ...spec, from } })
-  }
-}
-
 /** What the app says it is, or holds. */
 async function valued(thing: Thing): Promise<unknown> {
   const { app, many, field } = thing
@@ -97,7 +82,8 @@ async function all(thing: Thing): Promise<readonly unknown[]> {
 }
 
 /** What a thing is told by, or, of every one of a kind, what each of them is. */
-function fieldOf({ app, spec, kind, said }: Thing, name: string): Thing {
+function fieldOf(of: Thing, name: string): Thing {
+  const { app, spec, kind, said } = of
   const field = app.terms.field(kind, name)
   if (field === null) throw new TypeError(app.terms.lacks(kind, name))
   return {
@@ -106,17 +92,33 @@ function fieldOf({ app, spec, kind, said }: Thing, name: string): Thing {
     kind: app.terms.kind(field.type[0] ?? ''),
     many: null,
     field,
+    of,
     said: `${said}.${field.name}`,
   }
 }
 
 async function set(thing: Thing, value: unknown, asks: string | null = null): Promise<void> {
-  const { app, field, said } = thing
+  const { app, field, said, of } = thing
   if (field === null) throw new TypeError(`${said} is a thing, and not set`)
+  mayBeSet(field)
   const data = wireOf(app, value, field)
-  await app.acts.doing(`set ${said}`, asks, () =>
-    tell(app, said, { command: 'coresetd', ...direct(thing), fields: { data } }),
+  const apart = asks === null || of === undefined ? null : await toldApart(of)
+  const where =
+    apart === null || !isSpec(thing.spec)
+      ? direct(thing)
+      : { direct: { ...thing.spec, from: apart.spec } }
+  const what = apart === null ? said : `the ${field.said} of ${apart.said} in ${app.name}`
+  await app.acts.doing(`set ${what}`, asks, () =>
+    tell(app, said, { command: 'coresetd', ...where, fields: { data } }),
   )
+}
+
+/** Refuses what a function of ours is told beside what it takes: a question to the person that nobody read would not be put. */
+function only(name: string, given: readonly unknown[], most: number): void {
+  if (given.length > most)
+    throw new Error(
+      `\`${name}\` is told ${most === 0 ? 'nothing' : 'one thing'}, and the question beside it as { asks: '…' }`,
+    )
 }
 
 /** Every thing of a kind that stands in another. */
@@ -229,13 +231,23 @@ const OF_MANY: Readonly<Record<string, (thing: Thing) => unknown>> = {
       ? undefined
       : (from?: unknown, to?: unknown) =>
           slice(thing, Number(from ?? 0), to === undefined ? undefined : Number(to)),
-  push: (thing) => (added: unknown) => add(thing, added),
+  push:
+    (thing) =>
+    (added: unknown, how?: unknown, ...others: readonly unknown[]) => {
+      only('push', others, 0)
+      return add(thing, added, asksOf(how, 'push'))
+    },
 }
 
 /** What a thing takes beside its own, whatever it is. */
 const OF_ANY: Readonly<Record<string, (thing: Thing) => unknown>> = {
   get: (thing) => () => valued(thing),
-  set: (thing) => (value: unknown) => set(thing, value),
+  set:
+    (thing) =>
+    (value: unknown, how?: unknown, ...others: readonly unknown[]) => {
+      only('set', others, 0)
+      return set(thing, value, asksOf(how, 'set'))
+    },
   exists: (thing) => () => exists(thing),
   pick:
     (thing) =>
@@ -258,30 +270,32 @@ const made = (of: Thing, kind: Kind, fields: unknown): Live => {
   const live = new Live({
     told: `a new ${kind.said}`,
     lacks: nameless(`a new ${kind.said} is nowhere yet, and`),
-    part: (name) => (name === 'make' ? () => make(thing) : undefined),
+    part: (name) =>
+      name === 'make' ? (how?: unknown) => make(thing, asksOf(how, 'make')) : undefined,
   })
   news.set(live, thing)
   return live
 }
 
-async function make({ app, kind, fields }: New, at?: Live): Promise<unknown> {
+async function make({ app, kind, fields }: New, asks: string | null, at?: Live): Promise<unknown> {
   const verb = verbOf(app, 'make')
   if (verb === null) throw new Error(`${app.name} makes nothing`)
   const given = {
     new: kind.said,
     ...(at === undefined ? {} : { at }),
     ...(fields === undefined ? {} : { withProperties: fields }),
+    ...(asks === null ? {} : { asks }),
   }
   return run({ app, verb, of: null, args: [given] }, answered)
 }
 
-function add(thing: Thing, added: unknown): Promise<unknown> {
+function add(thing: Thing, added: unknown, asks: string | null): Promise<unknown> {
   const fresh = added instanceof Live ? news.get(added) : undefined
   if (fresh === undefined)
     throw new Error(
       `only something new is added so: ${thing.said}.push(app.${thing.kind?.said ?? 'Kind'}({ … }))`,
     )
-  return make(fresh, liveOf(thing))
+  return make(fresh, asks, liveOf(thing))
 }
 
 /** What stands by a name in several things. */

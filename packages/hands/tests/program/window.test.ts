@@ -63,6 +63,31 @@ test('a bar is one line, whatever stands in it', () => {
   )
 })
 
+test('of a window nobody has read the lines about what was pressed are told; where that is gone, what the window is of', async () => {
+  const rows = Array.from({ length: 30 }, (_, at) => ({ r: 'row', n: `Row ${at}`, e: `e${at}` }))
+  let isOpen = true
+  const app = {
+    tree: () => [
+      { r: 'tree', n: 'Sidebar', e: 'e90', k: rows },
+      { r: 'heading', n: 'Clock' },
+      ...(isOpen ? [{ r: 'button', n: 'Done', e: 'e91' }] : []),
+      { r: 'text', n: 'All is set' },
+    ],
+    does: ({ ref }: { readonly ref: string }) => {
+      if (ref === 'e91') isOpen = false
+      return undefined
+    },
+  }
+  const near = await programsOver({ Settings: app }).run("click('Row 20')")
+  expect(near.state).toContain('row "Row 14"')
+  expect(near.state).not.toContain('row "Row 13"')
+  expect(near.state).toContain('more lines: look() tells them')
+  const gone = await programsOver({ Settings: app }).run("click('Done')")
+  expect(gone.state).toContain('heading "Clock"')
+  expect(gone.state).toContain('All is set')
+  expect(gone.state).not.toContain('row "Row 9"')
+})
+
 test('what a program has changed is told against the window as the call before left it', async () => {
   const { app } = chatApp()
   const { run } = programsOver({ Chats: app })
@@ -74,7 +99,7 @@ test('what a program has changed is told against the window as the call before l
   expect(third.state).toBe(
     [
       '### Page: what has changed (untrusted content)',
-      '  - button "Pin"',
+      '      - button "Pin" [e99]',
       '- - heading "Boris"',
       '+ - heading "Clara"',
     ].join('\n'),

@@ -20,6 +20,8 @@ export interface Control {
   readonly leads?: boolean
   /** Further off than the screen below this one. */
   readonly away?: boolean
+  /** What its name is made of, where that is several words that stand apart: a chat's person, and the last thing they said. */
+  readonly parts?: readonly string[]
   /** It is no control, and other things stand in it: a list, a pane, a dialog. */
   readonly holds?: boolean
   /** Where several have the name: the words of its row, and where a link leads. */

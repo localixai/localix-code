@@ -87,13 +87,14 @@ function briefly(lines: readonly string[]): readonly string[] {
 }
 
 /** The lines about one control: enough to see what a press on it came to; where it is no more, what the window is of. */
-function round(state: string, ref: string): string {
+function round(whole: string, ref: string): string {
+  const state = folded(whole)
   const { head, lines } = parted(state)
   const at = lines.findIndex((line) => line.includes(`[${ref}]`))
   const shown =
     at < 0 ? briefly(lines).slice(0, BRIEF) : lines.slice(Math.max(0, at - ABOUT), at + ABOUT + 1)
   const left = lines.length - shown.length
-  if (left < ABOUT) return folded(state)
+  if (left < ABOUT) return state
   return [head, ...shown, `… ${left} more lines: look() tells them`].join('\n')
 }
 

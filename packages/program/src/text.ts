@@ -1,14 +1,39 @@
 /**
  * A value in words: as a program writes it into a text, and as its answer is told. What is long is told in lines, a thing a
- * line, since whoever reads it pays for each sign.
+ * line, since whoever reads it pays for each sign. A list that has another in it twice, and that one another, has more parts than anybody can write:
+ * they are counted as they are written.
  */
 import { Bound, Maker, TOLD } from './given.ts'
 import { Fn } from './run.ts'
+
+/** So many parts, and letters, one value is written in at most. */
+const MOST_PARTS = 500_000
+const MOST_LETTERS = 8_000_000
+
+/** Counts what is written of one value. */
+class Room {
+  private parts = MOST_PARTS
+  private letters = MOST_LETTERS
+
+  readonly takes = (words: string): string => {
+    this.parts -= 1
+    this.letters -= words.length
+    if (this.parts < 0 || this.letters < 0)
+      throw new RangeError('it is too much to write out: take a part of it')
+    return words
+  }
+}
 
 const isPlain = (value: unknown): boolean => value === null || typeof value !== 'object'
 
 const wordsOf = (thing: object): string | null =>
   TOLD in thing && typeof thing[TOLD] === 'string' ? thing[TOLD] : null
+
+const nameOf = (fn: unknown): string | null => {
+  if (fn instanceof Fn) return Fn.nameOf(fn)
+  if (fn instanceof Bound) return Bound.nameOf(fn)
+  return typeof fn === 'function' ? fn.name : null
+}
 
 /** What is told in one word however much is in it; undefined, it is told by what it holds. */
 function wordOf(one: object): unknown {
@@ -20,18 +45,22 @@ function wordOf(one: object): unknown {
 }
 
 /** JSON of what may hold itself, a function, a map or a set. */
-export function jsonOf(value: unknown, space?: number): string {
+export function jsonOf(value: unknown, space?: number, room = new Room()): string {
   const over = new Set<unknown>()
   const told = (one: unknown): unknown => {
-    if (one instanceof Fn || one instanceof Bound || typeof one === 'function') return undefined
-    if (isPlain(one)) return typeof one === 'bigint' ? String(one) : one
+    if (nameOf(one) !== null) return undefined
+    if (isPlain(one)) {
+      room.takes(typeof one === 'string' ? one : '')
+      return typeof one === 'bigint' ? String(one) : one
+    }
+    room.takes('')
     if (over.has(one)) return '…'
     const word = wordOf(one as object)
     if (word !== undefined) return word
     over.add(one)
     const as =
       one instanceof Map
-        ? Object.fromEntries([...one].map(([key, held]) => [String(key), told(held)]))
+        ? Object.fromEntries([...one].map(([key, held]) => [textOf(key, room), told(held)]))
         : one instanceof Set || Array.isArray(one)
           ? [...(one as Iterable<unknown>)].map((held) => told(held) ?? null)
           : Object.fromEntries(
@@ -44,33 +73,41 @@ export function jsonOf(value: unknown, space?: number): string {
 }
 
 /** As it stands in a text the program makes (`${value}`, `'' + value`). */
-export function textOf(value: unknown): string {
-  if (value instanceof Fn || value instanceof Bound) return `function ${value.name}`
-  if (typeof value === 'function') return `function ${value.name}`
+export function textOf(value: unknown, room = new Room()): string {
+  const fn = nameOf(value)
+  if (fn !== null) return `function ${fn}`
   if (Array.isArray(value))
     return value
-      .map((one: unknown) => (one === null || one === undefined ? '' : textOf(one)))
+      .map((one: unknown) =>
+        one === null || one === undefined ? room.takes('') : textOf(one, room),
+      )
       .join()
   if (value instanceof Date || value instanceof RegExp) return String(value)
   if (value instanceof Error) return `${value.name}: ${value.message}`
-  return isPlain(value) ? String(value) : (wordsOf(value as object) ?? jsonOf(value))
+  return room.takes(
+    isPlain(value) ? String(value) : (wordsOf(value as object) ?? jsonOf(value, undefined, room)),
+  )
 }
 
 /** One of a list, on its line. */
-const lineOf = (one: unknown): string =>
-  isPlain(one) ? textOf(one) : (wordsOf(one as object) ?? jsonOf(one))
+const lineOf = (one: unknown, room: Room): string =>
+  isPlain(one) ? textOf(one, room) : (wordsOf(one as object) ?? jsonOf(one, undefined, room))
 
 /** As it is told in an answer: words as they are, a list a line each, anything else as JSON. */
 export function toldOf(value: unknown): string {
+  const room = new Room()
   if (typeof value === 'string') return value
-  if (value instanceof Set) return toldOf([...value])
-  if (!Array.isArray(value)) return lineOf(value)
-  if (value.length === 0) return '[]'
-  return value.map((one: unknown) => lineOf(one).replaceAll('\n', ' ⏎ ')).join('\n')
+  const all = value instanceof Set ? [...value] : value
+  if (!Array.isArray(all)) return lineOf(all, room)
+  if (all.length === 0) return '[]'
+  return all.map((one: unknown) => lineOf(one, room).replaceAll('\n', ' ⏎ ')).join('\n')
 }
 
 /** What it counts as where it is reckoned with or compared: a date its time, a thing its words. */
 export function plainOf(value: unknown): unknown {
   if (value instanceof Date) return value.getTime()
-  return isPlain(value) && typeof value !== 'function' ? value : textOf(value)
+  return isPlain(value) && nameOf(value) === null ? value : textOf(value)
 }
+
+/** As a number, whatever it is, with none of its own ways asked. */
+export const numberOf = (value: unknown): number => Number(plainOf(value))

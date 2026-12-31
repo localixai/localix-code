@@ -1,12 +1,13 @@
 /**
  * A control by a part of what it is called, as a person names one: a chat by whom it is with, though its row says the last words
- * of it too; a button by its words, though a count follows them. What only shows something is known by any of its words; what does
- * something by its own alone, since “Delete” is not “Delete All”. The one that fits is meant, and of several none.
+ * of it too; a button by its words, though a count follows them. What only shows something is known by a whole part of its words, or by two of them and more; what does
+ * something by its own alone, since “Delete” is not “Delete All”. The one that fits is meant, and of several none, wherever in a list they stand: “Anna” is not
+ * Anna Smith, though no other Anna is in sight.
  */
 import type { Control, Purpose } from './control.ts'
 
 /** What shows a thing, and is told with all the words of it. */
-const SHOWS = /^(row|option|link|cell|tab|img|text|heading|group)$/
+const SHOWS = /^(row|option|link|cell|tab|img|text|heading|group|radio)$/
 /** What is written in or picked from: what goes there wrong is seen there, and is changed again. */
 const FIELDS = /^(textbox|searchbox|combobox|spinbutton)$/
 
@@ -28,8 +29,13 @@ function placeOf(sought: string, said: string): number {
   return -1
 }
 
-/** What stands before a name's own count or state: “Today, 3 reminders”, “Inbox (2)”. */
-const ownOf = (name: string): string => plain(name.split(/, | \(| \| |: | – /)[0] ?? name)
+/** A name without the count or the state after it: “Today, 3 reminders”, “Inbox (2)”. */
+const countless = (name: string): string =>
+  plain(name.replace(/[\s,:(–-]+\d[^\p{L}]*(?:\p{L}+\)?)?$/u, ''))
+
+/** What stands apart in a name: by what it is made of, and by the first of the signs that part it. */
+const wholesOf = ({ name, parts = [] }: Control): readonly string[] =>
+  [...parts, name.split(/, | \(| \| |: | – /)[0] ?? name].map(plain)
 
 /** The control of those in reach that a part of its name tells; null, none does or several do. */
 export function nearest(all: readonly Control[], name: string, op: Purpose): Control | null {
@@ -39,14 +45,16 @@ export function nearest(all: readonly Control[], name: string, op: Purpose): Con
   const isTold = ({ role }: Control) => (isField ? FIELDS : SHOWS).test(role)
   const said = (one: Control) => plain(one.name === '' ? (one.says ?? '') : one.name)
   const isPressed = ({ role }: Control) => role !== 'text' && isField === FIELDS.test(role)
+  // One word may be a part of somebody else's name; a field shows what was written into it.
+  const isMany = isField || sought.includes(' ')
   const levels: readonly ((one: Control) => boolean)[] = [
-    (one) => isPressed(one) && ownOf(one.name) === sought,
-    (one) => isTold(one) && placeOf(sought, said(one)) === 0,
-    (one) => isTold(one) && placeOf(sought, said(one)) > 0,
+    (one) => isPressed(one) && countless(one.name) === sought,
+    (one) => isTold(one) && wholesOf(one).includes(sought),
+    (one) => isMany && isTold(one) && placeOf(sought, said(one)) === 0,
+    (one) => isMany && isTold(one) && placeOf(sought, said(one)) > 0,
   ]
-  const seen = all.filter((one) => one.away !== true)
   for (const isIt of levels) {
-    const fitting = seen.filter(isIt)
+    const fitting = all.filter(isIt)
     // Words alone are meant where nothing else has them.
     const pressed = fitting.filter(isPressed)
     const [one, ...others] = pressed.length > 0 ? pressed : fitting

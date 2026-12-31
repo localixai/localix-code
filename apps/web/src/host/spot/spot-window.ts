@@ -7,7 +7,6 @@
 import type { WindowTool } from '@localix-code/runtime'
 import {
   answerHandsAsk,
-  BUSY,
   chatsShown,
   followDraftWay,
   followHandsAsks,
@@ -26,6 +25,7 @@ import type { Places } from './app-programs.ts'
 import { appsDone, DRAFTS } from './app-line.ts'
 import { pressNamed } from './app-named.ts'
 import { appPrograms } from './app-programs.ts'
+import { turnEnds } from './turn-ends.ts'
 
 type Held = ReturnType<SpotTalk['places']['under']>[number]
 
@@ -60,21 +60,11 @@ const underOf = ({ desk, app }: Held): AppUnder => ({
 })
 
 export function startSpot(root: HTMLElement, shell: SpotShell, connect: Reaching): () => void {
-  const turnOf = (chat: string) =>
-    Object.values(machine.store.snapshot().view.open).find(({ id }) => id === chat)?.turn
   const places = (chat: string): Places => ({
     under: () => talk.places.under(chat).map(underOf),
     go: async (app) => underOf(await talk.places.go(chat, app)),
     moved: (desk) => talk.places.moved(chat, desk),
-    ended: () => {
-      const since = turnOf(chat)?.since
-      return () => {
-        const turn = turnOf(chat)
-        return (
-          turn !== undefined && since !== undefined && (turn.since !== since || !BUSY[turn.state])
-        )
-      }
-    },
+    ended: () => turnEnds(() => machine.store.snapshot().view, chat),
   })
   /** Where the person is not at the talk, its agent takes neither their keys nor what is in front, but
    *  for what they have just said yes to. */

@@ -87,6 +87,14 @@ export function chatApp() {
 
 const wordsOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+/** The window in words, as the desk writes it. */
+const linesOf = (parts: readonly Raw[], deep = 0): readonly string[] =>
+  parts.flatMap((part) => {
+    const ref = wordsOf(part['e'])
+    const line = `${'  '.repeat(deep)}- ${wordsOf(part['r'])} "${wordsOf(part['n'])}"${ref === '' ? '' : ` [ref=${ref}]`}`
+    return [line, ...linesOf((part['k'] as readonly Raw[] | undefined) ?? [], deep + 1)]
+  })
+
 const each = (parts: readonly Raw[]): readonly Raw[] =>
   parts.flatMap((part) => [part, ...each((part['k'] as readonly Raw[] | undefined) ?? [])])
 
@@ -97,9 +105,7 @@ function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void):
     title: 'Chats',
     url: 'app://chats',
     bare: true,
-    outline: each(app.tree())
-      .map((part) => `- ${String(part['r'])} "${String(part['n'])}"`)
-      .join('\n'),
+    outline: linesOf(app.tree()).join('\n'),
     elements: each(app.tree()).flatMap((part) =>
       part['e'] === undefined
         ? []

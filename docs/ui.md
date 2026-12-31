@@ -1290,14 +1290,15 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **Its agent works by programs** (`packages/hands/src/program/`; TERM-206): one call of the tool `app` is a short JavaScript program that does all of a task, `open('Safari'); fill('Phone', '…');
   click('Send', { asks: 'Send it?' })`, since what a person waits for is the agent's turns, some seconds each, and not the presses. Each line waits for what it does. One that cannot be done ends the program there, with
   why and the window as it is; Stop ends it between two acts. The agent is told what its program has changed, and no more of the window than that. It is evaluated by `packages/program`, with nothing but what it is given, so the page needs
-  no leave to run code from a text and nothing leads out of a program to the page.
+  no leave to run code from a text and nothing leads out of a program to the page: what an agent reads in an app may lead it astray, so its program is trusted with no more than its functions. Wing's page is kept awake for this though nobody sees it (`anywhere/on.rs`).
 - **What an app keeps is asked of the app itself** (`packages/hands/src/commands/`, `plugins/desk/swift/Tell.swift`): a reminder ticked, a note read, eight files renamed, by the commands an app brings its own words for, in milliseconds, with
   no window opened and nothing touched that the person has before them. macOS asks the person once for each app whether Localix Code may; after a no the agent works in the app's window. No command runs what it is told: a line of
-  the shell, a script in a page, a terminal's. System Events presses nothing from here, and what turns the computer off is the person's.
+  the shell, a script in a page, a terminal's. Of System Events there is the dark look, the Dock and the desktop alone, since its processes are every app's windows, and what turns the computer off is the person's (`gate.ts`). What sends, deletes, empties or runs
+  waits for the person's yes whether the agent asks for one or not, and the question names the very thing, by what the app calls it, and whom it goes to: "delete the note “Trip” in Notes" (`about.ts`).
 - **Its agent goes from app to app** (`spot-places.ts`): it opens one by its name, or a file or a page by where that is (`Opens.swift`), and the window is there with it; an app it has been in is still
   its to work in. Where the person is at something else by then, the app opens behind that.
 - **A thing is known by what a person would call it** (`packages/hands/src/near.ts`): a chat by whom it is with, though its row says the last words too; a button by its own words, though a count follows them, and never by a part of
-  them, since “Delete” is not “Delete All”. What was taken for the words is said in the answer; of several that fit none is taken, and the agent is told how to say which.
+  them, since “Delete” is not “Delete All”. One word is a name only where it stands apart: “Anna” is not Anna Smith. What was taken for the words is said in the answer; of several that fit none is taken, and the agent is told how to say which.
 - **A panel that asks where a file goes takes a whole path** (`Panel.swift`): `fill('Save As:', '~/Letters/a.pdf')` goes to the folder first, as a person does by the panel's own sheet for that.
 - **A press that nothing has come of yet is waited for** where its outcome is told or read: a page that asks its server answers within a second, and an agent that saw nothing would press again.
 - **A call is called by the apps it works in** (`lib/app-face.ts`): "Use Notes and Reminders" in the chat and in Wing's line. Opened, it is the program, read as code.

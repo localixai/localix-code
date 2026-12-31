@@ -1,9 +1,11 @@
 /**
  * What a program is given that is none of its own: a method of a value, taken with that value (`Bound`), a name of the
  * language's that makes things and holds others (`Math`, `Map`, `JSON`: a `Maker`), and a thing that is elsewhere and told a part at a time (`Live`).
- * Each has what is listed for it and nothing more: no way leads from them to the functions they are made of, and by those out of the run.
+ * Each has what is listed for it and nothing more. What they are made of stands in fields no program can name, copy or list, and none of them is ever changed: they are shared
+ * by every program there is.
  */
 import type { Run, Step } from './run.ts'
+import { table } from './table.ts'
 
 /** By this a thing that is given says how it is told, where all it holds would be too much. */
 export const TOLD = Symbol('told')
@@ -11,13 +13,25 @@ export const TOLD = Symbol('told')
 export type Method = (args: readonly unknown[], run: Run) => Step<unknown>
 
 export class Bound {
-  constructor(
-    readonly name: string,
-    readonly call: Method,
-  ) {}
+  readonly #name: string
+  readonly #call: Method
+
+  constructor(name: string, call: Method) {
+    this.#name = name
+    this.#call = call
+    Object.freeze(this)
+  }
+
+  static nameOf(bound: Bound): string {
+    return bound.#name
+  }
+
+  static called(bound: Bound, args: readonly unknown[], run: Run): Step<unknown> {
+    return bound.#call(args, run)
+  }
 }
 
-interface Makes {
+export interface Makes {
   /** `Number('4')`. */
   readonly call?: (...args: readonly never[]) => unknown
   /** `new Map(…)`. */
@@ -29,13 +43,25 @@ interface Makes {
 }
 
 export class Maker {
-  constructor(
-    readonly name: string,
-    readonly makes: Makes,
-  ) {}
+  readonly #name: string
+  readonly #makes: Makes
+
+  constructor(name: string, makes: Makes) {
+    this.#name = name
+    this.#makes = Object.freeze({ ...makes, holds: table(makes.holds ?? {}) })
+    Object.freeze(this)
+  }
+
+  static nameOf(maker: Maker): string {
+    return maker.#name
+  }
+
+  static makesOf(maker: Maker): Makes {
+    return maker.#makes
+  }
 
   toString(): string {
-    return `[${this.name}]`
+    return `[${this.#name}]`
   }
 }
 
@@ -59,9 +85,18 @@ export interface Reach {
 }
 
 export class Live {
-  constructor(readonly reach: Reach) {}
+  readonly #reach: Reach
+
+  constructor(reach: Reach) {
+    this.#reach = reach
+    Object.freeze(this)
+  }
+
+  static reachOf(live: Live): Reach {
+    return live.#reach
+  }
 
   get [TOLD](): string {
-    return this.reach.told
+    return this.#reach.told
   }
 }

@@ -45,6 +45,8 @@ export interface Thing {
   readonly many: { readonly within: Wire } | null
   /** It is what another one is told by: what it takes. */
   readonly field: Field | null
+  /** The thing it is told by; none, it is a thing itself. */
+  readonly of?: Thing
   /** As a program would write it. */
   readonly said: string
 }

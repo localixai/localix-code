@@ -10,6 +10,8 @@ import type { Notice, PageText, PageView, ToolbarControl } from './reading.ts'
 export interface Snapshot extends PageView {
   readonly epoch: string
   readonly elements: readonly Control[]
+  /** A list there has more than was gone through, and only `all` tells it. */
+  readonly cut?: boolean
 }
 
 /** What of a page a snapshot reads: the controls of the whole page and no outline, for the name
@@ -18,6 +20,8 @@ export interface Snapshot extends PageView {
 export interface SnapshotAsk {
   readonly named?: string
   readonly within?: string
+  /** What is scrolled away in its lists too. */
+  readonly all?: boolean
   /** What is to be done with the one that is named, and other names it may have been meant by, for a
    *  page that finds them sooner by that. */
   readonly op?: Purpose

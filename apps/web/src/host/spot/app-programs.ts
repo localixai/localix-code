@@ -8,7 +8,7 @@ import type { KeyedTab } from '@localix-code/hands'
 import { answered, APP_FIELDS, APP_GUIDE, Programs, Reads } from '@localix-code/hands'
 import type { ToolInfo, WindowTool } from '@localix-code/runtime'
 import { describeError, UPFRONT } from '@localix-code/runtime'
-import { askHands } from '@localix-code/ui'
+import { askHands, dropHandsAsk } from '@localix-code/ui'
 
 import type { SpotShell } from '../platform/tauri-spot.ts'
 import type { AppUnder } from './app-known.ts'
@@ -116,6 +116,7 @@ export function appPrograms(shell: SpotShell, chat: string, places: Places): Win
       }
     },
     asks: (question) => asks(question, 'Yes'),
+    unasks: () => dropHandsAsk(chat),
     clock: {
       now: () => performance.now(),
       rest: (ms) => new Promise((done) => void setTimeout(done, ms)),

@@ -1,32 +1,8 @@
-/**
- * What an app will not be told, and what it says itself where it does not do as it was told: in words that say what to do instead.
- */
+/** What an app says itself where it does not do as it was told: in words that say what to do instead. */
 import type { App } from './app.ts'
 import { FilePath } from './app.ts'
-import type { Verb } from './terms.ts'
+import { gate, LOOKS } from './gate.ts'
 import type { Command, Wire } from './wire.ts'
-
-/** What only looks: it is done with no word to anybody. */
-export const LOOKS: ReadonlySet<string> = new Set(['coregetd', 'corecnte', 'coredoex', 'coredtsz'])
-
-/** A command that runs what it is told: a line of the shell, a program, a script in somebody's page. */
-const RUNS = /\b(?:script|javascript|applescript|jxa|shell|unix|lua|python|code)\b/i
-/** What presses keys and controls of other apps, where nothing the person is asked about would be seen. */
-const HANDS =
-  /^(?:click|perform|key ?stroke|key (?:code|down|up)|pick|increment|decrement|confirm|cancel|select)$/i
-const ENDS = /^(?:shut ?down|restart|log ?out|sleep|erase)$/i
-
-const SYSTEM = 'com.apple.systemevents'
-
-/** Why a command is not given; null, it is. */
-export function refusal({ id, name }: App, { said }: Verb): string | null {
-  if (RUNS.test(said))
-    return `\`${said}\` runs what it is told, which is not done from here: your own tools run commands`
-  if (ENDS.test(said)) return `\`${said}\` is the person's to choose`
-  if (id === SYSTEM && HANDS.test(said))
-    return `${name} presses nothing from here: open the app that is meant, and \`click\` and \`press\` there`
-  return null
-}
 
 /** What the system or the app says no with, by its number. */
 const SAYS: Readonly<Record<number, (what: string, app: string) => string>> = {
@@ -76,13 +52,15 @@ async function given(app: App, command: Omit<Command, 'app'>): Promise<Wire> {
   } catch (error) {
     if (whyOf(error) !== 'asks') throw error
     app.acts.does(`the system asks the person whether ${app.name} may be given commands`)
-    return app.port.tell({ ...whole, asks: true })
+    // What the app keeps of theirs may be asked about apart, by a question of its own.
+    return app.port.tell({ ...whole, within: DOES_S, asks: true })
   }
 }
 
 /** Gives the app one command; what it says no with is put into words. `what`: what the command is of. */
 export async function tell(app: App, what: string, command: Omit<Command, 'app'>): Promise<Wire> {
   app.acts.goesOn()
+  gate(app, command)
   try {
     return await given(app, command)
   } catch (error) {

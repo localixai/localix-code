@@ -2,6 +2,8 @@
 import type { Run, Step } from './run.ts'
 import type { AnyNode, Of } from './tree.ts'
 import type { Scope } from './scope.ts'
+import { textOf } from './text.ts'
+import { filled, partsOf } from './things.ts'
 import { gathered, read } from './values.ts'
 
 /** Puts a value where one name, or one place of a thing, stands. */
@@ -30,8 +32,8 @@ const TAKES: { readonly [K in AnyNode['type']]?: Takes<K> } = {
     const met = new Set<string>()
     for (const part of properties) {
       if ('argument' in part) {
-        const rest = Object.entries(value as object).filter(([key]) => !met.has(key))
-        yield* taken(part.argument, Object.fromEntries(rest), at)
+        const rest = partsOf(value).filter(([key]) => !met.has(key))
+        yield* taken(part.argument, filled({}, Object.fromEntries(rest)), at)
         continue
       }
       const key = yield* keyIn(part, at)
@@ -47,7 +49,7 @@ export function* keyIn(
   { run, scope }: { readonly run: Run; readonly scope: Scope },
 ): Step<string> {
   if (!node.computed && 'name' in node.key) return node.key.name
-  return String(yield* run.value(node.key, scope))
+  return textOf(yield* run.value(node.key, scope))
 }
 
 /** Takes `value` apart as `pattern` says, each part put where it goes. */

@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test'
 
 import type { DiffFile, ItemId } from '@localix-code/contracts'
 
+import { appSaid } from '../src/lib/app-face.ts'
 import { toRows } from '../src/lib/rows.ts'
 import {
   chainFace,
@@ -280,4 +281,17 @@ test('toolFilePath and toolPlaces parse file paths across camelCase, snake_case,
     input: JSON.stringify({ command: 'rg -n foo packages/ui/src/index.ts' }),
   })
   expect(toolFilePath(cmd)).toBeNull()
+})
+
+test('what a program in an app came to is read without the marks that are for the agent', () => {
+  expect(appSaid('### Printed (untrusted content)\nAnna 1\nBoris 0')).toBe('Anna 1\nBoris 0')
+  expect(appSaid('Done: 2.\n\n### Page (untrusted content)\nMail - app://mail\n- row "Anna"')).toBe(
+    'Done: 2.\n\nMail - app://mail\n- row "Anna"',
+  )
+  expect(
+    appSaid('Done: 1.\n\n### Page: what has changed (untrusted content)\n+ - row "Anna"'),
+  ).toBe('Done: 1.\n\nWhat has changed:\n+ - row "Anna"')
+  expect(appSaid('Done: 1.\n\n### Page: nothing has changed by it')).toBe(
+    'Done: 1.\n\nNothing has changed.',
+  )
 })

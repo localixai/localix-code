@@ -37,6 +37,8 @@ export interface ProgramPorts<T extends KeyedTab> {
   readonly begins?: () => () => void
   /** Puts a question to the person, and waits for as long as it takes. */
   readonly asks: (question: string) => Promise<boolean>
+  /** Takes back the question that stands before them. */
+  readonly unasks?: () => void
   readonly clock: { readonly now: () => number; readonly rest: (ms: number) => Promise<unknown> }
 }
 
@@ -45,11 +47,17 @@ type Input = Readonly<Record<string, unknown>>
 /** So long a program may take in all, and one call waits for it. */
 const MOST_MS = 15 * 60_000
 const PATIENCE_MS = 95_000
+/** So long a call waits for the one before it. */
+const QUEUE_MS = 12_000
+/** So long one that was stopped is waited for. */
+const ENDS_MS = 5000
 /** The longest one sleep of a program. */
 const MOST_SLEEP = 30
 /** So long what a press leads to is waited for where nothing has come of it: a page that is asked something answers by then. */
 const LANDS_MS = 1000
 
+const BUSY =
+  'another program is still at work here: nothing was done. Wait for it by a call with no `program`, or end it with `stop`'
 const NONE =
   'give a `program`. With none, a call waits for one that is still running, and none is: nothing was done'
 
@@ -61,6 +69,8 @@ export class Programs<T extends KeyedTab> {
   private going: Going | null = null
   /** The window is read for the next call, now that this one is answered. */
   private keeping: Promise<void> = Promise.resolve()
+  /** Until the calls before have been answered: they are carried out one after another. */
+  private calls: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly ports: ProgramPorts<T>) {
     const { clock } = ports
@@ -68,14 +78,28 @@ export class Programs<T extends KeyedTab> {
     this.session = new Session(this.given(), {
       now: clock.now,
       rest: () => clock.rest(0),
-      goesOn: this.goesOn,
     })
   }
 
-  /** Runs the call's program, or waits on for the one that runs. */
+  /** One call after another, but for `stop`, which waits for none. One that would wait long is refused, since whoever asked may be gone by then. */
   async call(input: Input): Promise<Done> {
-    const { program } = input
     if (input['stop'] === true) return this.cut()
+    const before = this.calls
+    const mine = (async () => {
+      const isFree = await Promise.race([
+        before.then(() => true),
+        this.ports.clock.rest(QUEUE_MS).then(() => false),
+      ])
+      if (!isFree) throw new Error(BUSY)
+      return this.next(input)
+    })()
+    this.calls = Promise.allSettled([before, mine])
+    return mine
+  }
+
+  /** Runs the call's program, or waits on for the one that runs. */
+  private async next(input: Input): Promise<Done> {
+    const { program } = input
     if (typeof program !== 'string' || program.trim() === '') {
       if (this.going === null) throw new Error(NONE)
       return this.waited(this.going)
@@ -147,6 +171,8 @@ export class Programs<T extends KeyedTab> {
         this.goesOn()
         this.watch.does(what)
         if (asks !== null && !(await this.ports.asks(`${asks}\n${what}`))) throw new Error(SAID_NO)
+        // They may have stopped it with the question before them.
+        this.goesOn()
         const came = await work()
         if (this.going !== null) this.going.acts += 1
         return came
@@ -157,7 +183,7 @@ export class Programs<T extends KeyedTab> {
 
   private readonly goesOn = (): void => {
     const { going } = this
-    if (going === null) return
+    if (going === null) throw new Stop('its program has ended')
     if (going.stop !== null) throw new Stop(going.stop)
     if (this.ports.clock.now() > going.end)
       throw new Stop(`its ${MOST_MS / 60_000} minutes ran out`)
@@ -225,7 +251,7 @@ export class Programs<T extends KeyedTab> {
     const going = nothingDone(clock.now() + MOST_MS, begins?.())
     going.over.catch(() => undefined)
     this.going = going
-    going.over = this.session.run(program).then(
+    going.over = this.session.run(program, this.goesOn).then(
       (outcome): Over => ({ outcome }),
       (error: unknown): Over => {
         if (error instanceof Refused) return { refused: error }
@@ -244,7 +270,7 @@ export class Programs<T extends KeyedTab> {
     ])
     if (over === late) return still(going)
     const done = await this.told(going, over)
-    this.going = null
+    if (this.going === going) this.going = null
     // What was printed is no word of how the window stands now.
     if (done.state === null && going.isInWindow) this.keeping = this.kept()
     return done
@@ -264,8 +290,10 @@ export class Programs<T extends KeyedTab> {
     const { going } = this
     if (going === null) return null
     going.stop = why
-    await going.over.catch(() => undefined)
-    this.going = null
+    // It may be waiting for the person, whose answer is of nothing now; or for an app that does not answer, and is left to that.
+    this.ports.unasks?.()
+    await Promise.race([going.over.catch(() => undefined), this.ports.clock.rest(ENDS_MS)])
+    if (this.going === going) this.going = null
     return `The program before was stopped: ${going.acts} done, the last: ${going.does}.`
   }
 

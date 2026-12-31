@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use localix_desk::Desk;
 use localix_steady::steady;
 use serde_json::json;
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Manager as _, WebviewUrl, WebviewWindowBuilder};
 
 use super::chat::From;
@@ -85,6 +86,9 @@ impl On {
             .accept_first_mouse(true)
             // What is dropped on it is its page's to take, as in the app's windows (`drop.rs`).
             .disable_drag_drop_handler()
+            // The page works the person's apps for every chat, folded or never opened too, and the system would put a page nobody sees
+            // to sleep: a call would wait for the person to open the window.
+            .background_throttling(BackgroundThrottlingPolicy::Disabled)
             .build()
             .map_err(|why| why.to_string())?;
         let keys = Arc::new(AtomicBool::new(false));

@@ -101,3 +101,60 @@ test('one that only reckons for ever is ended by its time', async () => {
     'its 15 minutes ran out',
   )
 })
+
+test('two calls at once are carried out one after the other, and each is answered for itself', async () => {
+  const { app, state } = chatApp()
+  const { programs } = programsOver({ Chats: app })
+  const both = await Promise.all([
+    programs.call({
+      program: "click('Anna'); fill('Message', 'one'); click('Send'); print('first')",
+    }),
+    programs.call({
+      program: "click('Boris'); fill('Message', 'two'); click('Send'); print('second')",
+    }),
+  ])
+  expect(both.map(({ report }) => report.split('\n').at(-1))).toEqual(['first', 'second'])
+  expect(state.sent).toEqual(['Anna: one', 'Boris: two'])
+  expect(programs.call({ stop: true })).rejects.toThrow('no program runs')
+})
+
+test('a call that would wait long for the one before it is refused, and nothing of it is done', async () => {
+  const time = clock()
+  const { app, state } = chatApp()
+  const { programs } = programsOver(
+    { Chats: app },
+    { clock: time, asks: () => new Promise(() => undefined) },
+  )
+  const first = programs.call({ program: "ask('Go on?')" })
+  await time.goes(10)
+  const second = programs.call({ program: "click('Anna')" })
+  second.catch(() => undefined)
+  await time.goes(12_000)
+  expect(second).rejects.toThrow('another program is still at work here')
+  expect(state.acts).toEqual([])
+  await time.goes(90_000)
+  expect((await first).report).toContain('The program still runs')
+})
+
+test('`stop` comes back though a question stands, which is taken down, and its answer does nothing more', async () => {
+  const { app, state } = chatApp()
+  let answer = nobody
+  let taken = 0
+  const { programs } = programsOver(
+    { Chats: app },
+    {
+      asks: () => new Promise((done) => void (answer = done)),
+      unasks: () => {
+        taken += 1
+        answer(false)
+      },
+    },
+  )
+  const going = programs.call({ program: "if (ask('Delete them?')) click('Anna'); click('Boris')" })
+  await Bun.sleep(5)
+  const { report } = await programs.call({ stop: true })
+  expect(report).toStartWith('The program before was stopped')
+  expect(taken).toBe(1)
+  expect((await going).report).toContain('it was stopped')
+  expect(state.acts).toEqual([])
+})
