@@ -1,9 +1,14 @@
 //! Work of a voice whose panic ends that voice and nothing else. A panic's own message may hold a piece of what was said, so
-//! nothing of it is written: only where it was is kept.
+//! nothing of it is written: only where it was is kept. A net is computed on threads of its own too: a panic crosses from one
+//! of them to whoever waits for it, but it is said where it was, so they are made here and do such work alone.
 
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind, set_hook, take_hook};
 use std::sync::Once;
+
+use rayon::{ThreadPool, ThreadPoolBuildError, ThreadPoolBuilder};
+
+use crate::os::{Multiplies as _, Native};
 
 thread_local! {
     /// Whether this thread is at such work now.
@@ -27,19 +32,55 @@ fn quiet() {
     });
 }
 
+/// Where products are shared out over threads, those are at such work too; a Mac's are not, and it is spared them.
+fn shared() {
+    static ONCE: Once = Once::new();
+    if !Native::IS_ONE {
+        // An error is that they are there already.
+        ONCE.call_once(|| drop(few().build_global()));
+    }
+}
+
+/// Threads that do such work alone: four of the fast cores at most, for more only wait for the slowest, and the rest of the
+/// machine goes on with its own work.
+fn few() -> ThreadPoolBuilder {
+    let most = std::thread::available_parallelism().map_or(1, |all| (all.get() / 2).clamp(1, 4));
+    let always = |_| {
+        quiet();
+        GUARDED.set(true);
+    };
+    ThreadPoolBuilder::new()
+        .num_threads(most)
+        .thread_name(|at| format!("nets-{at}"))
+        .start_handler(always)
+}
+
+/// Threads to compute a net on, which end as they are let go.
+///
+/// # Errors
+/// When the system gives none.
+pub fn threads() -> Result<ThreadPool, ThreadPoolBuildError> {
+    few().build()
+}
+
 /// Does `work`.
 ///
 /// # Errors
 /// It panicked: where, and nothing it would have said.
 pub fn guarded<T>(work: impl FnOnce() -> T) -> Result<T, String> {
     quiet();
+    shared();
     let was = GUARDED.replace(true);
     let done = catch_unwind(AssertUnwindSafe(work));
     GUARDED.set(was);
     done.map_err(|panic| {
         // Dropped unread.
         drop(panic);
-        format!("a panic at {}", PLACE.take().unwrap_or_default())
+        // One of a thread it waited for was said there, and only that there was one crosses over.
+        PLACE.take().map_or_else(
+            || "a panic on another thread".to_owned(),
+            |place| format!("a panic at {place}"),
+        )
     })
 }
 

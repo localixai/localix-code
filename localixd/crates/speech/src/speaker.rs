@@ -3,13 +3,14 @@
 use std::io::BufReader;
 use std::path::Path;
 
-use rayon::{ThreadPool, ThreadPoolBuilder};
+use rayon::ThreadPool;
 use serde::Deserialize;
 
 use crate::fault::Unspoken;
 use crate::net::Net;
 use crate::tensor::Tensor;
 use crate::text::signs;
+use localixd_nets::guard::{guarded, threads};
 use localixd_nets::numbers::{count, real, whole};
 
 /// Samples a second.
@@ -88,11 +89,7 @@ impl Speaker {
             let from = opened.map_err(|why| format!("{name}: {why}"))?;
             Net::read(BufReader::new(from)).map_err(|why| why.of(name))
         };
-        // Four of the fast cores; more only wait for the slowest, and the rest of the machine goes on with its own work.
-        let most =
-            std::thread::available_parallelism().map_or(1, |all| (all.get() / 2).clamp(1, 4));
-        let threads = ThreadPoolBuilder::new().num_threads(most).build();
-        let threads = threads.map_err(|why| format!("no threads to speak on: {why}"))?;
+        let threads = threads().map_err(|why| format!("no threads to speak on: {why}"))?;
         Ok(Self {
             threads,
             lasts: net(lasts)?,
@@ -121,7 +118,7 @@ impl Speaker {
     /// The sound of one sentence, from -1 to 1, or none where `on` says it is not wanted any more.
     ///
     /// # Errors
-    /// When the nets cannot be computed.
+    /// When the nets cannot be computed; a panic is one more reason, told without a word of the sentence (S7).
     pub fn say(
         &self,
         sentence: &str,
@@ -129,8 +126,9 @@ impl Speaker {
         manner: &Manner,
         on: impl Fn() -> bool + Sync,
     ) -> Result<Option<Vec<f32>>, Unspoken> {
-        self.threads
-            .install(|| self.made(&signs(sentence, language, &self.known), manner, &on))
+        let made = || self.made(&signs(sentence, language, &self.known), manner, &on);
+        // Guarded on the thread it is done on: that is where a panic says its place.
+        self.threads.install(|| guarded(made))?
     }
 
     fn made(

@@ -3,14 +3,20 @@
 //! brought the voice, and where it did not the test says that it was left out.
 
 #![allow(
+    clippy::panic,
     clippy::unwrap_used,
     clippy::print_stderr,
     reason = "test code: a broken expectation is the test's failure"
 )]
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
+use localixd_nets::guard::guarded;
 use localixd_speech::{FILES, Net, RATE, Speaker, Tensor, sentences};
+
+/// Panics that were written out.
+static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 
 const STEPS: &[u8] = include_bytes!("fixtures/steps.onnx");
 const TRUTH: &[u8] = include_bytes!("fixtures/steps.truth");
@@ -81,6 +87,10 @@ fn files() -> Option<PathBuf> {
 #[test]
 fn a_sentence_lasts_as_long_as_a_person_takes_and_is_not_silence() {
     let Some(files) = files() else { return };
+    // What is written of a panic, before anything speaks: the last of this test.
+    std::panic::set_hook(Box::new(|_| {
+        WRITTEN.fetch_add(1, Ordering::Relaxed);
+    }));
     let speaker = Speaker::open(&files).unwrap();
     for (name, language, sentence) in [
         (
@@ -101,4 +111,11 @@ fn a_sentence_lasts_as_long_as_a_person_takes_and_is_not_silence() {
         assert!((0.05..=1.0).contains(&loudest), "{loudest}");
         assert_eq!(speaker.say(sentence, language, &manner, || false), Ok(None));
     }
+
+    // S7: a panic as it is computed, on a thread of its own, writes nothing out and is an error that says where.
+    let manner = Speaker::manner(&files, "F1").unwrap();
+    let fell = guarded(|| speaker.say("Yes.", "en", &manner, || panic!("open the door")));
+    let why = fell.unwrap().unwrap_err().to_string();
+    assert!(why.contains("spoken.rs") && !why.contains("door"), "{why}");
+    assert_eq!(WRITTEN.load(Ordering::Relaxed), 0);
 }
