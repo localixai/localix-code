@@ -2,7 +2,7 @@
  * What the ui knows of speaking: the languages the computer hears, as it says them, and who can
  * record here. A host whose page is given no microphone says so in its slots (`Slots.microphone`),
  * and the computer records in its place; where neither can, nothing of voice shows. Nor does it where the
- * computer hears no language and this device may bring it none.
+ * computer hears no language and this device may bring it none, or there is none to bring: a localixd built without hearing.
  */
 import type { VoiceSource, VoiceView } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
@@ -27,7 +27,8 @@ export function VoiceProvider(props: {
   const { microphone } = useSlots()
   const mayBring = useMayBring()
   const here = useMemo((): VoiceHere | null => {
-    if (view === null || (view.languages.length === 0 && !mayBring)) return null
+    const brings = mayBring && view !== null && view.packs.length > 0
+    if (view === null || (view.languages.length === 0 && !brings)) return null
     if (microphone !== 'computer') return { view, source: 'client' }
     return view.microphone ? { view, source: 'machine' } : null
   }, [view, microphone, mayBring])

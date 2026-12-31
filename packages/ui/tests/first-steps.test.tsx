@@ -14,6 +14,7 @@ import { AgentsProvider } from '../src/agents-context.tsx'
 import { goThroughAgain } from '../src/first-run/again.ts'
 import { FirstSteps } from '../src/first-run/first-steps.tsx'
 import { FlagsProvider } from '../src/flags.tsx'
+import type { UiHost } from '../src/host.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { RemoteModel } from '../src/machines/remote-access.tsx'
 import { RemoteAccessProvider } from '../src/machines/remote-access.tsx'
@@ -77,14 +78,15 @@ const AGENTS = {
   favourites: [],
 }
 
-async function draw(at: {
+interface Shown {
   readonly here?: Product
   readonly flags?: PageFlags | null
   readonly voice?: VoiceView | null
   readonly remote?: RemoteModel | null
   readonly denied?: readonly string[]
-}) {
-  const { here = 'desktop', flags = {}, voice = VOICES.none, remote = REMOTE, denied = [] } = at
+}
+
+async function draw(at: Shown) {
   const posted: Intent[] = []
   const { host } = createPageStore({
     post: (intent) => void posted.push(intent),
@@ -94,7 +96,15 @@ async function draw(at: {
   const element = document.createElement('div')
   document.body.append(element)
   root = createRoot(element)
-  await act(async () =>
+  await shows(host, at)
+  return posted
+}
+
+/** The window as it is drawn, or drawn again: the computer has told something else since. */
+const shows = (host: UiHost, at: Shown) => {
+  const { here = 'desktop', flags = {}, voice = VOICES.none, remote = REMOTE, denied = [] } = at
+  redraws = (next) => shows(host, { ...at, ...next })
+  return act(async () =>
     root?.render(
       <HostProvider value={host}>
         <FlagsProvider value={flags}>
@@ -109,8 +119,8 @@ async function draw(at: {
       </HostProvider>,
     ),
   )
-  return posted
 }
+let redraws: (next: Shown) => Promise<void> = () => Promise.resolve()
 
 const press = (label: string) =>
   act(async () => {
@@ -198,4 +208,40 @@ test('with no language chosen the models and the first words are gone past', asy
   })
   await press('Without Voice')
   expect(step()).toBe('remote')
+})
+
+test('steps that go from under the person as the computer is lost for a moment leave them at the step they were at', async () => {
+  await draw({})
+  for (const _ of ['here', 'languages']) await press('Next')
+  await press('Download 432 MB')
+  await press('Next')
+  expect(step()).toBe('remote')
+  await redraws({ voice: null })
+  expect(step()).toBe('remote')
+  await press('Next')
+  expect(step()).toBe('everywhere')
+  await redraws({ voice: null, remote: null })
+  expect(step()).toBe('everywhere')
+  await redraws({ voice: VOICES.none, remote: REMOTE })
+  expect(step()).toBe('everywhere')
+  await press('Back')
+  await redraws({ voice: null, remote: null })
+  // The step itself went: one there is stands in its place, with its ways on.
+  expect(step()).toBe('everywhere')
+  await press('Start')
+  expect(step()).toBeNull()
+})
+
+test('a computer that was built without hearing is asked for no languages', async () => {
+  const none: VoiceView = {
+    ...VOICES.none,
+    engine: { at: 'failed', why: 'unsupported' },
+    packs: [],
+    speech: null,
+  }
+  const seen: PageFlags = { 'welcome-seen.desktop': true, 'remote-access.asked': true }
+  await draw({ flags: seen, voice: none })
+  expect(step()).toBeNull()
+  await draw({ voice: none })
+  expect(await walked()).toEqual(['here', 'remote', 'everywhere'])
 })

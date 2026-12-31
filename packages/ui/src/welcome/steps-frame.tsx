@@ -60,17 +60,29 @@ export interface StepsFrameProps {
   readonly from?: number
 }
 
+/** The step the person is at, by its name: others may go from before it, as the computer is lost for a moment. Where it goes
+ *  itself, one that is there stands in its place. */
+function useAt(steps: readonly FrameStep[], from: number) {
+  const [was, setWas] = useState<{ id: string | undefined; index: number; way: Way }>({
+    id: steps[from]?.id,
+    index: from,
+    way: 'on',
+  })
+  const found = steps.findIndex(({ id }) => id === was.id)
+  const index = found === -1 ? Math.min(was.index, steps.length - 1) : found
+  const go = (to: number): void => {
+    const next = Math.max(0, Math.min(steps.length - 1, to))
+    setWas({ id: steps[next]?.id, index: next, way: to > index ? 'on' : 'back' })
+  }
+  return { index, way: was.way, go }
+}
+
 export function StepsFrame(props: StepsFrameProps) {
   const { steps, done } = props
-  const [at, setAt] = useState<{ index: number; way: Way }>({ index: props.from ?? 0, way: 'on' })
+  const { go, ...at } = useAt(steps, props.from ?? 0)
   const root = useRef<HTMLElement>(null)
   const step = steps[at.index]
   const last = at.index >= steps.length - 1
-  const go = (index: number): void =>
-    setAt({
-      index: Math.max(0, Math.min(steps.length - 1, index)),
-      way: index > at.index ? 'on' : 'back',
-    })
   const goOn = (): void => {
     if (step === undefined || step.on?.off === true) return
     step.on?.act?.()
