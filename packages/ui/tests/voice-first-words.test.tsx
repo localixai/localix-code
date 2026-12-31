@@ -209,6 +209,28 @@ test('nobody is told that they can speak before anything is here, and one the co
   })
 })
 
+/** English is here, and French stands so. */
+const withFrench = (state: VoiceStand): VoiceView => {
+  const view = viewOf(READY, READY)
+  const french = { id: 'fr', languages: [{ code: 'fr', name: 'French' }], size: 9e6, state }
+  return { ...view, packs: [...view.packs, french], languages: ['en'] }
+}
+
+test('a second language that did not come is told as such, though the first is here', async () => {
+  const chooses = <VoiceDialog open close={() => undefined} />
+  await draws(withFrench({ at: 'absent' }), chooses)
+  // By its own name too, which stands beside the English one.
+  await press('FrenchFrançais')
+  await press('Next')
+  await press('Download 9 MB')
+  await draws(withFrench(COMING), null)
+  await draws(withFrench({ at: 'failed', why: 'space' }), null)
+  expect(toastNow()).toMatchObject({
+    text: 'Your languages did not come',
+    detail: 'There is no room for it on the computer.',
+  })
+})
+
 test('a step that is open says it itself, and what came with nobody asking here is not told', async () => {
   await draws(viewOf(COMING), steps)
   await draws(viewOf({ at: 'failed', why: 'space' }), steps)

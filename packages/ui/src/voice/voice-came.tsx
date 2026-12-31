@@ -8,7 +8,7 @@ import { useHost } from '../host.tsx'
 import { showToast } from '../toast/store.ts'
 import { useStepsOpen } from '../welcome/steps-open.ts'
 import { awaited, came, takesTelling } from './comes-later.ts'
-import { heardHere } from './languages.ts'
+import { packsFor } from './languages.ts'
 import { useVoice } from './voice-context.tsx'
 import { FAULTS } from './voice-faults.ts'
 import { bringLanguages, standsOf } from './voice-setup.ts'
@@ -21,11 +21,10 @@ export function VoiceCame() {
   const [tries, setTries] = useState(false)
   useEffect(() => {
     if (view === undefined || isBusy) return
-    const stands = standsOf(view)
-    const here = heardHere(view)
-    // What was asked for just now the computer may have said nothing of yet.
-    const isHere = awaited().some((code) => here.has(code))
-    if (stands.at === 'coming' || (stands.at === 'ready' && !isHere) || !takesTelling()) return
+    // Of what was asked for alone: a language that is here already says nothing of the next one.
+    const missing = packsFor(view, awaited()).map(({ id }) => id)
+    const stands = standsOf(view, missing)
+    if (stands.at === 'coming' || !takesTelling()) return
     if (stands.at === 'ready') {
       came()
       showToast('You can speak now', 'done', {
