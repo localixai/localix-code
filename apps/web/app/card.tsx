@@ -6,7 +6,7 @@
  */
 import { applyPreferences, followOtherWindows } from '@localix-code/ui'
 
-import { currentPlatform, takeDrops } from '../src/host/platform/index.ts'
+import { currentPlatform, startCardPlatform } from '../src/host/platform/index.ts'
 import { followGround } from '../src/host/platform/tauri-ground.ts'
 import type { SpotShell } from '../src/host/platform/tauri-spot.ts'
 import { startSpot } from '../src/host/spot/spot-window.ts'
@@ -21,7 +21,7 @@ export function startCard(root: HTMLElement, shell: SpotShell): void {
   followOtherWindows()
   followGround(shell.look)
   const platform = currentPlatform()
-  takeDrops(platform)
+  startCardPlatform(platform)
   const { thisMachine } = platform
   if (thisMachine === null) throw new Error('this computer has no localixd to reach')
   startSpot(root, shell, thisMachine.connect)

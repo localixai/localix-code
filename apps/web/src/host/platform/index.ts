@@ -45,10 +45,22 @@ export const browseOf =
 
 /** What is dropped on the page is known by its place on the computer, and brings the window the keys:
  *  the app's window, and the one over other apps. */
-export function takeDrops({ computerFiles }: Pick<Platform, 'computerFiles'>): void {
+function takeDrops({ computerFiles }: Pick<Platform, 'computerFiles'>): void {
   if (computerFiles === null) return
   setComputerFiles(computerFiles)
   followDrops(computerFiles)
+}
+
+/** The same for the page of the window over other apps, which is no window of the app: a link opens in the person's browser, a
+ *  file can be dropped, and what the system has not allowed is one press from where it is. */
+export function startCardPlatform(
+  platform: Pick<Platform, 'computerFiles' | 'links' | 'wing'>,
+): void {
+  const { links, wing } = platform
+  takeDrops(platform)
+  if (links !== null) watchLinks(links)
+  // The person's switch is told by the app's own window, which this one is made and gone by.
+  if (wing !== null) setWing({ ...wing, on: () => undefined, full: () => undefined })
 }
 
 /** Starts each capability `platform` has; the chats' cues once a store is there. */
