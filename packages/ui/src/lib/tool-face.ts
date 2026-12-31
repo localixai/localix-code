@@ -6,6 +6,7 @@
 import type { ItemId, ToolItem, ToolKind, ToolStatus } from '@localix-code/contracts'
 
 import type { IconName } from './icon-names.ts'
+import { isAppTool } from './app-face.ts'
 import { basename, relativeTo } from './paths.ts'
 import type { Step } from './rows.ts'
 import { chainTools } from './rows.ts'
@@ -103,7 +104,7 @@ export function toolDetail(tool: ToolItem, cwd: string | null): string {
 /**
  * What a call is about, on one line: nothing where its words say it (`toolPurpose`), what a search
  * looked for, how many files it changed when several, its terminal's command, its first place, its
- * input, or the server whose tool it is.
+ * input, or the server whose tool it is, but for one that is called by the apps it works in.
  */
 export function toolSubject(tool: ToolItem, cwd: string | null): string {
   if (toolPurpose(tool) !== null) return ''
@@ -114,7 +115,11 @@ export function toolSubject(tool: ToolItem, cwd: string | null): string {
   for (const body of tool.body) if ('command' in body && body.command) return body.command
   const place = tool.locations[0]
   const subject = place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool), cwd)
-  return (subject.split('\n')[0] ?? '') || (serverTool(tool.title)?.server ?? '')
+  const line = subject.split('\n')[0] ?? ''
+  // The apps a program works in are its title: that the window has the tool says nothing beside them.
+  return line === '' && !isAppTool(tool.title.trim())
+    ? (serverTool(tool.title)?.server ?? '')
+    : line
 }
 
 /** Whether a title only says again what stands after it: the subject, or the file it is. */

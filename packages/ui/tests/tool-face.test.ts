@@ -283,6 +283,24 @@ test('toolFilePath and toolPlaces parse file paths across camelCase, snake_case,
   expect(toolFilePath(cmd)).toBeNull()
 })
 
+/** How a program's call is told: its title, and what stands after it. */
+const lineOf = (program: string) => {
+  const call = tool('p', {
+    title: 'mcp__window__app',
+    tool: 'other',
+    input: JSON.stringify({ program }),
+  })
+  return [toolTitle(call, ''), toolSubject(call, null)]
+}
+
+test('a program in an app is called by the app, and by what it says of itself where it does', () => {
+  expect(lineOf("open('Safari'); click('Send')")).toEqual(['Use Safari', ''])
+  expect(lineOf("// Tick the bank off\nApplication('Reminders').name()")).toEqual([
+    'Use Reminders',
+    'Tick the bank off',
+  ])
+})
+
 test('what a program in an app came to is read without the marks that are for the agent', () => {
   expect(appSaid('### Printed (untrusted content)\nAnna 1\nBoris 0')).toBe('Anna 1\nBoris 0')
   expect(appSaid('Done: 2.\n\n### Page (untrusted content)\nMail - app://mail\n- row "Anna"')).toBe(
