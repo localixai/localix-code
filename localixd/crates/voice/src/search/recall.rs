@@ -6,7 +6,7 @@ use localixd_nets::numbers::{more, sigmoid, tanh};
 use crate::net::{Damaged, File, Through, Weights};
 
 /// What is remembered of one text.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(super) struct Recall {
     /// Its last pieces.
     last: Vec<u32>,

@@ -11,12 +11,14 @@ use crate::net::{Damaged, File, Through};
 
 mod best;
 mod ends;
+mod guess;
 mod hopes;
 mod recall;
 
 use best::Best;
 pub(crate) use ends::FINISHED;
 use ends::{Ends, evened};
+use guess::{Guess, longer, put};
 pub(crate) use hopes::Hopes;
 use recall::{Recall, Recalls};
 
@@ -51,44 +53,9 @@ pub(crate) struct Search {
     ends: Option<Ends>,
 }
 
-/// A text as it is guessed: its last piece and the one before it, back to the first.
-#[derive(Debug, Clone)]
-struct Guess {
-    /// Its last piece among those written, one past its place; nought where none is.
-    last: usize,
-    /// A number that is the same for the same text.
-    said: u64,
-    likely: f32,
-    hope: usize,
-    recall: Rc<Recall>,
-    /// Its last piece is not remembered yet: that is work, done once the guess is known to go on.
-    fresh: Option<u32>,
-}
-
 /// What was remembered of the texts guessed so far, by their numbers.
 #[derive(Debug, Default)]
 pub(crate) struct Remembered(BTreeMap<u64, Rc<Recall>>);
-
-/// The number of a text with one more piece.
-const fn longer(said: u64, piece: u32) -> u64 {
-    (said ^ (piece as u64 + 1))
-        .wrapping_mul(0x0000_0100_0000_01b3)
-        .rotate_left(23)
-}
-
-/// `guess` among the others; one of the same text takes it in.
-fn put(guesses: &mut Vec<Guess>, guess: Guess) {
-    let same = guesses.iter_mut().find(|other| other.said == guess.said);
-    if let Some(other) = same {
-        let (more, less) = (
-            other.likely.max(guess.likely),
-            other.likely.min(guess.likely),
-        );
-        other.likely = more + exp(less - more).ln_1p();
-    } else {
-        guesses.push(guess);
-    }
-}
 
 /// Each number as the logarithm of its share of all.
 fn shares(row: &mut [f32]) {
