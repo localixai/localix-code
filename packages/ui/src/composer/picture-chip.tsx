@@ -9,7 +9,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useRef, useState } from 'react'
 
 import { useCan } from '../abilities.tsx'
-import { usePointing } from '../controls/in-page.tsx'
+import { usePointerAt, usePointing } from '../controls/in-page.tsx'
 import { useEnlarged } from '../controls/picture-view.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useCoarse } from '../lib/screen.ts'
@@ -41,13 +41,13 @@ export function PictureChip(props: {
   const [near, setNear] = useState(false)
   const pointing = usePointing()
   const away = useCallback(() => setNear(false), [])
+  const at = usePointerAt(() => setNear(true), away)
   return (
     <span
       ref={chip}
       className="lx-chip lx-chip-image"
       // A finger's tap opens the picture whole: only a mouse has a pointing to answer.
-      onPointerEnter={(event) => (event.pointerType === 'mouse' ? setNear(true) : undefined)}
-      onPointerLeave={away}
+      {...at}
       onBlur={away}
     >
       <button

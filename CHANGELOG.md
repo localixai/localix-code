@@ -30,6 +30,8 @@
 - On a call Wing's open session goes back to the small card as you click in your app or go to another one. Fold does the same at once: it used to open the whole window anew.
 - A long answer in Wing no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
 - Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
+- The usage card, a large picture and an answer's figures open only when you move the mouse to them. When a button went and the ring slid under a mouse at rest, its card opened by itself, on a call over the
+  call's own buttons.
 - Wing no longer jumps when you point at a picture in it, at the usage ring or at an answer's figures: what they show took the place of the whole window, over and over.
   There a press opens it.
 - A command of an app's menu is found by voice also by other words for it, “new private page” or “open an incognito window” for New Private Window, where only one can be meant.

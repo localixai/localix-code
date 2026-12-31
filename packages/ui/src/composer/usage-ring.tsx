@@ -15,7 +15,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { memo, useCallback, useRef, useState } from 'react'
 
 import { Drawer } from '../controls/drawer.tsx'
-import { usePointing } from '../controls/in-page.tsx'
+import { usePointerAt, usePointing } from '../controls/in-page.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
 import { useCoarse } from '../lib/screen.ts'
@@ -82,6 +82,7 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
   const finger = useCoarse()
   const pointing = usePointing()
   const card = useCardOpen(!finger && pointing)
+  const at = usePointerAt(card.enter, card.leave)
   const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)
@@ -106,8 +107,7 @@ export const UsageRing = memo(function UsageRing({ usage, compact = null }: Usag
     <div
       ref={root}
       className="lx-usage"
-      onMouseEnter={card.enter}
-      onMouseLeave={card.leave}
+      {...at}
       // Tab goes from the ring into its card, which stays for it.
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) card.leave()

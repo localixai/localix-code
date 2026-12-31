@@ -115,8 +115,9 @@ export async function play(query: URLSearchParams, keys: readonly string[]): Pro
     await drawn()
     const control = await appears(point)
     if (control === undefined) return missing(point)
-    // A pointer coming over it from outside: React hears its entering by this one event.
+    // A mouse coming over it from outside: React hears its entering by the first event, and a card asks that it moved.
     control.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    control.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
   }
   await drawn()
   await playKeys(keys, drawn)

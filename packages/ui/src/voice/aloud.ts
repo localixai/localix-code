@@ -2,7 +2,7 @@
  * A call speaks in the window that received the answer. Its player outlives that window's composer on a handoff:
  * the other window can silence the very same answer, and listens for a message only once the player has finished.
  */
-import type { Item, VoiceView } from '@localix-code/contracts'
+import type { Item, SessionId, VoiceView } from '@localix-code/contracts'
 import { useEffect } from 'react'
 
 import { listenTo } from '../composer/signals.ts'
@@ -79,6 +79,17 @@ function say({ host, of, text, languages, falls }: Saying): void {
 const isPast = (items: readonly Item[], last: string | null | undefined): boolean => {
   const at = items.findIndex((item) => 'id' in item && item.id === last)
   return at !== -1 && lastAsked(items) > at
+}
+
+/** The answer whose opening is whole by now and is to be said on a call of that session; null, there is none. While an agent
+ *  writes, the composer is not drawn for each word, but for this it is (`dock/dock.tsx`). */
+export function opensAloud(session: SessionId, items: readonly Item[]): string | null {
+  const call = callNow()
+  if (call === null || call.session !== session || call.held || call.silent === true) return null
+  const answer = answerIn(items)
+  return answer === null || answer.id === call.last || opening(answer.markdown) === ''
+    ? null
+    : answer.id
 }
 
 /** What is to be done of the last answer now. */

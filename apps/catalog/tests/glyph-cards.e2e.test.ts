@@ -34,3 +34,20 @@ test('under a mouse a hover opens the card', async ({ page }) => {
   await page.locator(RING).hover()
   await expect(page.locator('.lx-popover')).toBeVisible()
 })
+
+test('a ring that comes under a mouse at rest opens nothing, until that moves', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(CHAT)
+  const box = await page.locator(RING).boundingBox()
+  if (box === null) throw new Error('no ring')
+  const [x, y] = [box.x + box.width / 2 - 80, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  // What stood there went, as Stop does at a turn's end, and the ring takes its place.
+  await page.addStyleTag({ content: '.lx-usage { position: relative; left: -80px; z-index: 1 }' })
+  await page.waitForTimeout(400)
+  await expect(page.locator('.lx-popover')).toHaveCount(0)
+  await page.mouse.move(x + 2, y)
+  await expect(page.locator('.lx-popover')).toBeVisible()
+})
