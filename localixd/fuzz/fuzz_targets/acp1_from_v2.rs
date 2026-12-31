@@ -51,16 +51,16 @@ fuzz_target!(|data: &[u8]| {
     for frame in [
         ToClient::Notify {
             method,
-            params: params.clone(),
+            params: params.clone().into(),
         },
         ToClient::Ask {
             ask: AskId::new(2),
             method,
-            params: params.clone(),
+            params: params.clone().into(),
         },
         ToClient::Answer {
             req: ReqId::new(1),
-            result: Ok(params.clone()),
+            result: Ok(params.clone().into()),
         },
         ToClient::Withdraw(AskId::new(2)),
     ] {
@@ -74,11 +74,11 @@ fuzz_target!(|data: &[u8]| {
         ToHarness::Request {
             ask: AskId::new(3),
             method,
-            params: params.clone(),
+            params: params.clone().into(),
         },
         ToHarness::Notify {
             method,
-            params: params.clone(),
+            params: params.clone().into(),
         },
         ToHarness::Answer {
             req: ReqId::new(4),

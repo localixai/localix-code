@@ -6,7 +6,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use localixd_core::access::boundary::{crossed, crosses};
+use localixd_core::boundary::{crossed, crosses};
 use localixd_core::access::reaches_this_machine;
 use serde_json::Value;
 
