@@ -33,7 +33,8 @@ function liveOf(held: Thing): Live {
       (isValue && many !== null ? named(held, name) : undefined),
     lacks: (name: string) => app.terms.lacks(kind, name),
     call: () => valued(thing()),
-    put: (name: string, value: unknown) => set(fieldOf(thing(), name), value),
+    put: (name: string, value: unknown) =>
+      held.spec === null && FLAGS.has(name) ? undefined : set(fieldOf(thing(), name), value),
   }
   const isValue = field !== null && kind === null
   const isSeveral = many !== null || field !== null
@@ -270,7 +271,21 @@ const OF_APP: Readonly<Record<string, (thing: Thing) => unknown>> = {
     ({ app }) =>
     () =>
       app.acts.shows(app.name),
+  running:
+    ({ app }) =>
+    () => {
+      app.acts.goesOn()
+      return app.port.runs(app.id)
+    },
 }
+
+/** What the system's own scripts set of an app before they begin, and is nothing of the app's: it changes nothing here. */
+const FLAGS: ReadonlySet<string> = new Set([
+  'includeStandardAdditions',
+  'strictCommandScope',
+  'strictParameterType',
+  'strictPropertyScope',
+])
 
 /** What stands by a name in several things. */
 function partOfMany(thing: Thing, name: string): unknown {

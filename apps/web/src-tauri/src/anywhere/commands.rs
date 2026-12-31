@@ -60,9 +60,9 @@ pub(crate) fn anywhere_look(state: State<'_, Anywhere>, light: bool, follows: bo
 }
 
 /// The questions that are of no window.
-const TOLD: [&str; 2] = ["terms", "tell"];
+const TOLD: [&str; 3] = ["terms", "tell", "runs"];
 
-/// A command to an app in its own words (`tell`), or what words it has (`terms`). It is done without the app's window: nothing that
+/// A command to an app in its own words (`tell`), what words it has (`terms`), or whether it runs (`runs`). It is done without the app's window: nothing that
 /// is done in one waits for it, and nothing the person has before them is touched.
 #[tauri::command]
 pub(crate) async fn anywhere_tell(

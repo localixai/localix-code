@@ -17,6 +17,8 @@ export interface Commands {
   ) => Promise<{ readonly id: string; readonly name: string; readonly terms: unknown }>
   /** One command, and what the app answers; it throws `error -1728: …` where the app says no. */
   readonly tell: (command: Command) => Promise<Wire>
+  /** Whether the app of that id runs: a command would have it begin. */
+  readonly runs: (id: string) => Promise<boolean>
 }
 
 /** What a run is told of commands that change something. */

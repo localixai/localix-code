@@ -137,6 +137,7 @@ const letter = (all: Readonly<Record<string, readonly string[]>>) => {
     { name: 'send', code: 'emsgsend', direct: { type: ['outgoing message'] }, fields: [] },
   ]
   const port: Commands = {
+    runs: async () => true,
     terms: async () => ({
       id: 'com.test.mail',
       name: 'Mail',
@@ -185,4 +186,16 @@ test('it tells its words to a program that does not know them', async () => {
   )
   expect(report).toContain('colour: plain | light yellow')
   expect(report).toContain('export({ in: file, as: PDF })')
+})
+
+test('whether an app runs is asked without having it begin, and what every script sets first changes nothing', async () => {
+  const { run, told } = over()
+  const program = `
+    const app = Application('Notes')
+    app.includeStandardAdditions = true
+    if (app.running()) print(app.notes.length); else print('it does not run')
+  `
+  expect((await run(program)).report).toBe('it does not run')
+  expect(told).toHaveLength(0)
+  expect((await run('app.notes.length; app.running()')).report).toBe('true')
 })

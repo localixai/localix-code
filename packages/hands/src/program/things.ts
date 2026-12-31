@@ -137,7 +137,7 @@ type Is = (part: Part) => boolean
 
 /** What is asked for, the likelier first: where nothing is so, the next is. A word may be a kind of thing and what a button is called: `row` is a kind before it is a name, and
  *  `Options` a name before it is a kind. */
-export function findersOf(what: unknown): readonly Is[] {
+function findersOf(what: unknown): readonly Is[] {
   const kinds = typeof what === 'string' ? kindsOf(what) : null
   if (typeof what !== 'string' || kinds === null) return [finder(what)]
   const isKind: Is = ({ role }) => kinds.includes(role)

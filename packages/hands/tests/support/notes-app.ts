@@ -238,6 +238,7 @@ export function notesApp({
   let isAllowed = !asks
   const counts = { terms: 0, asks: 0 }
   const port: Commands = {
+    runs: async () => told.length > 0,
     terms: async (app, mayAsk) => {
       counts.terms += 1
       if (tells !== undefined && mayAsk !== true) throw new Error('asks')

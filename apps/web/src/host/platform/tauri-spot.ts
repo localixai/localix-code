@@ -38,9 +38,9 @@ export interface SpotShell extends SpotPort {
     what: string,
     args?: Readonly<Record<string, unknown>>,
   ) => Promise<unknown>
-  /** A command to an app in its own words (`tell`), or those words (`terms`): of no window. */
+  /** A command to an app in its own words (`tell`), those words (`terms`), or whether it runs (`runs`): of no window. */
   readonly tell: (
-    what: 'terms' | 'tell',
+    what: 'terms' | 'tell' | 'runs',
     args: Readonly<Record<string, unknown>>,
   ) => Promise<unknown>
   /** The commands of the one menu `path` leads to, the closed others left unread. */

@@ -155,6 +155,7 @@ const APPS: Readonly<Record<string, { readonly id: string; readonly terms: objec
 async function given(line: string) {
   const sent: string[] = []
   const commands: Commands = {
+    runs: async () => true,
     terms: async (name) => {
       const app = APPS[name]
       if (app === undefined) throw new Error(`there is no app called "${name}"`)

@@ -10,6 +10,10 @@ struct TermsAsk: Decodable, Sendable {
     var asks: Bool?
 }
 
+/// The question `runs`: whether the app of that id does, which a command would have it do.
+struct RunsAsk: Decodable, Sendable { let app: String }
+struct Runs: Encodable, Sendable { let runs: Bool }
+
 /// The question `tell`: one command to the app of that id.
 @available(macOS 13, *)
 struct TellAsk: Decodable, Sendable {
@@ -94,6 +98,10 @@ enum Tell {
             do throws(Words) { return .success(try send(ask, to: app.processIdentifier)) } catch { return .failure(error) }
         }
         return try answer.get()
+    }
+
+    static func runs(_ ask: RunsAsk) -> Runs {
+        Runs(runs: NSRunningApplication.runningApplications(withBundleIdentifier: ask.app).contains { !$0.isTerminated })
     }
 
     /// The app as it runs; one that does not is started where nobody sees it.

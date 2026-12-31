@@ -52,8 +52,9 @@ pub trait Desk: Send + Sync {
     /// with what it has by then. A text that is looked at is one that
     /// [`Desk::put`] and [`Desk::shot`] are for, as one that is read.
     ///
-    /// Two are about no window, and wait for none that is: `terms`, what an `app` of that name is told commands in, and `tell`, one
-    /// `command` to the app of that id, which the system may first ask the person about (with `asks`; else it is refused as `asks`).
+    /// Three are about no window, and wait for none that is: `terms`, what an `app` of that name is told commands in, `tell`, one
+    /// `command` to the app of that id, which the system may first ask the person about (with `asks`; else it is refused as `asks`), and
+    /// `runs`, whether that app does.
     ///
     /// An `Err` is words an agent or a person can read; of `look`, but for a `quiet` one, one of `reads` (the system does not let the app),
     /// `closed` (a password manager) and `silent` (the app does not answer). `act` and `keys` need the app's own keys: the
