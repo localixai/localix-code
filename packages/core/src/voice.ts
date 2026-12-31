@@ -247,6 +247,7 @@ export function onVoiceHeard(tx: Tx, payload: unknown): void {
     settled: str(params, 'settled') ?? '',
     open: str(params, 'open') ?? '',
     level: num(params, 'level') ?? 0,
+    done: num(params, 'done'),
   } as const
   post(tx, run.page, { type: 'voice', id, said })
 }

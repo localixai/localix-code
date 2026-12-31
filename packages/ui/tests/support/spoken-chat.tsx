@@ -45,8 +45,9 @@ function Chat(props: {
   readonly session: SessionView
   readonly asks: string
   readonly fresh: boolean
+  readonly halted: boolean
 }) {
-  const { session, asks, fresh } = props
+  const { session, asks, fresh, halted } = props
   composer = useComposer(session, {
     enterSends: true,
     implicitContext: false,
@@ -60,6 +61,7 @@ function Chat(props: {
     ...composer,
     written,
     covered: asks !== '',
+    halted,
   })
   return asks !== '' ? (
     <VoiceAnswerProvider value={free.setAsks}>
@@ -76,7 +78,8 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
   const starts = () => posted.flatMap((it) => (it.type === 'voice.start' ? [it.id] : []))
   const tells = (words: VoiceSaid, id = starts().at(-1) ?? '') =>
     act(async () => store.receive({ type: 'voice', id, said: words }))
-  const hears = (text: string) => tells({ at: 'heard', settled: '', open: text, level: 0.5 })
+  const hears = (text: string, done: number | null = null) =>
+    tells({ at: 'heard', settled: '', open: text, level: 0.5, done })
   return {
     /** How often the message's own microphone opened: the ear for "stop" is told that word. */
     starts: () =>
@@ -111,6 +114,25 @@ function computerOf(posted: readonly Intent[], store: PageStore) {
   }
 }
 
+/** The small window over other apps, as its composer takes it: what it is told is in `said`, why a voice ended in `fell`. */
+function overApps(): Small {
+  fell.length = 0
+  const window = {
+    fell: (why: string) => void fell.push(why),
+    told: (command: string) => {
+      if (command !== 'insert') said.push(command)
+      return command !== 'insert'
+    },
+    presses: (text: string) =>
+      text.startsWith('Press ') ? Promise.resolve(text === 'Press Subscribe') : null,
+    deed: (text: string) => text === 'Translate.' && said.push('translate') > 0,
+    held: false,
+    asks: 'Ask',
+    names: [],
+  }
+  return window as unknown as Small
+}
+
 /** Each test its own session: whether one was spoken to is remembered. */
 let made = 0
 /** `calls`: the person is on a call with it from the start; `fresh`: it is a new chat; `aloud`: the computer can speak. */
@@ -130,22 +152,8 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
   // One chat at a time: another left on the page would be drawn anew with this one's preferences.
   await act(async () => root?.unmount())
   root = createRoot(node)
-  const told = (command: string) => {
-    if (command !== 'insert') said.push(command)
-    return command !== 'insert'
-  }
-  fell.length = 0
-  const window = {
-    fell: (why: string) => void fell.push(why),
-    told,
-    presses: (text: string) =>
-      text.startsWith('Press ') ? Promise.resolve(text === 'Press Subscribe') : null,
-    deed: (text: string) => text === 'Translate.' && said.push('translate') > 0,
-    held: false,
-    asks: 'Ask',
-    names: [],
-  }
-  const view: VoiceView = {
+  const window = overApps()
+  let view: VoiceView = {
     engine: { at: 'ready' },
     packs: [],
     languages: ['en'],
@@ -156,7 +164,7 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
     hears: null,
   }
   let items: readonly unknown[] = []
-  const draws = (state: 'idle' | 'running', asks: boolean | string = '') =>
+  const draws = (state: 'idle' | 'running', asks: boolean | string = '', halted = false) =>
     act(async () => {
       if (state === 'running')
         items = [
@@ -170,13 +178,14 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
           <SlotsProvider
             value={{
               microphone: 'computer',
-              ...(isChat ? {} : { small: window as unknown as Small }),
+              ...(isChat ? {} : { small: window }),
             }}
           >
             <VoiceProvider view={view}>
               <Chat
                 session={session}
                 fresh={fresh}
+                halted={halted}
                 asks={asks === true ? 'Shall I?' : asks || ''}
               />
             </VoiceProvider>
@@ -189,6 +198,11 @@ async function small(calls = true, isChat = false, fresh = false, aloud = false)
   return {
     id,
     draws,
+    /** The computer is there again after its connection went, and tells anew what it hears. */
+    returns: async (state: 'idle' | 'running') => {
+      view = { ...view }
+      await draws(state)
+    },
     ...computerOf(posted, store),
     asksFor: () => document.querySelector('.cm-content')?.getAttribute('aria-placeholder') ?? '',
     /** What a paste, a menu or an input method does to the field with no key told. */

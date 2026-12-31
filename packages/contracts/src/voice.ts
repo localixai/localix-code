@@ -88,13 +88,16 @@ export type VoiceSaid =
       readonly open: string
       /** How loud it is, 0 to 1, where the computer records. */
       readonly level: number
+      /** How likely who speaks has finished, 0 to 1, told in the silence after them; null, they speak, or the computer
+       *  cannot tell it of their language. */
+      readonly done: number | null
     }
   | { readonly at: 'finished'; readonly text: string }
   | { readonly at: 'ended'; readonly why: VoiceEnd }
   /** The next sound of a text the page had it say: mono, 44.1 kHz, 16-bit little-endian, in base64. */
   | { readonly at: 'spoke'; readonly data: string }
-  /** That was all of it, or it could not be said. */
-  | { readonly at: 'spoken' }
+  /** That was all of it; `failed`, it could not be said, or not to its end. */
+  | { readonly at: 'spoken'; readonly failed: boolean }
 
 export const VOICE_INTENT_NAMES = [
   'voice.add',

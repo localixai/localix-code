@@ -3,7 +3,6 @@
  * chat's corner, where its chat is a panel). A host passes them to `mount`; a place no host
  * filled draws nothing. What a host does and its commands' keys are data, `HostView`.
  */
-import type { VoiceEnd } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
@@ -12,6 +11,7 @@ import type { MachinesSlot } from './machines/machine-list.ts'
 import type { AppSettings } from './home/settings-app.tsx'
 import type { Dictate } from './voice/dictation.ts'
 import type { SpokenCommand } from './voice/spoken-words.ts'
+import type { Fell } from './voice/voice-ends.ts'
 import type { Welcomed } from './welcome/products.ts'
 
 /** A page of the app a host may show in a place of its own: the plan usage, the agents, localixd. */
@@ -65,7 +65,7 @@ export interface Small {
   /** A voice is heard in the field, or, null, is over. */
   readonly heard: (voice: Dictate | null) => void
   /** Why a voice ended by itself, for the window to say in its own line. */
-  readonly fell: (why: VoiceEnd) => void
+  readonly fell: (why: Fell) => void
   /** Names of what stands under the window, likely to be said. */
   readonly names: readonly string[]
   /** How to speak here, said once the first language has come. */

@@ -4,7 +4,6 @@
  * done, Copy and Insert of an answer, and the project a new chat is of; and over them a line of its
  * own, where there is something to say: what can be done here at once, or what became of an answer.
  */
-import type { VoiceEnd } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
@@ -13,6 +12,7 @@ import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { onMac } from '../workspace/key-table.ts'
 import { keyLabel } from '../workspace/keys.ts'
+import type { Fell } from '../voice/voice-ends.ts'
 import { wordsOf } from '../voice/voice-ends.ts'
 import type { DeedId } from './deeds.ts'
 import { DEEDS } from './deeds.ts'
@@ -122,7 +122,7 @@ export function SpotTools(
 }
 
 /** Why a voice ended by itself, and what lets the next one be heard. */
-function Fell({ why, allow }: { readonly why: VoiceEnd; readonly allow: () => void }) {
+function Ended({ why, allow }: { readonly why: Fell; readonly allow: () => void }) {
   const [text, detail] = wordsOf(why)
   return (
     <>
@@ -175,7 +175,7 @@ const Clean = () => (
 /** What the line says, the most pressing first; null, nothing, and there is no line. */
 function saidIn(props: FootProps & { readonly allow: () => void }): ReactNode {
   const { state, talk, offers, answer, allow } = props
-  if (state.fell !== null) return <Fell why={state.fell} allow={allow} />
+  if (state.fell !== null) return <Ended why={state.fell} allow={allow} />
   if (state.asked === null)
     return offers.atHand.length === 0 ? null : <AtHand offers={offers} talk={talk} />
   if (state.kept !== null) return <Kept title={state.kept.title} undo={talk.puts.undo} />

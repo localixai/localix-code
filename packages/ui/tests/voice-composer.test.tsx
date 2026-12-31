@@ -113,7 +113,13 @@ async function spoken(draft: string, caret: number) {
   }
 }
 
-const hears = (open: string): VoiceSaid => ({ at: 'heard', settled: '', open, level: 0.8 })
+const hears = (open: string): VoiceSaid => ({
+  at: 'heard',
+  settled: '',
+  open,
+  level: 0.8,
+  done: null,
+})
 
 test('what is heard stands at the caret, and is the message once it is final', async () => {
   const chat = await spoken('Fix it please', 6)

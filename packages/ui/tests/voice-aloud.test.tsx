@@ -2,28 +2,39 @@
  * Answers heard on a call: said once the agent has answered, by who was chosen; while they are heard the message's microphone is
  * shut and "stop" is listened for; and everything that silences them. The page's sound is played by hand.
  */
-import { afterAll, afterEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, jest, test } from 'bun:test'
 import { act } from 'react'
 
 import { setPreference } from '../src/lib/preferences.ts'
+import { toastNow } from '../src/toast/store.ts'
 import { callNow, hands, holdCall, silenceCall, takeCall } from '../src/voice/call.ts'
 import { samplesOf } from '../src/voice/player.ts'
 import { other, told } from './support/call-way.ts'
 import { openSpokenChat } from './support/spoken-chat.tsx'
 
-const { small, composer } = openSpokenChat()
+const { small, composer, fell } = openSpokenChat()
 
-/** What the page plays, each ended as the test says. */
+/** What the page plays, each ended as the test says; `held`, the browser or the system holds the sound back. */
 let playing: EventTarget[] = []
 let open = 0
+let held = false
+let cuts = () => undefined as void
 const real = globalThis.AudioContext
-globalThis.AudioContext = class {
+globalThis.AudioContext = class extends EventTarget {
   readonly currentTime = 0
   readonly destination = {}
   constructor() {
+    super()
     open += 1
+    cuts = () => {
+      held = true
+      this.dispatchEvent(new Event('statechange'))
+    }
   }
-  resume = async () => undefined
+  get state() {
+    return held ? 'suspended' : 'running'
+  }
+  resume = () => (held ? new Promise(() => undefined) : Promise.resolve())
   close = async () => void (open -= 1)
   createBuffer = (_: number, length: number, rate: number) => ({
     duration: length / rate,
@@ -40,6 +51,7 @@ globalThis.AudioContext = class {
 
 afterEach(() => {
   playing = []
+  held = false
   setPreference('answersBy', 'female')
 })
 afterAll(() => {
@@ -51,6 +63,7 @@ const heard = () =>
     for (const source of playing.splice(0)) source.dispatchEvent(new Event('ended'))
   })
 
+const WHOLE = { at: 'spoken', failed: false } as const
 const talking = () => small(true, true, false, true)
 
 async function answered() {
@@ -66,16 +79,40 @@ test('an answer is said by who was chosen, and the microphone is open again once
   expect(chat.said()).toMatchObject([{ text: 'Done.', speaker: 'male', language: 'en' }])
   expect(composer().voice.phase).toBe('idle')
   await chat.utters({ at: 'spoke', data: 'AAA=' })
-  await chat.utters({ at: 'spoken' })
+  await chat.utters(WHOLE)
   expect(composer().voice.phase).toBe('idle')
   await heard()
   expect([composer().voice.waits(), open]).toEqual([true, 0])
 })
 
-test('what could not be said leaves nobody waiting', async () => {
+test('what could not be said leaves nobody waiting, and the person is told once, where they are', async () => {
   const chat = await answered()
-  await chat.utters({ at: 'spoken' })
+  await chat.utters({ at: 'spoken', failed: true })
   expect([composer().voice.waits(), open]).toEqual([true, 0])
+  expect(toastNow()).toMatchObject({ text: 'The answer was not read aloud', look: 'calm' })
+  const wing = await small(true, false, false, true)
+  await wing.draws('running')
+  await wing.draws('idle')
+  await wing.utters({ at: 'spoken', failed: true })
+  expect(fell).toEqual(['unsaid'])
+})
+
+test('sound that is held back, from the first or in the middle, does not hold the call', async () => {
+  for (const isCut of [false, true]) {
+    held = !isCut
+    jest.useFakeTimers()
+    try {
+      const chat = await answered()
+      await chat.utters({ at: 'spoke', data: 'AAA=' })
+      if (isCut) await act(async () => cuts())
+      expect([open, composer().voice.waits()]).toEqual([1, false])
+      await act(async () => void jest.advanceTimersByTime(3100))
+      expect([open, composer().voice.waits()]).toEqual([0, true])
+      expect(chat.types()).toContain('voice.hush')
+    } finally {
+      jest.useRealTimers()
+    }
+  }
 })
 
 test('a hold, the mute and the next work each silence it at once', async () => {
@@ -129,7 +166,7 @@ test('moving a speaking call to Wing and back keeps a single player and no secon
   expect(open).toBe(1)
   await act(async () => takeCall({ ...call, small: false }))
   expect(composer().voice.waits()).toBe(false)
-  await chat.utters({ at: 'spoken' })
+  await chat.utters(WHOLE)
   await heard()
   expect([chat.said().length, composer().voice.waits(), open]).toEqual([1, true, 0])
 })
@@ -140,7 +177,7 @@ test('no microphone opens for a message between work and playback', async () => 
   const before = chat.starts()
   await chat.draws('idle')
   expect(chat.starts()).toBe(before)
-  await chat.utters({ at: 'spoken' })
+  await chat.utters(WHOLE)
   expect(chat.starts()).toBe(before + 1)
 })
 
@@ -155,5 +192,5 @@ test('the other window can skip just this answer, never a later one', async () =
   await chat.draws('idle')
   await act(async () => wing.says({ quiet }))
   expect([chat.said().length, open]).toEqual([2, 1])
-  await chat.utters({ at: 'spoken' })
+  await chat.utters(WHOLE)
 })

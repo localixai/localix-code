@@ -56,6 +56,16 @@ type Said = Readonly<Partial<Record<Way, Offer>>> & {
 }
 
 let call: Call | null = null
+/** Nothing was said, asked or answered for so long: the call was forgotten, and its microphone with it. */
+const QUIET_MS = 10 * 60_000
+let forgotten: ReturnType<typeof setTimeout> | undefined
+
+/** Something was said, asked or answered; `works`, the agent is at work, which is waited for however long. */
+export function callLives(works: boolean): void {
+  clearTimeout(forgotten)
+  forgotten = call === null || works ? undefined : setTimeout(endCall, QUIET_MS)
+}
+
 /** A new session is being opened, and the call goes on in it. */
 let goesOn = false
 const places = new Set<() => void>()
@@ -213,20 +223,29 @@ function withSound(next: Call | null): Call | null {
   return next.held || next.silent || leaves ? { ...next, speech: null } : next
 }
 
-function put(next: Call | null, keepPlayer = false): void {
-  if (call?.session !== next?.session) withdraw()
-  if (next === null) {
+/** Began, ended, held or gone on; its session, its card and its sound may be others all the same. */
+const isTurned = (was: Call | null, now: Call | null): boolean =>
+  was?.begun !== now?.begun || was?.held !== now?.held
+
+/** While there is a call here, another window may take it. */
+function mayLeave(isOn: boolean): void {
+  if (isOn) stops ??= hearTaken((taken) => put(null, taken))
+  else {
     goesOn = false
     accepting = null
-  }
-  const speech = call?.speech
-  call = withSound(next)
-  if (!keepPlayer && speech && speech !== call?.speech) quiet(speech)
-  if (next !== null) stops ??= hearTaken((taken) => put(null, taken))
-  else {
     stops?.()
     stops = null
   }
+}
+
+function put(next: Call | null, keepPlayer = false): void {
+  const was = call
+  if (was?.session !== next?.session) withdraw()
+  call = withSound(next)
+  // Also where no composer is there to tell of it: a call that nobody sees does not last for ever.
+  if (isTurned(was, next)) callLives(false)
+  if (!keepPlayer && was?.speech && was.speech !== call?.speech) quiet(was.speech)
+  mayLeave(next !== null)
   for (const place of places) place()
 }
 

@@ -29,16 +29,16 @@ export function hushPage(tx: Tx, page: ViewId): void {
   if (tx.state.saying?.page === page) drop(tx)
 }
 
-/** It is over: its page knows. */
-function over(tx: Tx): void {
+/** It is over: its page knows; `failed`, some of it was not said. */
+function over(tx: Tx, failed = false): void {
   const { saying } = tx.state
   if (saying === null) return
   tx.state = { ...tx.state, saying: null }
-  post(tx, saying.page, { type: 'voice', id: saying.id, said: { at: 'spoken' } })
+  post(tx, saying.page, { type: 'voice', id: saying.id, said: { at: 'spoken', failed } })
 }
 
-/** The connection is gone, and what was said on it. */
-export const hushAll = over
+/** The connection is gone, and what was said on it: the person is told of that as of the computer's going. */
+export const hushAll = (tx: Tx): void => over(tx)
 
 export function say(
   tx: Tx,
@@ -65,7 +65,7 @@ export const SAY_ANSWERS: Pick<Answers, Extract<VoiceTag['kind'], 'voiceSay'>> =
     },
     fail: (tx, { id }, error) => {
       log(tx, 'warn', `a text was not said: ${error.message}`)
-      if (tx.state.saying?.id === id) over(tx)
+      if (tx.state.saying?.id === id) over(tx, true)
     },
   },
 }
@@ -84,5 +84,5 @@ export function onSpoke(tx: Tx, params: unknown): void {
 }
 
 export function onSpoken(tx: Tx, params: unknown): void {
-  if (isIts(tx, params)) over(tx)
+  if (isIts(tx, params)) over(tx, str(obj(params), 'why') !== null)
 }

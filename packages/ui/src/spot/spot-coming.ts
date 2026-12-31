@@ -5,6 +5,7 @@
  * the pointer goes, unless something was done in it.
  */
 import type { PageStore } from '../page/store.ts'
+import { holdCall } from '../voice/call.ts'
 import { askIn, othersAsking, SpotLater } from './spot-asked.ts'
 import { Folded } from './spot-folded.ts'
 import type { SpotPort, SpotRefusal } from './spot-port.ts'
@@ -96,9 +97,11 @@ export class SpotComing {
     this.wait(() => {
       if (isOnWay()) this.opens('answer', null)
     }, CLICKED_MS)
-    // Over some apps it does not open.
+    // Over some apps it does not open: nobody would see that they are still heard.
     this.wait(() => {
-      if (isOnWay()) this.window.leave()
+      if (!isOnWay()) return
+      holdCall(true)
+      this.window.leave()
     }, CROSSED_MS)
   }
 

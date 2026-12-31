@@ -1,6 +1,7 @@
 /** What the window over other apps is at (`spot-talk.ts` changes it, `spot-window.tsx` draws it). */
-import type { SessionId, VoiceEnd } from '@localix-code/contracts'
+import type { SessionId } from '@localix-code/contracts'
 
+import type { Fell } from '../voice/voice-ends.ts'
 import type { DeedId } from './deeds.ts'
 import type { Look, MenuCommand, SpotNow, SpotRefusal } from './spot-port.ts'
 import type { Spot } from './spot.ts'
@@ -82,7 +83,7 @@ export interface SpotState {
   /** The key that calls the window is held down, to speak for as long. */
   readonly held: boolean
   /** Why a voice ended by itself; null, none did just now. */
-  readonly fell: VoiceEnd | null
+  readonly fell: Fell | null
   readonly kept: { readonly title: string; readonly file: string } | null
   /** The stack: the talks of the other apps, one for each. */
   readonly works: readonly Work[]

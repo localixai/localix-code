@@ -5,7 +5,11 @@
 - In chat and Wing, Call and Speak stay beside Send as you type. Dictate into a draft without sending it, even during a call.
 
 - The same call follows you between Wing and the chat, even in the middle of a spoken answer. Stop Speaking skips that answer without muting the next one. A quick switch no longer brings back an ended call or loses a change to Hold.
+- On a call your computer now hears whether you have finished. A finished phrase goes half a second after you fall silent, and while you are still thinking it waits, whatever your last word was. It does so in English,
+  Russian, Ukrainian and some other languages.
 - Calls send a settled phrase sooner after you fall silent. You hear up to two sentences from the opening of a reply, not the headings and lists that follow. Wing keeps the newest words in view as you speak.
+- Where an answer cannot be read aloud a line says so, and the call goes on listening. An answer you stopped is not read.
+- Hold and Hang Up shut the microphone in the middle of a sentence too, and what you had said stays in the message. Hide Wing puts the call on hold.
 
 - Call your agent: press the wave beside the microphone, in any chat and in Wing, and talk until you hang up. A pause sends what you said, and after the answer the microphone is open again. In Wing the call is a
   small card over the app you are in, with what was heard, what your agent does and what it answered; press it for the whole session. Begun in Localix Code, the call goes to Wing as you leave for another app,

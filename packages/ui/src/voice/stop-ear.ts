@@ -13,6 +13,7 @@ import { commandIn, STOPS, stopIn } from './spoken-words.ts'
 import type { Heeds } from './use-dictation.ts'
 import { useDictation } from './use-dictation.ts'
 import { STOP_PACE } from './utterance.ts'
+import { useVoice } from './voice-context.tsx'
 
 const NOTHING = () => undefined
 const NO_NAMES = () => []
@@ -20,6 +21,9 @@ const NO_NAMES = () => []
 /** Ends there is nothing to say of: no word was to be kept, one that lasted its longest is followed by another, and a
  *  connection that is gone is told of by the page. What the person can mend is said as of any voice. */
 const UNSAID: ReadonlySet<VoiceEnd> = new Set(['too-long', 'offline', 'broken'])
+
+/** So often in a row an ear that fell is opened anew: one that falls each time hears nothing. */
+const TRIES = 2
 
 /** The sessions listened to now, for the places that say so. */
 const heard = new Set<SessionId>()
@@ -45,6 +49,7 @@ export function useStopEar(session: SessionId, on: boolean, stop: (rest: string)
   const again = () => setTurn((value) => value + 1)
   const said: Heeds['said'] = useRef(() => 'taken')
   said.current = (text) => {
+    tries.current = 0
     const command = commandIn(text)
     // It begins as a stop does, and is of the call alone.
     if (command === 'rest') holdCall(true)
@@ -56,10 +61,23 @@ export function useStopEar(session: SessionId, on: boolean, stop: (rest: string)
     again()
     return 'taken'
   }
+  const tries = useRef(0)
+  /** The connection went, and it listens again as the computer is there again. */
+  const waits = useRef(false)
   const fell = useRef((why: VoiceEnd): boolean => {
-    if (why === 'too-long') setTurn((value) => value + 1)
+    waits.current = why === 'offline'
+    if (why === 'broken') tries.current += 1
+    if (why === 'too-long' || (why === 'broken' && tries.current <= TRIES))
+      setTurn((value) => value + 1)
     return UNSAID.has(why)
   })
+  // The computer tells anew what it hears as a connection to it begins.
+  const view = useVoice()?.view
+  useEffect(() => {
+    if (!waits.current) return
+    waits.current = false
+    setTurn((value) => value + 1)
+  }, [view])
   const ear = useDictation(useRef<MessageField>(null), NOTHING, NO_NAMES, { said, fell })
   ear.expects.current = STOPS
   const now = useRef(ear)

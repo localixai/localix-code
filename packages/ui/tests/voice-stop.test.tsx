@@ -87,7 +87,8 @@ test('what ends the ear for "stop" is told only where the person can mend it', a
   await chat.hears('so I told him')
   // Nothing of it is in the message.
   await chat.ends('broken')
-  expect([ears(chat), fell, composer().draft.text]).toEqual([1, [], ''])
+  // It is opened anew: "stop" is to be heard for as long as the work goes on.
+  expect([ears(chat), fell, composer().draft.text]).toEqual([2, [], ''])
   await chat.draws('idle')
   await chat.draws('running')
   await chat.ends('microphone-refused')

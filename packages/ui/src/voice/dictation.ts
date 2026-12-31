@@ -14,19 +14,27 @@ export type VoicePhase = 'idle' | 'opening' | 'listening' | 'finishing'
 interface Dictating {
   readonly phase: VoicePhase
   readonly words: HeardWords
+  /** How likely who speaks has finished (`VoiceSaid`); null, nobody knows. */
+  readonly done: number | null
   /** When the microphone opened. */
   readonly since: number | null
   /** It opened by itself, hands free (`hands-free.ts`), and nobody has asked for it. */
   readonly alone: boolean
 }
 
-const REST: Dictating = { phase: 'idle', words: NO_WORDS, since: null, alone: false }
+const REST: Dictating = {
+  phase: 'idle',
+  words: NO_WORDS,
+  done: null,
+  since: null,
+  alone: false,
+}
 
 export interface Dictation {
   readonly now: () => Dictating
   readonly subscribe: (heard: () => void) => () => void
   readonly put: (change: Partial<Dictating>) => void
-  readonly hear: (settled: string, open: string) => void
+  readonly hear: (settled: string, open: string, done?: number | null) => void
   readonly rest: () => void
   /** The loudness as it comes, 0 to 1: for the wave alone. */
   readonly loud: (level: number) => void
@@ -82,7 +90,7 @@ export function createDictation(): Dictation {
       return () => listeners.delete(listener)
     },
     put,
-    hear: (settled, open) => put({ words: heard(state.words, settled, open) }),
+    hear: (settled, open, done = null) => put({ words: heard(state.words, settled, open), done }),
     rest: () => put(REST),
     loud: (level) => {
       for (const ear of ears) ear(level)

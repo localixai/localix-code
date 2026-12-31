@@ -76,6 +76,7 @@ export class SpotTalk {
       set: (next: Partial<SpotState>) => this.set(next),
       leave: () => this.folds(),
       near: (text: string) => this.native.near(text),
+      sight: (look: Look | null) => this.sight(look),
       isWritten: () => this.now.session !== null && isWritten(store.host, this.now.session),
     }
     this.fresh = new SpotFresh(store.host)
@@ -87,7 +88,6 @@ export class SpotTalk {
     this.places = new SpotPlaces(port, this.holds, {
       ...window,
       isOpen: (session) => this.isOpen(session),
-      sight: (look) => this.sight(look),
       brings: (session, hold) => this.brings(session, hold),
     })
     this.turns = new SpotTurns(store, port, wait, {
@@ -102,11 +102,8 @@ export class SpotTalk {
       holds: this.holds,
     })
     this.controls = new SpotControls(store, port, { ...window, places: this.places })
-    this.touches = new SpotTouches(port, this.turns, this.coming, {
-      ...window,
-      speaks: this.voice.speaks,
-      sight: (look) => this.sight(look),
-    })
+    const { speaks } = this.voice
+    this.touches = new SpotTouches(port, this.turns, this.coming, { ...window, speaks })
     this.sessions = new SpotSessions(store, () => {
       this.left.only(this.sessions.has)
       for (const id of this.holds.all()) if (!this.sessions.has(id)) this.drop(id)
@@ -256,6 +253,7 @@ export class SpotTalk {
 
   /** The window is out of sight, its folded button too, until it is opened again. */
   readonly hide = (): void => {
+    this.voice.hides()
     if (this.now.stage !== 'gone') this.folds()
     this.set({ away: true })
     this.port.leave(null, false)
@@ -359,7 +357,7 @@ export class SpotTalk {
     },
     refused: ({ why }) => {
       // What stood in the window is not over: it goes to the stack, where it is found again.
-      this.voice.keep()
+      this.voice.hides()
       this.clears(this.stow(), { stage: 'refused', why })
       this.coming.refused(why)
     },

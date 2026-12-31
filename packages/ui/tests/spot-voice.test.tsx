@@ -254,7 +254,7 @@ async function windowed(languages: readonly string[] = ['en']) {
         store.receive({
           type: 'voice',
           id: starts()?.id ?? '',
-          said: { at: 'heard', settled: '', open, level: 1 },
+          said: { at: 'heard', settled: '', open, level: 1, done: null },
         }),
       ),
     ends: (why: VoiceEnd) =>

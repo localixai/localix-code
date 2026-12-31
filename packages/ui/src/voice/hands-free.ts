@@ -12,7 +12,16 @@ import type { Small } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
 import type { Call } from './call.ts'
 import { useAnswersAloud } from './aloud.ts'
-import { callComes, callGoesOn, callLeaves, callNow, endCall, holdCall, useCallOf } from './call.ts'
+import {
+  callComes,
+  callGoesOn,
+  callLeaves,
+  callLives,
+  callNow,
+  endCall,
+  holdCall,
+  useCallOf,
+} from './call.ts'
 import type { Dictate } from './dictation.ts'
 import { useByHand } from './by-hand.ts'
 import { usePause } from './pause.ts'
@@ -21,9 +30,6 @@ import { commandIn, EXPECTED, isAmong, isHalt } from './spoken-words.ts'
 import { useStopEar } from './stop-ear.ts'
 import type { Heeds } from './use-dictation.ts'
 import type { VoiceAsks } from './voice-answer.ts'
-
-/** Nothing was said, asked or answered for so long: the call was forgotten, and its microphone with it. */
-const QUIET_MS = 10 * 60_000
 
 /** The composer the voice is of. */
 interface Free extends Required<Heeds> {
@@ -35,6 +41,8 @@ interface Free extends Required<Heeds> {
   readonly voice: Dictate
   /** Its agent is at work. */
   readonly busy: boolean
+  /** Its last turn was stopped by a person. */
+  readonly halted: boolean
   /** Something is written that was not sent. */
   readonly written: boolean
   /** Something stands in the field's place. */
@@ -131,10 +139,10 @@ function useAnswered(
   halt: () => void,
   sends: () => void,
 ): { readonly stopped: boolean; readonly speaks: boolean } {
-  const { voice, items, covered, written } = free
+  const { voice, items, covered, written, halted } = free
   const talks = voice.phase !== 'idle' && !voice.waits()
   const taken = covered || written || talks
-  const { speaks, hush } = useAnswersAloud({ call, items, busy, taken })
+  const { speaks, hush } = useAnswersAloud({ call, items, busy, taken, halted })
   const stop = () => {
     hush()
     halt()
@@ -187,24 +195,28 @@ const forWindow =
   }
 
 /** The call goes where its session's composer goes, and ends by itself once it was forgotten. */
-function useCallHere({ session, items, fresh }: Free, call: Call | null, busy: boolean): void {
+function useCallHere(
+  { session, items, fresh, sent }: Free,
+  call: Call | null,
+  busy: boolean,
+): void {
   const isOver = useSlots().small !== undefined
+  // A new chat's first message opens the session the call goes on in; left before that, it is one like any other.
+  const isOpening = useRef(false)
+  isOpening.current = fresh && sent > 0
   useEffect(() => {
     callComes(session, isOver)
     // Over other apps the window comes back with it at once (`spot-talk.ts`).
     if (isOver) return undefined
     return () => {
-      // It was no session yet: its first message has opened the one it becomes.
-      if (fresh && callNow()?.session === session) callGoesOn()
+      if (isOpening.current && callNow()?.session === session) callGoesOn()
       callLeaves(session)
     }
-  }, [session, isOver, fresh])
-  const isQuiet = call !== null && !busy
+  }, [session, isOver])
+  const isOn = call !== null
   useEffect(() => {
-    if (!isQuiet) return undefined
-    const timer = setTimeout(endCall, QUIET_MS)
-    return () => clearTimeout(timer)
-  }, [isQuiet, items])
+    if (isOn) callLives(busy)
+  }, [isOn, busy, items])
 }
 
 /** The question that stands, how a card puts it there, and whether a call is on, where it is answered aloud. */
@@ -284,5 +296,10 @@ export function useHandsFree(free: Free): HandsFree {
     },
     [reason, session],
   )
+  useEffect(() => {
+    // Held, or over, in the middle of a sentence: the microphone shuts with it, and what was heard stays in the message.
+    if (!onCall && now.current.phase !== 'idle' && now.current.dictation.now().alone)
+      now.current.keep()
+  }, [onCall])
   return { asks, setAsks, onCall, missed: asks !== null && missed === asks.id }
 }

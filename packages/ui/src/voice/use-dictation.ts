@@ -170,8 +170,8 @@ function hearing(around: Around): () => void {
       said: Extract<VoiceSaid, { at: A }>,
     ) => void
   } = {
-    heard: ({ settled, open, level }) => {
-      dictation.hear(settled, open)
+    heard: ({ settled, open, level, done }) => {
+      dictation.hear(settled, open, done)
       if (!isWaiting(dictation.now())) field.current?.speak('speaks')
       if (source === 'machine') dictation.loud(level)
     },

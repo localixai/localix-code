@@ -1,6 +1,7 @@
 /**
  * When a person who speaks hands free has said what they had to: they are silent, and no new word has come
- * for a moment, a longer one where the last word asks for another ("and", a comma). Who says nothing
+ * for a moment, a longer one where they are still thinking. Whether they are, the computer tells of many languages from
+ * how the last words sound and what they say; of the others the last word does ("and", a comma). Who says nothing
  * at all is waited for a while only. Times are given, none is read here. Pure.
  */
 
@@ -12,6 +13,13 @@ const OPEN_MS = 2500
 /** For a sentence with a clear end, let the last words settle while the room goes quiet. */
 const STABLE_MS = 350
 const QUIET_MS = 650
+/** Told by the computer: at least so likely, they have finished, and a shorter silence is enough; less than the other, they are
+ *  thinking. Measured on people's recordings: the first is said of 97 ends in a hundred and of 5 breaks in the middle of a
+ *  thought, the other of a third of the breaks and of no end. */
+const FINISHED = 0.6
+const THINKING = 0.2
+const SOON_MS = 450
+const SETTLED_MS = 200
 /** So long the voice may still be heard with no word come of it: past it, that is the room. */
 const ROOM_MS = 2500
 /** Silent for so long, it is not a breath between two sounds. */
@@ -78,6 +86,7 @@ export class Utterance {
   private wordAt: number
   private voiceAt = 0
   private loudest = 0
+  private finished: number | null = null
 
   constructor(
     private readonly since: number,
@@ -93,24 +102,35 @@ export class Utterance {
     this.wordAt = now
   }
 
+  /** What the computer says of the silence there is now: how likely it is an end; null, nothing. */
+  told(finished: number | null): void {
+    this.finished = this.pace === TALK_PACE ? finished : null
+  }
+
   loud(level: number, now: number): void {
     this.loudest = Math.max(this.loudest, level)
     if (level >= Math.max(VOICE_LEAST, this.loudest * VOICE_PART)) this.voiceAt = now
+  }
+
+  private isOver(): boolean {
+    return this.finished !== null && this.finished >= FINISHED
+  }
+
+  /** Whether more is to come: as the computer hears it, and else by the last word. */
+  private isOpen(): boolean {
+    return this.finished === null ? isLeftOpen(this.text) : this.finished < THINKING
   }
 
   due(now: number): Due {
     if (this.text.trim() === '')
       return { does: 'nobody', within: Math.max(0, this.since + this.pace.nobody - now) }
     const bySound = this.pace.bySound(this.text)
-    const open = !bySound && isLeftOpen(this.text)
-    if (
-      !open &&
-      this.pace === TALK_PACE &&
-      this.voiceAt > 0 &&
-      (this.repeated || endsSentence(this.text))
-    ) {
+    const open = !bySound && this.isOpen()
+    const ends = this.finished === null ? this.repeated || endsSentence(this.text) : this.isOver()
+    if (!open && this.pace === TALK_PACE && this.voiceAt > 0 && ends) {
+      const [still, quiet] = this.isOver() ? [SETTLED_MS, SOON_MS] : [STABLE_MS, QUIET_MS]
       // A late transcript must still stand unchanged for a moment. A noisy room cannot postpone it forever.
-      const ready = Math.max(this.wordAt + STABLE_MS, this.voiceAt + QUIET_MS)
+      const ready = Math.max(this.wordAt + still, this.voiceAt + quiet)
       const limit = this.wordAt + DONE_MS + ROOM_MS
       return { does: 'done', within: Math.max(0, Math.min(ready, limit) - now) }
     }

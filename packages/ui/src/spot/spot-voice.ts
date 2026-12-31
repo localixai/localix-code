@@ -3,10 +3,9 @@
  * its field, that the key which calls the window is held to speak, and why a voice ended by itself.
  * What is heard is the composer's own (`voice/use-dictation.ts`).
  */
-import type { VoiceEnd } from '@localix-code/contracts'
-
-import { callNow, shrinkCall } from '../voice/call.ts'
+import { callNow, holdCall, shrinkCall } from '../voice/call.ts'
 import type { Dictate } from '../voice/dictation.ts'
+import type { Fell } from '../voice/voice-ends.ts'
 import type { Later } from './spot-session.ts'
 import type { SpotState } from './spot-state.ts'
 
@@ -50,7 +49,7 @@ export class SpotVoice {
     this.set(voice === null ? { speaks: false } : { speaks: true, fell: null })
   }
 
-  readonly fell = (why: VoiceEnd): void => {
+  readonly fell = (why: Fell): void => {
     const last = (this.falls += 1)
     this.set({ fell: why })
     if (why === 'microphone-refused') return
@@ -63,5 +62,11 @@ export class SpotVoice {
   keep(): void {
     this.voice?.keep()
     this.voice = null
+  }
+
+  /** The window is out of sight till it is asked for: a call waits as long, for nobody is heard by what they cannot see. */
+  hides(): void {
+    this.keep()
+    holdCall(true)
   }
 }

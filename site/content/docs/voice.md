@@ -10,7 +10,7 @@ On a Mac, hold ⌥Space to speak to [Localix Wing](wing.md) in any app.
 
 ## Call your agent
 
-Press the wave beside the microphone to talk with no hands. Say what you want and pause: it goes to your agent, and after the answer the microphone is open again. Everything you say on a call goes to the agent, so press Hold before you speak to somebody else. Say "stop" to end the agent's work and say what to do instead. Say "hang up", or press the red handset, to end the call. It ends by itself after ten quiet minutes.
+Press the wave beside the microphone to talk with no hands. Say what you want and pause: it goes to your agent, and after the answer the microphone is open again. In English, Russian, Ukrainian and some other languages your computer hears whether you have finished, so a finished phrase goes at once and a pause to think does not cut you off. Everything you say on a call goes to the agent, so press Hold before you speak to somebody else. Say "stop" to end the agent's work and say what to do instead. Say "hang up", or press the red handset, to end the call. It ends by itself after ten quiet minutes.
 
 The agent answers aloud: the beginning of each answer is read to you, and the whole of it stands in the session. In Settings › Voice choose a woman or a man; the button beside each plays how they sound. Both voices are one download of 399 MB, of which 70 MB stay on the disk, and your computer works them out itself. While the answer is read, say "stop" to silence it, or press the speaker to mute the answers of this call.
 

@@ -30,7 +30,7 @@ export function computer(tell: (message: HostMessage) => void, until = LAST): Po
       for (const [at, level, words] of VOICE_HEARD) {
         if (at > until) break
         open = words ?? open
-        const said = { at: 'heard', settled: '', open, level } as const
+        const said = { at: 'heard', settled: '', open, level, done: null } as const
         timers.push(setTimeout(() => tell({ type: 'voice', id, said }), at))
       }
     },

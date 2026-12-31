@@ -162,3 +162,40 @@ test('at work "stop" is over sooner than any other words, and nobody’s silence
   said.heard('Stop, take', 61_100)
   expect(said.due(61_100)).toEqual({ does: 'done', within: 1200 })
 })
+
+/** How long is waited 300 ms after the last sound of `text`, which the computer takes to be over by so much. */
+function waitsFor(text: string, done: number | null): number {
+  const said = new Utterance(0)
+  said.loud(0.7, 1000)
+  said.heard(text, 1100)
+  said.told(done)
+  return said.due(1300).within
+}
+
+test('who has finished is not waited for, and who is thinking is, whatever the last word', () => {
+  // Of the silence since the voice, no more than half a second.
+  expect(waitsFor('открой почту', 0.9)).toBe(150)
+  expect(waitsFor('Rename the file and', 0.9)).toBe(150)
+  expect(waitsFor('Rename the file.', 0.05)).toBe(2300)
+  // Between the two nobody is cut short.
+  expect(waitsFor('Rename the file.', 0.4)).toBe(1000)
+  expect(waitsFor('Rename the file.', null)).toBe(350)
+})
+
+test('they go on, and what was told of the silence before is of no use', () => {
+  const said = new Utterance(0)
+  said.loud(0.7, 1000)
+  said.heard('Rename the file', 1100)
+  said.told(0.9)
+  said.told(null)
+  said.heard('Rename the file and', 1400)
+  expect(said.due(1400).within).toBe(2500)
+})
+
+test('while an agent works only "stop" is waited for, however likely anything else is over', () => {
+  const said = new Utterance(0, STOP_PACE)
+  said.loud(0.7, 1000)
+  said.heard('nice weather', 1100)
+  said.told(0.95)
+  expect(said.due(1100).within).toBe(1200)
+})
