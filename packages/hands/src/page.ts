@@ -100,8 +100,8 @@ export interface PagePort {
   /** Whether nothing has come yet of what was pressed last, where the page tells it: that may be on its way. */
   readonly idle?: () => boolean
   readonly waitFor: (text: string, mostMs: number) => Promise<{ shown: boolean; ms: number }>
-  /** Until something in the page has changed, or for so long; absent where a page does not tell. */
-  readonly changed?: (mostMs: number) => Promise<void>
+  /** Until something in the page has changed, or for so long: false, nothing has; absent where a page does not tell. */
+  readonly changed?: (mostMs: number) => Promise<boolean | void>
   readonly read: (offset: number, limit: number) => Promise<PageText>
   /** The page as things in one another, for a program: what is in view of it, with `all` what is scrolled away too, or all of the
    *  part `within` a ref; absent where nobody runs one. */

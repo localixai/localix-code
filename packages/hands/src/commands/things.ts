@@ -9,7 +9,7 @@ import { asksOf } from '../asks.ts'
 import { toldApart } from './about.ts'
 import { insideOf, known, rootOf } from './app.ts'
 import { add, made } from './fresh.ts'
-import { mayBeSet } from './gate.ts'
+import { mayBeRead, mayBeSet } from './gate.ts'
 import { helpOf } from './help.ts'
 import { direct, looked } from './looked.ts'
 import { Refusal, tell } from './refused.ts'
@@ -21,22 +21,24 @@ import { BY, isSpec } from './wire.ts'
 import type { Spec, Wire } from './wire.ts'
 
 /** A thing as a program holds it. */
-function liveOf(thing: Thing): Live {
-  const { app, kind, many, field, said } = thing
+function liveOf(held: Thing): Live {
+  const { app, kind, many, field, said } = held
+  /** It may have been named in a program before: what is done with it is told to the run that does it. */
+  const thing = (): Thing => ({ ...held, app: app.now() })
   const reach = {
     told: said,
     part: (name: string, isValue: boolean) =>
-      partOf(thing, name) ??
+      partOf(thing(), name) ??
       // Of several, one by its name.
-      (isValue && many !== null ? named(thing, name) : undefined),
+      (isValue && many !== null ? named(held, name) : undefined),
     lacks: (name: string) => app.terms.lacks(kind, name),
-    call: () => valued(thing),
-    put: (name: string, value: unknown) => set(fieldOf(thing, name), value),
+    call: () => valued(thing()),
+    put: (name: string, value: unknown) => set(fieldOf(thing(), name), value),
   }
   const isValue = field !== null && kind === null
   const isSeveral = many !== null || field !== null
-  const whole = { ...reach, isValue, ...(isSeveral ? { each: () => all(thing) } : {}) }
-  return known(new Live(whole), thing)
+  const whole = { ...reach, isValue, ...(isSeveral ? { each: () => all(thing()) } : {}) }
+  return known(new Live(whole), held)
 }
 
 /** One that the app has answered with. */
@@ -50,10 +52,16 @@ const answered = (app: App, spec: Spec): Live =>
     said: saidOf(app, spec),
   })
 
+/** Whether it is of several: they answer with a list, whichever of what they are told by is asked for. */
+const isOfMany = ({ many, of }: Thing): boolean =>
+  many !== null || (of !== undefined && isOfMany(of))
+
 /** What the app says it is, or holds. */
 async function valued(thing: Thing): Promise<unknown> {
-  const { app, many, field } = thing
+  const { app, field } = thing
+  const isMany = isOfMany(thing)
   if (thing.spec === null) return liveOf(thing)
+  if (field !== null) mayBeRead(field)
   try {
     const wire = await looked(thing)
     const kind = field === null ? null : app.terms.kind(field.type[0] ?? '')
@@ -61,10 +69,10 @@ async function valued(thing: Thing): Promise<unknown> {
     if (Array.isArray(value)) return value
     // What it calls a list is one, though it answers with a thing alone, or with nothing.
     if (field?.list === true) return value === null ? [] : [value]
-    return many === null ? value : [value]
+    return isMany ? [value] : value
   } catch (error) {
     // Of every one there are none.
-    if (many !== null && error instanceof Refusal && error.isNone) return []
+    if (isMany && error instanceof Refusal && error.isNone) return []
     throw error
   }
 }
@@ -97,7 +105,7 @@ function fieldOf(of: Thing, name: string): Thing {
 async function set(thing: Thing, value: unknown, asks: string | null = null): Promise<void> {
   const { app, field, said, of } = thing
   if (field === null) throw new TypeError(`${said} is a thing, and not set`)
-  mayBeSet(field)
+  mayBeSet(field, of?.kind ?? null)
   const data = wireOf(app, value, field)
   const apart = asks === null || of === undefined ? null : await toldApart(of)
   const where =
@@ -188,9 +196,11 @@ async function slice(thing: Thing, from = 0, to = Number.POSITIVE_INFINITY): Pro
 async function pick(thing: Thing, names: readonly unknown[]): Promise<unknown> {
   if (names.length === 0 || !names.every((name) => typeof name === 'string'))
     throw new Error("`pick` is told what of each is meant: pick('subject', 'sender')")
+  const fields = names.map((name) => fieldOf(thing, name))
+  // What may not be told is said before any of them is asked for.
+  for (const { field } of fields) if (field !== null) mayBeRead(field)
   const columns: (readonly [string, unknown])[] = []
-  for (const name of names)
-    columns.push([name, await valued({ ...fieldOf(thing, name), many: thing.many })])
+  for (const [at, field] of fields.entries()) columns.push([names[at] ?? '', await valued(field)])
   if (thing.many === null) return Object.fromEntries(columns)
   const lists = columns.map(([name, value]) => [name, value as readonly unknown[]] as const)
   const most = Math.max(...lists.map(([, list]) => list.length))

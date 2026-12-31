@@ -205,3 +205,54 @@ test('a moment is told by the person’s own clock, and is written into JSON as 
   const run = await session({ at }).run('JSON.stringify({ at })')
   expect(run.value).toBe(JSON.stringify({ at }))
 })
+
+test('a name is known where it is said, and nowhere else', async () => {
+  let done = 0
+  const click = () => void (done += 1)
+  expect(await refused("[1].map((row) => row)\nclick('Save')\nrow", { click })).toBe(
+    'line 3: there is no `row` here',
+  )
+  expect(await refused('for (const one of [1]) one\none')).toBe('line 2: there is no `one` here')
+  expect(await refused('try { x } catch (error) { error }\nerror')).toContain(
+    'line 2: there is no `error` here',
+  )
+  expect(done).toBe(0)
+  const well = `
+    later(); function later() { return inner }
+    if (true) { var out = 1; const inner2 = 2; out + inner2 }
+    const inner = out
+    const f = function named(n) { return n === 0 ? 'end' : named(n - 1) }
+    for (let i = 0; i < 1; i += 1) { const { a: [b = i] } = { a: [] }; f(b) }
+    switch (1) { case 1: { let s = 2; s } }
+    f(2)
+  `
+  expect((await session().run(well.replace('later(); ', ''))).fault).toBeNull()
+})
+
+test('a name is one and the same for the programs after, and a given one is what it was given as', async () => {
+  const all = new Session({ click: () => 'clicked' }, ports)
+  await all.run('let n = 0; const inc = () => (n += 1)')
+  expect((await all.run('inc(); inc(); n')).value).toBe(2)
+  expect((await all.run('n = 10; inc(); n')).value).toBe(11)
+  expect((await all.run("const click = () => 'mine'; click()")).value).toBe('mine')
+  expect((await all.run('click()')).value).toBe('clicked')
+})
+
+test('a language is told how it is to order and to write', async () => {
+  const program = `
+    const files = ['img10.jpg', 'img2.jpg']
+    const how = { numeric: true, sensitivity: 'base' }
+    return [
+      files.sort((a, b) => a.localeCompare(b, undefined, how)).join(),
+      files.sort((a, b) => a.localeCompare(b, ['en-US', 'el'], how)).join(),
+      (0.5).toLocaleString('en', { style: 'percent' }),
+      new Date(0).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long' }),
+    ]
+  `
+  expect((await session().run(program)).value).toEqual([
+    'img2.jpg,img10.jpg',
+    'img2.jpg,img10.jpg',
+    '50%',
+    'January',
+  ])
+})

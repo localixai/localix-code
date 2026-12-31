@@ -1,0 +1,73 @@
+/**
+ * What a run is told of what its program does, in a window and by commands: each function a program calls has the run that called it, and tells that one alone, though it is over only
+ * when another has begun.
+ */
+import type { Acts } from '../commands/app.ts'
+import type { PagePort } from '../page.ts'
+import type { Going } from './going.ts'
+import type { Watch } from './work.ts'
+
+/** So long what a press leads to is waited for where nothing has come of it: a page that is asked something answers by then. */
+const LANDS_MS = 1000
+const SAID_NO = 'the person said no: leave it, and tell them what is left for them to do'
+
+interface Ports {
+  readonly did?: () => Promise<void>
+  readonly asks: (question: string) => Promise<boolean>
+  readonly clock: { readonly now: () => number; readonly rest: (ms: number) => Promise<unknown> }
+}
+type GoesOn = (going: Going) => void
+
+async function lands(going: Going, page: PagePort): Promise<void> {
+  going.isAgreed = false
+  if (going.idle === null) return
+  going.idle = null
+  await page.changed?.(LANDS_MS)
+}
+
+export const watchOf = (going: Going, { did, clock }: Ports, goesOn: GoesOn): Watch => ({
+  goesOn: () => goesOn(going),
+  does: (what) => void (going.does = what),
+  did: async ({ page, isDone, ref, isAgreed }) => {
+    going.isInWindow = true
+    if (isDone) {
+      going.acts += 1
+      going.last = ref ?? going.last
+      going.idle = page.idle?.() === true ? page : null
+      going.isAgreed ||= isAgreed
+    }
+    await did?.()
+  },
+  cuts: () => void (going.isCut = true),
+  lands: (page) => lands(going, page),
+  took: (words, control) => void going.took.set(words, control),
+  adds: (words) => void going.adds.add(words),
+  now: clock.now,
+  rest: clock.rest,
+  looked: (look) => void going.looks.push(look),
+  pictured: (picture) => void (going.picture = picture),
+})
+
+/** How commands of an app's own are given: as acts of any other kind, of no window. */
+export const actsOf = (
+  going: Going,
+  { asks }: Ports,
+  watch: Watch,
+  shows: Acts['shows'],
+): Acts => ({
+  goesOn: watch.goesOn,
+  does: watch.does,
+  agreed: () => going.agreed,
+  granted: going.granted,
+  doing: async (what, question, work) => {
+    watch.goesOn()
+    watch.does(what)
+    if (question !== null && !(await asks(`${question}\n${what}`))) throw new Error(SAID_NO)
+    // They may have stopped it with the question before them.
+    watch.goesOn()
+    const came = await work()
+    going.acts += 1
+    return came
+  },
+  shows,
+})

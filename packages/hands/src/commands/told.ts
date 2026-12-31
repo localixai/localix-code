@@ -6,13 +6,13 @@ import { Live } from '@localix-code/program'
 
 import type { App } from './app.ts'
 import { FilePath, thingOf } from './app.ts'
-import { isProgram, mayBeSet } from './gate.ts'
+import { isSecret, mayBeAddress, mayBeSet } from './gate.ts'
 import type { Field, Kind } from './terms.ts'
 import { camel } from './terms.ts'
 import { BY, isSpec } from './wire.ts'
 import type { Spec, Wire } from './wire.ts'
 
-type Takes = Pick<Field, 'type'>
+type Takes = Pick<Field, 'type'> & { readonly said?: string }
 type Named = Readonly<Record<string, unknown>>
 
 const isNamed = (value: unknown): value is Named =>
@@ -36,7 +36,7 @@ function frameOf(value: unknown): Wire | null {
   return { frame: Array.isArray(value) ? [x, y, width, height] : [x, y, x + width, y + height] }
 }
 
-function textTo(app: App, text: string, { type }: Takes): Wire {
+function textTo(app: App, text: string, { type, said = '' }: Takes): Wire {
   const code = app.terms.choice(type, text)
   if (code !== null) return { choice: code }
   const choices = app.terms.choicesOf(type)
@@ -46,7 +46,8 @@ function textTo(app: App, text: string, { type }: Takes): Wire {
     const kind = app.terms.kind(text)
     if (kind !== null) return { type: kind.code }
   }
-  if (isProgram(text)) throw new Error('an address that is a program is told to no app from here')
+  // Words may begin as an address does: it is one where one is meant.
+  if (/\burl\b/i.test(said)) mayBeAddress(text, false)
   // Only where nothing but a file is taken: words may begin with a stroke too, and `Path` says a file anywhere.
   return isPath(text) && type.length > 0 && type.every((one) => FILES.has(one))
     ? { file: text }
@@ -59,7 +60,7 @@ export function recordTo(app: App, value: Named, kind: Kind | null): Wire {
   const named: Record<string, Wire> = {}
   for (const [name, one] of Object.entries(value)) {
     const field = app.terms.field(kind, name)
-    mayBeSet(field ?? { said: name })
+    mayBeSet(field ?? { said: name, type: [] })
     if (field === null) named[name] = wireOf(app, one, { type: ['any'] })
     else record[field.code] = wireOf(app, one, field)
   }
@@ -148,7 +149,11 @@ export function valueOf(
     const fields = isNamed(all['record']) ? all['record'] : {}
     const type = fields['pcls']
     const own = isNamed(type) ? app.terms.kindOf(String(type['type'])) : kind
-    return of(fields, (code) => app.terms.nameOf(own, code))
+    const nameOf = (code: string) => app.terms.nameOf(own, code)
+    const told = Object.entries(fields).filter(
+      ([code]) => !isSecret({ said: nameOf(code), type: [] }),
+    )
+    return of(Object.fromEntries(told), nameOf)
   }
   if ('named' in all) return of(all['named'], (name) => name)
   const [key = ''] = Object.keys(all)

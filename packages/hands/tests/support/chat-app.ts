@@ -159,9 +159,7 @@ function portOf(app: App, asked: (string | null)[], tell: (tree: Tree) => void):
       shown: each(app.tree()).some((part) => String(part['n']).includes(text)),
       ms: 1,
     }),
-    changed: async () => {
-      await Promise.resolve()
-    },
+    changed: (most) => new Promise((done) => void setTimeout(done, Math.min(most, 5))),
     read: async () => ({ text: 'all its words', offset: 0, total: 13 }),
     tree: async () => {
       const tree = readTree({ epoch: '1', tree: app.tree() })

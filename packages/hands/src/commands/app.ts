@@ -24,8 +24,10 @@ export interface Acts {
   readonly goesOn: () => void
   /** What is done or waited for now, in a few words. */
   readonly does: (what: string) => void
-  /** The person has said yes in this program to a question of its own, `if (ask('Delete these 12?'))`: what follows was asked about. */
-  readonly isGranted: () => boolean
+  /** The question of the program's own that the person has said yes to, `if (ask('Delete these 12?'))`; null, none. It says what the program is about, in the agent's words. */
+  readonly agreed: () => string | null
+  /** The commands they have then said yes to as well, by what the app calls them, and for all that follow in this program. */
+  readonly granted: Set<string>
   /** Does what changes something, after the person's yes where the program asks for it. */
   readonly doing: <T>(what: string, asks: string | null, work: () => Promise<T>) => Promise<T>
   /** Brings the app in front, with its window to work in. */
@@ -37,7 +39,10 @@ export interface App {
   readonly name: string
   readonly terms: Terms
   readonly port: Commands
+  /** The run that reached for it, which is told what is done. */
   readonly acts: Acts
+  /** The same for the run that reaches for it now: one that a program has named is there for the next. */
+  readonly now: () => App
 }
 
 export interface Thing {
@@ -57,7 +62,10 @@ export interface Thing {
 
 const things = new WeakMap<Live, Thing>()
 
-export const thingOf = (live: Live): Thing | undefined => things.get(live)
+export function thingOf(live: Live): Thing | undefined {
+  const thing = things.get(live)
+  return thing === undefined ? undefined : { ...thing, app: thing.app.now() }
+}
 export const known = (live: Live, thing: Thing): Live => (things.set(live, thing), live)
 
 /** The app itself. */

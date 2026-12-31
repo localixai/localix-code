@@ -17,32 +17,35 @@ export class Applications {
 
   constructor(
     private readonly port: Commands,
-    private readonly acts: Acts,
+    private readonly acting: () => Acts,
   ) {}
 
   readonly of = async (name: unknown): Promise<Live> => {
     if (typeof name !== 'string' || name.trim() === '')
       throw new Error("`Application` is told an app's name: Application('Mail')")
-    this.acts.goesOn()
+    const acts = this.acting()
+    acts.goesOn()
     const key = name.trim().toLowerCase()
-    const app = this.apps.get(key) ?? this.read(name.trim())
+    const app = this.apps.get(key) ?? this.read(name.trim(), acts)
     this.apps.set(key, app)
     // One that could not be read is asked for again.
     app.catch(() => void this.apps.delete(key))
     return appOf(await app)
   }
 
-  private async read(name: string): Promise<App> {
-    const { terms, ...app } = await this.words(name)
-    return { ...app, terms: new Terms(terms), port: this.port, acts: this.acts }
+  private async read(name: string, acts: Acts): Promise<App> {
+    const { terms, ...app } = await this.words(name, acts)
+    const read = { ...app, terms: new Terms(terms), port: this.port }
+    const now = (): App => ({ ...read, acts: this.acting(), now })
+    return { ...read, acts, now }
   }
 
-  private async words(name: string): ReturnType<Commands['terms']> {
+  private async words(name: string, acts: Acts): ReturnType<Commands['terms']> {
     try {
       return await this.port.terms(name)
     } catch (error) {
       if (whyOf(error) !== 'asks') throw saidOf(error, name)
-      this.acts.does(`the system asks the person whether ${name} may be given commands`)
+      acts.does(`the system asks the person whether ${name} may be given commands`)
       return this.port.terms(name, true).catch((said: unknown) => {
         throw saidOf(said, name)
       })

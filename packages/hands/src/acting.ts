@@ -52,7 +52,9 @@ export async function byName(page: PagePort, name: string, op: Purpose): Promise
       if (found.near === undefined || isLast) return found
       isLast = true
     } else if (found.none !== true || page.changed === undefined || left <= 0) return found
-    await page.changed?.(Math.min(Math.max(left, 0), isLast ? NEAR_MS : ANYWAY_MS))
+    const most = Math.min(Math.max(left, 0), isLast ? NEAR_MS : ANYWAY_MS)
+    // Where nothing has changed meanwhile another look would find the same.
+    if ((await page.changed?.(most)) === false && 'ref' in found) return found
   }
 }
 

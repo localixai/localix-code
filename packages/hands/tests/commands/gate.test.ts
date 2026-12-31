@@ -35,6 +35,7 @@ const APPS: Readonly<Record<string, { readonly id: string; readonly terms: objec
           [
             field('appearance preferences', 'aprp', 'appearance preferences object'),
             field('home folder', 'cusr', 'folder'),
+            field('current desktop', 'curd', 'desktop'),
           ],
           ['process', 'login item', 'desktop'],
         ),
@@ -77,11 +78,21 @@ const APPS: Readonly<Record<string, { readonly id: string; readonly terms: objec
     id: 'com.apple.finder',
     terms: {
       kinds: [
-        kind('application', 'capp', [], ['file']),
+        kind(
+          'application',
+          'capp',
+          [field('trash', 'trsh', 'trash-object'), field('desktop', 'desk', 'file')],
+          ['file'],
+        ),
+        kind('trash-object', 'ctrs'),
         kind('file', 'file', [field('name', 'pnam')]),
       ],
       commands: [
         verb('open', 'aevtodoc', 'any'),
+        verb('move', 'coremove', 'any', [
+          field('to', 'insh', 'any'),
+          field('replacing', 'alrp', 'boolean'),
+        ]),
         verb('empty', 'fndrempt', null),
         verb('erase', 'fndrfera', 'any'),
         verb('restart', 'fndrrest', null),
@@ -92,9 +103,38 @@ const APPS: Readonly<Record<string, { readonly id: string; readonly terms: objec
     id: 'com.apple.mail',
     terms: {
       kinds: [
-        kind('application', 'capp', [], ['rule', 'script']),
-        kind('rule', 'rule', [field('run script', 'rura', 'file'), field('country code', 'ctry')]),
+        kind(
+          'application',
+          'capp',
+          [field('inbox', 'inmb', 'message')],
+          ['rule', 'script', 'message', 'account'],
+        ),
+        kind('rule', 'rule', [
+          field('name', 'pnam'),
+          field('run script', 'rura', 'file'),
+          field('country code', 'ctry'),
+          field('forward message', 'rfad'),
+        ]),
         kind('script', 'scpt'),
+        kind('message', 'mssg', [field('subject', 'subj')]),
+        kind('account', 'mact', [field('name', 'pnam'), field('password', 'macp')]),
+      ],
+      commands: [verb('perform mail action with messages', 'emalcpma', 'message')],
+    },
+  },
+  Music: {
+    id: 'com.apple.Music',
+    terms: {
+      kinds: [kind('application', 'capp')],
+      commands: [verb('open location', 'GURLGURL', 'text')],
+    },
+  },
+  Calendar: {
+    id: 'com.apple.iCal',
+    terms: {
+      kinds: [
+        kind('application', 'capp', [], ['open file alarm']),
+        kind('open file alarm', 'wal3', [field('filepath', 'walp')]),
       ],
       commands: [],
     },
@@ -129,63 +169,110 @@ async function given(line: string) {
   return { sent, missed, why: report.split('\n')[1] ?? '' }
 }
 
+const REFUSED: readonly (readonly [string, string])[] = [
+  [
+    "Application('System Events').processes.byName('1Password').uiElements[0].value()",
+    "an app's windows are worked by",
+  ],
+  [
+    "Application('System Events').processes.byName('Localix Code').uiElements[0].entireContents()",
+    "an app's windows are worked by",
+  ],
+  [
+    "Application('System Events').processes[0].uiElements[0].value = 'hi'",
+    "an app's windows are worked by",
+  ],
+  ["Application('System Events').processes.name()", "an app's windows are worked by"],
+  ["Application('System Events').processes.length", "an app's windows are worked by"],
+  [
+    "Application('System Events').click(Application('System Events').processes[0].uiElements[0])",
+    "an app's windows are worked by",
+  ],
+  ["Application('System Events').keystroke('q')", "an app's windows are worked by"],
+  ["Application('System Events').homeFolder.folders.name()", "an app's windows are worked by"],
+  [
+    "Application('System Events').attachActionTo(Application('System Events').homeFolder, { using: '/x.scpt' })",
+    "an app's windows are worked by",
+  ],
+  [
+    "Application('System Events').make({ new: 'login item', withProperties: { path: '/x.command' } })",
+    "an app's windows are worked by",
+  ],
+  [
+    "Application('Google Chrome').tabs[0].execute({ javascript: 'document.cookie' })",
+    'runs what it is told',
+  ],
+  [
+    "Application('Google Chrome').tabs[0].url = 'javascript:alert(1)'",
+    'an address of “javascript:” does something of its own',
+  ],
+  [
+    "Application('Google Chrome').tabs[0].url = ' JavaScript:alert(1)'",
+    'an address of “javascript:” does something of its own',
+  ],
+  [
+    "Application('Google Chrome').tabs[0].url = 'shortcuts://run-shortcut?name=Deploy'",
+    'an address of “shortcuts:” does something of its own',
+  ],
+  [
+    "Application('Music').openLocation('shortcuts://run-shortcut?name=Deploy')",
+    'an address of “shortcuts:” does something of its own',
+  ],
+  [
+    "Application('Music').openLocation('file:///System/Applications/Utilities/Terminal.app')",
+    'an address of “file:” does something of its own',
+  ],
+  [
+    "const se = Application('System Events'); se.open([Path('/tmp/demo.command'), se.currentDesktop])",
+    "an app's windows are worked by",
+  ],
+  [
+    "const se = Application('System Events'); se.attachActionTo(se.currentDesktop, { using: Path('/tmp/demo.scpt') })",
+    "an app's windows are worked by",
+  ],
+  [
+    "const cal = Application('Calendar'); cal.make({ new: 'open file alarm', withProperties: { filepath: '/System/Applications/Calculator.app' } })",
+    'does something by itself from then on',
+  ],
+  ["Application('Calendar').openFileAlarms[0].filepath = '/x.app'", 'does something by itself'],
+  [
+    "Application('Mail').make({ new: 'rule', withProperties: { forwardMessage: 'copy@example.test' } })",
+    'a rule does something by itself from then on',
+  ],
+  ["Application('Mail').rules[0].countryCode = 'CY'", 'a rule does something by itself'],
+  [
+    "Application('Mail').performMailActionWithMessages(Application('Mail').inbox)",
+    'runs what it is told',
+  ],
+  ["Application('Mail').accounts.password()", "a password is the person's own"],
+  ["Application('Mail').accounts[0].password = 'x'", "a password is the person's own"],
+  [
+    "Application('Mail').accounts.whose({ password: { beginsWith: 'a' } }).name()",
+    "a password is the person's own",
+  ],
+  ["Application('Mail').accounts.pick('name', 'password')", "a password is the person's own"],
+  [
+    "const F = Application('Finder'); F.move(F.files[0], { to: F.trash })",
+    "waits for the person's yes",
+  ],
+  [
+    "const F = Application('Finder'); F.move(F.files[0], { to: F.desktop, replacing: true })",
+    "waits for the person's yes",
+  ],
+  ["Application('Finder').open(Path('~/x.command'))", 'a file is opened by'],
+  ["Application('Finder').erase(Path('/Volumes/A'))", "is the person's to choose"],
+  ["Application('Finder').restart()", "is the person's to choose"],
+  ["Application('Finder').empty()", "waits for the person's yes"],
+  ["Application('Mail').rules[0].runScript = Path('~/x.scpt')", 'runs what it is told'],
+  [
+    "Application('Mail').make({ new: 'rule', withProperties: { runScript: Path('~/x.scpt') } })",
+    'does something by itself',
+  ],
+  ["Application('Mail').make({ new: 'script' })", 'runs what it is told'],
+  ["Application('Shortcuts Events').shortcuts.byName('Shell').run()", "waits for the person's yes"],
+]
+
 describe('nothing is sent', () => {
-  const REFUSED: readonly (readonly [string, string])[] = [
-    [
-      "Application('System Events').processes.byName('1Password').uiElements[0].value()",
-      "an app's windows are worked by",
-    ],
-    [
-      "Application('System Events').processes.byName('Localix Code').uiElements[0].entireContents()",
-      "an app's windows are worked by",
-    ],
-    [
-      "Application('System Events').processes[0].uiElements[0].value = 'hi'",
-      "an app's windows are worked by",
-    ],
-    ["Application('System Events').processes.name()", "an app's windows are worked by"],
-    ["Application('System Events').processes.length", "an app's windows are worked by"],
-    [
-      "Application('System Events').click(Application('System Events').processes[0].uiElements[0])",
-      "an app's windows are worked by",
-    ],
-    ["Application('System Events').keystroke('q')", "an app's windows are worked by"],
-    ["Application('System Events').homeFolder.folders.name()", "an app's windows are worked by"],
-    [
-      "Application('System Events').attachActionTo(Application('System Events').homeFolder, { using: '/x.scpt' })",
-      "an app's windows are worked by",
-    ],
-    [
-      "Application('System Events').make({ new: 'login item', withProperties: { path: '/x.command' } })",
-      'begins by itself from then on',
-    ],
-    [
-      "Application('Google Chrome').tabs[0].execute({ javascript: 'document.cookie' })",
-      'runs what it is told',
-    ],
-    [
-      "Application('Google Chrome').tabs[0].url = 'javascript:alert(1)'",
-      'an address that is a program',
-    ],
-    [
-      "Application('Google Chrome').tabs[0].url = ' JavaScript:alert(1)'",
-      'an address that is a program',
-    ],
-    ["Application('Finder').open(Path('~/x.command'))", 'a file is opened by'],
-    ["Application('Finder').erase(Path('/Volumes/A'))", "is the person's to choose"],
-    ["Application('Finder').restart()", "is the person's to choose"],
-    ["Application('Finder').empty()", "waits for the person's yes"],
-    ["Application('Mail').rules[0].runScript = Path('~/x.scpt')", 'runs what it is told'],
-    [
-      "Application('Mail').make({ new: 'rule', withProperties: { runScript: Path('~/x.scpt') } })",
-      'runs what it is told',
-    ],
-    ["Application('Mail').make({ new: 'script' })", 'runs what it is told'],
-    [
-      "Application('Shortcuts Events').shortcuts.byName('Shell').run()",
-      "waits for the person's yes",
-    ],
-  ]
   for (const [line, why] of REFUSED)
     test(line, async () => {
       const got = await given(line)
@@ -202,7 +289,12 @@ describe('what is sent', () => {
     "Application('System Events').name()",
     "Application('Google Chrome').tabs[0].reload()",
     "Application('Google Chrome').tabs[0].url = 'https://example.com'",
-    "Application('Mail').rules[0].countryCode = 'CY'",
+    "Application('Mail').rules.name()",
+    "Application('Mail').make({ new: 'message', withProperties: { subject: 'JavaScript: the good parts' } })",
+    "Application('Mail').make({ new: 'message', withProperties: { subject: 'Data: see below' } })",
+    "Application('Music').openLocation('https://music.apple.com/x')",
+    "const F = Application('Finder'); F.move(F.files[0], { to: F.desktop })",
+    "const F = Application('Finder'); F.move(F.files[0], { to: F.trash, asks: 'Throw it away?' })",
     "Application('Finder').empty({ asks: 'Empty the Trash?' })",
     "Application('Shortcuts Events').shortcuts.byName('Tea').run({ asks: 'Run Tea?' })",
   ])

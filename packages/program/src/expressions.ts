@@ -7,7 +7,7 @@ import { keyIn, taken } from './patterns.ts'
 import { PAIRS, SIGNS } from './reckon.ts'
 import type { Run, Step } from './run.ts'
 import { Fn } from './run.ts'
-import type { Scope } from './scope.ts'
+import { Scope } from './scope.ts'
 import { table } from './table.ts'
 import { numberOf, textOf } from './text.ts'
 import type { AnyNode, FunctionNode, Of } from './tree.ts'
@@ -72,8 +72,15 @@ function* memberOf(
   return { of, key, value: value instanceof Promise ? held(yield value) : value }
 }
 
-const functionOf = (node: FunctionNode, scope: Scope, name = ''): Fn =>
-  new Fn(node, scope, node.id?.name ?? name)
+function functionOf(node: FunctionNode, scope: Scope, name = ''): Fn {
+  const own = node.id?.name
+  if (own === undefined) return new Fn(node, scope, name)
+  // By its own name it calls itself, and nobody else does.
+  const known = new Scope(scope)
+  const fn = new Fn(node, known, own)
+  known.give(own, fn, true)
+  return fn
+}
 
 /** A value, a function called by the name it is given to. */
 export function* namedValue(node: AnyNode, name: string, scope: Scope, run: Run): Step<unknown> {
@@ -199,7 +206,7 @@ export const EXPRESSIONS: { readonly [K in AnyNode['type']]?: Comes<K> } = table
       const key = yield* keyIn(part, { run, scope })
       write(thing, key, yield* namedValue(part.value, key, scope, run), 'the thing')
     }
-    return thing
+    return run.made(thing)
   },
   *UnaryExpression({ operator, argument }, scope, run) {
     if (operator.startsWith('delete')) {

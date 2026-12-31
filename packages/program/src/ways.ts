@@ -6,6 +6,7 @@ import { LISTS, TEXTS, TOLD } from './methods.ts'
 import type { Run, Step } from './run.ts'
 import { table } from './table.ts'
 import { numberOf, plainOf, textOf } from './text.ts'
+import { isThing, partsOf } from './things.ts'
 
 /** So long a text, and so many in a list, a program may make. */
 const MOST_TEXT = 4_000_000
@@ -30,8 +31,19 @@ export interface Reads {
 const words = (all: string): readonly string[] => all.trim().split(/\s+/)
 const AS = 'toString valueOf toLocaleString'
 
-const plainly: Takes = (args) =>
-  args.map((one) => (one instanceof RegExp || one === undefined ? one : plainOf(one)))
+/** How a language writes or orders is said by its name, or several, and by a thing with what is wanted: `{ numeric: true }`. */
+const wanted = (one: unknown): unknown => {
+  if (Array.isArray(one)) return one.map((name: unknown) => textOf(name))
+  if (!isThing(one)) return plainOf(one)
+  return Object.fromEntries(partsOf(one).map(([name, value]) => [name, plainOf(value)]))
+}
+const plainly: Takes = (args, name) =>
+  args.map((one, at) => {
+    if (one instanceof RegExp || one === undefined) return one
+    // What is compared with stands first, and is a text whatever it is.
+    const isWanted = name.startsWith('toLocale') || (name === 'localeCompare' && at > 0)
+    return isWanted ? wanted(one) : plainOf(one)
+  })
 const asTheyAre: Takes = (args) => args
 
 /** Which of what a list's method is told are places in it, or the words between: the rest are its things. */
@@ -177,10 +189,22 @@ export function measured(self: unknown, name: string, args: readonly unknown[]):
         `\`${name}\` by a pattern takes a text of up to ${MOST_TRIED} characters: cut it first`,
       )
   }
-  if (LONGER.has(name) && typeof self === 'string') {
-    const count = Number(args[0]) * (name === 'repeat' ? self.length : 1)
-    if (count > MOST_TEXT) throw new RangeError(`\`${name}\` would make too long a text`)
-  }
+  if (typeof self !== 'string') return
+  const size = LONGER.has(name)
+    ? Number(args[0]) * (name === 'repeat' ? self.length : 1)
+    : name === 'replaceAll' && typeof args[0] === 'string'
+      ? self.length + timesIn(self, args[0]) * textOf(args[1]).length
+      : 0
+  if (size > MOST_TEXT) throw new RangeError(`\`${name}\` would make too long a text`)
+}
+
+/** How often a text has the other in it: each may become much longer. */
+function timesIn(text: string, sought: string): number {
+  if (sought === '') return text.length + 1
+  let times = 0
+  for (let at = text.indexOf(sought); at >= 0; at = text.indexOf(sought, at + sought.length))
+    times += 1
+  return times
 }
 
 /** Refuses what has grown past what a program may hold. */

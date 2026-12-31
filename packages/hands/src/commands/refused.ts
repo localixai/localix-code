@@ -4,6 +4,10 @@ import { FilePath } from './app.ts'
 import { gate, LOOKS } from './gate.ts'
 import type { Command, Wire } from './wire.ts'
 
+/** The person's no to the system's own question: it is of the app, and not of the way to it. */
+export const DENIED = (app: string): string =>
+  `the person has said no to Localix Code giving ${app} commands: do nothing more in ${app}, and ask them whether to go on in its window. They let it in System Settings, Privacy & Security, Automation`
+
 /** What the system or the app says no with, by its number. */
 const SAYS: Readonly<Record<number, (what: string, app: string) => string>> = {
   [-1728]: (what) => `there is no ${what}`,
@@ -18,6 +22,8 @@ const SAYS: Readonly<Record<number, (what: string, app: string) => string>> = {
   [-600]: (_what, app) => `${app} is not running any more`,
   [-609]: (_what, app) => `${app} has gone away`,
   [-128]: () => 'the person has cancelled it',
+  [-1743]: (_what, app) => DENIED(app),
+  [-10004]: (_what, app) => DENIED(app),
 }
 
 export class Refusal extends Error {
@@ -33,9 +39,6 @@ export class Refusal extends Error {
     return this.number === -1728 || this.number === -1719
   }
 }
-
-export const DENIED = (app: string): string =>
-  `the person has not let Localix Code give ${app} commands (System Settings, Privacy & Security, Automation): work in its window, open('${app}')`
 
 /** So many seconds what only looks is waited for, and what does something, which may take its time. */
 const LOOKS_S = 20
@@ -57,10 +60,15 @@ async function given(app: App, command: Omit<Command, 'app'>): Promise<Wire> {
   }
 }
 
-/** Gives the app one command; what it says no with is put into words. `what`: what the command is of. */
-export async function tell(app: App, what: string, command: Omit<Command, 'app'>): Promise<Wire> {
+/** Gives the app one command; what it says no with is put into words. `what`: what the command is of; `said`: its own word. */
+export async function tell(
+  app: App,
+  what: string,
+  command: Omit<Command, 'app'>,
+  said = '',
+): Promise<Wire> {
   app.acts.goesOn()
-  gate(app, command)
+  gate(app, command, said)
   try {
     return await given(app, command)
   } catch (error) {

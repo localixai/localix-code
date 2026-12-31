@@ -7,6 +7,7 @@ import type { KeyedTab, Reads } from '@localix-code/hands'
 
 import type { AppUnder, Known } from './app-known.ts'
 import { nothingKnown } from './app-known.ts'
+import { SYSTEM } from './system-page.ts'
 
 const LEFT = 'no app is open in this chat now: `open` one by its name'
 
@@ -26,9 +27,12 @@ export class AppTabs {
     return now
   }
 
-  /** The app of that tab; the system's own place is reached through the one the session is in. */
+  /** The app of that tab; the system's own place is reached through the one the session is in. One that is not open here any more is none, and never the one that is. */
   under({ key }: KeyedTab): AppUnder {
-    return this.apps().findLast(({ name }) => name === key) ?? this.now()
+    const app = this.apps().findLast(({ name }) => name === key)
+    if (app !== undefined) return app
+    if (key === SYSTEM) return this.now()
+    throw new Error(`${key} is no longer open in this chat: open('${key}') brings it back`)
   }
 
   of({ key }: KeyedTab): Known {
@@ -42,13 +46,13 @@ export class AppTabs {
     key: name,
   })
 
-  /** What was the app `from` is `to` now, with all that was read of it since. */
+  /** Where the app `from` was, `to` is now: the way there and the refs that were told are known still, and how the window of the other looked is not what this one's is held against. */
   renamed(from: string, to: string): void {
     const known = this.known.get(from)
     const read = this.reads.known.get(from)
     this.known.delete(from)
     this.reads.known.delete(from)
     if (known !== undefined) this.known.set(to, known)
-    if (read !== undefined) this.reads.known.set(to, read)
+    if (read !== undefined) this.reads.known.set(to, { ...read, seen: null, lies: null })
   }
 }

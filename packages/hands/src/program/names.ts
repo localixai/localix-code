@@ -13,10 +13,11 @@ import { press } from '../keyboard.ts'
 import type { PagePort } from '../page.ts'
 import { outlineText } from '../reading.ts'
 import type { Does } from './things.ts'
+import { pathIn } from './menus.ts'
 import { isWanted, likeliest, placeOf, thingsOf } from './things.ts'
 import { folded } from './window.ts'
 import type { Place, Watch } from './work.ts'
-import { SAID, Work } from './work.ts'
+import { Kept, SAID, Work } from './work.ts'
 
 /** So long at most a program waits for one thing, in seconds; and where it does not say. */
 const MOST_WAIT = 120
@@ -26,9 +27,7 @@ const PART_MS = 10_000
 const MOST_TEXT = 200_000
 const KEY_DELAY = 40
 
-type Named = Readonly<Record<string, unknown>>
-
-const isThing = (value: unknown): value is Named =>
+const isThing = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const wordsOf = (what: unknown, name: string): string => {
@@ -57,7 +56,13 @@ function doesOf(work: Work): Does {
     right: act('context'),
     hover: act('hover'),
     fill: (at, value, how) =>
-      work.act('type', at, asksOf(how, 'fill'), { value: writtenOf(value, 'fill') }),
+      // A form by its fields' words, each with what is to stand there.
+      isThing(at) && placeOf(at) === null && (value === undefined || isThing(value))
+        ? work.fills(
+            Object.entries(at).map(([words, one]) => [words, writtenOf(one, 'fill')] as const),
+            asksOf(value, 'fill'),
+          )
+        : work.act('type', at, asksOf(how, 'fill'), { value: writtenOf(value, 'fill') }),
     select: (at, option, how) =>
       work.act('select', at, asksOf(how, 'select'), { value: writtenOf(option, 'select') }),
     drag: (at, to, how) => work.act('drag', at, asksOf(how, 'drag'), { to }),
@@ -113,11 +118,16 @@ async function waited(work: Work, what: unknown, seconds: unknown): Promise<unkn
   return new Unmet(`"${text}" did not appear within ${ms / 1000} s`)
 }
 
-const isThere = async (work: Work, what: unknown): Promise<boolean> =>
-  (await work.parts(what, 'any')).found.length > 0
+/** Whether there is one: in the window, or, by its path, in the menus. */
+async function isThere(work: Work, what: unknown): Promise<boolean> {
+  const path = typeof what === 'string' ? pathIn(what) : null
+  const command = path === null ? null : await work.byPath(path)
+  if (command !== null && 'ref' in command) return true
+  return (await work.parts(what, 'any')).found.length > 0
+}
 
 /** What only looks. */
-const looksOf = (work: Work) => ({
+const looksOf = (work: Work, does: Does) => ({
   look: async (part?: unknown) => {
     work.watch.goesOn()
     const within = part === undefined ? undefined : await work.within(part)
@@ -128,11 +138,11 @@ const looksOf = (work: Work) => ({
     const [, where = '', ...lines] = folded(whole).split('\n')
     if (within !== undefined) return lines.join('\n')
     const shown = [where, ...lines].join('\n')
-    work.place.looked(whole, shown, seen.epoch)
+    work.watch.looked({ key: work.place.name(), whole, shown, epoch: seen.epoch })
     return shown
   },
-  all: async (what?: unknown) => thingsOf(await work.parts(what, 'all'), doesOf(work)),
-  one: async (what?: unknown) => likeliest(await work.parts(what, 'any'), what, doesOf(work)),
+  all: async (what?: unknown) => thingsOf(await work.parts(what, 'all'), does),
+  one: async (what?: unknown) => likeliest(await work.parts(what, 'any'), what, does),
   has: (what: unknown) => isThere(work, what),
   text: async () => {
     work.watch.goesOn()
@@ -146,7 +156,7 @@ const looksOf = (work: Work) => ({
   },
   shot: async () => {
     work.watch.goesOn()
-    await work.place.shoot()
+    work.watch.pictured(await work.place.shoot())
     return true
   },
 })
@@ -190,18 +200,37 @@ const movesOf = (work: Work) => ({
   wait: (what: unknown, seconds: unknown = WAIT) => waited(work, what, seconds),
 })
 
-/** The functions for one app: `click`, `all` and the rest. */
-export function namesOf(place: Place, watch: Watch): Readonly<Record<string, unknown>> {
-  const work = new Work(place, watch)
-  const { show: _show, ...acts } = doesOf(work)
-  return { ...acts, ...movesOf(work), ...looksOf(work) }
+type Named = Readonly<Record<string, (...args: readonly unknown[]) => unknown>>
+
+/** The same functions, each with a `Work` of its own as it is called. */
+const afresh = <T extends object>(make: (work: Work) => T, begun: () => Work, like: T): T =>
+  Object.fromEntries(
+    Object.keys(like).map((name) => [
+      name,
+      (...args: readonly unknown[]) => (make(begun()) as unknown as Named)[name]?.(...args),
+    ]),
+  ) as T
+
+/** The functions for one app: `click`, `all` and the rest. `calling`: the run that calls one now. */
+export function namesOf(place: Place, calling: () => Watch): Readonly<Record<string, unknown>> {
+  const kept = new Kept()
+  const begun = () => new Work(place, calling(), kept)
+  const like = new Work(place, null, kept)
+  // A thing that one program was given another may press.
+  const does = afresh(doesOf, begun, doesOf(like))
+  const { show: _show, ...acts } = does
+  const looks = (work: Work) => looksOf(work, does)
+  return {
+    ...acts,
+    ...afresh(movesOf, begun, movesOf(like)),
+    ...afresh(looks, begun, looks(like)),
+  }
 }
 
 /** An app as a program holds one: its name, and its functions. */
-export const handleOf = (place: Place, watch: Watch): object => {
-  const names = namesOf(place, watch)
-  return Object.freeze({
-    ...names,
+export const handleOf = (place: Place, calling: () => Watch): object =>
+  Object.freeze({
+    ...namesOf(place, calling),
     get name() {
       return place.name()
     },
@@ -209,4 +238,3 @@ export const handleOf = (place: Place, watch: Watch): object => {
       return `the app ${place.name()}`
     },
   })
-}

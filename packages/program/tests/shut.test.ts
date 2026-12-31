@@ -222,3 +222,11 @@ test('its end cannot be caught, nor taken from it', async () => {
   )
   expect(fault?.why).toBe('stopped')
 })
+
+test('small things and texts that grow count as well as long ones', async () => {
+  const { fault } = await session().run("for (let i = 0; ; i += 1) ({ a: 'x'.repeat(900) })")
+  expect(fault?.why).toBe('it has made more than there is room for: take less at a time')
+  const all = await session().run("const s = 'a'.repeat(2e6); s.replaceAll('a', s)")
+  expect(all.fault?.why).toBe('`replaceAll` would make too long a text')
+  expect((await session().run("'a-b-c'.replaceAll('-', ' and ')")).value).toBe('a and b and c')
+})

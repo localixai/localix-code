@@ -50,7 +50,8 @@ export function made({ app }: Thing, kind: Kind, fields: unknown, answered: Answ
 }
 
 async function make(fresh: New, live: Live, asks: string | null, at?: Live): Promise<unknown> {
-  const { app, kind, fields, answered } = fresh
+  const { kind, fields, answered } = fresh
+  const app = fresh.app.now()
   const verb = verbOf(app, 'make')
   if (verb === null) throw new Error(`${app.name} makes nothing`)
   const given = {

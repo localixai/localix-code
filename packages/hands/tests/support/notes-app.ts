@@ -129,7 +129,13 @@ class Shelf {
     if (isSpec(wire.from) && wire.from.form === 'prop') throw NONE
     const code = codeIn(wire.key)
     const of = this.find(wire.from)
-    return Array.isArray(of) ? of.map((item) => this.field(item, code)) : this.field(of, code)
+    if (!Array.isArray(of)) return this.field(of, code)
+    // Of none it says that there is no such thing, and of one alone it tells the word itself, as some apps do.
+    if (of.length === 0) throw NONE
+    const all = of.map((item) => this.field(item, code))
+    return isSpec(wire.from) && wire.from.form === 'test' && all.length === 1
+      ? (all[0] ?? null)
+      : all
   }
 
   private field(item: Item, code: string): Wire {

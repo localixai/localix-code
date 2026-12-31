@@ -4,7 +4,14 @@
  */
 import { fields, string } from '@localix-code/contracts'
 import type { PagePort } from '@localix-code/hands'
-import { controlsOf, readSnapshot, readSought, readStand, readTree } from '@localix-code/hands'
+import {
+  controlsOf,
+  readSnapshot,
+  readSought,
+  readStand,
+  readTree,
+  readWaited,
+} from '@localix-code/hands'
 
 import type { Args, Known, Outline } from './app-known.ts'
 
@@ -49,10 +56,9 @@ export function readsOf(ask: Ask, known: Known) {
   }
   return {
     outline,
-    /** Until something has changed, or for so long. */
-    changed: async (most: number): Promise<void> => {
-      await ask('around', { waits: '', within: most })
-    },
+    /** Until something has changed, or for so long: whether something has. */
+    changed: async (most: number): Promise<boolean> =>
+      readWaited(await ask('around', { waits: '', within: most })).shown,
     seek: seeker(ask, outline, whole),
     read: async (offset, limit) => {
       const text = await whole()

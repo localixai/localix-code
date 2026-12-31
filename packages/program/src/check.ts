@@ -53,29 +53,57 @@ function isRead(node: Of<'Identifier'>, by: AnyNode | null): boolean {
   return true
 }
 
-/** The names a node says that are its program's own from then on. */
-function saidBy(node: AnyNode): readonly string[] {
-  if ('declarations' in node) return node.declarations.flatMap(({ id }) => namesIn(id))
-  if ('params' in node) return [...node.params.flatMap(namesIn), ...(node.id ? [node.id.name] : [])]
-  if ('param' in node && node.param) return namesIn(node.param)
+/** The names that are said in a block, or a function, and what stands around it. */
+interface Block {
+  readonly said: Set<string>
+  readonly around: Block | null
+}
+const blockIn = (around: Block | null, said: readonly string[] = []): Block => ({
+  said: new Set(said),
+  around,
+})
+const isSaid = (name: string, block: Block | null): boolean =>
+  block !== null && (block.said.has(name) || isSaid(name, block.around))
+
+const BLOCKS = /^(?:Block|For(?:In|Of)?|Switch)Statement$/
+
+/** What a node says that is its program's own, each name where it is known: a parameter inside of its function alone. It answers with where its parts stand. */
+function entered(node: AnyNode, block: Block, whole: Block): { block: Block; whole: Block } {
+  const say = (to: Block, names: readonly string[]): void =>
+    names.forEach((name) => void to.said.add(name))
+  if ('params' in node) {
+    const own = blockIn(block, node.params.flatMap(namesIn))
+    if (node.id) say(node.type.endsWith('Declaration') ? block : own, [node.id.name])
+    return { block: own, whole: own }
+  }
+  if ('param' in node)
+    return { block: blockIn(block, node.param ? namesIn(node.param) : []), whole }
   // It is refused as a class: that its name is nobody's need not be said as well.
-  return 'superClass' in node && node.id ? [node.id.name] : []
+  if ('superClass' in node && node.id) say(block, [node.id.name])
+  if ('declarations' in node)
+    say(
+      node.kind.startsWith('v') ? whole : block,
+      node.declarations.flatMap(({ id }) => namesIn(id)),
+    )
+  return { block: BLOCKS.test(node.type) ? blockIn(block) : block, whole }
 }
 
-/** The names of a program, each where it is read, and all it says itself. */
+/** The names of a program, each where it is read and known by what is said there, and all it says itself. */
 function namesOf(program: Program) {
-  const said = new Set<string>(['undefined', 'NaN', 'Infinity'])
-  const reads: Of<'Identifier'>[] = []
-  const walk = (node: AnyNode, by: AnyNode | null): void => {
+  const reads: (readonly [Of<'Identifier'>, Block])[] = []
+  const all = new Set<string>()
+  const walk = (node: AnyNode, by: AnyNode | null, around: Block, outer: Block): void => {
     if (isIdentifier(node)) {
-      if (isRead(node, by)) reads.push(node)
+      if (isRead(node, by)) reads.push([node, around])
       return
     }
-    for (const name of saidBy(node)) said.add(name)
-    for (const kid of kidsOf(node)) walk(kid, node)
+    const { block, whole } = entered(node, around, outer)
+    for (const kid of kidsOf(node)) walk(kid, node, block, whole)
+    for (const name of block.said) all.add(name)
   }
-  walk(program, null)
-  return { said, reads }
+  const top = blockIn(null, ['undefined', 'NaN', 'Infinity'])
+  walk(program, null, top, top)
+  return { said: all, reads }
 }
 const IDENTIFIER: ReadonlySet<string> = new Set(['Identifier'])
 const isIdentifier = (node: AnyNode): node is Of<'Identifier'> => IDENTIFIER.has(node.type)
@@ -97,12 +125,15 @@ function unknown(
   given: readonly string[],
 ): readonly (readonly [AnyNode, string])[] {
   const { said, reads } = namesOf(program)
-  const met = new Set<string>([...said, ...given])
-  return reads.flatMap((node) => {
+  const met = new Set<string>(given)
+  return reads.flatMap(([node, block]) => {
     const { name } = node
-    if (met.has(name)) return []
+    if (met.has(name) || isSaid(name, block)) return []
     met.add(name)
-    const meant = near(name, [...given, ...said])
+    const meant = near(
+      name,
+      [...given, ...said].filter((one) => one !== name),
+    )
     return [
       [
         node,

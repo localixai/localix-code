@@ -8,8 +8,8 @@ import type { Control, Purpose } from './control.ts'
 
 /** What shows a thing, and is told with all the words of it. */
 const SHOWS = /^(row|option|link|cell|tab|img|text|heading|group|radio)$/
-/** What is written in or picked from: what goes there wrong is seen there, and is changed again. */
-const FIELDS = /^(textbox|searchbox|combobox|spinbutton)$/
+/** What is written in, picked from or set: what goes there wrong is seen there, and is changed again. */
+const FIELDS = /^(textbox|searchbox|combobox|spinbutton|checkbox|switch|slider)$/
 
 /** Fewer letters than this are no words to know a thing by. */
 const FEWEST = 3

@@ -6,7 +6,7 @@
 interface Cell {
   value: unknown
   /** It is given once (`const`). */
-  readonly fixed: boolean
+  fixed: boolean
   isReady: boolean
 }
 
@@ -64,10 +64,15 @@ export class Scope {
     return next
   }
 
-  /** What was given here is `to`'s too, over what it had by those names. */
+  /** What was given here is `to`'s too, over what it had by those names; but for a name that whatever is around it gives, which is what it was again: a program may call something of
+   *  its own `click` or `text`, and the next one means what it was told of. It is the same name for both, and not another that holds the same: a function that was
+   *  written over it goes on changing it. */
   leave(to: Scope): void {
-    for (const [name, { value, isReady }] of this.cells)
-      if (isReady) to.cells.set(name, { value, fixed: false, isReady })
+    for (const [name, cell] of this.cells) {
+      if (!cell.isReady || to.around?.has(name) === true) continue
+      cell.fixed = false
+      to.cells.set(name, cell)
+    }
   }
 
   get names(): readonly string[] {

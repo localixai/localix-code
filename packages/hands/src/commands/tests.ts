@@ -3,6 +3,7 @@
  * and `_and`, `_or`, `_not` of such.
  */
 import type { App } from './app.ts'
+import { mayBeRead } from './gate.ts'
 import type { Kind } from './terms.ts'
 import { wireOf } from './told.ts'
 import { BY } from './wire.ts'
@@ -74,6 +75,7 @@ export function testOf(app: App, kind: Kind | null, test: unknown): Wire {
 function fieldTest(app: App, kind: Kind | null, name: string, value: unknown): Wire {
   const field = app.terms.field(kind, name)
   if (field === null) throw new Error(app.terms.lacks(kind, name))
+  mayBeRead(field)
   const left: Wire = {
     want: BY.property,
     form: BY.property,

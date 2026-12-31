@@ -198,7 +198,7 @@ describe('the person’s yes', () => {
       ],
       [
         "notes.whose({ isPinned: false }).delete({ asks: 'Delete them?' })",
-        'Delete them?\ndelete 2 of “notes” in Notes',
+        'Delete them?\ndelete 2 of “notes”: “Groceries”, “Trip” in Notes',
       ],
     ] as const) {
       const at = over({}, false)
@@ -235,6 +235,11 @@ describe('the person’s yes', () => {
       "if (ask('Delete both?')) for (const note of Application('Notes').notes.whose({ isPinned: false })()) note.delete()"
     expect((await at.run(program)).missed).toBe(false)
     expect(at.notes()).toHaveLength(1)
+    // The agent's words are borne out by what is done, once for all that follow.
+    expect(at.questions).toEqual([
+      'Delete both?',
+      'Delete both?\ndelete the note “Groceries” in Notes, and all that follow',
+    ])
     expect((await at.run("Application('Notes').notes[0].delete()")).missed).toBe(true)
     const no = over({}, false)
     await no.run(program)
@@ -312,17 +317,4 @@ test('the words of an app are read once for all the programs of a chat', async (
   await run("Application('notes').folders.name()")
   expect((await run('notes.length')).report).toBe('3')
   expect(counts.terms).toBe(1)
-})
-
-test('it tells its words to a program that does not know them', async () => {
-  const { run } = over()
-  const { report } = await run(
-    "const app = Application('Notes'); print(app.help()); print(app.help('note')); print(app.help('export'))",
-  )
-  expect(report).toContain('kinds: application, folder, note')
-  expect(report).toContain(
-    'commands: send(note, { to }), doScript(text), sort(note), export(note, { in, as })',
-  )
-  expect(report).toContain('colour: plain | light yellow')
-  expect(report).toContain('export({ in: file, as: PDF })')
 })

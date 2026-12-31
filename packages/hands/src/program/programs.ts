@@ -13,7 +13,8 @@ import type { Reads } from '../known.ts'
 import type { Done, PagePort } from '../page.ts'
 import type { KeyedTab, Shot } from '../tab.ts'
 import { joined, lineOf, nothingDone, notesOf, printedOf, still } from './going.ts'
-import type { Going, Look, Over } from './going.ts'
+import type { Going, Over } from './going.ts'
+import { actsOf, watchOf } from './runs.ts'
 import { handleOf, namesOf } from './names.ts'
 import { Told } from './window.ts'
 import type { Place, Watch } from './work.ts'
@@ -53,15 +54,11 @@ const QUEUE_MS = 12_000
 const ENDS_MS = 5000
 /** The longest one sleep of a program. */
 const MOST_SLEEP = 30
-/** So long what a press leads to is waited for where nothing has come of it: a page that is asked something answers by then. */
-const LANDS_MS = 1000
 
 const BUSY =
   'another program is still at work here: nothing was done. Wait for it by a call with no `program`, or end it with `stop`'
 const NONE =
   'give a `program`. With none, a call waits for one that is still running, and none is: nothing was done'
-
-const SAID_NO = 'the person said no: leave it, and tell them what is left for them to do'
 
 export class Programs<T extends KeyedTab> {
   private readonly session: Session
@@ -120,76 +117,66 @@ export class Programs<T extends KeyedTab> {
       await ports.clock.rest(ms)
     }
     return {
-      ...namesOf(this.place(ports.now), this.watch),
+      ...namesOf(this.place(ports.now), this.calling),
       open: this.open,
       ...(ports.commands === undefined
         ? {}
-        : { Application: new Applications(ports.commands, this.acts).of, Path: filePath }),
+        : { Application: new Applications(ports.commands, this.acting).of, Path: filePath }),
       ...(ports.system === null
         ? {}
         : {
             system: handleOf(
               this.place(() => ports.system ?? ports.now()),
-              this.watch,
+              this.calling,
             ),
           }),
       print,
       console: Object.freeze({ log: print, info: print, warn: print, error: print }),
-      ask: async (question: unknown) => {
-        if (typeof question !== 'string' || question.trim() === '')
-          throw new Error('`ask` is told the question, in words')
-        this.goesOn()
-        this.watch.does('ask')
-        const is = await ports.asks(question.replaceAll(/\s+/g, ' ').trim())
-        if (this.going !== null && is) this.going.isGranted = true
-        return is
-      },
+      ask: this.ask,
       sleep: rest,
       // As the system's own scripts call it.
       delay: rest,
     }
   }
 
+  /** The run that calls something now. One that was ended calls nothing, and what it had begun stays its own. */
+  private get caller(): Going {
+    if (this.going === null) throw new Stop('its program has ended')
+    return this.going
+  }
+  private readonly calling = (): Watch => watchOf(this.caller, this.ports, this.goesOn)
+  private readonly acting = (): Acts => actsOf(this.caller, this.ports, this.calling(), this.open)
+
+  private readonly ask = async (question: unknown): Promise<boolean> => {
+    if (typeof question !== 'string' || question.trim() === '')
+      throw new Error('`ask` is told the question, in words')
+    const going = this.caller
+    this.goesOn(going)
+    going.does = 'ask'
+    const words = question.replaceAll(/\s+/g, ' ').trim()
+    const is = await this.ports.asks(words)
+    if (is) going.agreed = words
+    return is
+  }
+
   private readonly open = async (app: unknown): Promise<object> => {
     if (typeof app !== 'string' || app.trim() === '')
       throw new Error("`open` is told an app's name, a file's path or an address: open('Safari')")
-    this.goesOn()
-    this.watch.does(`open ${app}`)
+    const going = this.caller
+    this.goesOn(going)
+    going.does = `open ${app}`
     const { key } = await this.ports.open(app.trim())
-    if (this.going !== null) {
-      this.going.acts += 1
-      this.going.isInWindow = true
-    }
+    going.acts += 1
+    going.isInWindow = true
     // By its own name from then on, whichever the chat is in.
     return handleOf(
       this.place(() => ({ ...this.ports.now(), key })),
-      this.watch,
+      this.calling,
     )
   }
 
-  /** How commands of an app's own are given: as acts of any other kind, of no window. */
-  private get acts(): Acts {
-    return {
-      goesOn: () => this.goesOn(),
-      does: this.watch.does,
-      isGranted: () => this.going?.isGranted === true,
-      doing: async (what, asks, work) => {
-        this.goesOn()
-        this.watch.does(what)
-        if (asks !== null && !(await this.ports.asks(`${asks}\n${what}`))) throw new Error(SAID_NO)
-        // They may have stopped it with the question before them.
-        this.goesOn()
-        const came = await work()
-        if (this.going !== null) this.going.acts += 1
-        return came
-      },
-      shows: this.open,
-    }
-  }
-
-  private readonly goesOn = (): void => {
-    const { going } = this
-    if (going === null) throw new Stop('its program has ended')
+  /** Throws once nothing more may be done for that run. */
+  private readonly goesOn = (going: Going): void => {
     if (going.stop !== null) throw new Stop(going.stop)
     if (this.ports.clock.now() > going.end)
       throw new Stop(`its ${MOST_MS / 60_000} minutes ran out`)
@@ -200,41 +187,6 @@ export class Programs<T extends KeyedTab> {
     }
   }
 
-  private readonly watch: Watch & {
-    readonly looked: (look: Look) => void
-  } = {
-    goesOn: () => this.goesOn(),
-    does: (what) => {
-      if (this.going !== null) this.going.does = what
-    },
-    did: async ({ page, isDone, ref, isAgreed }) => {
-      const { going } = this
-      if (going !== null) going.isInWindow = true
-      if (going !== null && isDone) {
-        going.acts += 1
-        going.last = ref ?? going.last
-        going.idle = page.idle?.() === true ? page : null
-        going.isAgreed ||= isAgreed
-      }
-      await this.ports.did?.()
-    },
-    cuts: () => {
-      if (this.going !== null) this.going.isCut = true
-    },
-    lands: async (page) => {
-      if (this.going === null) return
-      this.going.isAgreed = false
-      if (this.going.idle === null) return
-      this.going.idle = null
-      await page.changed?.(LANDS_MS)
-    },
-    took: (words, control) => void this.going?.took.set(words, control),
-    adds: (words) => void this.going?.adds.add(words),
-    now: () => this.ports.clock.now(),
-    rest: (ms) => this.ports.clock.rest(ms),
-    looked: (look) => void this.going?.looks.push(look),
-  }
-
   private place(tab: () => T): Place {
     const { reads } = this.ports
     const known = () => reads.known.get(tab().key) ?? NOTHING_READ
@@ -242,12 +194,11 @@ export class Programs<T extends KeyedTab> {
       name: () => tab().key,
       page: () => this.ports.page(tab()),
       known,
-      looked: (whole, shown, epoch) => this.watch.looked({ key: tab().key, whole, shown, epoch }),
       shoot: async () => {
         const here = tab()
         const { picture, lies = null } = await this.ports.shoot(here)
         reads.known.set(here.key, { ...known(), lies })
-        if (this.going !== null) this.going.picture = picture
+        return picture
       },
     }
   }
@@ -257,13 +208,15 @@ export class Programs<T extends KeyedTab> {
     const going = nothingDone(clock.now() + MOST_MS, begins?.())
     going.over.catch(() => undefined)
     this.going = going
-    going.over = this.session.run(program, this.goesOn).then(
-      (outcome): Over => ({ outcome }),
-      (error: unknown): Over => {
-        if (error instanceof Refused) return { refused: error }
-        throw error
-      },
-    )
+    going.over = this.session
+      .run(program, () => this.goesOn(going))
+      .then(
+        (outcome): Over => ({ outcome }),
+        (error: unknown): Over => {
+          if (error instanceof Refused) return { refused: error }
+          throw error
+        },
+      )
     return going
   }
 
@@ -339,7 +292,7 @@ export class Programs<T extends KeyedTab> {
     try {
       const here = this.ports.now()
       const page = this.ports.page(here)
-      await this.watch.lands(page)
+      if (this.going !== null) await this.calling().lands(page)
       return await this.windows.now(here.key, page, { missed, last })
     } catch {
       // The person has taken the app back: there is no window to tell.

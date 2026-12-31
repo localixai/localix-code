@@ -17,6 +17,9 @@ export interface Part {
   readonly away: boolean
   /** Other things stand in it. */
   readonly holds: boolean
+  /** It is in a dialog that lies over the rest; `loose`: that leaves the rest in reach. */
+  readonly dialog: boolean
+  readonly loose: boolean
   readonly kids: readonly Part[]
 }
 
@@ -46,19 +49,55 @@ function partsOf(value: unknown, deep: number): readonly Part[] {
       // What only stands round others is nothing by itself.
       if (raw['r'] === undefined) return kids
       const ref = words(raw['e'])
-      return [
-        {
-          role: words(raw['r']),
-          name: words(raw['n']),
-          value: words(raw['v']),
-          states: each(raw['s']).map(words),
-          ref: ref === '' ? null : ref,
-          away: raw['a'] === true,
-          holds: kids.length > 0,
-          kids,
-        },
-      ]
+      const part: Part = {
+        role: words(raw['r']),
+        name: words(raw['n']),
+        value: words(raw['v']),
+        states: each(raw['s']).map(words),
+        ref: ref === '' ? null : ref,
+        away: raw['a'] === true,
+        holds: kids.length > 0,
+        dialog: raw['d'] === true,
+        loose: raw['l'] === true,
+        kids,
+      }
+      for (const kid of kids) above.set(kid, part)
+      return [part]
     })
+}
+
+/** What each part stands in. */
+const above = new WeakMap<Part, Part>()
+
+/** What is pressed where somebody presses the words in it. */
+const PRESSED: ReadonlySet<string> = new Set([
+  'button',
+  'link',
+  'row',
+  'cell',
+  'tab',
+  'option',
+  'menuitem',
+  'checkbox',
+  'switch',
+  'radio',
+])
+
+/** What a press on a part is a press on: itself, or, of words that are only read, the nearest thing they stand in that takes one; null, none does. */
+export function pressedAt(part: Part): Part | null {
+  if (part.ref !== null) return part
+  let around = above.get(part)
+  while (around !== undefined && (around.ref === null || !PRESSED.has(around.role)))
+    around = above.get(around)
+  return around ?? null
+}
+
+/** Those that are so and can be reached: while a dialog lies over a window only what is in the dialog, unless it leaves the rest in reach and has none. */
+export function inReach(all: readonly Part[], is: (part: Part) => boolean): readonly Part[] {
+  const over = all.filter(({ dialog }) => dialog)
+  if (over.length === 0) return all.filter(is)
+  const found = over.filter(is)
+  return found.length === 0 && over.some(({ loose }) => loose) ? all.filter(is) : found
 }
 
 /** The answer of whoever reads the window; it throws where that is none. */

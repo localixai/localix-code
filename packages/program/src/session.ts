@@ -14,6 +14,7 @@ import { Fn, Returned, Stop, Thrown, Unmet } from './run.ts'
 import { Scope } from './scope.ts'
 import { AT_ONCE, giver, hoisted, STATEMENTS } from './statements.ts'
 import { textOf } from './text.ts'
+import { isThing } from './things.ts'
 import type { AnyNode, BlockStatement, Statement } from './tree.ts'
 import { varsIn } from './tree.ts'
 import { askedIn, hasAway } from './away.ts'
@@ -40,10 +41,14 @@ const TURN = 10
 const LOOKS = 200
 /** So deep a program may call itself. */
 const DEEP = 150
-/** So much one program may make in all, a thing of a list as one and sixteen letters of a text: what it has let go of counts too. */
+/** So much one program may make in all, a value as one, and beside that each thing in it and each sixteen letters of a text: what it has let go of counts too. */
 const MOST_MADE = 60_000_000
-/** Of a shorter text nobody keeps count. */
-const LONG = 1000
+
+const sizeOf = (value: unknown): number => {
+  if (typeof value === 'string') return value.length >> 4
+  if (Array.isArray(value)) return value.length
+  return isThing(value) ? Object.keys(value).length : 0
+}
 
 type Handler<R> = (node: never, scope: Scope, run: Run) => Step<R>
 
@@ -79,12 +84,7 @@ class Going implements Run {
   }
 
   readonly made = <T>(value: T): T => {
-    const size = Array.isArray(value)
-      ? value.length
-      : typeof value === 'string' && value.length > LONG
-        ? value.length >> 4
-        : 0
-    this.left -= size
+    this.left -= 1 + sizeOf(value)
     if (this.left < 0)
       throw new Stop('it has made more than there is room for: take less at a time')
     return held(value)
@@ -208,9 +208,7 @@ class Going implements Run {
   private lent(one: unknown): unknown {
     if (one instanceof Fn)
       return (...args: readonly unknown[]) => driven(this.call(one, args, Fn.nameOf(one)))
-    const isThing =
-      typeof one === 'object' && one !== null && Object.getPrototypeOf(one) === Object.prototype
-    if (!isThing || !Object.values(one).some((part) => part instanceof Fn)) return one
+    if (!isThing(one) || !Object.values(one).some((part) => part instanceof Fn)) return one
     return Object.fromEntries(Object.entries(one).map(([key, value]) => [key, this.lent(value)]))
   }
 }

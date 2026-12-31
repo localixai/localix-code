@@ -20,7 +20,7 @@ const DEEP = 4
 export function hasAway(value: unknown, deep = 0): boolean {
   if (isAway(value)) return true
   if (deep === DEEP) return false
-  if (Array.isArray(value)) return value.some(isAway)
+  if (Array.isArray(value)) return value.some((one) => hasAway(one, deep + 1))
   return isThing(value) && Object.values(value).some((one) => hasAway(one, deep + 1))
 }
 
@@ -29,7 +29,7 @@ export function* askedIn(value: unknown, deep = 0): Step<unknown> {
   if (isAway(value) || !hasAway(value, deep)) return yield* asked(value)
   if (Array.isArray(value)) {
     const all: unknown[] = []
-    for (const one of value) all.push(yield* asked(one))
+    for (const one of value) all.push(yield* askedIn(one, deep + 1))
     return all
   }
   const told: Thing = {}

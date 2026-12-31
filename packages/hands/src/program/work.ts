@@ -9,11 +9,12 @@ import type { Purpose } from '../control.ts'
 import type { ControlAct } from '../controls.ts'
 import type { Known } from '../known.ts'
 import { inTheView } from '../known.ts'
-import type { PagePort } from '../page.ts'
+import type { PagePort, Picture } from '../page.ts'
+import type { Look } from './going.ts'
 import { commandsBy, pathIn } from './menus.ts'
-import { finder, isWanted, placeOf } from './things.ts'
+import { foundIn, isWanted, placeOf } from './things.ts'
 import type { Part, Tree } from './tree.ts'
-import { flat, namesakes, outermost, shortOf } from './tree.ts'
+import { controlsOf, flat, inReach, namesakes, outermost, shortOf } from './tree.ts'
 
 /** The app a program works in, as its functions reach it. */
 export interface Place {
@@ -21,10 +22,7 @@ export interface Place {
   readonly name: () => string
   readonly page: () => PagePort
   readonly known: () => Known
-  /** It was read whole: as it was, and as the program was told it. */
-  readonly looked: (whole: string, shown: string, epoch: string) => void
-  /** A picture of it goes with the answer. */
-  readonly shoot: () => Promise<void>
+  readonly shoot: () => Promise<Picture>
 }
 
 /** What a program has tried in a window. */
@@ -54,6 +52,10 @@ export interface Watch {
   readonly lands: (page: PagePort) => Promise<void>
   /** A control was taken for the words it was named by, though it is called otherwise. */
   readonly took: (words: string, control: string) => void
+  /** A window was read whole, as the program was told it. */
+  readonly looked: (look: Look) => void
+  /** A picture that goes with the answer. */
+  readonly pictured: (picture: Picture) => void
   readonly now: () => number
   readonly rest: (ms: number) => Promise<unknown>
 }
@@ -75,25 +77,36 @@ const isRef = (words: string): boolean => {
 
 const quoted = (words: string): string => `“${words}”`
 
-export class Work {
-  private kept: {
+/** What was read of an app's window, which all its functions share. */
+export class Kept {
+  read: {
     readonly of: string
     readonly all: boolean
     readonly tree: Tree
     readonly at: number
   } | null = null
+}
 
+/** One function of a program's as it is carried out. It is of the run that called it, and stays of that one: another may have begun before this is over. */
+export class Work {
+  /** `run`: null where the functions are only counted, before there is one. */
   constructor(
     readonly place: Place,
-    readonly watch: Watch,
+    private readonly run: Watch | null,
+    private readonly kept: Kept,
   ) {}
+
+  get watch(): Watch {
+    if (this.run === null) throw new Error('no program runs')
+    return this.run
+  }
 
   get page(): PagePort {
     return this.place.page()
   }
 
   /** Something was done, or may have been: what was read is read anew. */
-  readonly forget = (): void => void (this.kept = null)
+  readonly forget = (): void => void (this.kept.read = null)
 
   /** The window, or a part of it; `all`: with what is scrolled away in its lists. */
   readonly tree = async (part?: unknown, all = false): Promise<Tree> => {
@@ -101,13 +114,13 @@ export class Work {
     const ref = part === undefined ? undefined : await this.within(part)
     const of = ref ?? ''
     await this.watch.lands(this.page)
-    const { kept } = this
+    const kept = this.kept.read
     const isKept = kept?.of === of && this.watch.now() - kept.at < FRESH_MS
     if (isKept && (kept.all || !all || !kept.tree.cut)) return kept.tree
     const read = this.page.tree
     if (read === undefined) throw new Error('nothing is read by a program here')
     const tree = await read({ ...(ref === undefined ? {} : { within: ref }), all })
-    this.kept = { of, all, tree, at: this.watch.now() }
+    this.kept.read = { of, all, tree, at: this.watch.now() }
     if (all && tree.cut) this.watch.cuts()
     return tree
   }
@@ -119,12 +132,12 @@ export class Work {
     wants: 'all' | 'any',
   ): Promise<{ readonly epoch: string; readonly found: readonly Part[] }> => {
     const part = isWanted(what) ? what['in'] : undefined
-    const is = finder(what)
-    const near = await this.tree(part)
-    const found = flat(near.parts).filter(is)
-    if (!near.cut || (wants === 'any' && found.length > 0)) return { epoch: near.epoch, found }
+    const isAny = wants === 'any'
+    const near = await this.tree(part, !isAny)
+    const found = foundIn(flat(near.parts), what, isAny ? inReach : undefined)
+    if (!isAny || !near.cut || found.length > 0) return { epoch: near.epoch, found }
     const whole = await this.tree(part, true)
-    return { epoch: whole.epoch, found: flat(whole.parts).filter(is) }
+    return { epoch: whole.epoch, found: foundIn(flat(whole.parts), what, inReach) }
   }
 
   /** The ref of a part that is to be looked in. */
@@ -166,10 +179,36 @@ export class Work {
     await this.doing(`${SAID[op]} ${into}${saidOf(what)}`, asks, async ({ page }) => {
       const at = await this.meant(what, op)
       const to = more.to === undefined ? undefined : (await this.meant(more.to, op)).ref
+      // It may have been ended while the thing was looked for.
+      this.watch.goesOn()
       const { adds } = await actOn(page, op, at, to ?? more.value)
       if (adds !== undefined) this.watch.adds(adds)
       return at.ref
     })
+  }
+
+  /** Several fields of a form, each by its words: all of them are found in one look at it, and one that is not is looked for as any other. */
+  readonly fills = async (
+    all: readonly (readonly [string, string])[],
+    asks: string | null,
+  ): Promise<void> => {
+    const { epoch, parts } = await this.tree()
+    const controls = controlsOf(parts)
+    const seen = all.map(([words]) => named(controls, words, 'type'))
+    for (const [at, [words, value]] of all.entries()) {
+      const field = seen[at]
+      const said = `fill ${quoted(value.slice(0, 40))} into ${quoted(words)}`
+      // They are asked once, before the first.
+      await this.doing(said, at === 0 ? asks : null, async ({ page }) => {
+        const isSeen = field !== undefined && 'ref' in field
+        if (isSeen && field.near !== undefined) this.watch.took(words, field.near)
+        const to = isSeen ? { ref: field.ref, epoch } : await this.meant(words, 'type')
+        this.watch.goesOn()
+        const { adds } = await actOn(page, 'type', to, value)
+        if (adds !== undefined) this.watch.adds(adds)
+        return to.ref
+      })
+    }
   }
 
   /** The one thing that is meant by a thing, a ref, words, a pattern or what `all` takes. */
@@ -210,7 +249,7 @@ export class Work {
   }
 
   /** The command of a menu that a path leads to; null, there are no menus here. */
-  private readonly byPath = async (path: string): Promise<Found | null> => {
+  readonly byPath = async (path: string): Promise<Found | null> => {
     if (this.page.commands === undefined) return null
     const { elements, epoch } = await this.page.snapshot({ named: path, op: 'click' })
     return { ...named(elements, path, 'click'), epoch }

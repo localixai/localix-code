@@ -6,7 +6,9 @@ import { TOLD } from '@localix-code/program'
 
 import { likelier } from '../controls.ts'
 import type { Part } from './tree.ts'
-import { flat, textOf } from './tree.ts'
+import { flat, pressedAt, textOf } from './tree.ts'
+
+const plain = (words: string): string => words.trim().toLowerCase()
 
 /** What is done with a thing: the first of what each is told. */
 export interface Does {
@@ -82,11 +84,11 @@ const stateNames = Object.keys(STATES) as readonly State[]
 
 /** The kinds a word names, one or several (`rows` too); null, it is no kind. */
 function kindsOf(word: string): readonly string[] | null {
-  const plain = word
-    .trim()
-    .toLowerCase()
+  // The system's own word for one begins with two letters of its own: `AXButton`.
+  const bare = plain(word)
     .replaceAll(/[\s_-]/g, '')
-  for (const one of [plain, plain.replace(/s$/, ''), plain.replace(/es$/, '')]) {
+    .replace(/^ax/, '')
+  for (const one of [bare, bare.replace(/s$/, ''), bare.replace(/es$/, '')]) {
     const kinds = KINDS[one]
     if (Object.hasOwn(KINDS, one) && kinds !== undefined) return kinds
     if (ROLES.has(one)) return [one]
@@ -131,13 +133,23 @@ export const isWanted = (what: unknown): what is Wanted =>
 /** What of a thing a program may ask for by name. */
 const ASKED: ReadonlySet<string> = new Set(['role', 'name', 'text', 'in', ...stateNames])
 
+type Is = (part: Part) => boolean
+
+/** What is asked for, the likelier first: where nothing is so, the next is. A word may be a kind of thing and what a button is called: `row` is a kind before it is a name, and
+ *  `Options` a name before it is a kind. */
+export function findersOf(what: unknown): readonly Is[] {
+  const kinds = typeof what === 'string' ? kindsOf(what) : null
+  if (typeof what !== 'string' || kinds === null) return [finder(what)]
+  const isKind: Is = ({ role }) => kinds.includes(role)
+  const isCalled: Is = ({ name }) => plain(name) === plain(what)
+  return /^\p{Lu}/u.test(what.trim())
+    ? [isCalled, isKind, (part) => saysSo(part, what)]
+    : [isKind, isCalled]
+}
+
 /** Whether a part is what is asked for. */
-export function finder(what: unknown): (part: Part) => boolean {
+function finder(what: unknown): Is {
   if (what === undefined) return ({ ref }) => ref !== null
-  if (typeof what === 'string') {
-    const kinds = kindsOf(what)
-    return kinds === null ? (part) => saysSo(part, what) : ({ role }) => kinds.includes(role)
-  }
   if (!isWanted(what)) return (part) => saysSo(part, what)
   const stray = Object.keys(what).find((name) => !ASKED.has(name))
   if (stray !== undefined)
@@ -169,15 +181,22 @@ function lineOf({ role, name, value, states, ref }: Part, text: string): string 
 /** A thing as a program has it. */
 function thingOf(part: Part, epoch: string, does: Does): object {
   const text = textOf(part)
-  /** What is only read is acted on by what it stands in. */
+  const read = `“${text.slice(0, 60)}” is only read: nothing is done with it`
   const of =
     <A extends readonly unknown[]>(act: (at: unknown, ...args: A) => unknown) =>
     (...args: A): unknown => {
-      if (part.ref === null)
-        throw new Error(`“${text.slice(0, 60)}” is only read: nothing is done with it`)
+      if (part.ref === null) throw new Error(read)
       return act(thing, ...args)
     }
-  const inside = (what: unknown): Found => ({ epoch, found: flat(part.kids).filter(finder(what)) })
+  /** A press on words is one on what they stand in. */
+  const pressed =
+    (act: Does['click']) =>
+    (how?: unknown): unknown => {
+      const at = pressedAt(part)
+      if (at === null) throw new Error(read)
+      return act(at === part ? thing : thingOf(at, epoch, does), how)
+    }
+  const inside = (what: unknown): Found => ({ epoch, found: foundIn(flat(part.kids), what) })
   const thing: object = {
     role: part.role,
     name: part.name,
@@ -186,9 +205,9 @@ function thingOf(part: Part, epoch: string, does: Does): object {
     ...Object.fromEntries(stateNames.map((name) => [name, part.states.includes(STATES[name])])),
     away: part.away,
     ref: part.ref,
-    click: of(does.click),
-    double: of(does.double),
-    right: of(does.right),
+    click: pressed(does.click),
+    double: pressed(does.double),
+    right: pressed(does.right),
     hover: of(does.hover),
     fill: of(does.fill),
     select: of(does.select),
@@ -216,6 +235,19 @@ const given = new WeakMap<object, At>()
 export const placeOf = (what: unknown): At | null =>
   typeof what === 'object' && what !== null ? (given.get(what) ?? null) : null
 
+/** What of the parts is asked for. `reach`: how those that are so are taken from all. */
+export function foundIn(
+  parts: readonly Part[],
+  what: unknown,
+  reach: (parts: readonly Part[], is: Is) => readonly Part[] = (all, is) => all.filter(is),
+): readonly Part[] {
+  for (const is of findersOf(what)) {
+    const found = reach(parts, is)
+    if (found.length > 0) return found
+  }
+  return []
+}
+
 /** What was found, as a program has it. */
 export interface Found {
   readonly epoch: string
@@ -224,8 +256,6 @@ export interface Found {
 
 export const thingsOf = ({ epoch, found }: Found, does: Does): object[] =>
   found.map((part) => thingOf(part, epoch, does))
-
-const plain = (words: string): string => words.trim().toLowerCase()
 
 /** The one of them that is likeliest meant: called so whole before one that only has the words, what can be acted on before what is
  *  read, and what is in sight before the rest; null, there is none. */

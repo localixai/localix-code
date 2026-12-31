@@ -1,6 +1,8 @@
 /** What any program would write that knows how apps are scripted, and has not read what is ours: it is done as it is meant. */
 import { describe, expect, test } from 'bun:test'
 
+import type { Commands } from '../../src/index.ts'
+import { isSpec } from '../../src/commands/wire.ts'
 import { programsOver } from '../support/chat-app.ts'
 import { notesApp } from '../support/notes-app.ts'
 
@@ -77,6 +79,110 @@ test('an app that tells its words only as it runs is asked for them with the sys
   expect(yes.counts.terms).toBe(2)
   const no = over({ tells: 'no' })
   expect((await no.run(program)).report).toContain(
-    "the person has not let Localix Code give Notes commands (System Settings, Privacy & Security, Automation): work in its window, open('Notes')",
+    'the person has said no to Localix Code giving Notes commands: do nothing more in Notes, and ask them whether to go on in its window',
   )
+})
+
+test('what several are told by is a list, though there is one of them, or none', async () => {
+  const { run } = over()
+  const program = `
+    const { notes } = Application('Notes')
+    print(notes.whose({ name: 'Nobody' }).name(), notes.whose({ name: 'Nobody' }).name().length)
+    print(notes.whose({ name: 'Trip' }).body().map((words) => words.toUpperCase()))
+    print(notes.whose({ name: 'Trip' }).pick('name', 'body')[0].body)
+  `
+  expect((await run(program)).report).toBe('[] 0\nHOTEL\nhotel')
+})
+
+test('a list of things is thrown away by one yes, which names each of them', async () => {
+  const app = notesApp()
+  const questions: string[] = []
+  const { run } = programsOver(
+    {},
+    { commands: app.port, asks: async (question) => questions.push(question) > 0 },
+  )
+  const program = `
+    const app = Application('Notes')
+    const old = app.notes().filter((note) => note.name() !== 'Plan')
+    app.delete(old, { asks: 'Delete the old ones?' })
+    print(app.notes.name())
+  `
+  expect((await run(program)).report).toBe('Plan')
+  expect(questions).toEqual([
+    'Delete the old ones?\ndelete 2: the note “Groceries”, the note “Trip” in Notes',
+  ])
+})
+
+const text = (name: string, code: string) => ({ name, code, type: ['text'] })
+
+/** A letter in Mail, as its question to the person needs it: who it goes to, and who sees it beside. */
+const letter = (all: Readonly<Record<string, readonly string[]>>) => {
+  const recipients = Object.keys(all).map((name) => ({
+    name,
+    code: name.slice(0, 4),
+    fields: [text('address', 'radd')],
+    holds: [],
+  }))
+  const kinds = [
+    { name: 'application', code: 'capp', fields: [], holds: ['outgoing message'] },
+    {
+      name: 'outgoing message',
+      code: 'bcke',
+      fields: [text('subject', 'subj')],
+      holds: Object.keys(all),
+    },
+    ...recipients,
+  ]
+  const commands = [
+    { name: 'send', code: 'emsgsend', direct: { type: ['outgoing message'] }, fields: [] },
+  ]
+  const port: Commands = {
+    terms: async () => ({
+      id: 'com.test.mail',
+      name: 'Mail',
+      terms: { kinds, commands, choices: [] },
+    }),
+    tell: async ({ command, direct }) => {
+      if (command !== 'coregetd' || !isSpec(direct)) return null
+      const { from, key } = direct
+      if (isSpec(from) && direct.form === 'prop' && (key as { type: string }).type === 'radd')
+        return [
+          ...(Object.entries(all).find(([name]) => name.slice(0, 4) === from.want)?.[1] ?? []),
+        ]
+      return direct.form === 'prop' ? 'Hi' : direct
+    },
+  }
+  return port
+}
+
+test('a letter is asked about with all who will see it', async () => {
+  const questions: string[] = []
+  const { run } = programsOver(
+    {},
+    {
+      commands: letter({
+        'to recipient': ['anna@example.test'],
+        'cc recipient': [],
+        'bcc recipient': ['audit@example.test', 'b@example.test'],
+      }),
+      asks: async (question) => questions.push(question) > 0,
+    },
+  )
+  await run("Application('Mail').outgoingMessages[0].send({ asks: 'Send the reply to Anna?' })")
+  expect(questions).toEqual([
+    'Send the reply to Anna?\nsend the outgoing message “Hi” to anna@example.test, bcc audit@example.test, b@example.test in Mail',
+  ])
+})
+
+test('it tells its words to a program that does not know them', async () => {
+  const { run } = over()
+  const { report } = await run(
+    "const app = Application('Notes'); print(app.help()); print(app.help('note')); print(app.help('export'))",
+  )
+  expect(report).toContain('kinds: application, folder, note')
+  expect(report).toContain(
+    'commands: send(note, { to }), doScript(text), sort(note), export(note, { in, as })',
+  )
+  expect(report).toContain('colour: plain | light yellow')
+  expect(report).toContain('export({ in: file, as: PDF })')
 })
