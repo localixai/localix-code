@@ -292,6 +292,7 @@ export const STATES: Readonly<Record<string, SpotFrame>> = {
   },
   'other-questions': OTHERS.questions,
   'other-runs': OTHERS.runs,
+  'other-named': OTHERS.named,
   'other-link': OTHERS.link,
   'other-works': { ...LEFT, ...OTHERS.works },
   'other-open': {
