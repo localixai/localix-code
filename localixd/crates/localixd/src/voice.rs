@@ -71,14 +71,13 @@ impl std::fmt::Debug for Voice {
 
 impl Voice {
     /// Speaking in the daemon's folder `home` with the files of `list` ([`LIST`]), each event given
-    /// to `events`, and what is found there. `ears` makes what hears over the folder of its models;
-    /// where it makes none there is no speaking, and the core is told so.
+    /// to `events`, and what is found there. `ears` makes what hears over the folder of its models.
     #[must_use]
     pub fn start(
         (home, list, log): (&Path, &str, Lines),
-        ears: impl FnOnce(&Path, (Say, Tell), Lines) -> Option<Ears>,
+        ears: impl FnOnce(&Path, (Say, Tell), Lines) -> Ears,
         events: mpsc::Sender<VoiceEvent>,
-    ) -> (Option<Self>, VoiceFound) {
+    ) -> (Self, VoiceFound) {
         let manifest = Manifest::parse(list).unwrap_or_else(|error| {
             log.write(&Log::new(Level::Warn, "voice.no_list").with("error", error));
             Manifest::default()
@@ -89,16 +88,7 @@ impl Voice {
         let say: Say = Box::new(move |said_| drop(said.blocking_send(VoiceEvent::Said(said_))));
         let spoke = events.clone();
         let tell: Tell = Box::new(move |it| drop(spoke.blocking_send(VoiceEvent::Spoke(it))));
-        let Some(ears) = ears(folder.root(), (say, tell), log.clone()) else {
-            let packs = folder.found(false, None);
-            return (
-                None,
-                VoiceFound {
-                    shared: None,
-                    ..packs
-                },
-            );
-        };
+        let ears = ears(folder.root(), (say, tell), log.clone());
         let spoken = ears.saying.as_ref().map(|saying| saying.languages());
         let found = folder.found(ears.microphone, spoken);
         let (wanted, wants) = watch::channel(Wanted::default());
@@ -109,7 +99,7 @@ impl Voice {
             hearing: ears.hearing,
             saying: ears.saying,
         };
-        (Some(voice), found)
+        (voice, found)
     }
 
     /// Does what the core asks; what it has to wait for is one of `tasks`.

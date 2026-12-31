@@ -36,9 +36,10 @@ impl VoiceLink {
     /// Speaks from now on with what `start` gives, told where to post its events.
     pub(super) fn serve(
         &mut self,
-        start: impl FnOnce(mpsc::Sender<VoiceEvent>) -> (Option<Voice>, VoiceFound),
+        start: impl FnOnce(mpsc::Sender<VoiceEvent>) -> (Voice, VoiceFound),
     ) {
-        (self.voice, self.found) = start(self.post.clone());
+        let (voice, found) = start(self.post.clone());
+        (self.voice, self.found) = (Some(voice), found);
     }
 
     /// What there is to speak with, for the core.

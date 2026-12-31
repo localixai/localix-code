@@ -83,14 +83,7 @@ from_template() {
     ! grep -q '@VERSION@\|@OSES@\|@OS@\|@CPU@' "$stage/$file" ||
       fail "$template/$file keeps a placeholder"
   done
-  # The executable links GPL code and is under that licence; the launcher and our source are MIT.
-  case "$template" in
-    platform)
-      cp "$root/LICENSE-GPL" "$stage/LICENSE"
-      cp "$root/LICENSE" "$stage/LICENSE-MIT"
-      ;;
-    *) cp "$root/LICENSE" "$stage/LICENSE" ;;
-  esac
+  cp "$root/LICENSE" "$stage/LICENSE"
 }
 
 mkdir -p "$out"

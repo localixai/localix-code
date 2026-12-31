@@ -3,7 +3,7 @@
 //! where `scripts/voice-files` brought them, and says that it was left out where it did not. The
 //! log, at its fullest, holds none of what was said (S7).
 
-#![cfg(all(unix, feature = "voice"))]
+#![cfg(unix)]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

@@ -29,7 +29,6 @@ use super::wire::Client;
 pub(crate) struct Rig {
     home: tempfile::TempDir,
     list: String,
-    hears: bool,
     shell: Option<(Mailbox, JoinHandle<()>)>,
     pub(crate) server: Server,
 }
@@ -66,15 +65,6 @@ const PLAIN: &[u8] = b"as its authors have it";
 impl Rig {
     /// A daemon that hears with the fake.
     pub(crate) async fn start() -> Self {
-        Self::hearing(true).await
-    }
-
-    /// One built without hearing.
-    pub(crate) async fn deaf() -> Self {
-        Self::hearing(false).await
-    }
-
-    async fn hearing(hears: bool) -> Self {
         let (pack, shared) = (gzipped(PACK), gzipped(b"what every pack needs"));
         let routes = BTreeMap::from([
             (PACK_PATH.to_owned(), pack.clone()),
@@ -95,7 +85,6 @@ impl Rig {
         let mut rig = Self {
             home: tempfile::tempdir().unwrap(),
             list: list.to_string(),
-            hears,
             shell: None,
             server,
         };
@@ -109,13 +98,10 @@ impl Rig {
         let store = SqliteStore::open(&home.join("daemon.db")).unwrap();
         let store = StoreLink::start(store, Queues::Kept);
         let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
-        let hears = self.hears;
-        let ears = |_: &Path, (say, tell): (Say, Tell), _: Lines| {
-            hears.then(|| Ears {
-                hearing: Box::new(Fake::start(say)),
-                microphone: false,
-                saying: Some(Box::new(Parrot(tell))),
-            })
+        let ears = |_: &Path, (say, tell): (Say, Tell), _: Lines| Ears {
+            hearing: Box::new(Fake::start(say)),
+            microphone: false,
+            saying: Some(Box::new(Parrot(tell))),
         };
         adapters.serve_voice(|events| {
             Voice::start((home, &self.list, Lines::new(|_| {})), ears, events)

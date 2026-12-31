@@ -267,7 +267,6 @@ gh attestation verify localixd-0.6.1-linux-x64.gz --repo localixai/localixd   # 
 `THIRD_PARTY_NOTICES.txt` is written from the cargo graph by cargo-about 0.9.3 (`about.toml`, the
 template `notices.tpl`) with `scripts/notices`: the `localixd` crate's dependencies for all four
 targets, build and dev dependencies left out. The licences it may name are `deny.toml`'s
-`[licenses] allow`, which `about.toml`'s `accepted` must repeat, and one exception by its crate's
-name, `tinyasr` (GPL-3.0-or-later): it makes the executable's licence GPL-3.0-or-later, ours staying
-MIT, and `scripts/check`'s `deny` holds a build without the feature `voice` clear of it. A change to the dependencies runs
-`scripts/notices` and commits the file with it.
+`[licenses] allow`, which `about.toml`'s `accepted` must repeat. There is no exception to them, so the
+executable stays MIT: a crate under the GPL fails `scripts/check`'s `deny`. A change to the dependencies
+runs `scripts/notices` and commits the file with it.

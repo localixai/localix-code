@@ -198,18 +198,6 @@ async fn a_pack_removed_while_it_comes_never_appears() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_daemon_built_without_hearing_says_so_and_brings_nothing() {
-    let rig = Rig::deaf().await;
-    let mut me = rig.client().await;
-    let add = json!({ "pack": "en-ru", "languages": ["en"] });
-    let state = ask(&mut me, "add", add).await;
-    let unsupported = json!({ "at": "failed", "why": "unsupported" });
-    assert_eq!(state["engine"], unsupported);
-    assert_eq!(pack(&state), &json!({ "at": "absent" }));
-    assert_eq!(rig.files(), Vec::<String>::new());
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_speaks_is_brought_whole_says_a_text_and_is_deleted() {
     let mut rig = Rig::start().await;
     let mut me = rig.client().await;

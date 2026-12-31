@@ -16,6 +16,12 @@ Every change a person who runs localixd would notice. The format is
 - Where speaking stands also says what each model is, who made it, its licence and the page it comes from
   (`voice/read`), and which languages the machine speaks.
 
+### Changed
+
+- The localixd executable is under the MIT License again, as its code is. What hears a voice and its models
+  are now under the Apache License 2.0, and nothing else in it is under the GPL. There is one build of
+  localixd, and it hears: the feature `voice` is gone.
+
 ## [0.22.0] - 2026-12-30
 
 ### Added

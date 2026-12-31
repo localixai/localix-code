@@ -59,13 +59,13 @@ serde_json = "=1.0.157"
 ghostty-vt-sys = "=0.9.0"
 # What hears a voice (`localixd-voice` only, LXD-066, 2026-12-29): one language model over a whole
 # recogniser, pure Rust with no dependency, streaming, so words come as they are said; 38 MB a pack
-# of languages, faster than the voice on two cores with no graphics chip. By revision: it has no
-# release. GPL-3.0-or-later, so the program that links it is given away under that licence
-# (README.md, "License"); a build without the feature `voice` links none of it. Lost: a program of
-# its own beside the daemon, spoken to over its pipes (a second release, a second signature, a
-# stream to frame and bound); whisper.cpp (whole seconds at a time, a C++ build, hundreds of MB for
-# the same words); sherpa-onnx (an ONNX runtime of tens of MB for each system).
-tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "39021c5372df3d311c9968583c60331e03ab097b" }
+# of languages, faster than the voice on two cores with no graphics chip. By revision: the first under
+# Apache-2.0, as its models are (its author's change of 2026-12-29; the code is what the GPL one
+# before it had). Lost: a program of its own beside the daemon, spoken to over its pipes (a second
+# release, a second signature, a stream to frame and bound); whisper.cpp (whole seconds at a time, a
+# C++ build, hundreds of MB for the same words); sherpa-onnx (an ONNX runtime of tens of MB for each
+# system).
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" }
 # A Mac's microphone (`localixd-voice`'s `src/os/macos.rs`, R6, P5): Core Audio behind a safe API.
 # Lost: `coreaudio-rs` alone, which cpal is over (`unsafe` for the device it opens and its errors);
 # an AVFoundation recorder (`unsafe` calls, and an Objective-C block for every piece of sound).

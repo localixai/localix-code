@@ -11,14 +11,6 @@ publish.workspace = true
 name = "localixd"
 path = "src/main.rs"
 
-[features]
-default = ["voice"]
-# Speaking in place of typing heard by the daemon itself (`localixd-voice`). It links `tinyasr`,
-# GPL-3.0-or-later, so a daemon built with it is given away under that licence (README.md,
-# "License"); one built without (`--no-default-features`) links nothing of it and says that
-# speaking is unsupported.
-voice = ["dep:localixd-voice", "dep:localixd-speech"]
-
 # The composition root (R4): it may know every crate; each wave adds the ones it wires.
 [dependencies]
 localixd-acp = { path = "../acp" }
@@ -40,8 +32,8 @@ localixd-process = { path = "../process" }
 localixd-registry = { path = "../registry" }
 localixd-store = { path = "../store" }
 localixd-transport = { path = "../transport" }
-localixd-speech = { path = "../speech", optional = true }
-localixd-voice = { path = "../voice", optional = true }
+localixd-speech = { path = "../speech" }
+localixd-voice = { path = "../voice" }
 # Devices: a browser key's fingerprint and pairing codes (`devices`, `devices_command`).
 localixd-e2e = { path = "../e2e" }
 localixd-channels = { path = "../channels" }

@@ -143,8 +143,6 @@ Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md); client
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The `localixd` executable that comes with the apps, or that they download, also has a speech recognizer
-under GPL-3.0-or-later inside, so as an executable it is under that licence ([localixd's own word on it](localixd/README.md#license)).
-It is a program of its own, which the apps talk to.
+MIT, see [LICENSE](LICENSE), and so is `localixd`, the program the apps talk to ([its own word on it](localixd/README.md#license)).
 
 <sub>Made by [Localix Lab](https://localix.ai)</sub>
