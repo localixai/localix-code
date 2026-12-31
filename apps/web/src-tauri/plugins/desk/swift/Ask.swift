@@ -91,8 +91,12 @@ extension Front {
         case "icon": return try Self.written(try Self.icon(of: seen.app))
         case "around":
             let ask = try Self.read(AroundAsk.self, args)
-            let most = min(200_000, max(0, ask.most ?? 12000))
-            return try Self.written(await off { Around(ask.whole == true ? nil : focus, in: root, mute: mute, most: most) })
+            let (most, app) = (min(200_000, max(0, ask.most ?? 12000)), seen.app.bundleIdentifier)
+            return try Self.written(await off {
+                guard ask.whole == true else { return Around(focus, in: root, mute: mute, most: most) }
+                // All of a browser's window is its page: what stands round that is the browser's own, and the same each time.
+                return Around(nil, in: Own.isBrowser(app) ? Round.page(in: root) ?? root : root, mute: mute, most: most)
+            })
         case "outline":
             // It is heard from the first look on: by the first act it is known what makes a noise by itself.
             _ = ear(of: id)

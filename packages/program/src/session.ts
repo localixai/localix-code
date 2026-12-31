@@ -41,6 +41,8 @@ export interface Outcome {
 const TURN = 10
 /** So often it is looked at how long. */
 const LOOKS = 200
+/** A line of a program is told whole where it is no longer than this. */
+const LONG = 120
 /** So deep a program may call itself. */
 const DEEP = 150
 /** So much one program may make in all, a value as one, and beside that each thing in it and each sixteen letters of a text: what it has let go of counts too. */
@@ -95,9 +97,14 @@ class Going implements Run {
 
   readonly at = (node: AnyNode): void => void (this.where = node)
 
-  /** The line it was at. */
-  get line(): number {
-    return this.where?.loc?.start.line ?? 1
+  /** The line it was at, and what stands there; of a long one, where a whole program may stand, the very part. */
+  placeIn(source: string): { readonly line: number; readonly said: string } {
+    const { where } = this
+    const line = where?.loc?.start.line ?? 1
+    const all = (source.split('\n')[line - 1] ?? '').trim()
+    if (all.length <= LONG || where === null) return { line, said: all }
+    const part = source.slice(where.start, where.end).replaceAll(/\s+/g, ' ')
+    return { line, said: part.length <= LONG ? part : `${part.slice(0, LONG)}…` }
   }
 
   readonly comes = (value: unknown): void => {
@@ -286,9 +293,7 @@ export class Session {
     try {
       return { value: await driven(all(), going.mayGoOn), fault: null }
     } catch (error) {
-      const { line } = going
-      const said = (source.split('\n')[line - 1] ?? '').trim()
-      return { value: undefined, fault: { line, said, why: whyOf(error) } }
+      return { value: undefined, fault: { ...going.placeIn(source), why: whyOf(error) } }
     } finally {
       going.ends()
       // One that is over only once another has begun leaves nothing: that one began without it, and goes on so.

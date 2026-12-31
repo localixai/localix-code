@@ -156,8 +156,9 @@ const looksOf = (work: Work, does: Does) => ({
     return (await work.page.read(0, MOST_TEXT)).text
   },
   menu: async (words: unknown = '') => {
-    const parts = String(words).toLowerCase().split(/\s+/).filter(Boolean)
     const paths = (await work.page.commands?.()) ?? []
+    if (words instanceof RegExp) return paths.filter((path) => path.search(words) >= 0)
+    const parts = String(words).toLowerCase().split(/\s+/).filter(Boolean)
     return paths.filter((path) => parts.every((word) => path.toLowerCase().includes(word)))
   },
   shot: async () => {

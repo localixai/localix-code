@@ -71,6 +71,7 @@ const ROLES: ReadonlySet<string> = new Set([
   'dialog',
   'toolbar',
   'group',
+  'form',
 ])
 
 const STATES = {
@@ -97,6 +98,10 @@ function kindsOf(word: string): readonly string[] | null {
   return null
 }
 
+/** Whether a word is a kind of thing before it is a name: `form`, `dialog`. */
+export const isKindWord = (what: unknown): what is string =>
+  typeof what === 'string' && /^\p{Ll}/u.test(what.trim()) && kindsOf(what) !== null
+
 /** What one is called by the words in it, where it has no name of its own. */
 const FILLED: ReadonlySet<string> = new Set([
   'row',
@@ -109,10 +114,17 @@ const FILLED: ReadonlySet<string> = new Set([
   'heading',
 ])
 
+/** By what a thing is known: what it is called, or its words where it has no name; and what stands in it, which a field may have from anywhere: “Choose a country first” is no name of a city's. */
+type Says = (part: Part) => readonly string[]
+const called: Says = (part) => [
+  part.name,
+  part.name === '' && FILLED.has(part.role) ? textOf(part) : '',
+]
+const held: Says = ({ value }) => [value]
+
 /** Whether it says so itself, and is not only what stands round one that does. */
-function saysSo(part: Part, sought: unknown): boolean {
-  const { role, name, value } = part
-  const all = [name, value, name === '' && FILLED.has(role) ? textOf(part) : '']
+function saysSo(part: Part, sought: unknown, says: Says): boolean {
+  const all = says(part)
   if (sought instanceof RegExp) {
     const pattern = new RegExp(sought.source, sought.flags.replaceAll(/[gy]/g, ''))
     return all.some((said) => said !== '' && pattern.test(said))
@@ -140,18 +152,18 @@ type Is = (part: Part) => boolean
  *  `Options` a name before it is a kind. */
 function findersOf(what: unknown): readonly Is[] {
   const kinds = typeof what === 'string' ? kindsOf(what) : null
-  if (typeof what !== 'string' || kinds === null) return [finder(what)]
+  if (typeof what !== 'string' || kinds === null) return [finder(what, called), finder(what, held)]
   const isKind: Is = ({ role }) => kinds.includes(role)
   const isCalled: Is = ({ name }) => plain(name) === plain(what)
   return /^\p{Lu}/u.test(what.trim())
-    ? [isCalled, isKind, (part) => saysSo(part, what)]
+    ? [isCalled, isKind, (part) => saysSo(part, what, called), (part) => saysSo(part, what, held)]
     : [isKind, isCalled]
 }
 
-/** Whether a part is what is asked for. */
-function finder(what: unknown): Is {
+/** Whether a part is what is asked for, `says`: by what of it. */
+function finder(what: unknown, says: Says): Is {
   if (what === undefined) return ({ ref }) => ref !== null
-  if (!isWanted(what)) return (part) => saysSo(part, what)
+  if (!isWanted(what)) return (part) => saysSo(part, what, says)
   const stray = Object.keys(what).find((name) => !ASKED.has(name))
   if (stray !== undefined)
     throw new Error(`a thing is asked for by ${[...ASKED].join(', ')}, not \`${stray}\``)
@@ -159,7 +171,7 @@ function finder(what: unknown): Is {
   const said = what['name'] ?? what['text']
   return (part) =>
     (kinds === null || kinds.includes(part.role)) &&
-    (said === undefined || saysSo(part, said)) &&
+    (said === undefined || saysSo(part, said, says)) &&
     stateNames.every(
       (name) =>
         what[name] === undefined || part.states.includes(STATES[name]) === Boolean(what[name]),

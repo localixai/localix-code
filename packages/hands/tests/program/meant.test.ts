@@ -58,6 +58,32 @@ test('a field is not one that only holds those words', async () => {
   expect(at.acts.map(({ ref }) => ref)).toEqual(['e10'])
 })
 
+test('a pattern is of what a thing is called before what stands in it', async () => {
+  const at = windowOf([
+    { r: 'combobox', n: 'Country', e: 'e1', v: 'Choose…' },
+    { r: 'combobox', n: 'City', e: 'e2', v: 'Choose a country first' },
+  ])
+  const { run } = programsOver({ X: at.app })
+  expect((await run("fill(/country/i, 'Greece'); print(all(/country/i).length)")).report).toBe('1')
+  expect(at.acts.map(({ ref }) => ref)).toEqual(['e1'])
+  // What only stands in one is found by that where nothing is called so.
+  expect((await run('print(one(/first/).name)')).report).toBe('City')
+})
+
+test('a part is named by what it is, and a menu by a pattern; what came to nothing is said to have', async () => {
+  const at = windowOf([
+    { r: 'form', n: '', e: 'e3', k: [field('Full name', 'e1')] },
+    { r: 'tab', n: 'Order form', e: 'e42' },
+  ])
+  const { run } = programsOver({ X: at.app })
+  expect((await run("print(text('form'))")).report).toBe('Full name')
+  expect((await run('print(menu(/export/i).join())')).report).toBe('File › Export As…')
+  const { report } = await run('click(menu(/nothing/)[0])')
+  expect(report).toContain(
+    '`click` is told nothing: what was looked for before it has come to none',
+  )
+})
+
 test('a form is filled in though a field is written with other signs, and all it lacks is told at once', async () => {
   const at = windowOf([field('Full name', 'e1'), field('E-mail', 'e2'), field('City', 'e3')])
   const { run } = programsOver({ X: at.app })

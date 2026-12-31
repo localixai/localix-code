@@ -11,7 +11,7 @@ import { inTheView } from '../known.ts'
 import type { PagePort } from '../page.ts'
 import { commandsBy, pathIn } from './menus.ts'
 import { FRESH_MS, lookedFor, quoted, saidOf, SOON_MS } from './sought.ts'
-import { foundIn, isWanted, placeOf } from './things.ts'
+import { foundIn, isKindWord, isWanted, placeOf } from './things.ts'
 import type { Part, Tree } from './tree.ts'
 import { flat, inReach, namesakes } from './tree.ts'
 import type { Place, Watch } from './watch.ts'
@@ -90,8 +90,12 @@ export class Work {
     return { epoch: whole.epoch, found: foundIn(flat(whole.parts), what, inReach) }
   }
 
-  /** The ref of a part that is to be looked in. */
-  readonly within = async (what: unknown): Promise<string> => (await this.meant(what, 'in')).ref
+  /** The ref of a part that is to be looked in: a word may be what it is, as it is for `all`, `look('form')`. */
+  readonly within = async (what: unknown): Promise<string> => {
+    const kind = isKindWord(what) ? { role: what } : null
+    const isThere = kind !== null && (await this.parts(kind, 'any')).found.length > 0
+    return (await this.meant(isThere ? kind : what, 'in')).ref
+  }
 
   /** Does something there, for which the person is asked first where the program says so. `all`: what they are asked about, where it is more than this one thing. */
   readonly doing = async <T>(
@@ -151,6 +155,10 @@ export class Work {
         ? this.byRef(controlRef(what) ?? what)
         : this.byWords(what.trim(), op, late)
     if (what instanceof RegExp || isWanted(what)) return lookedFor(this, what, op)
+    if (what === undefined)
+      throw new Error(
+        `\`${op === 'in' ? 'in' : SAID[op]}\` is told nothing: what was looked for before it has come to none`,
+      )
     throw new Error(
       `\`${op === 'in' ? 'in' : SAID[op]}\` is told what it is of: its words, a ref, /a pattern/, { role, name } or one of \`all()\``,
     )

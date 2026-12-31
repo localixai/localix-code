@@ -21,7 +21,7 @@ enum Own {
 
     /// Whether a window shows one: only a browser's does, and some browsers tell the address of the page as their window's own.
     static func isShown(in window: Node, of app: String?) -> Bool {
-        guard let app, isBrowser(app) else { return false }
+        guard isBrowser(app) else { return false }
         if let told = window.string(kAXDocumentAttribute), !told.isEmpty { return has(told) }
         return has(Round.page(in: window).flatMap(Round.address))
     }
@@ -30,8 +30,9 @@ enum Own {
     private static let known = Known()
 
     /// The apps that open a page, asked of the system once in a while: the person may bring another.
-    private static func isBrowser(_ app: String) -> Bool {
-        known.has(app) {
+    static func isBrowser(_ app: String?) -> Bool {
+        guard let app else { return false }
+        return known.has(app) {
             Set((page.map(NSWorkspace.shared.urlsForApplications(toOpen:)) ?? []).compactMap { Bundle(url: $0)?.bundleIdentifier?.lowercased() })
         }
     }

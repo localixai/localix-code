@@ -21,9 +21,9 @@ open(X)  an app by its name, a file by its path, a page by its address: what fol
 click(X, how) double(X) right(X) hover(X) drag(X, Y)  X: a control's words, for a row the whole name it begins with (click('Anna Smith')); /pattern/, { role, name }, a ref 'e12', one of all(), a command 'File › Export As…', 'at 640,380' of the last shot()
 fill(X, text) select(X, option) type(text) press('Cmd+S', 'Enter')  a form at once: fill({ Passport: 'AB123', Arrival: '2027-03-01', Visa: 'Tourist', Breakfast: true }): what it lacks is told all together with the rest filled in, and a list that another field brings is waited for. fill replaces what a field holds, and sets a box or a switch whatever it was: fill(/airplane/i, true); the name in a save panel takes a whole path: fill('Save As:', '~/Trips/ticket.pdf'). type goes where the caret is
 find(text, in) scroll('down', in) wait(X or () => …, seconds)  what comes to nothing is false for an \`if\`, and the end where nobody reads it
-look(in)  the window as an outline with refs, or all of one part
+look(in)  the window as an outline with refs, or all of one part, by its words or what it is: look('form')
 all(what) one(what) has(what)  all: those out of sight too. what: a role ('row', 'button', 'field', 'link', 'text'), words, /pattern/, or { role, name, in, selected, on }. Each has role, name, text, value, on, selected, disabled, and click(), fill(text), all(what) of its own, good though the list is drawn anew: for (const row of all({ role: 'row', name: /overdue/i })) { row.click(); print(row.name, text('Details')) }
-text(in)  all its words, or those of one part. menu(words)  the paths of its commands that have them: click(menu('duplicate')[0]). shot()  a picture. print(…) ask(question)
+text(in)  all its words, or those of one part. menu(words)  the paths of its commands that have them: click(menu(/duplicate/i)[0]). shot()  a picture. print(…) ask(question)
 system  the menu bar's icons and what they open: system.click('Clock'); the Dock after system.hover('bottom')
 
 Do what the person asked, to its end, and no more. What sends, pays, publishes or deletes waits for their yes in the very line:

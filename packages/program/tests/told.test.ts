@@ -89,6 +89,15 @@ test('what takes time is waited for where it stands, with `await` and without, o
   ])
 })
 
+const noB = (name: string) => (name === 'b' ? Promise.reject(new Error('no b')) : true)
+
+test('of a whole program in one line the very part that failed is told', async () => {
+  const given = { press: noB }
+  const long = `const words = ${JSON.stringify('x'.repeat(200))}; press('a'); press('b'); press('c')`
+  expect(await why(long, given)).toBe("1 press('b') | no b")
+  expect(await why("press('a'); press('b')", given)).toBe("1 press('a'); press('b') | no b")
+})
+
 test('what a given function refuses is an error of that line, and can be caught', async () => {
   const given = {
     press: (name: string) => Promise.reject(new Error(`no control is named "${name}"`)),
