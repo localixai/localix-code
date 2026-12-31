@@ -186,6 +186,7 @@ export function shell(
     drag: () => void called.push('drag'),
     leave: (_desk, stays) => void called.push(stays ? 'folds' : 'leave'),
     release: (desk) => void called.push(`release ${desk}`),
+    silent: (desk) => void called.push(`silent ${desk}`),
     bring: (desk) => void called.push(`bring ${desk}`),
     home: (session, folder, front) =>
       void called.push(`home ${session} ${folder}${front ? ' front' : ''}`),

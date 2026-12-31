@@ -1154,7 +1154,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   written, another field is gone to with nothing asked yet, or a text waits to be put in: the click is where it goes. Scrolling the app never folds it.
 - **It opens at once, whatever the app under it is at.** An app that is just starting, is busy, or is built on a browser's engine takes up to two
   seconds to tell of itself. After 150 ms the window opens by the app's name (`Look.late`): the field is there and takes words, and the title and the buttons come as the app
-  tells (`spot-touches.ts`). A question that was sent by then waits for that.
+  tells (`spot-touches.ts`), whatever chat the person has gone to in it meanwhile. A question that was sent by then waits for that, folded or not. An app
+  that never tells is said not to answer in the window's place, unless a message is begun there: that goes without it.
 - **What it showed goes away with it** (`spot-leaves.ts`): as it folds, its last picture stays in its place, fades, and is cut by the window's edge; an empty window never shrinks.
 - **Where it cannot open it says why in one line, and nothing is lost** (`SpotComing.refused`): the session that stood there goes to the stack. The line folds by itself after six seconds; an app that does
   not answer has Try Again, and leave the system has not given stays with Allow…. A session whose window is closed is no such case: it opens over the app in front.

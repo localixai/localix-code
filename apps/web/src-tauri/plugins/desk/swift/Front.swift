@@ -32,10 +32,16 @@ final class Front {
     var asking: Task<Void, Never>?
     /// A read that is still under way.
     private var reading: Task<Void, Never>?
-    /// The window has opened by the app's name alone: the app is still being looked at.
-    private(set) var isEarly = false
+    /// A look that is under way, or was told of before the app had told of itself.
+    private var soon: Soon<Result<Data, Words>>?
+    /// The app that is looked at for it; none, that is over.
+    private var comes: NSRunningApplication?
+    /// What is chosen there, as it copied that while the keys were its own.
+    private var ahead: Task<Reading?, Never>?
     /// A person sees nothing come of a key that takes longer than this and a frame or two.
-    private static let soon = Duration.milliseconds(150)
+    private static let patience = Duration.milliseconds(150)
+    /// A key that was pressed has gone to its app by then.
+    private static let pressed = Duration.milliseconds(30)
     /// The window's picture, where the read began one.
     private var picture: Task<Picture, Error>?
     /// Where the last picture that was shown was taken: a place in it can be pressed.
@@ -88,7 +94,7 @@ final class Front {
     func look(quiet: Bool, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
         forget()
         guard Access.reads else { return told(.failure(Words("reads"))) }
-        takes(copies: quiet ? .nothing : .all, soon: quiet ? nil : Self.soon) { () async throws(Words) in (try await Self.inFront(), nil) } told: { [weak self] in
+        takes(copies: quiet ? .nothing : .all, within: quiet ? nil : Self.patience) { () async throws(Words) in (try await Self.inFront(), nil) } told: { [weak self] in
             told(quiet && self?.seen?.app.isActive != true ? .failure(.closed) : $0)
         }
     }
@@ -98,7 +104,7 @@ final class Front {
     private static func inFront() async throws(Words) -> NSRunningApplication {
         let front = { NSWorkspace.shared.frontmostApplication }
         _ = await Paste.until { front()?.processIdentifier != getpid() }
-        guard let app = front() else { throw Words("silent") }
+        guard let app = front() else { throw .silent }
         if Field.secret(app) || app.processIdentifier == getpid() { throw Words("closed") }
         return app
     }
@@ -110,55 +116,72 @@ final class Front {
         takes(copies: .nothing) { () async throws(Words) in try await self.opened(ask) } told: { told($0) }
     }
 
-    /// Takes the window of the app that `comes`, and what is typed there. `soon`: by then it is told of by its name, if by no more.
+    /// Takes the window of the app that `comes`, and what is typed there. Where that takes longer than `time` it is told of early.
     private func takes(
-        copies: Looking.Copies, soon: Duration? = nil,
+        copies: Looking.Copies, within time: Duration? = nil,
         _ comes: @escaping @MainActor () async throws(Words) -> (app: NSRunningApplication, window: Node?),
         told: @escaping @MainActor (Result<Data, Words>) -> Void
     ) {
         Field.bePatient()
-        let asked = turn
-        let told = Once(told)
-        reading = Task {
-            defer { if asked == turn { isEarly = false } }
+        let (asked, soon) = (turn, Soon(told))
+        self.soon = soon
+        let whole = Task { () -> Result<Data, Words> in
             do throws(Words) {
                 let (app, window) = try await comes()
-                let early = soon.map { soon in
-                    Task {
-                        try? await Task.sleep(for: soon)
-                        // What is chosen in one that tells of nothing is copied while the keys are its own: that is waited for.
-                        guard !Task.isCancelled, asked == turn, !Awake.isMute(app), let look = try? Self.written(Look.early(at: app)) else { return }
-                        seen = Seen(turn: asked, app: app, root: Node(app: app.processIdentifier), focus: nil, place: nil)
-                        isEarly = true
-                        told(.success(look))
-                    }
-                }
-                defer { early?.cancel() }
+                if asked == turn { self.comes = app }
                 // The card takes the person's keys as it opens: from then on nothing is copied by one.
-                let looking = try await Looking(at: app, copies: told.isOver && copies == .all ? .files : copies, in: window)
+                var looking = try await Looking(at: app, copies: soon.isEarly && copies == .all ? .files : copies, in: window)
+                if asked == turn, !looking.hasSomething, let copied = await ahead?.value { looking.takes(copied) }
                 let title = looking.look.spot.window.title
                 if asked != turn || Task.isCancelled {
                     looking.reading?.picture?.cancel()
                     throw .closed
                 }
+                self.comes = nil
                 here = looking.reading.map { Here(source: $0.source, app: app, title: title) }
                 picture = looking.reading?.picture
                 let root = looking.root ?? Node(app: app.processIdentifier)
                 seen = Seen(turn: asked, app: app, root: root, focus: looking.focus, place: looking.place)
                 refs = Refs("\(asked)")
-                told(.success(try Self.written(looking.look)))
-            } catch {
-                told(.failure(error))
-            }
+                return .success(try Self.written(looking.look))
+            } catch { return .failure(error) }
         }
+        soon.tells(whole, within: time) { [weak self] in await self?.early(asked, copies: copies == .all) }
     }
+
+    /// What is known of the app that is looked at without a word of its own: its name, and where it stands. None, it is waited for.
+    private func early(_ asked: Int, copies: Bool) async -> Result<Data, Words>? {
+        // What is chosen in one that tells of nothing is known by a copy alone, which is made while the keys are its own.
+        guard asked == turn, let app = comes, !Awake.isMute(app) else { return nil }
+        // One that sleeps may be of that kind, and says so only seconds later.
+        if copies, Awake.sleeps(app) {
+            ahead = Task { try? await Reading.copied(from: app, nil, after: .none) }
+            try? await Task.sleep(for: Self.pressed)
+        }
+        let id = app.processIdentifier
+        let place = await off { Window.front(of: id) }
+        guard asked == turn, comes != nil, let look = try? Self.written(Look.early(at: app, place)) else { return nil }
+        seen = Seen(turn: asked, app: app, root: Node(app: id), focus: nil, place: place)
+        return .success(look)
+    }
+
+    /// The window has opened by the app's name alone.
+    var isEarly: Bool { soon?.isEarly == true }
+
+    /// An app that had not told of itself as the window opened over it has by now, or never does.
+    func rested() async { await soon?.settled() }
 
     /// Looks once more, the person having done something in the app that was looked at: what they have chosen by now. Null, and
     /// the last look stands, where they are in another app, or, but for `any`, there is nothing to take.
     func again(any: Bool, _ told: @escaping @MainActor (Result<Data, Words>) -> Void) {
         guard let last = seen, last.app.isActive else { return told(Self.nothing) }
         Task {
-            await rested()
+            // The whole of a look that was told of early: nobody has heard it yet.
+            if let came = await soon?.rest() {
+                guard came == .failure(.silent) else { return told(came) }
+                // It never told of itself, and is still no more than its name.
+                return told(Result { () throws(Words) in try Self.written(Look.early(at: last.app, last.place)) })
+            }
             do throws(Words) {
                 let looking = try await Looking(at: last.app, copies: .files)
                 // Something else was looked at, read or put meanwhile.
@@ -176,9 +199,6 @@ final class Front {
     }
 
     private static let nothing = Result<Data, Words>.success(Data("null".utf8))
-
-    /// An app that had not told of itself as the window opened over it has by now, or never does.
-    func rested() async { if isEarly { await reading?.value } }
 
     /// Takes the picture of the window it was read in, the one begun with the read first; the field that is written in is outlined.
     func shot(_ told: @escaping @MainActor (Data?) -> Void) {
@@ -285,8 +305,10 @@ final class Front {
         Self.turns += 1
         turn = Self.turns
         reading?.cancel()
+        soon?.cancel()
         picture?.cancel()
-        (here, reading, picture, isEarly) = (nil, nil, nil, false)
+        (here, reading, picture) = (nil, nil, nil)
+        (soon, comes, ahead) = (nil, nil, nil)
     }
 
     /// The app is in front: the person may be in another by now. It has the `keys` too, but for what the pointer alone does.
@@ -312,20 +334,4 @@ final class Front {
 
     /// The card is a panel that has the keys without its app being in front: what is pressed would go to it.
     private static var cardHasKeys: Bool { NSApp?.keyWindow?.styleMask.contains(.nonactivatingPanel) == true }
-}
-
-/// Whoever asked is answered once, by what comes first.
-@available(macOS 13, *)
-@MainActor
-final class Once<Answer> {
-    private var told: (@MainActor (Answer) -> Void)?
-    var isOver: Bool { told == nil }
-
-    init(_ told: @escaping @MainActor (Answer) -> Void) { self.told = told }
-
-    func callAsFunction(_ answer: Answer) {
-        let told = told
-        self.told = nil
-        told?(answer)
-    }
 }

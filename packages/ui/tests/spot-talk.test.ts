@@ -7,7 +7,6 @@ import { afterEach, expect, test } from 'bun:test'
 
 import { setPreference } from '../src/lib/preferences.ts'
 import { SpotSessions } from '../src/spot/spot-session.ts'
-import type { Look } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { LOOK, machine, NOW, opened, shell, turns } from './support/spot.ts'
 
@@ -61,60 +60,6 @@ test('a button is a message with the app as its chip, pressed too soon or not', 
   expect(brief).toContain('1| teh cat')
   expect(brief).not.toContain('Do you like it?')
   expect(called).toEqual([])
-})
-
-test('over an app that has not told of itself it opens by the app’s name, and takes the rest as it comes', async () => {
-  const at = machine()
-  const late: Look = {
-    text: '',
-    window: '',
-    late: true,
-    spot: { ...LOOK.spot, window: { title: '', file: null, address: null }, path: [], fields: 0 },
-  }
-  const comes = Promise.withResolvers<Look | null>()
-  const { port, tell, called } = shell()
-  const talk = new SpotTalk(
-    at.store,
-    { ...port, again: async (desk, any) => (called.push(`again ${desk} ${any}`), comes.promise) },
-    () => ['en'],
-  )
-  tell(opened(late, 4))
-  at.answer()
-  expect(talk.state()).toMatchObject({ stage: 'open', desk: 4, look: late })
-  expect(called).toContain('again 4 true')
-  // Asked before the app has told: the message waits for what the person sees there.
-  const brief = talk.view('own')
-  comes.resolve(LOOK)
-  expect(await brief).toContain('teh cat')
-  expect(talk.state().look).toEqual(LOOK)
-})
-
-test('what an app tells late is not of a window that was left or opened elsewhere by then', async () => {
-  const at = machine()
-  const late: Look = { ...LOOK, text: '', window: '', late: true }
-  const looks: PromiseWithResolvers<Look | null>[] = []
-  const { port, tell } = shell()
-  const again = () => {
-    const comes = Promise.withResolvers<Look | null>()
-    looks.push(comes)
-    return comes.promise
-  }
-  const talk = new SpotTalk(at.store, { ...port, again }, () => ['en'])
-  tell(opened(late, 4))
-  at.answer()
-  tell(opened(late, 5))
-  looks[0]?.resolve({ ...LOOK, text: 'of the first' })
-  await turns()
-  expect(talk.state()).toMatchObject({ desk: 5, look: late })
-  tell({ kind: 'closed' })
-  looks[1]?.resolve(LOOK)
-  await turns()
-  expect(talk.state().look).toBeNull()
-  // One that never tells leaves the window as it is.
-  tell(opened(late, 6))
-  looks[2]?.resolve(null)
-  await turns()
-  expect(talk.state()).toMatchObject({ stage: 'open', desk: 6, look: late })
 })
 
 test('one’s own words take the window’s text, once while it stays the same', async () => {

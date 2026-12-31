@@ -56,8 +56,10 @@ struct Look: Encodable, Sendable {
     /// The app has not told of itself yet, and is known by its name alone.
     var late: Bool?
 
-    /// Of an app that takes longer to tell of itself than a person waits for a window.
-    static func early(at app: NSRunningApplication) -> Look { Look(window: "", spot: .init(app: .init(app)), late: true) }
+    /// Of an app that takes longer to tell of itself than a person waits for a window; `place`: where the system has it stand.
+    static func early(at app: NSRunningApplication, _ place: CGRect?) -> Look {
+        Look(window: "", spot: .init(app: .init(app)), place: place.map(Place.init), late: true)
+    }
 }
 
 /// What is asked of the app for it, off the main thread.

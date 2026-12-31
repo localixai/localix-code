@@ -20,7 +20,7 @@ enum Awake {
     static func focus(in app: NSRunningApplication) async throws(Field.Refusal) -> Node? {
         let id = app.processIdentifier
         let first = try await focus(in: id, within: moment)
-        let sleeps = !woken.contains(id) && built(app)
+        let sleeps = sleeps(app)
         if let first {
             if await !off({ hollow(first, page: !sleeps) }) {
                 // The field for the address tells of itself while the page under it sleeps still.
@@ -51,6 +51,9 @@ enum Awake {
         }
         return found
     }
+
+    /// It was never asked, and tells of its controls only a moment after it is.
+    static func sleeps(_ app: NSRunningApplication) -> Bool { !woken.contains(app.processIdentifier) && built(app) }
 
     /// It has said by now that it tells of nothing, and waking it will not change that: what is chosen there is known only by a copy.
     static func isMute(_ app: NSRunningApplication) -> Bool { mute.contains(app.processIdentifier) && !built(app) }

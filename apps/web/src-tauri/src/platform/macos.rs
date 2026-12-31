@@ -105,6 +105,7 @@ impl Platform for Macos {
                 anywhere::anywhere_ask,
                 anywhere::anywhere_shot,
                 anywhere::anywhere_release,
+                anywhere::anywhere_silent,
                 anywhere::anywhere_bring,
                 anywhere::anywhere_open,
                 anywhere::anywhere_go,

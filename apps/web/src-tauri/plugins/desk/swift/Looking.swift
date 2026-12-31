@@ -9,6 +9,8 @@ struct Words: Error, Equatable {
     init(_ said: String) { self.said = said }
 
     static let closed = Words("the window is no longer open")
+    /// The app does not answer.
+    static let silent = Words("silent")
 }
 
 /// The window that was looked at, and what was in focus there.
@@ -74,7 +76,7 @@ struct Looking {
     init(at app: NSRunningApplication, copies: @autoclosure @MainActor () -> Copies = .all, in window: Node? = nil) async throws(Words) {
         let (id, mute) = (app.processIdentifier, Field.terminal(app))
         let focus: Node?
-        do { focus = try await Awake.focus(in: app) } catch { throw Words("silent") }
+        do { focus = try await Awake.focus(in: app) } catch { throw .silent }
         let (root, round) = await off {
             let whole = Node(app: id)
             let root = whole.node(kAXFocusedWindowAttribute) ?? whole.node(kAXMainWindowAttribute) ?? focus?.node(kAXWindowAttribute) ?? window
@@ -102,6 +104,15 @@ struct Looking {
     var hasSomething: Bool {
         let chosen = look.spot.chosen
         return !look.text.isEmpty || !chosen.text.isEmpty || !chosen.files.isEmpty || chosen.rows > 0
+    }
+
+    /// What is chosen there, as the app has copied it.
+    mutating func takes(_ copied: Reading) {
+        guard case let .copied(text) = copied.source else { return }
+        reading = copied
+        look.text = text
+        look.spot.chosen.text = text
+        look.spot.chosen.editable = true
     }
 
     private mutating func read(_ field: Field, writes: Bool, _ app: NSRunningApplication, _ copies: @MainActor () -> Bool) async {

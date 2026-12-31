@@ -213,6 +213,7 @@ export function tauriSpot(shell: ShellCalls, warn: (text: string) => void): Spot
     drag: () => tell('anywhere_drag'),
     leave: (desk, stays) => tell('write_leave', { desk, stays }),
     release: (desk) => tell('anywhere_release', { desk }),
+    silent: (desk) => tell('anywhere_silent', { desk }),
     bring: (desk) => tell('anywhere_bring', { desk }),
     home: (session, folder, front) => tell('anywhere_home', { session, cwd: folder, front }),
     allow: (what) => tell('write_allow', { what }),

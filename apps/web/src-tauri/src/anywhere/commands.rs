@@ -185,6 +185,12 @@ pub(crate) fn anywhere_home(app: AppHandle, session: Option<String>, cwd: String
     home(&app, Home { session, cwd }, front);
 }
 
+/// The app under the window, which opened by its name, has not told of itself: the window says so in its place.
+#[tauri::command]
+pub(crate) fn anywhere_silent(state: State<'_, Anywhere>, desk: u64) {
+    state.with(|on| on.silent(desk));
+}
+
 /// The person asks back the window that is worked in.
 #[tauri::command]
 pub(crate) fn anywhere_bring(state: State<'_, Anywhere>, desk: u64) {

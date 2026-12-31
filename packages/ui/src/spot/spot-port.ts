@@ -14,7 +14,8 @@ export interface Look {
   readonly text: string
   /** The system's own name for the window, the same one while that stands. */
   readonly window: string
-  /** The app has not told of itself yet, and is known by its name alone: `again` answers once it has. */
+  /** The app has not told of itself yet, and is known by its name alone: `again` answers once it has, and late once
+   *  more where it never does. */
   readonly late?: boolean
 }
 
@@ -163,6 +164,8 @@ export interface SpotPort {
   readonly leave: (desk: number | null, stays: boolean) => void
   /** Nothing more is asked of that app and window. */
   readonly release: (desk: number) => void
+  /** The app the window has opened over by its name does not answer: the shell has the window say so. */
+  readonly silent: (desk: number) => void
   /** Brings that window in front; the shell then opens this one over it. */
   readonly bring: (desk: number) => void
   /** Has Localix Code's window show that chat, null a new one, and this window go to its place there; `front`, that

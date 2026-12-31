@@ -30,6 +30,11 @@ struct Window: Equatable, Sendable {
         return told?.first { $0[kCGWindowIsOnscreen] as? Bool == true }.flatMap(Window.init)?.frame
     }
 
+    /// The window of that app that is in front of its others, as the system has it: the app itself is not asked.
+    static func front(of app: pid_t, among all: [Window] = shown()) -> CGRect? {
+        all.first { $0.owner == app && $0.layer == 0 && !$0.isClear }?.frame
+    }
+
     /// The app has a menu open.
     static func hasMenu(of app: pid_t) -> Bool { !menus(of: app, among: shown()).isEmpty }
 

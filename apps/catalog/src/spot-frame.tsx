@@ -220,6 +220,7 @@ export function drawSpot(root: HTMLElement, name: string): void {
     open: none,
     leave: none,
     release: none,
+    silent: none,
     bring: none,
     go: forever,
     where: forever,

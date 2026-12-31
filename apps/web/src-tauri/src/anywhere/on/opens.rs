@@ -137,8 +137,20 @@ impl On {
         }
         self.turns.leaves();
         if asked {
-            self.stands_at(None, true);
+            // One that opened by its app's name says so where it is.
+            if self.stands {
+                self.takes = true;
+            } else {
+                self.stands_at(None, true);
+            }
             tell(&self.app, "anywhere://refused", json!({ "why": why }));
+        }
+    }
+
+    /// The window opened by its app's name, and the app does not answer after all.
+    pub(in crate::anywhere) fn silent(&mut self, desk: u64) {
+        if self.turns.is_front(desk) {
+            self.fails(true, "silent");
         }
     }
 
