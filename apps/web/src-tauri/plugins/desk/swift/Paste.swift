@@ -100,25 +100,26 @@ final class Paste {
     /// What `read` finds on the clipboard once the app has copied; what was there before comes back.
     private func taken<T: Sendable>(within time: Duration, _ read: @escaping @MainActor (NSPasteboard) -> T?) async -> T? {
         await inTurn { [self] in
-            let (before, count) = (kept(), board.changeCount)
+            // The system counts our own key too, a moment after it was made: with that there is one more, and any other is
+            // the person's.
+            let (before, count, own) = (kept(), board.changeCount, touches() + 1)
             press(.copy)
-            let touched = touches()
             guard await Self.until(within: time, { [board] in board.changeCount != count }) else {
-                returning = Task { [self] in await giveBackLate(before, count, touched) }
+                returning = Task { [self] in await giveBackLate(before, count, own) }
                 return nil
             }
             let came = read(board)
             // The person copies too: what came may be theirs.
-            if touches() == touched { fill(before) }
+            if touches() <= own { fill(before) }
             return came
         }
     }
 
     /// The app may still copy what it was asked to. Nobody tells whose a copy is: after a key or a click, wherever it was,
     /// it may be the person's, and is left alone.
-    private func giveBackLate(_ before: [NSPasteboardItem], _ count: Int, _ touched: Int) async {
-        let copied = await Self.until(within: Self.late) { board.changeCount != count || touches() != touched }
-        guard copied, !Task.isCancelled, touches() == touched else { return }
+    private func giveBackLate(_ before: [NSPasteboardItem], _ count: Int, _ own: Int) async {
+        let copied = await Self.until(within: Self.late) { board.changeCount != count || touches() > own }
+        guard copied, !Task.isCancelled, touches() <= own else { return }
         held = (before, count + 1)
         giveBack()
     }
@@ -197,7 +198,7 @@ final class Paste {
         }
     }
 
-    /// The system counts them as they are made, before any app hears of them.
+    /// The system counts them as they are made, those of a program too, and a program's a millisecond or so after.
     static func touches() -> Int {
         [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
             .reduce(0) { $0 + Int(CGEventSource.counterForEventType(.combinedSessionState, eventType: $1)) }

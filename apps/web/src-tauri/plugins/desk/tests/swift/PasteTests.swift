@@ -20,6 +20,26 @@ struct PasteTests {
         var copied = false
     }
 
+    /// The clipboard as the system has it: a key that we make is counted with the person's, a moment after it was made.
+    private func paste(_ hand: Hand, press: @escaping @MainActor (Paste.Key) -> Void = { _ in }) -> Paste {
+        Paste(on: board, press: { key in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1))
+                hand.touches += 1
+            }
+            press(key)
+        }, touches: { hand.touches })
+    }
+
+    @Test func whatIsCopiedForAQuestionGoesAndThePersonsOwnComesBack() async {
+        let paste = paste(Hand(), press: app(after: .milliseconds(30)) {
+            board.clearContents()
+            board.setString("selected", forType: .string)
+        })
+        #expect(await paste.copied() == "selected")
+        #expect(there == "the person's")
+    }
+
     /// An app that does `act` at a key, so long after it.
     private func app(after wait: Duration, _ act: @escaping @MainActor () -> Void) -> @MainActor (Paste.Key) -> Void {
         { _ in
@@ -32,11 +52,11 @@ struct PasteTests {
 
     @Test func whatAnAppCopiesTooLateIsGivenBack() async {
         let hand = Hand()
-        let paste = Paste(on: board, press: app(after: .milliseconds(500)) {
+        let paste = paste(hand, press: app(after: .milliseconds(500)) {
             board.clearContents()
             board.setString("selected", forType: .string)
             hand.copied = true
-        }, touches: { hand.touches })
+        })
         #expect(await paste.copied(within: .milliseconds(100)) == nil)
         #expect(await Paste.until(within: .seconds(3)) { hand.copied })
         #expect(await Paste.until { there == "the person's" })
@@ -45,7 +65,7 @@ struct PasteTests {
     /// Nothing was selected, so the app copied nothing; the person copies something a moment after.
     @Test func whatThePersonCopiesAfterAKeyIsTheirs() async {
         let hand = Hand()
-        let paste = Paste(on: board, press: { _ in }, touches: { hand.touches })
+        let paste = paste(hand)
         #expect(await paste.copied(within: Paste.glance) == nil)
         try? await Task.sleep(for: .milliseconds(300))
         hand.touches += 1
@@ -57,13 +77,11 @@ struct PasteTests {
 
     @Test func whatThePersonCopiesWhileTheAppIsAskedIsTheirs() async {
         let hand = Hand()
-        let paste = Paste(on: board, press: { _ in
-            Task { @MainActor in
-                hand.touches += 1
-                board.clearContents()
-                board.setString("copied by hand", forType: .string)
-            }
-        }, touches: { hand.touches })
+        let paste = paste(hand, press: app(after: .milliseconds(5)) {
+            hand.touches += 1
+            board.clearContents()
+            board.setString("copied by hand", forType: .string)
+        })
         _ = await paste.copied()
         #expect(there == "copied by hand")
     }
@@ -71,7 +89,7 @@ struct PasteTests {
     /// The key may have come before anybody began to wait for a late copy.
     @Test func aKeyWhileTheAppIsAskedCountsToo() async {
         let hand = Hand()
-        let paste = Paste(on: board, press: { _ in Task { @MainActor in hand.touches += 1 } }, touches: { hand.touches })
+        let paste = paste(hand, press: app(after: .milliseconds(5)) { hand.touches += 1 })
         #expect(await paste.copied(within: Paste.glance) == nil)
         board.clearContents()
         board.setString("copied by hand", forType: .string)
