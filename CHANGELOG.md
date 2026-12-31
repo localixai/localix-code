@@ -5,7 +5,9 @@
 - Your agent works in your Mac's apps about twice as fast, and gets there in half the steps. It used to press, look and press again; now it writes all of a task down at once, and the task is done in one go. On ten everyday tasks, a
   message, an order form, a folder of files to rename, it took 77 seconds where it had taken 144. You still say yes before anything is sent, paid, published or deleted.
 - For what your apps keep, reminders, notes, the calendar, mail, files, your agent asks the apps themselves, with no window opening over your work. A reminder is ticked in a tenth of a second. The first time, macOS asks you for each app
-  whether Localix Code may; say no, and your agent works in the app's window as before.
+  whether Localix Code may; say no, and your agent leaves that app and asks you before it goes on in its window.
+- What you are asked names all of it: everybody a letter goes to, hidden copies too, and each of the notes or files that go. Your agent never sets what apps may do on your Mac, or what begins as you log in: it opens that page of System
+  Settings and tells you what to switch.
 - Your agent finds things by what you would call them: a chat by the name of the person, a file by its folder and name. It opens a file or a page straight away, and saves to the folder you name.
 - After a press your agent waits for what the page answers. An order that was placed half a second later used to look as if nothing had happened.
 - A step in your apps says which apps it is in, “Use Notes and Reminders”, and opens to what was done, line by line.

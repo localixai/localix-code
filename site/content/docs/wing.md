@@ -26,9 +26,9 @@ While the agent works, Wing is one line that says which app it is using, with St
 
 ## What it asks you first
 
-Before it sends, pays, publishes or deletes, your agent asks you, in your language: “Send the letter to Anna?”. Under its words Wing shows the button that is really pressed. How much it may do without asking is the mode you choose for the session. It never reads a password or types one. In a password manager it does nothing.
+Before it sends, pays, publishes or deletes, your agent asks you, in your language: “Send the letter to Anna?”. Under its words Wing shows the button that is really pressed. How much it may do without asking is the mode you choose for the session. A letter is asked about with everybody it goes to, hidden copies too, and several things by the name of each. It never reads a password or types one. In a password manager it does nothing, and it never sets what apps may do on your Mac: it opens that page of System Settings and tells you what to switch.
 
-Reminders, Notes, Calendar, Mail, the Finder and many other apps take commands of their own, and there your agent asks the app itself. The first time, macOS asks whether Localix Code may control that app. If you say no, your agent works in the app's window instead. You can change it in System Settings › Privacy & Security › Automation.
+Reminders, Notes, Calendar, Mail, the Finder and many other apps take commands of their own, and there your agent asks the app itself. The first time, macOS asks whether Localix Code may control that app. If you say no, your agent leaves that app and asks you before it goes on in its window. You can change it in System Settings › Privacy & Security › Automation.
 
 A question from any of your sessions shows in Wing while Localix Code is not in front, so you can answer without leaving the app you are in. On your phone the same question waits in the chat.
 
