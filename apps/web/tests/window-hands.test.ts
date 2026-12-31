@@ -17,6 +17,9 @@ import { agentWindow } from '../src/host/agent-window.ts'
 import { openedBy } from '../src/host/platform/opened-by.ts'
 import { drawn, rig, text } from './support/window-hands.ts'
 
+// The store tells its page a frame later; there is no page here to draw one.
+Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => (run(), null) })
+
 const files = () => ({}) as FilesPort
 
 /** `url` asked for in a page that shows a.test while its load of b.test is on its way: the address

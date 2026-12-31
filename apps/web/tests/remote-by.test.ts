@@ -8,6 +8,9 @@ import { expect, test } from 'bun:test'
 
 import { remoteBy } from '../src/host/remote-by.ts'
 
+// The store tells its page a frame later; there is no page here to draw one.
+Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => (run(), null) })
+
 const page = () => createPageStore({ post: () => undefined, saved: null, save: () => undefined })
 
 test('the switch shows as asked, and a refusal puts it back with why', async () => {

@@ -100,6 +100,8 @@ host that does not read it.
   (lefthook, through `prepare`). Every command below runs there too.
 - `bun run check:static`: every gate and the types, seconds; the pre-push hook runs it.
 - `bun run check`: `check:static`, then the tests: before a change is called done and before a tag.
+  The tests run in five processes at once, so a file stands alone: what it needs of a page it opens
+  itself (`tests/support/page.ts`), and leans on nothing another file left behind.
 - `bun run test:layout`: the shared ui's layout in a browser (`apps/catalog`, Playwright);
   `LAYOUT_CHROME=1` runs it on the installed Chrome instead of Playwright's own. It is run on a
   Mac, whose font is the product's, by the person making the change; `bun run check` needs no

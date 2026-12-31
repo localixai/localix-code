@@ -4,28 +4,24 @@
  * host's layer stack its place (the phone's Back), and leaves the screen under it as it was.
  */
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
+import type { Window } from 'happy-dom'
+import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { Dialog, type DialogProps } from '../src/controls/dialog.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
+import { openPage } from './support/page.ts'
+
+// A dialog leaves at once: the page under test animates nothing.
+MotionGlobalConfig.skipAnimations = true
 
 let window: Window
 let root: Root
 let host: HTMLElement
 
 beforeEach(() => {
-  window = new Window()
-  Object.assign(globalThis, {
-    window,
-    document: window.document,
-    Element: window.Element,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    KeyboardEvent: window.KeyboardEvent,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  })
+  window = openPage()
   host = window.document.createElement('div') as unknown as HTMLElement
   window.document.body.append(host as never)
   root = createRoot(host)

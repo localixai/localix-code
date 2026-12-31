@@ -62,6 +62,16 @@ export function workspaceSources(): string[] {
   return workspaceFiles().filter((file) => WORKSPACE.test(file) && /\/src\/.+\.tsx?$/.test(file))
 }
 
+/** What `file` holds; null, it has gone since the files were listed: another run's probe, an editor's own file. */
+export async function textOf(file: string): Promise<string | null> {
+  try {
+    return await Bun.file(file).text()
+  } catch (error) {
+    if (existsSync(file)) throw error
+    return null
+  }
+}
+
 /** Lines that are code: not blank, not only a comment. */
 export function codeLines(text: string): string[] {
   return text.split('\n').filter((line) => {

@@ -5,7 +5,6 @@
  * product; only the words of the first and the mark of the second follow where it is shown.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -17,25 +16,17 @@ import { hereStep, PRODUCTS, productFace, WELCOMED } from '../src/welcome/produc
 import type { Welcomed } from '../src/welcome/products.ts'
 import { shouldWelcome, welcomeFlag } from '../src/welcome/use-welcome.ts'
 import { Welcome } from '../src/welcome/welcome.tsx'
+import { openPage } from './support/page.ts'
 
-const page = new Window()
+const page = openPage()
 
 beforeAll(() => {
-  Object.assign(globalThis, {
-    window: page,
-    document: page.document,
-    HTMLElement: page.HTMLElement,
-    Element: page.Element,
-    Node: page.Node,
-    KeyboardEvent: page.KeyboardEvent,
-    MutationObserver: page.MutationObserver,
-    // The places' row watches its size for its edges; the test page has no layout to watch.
-    ResizeObserver: class {
-      observe(): void {}
-      disconnect(): void {}
-    },
-    IS_REACT_ACT_ENVIRONMENT: true,
-  })
+  // The places' row watches its size for its edges; the test page has no layout to watch.
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
 })
 afterAll(async () => {
   await page.happyDOM.close()

@@ -12,11 +12,13 @@ import { stopRoute } from '../../src/workspace/window-router.ts'
  * A new page, made the globals React and the test draw into; the file closes it at its end. The
  * window's place is the module's own, shared by every file of one run: a file starts at no place,
  * whatever the file before it left open (Settings on a section, a machine's page), in whichever
- * order the system lists the files.
+ * order the system lists the files. It draws no frame of a system's own animation: one that is
+ * stopped there is refused as an error, so what moves goes by the script's clock alone.
  */
 export function openPage(): Window {
   stopRoute()
   const page = new Window()
+  Reflect.deleteProperty(page.Element.prototype, 'animate')
   Object.assign(globalThis, {
     window: page,
     document: page.document,
@@ -24,12 +26,16 @@ export function openPage(): Window {
     HTMLElement: page.HTMLElement,
     HTMLInputElement: page.HTMLInputElement,
     HTMLTextAreaElement: page.HTMLTextAreaElement,
+    SVGElement: page.SVGElement,
     Element: page.Element,
     Node: page.Node,
+    KeyboardEvent: page.KeyboardEvent,
     ResizeObserver: page.ResizeObserver,
     IntersectionObserver: page.IntersectionObserver,
     MutationObserver: page.MutationObserver,
     getComputedStyle: page.getComputedStyle.bind(page),
+    requestAnimationFrame: page.requestAnimationFrame.bind(page),
+    cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
   return page

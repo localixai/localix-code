@@ -3,8 +3,7 @@
  * picture, the one its welcome draws, so every product's first run looks alike; a problem after
  * that keeps its quiet mark.
  */
-import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
+import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -17,19 +16,10 @@ import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
 import type { Welcomed } from '../src/welcome/products.ts'
+import { openPage } from './support/page.ts'
 
-const page = new Window()
+const page = openPage()
 
-beforeAll(() => {
-  Object.assign(globalThis, {
-    window: page,
-    document: page.document,
-    HTMLElement: page.HTMLElement,
-    Element: page.Element,
-    Node: page.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  })
-})
 afterAll(async () => {
   await page.happyDOM.close()
 })
