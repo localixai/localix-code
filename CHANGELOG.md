@@ -52,7 +52,8 @@
 - A long answer in Wing no longer pushes the buttons under the field out of the window; the talk scrolls sooner.
 - Talk to Agents by: Voice is gone from Settings, ⌘P and Wing's … menu. The microphone opens only when you press it or hold ⌥Space, and on a call.
 - A chat no longer freezes on a long run of tool calls. With its steps unfolded, the window drew every one of them again on each word the agent wrote: a run of thousands stood still for more than a second as it opened
-  and took 41 ms of the processor each time. Only the steps near what you look at are drawn now, and it takes 4 ms however many there are.
+  and took 41 ms of the processor each time. Only the steps near what you look at are drawn now, and it takes 4 ms however many there are. Find reads all of
+  them, and once it is shut the chat is as fast as before.
 - Wing opens at once over an app that has not told of itself yet. Over Chrome, and any app built on it, the first time took 2.4 seconds with nothing to be seen, and over one that had just started a second. After 0.15 of a second
   the window is there now by the app's name, and what you are at comes into it. An app that never answers is said not to.
 - What you had copied stays yours. Where an app shows what is chosen in it only by a copy, such as a page that is drawn, Wing made one and left it on your clipboard.

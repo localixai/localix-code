@@ -17,13 +17,35 @@ import { openPage } from './support/page.ts'
 const page = openPage()
 afterAll(async () => page.happyDOM.close())
 
+/** The browser's word on what is near: said of each part as it begins to be followed, and then only as that changes. */
+const near = { parts: 3, height: 480 }
+class Observer {
+  constructor(private tell: (entries: readonly { isIntersecting: boolean }[]) => void) {}
+  observe(part: Element): void {
+    part.getBoundingClientRect = () => ({ top: 0, height: near.height }) as DOMRect
+    const at = Array.from(document.querySelectorAll('ol')).indexOf(part as HTMLOListElement)
+    queueMicrotask(() => this.tell([{ isIntersecting: at < near.parts }]))
+  }
+  disconnect(): void {
+    this.tell = () => undefined
+  }
+}
+const realObserver = globalThis.IntersectionObserver
+const observed = (is: boolean) => {
+  globalThis.IntersectionObserver = (is ? Observer : realObserver) as typeof IntersectionObserver
+}
+
 let root: Root | null = null
 const close = async () => {
   await act(async () => root?.unmount())
   root = null
   document.body.innerHTML = ''
 }
-afterEach(close)
+afterEach(async () => {
+  await close()
+  observed(false)
+  near.height = 480
+})
 
 const chain = (calls: number): readonly Step[] =>
   Array.from({ length: calls }, (_, at) => ({
@@ -99,4 +121,30 @@ test('once words are looked for every step is in the page, and stays where it is
   expect(document.querySelectorAll('.step')).toHaveLength(100)
   await show(steps)
   expect(document.querySelectorAll('.step')).toHaveLength(100)
+})
+
+const counts = (parts: readonly Element[]) => parts.map((part) => part.children.length)
+
+test('once nothing is looked for any more only the steps near the view stay, and what was used in Find', async () => {
+  observed(true)
+  const steps = chain(120)
+  expect(counts(await show(steps))).toEqual([20, 20, 20, 0, 0, 0])
+  const all = await show(steps, true)
+  expect(counts(all)).toEqual([20, 20, 20, 20, 20, 20])
+  await act(async () => all[4]?.querySelector('span')?.click())
+  const parts = await show(steps)
+  expect(counts(parts)).toEqual([20, 20, 20, 0, 20, 0])
+  // As tall as it was.
+  expect(parts[3]?.style.blockSize).toBe('calc(480px + 0 * var(--lx-step-line))')
+  // What they used stays the next time too.
+  await show(steps, true)
+  expect(counts(await show(steps))).toEqual([20, 20, 20, 0, 20, 0])
+})
+
+test('calls that come while the chat is in a pane that is not shown are boxes', async () => {
+  observed(true)
+  const steps = chain(120)
+  await show(steps.slice(0, 80))
+  near.height = 0
+  expect(counts(await show(steps))).toEqual([20, 20, 20, 0, 0, 0])
 })

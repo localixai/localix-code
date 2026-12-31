@@ -90,6 +90,20 @@ for (const { line, ...room } of [
       }
     })
 
+    test('Find reads every step, and once it is shut only those near the view are in the page again', async ({
+      page,
+    }) => {
+      await unfold(page)
+      const steps = page.locator('.lx-step')
+      await page.keyboard.press('ControlOrMeta+f')
+      await page.keyboard.type('Read')
+      await expect(steps).toHaveCount(CALLS)
+      await page.keyboard.press('Escape')
+      await rest(page)
+      expect(await steps.count()).toBeLessThan(MOST)
+      expect(await looked(page)).toBe('a step')
+    })
+
     test('what one opened and what one folded are as they were left', async ({ page }) => {
       await unfold(page)
       await scrollTo(page, 0.5)

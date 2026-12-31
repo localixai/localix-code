@@ -3,7 +3,7 @@
  * all of them: as they unfold, and then on every word the agent writes, since the browser lays the chat out anew. So the steps
  * stand in parts, and a part far from the view is one box of its height with the lines' traces in it: the chat is as long, and
  * scrolls, as if every step were there. A part the person has used stays drawn, so nothing they opened, marked or stand on is lost, and one drawn above
- * the view leaves what they read where it is. Once words are looked for in the chat every part is drawn: Find reads the page.
+ * the view leaves what they read where it is. While words are looked for in the chat every part is drawn: Find reads the page.
  */
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { memo, use, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -46,33 +46,43 @@ function usePlace(
   { isFirst, isNew }: Pick<PartProps, 'isFirst' | 'isNew'>,
 ): Place {
   const [place, setPlace] = useState<Place>({ isNear: isFirst || isNew, height: 0, steps: 0 })
-  if (use(RowsSearched) && !place.isNear) setPlace({ isNear: true, height: 0, steps: 0 })
+  const isSearched = use(RowsSearched)
+  if (isSearched && !place.isNear) setPlace({ isNear: true, height: 0, steps: 0 })
   const count = useRef(steps)
   count.current = steps
+  const isUsed = useRef(false)
+  // One that came while its chat was in a pane that is not shown has not been anywhere yet.
+  const isUnseen = useRef(isNew)
   useEffect(() => {
     const part = box.current
     if (part === null || isFirst) return undefined
-    let isUsed = false
     const pressed = () => {
-      isUsed = true
+      isUsed.current = true
     }
     part.addEventListener('click', pressed, { capture: true, once: true })
+    return () => part.removeEventListener('click', pressed, { capture: true })
+  }, [box, isFirst])
+  useEffect(() => {
+    const part = box.current
+    // Followed anew once nothing is looked for: the browser tells of a part as that begins, and then only as it comes or goes.
+    if (part === null || isFirst || isSearched) return undefined
     const observer = new IntersectionObserver(
       (entries) => {
         const isNear = entries.at(-1)?.isIntersecting === true
         const { height } = part.getBoundingClientRect()
-        // With no height the chat is in a pane that is not shown: nothing of it is anywhere.
-        if (height === 0 || (!isNear && (isUsed || isHeld(part)))) return
-        setPlace((was) => (was.isNear === isNear ? was : { isNear, height, steps: count.current }))
+        // With no height the chat is in a pane that is not shown: nothing of it is anywhere, and what was drawn stands.
+        if (height === 0 && !isUnseen.current) return
+        isUnseen.current = false
+        if (!isNear && (isUsed.current || isHeld(part))) return
+        setPlace((was) =>
+          was.isNear === isNear ? was : { isNear, height, steps: height === 0 ? 0 : count.current },
+        )
       },
       { root: viewOf(part), rootMargin: NEAR },
     )
     observer.observe(part)
-    return () => {
-      part.removeEventListener('click', pressed, { capture: true })
-      observer.disconnect()
-    }
-  }, [box, isFirst])
+    return () => observer.disconnect()
+  }, [box, isFirst, isSearched])
   return place
 }
 
