@@ -136,7 +136,9 @@ export class Programs<T extends KeyedTab> {
           throw new Error('`ask` is told the question, in words')
         this.goesOn()
         this.watch.does('ask')
-        return ports.asks(question.replaceAll(/\s+/g, ' ').trim())
+        const is = await ports.asks(question.replaceAll(/\s+/g, ' ').trim())
+        if (this.going !== null && is) this.going.isGranted = true
+        return is
       },
       sleep: async (seconds: unknown) => {
         const ms = Math.min(MOST_SLEEP, Math.max(0, Number(seconds) || 0)) * 1000
@@ -167,6 +169,7 @@ export class Programs<T extends KeyedTab> {
     return {
       goesOn: () => this.goesOn(),
       does: this.watch.does,
+      isGranted: () => this.going?.isGranted === true,
       doing: async (what, asks, work) => {
         this.goesOn()
         this.watch.does(what)

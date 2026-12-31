@@ -22,6 +22,8 @@ export interface Acts {
   readonly goesOn: () => void
   /** What is done or waited for now, in a few words. */
   readonly does: (what: string) => void
+  /** The person has said yes in this program to a question of its own, `if (ask('Delete these 12?'))`: what follows was asked about. */
+  readonly isGranted: () => boolean
   /** Does what changes something, after the person's yes where the program asks for it. */
   readonly doing: <T>(what: string, asks: string | null, work: () => Promise<T>) => Promise<T>
   /** Brings the app in front, with its window to work in. */

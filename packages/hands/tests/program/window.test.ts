@@ -18,10 +18,31 @@ describe('what has changed', () => {
       [
         '### Page: what has changed (untrusted content)',
         '  - heading "Order"',
-        '- - textbox "Field 0" [e0]',
-        '- - textbox "Field 1" [e1]',
+        '- - textbox "Field 0"',
+        '- - textbox "Field 1"',
         '- … 7 more lines gone',
         '+ - text "Order 1042 is placed."',
+      ].join('\n'),
+    )
+  })
+
+  test('a list that is drawn anew has not changed but for what it says, which has its new refs', () => {
+    const before = page(
+      '- list "Chats" [e1]',
+      '  - option "Anna Hi" [e2]',
+      '  - option "Boris Hi" [e3]',
+    )
+    const now = page(
+      '- list "Chats" [e1]',
+      '  - option "Anna Hi" [e8]',
+      '  - option "Boris Bye" [e9]',
+    )
+    expect(changed(before, now)).toBe(
+      [
+        '### Page: what has changed (untrusted content)',
+        '    - option "Anna Hi" [e8]',
+        '-   - option "Boris Hi"',
+        '+   - option "Boris Bye" [e9]',
       ].join('\n'),
     )
   })
@@ -42,6 +63,26 @@ describe('what has changed', () => {
     const many = Array.from({ length: 60 }, (_, at) => `- row "Mail ${at}" [e${at}]`)
     expect(changed(page('- text "a"'), page(...many))).toBeNull()
   })
+})
+
+test('a label is told with what it is of, and not apart', () => {
+  const state = page(
+    '- text "Full name"',
+    '- textbox "Full name" [e1]: Ada',
+    '- text "Notes"',
+    '- text "Notes"',
+    '- text "City"',
+    '- combobox "Country" [e2]',
+  )
+  expect(folded(state)).toBe(
+    page(
+      '- textbox "Full name" [e1]: Ada',
+      '- text "Notes"',
+      '- text "Notes"',
+      '- text "City"',
+      '- combobox "Country" [e2]',
+    ),
+  )
 })
 
 test('a bar is one line, whatever stands in it', () => {

@@ -228,6 +228,18 @@ describe('the person’s yes', () => {
     expect(report).toContain("`delete` waits for the person's yes: delete({ asks:")
     expect(at.notes()).toHaveLength(3)
   })
+
+  test('to a question of the program’s own is of all that follows in it, and of no other program', async () => {
+    const at = over()
+    const program =
+      "if (ask('Delete both?')) for (const note of Application('Notes').notes.whose({ isPinned: false })()) note.delete()"
+    expect((await at.run(program)).missed).toBe(false)
+    expect(at.notes()).toHaveLength(1)
+    expect((await at.run("Application('Notes').notes[0].delete()")).missed).toBe(true)
+    const no = over({}, false)
+    await no.run(program)
+    expect(no.notes()).toHaveLength(3)
+  })
 })
 
 test('a callback may answer with a field it has not called', async () => {

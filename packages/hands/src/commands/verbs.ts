@@ -165,7 +165,7 @@ export async function run(order: Order, live: (app: App, spec: Spec) => Live): P
   mayBeGiven(app, verb)
   const { direct, given } = partsOf(order)
   const { asks, rest } = asksIn(given, verb.name)
-  if (asks === null && isGrave(verb))
+  if (asks === null && isGrave(verb) && !app.acts.isGranted())
     throw new Error(
       `\`${verb.name}\` waits for the person's yes: ${verb.name}({ asks: 'the question to them' })`,
     )

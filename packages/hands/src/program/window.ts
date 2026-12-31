@@ -33,8 +33,21 @@ function inBar(line: string): string {
   return `${name === '' ? ref : name}${off}${value === undefined ? '' : `: ${value}`}`
 }
 
-/** The bars of a window, each on one line: a window has the same ones whatever it shows. */
-export function folded(state: string): string {
+/** Whether the line only says what the control after it is called. */
+const isLabel = (line: string, next: string | undefined): boolean => {
+  const said = /^\s*- text "(.*)"$/.exec(line)?.[1]
+  return (
+    said !== undefined &&
+    next !== undefined &&
+    !/- text /.test(next) &&
+    ONE.exec(next)?.[1] === said
+  )
+}
+
+/** The window in fewer lines: a bar on one, since it is the same whatever the window shows, and a label with what it is of. */
+export function folded(whole: string): string {
+  const lines = whole.split('\n')
+  const state = lines.filter((line, at) => !isLabel(line, lines[at + 1])).join('\n')
   const out: string[] = []
   let bar: { readonly deep: number; readonly names: string[] } | null = null
   const end = () => {
@@ -64,7 +77,8 @@ export interface Ending {
   readonly last: string | null
 }
 
-const bare = (line: string): string => line.replace(FOCUS, '')
+/** A line as it is compared: where the keys go is told apart, and a list that is drawn anew has other refs for the same things, which are known by their words. */
+const bare = (line: string): string => line.replace(FOCUS, '').replace(/ \[e\d+\]/, '')
 
 /** What of a window is no line of its outline: its heading, and where it is. */
 function parted(state: string): { readonly head: string; readonly lines: readonly string[] } {
@@ -127,11 +141,18 @@ export function changed(before: string, now: string): string | null {
   if (was.head !== is.head) return null
   const lines = diffLines(was.lines.map(bare), is.lines.map(bare))
   if (lines === null) return null
-  const said = told(lines)
+  // They were compared without their refs, which the agent acts by.
+  let at = 0
+  const whole = lines.map((line) =>
+    line.mark === '-' ? line : { ...line, text: is.lines[at++]?.replace(FOCUS, '') ?? line.text },
+  )
+  const said = told(whole)
   if (said.length > CHANGES) return null
   const keys = focusOf(is.lines)
   const moved =
-    keys === undefined || keys === focusOf(was.lines) ? [] : [`the keys go to: ${keys.trim()}`]
+    keys === undefined || bare(keys) === bare(focusOf(was.lines) ?? '')
+      ? []
+      : [`the keys go to: ${keys.trim()}`]
   if (said.length === 0) return [NOTHING, ...moved].join('\n')
   return ['### Page: what has changed (untrusted content)', ...said, ...moved].join('\n')
 }

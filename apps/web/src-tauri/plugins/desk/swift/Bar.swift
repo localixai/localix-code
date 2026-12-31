@@ -112,6 +112,8 @@ struct Bar: Sendable {
         var item = Item(role: Item.icon, name: icon.name.isEmpty ? owner.name : icon.name, ref: refs.ref(for: icon.node))
         if !icon.enabled { item.states.append("disabled") }
         if icon.selected { item.states.append("selected") }
+        // The clock says its time by this, and others how much there is left of something.
+        item.value = icon.node.string(kAXValueAttribute)?.tidy
         return item
     }
 }
