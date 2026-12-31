@@ -60,6 +60,8 @@ struct Looking {
     let root: Node?
     let focus: Node?
     private(set) var place: CGRect?
+    /// A terminal: a command is put where its caret is, and nothing there is put right.
+    private let mute: Bool
 
     /// What an app that does not tell it is asked to copy, as a person would.
     enum Copies {
@@ -75,6 +77,7 @@ struct Looking {
     /// person's keys may be in the card by then.
     init(at app: NSRunningApplication, copies: @autoclosure @MainActor () -> Copies = .all, in window: Node? = nil) async throws(Words) {
         let (id, mute) = (app.processIdentifier, Field.terminal(app))
+        self.mute = mute
         let focus: Node?
         do { focus = try await Awake.focus(in: app) } catch { throw .silent }
         let (root, round) = await off {
@@ -91,9 +94,8 @@ struct Looking {
         } else if Self.finder(app) {
             look.spot.chosen.files = await Self.files(round.rows, copies: copies() != .nothing)
         } else if copies() == .all, Self.saysNothing(round), focus == nil || round.page == nil {
-            await copy(from: app, told: focus != nil, mute: mute)
+            await copy(from: app, told: focus != nil)
         }
-        // A command is put where the caret of a terminal is, and nothing there is put right.
         if mute { reading = Reading(source: .blank(nil), frame: nil) }
         look.text = reading?.source.text ?? ""
         place = await reading?.source.field?.place ?? place
@@ -109,10 +111,8 @@ struct Looking {
     /// What is chosen there, as the app has copied it.
     mutating func takes(_ copied: Reading) {
         guard case let .copied(text) = copied.source else { return }
-        reading = copied
-        look.text = text
-        look.spot.chosen.text = text
-        look.spot.chosen.editable = true
+        look.chosen(text, mute: mute)
+        if !mute { reading = copied }
     }
 
     private mutating func read(_ field: Field, writes: Bool, _ app: NSRunningApplication, _ copies: @MainActor () -> Bool) async {
@@ -129,11 +129,9 @@ struct Looking {
     }
 
     /// An app that tells of no control, or of one that says nothing, is asked as a person would.
-    private mutating func copy(from app: NSRunningApplication, told: Bool, mute: Bool) async {
+    private mutating func copy(from app: NSRunningApplication, told: Bool) async {
         reading = try? await Reading.copied(from: app, nil, after: told ? .none : .asleep)
-        guard case let .copied(text) = reading?.source else { return }
-        look.spot.chosen.text = text
-        look.spot.chosen.editable = !mute
+        if let reading { takes(reading) }
     }
 
     private static func saysNothing(_ round: Round) -> Bool {

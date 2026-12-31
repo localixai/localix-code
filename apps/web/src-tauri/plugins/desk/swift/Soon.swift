@@ -12,17 +12,22 @@ final class Soon<Answer: Sendable> {
 
     init(_ told: @escaping @MainActor (Answer) -> Void) { self.told = told }
 
-    /// Tells `whole` as it comes. Where that has not come after `time` it tells `early`, or, none, waits on.
-    func tells(_ whole: Task<Answer, Never>, within time: Duration?, early: @escaping @MainActor () async -> Answer?) {
+    /// Tells `whole` as it comes.
+    func tells(_ whole: Task<Answer, Never>) {
         self.whole = whole
         Task {
             let came = await whole.value
             if !isEarly { tell(came) }
         }
-        guard let time else { return }
+    }
+
+    /// Something is known without the whole: where that has not come by `due` it tells `early`, at once if that is past, or,
+    /// none, waits on.
+    func tells(by due: ContinuousClock.Instant, early: @escaping @MainActor () async -> Answer?) {
+        let waits = { [self] in told != nil && whole?.isCancelled == false }
         Task {
-            try? await Task.sleep(for: time)
-            guard told != nil, !whole.isCancelled, let answer = await early(), told != nil, !whole.isCancelled else { return }
+            try? await Task.sleep(until: due, clock: .continuous)
+            guard waits(), let answer = await early(), waits() else { return }
             isEarly = true
             tell(answer)
         }

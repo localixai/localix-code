@@ -7,7 +7,7 @@ import { expect, test } from 'bun:test'
 
 import type { Look } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
-import { LOOK, machine, opened, shell, turns } from './support/spot.ts'
+import { LOOK, machine, NOW, opened, shell, turns } from './support/spot.ts'
 
 const LATE: Look = {
   text: '',
@@ -17,8 +17,9 @@ const LATE: Look = {
 }
 
 /** The window opened over such an app, on that hold; `tells`: the app tells of itself, or, null, the person has left it. */
-function over(desk: number) {
+function over(desk: number, chat: string | null = null) {
   const at = machine()
+  if (chat !== null) at.opens(chat)
   const { port, tell, called } = shell()
   const asked: PromiseWithResolvers<Look | null>[] = []
   const again = (id: number, any: boolean) => {
@@ -28,8 +29,8 @@ function over(desk: number) {
     return comes.promise
   }
   const talk = new SpotTalk(at.store, { ...port, again }, () => ['en'])
-  tell(opened(LATE, desk))
-  at.answer()
+  tell({ ...opened(LATE, desk), now: { ...NOW, session: chat } })
+  if (chat === null) at.answer()
   const tells = async (look: Look | null, nth = 0) => {
     asked[nth]?.resolve(look)
     await turns()
@@ -91,6 +92,24 @@ test('an app that never answers is said to be so', async () => {
   const { called, tells } = over(4)
   await tells(LATE)
   expect(called).toContain('silent 4')
+})
+
+test('a chat that came along waits in the corner then, and one they have gone to says it itself', async () => {
+  // An agent has been at work in it, and it stands there to be read.
+  const along = over(4, 'old')
+  along.at.tells('old', { turn: { state: 'running' } as never })
+  along.tell({ ...opened(LATE, 5), now: { ...NOW, session: 'old' } })
+  along.at.tells('old', { turn: { state: 'idle' } as never })
+  expect(along.talk.state()).toMatchObject({ desk: 5, session: 'old', asked: 'own' })
+  await along.tells(LATE, 1)
+  expect(along.called).toContain('silent 5')
+  const goes = over(4)
+  goes.at.lists([{ id: 'old' }])
+  goes.at.opens('old')
+  goes.talk.pick('old')
+  await goes.tells(LATE)
+  expect(goes.called).not.toContain('silent 4')
+  expect(goes.talk.state()).toMatchObject({ session: 'old', note: 'Mail does not answer' })
 })
 
 test('nothing of a person’s own gives way to that: words that are written, or a question on its way', async () => {

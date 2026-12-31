@@ -56,6 +56,12 @@ struct Look: Encodable, Sendable {
     /// The app has not told of itself yet, and is known by its name alone.
     var late: Bool?
 
+    /// What is chosen, of an app that shows it by a copy alone. In a terminal, which is `mute`, it is read and never put right.
+    mutating func chosen(_ text: String, mute: Bool) {
+        (spot.chosen.text, spot.chosen.editable) = (text, !mute)
+        if !mute { self.text = text }
+    }
+
     /// Of an app that takes longer to tell of itself than a person waits for a window; `place`: where the system has it stand.
     static func early(at app: NSRunningApplication, _ place: CGRect?) -> Look {
         Look(window: "", spot: .init(app: .init(app)), place: place.map(Place.init), late: true)

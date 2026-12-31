@@ -44,7 +44,8 @@ private struct Coming {
     @Test func whatComesInTimeIsToldWholeAndLeavesNoRest() async {
         var heard: [String] = []
         let (soon, whole) = (Soon<String> { heard.append($0) }, Coming())
-        soon.tells(whole.task, within: .milliseconds(200)) { "early" }
+        soon.tells(whole.task)
+        soon.tells(by: .now + .milliseconds(200)) { "early" }
         whole.comes("whole")
         #expect(await Paste.until { heard == ["whole"] })
         try? await Task.sleep(for: .milliseconds(250))
@@ -56,7 +57,8 @@ private struct Coming {
     @Test func whatIsLateIsToldOfEarlyAndTheWholeWaitsForWhoAsksAgain() async {
         var heard: [String] = []
         let (soon, whole) = (Soon<String> { heard.append($0) }, Coming())
-        soon.tells(whole.task, within: .milliseconds(10)) { "early" }
+        soon.tells(whole.task)
+        soon.tells(by: .now + .milliseconds(10)) { "early" }
         #expect(await Paste.until { heard == ["early"] && soon.isEarly })
         async let rest = soon.rest()
         whole.comes("whole")
@@ -70,7 +72,8 @@ private struct Coming {
     @Test func whereNothingIsKnownEarlyTheWholeIsWaitedFor() async {
         var heard: [String] = []
         let (soon, whole) = (Soon<String> { heard.append($0) }, Coming())
-        soon.tells(whole.task, within: .milliseconds(10)) { nil }
+        soon.tells(whole.task)
+        soon.tells(by: .now + .milliseconds(10)) { nil }
         try? await Task.sleep(for: .milliseconds(60))
         #expect(heard.isEmpty && !soon.isEarly)
         whole.comes("whole")
@@ -81,7 +84,8 @@ private struct Coming {
     @Test func theWholeThatComesWhileTheEarlyIsBeingFoundIsTheOneThatIsTold() async {
         var heard: [String] = []
         let (soon, whole) = (Soon<String> { heard.append($0) }, Coming())
-        soon.tells(whole.task, within: .milliseconds(10)) {
+        soon.tells(whole.task)
+        soon.tells(by: .now + .milliseconds(10)) {
             whole.comes("whole")
             _ = await Paste.until { !heard.isEmpty }
             return "early"
@@ -89,6 +93,29 @@ private struct Coming {
         #expect(await Paste.until { !heard.isEmpty })
         try? await Task.sleep(for: .milliseconds(60))
         #expect(heard == ["whole"] && !soon.isEarly)
+    }
+
+    /// The system goes on naming the app that was left for a while: which one the window opens over is known only then.
+    @available(macOS 13, *)
+    @Test func whatIsKnownOnlyAfterTheTimeIsToldOfAtOnce() async {
+        var heard: [String] = []
+        let (soon, whole, since) = (Soon<String> { heard.append($0) }, Coming(), ContinuousClock.now)
+        soon.tells(whole.task)
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(heard.isEmpty)
+        soon.tells(by: since + .milliseconds(10)) { "early" }
+        #expect(await Paste.until(within: .milliseconds(200)) { heard == ["early"] })
+        whole.comes("whole")
+        #expect(await soon.rest() == "whole")
+    }
+
+    @available(macOS 13, *)
+    @Test func whatIsChosenInATerminalIsReadAndNeverPutRight() {
+        var look = Look(window: "", spot: .init(app: .init(.current)))
+        look.chosen("ls -la", mute: true)
+        #expect(look.spot.chosen.text == "ls -la" && !look.spot.chosen.editable && look.text.isEmpty)
+        look.chosen("teh cat", mute: false)
+        #expect(look.spot.chosen.editable && look.text == "teh cat")
     }
 
     @Test func theWindowInFrontOfAnAppsOthersIsWhereItStands() {

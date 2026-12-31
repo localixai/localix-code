@@ -123,14 +123,17 @@ final class Front {
         told: @escaping @MainActor (Result<Data, Words>) -> Void
     ) {
         Field.bePatient()
-        let (asked, soon) = (turn, Soon(told))
+        let (asked, soon, since) = (turn, Soon(told), ContinuousClock.now)
         self.soon = soon
-        let whole = Task { () -> Result<Data, Words> in
+        soon.tells(Task { () -> Result<Data, Words> in
             do throws(Words) {
                 let (app, window) = try await comes()
                 if asked == turn { self.comes = app }
-                // The card takes the person's keys as it opens: from then on nothing is copied by one.
-                var looking = try await Looking(at: app, copies: soon.isEarly && copies == .all ? .files : copies, in: window)
+                // Before that there was nothing to tell of, and it may have taken all of the time.
+                if let time { soon.tells(by: since + time) { [self] in await early(asked, copies: copies == .all) } }
+                // The card takes the person's keys as it opens: from then on nothing is copied by one. Nor is it twice.
+                let once = { @MainActor [self] in copies == .all && (soon.isEarly || ahead != nil) ? Looking.Copies.files : copies }
+                var looking = try await Looking(at: app, copies: once(), in: window)
                 if asked == turn, !looking.hasSomething, let copied = await ahead?.value { looking.takes(copied) }
                 let title = looking.look.spot.window.title
                 if asked != turn || Task.isCancelled {
@@ -145,8 +148,7 @@ final class Front {
                 refs = Refs("\(asked)")
                 return .success(try Self.written(looking.look))
             } catch { return .failure(error) }
-        }
-        soon.tells(whole, within: time) { [weak self] in await self?.early(asked, copies: copies == .all) }
+        })
     }
 
     /// What is known of the app that is looked at without a word of its own: its name, and where it stands. None, it is waited for.

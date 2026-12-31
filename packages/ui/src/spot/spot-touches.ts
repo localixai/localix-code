@@ -7,8 +7,8 @@
  * starting or busy, and any built on a browser's engine till it was asked once. The window is there at
  * once by the app's name (`Look.late`), and the rest comes into it as the app tells, whatever chat the
  * person has gone to in it meanwhile. A question that was sent by then waits for that, so it is of what
- * they see, though the window is folded by the time. An app that never answers is said to be so, unless
- * they are at a message already.
+ * they see, though the window is folded by the time. An app that never answers is said to be so in the
+ * window's place, or, where they are at something in it already, under that.
  */
 import { shrinkCall } from '../voice/call.ts'
 import type { SpotComing } from './spot-coming.ts'
@@ -102,7 +102,7 @@ export class SpotTouches {
     if (look === null) return
     const now = state()
     const isHere = now.desk === desk && now.look?.late === true
-    if (look.late === true) return isHere ? this.unanswered(now) : undefined
+    if (look.late === true) return isHere ? this.unanswered(now, turn) : undefined
     this.late.set(desk, look)
     if (!isHere) return
     // What was asked meanwhile stands, and so does a chat they went to.
@@ -111,10 +111,14 @@ export class SpotTouches {
     sight(look)
   }
 
-  /** The app never answered. A window they have done nothing in says so in its place; a message goes without it. */
-  private unanswered({ desk, session, asked }: SpotState): void {
-    const { isWritten, speaks } = this.window
-    const isAt = isWritten() || speaks() || (session !== null && this.turns.isBusy(session))
-    if (desk !== null && !isAt && asked === null) this.port.silent(desk)
+  /** The app never answered. The window says so in its place, and a chat that came along with it waits in the corner. It stays
+   *  where they are at a message, sent or not, or have gone to a chat in it since the `turn` it opened with. */
+  private unanswered({ desk, look, session, turn: now }: SpotState, turn: number): void {
+    const { isWritten, speaks, set } = this.window
+    const isBusy = session !== null && this.turns.isBusy(session)
+    const isAt = isWritten() || speaks() || isBusy || this.turns.sent?.desk === desk || now !== turn
+    if (desk === null || look === null) return
+    if (isAt) return set({ note: `${look.spot.app.name} does not answer` })
+    this.port.silent(desk)
   }
 }

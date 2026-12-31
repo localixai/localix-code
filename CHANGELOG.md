@@ -36,7 +36,7 @@
 - A chat no longer freezes on a long run of tool calls. With its steps unfolded, the window drew every one of them again on each word the agent wrote: a run of thousands stood still for more than a second as it opened
   and took 41 ms of the processor each time. Only the steps near what you look at are drawn now, and it takes 4 ms however many there are.
 - Wing opens at once over an app that has not told of itself yet. Over Chrome, and any app built on it, the first time took 2.4 seconds with nothing to be seen, and over one that had just started a second. After 0.15 of a second
-  the window is there now by the app's name, and what you are at comes into it. An app that never answers is said not to, unless you are at a message already.
+  the window is there now by the app's name, and what you are at comes into it. An app that never answers is said not to.
 - What you had copied stays yours. Where an app shows what is chosen in it only by a copy, such as a page that is drawn, Wing made one and left it on your clipboard.
 - As Wing folds, what it showed goes with it. Its words vanished at once, and an empty window shrank to the button.
 - A message you send while reading further up brings the chat to its end, so you see it and its answer; it was sent out of sight. One that waited in the queue, or came from another device, leaves you where you read.
