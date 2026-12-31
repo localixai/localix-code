@@ -23,9 +23,10 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
-- localixd hears a voice with an engine of its own, the one it speaks with. On a Mac the words come with half the
-  work and settle a third as often to something else as you speak, and the last of them are there as you stop.
-  The packs of languages are the same files. A single word such as "yes" is no longer missed after a silence.
+- localixd hears a voice with an engine of its own, the one it speaks with. On a Mac the words come with less
+  than half the processor's work, and the last of them are there as you stop. As you speak they change less than
+  half as often in Russian, Spanish and Swedish, and as often as before in English. The packs of languages are the
+  same files. A single word such as "yes" is no longer missed after a silence.
 - The localixd executable is under the MIT License again, as its code is: nothing in it is under the GPL. There is
   one build of localixd, and it hears: the feature `voice` is gone.
 
