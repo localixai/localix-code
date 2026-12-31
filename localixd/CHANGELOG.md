@@ -33,6 +33,10 @@ Every change a person who runs localixd would notice. The format is
 ### Fixed
 
 - On Linux with an x86-64 processor a text took many times as long to be spoken as it had to.
+- Speaking for long without a pause no longer loses a word or writes it twice every twenty seconds, and a word of
+  a tenth of a second is heard though you stop at once after it.
+- Whether you have finished is told of all your words. It could be told while the last of them were still to come,
+  and a client that sends what is finished sent it without them.
 
 ## [0.22.0] - 2026-12-30
 

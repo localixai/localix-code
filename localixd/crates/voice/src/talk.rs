@@ -8,14 +8,22 @@ use localixd_contracts::hearing::Spoken;
 
 use crate::net::Damaged;
 use crate::pauses::{CHUNK, Heard, Pauses};
-use crate::search::{Hopes, Remembered, Search};
-use crate::spelling::{Language, Word, bare, raised, words};
+use crate::search::{Hopes, Remembered, Search, Written};
+use crate::spelling::{Language, Word, raised, words};
 
 mod pack;
 mod sentence;
 mod shortened;
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::print_stderr,
+    reason = "test code: a broken expectation is the test's failure"
+)]
+mod tests;
 
 pub(crate) use pack::Pack;
+use sentence::opened;
 use shortened::{Made, alone, shortened};
 
 /// Samples in a moment, a twenty-fifth of a second: what comes out of the nets is told in these.
@@ -42,6 +50,9 @@ const BEFORE: [usize; 2] = [SECOND, 4 * SECOND];
 
 /// Moments of silence after which it is asked whether the speaker has finished: soon, and once more if they are silent still.
 const ASKED: [usize; 2] = [SECOND / 4, SECOND / 2];
+/// By then all that was said has been heard, though a hearing was not due: what is asked is asked of those words, and hearing
+/// and asking are not the work of one moment.
+const STILL: usize = 3;
 /// Of a long sentence so much is listened to for that.
 const LATELY: usize = 10 * SECOND;
 
@@ -76,8 +87,9 @@ pub(crate) struct Talk<'a> {
     next: usize,
     /// There was speech after that.
     more: bool,
-    /// Speech there was in it when words were last written.
+    /// Speech there was in it when words were last written, and the pieces they were written in.
     spoken: usize,
+    wrote: Vec<Written>,
     /// The words that are open, those two hearings in a row wrote, and where the last hearing ended sentences.
     open: Vec<Word>,
     sure: Vec<Word>,
@@ -127,6 +139,7 @@ impl<'a> Talk<'a> {
             next: 0,
             more: false,
             spoken: 0,
+            wrote: Vec::new(),
             open: Vec::new(),
             sure: Vec::new(),
             ends: Vec::new(),
@@ -231,7 +244,10 @@ impl<'a> Talk<'a> {
         }
         // Not on the first moments of a sound: whole words would be guessed from them.
         let first = self.speech.iter().rev().take(FIRST).any(|speaks| !speaks);
-        if self.more && !(self.speaks && first) && self.end() >= self.next {
+        // Once they are silent it is not put off: what follows is asked of the words there are.
+        let due = self.end() >= self.next || self.quiet.is_some_and(|quiet| quiet >= STILL);
+        let enough = self.end() - self.begins >= FIRST;
+        if self.more && enough && due && !(self.speaks && first) {
             self.hear();
             self.sentences();
         }
@@ -243,7 +259,8 @@ impl<'a> Talk<'a> {
         }
     }
 
-    /// Asks whether who spoke has finished: of the sound as it is, the silence after it no longer than it was.
+    /// Asks whether who spoke has finished with the words that were heard: of the sound as it is, the silence after it no longer
+    /// than it was, for by a longer one the pack takes hardly anybody to have finished.
     fn ask(&mut self) {
         let Some(evens) = self.evens.filter(|_| !self.open.is_empty()) else {
             return;
@@ -253,23 +270,17 @@ impl<'a> Talk<'a> {
         let sound = &self.sound[(from - self.from) * MOMENT..];
         let picture = self.pack.spectrum.of(sound);
         let rows = self.pack.net.of(&picture, self.language.place);
-        let text = self
-            .search
-            .text(&rows, self.hopes.as_ref(), &mut self.remembered);
-        self.done = self.search.finished(&rows, &text, evens);
+        self.done = self.search.finished(&rows, &self.wrote, evens);
     }
 
-    /// Hears the open sentence again, all of it.
+    /// Hears the open sentence again, all of it, however short it is: whether there is enough of it yet is the caller's to say.
     fn hear(&mut self) {
         let began = Instant::now();
         let from = self.from.max(self.begins.saturating_sub(self.before));
         self.more = false;
         self.until = self.end();
         self.next = self.until + AGAIN;
-        if self.until - self.begins < FIRST {
-            return;
-        }
-        let mut words = self.heard_in(from, shortened);
+        let (mut words, mut wrote) = self.heard_in(from, shortened);
         let begins = self.begins - self.from;
         let spoken = self.speech[begins..]
             .iter()
@@ -277,7 +288,10 @@ impl<'a> Talk<'a> {
             .count();
         if words.is_empty() && (1..=SHORT).contains(&spoken) {
             // The nets miss a lone word that falls badly over the moments they hear in: by itself it falls otherwise.
-            words = self.heard_in(self.begins, alone);
+            (words, wrote) = self.heard_in(self.begins, alone);
+        }
+        if !words.is_empty() {
+            self.wrote = wrote;
         }
         self.written(words, spoken);
         let rests = (began.elapsed() * RESTS).as_millis() / (1_000 / SECOND as u128);
@@ -286,12 +300,13 @@ impl<'a> Talk<'a> {
             .max(self.until + usize::try_from(rests).unwrap_or(LONGEST));
     }
 
-    /// The open words the nets write of the sound from the moment `from` on, given to them as `made` makes it.
-    fn heard_in(&mut self, from: usize, made: Made) -> Vec<Word> {
+    /// The open words the nets write of the sound from the moment `from` on, given to them as `made` makes it, and every piece
+    /// they wrote.
+    fn heard_in(&mut self, from: usize, made: Made) -> (Vec<Word>, Vec<Written>) {
         let at = from - self.from;
         let (sound, places) = made(&self.sound[at * MOMENT..], &self.speech[at..]);
         if places.is_empty() {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
         let picture = self.pack.spectrum.of(&sound);
         let rows = self.pack.net.of(&picture, self.language.place);
@@ -305,17 +320,7 @@ impl<'a> Talk<'a> {
             to: place(word.to),
             ..word
         });
-        words.filter(|word| self.is_open(word)).collect()
-    }
-
-    /// Whether `word` is of the open sentence and not of the sound before it. Where one was cut, its last word may be written a
-    /// moment later than it was, and the first of the next a moment sooner.
-    fn is_open(&self, word: &Word) -> bool {
-        if word.from >= self.begins {
-            return true;
-        }
-        let last = self.last.as_ref().map(|last| (last.to, bare(&last.text)));
-        word.to >= self.begins
-            && last.is_some_and(|(to, last)| word.from > to && bare(&word.text) != last)
+        let open = opened(words.collect(), self.last.as_ref(), self.begins);
+        (open, text)
     }
 }

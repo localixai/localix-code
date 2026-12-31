@@ -1,12 +1,49 @@
 //! The sentence that is open: which of its words stay as it is heard again, and when it is over.
 
-use super::{BEFORE, MOMENT, SECOND, Talk};
+use super::{BEFORE, LONGEST, MOMENT, SECOND, Talk};
 use crate::spelling::{Word, bare, raised};
 
 /// Speech that words are taken to have come from, though a later hearing writes none.
 const SURELY: usize = 2 * SECOND / 5;
 /// Speech heard after the end of a sentence before it is taken for one.
 const AFTER: usize = 3 * SECOND / 2;
+
+/// A sentence is cut no sooner than so far into it, or most of it would be heard again all the same, and no later than so far
+/// from its end, where the words may still change.
+const INTO: usize = LONGEST / 4;
+const FROM_END: usize = 2 * SECOND;
+
+/// Which of `words` are of the open sentence, that begins at `begins`, and not of the sound heard again before it, whose last
+/// word was `last`. A word may be written a few moments from where it was the last time, so the last one is looked for by what
+/// it is, near where it was, and what is after it is open: the place alone would have it twice, or lose the next.
+pub(super) fn opened(mut words: Vec<Word>, last: Option<&Word>, begins: usize) -> Vec<Word> {
+    let is = |last: &Word| {
+        let text = bare(&last.text);
+        let same = words
+            .iter()
+            .enumerate()
+            .filter(|(_, word)| bare(&word.text) == text);
+        let off = |word: &Word| word.to.abs_diff(last.to);
+        let nearest = same.min_by_key(|(_, word)| off(word));
+        nearest.filter(|(_, word)| off(word) < SECOND / 2)
+    };
+    if let Some((at, _)) = last.and_then(is) {
+        return words.split_off(at + 1);
+    }
+    // Written otherwise this time: a word that lies over the cut is of the side most of it is on.
+    words.retain(|word| word.from.midpoint(word.to) >= begins);
+    words
+}
+
+/// After which of the `open` words a sentence from `begins` to `end` is cut: where they are farthest apart, far enough into
+/// it and from its end where there is such a place.
+fn parted(open: &[Word], begins: usize, end: usize) -> Option<usize> {
+    let apart = |at: &usize| open[at + 1].from.saturating_sub(open[*at].to);
+    let far = |at: &usize| open[*at].to >= begins + INTO && open[at + 1].from + FROM_END <= end;
+    let all = || 0..open.len().saturating_sub(1);
+    let there = all().filter(far).max_by_key(apart);
+    there.or_else(|| all().max_by_key(apart))
+}
 
 impl Talk<'_> {
     /// Takes what a hearing wrote in place of what is open. Words two in a row wrote are not taken away by one that wrote fewer
@@ -70,11 +107,7 @@ impl Talk<'_> {
 
     /// A sentence too long to be heard again and again is cut at its longest pause; sound with no words in it is let go.
     pub(super) fn cut(&mut self) {
-        let apart =
-            |at: &usize| self.open[at + 1].from - self.open[*at].to.min(self.open[at + 1].from);
-        let longest = (0..self.open.len().saturating_sub(1))
-            .rev()
-            .max_by_key(apart);
+        let longest = parted(&self.open, self.begins, self.end());
         if let Some(at) = longest {
             let cut = self.open[at].to.midpoint(self.open[at + 1].from);
             self.settle(at + 1, cut, BEFORE[1]);
@@ -126,5 +159,56 @@ impl Talk<'_> {
         self.sound.drain(..gone * MOMENT);
         self.speech.drain(..gone);
         self.from += gone;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn word(text: &str, from: usize, to: usize) -> Word {
+        Word {
+            text: text.to_owned(),
+            from,
+            to,
+        }
+    }
+
+    /// `well` stays and the sentence is cut at 11, between it and `now`; then all of it is heard again.
+    #[test]
+    fn the_last_word_before_a_cut_is_not_there_twice_and_the_first_after_it_is_not_lost() {
+        let last = word("well,", 8, 10);
+        let after = |words: &[Word]| {
+            let open = opened(words.to_vec(), Some(&last), 11);
+            open.into_iter().map(|word| word.text).collect::<Vec<_>>()
+        };
+        let so = word("so", 3, 3);
+        let same = [so.clone(), word("well,", 8, 10), word("now", 12, 12)];
+        assert_eq!(after(&same), ["now"]);
+        let later = [so.clone(), word("Well", 11, 12), word("now", 14, 14)];
+        assert_eq!(after(&later), ["now"], "written a moment later");
+        let sooner = [so.clone(), word("well", 7, 8), word("now", 10, 10)];
+        assert_eq!(after(&sooner), ["now"], "written a moment sooner");
+        let twice = [so.clone(), word("well", 8, 10), word("well", 11, 11)];
+        assert_eq!(after(&twice), ["well"], "said twice");
+        let other = [so, word("while", 8, 10), word("now", 11, 11)];
+        assert_eq!(after(&other), ["now"], "written otherwise");
+    }
+
+    #[test]
+    fn a_long_sentence_said_with_no_pause_is_cut_far_into_it() {
+        let words = (0..50).map(|at| word(&at.to_string(), at * 10 + 3, at * 10 + 8));
+        let mut open: Vec<Word> = words.collect();
+        // The one pause is after the first word.
+        open[0].to = 4;
+        let at = parted(&open, 0, 501);
+        let at = at.map(|at| open[at].to);
+        assert!(
+            at.is_some_and(|to| (INTO..=501 - FROM_END).contains(&to)),
+            "{at:?}"
+        );
+        // Where all that was said is in its beginning, there.
+        assert_eq!(parted(&open[..3], 0, 501), Some(0));
+        assert_eq!(parted(&open[..1], 0, 501), None);
     }
 }
