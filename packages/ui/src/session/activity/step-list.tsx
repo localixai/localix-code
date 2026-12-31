@@ -107,7 +107,9 @@ const StepPart = memo(function StepPart({ steps, isFirst, isNew, draw }: PartPro
     const view = part === null ? null : viewOf(part)
     if (part === null || view === null || !isNear || height === 0) return
     const { top, height: now } = part.getBoundingClientRect()
-    if (top + height <= view.getBoundingClientRect().top) view.scrollTop += now - height
+    // To put a scroll where it is would stop one that goes on by itself.
+    if (now !== height && top + height <= view.getBoundingClientRect().top)
+      view.scrollTop += now - height
   }, [isNear, height])
   return (
     <ol

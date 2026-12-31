@@ -20,11 +20,16 @@ test.describe('under a finger', () => {
     await expect(page.locator('.lx-usage-sheet')).toBeVisible()
   })
 
-  test('a tap on a turn’s tokens opens their card and leaves it open', async ({ page }) => {
+  test('a tap on a turn’s tokens opens their card and leaves it open, and another shuts it', async ({
+    page,
+  }) => {
     await page.goto(CHAT)
-    await page.locator('.lx-turn-metrics-button').last().tap()
+    const tokens = page.locator('.lx-turn-metrics-button').last()
+    await tokens.tap()
     await page.waitForTimeout(300)
     await expect(page.locator('.lx-turn-metrics-card')).toBeVisible()
+    await tokens.tap()
+    await expect(page.locator('.lx-turn-metrics-card')).toHaveCount(0)
   })
 })
 

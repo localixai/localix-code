@@ -57,7 +57,7 @@ function toastMs(toast: Toast | null, look: Look | undefined): number | undefine
  * cut at its end, for the whole is read where View leads; of something done, two lines and where it is. A failure is said here
  * alone and never cut: what is longer than the card is read by scrolling in it, the edge with more past it faded.
  */
-function ToastWords({ toast }: { readonly toast: Toast }) {
+function ToastWords({ toast, reads }: { readonly toast: Toast; readonly reads: () => void }) {
   const box = useRef<HTMLSpanElement>(null)
   const edges = useEdges(box, 'y')
   return (
@@ -69,6 +69,8 @@ function ToastWords({ toast }: { readonly toast: Toast }) {
       data-fade-end={edges.end ? '' : undefined}
       // Words longer than the card take the keyboard's arrows: they are focusable when they scroll.
       tabIndex={edges.start || edges.end ? 0 : undefined}
+      // A finger is taken from the page as it scrolls: they read on, though it has left.
+      onScroll={reads}
     >
       <span className="lx-toast-text">{toast.text}</span>
       {toast.detail ? <span className="lx-toast-detail">{toast.detail}</span> : null}
@@ -111,7 +113,7 @@ function ToastCard(props: {
         <span className="lx-toast-glyph" aria-hidden="true">
           <Icon name={look.icon} size={15} />
         </span>
-        <ToastWords toast={toast} />
+        <ToastWords toast={toast} reads={() => hold(true)} />
         {toast.action ? (
           <button
             type="button"

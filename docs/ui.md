@@ -1342,8 +1342,8 @@ the person opens it, and off means nothing of it is there: no key taken or liste
   name on one line, the question on two and one line of what it is about, each cut at its end: the
   whole is read in the chat, and the toast goes as the question is answered anywhere. Something done
   is two lines, and where it is. A failure is never cut: past the card's greatest height it scrolls
-  in it, the edge with more past it faded; a finger moves it up and down, and still throws the toast
-  away sideways. Every element (leading glyph, title and optional muted detail,
+  in it, the edge with more past it faded, and stays while it is read; a finger moves it up and down, and still throws
+  the toast away sideways. Every element (leading glyph, title and optional muted detail,
   optional action button, and close glyph) aligns on one horizontal centreline. Red and kept until
   closed only when serious; never a block drawn in the part's place. A field's own validation stays by
   its field, and a routine state (no repository, nothing to read) is no error at all.

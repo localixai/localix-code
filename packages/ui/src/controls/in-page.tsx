@@ -17,7 +17,7 @@ export const usePointing = (): boolean => use(PanelPage) === null
 
 /** Calls `enter` once as a mouse comes to a thing, and `leave` as it goes. A thing that came under a mouse at rest, because
  *  something on the page went or moved, is not pointed at: the browser says then that the mouse is over it, and never that it
- *  moved. */
+ *  moved. Nor is one under a finger, which leaves it before each press: that would shut what the press is to shut. */
 export function usePointerAt(enter: () => void, leave: () => void) {
   const isAt = useRef(false)
   return {
@@ -27,6 +27,7 @@ export function usePointerAt(enter: () => void, leave: () => void) {
       enter()
     },
     onPointerLeave: (): void => {
+      if (!isAt.current) return
       isAt.current = false
       leave()
     },
