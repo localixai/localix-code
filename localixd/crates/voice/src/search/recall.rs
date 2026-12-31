@@ -69,20 +69,36 @@ impl Recalls {
         };
         let first = context + 1 - second;
         let one = |name: &str| Ok::<_, Damaged>(file.numbers(name, 1)?[0]);
+        // A row for each number that is to come out, or what is asked of the rest would be past the end.
+        let of = |name: &str, through: Through, rows: usize| {
+            let error = || format!("its table {name} has {} rows, not {rows}", through.wide());
+            (through.wide() == rows).then_some(()).ok_or_else(error)?;
+            Ok::<_, Damaged>(through)
+        };
         let again = (second > 1).then(|| {
             Ok::<_, Damaged>(Again {
                 near: (
                     file.numbers("decoder.conv2_dw.weight", wide * second)?,
                     file.numbers("decoder.conv2_dw.bias", wide)?,
                 ),
-                gives: file.through("decoder.conv2_in", wide)?,
-                takes: file.through("decoder.conv2_out", wide / 2)?,
+                gives: of(
+                    "decoder.conv2_in",
+                    file.through("decoder.conv2_in", wide)?,
+                    wide,
+                )?,
+                takes: of(
+                    "decoder.conv2_out",
+                    file.through("decoder.conv2_out", wide / 2)?,
+                    wide,
+                )?,
                 share: one("decoder.conv2_gate.g")?,
             })
         });
         let long = file.has("decoder.lstm.weight_ih_l0").then(|| {
             let held = file.long("decoder.lstm.weight_hh_l0")?;
-            let mut piece = file.table_through("decoder.lstm.weight_ih_l0", wide)?;
+            let gates =
+                |name: &str, long: usize| of(name, file.table_through(name, long)?, 4 * held);
+            let mut piece = gates("decoder.lstm.weight_ih_l0", wide)?;
             piece.shift = file.numbers("decoder.lstm.bias_ih_l0", 4 * held)?;
             let more = file.numbers("decoder.lstm.bias_hh_l0", 4 * held)?;
             piece
@@ -92,8 +108,12 @@ impl Recalls {
                 .for_each(|(to, more)| *to += more);
             Ok::<_, Damaged>(Long {
                 piece,
-                told: file.table_through("decoder.lstm.weight_hh_l0", held)?,
-                takes: file.through("decoder.lstm_proj", held)?,
+                told: gates("decoder.lstm.weight_hh_l0", held)?,
+                takes: of(
+                    "decoder.lstm_proj",
+                    file.through("decoder.lstm_proj", held)?,
+                    wide,
+                )?,
                 share: one("decoder.lstm_gate_m.g")?,
             })
         });
@@ -232,5 +252,56 @@ impl Recalls {
             sum.max(0.0)
         };
         weights.enumerate().map(sum).collect()
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+mod tests {
+    use super::*;
+    use crate::net::made;
+
+    /// A net that remembers a text in four numbers and holds one back, but for the rows of its table `other`.
+    fn small(other: &str) -> File {
+        let rows = |name: &str, rows: u32| if name == other { 1 } else { rows };
+        let table = |name: &'static str, many, long| (name, vec![rows(name, many), long]);
+        made(
+            &[("context", 2), ("dec_conv2_k", 2)],
+            &[
+                table("joiner.decoder_proj.weight", 2, 4),
+                table("decoder.embedding.weight", 3, 4),
+                ("decoder.conv.weight", vec![16]),
+                ("decoder.conv2_dw.weight", vec![8]),
+                ("decoder.conv2_dw.bias", vec![4]),
+                table("decoder.conv2_in.weight", 4, 4),
+                table("decoder.conv2_out.weight", 4, 2),
+                ("decoder.conv2_gate.g", vec![1]),
+                table("decoder.lstm.weight_ih_l0", 4, 4),
+                ("decoder.lstm.bias_ih_l0", vec![4]),
+                table("decoder.lstm.weight_hh_l0", 4, 1),
+                ("decoder.lstm.bias_hh_l0", vec![4]),
+                table("decoder.lstm_proj.weight", 4, 1),
+                ("decoder.lstm_gate_m.g", vec![1]),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_net_whose_tables_do_not_go_together_is_refused_before_it_remembers() {
+        let recalls = Recalls::read(&small(""), 2, 0).unwrap();
+        let one = recalls.after(&recalls.nothing(), 1);
+        assert_eq!(one.out.len(), 2);
+        for other in [
+            "decoder.lstm.weight_ih_l0",
+            "decoder.lstm.weight_hh_l0",
+            "decoder.lstm_proj.weight",
+            "decoder.conv2_in.weight",
+            "decoder.conv2_out.weight",
+        ] {
+            assert!(Recalls::read(&small(other), 2, 0).is_err(), "{other}");
+        }
     }
 }

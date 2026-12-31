@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::{Made, Now};
 use crate::onnx::{Step, Told};
-use crate::tensor::Tensor;
+use crate::tensor::{Tensor, counted};
 use localixd_nets::kernels;
 
 /// The name of the step, which is none of the format's.
@@ -107,7 +107,12 @@ pub(super) fn run(now: &Now) -> Made {
     };
     let of = |at: usize| now.input(at)?.reals();
     let (widen, narrow) = ((of(1)?, of(2)?), (of(3)?, of(4)?));
-    let mut wide = vec![0.0; times * long * widen.1.len()];
+    let goes = narrow.1.len();
+    let middle = widen.1.len();
+    if widen.0.len() != channels * middle || narrow.0.len() != middle * goes {
+        return Err("a block of weights that do not go together".into());
+    }
+    let mut wide = vec![0.0; counted(&[times, long, middle])?];
     kernels::placed(
         input.reals()?,
         widen.0,
@@ -115,11 +120,10 @@ pub(super) fn run(now: &Now) -> Made {
         (channels, widen.1.len()),
     );
     kernels::bent(&mut wide, widen.1);
-    let goes = narrow.1.len();
-    let mut out = vec![0.0; times * long * goes];
+    let mut out = vec![0.0; counted(&[times, long, goes])?];
     kernels::placed(&wide, narrow.0, (&mut out, 0.0), (widen.1.len(), goes));
     let mut turned = Vec::with_capacity(out.len());
-    for places in out.chunks_exact(long * goes) {
+    for places in out.chunks_exact((long * goes).max(1)) {
         kernels::turned(places, goes, Some(narrow.1), &mut turned);
     }
     Ok(Tensor::real(vec![times, goes, long], turned))

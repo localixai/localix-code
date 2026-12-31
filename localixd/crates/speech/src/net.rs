@@ -10,6 +10,12 @@ mod fuse;
 mod packed;
 mod sound;
 mod steps;
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken expectation is the test's failure"
+)]
+mod tests;
 
 use steps::{make, split};
 

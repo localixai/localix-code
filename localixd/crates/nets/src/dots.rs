@@ -70,6 +70,8 @@ impl Rounded {
     /// The rows by `weights`, rows as long with one step for each, added to `keeps` of what `out` was.
     pub(crate) fn times(&self, (weights, steps): (&[u8], &[f32]), out: &mut [f32], keeps: f32) {
         let wide = steps.len();
+        // Of what is not to be kept nothing is, whatever it is: nought times no number is none.
+        let kept = |was: f32| if keeps.abs() > 0.0 { keeps * was } else { 0.0 };
         for (weights, (at, step)) in weights
             .chunks_exact(self.long)
             .zip(steps.iter().enumerate())
@@ -81,7 +83,7 @@ impl Rounded {
             for ((rows, out), row_steps) in rows.zip(self.steps.chunks(4)) {
                 let sums = self.sums(weights, rows);
                 for ((out, sum), row_step) in out.chunks_exact_mut(wide).zip(sums).zip(row_steps) {
-                    out[at] = more(sum * step, *row_step, keeps * out[at]);
+                    out[at] = more(sum * step, *row_step, kept(out[at]));
                 }
             }
         }

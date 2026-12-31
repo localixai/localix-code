@@ -17,6 +17,8 @@ mod spectrum;
 mod zap;
 mod zip;
 
+#[cfg(test)]
+pub(crate) use file::tests::made;
 pub(crate) use file::{Damaged, File};
 pub(crate) use parts::{Through, Weights};
 pub(crate) use spectrum::{BINS, Spectrum};

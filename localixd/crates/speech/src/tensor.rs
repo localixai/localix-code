@@ -109,15 +109,30 @@ impl Tensor {
     }
 }
 
+/// More numbers than any step of a net gives: the longest sentence takes a tenth of it.
+const MOST: usize = 1 << 26;
+
+/// How many numbers a shape has.
+///
+/// # Errors
+/// When there are more than any net has: what asks for that is no net, and its memory is not asked for (S6).
+pub(crate) fn counted(dims: &[usize]) -> Result<usize, Unspoken> {
+    let whole = |all: usize, side: &usize| all.checked_mul(*side);
+    let count = dims.iter().try_fold(1, whole);
+    count
+        .filter(|count| *count <= MOST)
+        .ok_or_else(|| format!("too many numbers: {dims:?}").into())
+}
+
 /// How far apart neighbours of each side lie.
 pub(crate) fn strides(dims: &[usize]) -> Vec<usize> {
-    let mut far = 1;
+    let mut far = 1_usize;
     let mut out: Vec<usize> = dims
         .iter()
         .rev()
         .map(|side| {
             let now = far;
-            far *= side;
+            far = far.wrapping_mul(*side);
             now
         })
         .collect();
@@ -141,6 +156,7 @@ pub(crate) fn together(all: &[&[usize]]) -> Result<Vec<usize>, Unspoken> {
             }
         }
     }
+    counted(&out)?;
     Ok(out)
 }
 

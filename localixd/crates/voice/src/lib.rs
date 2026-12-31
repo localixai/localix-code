@@ -33,7 +33,8 @@ pub use voices::Voices;
 pub mod files {
     use localixd_nets::packed::Held;
 
-    /// Reads a pack of languages, and its net and search in the language `code`.
+    /// Reads a pack of languages, and its net and search in the language `code`, and hears a fifth of a second of nothing with it:
+    /// tables that do not go together may show only then.
     ///
     /// # Errors
     /// Why it is none.
@@ -43,19 +44,26 @@ pub mod files {
             let file = crate::net::File::read(held)?;
             let net = crate::net::Reader::read(&file)?;
             let language = crate::spelling::Language::read(&file, code)?;
-            crate::search::Search::read(&file, net.wide(), language.place, language.pieces)
+            let search =
+                crate::search::Search::read(&file, net.wide(), language.place, language.pieces)?;
+            let picture = crate::net::Spectrum::default().of(&[0.0; 3_200]);
+            let rows = net.of(&picture, language.place);
+            search.text(&rows, None, &mut crate::search::Remembered::default());
+            Ok(())
         };
-        whole().map(drop).map_err(|error| error.to_string())
+        whole().map_err(|error: crate::net::Damaged| error.to_string())
     }
 
-    /// Reads what tells one language from another.
+    /// Reads what tells one language from another, and asks it of a fifth of a second of nothing.
     ///
     /// # Errors
     /// Why it is not that.
     pub fn languages(bytes: &[u8]) -> Result<(), String> {
         let held = Held::read(bytes, bytes.len()).map_err(|error| error.to_string())?;
         let read = crate::language::Languages::read(&held);
-        read.map(drop).map_err(|error| error.to_string())
+        let read = read.map_err(|error| error.to_string())?;
+        read.likeliest(&[0.0; 3_200], &["en"]);
+        Ok(())
     }
 
     /// Reads what tells speech from silence.

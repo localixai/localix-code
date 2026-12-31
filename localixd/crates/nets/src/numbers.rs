@@ -72,17 +72,19 @@ pub fn short(x: f64) -> f32 {
     let size = match (near >> 23).checked_sub(APART) {
         None | Some(0) => 0,
         Some(power @ 1..=254) => power << 23 | near & 0x7f_ffff,
+        // What is no number stays none.
+        Some(_) if x.is_nan() => 0x1ff << 22,
         Some(_) => 0xff << 23,
     };
     u32::try_from(sign | size).map_or(0.0, f32::from_bits)
 }
 
-/// The nearest number of sixteen bits to `x`, which is not below nought; past the largest, the largest.
+/// The nearest number of sixteen bits to `x`: nought for one below it and for what is no number, past the largest the largest.
 #[must_use]
 pub fn halved(x: f32) -> u16 {
     const LARGEST: u16 = 0x7bff;
     // Its power counted from the other nought, so what the shorter number has stands in the higher bits, the smallest ones too.
-    let bits = (x * f32::from_bits(0x0780_0000)).to_bits();
+    let bits = (x.max(0.0).abs() * f32::from_bits(0x0780_0000)).to_bits();
     let near = (bits + 0xfff + (bits >> 13 & 1)) >> 13;
     u16::try_from(near).map_or(LARGEST, |near| near.min(LARGEST))
 }
@@ -111,7 +113,14 @@ mod tests {
             assert_eq!(halved(half(bits)), bits);
         }
         // Between two, the one that is even; past the last, the last.
-        for (x, bits) in [(1.000_488_3, 0x3c00), (1.001_464_8, 0x3c02), (1e9, 0x7bff)] {
+        for (x, bits) in [
+            (1.000_488_3, 0x3c00),
+            (1.001_464_8, 0x3c02),
+            (1e9, 0x7bff),
+            (-0.0, 0),
+            (-2.0, 0),
+            (f32::NAN, 0),
+        ] {
             assert_eq!(halved(x), bits, "{x}");
         }
     }
@@ -134,6 +143,7 @@ mod tests {
             assert_eq!(short(x).to_bits(), nearest.to_bits(), "{x}");
         }
         assert_eq!([short(1e-60), short(1e60)], [0.0, f32::INFINITY]);
+        assert!(short(f64::NAN).is_nan());
     }
 
     #[test]

@@ -12,7 +12,11 @@ pub struct Unlike;
 /// A file held in the system's own memory, which has it back the moment the last of its weights is let go; what is asked of
 /// the allocator it may keep for later.
 #[derive(Debug, Clone)]
-pub struct Held(Arc<Mmap>);
+pub struct Held {
+    all: Arc<Mmap>,
+    /// How many of its bytes are the file's: the system gives no memory of none.
+    long: usize,
+}
 
 impl Held {
     /// All that `read` gives, which is `long` bytes.
@@ -24,13 +28,14 @@ impl Held {
         if let Some(held) = held.get_mut(..long) {
             read.read_exact(held)?;
         }
-        Ok(Self(Arc::new(held.make_read_only()?)))
+        let all = Arc::new(held.make_read_only()?);
+        Ok(Self { all, long })
     }
 
     /// Its bytes.
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
-        &self.0
+        self.all.get(..self.long).unwrap_or_default()
     }
 }
 
@@ -52,5 +57,18 @@ impl Lie {
     #[must_use]
     pub const fn padded(&self) -> usize {
         self.long.div_ceil(self.few) * self.few
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_of_nothing_has_no_bytes() {
+        let bytes = |all: &[u8]| Held::read(all, all.len()).map(|held| held.bytes().to_vec());
+        assert_eq!(bytes(&[]).ok(), Some(Vec::new()));
+        assert_eq!(bytes(&[7]).ok(), Some(vec![7]));
+        assert!(Held::read(&[7][..], 2).is_err());
     }
 }

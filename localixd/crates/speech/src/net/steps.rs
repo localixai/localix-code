@@ -5,7 +5,7 @@ use super::sound::{conv, known};
 use super::{Made, Now};
 use crate::fault::Unspoken;
 use crate::onnx::Told;
-use crate::tensor::{Data, Tensor};
+use crate::tensor::{Data, Tensor, counted};
 use crate::{math, shapes};
 use localixd_nets::numbers::{self, real as as_real, whole};
 
@@ -13,16 +13,19 @@ pub(super) fn split(now: &Now) -> Result<Vec<Tensor>, Unspoken> {
     let (a, side) = (now.input(0)?, now.side(0)?);
     let count = now.step.gives.len();
     let sizes = match now.list(1)? {
+        [] if count == 0 => return Err("parted into nothing".into()),
         [] => vec![i64::try_from(a.dims[side].div_ceil(count)).unwrap_or(0); count],
         sizes => sizes.to_vec(),
     };
-    let mut from = 0;
+    let mut from = 0_i64;
     let along = [i64::try_from(side).unwrap_or(0)];
     sizes
         .into_iter()
         .map(|size| {
-            let part = shapes::between(a, &[from], &[from + size], &along, &[]);
-            from += size;
+            // Not negative, or it would be counted from the end.
+            let to = from.saturating_add(size.max(0));
+            let part = shapes::between(a, &[from], &[to], &along, &[]);
+            from = to;
             part
         })
         .collect()
@@ -67,7 +70,15 @@ pub(super) fn make(now: &Now) -> Made {
         "BatchNormalization" => known(now),
         "MatMul" => math::matrices(first?, now.input(1)?),
         "Gemm" => {
-            let weights = shapes::turned(now.input(1)?, &[])?;
+            let one = |name| (now.real(name, 1.0) - 1.0).abs() < f32::EPSILON;
+            if now.whole("transA", 0) != 0 || !one("alpha") || !one("beta") {
+                return Err("rows by columns of a kind that is not known".into());
+            }
+            let weights = now.input(1)?;
+            let weights = match now.whole("transB", 0) {
+                0 => weights.clone(),
+                _ => shapes::turned(weights, &[])?,
+            };
             math::both(
                 &math::matrices(first?, &weights)?,
                 now.input(2)?,
@@ -91,8 +102,9 @@ fn shape(now: &Now) -> Made {
         }
         "ConstantOfShape" => {
             let dims = sides(a.wholes()?)?;
+            counted(&dims)?;
             match now.step.told.get("value") {
-                Some(Told::Numbers(one)) => {
+                Some(Told::Numbers(one)) if one.count() == 1 => {
                     Ok(shapes::wide(&one.shaped(vec![1; dims.len()]), dims))
                 }
                 _ => Ok(shapes::wide(
@@ -111,7 +123,7 @@ fn shape(now: &Now) -> Made {
                 matches!(now.step.told.get("mode"), Some(Told::Word(mode)) if mode == "edge");
             let with = now
                 .maybe(2)
-                .map_or(Ok(0.0), |one| cast(one, 1).reals().map(|all| all[0]))?;
+                .map_or(Ok(0.0), |one| first_of(&cast(one, 1), 0.0))?;
             shapes::padded(a, now.list(1)?, (!edge).then_some(with))
         }
         "ReduceSum" => shapes::sums(a, now.list(1)?),
@@ -161,6 +173,11 @@ fn shape(now: &Now) -> Made {
     }
 }
 
+/// The number a step was given, or `else_` where it was given one of none: an input left out may be written so.
+fn first_of(one: &Tensor, else_: f32) -> Result<f32, Unspoken> {
+    Ok(one.reals()?.first().copied().unwrap_or(else_))
+}
+
 fn sides(all: &[i64]) -> Result<Vec<usize>, Unspoken> {
     all.iter()
         .map(|&side| usize::try_from(side).map_err(|why| format!("a negative side: {why}").into()))
@@ -176,9 +193,9 @@ pub(super) fn reshaped(a: &Tensor, to: &[i64]) -> Made {
         })
         .collect();
     if let Some(at) = to.iter().position(|&side| side == -1) {
-        dims[at] = a.count() / dims.iter().product::<usize>().max(1);
+        dims[at] = a.count() / counted(&dims)?.max(1);
     }
-    if dims.iter().product::<usize>() != a.count() {
+    if counted(&dims)? != a.count() {
         return Err(format!("{:?} is not {to:?}", a.dims).into());
     }
     Ok(a.shaped(dims))
@@ -231,9 +248,7 @@ fn power(a: &Tensor, by: &Tensor) -> Made {
 
 fn clipped(now: &Now) -> Made {
     let end = |at: usize| now.maybe(at).map(|one| cast(one, 1));
-    let one = |end: Option<Tensor>, else_: f32| {
-        end.map_or(Ok(else_), |end| end.reals().map(|all| all[0]))
-    };
+    let one = |end: Option<Tensor>, else_: f32| end.map_or(Ok(else_), |end| first_of(&end, else_));
     let (least, most) = (one(end(1), f32::MIN)?, one(end(2), f32::MAX)?);
     let a = now.input(0)?;
     let out = math::each(&cast(a, 1), |x| x.max(least).min(most))?;

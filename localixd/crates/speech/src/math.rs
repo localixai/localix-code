@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use rayon::prelude::*;
 
-use crate::tensor::{Data, Tensor, rows, spread, strides, together};
+use crate::tensor::{Data, Tensor, counted, rows, spread, strides, together};
 use localixd_nets::kernels::product;
 use localixd_nets::numbers::{self, count, more, sum};
 
@@ -129,6 +129,9 @@ pub(crate) fn level(a: &Tensor, scale: &Tensor, shift: &Tensor, least: f32) -> M
     let (scale, shift) = (scale.reals()?, shift.reals()?);
     let mut out = a.reals()?.to_vec();
     let long = scale.len();
+    if long == 0 || a.dims.last() != Some(&long) || shift.len() != long {
+        return Err(format!("{:?} brought to the scale of {long}", a.dims).into());
+    }
     out.par_chunks_mut(long).with_min_len(64).for_each(|row| {
         let count = count(long);
         let middle = sum(row, |one| one) / count;
@@ -154,7 +157,10 @@ pub(crate) fn matrices(a: &Tensor, b: &Tensor) -> Made {
     let more = together(&[a_more, b_more])?;
     let mut dims = more.clone();
     dims.extend([high, wide]);
-    let mut out = vec![0.0; dims.iter().product()];
+    let mut out = vec![0.0; counted(&dims)?];
+    if out.is_empty() || *deep == 0 {
+        return Ok(Tensor::real(dims, out));
+    }
     if b_more.is_empty() {
         product(x, y, &mut out, (*deep, *wide));
         return Ok(Tensor::real(dims, out));

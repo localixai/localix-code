@@ -12,7 +12,10 @@ const PLACES: usize = 16;
 
 /// `out` (`high` by `wide`) is `a` (`high` by `deep`) by `b` (`deep` by `wide`).
 pub fn product(a: &[f32], b: &[f32], out: &mut [f32], (deep, wide): (usize, usize)) {
-    let high = out.len() / wide.max(1);
+    if out.is_empty() || wide == 0 {
+        return;
+    }
+    let high = out.len() / wide;
     let part = |a: &[f32], out: &mut [f32]| {
         let high = out.len() / wide;
         if let (Ok(a), Ok(b), Ok(mut out)) = (
@@ -43,6 +46,9 @@ pub fn placed(
     (out, keeps): (&mut [f32], f32),
     (deep, wide): (usize, usize),
 ) {
+    if out.is_empty() || wide == 0 {
+        return;
+    }
     let part = |a: &[f32], out: &mut [f32]| {
         let high = out.len() / wide;
         if let (Ok(a), Ok(weights), Ok(mut out)) = (
@@ -191,5 +197,20 @@ pub fn gathered(shares: &[f32], from: Columns<'_>, out: &mut [f32], (row, at): (
     {
         out.slice_axis_inplace(Axis(1), Slice::from(at..at + from.ncols()));
         general_mat_mul(1.0, &shares, &from, 0.0, &mut out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_of_no_width_are_nothing_to_compute() {
+        product(&[], &[], &mut [], (0, 0));
+        product(&[1.0, 2.0], &[], &mut [], (2, 0));
+        placed(&[1.0, 2.0], &[], (&mut [], 0.0), (2, 0));
+        let mut out = [7.0];
+        placed(&[], &[], (&mut out, 0.0), (0, 1));
+        assert_eq!(out.map(f32::to_bits), [0]);
     }
 }

@@ -147,7 +147,7 @@ impl Languages {
         }
         let (bins, wide) = (place.count(1024)?, place.count(8192)?);
         let (heads, layers, known) = (place.count(64)?, place.count(64)?, place.count(4096)?);
-        if bins != BINS || heads == 0 || wide < 4 || !wide.is_multiple_of(2 * heads) {
+        if bins != BINS || known == 0 || heads == 0 || wide < 4 || !wide.is_multiple_of(2 * heads) {
             return Err("what tells languages has sizes of no known net".into());
         }
         let widest = (0..layers).map(|_| place.count(65_536));
@@ -176,5 +176,23 @@ impl Languages {
             whole,
             tells,
         })
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a broken fixture is the test's failure"
+)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_net_that_knows_no_language_is_refused_by_its_sizes() {
+        let sizes = [BINS, 4, 1, 0, 0].map(|size| u32::try_from(size).unwrap().to_le_bytes());
+        let head = [&b"TLID\x01\0\0\0"[..], &sizes.concat()].concat();
+        let read = Languages::read(&Held::read(&head[..], head.len()).unwrap());
+        let why = read.map(drop).unwrap_err().to_string();
+        assert!(why.contains("no known net"), "{why}");
     }
 }

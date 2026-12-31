@@ -251,7 +251,7 @@ impl File {
     clippy::unwrap_used,
     reason = "test code: a broken fixture is the test's failure"
 )]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     fn text(of: &str) -> Vec<u8> {
@@ -285,6 +285,25 @@ mod tests {
         all.extend(0.5_f32.to_le_bytes());
         all.extend([count(1), text("▁a")].concat());
         all
+    }
+
+    /// A pack of these settings and of tables of these sides, every number of them a half.
+    pub(crate) fn made(settings: &[(&str, i32)], tables: &[(&str, Vec<u32>)]) -> File {
+        let count = |n: usize| u32::try_from(n).unwrap().to_le_bytes();
+        let mut all = [&b"TZF3"[..], &count(settings.len())].concat();
+        for (name, is) in settings {
+            all.extend([text(name), is.to_le_bytes().to_vec()].concat());
+        }
+        all.extend([count(0), count(tables.len())].concat());
+        for (name, sides) in tables {
+            all.extend([text(name), vec![0, u8::try_from(sides.len()).unwrap()]].concat());
+            all.extend(sides.iter().flat_map(|side| side.to_le_bytes()));
+            all.resize(all.len().next_multiple_of(4), 0);
+            let many: u32 = sides.iter().product();
+            all.extend((0..many).flat_map(|_| 0.5_f32.to_le_bytes()));
+        }
+        all.extend(count(0));
+        read(&all).unwrap()
     }
 
     fn read(all: &[u8]) -> Result<File, Damaged> {

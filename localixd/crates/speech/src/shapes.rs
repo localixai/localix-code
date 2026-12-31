@@ -1,6 +1,6 @@
 //! Steps that compute nothing and only put numbers elsewhere.
 use crate::fault::Unspoken;
-use crate::tensor::{Data, Tensor, rows, spread, strides};
+use crate::tensor::{Data, Tensor, counted, rows, spread, strides};
 use localixd_nets::kernels;
 use localixd_nets::numbers::whole;
 
@@ -17,7 +17,7 @@ pub(crate) fn place(at: i64, count: usize) -> Result<usize, Unspoken> {
             .ok()
             .and_then(|back| count.checked_sub(back))
     })
-    .filter(|at| *at <= count)
+    .filter(|at| *at < count)
     .ok_or_else(|| format!("no place {at} among {count}").into())
 }
 
@@ -78,6 +78,9 @@ pub(crate) fn turned(a: &Tensor, order: &[i64]) -> Made {
             .map(|&side| place(side, a.dims.len()))
             .collect::<Result<_, _>>()?
     };
+    if order.len() != a.dims.len() || (0..order.len()).any(|side| !order.contains(&side)) {
+        return Err(format!("{order:?} is no order of {:?}", a.dims).into());
+    }
     let dims: Vec<usize> = order.iter().map(|&side| a.dims[side]).collect();
     if let (&[0, 2, 1], Data::Real(all)) = (&order[..], &a.data) {
         let mut out = Vec::with_capacity(all.len());
@@ -103,11 +106,17 @@ pub(crate) fn wide(a: &Tensor, dims: Vec<usize>) -> Tensor {
 
 /// The whole of it, several times over along each side.
 pub(crate) fn tiled(a: &Tensor, times: &[i64]) -> Made {
+    if times.len() != a.dims.len() {
+        return Err(format!("{:?} so many times: {times:?}", a.dims).into());
+    }
     let mut out = a.clone();
     for (side, &times) in times.iter().enumerate() {
         let count =
             usize::try_from(times).map_err(|why| format!("a negative number of times: {why}"))?;
         if count != 1 {
+            let mut dims = out.dims.clone();
+            dims[side] = dims[side].saturating_mul(count);
+            counted(&dims)?;
             out = joined(&vec![&out; count], side)?;
         }
     }
@@ -131,7 +140,16 @@ pub(crate) fn joined(all: &[&Tensor], side: usize) -> Made {
     }
     let first = all.first().ok_or("nothing to join")?;
     let mut dims = first.dims.clone();
-    dims[side] = all.iter().map(|one| one.dims[side]).sum();
+    let alike = |one: &&Tensor| {
+        let sides = one.dims.iter().zip(&dims).enumerate();
+        one.dims.len() == dims.len() && sides.into_iter().all(|(at, (a, b))| at == side || a == b)
+    };
+    if side >= dims.len() || !all.iter().all(alike) {
+        return Err(format!("no side {side} of {dims:?} to join along").into());
+    }
+    let long = all.iter().map(|one| one.dims[side]);
+    dims[side] = long.fold(0, usize::saturating_add);
+    counted(&dims)?;
     let part = |one: &Tensor| one.dims[side..].iter().product();
     let data = if first.reals().is_ok() {
         let all: Vec<_> = all
@@ -156,19 +174,12 @@ pub(crate) fn taken(a: &Tensor, places: &Tensor, side: usize) -> Made {
     let at: Vec<usize> = places
         .wholes()?
         .iter()
-        .map(|&at| {
-            place(at, count).and_then(|at| {
-                if at < count {
-                    Ok(at)
-                } else {
-                    Err(format!("no place {at}").into())
-                }
-            })
-        })
+        .map(|&at| place(at, count))
         .collect::<Result<_, _>>()?;
     let mut dims = a.dims[..side].to_vec();
     dims.extend(&places.dims);
     dims.extend(&a.dims[side + 1..]);
+    counted(&dims)?;
     let begins = (0..before).flat_map(|row| at.iter().map(move |at| (row * count + at) * part));
     let data = of_either!(&a.data, all => begins.flat_map(|from| all[from..from + part].iter().copied()).collect());
     Ok(Tensor { dims, data })
@@ -194,7 +205,16 @@ pub(crate) fn between(
             None => at,
         };
         let step = steps.get(at).copied().unwrap_or(1);
-        let long = a.dims[side].cast_signed() as i64;
+        let long = a.dims.get(side).ok_or("a side there is not")?;
+        let long = long.cast_signed() as i64;
+        if step == 0 {
+            return Err("steps of nought along a side".into());
+        }
+        if long == 0 {
+            continue;
+        }
+        // A longer step than all of the side comes to the first alone, too.
+        let step = step.clamp(-long, long);
         let count = |place: i64| if place < 0 { place + long } else { place };
         let (start, end) = if step > 0 {
             (count(start).clamp(0, long), count(end).clamp(0, long))
@@ -232,9 +252,15 @@ pub(crate) fn padded(a: &Tensor, pads: &[i64], with: Option<f32>) -> Made {
                 .map_err(|why| Unspoken::from(format!("less than nothing at an end: {why}")))
         };
         let (before, after) = (count(side)?, count(side + rank)?);
-        if before + after == 0 {
+        if before == 0 && after == 0 {
             continue;
         }
+        if out.dims[side] == 0 && with.is_none() {
+            return Err("nothing there to put more of".into());
+        }
+        let mut dims = out.dims.clone();
+        dims[side] = dims[side].saturating_add(before).saturating_add(after);
+        counted(&dims)?;
         let end = |at: i64, count: usize| -> Made {
             let mut dims = out.dims.clone();
             dims[side] = count;

@@ -10,7 +10,7 @@ use crate::fault::Unspoken;
 use std::collections::HashMap;
 use std::io::BufRead;
 
-use crate::tensor::Tensor;
+use crate::tensor::{Tensor, counted};
 use localixd_nets::numbers::half;
 use localixd_nets::wire::{Field, Fields, Torn, fours};
 
@@ -124,9 +124,10 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
         })
         .collect::<Result<_, _>>()?;
     let raw = raw.unwrap_or_default();
-    let few = few(kind, raw, dims.iter().product());
+    let many = counted(&dims)?;
+    let few = few(kind, raw, many);
     if let Some(all) = few {
-        return if all.len() == dims.iter().product::<usize>() {
+        return if all.len() == many {
             Ok((name, Kept::Few(Packed { dims, all })))
         } else {
             Err(format!("{name} has {} numbers for {dims:?}", all.len()).into())
@@ -170,7 +171,7 @@ fn numbers(bytes: &[u8]) -> Result<(String, Kept), Unspoken> {
         crate::tensor::Data::Real(all) => all.len(),
         crate::tensor::Data::Whole(all) => all.len(),
     };
-    if there != tensor.count() {
+    if there != many {
         return Err(format!("{name} has {there} numbers for {:?}", tensor.dims).into());
     }
     Ok((name, Kept::Plain(tensor)))
