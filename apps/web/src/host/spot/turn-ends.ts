@@ -28,8 +28,10 @@ export function turnEnds(chats: () => Chats, chat: string): () => boolean {
     if (wasAtWork && is === false) return true
     wasAtWork ||= is === true
     // It was stopped and the next one begun between two looks.
-    const [now, last] = [began(), row()?.orderAt]
-    if (wasAtWork && wrote !== undefined && last !== undefined && last > wrote) return true
+    const [now, last] = [began(), row()]
+    // A chat that is not known to have been written in goes by its last message of all, which any answer moves.
+    const isWritten = last !== undefined && last.orderAt !== last.updatedAt
+    if (wasAtWork && wrote !== undefined && isWritten && last.orderAt > wrote) return true
     return since !== null && now !== null && now !== since
   }
 }
