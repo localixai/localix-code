@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { SpotPort } from '../src/spot/spot-port.ts'
+import type { SaidName, SpotPort } from '../src/spot/spot-port.ts'
 import { SpotTalk } from '../src/spot/spot-talk.ts'
 import { namesIn } from '../src/voice/spoken-words.ts'
 import { machine, opened, shell, turns } from './support/spot.ts'
@@ -17,10 +17,11 @@ function over(
 ) {
   const at = machine()
   const { port, tell, called } = shell()
-  const asked: string[] = []
-  const only: NonNullable<SpotPort['press']> = (_desk, _app, name) => {
-    asked.push(name)
-    return Promise.resolve(there.find((one) => one.toLowerCase() === name) ?? null)
+  const asked: SaidName[] = []
+  const only: NonNullable<SpotPort['press']> = (_desk, _app, said) => {
+    asked.push(said)
+    const one = said.names.map((name) => there.find((each) => each.toLowerCase() === name))
+    return Promise.resolve(one.find((each) => each !== undefined) ?? null)
   }
   const talk = new SpotTalk(
     at.store,
@@ -48,6 +49,19 @@ test('a button is pressed by its name, however it is asked for', async () => {
   }
 })
 
+test('all it may be called goes in one question, and one that was not pressed ends it', async () => {
+  const asked: SaidName[] = []
+  const { called, talk, says } = over([], (_desk, _app, said) => {
+    asked.push(said)
+    return Promise.reject(new Error('covered: "Sign in" lies over it, and takes the press'))
+  })
+  expect(await says('Buy now')).toBe(false)
+  // Asked for one by one, "Buy" would be pressed in its place.
+  expect(asked).toEqual([{ names: ['buy now', 'buy'], asks: false }])
+  expect(talk.state().note ?? '').not.toContain('Pressed')
+  expect(called.some((one) => one.startsWith('warn'))).toBe(true)
+})
+
 test('a name that has a polite word in it is that button’s, and no other’s', async () => {
   const { talk, says } = over(['Buy', 'Buy now', 'Not now'])
   await says('Buy now')
@@ -64,7 +78,7 @@ test('what is no control’s name is the agent’s; a long wish and a bare yes a
   expect(await says('Thanks a lot')).toBe(false)
   expect(says('Find me the cheapest flight to Berlin in May')).toBeNull()
   expect(says('Yes.')).toBeNull()
-  expect(asked).toEqual(['thanks a lot'])
+  expect(asked).toEqual([{ names: ['thanks a lot'], asks: false }])
   expect(await says('Press yes')).toBe(true)
 })
 
@@ -89,4 +103,11 @@ test('left before it is known that there is none, the words stand in the field a
   resolve(null)
   expect(await pressed).toBe(true)
   expect([at.of('prompt'), at.written('s1')]).toEqual([[], 'Subscribe'])
+})
+
+test('a question is told as one: a control may be called by it, and its words ask for no press', async () => {
+  const { asked, says } = over(['Forgot password'])
+  expect(await says('Forgot password?')).toBe(true)
+  expect(await says('可以删除？')).toBe(false)
+  expect(asked.map(({ asks }) => asks)).toEqual([true, true])
 })

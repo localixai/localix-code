@@ -5,6 +5,7 @@ import Testing
 private let start = ContinuousClock.now
 private func at(_ ms: Int) -> ContinuousClock.Instant { start + .milliseconds(ms) }
 private let field = Hush.Source(change: "AXValueChanged", of: 1)
+private let focus = Hush.Source(change: "AXFocusedUIElementChanged", of: 1)
 private let clock = Hush.Source(change: "AXValueChanged", of: 2)
 
 struct HushTests {
@@ -91,5 +92,82 @@ struct HushTests {
         hush.begins(at(0))
         hush.changed(at(200))
         #expect(!hush.isStill(at(300), done: at(0)) && hush.isStill(at(350), done: at(0)))
+        // The next step goes on in it, and who reads it waits for what is still being drawn there.
+        #expect(!hush.hasBegun(at(249), done: at(0)) && hush.hasBegun(at(250), done: at(0)))
+        #expect(!hush.isRested(at(549), done: at(0), inPage: false) && hush.isRested(at(550), done: at(0), inPage: false))
+    }
+
+    /// The first word of what came is enough for a step that finds its control by itself.
+    @Test func aPressThatCameToSomethingHoldsTheNextStepNoLonger() {
+        var hush = Hush()
+        hush.begins(at(0))
+        hush.heard(field, at(20))
+        #expect(!hush.hasBegun(at(69), done: at(5)) && hush.hasBegun(at(70), done: at(5)))
+        // What reads all of it, or types wherever the keys are, waits as long as ever.
+        #expect(!hush.isStill(at(169), done: at(5)) && hush.isStill(at(170), done: at(5)))
+    }
+
+    /// A press moves the focus whatever comes of it, and an app may be slow to say a word.
+    @Test func whereTheFocusIsSaysNothingOfWhatAPressCameTo() {
+        var hush = Hush()
+        hush.begins(at(0))
+        #expect(!hush.hasBegun(at(199), done: at(0)) && hush.hasBegun(at(200), done: at(0)))
+        hush.heard(focus, at(10))
+        #expect(!hush.hasBegun(at(159), done: at(0)) && hush.hasBegun(at(160), done: at(0)))
+    }
+
+    /// A spinner that one press started is no reaction to the next.
+    @Test func whatGoesOnLongAfterAnActWasLeftIsNoise() {
+        var hush = Hush()
+        hush.begins(at(0))
+        hush.heard(clock, at(20))
+        hush.isLeft(at(70))
+        for tick in 1 ..< 60 { hush.heard(clock, at(20 + tick * 100)) }
+        hush.begins(at(6000))
+        hush.heard(clock, at(6020))
+        #expect(!hush.hasBegun(at(6199), done: at(6000)) && hush.hasBegun(at(6200), done: at(6000)))
+    }
+
+    /// Calculator shows its sum and says so: there is nothing more to come.
+    @Test func aWindowThatSaidWhatCameIsReadSooner() {
+        var hush = Hush()
+        hush.begins(at(0))
+        hush.heard(field, at(20))
+        #expect(!hush.isRested(at(169), done: at(5), inPage: false) && hush.isRested(at(170), done: at(5), inPage: false))
+        // A script of a page may bring more, and nobody tells.
+        #expect(!hush.isRested(at(369), done: at(5), inPage: true) && hush.isRested(at(370), done: at(5), inPage: true))
+        hush.heard(Hush.Source(change: "AXLoadComplete", of: 3), at(100))
+        #expect(hush.isRested(at(250), done: at(5), inPage: true))
+    }
+
+    /// System Settings takes the old page away first, and the new one comes some 170 to 280 later.
+    @Test func aPageThatWasTakenAwayIsWaitedForUntilAnotherIsThere() {
+        var hush = Hush()
+        hush.begins(at(0))
+        hush.heard(Hush.Source(change: "AXUIElementDestroyed", of: 5), at(130))
+        hush.heard(field, at(150))
+        #expect(!hush.isRested(at(340), done: at(5), inPage: false))
+        hush.heard(Hush.Source(change: "AXTitleChanged", of: 6), at(340))
+        #expect(!hush.isRested(at(489), done: at(5), inPage: false) && hush.isRested(at(490), done: at(5), inPage: false))
+        // One that told nothing may be the shell of such a page.
+        var silent = Hush()
+        silent.begins(at(0))
+        #expect(!silent.isRested(at(349), done: at(0), inPage: false) && silent.isRested(at(350), done: at(0), inPage: false))
+    }
+
+    /// The old page is gone, and the first of a program that is only starting comes a second later: with the window's new name.
+    @Test func aPageOfSystemSettingsIsThereAsTheWindowIsCalledByIt() {
+        var hush = Hush(isOfPrograms: true)
+        hush.begins(at(0))
+        hush.heard(Hush.Source(change: "AXSelectedRowsChanged", of: 4), at(2))
+        hush.heard(Hush.Source(change: "AXUIElementDestroyed", of: 5), at(110))
+        #expect(!hush.isRested(at(1073), done: at(5), inPage: false))
+        hush.heard(Hush.Source(change: "AXTitleChanged", of: 6), at(1073))
+        #expect(!hush.isRested(at(1222), done: at(5), inPage: false) && hush.isRested(at(1223), done: at(5), inPage: false))
+        // Of any other app a row that is chosen is no page.
+        var other = Hush()
+        other.begins(at(0))
+        other.heard(Hush.Source(change: "AXSelectedRowsChanged", of: 4), at(2))
+        #expect(!other.isRested(at(351), done: at(5), inPage: false) && other.isRested(at(352), done: at(5), inPage: false))
     }
 }

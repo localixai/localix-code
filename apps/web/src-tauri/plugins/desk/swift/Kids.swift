@@ -17,19 +17,22 @@ enum Kids {
     ]
 
     /// `all`: what is scrolled away too.
-    static func of(_ facts: Facts, all: Bool) -> [Node] {
+    static func of(_ facts: Facts, all: Bool) -> [Node] { told(facts, all: all).nodes }
+
+    /// `cut`: there may be more in it, which only `all` tells.
+    static func told(_ facts: Facts, all: Bool) -> (nodes: [Node], cut: Bool) {
         let node = facts.node
         switch facts.role {
         case kAXTableRole, kAXOutlineRole:
             let shown = all ? [] : node.nodes(kAXVisibleRowsAttribute, most: 200)
             let rows = shown.isEmpty ? node.nodes(kAXRowsAttribute, most: all ? 500 : 200) : shown
             let head = node.node(kAXHeaderAttribute).map { [$0] } ?? []
-            return rows.isEmpty ? node.nodes(kAXChildrenAttribute, most: 500) : menu(over: node) + head + rows
+            return rows.isEmpty ? (node.nodes(kAXChildrenAttribute, most: 500), false) : (menu(over: node) + head + rows, !all)
         case kAXListRole, kAXGridRole:
             let shown = all ? [] : node.nodes(kAXVisibleChildrenAttribute, most: 200)
-            return shown.isEmpty ? node.nodes(kAXChildrenAttribute, most: 500) : menu(over: node, but: shown) + shown
+            return shown.isEmpty ? (node.nodes(kAXChildrenAttribute, most: 500), false) : (menu(over: node, but: shown) + shown, true)
         default:
-            return node.nodes(kAXChildrenAttribute)
+            return (node.nodes(kAXChildrenAttribute), false)
         }
     }
 

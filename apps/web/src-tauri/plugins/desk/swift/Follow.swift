@@ -154,7 +154,7 @@ extension Front {
         await goes(to: root, of: app, turn)
     }
 
-    private static let settings = "com.apple.systempreferences"
+    static let settings = "com.apple.systempreferences"
 
     /// The window of that look as it is worked in by now.
     func followed(_ turn: Int) async throws(Words) -> Seen {

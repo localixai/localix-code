@@ -93,7 +93,7 @@ const ANYWAY_MS = 250
 async function byName(page: PagePort, name: string, op: ControlAct['op']): Promise<Found> {
   const end = Date.now() + LATE_MS
   for (;;) {
-    const seen = await page.snapshot({ named: name })
+    const seen = await page.snapshot({ named: name, op })
     const found = named(seen.elements, name, op)
     if ('ref' in found) return { ref: found.ref, epoch: seen.epoch }
     const left = end - Date.now()

@@ -10,8 +10,8 @@
 //! desk 5 shot '{"to":"/tmp/window.jpg"}'
 //! ```
 //!
-//! `look` is asked first, whatever is asked for. A `ref` with no `epoch` is of the last outline. How long each answer took
-//! is told beside, in milliseconds.
+//! `look` is asked first, whatever is asked for. A `ref` with no `epoch` is of the last outline, and `=Save` is the control that
+//! outline calls so. `pause` lets so many milliseconds pass. How long each answer took is told beside, in milliseconds.
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -69,6 +69,16 @@ mod run {
         Err("no picture in a quarter of a minute".to_owned())
     }
 
+    /// The ref of what an outline calls `name`, a control before words.
+    fn called(outline: &Value, name: &str) -> Option<Value> {
+        let all = outline.get("elements")?.as_array()?;
+        let (words, controls): (Vec<&Value>, Vec<&Value>) = all
+            .iter()
+            .filter(|one| one["name"].as_str() == Some(name))
+            .partition(|one| one["role"] == "text");
+        controls.first().or(words.first())?.get("ref").cloned()
+    }
+
     pub(super) fn run() -> Answer {
         let mut said = std::env::args().skip(1);
         let seconds = said.next().and_then(|n| n.parse().ok());
@@ -77,12 +87,20 @@ mod run {
         let desk = desk().ok_or("this system has no strategy")?;
         turn(seconds);
         let mut answer = ask(&*desk, "look", Value::Object(serde_json::Map::new()))?;
-        let mut epoch = Value::Null;
+        let mut outline = Value::Null;
         while let Some(what) = said.next() {
             let args = said.next().unwrap_or_else(|| "{}".to_owned());
             let mut args: Value = serde_json::from_str(&args).map_err(|why| why.to_string())?;
+            if let Some(name) = args["ref"].as_str().and_then(|told| told.strip_prefix('=')) {
+                let found = called(&outline, name).ok_or("the outline has no such control")?;
+                args["ref"] = found;
+            }
             if args.get("ref").is_some() && args.get("epoch").is_none() {
-                args["epoch"] = epoch.clone();
+                args["epoch"] = outline["epoch"].clone();
+            }
+            if what == "pause" {
+                turn(args.as_f64().unwrap_or_default() / 1000.0);
+                continue;
             }
             let from = Instant::now();
             if what == "shot" {
@@ -90,9 +108,9 @@ mod run {
             } else if what != "look" {
                 answer = ask(&*desk, &what, args)?;
             }
-            eprintln!("{what} {}", from.elapsed().as_millis());
-            if let Some(now) = answer.get("epoch") {
-                epoch = now.clone();
+            eprintln!("{what} {:.1}", from.elapsed().as_secs_f64() * 1000.0);
+            if answer.get("epoch").is_some() {
+                outline = answer.clone();
             }
         }
         Ok(answer)

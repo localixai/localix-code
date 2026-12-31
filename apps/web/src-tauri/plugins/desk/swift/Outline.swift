@@ -11,9 +11,17 @@ struct Outline: Encodable, Sendable {
 
     struct Ask: Decodable, Sendable {
         var named, within: String?
+        /// Other names it may have been meant by, the likelier first: all are looked for in one walk.
+        var also: [String]?
+        /// What is to be done with it.
+        var op: String?
         /// The one control at a place of the last picture.
         var at: At?
         var place: Where?
+
+        var names: [String] { named.map { [$0] + (also ?? []) } ?? [] }
+        /// A button that is pressed is found by the page as surely as by a walk through it. A field may be called by what stands beside it.
+        var isShort: Bool { op == "click" && within == nil }
     }
 
     /// Of all of the window, or of what stands `within` one of its controls. To look a name up is no other outline: what the
@@ -23,39 +31,41 @@ struct Outline: Encodable, Sendable {
         if part?.gone == true { throw Words("stale: that part of the window is gone") }
         if ask.named == nil { refs.begin() } else { refs.goOn() }
         let title = (root.string(kAXTitleAttribute) ?? "").tidy
-        let walked = { (all: Bool, refs: inout Refs) in
-            var walk = Walk(refs, all: all, mute: mute, most: ask.named == nil ? Element.most : .max)
+        let names = ask.names
+        let walked = { (all: Bool, short: Bool, refs: inout Refs) in
+            var walk = Walk(refs, all: all, mute: mute, most: ask.named == nil ? Element.most : .max, names: short ? names : [])
             if let part { walk.window(part, over: false) } else { walk.whole(root, of: app.node) }
             refs = walk.refs
             return walk
         }
-        var (walk, seen) = (walked(ask.named == nil && part != nil, &refs), [Element]())
-        if let named = ask.named {
+        var (walk, seen) = (walked(ask.named == nil && part != nil, ask.isShort, &refs), [Element]())
+        if walk.isShort, !Called.isSure(walk.items, names, refs, page: walk.page, app: app.node) { walk = walked(false, false, &refs) }
+        if !names.isEmpty {
             // What is in sight is meant before a row of the same name far down a list, whose end may not be come to.
-            seen = Element.called(named, in: walk.items)
-            if !seen.contains(where: { $0.role != "text" }) { walk = walked(true, &refs) }
+            seen = names.flatMap { Element.called($0, in: walk.items) }
+            if walk.isCut, !seen.contains(where: { $0.role != "text" }) { walk = walked(true, false, &refs) }
         }
         let page = walk.page ?? (part == nil ? nil : Round.page(in: root))
         let url = page.flatMap(Round.address) ?? "app://\(app.id)"
-        self.init(Item.untitled(walk.items, title), title: title, url: url, named: ask.named, epoch: refs.epoch, seen: seen)
+        self.init(Item.untitled(walk.items, title), title: title, url: url, names: names, epoch: refs.epoch, seen: seen)
     }
 
-    /// `seen`: what has that name and was in sight already, which the walk may not have come to.
-    init(_ walked: [Item], title: String, url: String, named: String?, epoch: String, seen: [Element] = []) {
+    /// `seen`: what has one of the names and was in sight already, which the walk may not have come to.
+    init(_ walked: [Item], title: String, url: String, names: [String] = [], epoch: String, seen: [Element] = []) {
         let items = walked.compactMap { $0.told() }
         let all = Element.all(of: items)
         var saying: [Element] = []
-        if let named {
-            saying = Element.saying(named, in: walked)
-            saying += seen.filter { one in one.role == "text" && one.isCalled(named) && !saying.contains { $0.ref == one.ref } }
-            // A line that says it among other words is better than nothing.
-            if saying.isEmpty, !all.contains(where: { $0.has(named) }) {
-                saying = seen.isEmpty ? Element.saying(named, among: true, in: walked) : seen
-            }
+        for named in names {
+            let new = Element.saying(named, in: walked) + seen.filter { $0.role == "text" && $0.isCalled(named) }
+            for one in new where !saying.contains(where: { $0.ref == one.ref }) { saying.append(one) }
+        }
+        // A line that says it among other words is better than nothing.
+        if saying.isEmpty, !names.isEmpty, !all.contains(where: { one in names.contains { one.has($0) } }) {
+            saying = seen.isEmpty ? names.flatMap { Element.saying($0, among: true, in: walked) } : seen
         }
         self.init(
-            epoch: epoch, title: title.first(200), url: url.first(2000), outline: named == nil ? Lines.text(of: items) : "",
-            elements: Array((Element.first(all, by: named) + saying).prefix(Element.most))
+            epoch: epoch, title: title.first(200), url: url.first(2000), outline: names.isEmpty ? Lines.text(of: items) : "",
+            elements: Array((Element.first(all, by: names) + saying).prefix(Element.most))
         )
     }
 

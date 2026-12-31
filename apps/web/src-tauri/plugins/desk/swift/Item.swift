@@ -27,7 +27,7 @@ struct Item: Equatable, Sendable {
     /// One in the menu bar: a press on it shows what it has, and that is all.
     static let icon = "icon"
     /// They are known by what stands in them, where they have no name of their own.
-    private static let filled: Set = ["row", "cell", "option", "button", "link", "menuitem", "tab", "heading"]
+    static let filled: Set = ["row", "cell", "option", "button", "link", "menuitem", "tab", "heading"]
     /// So many things in one that can be pressed are a page or a pane, and no button.
     private static let small = 12
 
@@ -160,10 +160,12 @@ struct Element: Encodable, Equatable, Sendable {
         }
     }
 
-    /// Where there are more than are told, those that have the name that is looked for come first, each still in its order.
-    static func first(_ all: [Element], by name: String?) -> [Element] {
-        guard let name, !name.tidy.isEmpty, all.count > most else { return all }
-        return all.filter { $0.has(name) } + all.filter { !$0.has(name) }
+    /// Where there are more than are told, those that have a name that is looked for come first, each still in its order.
+    static func first(_ all: [Element], by names: [String]) -> [Element] {
+        let names = names.filter { !$0.tidy.isEmpty }
+        guard !names.isEmpty, all.count > most else { return all }
+        let has = { (one: Element) in names.contains { one.has($0) } }
+        return all.filter(has) + all.filter { !has($0) }
     }
 
     /// Its name, or what it says, has that in it.

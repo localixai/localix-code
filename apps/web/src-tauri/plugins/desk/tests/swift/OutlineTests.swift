@@ -131,11 +131,11 @@ struct OutlineTests {
         let sight = [control("row", "file-001.txt", "e1"), Item(role: "text", name: "300 items, 34 GB available", ref: "e9")]
         let seen = Element.called("300 items", in: sight)
         #expect(seen.map(\.ref) == ["e9"])
-        let found = Outline([sight[0]], title: "", url: "", named: "300 items", epoch: "1.1", seen: seen).elements
+        let found = Outline([sight[0]], title: "", url: "", names: ["300 items"], epoch: "1.1", seen: seen).elements
         #expect(found.map(\.ref) == ["e1", "e9"])
         // A control that has the words is meant before a line that has them too.
         let button = control("button", "Show 300 items", "e2")
-        #expect(Outline([button, sight[1]], title: "", url: "", named: "300 items", epoch: "1.1").elements.map(\.ref) == ["e2"])
+        #expect(Outline([button, sight[1]], title: "", url: "", names: ["300 items"], epoch: "1.1").elements.map(\.ref) == ["e2"])
     }
 
     @Test func aMenuIsToldAsItIsSeen() {
@@ -152,9 +152,9 @@ struct OutlineTests {
 
     @Test func aNameIsFoundAtTheEndOfALongList() {
         let files = (0 ..< 4000).map { control("button", "f\($0).txt", "e\($0)") }
-        let found = Outline(files, title: "", url: "", named: "f3999", epoch: "1.1").elements
+        let found = Outline(files, title: "", url: "", names: ["f3999"], epoch: "1.1").elements
         #expect(found.count == Element.most && found.first?.name == "f3999.txt")
-        let read = Outline(files, title: "", url: "", named: nil, epoch: "1.1").elements
+        let read = Outline(files, title: "", url: "", epoch: "1.1").elements
         #expect(read.first?.name == "f0.txt" && read.count == Element.most)
     }
 
@@ -200,5 +200,30 @@ struct OutlineTests {
         #expect(throws: Words("stale: no control has the ref e99")) { try refs.node("e99", nil) }
         // Another opening of the window has names of its own.
         #expect(throws: Words("stale: the window was opened again since: read it")) { try refs.node(ref, "6.1") }
+    }
+
+    /// Said by voice there are several names it may have: all go in one walk, and none hides another.
+    @Test func severalNamesAreLookedForAtOnce() {
+        let files = (0 ..< 4000).map { control("button", "f\($0).txt", "e\($0)") }
+        let found = Outline(files + [text("Save it")], title: "", url: "", names: ["press f3998", "f3999", "save it"], epoch: "1.1").elements
+        #expect(found.first?.name == "f3999.txt" && found.count == Element.most)
+        let few = Outline([control("button", "Save", "e1"), text("Press save")], title: "", url: "", names: ["press save", "save"], epoch: "1.1").elements
+        #expect(few.map(\.name) == ["Save", "Press save"])
+    }
+
+    /// A page that finds a name itself is believed only where a walk of all of it would find nothing else.
+    @Test func whatAPageFoundIsTakenOnlyBeyondDoubt() {
+        let save = control("button", "Save", "e1")
+        #expect(Called.only([save, control("button", "Save as", "e2")], ["press save", "save"]) == "e1")
+        // The likelier name is meant though both are there.
+        #expect(Called.only([save, control("button", "Save now", "e2")], ["save now", "save"]) == "e2")
+        #expect(Called.only([save, Item(kids: [control("link", "save", "e3")])], ["save"]) == nil)
+        // A field may be called by the words that stand beside it.
+        #expect(Called.only([save, Item(role: "group", kids: [text("Save:")])], ["save"]) == nil)
+        let row = Item(role: "row", ref: "e4", kids: [Item(role: "cell", ref: "e5", kids: [text("Save")]), Item(role: "cell", ref: "e6", kids: [text("4 KB")])])
+        #expect(row.told().flatMap { Called.only([$0], ["save"]) } == "e4")
+        var away = save
+        away.away = true
+        #expect(Called.only([away], ["save"]) == nil && Called.only([text("Save")], ["save"]) == nil && Called.only([save], []) == nil)
     }
 }

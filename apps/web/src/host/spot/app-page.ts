@@ -23,6 +23,7 @@ import { appNow, follow } from './app-known.ts'
 import { placed } from './app-place.ts'
 import type { Asks } from './app-press.ts'
 import { presses, STEP } from './app-press.ts'
+import { pressWords } from './press-words.ts'
 
 /** Before a menu command's path in its ref. */
 const MENU = 'menu:'
@@ -106,6 +107,9 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
   let elsewhere: Promise<Snapshot> | null = null
   const anywhere = placed({ known, outline, ask, word, act: pressed })
   const acted = async (one: ProbeAct): Promise<Acted> => {
+    // What an agent presses first tells what the person's words were for.
+    const name = one.op === 'click' ? known.controls.get(one)?.name : undefined
+    pressWords().acted(desk, name ?? null)
     if (!one.ref.startsWith(MENU)) return anywhere(one)
     if (one.op !== 'click') throw new Error('a menu command is only clicked')
     return command(one.ref.slice(MENU.length))
@@ -127,11 +131,13 @@ export function appPage(shell: SpotShell, under: AppUnder, asks: Asks, known: Kn
     scroll: async (to) => readStand(await ask('scroll', { ...to })),
     seek: seeker(ask, outline, wholeText),
     type: async (text) => {
+      pressWords().acted(desk, null)
       const told = await word({ does: 'Type', to: `“${text}”` })
       const { adds } = readActed(await ask('act', { op: 'insert', value: text }))
       came = [told, adds].filter((said) => typeof said === 'string').join(' ') || null
     },
     keys: async (keys, delay) => {
+      pressWords().acted(desk, null)
       const done = await pressKeys(keys, delay)
       came = done.came
       return done.pressed

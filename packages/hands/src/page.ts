@@ -17,6 +17,10 @@ export interface Snapshot extends PageView {
 export interface SnapshotAsk {
   readonly named?: string
   readonly within?: string
+  /** What is to be done with the one that is named, and other names it may have been meant by, for a
+   *  page that finds them sooner by that. */
+  readonly op?: ActOp
+  readonly also?: readonly string[]
 }
 
 /** What the probe does an act with: its op, the control's ref, the snapshot's epoch, the value (a

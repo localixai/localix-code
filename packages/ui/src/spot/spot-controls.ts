@@ -7,11 +7,13 @@ import type { PageStore } from '../page/store.ts'
 import { answerIn, namesIn } from '../voice/spoken-words.ts'
 import { givesBack } from './spot-fresh.ts'
 import type { SpotPlaces } from './spot-places.ts'
-import type { SpotPort } from './spot-port.ts'
+import type { SaidName, SpotPort } from './spot-port.ts'
 import type { SpotState } from './spot-state.ts'
 
 /** More words than a control's name has. */
 const NAME_WORDS = 6
+/** The mark a question ends in, in any language that has one. */
+const QUESTION = /[?？؟;՞⸮]\s*$/u
 
 interface Window {
   readonly state: () => SpotState
@@ -35,13 +37,13 @@ export class SpotControls {
     const names = namesIn(text).filter((name) => name.split(' ').length <= NAME_WORDS)
     if (this.port.press === undefined || names.length === 0 || answerIn(text) !== null) return null
     if (session === null || desk === null || look === null) return null
-    return this.presses(text, names)
+    return this.presses(text, { names, asks: QUESTION.test(text) })
   }
 
-  private async presses(text: string, names: readonly string[]): Promise<boolean> {
+  private async presses(text: string, said: SaidName): Promise<boolean> {
     const { session, desk, look, turn } = this.window.state()
     if (session === null || desk === null || look === null) return false
-    const of = await this.first(desk, look.spot.app, names)
+    const of = await this.pressed(desk, look.spot.app, said)
     const now = this.window.state()
     // Another opening is another turn, though the same chat stands in it.
     const isHere = now.session === session && now.turn === turn
@@ -59,19 +61,17 @@ export class SpotControls {
     return true
   }
 
-  /** The first of `names` that one control has, pressed. */
-  private async first(
+  /** The first of the names that one control has, pressed. All go in one question, since the window is read once for them; and
+   *  one that was not pressed ends it: "Buy now" under something else is no "Buy". */
+  private async pressed(
     desk: number,
     app: Parameters<NonNullable<SpotPort['press']>>[1],
-    names: readonly string[],
+    said: SaidName,
   ): Promise<string | null> {
-    for (const name of names) {
-      const of = await this.port.press?.(desk, app, name).catch((error: unknown) => {
-        this.port.warn(`what was named was not pressed: ${String(error)}`)
-        return null
-      })
-      if (of !== null && of !== undefined) return of
-    }
-    return null
+    const of = await this.port.press?.(desk, app, said).catch((error: unknown) => {
+      this.port.warn(`what was named was not pressed: ${String(error)}`)
+      return null
+    })
+    return of ?? null
   }
 }

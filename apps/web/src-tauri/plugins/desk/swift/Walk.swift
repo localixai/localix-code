@@ -19,9 +19,15 @@ struct Walk {
     /// Words that are looked for: the walk is over once it has met them.
     private let wanted: Wanted?
     private(set) var found = false
+    /// A list had more than it was asked for, which only a walk of `all` tells.
+    private(set) var isCut = false
+    /// Names that are looked for: of a page that finds them itself only what they stand in is walked.
+    private let names: [String]
+    /// A page was walked so.
+    private(set) var isShort = false
 
-    init(_ refs: Refs, all: Bool, mute: Bool, most: Int = Element.most, wanted: Wanted? = nil) {
-        (self.refs, self.all, self.mute, self.most, self.wanted) = (refs, all, mute, most, wanted)
+    init(_ refs: Refs, all: Bool, mute: Bool, most: Int = Element.most, wanted: Wanted? = nil, names: [String] = []) {
+        (self.refs, self.all, self.mute, self.most, self.wanted, self.names) = (refs, all, mute, most, wanted, names)
     }
 
     /// All of a window, after one the app has opened over it, which is to be answered first.
@@ -67,6 +73,8 @@ struct Walk {
         var isLoose = false
         /// It stands in a page, and not in what a browser shows round one.
         var inPage = false
+        /// Of a page that found the names itself: what they stand in. None, all of it is walked.
+        var only: Set<Node>?
         var deep = 0
 
         func shows(_ frame: CGRect?) -> Bool {
@@ -76,7 +84,9 @@ struct Walk {
     }
 
     private mutating func kids(of facts: Facts, _ sight: Sight) -> [Item] {
-        var kids = Kids.of(facts, all: all)
+        var (kids, isCut) = Kids.told(facts, all: all)
+        if isCut { self.isCut = true }
+        if let only = sight.only { kids = kids.filter(only.contains) }
         if facts.role == kAXMenuRole { kids = Self.shown(kids, at: \.frame) }
         // A sheet lies over the rest, and is told first.
         let sheets = facts.role == kAXWindowRole ? kids.filter { $0.string(kAXRoleAttribute) == kAXSheetRole } : []
@@ -109,7 +119,13 @@ struct Walk {
         var item = Item(role: Self.role(of: facts), name: facts.label)
         item.leads = facts.role == kAXButtonRole && facts.frame.map(Self.isLine) == true
         (item.away, item.dialog, item.isLoose) = (!sight.shows(facts.frame), sight.dialog, sight.isLoose)
-        if facts.role == "AXWebArea", page == nil { page = node }
+        if facts.role == "AXWebArea" {
+            if page == nil { page = node }
+            if !names.isEmpty, let ways = Called.ways(to: names, in: node) { (sight.only, isShort) = (ways, true) }
+        } else if item.role.map(Item.filled.contains) == true {
+            // It is called by all the words in it.
+            sight.only = nil
+        }
         fill(&item, facts)
         if let wanted { found = wanted.isSaid(by: item) || (facts.role == "AXWebArea" && Self.says(wanted, page: node)) }
         if item.role != nil, item.role != "group" || !item.name.isEmpty {

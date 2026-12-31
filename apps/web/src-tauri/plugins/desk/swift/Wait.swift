@@ -42,6 +42,28 @@ extension Front {
     /// An app that changes on and on is not asked without a pause.
     private static let pause = Duration.milliseconds(100)
 
+    /// What is asked next may need more of what was done before than the next press does: all of it, to be read or seen; that the keys,
+    /// the selection and the lists are where they come to; and for the same control again, whether it stands there still by itself or
+    /// only until another page has come. After keys and commands anything may.
+    func rests(before what: String, _ args: Data) async {
+        guard let id = seen?.id else { return }
+        let (ear, asked) = (ear(of: id), JSONDecoder())
+        switch what {
+        case "around" where (try? asked.decode(WaitAsk.self, from: args)) == nil: await ear.rested()
+        case "picture": await ear.rested()
+        case "outline":
+            guard let ask = try? asked.decode(Outline.Ask.self, from: args), ask.at == nil else { return }
+            // A name is looked for again where it is not there yet; what is read whole is what the agent goes by.
+            if ask.named == nil { await ear.rested() } else if last == nil { await ear.stills() }
+        case "act":
+            guard let ask = try? asked.decode(ActAsk.self, from: args), ask.place != .system else { return }
+            let node = ask.op == "drag" ? nil : ask.ref.flatMap { try? refs.node($0, ask.epoch) }
+            if last == nil || node == nil || node == last { await ear.stills() }
+        case "keys", "scroll", "seek", "chosen", "commands", "press-command": await ear.stills()
+        default: break
+        }
+    }
+
     /// It holds up no other question: the person may ask for something else meanwhile.
     func wait(_ ask: WaitAsk, in seen: Seen) async throws(Words) -> Waited {
         let (from, wanted) = (ContinuousClock.now, Wanted(ask.waits))
@@ -99,6 +121,8 @@ extension Front {
                 var walk = Walk(Refs(""), all: all, mute: mute, most: .max, wanted: wanted)
                 walk.whole(root, of: app)
                 if walk.found || wanted.isSaid(in: walk.items) { return true }
+                // No list has more than it told: another walk would tell the same.
+                if !walk.isCut { break }
             }
             // A terminal's text is told of the place alone.
             guard mute else { return false }

@@ -123,6 +123,6 @@ extension Outline {
     init(of owners: [Bar.Owner], _ ask: Ask, dock: Bool, _ refs: inout Refs) {
         if ask.named == nil { refs.begin() } else { refs.goOn() }
         let bar = Bar(owners, dock: dock || ask.named != nil, &refs)
-        self.init(bar.items, title: "macOS", url: "app://system", named: ask.named, epoch: refs.epoch)
+        self.init(bar.items, title: "macOS", url: "app://system", names: ask.names, epoch: refs.epoch)
     }
 }

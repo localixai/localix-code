@@ -22,9 +22,11 @@ extension Hand {
         // A page may write what a field is told to hold into the one with the caret, so there the caret has to be in it first.
         let isBehind = await behind()
         let hasCaret = isBehind && !was.inPage ? false : await focus(node)
-        if was.settable, hasCaret || !was.inPage, await off({ node.set(kAXValueAttribute, text as CFString) }), await shows(text, node).isTaken {
-            if was.inRow { _ = await does(kAXConfirmAction, node) }
-            let shown = await shows(text, node)
+        if was.settable, hasCaret || !was.inPage, await off({ node.set(kAXValueAttribute, text as CFString) }), case var shown = await shows(text, node), shown.isTaken {
+            if was.inRow {
+                _ = await does(kAXConfirmAction, node)
+                shown = await shows(text, node)
+            }
             guard shown.isTaken else { throw Words("the app put back what was there") }
             return hasCaret || was.inPage ? shown.said : "The field shows it, but whether the app has taken it is not known: look at what it changes."
         }

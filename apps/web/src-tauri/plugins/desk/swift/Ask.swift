@@ -23,6 +23,8 @@ extension Front {
             await before?.value
             do throws(Words) {
                 guard let turn else { throw .closed }
+                // Before it is known which window it is of: what is waited for may bring another.
+                await rests(before: what, args)
                 let seen = try await followed(turn)
                 if let waits { return told(.success(try Self.written(try await wait(waits, in: seen)))) }
                 if let shuts {
@@ -60,27 +62,29 @@ extension Front {
         case "icon": return try Self.written(try Self.icon(of: seen.app))
         case "around":
             let most = min(200_000, max(0, try Self.read(AroundAsk.self, args).most ?? 12000))
-            await ear(of: id).rested()
             return try Self.written(await off { Around(focus, in: root, mute: mute, most: most) })
         case "outline":
             // It is heard from the first look on: by the first act it is known what makes a noise by itself.
-            let (ear, ask) = (ear(of: id), try Self.read(Outline.Ask.self, args))
-            // A name is looked for again where it is not there yet; what is read whole is what the agent goes by.
-            if ask.named == nil, ask.at == nil { await ear.rested() }
-            return try Self.written(try await outline(ask, seen, mute))
+            _ = ear(of: id)
+            return try Self.written(try await outline(try Self.read(Outline.Ask.self, args), seen, mute))
         case "act":
             let ask = try Self.read(ActAsk.self, args)
             if ask.place == .system { return try Self.written(Done(adds: try await overAll(ask, seen, quiet))) }
-            let adds = try await worked(seen, quiet, writes: ask.op == "insert") { hand throws(Words) in
+            let node = ask.ref.flatMap { try? refs.node($0, ask.epoch) }
+            let pressed = ActAsk.presses.contains(ask.op) ? await pressed(node) : nil
+            let adds = try await worked(seen, quiet, until: ask.until, shows: pressed) { hand throws(Words) in
                 try await self.act(ask, hand, seen)
             }
-            if ActAsk.presses.contains(ask.op) { ear(of: id).leads() }
+            last = node
+            if ActAsk.presses.contains(ask.op) { ear(of: id).leads(inPage: pressed?.inPage ?? true) }
             return try Self.written(await done(seen, adds: adds))
         case "keys":
             let ask = try Self.read(KeysAsk.self, args)
             if ask.place == .system { return try Self.written(Done(pressed: try await overAll(ask, seen))) }
-            let pressed = try await worked(seen, quiet) { hand throws(Words) in try await self.press(ask, hand, seen) }
-            ear(of: id).leads()
+            let focused = await pressed(nil, in: id)
+            let pressed = try await worked(seen, quiet, until: .begun, shows: focused) { hand throws(Words) in try await self.press(ask, hand, seen) }
+            last = nil
+            ear(of: id).leads(inPage: focused?.inPage ?? true)
             return try Self.written(await done(seen, pressed: pressed))
         case "scroll":
             let ask = try Self.read(ScrollAsk.self, args)
@@ -94,7 +98,6 @@ extension Front {
         case "picture":
             if try Self.read(PictureAsk.self, args).place == .system { return try Self.written(try await picture(of: Bar.owners())) }
             guard Access.sees else { throw Words("sees") }
-            await ear(of: id).rested()
             guard let taken = await taken(marked: false) else { throw Words("unseen") }
             return try Self.written(Pictured(taken))
         case "commands":
@@ -109,7 +112,8 @@ extension Front {
             return try Self.written(try came.get())
         case "press-command":
             let path = try Self.read(CommandAsk.self, args).path
-            try await worked(seen, quiet) { hand throws(Words) in
+            let focused = await pressed(nil, in: id)
+            try await worked(seen, quiet, until: .begun, shows: focused) { hand throws(Words) in
                 // An app hears of its own menu wherever it is.
                 if !quiet { try await hand.front() }
                 let why = await off { () -> Words? in
@@ -118,10 +122,19 @@ extension Front {
                 }
                 if let why { throw why }
             }
-            ear(of: id).leads()
+            last = nil
+            ear(of: id).leads(inPage: focused?.inPage ?? true)
             return try Self.written(await done(seen))
         default: throw Words("there is no such question: \(what.first(40))")
         }
+    }
+
+    /// How `node`, or what has the keys in the app, stands before it is pressed.
+    private func pressed(_ node: Node?, in app: pid_t = 0) async -> Pressed? {
+        let slow = slow
+        let now = await off { node.map { Pressed($0, slow: slow) } ?? (app == 0 ? nil : Pressed(in: app, slow: slow)) }
+        self.slow = now?.slow ?? slow
+        return now
     }
 
     private func outline(_ ask: Outline.Ask, _ seen: Seen, _ mute: Bool) async throws(Words) -> Outline {
@@ -161,13 +174,14 @@ extension Front {
 
     /// Does what changes the app, and goes on in the window that it brings.
     private func worked<T: Sendable>(
-        _ seen: Seen, _ quiet: Bool, writes: Bool = false, _ work: @MainActor (Hand) async throws(Words) -> T
+        _ seen: Seen, _ quiet: Bool, until: Quiet.Until, shows: Pressed? = nil,
+        _ work: @MainActor (Hand) async throws(Words) -> T
     ) async throws(Words) -> T {
         leavesEdge()
         // What was meant for the app before is not done in this one.
         if isUnread { throw Words("moved: \(Look.App(seen.app).name) has come in front, and is what is worked in now: read it first") }
         await leads(seen, quiet: quiet)
-        return try await settled(seen.id, hand(seen, quiet: quiet), writes: writes) { hand throws(Words) in
+        return try await settled(seen.id, hand(seen, quiet: quiet), until: until, shows: shows) { hand throws(Words) in
             let came = try await work(hand)
             led(at: Paste.touches())
             return came
@@ -176,13 +190,14 @@ extension Front {
 
     /// Does what changes an app, and waits until it is done with that.
     func settled<T: Sendable>(
-        _ app: pid_t, _ hand: Hand, writes: Bool = false, _ work: @MainActor (Hand) async throws(Words) -> T
+        _ app: pid_t, _ hand: Hand, until: Quiet.Until = .still, shows: Pressed? = nil,
+        _ work: @MainActor (Hand) async throws(Words) -> T
     ) async throws(Words) -> T {
         let ear = ear(of: app)
         await ear.begins()
         defer { ear.ends() }
         let came = try await work(hand)
-        await ear.settled(writes: writes)
+        await ear.settled(until, shows: shows)
         return came
     }
 

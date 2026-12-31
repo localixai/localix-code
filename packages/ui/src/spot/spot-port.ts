@@ -114,6 +114,14 @@ interface SpotSize {
   readonly quiet: boolean
 }
 
+/** What a person said, as the name of a control. */
+export interface SaidName {
+  /** The names it may have been, all that was said first and the likelier before the others. */
+  readonly names: readonly string[]
+  /** It was a question: a control may be called by one, but words round a name ask for nothing then. */
+  readonly asks: boolean
+}
+
 export interface SpotPort {
   /** Hears what the shell tells, until the returned call. */
   readonly hear: (heard: (told: SpotTold) => void) => () => void
@@ -135,9 +143,9 @@ export interface SpotPort {
   /** Opens the window over the app in front, with the talk `from` is of. `asked`: as the shortcut does; else it
    *  takes no keys, and where the app is left alone nothing is told. */
   readonly open: (from: number | null, asked: boolean) => void
-  /** Presses the one control of that name in the window, and answers its name as it is written there; null, there is none, or
-   *  not one alone. Absent, nothing is pressed so. */
-  readonly press?: (desk: number, app: Spot['app'], name: string) => Promise<string | null>
+  /** Presses the one control in the window that is called as it was said, and answers its name as it is written there; null,
+   *  there is none, or not one alone. Absent, nothing is pressed so. */
+  readonly press?: (desk: number, app: Spot['app'], said: SaidName) => Promise<string | null>
   /** Opens an app by its name, beside this window or, `quiet`, behind all, and holds its window. It
    *  fails with words for the agent. */
   readonly go: (

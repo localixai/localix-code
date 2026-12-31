@@ -4,6 +4,7 @@ import AppKit
 import ApplicationServices
 
 /// The question `act`.
+@available(macOS 13, *)
 struct ActAsk: Decodable, Sendable {
     let op: String
     var ref, epoch, value: String?
@@ -15,6 +16,57 @@ struct ActAsk: Decodable, Sendable {
 
     /// What may bring another page. A text that is written brings none.
     static let presses: Set = ["click", "double"]
+
+    /// How much of what it comes to is waited for before the next step. A field was seen to have its text by then. What opens a menu,
+    /// a file or what shows under a pointer is waited for whole: the answer says whether a menu is open.
+    var until: Quiet.Until {
+        switch op {
+        case "insert", "type": .taken
+        case "click", "select": .begun
+        default: .still
+        }
+    }
+}
+
+/// A control as it stands before it is pressed, and what shows that it was: where a box or a tab stands, and what its page says, which
+/// comes in one trip. A page changes its words with no word to anybody (Chrome tells of the focus alone).
+@available(macOS 13, *)
+struct Pressed: Sendable {
+    private let box, page: Node?
+    private let was: [Int]
+    /// A page that takes longer to say its words, a book of a page, is not asked for them again and again: Chrome needs 70 for 650,000
+    /// letters, and 2 for 6000.
+    private static let soon = Duration.milliseconds(5)
+    /// That page.
+    let slow: Node?
+
+    /// Its page may bring more than it tells.
+    let inPage: Bool
+
+    /// `slow`: the page that was so before.
+    init?(_ node: Node, slow: Node?) {
+        guard let facts = Facts(node) else { return nil }
+        let page = node.upwards().first { $0.string(kAXRoleAttribute) == "AXWebArea" }
+        (box, inPage) = (facts.isToggle ? node : nil, page != nil)
+        let from = ContinuousClock.now
+        was = Self.state(box, page == slow ? nil : page)
+        self.slow = from.duration(to: .now) < Self.soon ? slow : page
+        self.page = page == self.slow ? nil : page
+    }
+
+    /// What has the keys in an app; none, where it does not say.
+    init?(in app: pid_t, slow: Node?) {
+        guard let focus = try? Field.focus(in: app) else { return nil }
+        self.init(focus, slow: slow)
+    }
+
+    /// It is not as it was.
+    var shows: Bool { (box != nil || page != nil) && Self.state(box, page) != was }
+
+    /// Of what a page says no more than its sum is kept.
+    private static func state(_ box: Node?, _ page: Node?) -> [Int] {
+        [Facts.state(of: box?.value(kAXValueAttribute)).hashValue, page.flatMap(Marks.init).map { $0.text($0.all) }.hashValue]
+    }
 }
 
 @available(macOS 13, *)

@@ -43,6 +43,9 @@
 - Wing leaves more password managers alone: NordPass, Keeper, RoboForm, MacPass, KeeWeb, Buttercup, Elpass, Padloc, Ente Auth, Yubico Authenticator and GPG Keychain.
 - Wing knows some 110 more apps and 60 more sites, so its buttons fit what you are at.
 - Typing into an app goes on to the next step sooner, and a press on a place of the picture where a button has just appeared no longer fails.
+- Wing works in your apps faster: a button on a web page is found up to ten times sooner, and one step follows another in about half the time. It no longer takes the page of
+  System Settings before for the one it has just opened, and never presses “Buy” because “Buy now” was covered.
+- Wing learns how you ask for a press in your own language. Once your agent has understood “нажми …” or “… drücken” of two buttons, those words press at once.
 
 ## 0.23.0
 

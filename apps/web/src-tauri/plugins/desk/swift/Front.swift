@@ -24,6 +24,10 @@ final class Front {
     var isUnread = false
     /// The controls of it that an outline has named.
     var refs = Refs("")
+    /// The control that was acted on last; none, it was keys or a command, whose own nobody knows.
+    var last: Node?
+    /// A page that takes long to say its words (`Pressed`).
+    var slow: Node?
     /// The last of the questions, one after another.
     var asking: Task<Void, Never>?
     /// A read that is still under way.
@@ -224,7 +228,7 @@ final class Front {
         spend()
         leavesEdge()
         (seen, led, from, isUnread) = (nil, nil, nil, false)
-        (refs, over, shown) = (Refs(""), Refs("\(turn).over"), nil)
+        (refs, over, shown, last, slow) = (Refs(""), Refs("\(turn).over"), nil, nil, nil)
         for ear in ears.values { ear.stop() }
         ears = [:]
     }

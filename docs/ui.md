@@ -1217,6 +1217,11 @@ the person opens it, and off means nothing of it is there: no key taken or liste
 - **A control is pressed as its name is said** (`spot-controls.ts`, `apps/web` `app-named.ts`), a page's button on any site too: "Subscribe", or "press Subscribe". It
   is looked for in the window as it is then, and pressed at once with no agent and no question, whatever it does: the person has said it. Two of one
   name, none, a bare yes or no, or words typed and not said go to the agent. Of what is said the window's own words come first, then its buttons, the app's menu, what stands in the window, and last a command of the menu by other words.
+  All it may be called is looked for in one reading. Said with other words round it, in any language, it is the agent's; once the agent has understood the same
+  words as a press of two different controls, they press at once (`press-words.ts`, no list of words), but never as a question. A name that was found and could not
+  be pressed ends it: another is never pressed in its place.
+- **An app holds the next step only until a press comes to something** (`desk/swift/Hush.swift`): 50 ms after its first sign. What is read, typed, scrolled or pressed
+  again waits until all of it is there; a page of System Settings opened for the first time, for as long as another program takes to draw it.
 - **Pointing opens nothing in Wing** (`usePointing`, `controls/in-page.tsx`): a panel there is a page in place of the talk, so it would take what is pointed at from under the
   pointer, shut, and open again. A picture, the usage ring and an answer's figures open by a press.
 - **While the agent works one word is heard: "stop"** (`voice/stop-ear.ts`), on a call, with a microphone
